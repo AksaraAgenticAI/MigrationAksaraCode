@@ -63,3 +63,12 @@ The recursive GitHub tree returned without truncation (537 Kotlin paths includin
 | Protected literature and official logos | Preserve content, source attribution, branding and protected layouts. |
 
 Remaining: exhaustive per-file classification of residual locale/status and literal style candidates, proof of layout/contrast and accessibility on actual devices, and final regression/CI/Forge. No regression checks or CI/Forge repairs run in this pass; owner explicitly ordered them after audit. No assertion that all UI is defect-free.
+
+## Detailed UI audit: locale and evidence presentation (head f681ebb)
+- Privacy: localized disclosure, confirmation and actions without changing deletion scope, data handling or permission. Deletion result stays typed until render and uses semantic success/error.
+- Advanced Settings: localized selected diagnostics and routing controls, removed misleading brand-only phrasing from explanatory UI without changing routing policy. Internal module registry content remains a separate localization task.
+- Legacy memory panel: corrected contradictory default-off statement against ChatState.memoryEnabled=true; current state and controls follow locale. No change to persisted memory or consent.
+- Observatory: localized labels and evidence results at presentation only, retaining pure evidence policy and module IDs. Local snapshot strings and arbitrary upstream error text not claimed fully translated.
+- Media Engine: localized controls and known local result states without changing execution. Report Issue uses shared input typography and semantic error color; public submission consent unchanged.
+- Tutorial: localized navigation/actions/section labels and evidence availability. Examples and instructional content preserved. Voice transcript confirmation and Studio Audio control labels localized. Deep Research replaces text-glyph progress markers with explicit semantic status labels.
+- No redesign, provider/permission change, CI/Forge repair or regression execution in this pass. Remaining locale registry bodies, Map, Studio gallery/settings, detailed Cortex/camera/browser chrome and complete residual classification still open; no physical or compile claims.

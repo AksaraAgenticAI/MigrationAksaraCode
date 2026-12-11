@@ -228,18 +228,24 @@ internal fun AksaraDeepResearch() {
             persist=!persist
             if(!persist)scope.launch{withContext(Dispatchers.IO){checkpoint.clear()};checkpointStatus="Checkpoint dipadam."}
         },Modifier.weight(1f),height=34.dp,enabled=job==null)
-        AksaraButton(if(notify)"Notifikasi ON" else "Notifikasi OFF",{
+        AksaraButton(if(notify)uiLabel("Notifications: On","Notifikasi ON") else uiLabel("Notifications: Off","Notifikasi OFF"),{
             if(notify){notify=false;ResearchNotifications.clear(context)}
             else if(android.os.Build.VERSION.SDK_INT>=33&&!ResearchNotifications.allowed(context))permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             else notify=ResearchNotifications.allowed(context)
         },Modifier.weight(1f),height=34.dp,enabled=job==null)
     }
     if(checkpointStatus.isNotBlank())AksaraText(checkpointStatus,size=10f,color=AksaraColors.muted)
-    DeepResearchEngine.angles.forEach{angle->AksaraText((if(findings.any{it.angle==angle})"✓ " else "○ ")+angle,size=11f)}
+    DeepResearchEngine.angles.forEach{angle->
+        val received=findings.any{it.angle==angle}
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraText(angle,Modifier.weight(1f),size=11f)
+            AksaraText(if(received)uiLabel("Received","Diterima") else uiLabel("Pending","Menunggu"),size=11f,color=if(received)AksaraSemanticColour.success else AksaraUnifiedGlass.secondary)
+        }
+    }
     failures.forEach{AksaraText(it,size=10f,color=AksaraColors.muted)}
     if(activeTopic.isNotBlank())Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
         AksaraButton("Retry",{start(true)},Modifier.weight(1f),height=36.dp,enabled=job==null)
-        AksaraButton("Eksport MD",{export.launch("aksara-research.md")},Modifier.weight(1f),height=36.dp,enabled=job==null&&findings.isNotEmpty())
+        AksaraButton(uiLabel("Export MD","Eksport MD"),{export.launch("aksara-research.md")},Modifier.weight(1f),height=36.dp,enabled=job==null&&findings.isNotEmpty())
     }
     if(findings.isNotEmpty())AksaraText(report,size=11f,line=17f)
     AksaraText(uiLabel("Closing this panel stops the work. Optional encrypted checkpoints save results for resuming later. Sources are assessed using backend metadata, not verification of each claim.","Keluar panel menghentikan kerja. Checkpoint pilihan tersulit menyimpan hasil untuk sambung selepas buka semula. Sumber dinilai daripada metadata backend, bukan pengesahan setiap dakwaan."),size=10f,line=15f,color=AksaraColors.muted)

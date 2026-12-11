@@ -83,45 +83,45 @@ internal object ObservatoryPolicy {
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,border=androidx.compose.ui.graphics.Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraText("LIVE OBSERVATORY",size=10f,weight=700,color=AksaraUnifiedGlass.primary,tracking=.6f)
-            if(ids.isNotEmpty())ObservationFact("Aktiviti terakhir",ObservatoryPolicy.summary(route,state.executionTools,runtime))
-            local?.let{ObservationFact("Snapshot setempat",it)}
+            if(ids.isNotEmpty())ObservationFact(uiLabel("Last activity","Aktiviti terakhir"),observationDisplay(ObservatoryPolicy.summary(route,state.executionTools,runtime)))
+            local?.let{ObservationFact(uiLabel("Local snapshot","Snapshot setempat"),it)}
             when(route){
                 "research"->{
-                    ObservationFact("Kajian dengan hasil (proses)",activity.research.toString())
-                    ObservationFact("Sudut kajian",""+DeepResearchEngine.angles.size)
-                    ObservationFact("Worker chat","Maksimum 2 · ikut sumber")
-                    ObservationFact("Evidence terakhir",state.lastEvidenceLevel)
-                    AksaraText("Planning → Retrieval → Analisis → Sintesis",size=10f,color=AksaraColors.muted)
-                    AksaraText("Minta kajian mendalam dalam Bilik Antara. Ruang kajian pilihan kekal untuk checkpoint dan eksport.",size=10f,line=15f,color=AksaraColors.muted)
+                    ObservationFact(uiLabel("Research with results (process)","Kajian dengan hasil (proses)"),activity.research.toString())
+                    ObservationFact(uiLabel("Research angles","Sudut kajian"),""+DeepResearchEngine.angles.size)
+                    ObservationFact("Worker chat",uiLabel("Maximum 2 · resource-dependent","Maksimum 2 · ikut sumber"))
+                    ObservationFact(uiLabel("Last evidence","Evidence terakhir"),state.lastEvidenceLevel)
+                    AksaraText(uiLabel("Planning → Retrieval → Analysis → Synthesis","Planning → Retrieval → Analisis → Sintesis"),size=10f,color=AksaraColors.muted)
+                    AksaraText(uiLabel("Request deep research in Chat. The optional research workspace supports checkpoints and exports.","Minta kajian mendalam dalam Bilik Antara. Ruang kajian pilihan kekal untuk checkpoint dan eksport."),size=10f,line=15f,color=AksaraColors.muted)
                 }
-                "explorer"->AksaraText("Workspace → Inventori → Pemerhatian. Minta senarai fail dalam chat; pilih workspace untuk pengurusan fail.",size=10f,line=15f,color=AksaraColors.muted)
-                "monitor"->AksaraText("Pemerhatian sumber melalui Native System Bridge; snapshot peranti di bawah.",size=10f,line=15f,color=AksaraColors.muted)
-                "media"->AksaraText("Pemilihan fail → FFmpeg setempat → Output. Fail dan jenis operasi mesti dipilih secara eksplisit.",size=10f,line=15f,color=AksaraColors.muted)
-                "linux-observe"->AksaraText("Kali → Inventori pakej → Diagnostik binari. Terminal kekal berasingan; tiada arahan shell automatik.",size=10f,line=15f,color=AksaraColors.muted)
-                "studio-observe","studio"->AksaraText("Prompt → Gateway → FLUX → Sejarah. Minta imej melalui chat atau buka workspace kreatif.",size=10f,line=15f,color=AksaraColors.muted)
+                "explorer"->AksaraText(uiLabel("Workspace → Inventory → Observation. Request a file list in Chat; select a workspace to manage files.","Workspace → Inventori → Pemerhatian. Minta senarai fail dalam chat; pilih workspace untuk pengurusan fail."),size=10f,line=15f,color=AksaraColors.muted)
+                "monitor"->AksaraText(uiLabel("Resource observation through Native System Bridge; device snapshot below.","Pemerhatian sumber melalui Native System Bridge; snapshot peranti di bawah."),size=10f,line=15f,color=AksaraColors.muted)
+                "media"->AksaraText(uiLabel("File selection → Local FFmpeg → Output. Select the file and operation explicitly.","Pemilihan fail → FFmpeg setempat → Output. Fail dan jenis operasi mesti dipilih secara eksplisit."),size=10f,line=15f,color=AksaraColors.muted)
+                "linux-observe"->AksaraText(uiLabel("Kali → Package inventory → Binary diagnostics. The terminal remains separate; no automatic shell commands.","Kali → Inventori pakej → Diagnostik binari. Terminal kekal berasingan; tiada arahan shell automatik."),size=10f,line=15f,color=AksaraColors.muted)
+                "studio-observe","studio"->AksaraText(uiLabel("Prompt → Gateway → FLUX → History. Request an image in Chat or open the creative workspace.","Prompt → Gateway → FLUX → Sejarah. Minta imej melalui chat atau buka workspace kreatif."),size=10f,line=15f,color=AksaraColors.muted)
                 "router","network"->{
-                    ObservationFact("Provider terakhir",state.lastProvider.ifBlank{"Belum dilaporkan"})
-                    ObservationFact("Model terakhir",state.lastModel.ifBlank{"Belum dilaporkan"})
+                    ObservationFact(uiLabel("Last provider","Provider terakhir"),state.lastProvider.ifBlank{uiLabel("Not reported","Belum dilaporkan")})
+                    ObservationFact(uiLabel("Last model","Model terakhir"),state.lastModel.ifBlank{uiLabel("Not reported","Belum dilaporkan")})
                     state.providers.forEach{(id,status)->ObservationFact(id,status)}
                 }
                 "memory","context"->{
-                    ObservationFact("Memori",if(state.memoryEnabled)"ON" else "OFF")
-                    ObservationFact("Status konteks",state.summaryStatus)
-                    if(state.memoryEnabled)ObservationFact("Nota dipilih terakhir",state.nativeTrace?.selectedNotes?.toString()?:"Belum dilaporkan")
+                    ObservationFact(uiLabel("Memory","Memori"),if(state.memoryEnabled)"ON" else "OFF")
+                    ObservationFact(uiLabel("Context status","Status konteks"),state.summaryStatus)
+                    if(state.memoryEnabled)ObservationFact(uiLabel("Last selected notes","Nota dipilih terakhir"),state.nativeTrace?.selectedNotes?.toString()?:uiLabel("Not reported","Belum dilaporkan"))
                 }
-                "voice"->ObservationFact("Giliran selesai (proses)",activity.voice.toString())
+                "voice"->ObservationFact(uiLabel("Completed turns (process)","Giliran selesai (proses)"),activity.voice.toString())
                 "device-link"->{
-                    ids.forEach{id->ObservationFact(id,ObservatoryPolicy.label(runtime.latest[id]?.status.orEmpty()))}
-                    AksaraText("Status setempat sahaja; bukan heartbeat server atau bukti token masih sah. Pairing dan kelulusan sensitif kekal eksplisit.",size=10f,line=15f,color=AksaraColors.muted)
+                    ids.forEach{id->ObservationFact(id,observationDisplay(ObservatoryPolicy.label(runtime.latest[id]?.status.orEmpty())))}
+                    AksaraText(uiLabel("Local status only; not a server heartbeat or proof that a token is valid. Pairing and sensitive approvals remain explicit.","Status setempat sahaja; bukan heartbeat server atau bukti token masih sah. Pairing dan kelulusan sensitif kekal eksplisit."),size=10f,line=15f,color=AksaraColors.muted)
                 }
                 else->{
-                    ObservationFact("Fasa chat",if(state.busy)ChatResponseLifecycle.label(state.responsePhase).ifBlank{"Memproses"} else "Tiada request aktif")
-                    ObservationFact("Respons lengkap (sesi)",state.completedRequests.toString())
-                    ObservationFact("Ralat (sesi)",state.failedRequests.toString())
-                    ObservationFact("Latency terakhir",state.lastRequestMs?.let{"$it ms"}?:"Belum dilaporkan")
+                    ObservationFact(uiLabel("Chat phase","Fasa chat"),if(state.busy)ChatResponseLifecycle.label(state.responsePhase).ifBlank{uiLabel("Processing","Memproses")} else uiLabel("No active request","Tiada request aktif"))
+                    ObservationFact(uiLabel("Completed responses (session)","Respons lengkap (sesi)"),state.completedRequests.toString())
+                    ObservationFact(uiLabel("Errors (session)","Ralat (sesi)"),state.failedRequests.toString())
+                    ObservationFact(uiLabel("Last latency","Latency terakhir"),state.lastRequestMs?.let{"$it ms"}?:uiLabel("Not reported","Belum dilaporkan"))
                 }
             }
-            current.forEach{(id,status)->ObservationFact(id,ObservatoryPolicy.label(status))}
+            current.forEach{(id,status)->ObservationFact(id,observationDisplay(ObservatoryPolicy.label(status)))}
             ids.forEach{id->runtime.metrics[id]?.let{metric->
                 ObservationFact(id,""+metric.success+"/"+metric.calls+" OK · "+metric.lastMs+" ms")
                 Box(Modifier.fillMaxWidth().height(3.dp).background(AksaraColors.muted.copy(alpha=.2f),RoundedCornerShape(2.dp))){
@@ -129,10 +129,28 @@ internal object ObservatoryPolicy {
                 }
             }}
             if(events.isNotEmpty()){
-                AksaraText("AKTIVITI TERKINI",size=10f,weight=650,color=AksaraColors.gold)
-                events.forEach{event->ObservationFact(event.module,ObservatoryPolicy.label(event.status)+" · "+DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(event.at)))}
+                AksaraText(uiLabel("RECENT ACTIVITY","AKTIVITI TERKINI"),size=10f,weight=650,color=AksaraColors.gold)
+                events.forEach{event->ObservationFact(event.module,observationDisplay(ObservatoryPolicy.label(event.status))+" · "+DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(event.at)))}
             }
-            if(route!="chat") AksaraText("Metrik proses setempat · bar menunjukkan nisbah hasil OK, bukan peratus kemajuan atau uptime. Tiada probe berbayar dijalankan oleh paparan.",size=9.5f,line=14f,color=AksaraColors.muted)
+            if(route!="chat") AksaraText(uiLabel("Local process metrics · the bar shows the ratio of successful results, not progress or uptime. This display does not run paid probes.","Metrik proses setempat · bar menunjukkan nisbah hasil OK, bukan peratus kemajuan atau uptime. Tiada probe berbayar dijalankan oleh paparan."),size=9.5f,line=14f,color=AksaraColors.muted)
         }
     }
+}
+
+/** Preserve existing pure evidence labels; translate only at the UI boundary. */
+@Composable private fun observationDisplay(raw:String):String=when(raw){
+    "Sedang berjalan"->uiLabel("Running","Sedang berjalan")
+    "Menunggu"->uiLabel("Queued","Menunggu")
+    "Hasil diterima"->uiLabel("Result received","Hasil diterima")
+    "Hasil separa / lapuk"->uiLabel("Partial / stale result","Hasil separa / lapuk")
+    "Tidak tersedia"->uiLabel("Unavailable","Tidak tersedia")
+    "Dihentikan"->uiLabel("Stopped","Dihentikan")
+    "Rekod disimpan"->uiLabel("Record saved","Rekod disimpan")
+    "Rekod dipadam"->uiLabel("Record deleted","Rekod dipadam")
+    "Token sesi ada (kesahan belum disahkan)"->uiLabel("Session token present (validity unverified)","Token sesi ada (kesahan belum disahkan)")
+    "Tiada token setempat"->uiLabel("No local token","Tiada token setempat")
+    "Diaktifkan setempat"->uiLabel("Enabled locally","Diaktifkan setempat")
+    "Dimatikan setempat"->uiLabel("Disabled locally","Dimatikan setempat")
+    "Belum diperhatikan"->uiLabel("Not observed","Belum diperhatikan")
+    else->raw
 }

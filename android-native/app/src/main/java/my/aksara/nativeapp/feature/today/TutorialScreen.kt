@@ -114,7 +114,7 @@ internal object TutorialAvailability {
                         }
                     }
                     items(TutorialRegistry.categories,key={it.id}){item->
-                        TutorialRow(item.title,item.lessons.size.toString()+" panduan",item.id){categoryId=item.id}
+                        TutorialRow(item.title,item.lessons.size.toString()+uiLabel(" guides"," panduan"),item.id){categoryId=item.id}
                     }
                 }else{
                     val hits=remember(query){TutorialRegistry.search(query)}
@@ -134,35 +134,35 @@ internal object TutorialAvailability {
                         AksaraText(lesson.title,size=19f,line=24f,weight=700,color=AksaraColors.gold)
                         AksaraText(lesson.engine,size=11f,color=AksaraColors.muted)
                         AksaraText(TutorialAvailability.label(lesson,signals),size=11f,color=AksaraColors.gold)
-                        TutorialParagraph("01 · Apa fungsinya?",lesson.purpose)
+                        TutorialParagraph(uiLabel("01 · What does it do?","01 · Apa fungsinya?"),lesson.purpose)
                         AksaraText(uiLabel("02 · Requirements & Setup","02 · Keperluan & Setup"),size=13f,weight=650,color=AksaraColors.gold)
                         if(lesson.requirements.isEmpty()){
                             AksaraText(uiLabel("No special requirements.","Tiada keperluan khas."),size=12f,line=18f,color=AksaraColors.muted)
                         }else{
                             lesson.requirements.forEach{need->
                                 val signal=signals[need]
-                                AksaraText((signal?.label?:need.name)+" · "+when(signal?.available){true->"dikesan / diizinkan";false->"belum tersedia";null->"belum disahkan"},size=11f,line=16f,color=AksaraColors.muted)
+                                AksaraText((signal?.label?:need.name)+" · "+when(signal?.available){true->uiLabel("Detected / permitted","dikesan / diizinkan");false->uiLabel("Unavailable","belum tersedia");null->uiLabel("Unverified","belum disahkan")},size=11f,line=16f,color=AksaraColors.muted)
                             }
-                            AksaraText("Pengesanan bukan ujian pelaksanaan, akses provider atau jaminan kuota.",size=10f,color=AksaraColors.muted)
+                            AksaraText(uiLabel("Detection is not an execution test, provider access check or quota guarantee.","Pengesanan bukan ujian pelaksanaan, akses provider atau jaminan kuota."),size=10f,color=AksaraColors.muted)
                         }
-                        TutorialParagraph("03 · Cara menggunakan",lesson.steps)
+                        TutorialParagraph(uiLabel("03 · How to use","03 · Cara menggunakan"),lesson.steps)
                         if(lesson.examples.isNotEmpty())AksaraText(uiLabel("04 · Example commands","04 · Contoh arahan"),size=13f,weight=650,color=AksaraColors.gold)
                         lesson.examples.forEach{example->
                             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                                 Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                                     AksaraText(example.text,size=12f,line=17f,color=AksaraColors.gold)
-                                    if(example.route==TutorialRegistry.Route.TEMPLATE)AksaraText("Gantikan ID dengan nilai sebenar dahulu.",size=10f,color=AksaraColors.muted)
+                                    if(example.route==TutorialRegistry.Route.TEMPLATE)AksaraText(uiLabel("Replace the ID with its actual value first.","Gantikan ID dengan nilai sebenar dahulu."),size=10f,color=AksaraColors.muted)
                                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                                        AksaraButton(if(copied==example.text)"Disalin" else "Salin",{
+                                        AksaraButton(if(copied==example.text)uiLabel("Copied","Disalin") else uiLabel("Copy","Salin"),{
                                             (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(TutorialRegistry.TITLE,example.text));copied=example.text
                                         },Modifier.weight(1f),height=34.dp,size=10f)
-                                        AksaraButton("Cuba dalam Chat",{onTry(example.text)},Modifier.weight(1f),height=34.dp,size=10f)
+                                        AksaraButton(uiLabel("Try in Chat","Cuba dalam Chat"),{onTry(example.text)},Modifier.weight(1f),height=34.dp,size=10f)
                                     }
                                 }
                             }
                         }
-                        if(lesson.examples.isNotEmpty())AksaraText("Cuba dalam Chat hanya mengisi draf. Semak lampiran dan arahan sebelum Send.",size=10.5f,line=15f,color=AksaraColors.muted)
-                        TutorialParagraph(if(lesson.examples.isEmpty())"04 · Semak hasil & Troubleshooting" else "05 · Semak hasil & Troubleshooting",lesson.trouble.ifBlank{"Semak status fungsi, sambungan, kebenaran dan runtime jika hasil tidak tersedia."})
+                        if(lesson.examples.isNotEmpty())AksaraText(uiLabel("Try in Chat only fills the draft. Review attachments and instructions before sending.","Cuba dalam Chat hanya mengisi draf. Semak lampiran dan arahan sebelum Send."),size=10.5f,line=15f,color=AksaraColors.muted)
+                        TutorialParagraph(if(lesson.examples.isEmpty())uiLabel("04 · Check results & troubleshooting","04 · Semak hasil & Troubleshooting") else uiLabel("05 · Check results & troubleshooting","05 · Semak hasil & Troubleshooting"),lesson.trouble.ifBlank{uiLabel("Check feature status, connection, permissions and runtime if results are unavailable.","Semak status fungsi, sambungan, kebenaran dan runtime jika hasil tidak tersedia.")})
                     }
                 }
             }

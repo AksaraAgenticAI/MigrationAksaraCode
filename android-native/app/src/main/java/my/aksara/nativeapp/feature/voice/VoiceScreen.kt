@@ -182,7 +182,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                     
                     if(captionEditor) {
                         Spacer(Modifier.height(9.dp))
-                        AksaraText("Ini menghantar teks yang kau sahkan sebagai giliran baharu; audio asal tidak diubah.",
+                        AksaraText(uiLabel("This sends your confirmed text as a new turn; the original audio is unchanged.","Ini menghantar teks yang kau sahkan sebagai giliran baharu; audio asal tidak diubah."),
                             size=10f,line=15f,color=AksaraColors.muted)
                         Spacer(Modifier.height(12.dp))
                         AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=70.dp,max=140.dp),radius=13.dp){
@@ -191,7 +191,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                                 textStyle=AksaraTypography.style(13f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(uiAccent()))
                         }
                         Spacer(Modifier.height(12.dp))
-                        AksaraButton("Hantar pembetulan",{
+                        AksaraButton(uiLabel("Send correction","Hantar pembetulan"),{
                             if(onCorrectCaption(captionDraft))voiceDialog=null
                         },Modifier.fillMaxWidth(),height=43.dp,radius=15.dp,
                             enabled=captionDraft.isNotBlank() && state.ready)

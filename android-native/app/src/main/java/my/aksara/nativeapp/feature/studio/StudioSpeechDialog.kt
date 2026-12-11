@@ -57,7 +57,7 @@ import java.io.File
                         else->null
                     }))
                 }
-                AksaraText("Text-to-Speech · WAV · 200 aksara",size=11f,color=AksaraColors.muted)
+                AksaraText(uiLabel("Text-to-Speech · WAV · 200 characters","Text-to-Speech · WAV · 200 aksara"),size=11f,color=AksaraColors.muted)
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     listOf("gemini" to "Gemini", "groq" to "Groq").forEach{(id,label)->
                         AksaraButton(label,{provider=id;if(id=="groq"&&language=="ms")language="en";stop();result=null},Modifier.weight(1f),enabled=!busy,contentColor=if(provider==id)AksaraColors.gold else AksaraColors.muted)
@@ -73,7 +73,7 @@ import java.io.File
                     BasicTextField(text,{if(it.length<=200&&!busy)text=it},Modifier.fillMaxSize().padding(12.dp),textStyle=AksaraTypography.style(13f,19f),cursorBrush=SolidColor(AksaraColors.gold))
                 }
                 AksaraText(text.length.toString()+"/200",size=10f,color=AksaraColors.muted)
-                AksaraButton(if(busy)"Batal" else "Jana audio",{if(busy)job?.cancel()else{
+                AksaraButton(if(busy)uiLabel("Cancel","Batal") else uiLabel("Generate audio","Jana audio"),{if(busy)job?.cancel()else{
                     stop();result=null;busy=true;message="Menjana audio…"
                     job=scope.launch{
                         try{result=StudioGateway.speech(text,provider,language);message="Audio siap · "+result!!.model}
@@ -82,7 +82,7 @@ import java.io.File
                     }
                 }},Modifier.fillMaxWidth(),height=42.dp,enabled=busy||text.isNotBlank(),contentColor=AksaraColors.gold)
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    AksaraButton(if(playing)"Henti" else "Main",{if(playing)stop()else{
+                    AksaraButton(if(playing)uiLabel("Stop","Henti") else uiLabel("Play","Main"),{if(playing)stop()else{
                         try{
                             val bytes=result?.bytes?:return@AksaraButton
                             stop()
@@ -94,10 +94,10 @@ import java.io.File
                             p.prepare();p.start();playing=true
                         }catch(e:Exception){stop();message=e.message?:"Audio gagal dimainkan."}
                     }},Modifier.weight(1f),enabled=result!=null&&!busy)
-                    AksaraButton("Simpan WAV",{exporter.launch("aksara-audio.wav")},Modifier.weight(1f),enabled=result!=null&&!busy)
+                    AksaraButton(uiLabel("Save WAV","Simpan WAV"),{exporter.launch("aksara-audio.wav")},Modifier.weight(1f),enabled=result!=null&&!busy)
                 }
                 AksaraText(message,size=11f,color=AksaraColors.muted)
-                AksaraButton("Tutup",onClose,Modifier.fillMaxWidth(),height=36.dp)
+                AksaraButton(uiLabel("Close","Tutup"),onClose,Modifier.fillMaxWidth(),height=36.dp)
             }
         }
     }

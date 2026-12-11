@@ -281,7 +281,7 @@ import my.aksara.nativeapp.feature.tools.*
                         "privacy" -> {
                             var draft by remember(state.memoryNotes) { mutableStateOf(state.memoryNotes) }
                             Spacer(Modifier.height(12.dp))
-                            AksaraText(uiLabel("Optional memory: ","Memori pilihan: ")+if(state.memoryEnabled)"AKTIF" else "DIMATIKAN",size=12f,weight=600)
+                            AksaraText(uiLabel("Optional memory: ","Memori pilihan: ")+if(state.memoryEnabled)uiLabel("ON","AKTIF") else uiLabel("OFF","DIMATIKAN"),size=12f,weight=600)
                             Spacer(Modifier.height(7.dp))
                             AksaraText(uiLabel("Notes are selected for sending only when memory is enabled. Saved chat sessions are separate.","Nota hanya dipilih untuk dihantar jika memori diaktifkan. Sesi chat tersimpan ialah fungsi berasingan."),size=11f,color=AksaraColors.muted)
                             Spacer(Modifier.height(10.dp))
@@ -290,14 +290,14 @@ import my.aksara.nativeapp.feature.tools.*
                                     textStyle=AksaraTypography.style(12f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body))
                             }
                             Spacer(Modifier.height(10.dp))
-                            AksaraButton(if(state.memoryEnabled)"Matikan memori" else "Aktifkan memori",
+                            AksaraButton(if(state.memoryEnabled)uiLabel("Turn off memory","Matikan memori") else uiLabel("Turn on memory","Aktifkan memori"),
                                 {onMemory(!state.memoryEnabled,draft)},Modifier.fillMaxWidth())
                             Spacer(Modifier.height(8.dp))
                             AksaraButton(uiLabel("Save optional notes","Simpan nota pilihan"),{onMemory(state.memoryEnabled,draft)},Modifier.fillMaxWidth())
                             Spacer(Modifier.height(8.dp))
                             AksaraButton(uiLabel("Delete memory notes","Padam nota memori"),{draft="";onMemory(false,"")},Modifier.fillMaxWidth())
                             Spacer(Modifier.height(10.dp))
-                            AksaraText(uiLabel("Memory is off by default and encrypted using Android Keystore. No cross-device sync.","Memori OFF secara lalai dan disulitkan dalam Android Keystore. Tiada penyegerakan silang peranti."),size=10f,color=AksaraColors.muted)
+                            AksaraText(uiLabel("Local memory is encrypted using Android Keystore. You can turn memory off. No cross-device sync.","Memori setempat disulitkan menggunakan Android Keystore. Kau boleh matikan memori. Tiada penyegerakan silang peranti."),size=10f,color=AksaraColors.muted)
                         }
                         "sessions" -> {
                             val sessions = remember(state.archive,state.sessionStarts) {
@@ -305,7 +305,7 @@ import my.aksara.nativeapp.feature.tools.*
                             }
                             var search by remember(kind) { mutableStateOf("") }
                             Spacer(Modifier.height(14.dp))
-                            AksaraText(sessions.size.toString()+" sesi · "+state.archive.size+" mesej disulitkan pada peranti.",size=12f)
+                            AksaraText(sessions.size.toString()+uiLabel(" sessions · "," sesi · ")+state.archive.size+uiLabel(" messages encrypted on device."," mesej disulitkan pada peranti."),size=12f)
                             Spacer(Modifier.height(8.dp))
                             AksaraText(uiLabel("JSON imports and exports contain unencrypted conversation text. Keep them private; original attachments and memory are excluded.","Import/eksport JSON mengandungi teks perbualan tanpa penyulitan. Simpan secara peribadi; lampiran asal dan memori tidak termasuk."),size=10f,color=AksaraColors.muted)
                             Spacer(Modifier.height(8.dp))
