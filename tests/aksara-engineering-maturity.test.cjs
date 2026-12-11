@@ -183,7 +183,11 @@ test("Unified header and Settings use actual Back icon and no decorative arrows 
   assert.match(m,/Modifier.align\(Alignment.Center\).padding\(horizontal=48.dp\)/);
   assert.match(m,/weight=600,[\s\S]*?family=if\(LocalAksaraMotionLocked.current\)FluidityTypography.literaryDialog else FluidityTypography.dialog/);
   assert.match(m,/Modifier.align\(Alignment.CenterStart\).size\(44.dp\).aksaraBouncyClick/);
-  assert.match(m,/if\(dismiss==null\)onBack\(\) else dismiss\(onBack\)/);
+  assert.match(m,/if\(dismiss==null\|\|!closeModal\)onBack\(\) else dismiss\(onBack\)/);
+  const voice=read(main+"feature/chat/VoiceUiFoundation.kt"),intelligence=read(main+"feature/chat/AksaraIntelligencePanel.kt");
+  assert.match(voice,/closeModal=!showHistory/);
+  assert.match(voice,/if\(notes&&showHistory\)\{listen.stop\(\);showHistory=false\}else onClose\(\)/);
+  assert.match(intelligence,/AksaraDialogHeader\(page,onBack=\{page=""\},closeModal=false\)/);
   assert.match(m,/AksaraIcon\("arrow-left",Modifier.size\(19.dp\)/);
   assert.match(s,/AksaraDialogHeader\(/);
   assert.match(s,/AksaraSettingsCluster \{/);
@@ -210,13 +214,14 @@ test("New Chat stays in Search while Session management is reached through Memor
 
 test("unified dialog chrome has no optional subtitle or redundant tutorial footer",()=>{
   const m=read(main+"feature/chat/AksaraGlassModal.kt"),h=read(main+"feature/chat/AksaraHub.kt"),t=read(main+"feature/today/TutorialScreen.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
-  assert.match(m,/fun AksaraDialogHeader\(title:String,onBack:\(\)->Unit,size:Float=19f\)/);
+  assert.match(m,/fun AksaraDialogHeader\(title:String,onBack:\(\)->Unit,size:Float=19f,closeModal:Boolean=true\)/);
   assert.doesNotMatch(m,/subtitle:String|AksaraText\(subtitle/);
   assert.doesNotMatch(h,/subtitle=tool\.description/);
   assert.doesNotMatch(t,/subtitle=TutorialRegistry\.SUBTITLE|Panduan berdasarkan kod/);
   assert.doesNotMatch(o,/Autonomous reasoning, adaptive learning and code execution/);
   assert.match(o,/Preserve literary layout and dismissal; use the shared visual typography/);
-  assert.match(o,/AksaraButton\("×",requestClose,Modifier.width\(36.dp\)/);
+  assert.match(o,/AudioControl\("arrow-left",uiLabel\("Back","Kembali"\),requestClose,diameter=37.dp\)/);
+  assert.doesNotMatch(o,/AksaraButton\("Kembali",onClose|AksaraButton\("×",requestClose/);
 });
 test("one shared header and one parent route replace overlapping navigation chrome",()=>{
   const c=read(main+"feature/chat/AksaraScreen.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),a=read(main+"feature/chat/AksaraAdvancedSettings.kt"),t=read(main+"feature/today/TodayScreen.kt"),d=read(main+"feature/today/TodayDetailWindows.kt");
