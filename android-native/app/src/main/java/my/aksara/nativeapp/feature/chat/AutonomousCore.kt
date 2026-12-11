@@ -34,7 +34,7 @@ internal object AutonomousCore {
     }
     enum class Agent { GATEWAY,HERMES,OPENCODE,AUTO,LOCAL,AGENTIC_AUTO,PYTHON,MEDIA_AGENT,PROJECT,PROJECT_RESUME,PROJECT_AGENT,PROJECT_TEAM,SETUP,BENCHMARK,QUEUE,QUEUE_RESUME }
     data class Task(val kind:Kind?,val agent:Agent,val objective:String,val backgroundArtifactId:String?=null,val inlineInput:AutonomousInlineInput?=null,val personalMedia:PersonalMediaRequest?=null)
-    private val command=Regex("""^/agent\s+(?:(run)\s+)?(premiumimage|premiumvideo|recovervideo|auto|pdf|docx|report|code|text|video|hermes|opencode|autoagent|python|media|image|csv|json|html|xlsx|pptx|project|team|setup|benchmark|projectresume|resume)\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
+    private val command=Regex("""^/agent\s+(?:(run)\s+)?(premiumimage|premiumedit|premiumvideo|recovervideo|auto|pdf|docx|report|code|text|video|hermes|opencode|autoagent|python|media|image|csv|json|html|xlsx|pptx|project|team|setup|benchmark|projectresume|resume)\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
     // Natural requests are explicit creation/execution intents, not every mention of a file or agent.
     private val prefix="""(?:(?:aksara|tolong|please|aku\s+nak|aku\s+mahu|boleh\s+kau|boleh\s+tak|cuba)\s*[,:\s]+\s*)*"""
     private val verb="""(?:buat(?:kan)?|jana(?:kan)?|hasilkan|sediakan|cipta(?:kan)?|bina(?:kan)?|bangunkan|create|build|generate|tulis(?:kan)?)"""
@@ -99,8 +99,8 @@ internal object AutonomousCore {
             require(objective.isNotBlank())
             val confirmed=m.groupValues[1].isNotEmpty()
             return when(mode){
-                "premiumimage","premiumvideo","recovervideo"->{
-                    require(confirmed){"Use /agent run premiumimage or premiumvideo with explicit parameters, or /agent run recovervideo: LOCAL_TASK_UUID."}
+                "premiumimage","premiumedit","premiumvideo","recovervideo"->{
+                    require(confirmed){"Use /agent run premiumimage, premiumedit or premiumvideo with explicit parameters, or /agent run recovervideo: LOCAL_TASK_UUID."}
                     val media=PersonalMediaRequest.parse(mode,objective)
                     Task(if(media.video)Kind.VIDEO else Kind.IMAGE,Agent.LOCAL,media.prompt,personalMedia=media)
                 }
@@ -289,7 +289,7 @@ internal object AutonomousCore {
                         // An unverified paid operation must never become a replayable checkpoint.
                         AutonomousJournal.write(context,id,"unknown",null)
                         dispatched.set(true)
-                    },onReceipt={receipt->AutonomousJournal.recordVideoReceipt(context,id,receipt)})
+                    },onReceipt={receipt->AutonomousJournal.recordVideoReceipt(context,id,receipt)},inlineInput=planned.inlineInput)
                     AutonomousJournal.write(context,id,"complete",null)
                     return@coroutineScope file
                 }catch(e:CancellationException){

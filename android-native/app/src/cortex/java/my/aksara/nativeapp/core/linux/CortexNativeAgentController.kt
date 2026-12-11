@@ -310,15 +310,16 @@ internal class CortexNativeAgentController(private val app:Application,private v
         }
         jobs[slot]=job;changed();job.start()
     }
-    fun inspect(slot:CortexSlot,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null,interaction:CortexInspectorSession?=null,onResult:((List<String>)->Unit)?=null):Boolean {
+    fun inspect(slot:CortexSlot,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null,interaction:CortexInspectorSession?=null,writeTarget:CortexSourceWrite?=null,onResult:((List<String>)->Unit)?=null):Boolean {
         if(isBusy(slot)||queueRunning(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return false
         if(interaction!=null&&!my.aksara.nativeapp.feature.chat.NativeResourceGovernor.allowExtraWork(app))return false
+        if(writeTarget!=null&&activeSlots().isNotEmpty())return false
         val old=state(slot)
         update(slot){it.copy(inspection=kind,results=listOf("Checking…"))}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try{
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
-                val list=CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery,interaction)
+                val list=CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery,interaction,writeTarget)
                 update(slot){it.copy(results=if(sourceSnapshot==null)list else emptyList())}
                 interaction?.finish(list)
                 onResult?.invoke(list)

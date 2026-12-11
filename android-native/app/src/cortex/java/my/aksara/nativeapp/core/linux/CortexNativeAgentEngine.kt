@@ -59,6 +59,7 @@ internal class CortexInspectorSession(val projectFile:String?=null) {
     }
 }
 
+internal data class CortexSourceWrite(val relative:String,val expectedSha256:String)
 internal object CortexNativeAgentEngine {
     private const val script="/usr/local/bin/aksara-agents"
     private const val chunk=256*1024
@@ -382,10 +383,12 @@ internal object CortexNativeAgentEngine {
         }finally{temp.delete()}
     }
 
-    suspend fun inspect(context:Context,id:String,folder:File,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null,interaction:CortexInspectorSession?=null):List<String> = withContext(Dispatchers.IO) {
+    suspend fun inspect(context:Context,id:String,folder:File,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null,interaction:CortexInspectorSession?=null,writeTarget:CortexSourceWrite?=null):List<String> = withContext(Dispatchers.IO) {
         require(interaction==null||(sourceSnapshot!=null&&kind in setOf("workspace-symbols","debugger-source")))
         require(interaction?.projectFile==null||kind=="workspace-symbols")
-        require(sourceSnapshot==null||kind in setOf("workspace-diagnostics","workspace-symbols","debugger-source"))
+        require(sourceSnapshot==null||kind in setOf("workspace-diagnostics","workspace-symbols","debugger-source","workspace-save"))
+        require((kind=="workspace-save")==(writeTarget!=null))
+        require(writeTarget==null||(sourceSnapshot!=null&&interaction==null&&cursorQuery==null&&writeTarget.expectedSha256.matches(Regex("[a-f0-9]{64}"))))
         require(cursorQuery==null||(sourceSnapshot!=null&&cursorQuery.second>=0&&cursorQuery.third>=0&&((kind=="workspace-symbols"&&cursorQuery.first in setOf("hover","completion","definition"))||(kind=="debugger-source"&&cursorQuery.first in setOf("breakpoint","attach")))))
         require(kind!="debugger-source"||(sourceSnapshot!=null&&cursorQuery!=null))
         require(cursorQuery?.first!="attach"||interaction!=null)
@@ -455,6 +458,66 @@ internal object CortexNativeAgentEngine {
             relative
         }
         val command=when(kind) {
+            "workspace-save"->listOf("python3","-I","-c","""
+                import hashlib,json,os,pathlib,re,secrets,stat,sys
+                def write_source():
+                    raw=sys.stdin.buffer.read(400001)
+                    if len(raw)>400000:raise ValueError("Input limit")
+                    row=json.loads(raw)
+                    relative=row.get("writePath")
+                    expected=row.get("expectedSha256")
+                    source=row.get("text")
+                    if not isinstance(relative,str) or len(relative)>512 or not isinstance(expected,str) or not re.fullmatch("[a-f0-9]{64}",expected) or not isinstance(source,str):
+                        raise ValueError("Invalid write request")
+                    data=source.encode("utf-8")
+                    if len(data)>65536 or b"\0" in data:raise ValueError("Invalid source buffer")
+                    parts=relative.split("/")
+                    if not parts or any(not p or p in (".","..") or p.startswith(".") for p in parts):
+                        raise ValueError("Invalid workspace path")
+                    if pathlib.Path(parts[-1]).suffix.lower() not in (".c",".cpp",".cc",".cxx",".h",".hpp",".py",".pyi",".go",".ts",".tsx",".js",".jsx"):
+                        raise ValueError("Unsupported source type")
+                    fd=os.open(".",os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+                    temp=None
+                    try:
+                        for part in parts[:-1]:
+                            child=os.open(part,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=fd)
+                            os.close(fd);fd=child
+                        name=parts[-1]
+                        def snapshot():
+                            desc=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=fd)
+                            with os.fdopen(desc,"rb") as stream:
+                                info=os.fstat(stream.fileno())
+                                if not stat.S_ISREG(info.st_mode) or info.st_nlink!=1 or info.st_size>65536:raise ValueError("Source is not a bounded regular file")
+                                contents=stream.read(65537)
+                                after=os.fstat(stream.fileno())
+                            signature=lambda item:(item.st_dev,item.st_ino,item.st_size,item.st_mtime_ns,item.st_ctime_ns)
+                            if len(contents)>65536 or b"\0" in contents or signature(info)!=signature(after):raise ValueError("Source changed while reading")
+                            if hashlib.sha256(contents).hexdigest()!=expected:raise ValueError("Original changed; reload before saving")
+                            return info,signature(info)
+                        info,original=snapshot()
+                        temp=".aksara-save-"+secrets.token_hex(12)
+                        desc=os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=fd)
+                        with os.fdopen(desc,"wb") as stream:
+                            stream.write(data)
+                            os.fchmod(stream.fileno(),stat.S_IMODE(info.st_mode)&0o777)
+                            stream.flush();os.fsync(stream.fileno())
+                        _,latest=snapshot()
+                        if latest!=original:raise ValueError("Original identity changed; reload before saving")
+                        # Workspace supervisor serializes cooperative Aksara writers. External writers
+                        # ignoring the lock are not covered by a filesystem compare-and-swap.
+                        os.replace(temp,name,src_dir_fd=fd,dst_dir_fd=fd)
+                        temp=None
+                        os.fsync(fd)
+                        print("Saved source: "+hashlib.sha256(data).hexdigest(),flush=True)
+                    finally:
+                        if temp is not None:
+                            try:os.unlink(temp,dir_fd=fd)
+                            except FileNotFoundError:pass
+                        os.close(fd)
+                try:write_source()
+                except (OSError,ValueError,UnicodeError) as exc:
+                    print("Save unverified: "+str(exc)[:400],flush=True)
+            """.trimIndent())
             "diff"->listOf("git","--no-pager","diff","--no-ext-diff","--no-textconv","HEAD","--")
             "changes"->listOf("git","status","--short","--untracked-files=normal")
             "history"->if(id=="opencode")listOf("bash",script,"headless",id,"session","list","--max-count","20","--format","json") else listOf("bash",script,"headless",id,"sessions","list")
@@ -1062,6 +1125,7 @@ internal object CortexNativeAgentEngine {
         var p:Process?=null
         try {
             val supervised=if(kind=="engineering")listOf("python3","/usr/local/bin/aksara-supervisor.py")+command
+                else if(kind=="workspace-save")listOf("python3","/usr/local/bin/aksara-supervisor.py","--workspace",folder.absolutePath,"--")+command
                 else if(kind in setOf("workspace-diagnostics","workspace-symbols","debugger-target","debugger-source"))listOf("python3","/usr/local/bin/aksara-supervisor.py","--workspace",folder.absolutePath,"--")+command else command
             val running=CortexAgentRuntime.builder(context,folder,supervised+if(interaction!=null)listOf("session") else emptyList()).redirectErrorStream(true).redirectOutput(out).start()
             p=running
@@ -1069,6 +1133,7 @@ internal object CortexNativeAgentEngine {
                 val row=JSONObject().put("suffix",sourceSnapshot.first).put("text",sourceSnapshot.second)
                 cursorQuery?.let{row.put("query",it.first).put("position",JSONObject().put("line",it.second).put("character",it.third))}
                 projectFile?.let{row.put("projectFile",it)}
+                writeTarget?.let{row.put("writePath",it.relative).put("expectedSha256",it.expectedSha256)}
                 val payload=(row.toString()+if(interaction!=null)"\n" else "").toByteArray(Charsets.UTF_8)
                 require(payload.size<=400000)
                 withTimeout(8000){runInterruptible{if(interaction==null)running.outputStream.use{it.write(payload);it.flush()} else {running.outputStream.write(payload);running.outputStream.flush()}}}
@@ -1120,7 +1185,7 @@ internal object CortexNativeAgentEngine {
                 var forced=false
                 p?.takeIf{it.isAlive}?.let{owned->
                     owned.destroy()
-                    if(kind in setOf("engineering","workspace-diagnostics","workspace-symbols","debugger-target","debugger-source")&&!owned.waitFor(6,TimeUnit.SECONDS)){forced=true;owned.destroyForcibly();owned.waitFor(2,TimeUnit.SECONDS)}
+                    if(kind in setOf("engineering","workspace-diagnostics","workspace-symbols","debugger-target","debugger-source","workspace-save")&&!owned.waitFor(6,TimeUnit.SECONDS)){forced=true;owned.destroyForcibly();owned.waitFor(2,TimeUnit.SECONDS)}
                 }
                 if(interaction!=null&&(forced||p?.let{it.isAlive||it.exitValue()==76}==true))error("Owned engineering session cleanup unverified")
             }finally{out.delete()}

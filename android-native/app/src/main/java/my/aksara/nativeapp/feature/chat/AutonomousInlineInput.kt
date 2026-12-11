@@ -21,6 +21,19 @@ internal class AutonomousInlineInput(private val json:String,private val documen
             runCatching{Files.walk(input).use{paths->paths.sorted(java.util.Comparator.reverseOrder()).forEach{Files.deleteIfExists(it)}}}
         }
     }
+    fun personalEditImage():my.aksara.nativeapp.core.network.PersonalImageInput{
+        require(documentText.isBlank()&&json.length in 2..4_800_100){"Attach one image only."}
+        val rows=JSONArray(json)
+        require(rows.length()==1){"Attach exactly one local image."}
+        val row=rows.getJSONObject(0)
+        val mime=row.getString("mimeType")
+        require(mime in setOf("image/png","image/jpeg","image/webp"))
+        val encoded=row.getString("data")
+        require(encoded.length in 1..4_800_010)
+        val bytes=Base64.decode(encoded,Base64.DEFAULT)
+        try{return my.aksara.nativeapp.core.network.PersonalImageInput(mime,bytes)}
+        catch(e:Exception){bytes.fill(0);throw e}
+    }
     fun extractedDocument():String {
         require(json=="[]"&&documentText.isNotBlank()&&documentText.length<=100_000){"Attach extracted text (up to 100,000 characters), without binary inputs."}
         return documentText

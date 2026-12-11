@@ -80,6 +80,7 @@ internal object CortexArtifacts {
         val length=end-start
         return if(column-1<=length)start+column-1 else null
     }
+    fun sourceHash(text:String):String=java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
     fun sourceSuffix(name:String):String?=("."+name.substringAfterLast('.',"").lowercase(java.util.Locale.ROOT)).takeIf{it in setOf(".c",".cpp",".cc",".cxx",".h",".hpp",".py",".pyi",".go",".ts",".tsx",".js",".jsx")}
     suspend fun readSource(context:Context,relative:String):String=withContext(Dispatchers.IO){
         require(sourceSuffix(relative)!=null)
@@ -150,6 +151,8 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     var editorValue by remember(relative){mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(""))}
     val draft=editorValue.text
     var original by remember(relative){mutableStateOf("")}
+    var diskHash by remember(relative){mutableStateOf("")}
+    var writeConsent by remember(relative){mutableStateOf(false)}
     var checking by remember(relative){mutableStateOf(false)}
     var results by remember(relative){mutableStateOf(emptyList<String>())}
     var inspectedDraft by remember(relative){mutableStateOf<String?>(null)}
@@ -159,6 +162,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     val busyWarning=uiLabel("Workspace engine is busy.","Engine workspace sedang sibuk.")
     val invalidSource=uiLabel("Source is not bounded UTF-8 text.","Sumber bukan teks UTF-8 dalam had.")
     val saveFailure=uiLabel("Revision could not be saved.","Revisi tidak dapat disimpan.")
+    val originalSaved=uiLabel("Original saved","Fail asal disimpan")
     val navigationFailure=uiLabel("Definition file or location is no longer available.","Fail atau lokasi definisi tidak lagi tersedia.")
     var savedName by remember(relative){mutableStateOf("")}
     var saving by remember(relative){mutableStateOf(false)}
@@ -182,6 +186,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                 text=withContext(Dispatchers.IO){ArtifactReadPreview.readText(f)}
                 if(initialPosition!=null&&editorSlot!=null&&suffix!=null){
                     original=CortexArtifacts.readSource(context,relative)
+                    diskHash=CortexArtifacts.sourceHash(original)
                     val offset=requireNotNull(CortexArtifacts.sourceOffset(original,initialPosition.first,initialPosition.second))
                     editorValue=androidx.compose.ui.text.input.TextFieldValue(original,selection=androidx.compose.ui.text.TextRange(offset));editing=true
                 }
@@ -353,6 +358,27 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                         }
                     }
                     if(savedName.isNotEmpty())Text(savedName,fontSize=11.sp,color=AksaraUnifiedGlass.primary)
+                    if(!sessionActive&&editorSlot!=null&&suffix!=null&&diskHash.isNotBlank()){
+                        if(!writeConsent)TextButton(enabled=!checking&&!saving&&CortexArtifacts.sourceHash(draft)!=diskHash,onClick={writeConsent=true}){Text(uiLabel("Save Original","Simpan Asal"),color=accent)}
+                        else{
+                            Text(uiLabel("Replace the original workspace file only if its content and identity still match. Close other editors first; external writers are not covered by the workspace lock.","Ganti fail asal hanya jika kandungan dan identitinya masih sepadan. Tutup editor lain dahulu; penulis luaran tidak dilindungi oleh kunci workspace."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
+                            Row{
+                                TextButton(enabled=!checking&&!saving,onClick={
+                                    val slot=editorSlot?:return@TextButton
+                                    val ext=suffix?:return@TextButton
+                                    val snapshot=draft
+                                    val hash=CortexArtifacts.sourceHash(snapshot)
+                                    saving=true;writeConsent=false;error=""
+                                    if(!vm.nativeAgents.inspect(slot,"workspace-save",ext to snapshot,writeTarget=CortexSourceWrite(relative.split('/').drop(2).joinToString("/"),diskHash)){rows->
+                                        saving=false
+                                        if(rows==listOf("Saved source: "+hash)){diskHash=hash;original=snapshot;text=snapshot;savedName=originalSaved}
+                                        else{error=rows.joinToString("\n").take(600).ifBlank{saveFailure}}
+                                    }){saving=false;error=busyWarning}
+                                }){Text(uiLabel("Confirm Save","Sahkan Simpan"),color=accent)}
+                                TextButton(onClick={writeConsent=false}){Text(uiLabel("Cancel","Batal"),color=accent)}
+                            }
+                        }
+                    }
                     Row{
                         TextButton(enabled=!checking&&!saving&&!sessionActive&&draft!=original,onClick={
                             val revision=draft;saving=true;error=""
@@ -361,14 +387,14 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                         TextButton(enabled=!checking&&!saving,onClick={clipboard.setText(androidx.compose.ui.text.AnnotatedString(draft))}){Text(uiLabel("Copy Buffer","Salin Buffer"),color=accent)}
                         TextButton(enabled=!checking&&!saving&&!sessionActive,onClick={endSession();editorValue=androidx.compose.ui.text.input.TextFieldValue(original);editing=false;debugConsent=false;results=emptyList();inspectedDraft=null;inspectedCursor=null;error=""}){Text(uiLabel("Discard","Buang"),color=accent)}
                     }
-                    Text(uiLabel("Save Copy creates a separate revision. The original file is unchanged.","Simpan Salinan mencipta revisi berasingan. Fail asal tidak berubah."),fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
+                    Text(uiLabel("Save Copy creates a separate revision. Save Original requires confirmation and unchanged source.","Simpan Salinan mencipta revisi berasingan. Simpan Asal memerlukan pengesahan dan sumber tidak berubah."),fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
                 }
                 else if(text!=null){
                     if(name.endsWith(".html",true)||name.endsWith(".htm",true))TextButton(onClick={renderHtml=!renderHtml}){Text(if(renderHtml)uiLabel("View Source","Lihat Sumber") else uiLabel("Static HTML Preview","Pratonton HTML Statik"),color=accent)}
                     if(renderHtml)ArtifactStaticHtml(text.orEmpty()) else ArtifactTextPreview(name,text.orEmpty())
                 }
                 if(!editing&&!run&&!play&&editorSlot!=null&&suffix!=null&&f.length()<=65536)TextButton(enabled=!loading,onClick={scope.launch{
-                    try{original=CortexArtifacts.readSource(context,relative);editorValue=androidx.compose.ui.text.input.TextFieldValue(original);editing=true;error=""}catch(e:CancellationException){throw e}catch(_:Exception){error=invalidSource}
+                    try{original=CortexArtifacts.readSource(context,relative);diskHash=CortexArtifacts.sourceHash(original);editorValue=androidx.compose.ui.text.input.TextFieldValue(original);editing=true;error=""}catch(e:CancellationException){throw e}catch(_:Exception){error=invalidSource}
                 }}){Text(uiLabel("Source Editor","Editor Sumber"),color=accent)}
                 if(!editing&&!run&&!play&&pdfCount>1)Row{TextButton(onClick={pdfPage--},enabled=pdfPage>0&&!loading){Text(uiLabel("Previous","Sebelum"),color=accent)};Text((pdfPage+1).toString()+"/"+pdfCount,color=AksaraUnifiedGlass.secondary);TextButton(onClick={pdfPage++},enabled=pdfPage<pdfCount-1&&!loading){Text(uiLabel("Next","Seterusnya"),color=accent)}}
                 if(!editing&&!run&&!play&&CortexArtifacts.interpreter(name)!=null){

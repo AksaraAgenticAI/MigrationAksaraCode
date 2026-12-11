@@ -18,13 +18,14 @@ import java.util.UUID
 
 /** Only the existing Autonomous executor can publish a completed media artifact. */
 internal object PersonalMediaArtifact {
-    suspend fun create(context:Context,api:ChatApi,id:String,task:PersonalMediaRequest,emit:(String,String)->Unit,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},recovery:PersonalVideoReceipt?=null):File=withContext(Dispatchers.IO){
+    suspend fun create(context:Context,api:ChatApi,id:String,task:PersonalMediaRequest,emit:(String,String)->Unit,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},recovery:PersonalVideoReceipt?=null,inlineInput:AutonomousInlineInput?=null):File=withContext(Dispatchers.IO){
         require(UUID.fromString(id).toString()==id)
         require(NativeResourceGovernor.allowExtraWork(context)){"Device resources do not permit media generation."}
-        val tool=if(task.video)"autonomous.premium.video" else "autonomous.premium.image"
+        val tool=if(task.video)"autonomous.premium.video" else if(task.edit)"autonomous.premium.image_edit" else "autonomous.premium.image"
         emit(tool,"running")
         val started=android.os.SystemClock.elapsedRealtime()
-        val bytes=if(recovery!=null)api.recoverPersonalMedia(task,recovery) else api.generatePersonalMedia(task,beforePost,onReceipt)
+        val image=if(task.edit)requireNotNull(inlineInput){"Attach one image."}.personalEditImage() else null
+        val bytes=try{if(recovery!=null)api.recoverPersonalMedia(task,recovery) else api.generatePersonalMedia(task,beforePost,onReceipt,image)}finally{image?.bytes?.fill(0)}
         try{
             currentCoroutineContext().ensureActive()
             val file=if(task.video)saveVideo(context,id,bytes) else {

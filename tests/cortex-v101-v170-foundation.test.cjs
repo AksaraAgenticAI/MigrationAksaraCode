@@ -336,7 +336,7 @@ test('Source editor checks unsaved buffers through the existing inspector',()=>{
  assert.ok(artifact.includes('Files.createLink(target.toPath(),temp.toPath())'));
  assert.ok(engine.includes('sys.stdin.buffer.read(400001)'));
  assert.ok(engine.includes('sourceSnapshot.second.toByteArray(Charsets.UTF_8).size<=65536'));
- assert.ok(controller.includes('CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery,interaction)'));
+ assert.ok(controller.includes('CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery,interaction,writeTarget)'));
 });
 
 test('User-selected C or C++ debugger uses owned snapshot and explicit approval',()=>{
@@ -412,10 +412,10 @@ test('Paid cloud media records uncertainty before its sole POST and does not rep
  const artifact=read(root+'feature/chat/PersonalMediaArtifact.kt');
  const core=read(root+'feature/chat/AutonomousCore.kt');
  assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
- assert.ok(wire.includes('val initial=request(task,key)'));
- assert.ok(session.includes('PersonalMediaWire.generate(task,key,beforePost,onReceipt)'));
- assert.ok(api.includes('personal.generateMedia(task,beforePost,onReceipt)'));
- assert.ok(artifact.includes('api.generatePersonalMedia(task,beforePost,onReceipt)'));
+ assert.ok(wire.includes('val initial=request(task,key,image)'));
+ assert.ok(session.includes('PersonalMediaWire.generate(task,key,beforePost,onReceipt,image)'));
+ assert.ok(api.includes('personal.generateMedia(task,beforePost,onReceipt,image)'));
+ assert.ok(artifact.includes('api.generatePersonalMedia(task,beforePost,onReceipt,image)'));
  const paid=core.slice(core.indexOf('planned.personalMedia?.let'),core.indexOf('val resumeId=planned.objective'));
  assert.ok(paid.includes('AutonomousJournal.write(context,id,"unknown",null)'));
  assert.ok(paid.indexOf('AutonomousJournal.write(context,id,"unknown",null)')<paid.indexOf('dispatched.set(true)'));
@@ -547,4 +547,49 @@ test('Owned attach rejects foreign MI identity and cleans up a live owned proces
    const good=run(false);assert.equal(good[0].state,'ready');assert.match(good[0].rows[0],/Owned process attached:/);assert.equal(good[1].state,'closed');
    const bad=run(true);assert.equal(bad[0].state,'closed');assert.match(bad[0].rows[0],/Attach process identity not verified/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
+
+test('Workspace save requires original content, rejects symlinks and publishes a verified revision',t=>{
+ const {spawnSync}=require('node:child_process'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
+ if(process.platform!=='linux'||spawnSync('python3',['--version']).status!==0){t.skip('Linux Python required');return;}
+ const start=engine.indexOf('            "workspace-save"->listOf("python3","-I","-c","""');
+ const a=engine.indexOf('"""',start)+3,b=engine.indexOf('""".trimIndent())',a);
+ assert.ok(start>=0&&b>a);
+ const script=engine.slice(a,b).split('\n').map(x=>x.replace(/^ {16}/,'')).join('\n').trim();
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-source-write-'));
+ try{
+   const source=path.join(root,'main.py'),before='print(1)\n',after='print(2)\n';
+   const hash=text=>crypto.createHash('sha256').update(text).digest('hex');
+   fs.writeFileSync(source,before,{mode:0o640});
+   const run=(writePath,expectedSha256,text)=>spawnSync('python3',['-I','-c',script],{cwd:root,input:JSON.stringify({writePath,expectedSha256,text}),encoding:'utf8',timeout:5000});
+   assert.match(run('main.py',hash('stale'),after).stdout,/Original changed/);
+   assert.equal(fs.readFileSync(source,'utf8'),before);
+   fs.symlinkSync(source,path.join(root,'link.py'));
+   assert.match(run('link.py',hash(before),after).stdout,/Save unverified/);
+   assert.match(run('../main.py',hash(before),after).stdout,/Invalid workspace path/);
+   fs.linkSync(source,path.join(root,'hard.py'));
+   assert.match(run('main.py',hash(before),after).stdout,/not a bounded regular file/);
+   fs.unlinkSync(path.join(root,'hard.py'));
+   assert.match(run('main.py',hash(before),after).stdout,new RegExp('Saved source: '+hash(after)));
+   assert.equal(fs.readFileSync(source,'utf8'),after);
+   assert.equal(fs.statSync(source).mode&0o777,0o640);
+   assert.ok(!fs.readdirSync(root).some(x=>x.startsWith('.aksara-save-')));
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('Explicit personal image edit uses one validated local attachment and the existing paid dispatch',()=>{
+ const root='android-native/app/src/main/java/my/aksara/nativeapp/';
+ const wire=read(root+'core/network/PersonalMediaWire.kt');
+ const runner=read(root+'feature/chat/ChatAutonomousTurnRunner.kt');
+ const artifact=read(root+'feature/chat/PersonalMediaArtifact.kt');
+ const input=read(root+'feature/chat/AutonomousInlineInput.kt');
+ assert.ok(wire.includes('https://api.openai.com/v1/images/edits'));
+ assert.ok(wire.includes('require(task.edit==(image!=null)'));
+ assert.ok(wire.includes('.addFormDataPart("image","input."+extension'));
+ assert.ok(wire.includes('image.bytes.toRequestBody'));
+ assert.ok(runner.includes('val paidEdit=requested.personalMedia?.edit==true'));
+ assert.ok(input.includes('require(rows.length()==1)'));
+ assert.ok(artifact.includes('personalEditImage()'));
+ assert.ok(artifact.includes('finally{image?.bytes?.fill(0)}'));
+ assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
 });
