@@ -189,26 +189,27 @@ import my.aksara.nativeapp.feature.tools.*
                         "response-details" -> {
                             Spacer(Modifier.height(14.dp))
                             val answer=selectedAnswer
+                            val notReported=uiLabel("Not Reported","Tidak dilaporkan")
                             val entries=listOfNotNull(
-                                answer?.let{"Role" to if(it.role=="user")"Sent" else "Received"},
-                                answer?.let{"Timestamp" to java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm",java.util.Locale.ENGLISH).withZone(java.time.ZoneId.of("Asia/Kuala_Lumpur")).format(java.time.Instant.ofEpochMilli(it.at))},
-                                "Penyedia" to (answer?.provider?.takeIf { it.isNotBlank() } ?: "Tidak dilaporkan"),
-                                "Model" to (answer?.model?.takeIf { it.isNotBlank() } ?: "Tidak dilaporkan"),
-                                "Status kajian" to (answer?.researchStatus?.takeIf { it.isNotBlank() } ?: "Tidak dilaporkan"),
-                                "Tahap sumber" to when(answer?.evidenceLevel) {
-                                    "page_text" -> "Teks halaman dirujuk"
-                                    "search_excerpt" -> "Petikan carian sahaja"
-                                    "grounded_search" -> "Carian berasaskan sumber"
-                                    "links_only" -> "Pautan tanpa pengesahan kandungan"
-                                    "no_external_evidence" -> "Tiada bukti luaran"
-                                    else -> "Belum disahkan"
+                                answer?.let{uiLabel("Role","Peranan") to if(it.role=="user")uiLabel("Sent","Dihantar") else uiLabel("Received","Diterima")},
+                                answer?.let{uiLabel("Timestamp","Masa") to java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm",java.util.Locale.ENGLISH).withZone(java.time.ZoneId.of("Asia/Kuala_Lumpur")).format(java.time.Instant.ofEpochMilli(it.at))},
+                                uiLabel("Provider","Penyedia") to (answer?.provider?.takeIf { it.isNotBlank() }?.let{if(it.equals("gemini",true))"Gemini" else it} ?: notReported),
+                                uiLabel("Model","Model") to (answer?.model?.takeIf { it.isNotBlank() } ?: notReported),
+                                uiLabel("Research Status","Status kajian") to (answer?.researchStatus?.takeIf { it.isNotBlank() }?.let{if(it=="not_requested")uiLabel("Not Requested","Tidak diminta") else it.replace('_',' ')} ?: notReported),
+                                uiLabel("Source Level","Tahap sumber") to when(answer?.evidenceLevel) {
+                                    "page_text" -> uiLabel("Page Text","Teks halaman dirujuk")
+                                    "search_excerpt" -> uiLabel("Search Excerpts","Petikan carian sahaja")
+                                    "grounded_search" -> uiLabel("Grounded Search","Carian berasaskan sumber")
+                                    "links_only" -> uiLabel("Unverified Links","Pautan tanpa pengesahan kandungan")
+                                    "no_external_evidence" -> uiLabel("No External Evidence","Tiada bukti luaran")
+                                    else -> uiLabel("Unverified","Belum disahkan")
                                 },
-                                "Alat digunakan" to answer?.toolsUsed.orEmpty().take(8).joinToString(", ").ifBlank { "Tiada dilaporkan" },
-                                "Routing mode" to (answer?.routingMode ?: "Not reported"),
-                                "Thinking target" to (answer?.thinkingTarget ?: "Not reported"),
-                                "First token" to (answer?.firstTokenMs?.let{"$it ms"} ?: "Not reported"),
-                                "Duration" to (answer?.durationMs?.let{"$it ms"} ?: "Not reported"),
-                                "Fallback" to (answer?.fallbackUsed?.let{if(it)"Yes" else "No"} ?: "Not reported")
+                                uiLabel("Tools Used","Alat digunakan") to answer?.toolsUsed.orEmpty().take(8).joinToString(", ").ifBlank { notReported },
+                                uiLabel("Routing Mode","Mod laluan") to (answer?.routingMode?.takeIf{it.isNotBlank()}?.let{if(it in thinkingModeIds)thinkingModeLabel(it) else it} ?: notReported),
+                                uiLabel("Thinking Target","Sasaran pemikiran") to (answer?.thinkingTarget ?: notReported),
+                                uiLabel("First Token","Token pertama") to (answer?.firstTokenMs?.let{"$it ms"} ?: notReported),
+                                uiLabel("Duration","Tempoh") to (answer?.durationMs?.let{"$it ms"} ?: notReported),
+                                uiLabel("Fallback","Laluan alternatif") to (answer?.fallbackUsed?.let{if(it)uiLabel("Yes","Ya") else uiLabel("No","Tidak")} ?: notReported)
                             )
                             (if(answer?.role=="user")entries.take(2) else entries).forEach { (label,value) ->
                                 AksaraText(label,size=10f,color=AksaraColors.muted)

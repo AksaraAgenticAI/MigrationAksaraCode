@@ -14,6 +14,8 @@ import java.util.concurrent.TimeUnit
 
 internal data class TodayHoliday(val date:LocalDate,val name:String,val tentative:Boolean)
 internal data class TodayHolidayFeed(val entries:List<TodayHoliday>,val cached:Boolean)
+internal fun nextStateHoliday(entries:List<TodayHoliday>,today:LocalDate):TodayHoliday?=
+    entries.filter{!it.date.isBefore(today)}.minByOrNull{it.date}
 
 internal object MalaysiaHolidayStates {
     val all=linkedMapOf(

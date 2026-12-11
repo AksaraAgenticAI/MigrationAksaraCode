@@ -486,9 +486,11 @@ internal class TodayRepository(context:Context) {
             // Independent quotes run in parallel; awaitAll preserves BTC/ETH/SOL order.
             coroutineScope {
                 listOf("btc-bitcoin","eth-ethereum","sol-solana").map { id ->
-                    async { runCatching {
-                        JSONObject(request("https://api.coinpaprika.com/v1/tickers/"+id))
-                    }.getOrNull() }
+                    async {
+                        try { JSONObject(request("https://api.coinpaprika.com/v1/tickers/"+id)).also{TodayParsers.coins(JSONArray().put(it).toString())} }
+                        catch(cancelled:kotlinx.coroutines.CancellationException){throw cancelled}
+                        catch(_:Exception){null}
+                    }
                 }.awaitAll().filterNotNull().forEach { quote -> result.put(quote) }
             }
             result.toString()
