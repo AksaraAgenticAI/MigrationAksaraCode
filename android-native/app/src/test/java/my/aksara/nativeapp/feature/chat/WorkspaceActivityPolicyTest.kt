@@ -42,6 +42,13 @@ class WorkspaceActivityPolicyTest {
         )).isEmpty())
     }
 
+    @Test fun waitingNetworkDoesNotClaimDownloadProgress(){
+        val waiting=activeWorkspaceOperations(ChatState(),snapshot("model.operation" to "waiting-network","model.progress" to "64"))
+        assertEquals("Waiting for Network",waiting.single{it.label=="Model"}.status)
+        val unknown=activeWorkspaceOperations(ChatState(),snapshot("model.operation" to "downloading","model.progress" to "idle"))
+        assertEquals("Downloading Model",unknown.single{it.label=="Model"}.status)
+    }
+
     @Test fun studioAudioAndPromptAreIndependent(){
         val active=activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "running","studio.enhance" to "running","studio.speech" to "playing"))
         assertEquals(setOf("Studio","Studio Prompt","Studio Audio"),active.map{it.label}.toSet())

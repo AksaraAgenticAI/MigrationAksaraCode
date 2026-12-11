@@ -64,7 +64,11 @@ import java.util.Locale
                     AksaraText(c.name,size=14f,weight=600)
                     AksaraText(c.tier,size=11f,color=AksaraSemanticColour.secondary)
                     AksaraText(size,size=11f,color=AksaraSemanticColour.secondary)
-                    if(working&&owner.operation=="Download")progress?.let{(done,total)->AksaraText(uiStatusLabel("Downloading")+" · "+(done*100/total.coerceAtLeast(1))+"%",size=11f,color=AksaraSemanticColour.status("Downloading"))}
+                    if(working&&owner.operation=="Download"){
+                        val amount=progress
+                        val label=if(owner.networkWaiting)uiLabel("Waiting for Network","Menunggu rangkaian") else if(amount!=null&&amount.second>0)uiStatusLabel("Downloading")+" · "+(amount.first*100/amount.second)+"%" else uiStatusLabel("Downloading")
+                        AksaraText(label,size=11f,color=AksaraSemanticColour.status("Downloading"))
+                    }
                 }
                 if(working&&owner.operation=="Download")AksaraButton("",owner::cancel,Modifier.size(40.dp),icon="close",height=40.dp)
                 else if(!row.available)AksaraText(uiStatusLabel(row.status),size=11f,color=AksaraSemanticColour.status(row.status))
@@ -86,8 +90,8 @@ import java.util.Locale
                     AksaraText(name,size=14f,weight=600)
                     AksaraText(if(code=="en")uiLabel("Built-in","Terbina dalam") else if(code=="ms")uiStatusLabel("Default")+" · ~30 MB" else "~30 MB",size=11f,color=AksaraSemanticColour.secondary)
                 }
-                val label=when{working->if(owner.operation=="Delete")"Removing" else "Downloading";ready->"Installed";!statusKnown->"Checking";else->"Not installed"}
-                AksaraText(uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
+                val label=when{working->if(owner.operation=="Delete")"Removing" else if(owner.networkWaiting)"Waiting for Network" else "Downloading";ready->"Installed";!statusKnown->"Checking";else->"Not installed"}
+                AksaraText(if(label=="Waiting for Network")uiLabel("Waiting for Network","Menunggu rangkaian") else uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
                 if(statusKnown&&!working&&code!="en"&&(!ready||code!="ms")){
                     AksaraButton("",{
                         if(owner.job==null&&!chatBusy){

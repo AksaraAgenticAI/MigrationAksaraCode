@@ -110,15 +110,20 @@ internal object LocalModelOperationOwner {
     }.getOrDefault(false)
     private fun publishNetwork(app:Application){
         networkWaiting=!networkAllowed(app)
-        NativeRuntimeBus.publish("model.operation",if(networkWaiting)"waiting-network" else "downloading")
+        val phase=if(networkWaiting)"waiting-network" else "downloading"
+        if(NativeRuntimeBus.state.value.latest["model.operation"]?.status!=phase)NativeRuntimeBus.publish("model.operation",phase)
     }
     suspend fun provision(app:Application,id:String,block:suspend ()->String?){
-        val owned=job==null
-        if(owned)start(app,id,"Download",block)
-        val next=job?:error("Model operation unavailable")
-        check(workingId==id){"Another model operation is active"}
-        try{next.join();check(!next.isCancelled){"Model request cancelled"};check(error.isBlank()){error}}
-        finally{if(owned&&!currentCoroutineContext().isActive)next.cancel()}
+        while(job?.isCompleted==true)yield()
+        val existing=job
+        if(existing!=null)check(workingId==id){"Another model operation is active"}
+        val next=existing?:start(app,id,"Download",block)?:error("Model operation unavailable")
+        try{
+            next.join()
+            check(!next.isCancelled){"Model request cancelled"}
+            check(error.isBlank()){error}
+            while(job===next)yield()
+        }finally{if(existing==null&&!currentCoroutineContext().isActive)next.cancel()}
     }
     suspend fun refresh(app:Application){
         if(job!=null)return
@@ -126,8 +131,8 @@ internal object LocalModelOperationOwner {
         catch(e:CancellationException){throw e}
         catch(_:Exception){error="Model catalog unavailable"}
     }
-    fun start(app:Application,id:String,action:String,block:suspend ()->String?){
-        if(job!=null)return
+    fun start(app:Application,id:String,action:String,block:suspend ()->String?):Job?{
+        if(job!=null)return null
         workingId=id;operation=action;error="";progress.value=null;networkWaiting=false
         val next=scope.launch(start=CoroutineStart.LAZY){
             try{
@@ -136,10 +141,15 @@ internal object LocalModelOperationOwner {
                     while(networkWaiting){delay(750L);publishNetwork(app)}
                     val monitor=launch{while(isActive){delay(750L);publishNetwork(app)}}
                     try{
-                        error=block().orEmpty()
-                        if(error.equals("INTERRUPTED",true)&&!networkAllowed(app)){
+                        suspend fun attempt():String=try{block().orEmpty()}
+                            catch(_:TimeoutCancellationException){"Model download timed out"}
+                            catch(e:CancellationException){throw e}
+                            catch(e:Exception){e.message?.take(120)?:"Model download failed"}
+                        error=attempt()
+                        // Retry an interrupted immutable transfer or an idempotent ML Kit pack only after network loss.
+                        if(error.isNotBlank()&&!networkAllowed(app)&&(id.startsWith("translation:")||error.equals("INTERRUPTED",true))){
                             while(!networkAllowed(app)){delay(750L);publishNetwork(app)}
-                            publishNetwork(app);error=block().orEmpty()
+                            publishNetwork(app);error=attempt()
                         }
                     }finally{monitor.cancel()}
                 }else error=block().orEmpty()
@@ -163,6 +173,7 @@ internal object LocalModelOperationOwner {
             }
         }
         next.start()
+        return next
     }
     fun report(done:Long,total:Long){
         progress.value=done to total
@@ -209,7 +220,7 @@ internal object LocalModelOperationOwner {
                     AksaraText(model.sizeLabel,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
                 }
                 when{
-                    working&&operation=="Download"->AksaraText(if(amount==null||amount.second<=0)uiStatusLabel("Downloading") else if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,color=AksaraSemanticColour.status(if(transfer==100)"Verifying" else "Downloading"))
+                    working&&operation=="Download"->AksaraText(if(owner.networkWaiting)uiLabel("Waiting for Network","Menunggu rangkaian") else if(amount==null||amount.second<=0)uiStatusLabel("Downloading") else if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,color=AksaraSemanticColour.status(if(transfer==100)"Verifying" else "Downloading"))
                     working->AksaraText(uiStatusLabel(operation),size=10f,color=AksaraSemanticColour.status(operation))
                     row.selected->AksaraText(uiStatusLabel("Default"),size=10f,color=AksaraSemanticColour.status("Default"))
                     row.installed->AksaraText(uiStatusLabel("Installed"),size=10f,color=AksaraSemanticColour.status("Installed"))

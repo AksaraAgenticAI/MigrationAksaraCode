@@ -145,9 +145,9 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         }
     }
     private suspend fun speakLocal(text:String,locale:Locale,localOnly:Boolean) {
-        val status=withTimeout(15_000L){prepareTts().await()}
+        val status=try{withTimeout(15_000L){prepareTts().await()}}catch(e:TimeoutCancellationException){releaseTts();throw e}catch(e:CancellationException){throw e}catch(e:Exception){releaseTts();throw e}
+        if(status!=TextToSpeech.SUCCESS){releaseTts();error("Speech engine unavailable")}
         val engine=tts?:error("Speech engine unavailable")
-        check(status==TextToSpeech.SUCCESS){"Speech engine unavailable"}
         engine.setAudioAttributes(attrs)
         check(engine.setLanguage(locale)>=TextToSpeech.LANG_AVAILABLE){"Speech voice unavailable for "+locale.language}
         if(localOnly){

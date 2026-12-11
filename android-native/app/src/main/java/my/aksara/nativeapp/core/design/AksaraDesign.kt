@@ -266,8 +266,9 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     Box(modifier.then(if(elevation>0.dp) Modifier.shadow(elevation,shape,clip=false) else Modifier).clip(shape).then(edge)) {
         if(samplesBackdrop) {
             // Bubble uses an explicit 3.dp Haze filter; only Floating/Modal can add refraction.
+            val opticalShape=shape
             val opticalLayer=if(useShader) Modifier.graphicsLayer {
-                this.shape=shape;clip=true
+                this.shape=opticalShape;clip=true
                 renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,refractionScale)
             } else Modifier
             Box(Modifier.matchParentSize().clip(shape).then(opticalLayer).hazeEffect(haze,effectStyle))
