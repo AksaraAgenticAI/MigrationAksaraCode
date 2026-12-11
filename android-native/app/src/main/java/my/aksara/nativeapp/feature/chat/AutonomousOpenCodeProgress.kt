@@ -10,9 +10,8 @@ internal class OpenCodeOutcomeUnverified:AgentOutcomeUnverified("OpenCode outcom
 internal class HermesOutcomeUnverified:AgentOutcomeUnverified("Hermes outcome unverified: no matching successful final receipt. Inspect the workspace before retrying.")
 
 internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null) {
-    private val validId=Regex("[A-Za-z0-9_.:-]{1,160}")
+    private val identity=hermesJob?.let{EngineeringReceiptIdentity(it)}
     private var hermesSession=""
-    private var hermesAdmission=""
     private var hermesResultSeen=false
     private var offset=0L
     private val pending=mutableMapOf<String,String>()
@@ -44,13 +43,12 @@ internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null) {
         when(j.optString("type")){
             "system"->when(j.optString("subtype")){
                 "cortex_session"->{
-                    if(j.optString("job_id")!=job||!validId.matches(session)||(hermesSession.isNotEmpty()&&hermesSession!=session))fatal=true
+                    if(identity?.bind(j.optString("job_id"),session)!=true)fatal=true
                     else hermesSession=session
                 }
                 "cortex_admission"->{
                     val admission=j.optString("admission_id")
-                    if(j.optString("job_id")!=job||session!=hermesSession||!validId.matches(admission)||(hermesAdmission.isNotEmpty()&&hermesAdmission!=admission))fatal=true
-                    else hermesAdmission=admission
+                    if(identity?.admit(j.optString("job_id"),session,admission)!=true)fatal=true
                 }
                 "cortex_cancel"->{if(j.optString("job_id")==job){fatal=true;terminal=false}}
                 "cortex_approval"->{fatal=true;emit("autonomous.agent.tool","unavailable")}
@@ -60,7 +58,7 @@ internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null) {
             "tool_result"->emit("autonomous.agent.tool",if(j.optBoolean("is_error"))"unavailable" else "returned")
             "result"->{
                 val text=j.opt("text") as? String
-                if(hermesResultSeen||hermesSession.isEmpty()||hermesAdmission.isEmpty()||session!=hermesSession||
+                if(hermesResultSeen||identity?.accepts(session)!=true||
                     !EngineeringRoutePolicy.completedHermesResult(j.opt("exit_code"))||text==null||text.length>100_000||text.isBlank()){
                     fatal=true;terminal=false;emit("autonomous.agent.response","unavailable")
                 }else{
