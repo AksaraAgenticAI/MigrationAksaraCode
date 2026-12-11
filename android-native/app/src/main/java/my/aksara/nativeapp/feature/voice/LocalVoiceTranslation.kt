@@ -19,7 +19,7 @@ internal object LocalVoiceTranslation {
     private val manager get()=RemoteModelManager.getInstance()
     private fun model(code:String):TranslateRemoteModel{require(code in languages&&code!="en");return TranslateRemoteModel.Builder(code).build()}
     suspend fun installed():Set<String> = manager.getDownloadedModels(TranslateRemoteModel::class.java).awaitResult().map{it.language}.toSet()
-    private suspend fun downloadLocked(code:String){withTimeout(180_000L){manager.download(model(code),DownloadConditions.Builder().requireWifi().build()).awaitResult()}}
+    private suspend fun downloadLocked(code:String){withTimeout(180_000L){manager.download(model(code),DownloadConditions.Builder().build()).awaitResult()}}
     suspend fun download(code:String)=modelLock.withLock{downloadLocked(code)}
     suspend fun remove(code:String)=modelLock.withLock{require(code!="ms"&&code!="en");manager.deleteDownloadedModel(model(code)).awaitResult();Unit}
     suspend fun translate(text:String,source:String,target:String,onDownloading:()->Unit):String=modelLock.withLock{
@@ -28,7 +28,7 @@ internal object LocalVoiceTranslation {
         val client=Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build())
         try{
             val required=setOf(source,target)
-            if("ms" in required && "ms" !in installed()){onDownloading();downloadLocked("ms")}
+            for(code in required - "en"){if(code !in installed()){onDownloading();downloadLocked(code)}}
             check(required.all{it in installed()||it=="en"}){"Download language packs in Voice Models"}
             withTimeout(30_000L){client.translate(text).awaitResult()}.also{check(it.isNotBlank())}
         }finally{client.close()}

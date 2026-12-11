@@ -109,11 +109,11 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(today,/gestureMessage="Refreshing Data"/);
 
  const about=read("feature/chat/AksaraAboutContent.kt");
- for(const text of ["AKSARA A.I","ANTARA AKSARA DAN CODE","Adaptive AI","An adaptive intelligence ecosystem built around creativity, technology and human thinking.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
+ for(const text of ["AKSARA A.I","ANTARA AKSARA DAN CODE","An independent intelligence ecosystem built for conversation, creativity and computation.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
  assert.match(about,/R\.drawable\.aksara_icon_transparent/);
 
  const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),"utf8");
- for(const text of ["AKSARA CORTEX","RUNTIME ENVIRONMENT","The Core Behind Execution.","A runtime environment supporting Aksara's system operations and integrated components.","Part of the Aksara ecosystem","R.drawable.ubuntu_cortex_mark"]) assert.ok(cortex.includes(text));
+ for(const text of ["AKSARA CORTEX","UNIFIED EXECUTION ENGINE","A native Linux environment for autonomous agents, software development and system execution on Android.","Part of the Aksara ecosystem","R.drawable.ubuntu_cortex_mark"]) assert.ok(cortex.includes(text));
  const aboutCortex=cortex.slice(cortex.indexOf('"About Cortex" -> {'),cortex.indexOf('"Smart Clipboard" -> {'));
  assert.doesNotMatch(aboutCortex,/CortexOrbit|animate|infiniteTransition|Animatable/);
  assert.match(aboutCortex,/painterResource\(R\.drawable\.ubuntu_cortex_mark\)/);

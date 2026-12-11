@@ -151,9 +151,9 @@ import my.aksara.engine.avatar.VoiceAvatarView
                         .semantics{contentDescription="Tamatkan sesi";testTag="voice-end-session"},
                         radius=999.dp,brush=Brush.linearGradient(listOf(
                             Color(189,75,84,214),Color(105,33,52,214))),
-                        border=Color(250,170,170,190)) {
+                        border=Color.Transparent,surfaceTint=Color(0xFFB32635),role=LiquidGlassRole.Row) {
                         AksaraIcon("end",Modifier.align(Alignment.Center).size(24.dp),
-                            Color(0xffffeadb))
+                            Color.White)
                     }
                     AksaraButton("",onSpeaker,Modifier.width(56.dp).semantics {
                         contentDescription=if(state.speaker)"Senyapkan suara" else "Buka suara"

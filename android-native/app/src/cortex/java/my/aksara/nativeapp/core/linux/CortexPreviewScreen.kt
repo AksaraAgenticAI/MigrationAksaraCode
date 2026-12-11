@@ -444,7 +444,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 current.emulator?.paste(text) ?: current.write(text)
                 current.write("\r")
             } else current.write(text + "\r")
-        } else if (status=="Setup" && text.trim().equals("setuju", true)) {
+        } else if (status=="Setup" && (text.trim().equals("setuju", true)||text.trim().equals("agree", true))) {
             busy = true
             status = "Installing"
             my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.ubuntu.progress","idle")
@@ -902,9 +902,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                                 )
                             }
                             AksaraText("AKSARA CORTEX",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraUnifiedGlass.primary)
-                            AksaraText("RUNTIME ENVIRONMENT",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
-                            AksaraText("The Core Behind Execution.",size=14f,weight=650)
-                            AksaraText("A runtime environment supporting Aksara's system operations and integrated components.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary)
+                            AksaraText("UNIFIED EXECUTION ENGINE",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
+                            AksaraText("A native Linux environment for autonomous agents, software development and system execution on Android.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary)
                             Spacer(Modifier.height(2.dp))
                             AksaraText("Part of the Aksara ecosystem",size=10.5f,weight=550,color=AksaraUnifiedGlass.primary)
                         }
@@ -1669,8 +1668,8 @@ private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,an
 private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:Modifier=Modifier) {
     val installing=status=="Installing"
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        Text("Aksara Cortex akan menyediakan persekitaran Ubuntu 26.04 ARM64 terus dalam Android melalui Native ELF Loader.",color=uiTextColor(pale),fontSize=13.sp)
-        for (label in listOf("Tanpa PRoot","Tanpa Root Access","ARM64 Architecture","Glibc Environment","Android Integration","Developer Toolchain","OpenCode Coding Agent","Hermes Autonomous Agent","Persistent Storage","Background Execution")) {
+        Text(uiLabel("Aksara Cortex prepares an Ubuntu 26.04 ARM64 environment directly on Android using the Native ELF Loader.","Aksara Cortex akan menyediakan persekitaran Ubuntu 26.04 ARM64 terus dalam Android melalui Native ELF Loader."),color=uiTextColor(pale),fontSize=13.sp)
+        for (label in listOf(uiLabel("No PRoot","Tanpa PRoot"),uiLabel("No Root Access","Tanpa Root Access"),"ARM64 Architecture","Glibc Environment","Android Integration","Developer Toolchain","OpenCode Coding Agent","Hermes Autonomous Agent","Persistent Storage","Background Execution")) {
             Text("• $label",color=uiTextColor(pale),fontSize=12.sp)
         }
         HorizontalDivider(color=glassEdge)
@@ -1691,7 +1690,7 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
         } else {
             Text(notice,color=uiTextColor(pale),fontSize=12.sp)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text("Taip SETUJU untuk mula.",color=uiAccent(),fontSize=12.sp,modifier=Modifier.weight(1f))
+                Text(uiLabel("Type AGREE to begin.","Taip SETUJU untuk mula."),color=uiAccent(),fontSize=12.sp,modifier=Modifier.weight(1f))
                 Text("Awaiting Consent",color=gold,fontSize=12.sp,maxLines=1)
             }
         }

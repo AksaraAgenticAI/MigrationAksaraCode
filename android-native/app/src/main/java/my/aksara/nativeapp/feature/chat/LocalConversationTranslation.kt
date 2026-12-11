@@ -67,7 +67,7 @@ import java.util.Locale
                 }
             }catch(e:TimeoutCancellationException){if(epoch==generation){automatic=false;error="Translation timed out";status=""}}
             catch(e:CancellationException){throw e}
-            catch(e:Exception){if(epoch==generation){automatic=false;error="Translation unavailable. First model download requires Wi-Fi.";status=""}}
+            catch(e:Exception){if(epoch==generation){automatic=false;error="Translation unavailable. Check your connection and retry.";status=""}}
             finally{if(epoch==generation)task=null}
         }
     }
@@ -134,8 +134,8 @@ import java.util.Locale
             }
         }
     }
-    if(status.isNotBlank())AksaraText(status,size=11f,color=AksaraSemanticColour.information)
-    (error?:speech.error)?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.error)}
+    if(status.isNotBlank())AksaraText(status,Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.information,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+    (error?:speech.error)?.let{AksaraText(it,Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
     SpeechRecoveryControl(speech,"translation")
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         AksaraButton(left,{request(false)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)

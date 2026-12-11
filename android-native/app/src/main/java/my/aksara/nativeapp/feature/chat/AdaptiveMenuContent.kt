@@ -119,7 +119,7 @@ internal object LocalModelOperationOwner {
         job=next
         NativeRuntimeBus.cancellations.register("Model",next){next.cancel()}
         NativeRuntimeBus.publish("model.operation",if(action=="Download")"downloading" else action.lowercase())
-        if(action=="Download")NativeRuntimeBus.publish("model.progress","0")
+        NativeRuntimeBus.publish("model.progress","idle")
         next.invokeOnCompletion{
             scope.launch{
                 if(job===next){
@@ -178,7 +178,7 @@ internal object LocalModelOperationOwner {
                     AksaraText(model.sizeLabel,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
                 }
                 when{
-                    working&&operation=="Download"->AksaraText(if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,color=AksaraSemanticColour.status(if(transfer==100)"Verifying" else "Downloading"))
+                    working&&operation=="Download"->AksaraText(if(amount==null||amount.second<=0)uiStatusLabel("Downloading") else if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,color=AksaraSemanticColour.status(if(transfer==100)"Verifying" else "Downloading"))
                     working->AksaraText(uiStatusLabel(operation),size=10f,color=AksaraSemanticColour.status(operation))
                     row.selected->AksaraText(uiStatusLabel("Default"),size=10f,color=AksaraSemanticColour.status("Default"))
                     row.installed->AksaraText(uiStatusLabel("Installed"),size=10f,color=AksaraSemanticColour.status("Installed"))
