@@ -42,3 +42,17 @@ internal fun messageNeedsWideLayout(value:String):Boolean =
         minOf(cap,maxOf(minimum,with(density){size.width.toDp()}+padding))
     }
 }
+
+/** Measure the actual single-line glyph layout before applying the viewport cap.
+ * Round each decoration independently, as the Row and padding modifiers do.
+ */
+@Composable internal fun singleLineIdentityWidth(value:String,cap:Dp,style:TextStyle,
+    horizontalPadding:Dp,avatar:Dp,gap:Dp,minimum:Dp):Dp {
+    val density=LocalDensity.current
+    val measure=rememberTextMeasurer(cacheSize=4)
+    val layout=measure.measure(AnnotatedString(value),style,softWrap=false,maxLines=1)
+    return with(density){
+        val needed=layout.size.width+horizontalPadding.roundToPx()*2+avatar.roundToPx()+gap.roundToPx()+2
+        minOf(cap,maxOf(minimum,needed.toDp()))
+    }
+}

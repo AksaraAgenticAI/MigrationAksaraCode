@@ -166,6 +166,14 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body,readable:Boolean=false,maxLines:Int=Int.MAX_VALUE,softWrap:Boolean=true,
     overflow:androidx.compose.ui.text.style.TextOverflow=androidx.compose.ui.text.style.TextOverflow.Clip, textAlign:androidx.compose.ui.text.style.TextAlign=androidx.compose.ui.text.style.TextAlign.Start, tabularNums:Boolean=false) {
+    BasicText(text, modifier, style = aksaraResolvedTextStyle(size,line,weight,color,tracking,family,readable,textAlign,tabularNums),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
+}
+
+/** The same resolved typography is used by rendering and width measurement. */
+@Composable internal fun aksaraResolvedTextStyle(size:Float,line:Float,weight:Int,color:Color,
+    tracking:Float=0f,family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body,
+    readable:Boolean=false,textAlign:androidx.compose.ui.text.style.TextAlign=androidx.compose.ui.text.style.TextAlign.Start,
+    tabularNums:Boolean=false):TextStyle {
     val fluid=LocalFluidityEnabled.current
     val locked=LocalAksaraMotionLocked.current
     val selectedFamily=if(fluid && family==AksaraTypography.heading) {
@@ -183,7 +191,7 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
     val refinedLine=AksaraVisualPolicy.precisionLine(size,line,refinedSize)
     val contrastShadow=AksaraTypography.adaptiveShadow(resolved,androidx.compose.ui.platform.LocalDensity.current.density,
         wallpaper=optical&&AksaraThemeState.isDefault,readable=readable)
-    BasicText(text, modifier, style = AksaraTypography.style(refinedSize, refinedLine, weight, resolved,optical=optical).copy(letterSpacing = (if(optical&&tracking==0f)AksaraVisualPolicy.trackingSp(refinedSize) else tracking).sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
+    return AksaraTypography.style(refinedSize, refinedLine, weight, resolved,optical=optical).copy(letterSpacing = (if(optical&&tracking==0f)AksaraVisualPolicy.trackingSp(refinedSize) else tracking).sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null)
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
 // Optional screen-local outline accent; the default preserves the shared gold palette.

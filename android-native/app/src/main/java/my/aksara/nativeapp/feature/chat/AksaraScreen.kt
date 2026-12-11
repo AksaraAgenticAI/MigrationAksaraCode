@@ -1383,9 +1383,12 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         val studio=ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
         val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
         val accountName=LocalAksaraAccount.current?.name?:"Guest"
-        val identityMinimum=if(ai)220.dp else adaptiveMessageWidth(accountName,contentWidth,53.dp,
-            AksaraTypography.style(11f,15f,550,AksaraUnifiedGlass.primary).copy(
-                letterSpacing=0.sp,fontFamily=style.fontFamily),minimum=112.dp)
+        val identityPadding=13.dp
+        val identityAvatar=13.dp
+        val identityGap=6.dp
+        val identityMinimum=if(ai)220.dp else singleLineIdentityWidth(
+            accountName,contentWidth,aksaraResolvedTextStyle(11f,15f,550,AksaraUnifiedGlass.primary),
+            horizontalPadding=identityPadding,avatar=identityAvatar,gap=identityGap,minimum=112.dp)
         val bubbleWidth=adaptiveMessageWidth(displayText,contentWidth,if(ai)26.dp else 30.dp,style,
             wide=studio||video,minimum=identityMinimum)
         Box(Modifier.fillMaxWidth(),contentAlignment=if(ai)Alignment.CenterStart else Alignment.CenterEnd) {
@@ -1396,12 +1399,12 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                 border=if(highlighted)uiAccent().copy(alpha=.92f) else Color.Transparent,
                 bubbleTint=AksaraUnifiedGlass.chatBubble
             ) {
-                Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=11.dp),
+                Column(Modifier.fillMaxWidth().padding(horizontal=identityPadding,vertical=11.dp),
                     verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     if(!ai) {
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            LocalAccountAvatar(Modifier.size(13.dp))
-                            AksaraText(accountName,size=11f,line=15f,weight=550,color=AksaraUnifiedGlass.primary,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(identityGap)) {
+                            LocalAccountAvatar(Modifier.size(identityAvatar))
+                            AksaraText(accountName,Modifier.testTagCompat("chat-profile-name"),size=11f,line=15f,weight=550,color=AksaraUnifiedGlass.primary,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }
                     val quoteFooter=displayText.substringAfterLast("\n\n","").takeIf{message.model=="local-philosophy-quote"&&it.contains(" • [Source](")&&it.endsWith(")")}
