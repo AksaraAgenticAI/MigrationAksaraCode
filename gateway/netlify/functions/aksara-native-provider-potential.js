@@ -78,7 +78,7 @@ function nativeFunctionProvider(id,env=process.env){
  return ["gemini","groq","workers_ai","openrouter","crowllm","nararouter"].includes(id)||id==="sealion"&&Mesh.seaModel(env)===Mesh.SEA_INSTRUCT;
 }
 function imageProvider(id,env=process.env){
- return id==="openrouter"||id==="groq"&&env.GROQ_FREE_CONFIRMED==="true"||id==="nararouter"&&env.NARA_FREE_CONFIRMED==="true"&&configured(env,"NARA_API_KEY");
+ return id==="openrouter"||id==="groq"&&env.GROQ_FREE_CONFIRMED==="true"||id==="nararouter"&&env.AKSARA_FREE_FALLBACKS==="true"&&configured(env,"NARA_API_KEY");
 }
 function imageConsent({question,purpose,media,files,doc,episode,synthesis,sensitive,format},env=process.env){
  return purpose==="chat"&&!synthesis&&!sensitive&&!doc&&!episode&&!files?.length&&format!=="json"&&
