@@ -59,7 +59,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
     val bubbleShape=RoundedCornerShape(22.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=4.dp)){
         val cap=maxWidth*(if(fromUser).85f else .94f)
-        val style=AksaraTypography.style(13f,19f).copy(fontFamily=if(fromUser)FluidityTypography.body else FluidityTypography.mono)
+        val style=AksaraTypography.style(13f,19f,optical=fromUser).copy(fontFamily=if(fromUser)FluidityTypography.body else FluidityTypography.mono)
         val bubbleWidth=adaptiveMessageWidth(value,cap,22.dp,style)
         Column(Modifier.align(if(fromUser)Alignment.CenterEnd else Alignment.CenterStart)
             .widthIn(max=cap),
@@ -67,7 +67,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
             verticalArrangement=Arrangement.spacedBy(3.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                 if(fromUser)LocalAccountAvatar(Modifier.size(20.dp))
-                Text(name,color=uiTextColor(agentText),fontSize=11.sp,fontFamily=FluidityTypography.heading)
+                AksaraText(name,color=agentText,size=11f,weight=550,family=FluidityTypography.heading)
             }
             AksaraGlassSurface(
                 modifier=Modifier.width(bubbleWidth).then(if(onMenu!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel=uiLabel("Message actions","Tindakan mesej"),onLongClick={onMenu(value)},onClick={}) else Modifier),
@@ -78,7 +78,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
                 bubbleTint=AksaraUnifiedGlass.chatBubble
             ) {
                 Box(Modifier.padding(horizontal=11.dp,vertical=8.dp)) {
-                    if(fromUser)SelectionContainer{Text(value,color=uiTextColor(agentText),fontSize=13.sp,fontFamily=FluidityTypography.body)}
+                    if(fromUser)SelectionContainer{AksaraText(value,color=agentText,size=13f,line=19f,family=FluidityTypography.body)}
                     else AgentMarkdown(value.take(100000))
                 }
             }
@@ -319,7 +319,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 SelectionContainer {
                     Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
                         s.toolEvidence.forEach { record ->
-                            Text(record,color=uiTextColor(agentText),fontSize=11.sp,fontFamily=FluidityTypography.mono,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if(AksaraThemeState.isLight)Color(0xFFF1F1F1) else Color(0xFF101010)).padding(6.dp))
+                            Text(record,color=uiTextColor(agentText),fontSize=11.sp,fontFamily=FluidityTypography.mono,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if(AksaraThemeState.isLight)AksaraThemeState.secondarySurface else Color(0xFF101010)).padding(6.dp))
                         }
                     }
                 }

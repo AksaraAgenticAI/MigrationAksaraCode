@@ -95,7 +95,8 @@ const val WelcomeText = "Good to see you, curious mind."
     val account=remember(context.applicationContext){AksaraLocalAccount(context)}
     LaunchedEffect(account) { account.restorePicture() }
     val wallpaperPhoto=rememberAksaraWallpaperPhoto(appearance)
-    CompositionLocalProvider(LocalAksaraAppearance provides appearance,LocalAksaraAccount provides account,LocalAksaraWallpaperPhoto provides wallpaperPhoto) {
+    CompositionLocalProvider(LocalAksaraAppearance provides appearance,LocalAksaraAccount provides account,LocalAksaraWallpaperPhoto provides wallpaperPhoto,
+        androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(400)))) {
         AksaraAppContent(vm,nativeRequest,onNativeConsumed,workspaceModal)
     }
 }
@@ -1437,17 +1438,20 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
     if(LocalFluidityEnabled.current){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary,alignEnd=alignEnd);return}
     val context=LocalContext.current
     val renderer=remember {Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
-    val textColor=if(AksaraThemeState.isLight)android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    val resolvedColor=uiTextColor(AksaraUnifiedGlass.primary)
+    val textColor=resolvedColor.toArgb()
     AndroidView(modifier=modifier,factory={ ctx -> android.widget.TextView(ctx).apply {
         setTextColor(textColor);textSize=15f
-        typeface=ctx.resources.getFont(R.font.dm_sans);fontVariationSettings="'opsz' 14, 'wght' 400";includeFontPadding=false
+        typeface=ctx.resources.getFont(R.font.dm_sans);fontVariationSettings=AksaraVisualPolicy.nativeBodyAxes;includeFontPadding=false
         paint.isLinearText=true;paint.isSubpixelText=true
-        setLineHeight((23.85f*resources.displayMetrics.scaledDensity).toInt());letterSpacing=-.008f;setPadding(0,0,0,0)
+        setLineHeight((23.85f*resources.displayMetrics.scaledDensity).toInt());letterSpacing=AksaraVisualPolicy.trackingSp(15f)/15f;setPadding(0,0,0,0)
         setTextIsSelectable(true);setLinkTextColor(textColor)
         movementMethod=android.text.method.LinkMovementMethod.getInstance()
     }},update={ view ->
         view.setTextColor(textColor)
         view.setLinkTextColor(textColor)
+        val shadow=AksaraTypography.adaptiveShadow(resolvedColor,view.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault)
+        if(shadow!=null)view.setShadowLayer(shadow.blurRadius,shadow.offset.x,shadow.offset.y,shadow.color.toArgb()) else view.setShadowLayer(0f,0f,0f,0)
         view.gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         if (view.tag != value) {
             renderer.setMarkdown(view,value)

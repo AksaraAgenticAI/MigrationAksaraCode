@@ -111,7 +111,7 @@ private val muted get() = AksaraUnifiedGlass.secondary
 private val green get() = AksaraUnifiedGlass.ready
 private val glassEdge get() = AksaraUnifiedGlass.edge
 private val glassTint get() = if(AksaraThemeState.isLight)
-    Brush.verticalGradient(listOf(Color(0xFFFDFDFD),Color(0xFFF2F2F2)))
+    Brush.verticalGradient(listOf(AksaraThemeState.surface,AksaraThemeState.secondarySurface))
 else Brush.verticalGradient(listOf(Color(0xFF000000),Color(0xFF101010)))
 private val terminalTint = Brush.verticalGradient(listOf(Color(0xBD0B1420), Color(0xB30A121C)))
 // Dialog surface uses shared AksaraGlassModal / DialogGradient from Main Chat.

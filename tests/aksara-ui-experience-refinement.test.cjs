@@ -36,7 +36,7 @@ test('shared audio controls preserve explicit consent and observe real audio',()
  assert.match(read('feature/chat/LocalConversationTranslation.kt'),/SpeechRecoveryControl\(speech,"translation"\)/);
 });
 test('global typography and native markdown share one contrast policy',()=>{
- assert.match(read('core/design/AksaraDesign.kt'),/shadow=adaptiveShadow\(color\)/);
+ assert.match(read('core/design/AksaraDesign.kt'),/shadow=if\(optical\)adaptiveShadow\(color\) else null/);
  assert.match(read('core/design/FluidityMarkdown.kt'),/AksaraTypography.adaptiveShadow/);
  assert.match(read('core/design/AksaraAppearance.kt'),/sampleWallpaperLuminance\(wallpaper\)/);
  assert.match(read('core/design/AksaraDesign.kt'),/AksaraThemeState.wallpaperLuminance/);

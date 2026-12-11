@@ -16,7 +16,7 @@ internal val LocalFluidityIme = staticCompositionLocalOf { false }
 
 @OptIn(ExperimentalTextApi::class)
 internal object FluidityTypography {
-    private fun family(optical: Int) = FontFamily(listOf(400,450,500,600,650,700).map {
+    private fun family(optical: Int) = FontFamily(listOf(400,450,500,550,600,650,700).map {
         Font(R.font.inter_variable, weight=FontWeight(it),
             variationSettings=FontVariation.Settings(FontVariation.weight(it),FontVariation.opticalSizing(optical.sp)))
     })

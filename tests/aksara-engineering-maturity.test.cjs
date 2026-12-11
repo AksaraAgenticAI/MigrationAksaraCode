@@ -91,7 +91,7 @@ test("Header lens is scoped and content backing is transparent with theme-aware 
   for(const source of [s,c]){
     assert.match(source,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
   }
-  assert.match(d,/LiquidGlassRole\.Modal, LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)if\(useShader\)Color\(0x350A1722\) else Color\(0x550A1722\) else AksaraThemeState\.background\.copy\(alpha=\.94f\)/);
+  assert.match(d,/LiquidGlassRole\.Modal, LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)if\(useShader\)Color\(0x350A1722\) else Color\(0x550A1722\) else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
   assert.match(d,/refractionScale:Float=1f/);
   assert.match(f,/band\*0.72\*bevel\*strength/);
 });
@@ -176,7 +176,7 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(u,/"Veil of Clouds"/);
   assert.doesNotMatch(u,/"Deep Ocean"/);
   assert.match(d,/LocalAksaraMotionLocked.current/);
-  assert.match(d,/LiquidGlassRole\.Modal, LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)if\(useShader\)Color\(0x350A1722\) else Color\(0x550A1722\) else AksaraThemeState\.background\.copy\(alpha=\.94f\)/);
+  assert.match(d,/LiquidGlassRole\.Modal, LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)if\(useShader\)Color\(0x350A1722\) else Color\(0x550A1722\) else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
 });
 test("Unified header and Settings use actual Back icon and no decorative arrows or dividers",()=>{
   const m=read(main+"feature/chat/AksaraGlassModal.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),u=read(main+"feature/chat/AksaraCustomize.kt");
