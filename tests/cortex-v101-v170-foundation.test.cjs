@@ -330,6 +330,7 @@ test('Source editor checks unsaved buffers through the existing inspector',()=>{
  assert.ok(artifact.includes('CortexArtifacts.sourceOffset(draft,line,column)'));
  assert.ok(artifact.includes('TextRange(offset)'));
  assert.ok(!artifact.includes('0xFFDFC18B'));
+ assert.ok(!artifact.includes('AksaraUnifiedGlass.accent'));
  assert.ok(artifact.includes('The original file is unchanged'));
  assert.ok(artifact.includes('Files.createLink(target.toPath(),temp.toPath())'));
  assert.ok(engine.includes('sys.stdin.buffer.read(400001)'));
@@ -346,4 +347,42 @@ test('User-selected C or C++ debugger uses owned snapshot and explicit approval'
  assert.ok(engine.includes('-exec-next'));
  assert.ok(engine.includes('breakpoint-hit'));
  assert.ok(engine.includes('target will be terminated, not continued'));
+});
+
+test('Debugger source MI requires matching breakpoint, locals and source step',t=>{
+ const {spawnSync}=require('node:child_process'),os=require('node:os'),path=require('node:path');
+ if(process.platform==='win32'||spawnSync('python3',['--version']).status!==0){t.skip('POSIX host required');return;}
+ const start=engine.indexOf('            "debugger-source"->listOf("python3","-I","-c","""');
+ const bodyStart=engine.indexOf('"""',start)+3,bodyEnd=engine.indexOf('""".trimIndent())',bodyStart);
+ assert.ok(start>=0&&bodyEnd>bodyStart);
+ const script=engine.slice(bodyStart,bodyEnd).split('\n').map(line=>line.replace(/^ {16}/,'')).join('\n').trim();
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-debug-mi-'));
+ try{
+   fs.writeFileSync(path.join(tmp,'cc'),'#!/bin/sh\nexit 0\n',{mode:0o755});
+   fs.writeFileSync(path.join(tmp,'gdb'),[
+    '#!/usr/bin/env python3',
+    'import os,re,sys',
+    'for raw in sys.stdin:',
+    '    token,cmd=re.match(r"(\\d+)(.*)",raw.strip()).groups()',
+    '    if cmd.startswith("-break-insert"):',
+    '        line="3" if os.environ.get("RELOCATE")=="1" else "2"',
+    '        print(token+\'^done,bkpt={number="1",line="\'+line+\'"}\',flush=True)',
+    '    elif cmd=="-exec-run":',
+    '        print(token+"^running",flush=True)',
+    '        print(\'*stopped,reason="breakpoint-hit",bkptno="1",frame={line="2"}\',flush=True)',
+    '    elif cmd=="-exec-next":',
+    '        print(token+"^running",flush=True)',
+    '        print(\'*stopped,reason="end-stepping-range",frame={line="3"}\',flush=True)',
+    '    elif cmd.startswith("-stack-list-variables"):',
+    '        print(token+\'^done,variables=[{name="value",value="42"}]\',flush=True)',
+    '    elif cmd=="-gdb-exit":',
+    '        break',
+    '    else: print(token+"^done",flush=True)',
+   ].join('\n')+'\n',{mode:0o755});
+   const env={...process.env,PATH:tmp+path.delimiter+process.env.PATH};
+   const input=JSON.stringify({suffix:'.c',text:'int main(){\nint value=42;\nreturn value;\n}',query:'breakpoint',position:{line:1,character:0}});
+   const run=extra=>spawnSync('python3',['-I','-c',script],{cwd:tmp,env:{...env,...extra},input,encoding:'utf8',timeout:10000});
+   const good=run({});assert.equal(good.status,0,good.stderr);assert.match(good.stdout,/Breakpoint, locals and step verified/);
+   const moved=run({RELOCATE:'1'});assert.equal(moved.status,0,moved.stderr);assert.match(moved.stdout,/Breakpoint relocated/);assert.doesNotMatch(moved.stdout,/locals and step verified/);
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });

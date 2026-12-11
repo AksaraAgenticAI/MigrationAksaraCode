@@ -760,9 +760,14 @@ internal object CortexNativeAgentEngine {
                             bp=command("-break-insert "+json.dumps(str(file)+":"+str(line+1)))
                             match=re.search(r'number="([0-9]+)"',bp)
                             if not match:raise ValueError("Missing breakpoint receipt")
+                            resolved=re.search(r'line="([0-9]+)"',bp)
+                            if not resolved or int(resolved.group(1))!=line+1:
+                                raise ValueError("Breakpoint relocated or line not verified; select an executable line")
                             stop=command("-exec-run",expected="running",stop=True)
                             if 'reason="breakpoint-hit"' not in stop or ('bkptno="'+match.group(1)+'"') not in stop:
                                 raise ValueError("Requested breakpoint not reached: "+stop[:500])
+                            if 'line="'+str(line+1)+'"' not in stop:
+                                raise ValueError("Breakpoint stop line not verified")
                             print("Breakpoint reached: "+stop[:1800],flush=True)
                             print("Locals: "+command("-stack-list-variables --simple-values")[:3000],flush=True)
                             stepped=command("-exec-next",expected="running",stop=True)

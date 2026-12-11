@@ -142,7 +142,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     var renderHtml by remember(relative){mutableStateOf(false)}
     var run by remember(relative){mutableStateOf(false)}
     var sharing by remember(relative){mutableStateOf(false)}
-    val accent=AksaraUnifiedGlass.accent
+    val accent=AksaraUnifiedGlass.primary
     val workspace=relative.split('/').takeIf{it.size>=3&&it.first()=="aksara-agent-workspace"}?.get(1)
     val suffix=CortexArtifacts.sourceSuffix(name)
     val editorSlot=listOf(vm.selectedSlot,CortexSlot.OPENCODE,CortexSlot.HERMES).distinct().firstOrNull{it!=CortexSlot.MAIN&&workspace!=null&&vm.nativeAgents.state(it).workspace==workspace}
@@ -310,7 +310,7 @@ private fun CortexArtifactTerminal(relative:String,vm:CortexPreviewViewModel,onE
     var view by remember(relative){mutableStateOf<TerminalView?>(null)}
     var exit by remember(relative){mutableStateOf<Int?>(null)}
     var input by remember(relative){mutableStateOf("")}
-    val accent=AksaraUnifiedGlass.accent
+    val accent=AksaraUnifiedGlass.primary
     LaunchedEffect(relative){
         try{
             val f=withContext(Dispatchers.IO){CortexPreviewRuntime.exportSource(context,relative)}
