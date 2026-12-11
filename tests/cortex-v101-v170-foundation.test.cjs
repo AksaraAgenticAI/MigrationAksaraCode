@@ -307,6 +307,8 @@ else:
     for(const [kind,pattern] of [['workspace-diagnostics',/example\.py: 0 errors, 0 warnings/],['workspace-symbols',/example\.py: Symbols:.*hello @ 1/]]){
       const result=spawnSync('python3',['-I','-c',script,kind],{cwd:work,env,encoding:'utf8',timeout:15000});
       assert.equal(result.status,0,result.stderr);assert.match(result.stdout,pattern);
+      const buffer=spawnSync('python3',['-I','-c',script,kind,'buffer'],{cwd:work,env,encoding:'utf8',timeout:15000,input:JSON.stringify({suffix:'.py',text:'def hello(): pass\n'})});
+      assert.equal(buffer.status,0,buffer.stderr);assert.match(buffer.stdout,kind==='workspace-symbols'?/Editor buffer: Symbols:.*hello @ 1/:/Editor buffer: 0 errors, 0 warnings/);
     }
   }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
@@ -315,7 +317,8 @@ test('Source editor checks unsaved buffers through the existing inspector',()=>{
  const artifact=read(kotlin+'CortexArtifacts.kt');
  assert.ok(artifact.includes('vm.nativeAgents.inspect(slot,kind,ext to snapshot)'));
  assert.ok(artifact.includes('inspectedDraft!=draft'));
- assert.ok(artifact.includes('the original file is unchanged'));
+ assert.ok(artifact.includes('The original file is unchanged'));
+ assert.ok(artifact.includes('Files.createLink(target.toPath(),temp.toPath())'));
  assert.ok(engine.includes('sys.stdin.buffer.read(400001)'));
  assert.ok(engine.includes('sourceSnapshot.second.toByteArray(Charsets.UTF_8).size<=65536'));
  assert.ok(controller.includes('CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot)'));

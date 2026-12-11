@@ -545,7 +545,7 @@ internal object CortexNativeAgentEngine {
                         row=json.loads(raw)
                         suffix=row.get("suffix")
                         source=row.get("text")
-                        if suffix not in language_by_suffix or not isinstance(source,str) or len(source.encode("utf-8"))>65536 or "\\0" in source:
+                        if suffix not in language_by_suffix or not isinstance(source,str) or len(source.encode("utf-8"))>65536 or "\0" in source:
                             raise ValueError("Invalid source buffer")
                         tool,language=language_by_suffix[suffix]
                         print("Editor buffer: "+lsp_probe(tool,commands[tool],(suffix,source,language),symbols=symbols),flush=True)

@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.core.linux
 
+import my.aksara.nativeapp.core.design.AksaraUnifiedGlass
+import my.aksara.nativeapp.core.design.uiLabel
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -73,6 +75,24 @@ internal object CortexArtifacts {
         require(raw.size<=65536&&!raw.contains(0.toByte()))
         Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(raw)).toString()
     }
+    /** Publish a distinct revision; never overwrite a file another agent may be editing. */
+    suspend fun saveSourceRevision(context:Context,relative:String,source:String):String=withContext(Dispatchers.IO){
+        require(relative.startsWith("aksara-agent-workspace/"))
+        val suffix=requireNotNull(sourceSuffix(relative))
+        val raw=source.toByteArray(Charsets.UTF_8)
+        require(raw.size<=65536&&!raw.contains(0.toByte()))
+        val original=CortexPreviewRuntime.exportSource(context,relative)
+        val parent=requireNotNull(original.parentFile)
+        val stem=original.name.substringBeforeLast('.').take(96)
+        val target=File(parent,stem+".edited-"+UUID.randomUUID().toString().take(12)+suffix)
+        val temp=File.createTempFile(".aksara-source-",".tmp",parent)
+        try{
+            temp.outputStream().use{it.write(raw);it.fd.sync()}
+            check(CortexPreviewRuntime.exportSource(context,relative)==original)
+            Files.createLink(target.toPath(),temp.toPath()) // atomic publication, no replacement
+            target.name
+        }finally{temp.delete()}
+    }
     suspend fun shareUri(context:Context,relative:String):android.net.Uri=withContext(Dispatchers.IO){
         val source=CortexPreviewRuntime.exportSource(context,relative)
         val limit=256L*1024*1024
@@ -120,7 +140,13 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     var results by remember(relative){mutableStateOf(emptyList<String>())}
     var inspectedDraft by remember(relative){mutableStateOf<String?>(null)}
     val clipboard=androidx.compose.ui.platform.LocalClipboardManager.current
-    fun closeEditor(){if(!checking){if(editing&&draft!=original){error=uiLabel("Copy or discard the edited buffer before closing.","Salin atau buang buffer yang diedit sebelum menutup.")}else onClose()}}
+    val closeWarning=uiLabel("Save, copy or discard the edited buffer before closing.","Simpan, salin atau buang buffer yang diedit sebelum menutup.")
+    val busyWarning=uiLabel("Workspace engine is busy.","Engine workspace sedang sibuk.")
+    val invalidSource=uiLabel("Source is not bounded UTF-8 text.","Sumber bukan teks UTF-8 dalam had.")
+    val saveFailure=uiLabel("Revision could not be saved.","Revisi tidak dapat disimpan.")
+    var savedName by remember(relative){mutableStateOf("")}
+    var saving by remember(relative){mutableStateOf(false)}
+    fun closeEditor(){if(!checking&&!saving){if(editing&&draft!=original){error=closeWarning}else onClose()}}
     LaunchedEffect(relative,pdfPage){
         loading=true
         try{
@@ -156,33 +182,38 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                 else if(image!=null)Image(image!!.asImageBitmap(),contentDescription=name,modifier=Modifier.fillMaxWidth().heightIn(max=280.dp))
                 else if(name.endsWith(".gif",true))ArtifactAnimatedGif(f)
                 else if(editing){
-                    androidx.compose.foundation.text.BasicTextField(value=draft,onValueChange={if(it.toByteArray(Charsets.UTF_8).size<=65536){draft=it}},enabled=!checking,modifier=Modifier.fillMaxWidth().heightIn(min=100.dp,max=220.dp).verticalScroll(rememberScrollState()),textStyle=androidx.compose.ui.text.TextStyle(color=AksaraUnifiedGlass.primary,fontFamily=FontFamily.Monospace,fontSize=12.sp),cursorBrush=androidx.compose.ui.graphics.SolidColor(gold))
+                    androidx.compose.foundation.text.BasicTextField(value=draft,onValueChange={if(it.toByteArray(Charsets.UTF_8).size<=65536){draft=it}},enabled=!checking&&!saving,modifier=Modifier.fillMaxWidth().heightIn(min=100.dp,max=220.dp).verticalScroll(rememberScrollState()),textStyle=androidx.compose.ui.text.TextStyle(color=AksaraUnifiedGlass.primary,fontFamily=FontFamily.Monospace,fontSize=12.sp),cursorBrush=androidx.compose.ui.graphics.SolidColor(gold))
                     if(inspectedDraft!=null&&inspectedDraft!=draft)Text(uiLabel("Results are from an older buffer.","Hasil daripada buffer terdahulu."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                         listOf("workspace-diagnostics" to uiLabel("Diagnostics","Diagnostik"),"workspace-symbols" to uiLabel("Symbols","Simbol")).forEach{(kind,label)->
-                            TextButton(enabled=!checking&&editorSlot!=null,onClick={
+                            TextButton(enabled=!checking&&!saving&&editorSlot!=null,onClick={
                                 val slot=editorSlot?:return@TextButton
                                 val ext=suffix?:return@TextButton
                                 val snapshot=draft
                                 checking=true;results=emptyList();inspectedDraft=snapshot
-                                if(!vm.nativeAgents.inspect(slot,kind,ext to snapshot){rows->results=rows;checking=false}){checking=false;error=uiLabel("Workspace engine is busy.","Engine workspace sedang sibuk.")}
+                                if(!vm.nativeAgents.inspect(slot,kind,ext to snapshot){rows->results=rows;checking=false}){checking=false;error=busyWarning}
                             }){Text(label,color=gold)}
                         }
                     }
-                    if(checking)LinearProgressIndicator(Modifier.fillMaxWidth(),color=gold)
+                    if(checking||saving)LinearProgressIndicator(Modifier.fillMaxWidth(),color=gold)
                     if(results.isNotEmpty())SelectionContainer{Text(results.joinToString("\n"),fontSize=11.sp,color=AksaraUnifiedGlass.primary,modifier=Modifier.heightIn(max=100.dp).verticalScroll(rememberScrollState()))}
+                    if(savedName.isNotEmpty())Text(savedName,fontSize=11.sp,color=AksaraUnifiedGlass.primary)
                     Row{
-                        TextButton(enabled=!checking,onClick={clipboard.setText(androidx.compose.ui.text.AnnotatedString(draft))}){Text(uiLabel("Copy Buffer","Salin Buffer"),color=gold)}
-                        TextButton(enabled=!checking,onClick={draft=original;editing=false;results=emptyList();inspectedDraft=null;error=""}){Text(uiLabel("Discard","Buang"),color=gold)}
+                        TextButton(enabled=!checking&&!saving&&draft!=original,onClick={
+                            val revision=draft;saving=true;error=""
+                            scope.launch{try{savedName=CortexArtifacts.saveSourceRevision(context,relative,revision);original=revision}catch(e:CancellationException){throw e}catch(_:Exception){error=saveFailure}finally{saving=false}}
+                        }){Text(uiLabel("Save Copy","Simpan Salinan"),color=gold)}
+                        TextButton(enabled=!checking&&!saving,onClick={clipboard.setText(androidx.compose.ui.text.AnnotatedString(draft))}){Text(uiLabel("Copy Buffer","Salin Buffer"),color=gold)}
+                        TextButton(enabled=!checking&&!saving,onClick={draft=original;editing=false;results=emptyList();inspectedDraft=null;error=""}){Text(uiLabel("Discard","Buang"),color=gold)}
                     }
-                    Text(uiLabel("Isolated analysis only; the original file is unchanged.","Analisis terasing sahaja; fail asal tidak berubah."),fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
+                    Text(uiLabel("Isolated analysis; Save Copy creates a separate revision. The original file is unchanged.","Analisis terasing; Simpan Salinan mencipta revisi berasingan. Fail asal tidak berubah."),fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
                 }
                 else if(text!=null){
                     if(name.endsWith(".html",true)||name.endsWith(".htm",true))TextButton(onClick={renderHtml=!renderHtml}){Text(if(renderHtml)"View Source" else "Static HTML Preview",color=gold)}
                     if(renderHtml)ArtifactStaticHtml(text.orEmpty()) else ArtifactTextPreview(name,text.orEmpty())
                 }
                 if(!editing&&!run&&!play&&editorSlot!=null&&suffix!=null&&f.length()<=65536)TextButton(enabled=!loading,onClick={scope.launch{
-                    try{original=CortexArtifacts.readSource(context,relative);draft=original;editing=true;error=""}catch(e:CancellationException){throw e}catch(_:Exception){error=uiLabel("Source is not bounded UTF-8 text.","Sumber bukan teks UTF-8 dalam had.")}
+                    try{original=CortexArtifacts.readSource(context,relative);draft=original;editing=true;error=""}catch(e:CancellationException){throw e}catch(_:Exception){error=invalidSource}
                 }}){Text(uiLabel("Source Editor","Editor Sumber"),color=gold)}
                 if(!editing&&!run&&!play&&pdfCount>1)Row{TextButton(onClick={pdfPage--},enabled=pdfPage>0&&!loading){Text("Previous",color=gold)};Text((pdfPage+1).toString()+"/"+pdfCount,color=Color.LightGray);TextButton(onClick={pdfPage++},enabled=pdfPage<pdfCount-1&&!loading){Text("Next",color=gold)}}
                 if(!editing&&!run&&!play&&CortexArtifacts.interpreter(name)!=null){
@@ -202,7 +233,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                 }){Text(if(sharing)"Preparing…" else "Open With",color=gold)}
             }
         }},
-        confirmButton={TextButton(onClick={closeEditor()},enabled=!checking){Text(uiLabel("Close","Tutup"),color=gold)}},
+        confirmButton={TextButton(onClick={closeEditor()},enabled=!checking&&!saving){Text(uiLabel("Close","Tutup"),color=gold)}},
         dismissButton={TextButton(onClick=onExport,enabled=!loading&&file!=null&&!run&&!editing){Text("Export / Storage",color=gold)}})
 }
 
