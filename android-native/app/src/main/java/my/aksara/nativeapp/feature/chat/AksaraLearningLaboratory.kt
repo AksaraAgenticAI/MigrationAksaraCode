@@ -13,7 +13,7 @@ import my.aksara.nativeapp.core.design.*
 
 @Composable internal fun AksaraLearningLaboratory(state:ChatState){
     val m=state.learning
-    AksaraText(uiLabel("Skill lifecycle · local observations","Skill lifecycle · pemerhatian setempat"),size=11f,color=AksaraColors.gold)
+    AksaraText(uiLabel("Skill lifecycle · local observations","Skill lifecycle · pemerhatian setempat"),size=11f,color=AksaraSemanticColour.secondary)
     AksaraText("Memori: "+if(state.memoryEnabled)"ON" else "OFF",size=11f,color=AksaraColors.muted)
     if(!state.memoryEnabled){
         AksaraText(uiLabel("Memory is off. Learning collection and display are paused.","Memori OFF. Pengumpulan dan paparan pembelajaran dihentikan."),size=11f,color=AksaraColors.muted)
@@ -54,7 +54,7 @@ import my.aksara.nativeapp.core.design.*
             }
         }
     }
-    AksaraText(uiLabel("Skills, tests & audit","Kemahiran, ujian & audit"),size=13f,weight=650,color=AksaraColors.gold)
+    AksaraText(uiLabel("Skills, tests & audit","Kemahiran, ujian & audit"),size=13f,weight=650,color=AksaraSemanticColour.primary)
     m.detail.forEach{s->
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
             Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -65,7 +65,7 @@ import my.aksara.nativeapp.core.design.*
     }
     val checks=remember { NativeLearningQuality.benchmark() }
     checks.forEach{(label,ok)->AksaraText((if(ok)uiLabel("PASS · ","LULUS · ") else uiLabel("FAIL · ","GAGAL · "))+label,size=10.5f,color=if(ok)AksaraSemanticColour.success else AksaraSemanticColour.error)}
-    AksaraText(uiLabel("Learning audit · last 8 events","Learning audit · 8 peristiwa terakhir"),size=12f,weight=650,color=AksaraColors.gold)
+    AksaraText(uiLabel("Learning audit · last 8 events","Learning audit · 8 peristiwa terakhir"),size=12f,weight=650,color=AksaraSemanticColour.primary)
     m.events.forEach{AksaraText(it,size=10f,line=15f,color=AksaraColors.muted)}
 }
 @Composable private fun LearningBar(label:String,value:Int,max:Int){

@@ -268,7 +268,7 @@ internal object TodayMapConfig {
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(17.dp))) {
             AndroidView(factory={ mapView },modifier=Modifier.fillMaxSize())
             if(!mapReady) Box(Modifier.align(Alignment.Center)) {
-                AksaraText(uiLabel("Loading OpenFreeMap…","Memuat peta OpenFreeMap…"),size=11f,color=AksaraColors.gold)
+                AksaraText(uiLabel("Loading OpenFreeMap…","Memuat peta OpenFreeMap…"),size=11f,color=AksaraSemanticColour.status("running"))
             }
             Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter)
                 .background(Color(0xC1324149)).padding(7.dp)) {
@@ -278,7 +278,7 @@ internal object TodayMapConfig {
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp) {
             Column(Modifier.fillMaxWidth().padding(11.dp),
                 verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                AksaraText(city ?: uiLabel("Device location","Lokasi peranti"),size=12f,weight=650,color=AksaraColors.gold)
+                AksaraText(city ?: uiLabel("Device location","Lokasi peranti"),size=12f,weight=650,color=AksaraSemanticColour.primary)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),
                     verticalAlignment=Alignment.CenterVertically) {
                     AksaraGlobalSearchField(searchTerm,{searchTerm=it},modifier=Modifier.weight(1f),contentDescription="Search places or addresses",maxLength=90)

@@ -129,7 +129,7 @@ internal object ObservatoryPolicy {
                 }
             }}
             if(events.isNotEmpty()){
-                AksaraText(uiLabel("RECENT ACTIVITY","AKTIVITI TERKINI"),size=10f,weight=650,color=AksaraColors.gold)
+                AksaraText(uiLabel("RECENT ACTIVITY","AKTIVITI TERKINI"),size=10f,weight=650,color=AksaraSemanticColour.primary)
                 events.forEach{event->ObservationFact(event.module,observationDisplay(ObservatoryPolicy.label(event.status))+" · "+DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(event.at)))}
             }
             if(route!="chat") AksaraText(uiLabel("Local process metrics · the bar shows the ratio of successful results, not progress or uptime. This display does not run paid probes.","Metrik proses setempat · bar menunjukkan nisbah hasil OK, bukan peratus kemajuan atau uptime. Tiada probe berbayar dijalankan oleh paparan."),size=9.5f,line=14f,color=AksaraColors.muted)

@@ -425,7 +425,7 @@ internal fun AksaraSystemMonitor(state:ChatState) {
             }
     }
     val sessions by my.aksara.nativeapp.core.linux.LinuxMonitorSnapshot.sessions.collectAsState()
-    AksaraText(uiLabel("Linux PTY · app-owned sessions","Linux PTY · sesi milik aplikasi"),size=12f,weight=650,color=AksaraColors.gold)
+    AksaraText(uiLabel("Linux PTY · app-owned sessions","Linux PTY · sesi milik aplikasi"),size=12f,weight=650,color=AksaraSemanticColour.primary)
     if(sessions.isEmpty())AksaraText(uiLabel("No sessions registered; Monitor does not start Linux.","Tiada sesi didaftarkan; Monitor tidak memulakan Linux."),size=10f,color=AksaraColors.muted)
     var confirmPid by remember{mutableIntStateOf(0)}
     sessions.forEach{session->
@@ -448,10 +448,10 @@ internal fun AksaraSystemMonitor(state:ChatState) {
             }.getOrDefault(emptyList())
         }
     }
-    AksaraText(uiLabel("Android process exit records","Rekod exit proses Android"),size=12f,weight=650,color=AksaraColors.gold)
+    AksaraText(uiLabel("Android process exit records","Rekod exit proses Android"),size=12f,weight=650,color=AksaraSemanticColour.primary)
     if(exits.isEmpty())AksaraText(uiLabel("No records available.","Tiada rekod yang tersedia."),size=10f,color=AksaraColors.muted)
     else exits.forEach{AksaraText(it,size=10f,line=14f)}
-    AksaraText(uiLabel("AI & diagnostics","A.I. & diagnostik"),size=12f,weight=650,color=AksaraColors.gold)
+    AksaraText(uiLabel("AI & diagnostics","A.I. & diagnostik"),size=12f,weight=650,color=AksaraSemanticColour.primary)
     AksaraText("Backend health RTT: "+(state.healthRoundTripMs?.let{"$it ms"}?:"Tidak diukur"),size=11f)
     AksaraText("Respons terakhir: "+(state.lastProvider.ifBlank{"Tidak dilaporkan"})+" · "+(state.lastModel.ifBlank{"Model tidak dilaporkan"}),size=11f)
     AksaraText("Masa inferens (RTT): "+(state.lastRequestMs?.let{"$it ms"}?:"Tidak diukur")+" · token pertama: "+(state.lastFirstTokenMs?.let{"$it ms"}?:"Tidak diukur"),size=11f)

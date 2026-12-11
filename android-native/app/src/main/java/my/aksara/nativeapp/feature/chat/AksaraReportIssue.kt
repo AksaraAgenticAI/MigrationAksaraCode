@@ -97,7 +97,7 @@ internal fun AksaraReportIssuePage(){
         AksaraNativeGlassDialog(onDismissRequest={if(!submitting)warning=false}) {
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                 Column(Modifier.fillMaxWidth().padding(17.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
-                    AksaraText(uiLabel("Public report","Laporan awam"),size=15f,weight=700,color=AksaraColors.gold)
+                    AksaraText(uiLabel("Public report","Laporan awam"),size=15f,weight=700,color=AksaraSemanticColour.primary)
                     AksaraText(uiLabel("This report will be published publicly. Continue?","Laporan ini akan diterbitkan secara umum. Teruskan?"),size=12f,line=18f)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         AksaraButton("Cancel",{warning=false},Modifier.weight(1f),height=36.dp,size=10f,enabled=!submitting)

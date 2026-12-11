@@ -161,7 +161,7 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
     val needsAgent=mediaAgent||type==TutorialIntelligence.Builder.PROJECT || type==TutorialIntelligence.Builder.TEAM
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            AksaraText(uiLabel("Requirements & Setup","Keperluan & Setup"),size=13f,weight=650,color=AksaraColors.gold)
+            AksaraText(uiLabel("Requirements & Setup","Keperluan & Setup"),size=13f,weight=650,color=AksaraSemanticColour.primary)
             needs.forEach{need->
                 val label=when(need){
                     TutorialRegistry.Need.KALI->if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)"Cortex Ubuntu" else "Kali Linux"

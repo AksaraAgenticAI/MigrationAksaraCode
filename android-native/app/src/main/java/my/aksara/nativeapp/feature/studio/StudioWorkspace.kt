@@ -349,7 +349,7 @@ fun StudioContent() {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            AksaraButton(if(busy)uiLabel("Stop generation","Hentikan penjanaan") else uiLabel("Generate Image","Jana imej"),{if(busy)job?.cancel()else generate()},Modifier.fillMaxWidth(),height=47.dp,size=14f,enabled=busy||prompt.trim().length>=4&&picking==0,contentColor=AksaraColors.gold)
+            AksaraButton(if(busy)uiLabel("Stop generation","Hentikan penjanaan") else uiLabel("Generate Image","Jana imej"),{if(busy)job?.cancel()else generate()},Modifier.fillMaxWidth(),height=47.dp,size=14f,enabled=busy||prompt.trim().length>=4&&picking==0,contentColor=AksaraSemanticColour.primary)
             if(message.isNotBlank()){Spacer(Modifier.height(5.dp));AksaraText(message,size=10.5f,line=15f,color=AksaraColors.muted)}
         }
         StudioPage.GALLERY.name,StudioPage.HISTORY.name->{

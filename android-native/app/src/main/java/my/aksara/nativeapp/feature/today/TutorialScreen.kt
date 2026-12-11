@@ -133,9 +133,9 @@ internal object TutorialAvailability {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
                         AksaraText(lesson.title,size=19f,line=24f,weight=700,color=AksaraColors.gold)
                         AksaraText(lesson.engine,size=11f,color=AksaraColors.muted)
-                        AksaraText(tutorialAvailabilityDisplay(TutorialAvailability.label(lesson,signals)),size=11f,color=AksaraColors.gold)
+                        AksaraText(tutorialAvailabilityDisplay(TutorialAvailability.label(lesson,signals)),size=11f,color=when(TutorialAvailability.label(lesson,signals)){"Perlu setup / kebenaran"->AksaraSemanticColour.warning;"Perlu semakan runtime"->AksaraSemanticColour.status("not checked");else->AksaraSemanticColour.information})
                         TutorialParagraph(uiLabel("01 · What does it do?","01 · Apa fungsinya?"),lesson.purpose)
-                        AksaraText(uiLabel("02 · Requirements & Setup","02 · Keperluan & Setup"),size=13f,weight=650,color=AksaraColors.gold)
+                        AksaraText(uiLabel("02 · Requirements & Setup","02 · Keperluan & Setup"),size=13f,weight=650,color=AksaraSemanticColour.primary)
                         if(lesson.requirements.isEmpty()){
                             AksaraText(uiLabel("No special requirements.","Tiada keperluan khas."),size=12f,line=18f,color=AksaraColors.muted)
                         }else{
@@ -146,7 +146,7 @@ internal object TutorialAvailability {
                             AksaraText(uiLabel("Detection is not an execution test, provider access check or quota guarantee.","Pengesanan bukan ujian pelaksanaan, akses provider atau jaminan kuota."),size=10f,color=AksaraColors.muted)
                         }
                         TutorialParagraph(uiLabel("03 · How to use","03 · Cara menggunakan"),lesson.steps)
-                        if(lesson.examples.isNotEmpty())AksaraText(uiLabel("04 · Example commands","04 · Contoh arahan"),size=13f,weight=650,color=AksaraColors.gold)
+                        if(lesson.examples.isNotEmpty())AksaraText(uiLabel("04 · Example commands","04 · Contoh arahan"),size=13f,weight=650,color=AksaraSemanticColour.primary)
                         lesson.examples.forEach{example->
                             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                                 Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
