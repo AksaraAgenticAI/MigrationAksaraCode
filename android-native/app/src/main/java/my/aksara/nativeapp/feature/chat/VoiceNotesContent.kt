@@ -37,6 +37,10 @@ import java.util.Date
     var transcriptionEpoch by remember{mutableLongStateOf(0L)}
     var elapsed by remember{mutableLongStateOf(0L)}
     var level by remember{mutableFloatStateOf(0f)}
+    val samples=remember{mutableStateListOf<Float>()}
+    var confirmDiscard by remember{mutableStateOf(false)}
+    var playbackPosition by remember{mutableLongStateOf(0L)}
+    var playbackDuration by remember{mutableLongStateOf(0L)}
     val idle=recorder.phase=="idle"&&speech.owner==null&&!saving&&transcriptionJob==null&&pendingAudio==null
     fun stopAll(){pending=null;pendingAudio=null;transcriptionEpoch++;transcriptionJob?.cancel();transcriptionJob=null;recorder.cancel();speech.cancel();listen.stop()}
     fun transcribeFile(file:java.io.File){
@@ -78,7 +82,7 @@ import java.util.Date
         if(recorder.phase!="idle"||speech.owner!=null||saving)return
         if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))return
         listen.stop();status=null
-        if(mode=="record")recorder.start()
+        if(mode=="record"){samples.clear();elapsed=0L;recorder.start()}
         else speech.start("notes"){text->transcript=listOf(transcript.trimEnd(),text).filter{it.isNotBlank()}.joinToString("\n").take(20000)}
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
@@ -98,7 +102,20 @@ import java.util.Date
         onDispose{lifecycle.removeObserver(observer);stopAll()}
     }
     LaunchedEffect(recorder.phase){
-        while(true){elapsed=recorder.elapsedMs;level=recorder.level;if(recorder.phase!="recording")break;delay(100L)}
+        while(true){
+            elapsed=recorder.elapsedMs;level=recorder.level
+            if(recorder.phase!="recording")break
+            if(samples.size<6000)samples.add(level)
+            delay(100L)
+        }
+    }
+    LaunchedEffect(listen.activeId,listen.filePlaybackReady){
+        playbackPosition=0L;playbackDuration=0L
+        while(listen.activeId=="note-draft"&&listen.filePlaybackReady){
+            playbackPosition=listen.filePositionMs("note-draft")?:0L
+            playbackDuration=listen.fileDurationMs("note-draft")?:0L
+            delay(100L)
+        }
     }
     if(pendingAudio!=null){
         AksaraText(uiLabel("Send this audio file to the Aksara gateway and Groq for transcription? The file leaves your device. No chat history or memory is included.","Hantar fail audio ini kepada gateway Aksara dan Groq untuk transkripsi? Fail akan meninggalkan peranti. Sejarah chat dan memori tidak disertakan."),size=13f)
@@ -134,17 +151,39 @@ import java.util.Date
         }
         return
     }
-    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){ AksaraText(String.format(java.util.Locale.US,"%02d:%02d",elapsed/60000,(elapsed/1000)%60),size=30f,weight=600,tabularNums=true) }
-    VoiceInputWaveform(Modifier.fillMaxWidth().height(24.dp),if(speech.owner=="notes")speech.level else level)
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraButton(uiLabel("Record","Rakam"),{request("record")},Modifier.weight(1f),height=40.dp,enabled=idle&&recorder.file==null)
-        AksaraButton(if(recorder.phase=="paused")"Resume" else "Pause",recorder::pauseOrResume,Modifier.weight(1f),height=40.dp,enabled=recorder.phase!="idle")
-        AksaraButton(uiLabel("Stop","Henti"),{if(recorder.phase!="idle")recorder.finish()else speech.finish()},Modifier.weight(1f),height=40.dp,enabled=recorder.phase!="idle"||speech.owner=="notes"&&!speech.stopping)
+    val notePlaying=listen.activeId=="note-draft"
+    val displayTime=if(notePlaying)playbackPosition else elapsed
+    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
+        AksaraText(String.format(java.util.Locale.US,"%02d:%02d",displayTime/60000,(displayTime/1000)%60),size=30f,weight=600,tabularNums=true)
     }
-    if(recorder.file!=null&&recorder.phase=="idle"){
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            AksaraButton(if(listen.activeId=="note-draft")"Stop" else "Play",{recorder.file?.let{listen.toggleFile("note-draft",it)}},height=36.dp,enabled=speech.owner==null&&!saving)
-            AksaraButton(uiLabel("Discard audio","Buang audio"),{listen.stop();recorder.cancel()},height=36.dp,enabled=!saving)
+    VoiceInputWaveform(Modifier.fillMaxWidth().height(32.dp),
+        if(speech.owner=="notes")speech.level else level,
+        if(speech.owner=="notes")emptyList() else if(recorder.phase=="recording")samples.takeLast(32) else samples.toList(),
+        if(notePlaying&&playbackDuration>0)(playbackPosition.toFloat()/playbackDuration).coerceIn(0f,1f) else null)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(16.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
+        when {
+            recorder.phase!="idle"->{
+                AudioControl(if(recorder.phase=="paused")"mic" else "audio-pause",
+                    if(recorder.phase=="paused")uiLabel("Resume","Sambung") else uiLabel("Pause","Jeda"),recorder::pauseOrResume)
+                AudioControl("stop",uiLabel("Stop recording","Henti rakaman"),recorder::finish,tint=AksaraSemanticColour.error,diameter=52.dp,emphasized=true)
+            }
+            speech.owner=="notes"->AudioControl("audio-confirm",uiLabel("Done","Selesai"),speech::finish,enabled=!speech.stopping,diameter=52.dp,emphasized=true)
+            recorder.file!=null->{
+                AudioControl("stop",uiLabel("Stop playback","Henti audio"),listen::stop,enabled=notePlaying&&!saving)
+                AudioControl(if(notePlaying&&!listen.filePlaybackPaused)"audio-pause" else "audio-play",
+                    if(notePlaying&&!listen.filePlaybackPaused)uiLabel("Pause","Jeda") else uiLabel("Play","Mainkan"),{
+                        if(notePlaying)listen.pauseOrResumeFile("note-draft") else recorder.file?.let{listen.toggleFile("note-draft",it)}
+                    },enabled=idle&&(!notePlaying||listen.filePlaybackReady),diameter=52.dp,emphasized=true)
+                AudioControl("trash",uiLabel("Discard audio","Buang audio"),{confirmDiscard=true},enabled=idle,tint=AksaraSemanticColour.error)
+            }
+            else->AudioControl("mic",uiLabel("Record","Rakam"),{request("record")},enabled=idle,tint=AksaraSemanticColour.error,diameter=52.dp,emphasized=true)
+        }
+    }
+    if(confirmDiscard&&recorder.file!=null&&recorder.phase=="idle"){
+        AksaraText(uiLabel("Discard this recording?","Buang rakaman ini?"),size=12f)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraButton(uiLabel("Cancel","Batal"),{confirmDiscard=false},Modifier.weight(1f),height=36.dp)
+            AksaraButton(uiLabel("Discard","Buang"),{listen.stop();recorder.cancel();samples.clear();elapsed=0L;confirmDiscard=false},Modifier.weight(1f),height=36.dp,contentColor=AksaraSemanticColour.error)
         }
     }
     if(recorder.file!=null&&recorder.phase=="idle")AksaraButton(uiLabel("Transcribe audio","Transkripsi audio"),{recorder.file?.let(::transcribeFile)},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
@@ -152,6 +191,7 @@ import java.util.Date
     AksaraButton(uiLabel("Dictate transcript","Dikte transkrip"),{request("dictate")},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,color=AksaraSemanticColour.secondary)
     (status?:recorder.error?:speech.error?:listen.error)?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.secondary)}
+    SpeechRecoveryControl(speech,"notes")
     AksaraButton(uiLabel("Save","Simpan"),{
         val audio=recorder.file
         val text=transcript
@@ -159,7 +199,7 @@ import java.util.Date
         scope.launch{
             try{
                 withContext(Dispatchers.IO){store.save(text,audio)}
-                recorder.cancel();transcript="";status="Saved"
+                recorder.cancel();samples.clear();elapsed=0L;transcript="";status="Saved"
             }catch(e:CancellationException){throw e}
             catch(e:Exception){status="Could not save note"}
             finally{saving=false}

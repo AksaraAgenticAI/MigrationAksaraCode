@@ -133,6 +133,7 @@ import java.util.Locale
     }
     if(status.isNotBlank())AksaraText(status,size=11f,color=AksaraSemanticColour.information)
     (error?:speech.error)?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.error)}
+    SpeechRecoveryControl(speech,"translation")
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         AksaraButton(left,{request(false)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)
         AksaraButton(right,{request(true)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)

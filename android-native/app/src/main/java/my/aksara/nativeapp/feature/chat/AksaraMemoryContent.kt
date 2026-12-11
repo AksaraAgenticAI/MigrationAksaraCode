@@ -16,7 +16,6 @@ internal fun AksaraMemoryContent(state:ChatState,onMemory:(Boolean,String)->Unit
     var draft by remember(state.memoryNotes){mutableStateOf(state.memoryNotes)}
     val editable=state.loaded&&!state.busy&&state.memoryEnabled
     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){
-        AksaraText(uiLabel("Memory Summary","Ringkasan Memori"),size=15f,weight=700,family=AksaraTypography.heading)
         AksaraText(if(!state.loaded)uiLabel("Loading memory","Memuatkan memori") else if(state.memoryEnabled)uiLabel("Active · ","Aktif · ")+sections.sumOf{it.entries.size}+uiLabel(" memory entries"," entri memori") else uiLabel("Inactive","Tidak aktif"),size=11f,color=AksaraUnifiedGlass.primary)
     }
     sections.forEach{section->

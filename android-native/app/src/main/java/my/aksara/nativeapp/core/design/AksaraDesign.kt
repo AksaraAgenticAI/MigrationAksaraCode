@@ -93,8 +93,16 @@ object AksaraTypography {
     private fun variable(id:Int,weight:Int)=Font(id,weight=FontWeight(weight),variationSettings=if(id==R.font.dm_sans)FontVariation.Settings(FontVariation.weight(weight),FontVariation.opticalSizing(14.sp)) else FontVariation.Settings(FontVariation.weight(weight)))
     val body = FontFamily(listOf(400,450,500,600,650,700).map{variable(R.font.dm_sans,it)})
     val heading = FontFamily(listOf(400,500,600,650,700).map{variable(R.font.space_grotesk,it)})
+    /** Theme-aware contrast shadow; monochrome surfaces already have stable contrast. */
+    internal fun adaptiveShadow(ink:Color,density:Float=1f,wallpaper:Boolean=AksaraThemeState.isDefault,readable:Boolean=false):Shadow? {
+        if(!wallpaper&&!readable)return null
+        if(ink==Color.Unspecified||ink.alpha<=.01f)return null
+        val lightInk=ink.luminance()>=.32f
+        return Shadow(color=(if(lightInk)Color.Black else Color.White).copy(alpha=if(readable).35f else .30f),
+            offset=Offset(0f,density),blurRadius=(if(readable)2f else 1.5f)*density)
+    }
     fun style(size: Float = 14f, line: Float = size * 1.6f, weight: Int = 400, color: Color = AksaraColors.text) = TextStyle(
-        color = color, fontFamily = body, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), textMotion=TextMotion.Animated,
+        color = color, fontFamily = body, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), textMotion=TextMotion.Animated,shadow=adaptiveShadow(color),
         platformStyle = PlatformTextStyle(includeFontPadding = false),lineHeightStyle=LineHeightStyle(LineHeightStyle.Alignment.Center,LineHeightStyle.Trim.None))
 }
 /** Semantic ink is independent of decorative accent and resolves against the active theme. */
@@ -165,9 +173,8 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
         else -> color
     }
     val resolved=uiTextColor(ink)
-    val contrastShadow=if(readable||(!locked&&AksaraThemeState.isDefault)) androidx.compose.ui.graphics.Shadow(
-        color=if(resolved.luminance()<.32f) Color.White.copy(alpha=.70f) else Color.Black.copy(alpha=.72f),
-        offset=androidx.compose.ui.geometry.Offset(0f,1f),blurRadius=if(readable)2.5f else 1.5f) else null
+    val contrastShadow=AksaraTypography.adaptiveShadow(resolved,androidx.compose.ui.platform.LocalDensity.current.density,
+        wallpaper=!locked&&AksaraThemeState.isDefault,readable=readable)
     BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, resolved).copy(letterSpacing = tracking.sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
@@ -312,6 +319,9 @@ private val iconPaths = mapOf(
     "arrow-right" to listOf("M5 12h14m-7-7 7 7-7 7"),
     "aksara-provider-arrow" to listOf("M3.5 12h16m-6-6 6 6-6 6"),
     "stop" to listOf("M6 6h12v12H6Z"),
+    "audio-play" to listOf("M8 5l12 7-12 7Z"),
+    "audio-pause" to listOf("M9 5v14M15 5v14"),
+    "audio-confirm" to listOf("M5 12l4 4 10-10"),
     "new-message" to listOf("M12 4H5v15h15v-7","M12 12l7-7 2 2-7 7h-2Z"),
     "palette" to listOf("M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4 2 2 0 0 1 0-4h3a4 4 0 0 0 4-4c0-3-4-6-9-6Z","M7 9h.2M12 6h.2M17 8h.2M6 14h.2"),
     "globe" to listOf("M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20Z","M2 12h20","M12 2c-3 3-3 17 0 20","M12 2c3 3 3 17 0 20"),

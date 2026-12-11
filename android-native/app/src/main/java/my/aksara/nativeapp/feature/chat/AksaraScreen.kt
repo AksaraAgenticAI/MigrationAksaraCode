@@ -1149,11 +1149,6 @@ const val WelcomeText = "Good to see you, curious mind."
                 }
                 val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading && !pluginLoading &&
                     (draft.isNotBlank() || hasAttachments) && (editingId==null || (!hasAttachments && selectedPlugins.isEmpty()))
-                if(listeningMode)Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    AksaraIcon("headphones",Modifier.size(16.dp),AksaraSemanticColour.primary)
-                    AksaraText("Listening Mode",Modifier.weight(1f),size=11f,color=AksaraSemanticColour.primary)
-                    AksaraButton("Off",{listeningMode=false;listen.stop()},height=40.dp,size=12f)
-                }
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
                 AksaraGlassSurface(
@@ -1195,6 +1190,13 @@ const val WelcomeText = "Good to see you, curious mind."
                         },
                         actions={
                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Box(Modifier.size(40.dp).aksaraBouncyClick(enabled=speech.owner==null&&!voiceHolding){
+                                    listeningMode=!listeningMode
+                                    lastSpokenMessage=state.messages.lastOrNull()?.id
+                                    if(!listeningMode)listen.stop()
+                                }.semantics{contentDescription="Listening Mode";selected=listeningMode},contentAlignment=Alignment.Center){
+                                    AksaraIcon("headphones",Modifier.size(21.dp),if(listeningMode)AksaraSemanticColour.success else AksaraUnifiedGlass.secondary)
+                                }
                                 Box {
                                     ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null,onHoldState={holding,cancelling->
                                         voiceHolding=holding;voiceCancelling=cancelling

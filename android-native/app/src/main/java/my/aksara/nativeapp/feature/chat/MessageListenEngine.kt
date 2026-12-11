@@ -37,6 +37,16 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         private set
     var error by mutableStateOf<String?>(null)
         private set
+    var filePlaybackReady by mutableStateOf(false);private set
+    var filePlaybackPaused by mutableStateOf(false);private set
+    fun filePositionMs(id:String):Long?=if(activeId==id&&filePlaybackReady)runCatching{player?.currentPosition?.toLong()}.getOrNull() else null
+    fun fileDurationMs(id:String):Long?=if(activeId==id&&filePlaybackReady)runCatching{player?.duration?.toLong()}.getOrNull() else null
+    fun pauseOrResumeFile(id:String){
+        if(activeId!=id||!filePlaybackReady)return
+        val p=player?:return
+        runCatching{if(filePlaybackPaused)p.start() else p.pause();filePlaybackPaused=!filePlaybackPaused}
+            .onFailure{stop();error="Audio playback failed"}
+    }
 
     fun stop() {
         generation++
@@ -46,6 +56,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         NativeRuntimeBus.publish("message.listen","idle")
     }
     private fun release() {
+        filePlaybackReady=false;filePlaybackPaused=false
         player?.let{runCatching{it.release()}};player=null
         tts?.let{runCatching{it.stop();it.shutdown()}};tts=null
         temp?.delete();temp=null
@@ -94,7 +105,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         if(manager?.requestAudioFocus(request)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){error="Audio focus unavailable";return}
         focus=request;activeId=id;NativeRuntimeBus.publish("message.listen","running")
         job=scope.launch{
-            try{playFile(file)}
+            try{playFile(file,privateNote=true)}
             catch(e:CancellationException){throw e}
             catch(e:Exception){if(generation==token)error="Audio playback failed"}
             finally{if(generation==token){release();activeId=null;job=null;NativeRuntimeBus.publish("message.listen","idle")}}
@@ -106,11 +117,11 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         withContext(Dispatchers.IO){output.writeBytes(bytes)}
         playFile(output)
     }
-    private suspend fun playFile(output:File){
+    private suspend fun playFile(output:File,privateNote:Boolean=false){
         suspendCancellableCoroutine<Unit>{continuation->
             val p=MediaPlayer();player=p
             p.setAudioAttributes(attrs);p.setDataSource(output.absolutePath)
-            p.setOnPreparedListener{if(continuation.isActive)it.start()}
+            p.setOnPreparedListener{if(continuation.isActive){it.start();if(privateNote)filePlaybackReady=true}}
             p.setOnCompletionListener{if(continuation.isActive)continuation.resume(Unit)}
             p.setOnErrorListener{_,_,_->if(continuation.isActive)continuation.resumeWith(Result.failure(IllegalStateException("Audio playback failed")));true}
             p.prepareAsync()

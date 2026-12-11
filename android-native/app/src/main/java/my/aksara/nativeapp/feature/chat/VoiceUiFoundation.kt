@@ -32,24 +32,81 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
     fun cancel(){holding=false;cancelled=false;offset=0f}
 }
 
-/** The composer receives only a finalized transcript; no direct submission on Done. */
-@Composable internal fun VoiceComposerFoundation(kind:String,onCancel:()->Unit,speech:AksaraSpeechInput,onDone:()->Unit){
-    Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-        Row(Modifier.fillMaxWidth().heightIn(min=40.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraButton(uiLabel("Cancel","Batal"),onCancel,height=36.dp)
-            AksaraIcon("mic",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
-            VoiceInputWaveform(Modifier.weight(1f).height(20.dp),speech.level)
-            AksaraButton(if(speech.owner==null)"Retry" else "Done",onDone,height=36.dp,enabled=!speech.stopping)
-        }
-        if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,maxLines=2)
-        speech.error?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.error)}
+/** Shared icon-only audio controls. Content descriptions preserve accessibility. */
+@Composable internal fun AudioControl(icon:String,label:String,onClick:()->Unit,enabled:Boolean=true,
+    tint:Color=AksaraUnifiedGlass.primary,diameter:Dp=44.dp,emphasized:Boolean=false){
+    Box(Modifier.size(diameter).aksaraBouncyClick(enabled=enabled,onClick=onClick)
+        .semantics{contentDescription=label},contentAlignment=Alignment.Center){
+        if(emphasized)AksaraGlassSurface(Modifier.fillMaxSize(),radius=999.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+            AksaraIcon(icon,Modifier.align(Alignment.Center).size(23.dp),if(enabled)tint else AksaraSemanticColour.disabled)
+        }else AksaraIcon(icon,Modifier.size(22.dp),if(enabled)tint else AksaraSemanticColour.disabled)
     }
 }
-@Composable internal fun VoiceInputWaveform(modifier:Modifier,level:Float=0f){
+
+/** The composer receives only a finalized transcript; no direct submission on Done. */
+@Composable internal fun VoiceComposerFoundation(kind:String,onCancel:()->Unit,speech:AksaraSpeechInput,onDone:()->Unit){
+    val samples=remember{mutableStateListOf<Float>()}
+    LaunchedEffect(speech.owner){
+        samples.clear()
+        while(speech.owner!=null&&!speech.stopping){
+            if(samples.size>=32)samples.removeAt(0)
+            samples.add(speech.level)
+            kotlinx.coroutines.delay(70)
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        Row(Modifier.fillMaxWidth().heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            AudioControl("close",uiLabel("Cancel","Batal"),onCancel)
+            VoiceInputWaveform(Modifier.weight(1f).height(28.dp),speech.level,if(speech.owner!=null)samples.toList() else emptyList())
+            AudioControl(if(speech.owner==null)"refresh" else "audio-confirm",if(speech.owner==null)uiLabel("Retry","Cuba semula") else uiLabel("Done","Selesai"),onDone,enabled=!speech.stopping,emphasized=true)
+        }
+        if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,maxLines=2)
+        if(speech.stopping)AksaraText(uiLabel("Processing","Memproses"),size=11f,color=AksaraSemanticColour.secondary)
+        speech.error?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.error)}
+        SpeechRecoveryControl(speech,"dictation")
+    }
+}
+
+@Composable internal fun SpeechRecoveryControl(speech:AksaraSpeechInput,purpose:String){
+    if(speech.recoveryPurpose!=purpose)return
+    var consent by remember(speech.recoveryPurpose){mutableStateOf(false)}
+    if(!consent)AksaraButton(uiLabel("Use system recognition","Guna pengecaman sistem"),{consent=true},Modifier.fillMaxWidth(),height=36.dp)
+    else {
+        AksaraText(uiLabel("Your Android speech service may send audio online. Allow this recognition request only?",
+            "Perkhidmatan pengecaman Android mungkin menghantar audio dalam talian. Benarkan permintaan ini sahaja?"),size=11f)
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            AksaraButton(uiLabel("Cancel","Batal"),{consent=false},Modifier.weight(1f),height=36.dp)
+            AksaraButton(uiLabel("Allow","Benarkan"),{consent=false;speech.retryWithSystemRecognition(purpose)},Modifier.weight(1f),height=36.dp)
+        }
+    }
+}
+
+/** Samples represent observed amplitudes; silence never produces a fake waveform. */
+@Composable internal fun VoiceInputWaveform(modifier:Modifier,level:Float=0f,samples:List<Float> = emptyList(),progress:Float?=null){
     val ink=AksaraUnifiedGlass.secondary
+    val active=AksaraUnifiedGlass.primary
     Canvas(modifier){
-        if(level<=0f)drawLine(ink,Offset(0f,center.y),Offset(size.width,center.y),strokeWidth=1.dp.toPx(),cap=StrokeCap.Round)
-        else drawLine(ink,Offset(0f,center.y),Offset(size.width*level,center.y),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round)
+        val count=32
+        val step=size.width/count
+        if(samples.isEmpty()&&level<=0f){
+            drawLine(ink.copy(alpha=.55f),Offset(0f,center.y),Offset(size.width,center.y),strokeWidth=1.dp.toPx(),cap=StrokeCap.Round)
+        }else{
+            for(i in 0 until count){
+                val sample=if(samples.isEmpty()){
+                    if(i==count-1)level else 0f
+                }else if(samples.size<=count){
+                    samples.getOrNull(i-(count-samples.size))?:0f
+                }else {
+                    val start=i*samples.size/count
+                    val end=((i+1)*samples.size/count).coerceAtLeast(start+1)
+                    (start until end).maxOf{samples[it]}
+                }
+                val height=(sample.coerceIn(0f,1f)*size.height*.9f).coerceAtLeast(2.dp.toPx())
+                val color=if(progress!=null&&i.toFloat()/count<=progress)active else ink.copy(alpha=if(progress==null).85f else .35f)
+                val x=(i+.5f)*step
+                drawLine(color,Offset(x,center.y-height/2),Offset(x,center.y+height/2),strokeWidth=minOf(3.dp.toPx(),step*.55f),cap=StrokeCap.Round)
+            }
+        }
     }
 }
 

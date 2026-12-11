@@ -27,15 +27,20 @@ internal object VoiceAudioPreferences {
     fun devices(context:Context):List<AudioDeviceInfo> = runCatching {
         context.getSystemService(AudioManager::class.java).availableCommunicationDevices
     }.getOrDefault(emptyList())
-    fun selected(context:Context):String?=prefs(context).getString(PREF,null)
+    private const val MODE="communication_manual"
+    fun manual(context:Context):Boolean=prefs(context).getBoolean(MODE,prefs(context).contains(PREF))
+    fun setManual(context:Context,manual:Boolean){
+        prefs(context).edit().putBoolean(MODE,manual).apply()
+    }
+    fun selected(context:Context):String?=if(manual(context))prefs(context).getString(PREF,null) else null
     fun resolve(context:Context):Int?=selected(context)?.let { saved ->
         devices(context).filter{key(it)==saved}.singleOrNull()?.id
     }
     fun saveId(context:Context,id:Int?){
-        if(id==null){prefs(context).edit().remove(PREF).apply();return}
+        if(id==null){setManual(context,false);return}
         val device=devices(context).singleOrNull{it.id==id}?:return
         if(devices(context).count{key(it)==key(device)}==1)
-            prefs(context).edit().putString(PREF,key(device)).apply()
+            prefs(context).edit().putString(PREF,key(device)).putBoolean(MODE,true).apply()
         else prefs(context).edit().remove(PREF).apply()
     }
     fun choices(context:Context)=devices(context).groupBy(::key).values.mapNotNull{it.singleOrNull()}
@@ -45,7 +50,8 @@ internal fun VoiceAudioDeviceSettings(){
     val context=LocalContext.current
     var devices by remember{mutableStateOf(VoiceAudioPreferences.choices(context))}
     var saved by remember{mutableStateOf(VoiceAudioPreferences.selected(context))}
-    fun refresh(){devices=VoiceAudioPreferences.choices(context);saved=VoiceAudioPreferences.selected(context)}
+    var manual by remember{mutableStateOf(VoiceAudioPreferences.manual(context))}
+    fun refresh(){devices=VoiceAudioPreferences.choices(context);saved=VoiceAudioPreferences.selected(context);manual=VoiceAudioPreferences.manual(context)}
     var bluetoothGranted by remember{mutableStateOf(context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED)}
     val bluetooth=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->bluetoothGranted=granted;refresh()}
     val manager=remember(context){context.getSystemService(AudioManager::class.java)}
@@ -57,13 +63,19 @@ internal fun VoiceAudioDeviceSettings(){
         val registered=runCatching{manager.registerAudioDeviceCallback(callback,Handler(Looper.getMainLooper()))}.isSuccess
         onDispose{if(registered)runCatching{manager.unregisterAudioDeviceCallback(callback)}}
     }
-    val options=devices.mapIndexed{index,device->"${device.productName} (${index+1})"}
-    val selected=devices.indexOfFirst{it.id==VoiceAudioPreferences.resolve(context)}.let{options.getOrNull(it)?:"Automatic"}
-    if(!bluetoothGranted)
-        AksaraButton("Allow Bluetooth devices",{bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)},Modifier.fillMaxWidth(),height=40.dp)
-    AksaraGlobalSelector(listOf("Automatic")+options,selected,vertical=true){choice->
-        VoiceAudioPreferences.saveId(context,devices.getOrNull(options.indexOf(choice))?.id);refresh()
+    AksaraGlobalSelector(listOf("Automatic","Manual"),if(manual)"Manual" else "Automatic"){choice->
+        VoiceAudioPreferences.setManual(context,choice=="Manual");refresh()
     }
-    if(saved!=null && VoiceAudioPreferences.resolve(context)==null)
-        AksaraText("Saved device unavailable",size=11f,color=AksaraSemanticColour.warning)
+    if(manual){
+        val options=devices.mapIndexed{index,device->"${device.productName} (${index+1})"}
+        val selected=devices.indexOfFirst{it.id==VoiceAudioPreferences.resolve(context)}.let{options.getOrNull(it).orEmpty()}
+        if(!bluetoothGranted)
+            AksaraButton("Allow Bluetooth devices",{bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)},Modifier.fillMaxWidth(),height=40.dp)
+        if(options.isNotEmpty())AksaraGlobalSelector(options,selected,vertical=true){choice->
+            devices.getOrNull(options.indexOf(choice))?.let{VoiceAudioPreferences.saveId(context,it.id)};refresh()
+        }
+        if(saved!=null && VoiceAudioPreferences.resolve(context)==null)
+            AksaraText("Saved device unavailable · Automatic routing",size=11f,color=AksaraSemanticColour.warning)
+        else if(options.isEmpty())AksaraText("No communication device available",size=11f,color=AksaraSemanticColour.warning)
+    }
 }
