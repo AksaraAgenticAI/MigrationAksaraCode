@@ -76,8 +76,10 @@ function validate(p){
  const safeContextFallback=p.contextFallback===true&&n.safeContextFallback===true&&purpose==="chat"&&p.nativeSynthesis!==true&&privateContext&&!contextFallback&&!PRIVATE.test(q)&&!episode&&!doc&&!skillContext&&!media.length&&!files.length;
  const imageFallback=!skillContext&&Potential.imageConsent({question:q,purpose,media,files,doc,episode,synthesis:p.nativeSynthesis===true,sensitive:PRIVATE.test(q),format:visionSearch?"default":n.format,consent:p.imageFallbackConsent===true});
  const documentFallback=p.documentFallbackConsent===true&&purpose==="chat"&&p.nativeSynthesis!==true&&!PRIVATE.test(q)&&!episode&&!skillContext&&!media.length&&!files.length&&!!doc&&typeof p.documentText==="string"&&p.documentText.length<=40000&&!PRIVATE.test(doc);
- const providers=imageFallback?["gemini",...requested.filter(id=>Potential.imageProvider(id))].filter((id,i,a)=>a.indexOf(id)===i):privateContext&&!contextFallback&&!safeContextFallback&&!documentFallback?["gemini"]:requested;
- if(!providers.length)throw fail(400,"Tiada provider native dipilih.");
+ const protectedRoute=privateContext&&!contextFallback&&!safeContextFallback&&!documentFallback;
+ // Never silently add an unrequested provider to a chat route. Internal non-chat purposes keep their independent transport contracts.
+ const providers=purpose!=="chat"?(protectedRoute?["gemini"]:requested):imageFallback?requested.filter(id=>id==="gemini"||Potential.imageProvider(id)):protectedRoute?requested.filter(id=>id==="gemini"):requested;
+ if(!providers.length)throw fail(400,protectedRoute?"No authorized provider for this protected context.":"Tiada provider native dipilih.");
  const deny=/\b(jangan cari|tanpa carian|jangan guna web|tak perlu cari|jangan buka|no search|do not browse)\b/i.test(q);
  const publicMatch=q.match(/^cari sumber awam:\s*(.+)$/i);
  const publicQuery=purpose==="chat"&&!episode&&!deny&&!media.length&&!files.length&&!doc&&!skillContext&&publicMatch&&publicMatch[1]===n.publicQuery&&n.publicQuery.length>=4&&n.publicQuery.length<=180&&!PRIVATE.test(n.publicQuery)&&!/(https?:\/\/|\d{6,})/i.test(n.publicQuery)?n.publicQuery:null;
@@ -142,6 +144,12 @@ function systemParts(r){
  r.hypothesis?"Pertimbangkan beberapa hipotesis yang munasabah dan bukti yang boleh membezakan; jangan menganggap hipotesis benar.":""];
 }
 function systemFor(r){return Analysis.prompt(systemParts(r)).text;}
+// Exact text byte accounting at the route boundary, not a tokenizer or billable-token estimate.
+function contextMetrics(system,question,history){
+ const bytes=s=>Buffer.byteLength(String(s||""),"utf8");
+ const systemBytes=bytes(system),questionBytes=bytes(question),historyBytes=(history||[]).reduce((n,m)=>n+bytes(m.content),0);
+ return {systemBytes,questionBytes,historyBytes,historyTurns:(history||[]).length,totalTextBytes:systemBytes+questionBytes+historyBytes,scope:"selected_route_text_only_excludes_wire_tools_media_and_internal_calls"};
+}
 function contextFor(r,research){
  const refs=ResearchV5.rank(r.publicQuery||r.q,research?.sources).map(x=>({title:boundedText(x.title,140),url:Evidence.safeUrl(x.url),extract:boundedText(x.extract,x.kind==="native-page"?3600:1200)})).filter(x=>x.url);
  const decisions=Analysis.decisionLedger(r.history);
@@ -453,9 +461,10 @@ async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false}={}){
  const reduced={...r,purpose:"intent",history:[],media:[],files:[],format:"json",effort:"low",outputBudget:1000};
  // Only bounded user-authored context permitted by the selected provider policy. No saved notes, observations or attachments.
  const prior=r.history.filter(m=>m.role==="user"&&m.content.length<=500&&!PRIVATE.test(m.content)).slice(-2).map(m=>m.content);
- const question=JSON.stringify({request:r.q,priorUserMessages:prior,priorImagePrompt:r.priorImagePrompt||"",reviewMissedAction:recovery});
+ const intentQuestion=provider=>JSON.stringify({request:r.q,priorUserMessages:provider==="gemini"||r.contextFallback?prior:[],priorImagePrompt:provider==="gemini"||r.contextFallback?r.priorImagePrompt||"":"",reviewMissedAction:recovery});
  return Intent.choose({question:r.q,order,deadline,signal,infer:async(provider,budget)=>{
   const rc=requestControl(budget,signal);
+  const question=intentQuestion(provider);
   try{
    return provider==="gemini"?await gemini(reduced,Intent.SYSTEM,question,[],{signal:rc.signal,deadline:Date.now()+budget,firstBudget:budget}):
     await Router.complete({system:Intent.SYSTEM,question,history:[],maxTokens:1000,only:[provider],nativeTransport:true,cloudflareAI:ai,deadline:Date.now()+budget,timeoutMs:budget,signal:rc.signal,reasoningLevel:"low",format:"json",task:"general"});
@@ -478,7 +487,7 @@ async function cameraVisionSearch(r,signal,deadline,searchEnabled=true,ai=null){
  const visionRequest={...r,history:[],files:[],doc:"",documentName:"",notes:"",summary:"",episode:"",ideas:[],
   purpose:"chat",task:"technical",effort:"medium",format:"json",outputBudget:500,imageFallback:false,
   search:false,url:null,publicQuery:null,webQuery:"",privateContext:true};
- const configured=r.imageFallback?r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:Potential.imageProvider(id)&&Router.configured(ai).some(p=>p.id===id)):["gemini"];
+ const configured=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:r.imageFallback&&Potential.imageProvider(id)&&Router.configured(ai).some(p=>p.id===id));
  const order=r.imageFallback?Runtime.order(configured,"medium",Date.now(),r.preferred,"technical"):configured;
  let analysis=null,parsed=null;
  for(const [index,id] of order.entries()){
@@ -622,7 +631,7 @@ async function handler(event){
   const actual=r.purpose==="summary"?{...r,history:[]}:r;
   const tools=Potential.geminiTools(r,research,flags);
   const allowed=Router.configured(ai).map(x=>x.id);
-  let answer=null,lastStatus=503;
+  let answer=null,lastStatus=503,dispatchMetrics=null;
   const attempted=[];
   const routeStarted=Date.now();
   const inferenceDeadline=recoveryEligible&&!r.url&&!r.search?Math.max(Date.now()+1000,deadline-4000):deadline;
@@ -636,17 +645,23 @@ async function handler(event){
    const started=Date.now();
    if(control.signal.aborted||inferenceDeadline-Date.now()<800)break;
    try{
-    if(provider==="gemini")answer=await gemini(actual,system,question,tools,{signal:control.signal,onDelta:emit,deadline:inferenceDeadline,firstBudget:providerWindow(inferenceDeadline-Date.now(),order.length-index-1)});
+    if(provider==="gemini"){
+     dispatchMetrics=contextMetrics(system,question,actual.history);
+     answer=await gemini(actual,system,question,tools,{signal:control.signal,onDelta:emit,deadline:inferenceDeadline,firstBudget:providerWindow(inferenceDeadline-Date.now(),order.length-index-1)});
+    }
     else if(allowed.includes(provider)){
      const reduced=r.imageFallback||r.documentFallback?{...r,history:[],notes:"",summary:"",ideas:[],episode:"",priorImagePrompt:"",doc:r.documentFallback?r.doc:"",documentName:r.documentFallback?r.documentName:"",skillContext:"",files:[],url:null,search:false,publicQuery:null,verify:false}:r.safeContextFallback?safeFallbackContext(r):r;
      const fallbackQuestion=r.imageFallback?r.q.replace(/^izin fallback imej:\s*/i,""):r.documentFallback?contextFor(reduced,{}).question:r.safeContextFallback?contextFor(reduced,research).question:question;
      const fallbackSystem=r.imageFallback?systemFor(reduced)+"\nAnalisis imej yang dilampirkan sahaja. Sejarah dan memori tidak dihantar.":r.documentFallback?systemFor(reduced)+"\nAnalisis teks dokumen yang dibenarkan sahaja. Sejarah dan memori tidak dihantar.":r.safeContextFallback?systemFor(reduced)+"\nSebahagian konteks tidak tersedia pada laluan ini. Jangan reka ingatan; jawab soalan semasa setakat maklumat tersedia.":system;
+     dispatchMetrics=contextMetrics(fallbackSystem,fallbackQuestion,reduced.history);
      answer=await Router.complete({cloudflareAI:ai,allowAlternateEndpoint:r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:r.imageFallback?r.media:[],maxTokens:r.outputBudget,only:[provider],nativeTransport:true,observeRuntime:false,deadline:inferenceDeadline,timeoutMs:Math.min(r.effort==="high"?11000:8000,providerWindow(inferenceDeadline-Date.now(),order.length-index-1)),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&!r.safeContextFallback&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
     }
+    if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
+    if(emitted&&!answer?.reply)throw fail(502,"Partial stream cannot be replayed on another provider.");
     if(answer?.reply){attempted.push({provider,status:200,latencyMs:Date.now()-started});if(r.purpose==="chat")Runtime.observe(provider,true,Date.now()-started);break;}
     const failed=answer?.attempts?.find(a=>a.provider===provider);
     if(failed){lastStatus=Number(failed.status)||503;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started});if(r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),failed.retryAfterSeconds);}}
-   }catch(e){lastStatus=e.status||502;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started,...(provider==="gemini"?{...(e.geminiReason?{reason:e.geminiReason}:{}),...(e.geminiUpstreamReason?{upstreamReason:e.geminiUpstreamReason}:{}),...(e.geminiQuotaKinds?.length?{quotaKinds:e.geminiQuotaKinds}:{}),...(e.retryAfterSeconds?{retryAfterSeconds:e.retryAfterSeconds}:{})}:{})});if(!control.signal.aborted&&r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),e.retryAfterSeconds);}if(emitted)throw e;}
+   }catch(e){lastStatus=e.status||502;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started,...(provider==="gemini"?{...(e.geminiReason?{reason:e.geminiReason}:{}),...(e.geminiUpstreamReason?{upstreamReason:e.geminiUpstreamReason}:{}),...(e.geminiQuotaKinds?.length?{quotaKinds:e.geminiQuotaKinds}:{}),...(e.retryAfterSeconds?{retryAfterSeconds:e.retryAfterSeconds}:{})}:{})});if(!control.signal.aborted&&r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),e.retryAfterSeconds);}if(emitted||control.signal.aborted)throw e;}
    answer=null;
   }
   if(!answer?.reply){
@@ -691,6 +706,7 @@ async function handler(event){
     return response(200,{reply:"Carian web dikenal pasti, tetapi cubaan pemulihan belum memperoleh sumber yang boleh disahkan.",provider:"aksara_local",model:"native-intent-recovery",sources:[],toolsUsed:[],researchStatus:"research_unavailable"});
    }
   }
+  if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
   if(r.purpose==="chat"){recent.set(answer.provider,{at:Date.now(),model:answer.model});Potential.observe(answer.provider,"chat");if(r.format==="json"&&Potential.validJson(answer.reply))Potential.observe(answer.provider,"structuredOutput");if(answer.toolsUsed?.includes("native_function_calculator"))Potential.observe(answer.provider,"functionCalling");if(answer.toolsUsed?.some(t=>["code_execution","code_interpreter"].includes(t)))Potential.observe(answer.provider,"codeExecution");if(answer.toolsUsed?.includes("browser_search"))Potential.observe(answer.provider,"browserSearch");if(r.media.length||r.files.length)Potential.observe(answer.provider,"multimodal");}
   if(r.purpose==="summary")return response(200,{summary:answer.reply.slice(0,4000)});
   const sources=ctx.refs.map(({title,url})=>({title,url}));
@@ -713,6 +729,7 @@ async function handler(event){
   if(r.verify&&flags.reviewEnabled&&deadline-Date.now()>3500&&!control.signal.aborted){
    cross=await Router.crossReview({question:r.q,reply:answer.reply,originalProvider:answer.provider,task:r.task==="critical"?"critique":r.task,timeoutMs:Math.min(3000,deadline-Date.now()),signal:control.signal}).catch(()=>null);
   }
+  if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
   const output={reply:answer.reply,provider:answer.provider,model:answer.model,providerUsage:require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,routing:{order,attempts:attempted,contextMode:r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":r.safeContextFallback&&answer.provider!=="gemini"?"reduced_private":"full",elapsedMs:Date.now()-routeStarted,skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:"cooldown",status:Runtime.get(id).status||0}))},acceptedCoreSkills:r.coreSkills,sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),reviewApplied:cross?.checked===true,...(cross?.checked?{crossReview:{reviewer:cross.reviewer,flagged:!!cross.flag,scope:"internal_consistency_not_fact_verification"}}:{}),...(trace?{urlTrace:trace}:{})};
   if(r.url&&research.status!=="page-read"&&trace?.status!=="success")output.reply="Aku cuba membaca "+r.url+" tetapi kandungan belum berjaya disahkan ("+research.status+"). Aku tidak akan mereka hasil audit halaman.";
   else if(r.search&&!sources.length)output.reply="Carian belum memberikan sumber yang boleh disahkan. Maklumat semasa belum dapat dipastikan.";
@@ -729,7 +746,7 @@ async function handler(event){
    citationAudit:()=>ResearchV5.coverage(output.reply,ResearchV5.rank(r.publicQuery||r.q,research.sources)),
    responseAudit:()=>Parity.audit(output.reply,r),
    evidenceGraph:()=>!r.privateContext&&ctx.refs.length?Analysis.graph(output.reply,ctx.refs):null,
-   nativeAnalysis:()=>({prompt:Analysis.prompt(systemParts(r)).stats,documentCharacters:ctx.docProfile.characters,documentSections:ctx.docProfile.sections,decisionCount:ctx.decisionCount,episodicCharacters:r.episode.length,tableRows:ctx.table?.rows??null,tableColumns:ctx.table?.columns??null,literary:ctx.literary})
+   nativeAnalysis:()=>({prompt:Analysis.prompt(systemParts(r)).stats,dispatch:dispatchMetrics,documentCharacters:ctx.docProfile.characters,documentSections:ctx.docProfile.sections,decisionCount:ctx.decisionCount,episodicCharacters:r.episode.length,tableRows:ctx.table?.rows??null,tableColumns:ctx.table?.columns??null,literary:ctx.literary})
   }));
  }catch(e){return response(event.signal?.aborted?499:emitted?502:503,{code:emitted?"STREAM_INTERRUPTED":"NATIVE_UNAVAILABLE",error:emitted?"Aliran native terputus. Teks separa dikekalkan.":"Native Gateway belum berjaya menjawab."});}
  finally{control.close();}
@@ -744,5 +761,5 @@ function finalizeNativeDiagnostics(output,builders){
  if(unavailable.length){result.diagnosticsStatus="partial";result.diagnosticsUnavailable=unavailable;}
  return result;
 }
-module.exports={handler,validate,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
+module.exports={handler,validate,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
 module.exports.config={path:"/.netlify/functions/aksara-native-chat",rateLimit:{windowLimit:30,windowSize:60,aggregateBy:["ip","domain"]}};

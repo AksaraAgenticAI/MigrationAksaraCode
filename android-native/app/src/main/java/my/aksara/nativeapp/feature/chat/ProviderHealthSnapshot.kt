@@ -124,3 +124,26 @@ internal object ProviderHealthParser {
             catalogue.string("status",35),observed,response.string("probeStatus",64),potential,sharedTools,environment)
     }
 }
+
+/** Report existing gateway observations, never synthesize a successful probe from Online alone. */
+internal fun targetedProviderReport(snapshot:ProviderHealthSnapshot?,id:String,refresh:Boolean):String=buildString{
+    val name=ProviderIdentity.of(id)?.name?:id
+    append("**"+name+" · Diagnostik Adaptive AI**\n\n")
+    val row=snapshot?.providers?.firstOrNull{it.id==id}
+    if(row==null){append("Status belum tersedia. Tiada ujian berjaya disahkan.");return@buildString}
+    append("Status: "+row.status+"\n")
+    if(row.model.isNotBlank())append("Model: "+row.model+"\n")
+    if(refresh)append("Semakan gateway dikongsi dengan provider lain; bukan ujian model tersendiri.\n")
+    val probe=row.connectionProbe
+    if(refresh&&snapshot.probeStatus!="completed")append("Ujian langsung belum disahkan: "+snapshot.probeStatus.ifBlank{"unavailable"}+"\n")
+    if(probe!=null){
+        append("Bukti probe: "+(probe.http?.let{"HTTP $it"}?:"HTTP tidak dilaporkan")+" · "+probe.reason)
+        probe.latencyMs?.let{append(" · $it ms")}
+        probe.checkedAt?.let{append(" · "+java.time.Instant.ofEpochMilli(it))}
+        append("\n")
+        probe.usage?.let{u->append("Token probe: input "+(u.input?.toString()?:"Unavailable")+" · output "+(u.output?.toString()?:"Unavailable")+" · total "+(u.total?.toString()?:"Unavailable")+"\n")}
+    }else append("Tiada bukti probe dalam snapshot.\n")
+    snapshot.potential.firstOrNull{it.id==id}?.features?.forEach{f->
+        append("- "+f.id+": "+(if(f.verified)"Verified" else if(f.configured)"Configured" else if(f.supported)"Not enabled" else "Unsupported")+"\n")
+    }
+}

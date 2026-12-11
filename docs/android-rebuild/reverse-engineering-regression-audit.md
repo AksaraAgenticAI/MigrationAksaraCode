@@ -31,3 +31,12 @@ Owner direction: combine Adaptive Capability & Privacy Routing and whole-reposit
 - Telemetry: normalized probe usage transported separately from local reply accounting; last observed reply usage persisted through restart, no synthetic probes added to user totals. Preserve unreported fields; expose unexplained token remainder without guessing reasoning. Accept only explicit standard token rate-limit headers. Shared-account credit is not exposed to visitors.
 - Capability: successful exact-provider chat probe records chat evidence only; no promotion of reasoning, function calling, vision or other untested capabilities. Still require cross-instance freshness and model-specific evidence audit.
 - Remaining: full Adaptive routing, context/token efficiency, System Awareness and diagnostics, privacy/cancellation/fallback, quota and credit source policy, plus whole-tree reverse engineering and all regression evidence. Not complete.
+
+## Routing and diagnostic batch
+
+- Chat authorization intersects the requested route set with actual image eligibility or the existing protected-context boundary. It no longer silently inserts Gemini into a chat request that omitted it. Internal summary/semantic/benchmark contracts remain unchanged pending dedicated review.
+- Intent classification does not send prior user turns or prior image prompts on reduced-context non-Gemini routes. An explicitly authorized full-context path retains continuity.
+- Cancelled/partial responses cannot restart on another provider after emitted output; guard before evidence/output finalization.
+- Dispatch byte metrics measure the actual selected route's text payload sections only; this is not a tokenizer, usage estimate or complete wire accounting. No raw text added to diagnostics. Actual token-efficiency reductions remain open.
+- Direct named provider queries (e.g. "uji NaraRouter") reuse existing native provider health refresh. Report the selected provider only and distinguish reported probe evidence from inference readiness. Refresh currently uses the shared multi-provider health call; not an isolated benchmark. No new cloud tool or provider endpoint.
+- Full capability routing and privacy audit, context optimization, targeted probe isolation, full repository legacy review and CI/Forge/physical verification remain open.

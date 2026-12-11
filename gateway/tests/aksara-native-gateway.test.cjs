@@ -733,3 +733,17 @@ test("synthetic provider probe preserves only normalized observed usage and reje
  assert.equal(G.healthProbeResult("groq",result,1000,1200).usage,undefined);
  assert.equal(G.healthProbeResult("nararouter",{...result,reply:""},1000,1200).usage,undefined);
 });
+
+test("protected chat and consented image routes never silently add an unrequested provider",()=>{
+ const nativePlan={purpose:"chat",task:"general",effort:"low",providers:["groq"]};
+ assert.throws(()=>G.validate(req({nativePlan,memoryNotes:"protected note"})),/No authorized provider/);
+ assert.deepEqual(G.validate(req({nativePlan,question:"Terangkan entropi"})).providers,["groq"]);
+ if(process.env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false"){
+  const plan={...nativePlan,providers:["openrouter"]};
+  const r=G.validate(req({nativePlan:plan,imageFallbackConsent:true,media:[{mimeType:"image/png",data:"AAAA"}]}));
+  assert.equal(r.imageFallback,true);assert.deepEqual(r.providers,["openrouter"]);
+ }
+});
+test("dispatch text accounting counts UTF-8 bytes without inferring token counts",()=>{
+ assert.deepEqual(G.contextMetrics("é","x",[{content:"abc"}]),{systemBytes:2,questionBytes:1,historyBytes:3,historyTurns:1,totalTextBytes:6,scope:"selected_route_text_only_excludes_wire_tools_media_and_internal_calls"});
+});
