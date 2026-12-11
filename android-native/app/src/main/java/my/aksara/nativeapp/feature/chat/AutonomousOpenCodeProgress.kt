@@ -31,16 +31,18 @@ internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null,pri
         if(limit>512_000||limit<offset){fatal=true;return}
         RandomAccessFile(file,"r").use{reader->
             reader.seek(offset)
-            while(reader.filePointer<limit){
-                val start=reader.filePointer
-                // Read no more than the captured file length, even while the producer appends.
-                val bytes=java.io.ByteArrayOutputStream()
-                var ended=false
-                while(reader.filePointer<limit){val byte=reader.read();if(byte<0)break;if(byte==10){ended=true;break};bytes.write(byte)}
-                val end=reader.filePointer
-                val line=bytes.toString("UTF-8")
-                if(!ended&&!final){offset=start;break}
-                offset=end
+            val base=offset
+            val bytes=ByteArray((limit-base).toInt())
+            reader.readFully(bytes)
+            var start=0
+            while(start<bytes.size){
+                var end=start
+                while(end<bytes.size&&bytes[end]!=10.toByte())end++
+                val ended=end<bytes.size
+                if(!ended&&!final){offset=base+start;break}
+                val line=String(bytes,start,end-start,Charsets.UTF_8)
+                start=if(ended)end+1 else end
+                offset=base+start
                 val j=runCatching{JSONObject(line)}.getOrNull()
                 if(j==null){if(line.trimStart().startsWith("{"))fatal=true;continue}
                 accept(j,emit)

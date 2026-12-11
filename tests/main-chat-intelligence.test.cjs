@@ -326,7 +326,7 @@ test("Main Chat and Code share finite Hermes stream arguments and verified recei
 
 test("Main Chat and Code share dispatch identity and refuse unrelated bridge receipts",()=>{
  const events=read("feature/chat/AutonomousOpenCodeProgress.kt"), policy=read("feature/chat/EngineeringRoutePolicy.kt");
- assert.match(events,/EngineeringReceiptIdentity\(it\)/);
+ assert.match(events,/EngineeringReceiptIdentity\(it,expectedSession\)/);
  assert.match(policy,/fun accepts\(sessionId:String\):Boolean=!invalid&&session\.isNotEmpty\(\)&&admission\.isNotEmpty\(\)&&sessionId==session/);
 });
 
