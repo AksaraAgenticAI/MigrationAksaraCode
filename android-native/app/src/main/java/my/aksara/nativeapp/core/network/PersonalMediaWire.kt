@@ -14,12 +14,17 @@ import java.util.concurrent.TimeUnit
 /** Explicit, single-generation media requests; never constructed by a model plan. */
 internal data class PersonalMediaRequest(
     val provider:String,val model:String,val prompt:String,val size:String,
-    val quality:String="",val seconds:Int=0
+    val quality:String="",val seconds:Int=0,val recoveryId:String?=null
 ){
     val video get()=provider=="gemini"
     override fun toString()="[Personal media request redacted]"
     companion object {
         fun parse(mode:String,objective:String):PersonalMediaRequest {
+            if(mode=="recovervideo"){
+                val id=objective.trim()
+                require(runCatching{java.util.UUID.fromString(id).toString()==id}.getOrDefault(false)){"Specify the original local task UUID."}
+                return PersonalMediaRequest("gemini","gemini-omni-1.2-flash","","",recoveryId=id)
+            }
             val separator=if(mode=="premiumvideo"){
                 val match=Regex("""^\S+\s+\d+\s+\S+\s+(?:16:9|9:16)\s*:""").find(objective)
                     ?:throw IllegalArgumentException("Specify model, seconds, resolution, aspect ratio and prompt.")
@@ -50,6 +55,18 @@ internal data class PersonalMediaRequest(
         }
     }
 }
+/** A private receipt binds a known provider operation to the exact credential used at dispatch. */
+internal data class PersonalVideoReceipt(val operation:String,val credentialFingerprint:String){
+    init{
+        require(operation.matches(Regex("[A-Za-z0-9_-]{1,200}")))
+        require(credentialFingerprint.matches(Regex("[a-f0-9]{64}")))
+    }
+    override fun toString()="[Private video receipt redacted]"
+    companion object{
+        fun fingerprint(key:String):String=java.security.MessageDigest.getInstance("SHA-256")
+            .digest(key.toByteArray(Charsets.UTF_8)).joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
+    }
+}
 internal object PersonalMediaWire {
     private val jsonType="application/json".toMediaType()
     private const val MAX_JSON=32L*1024*1024
@@ -59,6 +76,7 @@ internal object PersonalMediaWire {
         .readTimeout(240,TimeUnit.SECONDS).callTimeout(300,TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
     fun request(task:PersonalMediaRequest,key:String):Request {
+        require(task.recoveryId==null){"Recovery cannot generate a new operation."}
         require(PersonalProviderCatalog.validKey(key))
         val body=if(task.video)JSONObject().put("model",task.model).put("input",task.prompt)
             .put("response_format",JSONObject().put("type","video").put("duration",task.seconds.toString()+"s")
@@ -75,13 +93,17 @@ internal object PersonalMediaWire {
         return Request.Builder().url(GEMINI+"/"+id).header("x-goog-api-key",key)
             .header("Accept","application/json").get().build()
     }
-    suspend fun generate(task:PersonalMediaRequest,key:String,beforePost:()->Unit={}):ByteArray {
+    suspend fun generate(task:PersonalMediaRequest,key:String,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={}):ByteArray {
         // POST once. Polling is read-only; never automatically recreate a charged job.
         val initial=request(task,key)
         // Persist uncertainty before the only potentially charged POST, not before preflight.
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         beforePost()
         var data=send(initial)
+        if(task.video){
+            val operation=data.optString("id")
+            if(operation.matches(Regex("[A-Za-z0-9_-]{1,200}")))onReceipt(PersonalVideoReceipt(operation,PersonalVideoReceipt.fingerprint(key)))
+        }
         if(task.video&&data.optString("status") in setOf("pending","in_progress","queued")){
             val id=data.optString("id")
             val statusRequest=poll(id,key)
@@ -95,6 +117,16 @@ internal object PersonalMediaWire {
             }
             throw IOException("Video still pending; provider may continue processing. No generation replayed.")
         }
+        return decode(task,data)
+    }
+    suspend fun recover(task:PersonalMediaRequest,key:String,receipt:PersonalVideoReceipt):ByteArray{
+        require(task.video&&task.recoveryId!=null&&PersonalProviderCatalog.validKey(key))
+        require(java.security.MessageDigest.isEqual(receipt.credentialFingerprint.toByteArray(Charsets.US_ASCII),
+            PersonalVideoReceipt.fingerprint(key).toByteArray(Charsets.US_ASCII))){"Activate the original Gemini credential. No request sent."}
+        // Exactly one read-only GET, never POST or automatic retry. Provider may still be processing.
+        val data=send(poll(receipt.operation,key))
+        require(data.optString("id")==receipt.operation){"Media operation identity changed."}
+        require(data.optString("status")=="completed"){"Video completion not confirmed. Check the original task again later."}
         return decode(task,data)
     }
     internal fun decode(task:PersonalMediaRequest,data:JSONObject):ByteArray {

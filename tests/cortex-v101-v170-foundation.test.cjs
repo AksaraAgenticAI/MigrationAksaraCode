@@ -148,7 +148,8 @@ test('provider online requires successful inference; storage order and CPU are l
  const storage=section(screen,'private fun CortexStorageBrowser','private fun CortexEngineLogo');
  assert.doesNotMatch(storage,/Text\("Refresh"/);
  assert.match(storage,/LaunchedEffect\(folder,resume\)/);
- assert.ok(storage.indexOf('Text("Import"')<storage.indexOf('Text("Export"')&&storage.indexOf('Text("Export"')<storage.indexOf('Text("Download"'));
+ const labels=['Import','Export','Download'].map(label=>storage.search(new RegExp('Text\\((?:uiLabel\\()?"'+label+'"')));
+ assert.ok(labels.every(i=>i>=0)&&labels[0]<labels[1]&&labels[1]<labels[2]);
  assert.match(screen,/Process.getElapsedCpuTime\(\)/);
  assert.match(screen,/App CPU excludes Linux child processes/);
  assert.doesNotMatch(screen,/Text\("CPU aplikasi Aksara sahaja/);
@@ -198,7 +199,7 @@ test('Cortex persists recovery metadata before dispatch and treats post-dispatch
 
 test('Engineering inspector checks bounded LSP and GDB MI evidence and preserves other capability boundaries',()=>{
   const inspection=section(engine,'"engineering","workspace-diagnostics","workspace-symbols"->','"skill-audit"->');
-  for(const token of ['"python3","-I","-c"','TemporaryDirectory','--enable-config=false','send("initialize"','select.select','262144','"capabilities"','proc.kill()','Other LSP servers: presence only; debugger attach not verified.'])assert.ok(inspection.includes(token),token);
+  for(const token of ['"python3","-I","-c"','TemporaryDirectory','--enable-config=false','request("initialize"','select.select','262144','"capabilities"','proc.kill()','Other LSP servers: presence only; debugger attach not verified.'])assert.ok(inspection.includes(token),token);
   assert.match(inspection,/deadline = time\.monotonic\(\) \+ 4/);
   assert.match(inspection,/Initialize response verified/);
   for(const token of ['textDocument/didOpen','textDocument/publishDiagnostics','missing_aksara_symbol','synthetic diagnostics verified'])assert.ok(inspection.includes(token),token);
@@ -412,9 +413,9 @@ test('Paid cloud media records uncertainty before its sole POST and does not rep
  const core=read(root+'feature/chat/AutonomousCore.kt');
  assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
  assert.ok(wire.includes('val initial=request(task,key)'));
- assert.ok(session.includes('PersonalMediaWire.generate(task,key,beforePost)'));
- assert.ok(api.includes('personal.generateMedia(task,beforePost)'));
- assert.ok(artifact.includes('api.generatePersonalMedia(task,beforePost)'));
+ assert.ok(session.includes('PersonalMediaWire.generate(task,key,beforePost,onReceipt)'));
+ assert.ok(api.includes('personal.generateMedia(task,beforePost,onReceipt)'));
+ assert.ok(artifact.includes('api.generatePersonalMedia(task,beforePost,onReceipt)'));
  const paid=core.slice(core.indexOf('planned.personalMedia?.let'),core.indexOf('val resumeId=planned.objective'));
  assert.ok(paid.includes('AutonomousJournal.write(context,id,"unknown",null)'));
  assert.ok(paid.indexOf('AutonomousJournal.write(context,id,"unknown",null)')<paid.indexOf('dispatched.set(true)'));
@@ -469,4 +470,29 @@ test('Persistent real clangd uses project root, document versions and cross-file
    const symlink=run([{...initial,projectFile:'ignored.cpp'}]);
    assert.equal(symlink[0].state,'closed');assert.match(symlink[0].rows[0],/not a regular workspace member/);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('Paid video recovery is bound to a private receipt and read-only GET',()=>{
+ const root='android-native/app/src/main/java/my/aksara/nativeapp/';
+ const wire=read(root+'core/network/PersonalMediaWire.kt');
+ const core=read(root+'feature/chat/AutonomousCore.kt');
+ const artifact=read(root+'feature/chat/PersonalMediaArtifact.kt');
+ const queue=read(root+'feature/chat/AutonomousTaskQueue.kt');
+ const recover=wire.slice(wire.indexOf('suspend fun recover('),wire.indexOf('internal fun decode('));
+ assert.match(recover,/MessageDigest\.isEqual/);
+ assert.match(recover,/send\(poll\(receipt\.operation,key\)\)/);
+ assert.match(recover,/data\.optString\("id"\)==receipt\.operation/);
+ assert.doesNotMatch(recover,/send\(request|\.post\(/);
+ assert.ok(wire.includes('require(task.recoveryId==null)'));
+ assert.ok(core.includes('AutonomousJournal.recordVideoReceipt(context,id,receipt)'));
+ assert.ok(core.includes('AutonomousJournal.videoReceipt(context,original)'));
+ assert.ok(core.includes('markVideoRecovered(context,original,id)'));
+ assert.ok(artifact.includes('api.recoverPersonalMedia(task,recovery)'));
+ assert.ok(queue.includes('require(task.personalMedia==null)'));
+});
+test('Both engineering routes expose scoped workspace skills without claiming execution',()=>{
+ assert.ok(panel.includes('controller.inspect(slot,"workspace-skills")'));
+ assert.ok(engine.includes('root.canonicalFile!=root.absoluteFile'));
+ assert.ok(engine.includes('discovery does not prove loading or execution'));
+ assert.ok(engine.includes('scanned++<5000'));
 });

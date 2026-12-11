@@ -13,6 +13,7 @@ import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.PersonalMediaRequest
+import my.aksara.nativeapp.core.network.PersonalVideoReceipt
 import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
@@ -33,7 +34,7 @@ internal object AutonomousCore {
     }
     enum class Agent { GATEWAY,HERMES,OPENCODE,AUTO,LOCAL,AGENTIC_AUTO,PYTHON,MEDIA_AGENT,PROJECT,PROJECT_RESUME,PROJECT_AGENT,PROJECT_TEAM,SETUP,BENCHMARK,QUEUE,QUEUE_RESUME }
     data class Task(val kind:Kind?,val agent:Agent,val objective:String,val backgroundArtifactId:String?=null,val inlineInput:AutonomousInlineInput?=null,val personalMedia:PersonalMediaRequest?=null)
-    private val command=Regex("""^/agent\s+(?:(run)\s+)?(premiumimage|premiumvideo|auto|pdf|docx|report|code|text|video|hermes|opencode|autoagent|python|media|image|csv|json|html|xlsx|pptx|project|team|setup|benchmark|projectresume|resume)\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
+    private val command=Regex("""^/agent\s+(?:(run)\s+)?(premiumimage|premiumvideo|recovervideo|auto|pdf|docx|report|code|text|video|hermes|opencode|autoagent|python|media|image|csv|json|html|xlsx|pptx|project|team|setup|benchmark|projectresume|resume)\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
     // Natural requests are explicit creation/execution intents, not every mention of a file or agent.
     private val prefix="""(?:(?:aksara|tolong|please|aku\s+nak|aku\s+mahu|boleh\s+kau|boleh\s+tak|cuba)\s*[,:\s]+\s*)*"""
     private val verb="""(?:buat(?:kan)?|jana(?:kan)?|hasilkan|sediakan|cipta(?:kan)?|bina(?:kan)?|bangunkan|create|build|generate|tulis(?:kan)?)"""
@@ -98,8 +99,8 @@ internal object AutonomousCore {
             require(objective.isNotBlank())
             val confirmed=m.groupValues[1].isNotEmpty()
             return when(mode){
-                "premiumimage","premiumvideo"->{
-                    require(confirmed){"Paid generation requires /agent run premiumimage or /agent run premiumvideo, explicit model and parameters."}
+                "premiumimage","premiumvideo","recovervideo"->{
+                    require(confirmed){"Use /agent run premiumimage or premiumvideo with explicit parameters, or /agent run recovervideo: LOCAL_TASK_UUID."}
                     val media=PersonalMediaRequest.parse(mode,objective)
                     Task(if(media.video)Kind.VIDEO else Kind.IMAGE,Agent.LOCAL,media.prompt,personalMedia=media)
                 }
@@ -270,25 +271,35 @@ internal object AutonomousCore {
             }else task
             emit("autonomous.plan","returned")
             planned.personalMedia?.let{media->
+                media.recoveryId?.let{original->
+                    val receipt=withContext(Dispatchers.IO){AutonomousJournal.videoReceipt(context,original)}
+                    AutonomousJournal.write(context,id,"running",null)
+                    try{
+                        val file=PersonalMediaArtifact.create(context,api,id,media,emit,recovery=receipt)
+                        AutonomousJournal.write(context,id,"complete",null)
+                        withContext(NonCancellable+Dispatchers.IO){runCatching{AutonomousJournal.markVideoRecovered(context,original,id)};Unit}
+                        return@coroutineScope file
+                    }catch(e:CancellationException){AutonomousJournal.write(context,id,"cancelled",null);throw e}
+                    catch(e:Exception){AutonomousJournal.write(context,id,"failed",null);throw e}
+                }
                 AutonomousJournal.write(context,id,"running",null)
                 val dispatched=java.util.concurrent.atomic.AtomicBoolean(false)
                 try{
-                    val file=PersonalMediaArtifact.create(context,api,id,media,emit){
+                    val file=PersonalMediaArtifact.create(context,api,id,media,emit,beforePost={
                         // An unverified paid operation must never become a replayable checkpoint.
                         AutonomousJournal.write(context,id,"unknown",null)
                         dispatched.set(true)
-                    }
+                    },onReceipt={receipt->AutonomousJournal.recordVideoReceipt(context,id,receipt)})
                     AutonomousJournal.write(context,id,"complete",null)
                     return@coroutineScope file
                 }catch(e:CancellationException){
                     if(dispatched.get()){
-                        AutonomousJournal.write(context,id,"unknown",null)
+                        // Keep the pre-POST checkpoint and any returned operation identity intact.
                         emit("autonomous.premium.outcome","partial")
                     }else AutonomousJournal.write(context,id,"cancelled",null)
                     throw e
                 }catch(e:Exception){
                     if(dispatched.get()){
-                        AutonomousJournal.write(context,id,"unknown",null)
                         emit("autonomous.premium.outcome","partial")
                         throw AgentOutcomeUnverified("Paid media outcome unknown. The provider may have charged or continued work. Check the provider before making another request.")
                     }
@@ -672,6 +683,37 @@ internal object AutonomousJournal {
         require(!Files.isSymbolicLink(f.toPath())&&f.isFile&&f.length()<=262144)
         return JSONObject(String(AtomicFile(f).readFully(),Charsets.UTF_8))
     }
+    private fun replaceReceipt(context:Context,id:String,row:JSONObject){
+        val atomic=AtomicFile(File(directory(context),id+".json"))
+        val out=atomic.startWrite()
+        try{out.write(row.toString().toByteArray());atomic.finishWrite(out)}catch(e:Exception){atomic.failWrite(out);throw e}
+    }
+    @Synchronized fun recordVideoReceipt(context:Context,id:String,receipt:PersonalVideoReceipt){
+        val row=read(context,id)
+        require(row.getString("status")=="unknown")
+        if(row.has("videoReceipt")){
+            val prior=row.getJSONObject("videoReceipt")
+            require(prior.getString("operation")==receipt.operation&&prior.getString("credentialFingerprint")==receipt.credentialFingerprint)
+        }else{
+            row.put("videoReceipt",JSONObject().put("operation",receipt.operation).put("credentialFingerprint",receipt.credentialFingerprint))
+            replaceReceipt(context,id,row)
+        }
+    }
+    @Synchronized fun videoReceipt(context:Context,id:String):PersonalVideoReceipt{
+        val row=read(context,id)
+        require(row.optString("status")=="unknown"&&row.has("videoReceipt")){"No recoverable video operation receipt for this task."}
+        val receipt=row.getJSONObject("videoReceipt")
+        return PersonalVideoReceipt(receipt.getString("operation"),receipt.getString("credentialFingerprint"))
+    }
+    @Synchronized fun markVideoRecovered(context:Context,original:String,artifactId:String){
+        require(valid(artifactId)&&original!=artifactId)
+        val row=read(context,original)
+        require(row.optString("status")=="unknown"&&row.has("videoReceipt"))
+        require(AutonomousArtifacts.lookup(context,artifactId)?.kind==AutonomousCore.Kind.VIDEO)
+        row.remove("videoReceipt")
+        row.put("status","recovered").put("recoveredArtifact",artifactId)
+        replaceReceipt(context,original,row)
+    }
     fun resumeSpec(context:Context,id:String):AutonomousVideo.Spec{
         val j=read(context,id)
         require(j.getString("status") in setOf("running","failed","cancelled")&&j.has("seconds")){"Tiada checkpoint yang boleh diulang; agent dan panggilan provider tidak dimainkan semula."}
@@ -702,7 +744,7 @@ internal object AutonomousJournal {
     fun status(context:Context):String{
         val rows=directory(context).listFiles().orEmpty().filter{it.name.endsWith(".json")&&!Files.isSymbolicLink(it.toPath())}.sortedByDescending{it.lastModified()}.take(10)
             .mapNotNull{runCatching{read(context,it.name.removeSuffix(".json"))}.getOrNull()}
-        return if(rows.isEmpty())"Tiada checkpoint Autonomous." else rows.joinToString("\n"){it.getString("id")+" · "+it.getString("status")+(if(it.has("seconds"))" · video" else " · artifact/agent")}
+        return if(rows.isEmpty())"Tiada checkpoint Autonomous." else rows.joinToString("\n"){it.getString("id")+" · "+it.getString("status")+(if(it.optString("status")=="unknown"&&it.has("videoReceipt"))" · video recovery: /agent run recovervideo: "+it.getString("id") else if(it.has("recoveredArtifact"))" · recovered artifact "+it.getString("recoveredArtifact") else if(it.has("seconds"))" · video" else " · artifact/agent")}
     }
 }
 

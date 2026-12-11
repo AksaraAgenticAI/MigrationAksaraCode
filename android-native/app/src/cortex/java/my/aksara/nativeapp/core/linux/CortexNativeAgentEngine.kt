@@ -408,6 +408,25 @@ internal object CortexNativeAgentEngine {
             }
             return@withContext result.sorted()
         }
+        if(kind=="workspace-skills"){
+            val entries=mutableListOf<String>()
+            var scanned=0
+            for(relative in listOf(".agents/skills",".opencode/skills",".claude/skills","skills")){
+                val root=File(folder,relative)
+                if(!root.isDirectory||root.canonicalFile!=root.absoluteFile||!root.toPath().startsWith(folder.toPath()))continue
+                Files.walk(root.toPath(),4).use{stream->
+                    val it=stream.iterator()
+                    while(it.hasNext()&&entries.size<100&&scanned++<5000){
+                        val path=it.next()
+                        if(path.fileName.toString()=="SKILL.md"&&Files.isRegularFile(path,java.nio.file.LinkOption.NOFOLLOW_LINKS)&&path.toFile().canonicalFile==path.toFile().absoluteFile)
+                            entries+=folder.toPath().relativize(path).toString()
+                    }
+                }
+                if(scanned>=5000||entries.size>=100)break
+            }
+            return@withContext listOf("Workspace skill files only; discovery does not prove loading or execution.")+
+                entries.distinct().sorted().ifEmpty{listOf("No workspace SKILL.md files discovered within limits.")}
+        }
         if(kind=="memory"||kind=="skills") {
             require(id=="hermes")
             val profile=File(CortexAgentRuntime.home(context),".hermes")

@@ -9,6 +9,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.PersonalMediaRequest
+import my.aksara.nativeapp.core.network.PersonalVideoReceipt
 import my.aksara.nativeapp.feature.studio.StudioHistoryStore
 import java.io.File
 import java.io.FileOutputStream
@@ -17,13 +18,13 @@ import java.util.UUID
 
 /** Only the existing Autonomous executor can publish a completed media artifact. */
 internal object PersonalMediaArtifact {
-    suspend fun create(context:Context,api:ChatApi,id:String,task:PersonalMediaRequest,emit:(String,String)->Unit,beforePost:()->Unit={}):File=withContext(Dispatchers.IO){
+    suspend fun create(context:Context,api:ChatApi,id:String,task:PersonalMediaRequest,emit:(String,String)->Unit,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},recovery:PersonalVideoReceipt?=null):File=withContext(Dispatchers.IO){
         require(UUID.fromString(id).toString()==id)
         require(NativeResourceGovernor.allowExtraWork(context)){"Device resources do not permit media generation."}
         val tool=if(task.video)"autonomous.premium.video" else "autonomous.premium.image"
         emit(tool,"running")
         val started=android.os.SystemClock.elapsedRealtime()
-        val bytes=api.generatePersonalMedia(task,beforePost)
+        val bytes=if(recovery!=null)api.recoverPersonalMedia(task,recovery) else api.generatePersonalMedia(task,beforePost,onReceipt)
         try{
             currentCoroutineContext().ensureActive()
             val file=if(task.video)saveVideo(context,id,bytes) else {
