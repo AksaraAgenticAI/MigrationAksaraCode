@@ -5,9 +5,15 @@ import java.io.File
 import java.io.RandomAccessFile
 
 /** Bounded upstream JSON evidence. No raw commands, paths, or tool output are emitted. */
-internal class OpenCodeOutcomeUnverified:IllegalStateException("OpenCode outcome unverified: terminal step or tool completion missing. Inspect the workspace before retrying.")
+internal open class AgentOutcomeUnverified(message:String):IllegalStateException(message)
+internal class OpenCodeOutcomeUnverified:AgentOutcomeUnverified("OpenCode outcome unverified: terminal step or tool completion missing. Inspect the workspace before retrying.")
+internal class HermesOutcomeUnverified:AgentOutcomeUnverified("Hermes outcome unverified: no matching successful final receipt. Inspect the workspace before retrying.")
 
-internal class AutonomousOpenCodeProgress {
+internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null) {
+    private val validId=Regex("[A-Za-z0-9_.:-]{1,160}")
+    private var hermesSession=""
+    private var hermesAdmission=""
+    private var hermesResultSeen=false
     private var offset=0L
     private val pending=mutableMapOf<String,String>()
     private var terminal=false
@@ -33,7 +39,41 @@ internal class AutonomousOpenCodeProgress {
             }
         }
     }
+    private fun acceptHermes(j:JSONObject,job:String,emit:(String,String)->Unit){
+        val session=j.optString("session_id")
+        when(j.optString("type")){
+            "system"->when(j.optString("subtype")){
+                "cortex_session"->{
+                    if(j.optString("job_id")!=job||!validId.matches(session)||(hermesSession.isNotEmpty()&&hermesSession!=session))fatal=true
+                    else hermesSession=session
+                }
+                "cortex_admission"->{
+                    val admission=j.optString("admission_id")
+                    if(j.optString("job_id")!=job||session!=hermesSession||!validId.matches(admission)||(hermesAdmission.isNotEmpty()&&hermesAdmission!=admission))fatal=true
+                    else hermesAdmission=admission
+                }
+                "cortex_cancel"->{if(j.optString("job_id")==job){fatal=true;terminal=false}}
+                "cortex_approval"->{fatal=true;emit("autonomous.agent.tool","unavailable")}
+            }
+            "text"->if(session==hermesSession&&hermesSession.isNotEmpty())emit("autonomous.agent.response","running")
+            "tool_use"->emit("autonomous.agent.tool","running")
+            "tool_result"->emit("autonomous.agent.tool",if(j.optBoolean("is_error"))"unavailable" else "returned")
+            "result"->{
+                val text=j.opt("text") as? String
+                if(hermesResultSeen||hermesSession.isEmpty()||hermesAdmission.isEmpty()||session!=hermesSession||
+                    !EngineeringRoutePolicy.completedHermesResult(j.opt("exit_code"))||text==null||text.length>100_000||text.isBlank()){
+                    fatal=true;terminal=false;emit("autonomous.agent.response","unavailable")
+                }else{
+                    answer.setLength(0);answer.append(text);terminal=true
+                    emit("autonomous.agent.response","returned")
+                }
+                hermesResultSeen=true
+            }
+            "error"->{fatal=true;terminal=false;emit("autonomous.agent.response","unavailable")}
+        }
+    }
     internal fun accept(j:JSONObject,emit:(String,String)->Unit){
+        if(hermesJob!=null){acceptHermes(j,hermesJob,emit);return}
         val part=j.optJSONObject("part")
         when(j.optString("type")){
             "step_start"->{terminal=false;emit("autonomous.agent.response","running")}
