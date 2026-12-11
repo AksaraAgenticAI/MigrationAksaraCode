@@ -87,7 +87,7 @@ internal object AdaptiveMenuRoutes {
                 AksaraText(requireNotNull(AdaptiveMenuRoutes.title(id)),Modifier.weight(1f),size=13f,weight=550)
                 val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->ChatGptTrialOwner.status;AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
                 val statusColour=AksaraSemanticColour.status(providerStatus)
-                AksaraText(providerStatus,size=AksaraTypeRole.STATUS.size,line=14f,color=statusColour)
+                AksaraText(uiStatusLabel(providerStatus),size=AksaraTypeRole.STATUS.size,line=14f,color=statusColour)
             }
         }
     }
@@ -178,20 +178,20 @@ internal object LocalModelOperationOwner {
                     AksaraText(model.sizeLabel,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
                 }
                 when{
-                    working&&operation=="Download"->AksaraText(if(transfer==100)"Verifying" else "$transfer%",size=10f,color=AksaraSemanticColour.status(if(transfer==100)"Verifying" else "Downloading"))
-                    working->AksaraText(operation,size=10f,color=AksaraSemanticColour.status(operation))
-                    row.selected->AksaraText("Default",size=10f,color=AksaraSemanticColour.status("Default"))
-                    row.installed->AksaraText("Installed",size=10f,color=AksaraSemanticColour.status("Installed"))
+                    working&&operation=="Download"->AksaraText(if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,color=AksaraSemanticColour.status(if(transfer==100)"Verifying" else "Downloading"))
+                    working->AksaraText(uiStatusLabel(operation),size=10f,color=AksaraSemanticColour.status(operation))
+                    row.selected->AksaraText(uiStatusLabel("Default"),size=10f,color=AksaraSemanticColour.status("Default"))
+                    row.installed->AksaraText(uiStatusLabel("Installed"),size=10f,color=AksaraSemanticColour.status("Installed"))
                     else->Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){
-                        AksaraButton("Download",{
+                        AksaraButton(uiLabel("Download","Muat turun"),{
                             run(model.id,"Download"){LocalChatRuntime.download(app,model.id,owner::report)}
                         },height=34.dp,size=10f,enabled=idle&&row.available)
-                        if(!row.available)AksaraText(row.status.ifBlank{"Unavailable"},size=10f,color=AksaraSemanticColour.status(row.status.ifBlank{"Unavailable"}))
+                        if(!row.available)AksaraText(uiStatusLabel(row.status.ifBlank{"Unavailable"}),size=10f,color=AksaraSemanticColour.status(row.status.ifBlank{"Unavailable"}))
                     }
                 }
             }
             if(working&&operation=="Download"){
-                AksaraButton("Cancel",{owner.cancel()},Modifier.fillMaxWidth(),height=32.dp)
+                AksaraButton(uiLabel("Cancel","Batal"),{owner.cancel()},Modifier.fillMaxWidth(),height=32.dp)
             }
             if(details==model.id&&row.installed&&!working){
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -200,7 +200,7 @@ internal object LocalModelOperationOwner {
                             if(row.selected)LocalChatRuntime.deactivate(app) else LocalChatRuntime.activate(app,model.id)
                         }
                     },Modifier.weight(1f),height=32.dp,enabled=idle&&(row.selected||adaptiveActive))
-                    AksaraButton("Remove",{run(model.id,"Removing"){LocalChatRuntime.remove(app,model.id)}},
+                    AksaraButton(uiLabel("Remove","Buang"),{run(model.id,"Removing"){LocalChatRuntime.remove(app,model.id)}},
                         Modifier.weight(1f),height=32.dp,enabled=idle&&!row.selected)
                 }
             }
