@@ -327,6 +327,9 @@ test('Source editor checks unsaved buffers through the existing inspector',()=>{
  const artifact=read(kotlin+'CortexArtifacts.kt');
  assert.ok(artifact.includes('vm.nativeAgents.inspect(slot,kind,ext to snapshot)'));
  assert.ok(artifact.includes('inspectedDraft!=draft'));
+ assert.ok(artifact.includes('CortexArtifacts.sourceOffset(draft,line,column)'));
+ assert.ok(artifact.includes('TextRange(offset)'));
+ assert.ok(!artifact.includes('0xFFDFC18B'));
  assert.ok(artifact.includes('The original file is unchanged'));
  assert.ok(artifact.includes('Files.createLink(target.toPath(),temp.toPath())'));
  assert.ok(engine.includes('sys.stdin.buffer.read(400001)'));
