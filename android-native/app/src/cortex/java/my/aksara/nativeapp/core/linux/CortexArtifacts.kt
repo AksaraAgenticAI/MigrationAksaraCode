@@ -163,6 +163,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     var savedName by remember(relative){mutableStateOf("")}
     var saving by remember(relative){mutableStateOf(false)}
     var debugConsent by remember(relative){mutableStateOf(false)}
+    var attachMode by remember(relative){mutableStateOf(false)}
     var projectConsent by remember(relative){mutableStateOf(false)}
     var liveSession by remember(relative){mutableStateOf<CortexInspectorSession?>(null)}
     var sessionKind by remember(relative){mutableStateOf("")}
@@ -256,9 +257,12 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                         }
                     }
                     if(!sessionActive&&suffix in setOf(".c",".cpp",".cc",".cxx")&&editorSlot!=null){
-                        if(!debugConsent)TextButton(enabled=!checking&&!saving,onClick={debugConsent=true}){Text(uiLabel("Debug at Cursor","Debug di Kursor"),color=accent)}
+                        if(!debugConsent)Row{
+                            TextButton(enabled=!checking&&!saving,onClick={attachMode=false;debugConsent=true}){Text(uiLabel("Debug at Cursor","Debug di Kursor"),color=accent)}
+                            TextButton(enabled=!checking&&!saving,onClick={attachMode=true;debugConsent=true}){Text(uiLabel("Attach to Owned Run","Attach Proses Milik Cortex"),color=accent)}
+                        }
                         else{
-                            Text(uiLabel("Compile and execute this unsaved buffer in Cortex with application permissions. No additional sandbox. The session holds the workspace until closed.","Kompil dan jalankan buffer belum disimpan dalam Cortex dengan izin aplikasi. Tiada sandbox tambahan. Sesi memegang ruang kerja sehingga ditutup."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
+                            Text(if(attachMode)uiLabel("Compile and start this buffer, then attach only to its verified owned process. Android may refuse ptrace. No other process is eligible.","Kompil dan mulakan buffer ini, kemudian attach hanya kepada proses miliknya yang disahkan. Android mungkin menolak ptrace. Proses lain tidak layak.") else uiLabel("Compile and execute this unsaved buffer in Cortex with application permissions. No additional sandbox. The session holds the workspace until closed.","Kompil dan jalankan buffer belum disimpan dalam Cortex dengan izin aplikasi. Tiada sandbox tambahan. Sesi memegang ruang kerja sehingga ditutup."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
                             Row{
                                 TextButton(enabled=!checking&&!saving,onClick={
                                     val slot=editorSlot?:return@TextButton
@@ -267,7 +271,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                                     val offset=editorValue.selection.end.coerceIn(0,snapshot.length)
                                     val line=snapshot.substring(0,offset).count{it=='\n'}
                                     val owned=CortexInspectorSession()
-                                    if(vm.nativeAgents.inspect(slot,"debugger-source",ext to snapshot,Triple("breakpoint",line,0),interaction=owned)){
+                                    if(vm.nativeAgents.inspect(slot,"debugger-source",ext to snapshot,Triple(if(attachMode)"attach" else "breakpoint",line,0),interaction=owned)){
                                         debugConsent=false;liveSession=owned;sessionKind="debug";results=emptyList();inspectedDraft=snapshot;inspectedCursor=offset
                                     }else error=busyWarning
                                 }){Text(uiLabel("Confirm Debug","Sahkan Debug"),color=accent)}
@@ -284,6 +288,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                                     group.forEach{(action,label)->TextButton(enabled=owned.ready,onClick={owned.send(action)}){Text(label,color=accent,fontSize=11.sp)}}
                                 }
                             }
+                            TextButton(enabled=owned.ready,onClick={val line=draft.substring(0,editorValue.selection.end.coerceIn(0,draft.length)).count{it=='\n'};owned.send("breakpoint",line=line)}){Text(uiLabel("Add Breakpoint at Cursor","Tambah Breakpoint di Kursor"),color=accent)}
                         }else if(sessionKind=="lsp"&&!owned.finished){
                             listOf(listOf("diagnostics" to uiLabel("Diagnostics","Diagnostik"),"symbols" to uiLabel("Symbols","Simbol")),
                                 listOf("hover" to uiLabel("Hover","Maklumat"),"completion" to uiLabel("Complete","Cadangan"),"definition" to uiLabel("Definition","Definisi"))).forEach{group->

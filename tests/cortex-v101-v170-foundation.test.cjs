@@ -342,7 +342,7 @@ test('Source editor checks unsaved buffers through the existing inspector',()=>{
 test('User-selected C or C++ debugger uses owned snapshot and explicit approval',()=>{
  const artifact=read(kotlin+'CortexArtifacts.kt');
  assert.ok(artifact.includes('Confirm Debug'));
- assert.ok(artifact.includes('Triple("breakpoint",line,0)'));
+ assert.ok(artifact.includes('Triple(if(attachMode)"attach" else "breakpoint",line,0)'));
  assert.ok(engine.includes('"debugger-source"->listOf'));
  assert.ok(engine.includes('-stack-list-variables --simple-values'));
  assert.ok(engine.includes('-exec-next'));
@@ -495,4 +495,56 @@ test('Both engineering routes expose scoped workspace skills without claiming ex
  assert.ok(engine.includes('root.canonicalFile!=root.absoluteFile'));
  assert.ok(engine.includes('discovery does not prove loading or execution'));
  assert.ok(engine.includes('scanned++<5000'));
+});
+
+test('Attach is limited to a verified owned executable and never a user supplied PID',()=>{
+ const artifact=read(kotlin+'CortexArtifacts.kt');
+ const dbg=section(engine,'"debugger-source"->','"debugger-target"->');
+ assert.ok(artifact.includes('Attach to Owned Run'));
+ assert.ok(dbg.includes('attached=subprocess.Popen([str(target)]'));
+ assert.ok(dbg.includes('child.poll() is not None'));
+ assert.ok(dbg.includes('int(fields[1])!=os.getpid()'));
+ assert.ok(dbg.includes('exe!=target.resolve(strict=True)'));
+ assert.ok(dbg.includes('reported_pid!=attached.pid or identity(attached)!=attached_identity'));
+ assert.ok(dbg.includes('command("-target-attach "+str(attached.pid)'));
+ assert.ok(dbg.includes('attached.terminate()'));
+ assert.doesNotMatch(dbg,/row\.get\("pid"\)|PR_SET_PTRACER|ptrace_scope/);
+});
+
+test('Owned attach rejects foreign MI identity and cleans up a live owned process',t=>{
+ const {spawnSync}=require('node:child_process'),os=require('node:os'),path=require('node:path');
+ if(process.platform!=='linux'||spawnSync('cc',['--version']).status!==0||spawnSync('python3',['--version']).status!==0){t.skip('Linux, cc and Python required');return;}
+ const start=engine.indexOf('            "debugger-source"->listOf("python3","-I","-c","""');
+ const bodyStart=engine.indexOf('"""',start)+3,bodyEnd=engine.indexOf('""".trimIndent())',bodyStart);
+ const script=engine.slice(bodyStart,bodyEnd).split('\n').map(line=>line.replace(/^ {16}/,'')).join('\n').trim();
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-debug-attach-'));
+ try{
+   fs.writeFileSync(path.join(tmp,'gdb'),[
+    '#!/usr/bin/env python3','import os,re,sys',
+    'for raw in sys.stdin:',
+    '    token,cmd=re.match(r"(\\d+)(.*)",raw.strip()).groups()',
+    '    if cmd.startswith("-target-attach "):',
+    '        pid=int(cmd.split()[1])',
+    '        with open(os.environ["PID_LOG"],"w") as out: out.write(str(pid))',
+    '        print(\'=thread-group-started,id="i1",pid="\'+str(pid+(1 if os.environ.get("FOREIGN")=="1" else 0))+\'"\',flush=True)',
+    '        print(token+"^done",flush=True)',
+    '        print(\'*stopped,reason="signal-received",thread-id="1"\',flush=True)',
+    '    elif cmd.startswith("-stack-list-variables"): print(token+\'^done,variables=[]\',flush=True)',
+    '    elif cmd=="-gdb-exit": break',
+    '    else: print(token+"^done",flush=True)',
+   ].join('\n')+'\n',{mode:0o755});
+   const initial={suffix:'.c',text:'#include <unistd.h>\nint main(void){sleep(30);return 0;}\n',query:'attach',position:{line:1,character:0}};
+   const pidLog=path.join(tmp,'pid');
+   function run(foreign){
+     const result=spawnSync('python3',['-I','-c',script,'session'],{cwd:tmp,env:{...process.env,PATH:tmp+path.delimiter+process.env.PATH,PID_LOG:pidLog,FOREIGN:foreign?'1':'0'},input:JSON.stringify(initial)+'\n'+JSON.stringify({seq:1,action:'close'})+'\n',encoding:'utf8',timeout:20000});
+     assert.equal(result.status,0,result.stderr);
+     const rows=result.stdout.split('\n').filter(x=>x.startsWith('@AKSARA_INSPECT:')).map(x=>JSON.parse(x.slice('@AKSARA_INSPECT:'.length)));
+     const pid=Number(fs.readFileSync(pidLog,'utf8'));
+     assert.ok(pid>1);
+     assert.equal(fs.existsSync('/proc/'+pid),false,'owned child must be reaped');
+     return rows;
+   }
+   const good=run(false);assert.equal(good[0].state,'ready');assert.match(good[0].rows[0],/Owned process attached:/);assert.equal(good[1].state,'closed');
+   const bad=run(true);assert.equal(bad[0].state,'closed');assert.match(bad[0].rows[0],/Attach process identity not verified/);
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });

@@ -386,8 +386,9 @@ internal object CortexNativeAgentEngine {
         require(interaction==null||(sourceSnapshot!=null&&kind in setOf("workspace-symbols","debugger-source")))
         require(interaction?.projectFile==null||kind=="workspace-symbols")
         require(sourceSnapshot==null||kind in setOf("workspace-diagnostics","workspace-symbols","debugger-source"))
-        require(cursorQuery==null||(sourceSnapshot!=null&&cursorQuery.second>=0&&cursorQuery.third>=0&&((kind=="workspace-symbols"&&cursorQuery.first in setOf("hover","completion","definition"))||(kind=="debugger-source"&&cursorQuery.first=="breakpoint"))))
+        require(cursorQuery==null||(sourceSnapshot!=null&&cursorQuery.second>=0&&cursorQuery.third>=0&&((kind=="workspace-symbols"&&cursorQuery.first in setOf("hover","completion","definition"))||(kind=="debugger-source"&&cursorQuery.first in setOf("breakpoint","attach")))))
         require(kind!="debugger-source"||(sourceSnapshot!=null&&cursorQuery!=null))
+        require(cursorQuery?.first!="attach"||interaction!=null)
         require(sourceSnapshot==null||sourceSnapshot.second.toByteArray(Charsets.UTF_8).size<=65536)
         require(id in setOf("opencode","hermes"))
         if(kind=="workspaces") {
@@ -856,7 +857,8 @@ internal object CortexNativeAgentEngine {
                     position=row.get("position")
                     if suffix not in (".c",".cpp",".cc",".cxx") or not isinstance(source,str) or not 0<len(source.encode("utf-8"))<=65536 or "\0" in source:
                         raise ValueError("Invalid source")
-                    if row.get("query")!="breakpoint" or not isinstance(position,dict):
+                    attach=row.get("query")=="attach"
+                    if (row.get("query") not in ("breakpoint","attach")) or (attach and not persistent) or not isinstance(position,dict):
                         raise ValueError("Invalid breakpoint")
                     line=position.get("line")
                     if type(line) is not int or not 0<=line<len(source.split("\n")):
@@ -889,6 +891,9 @@ internal object CortexNativeAgentEngine {
                         total=0
                         deadline=time.monotonic()+16
                         token=0
+                        attached=None
+                        attached_identity=None
+                        reported_pid=None
                         def read():
                             nonlocal pending,total
                             while b"\n" not in pending:
@@ -903,7 +908,7 @@ internal object CortexNativeAgentEngine {
                             result,pending=pending.split(b"\n",1)
                             return result.decode("utf-8","replace").rstrip("\r")
                         def command(text,expected="done",stop=False):
-                            nonlocal token
+                            nonlocal token,reported_pid
                             token+=1
                             marker=str(token)+"^"
                             proc.stdin.write((str(token)+text+"\n").encode())
@@ -917,26 +922,50 @@ internal object CortexNativeAgentEngine {
                                         raise ValueError("Debugger rejected "+text.split(" ",1)[0]+": "+response[:500])
                                     accepted=True
                                     if not stop:return response
+                                elif response.startswith("=thread-group-started,"):
+                                    match=re.search(r'(?:^|,)pid="([0-9]+)"(?:,|$)',response)
+                                    if match:reported_pid=int(match.group(1))
                                 elif response.startswith("*stopped,"):
                                     stopped=response
                                 if accepted and stopped is not None:return stopped
+                        def identity(child):
+                            # A live unreaped Popen child cannot be replaced by an unrelated PID.
+                            # Check the Linux start token, parent and executable before and after attach.
+                            if child.poll() is not None:raise ValueError("Owned target already exited")
+                            root=pathlib.Path("/proc",str(child.pid))
+                            stat=(root/"stat").read_text()
+                            fields=stat[stat.rfind(")")+2:].split()
+                            if len(fields)<20 or int(fields[1])!=os.getpid() or fields[0]=="Z":
+                                raise ValueError("Owned target identity not verified")
+                            exe=(root/"exe").resolve(strict=True)
+                            if exe!=target.resolve(strict=True):raise ValueError("Owned executable identity mismatch")
+                            return (child.pid,int(fields[19]),str(exe))
                         try:
                             command("-file-exec-and-symbols "+json.dumps(str(target)))
                             # Separate inferior I/O from the debugger protocol.
                             command("-inferior-tty-set /dev/null")
-                            bp=command("-break-insert "+json.dumps(str(file)+":"+str(line+1)))
-                            match=re.search(r'number="([0-9]+)"',bp)
-                            if not match:raise ValueError("Missing breakpoint receipt")
-                            resolved=re.search(r'line="([0-9]+)"',bp)
-                            if not resolved or int(resolved.group(1))!=line+1:
-                                raise ValueError("Breakpoint relocated or line not verified; select an executable line")
-                            stop=command("-exec-run",expected="running",stop=True)
-                            if 'reason="breakpoint-hit"' not in stop or ('bkptno="'+match.group(1)+'"') not in stop:
-                                raise ValueError("Requested breakpoint not reached: "+stop[:500])
-                            if 'line="'+str(line+1)+'"' not in stop:
-                                raise ValueError("Breakpoint stop line not verified")
+                            if attach:
+                                attached=subprocess.Popen([str(target)],cwd=work,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                                attached_identity=identity(attached)
+                                stop=command("-target-attach "+str(attached.pid),expected="done",stop=True)
+                                if reported_pid!=attached.pid or identity(attached)!=attached_identity:
+                                    raise ValueError("Attach process identity not verified")
+                                if 'reason="' not in stop:raise ValueError("Attach stop evidence missing")
+                                session_emit(0,"ready",["Owned process attached: "+str(attached.pid),"Stop: "+stop[:1800],"Locals: "+command("-stack-list-variables --simple-values")[:3000]])
+                            else:
+                                bp=command("-break-insert "+json.dumps(str(file)+":"+str(line+1)))
+                                match=re.search(r'number="([0-9]+)"',bp)
+                                if not match:raise ValueError("Missing breakpoint receipt")
+                                resolved=re.search(r'line="([0-9]+)"',bp)
+                                if not resolved or int(resolved.group(1))!=line+1:
+                                    raise ValueError("Breakpoint relocated or line not verified; select an executable line")
+                                stop=command("-exec-run",expected="running",stop=True)
+                                if 'reason="breakpoint-hit"' not in stop or ('bkptno="'+match.group(1)+'"') not in stop:
+                                    raise ValueError("Requested breakpoint not reached: "+stop[:500])
+                                if 'line="'+str(line+1)+'"' not in stop:
+                                    raise ValueError("Breakpoint stop line not verified")
                             if persistent:
-                                session_emit(0,"ready",["Breakpoint reached: "+stop[:1800],"Locals: "+command("-stack-list-variables --simple-values")[:3000]])
+                                if not attach:session_emit(0,"ready",["Breakpoint reached: "+stop[:1800],"Locals: "+command("-stack-list-variables --simple-values")[:3000]])
                                 for expected in range(1,33):
                                     row=session_input(8192)
                                     seq=expected
@@ -946,8 +975,16 @@ internal object CortexNativeAgentEngine {
                                     if action=="close":
                                         session_emit(seq,"closed",["Debugger stopped; owned target cleanup requested"])
                                         return
+                                    if attach and identity(attached)!=attached_identity:raise ValueError("Owned target identity changed")
                                     if action=="locals":rows=["Locals: "+command("-stack-list-variables --simple-values")[:3000]]
                                     elif action=="backtrace":rows=["Stack: "+command("-stack-list-frames 0 15")[:3500]]
+                                    elif action=="breakpoint":
+                                        number=row.get("line")
+                                        if type(number) is not int or not 0<=number<len(source.split("\n")):raise ValueError("Invalid breakpoint line")
+                                        reply=command("-break-insert "+json.dumps(str(file)+":"+str(number+1)))
+                                        resolved=re.search(r'line="([0-9]+)"',reply)
+                                        if not resolved or int(resolved.group(1))!=number+1:raise ValueError("Breakpoint relocated or unverified")
+                                        rows=["Breakpoint: "+reply[:3000]]
                                     elif action in ("next","step","finish","continue"):
                                         stopped=command({"next":"-exec-next","step":"-exec-step","finish":"-exec-finish","continue":"-exec-continue"}[action],expected="running",stop=True)
                                         reason=re.search(r'reason="([^"]+)"',stopped)
@@ -976,6 +1013,11 @@ internal object CortexNativeAgentEngine {
                                     proc.wait(timeout=1)
                                 except (OSError,subprocess.TimeoutExpired):
                                     proc.kill();proc.wait(timeout=1)
+                            if attached is not None and attached.poll() is None:
+                                attached.terminate()
+                                try:attached.wait(timeout=2)
+                                except subprocess.TimeoutExpired:
+                                    attached.kill();attached.wait(timeout=2)
                 try:
                     main()
                 except (ValueError,OSError,EOFError,TimeoutError,subprocess.TimeoutExpired) as exc:
