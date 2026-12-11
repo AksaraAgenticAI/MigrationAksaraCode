@@ -93,12 +93,14 @@ object AksaraTypography {
     private fun variable(id:Int,weight:Int)=Font(id,weight=FontWeight(weight),variationSettings=if(id==R.font.dm_sans)FontVariation.Settings(FontVariation.weight(weight),FontVariation.opticalSizing(14.sp)) else FontVariation.Settings(FontVariation.weight(weight)))
     val body = FontFamily(listOf(400,450,500,600,650,700).map{variable(R.font.dm_sans,it)})
     val heading = FontFamily(listOf(400,500,600,650,700).map{variable(R.font.space_grotesk,it)})
-    /** Theme-aware contrast shadow; monochrome surfaces already have stable contrast. */
-    internal fun adaptiveShadow(ink:Color,density:Float=1f,wallpaper:Boolean=AksaraThemeState.isDefault,readable:Boolean=false):Shadow? {
+    /** Theme- and sampled wallpaper-aware shadow; monochrome surfaces already have stable contrast. */
+    internal fun adaptiveShadow(ink:Color,density:Float=AksaraThemeState.textDensity,wallpaper:Boolean=AksaraThemeState.isDefault,readable:Boolean=false):Shadow? {
         if(!wallpaper&&!readable)return null
         if(ink==Color.Unspecified||ink.alpha<=.01f)return null
         val lightInk=ink.luminance()>=.32f
-        return Shadow(color=(if(lightInk)Color.Black else Color.White).copy(alpha=if(readable).35f else .30f),
+        val risk=if(lightInk)AksaraThemeState.wallpaperLuminance else 1f-AksaraThemeState.wallpaperLuminance
+        val strength=if(readable).35f else .20f+.15f*risk.coerceIn(0f,1f)
+        return Shadow(color=(if(lightInk)Color.Black else Color.White).copy(alpha=strength),
             offset=Offset(0f,density),blurRadius=(if(readable)2f else 1.5f)*density)
     }
     fun style(size: Float = 14f, line: Float = size * 1.6f, weight: Int = 400, color: Color = AksaraColors.text) = TextStyle(

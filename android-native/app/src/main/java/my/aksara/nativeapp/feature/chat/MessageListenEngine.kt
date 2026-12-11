@@ -44,7 +44,11 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
     fun pauseOrResumeFile(id:String){
         if(activeId!=id||!filePlaybackReady)return
         val p=player?:return
-        runCatching{if(filePlaybackPaused)p.start() else p.pause();filePlaybackPaused=!filePlaybackPaused}
+        runCatching{
+            if(filePlaybackPaused)p.start() else p.pause()
+            filePlaybackPaused=!filePlaybackPaused
+            NativeRuntimeBus.publish("message.listen",if(filePlaybackPaused)"idle" else "running")
+        }
             .onFailure{stop();error="Audio playback failed"}
     }
 

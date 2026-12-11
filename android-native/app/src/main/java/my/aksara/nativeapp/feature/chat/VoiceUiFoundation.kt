@@ -54,7 +54,7 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
             kotlinx.coroutines.delay(70)
         }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+    Column(Modifier.fillMaxWidth().then(if(speech.recoveryPurpose!=null)Modifier.heightIn(max=156.dp).verticalScroll(rememberScrollState()) else Modifier).padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
         Row(Modifier.fillMaxWidth().heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             AudioControl("close",uiLabel("Cancel","Batal"),onCancel)
             VoiceInputWaveform(Modifier.weight(1f).height(28.dp),speech.level,if(speech.owner!=null)samples.toList() else emptyList())
