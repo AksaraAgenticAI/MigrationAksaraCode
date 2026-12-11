@@ -459,7 +459,7 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.match(agentic,/evidence=="Setup Required" -> "Setup required"/);
   assert.match(agentic,/evidence=="Degraded" -> "Installed · Degraded"/);
   assert.match(agentic,/evidence=="Installed \(last inference passed\)" -> "Verified"/);
-  assert.match(agentic,/evidence in setOf\("Setup Required","Degraded"\) -> ProviderStatusPalette.ready/);
+  assert.match(agentic,/val statusColor=AksaraSemanticColour.status\(evidence\)/);
   assert.match(agentic,/heightIn\(min=47\.dp\)/);
   assert.doesNotMatch(agentic,/heightIn\(min=52\.dp\)|padding\(horizontal=13\.dp,vertical=9\.dp\)/);
   assert.doesNotMatch(provider,/androidx\.compose\.animation\.core|foundation\.border|foundation\.clickable|foundation\.background/);
