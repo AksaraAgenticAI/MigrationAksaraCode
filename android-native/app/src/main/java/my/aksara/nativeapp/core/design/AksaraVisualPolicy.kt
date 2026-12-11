@@ -1,0 +1,43 @@
+package my.aksara.nativeapp.core.design
+
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+
+/** Presentation-only shared policy for the existing appearance and typography systems. */
+internal object AksaraVisualPolicy {
+    val lightBackground=Color(0xFFF5F5F5)
+    val lightSurface=Color(0xFFFFFFFF)
+    val lightSecondarySurface=Color(0xFFEAEAEA)
+    val lightSelectedSurface=Color(0xFFDCDCDC)
+    val lightPrimary=Color(0xFF171717)
+    val lightSecondary=Color(0xFF626262)
+    val lightMuted=Color(0xFF737373)
+    fun opticalWeight(requested:Int):Int = when(requested){
+        400->450
+        450->500
+        500->550
+        550->600
+        600->650
+        else->requested.coerceIn(1,1000)
+    }
+    fun trackingSp(size:Float):Float=if(size>=14f)-.12f else 0f
+    val nativeBodyAxes get()="'opsz' 14, 'wght' "+opticalWeight(400)
+    fun contrastRatio(a:Color,b:Color):Float {
+        val x=a.luminance();val y=b.luminance()
+        return (maxOf(x,y)+.05f)/(minOf(x,y)+.05f)
+    }
+    /** Keep brand/semantic ink and deliberate camera or media colors intact. */
+    fun readableNeutralInk(ink:Color,surface:Color):Color {
+        if(ink!=lightMuted&&ink!=lightSecondary)return ink
+        if(surface.alpha<.99f||surface.luminance()<.5f)return ink
+        if(contrastRatio(ink,surface)>=4.5f)return ink
+        return if(contrastRatio(lightSecondary,surface)>=4.5f)lightSecondary else lightPrimary
+    }
+    fun shadowAlpha(risk:Float,readable:Boolean=false):Float {
+        val threshold=if(readable).55f else .72f
+        if(risk<=threshold)return 0f
+        return .06f+.08f*((risk-threshold)/(1f-threshold)).coerceIn(0f,1f)
+    }
+}
+internal val LocalAksaraSurfaceColor=compositionLocalOf<Color?>{null}

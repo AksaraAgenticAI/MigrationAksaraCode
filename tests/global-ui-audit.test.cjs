@@ -210,3 +210,21 @@ test("Migrated semantic surfaces keep raw status identity separate from localize
   assert.match(voice,/AksaraText\(uiStatusLabel\(label\),size=11f,color=AksaraSemanticColour.status\(label\)/);
   assert.match(cortex,/Text\(uiStatusLabel\(s.status\),color=aksaraMotionColor\(AksaraSemanticColour.status\(s.status\)\)/);
 });
+
+
+test("Global visual policy reaches real workspace backing, native text and metric roles",()=>{
+  const policy=read(main+"core/design/AksaraVisualPolicy.kt");
+  const design=read(main+"core/design/AksaraDesign.kt");
+  const wallpaper=read(main+"feature/chat/ChatWallpaper.kt");
+  const markdown=read(main+"core/design/FluidityMarkdown.kt");
+  const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
+  const browser=read(main+"feature/browser/AksaraBrowserActivity.kt");
+  for(const color of ["FFF5F5F5","FFFFFFFF","FFEAEAEA","FFDCDCDC","FF171717","FF626262","FF737373"])assert.ok(policy.includes("0x"+color),color);
+  assert.match(wallpaper,/if\(selectedTheme=="light"\)AksaraVisualPolicy\.lightBackground else Color\.Black/);
+  assert.match(design,/LocalAksaraSurfaceColor provides textSurface/);
+  assert.match(design,/tabularNums:Boolean=role==AksaraTypeRole\.METRIC/);
+  assert.match(design,/optical=!locked&&selectedFamily!=FluidityTypography\.mono/);
+  assert.match(markdown,/fontVariationSettings=AksaraVisualPolicy\.nativeBodyAxes/);
+  assert.match(notification,/weight=weight\.weight,color=uiTextColor\(color\)/);
+  assert.match(browser,/setBackgroundColor\(webBackdrop\)/);
+});

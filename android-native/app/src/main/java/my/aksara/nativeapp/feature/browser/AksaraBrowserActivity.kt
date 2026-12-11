@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -116,6 +117,9 @@ private fun AksaraBrowserScreen(
     var rendererGeneration by remember { mutableIntStateOf(0) }
     var historyRevision by remember { mutableIntStateOf(0) }
 
+    // Only the empty/loading viewport is themed; never inject CSS into external content.
+    val webBackdrop=if(AksaraThemeState.isLight)AksaraThemeState.background.toArgb() else AndroidColor.rgb(8, 14, 22)
+    LaunchedEffect(webView,webBackdrop){webView?.setBackgroundColor(webBackdrop)}
     val canGoBack = remember(webView, historyRevision) { webView?.canGoBack() == true }
     val canGoForward = remember(webView, historyRevision) { webView?.canGoForward() == true }
 
@@ -258,7 +262,7 @@ private fun AksaraBrowserScreen(
                         modifier = Modifier.fillMaxSize(),
                         factory = { viewContext ->
                             WebView(viewContext).apply {
-                                setBackgroundColor(AndroidColor.rgb(8, 14, 22))
+                                setBackgroundColor(webBackdrop)
                                 setLayerType(View.LAYER_TYPE_HARDWARE, null)
                                 isFocusable = true
                                 isFocusableInTouchMode = true

@@ -22,10 +22,13 @@ internal object AksaraThemeState {
         private set
     val isLight:Boolean get()=theme=="light"
     val isDefault:Boolean get()=theme=="default"
-    val background:Color get()=when(theme){"light"->Color.White;"dark"->Color.Black;else->Color(0xFF080C17)}
-    val foreground:Color get()=when(theme){"light"->Color.Black;"dark"->Color.White;else->Color(0xFFF4F7FB)}
-    val secondary:Color get()=when(theme){"default"->Color(0xFFD6DEE8);"light","dark"->foreground;else->foreground}
-    val muted:Color get()=when(theme){"default"->Color(0xFFAEB9C7);"light","dark"->foreground;else->foreground}
+    val background:Color get()=when(theme){"light"->AksaraVisualPolicy.lightBackground;"dark"->Color.Black;else->Color(0xFF080C17)}
+    val surface:Color get()=if(isLight)AksaraVisualPolicy.lightSurface else background
+    val secondarySurface:Color get()=if(isLight)AksaraVisualPolicy.lightSecondarySurface else if(isDefault)Color(0x0DFFFFFF) else Color(0xFF101010)
+    val selectedSurface:Color get()=if(isLight)AksaraVisualPolicy.lightSelectedSurface else foreground.copy(alpha=.15f)
+    val foreground:Color get()=when(theme){"light"->AksaraVisualPolicy.lightPrimary;"dark"->Color.White;else->Color(0xFFF4F7FB)}
+    val secondary:Color get()=when(theme){"default"->Color(0xFFD6DEE8);"light"->AksaraVisualPolicy.lightSecondary;"dark"->foreground;else->foreground}
+    val muted:Color get()=when(theme){"default"->Color(0xFFAEB9C7);"light"->AksaraVisualPolicy.lightMuted;"dark"->foreground;else->foreground}
     val edge:Color get()=when(theme){"default"->Color.White.copy(alpha=.17f);"light"->Color.Black.copy(alpha=.14f);else->Color.White.copy(alpha=.18f)}
     fun set(value:String){theme=value.takeIf{it in setOf("default","light","dark")}?:"default"}
 }
@@ -286,13 +289,15 @@ internal class AksaraAppearanceController(context:Context) {
 }
 
 /** Resolve text roles to the selected black/white theme; semantic status text remains intact. */
-internal fun resolveAppearanceTextColor(default:Color,hex:String?):Color = when(default) {
+internal fun resolveAppearanceTextColor(default:Color,hex:String?):Color = if(AksaraThemeState.isLight) default else when(default) {
     AksaraUnifiedGlass.primary,AksaraColors.text,AksaraColors.gold,AksaraUnifiedGlass.accent -> AksaraThemeState.foreground
     AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.muted -> AksaraThemeState.secondary
     else -> default
 }
 @Composable internal fun uiTextColor(default:Color):Color =
-    if(LocalAksaraMotionLocked.current)default else resolveAppearanceTextColor(default,null)
+    if(LocalAksaraMotionLocked.current)default else resolveAppearanceTextColor(default,null).let { ink ->
+        if(AksaraThemeState.isLight)AksaraVisualPolicy.readableNeutralInk(ink,LocalAksaraSurfaceColor.current ?: AksaraThemeState.background) else ink
+    }
 
 /** Optical shaders are deferred during the initial frames of a workspace transition. */
 internal val LocalWorkspaceOpticsReady=staticCompositionLocalOf { true }

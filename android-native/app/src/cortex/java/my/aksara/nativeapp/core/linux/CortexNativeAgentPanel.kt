@@ -59,7 +59,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
     val bubbleShape=RoundedCornerShape(22.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=4.dp)){
         val cap=maxWidth*(if(fromUser).85f else .94f)
-        val style=AksaraTypography.style(13f,19f).copy(fontFamily=if(fromUser)FluidityTypography.body else FluidityTypography.mono)
+        val style=AksaraTypography.style(13f,19f,optical=fromUser).copy(fontFamily=if(fromUser)FluidityTypography.body else FluidityTypography.mono)
         val bubbleWidth=adaptiveMessageWidth(value,cap,22.dp,style)
         Column(Modifier.align(if(fromUser)Alignment.CenterEnd else Alignment.CenterStart)
             .widthIn(max=cap),
@@ -67,7 +67,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
             verticalArrangement=Arrangement.spacedBy(3.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                 if(fromUser)LocalAccountAvatar(Modifier.size(20.dp))
-                Text(name,color=uiTextColor(agentText),fontSize=11.sp,fontFamily=FluidityTypography.heading)
+                AksaraText(name,color=agentText,size=11f,weight=550,family=FluidityTypography.heading)
             }
             AksaraGlassSurface(
                 modifier=Modifier.width(bubbleWidth).then(if(onMenu!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel=uiLabel("Message actions","Tindakan mesej"),onLongClick={onMenu(value)},onClick={}) else Modifier),
@@ -78,7 +78,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
                 bubbleTint=AksaraUnifiedGlass.chatBubble
             ) {
                 Box(Modifier.padding(horizontal=11.dp,vertical=8.dp)) {
-                    if(fromUser)SelectionContainer{Text(value,color=uiTextColor(agentText),fontSize=13.sp,fontFamily=FluidityTypography.body)}
+                    if(fromUser)SelectionContainer{AksaraText(value,color=agentText,size=13f,line=19f,family=FluidityTypography.body)}
                     else AgentMarkdown(value.take(100000))
                 }
             }
@@ -279,7 +279,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             }
         }
         if(s.diagnostic.isNotEmpty()){
-            Text(s.diagnostic,modifier=Modifier.aksaraMotionChange(s.diagnostic),color=agentRed,fontSize=12.sp,fontWeight=FontWeight.Medium)
+            Text(s.diagnostic,modifier=Modifier.aksaraMotionChange(s.diagnostic),color=agentRed,fontSize=12.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(500)))
             if(!busy && s.diagnostic in setOf("Provider Authentication Failed","Model / Provider Configuration","Provider Billing / Credits")) Text(if(slot==CortexSlot.HERMES)uiLabel("Adaptive Router has no compatible provider yet. Retry after cooldown; inspect View Logs in Settings.","Adaptive Router belum mendapat provider yang serasi. Cuba semula selepas cooldown; semak View Logs dalam Settings.") else uiLabel("Check Provider Status or Configure Provider before retrying.","Semak Provider Status atau Configure Provider sebelum cuba semula."),color=uiTextColor(agentMuted),fontSize=11.sp)
             if(!busy && s.diagnostic=="Native Runtime / Dependency Failure") Text(uiLabel("Check Cortex Doctor and Repair Agent. Existing profiles are preserved.","Semak Cortex Doctor dan Repair Agent. Profil sedia ada dikekalkan."),color=uiTextColor(agentMuted),fontSize=11.sp)
         }
@@ -307,7 +307,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             CortexAgentBubble(slot,s.answer,fromUser=false,status=if(s.operation=="test")"Verification Response" else null,onMenu={menu(it,false,current,s.status)})
         }
         if(!busy&&s.artifacts.isNotEmpty()){
-            Text(uiLabel("Task Artifacts","Artifak Tugasan")+" · "+s.artifacts.size,color=uiAccent(),fontSize=12.sp,fontWeight=FontWeight.Medium)
+            Text(uiLabel("Task Artifacts","Artifak Tugasan")+" · "+s.artifacts.size,color=uiAccent(),fontSize=12.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(500)))
             s.artifacts.take(3).forEach{entry->CortexArtifactCard(entry){previewPosition=null;previewArtifact=entry.relative}}
             if(s.artifacts.size>3)TextButton(onClick={controller.showArtifactNotice(slot)}){Text(uiLabel("View All Artifacts","Lihat Semua Artifak"),color=uiAccent())}
         }
@@ -319,7 +319,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 SelectionContainer {
                     Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
                         s.toolEvidence.forEach { record ->
-                            Text(record,color=uiTextColor(agentText),fontSize=11.sp,fontFamily=FluidityTypography.mono,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if(AksaraThemeState.isLight)Color(0xFFF1F1F1) else Color(0xFF101010)).padding(6.dp))
+                            Text(record,color=uiTextColor(agentText),fontSize=11.sp,fontFamily=FluidityTypography.mono,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if(AksaraThemeState.isLight)AksaraThemeState.secondarySurface else Color(0xFF101010)).padding(6.dp))
                         }
                     }
                 }

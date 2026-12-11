@@ -44,7 +44,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     return parts.ifEmpty{listOf(MarkdownSegment(source))}
 }
 
-@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=Color(0xFFF3F5F7),terminalOutput:Boolean=false,alignEnd:Boolean=false) {
+@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraUnifiedGlass.primary,terminalOutput:Boolean=false,alignEnd:Boolean=false) {
     val resolvedColor=uiTextColor(color)
     val latestSource=rememberUpdatedState(value)
     var parts by remember { mutableStateOf(listOf(MarkdownSegment(value))) }
@@ -58,15 +58,18 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
             if(part.language==null) FluidityMarkdownText(part.text,size,line,resolvedColor,terminalOutput,alignEnd)
             else {
                 val clipboard=LocalClipboardManager.current
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xD0141C24)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                val codeBackground=if(AksaraThemeState.isLight)AksaraThemeState.secondarySurface else Color(0xD0141C24)
+                val codeLabel=if(AksaraThemeState.isLight)AksaraThemeState.secondary else Color(0xFFE5E7EA)
+                val codeInk=if(AksaraThemeState.isLight)AksaraThemeState.foreground else Color(0xFFF1F3F5)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(codeBackground).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        AksaraText(part.language,size=10f,color=Color(0xFFE5E7EA),weight=500)
+                        AksaraText(part.language,size=10f,color=codeLabel,weight=500)
                         Spacer(Modifier.weight(1f))
-                        AksaraText("Copy",Modifier.clickable{clipboard.setText(AnnotatedString(part.text))}.padding(4.dp),size=10f,weight=500,color=Color(0xFFE5E7EA))
+                        AksaraText("Copy",Modifier.clickable{clipboard.setText(AnnotatedString(part.text))}.padding(4.dp),size=10f,weight=500,color=codeLabel)
                     }
                     SelectionContainer {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
-                            AksaraText(part.text,size=size-1f,line=(size-1f)*1.45f,color=Color(0xFFF1F3F5),family=FluidityTypography.mono)
+                            AksaraText(part.text,size=size-1f,line=(size-1f)*1.45f,color=codeInk,family=FluidityTypography.mono)
                         }
                     }
                 }
@@ -90,7 +93,8 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{
         gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         typeface=ctx.resources.getFont(if(terminalOutput)my.aksara.nativeapp.R.font.jetbrains_mono_regular else my.aksara.nativeapp.R.font.inter_variable)
-        if(!terminalOutput)fontVariationSettings="'opsz' 14, 'wght' 400"
+        if(!terminalOutput)fontVariationSettings=AksaraVisualPolicy.nativeBodyAxes
+        paint.isSubpixelText=true
         includeFontPadding=false
         setPadding(0,0,0,0)
         setTextIsSelectable(true)
@@ -99,6 +103,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     }},update={view->
         view.gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         if(view.textSize != size*view.resources.displayMetrics.scaledDensity)view.textSize=size
+        if(!terminalOutput)view.letterSpacing=AksaraVisualPolicy.trackingSp(size)/size
         if(view.currentTextColor!=color.toArgb())view.setTextColor(color.toArgb())
         if(view.linkTextColors.defaultColor!=color.toArgb())view.setLinkTextColor(color.toArgb())
         val shadow=AksaraTypography.adaptiveShadow(color,view.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault&&!terminalOutput)

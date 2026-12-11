@@ -26,9 +26,9 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
 
 /** Restore the original cinematic Chat background, retaining full-bleed feathering and text contrast. */
 @Composable internal fun ChatWallpaper(modifier: Modifier = Modifier, ocean: Boolean = false) {
-    val selectedTheme=LocalAksaraAppearance.current?.state?.theme
+    val selectedTheme=LocalAksaraAppearance.current?.state?.theme ?: AksaraThemeState.theme
     if(selectedTheme=="light"||selectedTheme=="dark") {
-        Box(modifier.background(if(selectedTheme=="light")Color.White else Color.Black))
+        Box(modifier.background(if(selectedTheme=="light")AksaraVisualPolicy.lightBackground else Color.Black))
         return
     }
     if(ocean && !LocalAksaraMotionLocked.current) {

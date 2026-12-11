@@ -8,6 +8,8 @@ Aksara AI brings conversational AI, local intelligence, developer tooling and mu
 
 [QA releases](https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases) · [Build and device testing](docs/android-rebuild/TESTING.md) · [Workstation delivery](docs/android-rebuild/cortex-full-workstation.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
+Global Visual Refinement: [optical typography and Soft Light source contract](docs/android-rebuild/aksara-global-visual-refinement.md). Actual visual acceptance remains subject to verification.
+
 Human Experience implementation: [source contract and remaining device evidence](docs/android-rebuild/aksara-human-experience.md). Ambient, operation status, recovery and trust share the Dynamic Island; local undo does not recall provider data.
 
 ## Ecosystem

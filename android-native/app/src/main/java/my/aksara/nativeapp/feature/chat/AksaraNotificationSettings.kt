@@ -53,9 +53,8 @@ private fun NotificationCenteredLabel(
         androidx.compose.material3.Text(
             text=value,
             modifier=Modifier.fillMaxWidth().padding(horizontal=8.dp),
-            style=AksaraTypography.style(size,size*1.45f,color=color).copy(
-                fontFamily=FluidityTypography.body,
-                fontWeight=weight
+            style=AksaraTypography.style(size,size*1.45f,weight=weight.weight,color=uiTextColor(color)).copy(
+                fontFamily=FluidityTypography.body
             ),
             textAlign=TextAlign.Center,
             maxLines=2

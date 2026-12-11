@@ -51,7 +51,7 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
         val sharedPosition=LocalWorkspaceSelection.current
         val position by animateFloatAsState(if(linux)1f else 0f,animationSpec=if(aksaraMotionAllowed())spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="workspace selection")
         val thumbWidth=maxWidth/2
-        Box(Modifier.width(thumbWidth).fillMaxHeight().graphicsLayer { translationX=thumbWidth.toPx()*(sharedPosition?.value?:position) }.clip(CircleShape).background(AksaraUnifiedGlass.primary.copy(alpha=.15f)))
+        Box(Modifier.width(thumbWidth).fillMaxHeight().graphicsLayer { translationX=thumbWidth.toPx()*(sharedPosition?.value?:position) }.clip(CircleShape).background(AksaraThemeState.selectedSurface))
         Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
             listOf("Chat","Code").forEachIndexed { index,label ->
                 val selected=(index==1)==linux
