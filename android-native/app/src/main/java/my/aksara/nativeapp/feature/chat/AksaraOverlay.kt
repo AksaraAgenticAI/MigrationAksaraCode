@@ -139,7 +139,7 @@ import my.aksara.nativeapp.feature.tools.*
                         AksaraButton(uiLabel("Enable Microphone","Aktifkan Mikrofon"),{onNavigate(if(kind=="voice-permission-audio")"voice-audio" else "voice")},Modifier.weight(.63f))
                     }
                 } else {
-                    val title=when(kind){"external-home"->"Buka Laman Utama?";"response-details"->"Butiran Jawapan";"context-status"->"Konteks Sesi";"connection"->"Adaptive AI";"code"->"Code Engine · Runtime Health";"terminal"->"AKSARA Terminal";"literary-notice"->"AMARAN: KAWASAN SASTERA DILINDUNGI";"thinking"->"Adaptive AI";"attachments"->"Attachments";"plugins"->"Plugins";"sessions"->"Sesi & Sejarah";"knowledge"->"Pusat Pengetahuan & Rujukan";"studio"->"Studio Antara";"library"->"Perpustakaan AKSARA";"novel"->"Baca Novel";"security"->"Security Lab";"metrics"->"Prestasi A.I."; "engines"->"Native Engines";else->kind}
+                    val title=when(kind){"external-home"->"Buka Laman Utama?";"response-details"->"Butiran Jawapan";"context-status"->"Konteks Sesi";"connection"->"AI Models";"code"->"Code Engine · Runtime Health";"terminal"->"AKSARA Terminal";"literary-notice"->"AMARAN: KAWASAN SASTERA DILINDUNGI";"thinking"->"AI Models";"attachments"->"Attachments";"plugins"->"Plugins";"sessions"->"Sesi & Sejarah";"knowledge"->"Pusat Pengetahuan & Rujukan";"studio"->"Studio Antara";"library"->"Perpustakaan AKSARA";"novel"->"Baca Novel";"security"->"Security Lab";"metrics"->"Prestasi A.I."; "engines"->"Native Engines";else->kind}
                     if(kind=="literary-notice") {
                         // Preserve literary layout and dismissal; use the shared visual typography.
                         Row(Modifier.fillMaxWidth(),verticalAlignment=if(kind=="literary-notice")Alignment.CenterVertically else Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -271,7 +271,7 @@ import my.aksara.nativeapp.feature.tools.*
                         }
                         "attachments" -> {
                             Spacer(Modifier.height(12.dp))
-                            listOf(Triple("Photos","Foto","attachment-gallery"),Triple("Documents","Dokumen","document-intelligence")).forEachIndexed { index,(label,category,icon) -> FeatureRow(label,"",icon,height=52.dp,motionIndex=index,animateMotion=!state.busy){onPickAttachment(category);onClose()};Spacer(Modifier.height(6.dp)) }
+                            listOf(Triple("Photos","Foto","attachment-gallery"),Triple("Documents","Dokumen","attachment-folder-open")).forEachIndexed { index,(label,category,icon) -> FeatureRow(label,"",icon,height=52.dp,motionIndex=index,animateMotion=!state.busy){onPickAttachment(category);onClose()};Spacer(Modifier.height(6.dp)) }
                             FeatureRow("Skill Plugins","","plugin",height=52.dp,motionIndex=2,animateMotion=!state.busy){onNavigate("plugins")}
                             FeatureRow("MCP Plugins","","attachment-mcp-nodes",height=52.dp,motionIndex=3,animateMotion=!state.busy){onNavigate("mcp-plugins")}
                         }

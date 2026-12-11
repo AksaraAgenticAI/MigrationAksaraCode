@@ -1238,6 +1238,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             messages = value.messages.map { message ->
                                 if (message.id != assistant.id) message else {
                                     val displayText = if (message.incomplete && message.text.isBlank()) when {
+                                        failureClass == "cancelled" -> ""
                                         value.nativeTrace?.http != null -> "Respons gagal · HTTP " + value.nativeTrace.http + "."
                                         value.nativeTrace?.audit?.containsKey("Access mode")==true -> "Respons personal tidak diterima. Tiada fallback automatik."
                                         value.nativeTrace?.privateContext == true && value.nativeTrace.eligible == 1 -> "Respons tidak diterima · laluan Private (Gemini sahaja)."

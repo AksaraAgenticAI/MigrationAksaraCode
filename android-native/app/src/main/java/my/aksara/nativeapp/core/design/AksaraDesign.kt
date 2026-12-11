@@ -340,6 +340,7 @@ private val iconPaths = mapOf(
     "package" to listOf("M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"),
     "refresh" to listOf("M20 7a8 8 0 1 0 0 10M20 3v5h-5"),
     "attachment-plus" to listOf("M12 5v14M5 12h14"),
+    "attachment-folder-open" to listOf("M3 19V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v2","M3 19l4-9h15l-4 9Z"),
     "attachment-gallery" to listOf("M6 3h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z","M3 7v14h14","M8 15l4-4 3 3 2-2 4 4","M10 7a1 1 0 1 0 0 2a1 1 0 1 0 0-2Z"),
     "attachment-film" to listOf("M4 3h16v18H4Z","M8 3v18M16 3v18M4 8h4M4 16h4M16 8h4M16 16h4M8 12h8"),
     "attachment-waveform" to listOf("M3 12h2l2-5 3 10 3-14 3 16 2-7h3"),

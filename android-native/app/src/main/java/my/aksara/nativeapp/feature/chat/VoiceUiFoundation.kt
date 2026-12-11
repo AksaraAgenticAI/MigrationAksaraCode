@@ -54,16 +54,18 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
             kotlinx.coroutines.delay(70)
         }
     }
-    Column(Modifier.fillMaxWidth().then(if(speech.recoveryPurpose!=null)Modifier.heightIn(max=156.dp).verticalScroll(rememberScrollState()) else Modifier).padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+    val errorOnly=speech.owner==null&&finalText.isBlank()&&speech.error!=null
+    Column(Modifier.fillMaxWidth().then(if(speech.recoveryPurpose!=null)Modifier.heightIn(max=156.dp).verticalScroll(rememberScrollState()) else Modifier).padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterVertically),horizontalAlignment=Alignment.CenterHorizontally){
         Row(Modifier.fillMaxWidth().heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             AudioControl("close",uiLabel("Cancel","Batal"),onCancel)
-            VoiceInputWaveform(Modifier.weight(1f).height(28.dp),speech.level,if(speech.owner!=null)samples.toList() else emptyList())
+            if(errorOnly) AksaraText(uiStatusLabel(speech.error.orEmpty()),Modifier.weight(1f),size=12f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            else VoiceInputWaveform(Modifier.weight(1f).height(28.dp),speech.level,if(speech.owner!=null)samples.toList() else emptyList())
             AudioControl(if(speech.owner==null&&finalText.isBlank())"refresh" else "audio-confirm",if(speech.owner==null&&finalText.isBlank())uiLabel("Retry","Cuba semula") else uiLabel("Done","Selesai"),onDone,enabled=!speech.stopping,emphasized=true)
         }
         val transcript=finalText.ifBlank{speech.partial}
         if(transcript.isNotBlank())AksaraText(transcript,size=12f,maxLines=4)
         if(speech.stopping)AksaraText(uiLabel("Processing","Memproses"),Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,size=11f,color=AksaraSemanticColour.secondary)
-        speech.error?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
+        speech.error?.takeUnless{errorOnly}?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
         SpeechRecoveryControl(speech,"dictation")
     }
 }

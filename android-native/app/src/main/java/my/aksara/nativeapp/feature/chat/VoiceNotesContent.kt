@@ -152,10 +152,6 @@ import java.util.Date
             AksaraButton(uiLabel("Allow & Transcribe","Benarkan & transkripsi"),::confirmTranscription,Modifier.weight(1f),height=40.dp)
         }
     }
-    if(transcriptionJob!=null){
-        AksaraText(uiStatusLabel(status?:"Transcribing"),size=13f,color=AksaraSemanticColour.status(status?:"Transcribing"))
-        AksaraButton(uiLabel("Cancel","Batal"),{transcriptionEpoch++;transcriptionJob?.cancel();transcriptionJob=null;status="Cancelled"},Modifier.fillMaxWidth(),height=36.dp)
-    }
     if(showHistory){
         if(history.isEmpty())AksaraText(uiLabel("No saved notes","Tiada nota disimpan"),Modifier.fillMaxWidth(),size=12f,color=AksaraSemanticColour.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
         history.forEach{note->
@@ -220,6 +216,7 @@ import java.util.Date
     if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,color=AksaraSemanticColour.secondary)
     val failure=recorder.error?:speech.error?:listen.error
     (failure?:status)?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=if(failure!=null||it.contains("unavailable",true)||it.contains("failed",true)||it.contains("denied",true)||it.contains("timed out",true)||it.startsWith("Could not"))AksaraSemanticColour.error else AksaraSemanticColour.status(it),textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
+    if(transcriptionJob!=null) AksaraButton(uiLabel("Cancel","Batal"),{transcriptionEpoch++;transcriptionJob?.cancel();transcriptionJob=null;status="Cancelled"},Modifier.fillMaxWidth(),height=36.dp)
     SpeechRecoveryControl(speech,"notes")
     if(recorder.phase=="idle"&&(transcript.isNotBlank()||recorder.file!=null))Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
     AksaraButton(uiLabel("Save","Simpan"),{

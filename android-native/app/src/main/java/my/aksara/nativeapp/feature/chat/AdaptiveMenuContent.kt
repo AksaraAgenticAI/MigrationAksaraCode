@@ -33,6 +33,10 @@ internal object AdaptiveMenuRoutes {
     const val HYBRID_PRIMARY="hybrid-primary"
     const val HYBRID_PROVIDERS="hybrid-providers"
     const val HYBRID_FALLBACK="hybrid-fallback"
+    private const val BYOK_DETAIL="byok-provider:"
+    fun byokDetail(id:String)=BYOK_DETAIL+id
+    fun isByokDetail(id:String)=id.startsWith(BYOK_DETAIL)
+    fun byokProvider(id:String)=id.removePrefix(BYOK_DETAIL)
     private const val HYBRID_DETAIL="hybrid-provider:"
     fun hybridDetail(id:String)=HYBRID_DETAIL+id
     fun isHybridDetail(id:String)=id.startsWith(HYBRID_DETAIL)
@@ -52,7 +56,7 @@ internal object AdaptiveMenuRoutes {
         THINKING->"Thinking Mode"
         FREE->"Aksara Free Fallback"
         AGENTIC->"Agentic Cortex Engine"
-        else->if(isFreeDetail(id))ProviderIdentity.of(detailId(id))?.name?:detailId(id) else null
+        else->if(isByokDetail(id))"AI Models" else if(isFreeDetail(id))ProviderIdentity.of(detailId(id))?.name?:detailId(id) else null
     }
 }
 
