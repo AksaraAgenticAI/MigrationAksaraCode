@@ -232,3 +232,26 @@ test('Workspace diagnostics are bounded and debugger launch is owned synthetic o
  assert.match(panel,/controller\.inspect\(slot,"debugger-target"\)/);
  assert.match(engine,/setOf\("workspace-diagnostics","debugger-target"\)\)listOf\("python3","\/usr\/local\/bin\/aksara-supervisor\.py","--workspace",folder\.absolutePath,"--"\)/);
 });
+
+
+test('Embedded workspace diagnostics execute against real clangd when available',t=>{
+  const {spawnSync}=require('node:child_process');
+  const os=require('node:os'),path=require('node:path');
+  if(spawnSync('clangd',['--version'],{encoding:'utf8',timeout:5000}).status!==0){t.skip('clangd unavailable on host');return;}
+  const start=engine.indexOf('            "engineering","workspace-diagnostics"->listOf("python3","-I","-c","""');
+  assert.ok(start>=0);
+  const bodyStart=engine.indexOf('"""',start)+3,bodyEnd=engine.indexOf('""".trimIndent(),kind)',bodyStart);
+  assert.ok(bodyEnd>bodyStart);
+  const script=engine.slice(bodyStart,bodyEnd).split('\n').map(l=>l.replace(/^ {16}/,'')).join('\n').trim();
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-lsp-fixture-'));
+  try{
+    fs.writeFileSync(path.join(tmp,'broken.cpp'),'int main(){return missing_aksara_symbol;}\n');
+    fs.writeFileSync(path.join(tmp,'valid.cpp'),'int main(){return 0;}\n');
+    fs.symlinkSync(path.join(tmp,'broken.cpp'),path.join(tmp,'ignore.cpp'));
+    const result=spawnSync('python3',['-I','-c',script,'workspace-diagnostics'],{cwd:tmp,encoding:'utf8',timeout:40000,maxBuffer:128*1024});
+    assert.equal(result.status,0,result.stderr);
+    assert.match(result.stdout,/broken\.cpp: 1 errors, 0 warnings/);
+    assert.match(result.stdout,/valid\.cpp: 0 errors, 0 warnings/);
+    assert.doesNotMatch(result.stdout,/ignore\.cpp:/);
+  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
