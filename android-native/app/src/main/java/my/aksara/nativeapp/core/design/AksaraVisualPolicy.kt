@@ -21,6 +21,14 @@ internal object AksaraVisualPolicy {
         600->650
         else->requested.coerceIn(1,1000)
     }
+    /** One bounded precision pass over existing UI sizes; never rescale reading/terminal text. */
+    fun precisionSize(size:Float,protected:Boolean=false):Float = when {
+        protected || size<9f || size>=15f -> size
+        size<=10f || size%1f==.5f && size!=10.5f -> size+.5f
+        else -> size+1f
+    }
+    fun precisionLine(size:Float,line:Float,refined:Float):Float =
+        if(refined==size || size<=0f)line else line*refined/size
     fun trackingSp(size:Float):Float=if(size>=14f)-.12f else 0f
     val nativeBodyAxes get()="'opsz' 14, 'wght' "+opticalWeight(400)
     fun contrastRatio(a:Color,b:Color):Float {
@@ -40,4 +48,6 @@ internal object AksaraVisualPolicy {
         return .06f+.08f*((risk-threshold)/(1f-threshold)).coerceIn(0f,1f)
     }
 }
+// Preserve literary and terminal content without changing its existing motion or palette.
+internal val LocalAksaraPrecisionProtected=compositionLocalOf { false }
 internal val LocalAksaraSurfaceColor=compositionLocalOf<Color?>{null}

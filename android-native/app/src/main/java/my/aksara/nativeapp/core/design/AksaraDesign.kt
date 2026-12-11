@@ -179,9 +179,11 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
     }
     val resolved=uiTextColor(ink)
     val optical=!locked&&selectedFamily!=FluidityTypography.mono
+    val refinedSize=AksaraVisualPolicy.precisionSize(size,protected=!optical||LocalAksaraPrecisionProtected.current)
+    val refinedLine=AksaraVisualPolicy.precisionLine(size,line,refinedSize)
     val contrastShadow=AksaraTypography.adaptiveShadow(resolved,androidx.compose.ui.platform.LocalDensity.current.density,
         wallpaper=optical&&AksaraThemeState.isDefault,readable=readable)
-    BasicText(text, modifier, style = AksaraTypography.style(size, line, weight, resolved,optical=optical).copy(letterSpacing = (if(optical&&tracking==0f)AksaraVisualPolicy.trackingSp(size) else tracking).sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
+    BasicText(text, modifier, style = AksaraTypography.style(refinedSize, refinedLine, weight, resolved,optical=optical).copy(letterSpacing = (if(optical&&tracking==0f)AksaraVisualPolicy.trackingSp(refinedSize) else tracking).sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
 // Optional screen-local outline accent; the default preserves the shared gold palette.

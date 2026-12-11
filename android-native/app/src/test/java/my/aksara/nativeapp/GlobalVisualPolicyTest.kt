@@ -11,6 +11,19 @@ class GlobalVisualPolicyTest {
         assertTrue(p.nativeBodyAxes.contains("'wght' 450"))
         assertEquals(0f,p.trackingSp(11f),.001f)
     }
+    @Test fun precisionSizeHasOneBoundedPassAndPreservesProtectedText(){
+        val p=AksaraVisualPolicy
+        val base=listOf(9f,10f,10.5f,11f,11.5f,12f,12.5f,13f,13.5f,14f,15f,16f,19f)
+        val expected=listOf(9.5f,10.5f,11.5f,12f,12f,13f,13f,14f,14f,15f,15f,16f,19f)
+        assertEquals(expected,base.map{p.precisionSize(it)})
+        for(size in base){
+            val delta=p.precisionSize(size)-size
+            assertTrue(delta==0f||delta in .5f..1f)
+            assertEquals(size,p.precisionSize(size,protected=true),.001f)
+        }
+        assertEquals(24f,p.precisionLine(16f,24f,16f),.001f)
+        assertEquals(18f*12f/11f,p.precisionLine(11f,18f,12f),.001f)
+    }
     @Test fun paletteIsExactlyTheLockedNeutralSet(){
         val p=AksaraVisualPolicy
         assertEquals(listOf(Color(0xFFF5F5F5),Color(0xFFFFFFFF),Color(0xFFEAEAEA),Color(0xFFDCDCDC),Color(0xFF171717),Color(0xFF626262),Color(0xFF737373)),

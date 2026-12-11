@@ -1,0 +1,5 @@
+# Global Typography Precision Refinement
+
+Owner lock (2026-12-11): increase only selected existing sizes by 0.5–1.0sp; keep existing Inter, Liquid Glass, wallpaper, terminal and literary typography. No new typography engine. Shared AksaraVisualPolicy precisionSize is applied exactly once by AksaraText and the shared composer placeholder; proportional line height preserves leading. Existing 15sp chat reading text, 16sp main composer input, larger titles, and protected literary/terminal output are unchanged. Navigation selection uses existing optical weight hierarchy. Existing neutral contrast and adaptive shadow policy is retained, not replaced.
+
+Verification: unit tests cover exact mapping, bounds, protected text and proportional line height. Existing composer source contract is updated for one precision pass. Physical verification: check Light/Dark/Liquid Glass, dashboard, settings, prompts, Dynamic Island, composer, Chat/Code, accessibility font scale and narrow screens for clipping; verify literary and terminal output unchanged. CI/Forge and device evidence must be recorded before claiming full visual parity.
