@@ -19,8 +19,8 @@ internal object NativeMediaRemux {
     private const val LIMIT=3_600_000L
     private const val DURATION=600_000_000L
     private const val MAX_SAMPLES=1_000_000
-    suspend fun execute(context:Context,id:String,input:AutonomousInlineInput,kind:AutonomousCore.Kind,emit:(String,String)->Unit):File=withContext(Dispatchers.IO){
-        require(kind in setOf(AutonomousCore.Kind.VIDEO,AutonomousCore.Kind.AUDIO))
+    suspend fun execute(context:Context,id:String,input:AutonomousInlineInput,kind:AutonomousCore.Kind,emit:(String,String)->Unit,window:NativeExecutionIntent.AudioWindow?=null):File=withContext(Dispatchers.IO){
+        require(kind in setOf(AutonomousCore.Kind.VIDEO,AutonomousCore.Kind.AUDIO)&&(window==null||kind==AutonomousCore.Kind.AUDIO))
         require(UUID.fromString(id).toString()==id&&NativeResourceGovernor.allowExtraWork(context))
         val base=File(context.filesDir,"autonomous-artifacts").apply{mkdirs()}
         require(base.isDirectory&&!Files.isSymbolicLink(base.toPath()))
@@ -43,7 +43,9 @@ internal object NativeMediaRemux {
                 ?:error(if(video)"AVC/H.264 video track unavailable" else "AAC audio track unavailable")
             val format=extractor.getTrackFormat(index)
             if(format.containsKey(MediaFormat.KEY_DURATION))require(format.getLong(MediaFormat.KEY_DURATION) in 1..DURATION)
+            if(window!=null)require(format.containsKey(MediaFormat.KEY_DURATION)&&window.endUs<=format.getLong(MediaFormat.KEY_DURATION)){"Trim range exceeds known audio duration."}
             extractor.selectTrack(index)
+            if(window!=null)extractor.seekTo(window.startUs,MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             val writer=MediaMuxer(output.absolutePath,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             muxer=writer
             if(video&&format.containsKey(MediaFormat.KEY_ROTATION)){
@@ -55,9 +57,16 @@ internal object NativeMediaRemux {
             val buffer=ByteBuffer.allocateDirect(LIMIT.toInt())
             val info=MediaCodec.BufferInfo()
             var samples=0
+            var scanned=0
+            var firstTime=-1L
+            var lastTime=-1L
             while(extractor.sampleTime>=0){
                 ensureActive()
-                require(extractor.sampleTime<=DURATION&&samples<MAX_SAMPLES)
+                val time=extractor.sampleTime
+                require(time<=DURATION&&scanned++<MAX_SAMPLES)
+                if(window!=null&&time>=window.endUs)break
+                if(window!=null&&time<window.startUs){if(!extractor.advance())break;continue}
+                if(window!=null){require(time>=lastTime){"Non-monotonic AAC timestamps unsupported."};if(firstTime<0)firstTime=time;lastTime=time}
                 val flags=extractor.sampleFlags
                 require(flags and (MediaExtractor.SAMPLE_FLAG_ENCRYPTED or MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME)==0){"Encrypted or partial samples unsupported"}
                 require(extractor.sampleSize in 1..LIMIT)
@@ -65,7 +74,7 @@ internal object NativeMediaRemux {
                 val size=extractor.readSampleData(buffer,0)
                 require(size>0&&size<=buffer.capacity())
                 buffer.position(0);buffer.limit(size)
-                info.set(0,size,extractor.sampleTime,if(flags and MediaExtractor.SAMPLE_FLAG_SYNC!=0)MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                info.set(0,size,if(window==null)time else time-firstTime,if(flags and MediaExtractor.SAMPLE_FLAG_SYNC!=0)MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
                 writer.writeSampleData(track,buffer,info)
                 samples++
                 if(!extractor.advance())break
@@ -79,6 +88,7 @@ internal object NativeMediaRemux {
                 require(verify.trackCount==1&&verify.getTrackFormat(0).getString(MediaFormat.KEY_MIME)==mime)
                 verify.selectTrack(0)
                 require(verify.sampleSize>0)
+                if(window!=null)require(verify.sampleTime==0L){"Trim output must start at zero."}
             }finally{verify.release()}
             ensureActive()
             AutonomousInlineInput.clean(dir)
