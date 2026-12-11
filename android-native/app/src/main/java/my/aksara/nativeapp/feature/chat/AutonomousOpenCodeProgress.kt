@@ -5,6 +5,8 @@ import java.io.File
 import java.io.RandomAccessFile
 
 /** Bounded upstream JSON evidence. No raw commands, paths, or tool output are emitted. */
+internal class OpenCodeOutcomeUnverified:IllegalStateException("OpenCode outcome unverified: terminal step or tool completion missing. Inspect the workspace before retrying.")
+
 internal class AutonomousOpenCodeProgress {
     private var offset=0L
     private val pending=mutableMapOf<String,String>()
