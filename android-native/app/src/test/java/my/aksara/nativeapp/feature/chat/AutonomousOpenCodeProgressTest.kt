@@ -63,4 +63,41 @@ class AutonomousOpenCodeProgressTest {
         stop(progress)
         assertFalse(progress.complete())
     }
+
+    private fun hermes(job:String="a".repeat(32))=AutonomousOpenCodeProgress(job)
+    private fun bind(progress:AutonomousOpenCodeProgress,job:String="a".repeat(32)){
+        event(progress,JSONObject().put("type","system").put("subtype","cortex_session").put("job_id",job).put("session_id","session-1").toString())
+        event(progress,JSONObject().put("type","system").put("subtype","cortex_admission").put("job_id",job).put("session_id","session-1").put("admission_id","admission-1").toString())
+    }
+
+    @Test fun hermesRequiresMatchingJobAdmissionAndFinalReceipt(){
+        val progress=hermes()
+        bind(progress)
+        assertFalse(progress.complete())
+        event(progress,"""{"type":"result","session_id":"session-1","exit_code":0,"text":"Hasil Hermes"}""")
+        assertTrue(progress.complete())
+        assertEquals("Hasil Hermes",progress.finalText())
+    }
+
+    @Test fun hermesRejectsWrongJobSessionAndStringExit(){
+        for (mode in 0..2) {
+            val progress=hermes()
+            bind(progress,if(mode==0)"b".repeat(32) else "a".repeat(32))
+            val receipt=JSONObject().put("type","result").put("session_id",if(mode==1)"foreign" else "session-1").put("text","false receipt")
+            if(mode==2)receipt.put("exit_code","0")else receipt.put("exit_code",0)
+            event(progress,receipt.toString())
+            assertFalse(progress.complete())
+        }
+    }
+
+    @Test fun hermesRejectsUnboundResultAndApprovalWithoutViewer(){
+        val unbound=hermes()
+        event(unbound,"""{"type":"result","session_id":"session-1","exit_code":0,"text":"unbound"}""")
+        assertFalse(unbound.complete())
+        val progress=hermes()
+        bind(progress)
+        event(progress,"""{"type":"system","subtype":"cortex_approval"}""")
+        event(progress,"""{"type":"result","session_id":"session-1","exit_code":0,"text":"unapproved"}""")
+        assertFalse(progress.complete())
+    }
 }
