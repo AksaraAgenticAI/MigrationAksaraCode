@@ -319,7 +319,13 @@ test("Main Chat and Code share finite Hermes stream arguments and verified recei
  assert.match(core,/EngineeringRoutePolicy\.hermesStreamArgs\(folder\.absolutePath\)/);
  assert.match(core,/environment\(\)\.remove\("AKSARA_NATIVE_APPROVAL"\)/);
  assert.match(core,/running\.outputStream\.use\{if\(observeHermes\)it\.write/);
- assert.match(events,/hermesAdmission\.isEmpty\(\)\|\|session!=hermesSession/);
+ assert.match(events,/hermesResultSeen\|\|identity\?\.accepts\(session\)!=true/);
  assert.match(events,/EngineeringRoutePolicy\.completedHermesResult\(j\.opt\("exit_code"\)\)/);
  assert.match(policy,/exitCode is Int&&exitCode==0/);
+});
+
+test("Main Chat and Code share dispatch identity and refuse unrelated bridge receipts",()=>{
+ const events=read("feature/chat/AutonomousOpenCodeProgress.kt"), policy=read("feature/chat/EngineeringRoutePolicy.kt");
+ assert.match(events,/EngineeringReceiptIdentity\(it\)/);
+ assert.match(policy,/fun accepts\(sessionId:String\):Boolean=!invalid&&session\.isNotEmpty\(\)&&admission\.isNotEmpty\(\)&&sessionId==session/);
 });
