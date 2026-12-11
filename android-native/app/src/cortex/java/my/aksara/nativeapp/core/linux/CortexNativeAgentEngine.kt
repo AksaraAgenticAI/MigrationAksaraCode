@@ -44,7 +44,7 @@ internal object CortexNativeAgentEngine {
     }
     internal fun successfulTurn(id:String,exit:Int,terminal:Boolean,finalCode:Int?,step:Boolean,answer:String):Boolean =
         exit==0&&answer.isNotBlank()&&(if(id=="hermes")terminal&&finalCode==0 else (terminal&&finalCode==0)||(step&&finalCode==null))
-    internal fun completedOpenCodeStep(reason:String):Boolean = reason=="stop"
+    internal fun completedOpenCodeStep(reason:String):Boolean = my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy.completedOpenCodeStep(reason)
     internal fun verifiedReply(answer:String):Boolean = answer.trim()=="AKSARA_OK"
     fun workspace(context:Context,name:String):File {
         require(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(name)){"Workspace name: letters, numbers, underscore or hyphen."}
