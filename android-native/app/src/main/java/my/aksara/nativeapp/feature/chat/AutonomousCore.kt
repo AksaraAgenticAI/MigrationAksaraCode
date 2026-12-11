@@ -82,7 +82,7 @@ internal object AutonomousCore {
     fun statusMode(text:String)=objective(text).lowercase()
     fun parse(text:String):Task{
         val q=objective(text)
-        NativeExecutionIntent.mediaKind(q)?.let{return Task(it,Agent.LOCAL,q)}
+        NativeExecutionIntent.mediaKind(q)?.let{NativeExecutionIntent.audioWindow(q);return Task(it,Agent.LOCAL,q)}
         NativeExecutionIntent.documentKind(q)?.let{return Task(it,Agent.LOCAL,q)}
         NativeImageResize.rotation(q)?.let{return Task(Kind.IMAGE,Agent.LOCAL,q)}
         NativeImageResize.edge(q)?.let{edge->require(edge in 64..2048){"Image size must be 64–2048 px."};return Task(Kind.IMAGE,Agent.LOCAL,q)}
@@ -285,7 +285,7 @@ internal object AutonomousCore {
                 val input=requireNotNull(planned.inlineInput){"Attach local media for native execution."}
                 AutonomousJournal.write(context,id,"running",null)
                 try{
-                    val file=NativeMediaRemux.execute(context,id,input,kind,emit)
+                    val file=NativeMediaRemux.execute(context,id,input,kind,emit,NativeExecutionIntent.audioWindow(planned.objective))
                     AutonomousJournal.write(context,id,"complete",null)
                     return@coroutineScope file
                 }catch(e:CancellationException){AutonomousJournal.write(context,id,"cancelled",null);throw e}
