@@ -119,9 +119,13 @@ object AksaraSemanticColour {
             s=="default"->ink(0xFFE0E0E0,0xFF505050)
             s in setOf("not installed","setup required","setup","resource restricted","agent busy","rate limited","cooldown","timeout")->warning
             s in setOf("partial","partial / unverified","degraded")->ink(0xFFF1B899,0xFF86432D)
-            s in setOf("evaluating","outcome unknown","interrupted","install interrupted")->ink(0xFFE8A9E9,0xFF85327D)
-            s=="downloading" || s.startsWith("downloading ·") || s=="quick thinking"->ink(0xFFF1A9BB,0xFF953950)
-            s in setOf("verifying","autonomous","running","installing","checking","checking…","cancelling","removing","transcribing","transcribing offline","transcribing with groq")||s.startsWith("transcribing offline ·")->ink(0xFFD8BDEB,0xFF684181)
+            s=="evaluating"->ink(0xFFE8A9E9,0xFF85327D)
+            s=="outcome unknown"->ink(0xFFD5B6CE,0xFF6D3B60)
+            s in setOf("interrupted","install interrupted")->ink(0xFFE7B4A5,0xFF8B4737)
+            s=="downloading" || s.startsWith("downloading ·")->ink(0xFFF1A9BB,0xFF953950)
+            s=="quick thinking"->ink(0xFFF4C5D1,0xFF90475A)
+            s=="autonomous"->ink(0xFFD6B2DB,0xFF7C4282)
+            s in setOf("verifying","running","installing","checking","checking…","cancelling","removing","transcribing","transcribing offline","transcribing with groq")||s.startsWith("transcribing offline ·")->ink(0xFFD8BDEB,0xFF684181)
             s=="deep reasoning"->ink(0xFF80CFC0,0xFF155D55)
             s in setOf("failed","error","offline","auth error","failed before stop","runtime / dependency failure","misconfigured","backend unreachable")->error
             s in setOf("private","terhad","privasi")->ink(0xFFE9C1DC,0xFF754366)
