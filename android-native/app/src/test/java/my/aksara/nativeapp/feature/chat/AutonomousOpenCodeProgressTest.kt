@@ -116,4 +116,27 @@ class AutonomousOpenCodeProgressTest {
             assertEquals(mode==0,p.complete())
         }
     }
+
+    @Test fun interactiveApprovalRequiresMatchingClosureBeforeCompletion(){
+        val job="a".repeat(32)
+        val nonce="b".repeat(32)
+        for(mode in 0..3){
+            val p=AutonomousOpenCodeProgress(hermesJob=job,interactive=true,expectedSession="session-1")
+            bind(p)
+            event(p,JSONObject().put("type","system").put("subtype","cortex_approval").put("job_id",job).put("session_id","session-1").put("nonce",nonce).toString())
+            if(mode!=1)event(p,JSONObject().put("type","system").put("subtype","cortex_approval_closed").put("job_id",if(mode==2)"foreign" else job).put("session_id","session-1").put("nonce",if(mode==3)"c".repeat(32) else nonce).toString())
+            event(p,"""{"type":"result","session_id":"session-1","exit_code":0,"text":"done"}""")
+            assertEquals(mode==0,p.complete())
+        }
+    }
+
+    @Test fun malformedStructuredTailInvalidatesOtherwiseSuccessfulReceipt(){
+        val p=AutonomousOpenCodeProgress()
+        val file=File.createTempFile("agent-events",".jsonl")
+        try{
+            file.writeText("""{"type":"step_finish","part":{"reason":"stop"}}"""+ "\n"+"""{"type":""")
+            p.drain(file,emit,final=true)
+            assertFalse(p.complete())
+        }finally{file.delete()}
+    }
 }

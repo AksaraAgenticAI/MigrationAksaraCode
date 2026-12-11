@@ -309,7 +309,7 @@ test("Headless OpenCode requires bounded terminal evidence before importing outp
  assert.match(core,/events\?\.drain\(stdout,progress,final=true\)/);
  assert.match(core,/if\(events!=null&&!events\.complete\(\)\)throw if\(observeHermes\)HermesOutcomeUnverified\(\) else OpenCodeOutcomeUnverified\(\)/);
  assert.match(core,/catch\(e:AgentOutcomeUnverified\)\{outcome="unknown"/);
- assert.match(events,/terminal&&!fatal&&pending\.isEmpty\(\)/);
+ assert.match(events,/terminal&&!fatal&&pending\.isEmpty\(\)&&approvalNonce\.isEmpty\(\)/);
  assert.match(events,/pending\[call\]=key/);
  assert.match(events,/EngineeringRoutePolicy\.completedOpenCodeStep\(reason\)/);
 });

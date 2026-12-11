@@ -9,35 +9,49 @@ internal open class AgentOutcomeUnverified(message:String):IllegalStateException
 internal class OpenCodeOutcomeUnverified:AgentOutcomeUnverified("OpenCode outcome unverified: terminal step or tool completion missing. Inspect the workspace before retrying.")
 internal class HermesOutcomeUnverified:AgentOutcomeUnverified("Hermes outcome unverified: no matching successful final receipt. Inspect the workspace before retrying.")
 
-internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null,private val openCodeJob:String?=null) {
+internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null,private val openCodeJob:String?=null,private val interactive:Boolean=false,expectedSession:String="") {
     init{require(hermesJob==null||openCodeJob==null)}
-    private val identity=(hermesJob?:openCodeJob)?.let{EngineeringReceiptIdentity(it)}
+    private val identity=(hermesJob?:openCodeJob)?.let{EngineeringReceiptIdentity(it,expectedSession)}
     private var hermesSession=""
     private var hermesResultSeen=false
+    private var approvalNonce=""
+    internal fun ownsSession(session:String)=identity?.ownsSession(session)==true
+    internal fun failedEvidence():Boolean=fatal
+    internal fun invalidate(){fatal=true}
     private var offset=0L
     private val pending=mutableMapOf<String,String>()
     private var terminal=false
     private var fatal=false
     private val answer=StringBuilder()
     internal fun finalText():String=answer.toString().trim()
-    internal fun complete():Boolean=terminal&&!fatal&&pending.isEmpty()
+    internal fun complete():Boolean=terminal&&!fatal&&pending.isEmpty()&&approvalNonce.isEmpty()
     fun drain(file:File,emit:(String,String)->Unit,final:Boolean=false){
-        if(!file.isFile||file.length()>512_000)return
+        if(!file.isFile)return
+        val limit=file.length()
+        if(limit>512_000||limit<offset){fatal=true;return}
         RandomAccessFile(file,"r").use{reader->
             reader.seek(offset)
-            while(reader.filePointer<reader.length()){
+            while(reader.filePointer<limit){
                 val start=reader.filePointer
-                val line=reader.readLine()?:break
+                // Read no more than the captured file length, even while the producer appends.
+                val bytes=java.io.ByteArrayOutputStream()
+                var ended=false
+                while(reader.filePointer<limit){val byte=reader.read();if(byte<0)break;if(byte==10){ended=true;break};bytes.write(byte)}
                 val end=reader.filePointer
-                reader.seek(end-1)
-                val ended=reader.read()==10
-                reader.seek(end)
+                val line=bytes.toString("UTF-8")
                 if(!ended&&!final){offset=start;break}
                 offset=end
-                val j=runCatching{JSONObject(String(line.toByteArray(Charsets.ISO_8859_1),Charsets.UTF_8))}.getOrNull()?:continue
+                val j=runCatching{JSONObject(line)}.getOrNull()
+                if(j==null){if(line.trimStart().startsWith("{"))fatal=true;continue}
                 accept(j,emit)
             }
         }
+    }
+    private fun approval(j:JSONObject,session:String,job:String,closing:Boolean){
+        val nonce=j.optString("nonce")
+        if(!interactive||terminal||identity?.accepts(session)!=true||j.optString("job_id")!=job||!Regex("[a-f0-9]{32}").matches(nonce)){fatal=true;return}
+        if(closing){if(approvalNonce!=nonce)fatal=true else approvalNonce=""}
+        else if(approvalNonce.isNotEmpty())fatal=true else approvalNonce=nonce
     }
     private fun acceptHermes(j:JSONObject,job:String,emit:(String,String)->Unit){
         val session=j.optString("session_id")
@@ -52,9 +66,9 @@ internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null,pri
                     if(identity?.admit(j.optString("job_id"),session,admission)!=true)fatal=true
                 }
                 "cortex_cancel"->{if(j.optString("job_id")==job){fatal=true;terminal=false}}
-                "cortex_approval"->{fatal=true;emit("autonomous.agent.tool","unavailable")}
+                "cortex_approval","cortex_approval_closed"->approval(j,session,job,j.optString("subtype")=="cortex_approval_closed")
             }
-            "text"->if(session==hermesSession&&hermesSession.isNotEmpty())emit("autonomous.agent.response","running")
+            "text"->{if(terminal||session!=hermesSession||hermesSession.isEmpty())fatal=true else emit("autonomous.agent.response","running")}
             "tool_use"->emit("autonomous.agent.tool","running")
             "tool_result"->emit("autonomous.agent.tool",if(j.optBoolean("is_error"))"unavailable" else "returned")
             "result"->{
@@ -84,7 +98,8 @@ internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null,pri
                         !EngineeringRoutePolicy.completedHermesResult(j.opt("exit_code"))||answer.isBlank())fatal=true
                     else terminal=true
                 }
-                "cortex_approval","cortex_opencode_permission_required"->fatal=true
+                "cortex_approval","cortex_approval_closed"->approval(j,session,requireNotNull(openCodeJob),j.optString("subtype")=="cortex_approval_closed")
+                "cortex_opencode_permission_required"->fatal=true
             }
             "text","tool_use","step_start"->{
                 if(terminal||identity?.accepts(session)!=true){fatal=true;return}
