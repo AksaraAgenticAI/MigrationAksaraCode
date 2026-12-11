@@ -189,3 +189,22 @@ test("App-owned native modals register with the workspace and never enable cross
     assert.doesNotMatch(source,/\bAksaraNativeWindowFocus\(\)|\bAlertDialog\(/);
   }
 });
+
+
+test("Migrated semantic surfaces keep raw status identity separate from localized display",()=>{
+  const design=read(main+"core/design/AksaraDesign.kt");
+  const appearance=read(main+"core/design/AksaraAppearance.kt");
+  const providers=read(main+"feature/chat/ProviderStatusPalette.kt");
+  const adaptive=read(main+"feature/chat/AdaptiveMenuContent.kt");
+  const voice=read(main+"feature/chat/VoiceModelsContent.kt");
+  const cortex=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt");
+  assert.match(appearance,/fun uiStatusLabel\(raw:String\)/);
+  assert.match(appearance,/if\(uiLabel\("en","ms"\)=="en"\)return raw/);
+  assert.match(design,/"active","online","connected"/);
+  assert.match(design,/"verified","completed"/);
+  assert.match(design,/s=="installed" \|\| s.startsWith\("installed ·"\)/);
+  assert.match(providers,/privateStatus get\(\) = AksaraSemanticColour.status\("Private"\)/);
+  assert.match(adaptive,/AksaraText\(uiStatusLabel\(providerStatus\)/);
+  assert.match(voice,/AksaraText\(uiStatusLabel\(label\),size=11f,color=AksaraSemanticColour.status\(label\)/);
+  assert.match(cortex,/Text\(uiStatusLabel\(s.status\),color=aksaraMotionColor\(AksaraSemanticColour.status\(s.status\)\)/);
+});
