@@ -226,7 +226,10 @@ test('Workspace diagnostics are bounded and debugger launch is owned synthetic o
  assert.match(engine,/scanned>512/);
  assert.match(engine,/count>=4/);
  assert.match(engine,/--compile-commands-dir=/);
- assert.match(engine,/Debugger target: Breakpoint and expression verified/);
+ assert.match(engine,/Debugger target: Breakpoint and expression verified; step and normal exit verified/);
+ assert.ok(engine.includes('"-ex","next","-ex","print value","-ex","continue"'));
+ assert.ok(engine.includes("exited normally"));
+ assert.ok(!engine.includes('"print 6*7"'));
  assert.match(engine,/Owned synthetic executable only; no attach/);
  assert.match(panel,/controller\.inspect\(slot,"workspace-diagnostics"\)/);
  assert.match(panel,/controller\.inspect\(slot,"debugger-target"\)/);
