@@ -1152,7 +1152,7 @@ private fun CortexEngineSelector(
                     color=uiTextColor(pale),
                     fontSize=12.sp,
                     fontFamily=FluidityTypography.heading,
-                    fontWeight=FontWeight.SemiBold,
+                    fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)),
                     maxLines=1,
                     overflow=TextOverflow.Ellipsis
                 )
@@ -1177,7 +1177,7 @@ private fun CortexEngineSelector(
                     verticalArrangement=Arrangement.spacedBy(3.dp)
                 ) {
                     Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if(automatic)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent).aksaraBouncyClick{expanded=false;onAutomatic()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
-                        Text(uiLabel("Automatic","Automatik"),color=uiTextColor(pale),fontSize=12.sp,fontWeight=if(automatic)FontWeight.SemiBold else FontWeight.Medium)
+                        Text(uiLabel("Automatic","Automatik"),color=uiTextColor(pale),fontSize=12.sp,fontWeight=if(automatic)FontWeight(AksaraVisualPolicy.opticalWeight(600)) else FontWeight(AksaraVisualPolicy.opticalWeight(500)))
                     }
                     CortexSlot.entries.forEach { slot ->
                         val selected=!automatic&&slot==selectedSlot
@@ -1196,7 +1196,7 @@ private fun CortexEngineSelector(
                                 color=uiTextColor(pale),
                                 fontSize=12.sp,
                                 fontFamily=FluidityTypography.body,
-                                fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Medium,
+                                fontWeight=if(selected) FontWeight(AksaraVisualPolicy.opticalWeight(600)) else FontWeight(AksaraVisualPolicy.opticalWeight(500)),
                                 maxLines=1,
                                 overflow=TextOverflow.Ellipsis
                             )
@@ -1318,7 +1318,7 @@ private fun CortexAction(label:String, icon:String?, modifier:Modifier=Modifier,
         border=Color.Transparent) {
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
             if(icon!=null) AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)
-            if(label.isNotEmpty()) Text(label,color=if(enabled && label in setOf("GitHub","Packages","Doctor","Storage")) uiTextColor(pale) else if(enabled) uiAccent() else muted,fontSize=if(icon==null) 19.sp else 10.sp,maxLines=1,fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium)
+            if(label.isNotEmpty()) Text(label,color=if(enabled && label in setOf("GitHub","Packages","Doctor","Storage")) uiTextColor(pale) else if(enabled) uiAccent() else muted,fontSize=if(icon==null) 19.sp else 10.sp,maxLines=1,fontFamily=FluidityTypography.body,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(500)))
         }
     }
 }
@@ -1386,7 +1386,7 @@ private fun CortexModalAction(label:String,icon:String,onClick:()->Unit) {
     AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onClick),radius=13.dp,blur=4.dp,brush=GlassGradient,border=Color.Transparent) {
         Row(Modifier.fillMaxWidth().padding(11.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
             AksaraIcon(icon,Modifier.size(17.dp),AksaraUnifiedGlass.primary)
-            Text(label,color=uiTextColor(pale),fontSize=12.sp,fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
+            Text(label,color=uiTextColor(pale),fontSize=12.sp,fontFamily=FluidityTypography.body,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(500)),modifier=Modifier.weight(1f))
         }
     }
 }
@@ -1470,8 +1470,8 @@ private fun CortexTutorialLibrary() {
                 items(matches,key={it.category+":"+it.title}) { tutorial ->
                     AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick { selected=tutorial },radius=14.dp,blur=3.dp,brush=GlassGradient,border=Color.Transparent) {
                         Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                            Text(tutorial.category,color=uiAccent(),fontSize=9.sp,fontWeight=FontWeight.SemiBold)
-                            Text(tutorial.title,color=uiTextColor(pale),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                            Text(tutorial.category,color=uiAccent(),fontSize=9.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
+                            Text(tutorial.title,color=uiTextColor(pale),fontSize=13.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
                             Text(tutorial.introduction,color=uiTextColor(muted),fontSize=10.sp,lineHeight=15.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
 
                         }
@@ -1483,13 +1483,13 @@ private fun CortexTutorialLibrary() {
     } else {
         val tutorial=selected!!
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            Text(tutorial.title,color=uiTextColor(pale),fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+            Text(tutorial.title,color=uiTextColor(pale),fontSize=16.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
             Text(tutorial.introduction,color=uiTextColor(muted),fontSize=11.sp,lineHeight=17.sp)
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                 items(tutorial.steps) { step ->
                     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=3.dp,brush=GlassGradient,border=Color.Transparent) {
                         Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Text(step.title,color=uiTextColor(pale),fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+                            Text(step.title,color=uiTextColor(pale),fontSize=12.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
                             Text(step.explanation,color=uiTextColor(muted),fontSize=10.sp,lineHeight=15.sp)
                             if(step.command.isNotBlank()) {
                                 Text(step.command,color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=10.sp,lineHeight=15.sp)
@@ -1741,7 +1741,7 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
                 Row(Modifier.fillMaxWidth().padding(9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     AksaraIcon(when(group.name){"Git & Essentials"->"repo-branch";"Language Runtime"->"code";"Native Toolchain"->"toolchain";else->"utilities"},Modifier.size(17.dp),gold)
                     Column(Modifier.weight(1f)) {
-                        Text(group.name,color=uiTextColor(pale),fontSize=13.sp,fontWeight=FontWeight.Medium)
+                        Text(group.name,color=uiTextColor(pale),fontSize=13.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(500)))
                     }
                     Text(packageCountLabel(count,group.packages.size),color=if(count==group.packages.size) green else gold,fontSize=11.sp)
                 }

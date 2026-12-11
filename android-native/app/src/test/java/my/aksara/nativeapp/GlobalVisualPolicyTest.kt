@@ -11,6 +11,11 @@ class GlobalVisualPolicyTest {
         assertTrue(p.nativeBodyAxes.contains("'wght' 450"))
         assertEquals(0f,p.trackingSp(11f),.001f)
     }
+    @Test fun paletteIsExactlyTheLockedNeutralSet(){
+        val p=AksaraVisualPolicy
+        assertEquals(listOf(Color(0xFFF5F5F5),Color(0xFFFFFFFF),Color(0xFFEAEAEA),Color(0xFFDCDCDC),Color(0xFF171717),Color(0xFF626262),Color(0xFF737373)),
+            listOf(p.lightBackground,p.lightSurface,p.lightSecondarySurface,p.lightSelectedSurface,p.lightPrimary,p.lightSecondary,p.lightMuted))
+    }
     @Test fun contrastAcrossLockedSurfaces(){
         val p=AksaraVisualPolicy
         for(surface in listOf(p.lightBackground,p.lightSurface,p.lightSecondarySurface,p.lightSelectedSurface)){

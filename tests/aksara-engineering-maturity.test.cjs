@@ -21,7 +21,7 @@ test("Cortex removes only onboarding heading, retains consent and content; quick
   assert.doesNotMatch(s,/Text\("Cortex Initialization"/);
   for (const text of ["Tanpa PRoot","Tanpa Root Access","Persistent Storage","Taip SETUJU untuk mula.","Awaiting Consent"]) assert.ok(s.includes(text));
   assert.match(s,/label in setOf\("GitHub","Packages","Doctor","Storage"\)\) uiTextColor\(pale\)/);
-  assert.match(s,/fontFamily=FluidityTypography.body,fontWeight=FontWeight.Medium/);
+  assert.match(s,/fontFamily=FluidityTypography.body,fontWeight=FontWeight\(AksaraVisualPolicy\.opticalWeight\(500\)\)/);
 });
 test("Motion timing retains shared tokens and protected literary scope", () => {
   const s = read(main+"core/design/AksaraMotion.kt");

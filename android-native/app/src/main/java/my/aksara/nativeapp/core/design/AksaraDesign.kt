@@ -159,7 +159,7 @@ internal enum class AksaraTypeRole(val size:Float,val line:Float,val weight:Int)
     METRIC(19f,25f,650)
 }
 @Composable internal fun AksaraRoleText(text:String,role:AksaraTypeRole,modifier:Modifier=Modifier,
-    color:Color=AksaraSemanticColour.primary,tabularNums:Boolean=false){
+    color:Color=AksaraSemanticColour.primary,tabularNums:Boolean=role==AksaraTypeRole.METRIC){
     AksaraText(text,modifier,size=role.size,line=role.line,weight=role.weight,color=color,tabularNums=tabularNums)
 }
 object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerTop = 10.dp; val dialogPadding = 15.dp; val modalContentGap = 6.dp; val settingsClusterVertical = 4.dp }
@@ -272,7 +272,15 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         // Always draw the shared material even when backdrop sampling is unavailable.
         Box(Modifier.matchParentSize().background(tone))
         val textSurface=if(AksaraThemeState.isLight)tone.compositeOver(parentSurface) else null
-        CompositionLocalProvider(LocalGlassDepth provides depth+1,LocalAksaraSurfaceColor provides textSurface) { content() }
+        // Material Text in isolated and registered UI surfaces shares the optical body default.
+        // Keep intentional type weights, literary typography and dark camera/media ink intact.
+        val inheritedStyle=androidx.compose.material3.LocalTextStyle.current
+        val protected=LocalAksaraMotionLocked.current
+        val inheritedWeight=inheritedStyle.fontWeight?.weight
+        val opticalStyle=if(!protected&&(inheritedWeight==null||inheritedWeight==400)) inheritedStyle.copy(fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(400))) else inheritedStyle
+        val contentInk=if(!protected&&textSurface?.luminance()?.let{it>=.5f}==true)AksaraThemeState.foreground else androidx.compose.material3.LocalContentColor.current
+        CompositionLocalProvider(LocalGlassDepth provides depth+1,LocalAksaraSurfaceColor provides textSurface,
+            androidx.compose.material3.LocalTextStyle provides opticalStyle,androidx.compose.material3.LocalContentColor provides contentInk) { content() }
     }
 }
 @Composable fun AksaraButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: String? = null,

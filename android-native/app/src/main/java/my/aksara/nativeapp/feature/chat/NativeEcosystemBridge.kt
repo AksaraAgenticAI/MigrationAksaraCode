@@ -34,6 +34,9 @@ internal object NativeEcosystemBridge {
     fun answer(context:Context,question:String):String?{
         my.aksara.nativeapp.feature.today.TutorialIntelligence.answer(question)?.let{return it}
         val q=question.trim().lowercase(java.util.Locale.ROOT)
+        if(q.trimEnd('?','!','.') in setOf("global optical typography","apa itu global optical typography","global visual refinement","apa itu aksara global visual refinement","soft light","apa itu soft light")){
+            return "Global Optical Typography menggunakan ketebalan dan jarak aksara terpusat serta minimum text shadow pada wallpaper berisiko. Soft Light menggunakan palet neutral dan kontras mengikut permukaan. Font, geometri, tipografi sastera, monospace terminal, Dark Mode dan wallpaper dikekalkan; pengesahan visual fizikal belum selesai."
+        }
         if(q.trimEnd('?','!','.') in setOf("apa itu dynamic island","dynamic island","aksara human experience","apa itu aksara human experience")){
             return "Dynamic Island menyatukan status operasi, Ambient, Reading Mode dan pemberitahuan pemulihan. Mesej Ambient mempunyai deadline monotonic yang tidak dimulakan semula semasa bertukar Chat, Code atau dialog. Undo hanya membatalkan giliran awal yang layak dan memadam pasangan mesej setempat selepas simpanan; bukan menarik balik data provider. Pengesahan peranti dan metrik prestasi masih diperlukan."
         }
