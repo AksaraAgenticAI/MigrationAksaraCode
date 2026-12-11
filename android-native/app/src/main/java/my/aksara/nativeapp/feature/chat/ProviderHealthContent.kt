@@ -32,11 +32,7 @@ import my.aksara.nativeapp.core.design.*
         opencodeEvidence=="Not Installed" && hermesEvidence=="Not Installed" -> "Not installed"
         else -> "Status unavailable"
     }
-    val agenticStatusColor=when {
-        agenticReadyCount==2 -> ProviderStatusPalette.online
-        agenticReadyCount==1 || agenticStatus=="Setup required" -> ProviderStatusPalette.ready
-        else -> AksaraUnifiedGlass.secondary
-    }
+    val agenticStatusColor=AksaraSemanticColour.status(when{agenticReadyCount==2->"Installed";agenticReadyCount==1->"Partial";else->agenticStatus})
     val snapshot=state.providerHealth
     val backend=state.providers.firstOrNull{it.first=="backend"}?.second
     fun normalizedStatus(id:String):String {
@@ -65,7 +61,7 @@ import my.aksara.nativeapp.core.design.*
                 androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(R.drawable.nous_research_mark),
                     contentDescription="Nous Research Hermes Agent",modifier=Modifier.size(ProviderListIconSize),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
                 AksaraText("Agentic AI",Modifier.weight(1f),size=13f,weight=550)
-                AksaraText(agenticStatus,size=10f,line=13f,color=aksaraMotionColor(agenticStatusColor))
+                AksaraText(uiStatusLabel(agenticStatus),size=10f,line=13f,color=aksaraMotionColor(agenticStatusColor))
             }
         }else if(expandedId=="opencode"){
             agentNames.forEach { name ->
@@ -81,11 +77,7 @@ import my.aksara.nativeapp.core.design.*
                     evidence=="Unknown" -> "Status unavailable"
                     else -> evidence.takeIf { it=="Verified" || it=="Installed" } ?: "Not installed"
                 }
-                val statusColor=when {
-                    installed -> ProviderStatusPalette.online
-                    evidence in setOf("Setup Required","Degraded") -> ProviderStatusPalette.ready
-                    else -> AksaraUnifiedGlass.secondary
-                }
+                val statusColor=AksaraSemanticColour.status(evidence)
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,blur=8.dp){
                     Row(
                         Modifier.fillMaxWidth().heightIn(min=47.dp).padding(horizontal=13.dp),
@@ -99,7 +91,7 @@ import my.aksara.nativeapp.core.design.*
                             contentScale=androidx.compose.ui.layout.ContentScale.Fit
                         )
                         AksaraText(name,Modifier.weight(1f),size=13.5f,line=17f,weight=650)
-                        AksaraText(status,size=10f,line=13f,color=statusColor)
+                        AksaraText(uiStatusLabel(status),size=10f,line=13f,color=statusColor)
                     }
                 }
             }
@@ -118,31 +110,31 @@ import my.aksara.nativeapp.core.design.*
                     if(!detail?.model.isNullOrBlank()) AksaraText(detail!!.model,size=10f,line=14f)
                     ProviderTelemetryContent(expandedId)
                     val reason=detail?.reason.orEmpty()
-                    val reasonText=when(reason){"native_gateway_configured"->"Dikonfigurasi · belum diuji";"synthetic_inference_verified"->"Ujian inferens berjaya";"model_metadata_verified"->"Sambungan API disahkan · inferens belum diuji";"metadata_rate_limit"->"Had API metadata Google";"recent_reply"->"Inferens sebenar berjaya";"cooldown"->"Cooldown provider";"not_configured"->"Belum dikonfigurasi";else->healthReason(reason).ifBlank{backend?:"Belum disahkan"}}
+                    val reasonText=when(reason){"native_gateway_configured"->uiLabel("Configured · inference not tested","Dikonfigurasi · belum diuji");"synthetic_inference_verified"->uiLabel("Inference probe passed","Ujian inferens berjaya");"model_metadata_verified"->uiLabel("API connection verified · inference not tested","Sambungan API disahkan · inferens belum diuji");"metadata_rate_limit"->uiLabel("Google metadata API rate limit","Had API metadata Google");"recent_reply"->uiLabel("Actual inference succeeded","Inferens sebenar berjaya");"cooldown"->uiLabel("Provider cooldown","Cooldown provider");"not_configured"->uiLabel("Not configured","Belum dikonfigurasi");else->healthReason(reason).ifBlank{backend?:uiLabel("Unverified","Belum disahkan")}}
                     if(reasonText.isNotBlank() && reasonText!=summary) AksaraText(reasonText,size=10f,line=14f,color=AksaraColors.muted)
-                    if(snapshot?.probeStatus=="restricted_or_rate_limited") AksaraText("Ujian langsung dihadkan oleh gateway.",size=9f,line=12f,color=AksaraColors.muted)
+                    if(snapshot?.probeStatus=="restricted_or_rate_limited") AksaraText(uiLabel("Live probes are restricted by the gateway.","Ujian langsung dihadkan oleh gateway."),size=9f,line=12f,color=AksaraColors.muted)
                     detail?.connectionProbe?.let{probe->
                         AksaraText("Probe: "+(probe.http?.let{"HTTP $it"}?:healthReason(probe.reason))+(probe.latencyMs?.let{" · $it ms"}.orEmpty()),size=9f,line=12f,color=AksaraColors.muted)
                     }
                     detail?.lastInference?.let{inference->
-                        AksaraText("Inferens terakhir: "+(inference.http?.let{"HTTP $it"}?:"Tiada respons HTTP"),size=9f,line=12f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Last inference: ","Inferens terakhir: ")+(inference.http?.let{"HTTP $it"}?:uiLabel("No HTTP response","Tiada respons HTTP")),size=9f,line=12f,color=AksaraColors.muted)
                     }
                     detail?.retryAfterSeconds?.takeIf{it>0}?.let{
-                        AksaraText("Semak semula dalam $it s",size=9f,line=12f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Check again in $it s","Semak semula dalam $it s"),size=9f,line=12f,color=AksaraColors.muted)
                     }
                     if(expandedId=="gemini"&&detail!=null&&detail.slots.isNotEmpty()){
                         AksaraText("Slot Gemini · "+detail.slots.joinToString("  |  "){it.slot.toString()+": "+(it.http?.let{code->"HTTP $code"}?:healthLabel(it.status))},size=9f,line=13f,color=AksaraColors.muted)
                     }
-                    if(expandedId=="openrouter"&&(snapshot?.catalogTotal?:0)>0) AksaraText("Katalog: "+snapshot!!.catalogTotal+" model disenaraikan",size=9f,line=13f,color=AksaraColors.muted)
+                    if(expandedId=="openrouter"&&(snapshot?.catalogTotal?:0)>0) AksaraText(uiLabel("Catalogue: ","Katalog: ")+snapshot!!.catalogTotal+uiLabel(" models listed"," model disenaraikan"),size=9f,line=13f,color=AksaraColors.muted)
                     snapshot?.potential?.firstOrNull{it.id==expandedId}?.let{group->
                         group.catalogCount?.let{AksaraText("Model metadata: $it",size=9f,line=12f,color=AksaraColors.muted)}
-                        AksaraText("CAPABILITY · "+group.features.count{it.verified}+" verified · "+group.features.count{it.configured}+" configured",size=10f,weight=650,color=AksaraColors.gold)
+                        AksaraText("CAPABILITY · "+group.features.count{it.verified}+" verified · "+group.features.count{it.configured}+" configured",size=10f,weight=650,color=AksaraSemanticColour.primary)
                         group.features.chunked(2).forEach{pair->
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                 pair.forEach{feature->
                                     Column(Modifier.weight(1f)){
                                         AksaraText(capabilityLabel(feature.id),size=10f,line=13f)
-                                        AksaraText(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"},size=8.5f,line=11f,color=if(feature.verified)ProviderStatusPalette.online else if(feature.configured)AksaraColors.gold else AksaraColors.muted)
+                                        AksaraText(uiStatusLabel(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}),size=8.5f,line=11f,color=AksaraSemanticColour.status(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}))
                                         if(feature.execution=="shared_gateway_function")AksaraText("Gateway tool",size=8f,line=10f,color=AksaraColors.muted)
                                         if(feature.execution=="zero_price_model_conditional")AksaraText("Free model · conditional",size=8f,line=10f,color=AksaraColors.muted)
                                         if(feature.execution=="gateway_json_validation")AksaraText("Gateway validation",size=8f,line=10f,color=AksaraColors.muted)
@@ -180,9 +172,9 @@ private fun ProviderOverviewCard(
 internal fun capabilityLabel(id:String):String=when(id){
     "textToSpeech"->"Text-to-Speech";"imageToImage"->"Image-to-Image";"inpainting"->"Inpainting";"speechToText"->"Speech-to-Text";"imageGeneration"->"Image Generation";"chat"->"Chat";"reasoning"->"Reasoning";"urlContext"->"URL Context";"googleSearch"->"Google Search";"codeExecution"->"Code Execution";"structuredOutput"->"Structured Output";"multimodal"->"Vision / Media";"embeddings"->"Embeddings";"functionCalling"->"Function Calling";"browserSearch"->"Browser Search";"rerank"->"Reranking";"webFetch"->"Web Fetch";"paidSearch"->"Paid Search";"nativeRead"->"Native Web Read";"nativeCrawl"->"Native Crawl";"calculator"->"Calculator";"tavily"->"Tavily";"brave"->"Brave";"workersRest"->"Workers REST";else->id
 }
-private fun providerHealthLabel(id:String,value:String):String {
-    val status=healthLabel(value)
-    return if(id=="ai_horde") "$status for Image Generation" else status
+@Composable private fun providerHealthLabel(id:String,value:String):String {
+    val status=uiStatusLabel(healthLabel(value))
+    return if(id=="ai_horde") status+uiLabel(" for Image Generation"," untuk penjanaan imej") else status
 }
 private fun healthLabel(value:String):String=when(value.lowercase()){
     "online","connected"->"Online"
@@ -197,31 +189,31 @@ private fun healthLabel(value:String):String=when(value.lowercase()){
     else->"Unverified"
 }
 
-private fun healthReason(reason:String):String=when(reason){
-    "probe_timeout"->"Had masa probe dicapai"
-    "probe_not_attempted"->"Probe belum dijalankan"
-    "probe_inconclusive"->"Inferens probe belum disahkan"
-    "probe_transport_or_no_output","probe_timeout_or_transport"->"Sambungan atau output tidak disahkan"
-    "probe_upstream_unavailable"->"Provider menerima permintaan tetapi gateway upstream gagal"
-    "probe_empty_output"->"Provider tidak memulangkan teks jawapan"
-    "probe_transport_error"->"Sambungan ke endpoint provider gagal"
-    "metadata_inconclusive"->"Metadata belum disahkan"
-    "probe_rate_limit","rate_limit"->"Had permintaan provider"
-    "recent_inference_failure"->"Inferens sebenar terakhir gagal"
-    "probe_auth_rejected"->"API key ditolak (401)"
-    "probe_access_denied"->"Akses model atau akaun ditolak (403)"
-    "probe_rejected","metadata_rejected"->"Permintaan pemeriksaan ditolak"
+@Composable private fun healthReason(reason:String):String=when(reason){
+    "probe_timeout"->uiLabel("Probe timed out","Had masa probe dicapai")
+    "probe_not_attempted"->uiLabel("Probe not attempted","Probe belum dijalankan")
+    "probe_inconclusive"->uiLabel("Inference probe unverified","Inferens probe belum disahkan")
+    "probe_transport_or_no_output","probe_timeout_or_transport"->uiLabel("Connection or output unverified","Sambungan atau output tidak disahkan")
+    "probe_upstream_unavailable"->uiLabel("Provider accepted request but upstream gateway failed","Provider menerima permintaan tetapi gateway upstream gagal")
+    "probe_empty_output"->uiLabel("Provider returned no response text","Provider tidak memulangkan teks jawapan")
+    "probe_transport_error"->uiLabel("Provider endpoint connection failed","Sambungan ke endpoint provider gagal")
+    "metadata_inconclusive"->uiLabel("Metadata unverified","Metadata belum disahkan")
+    "probe_rate_limit","rate_limit"->uiLabel("Provider rate limit","Had permintaan provider")
+    "recent_inference_failure"->uiLabel("Last actual inference failed","Inferens sebenar terakhir gagal")
+    "probe_auth_rejected"->uiLabel("API key rejected (401)","API key ditolak (401)")
+    "probe_access_denied"->uiLabel("Model or account access denied (403)","Akses model atau akaun ditolak (403)")
+    "probe_rejected","metadata_rejected"->uiLabel("Verification request rejected","Permintaan pemeriksaan ditolak")
     else->reason
 }
-private fun healthSummary(detail:ProviderHealthDetail?,status:String):String {
+@Composable private fun healthSummary(detail:ProviderHealthDetail?,status:String):String {
     val evidence=listOfNotNull(detail?.http?.let{"HTTP $it"},detail?.latencyMs?.takeIf{detail?.http!=null}?.let{"$it ms"}).joinToString(" · ")
     if(evidence.isNotBlank())return evidence
     return when(status.lowercase()){
-        "ready"->"Dikonfigurasi · belum diuji"
-        "timeout"->"Probe tamat masa"
-        "cooldown"->"Cooldown · semakan ditangguh"
-        "unverified"->"Probe belum disahkan"
-        else->"HTTP belum disahkan"
+        "ready"->uiLabel("Configured · inference not tested","Dikonfigurasi · belum diuji")
+        "timeout"->uiLabel("Probe timed out","Probe tamat masa")
+        "cooldown"->uiLabel("Cooldown · check deferred","Cooldown · semakan ditangguh")
+        "unverified"->uiLabel("Probe unverified","Probe belum disahkan")
+        else->uiLabel("HTTP unverified","HTTP belum disahkan")
     }
 }
 
