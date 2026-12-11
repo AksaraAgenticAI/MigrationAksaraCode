@@ -143,8 +143,12 @@ internal class AksaraAppearanceController(context:Context) {
 @Composable internal fun uiStatusLabel(raw:String):String {
     if(uiLabel("en","ms")=="en")return raw
     val parts=raw.split(" · ",limit=2)
-    val key=parts[0].trim().lowercase(java.util.Locale.ROOT)
+    val key=parts[0].trim().trimEnd('…').lowercase(java.util.Locale.ROOT)
     val localized=when(key){
+        "partially ready"->"Separa sedia"
+        "not checked"->"Belum disemak"
+        "install interrupted"->"Pemasangan terganggu"
+        "status unavailable"->"Status tidak tersedia"
         "active"->"Aktif"
         "online"->"Dalam talian"
         "connected"->"Disambungkan"
@@ -208,7 +212,7 @@ internal class AksaraAppearanceController(context:Context) {
             else->parts[0]
         }
     }
-    return if(parts.size==2)localized+" · "+parts[1] else localized
+    return if(parts.size==2)localized+" · "+parts[1] else localized+if(parts[0].endsWith("…"))"…" else ""
 }
 
 @Composable internal fun uiAccent():Color {
