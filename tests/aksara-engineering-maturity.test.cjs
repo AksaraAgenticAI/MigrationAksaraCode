@@ -195,7 +195,7 @@ test("New Chat stays in Search while Session management is reached through Memor
   const s=read(main+"feature/chat/AksaraSearchHub.kt"),p=read(main+"feature/chat/AksaraSettings.kt"),c=read(main+"feature/chat/AksaraScreen.kt"),v=read(main+"feature/chat/ChatViewModel.kt");
   assert.match(s,/AksaraButton\(uiLabel\("New Chat","Chat Baharu"\),onNewMessage/);
   assert.doesNotMatch(s,/Manage Memory & Session|Urus Sesi & Memori/);
-  assert.match(p,/AksaraButton\(uiLabel\("Session","Sesi"\),onSessions/);
+  assert.match(p,/MemoryNavigationRow\(uiLabel\("Session","Sesi"\),onSessions,enabled=canEdit\)/);
   assert.match(c,/attachmentLoading \|\| attachmentName!=null \|\| pluginLoading/);
   assert.match(c,/draft.isNotBlank\(\)&&!onSaveDraft\(draft\)/);
   assert.match(c,/else if\(onNewSession\(\)\)/);
@@ -274,7 +274,11 @@ test("Cortex UI accent follows preferences without replacing status and terminal
   assert.match(read(main+"core/design/AksaraDesign.kt"),/"cortex-folder" to listOf/);
   assert.ok(c.includes('cursorBrush=SolidColor(uiTextColor(pale))'));
   assert.ok(c.includes('if(m.value.startsWith("-"))gold else green'));
-  assert.ok(c.includes('"Ready" -> green; "Error" -> Color(0xFFE07A88)'));
+  assert.match(c,/animateColorAsState\(AksaraSemanticColour\.status\(vm\.status\)/);
+  assert.match(c,/val color=AksaraSemanticColour\.status\(health\)/);
+  const design=read(main+"core/design/AksaraDesign.kt");
+  assert.match(design,/object AksaraSemanticColour/);
+  assert.match(design,/"failed","error","offline"/);
 });
 
 test("Maturity provider evidence, runtime journal and pressure-aware optics have explicit boundaries",()=>{
