@@ -16,7 +16,8 @@ class ChatPipelineBoundaryTest {
             Message("user", "user", "q"), Message("answer","assistant","",incomplete=true))))
         val saved = mutableListOf<Message>()
         var current = true
-        val stream = ChatStreamCoordinator(state, "answer", { 20L }, { current }, { saved.add(it) })
+        val stream = ChatStreamCoordinator(state, "answer", { 20L }, { current }, { saved.add(it) },
+            elapsedMs = { testScheduler.currentTime }, resourceDispatcher = StandardTestDispatcher(testScheduler))
         val renderer = stream.startRenderer(this)
         val checkpoint = stream.startCheckpoint(this)
         stream.append("a")
@@ -75,7 +76,8 @@ class ChatPipelineBoundaryTest {
         val state = MutableStateFlow(ChatState(messages=listOf(
             Message("answer","assistant","",incomplete=true))))
         var samples = 0
-        val stream = ChatStreamCoordinator(state, "answer", { samples++; 32L }, { true }, {})
+        val stream = ChatStreamCoordinator(state, "answer", { samples++; 32L }, { true }, {},
+            elapsedMs = { testScheduler.currentTime }, resourceDispatcher = StandardTestDispatcher(testScheduler))
         val renderer = stream.startRenderer(this)
         advanceTimeBy(3000)
         assertEquals(0,samples)
@@ -92,6 +94,7 @@ class ChatPipelineBoundaryTest {
         assertEquals(1,samples)
         stream.append("d")
         runCurrent()
+        assertEquals(2,samples)
         stream.append("e")
         stream.flush()
         assertEquals("abcde",state.value.messages.last().text)
@@ -99,5 +102,22 @@ class ChatPipelineBoundaryTest {
         stream.append("f")
         stream.flush()
         assertEquals("abcdef",state.value.messages.last().text)
+        assertEquals(2,samples)
+    }
+
+    @Test fun burstSamplingIsBoundedWithoutDroppingText() = runTest {
+        val state=MutableStateFlow(ChatState(messages=listOf(Message("answer","assistant","",incomplete=true))))
+        var samples=0
+        val stream=ChatStreamCoordinator(state,"answer",{ samples++; 32L },{ true },{},
+            elapsedMs={testScheduler.currentTime},resourceDispatcher=StandardTestDispatcher(testScheduler))
+        val renderer=stream.startRenderer(this)
+        repeat(50){stream.append("x");advanceTimeBy(33);runCurrent()}
+        assertEquals("x".repeat(50),state.value.messages.last().text)
+        assertEquals(1,samples)
+        advanceTimeBy(400)
+        stream.append("y");advanceTimeBy(33);runCurrent()
+        assertEquals("x".repeat(50)+"y",state.value.messages.last().text)
+        assertEquals(2,samples)
+        renderer.cancelAndJoin()
     }
 }

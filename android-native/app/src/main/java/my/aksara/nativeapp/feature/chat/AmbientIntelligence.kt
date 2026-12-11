@@ -265,7 +265,25 @@ internal object AmbientReadingDuration {
 }
 
 /** Process-owned transient state; the only persisted information is recent sentence IDs. */
+internal data class AmbientIslandPresentation(val text:String,val epoch:Long,val expiresAt:Long) {
+    fun remaining(now:Long):Long=(expiresAt-now).coerceAtLeast(0L)
+}
 internal class AmbientController(private val app:Application) {
+    private val islandMutable=MutableStateFlow<AmbientIslandPresentation?>(null)
+    val islandState=islandMutable.asStateFlow()
+    fun currentIsland(now:Long=android.os.SystemClock.elapsedRealtime()):AmbientIslandPresentation? {
+        val current=islandMutable.value ?: return null
+        if(current.remaining(now)==0L){islandMutable.value=null;return null}
+        return current
+    }
+    fun publishIsland(text:String,epoch:Long,now:Long=android.os.SystemClock.elapsedRealtime()) {
+        if(currentIsland(now)!=null)return
+        islandMutable.value=AmbientIslandPresentation(text,epoch,now+AmbientReadingDuration.millis(text))
+        markIslandDisplayed(epoch)
+    }
+    fun expireIsland(expected:AmbientIslandPresentation,now:Long=android.os.SystemClock.elapsedRealtime()) {
+        if(islandMutable.value==expected&&expected.remaining(now)==0L)islandMutable.value=null
+    }
     private val mutable=MutableStateFlow<AmbientOpening?>(null)
     val state=mutable.asStateFlow()
     private val libraries=mutableMapOf<String,List<AmbientSentence>>()
@@ -402,6 +420,7 @@ internal class AmbientController(private val app:Application) {
         invalidation++
         latestEpoch=maxOf(latestEpoch,AmbientAppEntry.epoch.value)
         mutable.value=null
+        islandMutable.value=null
         replyContexts.clear()
         lastIslandEpoch=AmbientAppEntry.epoch.value
         lastIslandAt=android.os.SystemClock.elapsedRealtime()

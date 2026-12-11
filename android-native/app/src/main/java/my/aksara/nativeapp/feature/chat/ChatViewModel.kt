@@ -45,6 +45,30 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val mutable = MutableStateFlow(ChatState(mode=thinkingPrefs.getString("mode","adaptive")?.takeIf{it in setOf("cahaya","adaptive","gelap")} ?: "adaptive"))
     val state = mutable.asStateFlow()
     private var requestJob: Job? = null
+    private val sentUndoMutable=MutableStateFlow<SentTurnUndo?>(null)
+    internal val sentUndo=sentUndoMutable.asStateFlow()
+    internal fun expireSentUndo(offer:SentTurnUndo){
+        if(offer.remaining(android.os.SystemClock.elapsedRealtime())==0L&&sentUndoMutable.value==offer)sentUndoMutable.value=null
+    }
+    internal suspend fun undoSentTurn(offer:SentTurnUndo):String?=withContext(NonCancellable+Dispatchers.Main.immediate){
+        if(archiveMutation||!storageReadable||!contextReadable||sentUndoMutable.value!=offer||
+            activeRequestId!=offer.requestId||!offer.available(state.value,android.os.SystemClock.elapsedRealtime()))return@withContext null
+        val job=requestJob?:return@withContext null
+        val prompt=state.value.messages[state.value.messages.lastIndex-1].text
+        sentUndoMutable.value=null
+        archiveMutation=true
+        try{
+            job.cancelAndJoin()
+            archiveMutation=false
+            if(activeRequestId!=null||!sessionMutations.removeSentTurn(offer.userId,offer.assistantId)){
+                NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.UNDO_UNAVAILABLE)
+                return@withContext null
+            }
+            journeyGeneration++
+            NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.MESSAGE_REMOVED)
+            prompt
+        }finally{archiveMutation=false}
+    }
     private var archiveMutation = false
     private var journeyGeneration=0L
     @Volatile private var eraseEpoch = 0L
@@ -136,6 +160,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     learning=AksaraContinuousLearning.snapshot(savedContext),
                     pendingDrafts = drafts) }
                 if(archive!=snapshot.messages)persistArchive()
+                if(acceptedWorkspace!=null&&(restored.isNotEmpty()||acceptedWorkspace.draft.isNotBlank())){
+                    NativeRuntimeBus.publishNotice(if(restored.lastOrNull()?.incomplete==true)WorkspaceNoticeKind.RESPONSE_RECOVERED else WorkspaceNoticeKind.SESSION_RESTORED)
+                }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 storageReadable = false
@@ -428,6 +455,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             sessionStarts = if (previous.isEmpty()) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
             resumedFromHistory = false, busy = true, responsePhase = "saving", executionTools=emptyMap(),
             error = null, nextJourney = null)) }
+        sentUndoMutable.value=if(!nativeDeterministic&&!localOnly&&!publicOnly&&!hasPlugin&&effective==null&&
+            !question.trimStart().startsWith("/")&&!AutonomousCore.isRequest(question)&&!AutonomousCore.isLegacy(question))
+            SentTurnUndo(requestId,user.id,assistant.id,android.os.SystemClock.elapsedRealtime()+6_000L) else null
         val backgroundChat=!AutonomousCore.isRequest(question)&&!AutonomousCore.isLegacy(question)
         if(backgroundChat)ChatForegroundService.start(getApplication<Application>(),requestId)
         requestJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -1170,7 +1200,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(finishedAnswer(state.value.messages,assistant.id))return@launch
                 if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && !finishedAnswer(state.value.messages,assistant.id))savedContext=AksaraContinuousLearning.failed(savedContext,"watchdog-timeout")
                 mutable.update { it.copy(nativeTrace=it.nativeTrace?.copy(outcome="timeout"),failedRequests=it.failedRequests+1,learning=AksaraContinuousLearning.snapshot(savedContext),error="Had masa respons dicapai. Teks separa dikekalkan; guna Retry jika perlu.") }
+                NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_INTERRUPTED)
             } catch (e: CancellationException) {
+                if(!finishedAnswer(state.value.messages,assistant.id))NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_STOPPED)
                 mutable.update { it.copy(nativeTrace=if(finishedAnswer(it.messages,assistant.id))it.nativeTrace else it.nativeTrace?.copy(outcome="cancelled"),error = if(finishedAnswer(it.messages,assistant.id)) null else "Penjanaan dihentikan. Teks separa dikekalkan.") }
             } catch (e: Exception) {
                 if(finishedAnswer(state.value.messages,assistant.id))return@launch
@@ -1185,6 +1217,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val message = (e.message ?: "Sambungan gagal. Cuba lagi.") + " " + recovery + publicHint +
                     if(retry != null && retry > 0) " Cuba semula selepas "+retry+" saat." else ""
                 mutable.update { it.copy(error = message) }
+                NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_INTERRUPTED)
             } finally {
                 if(backgroundChat)ChatForegroundService.finish(getApplication<Application>(),requestId)
                 renderer?.cancel()
@@ -1232,6 +1265,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     } finally {
                         if(activeRequestId==requestId){
                             activeRequestId=null
+                            sentUndoMutable.value=null
                             mutable.update{it.copy(busy=false,responsePhase="idle",executionTools=emptyMap())}
                         }
                     }

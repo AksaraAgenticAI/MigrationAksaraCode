@@ -67,7 +67,7 @@ import my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation
 import my.aksara.nativeapp.feature.chat.AksaraWorkspaceSwitch
 import my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon
 import my.aksara.nativeapp.feature.chat.WorkspaceHeaderRow
-import my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity
+import my.aksara.nativeapp.feature.chat.WorkspaceIslandSlot
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraModalStyle
@@ -731,7 +731,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             WorkspaceHeaderIcon("grid","Cortex HUB",{dialog="Cortex HUB"})
             WorkspaceHeaderIcon("settings","Settings",{dialog="Settings"})
         }
-        WorkspaceLiveActivity(true)
+        WorkspaceIslandSlot(true)
         AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {

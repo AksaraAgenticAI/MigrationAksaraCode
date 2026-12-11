@@ -54,6 +54,21 @@ class WorkspaceActivityPolicyTest {
         assertNull(cameraActivity("unknown"))
     }
 
+    @Test fun readingModeDoesNotDuplicateListenAndVoiceSignalsClear(){
+        val active=activeWorkspaceOperations(ChatState(),snapshot(
+            "reading.mode" to "active","message.listen" to "running","microphone.capture" to "running",
+            "voice.notes" to "running","voice.translation" to "running"))
+        assertEquals(setOf("Reading Mode","Microphone","Voice Notes","Live Translation"),active.map{it.label}.toSet())
+        assertTrue(activeWorkspaceOperations(ChatState(),snapshot("reading.mode" to "idle","message.listen" to "idle",
+            "microphone.capture" to "idle","voice.notes" to "idle","voice.translation" to "idle")).isEmpty())
+    }
+    @Test fun headlessExecutionIsNotDuplicatedByActiveChatOrSameCortexAgent(){
+        val signals=snapshot("execution.headless.hermes" to "running")
+        assertEquals(listOf("Chat"),activeWorkspaceOperations(ChatState(busy=true),signals).map{it.label})
+        assertEquals(listOf("Hermes"),activeWorkspaceOperations(ChatState(),signals).map{it.label})
+        assertEquals(listOf("Hermes"),activeWorkspaceOperations(ChatState(),snapshot(
+            "execution.headless.hermes" to "running","cortex.agent.hermes" to "running")).map{it.label})
+    }
     @Test fun voiceMenuOrderIsOwnerApproved(){
         assertEquals(listOf("Microphone","Voice Chat","Voice Notes","Listening Mode","Live Translation"),voiceMenuItems.map{it.label})
     }

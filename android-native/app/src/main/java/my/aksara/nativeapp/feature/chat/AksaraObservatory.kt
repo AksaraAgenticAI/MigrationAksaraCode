@@ -59,7 +59,7 @@ internal object ObservatoryPolicy {
 @Composable private fun ObservationFact(label:String,value:String){
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         AksaraText(label,Modifier.weight(1f),size=10f,line=15f,color=AksaraColors.muted)
-        AksaraText(value,Modifier.weight(1f),size=11f,line=15f)
+        if(value.isNotBlank())AksaraText(value,Modifier.weight(1f),size=11f,line=15f,textAlign=androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 

@@ -25,6 +25,15 @@ internal object NativeRuntimeBus {
     private const val MAX_MODULES=256
     private val mutable=MutableStateFlow(Snapshot())
     val state=mutable.asStateFlow()
+    private val noticeMutable=MutableStateFlow<WorkspaceNotice?>(null)
+    val notice=noticeMutable.asStateFlow()
+    fun publishNotice(kind:WorkspaceNoticeKind){
+        val now=SystemClock.elapsedRealtime()
+        noticeMutable.update{previous->if(previous?.kind==kind&&previous.remaining(now)>0L)previous else WorkspaceNotice(kind,now+6_000L)}
+    }
+    fun expireNotice(expected:WorkspaceNotice,now:Long=SystemClock.elapsedRealtime()){
+        noticeMutable.update{current->if(current==expected&&expected.remaining(now)==0L)null else current}
+    }
     fun publish(module:String,status:String,elapsedMs:Long=0,count:Boolean=false){
         val signal=Signal(module,status,System.currentTimeMillis(),elapsedMs.coerceAtLeast(0))
         mutable.update{old->
@@ -59,7 +68,7 @@ internal object NativeRuntimeBus {
         id+" · Code: "+format(interactive)+" · Main Chat: "+format(headless)
     }
     fun clearSkillMetrics(){mutable.update{old->old.copy(latest=old.latest.filterKeys{!it.startsWith("skill.v9.")},metrics=old.metrics.filterKeys{!it.startsWith("skill.v9.")},recent=old.recent.filterNot{it.module.startsWith("skill.v9.")})}}
-    fun reset(){mutable.value=Snapshot()}
+    fun reset(){mutable.value=Snapshot();noticeMutable.value=null}
 }
 
 internal object NativeRuntimePlanner {

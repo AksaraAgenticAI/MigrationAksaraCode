@@ -102,7 +102,7 @@ fun AksaraLinuxScreen(
                     Spacer(Modifier.width(40.dp))
                     Spacer(Modifier.width(40.dp))
                 }
-                my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(true)
+                my.aksara.nativeapp.feature.chat.WorkspaceIslandSlot(true)
                 // Independent, matching Liquid Glass capsules: identity on the left,
                 // and a truly live PTY status on the right. No extra parent card.
                 Row(

@@ -87,6 +87,9 @@ import java.util.Locale
         else{pendingDirection=direction;permission.launch(Manifest.permission.RECORD_AUDIO)}
     }
     RegisterWorkspaceCancellation("Live Translation",busy||automatic,::stop)
+    val islandActive=busy||automatic
+    LaunchedEffect(islandActive){NativeRuntimeBus.publish("voice.translation",if(islandActive)"running" else "idle")}
+    DisposableEffect(Unit){onDispose{NativeRuntimeBus.publish("voice.translation","idle")}}
     DisposableEffect(lifecycle){
         val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP)stop()}
         lifecycle.addObserver(observer)

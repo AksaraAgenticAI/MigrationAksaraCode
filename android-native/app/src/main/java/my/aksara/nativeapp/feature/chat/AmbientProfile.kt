@@ -15,7 +15,7 @@ internal data class AmbientProfile(val language:String="ms",val preferredCategor
             "reflection" to setOf("renungan","reflection","curiosity","perspektif","perspective")
         )
         fun derive(state:ChatState):AmbientProfile {
-            val active=state.messages.asReversed().filter{it.role=="user"&&!it.incomplete}.take(3)
+            val active=state.messages.asReversed().asSequence().filter{it.role=="user"&&!it.incomplete}.take(3).toList()
             val prior=if(state.memoryEnabled)state.archive.asReversed().asSequence().filter{it.role=="user"&&!it.incomplete}.take(6).toList()else emptyList()
             val safeActive=active.map{it.text.take(500)}.filter{!NativeSemanticRetrieval.isPrivate(it)}
             val safePrior=prior.map{it.text.take(500)}.filter{!NativeSemanticRetrieval.isPrivate(it)}

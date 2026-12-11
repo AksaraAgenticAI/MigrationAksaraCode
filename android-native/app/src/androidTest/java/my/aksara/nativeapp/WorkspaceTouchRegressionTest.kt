@@ -19,8 +19,8 @@ class WorkspaceTouchRegressionTest {
             compose.onNodeWithContentDescription("Aksara AI Tutorial").assertIsDisplayed()
             compose.onNodeWithText("Dashboard").assertIsDisplayed()
             device.pressBack()
-            compose.onNodeWithText("Linux").assertIsDisplayed()
-            compose.onNodeWithText("Linux").performTouchInput { click() }
+            compose.onNodeWithText("Code").assertIsDisplayed()
+            compose.onNodeWithText("Code").performTouchInput { click() }
             compose.onNodeWithText("Chat").assertIsDisplayed()
             compose.onNodeWithText("Chat").performTouchInput { click() }
             compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").assertIsDisplayed()
@@ -31,7 +31,7 @@ class WorkspaceTouchRegressionTest {
         val wallpaper=compose.onNodeWithTag("workspace-wallpaper",useUnmergedTree=true)
         val original=wallpaper.fetchSemanticsNode().id
         repeat(50) {
-            compose.onNodeWithText("Linux").performTouchInput { click() }
+            compose.onNodeWithText("Code").performTouchInput { click() }
             compose.waitForIdle()
             assertEquals(original,wallpaper.fetchSemanticsNode().id)
             compose.onNodeWithText("Chat").performTouchInput { click() }
@@ -39,6 +39,29 @@ class WorkspaceTouchRegressionTest {
             assertEquals(original,wallpaper.fetchSemanticsNode().id)
         }
         compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").assertIsDisplayed()
+    }
+    @Test fun sharedIslandPresentationSurvivesRouteAndModalChanges(){
+        var code by mutableStateOf(false)
+        var modal by mutableStateOf(false)
+        compose.setContent {
+            val haze=remember{dev.chrisbanes.haze.HazeState()}
+            CompositionLocalProvider(my.aksara.nativeapp.core.design.LocalBackdrop provides haze,
+                LocalWorkspaceAmbient provides "Persistent ambient fixture",LocalWorkspaceInlineActivity provides false){
+                androidx.compose.foundation.layout.Column{
+                    WorkspaceIslandSlot(code)
+                    WorkspaceLiveActivity(code,forceVisible=true,allowInteraction=!modal)
+                }
+            }
+        }
+        val node=compose.onNodeWithText("Persistent ambient fixture")
+        node.assertIsDisplayed()
+        val id=node.fetchSemanticsNode().id
+        compose.runOnIdle{code=true}
+        node.assertIsDisplayed()
+        assertEquals(id,node.fetchSemanticsNode().id)
+        compose.runOnIdle{modal=true}
+        node.assertIsDisplayed()
+        assertEquals(id,node.fetchSemanticsNode().id)
     }
     @Test fun composerGrowsWithTypingAndShrinksWhenCleared() {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
@@ -65,7 +88,7 @@ class WorkspaceTouchRegressionTest {
                 AksaraScreen(ChatState(loaded=true),onJourney={journeys++},onOpenToday={today++})
             }
         }
-        compose.onNodeWithText("Linux").performTouchInput { click() }
+        compose.onNodeWithText("Code").performTouchInput { click() }
         compose.runOnIdle { assertEquals(2,page) }
         compose.onNodeWithContentDescription("Dashboard").performTouchInput { click() }
         compose.runOnIdle { assertEquals(1,today) }

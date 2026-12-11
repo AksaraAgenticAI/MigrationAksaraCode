@@ -61,7 +61,7 @@ import my.aksara.nativeapp.core.design.*
                 androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(R.drawable.nous_research_mark),
                     contentDescription="Nous Research Hermes Agent",modifier=Modifier.size(ProviderListIconSize),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
                 AksaraText("Agentic AI",Modifier.weight(1f),size=13f,weight=550)
-                AksaraText(uiStatusLabel(agenticStatus),size=10f,line=13f,color=aksaraMotionColor(agenticStatusColor))
+                AksaraText(uiStatusLabel(agenticStatus),size=10f,line=13f,color=aksaraMotionColor(agenticStatusColor),textAlign=androidx.compose.ui.text.style.TextAlign.End)
             }
         }else if(expandedId=="opencode"){
             agentNames.forEach { name ->
@@ -91,7 +91,7 @@ import my.aksara.nativeapp.core.design.*
                             contentScale=androidx.compose.ui.layout.ContentScale.Fit
                         )
                         AksaraText(name,Modifier.weight(1f),size=13.5f,line=17f,weight=650)
-                        AksaraText(uiStatusLabel(status),size=10f,line=13f,color=statusColor)
+                        AksaraText(uiStatusLabel(status),size=10f,line=13f,color=statusColor,textAlign=androidx.compose.ui.text.style.TextAlign.End)
                     }
                 }
             }

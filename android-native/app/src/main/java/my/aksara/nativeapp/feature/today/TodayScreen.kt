@@ -491,7 +491,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
             }
             }
             } // Today modal
-            if(active && detailWindow==null && !showLocationDialog) {
+            if(active && detailWindow==null && !showLocationDialog && my.aksara.nativeapp.feature.chat.LocalWorkspaceInlineActivity.current) {
                 Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=8.dp)) {
                     my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(false,extra=if(gestureMessage!=null)
                         listOf(my.aksara.nativeapp.feature.chat.WorkspaceActivity("Dashboard","Refreshing Dashboard Data")) else emptyList(),forceVisible=true)
