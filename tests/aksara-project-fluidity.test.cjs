@@ -99,8 +99,15 @@ test("Modal focus is separate from the foreground source and survives dismissal"
  assert.match(s,/val focusVisible=overlay!=null \|\| modalFocus>\.001f/);
  assert.match(s,/AksaraModalFocusLayer\(scene,modalFocus,Modifier.fillMaxSize\(\)\)/);
  const focus=s.indexOf('AksaraModalFocusLayer(scene,modalFocus');
- const modal=s.indexOf('if(overlay!=null && overlay !in setOf("attachments","voice-menu")) CompositionLocalProvider');
+ const modal=s.indexOf('if(overlay!=null) CompositionLocalProvider(LocalBackdrop provides scene',focus);
  assert.ok(focus>=0 && modal>focus);
+ // Attachment and Voice & Audio now share the same wallpaper-focus modal owner.
+ const attachment=s.indexOf('if(overlay=="attachments") AttachmentsPopover',modal);
+ const voice=s.indexOf('else if(overlay=="voice-menu") VoicePopover',modal);
+ assert.ok(attachment>modal && voice>attachment);
+ assert.equal((s.match(/AttachmentsPopover\(onDismiss=/g)||[]).length,1);
+ assert.equal((s.match(/VoicePopover\(onDismiss=/g)||[]).length,1);
+ assert.doesNotMatch(s,/if\(overlay!=null && overlay !in setOf\("attachments","voice-menu"\)\)/);
  const island=s.indexOf('AksaraModalFocusLayer(islandScene,islandFocus');
  assert.ok(island>=0 && s.indexOf('if(islandOpen) CompositionLocalProvider')>island);
 });
