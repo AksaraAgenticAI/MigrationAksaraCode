@@ -71,7 +71,8 @@ internal class AksaraSpeechInput(private val context:Context){
             engine.setRecognitionListener(object:RecognitionListener{
                 private fun current()=generation==token&&owner==purpose
                 override fun onReadyForSpeech(params:Bundle?){}
-                override fun onBeginningOfSpeech(){}
+                private var speechStarted=false
+                override fun onBeginningOfSpeech(){if(current())speechStarted=true}
                 override fun onRmsChanged(rmsdB:Float){if(current())level=if(rmsdB.isFinite())((rmsdB+2f)/12f).coerceIn(0f,1f)else 0f}
                 override fun onBufferReceived(buffer:ByteArray?){}
                 override fun onEndOfSpeech(){if(current()){level=0f;stopping=true;armTimeout(token,8000L)}}
@@ -83,19 +84,26 @@ internal class AksaraSpeechInput(private val context:Context){
                     if(text.isNotBlank())callback?.invoke(text) else error="No speech recognized"
                 }}
                 override fun onError(code:Int){if(current()){
-                    val safeReconnect=code==SpeechRecognizer.ERROR_SERVER_DISCONNECTED&&reconnects==0&&purpose!="hold"&&!stopping&&partial.isBlank()
+                    val safeReconnect=SpeechReconnectPolicy.allowed(code,reconnects,purpose,stopping,speechStarted,partial.isNotBlank())
                     release()
                     if(safeReconnect){
+                        // Keep the intent visibly busy across the bounded reconnect gap.
                         val retryGeneration=generation
-                        handler.postDelayed({
-                            if(generation==retryGeneration&&owner==null)startAttempt(purpose,language,allowSystemRecognition,reconnects+1,onResult)
-                        },250L)
+                        owner=purpose;stopping=true
+                        val retryTask=Runnable{
+                            if(generation==retryGeneration&&owner==purpose){
+                                timeout=null;owner=null;stopping=false
+                                startAttempt(purpose,language,allowSystemRecognition,reconnects+1,onResult)
+                            }
+                        }
+                        timeout=retryTask
+                        handler.postDelayed(retryTask,250L)
                         return
                     }
                     val languageError=code==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED||code==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
                     // Retry the same language without the region tag, not a different language.
                     if(languageError&&!allowSystemRecognition&&language.contains('-')&&purpose!="hold"){
-                        start(purpose,language.substringBefore('-'),onResult=onResult)
+                        startAttempt(purpose,language.substringBefore('-'),allowSystemRecognition,reconnects,onResult)
                         return
                     }
                     if((languageError||code==SpeechRecognizer.ERROR_SERVER_DISCONNECTED||code==SpeechRecognizer.ERROR_CLIENT)&&!allowSystemRecognition)offerSystemRecovery(purpose,language,onResult)
@@ -164,7 +172,7 @@ internal class AksaraSpeechInput(private val context:Context){
         timeout=task;handler.postDelayed(task,delay)
     }
     fun finish(){
-        if(owner==null)return
+        if(owner==null||stopping)return
         if(offlineRecorder!=null){finishOffline(context.applicationContext as Application);return}
         stopping=true;level=0f
         armTimeout(generation,8000L)
@@ -182,4 +190,10 @@ internal class AksaraSpeechInput(private val context:Context){
         engine?.let{runCatching{it.cancel()};runCatching{it.destroy()}}
         VoiceCaptureOwner.lease.release(this)
     }
+}
+
+/** Retry only a disconnected recognizer before speech starts. Never replay a hold or completed audio. */
+internal object SpeechReconnectPolicy {
+    fun allowed(code:Int,attempts:Int,purpose:String,stopping:Boolean,speechStarted:Boolean,hasPartial:Boolean):Boolean =
+        code==SpeechRecognizer.ERROR_SERVER_DISCONNECTED&&attempts==0&&purpose!="hold"&&!stopping&&!speechStarted&&!hasPartial
 }

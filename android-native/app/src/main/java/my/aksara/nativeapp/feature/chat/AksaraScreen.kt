@@ -434,8 +434,8 @@ const val WelcomeText = "Good to see you, curious mind."
             while(true){
                 val existing=vm.ambient.currentIsland()
                 if(existing!=null){
+                    // Selection waits on the same absolute deadline; only the presentation effect expires it.
                     kotlinx.coroutines.delay(existing.remaining(android.os.SystemClock.elapsedRealtime()).coerceAtLeast(1L))
-                    vm.ambient.expireIsland(existing)
                     continue
                 }
                 if(!ambientEligible){kotlinx.coroutines.delay(1000L);continue}
@@ -616,9 +616,10 @@ const val WelcomeText = "Good to see you, curious mind."
     AksaraRegisteredModalHost(modalRegistry,workspaceBackdrop,registeredFocus)
     // One stable presentation above the registered modal stack; native Camera owns its separate window.
     if(!cameraVisionOpen&&!islandOpen) {
-        val modalActive=overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible
+        val modalActive=overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()
         CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
-            Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else 63.dp)
+            val headerTop=aksaraDeviceMargins().top+63.dp
+            Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else headerTop)
                 .onSizeChanged{islandHeight=it.height}) {
                 WorkspaceLiveActivity(page==linuxPage,state,vm::stop,forceVisible=true,allowInteraction=!modalActive)
             }

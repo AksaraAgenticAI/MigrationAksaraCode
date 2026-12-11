@@ -8,12 +8,12 @@ const read=(p)=>fs.readFileSync(path.join(root,p),"utf8");
 
 test("Aksara Hub keeps Music Player and Video Editor and removes Video Player",()=>{
  const hub=read("main/java/my/aksara/nativeapp/feature/chat/AksaraHub.kt");
- const labels=["Browser","Sastera","Image Generation","Music Player","Video Editor"];
- const routes=["browser","literary-notice","studio","music-player","video-editor"];
+ const labels=["Browser","Sastera","Music Player","Video Editor","Image Generation"];
+ const routes=["browser","literary-notice","music-player","video-editor","studio"];
  const destinations=hub.slice(hub.indexOf("internal val AksaraHubDestinations"),hub.indexOf("/** Use the exact Settings shell"));
  const positions=routes.map(route=>destinations.indexOf('"'+route+'"'));
  assert.ok(positions.every((value,index)=>value>=0&&(index===0||value>positions[index-1])));
- for(const label of labels.slice(3)) assert.ok(hub.includes('HubDestination("'+label+'"'));
+ for(const label of labels) assert.ok(hub.includes('HubDestination("'+label+'"'));
  assert.match(hub,/preferredHeight=androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
  assert.match(hub,/AksaraModalPages\(Modifier\.fillMaxWidth\(\),[^\n]*enabled=false/);
  assert.match(hub,/padding\(AksaraSpacing\.dialogPadding\)/);

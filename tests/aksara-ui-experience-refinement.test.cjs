@@ -23,7 +23,10 @@ test('adaptive rows and memory avoid duplicate surfaces',()=>{
 test('shared audio controls preserve explicit consent and observe real audio',()=>{
  const s=read('feature/chat/AksaraScreen.kt'),v=read('feature/chat/VoiceUiFoundation.kt'),n=read('feature/chat/VoiceNotesContent.kt'),r=read('feature/voice/AksaraSpeechInput.kt');
  assert.doesNotMatch(s,/if\(listeningMode\)Row/);
- assert.match(s,/contentDescription="Listening Mode";selected=listeningMode/);
+ assert.doesNotMatch(s,/contentDescription="Listening Mode";selected=listeningMode/);
+ assert.match(s,/RegisterWorkspaceCancellation\("Reading Mode",listeningMode\)/);
+ assert.match(s,/NativeRuntimeBus\.publish\("reading.mode",if\(listeningMode\)"active" else "idle"\)/);
+ assert.match(read('feature/chat/AttachmentsPopover.kt'),/AttachmentMenuItem\("Listening Mode","listen","headphones"\)/);
  assert.match(v,/samples.add\(speech.level\)/);
  assert.match(n,/samples.add\(level\)/);
  assert.match(n,/confirmDiscard/);

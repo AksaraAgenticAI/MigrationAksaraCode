@@ -86,11 +86,11 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
 
 /** Status-only bridge. An open but idle terminal is not a running task. */
 internal data class WorkspaceActivity(val label:String,val status:String)
-internal val LocalWorkspaceActivity=staticCompositionLocalOf<List<WorkspaceActivity>>{emptyList()}
-internal val LocalWorkspaceAmbient=staticCompositionLocalOf<String?>{null}
+internal val LocalWorkspaceActivity=compositionLocalOf<List<WorkspaceActivity>>{emptyList()}
+internal val LocalWorkspaceAmbient=compositionLocalOf<String?>{null}
 internal val LocalWorkspaceNotice=compositionLocalOf<WorkspaceNotice?>{null}
 internal val LocalWorkspaceIslandHeight=compositionLocalOf{0.dp}
-internal val LocalWorkspaceChatState=staticCompositionLocalOf<ChatState?>{null}
+internal val LocalWorkspaceChatState=compositionLocalOf<ChatState?>{null}
 internal val LocalWorkspaceStop=staticCompositionLocalOf<(() -> Unit)?>{null}
 internal val LocalWorkspaceIslandOpen=staticCompositionLocalOf<(() -> Unit)?>{null}
 
@@ -179,6 +179,13 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             add(WorkspaceActivity(label,if(id=="ubuntu"&&status=="installing")workspaceProgressLabel(text,runtime.latest["cortex.ubuntu.progress"]?.status) else text))
         }
     }
+    // Main Chat already owns its headless work; do not add a duplicate agent card.
+    if(!chat.busy&&media?.state !in setOf("queued","running")){
+        for((id,label) in listOf("opencode" to "OpenCode","hermes" to "Hermes","python" to "Python")){
+            if(runtime.latest["execution.headless."+id]?.status=="running"&&none{it.label==label})
+                add(WorkspaceActivity(label,"Running"))
+        }
+    }
 }
 
 /** Presentation only: existing execution state and cancellation stay authoritative. */
@@ -211,9 +218,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f)) else Modifier),radius=if(expanded||display.label=="Ambient")18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Row(Modifier.aksaraBouncyClick(enabled=interactive) { if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.weight(1f,fill=false).aksaraBouncyClick(enabled=interactive) { if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         AksaraIcon(if(display.label=="Reading Mode")"headphones" else "activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
-                        AksaraText(if(expanded&&interactive)"Live Execution" else display.status,Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=11f,weight=550)
+                        AksaraText(if(expanded&&interactive)"Live Execution" else display.status,Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=11f,weight=550,maxLines=3)
                         if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=AksaraUnifiedGlass.secondary)
                     }
                     if(interactive&&active&&!expanded&&operations.size==1){

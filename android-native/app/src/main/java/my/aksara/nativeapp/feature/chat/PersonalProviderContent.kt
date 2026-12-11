@@ -149,7 +149,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=enabled,onClick=onClick).padding(horizontal=4.dp),
         verticalAlignment=Alignment.CenterVertically){
         AksaraText(label,Modifier.weight(1f),size=13f,weight=500)
-        AksaraText(value,size=12f,color=AksaraUnifiedGlass.secondary)
+        if(value.isNotBlank())AksaraText(value,size=12f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 @Composable private fun PersonalProviderContent(chatBusy:Boolean,tab:String,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,builtInRefresh:(()->Unit)?,showRefresh:Boolean=true,onActivated:()->Unit={},hybridSelection:String?=null,onHybridSelection:(String)->Unit={}){
