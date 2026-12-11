@@ -243,7 +243,7 @@ test('Embedded workspace diagnostics execute against real clangd when available'
   if(spawnSync('clangd',['--version'],{encoding:'utf8',timeout:5000}).status!==0){t.skip('clangd unavailable on host');return;}
   const start=engine.indexOf('            "engineering","workspace-diagnostics","workspace-symbols"->listOf("python3","-I","-c","""');
   assert.ok(start>=0);
-  const bodyStart=engine.indexOf('"""',start)+3,bodyEnd=engine.indexOf('""".trimIndent(),kind)',bodyStart);
+  const bodyStart=engine.indexOf('"""',start)+3,bodyEnd=engine.indexOf('""".trimIndent(),kind,',bodyStart);
   assert.ok(bodyEnd>bodyStart);
   const script=engine.slice(bodyStart,bodyEnd).split('\n').map(l=>l.replace(/^ {16}/,'')).join('\n').trim();
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-lsp-fixture-'));
@@ -269,7 +269,7 @@ test('Workspace LSP routes Python through the existing bounded document protocol
   if(process.platform==='win32'||spawnSync('python3',['--version']).status!==0){t.skip('POSIX Python host required');return;}
   const start=engine.indexOf('            "engineering","workspace-diagnostics","workspace-symbols"->listOf("python3","-I","-c","""');
   assert.ok(start>=0);
-  const bodyStart=engine.indexOf('"""',start)+3,bodyEnd=engine.indexOf('""".trimIndent(),kind)',bodyStart);
+  const bodyStart=engine.indexOf('"""',start)+3,bodyEnd=engine.indexOf('""".trimIndent(),kind,',bodyStart);
   const script=engine.slice(bodyStart,bodyEnd).split('\n').map(l=>l.replace(/^ {16}/,'')).join('\n').trim();
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-lsp-python-'));
   try{
@@ -309,4 +309,14 @@ else:
       assert.equal(result.status,0,result.stderr);assert.match(result.stdout,pattern);
     }
   }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
+
+test('Source editor checks unsaved buffers through the existing inspector',()=>{
+ const artifact=read(kotlin+'CortexArtifacts.kt');
+ assert.ok(artifact.includes('vm.nativeAgents.inspect(slot,kind,ext to snapshot)'));
+ assert.ok(artifact.includes('inspectedDraft!=draft'));
+ assert.ok(artifact.includes('the original file is unchanged'));
+ assert.ok(engine.includes('sys.stdin.buffer.read(400001)'));
+ assert.ok(engine.includes('sourceSnapshot.second.toByteArray(Charsets.UTF_8).size<=65536'));
+ assert.ok(controller.includes('CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot)'));
 });

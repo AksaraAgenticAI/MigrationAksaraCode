@@ -337,7 +337,9 @@ internal object CortexNativeAgentEngine {
         }finally{temp.delete()}
     }
 
-    suspend fun inspect(context:Context,id:String,folder:File,kind:String):List<String> = withContext(Dispatchers.IO) {
+    suspend fun inspect(context:Context,id:String,folder:File,kind:String,sourceSnapshot:Pair<String,String>?=null):List<String> = withContext(Dispatchers.IO) {
+        require(sourceSnapshot==null||kind in setOf("workspace-diagnostics","workspace-symbols"))
+        require(sourceSnapshot==null||sourceSnapshot.second.toByteArray(Charsets.UTF_8).size<=65536)
         require(id in setOf("opencode","hermes"))
         if(kind=="workspaces") {
             val base=CortexAgentRuntime.workspace(context)
@@ -537,6 +539,17 @@ internal object CortexNativeAgentEngine {
                         ".py":("pyright-langserver","python"), ".pyi":("pyright-langserver","python"),
                         ".go":("gopls","go"), ".ts":("typescript-language-server","typescript"), ".tsx":("typescript-language-server","typescriptreact"),
                         ".js":("typescript-language-server","javascript"), ".jsx":("typescript-language-server","javascriptreact")}
+                    if len(sys.argv)>2 and sys.argv[2]=="buffer":
+                        raw=sys.stdin.buffer.read(400001)
+                        if len(raw)>400000:raise ValueError("Buffer input limit")
+                        row=json.loads(raw)
+                        suffix=row.get("suffix")
+                        source=row.get("text")
+                        if suffix not in language_by_suffix or not isinstance(source,str) or len(source.encode("utf-8"))>65536 or "\\0" in source:
+                            raise ValueError("Invalid source buffer")
+                        tool,language=language_by_suffix[suffix]
+                        print("Editor buffer: "+lsp_probe(tool,commands[tool],(suffix,source,language),symbols=symbols),flush=True)
+                        sys.exit(0)
                     unavailable=set()
                     count = 0
                     scanned = 0
@@ -617,7 +630,7 @@ internal object CortexNativeAgentEngine {
                 print("gdb MI: " + debugger_probe(), flush=True)
                 print("Other LSP servers: presence only; debugger attach not verified.")
                 print("Android ptrace restrictions may prevent debugging even with a debugger installed.")
-            """.trimIndent(),kind)
+            """.trimIndent(),kind,if(sourceSnapshot==null)"workspace" else "buffer")
             "debugger-target"->listOf("python3","-I","-c","""
                 import os, re, shutil, subprocess, tempfile
                 gdb=shutil.which("gdb")
@@ -658,7 +671,12 @@ internal object CortexNativeAgentEngine {
             val supervised=if(kind=="engineering")listOf("python3","/usr/local/bin/aksara-supervisor.py")+command
                 else if(kind in setOf("workspace-diagnostics","workspace-symbols","debugger-target"))listOf("python3","/usr/local/bin/aksara-supervisor.py","--workspace",folder.absolutePath,"--")+command else command
             val running=CortexAgentRuntime.builder(context,folder,supervised).redirectErrorStream(true).redirectOutput(out).start()
-            p=running;running.outputStream.close()
+            p=running
+            if(sourceSnapshot==null)running.outputStream.close() else {
+                val payload=JSONObject().put("suffix",sourceSnapshot.first).put("text",sourceSnapshot.second).toString().toByteArray(Charsets.UTF_8)
+                require(payload.size<=400000)
+                withTimeout(8000){runInterruptible{running.outputStream.use{it.write(payload);it.flush()}}}
+            }
             val start=SystemClock.elapsedRealtime()
             while(running.isAlive){ensureActive();if(out.length()>128*1024||SystemClock.elapsedRealtime()-start>(if(kind=="skill-audit")360000 else if(kind=="engineering")45000 else if(kind in setOf("workspace-diagnostics","workspace-symbols"))45000 else 30000))error("Inspection timed out or output limit reached.");delay(150)}
             val content=out.inputStream().use{String(it.readNBytes(64*1024),Charsets.UTF_8)}

@@ -65,6 +65,14 @@ internal object CortexArtifacts {
     }
     fun mime(name:String):String=MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.',"").lowercase(java.util.Locale.ROOT))?:"application/octet-stream"
     fun isText(name:String)=ArtifactReadPreview.isText(name)
+    fun sourceSuffix(name:String):String?=("."+name.substringAfterLast('.',"").lowercase(java.util.Locale.ROOT)).takeIf{it in setOf(".c",".cpp",".cc",".cxx",".h",".hpp",".py",".pyi",".go",".ts",".tsx",".js",".jsx")}
+    suspend fun readSource(context:Context,relative:String):String=withContext(Dispatchers.IO){
+        require(sourceSuffix(relative)!=null)
+        val f=CortexPreviewRuntime.exportSource(context,relative)
+        val raw=Files.newInputStream(f.toPath(),LinkOption.NOFOLLOW_LINKS).use{it.readNBytes(65537)}
+        require(raw.size<=65536&&!raw.contains(0.toByte()))
+        Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(raw)).toString()
+    }
     suspend fun shareUri(context:Context,relative:String):android.net.Uri=withContext(Dispatchers.IO){
         val source=CortexPreviewRuntime.exportSource(context,relative)
         val limit=256L*1024*1024
@@ -101,7 +109,18 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     var renderHtml by remember(relative){mutableStateOf(false)}
     var run by remember(relative){mutableStateOf(false)}
     var sharing by remember(relative){mutableStateOf(false)}
-    val gold=Color(0xFFDFC18B)
+    val gold=AksaraUnifiedGlass.accent
+    val workspace=relative.split('/').takeIf{it.size>=3&&it.first()=="aksara-agent-workspace"}?.get(1)
+    val suffix=CortexArtifacts.sourceSuffix(name)
+    val editorSlot=listOf(vm.selectedSlot,CortexSlot.OPENCODE,CortexSlot.HERMES).distinct().firstOrNull{it!=CortexSlot.MAIN&&workspace!=null&&vm.nativeAgents.state(it).workspace==workspace}
+    var editing by remember(relative){mutableStateOf(false)}
+    var draft by remember(relative){mutableStateOf("")}
+    var original by remember(relative){mutableStateOf("")}
+    var checking by remember(relative){mutableStateOf(false)}
+    var results by remember(relative){mutableStateOf(emptyList<String>())}
+    var inspectedDraft by remember(relative){mutableStateOf<String?>(null)}
+    val clipboard=androidx.compose.ui.platform.LocalClipboardManager.current
+    fun closeEditor(){if(!checking){if(editing&&draft!=original){error=uiLabel("Copy or discard the edited buffer before closing.","Salin atau buang buffer yang diedit sebelum menutup.")}else onClose()}}
     LaunchedEffect(relative,pdfPage){
         loading=true
         try{
@@ -120,7 +139,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
         }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Preview unavailable"}}
         finally{loading=false}
     }
-    my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest=onClose,title={Text(name,maxLines=2,color=gold)},
+    my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={closeEditor()},title={Text(name,maxLines=2,color=gold)},
         text={Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
             if(loading)LinearProgressIndicator(Modifier.fillMaxWidth(),color=gold)
             if(error.isNotBlank())Text(error,color=Color(0xFFE07A88),fontSize=12.sp)
@@ -136,17 +155,42 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                     }},modifier=Modifier.fillMaxWidth().height(220.dp),onRelease={it.stopPlayback()})
                 else if(image!=null)Image(image!!.asImageBitmap(),contentDescription=name,modifier=Modifier.fillMaxWidth().heightIn(max=280.dp))
                 else if(name.endsWith(".gif",true))ArtifactAnimatedGif(f)
+                else if(editing){
+                    androidx.compose.foundation.text.BasicTextField(value=draft,onValueChange={if(it.toByteArray(Charsets.UTF_8).size<=65536){draft=it}},enabled=!checking,modifier=Modifier.fillMaxWidth().heightIn(min=100.dp,max=220.dp).verticalScroll(rememberScrollState()),textStyle=androidx.compose.ui.text.TextStyle(color=AksaraUnifiedGlass.primary,fontFamily=FontFamily.Monospace,fontSize=12.sp),cursorBrush=androidx.compose.ui.graphics.SolidColor(gold))
+                    if(inspectedDraft!=null&&inspectedDraft!=draft)Text(uiLabel("Results are from an older buffer.","Hasil daripada buffer terdahulu."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        listOf("workspace-diagnostics" to uiLabel("Diagnostics","Diagnostik"),"workspace-symbols" to uiLabel("Symbols","Simbol")).forEach{(kind,label)->
+                            TextButton(enabled=!checking&&editorSlot!=null,onClick={
+                                val slot=editorSlot?:return@TextButton
+                                val ext=suffix?:return@TextButton
+                                val snapshot=draft
+                                checking=true;results=emptyList();inspectedDraft=snapshot
+                                if(!vm.nativeAgents.inspect(slot,kind,ext to snapshot){rows->results=rows;checking=false}){checking=false;error=uiLabel("Workspace engine is busy.","Engine workspace sedang sibuk.")}
+                            }){Text(label,color=gold)}
+                        }
+                    }
+                    if(checking)LinearProgressIndicator(Modifier.fillMaxWidth(),color=gold)
+                    if(results.isNotEmpty())SelectionContainer{Text(results.joinToString("\n"),fontSize=11.sp,color=AksaraUnifiedGlass.primary,modifier=Modifier.heightIn(max=100.dp).verticalScroll(rememberScrollState()))}
+                    Row{
+                        TextButton(enabled=!checking,onClick={clipboard.setText(androidx.compose.ui.text.AnnotatedString(draft))}){Text(uiLabel("Copy Buffer","Salin Buffer"),color=gold)}
+                        TextButton(enabled=!checking,onClick={draft=original;editing=false;results=emptyList();inspectedDraft=null;error=""}){Text(uiLabel("Discard","Buang"),color=gold)}
+                    }
+                    Text(uiLabel("Isolated analysis only; the original file is unchanged.","Analisis terasing sahaja; fail asal tidak berubah."),fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
+                }
                 else if(text!=null){
                     if(name.endsWith(".html",true)||name.endsWith(".htm",true))TextButton(onClick={renderHtml=!renderHtml}){Text(if(renderHtml)"View Source" else "Static HTML Preview",color=gold)}
                     if(renderHtml)ArtifactStaticHtml(text.orEmpty()) else ArtifactTextPreview(name,text.orEmpty())
                 }
-                if(!run&&!play&&pdfCount>1)Row{TextButton(onClick={pdfPage--},enabled=pdfPage>0&&!loading){Text("Previous",color=gold)};Text((pdfPage+1).toString()+"/"+pdfCount,color=Color.LightGray);TextButton(onClick={pdfPage++},enabled=pdfPage<pdfCount-1&&!loading){Text("Next",color=gold)}}
-                if(!run&&!play&&CortexArtifacts.interpreter(name)!=null){
+                if(!editing&&!run&&!play&&editorSlot!=null&&suffix!=null&&f.length()<=65536)TextButton(enabled=!loading,onClick={scope.launch{
+                    try{original=CortexArtifacts.readSource(context,relative);draft=original;editing=true;error=""}catch(e:CancellationException){throw e}catch(_:Exception){error=uiLabel("Source is not bounded UTF-8 text.","Sumber bukan teks UTF-8 dalam had.")}
+                }}){Text(uiLabel("Source Editor","Editor Sumber"),color=gold)}
+                if(!editing&&!run&&!play&&pdfCount>1)Row{TextButton(onClick={pdfPage--},enabled=pdfPage>0&&!loading){Text("Previous",color=gold)};Text((pdfPage+1).toString()+"/"+pdfCount,color=Color.LightGray);TextButton(onClick={pdfPage++},enabled=pdfPage<pdfCount-1&&!loading){Text("Next",color=gold)}}
+                if(!editing&&!run&&!play&&CortexArtifacts.interpreter(name)!=null){
                     Text("Run menjalankan fail sebenar dalam Ubuntu dengan akses aplikasi sedia ada. Semak kod dahulu.",fontSize=10.sp,color=Color.LightGray)
                     TextButton(onClick={run=true}){Text("Run in Terminal",color=gold)}
                 }
-                if(!run&&!play&&(mime.startsWith("video/")||mime.startsWith("audio/")))TextButton(onClick={play=true}){Text("Play",color=gold)}
-                if(!run&&!play)TextButton(enabled=!sharing,onClick={
+                if(!editing&&!run&&!play&&(mime.startsWith("video/")||mime.startsWith("audio/")))TextButton(onClick={play=true}){Text("Play",color=gold)}
+                if(!editing&&!run&&!play)TextButton(enabled=!sharing,onClick={
                     sharing=true
                     scope.launch{
                         try{
@@ -158,8 +202,8 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                 }){Text(if(sharing)"Preparing…" else "Open With",color=gold)}
             }
         }},
-        confirmButton={TextButton(onClick=onClose){Text("Close",color=gold)}},
-        dismissButton={TextButton(onClick=onExport,enabled=!loading&&file!=null&&!run){Text("Export / Storage",color=gold)}})
+        confirmButton={TextButton(onClick={closeEditor()},enabled=!checking){Text(uiLabel("Close","Tutup"),color=gold)}},
+        dismissButton={TextButton(onClick=onExport,enabled=!loading&&file!=null&&!run&&!editing){Text("Export / Storage",color=gold)}})
 }
 
 /** A separate user-started PTY; closing it never writes a command into Main Session. */

@@ -310,20 +310,22 @@ internal class CortexNativeAgentController(private val app:Application,private v
         }
         jobs[slot]=job;changed();job.start()
     }
-    fun inspect(slot:CortexSlot,kind:String) {
-        if(isBusy(slot)||queueRunning(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return
+    fun inspect(slot:CortexSlot,kind:String,sourceSnapshot:Pair<String,String>?=null,onResult:((List<String>)->Unit)?=null):Boolean {
+        if(isBusy(slot)||queueRunning(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return false
         val old=state(slot)
         update(slot){it.copy(inspection=kind,results=listOf("Checking…"))}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try{
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
-                val list=CortexNativeAgentEngine.inspect(app,id(slot),folder,kind)
-                update(slot){it.copy(results=list)}
-            }catch(e:CancellationException){update(slot){it.copy(results=listOf("Cancelled"),status=old.status)};throw e}
-            catch(_:Exception){update(slot){it.copy(results=listOf("Inspector unavailable. Check runtime or use Raw Terminal."))}}
-            finally{jobs.remove(slot);changed()}
+                val list=CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot)
+                update(slot){it.copy(results=if(sourceSnapshot==null)list else emptyList())}
+                onResult?.invoke(list)
+            }catch(e:CancellationException){val list=listOf("Cancelled");update(slot){it.copy(results=if(sourceSnapshot==null)list else emptyList(),status=old.status)};onResult?.invoke(list);throw e}
+            catch(_:Exception){val list=listOf("Inspector unavailable. Check runtime or use Raw Terminal.");update(slot){it.copy(results=if(sourceSnapshot==null)list else emptyList())};onResult?.invoke(list)}
+            finally{if(sourceSnapshot!=null)update(slot){it.copy(inspection="",results=emptyList())};jobs.remove(slot);changed()}
         }
         jobs[slot]=job;AksaraRuntimeService.start(app);changed();job.start()
+        return true
     }
     fun closeInspection(slot:CortexSlot){if(!isBusy(slot))update(slot){it.copy(inspection="",results=emptyList())}}
     fun queue(slot:CortexSlot)=queues[slot]
