@@ -25,6 +25,7 @@ import java.util.Locale
     var speechRows by remember{mutableStateOf<List<OfflineSpeechModels.Row>>(emptyList())}
     val progress by owner.progress.collectAsState()
     val available=remember{runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false)}
+    var attemptedDefault by remember{mutableStateOf(false)}
     LaunchedEffect(tab,owner.job){
         if(tab=="Speech"&&owner.job==null){
             try{speechRows=OfflineSpeechModels.rows(app);problem=""}
@@ -35,8 +36,8 @@ import java.util.Locale
             try{
                 installed=LocalVoiceTranslation.installed()
                 statusKnown=true;problem=""
-                if("ms" !in installed && !app.getSharedPreferences("aksara_voice_models",0).getBoolean("default_requested",false)&&!chatBusy){
-                    app.getSharedPreferences("aksara_voice_models",0).edit().putBoolean("default_requested",true).apply()
+                if("ms" !in installed && !attemptedDefault&&!chatBusy){
+                    attemptedDefault=true
                     owner.start(app,"translation:ms","Download"){LocalVoiceTranslation.download("ms");null}
                 }
             }catch(e:CancellationException){throw e}
@@ -63,7 +64,11 @@ import java.util.Locale
                     AksaraText(c.name,size=14f,weight=600)
                     AksaraText(c.tier,size=11f,color=AksaraSemanticColour.secondary)
                     AksaraText(size,size=11f,color=AksaraSemanticColour.secondary)
-                    if(working&&owner.operation=="Download")progress?.let{(done,total)->AksaraText(uiStatusLabel("Downloading")+" · "+(done*100/total.coerceAtLeast(1))+"%",size=11f,color=AksaraSemanticColour.status("Downloading"))}
+                    if(working&&owner.operation=="Download"){
+                        val amount=progress
+                        val label=if(owner.networkWaiting)uiStatusLabel("Waiting for Network") else if(amount!=null&&amount.second>0)uiStatusLabel("Downloading")+" · "+(amount.first*100/amount.second)+"%" else uiStatusLabel("Downloading")
+                        AksaraText(label,size=11f,color=AksaraSemanticColour.status("Downloading"))
+                    }
                 }
                 if(working&&owner.operation=="Download")AksaraButton("",owner::cancel,Modifier.size(40.dp),icon="close",height=40.dp)
                 else if(!row.available)AksaraText(uiStatusLabel(row.status),size=11f,color=AksaraSemanticColour.status(row.status))
@@ -85,7 +90,7 @@ import java.util.Locale
                     AksaraText(name,size=14f,weight=600)
                     AksaraText(if(code=="en")uiLabel("Built-in","Terbina dalam") else if(code=="ms")uiStatusLabel("Default")+" · ~30 MB" else "~30 MB",size=11f,color=AksaraSemanticColour.secondary)
                 }
-                val label=when{working->if(owner.operation=="Delete")"Removing" else "Downloading";ready->"Installed";!statusKnown->"Checking";else->"Not installed"}
+                val label=when{working->if(owner.operation=="Delete")"Removing" else if(owner.networkWaiting)"Waiting for Network" else "Downloading";ready->"Installed";!statusKnown->"Checking";else->"Not installed"}
                 AksaraText(uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
                 if(statusKnown&&!working&&code!="en"&&(!ready||code!="ms")){
                     AksaraButton("",{

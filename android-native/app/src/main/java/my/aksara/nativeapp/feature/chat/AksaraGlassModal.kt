@@ -83,7 +83,7 @@ internal fun AksaraGlassModal(
 }
 
 /** Center the title independently of the back control; no redundant close X. */
-@Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=19f) {
+@Composable internal fun AksaraDialogHeader(title:String,onBack:()->Unit,size:Float=19f,closeModal:Boolean=true) {
     val backDescription=uiLabel("Back","Kembali")
     val dismiss=LocalModalDismiss.current
     val headingSize=if(LocalAksaraMotionLocked.current)size else 19f
@@ -94,7 +94,7 @@ internal fun AksaraGlassModal(
                 family=if(LocalAksaraMotionLocked.current)FluidityTypography.literaryDialog else FluidityTypography.dialog)
         }
         Box(Modifier.align(Alignment.CenterStart).size(44.dp).aksaraBouncyClick {
-            if(dismiss==null)onBack() else dismiss(onBack)
+            if(dismiss==null||!closeModal)onBack() else dismiss(onBack)
         }.semantics { contentDescription=backDescription },contentAlignment=Alignment.Center) {
             AksaraIcon("arrow-left",Modifier.size(19.dp),AksaraUnifiedGlass.primary)
         }

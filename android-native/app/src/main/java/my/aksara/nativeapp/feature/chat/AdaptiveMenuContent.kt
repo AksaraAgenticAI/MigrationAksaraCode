@@ -102,36 +102,79 @@ internal object LocalModelOperationOwner {
     var error by mutableStateOf("");private set
     var job by mutableStateOf<Job?>(null);private set
     val progress=MutableStateFlow<Pair<Long,Long>?>(null)
+    var networkWaiting by mutableStateOf(false);private set
+    private fun networkAllowed(app:Application):Boolean=runCatching{
+        val cm=app.getSystemService(android.net.ConnectivityManager::class.java)?:return@runCatching false
+        val capabilities=cm.getNetworkCapabilities(cm.activeNetwork)?:return@runCatching false
+        capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)&&!(cm.isActiveNetworkMetered&&cm.restrictBackgroundStatus==android.net.ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED)
+    }.getOrDefault(false)
+    private fun publishNetwork(app:Application){
+        networkWaiting=!networkAllowed(app)
+        val phase=if(networkWaiting)"waiting-network" else "downloading"
+        if(NativeRuntimeBus.state.value.latest["model.operation"]?.status!=phase)NativeRuntimeBus.publish("model.operation",phase)
+    }
+    suspend fun provision(app:Application,id:String,block:suspend ()->String?){
+        while(job?.isCompleted==true)yield()
+        val existing=job
+        if(existing!=null)check(workingId==id){"Another model operation is active"}
+        val next=existing?:start(app,id,"Download",block)?:error("Model operation unavailable")
+        try{
+            next.join()
+            check(!next.isCancelled){"Model request cancelled"}
+            check(error.isBlank()){error}
+            while(job===next)yield()
+        }finally{if(existing==null&&!currentCoroutineContext().isActive)next.cancel()}
+    }
     suspend fun refresh(app:Application){
         if(job!=null)return
         try{rows=LocalChatRuntime.models(app)}
         catch(e:CancellationException){throw e}
         catch(_:Exception){error="Model catalog unavailable"}
     }
-    fun start(app:Application,id:String,action:String,block:suspend ()->String?){
-        if(job!=null)return
-        workingId=id;operation=action;error="";progress.value=null
+    fun start(app:Application,id:String,action:String,block:suspend ()->String?):Job?{
+        if(job!=null)return null
+        workingId=id;operation=action;error="";progress.value=null;networkWaiting=false
         val next=scope.launch(start=CoroutineStart.LAZY){
-            try{error=block().orEmpty()}
+            try{
+                if(action=="Download"){
+                    publishNetwork(app)
+                    while(networkWaiting){delay(750L);publishNetwork(app)}
+                    var observedNetworkLoss=false
+                    val monitor=launch{while(isActive){delay(750L);publishNetwork(app);if(networkWaiting)observedNetworkLoss=true}}
+                    try{
+                        suspend fun attempt():String=try{block().orEmpty()}
+                            catch(_:TimeoutCancellationException){"Model download timed out"}
+                            catch(e:CancellationException){throw e}
+                            catch(e:Exception){e.message?.take(120)?:"Model download failed"}
+                        error=attempt()
+                        // Retry an interrupted immutable transfer or an idempotent ML Kit pack only after network loss.
+                        if(error.isNotBlank()&&(observedNetworkLoss||!networkAllowed(app))&&(id.startsWith("translation:")||error.equals("INTERRUPTED",true))){
+                            while(!networkAllowed(app)){delay(750L);publishNetwork(app)}
+                            publishNetwork(app);error=attempt()
+                        }
+                    }finally{monitor.cancel()}
+                }else error=block().orEmpty()
+            }
             catch(e:CancellationException){throw e}
-            catch(_:Exception){error="Model operation failed"}
+            catch(e:Exception){error=e.message?.take(120)?: "Model operation failed"}
         }
         job=next
         NativeRuntimeBus.cancellations.register("Model",next){next.cancel()}
         NativeRuntimeBus.publish("model.operation",if(action=="Download")"downloading" else action.lowercase())
-        if(action=="Download")NativeRuntimeBus.publish("model.progress","0")
+        NativeRuntimeBus.publish("model.progress","idle")
         next.invokeOnCompletion{
             scope.launch{
                 if(job===next){
                     NativeRuntimeBus.cancellations.unregister("Model",next)
                     NativeRuntimeBus.publish("model.operation","idle")
                     NativeRuntimeBus.publish("model.progress","idle")
-                    workingId="";operation="";progress.value=null;job=null
+                    workingId="";operation="";progress.value=null;networkWaiting=false;job=null
                     refresh(app)
                 }
             }
         }
         next.start()
+        return next
     }
     fun report(done:Long,total:Long){
         progress.value=done to total
@@ -178,7 +221,7 @@ internal object LocalModelOperationOwner {
                     AksaraText(model.sizeLabel,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
                 }
                 when{
-                    working&&operation=="Download"->AksaraText(if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,color=AksaraSemanticColour.status(if(transfer==100)"Verifying" else "Downloading"))
+                    working&&operation=="Download"->AksaraText(if(owner.networkWaiting)uiStatusLabel("Waiting for Network") else if(amount==null||amount.second<=0)uiStatusLabel("Downloading") else if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,color=AksaraSemanticColour.status(if(transfer==100)"Verifying" else "Downloading"))
                     working->AksaraText(uiStatusLabel(operation),size=10f,color=AksaraSemanticColour.status(operation))
                     row.selected->AksaraText(uiStatusLabel("Default"),size=10f,color=AksaraSemanticColour.status("Default"))
                     row.installed->AksaraText(uiStatusLabel("Installed"),size=10f,color=AksaraSemanticColour.status("Installed"))

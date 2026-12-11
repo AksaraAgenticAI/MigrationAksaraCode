@@ -247,8 +247,11 @@ test('dual distribution preserves one runtime and explicit consent',()=>{
   assert.match(runtime,/BootstrapManager\.installBootstrap\(context, \{ archive\.inputStream\(\) \}/);
   assert.match(runtime,/BootstrapManager\.installBootstrapFromAssets\(context, progress\)/);
   assert.match(runtime,/installationMarker/);
-  assert.match(screen,/text\.trim\(\)\.equals\("setuju", true\)/);
-  assert.match(screen,/installationNotice\(context\)/);
+  assert.match(screen,/text\.trim\(\)\.equals\("setuju", true\)\|\|text\.trim\(\)\.equals\("agree", true\)/);
+  assert.match(screen,/val english=uiLabel\("en","ms"\)=="en"/);
+  assert.match(screen,/remember\(context,english\)\{CortexPreviewRuntime\.installationNotice\(context,english\)\}/);
+  assert.match(runtime,/fun installationNotice\(context: Context, english:Boolean=true\)/);
+  assert.match(runtime,/if\(english\)\{/);
 });
 
 test('workstation build-time APT uses one signed immutable snapshot, not runtime mirrors',()=>{

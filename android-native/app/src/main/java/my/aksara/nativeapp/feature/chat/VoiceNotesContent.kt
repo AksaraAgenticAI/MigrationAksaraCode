@@ -20,7 +20,7 @@ import my.aksara.nativeapp.feature.voice.*
 import java.text.DateFormat
 import java.util.Date
 
-@Composable internal fun VoiceNotesContent(speech:AksaraSpeechInput,listen:MessageListenEngine,onUseTranscript:(String)->Unit){
+@Composable internal fun VoiceNotesContent(speech:AksaraSpeechInput,listen:MessageListenEngine,onUseTranscript:(String)->Unit,showHistory:Boolean,onHistory:(Boolean)->Unit){
     val context=LocalContext.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     val scope=rememberCoroutineScope()
@@ -28,7 +28,6 @@ import java.util.Date
     val store=remember(context){VoiceNoteStore(context)}
     var transcript by remember{mutableStateOf("")}
     var history by remember{mutableStateOf<List<SavedVoiceNote>>(emptyList())}
-    var showHistory by remember{mutableStateOf(false)}
     var pending by remember{mutableStateOf<String?>(null)}
     var status by remember{mutableStateOf<String?>(null)}
     var saving by remember{mutableStateOf(false)}
@@ -53,7 +52,7 @@ import java.util.Date
                     val result=OfflineSpeechModels.transcribe(app,file,onProgress={done,total->
                         if(generation==transcriptionEpoch)status="Transcribing offline · $done/$total"
                     })
-                    if(generation==transcriptionEpoch){transcript=result;showHistory=false;status="Transcribed offline"}
+                    if(generation==transcriptionEpoch){transcript=result;onHistory(false);status="Transcribed offline"}
                 }catch(e:CancellationException){throw e}
                 catch(e:Exception){if(generation==transcriptionEpoch)status=e.message?.take(120)?:"Offline transcription unavailable; audio retained"}
                 finally{if(generation==transcriptionEpoch)transcriptionJob=null}
@@ -71,7 +70,7 @@ import java.util.Date
             status="Transcribing with Groq"
             try{
                 val result=VoiceFileTranscription.transcribe(file,consented=true)
-                if(generation==transcriptionEpoch){transcript=result;showHistory=false;status="Transcribed by Groq"}
+                if(generation==transcriptionEpoch){transcript=result;onHistory(false);status="Transcribed by Groq"}
             }catch(e:TimeoutCancellationException){if(generation==transcriptionEpoch)status="Transcription timed out"}
             catch(e:CancellationException){throw e}
             catch(e:Exception){if(generation==transcriptionEpoch)status="Transcription unavailable; audio retained"}
@@ -134,19 +133,18 @@ import java.util.Date
         return
     }
     if(showHistory){
-        AksaraButton(uiLabel("Back to Note","Kembali ke nota"),{listen.stop();showHistory=false},height=36.dp)
-        if(history.isEmpty())AksaraText(uiLabel("No saved notes","Tiada nota disimpan"),size=12f,color=AksaraSemanticColour.secondary)
+        if(history.isEmpty())AksaraText(uiLabel("No saved notes","Tiada nota disimpan"),Modifier.fillMaxWidth(),size=12f,color=AksaraSemanticColour.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
         history.forEach{note->
             Column(Modifier.fillMaxWidth().padding(vertical=5.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 AksaraText(DateFormat.getDateTimeInstance().format(Date(note.createdAt)),size=12f,weight=550)
                 if(note.transcript.isNotBlank())AksaraText(note.transcript,size=12f,maxLines=4)
                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    if(note.hasAudio)AksaraButton(if(listen.activeId==note.id)"Stop" else "Play",{store.audio(note)?.let{listen.toggleFile(note.id,it)}},height=36.dp)
+                    if(note.hasAudio)AksaraButton(if(listen.activeId==note.id)uiLabel("Stop","Henti") else uiLabel("Play","Mainkan"),{store.audio(note)?.let{listen.toggleFile(note.id,it)}},height=36.dp)
                     if(note.hasAudio)AksaraButton(uiLabel("Transcribe","Transkripsi"),{store.audio(note)?.let(::transcribeFile)},height=36.dp)
                     }
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    if(note.transcript.isNotBlank())AksaraButton(uiLabel("Use","Guna"),{listen.stop();transcript=note.transcript;showHistory=false},height=36.dp)
+                    if(note.transcript.isNotBlank())AksaraButton(uiLabel("Use","Guna"),{listen.stop();transcript=note.transcript;onHistory(false)},height=36.dp)
                     AksaraButton(uiLabel("Delete","Padam"),{listen.stop();scope.launch{withContext(Dispatchers.IO){store.delete(note)};refresh()}},height=36.dp)
                     }
                 }
@@ -193,7 +191,8 @@ import java.util.Date
     BasicTextField(transcript,{transcript=it.take(20000)},Modifier.fillMaxWidth().heightIn(min=56.dp,max=112.dp),textStyle=AksaraTypography.style(13f,color=AksaraSemanticColour.primary),enabled=!saving)
     AksaraButton(uiLabel("Dictate transcript","Dikte transkrip"),{request("dictate")},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,color=AksaraSemanticColour.secondary)
-    (status?:recorder.error?:speech.error?:listen.error)?.let{AksaraText(it,size=11f,color=AksaraSemanticColour.secondary)}
+    val failure=recorder.error?:speech.error?:listen.error
+    (failure?:status)?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=if(failure!=null||it.contains("unavailable",true)||it.contains("failed",true)||it.contains("denied",true)||it.contains("timed out",true)||it.startsWith("Could not"))AksaraSemanticColour.error else AksaraSemanticColour.status(it),textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
     SpeechRecoveryControl(speech,"notes")
     AksaraButton(uiLabel("Save","Simpan"),{
         val audio=recorder.file
@@ -212,6 +211,6 @@ import java.util.Date
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
         AksaraButton(uiLabel("Summary","Ringkasan"),{onUseTranscript("Ringkaskan nota berikut:\n\n"+transcript)},Modifier.weight(1f),height=36.dp,enabled=idle&&transcript.isNotBlank())
         AksaraButton(uiLabel("Key Points","Isi penting"),{onUseTranscript("Senaraikan isi penting nota berikut:\n\n"+transcript)},Modifier.weight(1f),height=36.dp,enabled=idle&&transcript.isNotBlank())
-        AksaraButton(uiLabel("History","Sejarah"),{listen.stop();refresh();showHistory=true},Modifier.weight(1f),height=36.dp,enabled=idle)
+        AksaraButton(uiLabel("History","Sejarah"),{listen.stop();refresh();onHistory(true)},Modifier.weight(1f),height=36.dp,enabled=idle)
     }
 }

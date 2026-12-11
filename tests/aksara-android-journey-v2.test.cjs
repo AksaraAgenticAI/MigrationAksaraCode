@@ -8,39 +8,39 @@ const jsonPath = path.join(__dirname, "../android-native/app/src/main/assets/jou
 const vmPath = path.join(__dirname, "../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt");
 const chapterQuestions = [
   "Siapa Aku?",
-  "Apa Boleh Aksara Buat?",
-  "Apa Matlamat Aksara?",
-  "Apa Itu BYOK?",
-  "Apa Itu Hybrid AI?",
-  "Apa Itu Camera Vision?",
-  "Apa Itu Aksara Browser?",
-  "Apa Itu Aksara Media Suite?",
-  "Apa Itu Skill Plugins?",
-  "Apa Prinsip Pembangunan Aksara?",
-  "Apa Itu Bilik Antara?",
-  "Macam Mana Otak Aksara Berfungsi?",
-  "Apa Itu Adaptive AI Native?",
-  "Apa Jadi Bila Gemini Gagal?",
-  "Apa Beza Mod Cahaya dan Gelap?",
-  "Macam Mana Aksara Local Berfungsi?",
-  "Apa Itu Aksara Memory?",
-  "Macam Mana Memori Aksara Kekal?",
-  "Apa Itu Agentic AI?",
-  "Apa Beza OpenCode dan Hermes?",
-  "Apa Itu Aksara Kali Linux?",
-  "Apa Boleh Buat Dalam Terminal?",
-  "Macam Mana Native Bridge Berfungsi?",
-  "Apa Itu Aksara Intelligence V9?",
-  "Macam Mana Skill Dipilih?",
-  "Aksara Boleh Belajar Skill Baru?",
-  "Apa Beza Core Skill Dengan Learned Skill?",
-  "Macam Mana Nak Semak Otak Aksara?",
-  "Apa Fungsi Studio dan Deep Research?",
-  "Tentang Ekosistem Aksara"
+  "Apa sebenarnya kau boleh buat?",
+  "Kenapa Aksara dibina sebagai satu ekosistem?",
+  "Macam mana Adaptive AI memilih model?",
+  "Apa gunanya BYOK?",
+  "Hybrid AI tu beza macam mana?",
+  "ChatGPT Plus dalam Aksara berfungsi macam mana?",
+  "Apa itu Aksara Fallback?",
+  "Apa beza Aksara AI LLM dengan AI online?",
+  "Kenapa model perlu dimuat turun?",
+  "Apa beza tiga Thinking Mode?",
+  "Adakah kau tahu apa yang kau tak tahu?",
+  "Macam mana kau pecahkan masalah kompleks?",
+  "Macam mana konteks chat berfungsi?",
+  "Apa yang kau simpan dalam memori?",
+  "Boleh kau ingat perbualan lama?",
+  "Apa itu Knowledge Graph dan E5-Small?",
+  "Apa jadi kalau aku matikan memori?",
+  "Apa beza Microphone dengan Voice Chat?",
+  "Macam mana Voice Notes menyimpan rakaman?",
+  "Apa sebenarnya Cortex?",
+  "Apa beza Chat dengan Code?",
+  "OpenCode dan Hermes Agent buat benda yang sama ke?",
+  "Boleh aku guna terminal macam Linux biasa?",
+  "Macam mana coding agent mengendalikan fail?",
+  "Apa itu Native System Bridge?",
+  "Macam mana nak tahu sesuatu tugas benar-benar selesai?",
+  "Skill Plugins tu apa sebenarnya?",
+  "Apa beza Skill dengan MCP?",
+  "Apa guna Deep Research dan dokumen?"
 ];
-// Precision Refinement: reviewed brand-only and emoji-only changes against development.
-const chapterFingerprint = "03cf53d3";
-const cortexChapterFingerprint = "0919913e";
+// Owner-approved Default Journey renewal: pin editorial answers for both catalogs.
+const chapterFingerprint = "8e82b1fb";
+const cortexChapterFingerprint = "0176385d";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -49,47 +49,24 @@ const fingerprint = str => {
   return hash.toString(16).padStart(8,"0");
 };
 
-test("Android Journey retains Shared Brain V14 30 chapter titles, revised maturity answers and ten native-only extras", () => {
-  const rows = JSON.parse(fs.readFileSync(jsonPath,"utf8"));
-  assert.equal(rows.length,40);
-  assert.deepEqual(rows.slice(0,30).map(row=>row.question),chapterQuestions);
-  assert.equal(fingerprint(JSON.stringify(rows.slice(2,30).map(row=>row.answer))),chapterFingerprint);
-  for(const row of rows) assert.ok(typeof row.answer === "string" && row.answer.length > 250, row.question);
-  assert.match(rows[0].answer,/Android/);
-  assert.match(rows[1].answer,/Camera Vision/);
-  assert.match(rows[1].answer,/belum disahkan pada peranti/);
-  assert.match(rows[12].answer,/Aksara Fallback/);
-  assert.match(rows[3].answer,/Android Keystore/);
-  assert.match(rows[4].answer,/Tiada fallback berbayar/);
-  assert.match(rows[23].answer,/150 entri skill\/playbook/);
-  assert.match(rows[23].answer,/40 adaptasi NVIDIA/);
-  assert.match(rows[23].answer,/10 adaptasi Hermes/);
-  assert.ok(rows[29].answer.includes("Tamat · Tentang Ekosistem Aksara (30/30)"));
-  assert.equal(rows[30].question,"Apa Itu Aksara Local?");
-  assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,40);
-  assert.match(rows[16].answer,/Aksara Memory/);
-  assert.match(rows[17].answer,/Memory OFF/);
-  assert.match(rows[18].answer,/OpenCode.*Hermes Agent/);
-  assert.doesNotMatch(JSON.stringify(rows),/OpenClaw|Redmi 4X|Twister Kernel|\bawan\b/i);
-  assert.match(rows[6].answer,/aksara-browser/);
-  assert.ok(rows[0].answer.includes("Shaiful Ridhwan"));
-  assert.doesNotMatch(JSON.stringify(rows.slice(1)),/Shaiful|The Coder Poet/i);
-  for(const name of ["Quick Thinking","Autonomous","Deep Reasoning"]) assert.ok(rows[14].answer.includes(name),name);
-  assert.match(rows[14].answer,/nama lama mod pemikiran/);
-  assert.match(rows[28].answer,/Web Reader/);
-  assert.match(rows[28].answer,/Crawler/);
-  assert.match(rows[28].answer,/AI Horde queue/);
-  assert.match(rows[11].answer,/Knowledge Graph/);
-  assert.match(rows[11].answer,/E5-Small/);
-  assert.match(rows[12].answer,/Gemini Live/);
-  assert.match(rows[27].answer,/Evaluation & Benchmark/);
-  assert.match(rows[27].answer,/MCP/);
-  assert.match(rows[28].answer,/22 MiB/);
-  assert.match(rows[28].answer,/OCR Latin/);
-  assert.doesNotMatch(JSON.stringify(rows),/Advanced Settings/);
-  for (const provider of ["Gemini","Groq","Cloudflare Workers AI","OpenRouter","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM","AI Horde"]) assert.ok(rows[12].answer.includes(provider),provider);
-  assert.match(rows[0].answer,/Adaptive, BYOK dan Hybrid/);
-  assert.equal(rows[39].question,"Macam Mana Aksara Ingat Pilihan Lama?");
+test("Renewed Default Journey preserves 30 linked chapters and ten extras with grounded answers",()=>{
+ const rows=JSON.parse(fs.readFileSync(jsonPath,"utf8"));
+ assert.equal(rows.length,40);
+ assert.deepEqual(rows.slice(0,30).map(row=>row.question),chapterQuestions);
+ assert.equal(fingerprint(JSON.stringify(rows.slice(2,30).map(row=>row.answer))),chapterFingerprint);
+ for(const row of rows){assert.ok(row.answer.length>250,row.question);assert.ok(row.answer.includes("\n\n"),row.question);}
+ assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,40);
+ assert.match(rows[0].answer,/Android native/);assert.match(rows[0].answer,/Shaiful Ridhwan/);
+ assert.doesNotMatch(JSON.stringify(rows.slice(1)),/Shaiful|The Coder Poet/i);
+ assert.match(rows[1].answer,/Camera Vision/);assert.match(rows[4].answer,/Android Keystore/);
+ assert.match(rows[5].answer,/Tiada fallback berbayar/);assert.match(rows[7].answer,/Gemini Live/);
+ assert.match(rows[10].answer,/Quick Thinking.*Autonomous.*Deep Reasoning/);
+ assert.match(rows[16].answer,/E5-Small/);assert.match(rows[16].answer,/Knowledge Graph/);
+ assert.match(rows[17].answer,/Memory OFF/);assert.match(rows[18].answer,/Gemini Live/);
+ assert.match(rows[22].answer,/OpenCode/);assert.match(rows[22].answer,/Hermes Agent/);
+ assert.match(rows[26].answer,/Aksara Forge/);assert.match(rows[29].answer,/Web Reader/);
+ assert.equal(rows[30].question,"Apa Itu Aksara Local?");
+ assert.doesNotMatch(JSON.stringify(rows),/Aksara Intelligence V9|Aksara Today|Aksara Kali Linux|10 AI · 1 OTAK|Play Station/);
 });
 
 test("The 30-chapter next button ends at chapter 30 without deleting additional Android local answers",() => {
@@ -105,10 +82,10 @@ test("The 30-chapter next button ends at chapter 30 without deleting additional 
 test("Cortex has 40 build-specific journey answers and no stale active Kali claim",()=>{
  const rows=JSON.parse(fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/assets/cortex-journey.json"),"utf8"));
  assert.equal(rows.length,40);
- assert.equal(rows[20].question,"Apa Itu Cortex Engine?");
+ assert.equal(rows[20].question,"Apa sebenarnya Cortex?");
  assert.equal(fingerprint(JSON.stringify(rows.slice(2,30).map(row=>row.answer))),cortexChapterFingerprint);
  assert.match(rows[20].answer,/Native ELF Loader/);
- assert.match(rows[18].answer,/OpenCode.*Hermes Agent/);
+ assert.match(rows[22].answer,/OpenCode/);assert.match(rows[22].answer,/Hermes Agent/);
  assert.doesNotMatch(JSON.stringify(rows),/Pemasangan pertama Kali|dalam Kali|Aksara Kali Linux/i);
  assert.doesNotMatch(JSON.stringify(rows.slice(1)),/Shaiful|The Coder Poet/i);
 });

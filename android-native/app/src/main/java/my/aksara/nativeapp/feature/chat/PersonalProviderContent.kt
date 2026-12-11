@@ -12,6 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -212,7 +214,10 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 ProviderBrandIcon(provider.id,Modifier.size(ProviderListIconSize),AksaraColors.muted)
                 Spacer(Modifier.width(6.dp))
                 AksaraText(provider.name,Modifier.weight(1f),size=13f,weight=650)
-                if(hybridSelection==null)AksaraButton(uiLabel("Back","Kembali"),{reset()},height=30.dp,enabled=!busy)
+                if(hybridSelection==null){
+                    val backDescription=uiLabel("Back","Kembali")
+                    AksaraButton("",{reset()},Modifier.semantics{contentDescription=backDescription},icon="arrow-left",height=30.dp,enabled=!busy)
+                }
             }
             PersonalProviderField("API Key",secret,{
                 secret=it;models=emptyList();checkedKey=false;model="";status="";confirm=false

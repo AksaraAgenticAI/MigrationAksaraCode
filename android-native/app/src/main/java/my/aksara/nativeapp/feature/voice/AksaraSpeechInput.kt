@@ -8,6 +8,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
+import android.os.Build
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.compose.runtime.*
@@ -24,6 +27,7 @@ internal class AksaraSpeechInput(private val context:Context){
     private var offlineMonitor:Job?=null
     private var offlineJob:Job?=null
     private var offlineLanguage="ms"
+    private var probing=false
     private var generation=0L
     private var result:((String)->Unit)?=null
     private var timeout:Runnable?=null
@@ -118,13 +122,41 @@ internal class AksaraSpeechInput(private val context:Context){
                 }}
                 override fun onEvent(eventType:Int,params:Bundle?){}
             })
-            engine.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            val intent=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE,language)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,!allowSystemRecognition)
-                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1))
-            armTimeout(token,60_000L)
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
+            var started=false
+            fun launchRecognition(){
+                if(generation!=token||owner!=purpose||started)return
+                started=true;probing=false
+                try{engine.startListening(intent);armTimeout(token,60_000L)}
+                catch(_:Exception){release();if(!allowSystemRecognition)offerSystemRecovery(purpose,language,onResult);error="Speech recognizer unavailable"}
+            }
+            if(Build.VERSION.SDK_INT>=33&&!allowSystemRecognition&&purpose!="hold"){
+                // Some OEM services cannot report support; fall back to the existing bounded recognition path.
+                probing=true
+                val probe=Runnable{launchRecognition()}
+                timeout=probe;handler.postDelayed(probe,1500L)
+                try{engine.checkRecognitionSupport(intent,context.mainExecutor,object:RecognitionSupportCallback{
+                    override fun onSupportResult(support:RecognitionSupport){
+                        if(generation!=token||owner!=purpose||started)return
+                        handler.removeCallbacks(probe)
+                        val matches:(String)->Boolean={it.equals(language,true)||it.substringBefore('-').equals(language.substringBefore('-'),true)}
+                        val installed=support.installedOnDeviceLanguages.any(matches)
+                        val pending=support.pendingOnDeviceLanguages.any(matches)
+                        val downloadable=support.supportedOnDeviceLanguages.any(matches)
+                        if(!installed&&(pending||downloadable)){
+                            val requested=!pending&&runCatching{engine.triggerModelDownload(intent)}.isSuccess
+                            release();offerSystemRecovery(purpose,language,onResult)
+                            error=when{pending->"Speech model download pending";requested->"Speech model requested. Retry when Android finishes.";else->"On-device language model unavailable"}
+                        }else launchRecognition()
+                    }
+                    override fun onError(error:Int){launchRecognition()}
+                })}catch(_:Exception){launchRecognition()}
+            }else launchRecognition()
             return true
         }catch(e:Exception){release();if(!allowSystemRecognition)offerSystemRecovery(purpose,language,onResult);error="Speech recognizer unavailable";return false}
     }
@@ -173,6 +205,7 @@ internal class AksaraSpeechInput(private val context:Context){
     }
     fun finish(){
         if(owner==null||stopping)return
+        if(probing){release();error="Speech recognition not ready";return}
         if(offlineRecorder!=null){finishOffline(context.applicationContext as Application);return}
         stopping=true;level=0f
         armTimeout(generation,8000L)
@@ -180,7 +213,7 @@ internal class AksaraSpeechInput(private val context:Context){
     }
     fun cancel(){release();error=null;recovery=null}
     private fun release(){
-        generation++
+        generation++;probing=false
         timeout?.let(handler::removeCallbacks);timeout=null
         offlineMonitor?.cancel();offlineMonitor=null
         offlineJob?.cancel();offlineJob=null

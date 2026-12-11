@@ -31,6 +31,19 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
     private var job:Job?=null
     private var player:MediaPlayer?=null
     private var tts:TextToSpeech?=null
+    private var ttsReady:CompletableDeferred<Int>?=null
+    private var keepTtsWarm=false
+    fun setReadingMode(enabled:Boolean){
+        keepTtsWarm=enabled
+        if(enabled)prepareTts() else if(activeId==null)releaseTts()
+    }
+    private fun prepareTts():CompletableDeferred<Int>{
+        ttsReady?.let{return it}
+        val ready=CompletableDeferred<Int>();ttsReady=ready
+        try{tts=TextToSpeech(app){status->ready.complete(status)}}catch(e:Exception){ready.completeExceptionally(e)}
+        return ready
+    }
+    private fun releaseTts(){ttsReady?.cancel();ttsReady=null;tts?.let{runCatching{it.stop();it.shutdown()}};tts=null}
     private var temp:File?=null
     private var generation=0L
     var activeId by mutableStateOf<String?>(null)
@@ -62,7 +75,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
     private fun release() {
         filePlaybackReady=false;filePlaybackPaused=false
         player?.let{runCatching{it.release()}};player=null
-        tts?.let{runCatching{it.stop();it.shutdown()}};tts=null
+        if(keepTtsWarm)tts?.let{runCatching{it.stop()}} else releaseTts()
         temp?.delete();temp=null
         focus?.let{runCatching{manager?.abandonAudioFocusRequest(it)}};focus=null
     }
@@ -87,7 +100,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
                 // Prefer local speech for long responses to avoid dozens of cloud requests.
                 if(!localOnly&&locale.language=="ms"&&text.length<=200) {
                     try {
-                        val audio=StudioGateway.speech(text,"gemini","ms")
+                        val audio=withTimeoutOrNull(3500L){StudioGateway.speech(text,"gemini","ms")}?:error("Speech gateway timed out")
                         playWav(audio.bytes)
                     }catch(e:CancellationException){throw e}
                     catch(e:Exception){player?.let{runCatching{it.release()}};player=null;temp?.delete();temp=null;speakLocal(text,locale,localOnly)}
@@ -132,11 +145,9 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         }
     }
     private suspend fun speakLocal(text:String,locale:Locale,localOnly:Boolean) {
-        val status=withTimeout(15_000L){suspendCancellableCoroutine<Int>{continuation->
-            tts=TextToSpeech(app){result->if(continuation.isActive)continuation.resume(result)}
-        }}
+        val status=try{withTimeout(15_000L){prepareTts().await()}}catch(e:TimeoutCancellationException){releaseTts();throw e}catch(e:CancellationException){throw e}catch(e:Exception){releaseTts();throw e}
+        if(status!=TextToSpeech.SUCCESS){releaseTts();error("Speech engine unavailable")}
         val engine=tts?:error("Speech engine unavailable")
-        check(status==TextToSpeech.SUCCESS){"Speech engine unavailable"}
         engine.setAudioAttributes(attrs)
         check(engine.setLanguage(locale)>=TextToSpeech.LANG_AVAILABLE){"Speech voice unavailable for "+locale.language}
         if(localOnly){
@@ -153,7 +164,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
             engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
                 override fun onStart(id:String?)=Unit
                 override fun onDone(id:String?){if(id==last)complete(Result.success(Unit))}
-                override fun onError(id:String?){complete(Result.failure(IllegalStateException("Speech playback failed")))}
+                override fun onError(id:String?){if(id?.startsWith(last.substringBeforeLast("-")+"-")==true)complete(Result.failure(IllegalStateException("Speech playback failed")))}
             })
             chunks.forEachIndexed{index,chunk->
                 val result=engine.speak(chunk,if(index==0)TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,null,"listen-${generation}-$index")

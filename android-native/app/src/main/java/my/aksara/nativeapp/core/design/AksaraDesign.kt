@@ -130,7 +130,7 @@ object AksaraSemanticColour {
             s in setOf("ready","standby") || s.endsWith(" ready")->information
             s=="installed" || s.startsWith("installed ·")->ink(0xFFA8DCC5,0xFF356E55)
             s=="default"->ink(0xFFE0E0E0,0xFF505050)
-            s in setOf("not installed","setup required","setup","resource restricted","agent busy","rate limited","cooldown","timeout")->warning
+            s in setOf("not installed","setup required","setup","resource restricted","agent busy","rate limited","cooldown","timeout","waiting for network")->warning
             s in setOf("partial","partial / unverified","degraded")->ink(0xFFF1B899,0xFF86432D)
             s=="evaluating"->ink(0xFFE8A9E9,0xFF85327D)
             s=="outcome unknown"->ink(0xFFD5B6CE,0xFF6D3B60)
@@ -166,6 +166,14 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body,readable:Boolean=false,maxLines:Int=Int.MAX_VALUE,softWrap:Boolean=true,
     overflow:androidx.compose.ui.text.style.TextOverflow=androidx.compose.ui.text.style.TextOverflow.Clip, textAlign:androidx.compose.ui.text.style.TextAlign=androidx.compose.ui.text.style.TextAlign.Start, tabularNums:Boolean=false) {
+    BasicText(text, modifier, style = aksaraResolvedTextStyle(size,line,weight,color,tracking,family,readable,textAlign,tabularNums),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
+}
+
+/** The same resolved typography is used by rendering and width measurement. */
+@Composable internal fun aksaraResolvedTextStyle(size:Float,line:Float,weight:Int,color:Color,
+    tracking:Float=0f,family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body,
+    readable:Boolean=false,textAlign:androidx.compose.ui.text.style.TextAlign=androidx.compose.ui.text.style.TextAlign.Start,
+    tabularNums:Boolean=false):TextStyle {
     val fluid=LocalFluidityEnabled.current
     val locked=LocalAksaraMotionLocked.current
     val selectedFamily=if(fluid && family==AksaraTypography.heading) {
@@ -183,7 +191,7 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
     val refinedLine=AksaraVisualPolicy.precisionLine(size,line,refinedSize)
     val contrastShadow=AksaraTypography.adaptiveShadow(resolved,androidx.compose.ui.platform.LocalDensity.current.density,
         wallpaper=optical&&AksaraThemeState.isDefault,readable=readable)
-    BasicText(text, modifier, style = AksaraTypography.style(refinedSize, refinedLine, weight, resolved,optical=optical).copy(letterSpacing = (if(optical&&tracking==0f)AksaraVisualPolicy.trackingSp(refinedSize) else tracking).sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
+    return AksaraTypography.style(refinedSize, refinedLine, weight, resolved,optical=optical).copy(letterSpacing = (if(optical&&tracking==0f)AksaraVisualPolicy.trackingSp(refinedSize) else tracking).sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null)
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
 // Optional screen-local outline accent; the default preserves the shared gold palette.
@@ -228,7 +236,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val optical = material == LiquidGlassRole.Floating || material == LiquidGlassRole.Modal
     // Bubbles sample the live backdrop too, but stay on the lightweight Haze path.
     val samplesBackdrop = optical || material == LiquidGlassRole.Bubble
-    val useShader = optical && !ime && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
+    val useShader = optical && AksaraThemeState.isDefault && !ime && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
     val haze = LocalBackdrop.current
     // Do not recreate a compiled shader after each IME or workspace budget transition.
     val lens = remember { if(android.os.Build.VERSION.SDK_INT >= 33) lazy { FluidityLens() } else null }
@@ -266,7 +274,9 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     Box(modifier.then(if(elevation>0.dp) Modifier.shadow(elevation,shape,clip=false) else Modifier).clip(shape).then(edge)) {
         if(samplesBackdrop) {
             // Bubble uses an explicit 3.dp Haze filter; only Floating/Modal can add refraction.
+            val opticalShape=shape
             val opticalLayer=if(useShader) Modifier.graphicsLayer {
+                this.shape=opticalShape;clip=true
                 renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,refractionScale)
             } else Modifier
             Box(Modifier.matchParentSize().clip(shape).then(opticalLayer).hazeEffect(haze,effectStyle))

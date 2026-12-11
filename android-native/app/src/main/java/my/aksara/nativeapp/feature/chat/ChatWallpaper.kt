@@ -26,6 +26,15 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
 
 /** Restore the original cinematic Chat background, retaining full-bleed feathering and text contrast. */
 @Composable internal fun ChatWallpaper(modifier: Modifier = Modifier, ocean: Boolean = false) {
+    // Keep the source modifier on one layout node when the inner wallpaper changes kind.
+    Box(modifier){ChatWallpaperContent(Modifier.fillMaxSize(),ocean)}
+}
+
+@Composable private fun ChatWallpaperContent(modifier:Modifier,ocean:Boolean){
+    val appearance=LocalAksaraAppearance.current
+    val requestedWallpaper=appearance?.state?.wallpaper ?: "behind_the_rose_wall"
+    var lastBuiltIn by remember{mutableStateOf(requestedWallpaper.takeUnless{it=="custom"}?:"behind_the_rose_wall")}
+    if(requestedWallpaper!="custom")SideEffect{lastBuiltIn=requestedWallpaper}
     val selectedTheme=LocalAksaraAppearance.current?.state?.theme ?: AksaraThemeState.theme
     if(selectedTheme=="light"||selectedTheme=="dark") {
         Box(modifier.background(if(selectedTheme=="light")AksaraVisualPolicy.lightBackground else Color.Black))
@@ -44,16 +53,13 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
                 }
                 return
             }
-            // Never flash the default ocean while the app-scoped photo is loading.
-            if(!cached.failed) {
-                Box(modifier.fillMaxSize().background(Color(0xFF080C17)))
-                return
-            }
+            // Retain the previous built-in wallpaper while the custom photo loads.
+            // The stable parent continues to own the Haze source.
         }
     }
     if(ocean) {
         // Built-in wallpaper assets are local Android resources; display names live in Customize.
-        val wallpaperId=LocalAksaraAppearance.current?.state?.wallpaper ?: "behind_the_rose_wall"
+        val wallpaperId=if(requestedWallpaper=="custom")lastBuiltIn else requestedWallpaper
         val resource=when(wallpaperId) {
             "ocean" -> R.drawable.aksara_ocean
             "behind_the_rose_wall" -> R.drawable.behind_the_rose_wall

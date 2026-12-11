@@ -104,3 +104,7 @@ Aksara AI is an independent project combining artificial intelligence, native An
 ---
 
 Documentation baseline: merged main-branch source reviewed on 7 December 2026. Pending audit work is identified separately rather than presented as verified functionality.
+
+### Voice and experience reliability
+
+Default Journey uses 30 linked technical introductions and 10 additional local questions, with the original philosophy and free-verse collections unchanged. The shared voice paths preserve Gemini Live; recognition support, model provisioning, network-aware model operations, playback preparation and optical rendering are tracked separately from device verification. Native speech candidates remain evaluation-only. See [the reliability acceptance record](docs/android-rebuild/aksara-unified-voice-reliability-dec11.md).

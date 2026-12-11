@@ -29,6 +29,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
     onTalkHeld:(Boolean)->Unit={},onCorrectCaption:(String)->Boolean={false},
     captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false,actionableError:String?=null){
     val margins=aksaraDeviceMargins()
+    val endCallDescription=uiLabel("End call","Tamatkan sesi")
     val latestVolume by rememberUpdatedState(onVolume)
     val haze=LocalBackdrop.current
     val voiceBackdrop=remember{HazeState()}
@@ -73,9 +74,9 @@ import my.aksara.engine.avatar.VoiceAvatarView
                                 if(state.lastHeard.isNotBlank()) {
                                     Row(verticalAlignment=Alignment.CenterVertically,
                                         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                        AksaraText("Kau · " + state.lastHeard.takeLast(125),
+                                        AksaraText(uiLabel("You","Kau")+" · " + state.lastHeard.takeLast(125),
                                             Modifier.weight(1f),size=10f,line=14f,color=AksaraColors.text)
-                                        AksaraText("Betulkan",Modifier.clickable {
+                                        AksaraText(uiLabel("Correct","Betulkan"),Modifier.clickable {
                                             captionDraft=state.lastHeard;voiceDialog="caption"
                                         },size=9.5f,color=AksaraColors.gold)
                                     }
@@ -97,7 +98,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
             AksaraGlassSurface(Modifier.padding(horizontal=side).fillMaxWidth().wrapContentHeight(),radius=20.dp,blur=22.dp,brush=GlassGradient,border=AksaraColors.border,saturation=1.15f){
                 Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp)){
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        Column(Modifier.weight(1f)){AksaraText("Gaya bahasa",size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary);Spacer(Modifier.height(4.dp));AksaraButton(style,{voiceDialog="style"},Modifier.fillMaxWidth(),size=if(style.length>16)9.5f else 11f,height=42.dp,radius=17.dp)}
+                        Column(Modifier.weight(1f)){AksaraText(uiLabel("Language Style","Gaya bahasa"),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary);Spacer(Modifier.height(4.dp));AksaraButton(style,{voiceDialog="style"},Modifier.fillMaxWidth(),size=if(style.length>16)9.5f else 11f,height=42.dp,radius=17.dp)}
                         Column(Modifier.weight(1f)){AksaraText("Thinking Mode",size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary);Spacer(Modifier.height(4.dp));AksaraButton(my.aksara.nativeapp.feature.chat.thinkingModeLabel(mode),{voiceDialog="mode"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
                     }
                     Spacer(Modifier.height(8.dp));AksaraText("Volume",size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary);Spacer(Modifier.height(4.dp))
@@ -148,12 +149,12 @@ import my.aksara.engine.avatar.VoiceAvatarView
                         contentDescription=if(state.mic)"Tutup mikrofon" else "Buka mikrofon"
                     },icon="mic",height=56.dp,radius=999.dp,iconSize=24.dp)
                     AksaraGlassSurface(Modifier.size(56.dp).aksaraBouncyClick(onClick=onClose)
-                        .semantics{contentDescription="Tamatkan sesi";testTag="voice-end-session"},
+                        .semantics{contentDescription=endCallDescription;testTag="voice-end-session"},
                         radius=999.dp,brush=Brush.linearGradient(listOf(
                             Color(189,75,84,214),Color(105,33,52,214))),
-                        border=Color(250,170,170,190)) {
+                        border=Color.Transparent,surfaceTint=Color(0xFFB32635),role=LiquidGlassRole.Row) {
                         AksaraIcon("end",Modifier.align(Alignment.Center).size(24.dp),
-                            Color(0xffffeadb))
+                            Color.White)
                     }
                     AksaraButton("",onSpeaker,Modifier.width(56.dp).semantics {
                         contentDescription=if(state.speaker)"Senyapkan suara" else "Buka suara"

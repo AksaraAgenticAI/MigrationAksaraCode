@@ -444,7 +444,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 current.emulator?.paste(text) ?: current.write(text)
                 current.write("\r")
             } else current.write(text + "\r")
-        } else if (status=="Setup" && text.trim().equals("setuju", true)) {
+        } else if (status=="Setup" && (text.trim().equals("setuju", true)||text.trim().equals("agree", true))) {
             busy = true
             status = "Installing"
             my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.ubuntu.progress","idle")
@@ -902,9 +902,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                                 )
                             }
                             AksaraText("AKSARA CORTEX",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraUnifiedGlass.primary)
-                            AksaraText("RUNTIME ENVIRONMENT",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
-                            AksaraText("The Core Behind Execution.",size=14f,weight=650)
-                            AksaraText("A runtime environment supporting Aksara's system operations and integrated components.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary)
+                            AksaraText("UNIFIED EXECUTION ENGINE",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
+                            AksaraText("A native Linux environment for autonomous agents, software development and system execution on Android.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary)
                             Spacer(Modifier.height(2.dp))
                             AksaraText("Part of the Aksara ecosystem",size=10.5f,weight=550,color=AksaraUnifiedGlass.primary)
                         }
@@ -1355,22 +1354,22 @@ private fun CortexTriNode(slot:CortexSlot,health:String,animate:Boolean) {
 @Composable
 private fun CortexModal(title:String,onClose:()->Unit,content:@Composable ColumnScope.()->Unit) {
     val preferred = when(title) {
-        "Settings","System Monitor" -> androidx.compose.ui.unit.Dp.Unspecified
+        "Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified
         "Tutorial Library" -> 620.dp
         "Cortex HUB" -> 260.dp
-        "Account","Keyboard","Ubuntu","OpenCode","Hermes","About Cortex","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
+        "Account","Keyboard","Ubuntu","OpenCode","Hermes","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
         "Storage" -> 515.dp
         "Packages","Doctor" -> 530.dp
         "Runtime","GitHub","Saved Output" -> 445.dp
         else -> 260.dp
     }
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent) {
-        val compact=title in setOf("Settings","System Monitor")
+        val compact=title in setOf("Settings","System Monitor","About Cortex")
         Column((if(compact)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
             // Tutorial Library owns a bounded LazyColumn; Smart Clipboard keeps its own scroll behavior.
             val bodyModifier=when(title) {
-                "System Monitor","Settings" -> Modifier.fillMaxWidth()
+                "System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()
                 "Cortex HUB" -> Modifier.weight(1f,fill=false)
                 "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()
                 "Smart Clipboard" -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
@@ -1669,30 +1668,31 @@ private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,an
 private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:Modifier=Modifier) {
     val installing=status=="Installing"
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        Text("Aksara Cortex akan menyediakan persekitaran Ubuntu 26.04 ARM64 terus dalam Android melalui Native ELF Loader.",color=uiTextColor(pale),fontSize=13.sp)
-        for (label in listOf("Tanpa PRoot","Tanpa Root Access","ARM64 Architecture","Glibc Environment","Android Integration","Developer Toolchain","OpenCode Coding Agent","Hermes Autonomous Agent","Persistent Storage","Background Execution")) {
+        Text(uiLabel("Aksara Cortex prepares an Ubuntu 26.04 ARM64 environment directly on Android using the Native ELF Loader.","Aksara Cortex akan menyediakan persekitaran Ubuntu 26.04 ARM64 terus dalam Android melalui Native ELF Loader."),color=uiTextColor(pale),fontSize=13.sp)
+        for (label in listOf(uiLabel("No PRoot","Tanpa PRoot"),uiLabel("No Root Access","Tanpa Root Access"),uiLabel("ARM64 Architecture","Seni Bina ARM64"),uiLabel("Glibc Environment","Persekitaran Glibc"),uiLabel("Android Integration","Integrasi Android"),uiLabel("Developer Toolchain","Peralatan Pembangunan"),uiLabel("OpenCode Coding Agent","Agent Coding OpenCode"),uiLabel("Hermes Autonomous Agent","Agent Autonomi Hermes"),uiLabel("Persistent Storage","Storan Kekal"),uiLabel("Background Execution","Pelaksanaan Latar")) ) {
             Text("• $label",color=uiTextColor(pale),fontSize=12.sp)
         }
         HorizontalDivider(color=glassEdge)
         val context=LocalContext.current
         val basic=remember(context){CortexPreviewRuntime.isBasic(context)}
-        val notice=remember(context){CortexPreviewRuntime.installationNotice(context)}
-        CortexStatusLine("Base RootFS",if(basic) "Download" else "Bundled")
+        val english=uiLabel("en","ms")=="en"
+        val notice=remember(context,english){CortexPreviewRuntime.installationNotice(context,english)}
+        CortexStatusLine(uiLabel("Base RootFS","RootFS Asas"),if(basic) uiLabel("Download","Muat turun") else uiLabel("Bundled","Disertakan"))
         if(installing) {
-            val steps=listOf("Ubuntu RootFS","Filesystem Configuration","Runtime Integrity Verification")
+            val steps=listOf(uiLabel("Ubuntu RootFS","Ubuntu RootFS"),uiLabel("Filesystem Configuration","Konfigurasi Sistem Fail"),uiLabel("Runtime Integrity Verification","Pengesahan Integriti Runtime"))
             steps.forEachIndexed { i,label ->
                 val n=i+1
-                CortexStatusLine(label,when {stage>n -> "Completed";stage==n -> "Running";else->"Pending"},if(stage>n) green else gold)
+                CortexStatusLine(label,uiStatusLabel(when {stage>n -> "Completed";stage==n -> "Running";else->"Pending"}),if(stage>n) green else gold)
             }
             if(stage==1) {
                 LinearProgressIndicator(progress={progress/100f},modifier=Modifier.fillMaxWidth(),color=uiAccent())
-                CortexStatusLine(if(basic) "Download / RootFS Extraction" else "RootFS Extraction","$progress%")
+                CortexStatusLine(if(basic) uiLabel("Download / RootFS Extraction","Muat turun / Ekstrak RootFS") else uiLabel("RootFS Extraction","Ekstrak RootFS"),"$progress%")
             } else LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent())
         } else {
             Text(notice,color=uiTextColor(pale),fontSize=12.sp)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text("Taip SETUJU untuk mula.",color=uiAccent(),fontSize=12.sp,modifier=Modifier.weight(1f))
-                Text("Awaiting Consent",color=gold,fontSize=12.sp,maxLines=1)
+                Text(uiLabel("Type AGREE to begin.","Taip SETUJU untuk mula."),color=uiAccent(),fontSize=12.sp,modifier=Modifier.weight(1f))
+                Text(uiStatusLabel("Awaiting Consent"),color=gold,fontSize=12.sp,maxLines=1)
             }
         }
     }

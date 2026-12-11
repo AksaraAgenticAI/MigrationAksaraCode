@@ -83,9 +83,7 @@ internal class FluidityLens {
                 // Keep the glass edge defined by refraction and sampled scene detail only.
                 // The previous directional specular term mixed pure white into the rim,
                 // producing a persistent hairline on bright wallpapers and modal edges.
-                float lighting = dot(direction,float2(-0.55,-0.83));
-                half shade = half(bevel*max(0.0,-lighting)*0.12);
-                color.rgb *= half(1.0)-shade;
+                // No directional decorative rim. The Compose surface owns clipping.
                 return color;
             }
         """

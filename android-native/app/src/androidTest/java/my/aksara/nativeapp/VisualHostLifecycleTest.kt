@@ -17,6 +17,21 @@ import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.AksaraVisualPolicy
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import my.aksara.nativeapp.core.design.LocalBackdrop
+import my.aksara.nativeapp.core.design.LocalFluidityEnabled
+import my.aksara.nativeapp.feature.chat.AksaraChatBubble
+import my.aksara.nativeapp.feature.chat.AksaraLocalAccount
+import my.aksara.nativeapp.feature.chat.LocalAksaraAccount
+import my.aksara.nativeapp.core.storage.Message
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -41,6 +56,37 @@ class VisualHostLifecycleTest {
             compose.activityRule.scenario.onActivity { assertSame(original, it) }
             compose.onNodeWithText("fixture-ready").assertIsDisplayed()
         }
+    }
+
+    @Test fun chatProfileNameFitsShortMessagesWithActualTypography(){
+        val account=AksaraLocalAccount(compose.activity)
+        val original=account.name
+        try {
+            compose.setContent {
+                val haze=remember { HazeState() }
+                Box(Modifier.size(300.dp,180.dp)) {
+                    Box(Modifier.matchParentSize().hazeSource(haze))
+                    CompositionLocalProvider(LocalBackdrop provides haze,LocalFluidityEnabled provides true,
+                        LocalAksaraAccount provides account) {
+                        AksaraChatBubble(Message("profile-width","user","franz kafka",0L))
+                    }
+                }
+            }
+            for(theme in listOf("default","light","dark")){
+                for(name in listOf("Guest","Shaiful Ridhwan","Muhammad Shaiful Ridhwan")){
+                    compose.runOnIdle { AksaraThemeState.set(theme);account.changeName(name) }
+                    compose.waitForIdle()
+                    val layouts=mutableListOf<TextLayoutResult>()
+                    compose.onNodeWithTag("chat-profile-name",useUnmergedTree=true)
+                        .performSemanticsAction(SemanticsActions.GetTextLayoutResult){action->assertTrue(action(layouts))}
+                    val layout=layouts.single()
+                    assertEquals(name,layout.layoutInput.text.text)
+                    assertEquals(1,layout.lineCount)
+                    assertFalse("$theme: $name",layout.hasVisualOverflow)
+                    assertFalse("$theme: $name",layout.isLineEllipsized(0))
+                }
+            }
+        } finally {compose.runOnIdle {account.changeName(original);AksaraThemeState.set("default")}}
     }
 
     @Test fun actualFlatWorkspaceBackgroundUsesSoftLightAndPreservesDark(){

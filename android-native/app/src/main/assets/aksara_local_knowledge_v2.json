@@ -17,7 +17,7 @@
         "identiti aksara"
       ],
       "facts": [
-        "Aksara A.I ialah aplikasi Android Native yang menggabungkan AI, produktiviti, media, sastera dan workstation. Brain mengurus konteks, skills, routing dan izin; model ialah enjin inferens.",
+        "Aksara A.I ialah ekosistem kecerdasan Android native untuk conversation, creativity dan computation. Model menyediakan inferens, aplikasi mengurus konteks, memori, izin dan execution.",
         "Adaptive, BYOK dan Hybrid berkongsi teras yang sama. Aksara Local menggunakan fakta kurasi, bukan LLM offline."
       ]
     },
@@ -77,7 +77,8 @@
         "Voice Notes merakam dan menyimpan audio secara privat hanya atas tindakan pengguna. Transkripsi fail melalui Groq memerlukan izin khusus fail; transkrip boleh disunting sebelum dihantar.",
         "Listening Mode menggunakan engine Listen sedia ada. Live Translation menggunakan ML Kit setempat Melayu–English selepas muat turun model, dengan pertukaran giliran selepas playback. Sokongan model bahasa, TTS, routing dan kualiti perlu disahkan pada peranti.",
         "Sherpa-ONNX masih probe keserasian, bukan model ASR aktif. Memori suara eksplisit menggunakan stor kanonik Chat.",
-        "Reading Mode kekal dalam menu suara dan status Dynamic Island; ralat Android speech service 11 mempunyai percubaan sambungan semula terhad dan fallback sistem masih memerlukan persetujuan. Belum disahkan pada peranti."
+        "Reading Mode kekal dalam menu suara dan status Dynamic Island; ralat Android speech service 11 mempunyai percubaan sambungan semula terhad dan fallback sistem masih memerlukan persetujuan. Belum disahkan pada peranti.",
+        "Microphone, Voice Notes, Reading Mode dan Live Translation mempunyai laluan berasingan daripada Gemini Live. Model speech yang belum diluluskan kekal Evaluating; status download tidak boleh mereka peratus."
       ]
     },
     {
@@ -96,7 +97,7 @@
     },
     {
       "id": "today",
-      "title": "Aksara Today",
+      "title": "Dashboard",
       "aliases": [
         "dashboard hari ini",
         "aksara today",
@@ -106,7 +107,7 @@
         "aksara dashboard"
       ],
       "facts": [
-        "Dashboard Aksara (Aksara Today) ialah dashboard Android untuk jam, kalendar, cuaca, lokasi, waktu solat, pasaran dan aktiviti pembangunan.",
+        "Dashboard menyediakan jam, kalendar, cuaca, lokasi, waktu solat, pasaran dan aktiviti pembangunan mengikut data yang tersedia.",
         "Bacaan live dan commit terkini mesti datang daripada sumber semasa; registry offline tak boleh mengesahkannya."
       ]
     },
@@ -125,7 +126,8 @@
       "facts": [
         "Liquid Glass ialah reka bentuk bersama dengan tema Light dan Dark, accent neutral dan panel blur. Gold accent lama bukan tema semasa.",
         "Readability, prestasi dan aksesibiliti perlu diuji pada peranti.",
-        "Global Optical Typography menggunakan ketebalan dan jarak aksara terpusat serta minimum text shadow pada wallpaper berisiko. Soft Light menggunakan palet neutral dan kontras mengikut permukaan. Font, geometri, tipografi sastera, monospace terminal, Dark Mode dan wallpaper dikekalkan; pengesahan visual fizikal belum selesai."
+        "Global Optical Typography menggunakan ketebalan dan jarak aksara terpusat serta minimum text shadow pada wallpaper berisiko. Soft Light menggunakan palet neutral dan kontras mengikut permukaan. Font, geometri, tipografi sastera, monospace terminal, Dark Mode dan wallpaper dikekalkan; pengesahan visual fizikal belum selesai.",
+        "Liquid Glass mesti kekal borderless, tanpa artifak shader, flashing atau kehilangan permukaan ketika pertukaran tema dan wallpaper; penerimaan peranti diperlukan."
       ]
     },
     {
@@ -412,7 +414,8 @@
       ],
       "facts": [
         "Aksara AI LLM menggunakan katalog GGUF yang disahkan dan LocalModelManager sedia ada. Model dimuat turun atas tindakan pengguna; tiada berat model dibundel.",
-        "Nama model, status pemasangan dan ketersediaan runtime sebenar dibaca daripada katalog dan pengurus model. Inferens setempat tidak jatuh balik secara senyap ke cloud."
+        "Nama model, status pemasangan dan ketersediaan runtime sebenar dibaca daripada katalog dan pengurus model. Inferens setempat tidak jatuh balik secara senyap ke cloud.",
+        "Global Model Management menggunakan rangkaian tersedia bagi download yang dibenarkan, menghormati Data Saver dan tidak mengada-adakan progress apabila SDK tidak menyediakannya."
       ]
     }
   ]
