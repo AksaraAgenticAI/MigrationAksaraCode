@@ -383,7 +383,7 @@ internal object CortexNativeAgentEngine {
             "changes"->listOf("git","status","--short","--untracked-files=normal")
             "history"->if(id=="opencode")listOf("bash",script,"headless",id,"session","list","--max-count","20","--format","json") else listOf("bash",script,"headless",id,"sessions","list")
             "models"->if(id=="opencode")listOf("bash",script,"headless",id,"models") else listOf("bash",script,"headless",id,"model","--help")
-            "engineering","workspace-diagnostics"->listOf("python3","-I","-c","""
+            "engineering","workspace-diagnostics","workspace-symbols"->listOf("python3","-I","-c","""
                 import json, os, select, shutil, subprocess, tempfile, time, pathlib, sys, stat
 
                 tools = ("clangd", "rust-analyzer", "gopls", "typescript-language-server", "pyright-langserver", "lua-language-server", "kotlin-language-server", "gdb", "lldb", "debugpy")
@@ -391,7 +391,7 @@ internal object CortexNativeAgentEngine {
                 for tool in tools:
                     print(tool + "\t" + ("Present" if shutil.which(tool) else "Not installed"))
 
-                def lsp_probe(tool, args, source=None):
+                def lsp_probe(tool, args, source=None, symbols=False):
                     path = shutil.which(tool)
                     if not path:
                         return "Not installed"
@@ -451,10 +451,31 @@ internal object CortexNativeAgentEngine {
                                             initialized = True
                                             send("initialized", {})
                                             send("textDocument/didOpen", {"textDocument":{"uri":uri,"languageId":"c" if source and source[0]==".c" else "cpp","version":1,"text":fixture}})
+                                            if symbols:
+                                                send("textDocument/documentSymbol", {"textDocument":{"uri":uri}}, 2)
                                             deadline = time.monotonic() + 4
                                         else:
                                             return "Unverified (initialize rejected)"
-                                    if initialized and isinstance(reply, dict) and reply.get("method") == "textDocument/publishDiagnostics":
+                                    if symbols and initialized and isinstance(reply,dict) and type(reply.get("id")) is int and reply["id"]==2:
+                                        result=reply.get("result")
+                                        if reply.get("jsonrpc")!="2.0" or "error" in reply or not isinstance(result,list):
+                                            return "Symbols unverified"
+                                        items=[]
+                                        queue=list(result[:40])
+                                        while queue and len(items)<20:
+                                            item=queue.pop(0)
+                                            if not isinstance(item,dict):continue
+                                            name=item.get("name")
+                                            if not isinstance(name,str) or not name.strip():continue
+                                            pos=(item.get("selectionRange") or item.get("location",{}).get("range") or item.get("range") or {}).get("start",{})
+                                            line=pos.get("line")
+                                            if type(line) is int and line>=0:
+                                                items.append(name.replace("\n"," ").replace("\r"," ")[:80]+" @ "+str(line+1))
+                                            children=item.get("children")
+                                            if isinstance(children,list) and len(queue)<40:
+                                                queue.extend(children[:40-len(queue)])
+                                        return "Symbols: "+(" | ".join(items) if items else "None reported")
+                                    if not symbols and initialized and isinstance(reply, dict) and reply.get("method") == "textDocument/publishDiagnostics":
                                         params = reply.get("params")
                                         if isinstance(params, dict) and params.get("uri") == uri and isinstance(params.get("diagnostics"), list):
                                             if source is not None:
@@ -487,8 +508,9 @@ internal object CortexNativeAgentEngine {
                     ("typescript-language-server", ["--stdio"]),
                     ("pyright-langserver", ["--stdio"]),
                 )
-                if len(sys.argv)>1 and sys.argv[1]=="workspace-diagnostics":
-                    print("Isolated C/C++ diagnostics: at most four source snapshots; no project include paths or build flags.")
+                if len(sys.argv)>1 and sys.argv[1] in ("workspace-diagnostics","workspace-symbols"):
+                    symbols=sys.argv[1]=="workspace-symbols"
+                    print("Isolated C/C++ symbols:" if symbols else "Isolated C/C++ diagnostics:", "at most four source snapshots; no project include paths or build flags.")
                     if not shutil.which("clangd"):
                         print("clangd: Not installed")
                         sys.exit(0)
@@ -516,7 +538,7 @@ internal object CortexNativeAgentEngine {
                             except (OSError,UnicodeError):
                                 continue
                             relative=os.path.join(directory,name).replace("\n"," ").replace("\r"," ")
-                            print(relative[:200]+": "+lsp_probe("clangd",["--enable-config=false","--background-index=false"],(suffix,source)),flush=True)
+                            print(relative[:200]+": "+lsp_probe("clangd",["--enable-config=false","--background-index=false"],(suffix,source),symbols=symbols),flush=True)
                             count+=1
                             if count>=4:break
                         if count>=4:break
@@ -604,11 +626,11 @@ internal object CortexNativeAgentEngine {
         var p:Process?=null
         try {
             val supervised=if(kind=="engineering")listOf("python3","/usr/local/bin/aksara-supervisor.py")+command
-                else if(kind in setOf("workspace-diagnostics","debugger-target"))listOf("python3","/usr/local/bin/aksara-supervisor.py","--workspace",folder.absolutePath,"--")+command else command
+                else if(kind in setOf("workspace-diagnostics","workspace-symbols","debugger-target"))listOf("python3","/usr/local/bin/aksara-supervisor.py","--workspace",folder.absolutePath,"--")+command else command
             val running=CortexAgentRuntime.builder(context,folder,supervised).redirectErrorStream(true).redirectOutput(out).start()
             p=running;running.outputStream.close()
             val start=SystemClock.elapsedRealtime()
-            while(running.isAlive){ensureActive();if(out.length()>128*1024||SystemClock.elapsedRealtime()-start>(if(kind=="skill-audit")360000 else if(kind=="engineering")45000 else if(kind=="workspace-diagnostics")45000 else 30000))error("Inspection timed out or output limit reached.");delay(150)}
+            while(running.isAlive){ensureActive();if(out.length()>128*1024||SystemClock.elapsedRealtime()-start>(if(kind=="skill-audit")360000 else if(kind=="engineering")45000 else if(kind in setOf("workspace-diagnostics","workspace-symbols"))45000 else 30000))error("Inspection timed out or output limit reached.");delay(150)}
             val content=out.inputStream().use{String(it.readNBytes(64*1024),Charsets.UTF_8)}
             if(running.exitValue()!=0&&kind=="skill-audit")listOf("Audit exit "+running.exitValue())+clean(content).lines().filter{it.isNotBlank()}.take(180)
             else if(running.exitValue()!=0)listOf("Inspector exit "+running.exitValue()+". Use official terminal for details.")
@@ -621,7 +643,7 @@ internal object CortexNativeAgentEngine {
         }finally{withContext(NonCancellable){
             p?.takeIf{it.isAlive}?.let{owned->
                 owned.destroy()
-                if(kind in setOf("engineering","workspace-diagnostics","debugger-target")&&!owned.waitFor(6,TimeUnit.SECONDS)){owned.destroyForcibly();owned.waitFor(2,TimeUnit.SECONDS)}
+                if(kind in setOf("engineering","workspace-diagnostics","workspace-symbols","debugger-target")&&!owned.waitFor(6,TimeUnit.SECONDS)){owned.destroyForcibly();owned.waitFor(2,TimeUnit.SECONDS)}
             }
             out.delete()
         }}

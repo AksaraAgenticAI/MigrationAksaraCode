@@ -25,5 +25,5 @@ internal object NativeExecutionIntent {
         "extract audio as m4a","extract audio from attached video","ekstrak audio sebagai m4a"->AutonomousCore.Kind.AUDIO
         else->null
     }
-    fun matches(text:String)=NativeImageResize.edge(objective(text))!=null||NativeImageResize.rotation(objective(text))!=null||documentKind(text)!=null||mediaKind(text)!=null
+    fun matches(text:String)=NativeImageResize.edge(objective(text))!=null||NativeImageResize.rotation(objective(text))!=null||NativeImageResize.crop(objective(text))!=null||documentKind(text)!=null||mediaKind(text)!=null
 }

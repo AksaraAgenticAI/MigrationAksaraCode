@@ -16,6 +16,16 @@ import kotlin.math.roundToInt
 internal object NativeImageResize {
     private val intent=Regex("""^(?:resize (?:the |this )?image(?: to)?|resize image:|kecilkan gambar(?: ini| ni)?(?: kepada| ke)?)[ ]+([0-9]{1,4})(?:[ ]*(?:px|pixels?|piksel))?[.!]?$""",RegexOption.IGNORE_CASE)
     private val rotateIntent=Regex("""^(?:rotate (?:the |this )?image(?: by)?|putar gambar(?: ini| ni)?(?: sebanyak)?)\s+(90|180|270)(?:\s*(?:degrees?|darjah|°))?[.!]?$""",RegexOption.IGNORE_CASE)
+    private val cropIntent=Regex("""^(?:crop image:|potong gambar:)\s*([0-9]{1,4})\s*,\s*([0-9]{1,4})\s*,\s*([0-9]{1,4})\s*,\s*([0-9]{1,4})[.!]?$""",RegexOption.IGNORE_CASE)
+    data class Crop(val x:Int,val y:Int,val width:Int,val height:Int){
+        fun validate(){require(x in 0..2047&&y in 0..2047&&width in 1..2048&&height in 1..2048&&x+width<=2048&&y+height<=2048){"Crop rectangle must fit within 2048 pixels."}}
+    }
+    fun crop(text:String):Crop?=cropIntent.matchEntire(text.trim())?.groupValues?.let{Crop(it[1].toInt(),it[2].toInt(),it[3].toInt(),it[4].toInt())}
+    fun cropDimensions(width:Int,height:Int,crop:Crop):Pair<Int,Int>{
+        crop.validate()
+        require(width in 1..2048&&height in 1..2048&&crop.x+crop.width<=width&&crop.y+crop.height<=height){"Crop rectangle exceeds source image."}
+        return crop.width to crop.height
+    }
     fun rotation(text:String):Int?=rotateIntent.matchEntire(text.trim())?.groupValues?.get(1)?.toIntOrNull()
     fun rotatedDimensions(width:Int,height:Int,degrees:Int):Pair<Int,Int>{
         require(width in 1..2048&&height in 1..2048&&degrees in setOf(90,180,270))
@@ -27,8 +37,8 @@ internal object NativeImageResize {
         val scale=minOf(1.0,edge.toDouble()/maxOf(width,height))
         return maxOf(1,(width*scale).roundToInt()) to maxOf(1,(height*scale).roundToInt())
     }
-    suspend fun execute(context:Context,id:String,input:AutonomousInlineInput,edge:Int,emit:(String,String)->Unit,rotation:Int?=null):File=withContext(Dispatchers.IO){
-        require(UUID.fromString(id).toString()==id&&edge in 64..2048&&(rotation==null||rotation in setOf(90,180,270)))
+    suspend fun execute(context:Context,id:String,input:AutonomousInlineInput,edge:Int,emit:(String,String)->Unit,rotation:Int?=null,crop:Crop?=null):File=withContext(Dispatchers.IO){
+        require(UUID.fromString(id).toString()==id&&edge in 64..2048&&(rotation==null||rotation in setOf(90,180,270))&&(rotation==null||crop==null))
         require(NativeResourceGovernor.allowExtraWork(context)){"Device resources restricted"}
         val base=File(context.filesDir,"autonomous-artifacts").apply{mkdirs()}
         require(base.isDirectory&&!Files.isSymbolicLink(base.toPath()))
@@ -46,13 +56,13 @@ internal object NativeImageResize {
             val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
             BitmapFactory.decodeFile(source.path,bounds)
             require(bounds.outWidth in 1..16000&&bounds.outHeight in 1..16000&&bounds.outWidth.toLong()*bounds.outHeight<=64_000_000L)
-            val (w,h)=if(rotation==null)dimensions(bounds.outWidth,bounds.outHeight,edge) else rotatedDimensions(bounds.outWidth,bounds.outHeight,rotation)
+            val (w,h)=when{crop!=null->cropDimensions(bounds.outWidth,bounds.outHeight,crop);rotation!=null->rotatedDimensions(bounds.outWidth,bounds.outHeight,rotation);else->dimensions(bounds.outWidth,bounds.outHeight,edge)}
             var sample=1
-            while(maxOf(bounds.outWidth,bounds.outHeight)/sample>edge*2)sample*=2
+            while(crop==null&&rotation==null&&maxOf(bounds.outWidth,bounds.outHeight)/sample>edge*2)sample*=2
             currentCoroutineContext().ensureActive()
             val decoded=requireNotNull(BitmapFactory.decodeFile(source.path,BitmapFactory.Options().apply{inSampleSize=sample;inPreferredConfig=Bitmap.Config.ARGB_8888}))
             original=decoded
-            val scaled=if(rotation==null)Bitmap.createScaledBitmap(decoded,w,h,true) else Bitmap.createBitmap(decoded,0,0,decoded.width,decoded.height,android.graphics.Matrix().apply{postRotate(rotation.toFloat())},true)
+            val scaled=when{crop!=null->Bitmap.createBitmap(decoded,crop.x,crop.y,crop.width,crop.height);rotation!=null->Bitmap.createBitmap(decoded,0,0,decoded.width,decoded.height,android.graphics.Matrix().apply{postRotate(rotation.toFloat())},true);else->Bitmap.createScaledBitmap(decoded,w,h,true)}
             resized=scaled
             currentCoroutineContext().ensureActive()
             output.outputStream().use{require(scaled.compress(Bitmap.CompressFormat.PNG,100,it))}

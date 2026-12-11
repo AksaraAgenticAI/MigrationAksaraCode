@@ -463,6 +463,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             }
             AgentButton(uiLabel("Engineering Runtime","Runtime kejuruteraan")){controller.inspect(slot,"engineering")}
             AgentButton(uiLabel("Workspace Diagnostics","Diagnostik workspace")){controller.inspect(slot,"workspace-diagnostics")}
+            AgentButton(uiLabel("Workspace Symbols","Simbol workspace")){controller.inspect(slot,"workspace-symbols")}
             AgentButton(uiLabel("Debugger Target Test","Ujian target debugger")){controller.inspect(slot,"debugger-target")}
             AgentButton("Local Skill Audit"){controller.inspect(slot,"skill-audit")}
             AgentButton("Workspace Artifacts"){controller.inspect(slot,"artifacts")}

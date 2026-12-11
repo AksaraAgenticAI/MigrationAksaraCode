@@ -84,6 +84,7 @@ internal object AutonomousCore {
         val q=objective(text)
         NativeExecutionIntent.mediaKind(q)?.let{NativeExecutionIntent.audioWindow(q);return Task(it,Agent.LOCAL,q)}
         NativeExecutionIntent.documentKind(q)?.let{return Task(it,Agent.LOCAL,q)}
+        NativeImageResize.crop(q)?.let{it.validate();return Task(Kind.IMAGE,Agent.LOCAL,q)}
         NativeImageResize.rotation(q)?.let{return Task(Kind.IMAGE,Agent.LOCAL,q)}
         NativeImageResize.edge(q)?.let{edge->require(edge in 64..2048){"Image size must be 64–2048 px."};return Task(Kind.IMAGE,Agent.LOCAL,q)}
         require(q.isNotBlank()){"Contoh: /agent buat PDF tentang Aksara AI · /agent guna Hermes untuk analisis · /agent status"}
@@ -309,11 +310,12 @@ internal object AutonomousCore {
             }
             if(kind==Kind.IMAGE){
                 val rotation=NativeImageResize.rotation(planned.objective)
-                (NativeImageResize.edge(planned.objective)?:rotation?.let{2048}).takeIf{planned.agent==Agent.LOCAL}?.let{edge->
+                val crop=NativeImageResize.crop(planned.objective)
+                (NativeImageResize.edge(planned.objective)?:if(rotation!=null||crop!=null)2048 else null).takeIf{planned.agent==Agent.LOCAL}?.let{edge->
                     val input=requireNotNull(planned.inlineInput){"Attach one image for native transformation."}
                     AutonomousJournal.write(context,id,"running",null)
                     try{
-                        val result=NativeImageResize.execute(context,id,input,edge,emit,rotation)
+                        val result=NativeImageResize.execute(context,id,input,edge,emit,rotation,crop)
                         AutonomousJournal.write(context,id,"complete",null)
                         return@coroutineScope result
                     }catch(e:CancellationException){AutonomousJournal.write(context,id,"cancelled",null);throw e}

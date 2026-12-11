@@ -230,7 +230,7 @@ test('Workspace diagnostics are bounded and debugger launch is owned synthetic o
  assert.match(engine,/Owned synthetic executable only; no attach/);
  assert.match(panel,/controller\.inspect\(slot,"workspace-diagnostics"\)/);
  assert.match(panel,/controller\.inspect\(slot,"debugger-target"\)/);
- assert.match(engine,/setOf\("workspace-diagnostics","debugger-target"\)\)listOf\("python3","\/usr\/local\/bin\/aksara-supervisor\.py","--workspace",folder\.absolutePath,"--"\)/);
+ assert.match(engine,/setOf\("workspace-diagnostics","workspace-symbols","debugger-target"\)\)listOf\("python3","\/usr\/local\/bin\/aksara-supervisor\.py","--workspace",folder\.absolutePath,"--"\)/);
 });
 
 
@@ -238,7 +238,7 @@ test('Embedded workspace diagnostics execute against real clangd when available'
   const {spawnSync}=require('node:child_process');
   const os=require('node:os'),path=require('node:path');
   if(spawnSync('clangd',['--version'],{encoding:'utf8',timeout:5000}).status!==0){t.skip('clangd unavailable on host');return;}
-  const start=engine.indexOf('            "engineering","workspace-diagnostics"->listOf("python3","-I","-c","""');
+  const start=engine.indexOf('            "engineering","workspace-diagnostics","workspace-symbols"->listOf("python3","-I","-c","""');
   assert.ok(start>=0);
   const bodyStart=engine.indexOf('"""',start)+3,bodyEnd=engine.indexOf('""".trimIndent(),kind)',bodyStart);
   assert.ok(bodyEnd>bodyStart);
@@ -253,5 +253,9 @@ test('Embedded workspace diagnostics execute against real clangd when available'
     assert.match(result.stdout,/broken\.cpp: 1 errors, 0 warnings/);
     assert.match(result.stdout,/valid\.cpp: 0 errors, 0 warnings/);
     assert.doesNotMatch(result.stdout,/ignore\.cpp:/);
+    const symbols=spawnSync("python3",["-I","-c",script,"workspace-symbols"],{cwd:tmp,encoding:"utf8",timeout:40000,maxBuffer:128*1024});
+    assert.equal(symbols.status,0,symbols.stderr);
+    assert.match(symbols.stdout,/valid\.cpp: Symbols:.*main @ 1/);
+    assert.doesNotMatch(symbols.stdout,/ignore\.cpp:/);
   }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });

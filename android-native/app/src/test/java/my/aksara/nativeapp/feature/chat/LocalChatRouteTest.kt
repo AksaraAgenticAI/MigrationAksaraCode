@@ -155,4 +155,16 @@ class LocalChatRouteTest {
         assertTrue(runCatching{AutonomousCore.parse("trim audio from 0 to 601 seconds")}.isFailure)
         assertFalse(NativeExecutionIntent.matches("how to trim audio from 5 to 10 seconds"))
     }
+
+    @Test fun nativeCropIsExplicitAndBounded(){
+        val command="/agent crop image: 10,20,100,200"
+        assertTrue(NativeExecutionIntent.matches(command))
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.parse(command).agent)
+        assertEquals(AutonomousCore.Kind.IMAGE,AutonomousCore.parse(command).kind)
+        val crop=requireNotNull(NativeImageResize.crop(NativeExecutionIntent.objective(command)))
+        assertEquals(100 to 200,NativeImageResize.cropDimensions(300,400,crop))
+        assertTrue(runCatching{NativeImageResize.cropDimensions(100,400,crop)}.isFailure)
+        assertTrue(runCatching{AutonomousCore.parse("/agent crop image: 0,0,0,20")}.isFailure)
+        assertFalse(NativeExecutionIntent.matches("how to crop image: 10,20,100,200"))
+    }
 }
