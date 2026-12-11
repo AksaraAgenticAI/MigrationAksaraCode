@@ -32,7 +32,7 @@ internal fun McpPluginsDialog(onClose: () -> Unit) {
     var customOpen by remember { mutableStateOf(false) }
     val back: () -> Unit = { if (customOpen) customOpen = false else onClose() }
     androidx.activity.compose.BackHandler(enabled = customOpen) { customOpen = false }
-    AksaraGlassModal(onClose = onClose, preferredHeight = if(customOpen) 520.dp else androidx.compose.ui.unit.Dp.Unspecified) {
+    AksaraGlassModal(onClose = back, preferredHeight = if(customOpen) 520.dp else androidx.compose.ui.unit.Dp.Unspecified) {
         Column(Modifier.fillMaxWidth().then(if(customOpen) Modifier.fillMaxHeight() else Modifier)
             .padding(AksaraSpacing.dialogPadding), verticalArrangement = Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if (customOpen) "Custom MCP" else "MCP Plugins", onBack = back)
@@ -68,6 +68,8 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var authRequired by remember { mutableStateOf(setOf<String>()) }
+    LaunchedEffect(busy){NativeRuntimeBus.publish("mcp.configuration",if(busy)"running" else "idle")}
+    DisposableEffect(Unit){onDispose{NativeRuntimeBus.publish("mcp.configuration","idle")}}
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, service) {
         val observer = LifecycleEventObserver { _, event ->
@@ -317,9 +319,17 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
             }, Modifier.fillMaxWidth(), height = 32.dp, size = 9.5f, enabled = !busy)
         }
         }
-        if (status.isNotBlank() && status != "Connected") {
-            if (customOpen) AksaraText(status, size = 10f, color = AksaraUnifiedGlass.primary)
-            else LaunchedEffect(status) { android.widget.Toast.makeText(context, status, android.widget.Toast.LENGTH_SHORT).show() }
+        if(customOpen&&status.isNotBlank()&&status!="Connected") AksaraText(status,size=10f,color=AksaraUnifiedGlass.primary)
+        LaunchedEffect(status,customOpen){
+            if(!customOpen&&status.isNotBlank()){
+                // Do not place provider error text, tool arguments or secrets in the process bus.
+                val kind=when{
+                    status=="Connected"->WorkspaceNoticeKind.MCP_CONNECTED
+                    status=="Authorize in browser"||status.startsWith("Keyless access denied")->WorkspaceNoticeKind.MCP_AUTH_REQUIRED
+                    else->WorkspaceNoticeKind.MCP_CONNECTION_FAILED
+                }
+                NativeRuntimeBus.publishNotice(kind)
+            }
         }
         if (output.isNotBlank()) {
             AksaraText("Tool result", size = 10.5f, weight = 650)

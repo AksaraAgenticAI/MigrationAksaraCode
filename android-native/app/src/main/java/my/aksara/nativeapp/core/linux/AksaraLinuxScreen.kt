@@ -5,7 +5,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
+import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
+import my.aksara.nativeapp.feature.chat.WorkspaceNoticeKind
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -180,7 +181,7 @@ fun AksaraLinuxScreen(
                                 AksaraButton("Salin arahan",{
                                     val command=my.aksara.nativeapp.feature.chat.NativeEcosystemBridge.take(proposal.id)
                                     if(command!=null)context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Aksara diagnostic",command))
-                                    else Toast.makeText(context,"Cadangan tamat tempoh.",Toast.LENGTH_SHORT).show()
+                                    else NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.DIAGNOSTIC_EXPIRED)
                                 },Modifier.weight(1f),height=32.dp)
                                 AksaraButton("Batal",{my.aksara.nativeapp.feature.chat.NativeEcosystemBridge.clear()},Modifier.weight(1f),height=32.dp)
                             }
@@ -401,9 +402,7 @@ fun AksaraLinuxScreen(
                                                 Intent.ACTION_VIEW,
                                                 Uri.parse("http://127.0.0.1:8000/")))
                                         }.onFailure {
-                                            Toast.makeText(context,
-                                                "Browser tidak dapat dibuka.",
-                                                Toast.LENGTH_SHORT).show()
+                                            NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.BROWSER_UNAVAILABLE)
                                         }
                                     }, Modifier.weight(1f), height = 31.dp, size = 9f)
                                 }
