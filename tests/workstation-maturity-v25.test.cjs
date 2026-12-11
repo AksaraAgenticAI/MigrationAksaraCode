@@ -19,7 +19,9 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  assert.ok(c.includes('view.dispatchKeyEvent(event(KeyEvent.ACTION_UP))'));
  assert.ok(c.includes('KeyCharacterMap.VIRTUAL_KEYBOARD'));
  assert.ok(c.includes('"Account" -> LocalAccountSettings()'));
- assert.ok(c.includes('"System Monitor","Settings" -> Modifier.fillMaxWidth()'));
+ assert.ok(c.includes('"System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()'));
+ assert.ok(c.includes('val compact=title in setOf("Settings","System Monitor","About Cortex")'));
+ assert.ok(c.includes('"Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified'));
  assert.ok(c.includes('"Cortex HUB" -> Modifier.weight(1f,fill=false)'));
  assert.ok(c.includes('"Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()'));
  assert.ok(c.includes('else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())'));
@@ -47,4 +49,14 @@ test('new session clears old journey and uses the same capsule as next chapter',
  assert.ok(s.includes('nextJourney!=null || (!autoFollow && list.canScrollForward)'));
  assert.ok(s.includes('if(nextJourney!=null) AksaraButton(nextJourney,{if(nextJourney=="Quote Filsafat")open("quote-library") else onJourney(nextJourney)}'));
  assert.ok(s.includes('chat-jump-latest'));
+});
+
+// Every explicit release Node regression suite must already run in the PR source gate.
+test('release Node regression suites are covered before merge',()=>{
+ const suites=workflow=>new Set([...workflow.matchAll(/^\s*(?:-\s*)?(?:run:\s*)?node --test ([^\r\n]+)/gm)].flatMap(m=>m[1].trim().split(/\s+/)).filter(p=>/^tests\/[\w.-]+\.test\.cjs$/.test(p)));
+ const premerge=suites(read('.github/workflows/android-source-check.yml'));
+ const release=suites(read('.github/workflows/aksara-cortex-preview.yml'));
+ assert.ok(release.size>0,'release suites must be discovered');
+ assert.ok(premerge.has('tests/workstation-maturity-v25.test.cjs'),'parity guard must execute before merge');
+ assert.deepEqual([...release].filter(p=>!premerge.has(p)),[],'release-only regression suites');
 });
