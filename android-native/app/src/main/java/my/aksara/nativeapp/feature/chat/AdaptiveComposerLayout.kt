@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 
 /** Match the established Linux placeholder typography without changing entered text size. */
 @Composable internal fun AksaraComposerPlaceholder(text:String,fontSize:Float=11f) {
-    BasicText(text,style=AksaraTypography.style(fontSize,18f,color=uiTextColor(AksaraUnifiedGlass.secondary))
+    val refinedSize=AksaraVisualPolicy.precisionSize(fontSize,protected=LocalAksaraPrecisionProtected.current)
+    BasicText(text,style=AksaraTypography.style(refinedSize,AksaraVisualPolicy.precisionLine(fontSize,18f,refinedSize),color=uiTextColor(AksaraUnifiedGlass.secondary))
         .copy(fontFamily=FluidityTypography.body),maxLines=1,overflow=TextOverflow.Ellipsis)
 }
