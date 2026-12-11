@@ -11,6 +11,8 @@ const ui=main+"feature/chat/NewFeature.kt";
 test("Global UI rejects new gold, hard white rims, symbol/emoji icons, remote icons and unshared dialogs",()=>{
   for(const [line,rule] of [
     ['AksaraText("Title",color=AksaraColors.gold)',"gold-accent"],
+    ['val accent=Color(0xFF6366F1)',"blue-indigo-accent"],
+    ['AksaraIcon("settings",tint=Color(0xFF3B82F6))',"blue-indigo-accent"],
     ['AksaraGlassSurface(border=Color.White)',"white-outline"],
     ['Text("⚙")',"symbol-icon"],
     ['AksaraButton("✓ Settings",onClick)',"symbol-icon"],
