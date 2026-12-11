@@ -110,10 +110,9 @@ internal object CortexNativeAgentEngine {
         val sid=safeSession(j.optString("session_id",j.optString("sessionID",part?.optString("sessionID").orEmpty())))
         if(type=="system"&&j.optString("subtype") in setOf("cortex_approval","cortex_approval_closed"))return when(j.optString("subtype")){
                 "cortex_approval" -> {
-                    val job=j.optString("job_id");val nonce=j.optString("nonce")
-                    val pid=safeSession(j.optString("prompt_id"));val command=j.optString("command");val description=j.optString("description")
-                    if(!Regex("[a-f0-9]{32}").matches(job)||!Regex("[a-f0-9]{32}").matches(nonce)||sid.isEmpty()||pid.isEmpty()||command.isBlank()||command.length>8000||description.length>2000||clean(command)!=command||clean(description)!=description)null
-                    else CortexAgentEvent("approval","Approval Required",session=sid,approval=CortexNativeApproval(job,nonce,pid,command,description,j.optBoolean("always_allowed",false),id,sid))
+                    val parsed=my.aksara.nativeapp.feature.chat.EngineeringApproval.parse(j,id,sid)
+                    if(parsed==null||clean(parsed.command)!=parsed.command||clean(parsed.description)!=parsed.description)null
+                    else CortexAgentEvent("approval","Approval Required",session=sid,approval=CortexNativeApproval(parsed.job,parsed.nonce,parsed.promptId,parsed.command,parsed.description,parsed.alwaysAllowed,id,sid))
                 }
                 "cortex_approval_closed" -> if(Regex("[a-f0-9]{32}").matches(j.optString("nonce")))CortexAgentEvent("approval_closed",j.optString("job_id"),j.optString("nonce"),sid) else null
                 else -> null

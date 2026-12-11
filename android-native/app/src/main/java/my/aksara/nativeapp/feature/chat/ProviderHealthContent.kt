@@ -114,7 +114,7 @@ import my.aksara.nativeapp.core.design.*
                     if(reasonText.isNotBlank() && reasonText!=summary) AksaraText(reasonText,size=10f,line=14f,color=AksaraColors.muted)
                     if(snapshot?.probeStatus=="restricted_or_rate_limited") AksaraText(uiLabel("Live probes are restricted by the gateway.","Ujian langsung dihadkan oleh gateway."),size=9f,line=12f,color=AksaraColors.muted)
                     detail?.connectionProbe?.let{probe->
-                        AksaraText("Probe: "+(probe.http?.let{"HTTP $it"}?:healthReason(probe.reason))+(probe.latencyMs?.let{" · $it ms"}.orEmpty()),size=9f,line=12f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Probe: ","Semakan: ")+(probe.http?.let{"HTTP $it"}?:healthReason(probe.reason))+(probe.latencyMs?.let{" · $it ms"}.orEmpty()),size=9f,line=12f,color=AksaraColors.muted)
                     }
                     detail?.lastInference?.let{inference->
                         AksaraText(uiLabel("Last inference: ","Inferens terakhir: ")+(inference.http?.let{"HTTP $it"}?:uiLabel("No HTTP response","Tiada respons HTTP")),size=9f,line=12f,color=AksaraColors.muted)
@@ -127,17 +127,17 @@ import my.aksara.nativeapp.core.design.*
                     }
                     if(expandedId=="openrouter"&&(snapshot?.catalogTotal?:0)>0) AksaraText(uiLabel("Catalogue: ","Katalog: ")+snapshot!!.catalogTotal+uiLabel(" models listed"," model disenaraikan"),size=9f,line=13f,color=AksaraColors.muted)
                     snapshot?.potential?.firstOrNull{it.id==expandedId}?.let{group->
-                        group.catalogCount?.let{AksaraText("Model metadata: $it",size=9f,line=12f,color=AksaraColors.muted)}
-                        AksaraText("CAPABILITY · "+group.features.count{it.verified}+" verified · "+group.features.count{it.configured}+" configured",size=10f,weight=650,color=AksaraSemanticColour.primary)
+                        group.catalogCount?.let{AksaraText(uiLabel("Model metadata: $it","Metadata model: $it"),size=9f,line=12f,color=AksaraColors.muted)}
+                        AksaraText(uiLabel("CAPABILITY","KEUPAYAAN")+" · "+group.features.count{it.verified}+uiLabel(" verified · "," disahkan · ")+group.features.count{it.configured}+uiLabel(" configured"," dikonfigurasi"),size=10f,weight=650,color=AksaraSemanticColour.primary)
                         group.features.chunked(2).forEach{pair->
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                 pair.forEach{feature->
                                     Column(Modifier.weight(1f)){
                                         AksaraText(capabilityLabel(feature.id),size=10f,line=13f)
                                         AksaraText(uiStatusLabel(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}),size=8.5f,line=11f,color=AksaraSemanticColour.status(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}))
-                                        if(feature.execution=="shared_gateway_function")AksaraText("Gateway tool",size=8f,line=10f,color=AksaraColors.muted)
-                                        if(feature.execution=="zero_price_model_conditional")AksaraText("Free model · conditional",size=8f,line=10f,color=AksaraColors.muted)
-                                        if(feature.execution=="gateway_json_validation")AksaraText("Gateway validation",size=8f,line=10f,color=AksaraColors.muted)
+                                        if(feature.execution=="shared_gateway_function")AksaraText(uiLabel("Gateway tool","Tool Gateway"),size=8f,line=10f,color=AksaraColors.muted)
+                                        if(feature.execution=="zero_price_model_conditional")AksaraText(uiLabel("Free model · conditional","Model percuma · bersyarat"),size=8f,line=10f,color=AksaraColors.muted)
+                                        if(feature.execution=="gateway_json_validation")AksaraText(uiLabel("Gateway validation","Pengesahan Gateway"),size=8f,line=10f,color=AksaraColors.muted)
                                     }
                                 }
                                 if(pair.size==1)Spacer(Modifier.weight(1f))
@@ -149,7 +149,7 @@ import my.aksara.nativeapp.core.design.*
             }
         }
         // Refresh belongs to the overview; detail cards are read-only and content-sized.
-        if(expandedId.isBlank()&&showRefresh) AksaraButton(if(state.providerRefreshing)"Refreshing…" else "Refresh",onRefresh,Modifier.fillMaxWidth(),height=36.dp,radius=12.dp,enabled=!state.providerRefreshing)
+        if(expandedId.isBlank()&&showRefresh) AksaraButton(if(state.providerRefreshing)uiLabel("Refreshing…","Memuat semula…") else uiLabel("Refresh","Muat Semula"),onRefresh,Modifier.fillMaxWidth(),height=36.dp,radius=12.dp,enabled=!state.providerRefreshing)
     }
 }
 @Composable

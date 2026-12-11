@@ -299,13 +299,15 @@ internal fun formatDashboardHijri(raw:String):String {
     val span=(high-low).coerceAtLeast(0.000001)
     val ink=AksaraSemanticColour.primary
     val marker=AksaraSemanticColour.information
+    val previousSample=uiLabel("Previous sample","Sampel sebelumnya")
+    val nextSample=uiLabel("Next sample","Sampel seterusnya")
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-        AksaraButton("",{selected=(selected-1).coerceAtLeast(0)},Modifier.size(44.dp).semantics{contentDescription="Previous sample"},icon="arrow-left",enabled=selected>0)
+        AksaraButton("",{selected=(selected-1).coerceAtLeast(0)},Modifier.size(44.dp).semantics{contentDescription=previousSample},icon="arrow-left",enabled=selected>0)
         Column(horizontalAlignment=Alignment.CenterHorizontally){
             AksaraRoleText(format(values[selected]),AksaraTypeRole.METRIC,tabularNums=true)
             DetailNote(labels[selected])
         }
-        AksaraButton("",{selected=(selected+1).coerceAtMost(values.lastIndex)},Modifier.size(44.dp).semantics{contentDescription="Next sample"},icon="arrow-right",enabled=selected<values.lastIndex)
+        AksaraButton("",{selected=(selected+1).coerceAtMost(values.lastIndex)},Modifier.size(44.dp).semantics{contentDescription=nextSample},icon="arrow-right",enabled=selected<values.lastIndex)
     }
     Canvas(Modifier.fillMaxWidth().height(90.dp).pointerInput(values){
         detectTapGestures{position->selected=(position.x/size.width.coerceAtLeast(1)*values.lastIndex+0.5f).toInt().coerceIn(0,values.lastIndex)}
@@ -463,7 +465,7 @@ private val reminders=listOf(
                 AksaraText(entry.times.joinToString("   ") { it.first+": "+it.second },
                     size=9.5f,line=15f)
             }
-            if(entries.size>7)AksaraButton(if(allDays)"Ringkaskan" else "Lihat semua "+entries.size+" hari",
+            if(entries.size>7)AksaraButton(if(allDays)uiLabel("Show less","Ringkaskan") else uiLabel("Show all","Lihat semua")+" "+entries.size+" "+uiLabel("days","hari"),
                 {allDays=!allDays},Modifier.fillMaxWidth(),height=34.dp,size=10f)
         }
     }
@@ -483,7 +485,7 @@ private val reminders=listOf(
     var onlySc by remember { mutableStateOf(true) }
     GlassSection(uiLabel("Market & Shariah","Pasaran & semakan Syariah")) {
 
-        AksaraGlobalSearchField(search,{search=it},contentDescription="Search assets",maxLength=60)
+        AksaraGlobalSearchField(search,{search=it},contentDescription=uiLabel("Search assets","Cari aset"),maxLength=60)
         val sc=uiLabel("SC Listed","SC sahaja");val allAssets=uiLabel("All Assets","Semua aset")
         my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf(sc,allAssets),if(onlySc)sc else allAssets){onlySc=it==sc}
     }

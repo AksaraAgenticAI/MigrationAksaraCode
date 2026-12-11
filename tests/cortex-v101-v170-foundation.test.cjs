@@ -627,3 +627,22 @@ test('Explicit Chat approval reuses the Code inbox, is bound to an active turn a
  assert.ok(screen.includes('Allow Once'));
  assert.ok(screen.includes('proposal.engineering'));
 });
+
+test('Chat and Code validate approval fields through the same parser',()=>{
+ const root='android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/';
+ const inbox=read(root+'EngineeringApprovalInbox.kt'),progress=read(root+'AutonomousOpenCodeProgress.kt');
+ assert.ok(engine.includes('EngineeringApproval.parse(j,id,sid)'));
+ assert.ok(progress.includes('EngineeringApproval.parse(j,if(hermesJob!=null)"hermes" else "opencode",session)'));
+ assert.ok(inbox.includes('event.opt(sessionField)!=session'));
+ assert.ok(inbox.includes('Character.FORMAT.toInt()'));
+ assert.ok(inbox.includes('event.opt("always_allowed")==true'));
+});
+test('Locked provider-language surfaces use paired locale labels for sensitive controls',()=>{
+ const root='android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/';
+ const personal=read(root+'PersonalProviderContent.kt'),health=read(root+'ProviderHealthContent.kt');
+ assert.ok(personal.includes('uiLabel("Public Research: ","Kajian Awam: ")'));
+ assert.ok(personal.includes('uiLabel("Billing Fallback: ","Fallback Bil: ")'));
+ assert.ok(personal.includes('uiLabel("Configuration not saved","Konfigurasi tidak disimpan")'));
+ assert.ok(health.includes('uiLabel("CAPABILITY","KEUPAYAAN")'));
+ assert.ok(health.includes('uiLabel("Gateway validation","Pengesahan Gateway")'));
+});

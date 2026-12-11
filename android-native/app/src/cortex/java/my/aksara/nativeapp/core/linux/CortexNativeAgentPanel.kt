@@ -175,7 +175,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     var previewPosition by remember(slot){mutableStateOf<Pair<Int,Int>?>(null)}
     s.approval?.let{approval->
         my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={},
-            title={Text(slot.label+" · Approval Required",color=uiAccent())},
+            title={Text(slot.label+" · "+uiLabel("Approval Required","Kelulusan Diperlukan"),color=uiAccent())},
             text={
                 Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     if(approval.description.isNotBlank())Text(approval.description,color=uiTextColor(agentText),fontSize=12.sp)
@@ -267,7 +267,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 val value=when(s.stages[key]){"completed"->if(key in setOf("launcher","receipt"))"Verified" else "Completed";"running"->if(busy)"Running" else "Interrupted";else->if(busy)"Pending" else if(s.status=="Installed")"Skipped" else "Not Run"}
                 AgentLine(label,uiStatusLabel(value),AksaraSemanticColour.status(value))
             }
-            Text("$completed / ${stages.size} stages",color=uiTextColor(agentMuted),fontSize=10.sp)
+            Text("$completed / ${stages.size} "+uiLabel("stages","tahap"),color=uiTextColor(agentMuted),fontSize=10.sp)
         }
         if(!busy&&s.status !in setOf("Idle","Online")){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -297,7 +297,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             val turn=entry.value
             CortexAgentBubble(slot,turn.prompt,fromUser=true,onMenu={menu(it,true,entry,turn.status)})
             CortexAgentBubble(slot,turn.answer,fromUser=false,status=turn.status,onMenu={menu(it,false,entry,turn.status)})
-            if(turn.answer.isEmpty()&&turn.status!="Completed")Text(turn.status,color=uiTextColor(agentMuted),fontSize=10.sp)
+            if(turn.answer.isEmpty()&&turn.status!="Completed")Text(uiStatusLabel(turn.status),color=uiTextColor(agentMuted),fontSize=10.sp)
         }
         if(s.prompt.isNotEmpty()&&s.operation=="run"){
             CortexAgentBubble(slot,s.prompt,fromUser=true,onMenu={menu(it,true,current,s.status)})
@@ -312,7 +312,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(!busy&&s.artifactPartial)Text(uiLabel("Artifact scan limited; verify files in Storage.","Imbasan artifak terhad; semak fail dalam Storan."),color=uiTextColor(agentMuted),fontSize=10.sp)
         if(s.toolEvidence.isNotEmpty()){
-            TextButton(onClick={showToolEvidence=!showToolEvidence}){Text(if(showToolEvidence)"Hide Evidence" else listOfNotNull("Evidence · "+s.toolEvidence.size+" records",s.durationMs?.let(::cortexElapsedLabel),s.exit?.let{"Exit $it"}).joinToString(" · "),color=uiAccent())}
+            TextButton(onClick={showToolEvidence=!showToolEvidence}){Text(if(showToolEvidence)uiLabel("Hide Evidence","Sembunyi Bukti") else listOfNotNull(uiLabel("Evidence","Bukti")+" · "+s.toolEvidence.size+uiLabel(" records"," rekod"),s.durationMs?.let(::cortexElapsedLabel),s.exit?.let{"Exit $it"}).joinToString(" · "),color=uiAccent())}
             if(showToolEvidence){
                 Text(uiLabel("Engine output · exit code shown when available.","Output engine · exit code dipaparkan apabila tersedia."),color=uiTextColor(agentMuted),fontSize=10.sp)
                 SelectionContainer {
@@ -337,7 +337,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(queueRunning){
             Text(uiLabel("Task Queue · Running","Giliran Tugasan · Berjalan"),color=uiAccent(),fontSize=12.sp)
-            queue?.let{q->Text("${q.tasks.count{it.state=="Completed"}} / ${q.tasks.size} completed",color=uiTextColor(agentMuted),fontSize=11.sp)}
+            queue?.let{q->Text("${q.tasks.count{it.state=="Completed"}} / ${q.tasks.size} "+uiLabel("completed","selesai"),color=uiTextColor(agentMuted),fontSize=11.sp)}
             if(!busy)AgentButton(uiLabel("Stop Queue","Henti Giliran")){controller.cancel(slot)}
             return@content
         }
@@ -383,7 +383,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             var error by remember{mutableStateOf(false)}
             Text(uiLabel("Native Provider · Session Only","Provider Native · Sesi Sahaja"),color=uiAccent(),fontSize=13.sp)
             Box(Modifier.fillMaxWidth()){
-                AgentButton("Provider · "+selected){providerMenu=true}
+                AgentButton(uiLabel("Provider","Provider")+" · "+selected){providerMenu=true}
                 androidx.activity.compose.BackHandler(providerMenu){providerMenu=false}
                 if(providerMenu) my.aksara.nativeapp.feature.chat.AksaraGlassModal(onClose={providerMenu=false},preferredHeight=440.dp) {
                     Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -466,7 +466,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             TextButton(onClick={showControls=!showControls}){Text(if(showControls)uiLabel("Hide Agent Tools","Sembunyi Tool Agent") else uiLabel("Agent Tools & Diagnostics","Tool Agent & Diagnostik"),color=uiAccent())}
             if(showControls){
             AgentButton(uiLabel("Files Changed","Fail Berubah")){controller.inspect(slot,"changes")}
-            AgentButton("Git Diff"){controller.inspect(slot,"diff")}
+            AgentButton(uiLabel("Git Diff","Perbezaan Git")){controller.inspect(slot,"diff")}
             AgentButton(uiLabel("Workspace Skills","Skill Ruang Kerja")){controller.inspect(slot,"workspace-skills")}
             AgentButton(uiLabel("Tool Configuration Summary","Ringkasan Konfigurasi Tool")){controller.inspect(slot,"tools")}
             AgentButton(uiLabel("CLI Compatibility","Keserasian CLI")){controller.inspect(slot,"compatibility")}

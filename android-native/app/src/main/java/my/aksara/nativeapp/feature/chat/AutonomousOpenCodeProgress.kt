@@ -57,15 +57,10 @@ internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null,pri
         if(closing){
             if(approvalNonce!=nonce)fatal=true else {approvalNonce="";pendingApproval=null}
         }else if(approvalNonce.isNotEmpty())fatal=true else{
-            val prompt=j.opt("prompt_id") as? String
-            val command=j.opt("command") as? String
-            val description=j.opt("description") as? String
-            if(prompt==null||!Regex("[A-Za-z0-9_.:-]{1,160}").matches(prompt)||command.isNullOrBlank()||command.length>8000||description==null||description.length>2000||
-                (command+description).any{Character.isISOControl(it)&&it!='\n'&&it!='\r'&&it!='\t'}){
-                fatal=true;return
-            }
+            val parsed=EngineeringApproval.parse(j,if(hermesJob!=null)"hermes" else "opencode",session)
+            if(parsed==null){fatal=true;return}
             approvalNonce=nonce
-            pendingApproval=EngineeringApproval(job,nonce,session,prompt,command,description,j.optBoolean("always_allowed"),if(hermesJob!=null)"hermes" else "opencode")
+            pendingApproval=parsed
         }
     }
     private fun acceptHermes(j:JSONObject,job:String,emit:(String,String)->Unit){

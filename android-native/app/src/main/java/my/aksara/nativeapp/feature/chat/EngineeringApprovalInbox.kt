@@ -10,6 +10,22 @@ import org.json.JSONObject
 /** In-memory request-bound approval, never stored in history. */
 internal data class EngineeringApproval(val job:String,val nonce:String,val session:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean,val agent:String){
     override fun toString()="[Private engineering approval]"
+    companion object{
+        fun parse(event:JSONObject,agent:String,session:String):EngineeringApproval?{
+            val job=event.opt("job_id") as? String?:return null
+            val nonce=event.opt("nonce") as? String?:return null
+            val prompt=event.opt("prompt_id") as? String?:return null
+            val command=event.opt("command") as? String?:return null
+            val description=event.opt("description") as? String?:return null
+            val sessionField=if(agent=="hermes")"session_id" else "sessionID"
+            if(agent !in setOf("hermes","opencode")||event.opt(sessionField)!=session||
+                !Regex("[a-f0-9]{32}").matches(job)||!Regex("[a-f0-9]{32}").matches(nonce)||
+                !Regex("[A-Za-z0-9_.:-]{1,160}").matches(session)||!Regex("[A-Za-z0-9_.:-]{1,160}").matches(prompt)||
+                command.isBlank()||command.length>8000||description.length>2000||
+                (command+description).any{Character.isISOControl(it)&&it!='\n'&&it!='\r'&&it!='\t'||Character.getType(it)==Character.FORMAT.toInt()})return null
+            return EngineeringApproval(job,nonce,session,prompt,command,description,event.opt("always_allowed")==true,agent)
+        }
+    }
 }
 internal object EngineeringApprovalInbox {
     suspend fun publish(context:Context,approval:EngineeringApproval,choice:String):Boolean=withContext(Dispatchers.IO){

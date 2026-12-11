@@ -557,7 +557,7 @@ internal object AutonomousHeadlessAgent {
                 require(SystemClock.elapsedRealtime()-start<(if(media||project||buildAllowed)1_800_000 else if(python)600_000 else 120_000)&&stdout.length()<512_000&&stderr.length()<512_000){"Agent timeout atau output terlalu besar."}
                 events?.drain(stdout,progress)
                 events?.takeApproval()?.let{approval->
-                    require(!events.failedEvidence()&&running.isAlive)
+                    require(events?.failedEvidence()==false&&running.isAlive)
                     val decision=withTimeoutOrNull(70_000){approve?.invoke(McpChatTools.Approval(approval.nonce,approval.agent,"Local Cortex · "+approval.session,approval.description.ifBlank{"Command"},approval.command,engineering=true))}==true
                     ensureActive()
                     require(running.isAlive&&EngineeringApprovalInbox.publish(context,approval,if(decision)"once" else "deny")){"Approval delivery unverified"}

@@ -14,7 +14,7 @@ test("Minor adjustment menu positions are exact", () => {
   assert.ok(hub.indexOf('HubDestination("Play Station"') < hub.indexOf('HubDestination("Image Generation"'));
 
   const settings = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt");
-  const report = settings.indexOf('AksaraSettingsRow("Report a Problem"');
+  const report = settings.indexOf('AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah")');
   const about = settings.indexOf('AksaraSettingsRow(uiLabel("About Aksara"');
   assert.ok(report >= 0 && about > report);
 });
