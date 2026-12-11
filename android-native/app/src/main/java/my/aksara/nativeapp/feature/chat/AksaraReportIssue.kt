@@ -87,7 +87,7 @@ internal fun AksaraReportIssuePage(){
         result?.let{item->
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                 Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    AksaraText("Laporan berjaya dihantar · #${item.number}",size=11f,weight=650,color=AksaraColors.gold)
+                    AksaraText(uiLabel("Report submitted","Laporan berjaya dihantar")+" · #${item.number}",size=11f,weight=650,color=AksaraSemanticColour.success)
                     AksaraButton("Open GitHub Issue",{uriHandler.openUri(item.url)},Modifier.fillMaxWidth(),height=34.dp,size=10f)
                 }
             }
@@ -97,8 +97,8 @@ internal fun AksaraReportIssuePage(){
         AksaraNativeGlassDialog(onDismissRequest={if(!submitting)warning=false}) {
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                 Column(Modifier.fillMaxWidth().padding(17.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
-                    AksaraText("Laporan awam",size=15f,weight=700,color=AksaraColors.gold)
-                    AksaraText("Laporan ini akan diterbitkan secara umum. Teruskan?",size=12f,line=18f)
+                    AksaraText(uiLabel("Public report","Laporan awam"),size=15f,weight=700,color=AksaraColors.gold)
+                    AksaraText(uiLabel("This report will be published publicly. Continue?","Laporan ini akan diterbitkan secara umum. Teruskan?"),size=12f,line=18f)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         AksaraButton("Cancel",{warning=false},Modifier.weight(1f),height=36.dp,size=10f,enabled=!submitting)
                         AksaraButton(if(submitting)"Menghantar..." else "Submit",{

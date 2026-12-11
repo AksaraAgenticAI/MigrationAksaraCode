@@ -46,3 +46,20 @@ Separate image/document toggles in earlier draft are superseded, not product req
 | McpOAuthCallbackActivity, CameraVisionDialog, MainActivity permission flow | Separate activity/camera window or system permission context can lack the shared island host. Retain local feedback until a proven visible host is available; do not suppress necessary confirmation. |
 
 This is targeted source evidence, not exhaustive repository reachability or runtime proof. Unverified provider-specific upstream contracts, other module-local status/consent surfaces, and previous changes remain subject to further review. Owner requested regression/CI/Forge as final phase; none run or changed in this pass.
+
+## Broad UI source audit (head 1650d7e)
+The recursive GitHub tree returned without truncation (537 Kotlin paths including test and variant sources). Screen-oriented inspection covered shared design/modal/typography, Main Chat/composer/attachment, settings/account/memory/privacy/advanced, Adaptive/BYOK/model health, MCP/Skills, Voice/translation/notes, Camera, Hub, browser/media/editor, Studio, Dashboard/map/tutorial, protected literature, Basic Linux and Cortex. This is a static, targeted source screening of major surfaces, not a complete line-by-line classification of all 537 files or visual proof.
+
+| Evidence | Decision |
+|---|---|
+| AksaraDesign.kt: AksaraColors.gold resolves to neutral theme foreground | Retain compatibility accessor; literal names are not proof of gold rendering. No blind replacement. |
+| StudioWorkspace.kt: literal blue/brown gradient, golden border, glyph placeholder and mixed UI language | Reuse shared glass row, neutral background, bundled image icon, remove decorative placeholder sentence, localize selected controls and consent notice. User-generated images and prompts remain untouched. |
+| NativeThinkingContent.kt: mode descriptions diverged from owner-locked copy | Restore locked English descriptions; preserve mode IDs and semantic color policy. |
+| TodayScreen.kt: Release APK raw Malay evidence state displayed directly | Localize display only, preserve raw state and semantic color decision. |
+| Hub, Tutorial, Report Issue, Deep Research | Localize identified visible controls and disclosure copy; do not remove permission notices or change workflows. |
+| AdaptiveMessageMetrics / Chat profile identity | Actual glyph measurement with padding/avatar/gap and viewport clamp exists; no unverified width change. Long-name behavior requires physical acceptance. |
+| Global modal/focus, theme and typography contracts | Shared owners present; exact Light/Dark optics, compact screen, touch, motion and performance remain device-dependent. Camera and native activities retain necessary platform-specific feedback. |
+| Cortex Native Agent panel | Raw Text and explicit sizes are legacy candidates; distinguish app chrome from protected terminal/agent content before migration. No broad styling rewrite. |
+| Protected literature and official logos | Preserve content, source attribution, branding and protected layouts. |
+
+Remaining: exhaustive per-file classification of residual locale/status and literal style candidates, proof of layout/contrast and accessibility on actual devices, and final regression/CI/Forge. No regression checks or CI/Forge repairs run in this pass; owner explicitly ordered them after audit. No assertion that all UI is defect-free.
