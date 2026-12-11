@@ -399,7 +399,11 @@ internal object CortexNativeAgentEngine {
                     try:
                         with tempfile.TemporaryDirectory(prefix="aksara-lsp-") as work:
                             # Isolated HOME and config; no project build configuration or provider calls.
-                            env = dict(os.environ, HOME=work, XDG_CONFIG_HOME=work, XDG_CACHE_HOME=work, XDG_DATA_HOME=work)
+                            env = dict(os.environ, HOME=work, XDG_CONFIG_HOME=work, XDG_CACHE_HOME=work, XDG_DATA_HOME=work, GOPROXY="off", GOSUMDB="off", GOTOOLCHAIN="local")
+                            snapshot = pathlib.Path(work, "aksara-probe"+(source[0] if source else ".cpp"))
+                            fixture = source[1] if source else "int main() { return missing_aksara_symbol; }\n"
+                            if source is not None:
+                                snapshot.write_text(fixture, encoding="utf-8")
                             launch = [path] + args + (["--compile-commands-dir="+work] if tool=="clangd" else [])
                             proc = subprocess.Popen(launch, cwd=work, env=env,
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -413,8 +417,7 @@ internal object CortexNativeAgentEngine {
                             send("initialize", {"processId":None,"rootUri":None,"capabilities":{},"workspaceFolders":None}, 1)
                             deadline = time.monotonic() + 4
                             initialized = False
-                            uri = pathlib.Path(work, "aksara-probe"+(source[0] if source else ".cpp")).as_uri()
-                            fixture = source[1] if source else "int main() { return missing_aksara_symbol; }\n"
+                            uri = snapshot.as_uri()
                             buffer = b""
                             received = 0
                             while time.monotonic() < deadline:
@@ -441,17 +444,31 @@ internal object CortexNativeAgentEngine {
                                         break
                                     reply = json.loads(payload[:length])
                                     buffer = payload[length:]
+                                    if isinstance(reply, dict) and reply.get("jsonrpc") == "2.0" and "method" in reply and "id" in reply:
+                                        # Never honor server requests to execute commands, edit files or fetch resources.
+                                        answer = {"jsonrpc":"2.0","id":reply["id"]}
+                                        params = reply.get("params")
+                                        if reply["method"] == "workspace/configuration" and isinstance(params,dict) and isinstance(params.get("items"),list) and len(params["items"])<=64:
+                                            answer["result"] = [None]*len(params["items"])
+                                        else:
+                                            answer["error"] = {"code":-32601,"message":"Unsupported client request"}
+                                        message=json.dumps(answer).encode()
+                                        proc.stdin.write(("Content-Length: %d\r\n\r\n" % len(message)).encode()+message)
+                                        proc.stdin.flush()
+                                        continue
                                     if isinstance(reply, dict) and type(reply.get("id")) is int and reply.get("id") == 1:
                                         result = reply.get("result")
                                         if reply.get("jsonrpc") == "2.0" and "error" not in reply and isinstance(result, dict) and isinstance(result.get("capabilities"), dict):
-                                            if tool != "clangd":
+                                            if tool != "clangd" and source is None:
                                                 return "Initialize response verified"
                                             if initialized:
                                                 return "Unverified (duplicate initialize)"
                                             initialized = True
                                             send("initialized", {})
-                                            send("textDocument/didOpen", {"textDocument":{"uri":uri,"languageId":"c" if source and source[0]==".c" else "cpp","version":1,"text":fixture}})
+                                            send("textDocument/didOpen", {"textDocument":{"uri":uri,"languageId":source[2] if source else "cpp","version":1,"text":fixture}})
                                             if symbols:
+                                                if not result["capabilities"].get("documentSymbolProvider"):
+                                                    return "Symbols unavailable (server capability not advertised)"
                                                 send("textDocument/documentSymbol", {"textDocument":{"uri":uri}}, 2)
                                             deadline = time.monotonic() + 4
                                         else:
@@ -467,8 +484,11 @@ internal object CortexNativeAgentEngine {
                                             if not isinstance(item,dict):continue
                                             name=item.get("name")
                                             if not isinstance(name,str) or not name.strip():continue
-                                            pos=(item.get("selectionRange") or item.get("location",{}).get("range") or item.get("range") or {}).get("start",{})
-                                            line=pos.get("line")
+                                            location=item.get("location")
+                                            if isinstance(location,dict) and location.get("uri")!=uri:continue
+                                            span=item.get("selectionRange") or (location.get("range") if isinstance(location,dict) else None) or item.get("range")
+                                            pos=span.get("start",{}) if isinstance(span,dict) else {}
+                                            line=pos.get("line") if isinstance(pos,dict) else None
                                             if type(line) is int and line>=0:
                                                 items.append(name.replace("\n"," ").replace("\r"," ")[:80]+" @ "+str(line+1))
                                             children=item.get("children")
@@ -490,7 +510,7 @@ internal object CortexNativeAgentEngine {
                                                 return "%d errors, %d warnings" % (counts[1],counts[2])+(" | "+" | ".join(detail) if detail else "")
                                             if any(isinstance(item, dict) and item.get("severity") == 1 and "missing_aksara_symbol" in str(item.get("message","")) for item in params["diagnostics"]):
                                                 return "Initialize response verified; synthetic diagnostics verified"
-                            return "Initialize response verified; diagnostics unverified" if initialized else "Unverified (no initialize response)"
+                            return ("Symbols unverified (no response)" if symbols else "Initialize response verified; diagnostics unverified") if initialized else "Unverified (no initialize response)"
                     except Exception:
                         return "Unverified (probe could not complete)"
                     finally:
@@ -510,10 +530,14 @@ internal object CortexNativeAgentEngine {
                 )
                 if len(sys.argv)>1 and sys.argv[1] in ("workspace-diagnostics","workspace-symbols"):
                     symbols=sys.argv[1]=="workspace-symbols"
-                    print("Isolated C/C++ symbols:" if symbols else "Isolated C/C++ diagnostics:", "at most four source snapshots; no project include paths or build flags.")
-                    if not shutil.which("clangd"):
-                        print("clangd: Not installed")
-                        sys.exit(0)
+                    print("Isolated workspace symbols:" if symbols else "Isolated workspace diagnostics:", "at most four source snapshots; no project include paths or build flags.")
+                    commands=dict(servers)
+                    language_by_suffix={
+                        ".c":("clangd","c"), ".cpp":("clangd","cpp"), ".cc":("clangd","cpp"), ".cxx":("clangd","cpp"), ".h":("clangd","cpp"), ".hpp":("clangd","cpp"),
+                        ".py":("pyright-langserver","python"), ".pyi":("pyright-langserver","python"),
+                        ".go":("gopls","go"), ".ts":("typescript-language-server","typescript"), ".tsx":("typescript-language-server","typescriptreact"),
+                        ".js":("typescript-language-server","javascript"), ".jsx":("typescript-language-server","javascriptreact")}
+                    unavailable=set()
                     count = 0
                     scanned = 0
                     for directory, dirs, names, fd in os.fwalk(".", follow_symlinks=False):
@@ -523,7 +547,13 @@ internal object CortexNativeAgentEngine {
                             break
                         for name in sorted(names):
                             suffix=pathlib.Path(name).suffix.lower()
-                            if suffix not in (".c",".cpp",".cc",".cxx",".h",".hpp") or name.startswith("."):
+                            if suffix not in language_by_suffix or name.startswith("."):
+                                continue
+                            tool, language=language_by_suffix[suffix]
+                            if not shutil.which(tool):
+                                if tool not in unavailable:
+                                    print(tool+": Not installed",flush=True)
+                                    unavailable.add(tool)
                                 continue
                             try:
                                 desc=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=fd)
@@ -538,11 +568,11 @@ internal object CortexNativeAgentEngine {
                             except (OSError,UnicodeError):
                                 continue
                             relative=os.path.join(directory,name).replace("\n"," ").replace("\r"," ")
-                            print(relative[:200]+": "+lsp_probe("clangd",["--enable-config=false","--background-index=false"],(suffix,source),symbols=symbols),flush=True)
+                            print(relative[:200]+": "+lsp_probe(tool,commands[tool],(suffix,source,language),symbols=symbols),flush=True)
                             count+=1
                             if count>=4:break
                         if count>=4:break
-                    if not count:print("No eligible UTF-8 C/C++ source found within scan limits.")
+                    if not count:print("No eligible UTF-8 source with installed language server found within scan limits.")
                     sys.exit(0)
                 for tool, args in servers:
                     print(tool + " LSP: " + lsp_probe(tool, args), flush=True)

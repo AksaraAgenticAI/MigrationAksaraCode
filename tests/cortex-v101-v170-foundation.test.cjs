@@ -259,3 +259,51 @@ test('Embedded workspace diagnostics execute against real clangd when available'
     assert.doesNotMatch(symbols.stdout,/ignore\.cpp:/);
   }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
+
+test('Workspace LSP routes Python through the existing bounded document protocol',t=>{
+  const {spawnSync}=require('node:child_process');
+  const os=require('node:os'),path=require('node:path');
+  if(process.platform==='win32'||spawnSync('python3',['--version']).status!==0){t.skip('POSIX Python host required');return;}
+  const start=engine.indexOf('            "engineering","workspace-diagnostics","workspace-symbols"->listOf("python3","-I","-c","""');
+  assert.ok(start>=0);
+  const bodyStart=engine.indexOf('"""',start)+3,bodyEnd=engine.indexOf('""".trimIndent(),kind)',bodyStart);
+  const script=engine.slice(bodyStart,bodyEnd).split('\n').map(l=>l.replace(/^ {16}/,'')).join('\n').trim();
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'aksara-lsp-python-'));
+  try{
+    const bin=path.join(tmp,'bin'),work=path.join(tmp,'workspace');fs.mkdirSync(bin);fs.mkdirSync(work);
+    const fake=path.join(bin,'pyright-langserver');
+    fs.writeFileSync(fake,`#!/usr/bin/env python3
+import json,sys
+def receive():
+    h=sys.stdin.buffer.readline()
+    if not h: raise EOFError()
+    n=int(h.split(b":",1)[1])
+    assert sys.stdin.buffer.readline()==b"\\r\\n"
+    return json.loads(sys.stdin.buffer.read(n))
+def send(row):
+    data=json.dumps(row).encode()
+    sys.stdout.buffer.write(("Content-Length: %d\\r\\n\\r\\n"%len(data)).encode()+data)
+    sys.stdout.buffer.flush()
+init=receive()
+assert init["method"]=="initialize"
+send({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"documentSymbolProvider":True}}})
+assert receive()["method"]=="initialized"
+doc=receive()["params"]["textDocument"]
+assert doc["languageId"]=="python" and doc["text"]=="def hello(): pass\\n"
+send({"jsonrpc":"2.0","id":99,"method":"workspace/applyEdit","params":{}})
+msg=receive()
+if msg.get("method")=="textDocument/documentSymbol":
+    assert receive()["error"]["code"]==-32601
+    send({"jsonrpc":"2.0","id":2,"result":[{"name":"hello","range":{"start":{"line":0}}}]})
+else:
+    assert msg["error"]["code"]==-32601
+    send({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":doc["uri"],"diagnostics":[]}})
+`,{mode:0o755});
+    fs.writeFileSync(path.join(work,'example.py'),'def hello(): pass\n');
+    const env={...process.env,PATH:bin+path.delimiter+process.env.PATH};
+    for(const [kind,pattern] of [['workspace-diagnostics',/example\.py: 0 errors, 0 warnings/],['workspace-symbols',/example\.py: Symbols:.*hello @ 1/]]){
+      const result=spawnSync('python3',['-I','-c',script,kind],{cwd:work,env,encoding:'utf8',timeout:15000});
+      assert.equal(result.status,0,result.stderr);assert.match(result.stdout,pattern);
+    }
+  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
