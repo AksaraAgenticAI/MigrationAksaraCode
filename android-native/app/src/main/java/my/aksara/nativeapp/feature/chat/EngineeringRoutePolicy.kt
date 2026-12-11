@@ -47,6 +47,7 @@ internal class EngineeringReceiptIdentity(private val job:String,private val exp
         else admission=admissionId
         return !invalid
     }
+    fun ownsSession(sessionId:String):Boolean=!invalid&&session.isNotEmpty()&&sessionId==session
     fun accepts(sessionId:String):Boolean=!invalid&&session.isNotEmpty()&&admission.isNotEmpty()&&sessionId==session
     fun accepts(jobId:String,sessionId:String,admissionId:String):Boolean=accepts(sessionId)&&jobId==job&&admissionId==admission
 }
