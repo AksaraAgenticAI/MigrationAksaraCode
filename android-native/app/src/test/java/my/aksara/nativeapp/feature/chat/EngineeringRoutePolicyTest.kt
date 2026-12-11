@@ -33,6 +33,8 @@ class EngineeringRoutePolicyTest {
         val identity=EngineeringReceiptIdentity("job","session-1")
         assertFalse(identity.accepts("session-1"))
         assertTrue(identity.bind("job","session-1"))
+        assertTrue(identity.ownsSession("session-1"))
+        assertFalse(identity.ownsSession("session-2"))
         assertFalse(identity.accepts("session-1"))
         assertTrue(identity.admit("job","session-1","admission-1"))
         assertTrue(identity.accepts("job","session-1","admission-1"))
