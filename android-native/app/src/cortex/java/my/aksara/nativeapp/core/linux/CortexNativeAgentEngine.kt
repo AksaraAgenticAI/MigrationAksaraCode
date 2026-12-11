@@ -370,7 +370,7 @@ internal object CortexNativeAgentEngine {
             "history"->if(id=="opencode")listOf("bash",script,"headless",id,"session","list","--max-count","20","--format","json") else listOf("bash",script,"headless",id,"sessions","list")
             "models"->if(id=="opencode")listOf("bash",script,"headless",id,"models") else listOf("bash",script,"headless",id,"model","--help")
             "engineering"->listOf("python3","-I","-c","""
-                import json, os, select, shutil, subprocess, tempfile, time
+                import json, os, select, shutil, subprocess, tempfile, time, pathlib
 
                 tools = ("clangd", "rust-analyzer", "gopls", "typescript-language-server", "pyright-langserver", "lua-language-server", "kotlin-language-server", "gdb", "lldb", "debugpy")
                 print("Engineering runtime inventory (presence is not capability parity)")
@@ -387,11 +387,18 @@ internal object CortexNativeAgentEngine {
                             # No project/config loading, source files, credentials or provider inference.
                             proc = subprocess.Popen([path] + args, cwd=work,
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-                            message = json.dumps({"jsonrpc":"2.0", "id":1, "method":"initialize",
-                                "params":{"processId":None,"rootUri":None,"capabilities":{},"workspaceFolders":None}}).encode()
-                            proc.stdin.write(("Content-Length: %d\r\n\r\n" % len(message)).encode() + message)
-                            proc.stdin.flush()
+                            def send(method, params, ident=None):
+                                row = {"jsonrpc":"2.0", "method":method, "params":params}
+                                if ident is not None:
+                                    row["id"] = ident
+                                message = json.dumps(row).encode()
+                                proc.stdin.write(("Content-Length: %d\r\n\r\n" % len(message)).encode() + message)
+                                proc.stdin.flush()
+                            send("initialize", {"processId":None,"rootUri":None,"capabilities":{},"workspaceFolders":None}, 1)
                             deadline = time.monotonic() + 4
+                            initialized = False
+                            uri = pathlib.Path(work, "aksara-probe.cpp").as_uri()
+                            fixture = "int main() { return missing_aksara_symbol; }\n"
                             buffer = b""
                             received = 0
                             while time.monotonic() < deadline:
@@ -421,9 +428,22 @@ internal object CortexNativeAgentEngine {
                                     if isinstance(reply, dict) and reply.get("id") == 1:
                                         result = reply.get("result")
                                         if reply.get("jsonrpc") == "2.0" and "error" not in reply and isinstance(result, dict) and isinstance(result.get("capabilities"), dict):
-                                            return "Initialize response verified"
-                                        return "Unverified (initialize rejected)"
-                            return "Unverified (no initialize response)"
+                                            if tool != "clangd":
+                                                return "Initialize response verified"
+                                            if initialized:
+                                                return "Unverified (duplicate initialize)"
+                                            initialized = True
+                                            send("initialized", {})
+                                            send("textDocument/didOpen", {"textDocument":{"uri":uri,"languageId":"cpp","version":1,"text":fixture}})
+                                            deadline = time.monotonic() + 4
+                                        else:
+                                            return "Unverified (initialize rejected)"
+                                    if initialized and isinstance(reply, dict) and reply.get("method") == "textDocument/publishDiagnostics":
+                                        params = reply.get("params")
+                                        if isinstance(params, dict) and params.get("uri") == uri and isinstance(params.get("diagnostics"), list):
+                                            if any(isinstance(item, dict) and item.get("severity") == 1 and "missing_aksara_symbol" in str(item.get("message","")) for item in params["diagnostics"]):
+                                                return "Initialize response verified; synthetic diagnostics verified"
+                            return "Initialize response verified; diagnostics unverified" if initialized else "Unverified (no initialize response)"
                     except Exception:
                         return "Unverified (probe could not complete)"
                     finally:
@@ -494,7 +514,8 @@ internal object CortexNativeAgentEngine {
         val out=File.createTempFile("cortex-inspect-",".txt",context.cacheDir)
         var p:Process?=null
         try {
-            val running=CortexAgentRuntime.builder(context,folder,command).redirectErrorStream(true).redirectOutput(out).start()
+            val supervised=if(kind=="engineering")listOf("python3","/usr/local/bin/aksara-supervisor.py")+command else command
+            val running=CortexAgentRuntime.builder(context,folder,supervised).redirectErrorStream(true).redirectOutput(out).start()
             p=running;running.outputStream.close()
             val start=SystemClock.elapsedRealtime()
             while(running.isAlive){ensureActive();if(out.length()>128*1024||SystemClock.elapsedRealtime()-start>(if(kind=="skill-audit")360000 else if(kind=="engineering")45000 else 30000))error("Inspection timed out or output limit reached.");delay(150)}
@@ -507,6 +528,12 @@ internal object CortexNativeAgentEngine {
                 else (0 until minOf(array.length(),20)).mapNotNull{i->array.optJSONObject(i)?.let{j->safeSession(j.optString("id")).takeIf{it.isNotEmpty()}?.let{it+" · "+clean(j.optString("title")).take(180)}}}
             } else if(kind=="provider")clean(content).lines().filter{it.isNotBlank()}.take(120).map(::redactLog)
             else clean(content).lines().filter{it.isNotBlank()}.take(180).ifEmpty{listOf("No entries.")}
-        }finally{withContext(NonCancellable){p?.takeIf{it.isAlive}?.destroy();out.delete()}}
+        }finally{withContext(NonCancellable){
+            p?.takeIf{it.isAlive}?.let{owned->
+                owned.destroy()
+                if(kind=="engineering"&&!owned.waitFor(6,TimeUnit.SECONDS)){owned.destroyForcibly();owned.waitFor(2,TimeUnit.SECONDS)}
+            }
+            out.delete()
+        }}
     }
 }
