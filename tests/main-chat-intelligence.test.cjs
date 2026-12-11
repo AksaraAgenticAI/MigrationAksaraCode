@@ -307,9 +307,19 @@ test("media engine uses the selected existing runtime and retains bounded fixed 
 test("Headless OpenCode requires bounded terminal evidence before importing output",()=>{
  const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt");
  assert.match(core,/events\?\.drain\(stdout,progress,final=true\)/);
- assert.match(core,/if\(events!=null&&!events\.complete\(\)\)throw OpenCodeOutcomeUnverified\(\)/);
- assert.match(core,/catch\(e:OpenCodeOutcomeUnverified\)\{outcome="unknown"/);
+ assert.match(core,/if\(events!=null&&!events\.complete\(\)\)throw if\(observeHermes\)HermesOutcomeUnverified\(\) else OpenCodeOutcomeUnverified\(\)/);
+ assert.match(core,/catch\(e:AgentOutcomeUnverified\)\{outcome="unknown"/);
  assert.match(events,/terminal&&!fatal&&pending\.isEmpty\(\)/);
  assert.match(events,/pending\[call\]=key/);
  assert.match(events,/EngineeringRoutePolicy\.completedOpenCodeStep\(reason\)/);
+});
+
+test("Main Chat and Code share finite Hermes stream arguments and verified receipt contract",()=>{
+ const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt"), policy=read("feature/chat/EngineeringRoutePolicy.kt");
+ assert.match(core,/EngineeringRoutePolicy\.hermesStreamArgs\(folder\.absolutePath\)/);
+ assert.match(core,/environment\(\)\.remove\("AKSARA_NATIVE_APPROVAL"\)/);
+ assert.match(core,/running\.outputStream\.use\{if\(observeHermes\)it\.write/);
+ assert.match(events,/hermesAdmission\.isEmpty\(\)\|\|session!=hermesSession/);
+ assert.match(events,/EngineeringRoutePolicy\.completedHermesResult\(j\.opt\("exit_code"\)\)/);
+ assert.match(policy,/exitCode is Int&&exitCode==0/);
 });
