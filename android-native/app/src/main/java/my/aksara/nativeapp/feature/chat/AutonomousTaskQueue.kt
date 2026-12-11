@@ -163,9 +163,9 @@ internal object AutonomousTaskQueue {
                     change(e.copy(state=if(startedEntry)"interrupted" else "failed",elapsed=android.os.SystemClock.elapsedRealtime()-started,error="timeout"));emit(key,"unavailable")
                 }catch(e2:CancellationException){throw e2}
                 catch(e2:AgentOutcomeUnverified){
-                    change(e.copy(state="unknown",elapsed=android.os.SystemClock.elapsedRealtime()-started,error="Outcome Unknown"))
+                    val unknown=e.copy(state="unknown",elapsed=android.os.SystemClock.elapsedRealtime()-started,error="Outcome Unknown")
+                    update("paused",q.entries.map{if(it.id==e.id)unknown else it})
                     emit(key,"partial")
-                    update("paused")
                     withContext(NonCancellable+Dispatchers.IO){pause(c,id,true)}
                     throw e2
                 }
