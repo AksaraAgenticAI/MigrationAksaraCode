@@ -50,7 +50,7 @@ import java.io.File
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=androidx.compose.ui.graphics.Color.Transparent){
             Column(Modifier.heightIn(max=560.dp).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 my.aksara.nativeapp.feature.chat.AksaraDialogHeader("Studio Audio",onClose)
-                CompositionLocalProvider(my.aksara.nativeapp.feature.chat.LocalWorkspaceIslandOpen provides null){
+                if(my.aksara.nativeapp.feature.chat.LocalWorkspaceInlineActivity.current) CompositionLocalProvider(my.aksara.nativeapp.feature.chat.LocalWorkspaceIslandOpen provides null){
                     my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(false,forceVisible=true,extra=listOfNotNull(when(phase){
                         "generating"->my.aksara.nativeapp.feature.chat.WorkspaceActivity("Studio Audio","Generating Audio")
                         "playing"->my.aksara.nativeapp.feature.chat.WorkspaceActivity("Studio Audio","Playing Audio")

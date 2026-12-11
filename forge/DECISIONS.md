@@ -12,3 +12,5 @@ This is a curated index, not a replacement for source or domain contracts. Owner
 | D07 | Historical repair findings are not all confirmed bugs | docs/android-rebuild/master-root-repair.md; revalidate against head |
 
 Use a PR-linked entry for a new decision: date, owner/authority, context, alternatives, chosen option, constraints, evidence and superseded IDs. Rejected technology must have a reason and reconsideration condition; never resurrect it silently. No blanket cleanup of legacy paths before reachability and packaging proof.
+
+- 2026-12-11, owner-approved: Aksara Human Experience (single PR from #165). Shared Dynamic Island identity/deadline across Chat/Code/Settings/HUB, existing Liquid Glass and Spring Motion; trash Undo above composer, recovery and trust from observed state, semantic right-side status only when meaningful, no contextual suggestions or fake progress/delays. Reading Mode status replaces redundant composer headphones; speech error 11, HUB order and chat identity are included. See docs/android-rebuild/aksara-human-experience.md; exact-head CI/Forge and physical evidence pending.

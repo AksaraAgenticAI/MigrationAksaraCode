@@ -45,7 +45,9 @@ internal class AksaraSpeechInput(private val context:Context){
         recovery=null
         return start(request.purpose,request.language,allowSystemRecognition=true,onResult=request.callback)
     }
-    fun start(purpose:String,language:String="ms-MY",allowSystemRecognition:Boolean=false,onResult:(String)->Unit):Boolean{
+    fun start(purpose:String,language:String="ms-MY",allowSystemRecognition:Boolean=false,onResult:(String)->Unit):Boolean =
+        startAttempt(purpose,language,allowSystemRecognition,0,onResult)
+    private fun startAttempt(purpose:String,language:String,allowSystemRecognition:Boolean,reconnects:Int,onResult:(String)->Unit):Boolean{
         if(owner!=null)return false
         error=null;recovery=null
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
@@ -81,19 +83,28 @@ internal class AksaraSpeechInput(private val context:Context){
                     if(text.isNotBlank())callback?.invoke(text) else error="No speech recognized"
                 }}
                 override fun onError(code:Int){if(current()){
+                    val safeReconnect=code==SpeechRecognizer.ERROR_SERVER_DISCONNECTED&&reconnects==0&&purpose!="hold"&&!stopping&&partial.isBlank()
                     release()
+                    if(safeReconnect){
+                        val retryGeneration=generation
+                        handler.postDelayed({
+                            if(generation==retryGeneration&&owner==null)startAttempt(purpose,language,allowSystemRecognition,reconnects+1,onResult)
+                        },250L)
+                        return
+                    }
                     val languageError=code==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED||code==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
                     // Retry the same language without the region tag, not a different language.
                     if(languageError&&!allowSystemRecognition&&language.contains('-')&&purpose!="hold"){
                         start(purpose,language.substringBefore('-'),onResult=onResult)
                         return
                     }
-                    if(languageError&&!allowSystemRecognition)offerSystemRecovery(purpose,language,onResult)
+                    if((languageError||code==SpeechRecognizer.ERROR_SERVER_DISCONNECTED||code==SpeechRecognizer.ERROR_CLIENT)&&!allowSystemRecognition)offerSystemRecovery(purpose,language,onResult)
                     error=when(code){
                         SpeechRecognizer.ERROR_NO_MATCH,SpeechRecognizer.ERROR_SPEECH_TIMEOUT->"No speech recognized"
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS->"Microphone permission required"
                         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE->if(allowSystemRecognition)"System language unavailable" else "On-device language model unavailable"
                         SpeechRecognizer.ERROR_RECOGNIZER_BUSY->"Speech recognizer busy"
+                        SpeechRecognizer.ERROR_SERVER_DISCONNECTED->"Speech service disconnected. Retry or choose system recognition."
                         else->"Speech recognition failed ($code)"
                     }
                 }}

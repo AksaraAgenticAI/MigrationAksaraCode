@@ -88,7 +88,8 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
 internal data class WorkspaceActivity(val label:String,val status:String)
 internal val LocalWorkspaceActivity=staticCompositionLocalOf<List<WorkspaceActivity>>{emptyList()}
 internal val LocalWorkspaceAmbient=staticCompositionLocalOf<String?>{null}
-internal val LocalWorkspaceAmbientDisplayed=staticCompositionLocalOf<(() -> Unit)?>{null}
+internal val LocalWorkspaceNotice=compositionLocalOf<WorkspaceNotice?>{null}
+internal val LocalWorkspaceIslandHeight=compositionLocalOf{0.dp}
 internal val LocalWorkspaceChatState=staticCompositionLocalOf<ChatState?>{null}
 internal val LocalWorkspaceStop=staticCompositionLocalOf<(() -> Unit)?>{null}
 internal val LocalWorkspaceIslandOpen=staticCompositionLocalOf<(() -> Unit)?>{null}
@@ -104,6 +105,10 @@ internal class WorkspaceCancellationRegistry {
 }
 internal val LocalWorkspaceCancellation=staticCompositionLocalOf<WorkspaceCancellationRegistry?>{null}
 internal val LocalWorkspaceInlineActivity=staticCompositionLocalOf{true}
+@Composable internal fun WorkspaceIslandSlot(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null){
+    if(LocalWorkspaceInlineActivity.current)WorkspaceLiveActivity(linux,chat,onStop)
+    else Spacer(Modifier.height(LocalWorkspaceIslandHeight.current))
+}
 
 @Composable internal fun RegisterWorkspaceCancellation(label:String,active:Boolean,onStop:()->Unit){
     val registry=LocalWorkspaceCancellation.current ?: NativeRuntimeBus.cancellations
@@ -141,7 +146,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     if(runtime.latest["research.workspace"]?.status=="running")add(WorkspaceActivity("Research","Researching Sources"))
     if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
-    if(runtime.latest["message.listen"]?.status=="running")add(WorkspaceActivity("Listen","Playing Response"))
+    if(runtime.latest["message.listen"]?.status=="running"&&runtime.latest["reading.mode"]?.status!="active")add(WorkspaceActivity("Listen","Playing Response"))
+    if(runtime.latest["reading.mode"]?.status=="active")add(WorkspaceActivity("Reading Mode","Reading Mode"))
+    if(runtime.latest["microphone.capture"]?.status=="running")add(WorkspaceActivity("Microphone","Listening"))
+    if(runtime.latest["voice.notes"]?.status=="running")add(WorkspaceActivity("Voice Notes","Recording or transcribing"))
+    if(runtime.latest["voice.translation"]?.status=="running")add(WorkspaceActivity("Live Translation","Live Translation"))
     when(runtime.latest["chatgpt.plan"]?.status){
         "signing-in"->add(WorkspaceActivity("ChatGPT Plus","Signing in with ChatGPT"))
         "verifying"->add(WorkspaceActivity("ChatGPT Plus","Verifying Account"))
@@ -173,7 +182,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 }
 
 /** Presentation only: existing execution state and cancellation stay authoritative. */
-@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false) {
+@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true) {
     if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
     val stop=onStop?:LocalWorkspaceStop.current
@@ -185,13 +194,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val openIsland=LocalWorkspaceIslandOpen.current
     val motion=aksaraMotionAllowed()
     val ambient=LocalWorkspaceAmbient.current?.takeIf{operations.isEmpty()}
-    val onAmbientDisplayed=LocalWorkspaceAmbientDisplayed.current
-    val latestAmbientDisplayed by rememberUpdatedState(onAmbientDisplayed)
-    LaunchedEffect(ambient){if(ambient!=null){kotlinx.coroutines.delay(1_000L);latestAmbientDisplayed?.invoke()}}
-    val active=operations.isNotEmpty()||ambient!=null
-    val interactive=operations.isNotEmpty()
+    val notice=LocalWorkspaceNotice.current?.kind
+    val active=operations.isNotEmpty()||notice!=null||ambient!=null
+    val interactive=allowInteraction&&operations.isNotEmpty()
     var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }
-    val primary=extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: ambient?.let{WorkspaceActivity("Ambient",it)}
+    val primary=extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
     SideEffect{if(primary!=null)lastPrimary=primary;if(!interactive)expanded=false}
     // Last label is retained only for the exit animation; no stale operation can be clicked.
     AnimatedVisibility(visible=active,
@@ -205,16 +212,16 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.aksaraBouncyClick(enabled=interactive) { if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        AksaraIcon("activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
+                        AksaraIcon(if(display.label=="Reading Mode")"headphones" else "activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
                         AksaraText(if(expanded&&interactive)"Live Execution" else display.status,Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=11f,weight=550)
                         if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=AksaraUnifiedGlass.secondary)
                     }
-                    if(active&&!expanded&&operations.size==1){
+                    if(interactive&&active&&!expanded&&operations.size==1){
                         if(display.label=="Chat"&&current?.busy==true&&stop!=null)WorkspaceStopControl(stop)
                         else if(cancellations.available(display.label))WorkspaceStopControl{cancellations.stop(display.label)}
                     }
                 }
-                if(expanded&&active) {
+                if(interactive&&expanded&&active) {
                     if(current?.busy==true) {
                         LiveExecutionCard(current)
                         if(stop!=null)WorkspaceStopControl(stop)
@@ -222,7 +229,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                     operations.filterNot{it.label=="Chat"&&current?.busy==true}.forEach { operation ->
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                             AksaraText(operation.label,Modifier.weight(1f),size=11f,weight=500)
-                            AksaraText(operation.status,Modifier.weight(1f),size=11f,color=AksaraUnifiedGlass.secondary)
+                            AksaraText(operation.status,Modifier.weight(1f),size=11f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.End)
                             if(cancellations.available(operation.label))WorkspaceStopControl{cancellations.stop(operation.label)}
                         }
                     }

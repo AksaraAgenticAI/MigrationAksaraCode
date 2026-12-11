@@ -41,8 +41,15 @@ internal class ChatStreamCoordinator(
     }
 
     fun startRenderer(scope: CoroutineScope): Job = scope.launch {
+        var sampleAt=Long.MIN_VALUE
+        var interval=32L
         for (signal in renderSignal) {
-            delay(streamInterval())
+            val now=android.os.SystemClock.elapsedRealtime()
+            if(sampleAt==Long.MIN_VALUE||now-sampleAt>=2000L){
+                interval=withContext(Dispatchers.IO){streamInterval()}
+                sampleAt=now
+            }
+            delay(interval)
             flush()
         }
     }

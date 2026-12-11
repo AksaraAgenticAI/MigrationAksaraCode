@@ -243,7 +243,7 @@ private fun SettingsFact(name:String,value:String) {
         horizontalArrangement=Arrangement.spacedBy(8.dp),
         verticalAlignment=Alignment.Top) {
         AksaraText(name,Modifier.weight(1f),size=10f,line=14f,color=AksaraColors.muted)
-        AksaraText(value.take(120),Modifier.weight(1f),size=10f,line=14f)
+        if(value.isNotBlank())AksaraText(value.take(120),Modifier.weight(1f),size=10f,line=14f,textAlign=androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 

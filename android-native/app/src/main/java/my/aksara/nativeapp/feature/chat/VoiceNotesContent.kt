@@ -96,6 +96,9 @@ import java.util.Date
     }
     fun refresh(){scope.launch{history=withContext(Dispatchers.IO){store.list()}}}
     RegisterWorkspaceCancellation("Voice Notes",recorder.phase!="idle"||speech.owner=="notes"||transcriptionJob!=null,::stopAll)
+    val islandActive=recorder.phase!="idle"||speech.owner=="notes"||transcriptionJob!=null
+    LaunchedEffect(islandActive){NativeRuntimeBus.publish("voice.notes",if(islandActive)"running" else "idle")}
+    DisposableEffect(Unit){onDispose{NativeRuntimeBus.publish("voice.notes","idle")}}
     DisposableEffect(lifecycle){
         val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP)stopAll()}
         lifecycle.addObserver(observer)

@@ -103,19 +103,26 @@ internal class ChatSessionMutationCoordinator(
     }
 
     /** Delete only a visible, completed message. Disk commit precedes UI update. */
-    suspend fun deleteMessage(id:String):Boolean=withContext(Dispatchers.Main.immediate) {
+    suspend fun deleteMessage(id:String):Boolean=removeMessages(listOf(id),false)
+    /** Undo is limited to the exact cancelled unfinished tail; no provider recall is implied. */
+    suspend fun removeSentTurn(userId:String,assistantId:String):Boolean=removeMessages(listOf(userId,assistantId),true)
+    private suspend fun removeMessages(ids:List<String>,undo:Boolean):Boolean=withContext(Dispatchers.Main.immediate) {
         val snapshot=mutable.value
+        fun eligible(current:ChatState)=if(undo)
+            current.messages.takeLast(2).map{it.id}==ids&&current.messages.lastOrNull()?.incomplete==true
+            else current.messages.any{it.id==ids.single()&&!it.incomplete}
         if(!snapshot.loaded||snapshot.busy||archiveMutation()||!storageReadable()||
-            !contextReadable()||snapshot.messages.none{it.id==id&&!it.incomplete})return@withContext false
+            !contextReadable()||!eligible(snapshot))return@withContext false
         setArchiveMutation(true)
         try {
             archiveMutex.withLock {
                 val current=mutable.value
-                if(current.busy||current.messages.none{it.id==id&&!it.incomplete})return@withLock false
+                if(current.busy||!eligible(current))return@withLock false
                 val merged=mergeActiveSessionArchive(current.archive,current.messages,current.sessionStarts)
-                val owner=groupSessions(merged,current.sessionStarts).firstOrNull{session->session.messages.any{it.id==id}}
+                val owner=groupSessions(merged,current.sessionStarts).firstOrNull{session->session.messages.any{it.id==ids.first()}}
                     ?:return@withLock false
-                val plan=planMessageRemoval(merged,current.sessionStarts,id)?:return@withLock false
+                val plan=(if(undo)planSentTurnRemoval(merged,current.sessionStarts,ids[0],ids[1])
+                    else planMessageRemoval(merged,current.sessionStarts,ids.single()))?:return@withLock false
                 derivedContext.awaitPendingClear()
                 derivedContext.clearDerivedContext()
                 withContext(NonCancellable) {
@@ -129,7 +136,7 @@ internal class ChatSessionMutationCoordinator(
                     clearAttachment()
                     mutable.update{value->clearAnswerDiagnostics(value.copy(
                         archive=plan.archive,sessionStarts=plan.starts,
-                        messages=value.messages.filterNot{it.id==id},
+                        messages=value.messages.filterNot{it.id in plan.removedIds},
                         nextJourney=null,summaryStatus="not_requested",error=null))}
                 }
                 true

@@ -363,14 +363,14 @@ import my.aksara.nativeapp.feature.tools.*
     AksaraGlassSurface(Modifier.fillMaxWidth().height(height).clickable(onClick=onClick),radius=13.dp) {
         Row(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
             if(icon!=null) {
-                AksaraIcon(icon,Modifier.size(16.dp),Color(0xffc1b8a8))
+                AksaraIcon(icon,Modifier.size(16.dp),AksaraUnifiedGlass.primary)
                 Spacer(Modifier.width(8.dp))
             }
             AksaraText(name,Modifier.weight(1f),size=12f,weight=600)
-            val tone=ProviderStatusPalette.color(status)
-            Box(Modifier.size(8.dp).clip(RoundedCornerShape(999.dp)).background(tone))
-            Spacer(Modifier.width(7.dp))
-            AksaraText(status,size=10.5f,line=14f,color=tone,weight=600)
+            if(status.isNotBlank()){
+                val tone=ProviderStatusPalette.color(status)
+                AksaraText(uiStatusLabel(status),size=10.5f,line=14f,color=tone,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+            }
         }
     }
 }

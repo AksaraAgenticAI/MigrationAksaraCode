@@ -33,7 +33,8 @@
       "facts": [
         "Chat Engine Android Native mengurus sejarah sesi, ringkasan, memory dan konteks untuk memahami soalan susulan.",
         "Model tak berkongsi memory dalaman. Aksara perlu membawa konteks relevan apabila provider bertukar.",
-        "Memory jangka panjang berbeza daripada sejarah sesi dan ON secara lalai."
+        "Memory jangka panjang berbeza daripada sejarah sesi dan ON secara lalai.",
+        "Dynamic Island menggunakan tempoh monotonic Ambient merentas navigasi. Undo terhad kepada giliran teks awal yang layak, membatalkan request tepat dan memadam pasangan mesej secara setempat; bukan menarik balik data yang telah dihantar kepada provider."
       ]
     },
     {
@@ -66,7 +67,8 @@
         "voice notes",
         "listening mode",
         "live translation",
-        "hold to send"
+        "hold to send",
+        "reading mode"
       ],
       "facts": [
         "Voice Chat menggunakan integrasi Gemini Live, bukan simulasi text-to-speech biasa.",
@@ -74,7 +76,8 @@
         "Microphone dan Hold-to-Send menggunakan pengenalan pertuturan Android pada peranti jika tersedia; tiada fallback rangkaian automatik.",
         "Voice Notes merakam dan menyimpan audio secara privat hanya atas tindakan pengguna. Transkripsi fail melalui Groq memerlukan izin khusus fail; transkrip boleh disunting sebelum dihantar.",
         "Listening Mode menggunakan engine Listen sedia ada. Live Translation menggunakan ML Kit setempat Melayu–English selepas muat turun model, dengan pertukaran giliran selepas playback. Sokongan model bahasa, TTS, routing dan kualiti perlu disahkan pada peranti.",
-        "Sherpa-ONNX masih probe keserasian, bukan model ASR aktif. Memori suara eksplisit menggunakan stor kanonik Chat."
+        "Sherpa-ONNX masih probe keserasian, bukan model ASR aktif. Memori suara eksplisit menggunakan stor kanonik Chat.",
+        "Reading Mode kekal dalam menu suara dan status Dynamic Island; ralat Android speech service 11 mempunyai percubaan sambungan semula terhad dan fallback sistem masih memerlukan persetujuan. Belum disahkan pada peranti."
       ]
     },
     {

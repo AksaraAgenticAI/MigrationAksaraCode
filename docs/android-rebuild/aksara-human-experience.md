@@ -1,0 +1,12 @@
+# Aksara Human Experience — implementation candidate
+
+Baseline 05dc7961f257ef616c19c4ffc959a4adb42bc0b4, owner-approved 11 Dec 2026. Single batch; no merge or physical validation claim.
+
+- Ambient controller owns a monotonic presentation deadline. Route, keyboard and modal eligibility only gate new selection; active execution takes precedence. Shared root Island reserves measured space in Chat and Code; native Camera retains its window adapter. Modal presentation is noninteractive to protect focus and approvals. Vault still replaces the workspace. Browser/spatial activities are not overlaid.
+- Reading Mode remains accessible through the voice menu; remove redundant composer control. Map microphone, reading, notes and translation status and cancellation to existing Runtime Bus. No independent audio engine.
+- Speech service disconnect (Android error 11): one generation-guarded reconnection before recognized speech for non-hold capture; explicit system-service consent remains required. Hardware service behavior still requires device verification.
+- HUB order: Browser, Sastera, Music Player, Video Editor, Image Generation. Identity width uses the actual name text style and conservative padding.
+- Undo is a six-second UI affordance (no dispatch delay), only for the exact early unfinished plain-text turn before visible output/tool activity. The current job is cancelled and joined, then the exact pair is removed in one canonical encrypted archive transaction; the draft is restored when the composer is still empty. No provider recall or replay. Attachments, explicit commands and completed responses are excluded.
+- Recovery notices are emitted only after a matched stored workspace is loaded. Request stop, interruption and local deletion have typed, bounded process-local Island notices without prompt/error payloads. Interrupted partial responses retain manual Retry and differentiated details.
+- Perceived-performance source refinements: memoized operation projection, bounded ambient profile keys, off-main periodic stream interval sampling. Keep existing resource policy, lossless batching, glass and spring motion. Right-aligned meaningful statuses in existing Settings/overlay/execution rows; no artificial placeholders.
+- Open: exact-head compilation, full regression/source checks, Forge, visual and physical benchmarks, complete per-module row/call-site coverage, isolated Browser/spatial window policy verification. No measured speedup or verified speech hardware fix claimed.

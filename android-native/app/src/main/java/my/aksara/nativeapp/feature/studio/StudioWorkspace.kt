@@ -98,7 +98,7 @@ private fun StudioViewer(bitmap: Bitmap, onClose: () -> Unit) {
         var shift by remember { mutableStateOf(Offset.Zero) }
         Column(Modifier.fillMaxSize().background(Color(0xF60B101C)).padding(15.dp)) {
             my.aksara.nativeapp.feature.chat.AksaraDialogHeader(uiLabel("Image Preview","Pratonton Imej"),onClose,size=16f)
-            CompositionLocalProvider(my.aksara.nativeapp.feature.chat.LocalWorkspaceIslandOpen provides null){
+            if(my.aksara.nativeapp.feature.chat.LocalWorkspaceInlineActivity.current) CompositionLocalProvider(my.aksara.nativeapp.feature.chat.LocalWorkspaceIslandOpen provides null){
                 my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(false,forceVisible=true)
             }
             Box(Modifier.fillMaxWidth().weight(1f).pointerInput(Unit) {
