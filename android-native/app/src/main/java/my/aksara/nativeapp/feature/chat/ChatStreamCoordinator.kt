@@ -12,7 +12,9 @@ internal class ChatStreamCoordinator(
     private val assistantId: String,
     private val streamInterval: () -> Long,
     private val isCurrentRequest: () -> Boolean,
-    private val saveCheckpoint: suspend (Message) -> Unit
+    private val saveCheckpoint: suspend (Message) -> Unit,
+    private val elapsedMs: () -> Long = { android.os.SystemClock.elapsedRealtime() },
+    private val resourceDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     private val pending = StreamDeltaBuffer { slice ->
         mutable.update { value ->
@@ -44,9 +46,9 @@ internal class ChatStreamCoordinator(
         var sampleAt=Long.MIN_VALUE
         var interval=32L
         for (signal in renderSignal) {
-            val now=android.os.SystemClock.elapsedRealtime()
+            val now=elapsedMs()
             if(sampleAt==Long.MIN_VALUE||now-sampleAt>=2000L){
-                interval=withContext(Dispatchers.IO){streamInterval()}
+                interval=withContext(resourceDispatcher){streamInterval()}
                 sampleAt=now
             }
             delay(interval)
