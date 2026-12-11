@@ -62,8 +62,9 @@ internal class ChatInferencePayloadBuilder(
             }
             if(!publicOnly&&cloudEpisode&&recalled.isNotEmpty())payload.put("episodicContext",NativeEpisodicMemory.context(recalled))
             payload.put("contextFallback",!hasPlugin&&app.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",true))
-            payload.put("imageFallbackConsent",!hasPlugin&&!isolatedContext&&app.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("image_fallback",false))
-            payload.put("documentFallbackConsent",!hasPlugin&&!isolatedContext&&app.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("document_fallback",false))
+            val attachmentSharing=!hasPlugin&&!isolatedContext&&effective?.sharingAuthorized==true&&app.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",true)
+            payload.put("imageFallbackConsent",attachmentSharing)
+            payload.put("documentFallbackConsent",attachmentSharing)
             completed.lastOrNull{it.role=="assistant"&&!it.incomplete}?.provider?.let{payload.put("preferredProvider",it)}
             if(!isolatedContext&&savedContext.memoryEnabled&&!NativeSemanticRetrieval.isPrivate(question)&&deviceLink.sharedAndLinked){
                 val shared=try{withTimeoutOrNull(3500){deviceLink.notes()}.orEmpty()}catch(e:CancellationException){throw e}catch(_:Exception){""}

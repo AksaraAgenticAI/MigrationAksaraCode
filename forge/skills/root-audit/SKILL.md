@@ -16,3 +16,5 @@ Trace entrypoints, ownership, state, call/data flow, dependency edges, history a
 
 ## Required output
 Baseline and impacted interfaces; findings with evidence levels; root cause or explicit unknown; risk-based test commands/results; unresolved limitations and next action. Follow the Forge Constitution and evidence policy. Do not weaken existing tests or claim unexecuted checks.
+
+For capability restrictions, include the exact guard, call sites, affected mode, evidence, legitimate safety/privacy/cost or protocol reason, and whether the guard is removed, migrated, retained or unverified. Inspect alternate eligible paths and user selections; do not mistake historic settings or unknown capabilities for product requirements. Reuse existing owners and add regression coverage for both admitted and denied requests.

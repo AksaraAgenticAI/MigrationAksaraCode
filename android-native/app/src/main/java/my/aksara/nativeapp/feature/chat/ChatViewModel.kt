@@ -361,7 +361,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun send(question: String, documentText: String = "", documentName: String = "", media: JSONArray? = null,
-             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = "", forceLocal:Boolean = false): Boolean {
+             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false): Boolean {
         if(question.trim().startsWith("CAMERA_VISION_SEARCH:", ignoreCase = true) && !BuildConfig.NATIVE_CORE_ENABLED){
             mutable.update { it.copy(error="Vision Search memerlukan Native Gateway aktif. Analisis imej biasa masih boleh digunakan.") }
             return false
@@ -434,7 +434,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val effective = if(newAttachment) ActiveAttachment(
             names=attachmentNames,documentText=documentText,documentName=documentName,
             mediaJson=(media?:JSONArray()).toString(),receiptsJson=(uploadedFiles?:JSONArray()).toString(),
-            sinceMs=now) else if(usesOld) available else null
+            sinceMs=now,sharingAuthorized=attachmentSharing) else if(usesOld) available else null
         if(hasPlugin && (effective?.documentText ?: documentText).length + pluginContext.length > 250_000) {
             mutable.update{it.copy(error="Gabungan dokumen dan plugin melebihi bajet konteks.")};return false
         }
@@ -1213,7 +1213,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val retry = ChatFailurePolicy.retrySeconds((e as? ApiFailure)?.retryAfter)
                 val recovery=ChatFailurePolicy.recovery((e as? ApiFailure)?.status)
                 mutable.update{it.copy(nativeTrace=it.nativeTrace?.copy(outcome="failed",http=(e as? ApiFailure)?.status))}
-                val publicHint = if(!publicOnly && (e.message.orEmpty().contains("Gemini sahaja",true)) && effective==null && documentText.isBlank() && !hasPlugin && state.value.messages.lastOrNull{it.id==assistant.id}?.text.isNullOrBlank()) " Untuk soalan umum yang tidak perlukan sejarah atau memori, taip /umum diikuti soalan. Jangan sertakan maklumat peribadi." else ""
+                val publicHint = if(!publicOnly && (e.message.orEmpty().contains("protected context",true)||e.message.orEmpty().contains("Gemini sahaja",true)) && effective==null && documentText.isBlank() && !hasPlugin && state.value.messages.lastOrNull{it.id==assistant.id}?.text.isNullOrBlank()) " Untuk soalan umum yang tidak perlukan sejarah atau memori, taip /umum diikuti soalan. Jangan sertakan maklumat peribadi." else ""
                 val message = (e.message ?: "Sambungan gagal. Cuba lagi.") + " " + recovery + publicHint +
                     if(retry != null && retry > 0) " Cuba semula selepas "+retry+" saat." else ""
                 mutable.update { it.copy(error = message) }
@@ -1312,7 +1312,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val prefix=ChatBranching.prefix(snapshot.messages,original.id,includeSelected=false)?:return false
             if(prompt.isBlank())return false
             openBranch(prefix)
-            return send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names)
+            return send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names,attachmentSharing=retained.sharingAuthorized)
         }
         val question = ChatBranching.questionForRegeneration(state.value.messages, answerId)
         if(question==null) {
