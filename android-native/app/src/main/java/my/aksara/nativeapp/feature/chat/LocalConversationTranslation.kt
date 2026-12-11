@@ -42,6 +42,7 @@ import java.util.Locale
     var automatic by remember{mutableStateOf(false)}
     var pendingDirection by remember{mutableStateOf<Boolean?>(null)}
     var nextDirection by remember{mutableStateOf<Boolean?>(null)}
+    var capturingFromRight by remember{mutableStateOf(false)}
     var task by remember{mutableStateOf<Job?>(null)}
     var epoch by remember{mutableLongStateOf(0L)}
     var awaitingPlayback by remember{mutableStateOf(false)}
@@ -74,7 +75,7 @@ import java.util.Locale
     fun start(fromRight:Boolean){
         if(speech.owner!=null||task?.isActive==true||listen.activeId!=null)return
         if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){automatic=false;return}
-        error=null;status=""
+        error=null;status="";capturingFromRight=fromRight
         val source=if(fromRight)rightCode else leftCode
         val required=setOf(leftCode,rightCode)-"en"
         val app=context.applicationContext as android.app.Application
@@ -88,7 +89,9 @@ import java.util.Locale
                 }
                 if(epoch!=generation||!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))return@launch
                 status=""
-                if(!speech.start("translation",voiceLocale(source).toLanguageTag()){text->translate(text,fromRight)})automatic=false
+                if(!speech.start("translation",voiceLocale(source).toLanguageTag()){text->translate(text,fromRight)}){
+                    if(speech.recoveryPurpose!="translation")automatic=false
+                }
             }catch(e:CancellationException){throw e}
             catch(e:Exception){if(epoch==generation){automatic=false;status="";error=e.message?.take(120)?:"Language model unavailable"}}
             finally{if(epoch==generation)task=null}
@@ -112,7 +115,7 @@ import java.util.Locale
         lifecycle.addObserver(observer)
         onDispose{lifecycle.removeObserver(observer);stop()}
     }
-    LaunchedEffect(speech.error){if(speech.error!=null){automatic=false;nextDirection=null}}
+    LaunchedEffect(speech.error,speech.recoveryPurpose){if(speech.error!=null&&speech.recoveryPurpose!="translation"){automatic=false;nextDirection=null}}
     LaunchedEffect(listen.activeId,awaitingPlayback){
         if(awaitingPlayback&&listen.activeId==null){
             awaitingPlayback=false
@@ -156,8 +159,7 @@ import java.util.Locale
     (error?:speech.error)?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
     SpeechRecoveryControl(speech,"translation")
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraButton(left,{request(false)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)
-        AksaraButton(right,{request(true)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)
+        AksaraButton(uiLabel("Speak · ","Cakap · ")+(if(speech.owner=="translation"&&capturingFromRight)right else left),{request(false)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)
     }
     if(speech.owner=="translation")AksaraButton(uiLabel("Done","Selesai"),speech::finish,Modifier.fillMaxWidth(),height=36.dp,enabled=!speech.stopping)
     if(busy||automatic)AksaraButton(uiLabel("Stop","Henti"),::stop,Modifier.fillMaxWidth(),height=36.dp)

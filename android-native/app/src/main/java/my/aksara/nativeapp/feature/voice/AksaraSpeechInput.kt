@@ -17,7 +17,7 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import android.app.Application
 
-/** One screen-scoped owner; on-device first. System-service fallback requires explicit per-request consent.
+/** One screen-scoped owner; on-device first. System-service fallback requires explicit, revocable consent.
  * Aksara never uploads raw microphone audio itself; the Android service may use its own network. */
 internal object SpeechFallbackConsent {
     private const val KEY="system_speech_fallback_allowed_v1"
@@ -98,7 +98,7 @@ internal class AksaraSpeechInput(private val context:Context){
                 }}
                 override fun onError(code:Int){if(current()){
                     val safeToFallback=!speechStarted&&!stopping&&partial.isBlank()
-                     val safeReconnect=SpeechReconnectPolicy.allowed(code,reconnects,purpose,stopping,speechStarted,partial.isNotBlank())
+                    val safeReconnect=SpeechReconnectPolicy.allowed(code,reconnects,purpose,stopping,speechStarted,partial.isNotBlank())
                     release()
                     if(safeReconnect){
                         // Keep the intent visibly busy across the bounded reconnect gap.
@@ -116,7 +116,7 @@ internal class AksaraSpeechInput(private val context:Context){
                     }
                     val languageError=code==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED||code==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
                     // Retry the same language without the region tag, not a different language.
-                    if(languageError&&!allowSystemRecognition&&language.contains('-')&&purpose!="hold"){
+                    if(languageError&&safeToFallback&&!allowSystemRecognition&&language.contains('-')&&purpose!="hold"){
                         startAttempt(purpose,language.substringBefore('-'),allowSystemRecognition,reconnects,onResult)
                         return
                     }

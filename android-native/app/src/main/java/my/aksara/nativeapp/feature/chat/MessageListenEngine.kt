@@ -94,6 +94,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         }
         focus=request;activeId=id
         NativeRuntimeBus.publish("message.listen","running")
+        if(!localOnly&&locale.language=="ms"&&text.length<=200)prepareTts()
         job=scope.launch {
             try {
                 // Gateway's existing Aoede endpoint has a 200-character limit.
