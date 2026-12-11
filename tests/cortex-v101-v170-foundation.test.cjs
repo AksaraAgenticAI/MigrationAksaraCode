@@ -336,3 +336,14 @@ test('Source editor checks unsaved buffers through the existing inspector',()=>{
  assert.ok(engine.includes('sourceSnapshot.second.toByteArray(Charsets.UTF_8).size<=65536'));
  assert.ok(controller.includes('CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery)'));
 });
+
+test('User-selected C or C++ debugger uses owned snapshot and explicit approval',()=>{
+ const artifact=read(kotlin+'CortexArtifacts.kt');
+ assert.ok(artifact.includes('Confirm Debug'));
+ assert.ok(artifact.includes('Triple("breakpoint",line,0)'));
+ assert.ok(engine.includes('"debugger-source"->listOf'));
+ assert.ok(engine.includes('-stack-list-variables --simple-values'));
+ assert.ok(engine.includes('-exec-next'));
+ assert.ok(engine.includes('breakpoint-hit'));
+ assert.ok(engine.includes('target will be terminated, not continued'));
+});

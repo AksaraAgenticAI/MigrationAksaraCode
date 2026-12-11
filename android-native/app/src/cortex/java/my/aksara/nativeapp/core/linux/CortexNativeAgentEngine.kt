@@ -338,8 +338,9 @@ internal object CortexNativeAgentEngine {
     }
 
     suspend fun inspect(context:Context,id:String,folder:File,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null):List<String> = withContext(Dispatchers.IO) {
-        require(sourceSnapshot==null||kind in setOf("workspace-diagnostics","workspace-symbols"))
-        require(cursorQuery==null||(sourceSnapshot!=null&&kind=="workspace-symbols"&&cursorQuery.first in setOf("hover","completion","definition")&&cursorQuery.second>=0&&cursorQuery.third>=0))
+        require(sourceSnapshot==null||kind in setOf("workspace-diagnostics","workspace-symbols","debugger-source"))
+        require(cursorQuery==null||(sourceSnapshot!=null&&cursorQuery.second>=0&&cursorQuery.third>=0&&((kind=="workspace-symbols"&&cursorQuery.first in setOf("hover","completion","definition"))||(kind=="debugger-source"&&cursorQuery.first=="breakpoint"))))
+        require(kind!="debugger-source"||(sourceSnapshot!=null&&cursorQuery!=null))
         require(sourceSnapshot==null||sourceSnapshot.second.toByteArray(Charsets.UTF_8).size<=65536)
         require(id in setOf("opencode","hermes"))
         if(kind=="workspaces") {
@@ -680,6 +681,109 @@ internal object CortexNativeAgentEngine {
                 print("Other LSP servers: presence only; debugger attach not verified.")
                 print("Android ptrace restrictions may prevent debugging even with a debugger installed.")
             """.trimIndent(),kind,if(sourceSnapshot==null)"workspace" else "buffer")
+            "debugger-source"->listOf("python3","-I","-c","""
+                import json, os, pathlib, re, select, shutil, subprocess, sys, tempfile, time
+
+                def main():
+                    raw=sys.stdin.buffer.read(400001)
+                    if len(raw)>400000:raise ValueError("Input limit")
+                    row=json.loads(raw)
+                    suffix=row.get("suffix")
+                    source=row.get("text")
+                    position=row.get("position")
+                    if suffix not in (".c",".cpp",".cc",".cxx") or not isinstance(source,str) or not 0<len(source.encode("utf-8"))<=65536 or "\0" in source:
+                        raise ValueError("Invalid source")
+                    if row.get("query")!="breakpoint" or not isinstance(position,dict):
+                        raise ValueError("Invalid breakpoint")
+                    line=position.get("line")
+                    if type(line) is not int or not 0<=line<len(source.split("\n")):
+                        raise ValueError("Invalid breakpoint line")
+                    gdb=shutil.which("gdb")
+                    cc=shutil.which("cc" if suffix==".c" else "c++") or shutil.which("clang" if suffix==".c" else "clang++")
+                    if not gdb or not cc:
+                        print("Debugger: Not installed (GDB and matching compiler required)")
+                        return
+                    with tempfile.TemporaryDirectory(prefix="aksara-debug-source-") as work:
+                        env=dict(os.environ,HOME=work,XDG_CONFIG_HOME=work,XDG_CACHE_HOME=work,LC_ALL="C",LANG="C",DEBUGINFOD_URLS="")
+                        for key in ("GDBHISTFILE","CPATH","C_INCLUDE_PATH","CPLUS_INCLUDE_PATH","LIBRARY_PATH","GCC_EXEC_PREFIX","COMPILER_PATH"):
+                            env.pop(key,None)
+                        file=pathlib.Path(work,"source"+suffix)
+                        file.write_text(source,encoding="utf-8")
+                        target=pathlib.Path(work,"target")
+                        with tempfile.TemporaryFile() as log:
+                            build=subprocess.run([cc,"-g","-O0",str(file),"-o",str(target)],cwd=work,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,timeout=10)
+                            if build.returncode!=0:
+                                log.seek(0)
+                                print("Debugger: Compile failed")
+                                print(log.read(8192).decode("utf-8","replace"))
+                                return
+                        proc=subprocess.Popen([gdb,"--nx","--quiet","--interpreter=mi2","-iex","set auto-load off","-iex","set disable-randomization off"],cwd=work,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+                        pending=b""
+                        total=0
+                        deadline=time.monotonic()+16
+                        token=0
+                        def read():
+                            nonlocal pending,total
+                            while b"\n" not in pending:
+                                remaining=deadline-time.monotonic()
+                                if remaining<=0 or not select.select([proc.stdout],[],[],remaining)[0]:
+                                    raise TimeoutError("Debugger response timeout")
+                                data=os.read(proc.stdout.fileno(),4096)
+                                if not data:raise EOFError("Debugger exited")
+                                total+=len(data)
+                                if total>65536:raise ValueError("Debugger output limit")
+                                pending+=data
+                            result,pending=pending.split(b"\n",1)
+                            return result.decode("utf-8","replace").rstrip("\r")
+                        def command(text,expected="done",stop=False):
+                            nonlocal token
+                            token+=1
+                            marker=str(token)+"^"
+                            proc.stdin.write((str(token)+text+"\n").encode())
+                            proc.stdin.flush()
+                            accepted=False
+                            stopped=None
+                            while True:
+                                response=read()
+                                if response.startswith(marker):
+                                    if not (response==marker+expected or response.startswith(marker+expected+",")):
+                                        raise ValueError("Debugger rejected "+text.split(" ",1)[0]+": "+response[:500])
+                                    accepted=True
+                                    if not stop:return response
+                                elif response.startswith("*stopped,"):
+                                    stopped=response
+                                if accepted and stopped is not None:return stopped
+                        try:
+                            command("-file-exec-and-symbols "+json.dumps(str(target)))
+                            # Separate inferior I/O from the debugger protocol.
+                            command("-inferior-tty-set /dev/null")
+                            bp=command("-break-insert "+json.dumps(str(file)+":"+str(line+1)))
+                            match=re.search(r'number="([0-9]+)"',bp)
+                            if not match:raise ValueError("Missing breakpoint receipt")
+                            stop=command("-exec-run",expected="running",stop=True)
+                            if 'reason="breakpoint-hit"' not in stop or ('bkptno="'+match.group(1)+'"') not in stop:
+                                raise ValueError("Requested breakpoint not reached: "+stop[:500])
+                            print("Breakpoint reached: "+stop[:1800],flush=True)
+                            print("Locals: "+command("-stack-list-variables --simple-values")[:3000],flush=True)
+                            stepped=command("-exec-next",expected="running",stop=True)
+                            print("Step: "+stepped[:1800],flush=True)
+                            if 'reason="end-stepping-range"' not in stepped:
+                                print("Debugger: Step stopped with a different reason; not verified",flush=True)
+                                return
+                            print("Locals after step: "+command("-stack-list-variables --simple-values")[:3000],flush=True)
+                            print("Debugger: Breakpoint, locals and step verified; target will be terminated, not continued",flush=True)
+                        finally:
+                            if proc.poll() is None:
+                                try:
+                                    proc.stdin.write(b"999-gdb-exit\n");proc.stdin.flush()
+                                    proc.wait(timeout=1)
+                                except (OSError,subprocess.TimeoutExpired):
+                                    proc.kill();proc.wait(timeout=1)
+                try:
+                    main()
+                except (ValueError,OSError,EOFError,TimeoutError,subprocess.TimeoutExpired) as exc:
+                    print("Debugger: Unverified ("+str(exc)[:800]+")")
+            """.trimIndent())
             "debugger-target"->listOf("python3","-I","-c","""
                 import os, re, shutil, subprocess, tempfile
                 gdb=shutil.which("gdb")
@@ -718,7 +822,7 @@ internal object CortexNativeAgentEngine {
         var p:Process?=null
         try {
             val supervised=if(kind=="engineering")listOf("python3","/usr/local/bin/aksara-supervisor.py")+command
-                else if(kind in setOf("workspace-diagnostics","workspace-symbols","debugger-target"))listOf("python3","/usr/local/bin/aksara-supervisor.py","--workspace",folder.absolutePath,"--")+command else command
+                else if(kind in setOf("workspace-diagnostics","workspace-symbols","debugger-target","debugger-source"))listOf("python3","/usr/local/bin/aksara-supervisor.py","--workspace",folder.absolutePath,"--")+command else command
             val running=CortexAgentRuntime.builder(context,folder,supervised).redirectErrorStream(true).redirectOutput(out).start()
             p=running
             if(sourceSnapshot==null)running.outputStream.close() else {
@@ -729,7 +833,7 @@ internal object CortexNativeAgentEngine {
                 withTimeout(8000){runInterruptible{running.outputStream.use{it.write(payload);it.flush()}}}
             }
             val start=SystemClock.elapsedRealtime()
-            while(running.isAlive){ensureActive();if(out.length()>128*1024||SystemClock.elapsedRealtime()-start>(if(kind=="skill-audit")360000 else if(kind=="engineering")45000 else if(kind in setOf("workspace-diagnostics","workspace-symbols"))45000 else 30000))error("Inspection timed out or output limit reached.");delay(150)}
+            while(running.isAlive){ensureActive();if(out.length()>128*1024||SystemClock.elapsedRealtime()-start>(if(kind=="skill-audit")360000 else if(kind=="engineering")45000 else if(kind in setOf("workspace-diagnostics","workspace-symbols","debugger-source"))45000 else 30000))error("Inspection timed out or output limit reached.");delay(150)}
             val content=out.inputStream().use{String(it.readNBytes(64*1024),Charsets.UTF_8)}
             if(running.exitValue()!=0&&kind=="skill-audit")listOf("Audit exit "+running.exitValue())+clean(content).lines().filter{it.isNotBlank()}.take(180)
             else if(running.exitValue()!=0)listOf("Inspector exit "+running.exitValue()+". Use official terminal for details.")
@@ -742,7 +846,7 @@ internal object CortexNativeAgentEngine {
         }finally{withContext(NonCancellable){
             p?.takeIf{it.isAlive}?.let{owned->
                 owned.destroy()
-                if(kind in setOf("engineering","workspace-diagnostics","workspace-symbols","debugger-target")&&!owned.waitFor(6,TimeUnit.SECONDS)){owned.destroyForcibly();owned.waitFor(2,TimeUnit.SECONDS)}
+                if(kind in setOf("engineering","workspace-diagnostics","workspace-symbols","debugger-target","debugger-source")&&!owned.waitFor(6,TimeUnit.SECONDS)){owned.destroyForcibly();owned.waitFor(2,TimeUnit.SECONDS)}
             }
             out.delete()
         }}

@@ -161,6 +161,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     val saveFailure=uiLabel("Revision could not be saved.","Revisi tidak dapat disimpan.")
     var savedName by remember(relative){mutableStateOf("")}
     var saving by remember(relative){mutableStateOf(false)}
+    var debugConsent by remember(relative){mutableStateOf(false)}
     fun closeEditor(){if(!checking&&!saving){if(editing&&draft!=original){error=closeWarning}else onClose()}}
     LaunchedEffect(relative,pdfPage){
         loading=true
@@ -225,6 +226,24 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                             }){Text(label,color=accent)}
                         }
                     }
+                    if(suffix in setOf(".c",".cpp",".cc",".cxx")&&editorSlot!=null){
+                        if(!debugConsent)TextButton(enabled=!checking&&!saving,onClick={debugConsent=true}){Text(uiLabel("Debug at Cursor","Debug di Kursor"),color=accent)}
+                        else{
+                            Text(uiLabel("Compile and execute this unsaved buffer in Cortex with application permissions. No additional sandbox. Stops after one source step.","Kompil dan jalankan buffer belum disimpan dalam Cortex dengan izin aplikasi. Tiada sandbox tambahan. Berhenti selepas satu langkah sumber."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
+                            Row{
+                                TextButton(enabled=!checking&&!saving,onClick={
+                                    val slot=editorSlot?:return@TextButton
+                                    val ext=suffix?:return@TextButton
+                                    val snapshot=draft
+                                    val offset=editorValue.selection.end.coerceIn(0,snapshot.length)
+                                    val line=snapshot.substring(0,offset).count{it=='\n'}
+                                    debugConsent=false;checking=true;results=emptyList();inspectedDraft=snapshot;inspectedCursor=offset
+                                    if(!vm.nativeAgents.inspect(slot,"debugger-source",ext to snapshot,Triple("breakpoint",line,0)){rows->results=rows;checking=false}){checking=false;error=busyWarning}
+                                }){Text(uiLabel("Confirm Debug","Sahkan Debug"),color=accent)}
+                                TextButton(onClick={debugConsent=false}){Text(uiLabel("Cancel","Batal"),color=accent)}
+                            }
+                        }
+                    }
                     if(checking||saving)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent)
                     if(results.isNotEmpty())SelectionContainer{Text(results.joinToString("\n"),fontSize=11.sp,color=AksaraUnifiedGlass.primary,modifier=Modifier.heightIn(max=100.dp).verticalScroll(rememberScrollState()))}
                     if(!checking&&!saving&&inspectedDraft==draft&&inspectedCursor==editorValue.selection.end){
@@ -250,7 +269,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                             scope.launch{try{savedName=CortexArtifacts.saveSourceRevision(context,relative,revision);original=revision}catch(e:CancellationException){throw e}catch(_:Exception){error=saveFailure}finally{saving=false}}
                         }){Text(uiLabel("Save Copy","Simpan Salinan"),color=accent)}
                         TextButton(enabled=!checking&&!saving,onClick={clipboard.setText(androidx.compose.ui.text.AnnotatedString(draft))}){Text(uiLabel("Copy Buffer","Salin Buffer"),color=accent)}
-                        TextButton(enabled=!checking&&!saving,onClick={editorValue=androidx.compose.ui.text.input.TextFieldValue(original);editing=false;results=emptyList();inspectedDraft=null;inspectedCursor=null;error=""}){Text(uiLabel("Discard","Buang"),color=accent)}
+                        TextButton(enabled=!checking&&!saving,onClick={editorValue=androidx.compose.ui.text.input.TextFieldValue(original);editing=false;debugConsent=false;results=emptyList();inspectedDraft=null;inspectedCursor=null;error=""}){Text(uiLabel("Discard","Buang"),color=accent)}
                     }
                     Text(uiLabel("Isolated analysis; Save Copy creates a separate revision. The original file is unchanged.","Analisis terasing; Simpan Salinan mencipta revisi berasingan. Fail asal tidak berubah."),fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
                 }
