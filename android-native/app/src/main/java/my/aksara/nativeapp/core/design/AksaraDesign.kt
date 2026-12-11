@@ -119,14 +119,14 @@ object AksaraSemanticColour {
             s=="default"->ink(0xFFE0E0E0,0xFF505050)
             s in setOf("not installed","setup required","setup","resource restricted","agent busy","rate limited","cooldown","timeout")->warning
             s in setOf("partial","partial / unverified","degraded")->ink(0xFFF1B899,0xFF86432D)
-            s in setOf("evaluating","outcome unknown","interrupted")->ink(0xFFE8A9E9,0xFF85327D)
+            s in setOf("evaluating","outcome unknown","interrupted","install interrupted")->ink(0xFFE8A9E9,0xFF85327D)
             s=="downloading" || s.startsWith("downloading ·") || s=="quick thinking"->ink(0xFFF1A9BB,0xFF953950)
-            s in setOf("verifying","autonomous","running","installing","checking","cancelling","removing","transcribing","transcribing offline","transcribing with groq")||s.startsWith("transcribing offline ·")->ink(0xFFD8BDEB,0xFF684181)
+            s in setOf("verifying","autonomous","running","installing","checking","checking…","cancelling","removing","transcribing","transcribing offline","transcribing with groq")||s.startsWith("transcribing offline ·")->ink(0xFFD8BDEB,0xFF684181)
             s=="deep reasoning"->ink(0xFF80CFC0,0xFF155D55)
             s in setOf("failed","error","offline","auth error","failed before stop","runtime / dependency failure","misconfigured","backend unreachable")->error
             s in setOf("private","terhad","privasi")->ink(0xFFE9C1DC,0xFF754366)
             s in setOf("configured","available / not enabled")->ink(0xFFCDD6A5,0xFF596329)
-            s in setOf("unsupported","unavailable","unverified","unknown","not run","skipped","pending","incoming","cancelled","inactive","off")->ink(0xFFB7B7B7,0xFF666666)
+            s in setOf("unsupported","unavailable","unverified","unknown","not checked","status unavailable","not run","skipped","pending","incoming","cancelled","inactive","off")->ink(0xFFB7B7B7,0xFF666666)
             else->secondary
         }
     }
