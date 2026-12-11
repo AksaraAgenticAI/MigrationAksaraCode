@@ -70,7 +70,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             AksaraModeSegments(modes,tab,!state.busy){tab=it;onExpandedChange("")}
         }
         if(expandedId.isBlank()&&tab=="Adaptive"&&access.mode!="Adaptive"){
-            AksaraButton("Use Adaptive",{
+            AksaraButton(uiLabel("Use Adaptive","Guna Adaptive"),{
                 changing=true
                 scope.launch{
                     try{val a=PersonalProviderVault.Access();withContext(Dispatchers.IO){vault.activate(a)};access=a}
@@ -87,7 +87,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     onExpandedChange(if(access.mode!="Hybrid")AdaptiveMenuRoutes.HYBRID_PROVIDERS else "")
                 }
             } else if(fallbackPage){
-                if(access.mode!="Hybrid") AksaraButton("Configure",{onExpandedChange(AdaptiveMenuRoutes.HYBRID_PROVIDERS)},Modifier.fillMaxWidth(),height=36.dp)
+                if(access.mode!="Hybrid") AksaraButton(uiLabel("Configure","Konfigurasi"),{onExpandedChange(AdaptiveMenuRoutes.HYBRID_PROVIDERS)},Modifier.fillMaxWidth(),height=36.dp)
                 else {
                     HybridOption("Automatic",if(access.transientFallback)"Active" else "",enabled=!state.busy&&!changing){if(!access.transientFallback)fallbackConsent=true else onExpandedChange("")}
                     HybridOption("Off",if(!access.billingFallback)"Active" else "",enabled=!state.busy&&!changing){if(access.billingFallback)saveFallback(false) else onExpandedChange("")}
@@ -101,7 +101,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 HybridOption("Primary","Automatic",enabled=!state.busy&&accessReadable){onExpandedChange(AdaptiveMenuRoutes.HYBRID_PRIMARY)}
                 HybridOption("Provider","Configure",enabled=!state.busy&&accessReadable){onExpandedChange(AdaptiveMenuRoutes.HYBRID_PROVIDERS)}
                 HybridOption("Fallback",when{access.mode!="Hybrid"->"Off";access.transientFallback->"Automatic";access.billingFallback->"Billing only";else->"Off"},enabled=!state.busy&&accessReadable){onExpandedChange(AdaptiveMenuRoutes.HYBRID_FALLBACK)}
-                if(expandedId.isBlank()&&onHybridInfo!=null)AksaraButton("Apa Itu Hybrid AI?",onHybridInfo,Modifier.fillMaxWidth(),height=36.dp,enabled=!state.busy)
+                if(expandedId.isBlank()&&onHybridInfo!=null)AksaraButton(uiLabel("About Hybrid AI","Apa itu Hybrid AI?"),onHybridInfo,Modifier.fillMaxWidth(),height=36.dp,enabled=!state.busy)
             }
         }
         when {
@@ -218,7 +218,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 secret=it;models=emptyList();checkedKey=false;model="";status="";confirm=false
             },password=true,enabled=!busy)
             if(saved!=null&&secret.isBlank())AksaraText("Saved key",size=10f,color=AksaraColors.muted)
-            AksaraButton("Verify Connection",{
+            AksaraButton(uiLabel("Verify Connection","Sahkan sambungan"),{
                 val id=selected;val draft=secret
                 working=true;status="";models=emptyList();checkedKey=false
                 scope.launch{
@@ -251,7 +251,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 }
                 if(matches.size>visibleCount)AksaraButton("More Models",{visibleCount+=8},Modifier.fillMaxWidth(),height=32.dp,enabled=!busy)
             }
-            AksaraButton("Save Configuration",{
+            AksaraButton(uiLabel("Save Configuration","Simpan konfigurasi"),{
                 val id=selected;val chosen=models.firstOrNull{it.id==model}?:return@AksaraButton;val draft=secret
                 working=true
                 scope.launch{
@@ -308,7 +308,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     }
                 },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&readable&&my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED&&allowedBudget!=null&&allowedCalls!=null)
             }
-            if(saved!=null)AksaraButton("Remove Key",{
+            if(saved!=null)AksaraButton(uiLabel("Remove Key","Buang kunci"),{
                 val id=selected;working=true
                 scope.launch{
                     try{profiles=withContext(Dispatchers.IO){vault.remove(id);vault.profiles()};onAccess(withContext(Dispatchers.IO){vault.access()});reset()}
