@@ -336,6 +336,7 @@ internal object AutonomousCore {
                     AutonomousJournal.write(context,id,"complete",null)
                     return@coroutineScope file
                 }catch(e:CancellationException){AutonomousJournal.write(context,id,"cancelled",null);throw e}
+                catch(e:AgentOutcomeUnverified){AutonomousJournal.write(context,id,"unknown",null);throw e}
                 catch(e:Exception){AutonomousJournal.write(context,id,"failed",null);throw e}
             }
             if(kind==Kind.VIDEO){
@@ -379,6 +380,7 @@ internal object AutonomousCore {
                     withContext(Dispatchers.IO){AutonomousJournal.clearStage(context,id);if(resumeId!=null)AutonomousJournal.clearStage(context,resumeId)}
                     output
                 }catch(e:CancellationException){AutonomousJournal.write(context,id,"cancelled",null);throw e}
+                catch(e:AgentOutcomeUnverified){AutonomousJournal.write(context,id,"unknown",null);throw e}
                 catch(e:Exception){AutonomousJournal.write(context,id,"failed",null);throw e}
             }
         }
@@ -472,6 +474,7 @@ internal object AutonomousHeadlessAgent {
         val engineId=step.substringAfterLast('.')
         val executionStart=SystemClock.elapsedRealtime()
         var outcome="failed"
+        var receiptAccepted=false
         try{
             if(task.inlineInput!=null&&(project||media)){
                 progress("autonomous.input","running")
@@ -518,6 +521,7 @@ internal object AutonomousHeadlessAgent {
             }
             events?.finish(progress)
             if(events!=null&&!events.complete())throw if(observeHermes)HermesOutcomeUnverified() else OpenCodeOutcomeUnverified()
+            receiptAccepted=events!=null
             if(project){
                 progress(step,"returned")
                 var reviewPassed:Boolean?=null
@@ -561,9 +565,15 @@ internal object AutonomousHeadlessAgent {
             progress(step,"returned")
             outcome="ok"
             result
-        }catch(e:CancellationException){outcome="cancelled";progress(step,"cancelled");throw e}
+        }catch(e:CancellationException){outcome=if(process!=null&&(observeOpenCode||observeHermes)&&!receiptAccepted)"unknown" else "cancelled";progress(step,if(outcome=="unknown")"partial" else "cancelled");throw e}
         catch(e:AgentOutcomeUnverified){outcome="unknown";progress(step,"partial");throw e}
-        catch(e:Exception){progress(step,"unavailable");throw e}
+        catch(e:Exception){
+            if(process!=null&&(observeOpenCode||observeHermes)&&!receiptAccepted){
+                outcome="unknown";progress(step,"partial")
+                throw if(observeHermes)HermesOutcomeUnverified() else OpenCodeOutcomeUnverified()
+            }
+            progress(step,"unavailable");throw e
+        }
         finally{
             AutonomousProcessSupervisor.release(process)
             if(process!=null)NativeRuntimeBus.publishHeadlessState(engineId,outcome,SystemClock.elapsedRealtime()-executionStart)
