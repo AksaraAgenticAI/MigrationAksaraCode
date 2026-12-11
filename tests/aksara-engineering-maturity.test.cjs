@@ -487,7 +487,7 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
 
 // The app exposes the speech contract; the native Whisper library remains opt-in.
 test("local inference remains gated and native speech binaries require an explicit source pin",()=>{
-  const modules=["runtime","voice","knowledge-graph","avatar","chess"];
+  const modules=["runtime","voice","knowledge-graph","avatar"];
   const gradle=read("android-native/app/build.gradle.kts");
   for(const m of modules)assert.ok(gradle.includes('project(":engine:'+m+'")'),m);
   assert.match(gradle,/val enableLocalGenerative = providers\.gradleProperty\("aksaraLocalGenerative"\)\.orNull != "false"/);

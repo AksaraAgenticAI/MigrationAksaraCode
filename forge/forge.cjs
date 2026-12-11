@@ -45,7 +45,7 @@ function parseTree(raw){
     return {mode:m[1],type:m[2],sha:m[3],size:m[4]==="-"?null:Number(m[4]),path:row.slice(i+1)};
   }).filter(x=>x.type==="blob");
 }
-function source(p){return /\.(kt|kts|java|rs|c|cc|cpp|h|hpp|js|mjs|cjs|ts|tsx|py|sh)$/.test(p)&&!/(^|\/)(vendor|third_party|stockfish|node_modules|generated|build)(\/|$)/.test(p);}
+function source(p){return /\.(kt|kts|java|rs|c|cc|cpp|h|hpp|js|mjs|cjs|ts|tsx|py|sh)$/.test(p)&&!/(^|\/)(vendor|third_party|node_modules|generated|build)(\/|$)/.test(p);}
 function inventory(entries){
   const groups={},same=new Map();
   for(const e of entries){

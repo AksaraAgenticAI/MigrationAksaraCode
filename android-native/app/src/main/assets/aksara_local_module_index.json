@@ -31,11 +31,6 @@
       "source_present": true
     },
     {
-      "id": "chess",
-      "source_path": "android-native/app/src/main/java/my/aksara/nativeapp/feature/chess",
-      "source_present": true
-    },
-    {
       "id": "context_manager",
       "source_path": "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ContextPolicy.kt",
       "source_present": true

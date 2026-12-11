@@ -18,7 +18,6 @@ private val tools=listOf(
     HubTool("Deep Research","Kajian & sumber","research","research"),
     HubTool("Media Engine","FFmpeg","video","media"),
     HubTool(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) "Aksara Linux Cortex" else "Aksara Kali Linux",if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) "Native ELF Loader · Ubuntu ARM64" else "Rootless · on-demand","terminal","linux-observe"),
-    HubTool("Play Station","Chess & Cahaya vs Gelap","crossed-swords","game-hub")
 )
 /** Hub is a launcher only; technical tools live in Settings. */
 internal data class HubDestination(val title:String,val description:String,val icon:String,val route:String)
@@ -26,7 +25,6 @@ internal val AksaraHubDestinations=listOf(
 
     HubDestination("Browser","Shared web browser","globe","browser"),
     HubDestination("Sastera","Prosa, klasik dan sastera falsafah","novel","literary-notice"),
-    HubDestination("Play Station","Stockfish Engine","crossed-swords","game-hub"),
     HubDestination("Image Generation","FLUX · Cloudflare Workers AI","image","studio"),
     HubDestination("Music Player","","audio","music-player"),
     HubDestination("Video Editor","","video","video-editor")

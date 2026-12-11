@@ -42,8 +42,6 @@
             </intent-filter>
         </activity>
         <activity android:name=".feature.browser.AksaraBrowserActivity" android:exported="false" android:theme="@style/Theme.Aksara" />
-        <activity android:name=".ChessActivity" android:launchMode="singleTop" android:exported="false" android:hardwareAccelerated="true" />
-        <activity android:name=".GameActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden" android:hardwareAccelerated="true" />
         <service android:name=".AksaraQuickTile" android:label="Aksara A.I" android:icon="@drawable/aksara_icon_transparent" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>
         <receiver android:name=".AksaraTodayWidget" android:label="Aksara Today" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_today_widget_info" /></receiver>
         <receiver android:name=".AksaraClockWidget" android:label="Aksara Jam" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_clock_widget_info" /></receiver>

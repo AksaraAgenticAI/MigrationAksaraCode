@@ -970,7 +970,7 @@ const val WelcomeText = "Good to see you, curious mind."
         if(overlay=="tutorial-draft")pendingTutorialDraft=null
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
-            "library","novel","literary-notice","media","game-hub","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
+            "library","novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
             "plugins","mcp-plugins"->"attachments"
             "connection"->connectionParent.also{connectionParent=null}
             else->null

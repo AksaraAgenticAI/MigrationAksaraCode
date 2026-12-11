@@ -294,16 +294,18 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
     val calendarDay=clock.toLocalDate()
     val holidaysRepo=remember(context){TodayHolidayRepository(context)}
     val holidayLocation=dashboard.latestLocation.takeIf{permissionLocation}
+    val holidayLocationUnavailable=uiLabel("Holiday location unavailable","Lokasi cuti belum tersedia")
+    val holidayDataUnavailable=uiLabel("Holiday data unavailable","Data cuti belum tersedia")
     val malaysiaEvent by produceState<String>("",feedActive,calendarDay,epoch,calendarLocale,holidayLocation?.latitude,holidayLocation?.longitude){
         value=""
         if(!feedActive)return@produceState
         val state=holidaysRepo.stateOf(context,holidayLocation)
-        if(state==null){value=uiLabel("Holiday location unavailable","Lokasi cuti belum tersedia");return@produceState}
+        if(state==null){value=holidayLocationUnavailable;return@produceState}
         val current=holidaysRepo.fetch(calendarDay.year,state)
         var event=nextStateHoliday(current.entries,calendarDay)
         if(event==null && current.entries.isNotEmpty())event=nextStateHoliday(holidaysRepo.fetch(calendarDay.year+1,state).entries,calendarDay)
         value=event?.let{(if(it.date==calendarDay)"" else it.date.format(DateTimeFormatter.ofPattern("d MMM",calendarLocale))+" · ")+it.name}
-            ?:uiLabel("Holiday data unavailable","Data cuti belum tersedia")
+            ?:holidayDataUnavailable
     }
     val prayerNow=clock.toLocalTime()
     val countdown=nextPrayer(dashboard.prayer?.value,prayerNow)

@@ -470,7 +470,6 @@ LICENSE: MIT (Aksara-owned)
 USED BY:
 - app unspecified | pkg:maven/AksaraNative/app@unspecified?project_path=%3Aapp
 - avatar unspecified | pkg:maven/AksaraNative.engine/avatar@unspecified?project_path=%3Aengine%3Aavatar
-- chess unspecified | pkg:maven/AksaraNative.engine/chess@unspecified?project_path=%3Aengine%3Achess
 - engine unspecified | pkg:maven/AksaraNative/engine@unspecified?project_path=%3Aengine
 - knowledge-graph unspecified | pkg:maven/AksaraNative.engine/knowledge-graph@unspecified?project_path=%3Aengine%3Aknowledge-graph
 - local-inference unspecified | pkg:maven/AksaraNative.engine/local-inference@unspecified?project_path=%3Aengine%3Alocal-inference

@@ -8,12 +8,12 @@ const read=(p)=>fs.readFileSync(path.join(root,p),"utf8");
 
 test("Aksara Hub keeps Music Player and Video Editor and removes Video Player",()=>{
  const hub=read("main/java/my/aksara/nativeapp/feature/chat/AksaraHub.kt");
- const labels=["Browser","Sastera","Play Station","Image Generation","Music Player","Video Editor"];
- const routes=["browser","literary-notice","game-hub","studio","music-player","video-editor"];
+ const labels=["Browser","Sastera","Image Generation","Music Player","Video Editor"];
+ const routes=["browser","literary-notice","studio","music-player","video-editor"];
  const destinations=hub.slice(hub.indexOf("internal val AksaraHubDestinations"),hub.indexOf("/** Use the exact Settings shell"));
  const positions=routes.map(route=>destinations.indexOf('"'+route+'"'));
  assert.ok(positions.every((value,index)=>value>=0&&(index===0||value>positions[index-1])));
- for(const label of labels.slice(4)) assert.ok(hub.includes('HubDestination("'+label+'"'));
+ for(const label of labels.slice(3)) assert.ok(hub.includes('HubDestination("'+label+'"'));
  assert.match(hub,/preferredHeight=androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
  assert.match(hub,/AksaraModalPages\(Modifier\.fillMaxWidth\(\),[^\n]*enabled=false/);
  assert.match(hub,/padding\(AksaraSpacing\.dialogPadding\)/);
@@ -27,7 +27,7 @@ test("Media modules route through the existing Aksara overlay and Liquid Glass s
  const overlay=read("main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt");
  const modules=read("main/java/my/aksara/nativeapp/feature/chat/AksaraMediaModules.kt");
  const screen=read("main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt");
- assert.ok(screen.includes('"media","game-hub","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"'));
+ assert.ok(screen.includes('"media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"'));
  assert.doesNotMatch(screen,/video-player/);
  assert.match(overlay,/setOf\("music-player","video-editor"\)/);
  assert.doesNotMatch(overlay,/video-player/);

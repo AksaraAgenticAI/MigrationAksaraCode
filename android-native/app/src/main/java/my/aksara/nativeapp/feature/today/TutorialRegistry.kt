@@ -124,8 +124,7 @@ internal object TutorialRegistry {
             l("market","Pasaran Kripto & GitHub","Harga, trend dan aktiviti pembangunan.","Tekan kad untuk butiran; semak freshness dan label cache. Penapis Syariah bergantung sumber yang dilaporkan.","Today feeds",cloud,trouble="Harga bukan nasihat pelaburan."),
             l("widgets","Android Widgets","Today, Clock, Weather, Prayer dan Quick Access.","Tekan lama home screen Android, pilih Widgets, cari Aksara dan tambah widget yang diperlukan.","AppWidget",trouble="Refresh lokasi/cuaca bergantung izin, cache dan OS.")
         )),
-        Category("literary","Game & Sastera","literary",listOf(
-            l("game","Game & Stockfish","Akses permainan melalui Portal.","Buka Game Hub dan ikut pilihan permainan dalam aplikasi. Tutorial hanya mendokumentasi akses.","Game engine"),
+        Category("literary","Sastera","literary",listOf(
             l("library","Novel & Perpustakaan","Baca karya dan novel Antara Cahaya dan Gelap.","Buka Portal atau Perpustakaan; gunakan navigasi Sebelum/Seterusnya dalam novel. Tiada ubah suai pada UI asal.","Literary workspace")
         ))
     )

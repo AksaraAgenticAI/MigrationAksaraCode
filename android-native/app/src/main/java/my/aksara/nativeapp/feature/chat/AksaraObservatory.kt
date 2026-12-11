@@ -27,7 +27,7 @@ internal object ObservatoryPolicy {
         "router","network"->setOf("provider.health")
         "voice"->setOf("voice")
         "device-link"->setOf("device.link","device.remote","device.shared")
-        "context","memory","chat","thinking","recovery","metrics","compose","intelligence-v8","game-hub"->emptySet()
+        "context","memory","chat","thinking","recovery","metrics","compose","intelligence-v8"->emptySet()
         else->emptySet()
     }
     fun label(status:String):String=when(status){
@@ -52,7 +52,7 @@ internal object ObservatoryPolicy {
         val current=active.entries.firstOrNull{it.key in ids&&it.value=="queued"}
         if(current!=null)return "Menunggu"
         val last=snapshot.recent.lastOrNull{it.module in ids}
-        return if(route=="game-hub")"Ruang permainan" else label(last?.status.orEmpty())
+        return label(last?.status.orEmpty())
     }
 }
 

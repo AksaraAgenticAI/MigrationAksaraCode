@@ -28,30 +28,9 @@ class PortalLayoutTest {
         compose.onNodeWithText("Perpustakaan AKSARA · Native").assertDoesNotExist()
     }
 
-    @Test fun exploreHasDescriptionsForAllFourEntries(){
+    @Test fun hubOnlyShowsFiveCurrentDestinations(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
-        listOf(
-            "Laman web rasmi Shaiful Ridhwan",
-            "Prosa, klasik dan sastera falsafah",
-            "FLUX · Cloudflare Workers AI",
-            "Stockfish Engine"
-        ).forEach { subtitle -> compose.onNodeWithText(subtitle).assertExists() }
-    }
-
-    @Test fun exploreEcosystemIntroductionIsBelowHeading(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
-        compose.onNodeWithText("Explore").assertIsDisplayed()
-        compose.onNodeWithText("Teroka ekosistem Aksara: sastera, kreativiti, kecerdasan A.I. dan dunia permainan.").assertExists()
-    }
-
-    
-    @Test fun playStationShowsOnlyGameNames(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
-        compose.onNodeWithText("Play Station").performScrollTo().performClick()
-        compose.onNodeWithText("Chess").assertExists()
-        compose.onNodeWithText("Cahaya vs Gelap").assertExists()
-        compose.onNodeWithText("Game • Chess").assertDoesNotExist()
-        compose.onNodeWithText("Game • Cahaya vs Gelap").assertDoesNotExist()
+        listOf("Browser","Sastera","Image Generation","Music Player","Video Editor").forEach { compose.onNodeWithText(it).assertExists() }
     }
 
     @Test fun attachmentChoicesFitWithoutScrollingOnStandardScreen(){
@@ -67,11 +46,11 @@ class PortalLayoutTest {
         compose.onAllNodesWithContentDescription("Aksara A.I.").assertCountEquals(0)
     }
 
-    @Test fun fourExploreDestinationsRemainReachableOnShortScreen(){
+    @Test fun fiveHubDestinationsRemainReachableOnShortScreen(){
         compose.setContent { Box(Modifier.fillMaxWidth().height(360.dp)) {
             AksaraScreen(ChatState(loaded=true),initialOverlay="portal")
         }}
-        for(label in listOf("Laman Utama","Sastera","Image Generation","Play Station")) {
+        for(label in listOf("Browser","Sastera","Image Generation","Music Player","Video Editor")) {
             compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
         }
     }

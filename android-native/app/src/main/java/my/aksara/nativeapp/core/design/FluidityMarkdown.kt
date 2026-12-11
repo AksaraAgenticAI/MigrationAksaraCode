@@ -97,6 +97,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
         setLinkTextColor(color.toArgb())
         movementMethod=android.text.method.LinkMovementMethod.getInstance()
     }},update={view->
+        view.gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         if(view.textSize != size*view.resources.displayMetrics.scaledDensity)view.textSize=size
         if(view.currentTextColor!=color.toArgb())view.setTextColor(color.toArgb())
         if(view.linkTextColors.defaultColor!=color.toArgb())view.setLinkTextColor(color.toArgb())

@@ -16,3 +16,13 @@ Owner-locked twelve-scope change after PR #164 (baseline 002b2773d67e758fe6e6793
 12. Global typography and native Markdown use shared subtle theme/ink-aware text shadow (20–35% opacity), adapted by a bounded 8×8 wallpaper luminance sample once per wallpaper revision. Text metrics and glass optics are unchanged. Values still require visual review; this is a wallpaper-level estimate, not a per-glyph or per-pixel glass contrast guarantee.
 
 Physical acceptance: capture in unlocked/disabled and deny locked/authentication/secret forms; test cold launch, manual lock, background timeout, cancelled authentication, recents, two themes and custom wallpaper. Verify Android Malay/English on-device and explicit fallback, denial/cancellation, translation, Voice Notes record/pause/resume/play/discard, microphone ownership, Dynamic Island lifecycle, and narrow/wide composer layouts. No physical evidence or CI pass claimed at authoring.
+
+## Owner-locked additions (13–18)
+- Inspector: translate display-only legacy routing IDs, preserve unknown metadata and provider/model truth.
+- User bubble: size against profile name and message; ellipsis only when viewport cannot fit the name.
+- Quote attribution: separate the body and right-aligned source footer, preserve original message and link.
+- Dashboard: reserve BTC/ETH/SOL positions even on partial feeds, reuse existing secondary market feed; no fabricated price or percent. Existing accessible semantic direction remains.
+- Calendar: use location-specific state holiday repository rather than generic device calendar, prefer today, then future date; no guessed state when permission/location unavailable.
+- Retire legacy gaming subsystem, including native/WebView hosts, engines, resources, build tasks, release payloads, product knowledge and corresponding tests. Preserve unrelated WebView/media/avatar functionality and past release obligations. No rewrite of Git history or deletion of existing published license/source companions. Do not clear unrelated user storage. Existing on-device historical game preference files are not automatically erased by this source removal.
+
+Source changes and regression contracts, not a claim of successful APK or physical QA.

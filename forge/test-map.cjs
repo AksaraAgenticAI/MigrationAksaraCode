@@ -9,7 +9,7 @@ function testKind(p){
   if(/\/src\/androidTest\/.*\.kt$/.test(p))return "android-instrumentation";
   if(/\/src\/(?:cortexTest|noCortexTest)\/.*\.kt$/.test(p))return "variant-jvm";
   if(/\/src\/test\/.*\.kt$/.test(p))return "jvm";
-  if(/(?:^|\/)(?:tests?|game-tests|forge)\/.*\.test\.(?:cjs|mjs|js|ts)$/.test(p))return "node";
+  if(/(?:^|\/)(?:tests?|forge)\/.*\.test\.(?:cjs|mjs|js|ts)$/.test(p))return "node";
   if(/(?:^|\/)test[_-][^/]+\.py$/.test(p))return "python";
   return null;
 }

@@ -362,7 +362,7 @@ android {
         jniLibs.useLegacyPackaging = true
         // Prefer the locally rebuilt Termux PTY library over the legacy 4 KB JitPack copy.
         jniLibs.pickFirsts += setOf("**/libtermux.so")
-        jniLibs.keepDebugSymbols += setOf("**/libstockfish.so", "**/libaksara_proot*.so", "**/libcortex-exec.so", "**/libcortex-pty.so")
+        jniLibs.keepDebugSymbols += setOf("**/libaksara_proot*.so", "**/libcortex-exec.so", "**/libcortex-pty.so")
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
 }
@@ -422,7 +422,6 @@ tasks.whenTaskAdded {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
-    implementation(project(":engine:chess"))
     implementation("androidx.webkit:webkit:1.12.1")
     // Bundled Latin-script OCR; no dynamic model download required.
     implementation("com.google.mlkit:text-recognition:16.0.1")
