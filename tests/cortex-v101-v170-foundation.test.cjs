@@ -289,13 +289,19 @@ def send(row):
     sys.stdout.buffer.flush()
 init=receive()
 assert init["method"]=="initialize"
-send({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"documentSymbolProvider":True}}})
+send({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"documentSymbolProvider":True,"hoverProvider":True,"completionProvider":{},"definitionProvider":True}}})
 assert receive()["method"]=="initialized"
 doc=receive()["params"]["textDocument"]
 assert doc["languageId"]=="python" and doc["text"]=="def hello(): pass\\n"
 send({"jsonrpc":"2.0","id":99,"method":"workspace/applyEdit","params":{}})
 msg=receive()
-if msg.get("method")=="textDocument/documentSymbol":
+if msg.get("method") in ("textDocument/hover","textDocument/completion","textDocument/definition"):
+    assert receive()["error"]["code"]==-32601
+    assert msg["params"]["position"]=={"line":0,"character":4}
+    method=msg["method"]
+    value={"contents":"hello info"} if method.endswith("hover") else {"items":[{"label":"hello"}]} if method.endswith("completion") else {"uri":doc["uri"],"range":{"start":{"line":0,"character":4}}}
+    send({"jsonrpc":"2.0","id":2,"result":value})
+elif msg.get("method")=="textDocument/documentSymbol":
     assert receive()["error"]["code"]==-32601
     send({"jsonrpc":"2.0","id":2,"result":[{"name":"hello","range":{"start":{"line":0}}}]})
 else:
@@ -310,6 +316,10 @@ else:
       const buffer=spawnSync('python3',['-I','-c',script,kind,'buffer'],{cwd:work,env,encoding:'utf8',timeout:15000,input:JSON.stringify({suffix:'.py',text:'def hello(): pass\n'})});
       assert.equal(buffer.status,0,buffer.stderr);assert.match(buffer.stdout,kind==='workspace-symbols'?/Editor buffer: Symbols:.*hello @ 1/:/Editor buffer: 0 errors, 0 warnings/);
     }
+    for(const [query,pattern] of [["hover",/Hover: hello info/],["completion",/Completion: hello/],["definition",/Definition: line 1, column 5/]]){
+      const buffer=spawnSync('python3',['-I','-c',script,'workspace-symbols','buffer'],{cwd:work,env,encoding:'utf8',timeout:15000,input:JSON.stringify({suffix:'.py',text:'def hello(): pass\n',query,position:{line:0,character:4}})});
+      assert.equal(buffer.status,0,buffer.stderr);assert.match(buffer.stdout,pattern);
+    }
   }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
 
@@ -321,5 +331,5 @@ test('Source editor checks unsaved buffers through the existing inspector',()=>{
  assert.ok(artifact.includes('Files.createLink(target.toPath(),temp.toPath())'));
  assert.ok(engine.includes('sys.stdin.buffer.read(400001)'));
  assert.ok(engine.includes('sourceSnapshot.second.toByteArray(Charsets.UTF_8).size<=65536'));
- assert.ok(controller.includes('CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot)'));
+ assert.ok(controller.includes('CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery)'));
 });

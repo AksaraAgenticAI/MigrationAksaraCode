@@ -134,13 +134,15 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     val suffix=CortexArtifacts.sourceSuffix(name)
     val editorSlot=listOf(vm.selectedSlot,CortexSlot.OPENCODE,CortexSlot.HERMES).distinct().firstOrNull{it!=CortexSlot.MAIN&&workspace!=null&&vm.nativeAgents.state(it).workspace==workspace}
     var editing by remember(relative){mutableStateOf(false)}
-    var draft by remember(relative){mutableStateOf("")}
+    var editorValue by remember(relative){mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(""))}
+    val draft=editorValue.text
     var original by remember(relative){mutableStateOf("")}
     var checking by remember(relative){mutableStateOf(false)}
     var results by remember(relative){mutableStateOf(emptyList<String>())}
     var inspectedDraft by remember(relative){mutableStateOf<String?>(null)}
+    var inspectedCursor by remember(relative){mutableStateOf<Int?>(null)}
     val clipboard=androidx.compose.ui.platform.LocalClipboardManager.current
-    val closeWarning=uiLabel("Save, copy or discard the edited buffer before closing.","Simpan, salin atau buang buffer yang diedit sebelum menutup.")
+    val closeWarning=uiLabel("Save a copy or discard the edited buffer before closing.","Simpan salinan atau buang buffer yang diedit sebelum menutup.")
     val busyWarning=uiLabel("Workspace engine is busy.","Engine workspace sedang sibuk.")
     val invalidSource=uiLabel("Source is not bounded UTF-8 text.","Sumber bukan teks UTF-8 dalam had.")
     val saveFailure=uiLabel("Revision could not be saved.","Revisi tidak dapat disimpan.")
@@ -182,16 +184,31 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                 else if(image!=null)Image(image!!.asImageBitmap(),contentDescription=name,modifier=Modifier.fillMaxWidth().heightIn(max=280.dp))
                 else if(name.endsWith(".gif",true))ArtifactAnimatedGif(f)
                 else if(editing){
-                    androidx.compose.foundation.text.BasicTextField(value=draft,onValueChange={if(it.toByteArray(Charsets.UTF_8).size<=65536){draft=it}},enabled=!checking&&!saving,modifier=Modifier.fillMaxWidth().heightIn(min=100.dp,max=220.dp).verticalScroll(rememberScrollState()),textStyle=androidx.compose.ui.text.TextStyle(color=AksaraUnifiedGlass.primary,fontFamily=FontFamily.Monospace,fontSize=12.sp),cursorBrush=androidx.compose.ui.graphics.SolidColor(gold))
-                    if(inspectedDraft!=null&&inspectedDraft!=draft)Text(uiLabel("Results are from an older buffer.","Hasil daripada buffer terdahulu."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
+                    androidx.compose.foundation.text.BasicTextField(value=editorValue,onValueChange={if(it.text.toByteArray(Charsets.UTF_8).size<=65536){editorValue=it}},enabled=!checking&&!saving,modifier=Modifier.fillMaxWidth().heightIn(min=100.dp,max=220.dp).verticalScroll(rememberScrollState()),textStyle=androidx.compose.ui.text.TextStyle(color=AksaraUnifiedGlass.primary,fontFamily=FontFamily.Monospace,fontSize=12.sp),cursorBrush=androidx.compose.ui.graphics.SolidColor(gold))
+                    if(inspectedDraft!=null&&(inspectedDraft!=draft||inspectedCursor?.let{it!=editorValue.selection.end}==true))Text(uiLabel("Results are from an older buffer.","Hasil daripada buffer terdahulu."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                         listOf("workspace-diagnostics" to uiLabel("Diagnostics","Diagnostik"),"workspace-symbols" to uiLabel("Symbols","Simbol")).forEach{(kind,label)->
                             TextButton(enabled=!checking&&!saving&&editorSlot!=null,onClick={
                                 val slot=editorSlot?:return@TextButton
                                 val ext=suffix?:return@TextButton
                                 val snapshot=draft
-                                checking=true;results=emptyList();inspectedDraft=snapshot
+                                checking=true;results=emptyList();inspectedDraft=snapshot;inspectedCursor=null
                                 if(!vm.nativeAgents.inspect(slot,kind,ext to snapshot){rows->results=rows;checking=false}){checking=false;error=busyWarning}
+                            }){Text(label,color=gold)}
+                        }
+                    }
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        listOf("hover" to uiLabel("Hover","Maklumat"),"completion" to uiLabel("Complete","Cadangan"),"definition" to uiLabel("Definition","Definisi")).forEach{(query,label)->
+                            TextButton(enabled=!checking&&!saving&&editorSlot!=null,onClick={
+                                val slot=editorSlot?:return@TextButton
+                                val ext=suffix?:return@TextButton
+                                val snapshot=draft
+                                val offset=editorValue.selection.end.coerceIn(0,snapshot.length)
+                                val before=snapshot.substring(0,offset)
+                                val line=before.count{it=='\n'}
+                                val column=before.length-(before.lastIndexOf('\n')+1)
+                                checking=true;results=emptyList();inspectedDraft=snapshot;inspectedCursor=offset
+                                if(!vm.nativeAgents.inspect(slot,"workspace-symbols",ext to snapshot,Triple(query,line,column)){rows->results=rows;checking=false}){checking=false;error=busyWarning}
                             }){Text(label,color=gold)}
                         }
                     }
@@ -204,7 +221,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                             scope.launch{try{savedName=CortexArtifacts.saveSourceRevision(context,relative,revision);original=revision}catch(e:CancellationException){throw e}catch(_:Exception){error=saveFailure}finally{saving=false}}
                         }){Text(uiLabel("Save Copy","Simpan Salinan"),color=gold)}
                         TextButton(enabled=!checking&&!saving,onClick={clipboard.setText(androidx.compose.ui.text.AnnotatedString(draft))}){Text(uiLabel("Copy Buffer","Salin Buffer"),color=gold)}
-                        TextButton(enabled=!checking&&!saving,onClick={draft=original;editing=false;results=emptyList();inspectedDraft=null;error=""}){Text(uiLabel("Discard","Buang"),color=gold)}
+                        TextButton(enabled=!checking&&!saving,onClick={editorValue=androidx.compose.ui.text.input.TextFieldValue(original);editing=false;results=emptyList();inspectedDraft=null;inspectedCursor=null;error=""}){Text(uiLabel("Discard","Buang"),color=gold)}
                     }
                     Text(uiLabel("Isolated analysis; Save Copy creates a separate revision. The original file is unchanged.","Analisis terasing; Simpan Salinan mencipta revisi berasingan. Fail asal tidak berubah."),fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
                 }
@@ -213,7 +230,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                     if(renderHtml)ArtifactStaticHtml(text.orEmpty()) else ArtifactTextPreview(name,text.orEmpty())
                 }
                 if(!editing&&!run&&!play&&editorSlot!=null&&suffix!=null&&f.length()<=65536)TextButton(enabled=!loading,onClick={scope.launch{
-                    try{original=CortexArtifacts.readSource(context,relative);draft=original;editing=true;error=""}catch(e:CancellationException){throw e}catch(_:Exception){error=invalidSource}
+                    try{original=CortexArtifacts.readSource(context,relative);editorValue=androidx.compose.ui.text.input.TextFieldValue(original);editing=true;error=""}catch(e:CancellationException){throw e}catch(_:Exception){error=invalidSource}
                 }}){Text(uiLabel("Source Editor","Editor Sumber"),color=gold)}
                 if(!editing&&!run&&!play&&pdfCount>1)Row{TextButton(onClick={pdfPage--},enabled=pdfPage>0&&!loading){Text("Previous",color=gold)};Text((pdfPage+1).toString()+"/"+pdfCount,color=Color.LightGray);TextButton(onClick={pdfPage++},enabled=pdfPage<pdfCount-1&&!loading){Text("Next",color=gold)}}
                 if(!editing&&!run&&!play&&CortexArtifacts.interpreter(name)!=null){

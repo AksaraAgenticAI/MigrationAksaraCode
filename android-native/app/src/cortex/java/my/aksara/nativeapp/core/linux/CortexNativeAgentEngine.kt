@@ -337,8 +337,9 @@ internal object CortexNativeAgentEngine {
         }finally{temp.delete()}
     }
 
-    suspend fun inspect(context:Context,id:String,folder:File,kind:String,sourceSnapshot:Pair<String,String>?=null):List<String> = withContext(Dispatchers.IO) {
+    suspend fun inspect(context:Context,id:String,folder:File,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null):List<String> = withContext(Dispatchers.IO) {
         require(sourceSnapshot==null||kind in setOf("workspace-diagnostics","workspace-symbols"))
+        require(cursorQuery==null||(sourceSnapshot!=null&&kind=="workspace-symbols"&&cursorQuery.first in setOf("hover","completion","definition")&&cursorQuery.second>=0&&cursorQuery.third>=0))
         require(sourceSnapshot==null||sourceSnapshot.second.toByteArray(Charsets.UTF_8).size<=65536)
         require(id in setOf("opencode","hermes"))
         if(kind=="workspaces") {
@@ -393,7 +394,7 @@ internal object CortexNativeAgentEngine {
                 for tool in tools:
                     print(tool + "\t" + ("Present" if shutil.which(tool) else "Not installed"))
 
-                def lsp_probe(tool, args, source=None, symbols=False):
+                def lsp_probe(tool, args, source=None, symbols=False, query=None, position=None):
                     path = shutil.which(tool)
                     if not path:
                         return "Not installed"
@@ -416,7 +417,7 @@ internal object CortexNativeAgentEngine {
                                 message = json.dumps(row).encode()
                                 proc.stdin.write(("Content-Length: %d\r\n\r\n" % len(message)).encode() + message)
                                 proc.stdin.flush()
-                            send("initialize", {"processId":None,"rootUri":None,"capabilities":{},"workspaceFolders":None}, 1)
+                            send("initialize", {"processId":None,"rootUri":None,"capabilities":{"general":{"positionEncodings":["utf-16"]}},"workspaceFolders":None}, 1)
                             deadline = time.monotonic() + 4
                             initialized = False
                             uri = snapshot.as_uri()
@@ -468,14 +469,53 @@ internal object CortexNativeAgentEngine {
                                             initialized = True
                                             send("initialized", {})
                                             send("textDocument/didOpen", {"textDocument":{"uri":uri,"languageId":source[2] if source else "cpp","version":1,"text":fixture}})
-                                            if symbols:
+                                            if query:
+                                                caps=result["capabilities"]
+                                                if caps.get("positionEncoding","utf-16")!="utf-16":
+                                                    return "Unverified (unsupported position encoding)"
+                                                cap={"hover":"hoverProvider","completion":"completionProvider","definition":"definitionProvider"}[query]
+                                                if caps.get(cap) is None or caps.get(cap) is False:
+                                                    return query.capitalize()+" unavailable (server capability not advertised)"
+                                                send("textDocument/"+query,{"textDocument":{"uri":uri},"position":position},2)
+                                            elif symbols:
                                                 if not result["capabilities"].get("documentSymbolProvider"):
                                                     return "Symbols unavailable (server capability not advertised)"
                                                 send("textDocument/documentSymbol", {"textDocument":{"uri":uri}}, 2)
                                             deadline = time.monotonic() + 4
                                         else:
                                             return "Unverified (initialize rejected)"
-                                    if symbols and initialized and isinstance(reply,dict) and type(reply.get("id")) is int and reply["id"]==2:
+                                    if query and initialized and isinstance(reply,dict) and type(reply.get("id")) is int and reply["id"]==2:
+                                        if reply.get("jsonrpc")!="2.0" or "error" in reply or "result" not in reply:
+                                            return query.capitalize()+" unverified"
+                                        value=reply["result"]
+                                        if value is None:return query.capitalize()+": None reported"
+                                        if query=="hover":
+                                            if not isinstance(value,dict):return "Hover unverified"
+                                            contents=value.get("contents")
+                                            items=contents if isinstance(contents,list) else [contents]
+                                            rows=[]
+                                            for item in items[:8]:
+                                                entry=item if isinstance(item,str) else item.get("value") if isinstance(item,dict) else None
+                                                if isinstance(entry,str):rows.append(entry[:500])
+                                            return "Hover: "+(" | ".join(rows) if rows else "None reported")
+                                        if query=="completion":
+                                            items=value.get("items") if isinstance(value,dict) else value
+                                            if not isinstance(items,list):return "Completion unverified"
+                                            rows=[item["label"][:100] for item in items[:20] if isinstance(item,dict) and isinstance(item.get("label"),str)]
+                                            return "Completion: "+(" | ".join(rows) if rows else "None reported")
+                                        items=value if isinstance(value,list) else [value]
+                                        rows=[]
+                                        outside=0
+                                        for item in items[:20]:
+                                            if not isinstance(item,dict):continue
+                                            if item.get("targetUri",item.get("uri"))!=uri:
+                                                outside+=1;continue
+                                            span=item.get("targetSelectionRange",item.get("range"))
+                                            start=span.get("start") if isinstance(span,dict) else None
+                                            if isinstance(start,dict) and type(start.get("line")) is int and type(start.get("character")) is int and start["line"]>=0 and start["character"]>=0:
+                                                rows.append("line %d, column %d"%(start["line"]+1,start["character"]+1))
+                                        return "Definition: "+(" | ".join(rows) if rows else "No local definition reported")+(" | External locations omitted" if outside else "")
+                                    if symbols and not query and initialized and isinstance(reply,dict) and type(reply.get("id")) is int and reply["id"]==2:
                                         result=reply.get("result")
                                         if reply.get("jsonrpc")!="2.0" or "error" in reply or not isinstance(result,list):
                                             return "Symbols unverified"
@@ -497,7 +537,7 @@ internal object CortexNativeAgentEngine {
                                             if isinstance(children,list) and len(queue)<40:
                                                 queue.extend(children[:40-len(queue)])
                                         return "Symbols: "+(" | ".join(items) if items else "None reported")
-                                    if not symbols and initialized and isinstance(reply, dict) and reply.get("method") == "textDocument/publishDiagnostics":
+                                    if not symbols and not query and initialized and isinstance(reply, dict) and reply.get("method") == "textDocument/publishDiagnostics":
                                         params = reply.get("params")
                                         if isinstance(params, dict) and params.get("uri") == uri and isinstance(params.get("diagnostics"), list):
                                             if source is not None:
@@ -512,7 +552,7 @@ internal object CortexNativeAgentEngine {
                                                 return "%d errors, %d warnings" % (counts[1],counts[2])+(" | "+" | ".join(detail) if detail else "")
                                             if any(isinstance(item, dict) and item.get("severity") == 1 and "missing_aksara_symbol" in str(item.get("message","")) for item in params["diagnostics"]):
                                                 return "Initialize response verified; synthetic diagnostics verified"
-                            return ("Symbols unverified (no response)" if symbols else "Initialize response verified; diagnostics unverified") if initialized else "Unverified (no initialize response)"
+                            return ((query.capitalize()+" unverified (no response)") if query else "Symbols unverified (no response)" if symbols else "Initialize response verified; diagnostics unverified") if initialized else "Unverified (no initialize response)"
                     except Exception:
                         return "Unverified (probe could not complete)"
                     finally:
@@ -548,7 +588,16 @@ internal object CortexNativeAgentEngine {
                         if suffix not in language_by_suffix or not isinstance(source,str) or len(source.encode("utf-8"))>65536 or "\0" in source:
                             raise ValueError("Invalid source buffer")
                         tool,language=language_by_suffix[suffix]
-                        print("Editor buffer: "+lsp_probe(tool,commands[tool],(suffix,source,language),symbols=symbols),flush=True)
+                        query=row.get("query")
+                        position=row.get("position")
+                        if query is not None:
+                            if not symbols or query not in ("hover","completion","definition") or not isinstance(position,dict):
+                                raise ValueError("Invalid cursor query")
+                            line,character=position.get("line"),position.get("character")
+                            lines=source.split("\n")
+                            if type(line) is not int or type(character) is not int or not 0<=line<len(lines) or not 0<=character<=len(lines[line].encode("utf-16-le"))//2:
+                                raise ValueError("Invalid cursor position")
+                        print("Editor buffer: "+lsp_probe(tool,commands[tool],(suffix,source,language),symbols=symbols,query=query,position=position),flush=True)
                         sys.exit(0)
                     unavailable=set()
                     count = 0
@@ -673,7 +722,9 @@ internal object CortexNativeAgentEngine {
             val running=CortexAgentRuntime.builder(context,folder,supervised).redirectErrorStream(true).redirectOutput(out).start()
             p=running
             if(sourceSnapshot==null)running.outputStream.close() else {
-                val payload=JSONObject().put("suffix",sourceSnapshot.first).put("text",sourceSnapshot.second).toString().toByteArray(Charsets.UTF_8)
+                val row=JSONObject().put("suffix",sourceSnapshot.first).put("text",sourceSnapshot.second)
+                cursorQuery?.let{row.put("query",it.first).put("position",JSONObject().put("line",it.second).put("character",it.third))}
+                val payload=row.toString().toByteArray(Charsets.UTF_8)
                 require(payload.size<=400000)
                 withTimeout(8000){runInterruptible{running.outputStream.use{it.write(payload);it.flush()}}}
             }
