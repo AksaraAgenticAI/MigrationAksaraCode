@@ -221,7 +221,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             val providerLabel=if(slot==CortexSlot.HERMES) lastRoute?.substringAfter("provider=")?.substringBefore(" model=")?.takeIf{it.isNotBlank()} ?: "Adaptive Router"
                 else s.provider.ifBlank{s.model.substringBefore("/").ifBlank{"Engine Default"}}
             Text(providerLabel,color=uiAccent(),fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
-            if(health!="Online") Text(health,color=AksaraSemanticColour.status(health),fontSize=11.sp)
+            if(health!="Online") Text(uiStatusLabel(health),color=AksaraSemanticColour.status(health),fontSize=11.sp)
             if(usable&&!busy&&!queueRunning) IconButton(onClick={if(!showSettings)settingsReturn=scroll.value;showSettings=!showSettings;settings=false;providerSetup=false;advanced=false;showLogs=false},modifier=Modifier.size(32.dp).semantics{contentDescription=if(showSettings)"Close settings" else "Settings"}){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
         }
         if(busy){
@@ -256,7 +256,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(s.diagnostic.isNotBlank())Text(s.diagnostic,color=agentRed,fontSize=11.sp)
             AgentButton("Confirm"){vm.confirmNative(slot)}
             AgentButton("Cancel"){controller.dismiss(slot)}
-            if(s.status=="Resource Restricted") Text("RAM atau suhu peranti tidak mengizinkan kerja berat.",color=agentRed,fontSize=11.sp)
+            if(s.status=="Resource Restricted") Text(uiLabel("Device memory or temperature restricts heavy work.","RAM atau suhu peranti tidak mengizinkan kerja berat."),color=agentRed,fontSize=11.sp)
             return@content
         }
         if(s.operation=="install"&&(busy||s.stages.isNotEmpty()||s.status=="Failed")) {
@@ -264,13 +264,13 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             LinearProgressIndicator(progress={completed.toFloat()/stages.size},modifier=Modifier.fillMaxWidth(),color=uiAccent())
             for((key,label)in stages.filterNot{it.first in setOf("compatibility","dependencies")}){
                 val value=when(s.stages[key]){"completed"->if(key in setOf("launcher","receipt"))"Verified" else "Completed";"running"->if(busy)"Running" else "Interrupted";else->if(busy)"Pending" else if(s.status=="Installed")"Skipped" else "Not Run"}
-                AgentLine(label,value,AksaraSemanticColour.status(value))
+                AgentLine(label,uiStatusLabel(value),AksaraSemanticColour.status(value))
             }
             Text("$completed / ${stages.size} stages",color=uiTextColor(agentMuted),fontSize=10.sp)
         }
         if(!busy&&s.status !in setOf("Idle","Online")){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                Text(s.status,color=aksaraMotionColor(AksaraSemanticColour.status(s.status)),
+                Text(uiStatusLabel(s.status),color=aksaraMotionColor(AksaraSemanticColour.status(s.status)),
                     fontSize=11.sp,modifier=Modifier.weight(1f).aksaraMotionEntrance(s.status),maxLines=2,overflow=TextOverflow.Ellipsis)
                 val metrics=listOfNotNull(s.durationMs?.let{cortexElapsedLabel(it)},s.exit?.let{"Exit $it"}).joinToString(" · ")
                 if(metrics.isNotBlank())Text(metrics,color=uiTextColor(agentMuted),fontSize=10.sp,maxLines=1)
@@ -503,7 +503,7 @@ private fun CortexQueuePanel(queue:CortexNativeQueue?,available:Boolean,routeMat
         AgentButton("Start Queue",input.isNotBlank()){if(onStart(input)){input="";error=false}else error=true}
     }else{
         Text(queue.workspace+" · "+queue.model.ifBlank{"Engine Default"},color=uiAccent(),fontSize=11.sp)
-        queue.tasks.forEachIndexed{i,t->AgentLine((i+1).toString()+". "+t.prompt.take(70),t.state,AksaraSemanticColour.status(t.state))}
+        queue.tasks.forEachIndexed{i,t->AgentLine((i+1).toString()+". "+t.prompt.take(70),uiStatusLabel(t.state),AksaraSemanticColour.status(t.state))}
         if(!routeMatches)Text("Pilih semula workspace, mode dan model asal sebelum menyambung.",color=agentRed,fontSize=11.sp)
         if(queue.tasks.any{it.state in setOf("Interrupted","Stopped")})Text("Tugasan yang telah bermula tidak diulang. Semak hasilnya dahulu.",color=uiTextColor(agentMuted),fontSize=11.sp)
         AgentButton("Continue Remaining",routeMatches&&queue.next()>=0){error=!onStart(null)}
