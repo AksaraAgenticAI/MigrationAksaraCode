@@ -197,7 +197,7 @@ test('Cortex persists recovery metadata before dispatch and treats post-dispatch
 });
 
 test('Engineering inspector checks bounded LSP and GDB MI evidence and preserves other capability boundaries',()=>{
-  const inspection=section(engine,'"engineering","workspace-diagnostics"->','"skill-audit"->');
+  const inspection=section(engine,'"engineering","workspace-diagnostics","workspace-symbols"->','"skill-audit"->');
   for(const token of ['"python3","-I","-c"','TemporaryDirectory','--enable-config=false','send("initialize"','select.select','262144','"capabilities"','proc.kill()','Other LSP servers: presence only; debugger attach not verified.'])assert.ok(inspection.includes(token),token);
   assert.match(inspection,/deadline = time\.monotonic\(\) \+ 4/);
   assert.match(inspection,/Initialize response verified/);
