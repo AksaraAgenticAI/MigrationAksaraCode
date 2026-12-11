@@ -509,7 +509,7 @@ internal object AutonomousHeadlessAgent {
                 }
             }
             events?.finish(progress)
-            require(events==null||events.complete()){"OpenCode outcome unverified: terminal step or tool completion missing. Inspect the workspace before retrying."}
+            if(events!=null&&!events.complete())throw OpenCodeOutcomeUnverified()
             if(project){
                 progress(step,"returned")
                 var reviewPassed:Boolean?=null
@@ -554,6 +554,7 @@ internal object AutonomousHeadlessAgent {
             outcome="ok"
             result
         }catch(e:CancellationException){outcome="cancelled";progress(step,"cancelled");throw e}
+        catch(e:OpenCodeOutcomeUnverified){outcome="unknown";progress(step,"partial");throw e}
         catch(e:Exception){progress(step,"unavailable");throw e}
         finally{
             AutonomousProcessSupervisor.release(process)
