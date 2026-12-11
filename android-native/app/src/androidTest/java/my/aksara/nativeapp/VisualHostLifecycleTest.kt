@@ -82,7 +82,7 @@ class VisualHostLifecycleTest {
                     val layout=layouts.single()
                     assertEquals(name,layout.layoutInput.text.text)
                     assertEquals(1,layout.lineCount)
-                    assertFalse("$theme: $name",layout.hasVisualOverflow)
+                    assertFalse("$theme: $name size=${layout.size} constraints=${layout.layoutInput.constraints} paragraph=${layout.multiParagraph.width}x${layout.multiParagraph.height} widthOverflow=${layout.didOverflowWidth} heightOverflow=${layout.didOverflowHeight}",layout.hasVisualOverflow)
                     assertFalse("$theme: $name",layout.isLineEllipsized(0))
                 }
             }

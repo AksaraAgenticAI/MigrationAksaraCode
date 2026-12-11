@@ -191,7 +191,9 @@ test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to s
  assert.match(selector,/widthIn\(min=112\.dp,max=138\.dp\)/);
  assert.match(s,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
  const thinking=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt","utf8");
- assert.match(thinking,/AksaraIcon\(thinkingModeIcon\(id\),Modifier\.size\(24\.dp\),tint\)/);
+ assert.doesNotMatch(thinking,/AksaraIcon\(\s*thinkingModeIcon\(/);
+ assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
+ assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=tint\)/);
  assert.doesNotMatch(thinking,/nous_research_mark/);
  const provider=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt","utf8");
  assert.match(provider,/painterResource\(R\.drawable\.nous_research_mark\)/);

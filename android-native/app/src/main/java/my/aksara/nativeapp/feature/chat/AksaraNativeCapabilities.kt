@@ -219,14 +219,14 @@ internal fun AksaraExplorer() {
     AksaraText("AKSARA EXPLORER", size=14f, weight=700, color=AksaraColors.gold)
     AksaraText("/workspace" + parts.joinToString("") { "/"+it },size=11f,line=15f)
     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-        AksaraButton("Naik",{ parts=parts.dropLast(1);selected="";confirmDelete=false },Modifier.weight(1f),height=35.dp,enabled=parts.isNotEmpty()&&!busy)
+        AksaraButton(uiLabel("Parent folder","Naik"),{ parts=parts.dropLast(1);selected="";confirmDelete=false },Modifier.weight(1f),height=35.dp,enabled=parts.isNotEmpty()&&!busy)
         AksaraButton("Refresh",{ revision++ },Modifier.weight(1f),height=35.dp,enabled=!busy)
     }
     AksaraGlobalSearchField(search,{search=it},contentDescription="Search folder",maxLength=100)
-    AksaraButton("Import dari Android",{importer.launch(arrayOf("*/*"))},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
+    AksaraButton(uiLabel("Import from Android","Import dari Android"),{importer.launch(arrayOf("*/*"))},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
         AksaraButton("Import folder",{treeImport.launch(null)},Modifier.weight(1f),height=35.dp,enabled=!busy)
-        AksaraButton("Eksport folder",{treeExport.launch(null)},Modifier.weight(1f),height=35.dp,enabled=!busy)
+        AksaraButton(uiLabel("Export folder","Eksport folder"),{treeExport.launch(null)},Modifier.weight(1f),height=35.dp,enabled=!busy)
     }
     AksaraText(notice,size=10f,color=AksaraColors.muted)
     entries.filter { it.name.contains(search,ignoreCase=true) }.forEach { entry ->
@@ -237,23 +237,23 @@ internal fun AksaraExplorer() {
             AksaraText(entry.name+(if(entry.directory)"" else " · "+bytesLabel(entry.bytes)),size=11f)
         }
     }
-    AksaraText("Nama folder baharu / nama fail baharu",size=10f,color=AksaraColors.muted)
+    AksaraText(uiLabel("New folder / file name","Nama folder baharu / nama fail baharu"),size=10f,color=AksaraColors.muted)
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=10.dp){
         BasicTextField(name,{name=it.take(200)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraColors.gold))
     }
     moving?.let{source->
         AksaraText("Pindah: "+source.second+" → folder semasa",size=10f,color=AksaraColors.gold)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            AksaraButton("Pindah ke sini",{val folder=parts;val n=name.ifBlank{source.second};perform{
+            AksaraButton(uiLabel("Move here","Pindah ke sini"),{val folder=parts;val n=name.ifBlank{source.second};perform{
                 Files.move(WorkspaceOperations.regular(root,source.first,source.second).toPath(),WorkspaceOperations.child(root,folder,n).toPath());"Fail dipindahkan."
             };moving=null},Modifier.weight(1f),height=35.dp,enabled=!busy)
-            AksaraButton("Batal",{moving=null},Modifier.weight(1f),height=35.dp,enabled=!busy)
+            AksaraButton(uiLabel("Cancel","Batal"),{moving=null},Modifier.weight(1f),height=35.dp,enabled=!busy)
         }
     }
-    AksaraButton("Folder baharu",{val folder=parts;val n=name;perform{
+    AksaraButton(uiLabel("New folder","Folder baharu"),{val folder=parts;val n=name;perform{
         Files.createDirectory(WorkspaceOperations.child(root,folder,n).toPath());"Folder dicipta."
     }},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy&&name.isNotBlank())
-    AksaraButton("ZIP folder semasa",{val folder=parts;val n=name;perform{WorkspaceArchives.zipCurrent(context,root,folder,n)}},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy&&name.endsWith(".zip",true))
+    AksaraButton(uiLabel("ZIP current folder","ZIP folder semasa"),{val folder=parts;val n=name;perform{WorkspaceArchives.zipCurrent(context,root,folder,n)}},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy&&name.endsWith(".zip",true))
     if(selected.isNotBlank()){
         AksaraText("Fail: "+selected,size=11f,color=AksaraColors.gold)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -293,11 +293,11 @@ internal fun AksaraExplorer() {
             AksaraButton("SHA-256",{val folder=parts;val n=selected;perform{WorkspaceOperations.inspect(WorkspaceOperations.regular(root,folder,n))}},Modifier.weight(1f),height=35.dp,enabled=!busy)
         }
         if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED&&my.aksara.nativeapp.core.platform.NativeLocalOcr.supports(selected)){
-            AksaraButton("OCR setempat (Latin)",{val folder=parts;val n=selected;perform{
+            AksaraButton(uiLabel("Local OCR (Latin)","OCR setempat (Latin)"),{val folder=parts;val n=selected;perform{
                 my.aksara.nativeapp.core.platform.NativeLocalOcr.read(context,WorkspaceOperations.regular(root,folder,n))
             }},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
         }
-        AksaraButton("Analisis teks setempat",{val folder=parts;val n=selected;perform{WorkspaceOperations.textProfile(WorkspaceOperations.regular(root,folder,n))}},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
+        AksaraButton(uiLabel("Local text analysis","Analisis teks setempat"),{val folder=parts;val n=selected;perform{WorkspaceOperations.textProfile(WorkspaceOperations.regular(root,folder,n))}},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraButton("Rename",{val folder=parts;val old=selected;val n=name;perform{
                 Files.move(WorkspaceOperations.regular(root,folder,old).toPath(),WorkspaceOperations.child(root,folder,n).toPath());"Nama ditukar; segar semula pilihan."
@@ -306,11 +306,11 @@ internal fun AksaraExplorer() {
                 Files.newInputStream(WorkspaceOperations.regular(root,folder,old).toPath(),NOFOLLOW_LINKS).use {WorkspaceOperations.importFile(root,folder,n,it)};"Salinan dicipta."
             }},Modifier.weight(1f),height=35.dp,enabled=!busy&&name!=selected&&name.isNotBlank())
         }
-        AksaraButton("Pilih untuk pindah folder",{moving=parts to selected;actionNotice="Pilih folder destinasi dan nama fail."},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
-        if(selected.endsWith(".zip",true))AksaraButton("Ekstrak ZIP",{val folder=parts;val n=selected;perform{WorkspaceArchives.unzip(context,root,folder,n)}},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
+        AksaraButton(uiLabel("Select to move folder","Pilih untuk pindah folder"),{moving=parts to selected;actionNotice="Pilih folder destinasi dan nama fail."},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
+        if(selected.endsWith(".zip",true))AksaraButton(uiLabel("Extract ZIP","Ekstrak ZIP"),{val folder=parts;val n=selected;perform{WorkspaceArchives.unzip(context,root,folder,n)}},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            AksaraButton("Eksport",{exportFile=parts to selected;exporter.launch(selected)},Modifier.weight(1f),height=35.dp,enabled=!busy)
-            AksaraButton(if(confirmDelete)"Sahkan padam" else "Padam",{
+            AksaraButton(uiLabel("Export","Eksport"),{exportFile=parts to selected;exporter.launch(selected)},Modifier.weight(1f),height=35.dp,enabled=!busy)
+            AksaraButton(if(confirmDelete)uiLabel("Confirm delete","Sahkan padam") else uiLabel("Delete","Padam"),{
                 if(!confirmDelete)confirmDelete=true else {
                     val folder=parts;val n=selected
                     confirmDelete=false;selected=""
@@ -321,7 +321,7 @@ internal fun AksaraExplorer() {
     }
     previewBitmap?.let{Image(it.asImageBitmap(),contentDescription="Preview media",modifier=Modifier.fillMaxWidth().heightIn(max=220.dp),contentScale=ContentScale.Fit)}
     if(actionNotice.isNotBlank()) AksaraText(actionNotice,size=11f,line=16f)
-    AksaraText("Had workspace sahaja, 256 MiB/fail. Tiada akses root, overwrite automatik atau symlink.",size=10f,color=AksaraColors.muted)
+    AksaraText(uiLabel("Workspace only, 256 MiB per file. No root access, automatic overwrite or symlinks.","Had workspace sahaja, 256 MiB/fail. Tiada akses root, overwrite automatik atau symlink."),size=10f,color=AksaraColors.muted)
 }
 
 /** OS-reported measurements only. This is not a device-wide process/CPU profiler. */
@@ -408,30 +408,30 @@ internal fun AksaraSystemMonitor(state:ChatState) {
     }
     AksaraText("AKSARA SYSTEM MONITOR",size=14f,weight=700,color=AksaraColors.gold)
     AksaraText(notice,size=10f,color=AksaraColors.muted)
-    AksaraRuntimeGraph("CPU proses · % satu teras",cpuHistory,100.0)
-    AksaraRuntimeGraph("PSS proses · MiB",pssHistory,1.0)
+    AksaraRuntimeGraph(uiLabel("Process CPU · % of one core","CPU proses · % satu teras"),cpuHistory,100.0)
+    AksaraRuntimeGraph(uiLabel("Process PSS · MiB","PSS proses · MiB"),pssHistory,1.0)
     current?.let { sample ->
-        if(sample.thermal in setOf("Teruk","Kritikal","Kecemasan","Shutdown")) AksaraText("Tekanan haba dikesan oleh Android; kurangkan kerja berat.",size=11f,color=AksaraColors.gold)
-        if(sample.network=="Tiada rangkaian aktif") AksaraText("Tiada rangkaian aktif; inferens cloud mungkin gagal.",size=11f,color=AksaraColors.gold)
-        listOf("RAM fizikal (OS)" to sample.memory, "Storan app" to sample.storage,
-            "Java heap proses" to sample.heap, "Thermal OS" to sample.thermal,
-            "Bateri" to sample.battery, "Rangkaian aktif" to sample.network,
-            "PSS proses" to (sample.pssKiB?.let{bytesLabel(it*1024)}?:"Tidak tersedia"),
-            "Trafik UID sejak boot" to ((sample.rxBytes?.let(::bytesLabel)?:"?")+" RX / "+(sample.txBytes?.let(::bytesLabel)?:"?")+" TX"),
-            "CPU proses Aksara" to (cpu?.let { String.format(Locale.ROOT,"%.1f%% (100%% = 1 teras)",it) } ?: "Menunggu sampel kedua"))
+        if(sample.thermal in setOf("Teruk","Kritikal","Kecemasan","Shutdown")) AksaraText(uiLabel("Android detected thermal pressure; reduce heavy workloads.","Tekanan haba dikesan oleh Android; kurangkan kerja berat."),size=11f,color=AksaraSemanticColour.warning)
+        if(sample.network=="Tiada rangkaian aktif") AksaraText(uiLabel("No active network; cloud inference may fail.","Tiada rangkaian aktif; inferens cloud mungkin gagal."),size=11f,color=AksaraSemanticColour.warning)
+        listOf(uiLabel("Physical RAM (OS)","RAM fizikal (OS)") to sample.memory, uiLabel("App storage","Storan app") to sample.storage,
+            uiLabel("Process Java heap","Java heap proses") to sample.heap, "Thermal OS" to sample.thermal,
+            uiLabel("Battery","Bateri") to sample.battery, uiLabel("Active network","Rangkaian aktif") to sample.network,
+            uiLabel("Process PSS","PSS proses") to (sample.pssKiB?.let{bytesLabel(it*1024)}?:"Tidak tersedia"),
+            uiLabel("UID traffic since boot","Trafik UID sejak boot") to ((sample.rxBytes?.let(::bytesLabel)?:"?")+" RX / "+(sample.txBytes?.let(::bytesLabel)?:"?")+" TX"),
+            uiLabel("Aksara process CPU","CPU proses Aksara") to (cpu?.let { String.format(Locale.ROOT,"%.1f%% (100%% = 1 teras)",it) } ?: uiLabel("Waiting for second sample","Menunggu sampel kedua")))
             .forEach { (label,value) ->
                 AksaraText(label,size=10f,color=AksaraColors.muted)
                 AksaraText(value,size=11f,line=15f)
             }
     }
     val sessions by my.aksara.nativeapp.core.linux.LinuxMonitorSnapshot.sessions.collectAsState()
-    AksaraText("Linux PTY · sesi milik aplikasi",size=12f,weight=650,color=AksaraColors.gold)
-    if(sessions.isEmpty())AksaraText("Tiada sesi didaftarkan; Monitor tidak memulakan Linux.",size=10f,color=AksaraColors.muted)
+    AksaraText(uiLabel("Linux PTY · app-owned sessions","Linux PTY · sesi milik aplikasi"),size=12f,weight=650,color=AksaraSemanticColour.primary)
+    if(sessions.isEmpty())AksaraText(uiLabel("No sessions registered; Monitor does not start Linux.","Tiada sesi didaftarkan; Monitor tidak memulakan Linux."),size=10f,color=AksaraColors.muted)
     var confirmPid by remember{mutableIntStateOf(0)}
     sessions.forEach{session->
         AksaraText(session.name+" · PID "+(if(session.pid>0)session.pid.toString() else "belum mula")+
             " · "+(if(session.ended)"Tamat (exit "+(session.exitCode?.toString()?:"?")+")" else if(session.running)"Aktif" else "Belum aktif"),size=11f,line=15f)
-        if(session.running&&session.pid>0)AksaraButton(if(confirmPid==session.pid)"Sahkan hentikan sesi" else "Hentikan PTY",{
+        if(session.running&&session.pid>0)AksaraButton(if(confirmPid==session.pid)uiLabel("Confirm stop session","Sahkan hentikan sesi") else uiLabel("Stop PTY","Hentikan PTY"),{
             if(confirmPid!=session.pid)confirmPid=session.pid
             else {my.aksara.nativeapp.core.linux.LinuxMonitorSnapshot.stop(session.pid);confirmPid=0}
         },Modifier.fillMaxWidth(),height=32.dp,size=10f)
@@ -448,10 +448,10 @@ internal fun AksaraSystemMonitor(state:ChatState) {
             }.getOrDefault(emptyList())
         }
     }
-    AksaraText("Rekod exit proses Android",size=12f,weight=650,color=AksaraColors.gold)
-    if(exits.isEmpty())AksaraText("Tiada rekod yang tersedia.",size=10f,color=AksaraColors.muted)
+    AksaraText(uiLabel("Android process exit records","Rekod exit proses Android"),size=12f,weight=650,color=AksaraSemanticColour.primary)
+    if(exits.isEmpty())AksaraText(uiLabel("No records available.","Tiada rekod yang tersedia."),size=10f,color=AksaraColors.muted)
     else exits.forEach{AksaraText(it,size=10f,line=14f)}
-    AksaraText("A.I. & diagnostik",size=12f,weight=650,color=AksaraColors.gold)
+    AksaraText(uiLabel("AI & diagnostics","A.I. & diagnostik"),size=12f,weight=650,color=AksaraSemanticColour.primary)
     AksaraText("Backend health RTT: "+(state.healthRoundTripMs?.let{"$it ms"}?:"Tidak diukur"),size=11f)
     AksaraText("Respons terakhir: "+(state.lastProvider.ifBlank{"Tidak dilaporkan"})+" · "+(state.lastModel.ifBlank{"Model tidak dilaporkan"}),size=11f)
     AksaraText("Masa inferens (RTT): "+(state.lastRequestMs?.let{"$it ms"}?:"Tidak diukur")+" · token pertama: "+(state.lastFirstTokenMs?.let{"$it ms"}?:"Tidak diukur"),size=11f)
@@ -460,7 +460,7 @@ internal fun AksaraSystemMonitor(state:ChatState) {
     AksaraText("Status permintaan: "+if(state.busy)"Sedang memproses" else "Tiada permintaan aktif",size=11f)
     val frames=my.aksara.nativeapp.AksaraPerfFrames.snapshot()
     AksaraText(if(frames.first>0)"Debug frames: "+frames.first+" · jank "+frames.second+" · max "+(frames.third/1_000_000L)+" ms" else "JankStats: tiada trace debug diaktifkan.",size=11f)
-    AksaraText("CPU hanya proses Aksara. Senarai PTY bukan senarai semua proses guest/telefon. RTT termasuk rangkaian, bukan latency model tulen.",size=10f,color=AksaraColors.muted)
+    AksaraText(uiLabel("CPU measures Aksara only. PTY is not a list of all guest/device processes. RTT includes network time, not pure model latency.","CPU hanya proses Aksara. Senarai PTY bukan senarai semua proses guest/telefon. RTT termasuk rangkaian, bukan latency model tulen."),size=10f,color=AksaraColors.muted)
 }
 
 

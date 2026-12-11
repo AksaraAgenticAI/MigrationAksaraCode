@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -67,7 +68,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     val pageScroll=key(tab,expandedId){rememberScrollState()}
     Column(Modifier.fillMaxWidth().then(if(overviewScrollable||tab!="Adaptive"||expandedId.isNotBlank())Modifier.verticalScroll(pageScroll) else Modifier),
         verticalArrangement=Arrangement.spacedBy(6.dp)){
-        if(expandedId.isBlank()||hybridRoute){
+        if(expandedId.isBlank()||hybridRoute||AdaptiveMenuRoutes.isByokDetail(expandedId)){
             val modes=listOf("Adaptive","BYOK","Hybrid")
             AksaraModeSegments(modes,tab,!state.busy){tab=it;onExpandedChange("")}
         }
@@ -110,13 +111,14 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             expandedId==AdaptiveMenuRoutes.THINKING -> {
                 if(onMode!=null) thinkingModeIds.forEach { id ->
                     AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onMode(id);onExpandedChange("")},radius=12.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent,surfaceTint=if(state.mode==id)AksaraUnifiedGlass.primary.copy(alpha=.16f) else androidx.compose.ui.graphics.Color.Transparent){
-                        Box(Modifier.fillMaxWidth().padding(10.dp),contentAlignment=Alignment.Center){
-                            AksaraText(thinkingModeLabel(id),size=13f,weight=if(state.mode==id)650 else 400,color=AksaraSemanticColour.status(thinkingModeLabel(id)))
+                        Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                            AksaraText(thinkingModeLabel(id),size=13f,weight=if(state.mode==id)650 else 500,color=AksaraUnifiedGlass.primary)
+                            AksaraText(thinkingModeDescription(id),size=11f,color=AksaraSemanticColour.status(thinkingModeLabel(id)))
                         }
                     }
                 }
             }
-            hybridRoute -> Unit
+            hybridRoute || AdaptiveMenuRoutes.isByokDetail(expandedId) -> Unit
             AdaptiveMenuRoutes.isChatGpt(expandedId) -> ChatGptPlanContent(state.busy,expandedId,onExpandedChange)
             expandedId==AdaptiveMenuRoutes.ALIBABA -> Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){
                 AksaraText(uiLabel("Incoming","Akan Datang"),size=15f,weight=600)
@@ -132,10 +134,10 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             tab=="Adaptive"||expandedId.isNotBlank() -> ProviderHealthContent(state,onRefresh,
                 Modifier.fillMaxWidth(),expandedId=expandedId,onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
         }
-        if(expandedId.isBlank()&&tab=="BYOK"||tab=="Hybrid"&&configureHybrid){
+        if(tab=="BYOK"&&(expandedId.isBlank()||AdaptiveMenuRoutes.isByokDetail(expandedId))||tab=="Hybrid"&&configureHybrid){
             key(tab){PersonalProviderContent(state.busy,tab,access,{access=it},null,showRefresh=tab=="BYOK",onActivated={if(tab=="Hybrid")onExpandedChange("")},
-                hybridSelection=if(tab=="Hybrid")expandedId.takeIf(AdaptiveMenuRoutes::isHybridDetail)?.let(AdaptiveMenuRoutes::hybridProvider).orEmpty() else null,
-                onHybridSelection={id->onExpandedChange(if(id.isBlank())AdaptiveMenuRoutes.HYBRID_PROVIDERS else AdaptiveMenuRoutes.hybridDetail(id))})}
+                hybridSelection=if(tab=="Hybrid")expandedId.takeIf(AdaptiveMenuRoutes::isHybridDetail)?.let(AdaptiveMenuRoutes::hybridProvider).orEmpty() else expandedId.takeIf(AdaptiveMenuRoutes::isByokDetail)?.let(AdaptiveMenuRoutes::byokProvider).orEmpty(),
+                onHybridSelection={id->onExpandedChange(if(tab=="BYOK"){if(id.isBlank())"" else AdaptiveMenuRoutes.byokDetail(id)}else if(id.isBlank())AdaptiveMenuRoutes.HYBRID_PROVIDERS else AdaptiveMenuRoutes.hybridDetail(id))})}
         }
         if(tab=="Adaptive"&&expandedId.isBlank()&&onMode!=null){
             Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onExpandedChange(AdaptiveMenuRoutes.THINKING)}.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -187,7 +189,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     fun reset(){select("");secret="";models=emptyList();model="";filter="";checkedKey=false;visibleCount=8;status="";confirm=false}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         if(selected.isBlank()){
-            PersonalProviderCatalog.providers.forEach { p ->
+            (if(tab=="BYOK") PersonalProviderCatalog.providers.sortedBy{listOf("anthropic","openrouter","deepseek","groq","openai","mistral","gemini").indexOf(it.id)} else PersonalProviderCatalog.providers).forEach { p ->
                 val saved=profiles.firstOrNull{it.provider==p.id}
                 Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!busy&&readable){
                     secret="";models=emptyList();filter="";checkedKey=false;visibleCount=8;status="";confirm=false;select(p.id);model=saved?.model.orEmpty()
@@ -214,10 +216,6 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 ProviderBrandIcon(provider.id,Modifier.size(ProviderListIconSize),AksaraColors.muted)
                 Spacer(Modifier.width(6.dp))
                 AksaraText(provider.name,Modifier.weight(1f),size=13f,weight=650)
-                if(hybridSelection==null){
-                    val backDescription=uiLabel("Back","Kembali")
-                    AksaraButton("",{reset()},Modifier.semantics{contentDescription=backDescription},icon="arrow-left",height=30.dp,enabled=!busy)
-                }
             }
             PersonalProviderField("API Key",secret,{
                 secret=it;models=emptyList();checkedKey=false;model="";status="";confirm=false
@@ -328,12 +326,16 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
 }
 @Composable private fun PersonalProviderField(label:String,value:String,onValue:(String)->Unit,password:Boolean=false,enabled:Boolean=true){
     ProtectSensitiveCapture(password&&value.isNotBlank())
-    AksaraText(label,size=10f,color=AksaraColors.muted)
+    if(!password)AksaraText(label,size=10f,color=AksaraColors.muted)
     AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=38.dp),radius=10.dp){
         BasicTextField(value=value,onValueChange={onValue(it.take(if(password)4096 else 200))},
             modifier=Modifier.fillMaxWidth().padding(9.dp),singleLine=true,enabled=enabled,
             keyboardOptions=KeyboardOptions(keyboardType=if(password)KeyboardType.Password else KeyboardType.Text),
             visualTransformation=if(password)PasswordVisualTransformation() else VisualTransformation.None,
-            textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=12.sp))
+            textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=12.sp),
+            decorationBox={inner->Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterStart){
+                if(password&&value.isEmpty()) AksaraText(uiLabel("Enter your API key","Masukkan kunci API"),Modifier.fillMaxWidth(),size=12f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
+                inner()
+            }})
     }
 }

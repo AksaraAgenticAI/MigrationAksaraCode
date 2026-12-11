@@ -1149,10 +1149,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         if (countdown > 0) Text(countdown.toString(), color = Color.White, fontSize = 52.sp)
                         if (mode in setOf(CameraUltimateMode.FUSION, CameraUltimateMode.HDR_BRACKET, CameraUltimateMode.ASTRO, CameraUltimateMode.FOCUS_STACK, CameraUltimateMode.RAW_BURST) && busy) Text("${mode.label} $fusionFrames/${if (mode == CameraUltimateMode.ASTRO) 5 else 3}", color = Color.White,
                             modifier = Modifier.align(Alignment.TopCenter).padding(top=70.dp).background(Color.Black, CircleShape).padding(8.dp))
-                        if (!streaming && error == null) Text("Menyediakan kamera", color = Color.White)
+                        if (!streaming && error == null) Text(uiLabel("Preparing camera","Menyediakan kamera"), color = Color.White)
                         if (recording != null) Text("%02d:%02d".format(seconds / 60, seconds % 60),
                             color = Color.White, modifier = Modifier.align(Alignment.TopCenter).padding(top=70.dp).background(Color(0xFFB00020), CircleShape).padding(8.dp))
-                    } else AksaraButton("Benarkan kamera", { permission.launch(Manifest.permission.CAMERA) })
+                    } else AksaraButton(uiLabel("Allow camera","Benarkan kamera"), { permission.launch(Manifest.permission.CAMERA) })
                 }
             }
         Column(Modifier.fillMaxSize().displayCutoutPadding(),
@@ -1207,7 +1207,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     } else if (selectedRaw) {
                         Text("RAW DNG", color = Color.White, fontSize = 28.sp)
                     } else if (bitmap != null) Image(bitmap!!, "Pratonton", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                    else Text("Pratonton imej", color = Color.White)
+                    else Text(uiLabel("Image preview","Pratonton imej"), color = Color.White)
                 }
                 if (selectedVideo) {
                      if (processing) {
@@ -1328,8 +1328,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     val second = comparisonUri
                     if (second != null) {
                         Row(Modifier.fillMaxWidth().height(100.dp),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            bitmap?.let { Image(it,"Imej pertama",Modifier.weight(1f).fillMaxHeight(),contentScale = ContentScale.Fit) }
-                            comparisonBitmap?.let { Image(it,"Imej kedua",Modifier.weight(1f).fillMaxHeight(),contentScale = ContentScale.Fit) }
+                            bitmap?.let { Image(it,uiLabel("First image","Imej pertama"),Modifier.weight(1f).fillMaxHeight(),contentScale = ContentScale.Fit) }
+                            comparisonBitmap?.let { Image(it,uiLabel("Second image","Imej kedua"),Modifier.weight(1f).fillMaxHeight(),contentScale = ContentScale.Fit) }
                         }
                         AksaraButton("Benchmark",{
                             inspecting = true
@@ -1343,7 +1343,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         benchmarkReport?.let { report ->
                             Text(report,color=Color.White,fontSize=11.sp,
                                 modifier=Modifier.fillMaxWidth().heightIn(max=110.dp).verticalScroll(rememberScrollState()))
-                            AksaraButton("Salin benchmark",{
+                            AksaraButton(uiLabel("Copy benchmark","Salin benchmark"),{
                                 (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                                     .setPrimaryClip(ClipData.newPlainText("Camera benchmark",report))
                             },Modifier.fillMaxWidth())
@@ -1356,7 +1356,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     }
                     if (referencePanel) {
                         Column(Modifier.fillMaxWidth().heightIn(max = 120.dp).verticalScroll(rememberScrollState())) {
-                            if (visualReferences.isEmpty()) Text("Tiada rujukan",color = Color.LightGray)
+                            if (visualReferences.isEmpty()) Text(uiLabel("No references","Tiada rujukan"),color = Color.LightGray)
                             visualReferences.forEach { ref ->
                                 Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
                                     Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(ref.lastModified())),
@@ -1428,7 +1428,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         Text(if (result == null) "Tiada kod dikesan" else result.format + ": " + result.text,
                             color = Color.White, fontSize = 12.sp,
                             modifier = Modifier.fillMaxWidth().heightIn(max = 80.dp).verticalScroll(rememberScrollState()))
-                        if (result != null) AksaraButton("Salin kod", {
+                        if (result != null) AksaraButton(uiLabel("Copy code","Salin kod"), {
                             (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                                 .setPrimaryClip(ClipData.newPlainText("Camera Vision Barcode", result.text))
                         }, Modifier.fillMaxWidth(), enabled = !processing && !saving)
@@ -1444,7 +1444,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     ocrResult?.let { result ->
                         Text(result, color = Color.White, fontSize = 13.sp,
                             modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp).verticalScroll(rememberScrollState()).padding(8.dp))
-                        AksaraButton("Salin teks", {
+                        AksaraButton(uiLabel("Copy text","Salin teks"), {
                             (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                                 .setPrimaryClip(ClipData.newPlainText("Camera Vision OCR", result))
                         }, Modifier.fillMaxWidth())
@@ -1776,11 +1776,12 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             }
             error?.let {
                 Text(it, color = Color.White, fontSize = 12.sp)
-                if (selected == null && permitted && !busy) AksaraButton("Cuba lagi", { retry++ })
-                if (diagnostic != null) AksaraButton("Salin log diagnostik kamera", {
+                if (selected == null && permitted && !busy) AksaraButton(uiLabel("Retry","Cuba lagi"), { retry++ })
+                val diagnosticCopiedLabel=uiLabel("Log copied","Log disalin")
+                if (diagnostic != null) AksaraButton(uiLabel("Copy camera diagnostic log","Salin log diagnostik kamera"), {
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                         .setPrimaryClip(ClipData.newPlainText("Aksara Camera Vision diagnostic", diagnostic))
-                    Toast.makeText(context, "Log disalin", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, diagnosticCopiedLabel, Toast.LENGTH_SHORT).show()
                 })
             }
         }

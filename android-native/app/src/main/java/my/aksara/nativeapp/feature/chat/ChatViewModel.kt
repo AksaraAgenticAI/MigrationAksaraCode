@@ -361,7 +361,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun send(question: String, documentText: String = "", documentName: String = "", media: JSONArray? = null,
-             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = "", forceLocal:Boolean = false): Boolean {
+             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false): Boolean {
         if(question.trim().startsWith("CAMERA_VISION_SEARCH:", ignoreCase = true) && !BuildConfig.NATIVE_CORE_ENABLED){
             mutable.update { it.copy(error="Vision Search memerlukan Native Gateway aktif. Analisis imej biasa masih boleh digunakan.") }
             return false
@@ -434,7 +434,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val effective = if(newAttachment) ActiveAttachment(
             names=attachmentNames,documentText=documentText,documentName=documentName,
             mediaJson=(media?:JSONArray()).toString(),receiptsJson=(uploadedFiles?:JSONArray()).toString(),
-            sinceMs=now) else if(usesOld) available else null
+            sinceMs=now,sharingAuthorized=attachmentSharing) else if(usesOld) available else null
         if(hasPlugin && (effective?.documentText ?: documentText).length + pluginContext.length > 250_000) {
             mutable.update{it.copy(error="Gabungan dokumen dan plugin melebihi bajet konteks.")};return false
         }
@@ -450,7 +450,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         ambient.state.value?.let{ambient.consume(it.epoch)}
         val requestId = UUID.randomUUID().toString()
         activeRequestId = requestId
-        if (newAttachment) activeAttachment=effective
+        if (newAttachment) activeAttachment=effective?.copy(retryUserId=user.id.takeUnless{hasPlugin})
         mutable.update { clearAnswerDiagnostics(it.copy(messages = previous + user + assistant,
             sessionStarts = if (previous.isEmpty()) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
             resumedFromHistory = false, busy = true, responsePhase = "saving", executionTools=emptyMap(),
@@ -1153,7 +1153,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     finalizeDelegated = if(planSelected&&personalSession==null&&!publicOnly&&!hasPlugin&&effective!=null&&planAttachment==null&&
                         ChatGptTrialOwner.blocked.isBlank()&&withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}){
                         { observation ->
-                            val handoff=if(observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.isEmpty()&&
+                            val handoff=if(observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.all{it=="consented_image_fallback"}&&
                                 observation.researchStatus !in setOf("native_unavailable","native_partial","research_partial")&&observation.sources.isEmpty())
                                 ChatGptPlanRouting.delegatedAttachment(question,observation.reply,observation.provider,ChatGptTrialOwner.chosen)else null
                             if(handoff==null)observation else try{
@@ -1213,7 +1213,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val retry = ChatFailurePolicy.retrySeconds((e as? ApiFailure)?.retryAfter)
                 val recovery=ChatFailurePolicy.recovery((e as? ApiFailure)?.status)
                 mutable.update{it.copy(nativeTrace=it.nativeTrace?.copy(outcome="failed",http=(e as? ApiFailure)?.status))}
-                val publicHint = if(!publicOnly && (e.message.orEmpty().contains("Gemini sahaja",true)) && effective==null && documentText.isBlank() && !hasPlugin && state.value.messages.lastOrNull{it.id==assistant.id}?.text.isNullOrBlank()) " Untuk soalan umum yang tidak perlukan sejarah atau memori, taip /umum diikuti soalan. Jangan sertakan maklumat peribadi." else ""
+                val publicHint = if(!publicOnly && (e.message.orEmpty().contains("protected context",true)||e.message.orEmpty().contains("Gemini sahaja",true)) && effective==null && documentText.isBlank() && !hasPlugin && state.value.messages.lastOrNull{it.id==assistant.id}?.text.isNullOrBlank()) " Untuk soalan umum yang tidak perlukan sejarah atau memori, taip /umum diikuti soalan. Jangan sertakan maklumat peribadi." else ""
                 val message = (e.message ?: "Sambungan gagal. Cuba lagi.") + " " + recovery + publicHint +
                     if(retry != null && retry > 0) " Cuba semula selepas "+retry+" saat." else ""
                 mutable.update { it.copy(error = message) }
@@ -1237,12 +1237,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         value.copy(responsePhase = "finalizing", executionTools = emptyMap(),
                             messages = value.messages.map { message ->
                                 if (message.id != assistant.id) message else {
-                                    val displayText = if (message.incomplete && message.text.isBlank()) when {
-                                        value.nativeTrace?.http != null -> "Respons gagal · HTTP " + value.nativeTrace.http + "."
-                                        value.nativeTrace?.audit?.containsKey("Access mode")==true -> "Respons personal tidak diterima. Tiada fallback automatik."
-                                        value.nativeTrace?.privateContext == true && value.nativeTrace.eligible == 1 -> "Respons tidak diterima · laluan Private (Gemini sahaja)."
-                                        else -> "Respons tidak diterima. Semak Butiran untuk punca."
-                                    } else message.text
+                                    // Recovery belongs to Dynamic Island; never manufacture assistant content.
+                                    val displayText = message.text
                                     message.copy(
                                         text = displayText,
                                         provider = message.provider ?: if (failureClass != null) value.nativeTrace?.provider else null,
@@ -1306,6 +1302,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 try{persistArchive()}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Quote belum berjaya disimpan.")}}
             }
             return true
+        }
+        val snapshot=state.value
+        val original=snapshot.messages.getOrNull(snapshot.messages.lastIndex-1)
+        val retained=activeAttachment
+        if(target!=null&&target.id==answerId&&target.incomplete&&original!=null&&original.role=="user"&&retained!=null&&retained.retryUserId==original.id&&original.text.contains("[Lampiran: ")&&
+            snapshot.loaded&&!snapshot.busy&&!archiveMutation&&storageReadable&&AttachmentContinuity.receiptValid(retained,System.currentTimeMillis())&&!retained.hasReceipts){
+            val prompt=original.text.substringBeforeLast("\n\n[Lampiran: ").trim()
+            val prefix=ChatBranching.prefix(snapshot.messages,original.id,includeSelected=false)?:return false
+            if(prompt.isBlank())return false
+            openBranch(prefix)
+            return send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names,attachmentSharing=retained.sharingAuthorized)
         }
         val question = ChatBranching.questionForRegeneration(state.value.messages, answerId)
         if(question==null) {

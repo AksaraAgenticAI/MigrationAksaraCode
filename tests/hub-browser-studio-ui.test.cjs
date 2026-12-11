@@ -47,7 +47,7 @@ test("Both Hub entry points use one shared browser activity and unified glass UR
 
 test("Studio image action, temporary TTS hiding, and AI Horde settings copy are UI-only",()=>{
  const studio=read("main/java/my/aksara/nativeapp/feature/studio","StudioWorkspace.kt");
- assert.match(studio,/else "Generate Image"/);
+ assert.match(studio,/AksaraButton\(if\(busy\)uiLabel\("Stop generation","Hentikan penjanaan"\) else uiLabel\("Generate Image","Jana imej"\),\{if\(busy\)job\?\.cancel\(\)else generate\(\)\}/);
  assert.doesNotMatch(studio,/Studio Audio · TTS/);
  assert.match(studio,/"speech"->StudioSpeechDialog/);
  assert.doesNotMatch(studio,/jangan hantar data sensitif/i);

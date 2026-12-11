@@ -51,7 +51,11 @@ test("Search and Thinking are stripped of redundant decoration without changing 
  const search=read("main/java/my/aksara/nativeapp/feature/chat/AksaraSearchHub.kt");
  assert.ok(!search.includes("Sesi Terkini ("));
  const thinking=read("main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt");
- for(const s of ["thinkingModeIds.forEachIndexed","AksaraIcon(thinkingModeIcon(id),Modifier.size(24.dp),tint)","semantics{selected=active==index}","hapticFeedback=false"])assert.ok(thinking.includes(s),s);
+ for(const s of ["thinkingModeIds.forEachIndexed","semantics{selected=active==index}","hapticFeedback=false"])assert.ok(thinking.includes(s),s);
+ assert.doesNotMatch(thinking,/AksaraIcon\(\s*thinkingModeIcon\(/);
+ assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
+ assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=tint\)/);
+ assert.match(thinking,/aksaraMotionColor\(AksaraSemanticColour\.status\(thinkingModeLabel\(id\)\)\)/);
  assert.ok(!thinking.includes("Slider("));
 });
 test("Plugin search uses shared Search UI law and settings share compact modal spacing",()=>{
@@ -72,14 +76,14 @@ test("Plugin search uses shared Search UI law and settings share compact modal s
 test("Studio uses continuous lazy lists with no pagination or decorative settings copy",()=>{
  const s=read("main/java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt");
  for(const x of ["STUDIO ANTARA  V3","Kanvas menunggu imaginasi kau."," karya · storan setempat","Tiada karya sepadan."])assert.ok(!s.includes(x),x);
- assert.ok(s.includes('StudioPage.SETTINGS to "Settings"'));
+ assert.ok(s.includes('StudioPage.SETTINGS to uiLabel("Settings","Tetapan")'));
  for(const x of ["galleryPage","if(total>1) Row","Model, komposisi dan kualiti penjanaan.","Bingkai untuk hasil akhir","Pilih tahap penjanaan","Kosong untuk rawak","Backend Cloud: Netlify","AksaraButton(\"‹\"","AksaraButton(\"›\""])assert.ok(!s.includes(x),x);
  assert.ok(s.includes("LazyColumn("));
  assert.ok(s.includes("items(found.chunked(2),key={it.first().id})"));
  assert.ok(s.includes("items(found,key={it.id})"));
  assert.ok(s.includes('StudioSectionHeader("Settings")'));
- assert.ok(s.includes('StudioSectionHeader("Nisbah")'));
- assert.ok(s.includes('StudioSectionHeader("Kualiti")'));
+ assert.ok(s.includes('StudioSectionHeader(uiLabel("Aspect ratio","Nisbah"))'));
+ assert.ok(s.includes('StudioSectionHeader(uiLabel("Quality","Kualiti"))'));
  assert.ok(s.includes('StudioSectionHeader("Seed")'));
  assert.ok(s.includes('listOf("1:1","4:5","9:16","16:9","3:2")'));
  assert.ok(!s.includes("jangan hantar data sensitif"));

@@ -55,8 +55,8 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
             val inventory by produceState("Memeriksa…",tick){value=withContext(Dispatchers.IO){AutonomousRuntimeCatalog.inventory(context.applicationContext)}}
             Column(modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 AksaraText("Runtime Readiness",size=17f,weight=700,color=AksaraColors.gold)
-                AksaraText("Snapshot OS, binari dan status provider terakhir daripada chat. Tiada probe cloud automatik.",size=11f,line=16f,color=AksaraColors.muted)
-                AksaraButton("Refresh setempat",{tick++;onRefresh()},Modifier.fillMaxWidth(),height=36.dp)
+                AksaraText(uiLabel("OS, binary and last chat-provider status snapshot. No automatic cloud probes.","Snapshot OS, binari dan status provider terakhir daripada chat. Tiada probe cloud automatik."),size=11f,line=16f,color=AksaraColors.muted)
+                AksaraButton(uiLabel("Refresh locally","Refresh setempat"),{tick++;onRefresh()},Modifier.fillMaxWidth(),height=36.dp)
                 signals.values.forEach{s->AksaraText(s.label+" · "+when(s.available){true->"Dikesan / diizinkan";false->"Belum tersedia";null->"Belum disahkan"},size=12f,line=17f)}
                 AksaraText("Adaptive AI · status terakhir",size=13f,weight=650,color=AksaraColors.gold)
                 ProviderConnectionStatus.expected.forEach{id->AksaraText(id+" · "+(providers.firstOrNull{it.first==id}?.second?:"Belum dilaporkan"),size=11f,line=16f)}
@@ -64,7 +64,7 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
                 AksaraText(inventory,size=11f,line=16f,color=AksaraColors.muted)
                 CommandActions("status adaptive ai",onTry)
                 CommandActions("/agent diagnostics",onTry)
-                AksaraText("Pengesanan bukan pengesahan inference atau ujian tool.",size=10f,color=AksaraColors.muted)
+                AksaraText(uiLabel("Detection is not inference verification or a tool test.","Pengesanan bukan pengesahan inference atau ujian tool."),size=10f,color=AksaraColors.muted)
             }
         }
         "fix"->{
@@ -74,18 +74,18 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
                 ToolInput(query,{query=it.take(300)},"Contoh: 429, timeout, FFmpeg…")
                 if(signals.values.any{it.available==false})AksaraText("Snapshot setempat: "+signals.values.filter{it.available==false}.joinToString{it.label},size=10f,line=15f,color=AksaraColors.muted)
                 val fixes=remember(query){TutorialIntelligence.fixes(query)}
-                if(fixes.isEmpty())AksaraText("Tiada padanan. Semak diagnostik sebenar.",size=12f)
+                if(fixes.isEmpty())AksaraText(uiLabel("No matches. Check actual diagnostics.","Tiada padanan. Semak diagnostik sebenar."),size=12f)
                 fixes.forEach{fix->
                     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                             AksaraText(fix.title,size=13f,weight=650,color=AksaraColors.gold)
                             AksaraText(fix.advice,size=11f,line=16f)
-                            AksaraButton("Buka panduan",{onLesson(fix.lesson)},Modifier.fillMaxWidth(),height=32.dp,size=10f)
+                            AksaraButton(uiLabel("Open guide","Buka panduan"),{onLesson(fix.lesson)},Modifier.fillMaxWidth(),height=32.dp,size=10f)
                             fix.command?.let{CommandActions(it,onTry)}
                         }
                     }
                 }
-                AksaraText("Cadangan berdasarkan simptom dan snapshot, bukan diagnosis automatik log penuh.",size=10f,color=AksaraColors.muted)
+                AksaraText(uiLabel("Suggestions are based on symptoms and snapshots, not automatic full-log diagnosis.","Cadangan berdasarkan simptom dan snapshot, bukan diagnosis automatik log penuh."),size=10f,color=AksaraColors.muted)
             }
         }
         "tests"->{
@@ -93,9 +93,9 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
             val checks by produceState<List<TutorialIntelligence.Check>>(emptyList(),tick){value=withContext(Dispatchers.Default){TutorialIntelligence.checks()}}
             Column(modifier,verticalArrangement=Arrangement.spacedBy(8.dp)){
                 AksaraText("Capability Testing",size=17f,weight=700,color=AksaraColors.gold)
-                AksaraText("Semakan parser setempat sahaja. Tiada API, shell, pemasangan atau render dijalankan. Semua ujian fungsi sebenar perlu dimulakan sendiri.",size=11f,line=16f,color=AksaraColors.muted)
+                AksaraText(uiLabel("Local parser check only. No API, shell, installation or rendering is run. Actual functional tests must be started separately.","Semakan parser setempat sahaja. Tiada API, shell, pemasangan atau render dijalankan. Semua ujian fungsi sebenar perlu dimulakan sendiri."),size=11f,line=16f,color=AksaraColors.muted)
                 AksaraText("PASS "+checks.count{it.result=="PASS"}+" · FAIL "+checks.count{it.result=="FAIL"}+" · MANUAL "+checks.count{it.result=="MANUAL"},size=12f,color=AksaraColors.gold)
-                AksaraButton("Ulang semakan parser",{tick++},Modifier.fillMaxWidth(),height=34.dp,size=10f)
+                AksaraButton(uiLabel("Repeat parser check","Ulang semakan parser"),{tick++},Modifier.fillMaxWidth(),height=34.dp,size=10f)
                 LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     items(checks){c->
                         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
@@ -119,7 +119,7 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
                     }
                 }
             }
-            AksaraText("Changelog terkandung dalam APK; tiada polling repo atau dakwaan QA automatik.",size=10f,color=AksaraColors.muted)
+            AksaraText(uiLabel("Changelog is bundled in the APK; no repository polling or automatic QA claim.","Changelog terkandung dalam APK; tiada polling repo atau dakwaan QA automatik."),size=10f,color=AksaraColors.muted)
         }
     }
 }
@@ -136,17 +136,17 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
     }}
     Column(modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
         AksaraText("Interactive Command Builder",size=17f,weight=700,color=AksaraColors.gold)
-        AksaraText("Pilih hasil, isi parameter dan semak draf. Tiada tugasan dihantar automatik.",size=11f,line=16f,color=AksaraColors.muted)
+        AksaraText(uiLabel("Choose an output, enter parameters and review the draft. No task is submitted automatically.","Pilih hasil, isi parameter dan semak draf. Tiada tugasan dihantar automatik."),size=11f,line=16f,color=AksaraColors.muted)
         ToolChoice(TutorialIntelligence.Builder.entries.map{it.label},type.label){label->selected=TutorialIntelligence.Builder.entries.first{it.label==label}.name;subject=if(selected=="VIDEO")"neuron" else ""}
         ToolInput(subject,{subject=it.take(2000)},if(type==TutorialIntelligence.Builder.PYTHON)"Kod Python literal" else "Topik atau objektif",type==TutorialIntelligence.Builder.VIDEO)
         if(type==TutorialIntelligence.Builder.VIDEO){
-            AksaraText("Durasi (1–300 saat)",size=11f,color=AksaraColors.muted)
+            AksaraText(uiLabel("Duration (1–300 seconds)","Durasi (1–300 saat)"),size=11f,color=AksaraColors.muted)
             ToolInput(seconds,{seconds=it.filter(Char::isDigit).take(3)},"10")
-            AksaraText("Resolusi",size=11f,color=AksaraColors.muted)
+            AksaraText(uiLabel("Resolution","Resolusi"),size=11f,color=AksaraColors.muted)
             ToolChoice(AutonomousVideo.resolutions,resolution){resolution=it}
             AksaraText("FPS",size=11f,color=AksaraColors.muted)
             ToolChoice(AutonomousVideo.frameRates.map{it.toString()},fps){fps=it}
-            AksaraText("Nisbah",size=11f,color=AksaraColors.muted)
+            AksaraText(uiLabel("Aspect ratio","Nisbah"),size=11f,color=AksaraColors.muted)
             ToolChoice(AutonomousVideo.ratios,ratio){ratio=it}
         }
         result?.getOrNull()?.let{command->
@@ -161,7 +161,7 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
     val needsAgent=mediaAgent||type==TutorialIntelligence.Builder.PROJECT || type==TutorialIntelligence.Builder.TEAM
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            AksaraText("Keperluan & Setup",size=13f,weight=650,color=AksaraColors.gold)
+            AksaraText(uiLabel("Requirements & Setup","Keperluan & Setup"),size=13f,weight=650,color=AksaraSemanticColour.primary)
             needs.forEach{need->
                 val label=when(need){
                     TutorialRegistry.Need.KALI->if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)"Cortex Ubuntu" else "Kali Linux"
@@ -192,9 +192,9 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
                     AksaraText("2. Semak Python dalam runtime Linux; pasang melalui skill setup jika belum tersedia.",size=11f,line=16f)
                 }
             }else{
-                AksaraText("Gunakan laluan native / gateway untuk hasil ini. Runtime Linux, OpenCode dan Hermes tidak wajib kecuali tugasan memerlukannya.",size=11f,line=16f)
+                AksaraText(uiLabel("Use the native / gateway route for this output. Linux runtime, OpenCode and Hermes are optional unless the task requires them.","Gunakan laluan native / gateway untuk hasil ini. Runtime Linux, OpenCode dan Hermes tidak wajib kecuali tugasan memerlukannya."),size=11f,line=16f)
             }
-            AksaraText("Pengesanan setempat sahaja; konfigurasi provider, kuota dan pelaksanaan sebenar belum diuji. Draf boleh disediakan tanpa memasang runtime.",size=10f,line=15f,color=AksaraColors.muted)
+            AksaraText(uiLabel("Local detection only; provider configuration, quota and actual execution are not tested. A draft can be prepared without installing the runtime.","Pengesanan setempat sahaja; konfigurasi provider, kuota dan pelaksanaan sebenar belum diuji. Draf boleh disediakan tanpa memasang runtime."),size=10f,line=15f,color=AksaraColors.muted)
             AksaraButton("Refresh status",{onRefresh()},Modifier.fillMaxWidth(),height=32.dp,size=10f)
         }
     }

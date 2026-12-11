@@ -265,7 +265,8 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(ambient,/rainNext3Hours/);
   assert.match(screen,/LocalWorkspaceAmbient provides ambientIsland/);
   assert.match(island,/LocalWorkspaceAmbient\.current\?\.takeIf\{operations\.isEmpty\(\)\}/);
-  assert.match(island,/aksaraBouncyClick\(enabled=interactive\)/);
+  assert.match(island,/aksaraBouncyClick\(enabled=interactive\|\|display.label=="Recovery"&&allowInteraction&&recovery!=null\)/);
+  assert.match(island,/if\(display.label=="Recovery"&&recovery!=null&&allowInteraction\)/);
   assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", question\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel\)/);
   assert.match(vm,/val acceptedAmbient=if\(!localOnly&&!publicOnly/);
   const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");

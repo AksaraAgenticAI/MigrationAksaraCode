@@ -1590,8 +1590,8 @@ private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,ove
 @Composable
 private fun CortexMeter(label:String,value:Float?) {
     Row(Modifier.fillMaxWidth()) {
-        Text(label,color=uiTextColor(pale),fontSize=12.sp,modifier=Modifier.weight(1f))
-        Text(value?.let { "${(it*100).toInt()}%" } ?: "N/A",color=uiAccent(),fontSize=12.sp)
+        AksaraText(label,Modifier.weight(1f),size=12f,color=uiTextColor(pale))
+        AksaraText(value?.let { "${(it*100).toInt()}%" } ?: "N/A",size=12f,color=uiAccent())
     }
     if(value!=null) LinearProgressIndicator(progress={value},modifier=Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f),drawStopIndicator={})
 }
@@ -1600,8 +1600,8 @@ private fun CortexMeter(label:String,value:Float?) {
 @Composable
 private fun CortexStatusLine(label:String,value:String,color:Color=pale) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(label,color=uiTextColor(muted),fontSize=12.sp,modifier=Modifier.weight(1f))
-        Text(value,color=color,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+        AksaraText(label,Modifier.weight(1f),size=12f,color=uiTextColor(muted))
+        AksaraText(value,size=12f,color=color,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
 
@@ -1611,7 +1611,7 @@ private fun CortexSearchField(value:String,onChange:(String)->Unit) {
         value=value,
         onValueChange=onChange,
         modifier=Modifier.fillMaxWidth(),
-        contentDescription="Carian Cortex",
+        contentDescription=uiLabel("Search Cortex","Carian Cortex"),
         maxLength=120
     )
 }

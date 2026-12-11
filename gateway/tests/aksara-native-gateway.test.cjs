@@ -699,3 +699,29 @@ test("optional diagnostic failure preserves a completed response and independent
  assert.doesNotMatch(JSON.stringify(result),/private raw|internal exception/);
  assert.equal(Object.hasOwn(G.finalizeNativeDiagnostics(output,{evidenceProfile:()=>({})}),"diagnosticsStatus"),false);
 });
+
+ test("document consent admits existing text routes but not sensitive or unconsented content",()=>{
+ const doc="A sample document about photosynthesis.";
+ const base={documentText:doc};
+ assert.deepEqual(G.validate(req(base)).providers,["gemini"]);
+ const allowed=G.validate(req({...base,documentFallbackConsent:true}));
+ assert.equal(allowed.documentFallback,true);assert.deepEqual(allowed.providers,["gemini","groq"]);
+ assert.equal(G.validate(req({documentText:"private key",documentFallbackConsent:true})).documentFallback,false);
+ assert.equal(G.validate(req({...base,documentFallbackConsent:true,skillContext:"selected guide"})).documentFallback,false);
+ });
+ test("image sharing consent admits allowed vision routes without mandatory prefix",()=>{
+ const media=[{mimeType:"image/png",data:"AAAA"}];
+ const nativePlan={purpose:"chat",task:"general",effort:"low",providers:["gemini","openrouter"]};
+ assert.equal(G.validate(req({media,nativePlan})).imageFallback,false);
+ const allowed=G.validate(req({media,nativePlan,imageFallbackConsent:true}));
+ if(process.env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false"){assert.equal(allowed.imageFallback,true);assert.deepEqual(allowed.providers,["gemini","openrouter"]);}
+ });
+
+ test("camera vision search inherits authorized vision admission, not ordinary JSON exemption",()=>{
+ const nativePlan={purpose:"chat",task:"technical",effort:"medium",providers:["gemini","openrouter"],visionSearch:true,format:"json"};
+ const media=[{mimeType:"image/png",data:"AAAA"}];
+ const input={question:"CAMERA_VISION_SEARCH: Identify the public object",media,nativePlan,cameraVisionSearch:true};
+ assert.equal(G.validate(req(input)).imageFallback,false);
+ if(process.env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false")assert.equal(G.validate(req({...input,imageFallbackConsent:true})).imageFallback,true);
+ assert.equal(G.validate(req({question:"Describe this image",media,nativePlan:{...nativePlan,visionSearch:false},imageFallbackConsent:true})).imageFallback,false);
+ });

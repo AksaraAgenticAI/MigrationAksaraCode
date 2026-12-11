@@ -20,7 +20,7 @@ internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Camera Vision","CameraVision","camera"),
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
 
-    AttachmentMenuItem("Documents","Dokumen","document-intelligence"),
+    AttachmentMenuItem("Documents","Dokumen","attachment-folder-open"),
     AttachmentMenuItem("Skill Plugins","Plugins","plugin"),
     AttachmentMenuItem("MCP Plugins","McpPlugins","attachment-mcp-nodes")
 )

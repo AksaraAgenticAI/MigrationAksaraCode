@@ -11,7 +11,7 @@ test("persistent island has a monotonic event and route-independent host",()=>{
  assert.match(s,/LaunchedEffect\(ambientPresentation\)/);
  assert.match(s,/LaunchedEffect\(ambientEpoch,state.loaded,ambientLifecycle\)/);
  assert.match(s,/LocalWorkspaceInlineActivity provides false/);
- assert.match(s,/WorkspaceLiveActivity\(page==linuxPage,state,vm::stop,forceVisible=true,allowInteraction=!modalActive\)/);
+ assert.match(s,/WorkspaceLiveActivity\(page==linuxPage,state\.copy\(error=attachmentError\?:state\.error\),vm::stop,forceVisible=true,allowInteraction=!modalActive\)/);
  assert.match(s,/pendingMcp!=null\|\|pendingRemoteSelection\.isNotEmpty\(\)/);
  assert.match(s,/WorkspaceIslandSlot\(false,state,onStop\)/);
  assert.doesNotMatch(s,/ambientIsland=null/);
@@ -22,7 +22,10 @@ test("Undo joins its exact owning request before canonical encrypted removal",()
  assert.match(vm,/job.cancelAndJoin\(\)[\s\S]*sessionMutations.removeSentTurn\(offer.userId,offer.assistantId\)/);
  assert.match(m,/planSentTurnRemoval\(merged,current.sessionStarts,ids\[0\],ids\[1\]\)/);
  assert.match(m,/store.save\(plan.archive,plan.starts\)[\s\S]*messages=value.messages.filterNot/);
- assert.match(s,/icon="trash",height=32.dp/);
+ assert.match(s,/LocalWorkspaceUndoAction provides/);
+ const island=read("feature/chat/AksaraWorkspaceNavigation.kt");
+ assert.match(island,/WorkspaceHeaderIcon\("trash",uiLabel\("Undo sent message"/);
+ assert.doesNotMatch(s,/val availableUndo=sentUndo/);
 });
 test("speech disconnect recovery is bounded and never silently opts into system recognition",()=>{
  const v=read("feature/voice/AksaraSpeechInput.kt");
@@ -31,4 +34,12 @@ test("speech disconnect recovery is bounded and never silently opts into system 
  assert.match(v,/startAttempt\(purpose,language,allowSystemRecognition,reconnects\+1,onResult\)/);
  assert.match(v,/timeout\?\.let\(handler::removeCallbacks\)/);
  assert.match(v,/allowSystemRecognition=true,onResult=request.callback/);
+});
+
+test("voice and session overlays retain actual parent; routine notices reuse island",()=>{
+ const s=read("feature/chat/AksaraScreen.kt");
+ assert.match(s,/if\(value in voiceRoutes&&overlay !in voiceRoutes\)voiceParent=overlay/);
+ assert.match(s,/->voiceParent\.also\{voiceParent=null\}/);
+ assert.match(s,/->sessionsParent\.also\{sessionsParent=null\}/);
+ assert.doesNotMatch(s,/android\.widget\.Toast\.makeText/);
 });

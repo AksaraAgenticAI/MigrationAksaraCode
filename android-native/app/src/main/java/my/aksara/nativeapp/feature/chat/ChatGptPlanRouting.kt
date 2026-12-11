@@ -43,10 +43,11 @@ internal object ChatGptPlanRouting {
         val enhanced=if(enhancedModel(model)) " This catalogued model may use reasoning controls, public web search, selected images/document text and bounded tools; availability is verified per request." else " This model is admitted for text only; enhanced capabilities are not assumed."
         return enhanced+native+" Registered MCP servers require actual discovery and approval. No installed server, tool success or remaining subscription quota is inferred."
     }
+    private val observationProviders=setOf("gemini","google","google_gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter")
     /** Cross-provider synthesis requires a clear, explicit request naming ChatGPT.
      * Never export raw media, upload receipts, personal context, or private derived text. */
     fun delegatedAttachment(question:String,observation:String,provider:String,model:String):JSONArray? {
-        if(!enhancedModel(model)||provider.lowercase() !in setOf("gemini","google","google_gemini")||
+        if(!enhancedModel(model)||provider.lowercase(java.util.Locale.ROOT) !in observationProviders||
             question.length !in 4..1200||observation.length !in 1..12000||
             NativeSemanticRetrieval.isPrivate(question)||NativeSemanticRetrieval.isPrivate(observation))return null
         val explicit=Regex("""\b(?:guna|gunakan|pakai|use|with|melalui)\s+(?:model\s+)?chatgpt\b|\bchatgpt\s+(?:tolong|sila|please|analisis|ringkaskan|explain|summarize)\b""",RegexOption.IGNORE_CASE)
@@ -87,7 +88,7 @@ internal object ChatGptPlanRouting {
         val out=JSONArray()
         fun row(role:String,text:String)=JSONObject().put("role",role).put("content",text)
         val style=when(thinkingMode){"cahaya"->"Answer concisely.";"gelap"->"Give a careful, detailed answer." ;else->"Adapt depth to the question."}
-        val boundary=" Native device data, private archive, file system and actions are local unless explicitly authorized; do not claim access. Alibaba Cloud is Incoming. Aksara routes unsupported attachments and services through its existing capability engine."
+        val boundary=" Native device data, private archive, file system and actions are local unless explicitly authorized; do not claim access. Aksara routes unsupported attachments and services through its existing capability engine."
         val current=if(model.isBlank())"" else " The selected ChatGPT model identifier for this request is "+model+"."
         val guide=when{explicitArchive->" Answer only using the explicitly requested historical excerpts; mark old facts as historical. ";native->" Call the supplied public market observation tool; do not invent prices.";web->" Use web search for this public question; cite actual results. Never invent links.";skill->" Use the public skill_reference tool for catalogue facts.";else->""}
         out.put(row("developer",NativeIdentity.planInstruction+" "+style+current+boundary+guide+capabilityFacts.take(1800)))

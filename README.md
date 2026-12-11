@@ -12,6 +12,8 @@ Global Visual Refinement: [optical typography and Soft Light source contract](do
 
 Human Experience implementation: [source contract and remaining device evidence](docs/android-rebuild/aksara-human-experience.md). Ambient, operation status, recovery and trust share the Dynamic Island; local undo does not recall provider data.
 
+Post-171 [physical refinement and legacy policy audit](docs/android-rebuild/post-171-physical-refinement.md): AI Models, consented adaptive vision and extracted document text, shared recovery and local previews. Source implementation; CI, Forge, and device acceptance are not implied.
+
 ## Ecosystem
 
 | Area | Source-level capabilities |

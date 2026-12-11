@@ -52,17 +52,28 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
         }
     }
     AksaraText("MEDIA ENGINE · FFmpeg",size=13f,weight=700,color=AksaraColors.gold)
-    AksaraButton("Pilih media",{picker.launch(arrayOf("audio/*","video/*"))},Modifier.fillMaxWidth(),height=35.dp,enabled=job==null)
-    AksaraText("Tempoh dari awal (1–300 saat)",size=10f,color=AksaraColors.muted)
+    AksaraButton(uiLabel("Select media","Pilih media"),{picker.launch(arrayOf("audio/*","video/*"))},Modifier.fillMaxWidth(),height=35.dp,enabled=job==null)
+    AksaraText(uiLabel("Duration from start (1–300 seconds)","Tempoh dari awal (1–300 saat)"),size=10f,color=AksaraColors.muted)
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=10.dp){
         BasicTextField(seconds,{seconds=it.filter(Char::isDigit).take(3)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraColors.gold))
     }
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        AksaraButton("Ekstrak WAV",{start(AksaraMediaEngine.Mode.AUDIO_WAV)},Modifier.weight(1f),height=36.dp,enabled=job==null&&input!=null&&(seconds.toIntOrNull()?:0) in 1..300)
-        AksaraButton("Klip MP4",{start(AksaraMediaEngine.Mode.VIDEO_CLIP)},Modifier.weight(1f),height=36.dp,enabled=job==null&&input!=null&&(seconds.toIntOrNull()?:0) in 1..300)
+        AksaraButton(uiLabel("Extract WAV","Ekstrak WAV"),{start(AksaraMediaEngine.Mode.AUDIO_WAV)},Modifier.weight(1f),height=36.dp,enabled=job==null&&input!=null&&(seconds.toIntOrNull()?:0) in 1..300)
+        AksaraButton(uiLabel("MP4 clip","Klip MP4"),{start(AksaraMediaEngine.Mode.VIDEO_CLIP)},Modifier.weight(1f),height=36.dp,enabled=job==null&&input!=null&&(seconds.toIntOrNull()?:0) in 1..300)
     }
     if(job!=null)AksaraButton("Stop",{job?.cancel()},Modifier.fillMaxWidth(),height=36.dp)
-    result?.let{saved->AksaraButton("Eksport "+saved.file.name,{exporter.launch(saved.file.name)},Modifier.fillMaxWidth(),height=36.dp)}
-    AksaraText(status,size=11f,line=16f)
-    AksaraText("Local sahaja · maksimum 256 MiB input/output · video stream-copy bergantung pada codec; tiada upload.",size=10f,color=AksaraColors.muted)
+    result?.let{saved->AksaraButton(uiLabel("Export ","Eksport ")+saved.file.name,{exporter.launch(saved.file.name)},Modifier.fillMaxWidth(),height=36.dp)}
+    val displayStatus=when(status){
+        "Pilih audio atau video."->uiLabel("Select audio or video.",status)
+        "Tiada media."->uiLabel("No media.",status)
+        "Media dipilih."->uiLabel("Media selected.",status)
+        "Media dieksport."->uiLabel("Media exported.",status)
+        "Eksport gagal."->uiLabel("Export failed.",status)
+        "FFmpeg sedang berjalan…"->uiLabel("FFmpeg running…",status)
+        "Dibatalkan."->uiLabel("Cancelled.",status)
+        "FFmpeg gagal."->uiLabel("FFmpeg failed.",status)
+        else->if(status.startsWith("Selesai. Output: "))uiLabel("Completed. Output: ","Selesai. Output: ")+status.removePrefix("Selesai. Output: ") else status
+    }
+    AksaraText(displayStatus,size=11f,line=16f)
+    AksaraText(uiLabel("Local only · up to 256 MiB input/output · video stream-copy depends on codec; no upload.","Local sahaja · maksimum 256 MiB input/output · video stream-copy bergantung pada codec; tiada upload."),size=10f,color=AksaraColors.muted)
 }

@@ -24,7 +24,10 @@ data class Attachment(
     val text:String="",
     val media:JSONObject?=null,
     val receipt:String?=null,
-    val sizeBytes:Long=0
+    val sizeBytes:Long=0,
+    val previewBitmap:Bitmap?=null,
+    val previewMime:String="",
+    val durationMs:Long?=null
 )
 data class UploadCandidate(val name:String,val mimeType:String,val sizeBytes:Long)
 object AttachmentReader {

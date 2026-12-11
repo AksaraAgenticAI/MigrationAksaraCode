@@ -88,6 +88,8 @@ class ChatGptPlanRoutingTest {
     @Test fun delegatedAttachmentRequiresExplicitChatGptRequestAndNoProtectedText(){
         val model="gpt-6.2-sol"
         assertNotNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis video ini","A bird flies over a lake.","gemini",model))
+        for(provider in listOf("groq","openrouter","nararouter"))assertNotNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis video ini","A bird flies over a lake.",provider,model))
+        assertNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis video ini","A bird flies over a lake.","unknown",model))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Analisis video ini","A bird flies over a lake.","gemini",model))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Jangan gunakan ChatGPT","A bird flies over a lake.","gemini",model))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis","my password is secret","gemini",model))

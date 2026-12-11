@@ -83,7 +83,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
                 }
             }
             if(status!=null&&status !in setOf("Completed","Verified"))
-                Text(uiStatusLabel(status),color=uiTextColor(agentMuted),fontSize=10.sp)
+                AksaraText(uiStatusLabel(status),size=10f,color=uiTextColor(agentMuted))
         }
     }
 }
@@ -91,15 +91,15 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
 @Composable
 private fun AgentButton(label:String,enabled:Boolean=true,action:()->Unit) {
     AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(enabled=enabled,onClick=action),radius=13.dp,blur=4.dp,brush=GlassGradient,border=agentEdge) {
-        Text(label,color=if(enabled)agentGold else agentMuted,fontSize=12.sp,modifier=Modifier.padding(horizontal=10.dp,vertical=11.dp))
+        AksaraText(label,Modifier.padding(horizontal=10.dp,vertical=11.dp),size=12f,color=if(enabled)agentGold else agentMuted)
     }
 }
 
 @Composable
 private fun AgentLine(label:String,value:String,color:Color=agentMuted) {
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
-        Text(label,color=uiTextColor(agentText),fontSize=12.sp,modifier=Modifier.weight(1f))
-        Text(value,color=color,fontSize=11.sp)
+        AksaraText(label,Modifier.weight(1f),size=12f,color=uiTextColor(agentText))
+        AksaraText(value,size=11f,color=color)
     }
 }
 

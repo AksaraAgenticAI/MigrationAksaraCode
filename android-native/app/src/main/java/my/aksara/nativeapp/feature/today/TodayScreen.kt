@@ -483,7 +483,13 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 "Sedang berjalan" -> AksaraSemanticColour.information
                                 else -> todayMuted
                             }
-                            AksaraText("Release APK : "+commit.releaseApk,
+                            val releaseLabel=when(commit.releaseApk){
+                                "Lulus"->uiLabel("Passed","Lulus")
+                                "Gagal"->uiLabel("Failed","Gagal")
+                                "Sedang berjalan"->uiLabel("Running","Sedang berjalan")
+                                else->uiStatusLabel(commit.releaseApk)
+                            }
+                            AksaraText("Release APK: "+releaseLabel,
                                 size=9.5f,line=13f,color=ciColor)
                         } else TodayPending(uiLabel("GitHub activity unavailable.","Aktiviti GitHub belum tersedia."))
                     }

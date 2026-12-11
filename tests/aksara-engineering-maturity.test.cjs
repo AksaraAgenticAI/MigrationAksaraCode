@@ -141,7 +141,9 @@ test("Today tutorial and calendar use the new interaction system and current nav
   assert.match(t,/AksaraDialogHeader\(/);
   assert.match(d,/AksaraDialogHeader\(/);
   assert.match(t,/fluidityBackProgress\(enabled=true/);
-  assert.match(r,/Tekan ikon tiga baris di kiri header Main Chat/);
+  assert.match(r,/Tekan ikon menu di kiri header Chat untuk Dashboard\./);
+  assert.match(r,/Gunakan tab Chat \| Code untuk bertukar ruang kerja\./);
+  assert.match(r,/Buka Tutorial Library daripada Dashboard\./);
   assert.match(r,/Buka kad waktu solat untuk countdown, progress/);
   assert.doesNotMatch(r,/Akses swipe Today ditangguhkan/);
 });

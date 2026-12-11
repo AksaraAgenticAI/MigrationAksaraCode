@@ -78,7 +78,8 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.doesNotMatch(settings,/Notification Settings/);
 
  const report=read("feature/chat/AksaraReportIssue.kt");
- assert.match(report,/Dialog\(/);assert.match(report,/else "Submit"/);
+ assert.match(report,/Dialog\(/);
+ assert.match(report,/if\(submitting\)uiLabel\("Submitting…","Menghantar…"\) else uiLabel\("Submit","Hantar"\)/);
  assert.doesNotMatch(report,/AlertDialog|Review & Submit/);
  assert.match(report,/\.put\("title",title\)/);assert.match(report,/\.put\("description",description\)/);
 
@@ -135,7 +136,12 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.doesNotMatch(today,/Android ·|commit\.sha|localIsoTime\(commit\.date\)|apkIdentity/);
  assert.doesNotMatch(today,/AksaraIcon\("activity"/);
  assert.match(today,/"Development Activity"/);
- assert.match(today,/"Release APK : "\+commit\.releaseApk/);
+ assert.match(today,/val releaseLabel=when\(commit\.releaseApk\)\{/);
+ assert.match(today,/"Lulus"->uiLabel\("Passed","Lulus"\)/);
+ assert.match(today,/"Gagal"->uiLabel\("Failed","Gagal"\)/);
+ assert.match(today,/"Sedang berjalan"->uiLabel\("Running","Sedang berjalan"\)/);
+ assert.match(today,/else->uiStatusLabel\(commit\.releaseApk\)/);
+ assert.match(today,/AksaraText\("Release APK: "\+releaseLabel,\s*size=9\.5f,line=13f,color=ciColor\)/);
 
  const hub=read("feature/chat/AksaraHub.kt");
  for(const label of ["HubDestination(\"Sastera\"","HubDestination(\"Image Generation\""]) assert.ok(hub.includes(label));

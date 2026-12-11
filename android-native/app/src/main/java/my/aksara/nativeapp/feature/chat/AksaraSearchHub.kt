@@ -1,7 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -337,9 +336,9 @@ internal fun AksaraSearchHub(
                                                 if (success) {
                                                     selectedSessionId = null
                                                     confirmDelete = false
-                                                    Toast.makeText(context, "Sesi berjaya dipadam.", Toast.LENGTH_SHORT).show()
+                                                    NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.SESSION_DELETED)
                                                 } else {
-                                                    Toast.makeText(context, "Padam gagal. Arkib asal dikekalkan.", Toast.LENGTH_LONG).show()
+                                                    NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.SESSION_DELETE_FAILED)
                                                 }
                                             }
                                         }, Modifier.weight(1f), height = 39.dp, size = 11f,
