@@ -20,7 +20,7 @@ import my.aksara.nativeapp.core.design.*
 internal val thinkingModeIds=listOf("cahaya","adaptive","gelap")
 internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Quick Thinking";"gelap"->"Deep Reasoning";else->"Autonomous"}
 internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"moon";else->"person-outline"}
-internal fun thinkingModeDescription(mode:String)=when(mode){
+@Composable internal fun thinkingModeDescription(mode:String)=when(mode){
     "cahaya"->uiLabel("Fast and direct responses for everyday tasks.","Jawapan pantas dan terus untuk tugasan harian.")
     "gelap"->uiLabel("More thorough analysis for complex problems and detailed tasks.","Analisis lebih teliti untuk masalah kompleks dan tugasan terperinci.")
     else->uiLabel("Automatically adapts reasoning to the complexity of your request.","Menyesuaikan penaakulan secara automatik mengikut kerumitan permintaan.")

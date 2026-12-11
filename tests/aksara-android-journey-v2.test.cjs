@@ -39,8 +39,8 @@ const chapterQuestions = [
   "Apa guna Deep Research dan dokumen?"
 ];
 // Owner-approved Default Journey renewal: pin editorial answers for both catalogs.
-const chapterFingerprint = "8e82b1fb";
-const cortexChapterFingerprint = "0176385d";
+const chapterFingerprint = "8de09174";
+const cortexChapterFingerprint = "8a7c341c";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -120,10 +120,15 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.match(readUi(chat+"AdaptiveNeuralMotion.kt"),/ProviderBrandIcon\(id,Modifier\.align\(Alignment\.Center\)\.size\(ProviderListIconSize\)/);
   const faviconBundler=fs.readFileSync(path.join(__dirname,"../android-native/tools/bundle_provider_favicons.py"),"utf8");
   const appGradle=fs.readFileSync(path.join(__dirname,"../android-native/app/build.gradle.kts"),"utf8");
-  for(const id of ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter","ai_horde"]){
+  for(const id of ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde"]){
     assert.match(faviconBundler,new RegExp('"'+id+'"\\s*:\\s*"https://'));
     assert.match(brandIcons,new RegExp('provider_'+id));
   }
+  // Nara uses the neutral local glyph until its official vector can be independently sourced.
+  // Do not add a remote or invented brand asset to satisfy this test.
+  const identity=readUi(chat+"ProviderIdentity.kt");
+  assert.match(identity,/"nararouter" to ProviderVisual\("nararouter", "NaraRouter", "network"\)/);
+  assert.match(readUi(chat+"ProviderConnectionStatus.kt"),/listOf\("nararouter", "openrouter", "groq", "gemini", "sealion", "workers_ai", "crowllm", "apisfreellm"\)/);
   assert.match(appGradle,/bundleProviderFavicons/);
   assert.match(appGradle,/res\.srcDir\(providerFaviconsOutput\)/);
   assert.doesNotMatch(brandIcons,/HttpURLConnection|URL\(/);

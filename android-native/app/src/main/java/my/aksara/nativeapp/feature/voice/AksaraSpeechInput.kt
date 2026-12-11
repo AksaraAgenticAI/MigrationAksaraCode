@@ -52,6 +52,9 @@ internal class AksaraSpeechInput(private val context:Context){
         recovery=Recovery(purpose,language,onResult)
         return false
     }
+    fun declineSystemRecognition(purpose:String){
+        if(recovery?.purpose==purpose){recovery=null;error="System recognition not selected"}
+    }
     fun retryWithSystemRecognition(purpose:String):Boolean{
         val request=recovery?.takeIf{it.purpose==purpose}?:return false
         recovery=null

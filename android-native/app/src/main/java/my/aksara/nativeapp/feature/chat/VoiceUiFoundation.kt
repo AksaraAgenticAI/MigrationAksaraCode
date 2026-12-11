@@ -70,15 +70,13 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
 
 @Composable internal fun SpeechRecoveryControl(speech:AksaraSpeechInput,purpose:String){
     if(speech.recoveryPurpose!=purpose)return
-    var consent by remember(speech.recoveryPurpose){mutableStateOf(false)}
-    if(!consent)AksaraButton(uiLabel("Use system recognition","Guna pengecaman sistem"),{consent=true},Modifier.fillMaxWidth(),height=36.dp)
-    else {
-        AksaraText(uiLabel("Your Android speech service may send audio online. Allow automatic system fallback for future microphone, notes and translation requests? You can revoke this in Voice & Audio.",
-            "Perkhidmatan pengecaman Android mungkin menghantar audio dalam talian. Benarkan sandaran automatik untuk mikrofon, nota dan terjemahan? Kebenaran boleh ditarik balik dalam Suara & Audio."),size=11f)
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            AksaraButton(uiLabel("Cancel","Batal"),{consent=false},Modifier.weight(1f),height=36.dp)
-            AksaraButton(uiLabel("Allow","Benarkan"),{consent=false;speech.retryWithSystemRecognition(purpose)},Modifier.weight(1f),height=36.dp)
-        }
+    val context=LocalContext.current
+    val allowed=my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.allowed(context)
+    if(!allowed)AksaraText(uiLabel("Your Android speech service may send audio online. Allow automatic system fallback for future microphone, notes and translation requests? You can revoke this in Voice & Audio.",
+        "Perkhidmatan pengecaman Android mungkin menghantar audio dalam talian. Benarkan sandaran automatik untuk mikrofon, nota dan terjemahan? Kebenaran boleh ditarik balik dalam Suara & Audio."),size=11f)
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        AksaraButton(uiLabel("Cancel","Batal"),{speech.declineSystemRecognition(purpose)},Modifier.weight(1f),height=36.dp)
+        AksaraButton(if(allowed)uiLabel("Retry","Cuba semula") else uiLabel("Allow","Benarkan"),{speech.retryWithSystemRecognition(purpose)},Modifier.weight(1f),height=36.dp)
     }
 }
 
@@ -117,7 +115,7 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
     AksaraGlassModal(onClose=back,preferredHeight=Dp.Unspecified,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraDialogHeader(if(notes)uiLabel("Voice Notes","Nota Suara") else uiLabel("Live Translation","Terjemahan Langsung"),back,closeModal=!showHistory)
-            Column(Modifier.fillMaxWidth().then(if(notes) Modifier else Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())),verticalArrangement=Arrangement.spacedBy(if(notes) 5.dp else 10.dp)){
+            Column(Modifier.fillMaxWidth().weight(1f,fill=false).heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(if(notes) 5.dp else 10.dp)){
             if(notes){
                 VoiceNotesContent(speech,listen,onUseTranscript,showHistory){showHistory=it}
             }else{

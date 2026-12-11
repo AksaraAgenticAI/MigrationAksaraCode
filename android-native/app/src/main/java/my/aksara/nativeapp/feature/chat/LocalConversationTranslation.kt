@@ -46,14 +46,14 @@ import java.util.Locale
     var task by remember{mutableStateOf<Job?>(null)}
     var epoch by remember{mutableLongStateOf(0L)}
     var awaitingPlayback by remember{mutableStateOf(false)}
-    val busy=speech.owner!=null||task?.isActive==true||listen.activeId!=null
+    val busy=speech.owner!=null||task?.isActive==true||listen.activeId!=null||pendingDirection!=null
     fun stop(){
         epoch++;automatic=false;pendingDirection=null;nextDirection=null;awaitingPlayback=false
         task?.cancel();task=null;speech.cancel();listen.stop();status=""
     }
     fun translate(text:String,fromRight:Boolean){
         val generation=++epoch
-        original=text;translation="";target=if(fromRight)leftCode else rightCode;error=null
+        original=text;translation="";target=if(fromRight)leftCode else rightCode;error=null;status="Translating"
         val source=if(fromRight)rightCode else leftCode
         val outputLanguage=target
         task=scope.launch{
@@ -68,14 +68,14 @@ import java.util.Locale
                 }
             }catch(e:TimeoutCancellationException){if(epoch==generation){automatic=false;error="Translation timed out";status=""}}
             catch(e:CancellationException){throw e}
-            catch(e:Exception){if(epoch==generation){automatic=false;error="Translation unavailable. Check your connection and retry.";status=""}}
+            catch(e:Exception){if(epoch==generation){automatic=false;error="Translation failed; original text retained. Retry translation.";status=""}}
             finally{if(epoch==generation)task=null}
         }
     }
     fun start(fromRight:Boolean){
         if(speech.owner!=null||task?.isActive==true||listen.activeId!=null)return
         if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){automatic=false;return}
-        error=null;status="";capturingFromRight=fromRight
+        error=null;status="";capturingFromRight=fromRight;original="";translation=""
         val source=if(fromRight)rightCode else leftCode
         val required=setOf(leftCode,rightCode)-"en"
         val app=context.applicationContext as android.app.Application
@@ -92,7 +92,8 @@ import java.util.Locale
                 if(!speech.start("translation",voiceLocale(source).toLanguageTag()){text->translate(text,fromRight)}){
                     if(speech.recoveryPurpose!="translation")automatic=false
                 }
-            }catch(e:CancellationException){throw e}
+            }catch(e:TimeoutCancellationException){if(epoch==generation){automatic=false;status="";error="Language model preparation timed out"}}
+            catch(e:CancellationException){throw e}
             catch(e:Exception){if(epoch==generation){automatic=false;status="";error=e.message?.take(120)?:"Language model unavailable"}}
             finally{if(epoch==generation)task=null}
         }
@@ -129,12 +130,12 @@ import java.util.Locale
     val right=LocalVoiceTranslation.languages.getValue(rightCode)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
         AksaraButton(left,{picker=if(picker==1)0 else 1},Modifier.weight(1f),height=40.dp,enabled=!busy&&!automatic)
-        AksaraButton("",{val old=leftCode;leftCode=rightCode;rightCode=old;picker=0},Modifier.width(44.dp).semantics{contentDescription=swapDescription},icon="repeat",height=44.dp,enabled=!busy&&!automatic)
+        AksaraButton("",{val old=leftCode;leftCode=rightCode;rightCode=old;picker=0;original="";translation="";error=null},Modifier.width(44.dp).semantics{contentDescription=swapDescription},icon="repeat",height=44.dp,enabled=!busy&&!automatic)
         AksaraButton(right,{picker=if(picker==2)0 else 2},Modifier.weight(1f),height=40.dp,enabled=!busy&&!automatic)
     }
     if(picker!=0)AksaraGlobalSelector(languageChoices.filter{it!=(if(picker==1)rightCode else leftCode)}.map{LocalVoiceTranslation.languages.getValue(it)},if(picker==1)left else right){choice->
         val code=LocalVoiceTranslation.languages.entries.firstOrNull{it.value==choice}?.key
-        if(code!=null){if(picker==1)leftCode=code else rightCode=code};picker=0
+        if(code!=null){if(picker==1)leftCode=code else rightCode=code;original="";translation="";error=null};picker=0
     }
     AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=72.dp),radius=14.dp,border=Color.Transparent){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -146,23 +147,21 @@ import java.util.Locale
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraText(uiLabel("Translation","Terjemahan"),size=12f,weight=550,color=AksaraSemanticColour.secondary)
             AksaraText(translation,size=16f,weight=550)
-            if(translation.isNotBlank()){
-                AksaraText(uiLabel("Powered by Google Translate","Dikuasakan oleh Google Translate"),size=10f,color=AksaraSemanticColour.secondary)
-                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    AksaraButton(uiLabel("Read Aloud","Baca kuat"),{listen.toggle("translation",translation,voiceLocale(target),localOnly=true)},Modifier.weight(1f),height=36.dp,enabled=speech.owner==null&&task?.isActive!=true&&!automatic)
-                    AksaraButton(uiLabel("Copy","Salin"),{context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Translation",translation))},height=36.dp)
-                }
-            }
+            if(translation.isNotBlank())AksaraText(uiLabel("Powered by Google Translate","Dikuasakan oleh Google Translate"),size=10f,color=AksaraSemanticColour.secondary)
         }
     }
     if(status.isNotBlank())AksaraText(uiStatusLabel(status),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.information,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
     (error?:speech.error)?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
     SpeechRecoveryControl(speech,"translation")
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraButton(uiLabel("Speak · ","Cakap · ")+(if(speech.owner=="translation"&&capturingFromRight)right else left),{request(false)},Modifier.weight(1f),icon="mic",height=40.dp,enabled=!busy&&!automatic)
+    if(error!=null&&original.isNotBlank()&&translation.isBlank()&&!busy&&!automatic)AksaraButton(uiLabel("Retry translation","Cuba terjemahan semula"),{translate(original,capturingFromRight)},Modifier.fillMaxWidth(),height=36.dp)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(18.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
+        AudioControl("copy",uiLabel("Copy translation","Salin terjemahan"),{context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Translation",translation))},enabled=translation.isNotBlank())
+        val capturing=speech.owner=="translation"
+        AudioControl(if(capturing)"audio-confirm" else "mic",if(capturing)uiLabel("Done","Selesai") else uiLabel("Speak","Cakap")+" · "+left,
+            {if(capturing)speech.finish() else request(false)},enabled=if(capturing)!speech.stopping else !busy&&!automatic&&speech.recoveryPurpose==null,diameter=52.dp,emphasized=true)
+        AudioControl(if(listen.activeId=="translation")"stop" else "volume",uiLabel("Read aloud","Baca kuat"),{listen.toggle("translation",translation,voiceLocale(target),localOnly=true)},enabled=translation.isNotBlank()&&speech.owner==null&&task?.isActive!=true&&!automatic)
     }
-    if(speech.owner=="translation")AksaraButton(uiLabel("Done","Selesai"),speech::finish,Modifier.fillMaxWidth(),height=36.dp,enabled=!speech.stopping)
-    if(busy||automatic)AksaraButton(uiLabel("Stop","Henti"),::stop,Modifier.fillMaxWidth(),height=36.dp)
+    if(busy||automatic||speech.recoveryPurpose=="translation")AksaraButton(uiLabel("Stop","Henti"),::stop,Modifier.fillMaxWidth(),height=36.dp)
     else AksaraButton(uiLabel("Auto Conversation","Perbualan Automatik"),{automatic=true;request(false)},Modifier.fillMaxWidth(),height=36.dp)
 }
 

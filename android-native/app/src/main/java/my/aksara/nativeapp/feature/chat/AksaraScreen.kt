@@ -1285,7 +1285,7 @@ const val WelcomeText = "Good to see you, curious mind."
             }
             }
             AksaraModalFocusLayer(scene,thinkingFocus,Modifier.fillMaxSize())
-            if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides backdrop){
+            if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides scene){
                 Box(Modifier.fillMaxSize()){
                     Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismissComposerThinking()})
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max=(viewportHeight-margins.top-margins.bottom).coerceAtLeast(0.dp)).padding(horizontal=margins.horizontal).padding(bottom=margins.bottom),verticalArrangement=Arrangement.Bottom){

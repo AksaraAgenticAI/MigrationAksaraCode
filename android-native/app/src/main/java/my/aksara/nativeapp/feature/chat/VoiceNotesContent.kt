@@ -95,6 +95,22 @@ import java.util.Date
         else{pending=mode;permission.launch(Manifest.permission.RECORD_AUDIO)}
     }
     fun refresh(){scope.launch{history=withContext(Dispatchers.IO){store.list()}}}
+    fun useTranscript(text:String){
+        if(!idle||transcript.isBlank())return
+        val audio=recorder.file
+        if(audio==null){onUseTranscript(text);return}
+        listen.stop();saving=true
+        val capturedTranscript=transcript
+        scope.launch{
+            try{
+                withContext(Dispatchers.IO){store.save(capturedTranscript,audio)}
+                recorder.cancel();samples.clear();elapsed=0L;saving=false
+                onUseTranscript(text)
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){status="Could not save note; audio retained"}
+            finally{saving=false}
+        }
+    }
     RegisterWorkspaceCancellation("Voice Notes",recorder.phase!="idle"||speech.owner=="notes"||transcriptionJob!=null,::stopAll)
     val islandActive=recorder.phase!="idle"||speech.owner=="notes"||transcriptionJob!=null
     LaunchedEffect(islandActive){NativeRuntimeBus.publish("voice.notes",if(islandActive)"running" else "idle")}
@@ -108,10 +124,9 @@ import java.util.Date
         val file=recorder.file
         if(recorder.phase=="idle"&&file!=null&&file.isFile&&file.length()>0&&autoTranscribedPath!=file.absolutePath){
             autoTranscribedPath=file.absolutePath
-            val app=context.applicationContext as android.app.Application
-            // Automatically transcribe only when the user has selected local recognition.
-            // A Groq file upload still needs consent specific to this recording.
-            if(OfflineSpeechModels.selectionRequested(app)&&transcript.isBlank()&&transcriptionJob==null)transcribeFile(file)
+            // Local transcription runs immediately when selected. Otherwise present
+            // the per-file Groq consent; never upload merely because recording ended.
+            if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)&&transcript.isBlank()&&transcriptionJob==null)transcribeFile(file)
         }
     }
     LaunchedEffect(recorder.phase){
@@ -136,12 +151,10 @@ import java.util.Date
             AksaraButton(uiLabel("Cancel","Batal"),{pendingAudio=null},Modifier.weight(1f),height=40.dp)
             AksaraButton(uiLabel("Allow & Transcribe","Benarkan & transkripsi"),::confirmTranscription,Modifier.weight(1f),height=40.dp)
         }
-        return
     }
     if(transcriptionJob!=null){
         AksaraText(uiStatusLabel(status?:"Transcribing"),size=13f,color=AksaraSemanticColour.status(status?:"Transcribing"))
         AksaraButton(uiLabel("Cancel","Batal"),{transcriptionEpoch++;transcriptionJob?.cancel();transcriptionJob=null;status="Cancelled"},Modifier.fillMaxWidth(),height=36.dp)
-        return
     }
     if(showHistory){
         if(history.isEmpty())AksaraText(uiLabel("No saved notes","Tiada nota disimpan"),Modifier.fillMaxWidth(),size=12f,color=AksaraSemanticColour.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
@@ -167,6 +180,9 @@ import java.util.Date
     val displayTime=if(notePlaying)playbackPosition else elapsed
     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
         AksaraText(String.format(java.util.Locale.US,"%02d:%02d",displayTime/60000,(displayTime/1000)%60),size=30f,weight=600,tabularNums=true)
+        Box(Modifier.align(Alignment.CenterEnd)){
+            AudioControl("history",uiLabel("History","Sejarah"),{listen.stop();refresh();onHistory(true)},enabled=idle)
+        }
     }
     VoiceInputWaveform(Modifier.fillMaxWidth().height(32.dp),
         if(speech.owner=="notes")speech.level else level,
@@ -198,13 +214,14 @@ import java.util.Date
             AksaraButton(uiLabel("Discard","Buang"),{listen.stop();recorder.cancel();samples.clear();elapsed=0L;confirmDiscard=false},Modifier.weight(1f),height=36.dp,contentColor=AksaraSemanticColour.error)
         }
     }
-    if(recorder.file!=null&&recorder.phase=="idle")AksaraButton(uiLabel("Transcribe audio","Transkripsi audio"),{recorder.file?.let(::transcribeFile)},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
-    BasicTextField(transcript,{transcript=it.take(20000)},Modifier.fillMaxWidth().heightIn(min=56.dp,max=112.dp),textStyle=AksaraTypography.style(13f,color=AksaraSemanticColour.primary),enabled=!saving)
+    if(recorder.file!=null&&recorder.phase=="idle"&&pendingAudio==null&&transcriptionJob==null&&transcript.isBlank())AksaraButton(uiLabel("Transcribe audio","Transkripsi audio"),{recorder.file?.let(::transcribeFile)},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
+    BasicTextField(transcript,{transcript=it.take(20000)},Modifier.fillMaxWidth().heightIn(min=56.dp,max=112.dp),textStyle=AksaraTypography.style(13f,color=AksaraSemanticColour.primary),enabled=idle)
     if(recorder.file==null&&recorder.phase=="idle")AksaraButton(uiLabel("Dictate transcript","Dikte transkrip"),{request("dictate")},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     if(speech.partial.isNotBlank())AksaraText(speech.partial,size=12f,color=AksaraSemanticColour.secondary)
     val failure=recorder.error?:speech.error?:listen.error
     (failure?:status)?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=if(failure!=null||it.contains("unavailable",true)||it.contains("failed",true)||it.contains("denied",true)||it.contains("timed out",true)||it.startsWith("Could not"))AksaraSemanticColour.error else AksaraSemanticColour.status(it),textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
     SpeechRecoveryControl(speech,"notes")
+    if(recorder.phase=="idle"&&(transcript.isNotBlank()||recorder.file!=null))Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
     AksaraButton(uiLabel("Save","Simpan"),{
         val audio=recorder.file
         val text=transcript
@@ -217,11 +234,11 @@ import java.util.Date
             catch(e:Exception){status="Could not save note"}
             finally{saving=false}
         }
-    },Modifier.fillMaxWidth(),height=40.dp,enabled=idle&&(transcript.isNotBlank()||recorder.file!=null))
-    if(transcript.isNotBlank())AksaraButton(uiLabel("Send to Chat","Hantar ke Chat"),{onUseTranscript(transcript)},Modifier.fillMaxWidth(),height=40.dp,enabled=idle)
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        if(transcript.isNotBlank())AksaraButton(uiLabel("Summary","Ringkasan"),{onUseTranscript("Ringkaskan nota berikut:\n\n"+transcript)},Modifier.weight(1f),height=36.dp,enabled=idle&&transcript.isNotBlank())
-        if(transcript.isNotBlank())AksaraButton(uiLabel("Key Points","Isi penting"),{onUseTranscript("Senaraikan isi penting nota berikut:\n\n"+transcript)},Modifier.weight(1f),height=36.dp,enabled=idle&&transcript.isNotBlank())
-        AksaraButton(uiLabel("History","Sejarah"),{listen.stop();refresh();onHistory(true)},Modifier.weight(1f),height=36.dp,enabled=idle)
+    },Modifier.weight(1f),height=40.dp,enabled=idle)
+    if(transcript.isNotBlank())AksaraButton(uiLabel("Send to Chat","Hantar ke Chat"),{useTranscript(transcript)},Modifier.weight(1f),height=40.dp,enabled=idle)
+    }
+    if(transcript.isNotBlank()&&recorder.phase=="idle")Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        if(transcript.isNotBlank())AksaraButton(uiLabel("Summary","Ringkasan"),{useTranscript("Ringkaskan nota berikut:\n\n"+transcript)},Modifier.weight(1f),height=36.dp,enabled=idle&&transcript.isNotBlank())
+        if(transcript.isNotBlank())AksaraButton(uiLabel("Key Points","Isi penting"),{useTranscript("Senaraikan isi penting nota berikut:\n\n"+transcript)},Modifier.weight(1f),height=36.dp,enabled=idle&&transcript.isNotBlank())
     }
 }
