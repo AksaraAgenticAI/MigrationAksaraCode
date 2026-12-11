@@ -89,6 +89,8 @@ internal data class WorkspaceActivity(val label:String,val status:String)
 internal val LocalWorkspaceActivity=compositionLocalOf<List<WorkspaceActivity>>{emptyList()}
 internal val LocalWorkspaceAmbient=compositionLocalOf<String?>{null}
 internal val LocalWorkspaceNotice=compositionLocalOf<WorkspaceNotice?>{null}
+internal val LocalWorkspaceRetry=staticCompositionLocalOf<((String)->Boolean)?>{null}
+internal val LocalWorkspaceDismiss=staticCompositionLocalOf<(() -> Unit)?>{null}
 internal val LocalWorkspaceIslandHeight=compositionLocalOf{0.dp}
 internal val LocalWorkspaceChatState=compositionLocalOf<ChatState?>{null}
 internal val LocalWorkspaceStop=staticCompositionLocalOf<(() -> Unit)?>{null}
@@ -146,8 +148,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     if(runtime.latest["research.workspace"]?.status=="running")add(WorkspaceActivity("Research","Researching Sources"))
     if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
-    if(runtime.latest["message.listen"]?.status=="running"&&runtime.latest["reading.mode"]?.status!="active")add(WorkspaceActivity("Listen","Playing Response"))
-    if(runtime.latest["reading.mode"]?.status=="active")add(WorkspaceActivity("Reading Mode","Reading Mode"))
+    if(runtime.latest["message.listen"]?.status in setOf("running","playing")&&runtime.latest["reading.mode"]?.status!="active")add(WorkspaceActivity("Listen","Playing Response"))
+    if(runtime.latest["reading.mode"]?.status=="active")add(WorkspaceActivity("Reading Mode",when(runtime.latest["message.listen"]?.status){"running"->"Preparing audio...";"playing"->"Reading aloud";else->"I’ll read my next response aloud."}))
     if(runtime.latest["microphone.capture"]?.status=="running")add(WorkspaceActivity("Microphone","Listening"))
     if(runtime.latest["voice.notes"]?.status=="running")add(WorkspaceActivity("Voice Notes","Recording or transcribing"))
     if(runtime.latest["voice.translation"]?.status=="running")add(WorkspaceActivity("Live Translation","Live Translation"))
@@ -202,10 +204,22 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val motion=aksaraMotionAllowed()
     val ambient=LocalWorkspaceAmbient.current?.takeIf{operations.isEmpty()}
     val notice=LocalWorkspaceNotice.current?.kind
-    val active=operations.isNotEmpty()||notice!=null||ambient!=null
+    val retry=LocalWorkspaceRetry.current
+    val dismiss=LocalWorkspaceDismiss.current
+    val recovery=current?.takeIf{!it.busy&&it.error!=null}
+    val retryId=recovery?.messages?.lastOrNull()?.takeIf{it.role=="assistant"&&it.incomplete}?.id
+    val failure=recovery?.messages?.lastOrNull()?.failureClass
+    val recoveryLabel=if(recovery==null)null else when(failure){
+        "cancelled"->uiLabel("Response stopped","Respons dihentikan")
+        "timeout"->uiLabel("Response timed out","Masa respons tamat")
+        "transport"->uiLabel("Connection interrupted","Sambungan terganggu")
+        "backend","provider_unavailable"->uiLabel("Response failed","Respons gagal")
+        else->uiLabel("Action needs attention","Tindakan memerlukan perhatian")
+    }
+    val active=operations.isNotEmpty()||notice!=null||ambient!=null||recoveryLabel!=null
     val interactive=allowInteraction&&operations.isNotEmpty()
     var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }
-    val primary=extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
+    val primary=extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: recoveryLabel?.let{WorkspaceActivity("Recovery",it)} ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
     SideEffect{if(primary!=null)lastPrimary=primary;if(!interactive)expanded=false}
     // Last label is retained only for the exit animation; no stale operation can be clicked.
     AnimatedVisibility(visible=active,
@@ -214,14 +228,18 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     ){
     val display=primary?:lastPrimary?:return@AnimatedVisibility
     Box(Modifier.fillMaxWidth().padding(vertical=3.dp),contentAlignment=Alignment.Center) {
-        AksaraGlassSurface(Modifier.then(if(expanded)Modifier.fillMaxWidth() else if(display.label=="Ambient")Modifier.widthIn(max=360.dp) else Modifier.widthIn(max=300.dp))
+        AksaraGlassSurface(Modifier.then(if(expanded)Modifier.fillMaxWidth() else if(display.label in setOf("Ambient","Recovery"))Modifier.widthIn(max=360.dp) else Modifier.widthIn(max=300.dp))
             .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f)) else Modifier),radius=if(expanded||display.label=="Ambient")18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f,fill=false).aksaraBouncyClick(enabled=interactive) { if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         AksaraIcon(if(display.label=="Reading Mode")"headphones" else "activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
-                        AksaraText(if(expanded&&interactive)"Live Execution" else display.status,Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=13f,weight=550,maxLines=3)
+                        AksaraText(if(expanded&&interactive)"Live Execution" else display.status,Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=13f,weight=550,maxLines=3,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else AksaraUnifiedGlass.primary)
                         if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=AksaraUnifiedGlass.secondary)
+                    }
+                    if(display.label=="Recovery"&&recovery!=null&&allowInteraction){
+                        if(retryId!=null&&retry!=null)WorkspaceHeaderIcon("refresh",uiLabel("Retry","Cuba semula"),{retry(retryId)})
+                        if(dismiss!=null)WorkspaceHeaderIcon("close",uiLabel("Dismiss","Tutup"),dismiss)
                     }
                     if(interactive&&active&&!expanded&&operations.size==1){
                         if(display.label=="Chat"&&current?.busy==true&&stop!=null)WorkspaceStopControl(stop)

@@ -271,6 +271,7 @@ internal object AksaraTechRegistry {
     val context=LocalContext.current
     val routingPrefs=remember(context){context.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE)}
     var contextFallback by rememberSaveable { mutableStateOf(routingPrefs.getBoolean("context_fallback",true)) }
+    var imageFallback by rememberSaveable { mutableStateOf(routingPrefs.getBoolean("image_fallback",false)) }
     AdvancedFact("Model respons terakhir",state.lastModel.ifBlank{"Belum dilaporkan"})
     AksaraText("Model dipilih automatik mengikut tugasan, kuota dan kesihatan provider.",size=10.5f,color=AksaraColors.muted)
     AdvancedFact("Provider terakhir",state.lastProvider.ifBlank{"Belum disahkan"})
@@ -282,6 +283,10 @@ internal object AksaraTechRegistry {
             contextFallback=!contextFallback
             routingPrefs.edit().putBoolean("context_fallback",contextFallback).apply()
         },Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=!state.busy)
+    }
+    if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
+        AksaraText(uiLabel("Allow eligible cloud vision providers to process selected images and the current question. History and memory are excluded from alternative vision routes. Do not enable for sensitive images.","Benarkan provider vision cloud yang layak memproses imej terpilih dan soalan semasa. Sejarah dan memori tidak disertakan dalam laluan alternatif. Jangan aktifkan untuk imej sensitif."),size=11f,line=16f,color=AksaraColors.muted)
+        AksaraButton(uiLabel(if(imageFallback)"Image sharing: On" else "Image sharing: Off",if(imageFallback)"Perkongsian imej: On" else "Perkongsian imej: Off"),{imageFallback=!imageFallback;routingPrefs.edit().putBoolean("image_fallback",imageFallback).apply()},Modifier.fillMaxWidth(),height=38.dp,enabled=!state.busy)
     }
     AksaraText("Untuk diagnostik langsung, taip status adaptive ai dalam Bilik Antara.",size=10.5f,color=AksaraColors.muted)
     state.providers.forEach { (id,status) -> AdvancedFact(id,status) }

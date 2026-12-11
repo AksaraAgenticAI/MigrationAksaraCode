@@ -10,7 +10,8 @@ internal data class ActiveAttachment(
     val documentName: String,
     val mediaJson: String,
     val receiptsJson: String,
-    val sinceMs: Long
+    val sinceMs: Long,
+    val retryUserId: String? = null
 ) {
     val hasReceipts get() = JSONArray(receiptsJson).length() > 0
 }

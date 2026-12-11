@@ -80,9 +80,9 @@ function nativeFunctionProvider(id,env=process.env){
 function imageProvider(id,env=process.env){
  return id==="openrouter"||id==="groq"&&env.GROQ_FREE_CONFIRMED==="true"||id==="nararouter"&&env.AKSARA_FREE_FALLBACKS==="true"&&configured(env,"NARA_API_KEY");
 }
-function imageConsent({question,purpose,media,files,doc,episode,synthesis,sensitive,format},env=process.env){
+function imageConsent({question,purpose,media,files,doc,episode,synthesis,sensitive,format,consent=false},env=process.env){
  return purpose==="chat"&&!synthesis&&!sensitive&&!doc&&!episode&&!files?.length&&format!=="json"&&
- /^izin fallback imej:\s*\S/i.test(question)&&Array.isArray(media)&&media.length>=1&&media.length<=3&&
+ (consent===true||/^izin fallback imej:\s*\S/i.test(question))&&Array.isArray(media)&&media.length>=1&&media.length<=3&&
  media.every(m=>["image/jpeg","image/png","image/webp"].includes(m.mimeType)&&typeof m.data==="string"&&m.data.length<=4800000)&&
  env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false";
 }

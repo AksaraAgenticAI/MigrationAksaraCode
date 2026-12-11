@@ -74,7 +74,7 @@ function validate(p){
  // Full text context requires explicit consent from the updated client. Older clients retain reduced-context behavior. Private context stays excluded from public tools and cross-review.
  const contextFallback=p.contextFallback===true&&n.contextFallback===true&&purpose==="chat"&&p.nativeSynthesis!==true&&!PRIVATE.test(q)&&!episode&&!doc&&!skillContext&&!media.length&&!files.length;
  const safeContextFallback=p.contextFallback===true&&n.safeContextFallback===true&&purpose==="chat"&&p.nativeSynthesis!==true&&privateContext&&!contextFallback&&!PRIVATE.test(q)&&!episode&&!doc&&!skillContext&&!media.length&&!files.length;
- const imageFallback=!skillContext&&Potential.imageConsent({question:q,purpose,media,files,doc,episode,synthesis:p.nativeSynthesis===true,sensitive:PRIVATE.test(q),format:n.format});
+ const imageFallback=!skillContext&&Potential.imageConsent({question:q,purpose,media,files,doc,episode,synthesis:p.nativeSynthesis===true,sensitive:PRIVATE.test(q),format:n.format,consent:p.imageFallbackConsent===true});
  const providers=imageFallback?["gemini",...requested.filter(id=>Potential.imageProvider(id))].filter((id,i,a)=>a.indexOf(id)===i):privateContext&&!contextFallback&&!safeContextFallback?["gemini"]:requested;
  if(!providers.length)throw fail(400,"Tiada provider native dipilih.");
  const deny=/\b(jangan cari|tanpa carian|jangan guna web|tak perlu cari|jangan buka|no search|do not browse)\b/i.test(q);
@@ -611,10 +611,9 @@ async function handler(event){
   const functionTask=flags.toolExecutionEnabled?Potential.functionRequest(r):null;
   const configured=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:allowed.includes(id)).filter(id=>!functionTask||id!=="gemini"||process.env.AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false");
   const order=Runtime.order(configured,r.effort,Date.now(),r.preferred,r.task).filter(id=>!functionTask||id==="gemini"||allowed.includes(id));
-  // A media fallback never outranks the primary Gemini route; explicit function
-  // requests prefer real provider tool execution over gateway-only calculation.
-  if(r.imageFallback)order.sort((a,b)=>Number(b==="gemini")-Number(a==="gemini"));
-  else if(functionTask)order.sort((a,b)=>Number(Potential.nativeFunctionProvider(b))-Number(Potential.nativeFunctionProvider(a)));
+  // Authorized image routes use existing health/capability ordering; function requests
+  // prefer real provider tool execution over gateway-only calculation.
+  if(functionTask&&!r.imageFallback)order.sort((a,b)=>Number(Potential.nativeFunctionProvider(b))-Number(Potential.nativeFunctionProvider(a)));
   for(const [index,provider] of order.entries()){
    const started=Date.now();
    if(control.signal.aborted||inferenceDeadline-Date.now()<800)break;

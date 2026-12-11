@@ -123,7 +123,7 @@ internal class AksaraSpeechInput(private val context:Context){
                         startAttempt(purpose,language.substringBefore('-'),allowSystemRecognition,reconnects,onResult)
                         return
                     }
-                    if((languageError||code==SpeechRecognizer.ERROR_SERVER_DISCONNECTED||code==SpeechRecognizer.ERROR_CLIENT)&&!allowSystemRecognition&&offerSystemRecovery(purpose,language,onResult,automatic=safeToFallback))return
+                    if((languageError||code==SpeechRecognizer.ERROR_SERVER_DISCONNECTED||code==SpeechRecognizer.ERROR_CLIENT||safeToFallback&&(code==SpeechRecognizer.ERROR_NO_MATCH||code==SpeechRecognizer.ERROR_SPEECH_TIMEOUT))&&!allowSystemRecognition&&offerSystemRecovery(purpose,language,onResult,automatic=safeToFallback))return
                     error=when(code){
                         SpeechRecognizer.ERROR_NO_MATCH,SpeechRecognizer.ERROR_SPEECH_TIMEOUT->"No speech recognized"
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS->"Microphone permission required"

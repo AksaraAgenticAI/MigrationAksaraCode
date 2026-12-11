@@ -46,14 +46,15 @@ import java.util.Locale
     var task by remember{mutableStateOf<Job?>(null)}
     var epoch by remember{mutableLongStateOf(0L)}
     var awaitingPlayback by remember{mutableStateOf(false)}
+    var silentRetries by remember{mutableIntStateOf(0)}
     val busy=speech.owner!=null||task?.isActive==true||listen.activeId!=null||pendingDirection!=null
     fun stop(){
-        epoch++;automatic=false;pendingDirection=null;nextDirection=null;awaitingPlayback=false
+        epoch++;automatic=false;pendingDirection=null;nextDirection=null;awaitingPlayback=false;silentRetries=0
         task?.cancel();task=null;speech.cancel();listen.stop();status=""
     }
     fun translate(text:String,fromRight:Boolean){
         val generation=++epoch
-        original=text;translation="";target=if(fromRight)leftCode else rightCode;error=null;status="Translating"
+        silentRetries=0;original=text;translation="";target=if(fromRight)leftCode else rightCode;error=null;status="Translating"
         val source=if(fromRight)rightCode else leftCode
         val outputLanguage=target
         task=scope.launch{
@@ -75,7 +76,7 @@ import java.util.Locale
     fun start(fromRight:Boolean){
         if(speech.owner!=null||task?.isActive==true||listen.activeId!=null)return
         if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){automatic=false;return}
-        error=null;status="";capturingFromRight=fromRight;original="";translation=""
+        error=null;status="";capturingFromRight=fromRight
         val source=if(fromRight)rightCode else leftCode
         val required=setOf(leftCode,rightCode)-"en"
         val app=context.applicationContext as android.app.Application
@@ -116,7 +117,15 @@ import java.util.Locale
         lifecycle.addObserver(observer)
         onDispose{lifecycle.removeObserver(observer);stop()}
     }
-    LaunchedEffect(speech.error,speech.recoveryPurpose){if(speech.error!=null&&speech.recoveryPurpose!="translation"){automatic=false;nextDirection=null}}
+    LaunchedEffect(speech.error,speech.recoveryPurpose){
+        val failure=speech.error
+        if(failure!=null&&speech.recoveryPurpose!="translation"){
+            if(automatic&&failure=="No speech recognized"&&silentRetries<1){
+                silentRetries++;val generation=epoch;delay(600L)
+                if(automatic&&epoch==generation&&speech.owner==null)start(capturingFromRight)
+            }else{automatic=false;nextDirection=null}
+        }
+    }
     LaunchedEffect(listen.activeId,awaitingPlayback){
         if(awaitingPlayback&&listen.activeId==null){
             awaitingPlayback=false

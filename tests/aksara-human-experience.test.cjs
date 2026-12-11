@@ -11,7 +11,7 @@ test("persistent island has a monotonic event and route-independent host",()=>{
  assert.match(s,/LaunchedEffect\(ambientPresentation\)/);
  assert.match(s,/LaunchedEffect\(ambientEpoch,state.loaded,ambientLifecycle\)/);
  assert.match(s,/LocalWorkspaceInlineActivity provides false/);
- assert.match(s,/WorkspaceLiveActivity\(page==linuxPage,state,vm::stop,forceVisible=true,allowInteraction=!modalActive\)/);
+ assert.match(s,/WorkspaceLiveActivity\(page==linuxPage,state\.copy\(error=attachmentError\?:state\.error\),vm::stop,forceVisible=true,allowInteraction=!modalActive\)/);
  assert.match(s,/pendingMcp!=null\|\|pendingRemoteSelection\.isNotEmpty\(\)/);
  assert.match(s,/WorkspaceIslandSlot\(false,state,onStop\)/);
  assert.doesNotMatch(s,/ambientIsland=null/);

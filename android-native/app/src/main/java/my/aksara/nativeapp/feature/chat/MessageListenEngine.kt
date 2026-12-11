@@ -139,7 +139,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         suspendCancellableCoroutine<Unit>{continuation->
             val p=MediaPlayer();player=p
             p.setAudioAttributes(attrs);p.setDataSource(output.absolutePath)
-            p.setOnPreparedListener{if(continuation.isActive){it.start();if(privateNote)filePlaybackReady=true}}
+            p.setOnPreparedListener{if(continuation.isActive){it.start();NativeRuntimeBus.publish("message.listen","playing");if(privateNote)filePlaybackReady=true}}
             p.setOnCompletionListener{if(continuation.isActive)continuation.resume(Unit)}
             p.setOnErrorListener{_,_,_->if(continuation.isActive)continuation.resumeWith(Result.failure(IllegalStateException("Audio playback failed")));true}
             p.prepareAsync()
@@ -163,7 +163,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
             fun complete(result:Result<Unit>){if(finished.compareAndSet(false,true)&&continuation.isActive)continuation.resumeWith(result)}
             val last="listen-${generation}-${chunks.lastIndex}"
             engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
-                override fun onStart(id:String?)=Unit
+                override fun onStart(id:String?){if(id?.startsWith(last.substringBeforeLast("-")+"-")==true)scope.launch{if(continuation.isActive)NativeRuntimeBus.publish("message.listen","playing")}}
                 override fun onDone(id:String?){if(id==last)complete(Result.success(Unit))}
                 override fun onError(id:String?){if(id?.startsWith(last.substringBeforeLast("-")+"-")==true)complete(Result.failure(IllegalStateException("Speech playback failed")))}
             })

@@ -450,7 +450,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         ambient.state.value?.let{ambient.consume(it.epoch)}
         val requestId = UUID.randomUUID().toString()
         activeRequestId = requestId
-        if (newAttachment) activeAttachment=effective
+        if (newAttachment) activeAttachment=effective?.copy(retryUserId=user.id.takeUnless{hasPlugin})
         mutable.update { clearAnswerDiagnostics(it.copy(messages = previous + user + assistant,
             sessionStarts = if (previous.isEmpty()) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
             resumedFromHistory = false, busy = true, responsePhase = "saving", executionTools=emptyMap(),
@@ -1307,6 +1307,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 try{persistArchive()}catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(error="Quote belum berjaya disimpan.")}}
             }
             return true
+        }
+        val snapshot=state.value
+        val original=snapshot.messages.getOrNull(snapshot.messages.lastIndex-1)
+        val retained=activeAttachment
+        if(target?.id==answerId&&target.incomplete&&original?.role=="user"&&retained?.retryUserId==original.id&&original.text.contains("[Lampiran: ")&&
+            snapshot.loaded&&!snapshot.busy&&!archiveMutation&&storageReadable&&AttachmentContinuity.receiptValid(retained,System.currentTimeMillis())&&!retained.hasReceipts){
+            val prompt=original.text.substringBeforeLast("\n\n[Lampiran: ").trim()
+            val prefix=ChatBranching.prefix(snapshot.messages,original.id,includeSelected=false)?:return false
+            if(prompt.isBlank())return false
+            openBranch(prefix)
+            return send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names)
         }
         val question = ChatBranching.questionForRegeneration(state.value.messages, answerId)
         if(question==null) {

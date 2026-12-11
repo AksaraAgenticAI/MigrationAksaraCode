@@ -466,7 +466,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
     CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
     workspaceModal()
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides state,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides state.copy(error=attachmentError?:state.error),LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
     Box(Modifier.fillMaxSize()) {
@@ -555,6 +555,8 @@ const val WelcomeText = "Good to see you, curious mind."
             else if(vm.clearScreen()){vm.ambient.hide(ambientEpoch);clearPlugins();true}else false
         },
         attachmentName = attachments.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }?.take(150),
+        attachmentPreviews=attachments,
+        onRemoveAttachmentAt={index->attachments.getOrNull(index)?.let{removed->attachments=attachments.filterIndexed{i,_->i!=index};removed.receipt?.let{receipt->scope.launch{uploader.delete(receipt)}}}},
         attachmentLoading = attachmentLoading,
         selectedPlugins=activePlugins.map{it.skill},pluginLoading=pluginLoading,
         onSelectPlugin=::choosePlugin,onRemovePlugin={id->activePlugins=activePlugins.filterNot{it.skill.id==id}},
@@ -622,7 +624,7 @@ const val WelcomeText = "Good to see you, curious mind."
             val headerTop=aksaraDeviceMargins().top+63.dp
             Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else headerTop)
                 .onSizeChanged{islandHeight=it.height}) {
-                WorkspaceLiveActivity(page==linuxPage,state,vm::stop,forceVisible=true,allowInteraction=!modalActive)
+                WorkspaceLiveActivity(page==linuxPage,state.copy(error=attachmentError?:state.error),vm::stop,forceVisible=true,allowInteraction=!modalActive)
             }
         }
     } else SideEffect{islandHeight=0}
@@ -704,7 +706,8 @@ const val WelcomeText = "Good to see you, curious mind."
     onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},screenActive:Boolean=true,
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
     onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true},
-     ambientEnabled:Boolean=false,ambientOpening:AmbientOpening?=null,onAmbientReplyVisible:(Boolean)->Unit={}) {
+     ambientEnabled:Boolean=false,ambientOpening:AmbientOpening?=null,onAmbientReplyVisible:(Boolean)->Unit={},
+     attachmentPreviews:List<Attachment> = emptyList(),onRemoveAttachmentAt:(Int)->Unit={}) {
     val sendHapticView=androidx.compose.ui.platform.LocalView.current
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
@@ -1140,38 +1143,16 @@ const val WelcomeText = "Good to see you, curious mind."
                                     size=9.5f,height=33.dp,radius=999.dp
                                 )
                             }
-                            val interrupted=state.messages.lastOrNull()?.takeIf{it.role=="assistant"&&it.incomplete&&!state.busy}
-                            if(state.error!=null||interrupted!=null) Row(Modifier.fillMaxWidth().aksaraMotionEntrance(state.error?:interrupted?.id,enabled=!state.busy).padding(horizontal=8.dp,vertical=3.dp),
-                                verticalAlignment=Alignment.CenterVertically,
-                                horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                                val outcome=interrupted?.failureClass
-                                val detailLabel=when(outcome){
-                                    "cancelled"->uiLabel("Response stopped","Respons dihentikan")
-                                    "timeout"->uiLabel("Response timed out","Masa respons tamat")
-                                    "backend","transport","provider_unavailable"->uiLabel("Response failed · Details","Respons gagal · Butiran")
-                                    else->if(interrupted!=null)uiLabel("Interrupted response","Respons terganggu") else uiLabel("Details","Butiran")
-                                }
-                                AksaraText(detailLabel,Modifier.weight(1f).then(if(state.error!=null)Modifier.clickable { android.widget.Toast.makeText(context,state.error,android.widget.Toast.LENGTH_LONG).show() } else Modifier),size=10.5f,color=if(outcome in setOf("backend","transport","provider_unavailable","timeout"))AksaraSemanticColour.error else AksaraUnifiedGlass.secondary)
-                                val incomplete=state.messages.lastOrNull()
-                                if(!state.busy && incomplete?.role=="assistant" && incomplete.incomplete) {
-                                    AksaraButton(uiLabel("Retry","Cuba semula"),{
-                                        if(onRegenerate(incomplete.id)) {
-                                            editingId=null; draft=""; autoFollow=true
-                                        }
-                                    },height=31.dp,size=10f,radius=12.dp)
-                                }
-                                if(state.error!=null)AksaraButton("",onDismissError,Modifier.size(30.dp),icon="close",height=30.dp,iconSize=15.dp)
-                            }
+
                         }
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                if(attachmentLoading) Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=3.dp),
-                    verticalAlignment=Alignment.CenterVertically) {
-                    AksaraText(uploadStatus?:"Membaca lampiran...",Modifier.weight(1f),size=10.5f,color=AksaraColors.gold)
-                    AksaraButton(uiLabel("Cancel","Batal"),onCancelUpload,size=10f,height=31.dp,radius=12.dp)
-                }
-                if(attachmentName!=null) Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=2.dp),
+                if(attachmentPreviews.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=10.dp,vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    attachmentPreviews.forEachIndexed{index,attachment->
+                        key(index,attachment.name){ComposerAttachmentPreview(attachment){onRemoveAttachmentAt(index)}}
+                    }
+                } else if(attachmentName!=null) Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=2.dp),
                     verticalAlignment=Alignment.CenterVertically) {
                     AksaraText("📎 "+attachmentName,Modifier.weight(1f),size=10.5f)
                     val removeDescription=uiLabel("Remove attachment","Buang lampiran")
@@ -1469,4 +1450,35 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             view.tag=value
         }
     })
+}
+
+/** Preview already-admitted local bytes; no URI reopening or remote download. */
+@Composable private fun ComposerAttachmentPreview(attachment:Attachment,onRemove:()->Unit){
+    val media=attachment.media
+    val data=media?.optString("data").orEmpty()
+    val mime=media?.optString("mimeType").orEmpty()
+    val image by produceState<ImageBitmap?>(null,data,mime){
+        value=if(mime.startsWith("image/")&&data.length in 4..4_800_000) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){
+            runCatching{
+                val bytes=android.util.Base64.decode(data,android.util.Base64.DEFAULT)
+                val bounds=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
+                var sample=1
+                while(maxOf(bounds.outWidth,bounds.outHeight)/sample>384)sample*=2
+                android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,android.graphics.BitmapFactory.Options().apply{inSampleSize=sample})?.asImageBitmap()
+            }.getOrNull()
+        }else null
+    }
+    val removeLabel=uiLabel("Remove attachment","Buang lampiran")
+    val thumbnail=image
+    if(thumbnail!=null) Box(Modifier.size(width=96.dp,height=112.dp).clip(RoundedCornerShape(14.dp))){
+        Image(thumbnail,contentDescription=attachment.name,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+        Box(Modifier.align(Alignment.TopEnd).size(40.dp).background(Color.Black.copy(alpha=.55f),CircleShape).aksaraBouncyClick(onClick=onRemove).semantics{contentDescription=removeLabel},contentAlignment=Alignment.Center){AksaraIcon("trash",Modifier.size(18.dp),AksaraSemanticColour.error)}
+    } else AksaraGlassSurface(Modifier.widthIn(max=220.dp),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+        Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraIcon("attachment-folder-open",Modifier.size(23.dp),AksaraUnifiedGlass.primary)
+            AksaraText(attachment.name,Modifier.widthIn(max=130.dp),size=12f,maxLines=2)
+            Box(Modifier.size(40.dp).aksaraBouncyClick(onClick=onRemove).semantics{contentDescription=removeLabel},contentAlignment=Alignment.Center){AksaraIcon("trash",Modifier.size(18.dp),AksaraSemanticColour.error)}
+        }
+    }
 }
