@@ -43,7 +43,7 @@ internal object CortexNativeAgentEngine {
         }
     }
     internal fun successfulTurn(id:String,exit:Int,terminal:Boolean,finalCode:Int?,step:Boolean,answer:String):Boolean =
-        exit==0&&answer.isNotBlank()&&(if(id=="hermes")terminal&&finalCode==0 else (terminal&&finalCode==0)||(step&&finalCode==null))
+        exit==0&&answer.isNotBlank()&&(if(id=="hermes")terminal&&my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy.completedHermesResult(finalCode) else (terminal&&finalCode==0)||(step&&finalCode==null))
     internal fun completedOpenCodeStep(reason:String):Boolean = my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy.completedOpenCodeStep(reason)
     internal fun verifiedReply(answer:String):Boolean = answer.trim()=="AKSARA_OK"
     fun workspace(context:Context,name:String):File {
@@ -140,10 +140,8 @@ internal object CortexNativeAgentEngine {
             if(session.isNotEmpty())args+=listOf("--session",session)
             args+=listOf("--",prompt)
         } else {
-            if(workspacePath.isNotEmpty())args+=listOf("--in",workspacePath)
-            args+=listOf("chat","--oneshot","--format","stream-json","--query-file","-")
             // Hermes model and provider are fixed by its managed Auto Free bridge.
-            if(session.isNotEmpty())args+=listOf("--resume",session)
+            args+=my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy.hermesStreamArgs(workspacePath,session)
         }
         return args
     }
