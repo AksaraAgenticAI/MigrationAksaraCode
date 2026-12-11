@@ -406,11 +406,11 @@ private val reminders=listOf(
             if(next!=null){
                 DetailNote("Seterusnya")
                 AksaraText(next.first,size=26f,weight=650)
-                AksaraText(next.second+" lagi",size=18f,weight=600,tabularNums=true)
+                AksaraText(next.second+uiLabel(" remaining"," lagi"),size=18f,weight=600,tabularNums=true)
             }else DetailNote("Waktu seterusnya tidak tersedia")
             data.times.forEach { (name,time)->WindowLine(name,time) }
             prayerTimelineProgress(data,now)?.let { fraction ->
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x443D5470))) {
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(4.dp)).background(AksaraSemanticColour.secondary.copy(alpha=.20f))) {
                     Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(AksaraSemanticColour.primary))
                 }
             }
