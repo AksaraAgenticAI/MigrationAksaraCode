@@ -61,7 +61,7 @@ test("Agent input and previews use bounded isolated paths and actual engine reco
  assert.match(c,/task.inlineInput.stage\(folder\)/);assert.match(c,/AutonomousInlineInput.clean\(folder\)/);
  assert.match(p,/javaScriptEnabled=false/);assert.match(p,/blockNetworkLoads=true/);assert.match(p,/allowFileAccess=false/);
  assert.match(i,/require\(safeMember\(name\)\)/);assert.match(i,/member.size in 1\.\.limit/);
- assert.match(e,/if\(!ended\)/);assert.match(e,/"tool_use"/);assert.match(e,/"partial"/);
+ assert.match(e,/if\(!ended&&!final\)/);assert.match(e,/"tool_use"/);assert.match(e,/"partial"/);
 });
 
 test("provider benchmark uses normalized deduplicated evidence and avoids known cooldowns",()=>{
@@ -302,4 +302,14 @@ test("media engine uses the selected existing runtime and retains bounded fixed 
  assert.match(e,/if\(cortex\) CortexAgentRuntime\.builder\(context,folder,arguments\) else/);
  assert.match(e,/"-protocol_whitelist","file,pipe"/);assert.match(e,/"-format_whitelist"/);
  assert.match(e,/WorkspaceOperations\.copyBounded/);assert.match(e,/waitFor\(120,TimeUnit\.SECONDS\)/);assert.match(e,/destroyForcibly\(\)/);
+});
+
+test("Headless OpenCode requires bounded terminal evidence before importing output",()=>{
+ const core=read("feature/chat/AutonomousCore.kt"), events=read("feature/chat/AutonomousOpenCodeProgress.kt");
+ assert.match(core,/events\?\.drain\(stdout,progress,final=true\)/);
+ assert.match(core,/if\(events!=null&&!events\.complete\(\)\)throw OpenCodeOutcomeUnverified\(\)/);
+ assert.match(core,/catch\(e:OpenCodeOutcomeUnverified\)\{outcome="unknown"/);
+ assert.match(events,/terminal&&!fatal&&pending\.isEmpty\(\)/);
+ assert.match(events,/pending\[call\]=key/);
+ assert.match(events,/EngineeringRoutePolicy\.completedOpenCodeStep\(reason\)/);
 });
