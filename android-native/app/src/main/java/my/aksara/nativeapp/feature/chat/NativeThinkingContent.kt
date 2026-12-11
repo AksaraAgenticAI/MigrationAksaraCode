@@ -35,7 +35,8 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
             onMode(thinkingModeIds[index])
         }
     }
-    Column(Modifier.fillMaxWidth().semantics{contentDescription="Thinking Mode"},verticalArrangement=Arrangement.spacedBy(5.dp)){
+    val modeDescription=uiLabel("Thinking Mode","Mod pemikiran")
+    Column(Modifier.fillMaxWidth().semantics{contentDescription=modeDescription},verticalArrangement=Arrangement.spacedBy(5.dp)){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
             thinkingModeIds.forEachIndexed{index,id->
                 val tint=aksaraMotionColor(if(active==index)uiAccent() else AksaraColors.muted)
@@ -53,8 +54,10 @@ internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"
 
 /** Text-only entry; the provider identity and processing engine are unchanged. */
 @Composable internal fun ComposerThinkingLabel(mode:String,processing:Boolean,onClick:()->Unit){
+    val modeDescription=uiLabel("Thinking Mode","Mod pemikiran")
+    val modeState=thinkingModeLabel(mode)+if(processing)uiLabel(" · Processing"," · Memproses") else uiLabel(" · Ready"," · Sedia")
     Box(Modifier.height(40.dp).widthIn(max=124.dp).aksaraBouncyClick(onClick=onClick).semantics{
-        contentDescription="Thinking Mode";stateDescription=thinkingModeLabel(mode)+if(processing)" · Memproses" else " · Sedia";testTag="thinking-glass-button"
+        contentDescription=modeDescription;stateDescription=modeState;testTag="thinking-glass-button"
     }.padding(horizontal=3.dp),contentAlignment=Alignment.CenterStart){
         AksaraText(thinkingModeLabel(mode),size=11f,weight=600,color=AksaraUnifiedGlass.primary)
     }
