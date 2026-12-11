@@ -99,8 +99,9 @@ internal object ChatAutonomousTurnRunner {
         }catch(e:Exception){
             if(e is CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException)throw e
             markUnavailable()
-            progress("autonomous.task","unavailable")
-            "**Aksara Autonomous · gagal**\n\n"+(e.message?.take(200)?:"Runtime tidak tersedia.")+"\nID: "+assistantId to false
+            val unknown=e is OpenCodeOutcomeUnverified
+            progress("autonomous.task",if(unknown)"partial" else "unavailable")
+            (if(unknown)"**Aksara Autonomous · Outcome Unknown**" else "**Aksara Autonomous · gagal**")+"\n\n"+(e.message?.take(200)?:"Runtime tidak tersedia.")+"\nID: "+assistantId to false
         }
         return Outcome(result.first, result.second, responseTool)
     }
