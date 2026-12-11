@@ -37,6 +37,7 @@ internal object AutonomousTaskQueue {
         }
     }
     fun ordered(entries:List<Entry>)=entries.filter{it.state=="queued"}.sortedByDescending{it.priority}
+    private fun externalAgent(entry:Entry)=runCatching{AutonomousCore.parse(entry.command).agent in setOf(AutonomousCore.Agent.HERMES,AutonomousCore.Agent.OPENCODE,AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.PYTHON,AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.PROJECT_TEAM,AutonomousCore.Agent.SETUP)}.getOrDefault(false)
     fun recoveryState(entry:Entry,artifactExists:Boolean,checkpointExists:Boolean,artifactPartial:Boolean=false):String=when{
         entry.state in setOf("queued","failed","unknown")->entry.state
         entry.state in setOf("complete","partial")&&!artifactExists->"interrupted"
@@ -44,6 +45,7 @@ internal object AutonomousTaskQueue {
         entry.state=="complete"->"complete"
         artifactExists->"complete"
         entry.state !in setOf("running","interrupted","recoverable")->entry.state
+        externalAgent(entry)->"unknown"
         checkpointExists->"recoverable"
         else->"interrupted"
     }
@@ -160,6 +162,12 @@ internal object AutonomousTaskQueue {
                     // A timed-out parent must stop the entire queue, not consume another entry.
                     currentCoroutineContext().ensureActive()
                     val startedEntry=q.entries.firstOrNull{it.id==e.id}?.state=="running"
+                    if(startedEntry&&externalAgent(e)){
+                        val unknown=e.copy(state="unknown",elapsed=android.os.SystemClock.elapsedRealtime()-started,error="Outcome Unknown (timeout)")
+                        update("paused",q.entries.map{if(it.id==e.id)unknown else it})
+                        withContext(NonCancellable+Dispatchers.IO){pause(c,id,true)}
+                        throw AgentOutcomeUnverified("Agent outcome unknown after timeout. Inspect the workspace before retrying.")
+                    }
                     change(e.copy(state=if(startedEntry)"interrupted" else "failed",elapsed=android.os.SystemClock.elapsedRealtime()-started,error="timeout"));emit(key,"unavailable")
                 }catch(e2:CancellationException){throw e2}
                 catch(e2:AgentOutcomeUnverified){
@@ -174,7 +182,7 @@ internal object AutonomousTaskQueue {
             val report="Queue "+q.id+" · "+q.state+"\n\n"+q.entries.joinToString("\n"){e->e.id+" · "+e.state+" · "+e.elapsed+" ms"+if(e.error.isBlank())"" else " · "+e.error}+"\n\nGunakan /agent queue status dan /agent artifact: ID untuk hasil individu."
             return withContext(Dispatchers.IO){AutonomousArtifactIndex.cleanInterrupted(c,outputId,"output.txt");AutonomousArtifacts.create(c,outputId,AutonomousCore.Kind.TEXT,report)}
         }catch(e:CancellationException){
-            update("paused",q.entries.map{if(it.state=="running")it.copy(state="interrupted")else it})
+            update("paused",q.entries.map{if(it.state=="running")it.copy(state=if(externalAgent(it))"unknown" else "interrupted")else it})
             withContext(NonCancellable+Dispatchers.IO){pause(c,id,true)}
             throw e
         }

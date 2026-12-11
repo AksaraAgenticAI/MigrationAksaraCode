@@ -197,7 +197,7 @@ test('Cortex persists recovery metadata before dispatch and treats post-dispatch
 });
 
 test('Engineering inspector checks bounded LSP and GDB MI evidence and preserves other capability boundaries',()=>{
-  const inspection=section(engine,'"engineering"->','"skill-audit"->');
+  const inspection=section(engine,'"engineering","workspace-diagnostics"->','"skill-audit"->');
   for(const token of ['"python3","-I","-c"','TemporaryDirectory','--enable-config=false','send("initialize"','select.select','262144','"capabilities"','proc.kill()','Other LSP servers: presence only; debugger attach not verified.'])assert.ok(inspection.includes(token),token);
   assert.match(inspection,/deadline = time\.monotonic\(\) \+ 4/);
   assert.match(inspection,/Initialize response verified/);
@@ -218,4 +218,17 @@ test('Automatic Code composer and dispatch use identical pinned route eligibilit
   assert.match(route,/if\(automaticEngineering\)return automaticRoute\(prompt\)!=null/);
   assert.match(route,/val target=automaticRoute\(prompt\)\?:return false/);
   assert.match(screen,/if\(nativeSelected\) vm\.canRequestEngineering\(input\)/);
+});
+
+test('Workspace diagnostics are bounded and debugger launch is owned synthetic only',()=>{
+ assert.match(engine,/os\.fwalk\("\.", follow_symlinks=False\)/);
+ assert.match(engine,/os\.O_NOFOLLOW\|os\.O_NONBLOCK/);
+ assert.match(engine,/scanned>512/);
+ assert.match(engine,/count>=4/);
+ assert.match(engine,/--compile-commands-dir=/);
+ assert.match(engine,/Debugger target: Breakpoint and expression verified/);
+ assert.match(engine,/Owned synthetic executable only; no attach/);
+ assert.match(panel,/controller\.inspect\(slot,"workspace-diagnostics"\)/);
+ assert.match(panel,/controller\.inspect\(slot,"debugger-target"\)/);
+ assert.match(engine,/setOf\("workspace-diagnostics","debugger-target"\)\)listOf\("python3","\/usr\/local\/bin\/aksara-supervisor\.py","--workspace",folder\.absolutePath,"--"\)/);
 });

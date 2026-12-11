@@ -461,7 +461,9 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 AgentButton("Tool Configuration Summary"){controller.inspect(slot,"tools")}
                 AgentButton("Hermes Execution Policy"){vm.showRaw(slot,"execution-policy")}
             }
-            AgentButton("Engineering Runtime"){controller.inspect(slot,"engineering")}
+            AgentButton(uiLabel("Engineering Runtime","Runtime kejuruteraan")){controller.inspect(slot,"engineering")}
+            AgentButton(uiLabel("Workspace Diagnostics","Diagnostik workspace")){controller.inspect(slot,"workspace-diagnostics")}
+            AgentButton(uiLabel("Debugger Target Test","Ujian target debugger")){controller.inspect(slot,"debugger-target")}
             AgentButton("Local Skill Audit"){controller.inspect(slot,"skill-audit")}
             AgentButton("Workspace Artifacts"){controller.inspect(slot,"artifacts")}
             AgentButton("Open Storage Manager",action=onArtifacts)

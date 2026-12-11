@@ -38,4 +38,11 @@ class AutonomousQueueRecoveryTest {
             assertEquals("unknown",AutonomousTaskQueue.recoveryState(entry("unknown"),artifact,checkpoint))
         }
     }
+
+    @Test fun startedExternalAgentCannotBecomeRecoverableFromUnrelatedCheckpoint(){
+        val entry=AutonomousTaskQueue.Entry("fixture","/agent run opencode: build a test project",1,"running")
+        assertEquals("unknown",AutonomousTaskQueue.recoveryState(entry,false,true))
+        assertEquals("unknown",AutonomousTaskQueue.recoveryState(entry.copy(state="interrupted"),false,false))
+        assertEquals("complete",AutonomousTaskQueue.recoveryState(entry,true,false))
+    }
 }

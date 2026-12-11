@@ -389,23 +389,25 @@ internal object CortexNativeAgentEngine {
             "changes"->listOf("git","status","--short","--untracked-files=normal")
             "history"->if(id=="opencode")listOf("bash",script,"headless",id,"session","list","--max-count","20","--format","json") else listOf("bash",script,"headless",id,"sessions","list")
             "models"->if(id=="opencode")listOf("bash",script,"headless",id,"models") else listOf("bash",script,"headless",id,"model","--help")
-            "engineering"->listOf("python3","-I","-c","""
-                import json, os, select, shutil, subprocess, tempfile, time, pathlib
+            "engineering","workspace-diagnostics"->listOf("python3","-I","-c","""
+                import json, os, select, shutil, subprocess, tempfile, time, pathlib, sys, stat
 
                 tools = ("clangd", "rust-analyzer", "gopls", "typescript-language-server", "pyright-langserver", "lua-language-server", "kotlin-language-server", "gdb", "lldb", "debugpy")
                 print("Engineering runtime inventory (presence is not capability parity)")
                 for tool in tools:
                     print(tool + "\t" + ("Present" if shutil.which(tool) else "Not installed"))
 
-                def lsp_probe(tool, args):
+                def lsp_probe(tool, args, source=None):
                     path = shutil.which(tool)
                     if not path:
                         return "Not installed"
                     proc = None
                     try:
                         with tempfile.TemporaryDirectory(prefix="aksara-lsp-") as work:
-                            # No project/config loading, source files, credentials or provider inference.
-                            proc = subprocess.Popen([path] + args, cwd=work,
+                            # Isolated HOME and config; no project build configuration or provider calls.
+                            env = dict(os.environ, HOME=work, XDG_CONFIG_HOME=work, XDG_CACHE_HOME=work, XDG_DATA_HOME=work)
+                            launch = [path] + args + (["--compile-commands-dir="+work] if tool=="clangd" else [])
+                            proc = subprocess.Popen(launch, cwd=work, env=env,
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
                             def send(method, params, ident=None):
                                 row = {"jsonrpc":"2.0", "method":method, "params":params}
@@ -417,8 +419,8 @@ internal object CortexNativeAgentEngine {
                             send("initialize", {"processId":None,"rootUri":None,"capabilities":{},"workspaceFolders":None}, 1)
                             deadline = time.monotonic() + 4
                             initialized = False
-                            uri = pathlib.Path(work, "aksara-probe.cpp").as_uri()
-                            fixture = "int main() { return missing_aksara_symbol; }\n"
+                            uri = pathlib.Path(work, "aksara-probe"+(source[0] if source else ".cpp")).as_uri()
+                            fixture = source[1] if source else "int main() { return missing_aksara_symbol; }\n"
                             buffer = b""
                             received = 0
                             while time.monotonic() < deadline:
@@ -445,7 +447,7 @@ internal object CortexNativeAgentEngine {
                                         break
                                     reply = json.loads(payload[:length])
                                     buffer = payload[length:]
-                                    if isinstance(reply, dict) and reply.get("id") == 1:
+                                    if isinstance(reply, dict) and type(reply.get("id")) is int and reply.get("id") == 1:
                                         result = reply.get("result")
                                         if reply.get("jsonrpc") == "2.0" and "error" not in reply and isinstance(result, dict) and isinstance(result.get("capabilities"), dict):
                                             if tool != "clangd":
@@ -454,13 +456,23 @@ internal object CortexNativeAgentEngine {
                                                 return "Unverified (duplicate initialize)"
                                             initialized = True
                                             send("initialized", {})
-                                            send("textDocument/didOpen", {"textDocument":{"uri":uri,"languageId":"cpp","version":1,"text":fixture}})
+                                            send("textDocument/didOpen", {"textDocument":{"uri":uri,"languageId":"c" if source and source[0]==".c" else "cpp","version":1,"text":fixture}})
                                             deadline = time.monotonic() + 4
                                         else:
                                             return "Unverified (initialize rejected)"
                                     if initialized and isinstance(reply, dict) and reply.get("method") == "textDocument/publishDiagnostics":
                                         params = reply.get("params")
                                         if isinstance(params, dict) and params.get("uri") == uri and isinstance(params.get("diagnostics"), list):
+                                            if source is not None:
+                                                rows = [item for item in params["diagnostics"] if isinstance(item,dict)]
+                                                counts = {i:sum(item.get("severity")==i for item in rows) for i in (1,2)}
+                                                detail = []
+                                                for item in rows[:4]:
+                                                    start = item.get("range",{}).get("start",{})
+                                                    line = start.get("line")
+                                                    if type(line) is int and line>=0:
+                                                        detail.append("line "+str(line+1)+": "+str(item.get("message","")).replace("\n"," ").replace("\r"," ")[:140])
+                                                return "%d errors, %d warnings" % (counts[1],counts[2])+(" | "+" | ".join(detail) if detail else "")
                                             if any(isinstance(item, dict) and item.get("severity") == 1 and "missing_aksara_symbol" in str(item.get("message","")) for item in params["diagnostics"]):
                                                 return "Initialize response verified; synthetic diagnostics verified"
                             return "Initialize response verified; diagnostics unverified" if initialized else "Unverified (no initialize response)"
@@ -481,6 +493,41 @@ internal object CortexNativeAgentEngine {
                     ("typescript-language-server", ["--stdio"]),
                     ("pyright-langserver", ["--stdio"]),
                 )
+                if len(sys.argv)>1 and sys.argv[1]=="workspace-diagnostics":
+                    print("Isolated C/C++ diagnostics: at most four source snapshots; no project include paths or build flags.")
+                    if not shutil.which("clangd"):
+                        print("clangd: Not installed")
+                        sys.exit(0)
+                    count = 0
+                    scanned = 0
+                    for directory, dirs, names, fd in os.fwalk(".", follow_symlinks=False):
+                        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in ("node_modules","build","vendor","target","dist"))
+                        scanned += len(dirs)+len(names)+1
+                        if scanned>512:
+                            break
+                        for name in sorted(names):
+                            suffix=pathlib.Path(name).suffix.lower()
+                            if suffix not in (".c",".cpp",".cc",".cxx",".h",".hpp") or name.startswith("."):
+                                continue
+                            try:
+                                desc=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=fd)
+                                with os.fdopen(desc,"rb") as stream:
+                                    info=os.fstat(stream.fileno())
+                                    if not stat.S_ISREG(info.st_mode) or not 0<info.st_size<=65536:
+                                        continue
+                                    raw=stream.read(65537)
+                                if len(raw)>65536 or b"\0" in raw:
+                                    continue
+                                source=raw.decode("utf-8")
+                            except (OSError,UnicodeError):
+                                continue
+                            relative=os.path.join(directory,name).replace("\n"," ").replace("\r"," ")
+                            print(relative[:200]+": "+lsp_probe("clangd",["--enable-config=false","--background-index=false"],(suffix,source)),flush=True)
+                            count+=1
+                            if count>=4:break
+                        if count>=4:break
+                    if not count:print("No eligible UTF-8 C/C++ source found within scan limits.")
+                    sys.exit(0)
                 for tool, args in servers:
                     print(tool + " LSP: " + lsp_probe(tool, args), flush=True)
 
@@ -508,7 +555,7 @@ internal object CortexNativeAgentEngine {
                                 buffer += data
                                 if len(buffer) > 65536:
                                     return "Unverified (output limit)"
-                                if b"1^done" in buffer.splitlines():
+                                if b"1^done" in [line.rstrip(b"\r") for line in buffer.split(b"\n")[:-1]]:
                                     return "MI version response verified"
                             return "Unverified (no MI response)"
                     except Exception:
@@ -524,6 +571,34 @@ internal object CortexNativeAgentEngine {
                 print("gdb MI: " + debugger_probe(), flush=True)
                 print("Other LSP servers: presence only; debugger attach not verified.")
                 print("Android ptrace restrictions may prevent debugging even with a debugger installed.")
+            """.trimIndent(),kind)
+            "debugger-target"->listOf("python3","-I","-c","""
+                import os, re, shutil, subprocess, tempfile
+                gdb=shutil.which("gdb")
+                cc=shutil.which("cc") or shutil.which("clang")
+                if not gdb or not cc:
+                    print("Debugger target: Not installed (requires GDB and C compiler)")
+                    raise SystemExit(0)
+                try:
+                    with tempfile.TemporaryDirectory(prefix="aksara-owned-debug-") as work:
+                        env=dict(os.environ,HOME=work,XDG_CONFIG_HOME=work,XDG_CACHE_HOME=work)
+                        source=os.path.join(work,"probe.c")
+                        target=os.path.join(work,"probe")
+                        with open(source,"w",encoding="ascii") as out:
+                            out.write("int main(void) { volatile int value=42; return value==42 ? 0 : 1; }\n")
+                        build=subprocess.run([cc,"-g","-O0",source,"-o",target],cwd=work,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=8)
+                        if build.returncode!=0:
+                            print("Debugger target: Unverified (fixture compile failed)")
+                            raise SystemExit(0)
+                        with tempfile.TemporaryFile() as log:
+                            run=subprocess.run([gdb,"--nx","--quiet","--batch","-iex","set auto-load off","-ex","set disable-randomization off","-ex","file "+target,"-ex","break main","-ex","run","-ex","print 6*7"],cwd=work,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,timeout=12)
+                            log.seek(0)
+                            output=log.read(65537)
+                        verified=run.returncode==0 and len(output)<=65536 and re.search(rb"Breakpoint 1, main\b",output) and re.search(rb"\$1 = 42(?:\r?\n|$)",output)
+                        print("Debugger target: Breakpoint and expression verified" if verified else "Debugger target: Unverified (launch, ptrace or breakpoint unavailable)")
+                except (OSError,subprocess.TimeoutExpired):
+                    print("Debugger target: Unverified (runtime or timeout)")
+                print("Owned synthetic executable only; no attach to other processes or user binaries.")
             """.trimIndent())
             "skill-audit"->listOf("bash","/usr/local/bin/aksara-doctor","--skill-audit")
             "tools"->if(id=="hermes")listOf("bash",script,"headless",id,"tools","list") else listOf("bash",script,"headless",id,"tools","--summary")
@@ -534,11 +609,12 @@ internal object CortexNativeAgentEngine {
         val out=File.createTempFile("cortex-inspect-",".txt",context.cacheDir)
         var p:Process?=null
         try {
-            val supervised=if(kind=="engineering")listOf("python3","/usr/local/bin/aksara-supervisor.py")+command else command
+            val supervised=if(kind=="engineering")listOf("python3","/usr/local/bin/aksara-supervisor.py")+command
+                else if(kind in setOf("workspace-diagnostics","debugger-target"))listOf("python3","/usr/local/bin/aksara-supervisor.py","--workspace",folder.absolutePath,"--")+command else command
             val running=CortexAgentRuntime.builder(context,folder,supervised).redirectErrorStream(true).redirectOutput(out).start()
             p=running;running.outputStream.close()
             val start=SystemClock.elapsedRealtime()
-            while(running.isAlive){ensureActive();if(out.length()>128*1024||SystemClock.elapsedRealtime()-start>(if(kind=="skill-audit")360000 else if(kind=="engineering")45000 else 30000))error("Inspection timed out or output limit reached.");delay(150)}
+            while(running.isAlive){ensureActive();if(out.length()>128*1024||SystemClock.elapsedRealtime()-start>(if(kind=="skill-audit")360000 else if(kind=="engineering")45000 else if(kind=="workspace-diagnostics")45000 else 30000))error("Inspection timed out or output limit reached.");delay(150)}
             val content=out.inputStream().use{String(it.readNBytes(64*1024),Charsets.UTF_8)}
             if(running.exitValue()!=0&&kind=="skill-audit")listOf("Audit exit "+running.exitValue())+clean(content).lines().filter{it.isNotBlank()}.take(180)
             else if(running.exitValue()!=0)listOf("Inspector exit "+running.exitValue()+". Use official terminal for details.")
@@ -551,7 +627,7 @@ internal object CortexNativeAgentEngine {
         }finally{withContext(NonCancellable){
             p?.takeIf{it.isAlive}?.let{owned->
                 owned.destroy()
-                if(kind=="engineering"&&!owned.waitFor(6,TimeUnit.SECONDS)){owned.destroyForcibly();owned.waitFor(2,TimeUnit.SECONDS)}
+                if(kind in setOf("engineering","workspace-diagnostics","debugger-target")&&!owned.waitFor(6,TimeUnit.SECONDS)){owned.destroyForcibly();owned.waitFor(2,TimeUnit.SECONDS)}
             }
             out.delete()
         }}
