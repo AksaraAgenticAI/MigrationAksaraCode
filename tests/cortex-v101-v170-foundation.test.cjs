@@ -198,9 +198,11 @@ test('Cortex persists recovery metadata before dispatch and treats post-dispatch
 
 test('Engineering inspector checks bounded LSP and GDB MI evidence and preserves other capability boundaries',()=>{
   const inspection=section(engine,'"engineering"->','"skill-audit"->');
-  for(const token of ['"python3","-I","-c"','TemporaryDirectory','--enable-config=false','"method":"initialize"','select.select','262144','"capabilities"','proc.kill()','Other LSP servers: presence only; debugger attach not verified.'])assert.ok(inspection.includes(token),token);
+  for(const token of ['"python3","-I","-c"','TemporaryDirectory','--enable-config=false','send("initialize"','select.select','262144','"capabilities"','proc.kill()','Other LSP servers: presence only; debugger attach not verified.'])assert.ok(inspection.includes(token),token);
   assert.match(inspection,/deadline = time\.monotonic\(\) \+ 4/);
   assert.match(inspection,/Initialize response verified/);
+  for(const token of ['textDocument/didOpen','textDocument/publishDiagnostics','missing_aksara_symbol','synthetic diagnostics verified'])assert.ok(inspection.includes(token),token);
+  assert.match(engine,/val supervised=if\(kind=="engineering"\)listOf\("python3","\/usr\/local\/bin\/aksara-supervisor\.py"\)\+command/);
   for(const token of ['"gopls", ["serve"]','"rust-analyzer", []','"typescript-language-server", ["--stdio"]','"pyright-langserver", ["--stdio"]','"--interpreter=mi2"','1-gdb-version','1^done','MI version response verified'])assert.ok(inspection.includes(token),token);
   assert.match(engine,/kind=="engineering"\)45000/);
   assert.match(screen,/AksaraSemanticColour\.status\(health\)/);
