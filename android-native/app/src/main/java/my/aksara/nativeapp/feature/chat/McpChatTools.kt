@@ -21,7 +21,7 @@ import org.json.JSONObject
  */
 internal object McpChatTools {
     data class Approval(val id: String, val server: String, val endpoint: String,
-                        val tool: String, val arguments: String)
+                        val tool: String, val arguments: String, val engineering:Boolean=false)
     private data class Candidate(val server: McpIntegrationService.ServerSummary,
                                  val tool: StreamableMcpClient.Tool)
     private val explicit = Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:guna|gunakan|use|pakai|cari melalui|semak melalui|rujuk)\s+""", RegexOption.IGNORE_CASE)

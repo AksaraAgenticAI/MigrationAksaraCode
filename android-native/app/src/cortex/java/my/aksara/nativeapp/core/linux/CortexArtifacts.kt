@@ -398,7 +398,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                 }}){Text(uiLabel("Source Editor","Editor Sumber"),color=accent)}
                 if(!editing&&!run&&!play&&pdfCount>1)Row{TextButton(onClick={pdfPage--},enabled=pdfPage>0&&!loading){Text(uiLabel("Previous","Sebelum"),color=accent)};Text((pdfPage+1).toString()+"/"+pdfCount,color=AksaraUnifiedGlass.secondary);TextButton(onClick={pdfPage++},enabled=pdfPage<pdfCount-1&&!loading){Text(uiLabel("Next","Seterusnya"),color=accent)}}
                 if(!editing&&!run&&!play&&CortexArtifacts.interpreter(name)!=null){
-                    Text("Run menjalankan fail sebenar dalam Ubuntu dengan akses aplikasi sedia ada. Semak kod dahulu.",fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
+                    Text(uiLabel("Run executes the real file in Ubuntu with existing application permissions. Review the code first.","Run menjalankan fail sebenar dalam Ubuntu dengan akses aplikasi sedia ada. Semak kod dahulu."),fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
                     TextButton(onClick={run=true}){Text(uiLabel("Run in Terminal","Jalankan dalam Terminal"),color=accent)}
                 }
                 if(!editing&&!run&&!play&&(mime.startsWith("video/")||mime.startsWith("audio/")))TextButton(onClick={play=true}){Text(uiLabel("Play","Main"),color=accent)}

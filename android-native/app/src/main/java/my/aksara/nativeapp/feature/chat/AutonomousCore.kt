@@ -235,20 +235,33 @@ internal object AutonomousCore {
         progress("autonomous.scene","returned")
         return base.copy(scene=scene,backgroundArtifactId=task.backgroundArtifactId)
     }
-    suspend fun execute(context:Context,api:ChatApi,id:String,task:Task,progress:(String,String)->Unit):File =
+    suspend fun execute(context:Context,api:ChatApi,id:String,task:Task,progress:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File = coroutineScope {
+        val caller=requireNotNull(currentCoroutineContext()[Job])
+        val scopedApproval:(suspend (McpChatTools.Approval)->Boolean)?=if(approve!=null&&task.agent in setOf(Agent.HERMES,Agent.OPENCODE)&&task.kind!=Kind.VIDEO) { proposal->
+            withContext(Dispatchers.Main){coroutineScope{
+                if(!caller.isActive)return@coroutineScope false
+                val decision=async{approve(proposal)}
+                try{while(caller.isActive&&!decision.isCompleted)delay(100);caller.isActive&&decision.isCompleted&&decision.await()}
+                finally{decision.cancel()}
+            }}
+        }else null
+
         AutonomousMediaService.runWork(context,id,task.kind==Kind.VIDEO||task.kind==Kind.ZIP||task.agent in setOf(Agent.AUTO,Agent.QUEUE,Agent.QUEUE_RESUME),progress,timeoutMs=if(task.kind==Kind.ZIP||task.agent in setOf(Agent.AUTO,Agent.SETUP,Agent.QUEUE,Agent.QUEUE_RESUME))7_200_000L else 2_100_000L,
             resumeProjectId=if(api.usesPersonalInference())null else when(task.agent){Agent.PROJECT,Agent.QUEUE->id;Agent.PROJECT_RESUME,Agent.QUEUE_RESUME->task.objective.trim();else->null}){emit->
-            dispatch(context,api,id,task,emit)
+            dispatch(context,api,id,task,emit,scopedApproval)
         }
+    }
 
-    internal suspend fun dispatch(context:Context,api:ChatApi,id:String,task:Task,emit:(String,String)->Unit):File {
+    internal suspend fun dispatch(context:Context,api:ChatApi,id:String,task:Task,emit:(String,String)->Unit):File = dispatch(context,api,id,task,emit,null)
+
+    internal suspend fun dispatch(context:Context,api:ChatApi,id:String,task:Task,emit:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?):File {
         val planned=resolveAuto(api,task,emit)
         val warning=withContext(Dispatchers.IO){AutonomousRuntimeCatalog.setupWarning(context,planned)}
         require(warning==null){warning.orEmpty()}
         return when(planned.agent){
             Agent.QUEUE,Agent.QUEUE_RESUME->AutonomousTaskQueue.run(context,api,id,planned,emit)
             Agent.PROJECT,Agent.PROJECT_RESUME,Agent.PROJECT_AGENT,Agent.PROJECT_TEAM->AutonomousWorkspace.run(context,api,id,planned,emit)
-            else->executeInline(context,api,id,planned,emit)
+            else->executeInline(context,api,id,planned,emit,approve)
         }
     }
 
@@ -260,7 +273,9 @@ internal object AutonomousCore {
         return matches.firstOrNull()?.also{require(it in 1..20){"PDF tempatan menyokong 1 hingga 20 halaman eksplisit."}}
     }
 
-    internal suspend fun executeInline(context:Context,api:ChatApi,id:String,task:Task,emit:(String,String)->Unit):File {
+    internal suspend fun executeInline(context:Context,api:ChatApi,id:String,task:Task,emit:(String,String)->Unit):File = executeInline(context,api,id,task,emit,null)
+
+    internal suspend fun executeInline(context:Context,api:ChatApi,id:String,task:Task,emit:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?):File {
             require(task.agent !in setOf(Agent.PROJECT,Agent.PROJECT_RESUME,Agent.PROJECT_AGENT,Agent.PROJECT_TEAM,Agent.QUEUE,Agent.QUEUE_RESUME))
             return coroutineScope {
             emit("autonomous.plan","running")
@@ -394,7 +409,7 @@ internal object AutonomousCore {
                         Agent.SETUP->AutonomousRuntimeCatalog.setup(context,planned.objective,emit)
                         Agent.BENCHMARK->AutonomousRuntimeCatalog.benchmark(api,emit)
                         Agent.PYTHON->AutonomousHeadlessAgent.run(context,planned,emit)
-                        Agent.HERMES,Agent.OPENCODE,Agent.AGENTIC_AUTO->AutonomousHeadlessAgent.run(context,planned.copy(objective=AutonomousExtraFormats.instructions(kind)+planned.objective),emit,selectionTask=planned)
+                        Agent.HERMES,Agent.OPENCODE,Agent.AGENTIC_AUTO->AutonomousHeadlessAgent.run(context,planned.copy(objective=AutonomousExtraFormats.instructions(kind)+planned.objective),emit,selectionTask=planned,approve=approve)
                         else->withTimeout(90_000){AutonomousRuntimeCatalog.query(api,
                             "Produce the actual requested "+kind.name+" content, not instructions for making the file. "+
                             (if(kind==Kind.CODE)"Return raw Python source only, no fences. Source will NOT be executed. " else AutonomousExtraFormats.instructions(kind))+
@@ -462,7 +477,7 @@ internal object AutonomousHeadlessAgent {
         return requireNotNull(AutonomousArtifacts.lookup(context,id)){"Bundle projek belum tersedia."}.file
     }
 
-    suspend fun run(context:Context,task:AutonomousCore.Task,progress:(String,String)->Unit,selectionTask:AutonomousCore.Task=task,mediaId:String?=null,projectId:String?=null,teamPlan:String?=null,workspaceOverride:File?=null,buildAllowed:Boolean=false):String=withContext(Dispatchers.IO){
+    suspend fun run(context:Context,task:AutonomousCore.Task,progress:(String,String)->Unit,selectionTask:AutonomousCore.Task=task,mediaId:String?=null,projectId:String?=null,teamPlan:String?=null,workspaceOverride:File?=null,buildAllowed:Boolean=false,approve:(suspend (McpChatTools.Approval)->Boolean)?=null):String=withContext(Dispatchers.IO){
         require(task.agent in setOf(AutonomousCore.Agent.HERMES,AutonomousCore.Agent.OPENCODE,AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.PYTHON,AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT))
         require(NativeResourceGovernor.allowExtraWork(context)){"Sumber peranti tidak mengizinkan agent."}
         require((if(BuildConfig.CORTEX_PREVIEW) CortexAgentRuntime.installed(context) else AksaraLinuxRuntime.installed(context))){"Linux runtime belum dipasang."}
@@ -525,20 +540,28 @@ internal object AutonomousHeadlessAgent {
             val agentJob=hermesJob?:openCodeJob
             if(agentJob!=null){
                 pb.environment()["AKSARA_NATIVE_JOB_ID"]=agentJob
-                // Finite Main Chat has no interactive approval viewer. Never auto-grant permission.
+                // Only an active explicit Chat turn can offer once/deny. Unattended tasks remain finite.
                 pb.environment().remove("AKSARA_NATIVE_APPROVAL")
-                if(openCodeJob!=null)pb.environment()["AKSARA_NATIVE_FINITE"]="1"
+                pb.environment().remove("AKSARA_NATIVE_FINITE")
+                if(approve!=null)pb.environment()["AKSARA_NATIVE_APPROVAL"]="1"
+                else if(openCodeJob!=null)pb.environment()["AKSARA_NATIVE_FINITE"]="1"
             }
             val running=AutonomousProcessSupervisor.track(pb.start(),if(python)"Python" else if(hermes)"Hermes" else "OpenCode");process=running
             running.outputStream.use{if(observeHermes)it.write(cortexPrompt.toByteArray(Charsets.UTF_8))}
             NativeRuntimeBus.publishHeadlessState(engineId,"running")
             val start=SystemClock.elapsedRealtime()
             var resourceChecked=start
-            val events=if(observeOpenCode||observeHermes)AutonomousOpenCodeProgress(hermesJob,openCodeJob)else null
+            val events=if(observeOpenCode||observeHermes)AutonomousOpenCodeProgress(hermesJob,openCodeJob,interactive=approve!=null)else null
             while(running.isAlive){
                 ensureActive()
                 require(SystemClock.elapsedRealtime()-start<(if(media||project||buildAllowed)1_800_000 else if(python)600_000 else 120_000)&&stdout.length()<512_000&&stderr.length()<512_000){"Agent timeout atau output terlalu besar."}
                 events?.drain(stdout,progress)
+                events?.takeApproval()?.let{approval->
+                    require(!events.failedEvidence()&&running.isAlive)
+                    val decision=withTimeoutOrNull(70_000){approve?.invoke(McpChatTools.Approval(approval.nonce,approval.agent,"Local Cortex · "+approval.session,approval.description.ifBlank{"Command"},approval.command,engineering=true))}==true
+                    ensureActive()
+                    require(running.isAlive&&EngineeringApprovalInbox.publish(context,approval,if(decision)"once" else "deny")){"Approval delivery unverified"}
+                }
                 val now=SystemClock.elapsedRealtime()
                 if(now-resourceChecked>=5000){resourceChecked=now;require(NativeResourceGovernor.allowExtraWork(context)){"Proses dihentikan kerana tekanan sumber peranti."}}
                 delay(200)

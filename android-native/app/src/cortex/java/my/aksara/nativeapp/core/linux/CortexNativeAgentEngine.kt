@@ -13,7 +13,7 @@ import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import java.util.UUID
 
-internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean=false,val agent:String="hermes")
+internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean=false,val agent:String="hermes",val session:String="")
 internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="",val approval:CortexNativeApproval?=null)
 internal data class CortexAgentResult(val exit:Int,val events:Int,val terminal:Boolean,val session:String,val answer:String,val diagnostic:String="")
 /** A single UI-owned engineering session using the existing controller job and workspace supervisor. */
@@ -113,7 +113,7 @@ internal object CortexNativeAgentEngine {
                     val job=j.optString("job_id");val nonce=j.optString("nonce")
                     val pid=safeSession(j.optString("prompt_id"));val command=j.optString("command");val description=j.optString("description")
                     if(!Regex("[a-f0-9]{32}").matches(job)||!Regex("[a-f0-9]{32}").matches(nonce)||sid.isEmpty()||pid.isEmpty()||command.isBlank()||command.length>8000||description.length>2000||clean(command)!=command||clean(description)!=description)null
-                    else CortexAgentEvent("approval","Approval Required",session=sid,approval=CortexNativeApproval(job,nonce,pid,command,description,j.optBoolean("always_allowed",false),id))
+                    else CortexAgentEvent("approval","Approval Required",session=sid,approval=CortexNativeApproval(job,nonce,pid,command,description,j.optBoolean("always_allowed",false),id,sid))
                 }
                 "cortex_approval_closed" -> if(Regex("[a-f0-9]{32}").matches(j.optString("nonce")))CortexAgentEvent("approval_closed",j.optString("job_id"),j.optString("nonce"),sid) else null
                 else -> null
@@ -354,34 +354,9 @@ internal object CortexNativeAgentEngine {
         }
     }
 
-    suspend fun respondApproval(context:Context,approval:CortexNativeApproval,choice:String):Boolean=withContext(Dispatchers.IO){
-        require(choice in setOf("once","deny")||choice=="always"&&approval.alwaysAllowed)
-        require(Regex("[a-f0-9]{32}").matches(approval.job)&&Regex("[a-f0-9]{32}").matches(approval.nonce))
-        val home=CortexAgentRuntime.home(context).canonicalFile
-        var dir=home
-        for(part in listOf(".local","state","aksara-agents","jobs")){
-            val child=File(dir,part)
-            require(child.isDirectory&&!Files.isSymbolicLink(child.toPath())&&child.canonicalFile.parentFile==dir)
-            dir=child.canonicalFile
-        }
-        require(approval.agent in setOf("hermes","opencode"))
-        val job=File(dir,approval.agent+"-"+approval.job+".json")
-        require(job.isFile&&!Files.isSymbolicLink(job.toPath())&&job.length() in 1..16384)
-        val record=JSONObject(job.readText())
-        require(record.optString("job_id")==approval.job&&record.optString("state")=="admitted")
-        val target=File(dir,approval.agent+"-"+approval.job+"-decision-"+approval.nonce+".json")
-        if(target.exists()||Files.isSymbolicLink(target.toPath()))return@withContext false
-        val temp=File.createTempFile(".native-decision-",".json",dir)
-        try{
-            temp.writeText(JSONObject().put("job",approval.job).put("nonce",approval.nonce).put("choice",choice).toString())
-            // ATOMIC_MOVE may replace an existing destination on Unix, even
-            // without REPLACE_EXISTING. Publish a fully written inode exactly once.
-            try {
-                Files.createLink(target.toPath(),temp.toPath())
-                true
-            }catch(_:java.nio.file.FileAlreadyExistsException){false}
-        }finally{temp.delete()}
-    }
+    suspend fun respondApproval(context:Context,approval:CortexNativeApproval,choice:String):Boolean=
+        my.aksara.nativeapp.feature.chat.EngineeringApprovalInbox.publish(context,
+            my.aksara.nativeapp.feature.chat.EngineeringApproval(approval.job,approval.nonce,approval.session,approval.promptId,approval.command,approval.description,approval.alwaysAllowed,approval.agent),choice)
 
     suspend fun inspect(context:Context,id:String,folder:File,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null,interaction:CortexInspectorSession?=null,writeTarget:CortexSourceWrite?=null):List<String> = withContext(Dispatchers.IO) {
         require(interaction==null||(sourceSnapshot!=null&&kind in setOf("workspace-symbols","debugger-source")))

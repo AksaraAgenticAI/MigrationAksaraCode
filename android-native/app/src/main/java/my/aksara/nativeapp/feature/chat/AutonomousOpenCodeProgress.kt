@@ -15,6 +15,8 @@ internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null,pri
     private var hermesSession=""
     private var hermesResultSeen=false
     private var approvalNonce=""
+    private var pendingApproval:EngineeringApproval?=null
+    internal fun takeApproval():EngineeringApproval?=pendingApproval.also{pendingApproval=null}
     internal fun ownsSession(session:String)=identity?.ownsSession(session)==true
     internal fun failedEvidence():Boolean=fatal
     internal fun invalidate(){fatal=true}
@@ -52,8 +54,19 @@ internal class AutonomousOpenCodeProgress(private val hermesJob:String?=null,pri
     private fun approval(j:JSONObject,session:String,job:String,closing:Boolean){
         val nonce=j.optString("nonce")
         if(!interactive||terminal||identity?.accepts(session)!=true||j.optString("job_id")!=job||!Regex("[a-f0-9]{32}").matches(nonce)){fatal=true;return}
-        if(closing){if(approvalNonce!=nonce)fatal=true else approvalNonce=""}
-        else if(approvalNonce.isNotEmpty())fatal=true else approvalNonce=nonce
+        if(closing){
+            if(approvalNonce!=nonce)fatal=true else {approvalNonce="";pendingApproval=null}
+        }else if(approvalNonce.isNotEmpty())fatal=true else{
+            val prompt=j.opt("prompt_id") as? String
+            val command=j.opt("command") as? String
+            val description=j.opt("description") as? String
+            if(prompt==null||!Regex("[A-Za-z0-9_.:-]{1,160}").matches(prompt)||command.isNullOrBlank()||command.length>8000||description==null||description.length>2000||
+                (command+description).any{Character.isISOControl(it)&&it!='\n'&&it!='\r'&&it!='\t'}){
+                fatal=true;return
+            }
+            approvalNonce=nonce
+            pendingApproval=EngineeringApproval(job,nonce,session,prompt,command,description,j.optBoolean("always_allowed"),if(hermesJob!=null)"hermes" else "opencode")
+        }
     }
     private fun acceptHermes(j:JSONObject,job:String,emit:(String,String)->Unit){
         val session=j.optString("session_id")

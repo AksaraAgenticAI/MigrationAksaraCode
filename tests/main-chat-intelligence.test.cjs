@@ -74,7 +74,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(notification,/notificationChannels/);
  assert.doesNotMatch(notification,/Enabled|Disabled|importanceLabel|\bManage\b|Refresh/);
  const settings=read("feature/chat/AksaraSettings.kt");
- assert.match(settings,/AksaraSettingsRow\("Notification"/);
+ assert.match(settings,/AksaraSettingsRow\(uiLabel\("Notification","Notifikasi"\)/);
  assert.doesNotMatch(settings,/Notification Settings/);
 
  const report=read("feature/chat/AksaraReportIssue.kt");

@@ -749,6 +749,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf("autonomous.plan" to "queued"))}
                     val result=ChatAutonomousTurnRunner.run(ctx,api,assistant.id,question,nativeEligible,effective,documentText,
+                        approve={proposal->if(activeRequestId==requestId)awaitMcpApproval(proposal) else false},
                         hasInlineMediaOrUploads=(media?.length()?:0)>0||(uploadedFiles?.length()?:0)>0,
                         progress=progress,
                         markUnavailable={

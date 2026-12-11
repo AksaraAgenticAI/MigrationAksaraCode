@@ -612,3 +612,18 @@ test('Gemini reference image generation shares paid single-post and image input 
  assert.ok(wire.includes('require(task.requiresImage==(image!=null)'));
  assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
 });
+
+test('Explicit Chat approval reuses the Code inbox, is bound to an active turn and grants once only',()=>{
+ const main='android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/';
+ const core=read(main+'AutonomousCore.kt'),inbox=read(main+'EngineeringApprovalInbox.kt'),screen=read(main+'AksaraScreen.kt'),progress=read(main+'AutonomousOpenCodeProgress.kt');
+ assert.ok(core.includes('task.agent in setOf(Agent.HERMES,Agent.OPENCODE)&&task.kind!=Kind.VIDEO'));
+ assert.ok(core.includes('while(caller.isActive&&!decision.isCompleted)'));
+ assert.ok(core.includes('else if(openCodeJob!=null)pb.environment()["AKSARA_NATIVE_FINITE"]="1"'));
+ assert.ok(core.includes('EngineeringApprovalInbox.publish(context,approval,if(decision)"once" else "deny")'));
+ assert.ok(inbox.includes('record.optString("session_id")==approval.session'));
+ assert.ok(inbox.includes('Files.createLink(target.toPath(),temp.toPath())'));
+ assert.ok(engine.includes('EngineeringApprovalInbox.publish(context,'));
+ assert.ok(progress.includes('identity?.accepts(session)!=true'));
+ assert.ok(screen.includes('Allow Once'));
+ assert.ok(screen.includes('proposal.engineering'));
+});

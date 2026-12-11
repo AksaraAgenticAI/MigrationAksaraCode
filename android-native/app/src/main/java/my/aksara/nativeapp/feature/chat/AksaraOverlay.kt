@@ -405,19 +405,19 @@ import my.aksara.nativeapp.feature.tools.*
     var language by remember {mutableStateOf("javascript")}
     DisposableEffect(Unit){onDispose{activeJob?.cancel()}}
     fun run(lang:String,text:String){if(activeJob?.isActive==true)return;output="Menjalankan $lang…";activeJob=scope.launch{try{output=runtime.execute(lang,text)}catch(e:Exception){output=e.message?:"Runtime gagal."}}}
-    Spacer(Modifier.height(14.dp));AksaraText("Code Intelligence",size=13f,weight=600)
+    Spacer(Modifier.height(14.dp));AksaraText(uiLabel("Code Intelligence","Kecerdasan Kod"),size=13f,weight=600)
     Spacer(Modifier.height(8.dp));Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("javascript","sql","shell").forEach {lang-> AksaraButton(lang,{language=lang},Modifier.weight(1f),size=10f,height=32.dp)}}
     Spacer(Modifier.height(12.dp));AksaraGlassSurface(Modifier.fillMaxWidth().height(160.dp)) {
         BasicTextField(code,{code=it},Modifier.fillMaxSize().padding(12.dp),textStyle=AksaraTypography.style(12f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace))
     }
     Spacer(Modifier.height(10.dp));Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        AksaraButton("▶ Run",{run(language,code)},Modifier.weight(1f))
-        AksaraButton("■ Stop",{activeJob?.cancel();output="Proses dihentikan."},Modifier.weight(1f))
+        AksaraButton(uiLabel("▶ Run","▶ Jalankan"),{run(language,code)},Modifier.weight(1f))
+        AksaraButton(uiLabel("■ Stop","■ Henti"),{activeJob?.cancel();output="Proses dihentikan."},Modifier.weight(1f))
     }
     Spacer(Modifier.height(16.dp));AksaraText("TERMINAL",size=12f,weight=600)
     AksaraText(output,Modifier.fillMaxWidth().height(100.dp).verticalScroll(rememberScrollState()).padding(vertical=10.dp),size=11f,color=AksaraColors.muted)
     AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp)) {BasicTextField(command,{command=it},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.mono))}
-    Spacer(Modifier.height(8.dp));AksaraButton("Enter",{run("shell",command)},Modifier.fillMaxWidth())
+    Spacer(Modifier.height(8.dp));AksaraButton(uiLabel("Enter","Masuk"),{run("shell",command)},Modifier.fillMaxWidth())
 }
 @Composable private fun <T> rememberSaveableCompat(calculation:()->T):T = remember(calculation=calculation)
 

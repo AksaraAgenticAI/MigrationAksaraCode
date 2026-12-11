@@ -105,16 +105,16 @@ internal fun AksaraSettings(
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"palette",{expanded="customize";customizePage=""})
-                            AksaraSettingsRow("Notification","notification-settings",{notice="";expanded="Notification"})
+                            AksaraSettingsRow(uiLabel("Notification","Notifikasi"),"notification-settings",{notice="";expanded="Notification"})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat",{notice="";expanded="Chat & Lampiran"})
                             AksaraSettingsRow(uiLabel("Voice & Audio","Suara & Audio"),"voice",{notice="";expanded="Voice & Audio"})
                             AksaraSettingsRow(uiLabel("Memory & Privacy","Memori & Privasi"),"shield",{notice="";expanded="Memori & Privasi"})
-                            AksaraSettingsRow("Evaluation & Benchmark","benchmark-neural",{notice="";evaluationPage=true})
+                            AksaraSettingsRow(uiLabel("Evaluation & Benchmark","Penilaian & Penanda Aras"),"benchmark-neural",{notice="";evaluationPage=true})
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsRow("Report a Problem","report-issue",{notice="";expanded="Report a Problem"})
+                            AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{notice="";expanded="Report a Problem"})
                             AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
                         }
 
@@ -131,7 +131,7 @@ internal fun AksaraSettings(
                                     }
 
 
-                                    AksaraButton("Save",{
+                                    AksaraButton(uiLabel("Save","Simpan"),{
                                         scope.launch {
                                             if(onSaveDraft(composerDraft))notice="Draf disulitkan pada peranti."
                                             else notice="Teks kosong, request aktif, atau simpanan tidak berjaya."

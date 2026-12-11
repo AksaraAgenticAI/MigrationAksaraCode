@@ -603,17 +603,17 @@ const val WelcomeText = "Good to see you, curious mind."
         AksaraNativeGlassDialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AksaraText("MCP Approval", size = 16f, weight = 650)
+                        AksaraText(if(proposal.engineering)uiLabel("Agent Approval","Kelulusan Agent") else uiLabel("MCP Approval","Kelulusan MCP"), size = 16f, weight = 650)
                         AksaraText(proposal.server, size = 13f, weight = 600)
                         AksaraText(proposal.endpoint, size = 10f, color = AksaraUnifiedGlass.secondary)
                         AksaraText(proposal.tool, size = 12f)
                         Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                             AksaraText(proposal.arguments, size = 11f, line = 16f)
                         }
-                        AksaraText("Parameter dihantar ke server ini. Hasil tool, termasuk data yang dipulangkan oleh Custom MCP, dikongsi dengan provider AI aktif.", size = 11f, color = AksaraUnifiedGlass.secondary)
+                        AksaraText(if(proposal.engineering)uiLabel("Approve this exact command once with existing application permissions. No additional sandbox or permanent approval.","Benarkan arahan tepat ini sekali dengan izin aplikasi sedia ada. Tiada sandbox tambahan atau kelulusan kekal.") else uiLabel("Parameters are sent to this server. Tool results, including Custom MCP data, are shared with the active AI provider.","Parameter dihantar ke server ini. Hasil tool, termasuk data Custom MCP, dikongsi dengan provider AI aktif."), size = 11f, color = AksaraUnifiedGlass.secondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AksaraButton("Deny", { vm.resolveMcpApproval(proposal.id, false) }, Modifier.weight(1f), height = 40.dp)
-                            AksaraButton("Approve", { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
+                            AksaraButton(uiLabel("Deny","Tolak"), { vm.resolveMcpApproval(proposal.id, false) }, Modifier.weight(1f), height = 40.dp)
+                            AksaraButton(if(proposal.engineering)uiLabel("Allow Once","Benarkan Sekali") else uiLabel("Approve","Benarkan"), { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
                         }
                     }
                 }

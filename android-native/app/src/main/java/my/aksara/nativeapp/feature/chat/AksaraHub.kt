@@ -68,8 +68,8 @@ internal fun AksaraUtilityPage(route:String,state:ChatState,onBack:()->Unit,onCl
                             AksaraModuleObservatory(route,state)
                             when(route){
                                 "monitor"->AksaraSystemMonitor(state)
-                                "linux-observe"->AksaraButton("Buka terminal",{onNavigate("linux-page")},Modifier.fillMaxWidth(),height=38.dp)
-                                "studio-observe"->AksaraButton("Buka Studio",{onNavigate("studio")},Modifier.fillMaxWidth(),height=38.dp)
+                                "linux-observe"->AksaraButton(uiLabel("Open terminal","Buka terminal"),{onNavigate("linux-page")},Modifier.fillMaxWidth(),height=38.dp)
+                                "studio-observe"->AksaraButton(uiLabel("Open Studio","Buka Studio"),{onNavigate("studio")},Modifier.fillMaxWidth(),height=38.dp)
                                 else->AksaraButton(when(route){"explorer"->"Buka workspace";"research"->"Buka ruang kajian";else->"Buka ruang media"},{workspace=true},Modifier.fillMaxWidth(),height=38.dp)
                             }
                         }else when(route){
