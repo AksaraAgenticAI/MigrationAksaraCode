@@ -97,37 +97,45 @@ internal object AutonomousExecutionDiagnostics {
     }
 }
 internal object AutonomousProcessSupervisor {
-    data class Record(val label:String,val process:Process,val started:Long)
+    data class Record(val label:String,val process:Process,val started:Long,val owner:String)
     private val processes=java.util.concurrent.ConcurrentHashMap<Process,Record>()
-    fun track(process:Process,label:String):Process{
-        processes[process]=Record(label,process,android.os.SystemClock.elapsedRealtime());return process
+    fun track(process:Process,label:String,owner:String="chat"):Process{
+        require(owner in setOf("chat","code"))
+        processes[process]=Record(label,process,android.os.SystemClock.elapsedRealtime(),owner);return process
     }
     // Let the existing Cortex supervisor receive TERM and reap its own
     // descendants (including nested groups). Never kill a shared Hermes gateway.
-    fun release(process:Process?){
-        if(process==null)return
+    fun release(process:Process?){releaseWithGrace(process,6)}
+    fun releaseWithGrace(process:Process?,seconds:Long):Boolean{
+        if(process==null)return true
+        require(seconds in 1..12)
+        var graceful=true
         try{
             if(process.isAlive){
                 process.destroy()
-                if(!process.waitFor(6,java.util.concurrent.TimeUnit.SECONDS)){
+                if(!process.waitFor(seconds,java.util.concurrent.TimeUnit.SECONDS)){
+                    graceful=false
                     process.destroyForcibly()
                     process.waitFor(2,java.util.concurrent.TimeUnit.SECONDS)
                 }
             }
         }catch(e:InterruptedException){
+            graceful=false
             process.destroyForcibly()
             Thread.currentThread().interrupt()
         }finally{
             if(!process.isAlive)processes.remove(process)
             else android.util.Log.w("AksaraAutonomous","Owned process termination not yet confirmed")
         }
+        return graceful&&!process.isAlive
     }
     fun report():String{
         val active=processes.values.filter{it.process.isAlive}
-        return "Managed Linux processes: "+active.size+"\n"+active.joinToString("\n"){it.label+" · "+(android.os.SystemClock.elapsedRealtime()-it.started)+" ms"}
+        return "Managed Linux processes: "+active.size+"\n"+active.joinToString("\n"){it.owner+" · "+it.label+" · "+(android.os.SystemClock.elapsedRealtime()-it.started)+" ms"}
     }
     fun stopAll(){
-        val owned=processes.keys.toList()
+        // Autonomous media service owns Chat only; never stop Code on its teardown.
+        val owned=processes.values.filter{it.owner=="chat"}.map{it.process}
         if(owned.isEmpty())return
         // Foreground-service callbacks run on Main. Signal immediately, then
         // perform bounded waits off the UI thread only for these exact handles.

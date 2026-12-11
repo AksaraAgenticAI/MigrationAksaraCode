@@ -208,7 +208,7 @@ internal object CortexNativeAgentEngine {
                         continue
                     }
                     count++
-                    if(e.session.isNotEmpty())sid=e.session
+                    if(e.session.isNotEmpty()&&(install||evidence?.ownsSession(e.session)==true))sid=e.session
                     if(e.type in setOf("result","error")&&e.detail.isNotEmpty())diagnostic=e.detail
                     when(e.type) {
                         "text"->answer=(answer+e.text).take(100000)
@@ -232,7 +232,7 @@ internal object CortexNativeAgentEngine {
             if(id=="opencode"&&test)builder.environment()["AKSARA_NATIVE_TEST"]="1"
             // Preserve installer stdout/stderr order; the real failure often precedes the final success banner.
             if(install)builder.redirectErrorStream(true) else builder.redirectError(err)
-            val running=builder.start()
+            val running=my.aksara.nativeapp.feature.chat.AutonomousProcessSupervisor.track(builder.start(),id,owner="code")
             p=running
             running.outputStream.use{if(id=="hermes"&&!install)it.write(actualPrompt.toByteArray(Charsets.UTF_8))}
             val start=SystemClock.elapsedRealtime()
@@ -243,7 +243,7 @@ internal object CortexNativeAgentEngine {
             while(running.isAlive) {
                 ensureActive()
                 val now=SystemClock.elapsedRealtime()
-                if(now-start>deadline) return@withContext CortexAgentResult(124,count,false,sid,answer)
+                if(now-start>deadline||(!install&&(out.length()>8L*1024*1024||err.length()>8L*1024*1024))) return@withContext CortexAgentResult(124,count,false,sid,answer,"Timeout or Output Limit")
                 if(now-lastResourceCheck>=5000){
                     lastResourceCheck=now
                     if(context.cacheDir.usableSpace in 1 until 16L*1024*1024)
@@ -263,6 +263,7 @@ internal object CortexNativeAgentEngine {
                 }
                 delay(250)
             }
+            if(!install&&(out.length()>8L*1024*1024||err.length()>8L*1024*1024))return@withContext CortexAgentResult(124,count,false,sid,answer,"Output Limit")
             drain(true)
             if(err.length()>0){
                 val tail=RandomAccessFile(err,"r").use{file->file.seek((file.length()-8192).coerceAtLeast(0));ByteArray((file.length()-file.filePointer).toInt()).also{file.readFully(it)}}
@@ -296,12 +297,11 @@ internal object CortexNativeAgentEngine {
                         } catch(_:Exception) { emit(CortexAgentEvent("cancel","unknown")) }
                         finally { interrupt?.takeIf{it.isAlive}?.destroyForcibly();control.delete() }
                     }
-                    running.destroy()
-                    val stopped=running.waitFor(10,TimeUnit.SECONDS)
-                    if(!stopped){running.destroyForcibly();running.waitFor(2,TimeUnit.SECONDS)}
-                    runCatching{drain(true)}
+                    val stopped=my.aksara.nativeapp.feature.chat.AutonomousProcessSupervisor.releaseWithGrace(running,10)
+                    if(out.length()<=8L*1024*1024||install)runCatching{drain(true)}
                     if(id!="hermes"||install)emit(CortexAgentEvent("cancel",if(!install&&stopped&&running.exitValue() in setOf(130,143))"cancelled" else "unknown"))
                 }
+                my.aksara.nativeapp.feature.chat.AutonomousProcessSupervisor.release(p)
                 journal.append("END $operation")
                 out.delete();err.delete()
             }

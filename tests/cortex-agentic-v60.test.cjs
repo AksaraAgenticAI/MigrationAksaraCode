@@ -222,3 +222,12 @@ test('Code and Main Chat use one terminal evidence reader with separate approval
  assert.match(engine,/rc==0&&evidence\?\.complete\(\)==true/);
  assert.match(engine,/evidence\?\.ownsSession\(e\.session\)!=true/);
 });
+
+
+test('Code and Chat share owned process tracking without crossing cancellation scopes',()=>{
+ const ownership=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AutonomousArtifactIndex.kt','utf8');
+ assert.match(engine,/AutonomousProcessSupervisor\.track\(builder\.start\(\),id,owner="code"\)/);
+ assert.match(engine,/AutonomousProcessSupervisor\.releaseWithGrace\(running,10\)/);
+ assert.match(ownership,/processes\.values\.filter\{it\.owner=="chat"\}/);
+ assert.match(engine,/out\.length\(\)>8L\*1024\*1024/);
+});
