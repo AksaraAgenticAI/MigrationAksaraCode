@@ -28,6 +28,7 @@ test("post-Forge shared identity is consistent with product boundaries",()=>{
  assert.equal(fs.readFileSync(path.join(assets,"shared-brain.txt"),"utf8").trimEnd(),B.IDENTITY);
  for(const mode of ["cahaya","gelap"])assert.ok(fs.readFileSync(path.join(assets,"voice-web-brain-"+mode+".txt"),"utf8").includes(B.IDENTITY));
  assert.match(B.IDENTITY,/Forge ialah infrastruktur pembangunan/);
- assert.match(B.IDENTITY,/Alibaba Cloud ialah Incoming sahaja/);
+ assert.match(B.IDENTITY,/Alibaba Cloud Paid Core digugurkan/);
+ assert.doesNotMatch(B.IDENTITY,/Alibaba Cloud ialah Incoming sahaja/);
  assert.match(B.IDENTITY,/Chat \| Code ialah navigasi semasa/);
 });

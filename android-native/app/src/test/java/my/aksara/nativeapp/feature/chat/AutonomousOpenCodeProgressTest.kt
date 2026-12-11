@@ -100,4 +100,20 @@ class AutonomousOpenCodeProgressTest {
         event(progress,"""{"type":"result","session_id":"session-1","exit_code":0,"text":"unapproved"}""")
         assertFalse(progress.complete())
     }
+
+    @Test fun privateOpenCodeRequiresExactTerminalAndRejectsPermissionOrForeignSession(){
+        val job="a".repeat(32)
+        for(mode in 0..4){
+            val p=AutonomousOpenCodeProgress(openCodeJob=job)
+            event(p,JSONObject().put("type","system").put("subtype","cortex_opencode_session").put("job_id",job).put("sessionID","ses_test").toString())
+            event(p,JSONObject().put("type","system").put("subtype","cortex_opencode_admission").put("job_id",job).put("sessionID","ses_test").put("admission_id","msg_test").toString())
+            event(p,JSONObject().put("type","text").put("sessionID",if(mode==1)"ses_foreign" else "ses_test").put("part",JSONObject().put("text","done")).toString())
+            if(mode==2)event(p,"""{"type":"system","subtype":"cortex_opencode_permission_required"}""")
+            val receipt=JSONObject().put("type","system").put("subtype","cortex_opencode_terminal").put("job_id",job).put("sessionID","ses_test").put("admission_id",if(mode==3)"msg_other" else "msg_test")
+            if(mode==4)receipt.put("exit_code","0")else receipt.put("exit_code",0)
+            assertFalse(p.complete())
+            event(p,receipt.toString())
+            assertEquals(mode==0,p.complete())
+        }
+    }
 }

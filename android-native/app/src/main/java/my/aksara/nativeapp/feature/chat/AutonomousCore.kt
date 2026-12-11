@@ -465,6 +465,7 @@ internal object AutonomousHeadlessAgent {
         val observeOpenCode=!hermes&&!python&&(BuildConfig.CORTEX_PREVIEW||media||project||buildAllowed)
         val observeHermes=hermes&&BuildConfig.CORTEX_PREVIEW
         val hermesJob=if(observeHermes)UUID.randomUUID().toString().replace("-","") else null
+        val openCodeJob=if(BuildConfig.CORTEX_PREVIEW&&!hermes&&!python)UUID.randomUUID().toString().replace("-","") else null
         val formatArgs=if(observeOpenCode)listOf("--format","json") else emptyList()
         val args=if(BuildConfig.CORTEX_PREVIEW) emptyList() else listOf(AksaraLinuxRuntime.proot(context).absolutePath,"-0","--kill-on-exit","--link2symlink","-r",root.absolutePath,
             "-b","/dev","-b","/proc","-b","/sys","-b",folder.absolutePath+":/workspace","-w","/workspace",requireNotNull(binary))+
@@ -490,17 +491,19 @@ internal object AutonomousHeadlessAgent {
                 put("PROOT_LOADER",AksaraLinuxRuntime.loader(context).absolutePath);put("PROOT_NO_SECCOMP","1");put("PROOT_TMP_DIR",context.cacheDir.absolutePath)
                 put("PROOT_L2S_DIR",l2s.absolutePath);put("TMPDIR","/tmp")
             }
-            if(hermesJob!=null){
-                pb.environment()["AKSARA_NATIVE_JOB_ID"]=hermesJob
-                // Main Chat has no native approval viewer. Preserve finite Hermes policy.
+            val agentJob=hermesJob?:openCodeJob
+            if(agentJob!=null){
+                pb.environment()["AKSARA_NATIVE_JOB_ID"]=agentJob
+                // Finite Main Chat has no interactive approval viewer. Never auto-grant permission.
                 pb.environment().remove("AKSARA_NATIVE_APPROVAL")
+                if(openCodeJob!=null)pb.environment()["AKSARA_NATIVE_FINITE"]="1"
             }
             val running=AutonomousProcessSupervisor.track(pb.start(),if(python)"Python" else if(hermes)"Hermes" else "OpenCode");process=running
             running.outputStream.use{if(observeHermes)it.write(cortexPrompt.toByteArray(Charsets.UTF_8))}
             NativeRuntimeBus.publishHeadlessState(engineId,"running")
             val start=SystemClock.elapsedRealtime()
             var resourceChecked=start
-            val events=if(observeOpenCode||observeHermes)AutonomousOpenCodeProgress(hermesJob)else null
+            val events=if(observeOpenCode||observeHermes)AutonomousOpenCodeProgress(hermesJob,openCodeJob)else null
             while(running.isAlive){
                 ensureActive()
                 require(SystemClock.elapsedRealtime()-start<(if(media||project||buildAllowed)1_800_000 else if(python)600_000 else 120_000)&&stdout.length()<512_000&&stderr.length()<512_000){"Agent timeout atau output terlalu besar."}

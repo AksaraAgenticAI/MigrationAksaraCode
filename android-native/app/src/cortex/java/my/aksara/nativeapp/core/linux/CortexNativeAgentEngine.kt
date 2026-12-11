@@ -74,7 +74,7 @@ internal object CortexNativeAgentEngine {
         }
         if(id=="opencode"&&type=="system")return when(j.optString("subtype")){
             "cortex_opencode_session" -> CortexAgentEvent("start","Private API Session",session=sid)
-            "cortex_opencode_terminal" -> CortexAgentEvent("opencode_terminal","Session settled",session=sid,code=j.optInt("exit_code",-1))
+            "cortex_opencode_terminal" -> CortexAgentEvent("opencode_terminal","Session settled",session=sid,code=(j.opt("exit_code") as? Int)?:-1)
             else -> null
         }
         if(id=="hermes") return when(type) {

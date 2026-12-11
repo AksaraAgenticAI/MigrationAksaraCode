@@ -329,3 +329,11 @@ test("Main Chat and Code share dispatch identity and refuse unrelated bridge rec
  assert.match(events,/EngineeringReceiptIdentity\(it\)/);
  assert.match(policy,/fun accepts\(sessionId:String\):Boolean=!invalid&&session\.isNotEmpty\(\)&&admission\.isNotEmpty\(\)&&sessionId==session/);
 });
+
+test("Cortex finite OpenCode uses private bridge identity without implicit approval",()=>{
+ const core=read("feature/chat/AutonomousCore.kt"),events=read("feature/chat/AutonomousOpenCodeProgress.kt");
+ assert.match(core,/environment\(\)\["AKSARA_NATIVE_FINITE"\]="1"/);
+ assert.match(core,/AutonomousOpenCodeProgress\(hermesJob,openCodeJob\)/);
+ assert.match(events,/identity\?\.accepts\(job,session,admission\)!=true/);
+ assert.match(events,/cortex_opencode_permission_required/);
+});

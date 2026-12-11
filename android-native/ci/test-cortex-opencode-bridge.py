@@ -83,6 +83,13 @@ class Test(unittest.TestCase):
             self.assertEqual(admitted[0]['job_id'],'a'*32)
             for key in ('job_id','sessionID','admission_id'):
                 self.assertEqual(admitted[0][key],terminal[0][key])
+    def test_finite_main_chat_never_approves_tools(self):
+        api=API()
+        with patch.dict(os.environ,AKSARA_NATIVE_FINITE='1'):
+            with self.assertRaisesRegex(bridge.BridgeError,'requires interactive Code'):
+                self.scenario(api,'always')
+        self.assertFalse(any(c[1].endswith('/reply') for c in api.calls))
+        self.assertTrue(any('/interrupt?resume=false' in c[1] for c in api.calls))
     def test_always_not_offered_cannot_be_sent(self):
         api=API(save=[])
         with self.assertRaises(ValueError):self.scenario(api,'always')
