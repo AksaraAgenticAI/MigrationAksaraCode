@@ -32,4 +32,10 @@ class AutonomousQueueRecoveryTest {
             assertEquals(state,AutonomousTaskQueue.recoveryState(entry(state),true,true))
         }
     }
+
+    @Test fun unknownAgentOutcomeNeverReplaysEvenWithCheckpointOrArtifact(){
+        for(artifact in listOf(false,true))for(checkpoint in listOf(false,true)){
+            assertEquals("unknown",AutonomousTaskQueue.recoveryState(entry("unknown"),artifact,checkpoint))
+        }
+    }
 }
