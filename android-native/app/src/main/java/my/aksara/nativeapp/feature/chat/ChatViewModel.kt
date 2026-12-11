@@ -1237,13 +1237,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         value.copy(responsePhase = "finalizing", executionTools = emptyMap(),
                             messages = value.messages.map { message ->
                                 if (message.id != assistant.id) message else {
-                                    val displayText = if (message.incomplete && message.text.isBlank()) when {
-                                        failureClass == "cancelled" -> ""
-                                        value.nativeTrace?.http != null -> "Respons gagal · HTTP " + value.nativeTrace.http + "."
-                                        value.nativeTrace?.audit?.containsKey("Access mode")==true -> "Respons personal tidak diterima. Tiada fallback automatik."
-                                        value.nativeTrace?.privateContext == true && value.nativeTrace.eligible == 1 -> "Respons tidak diterima · laluan Private (Gemini sahaja)."
-                                        else -> "Respons tidak diterima. Semak Butiran untuk punca."
-                                    } else message.text
+                                    // Recovery belongs to Dynamic Island; never manufacture assistant content.
+                                    val displayText = message.text
                                     message.copy(
                                         text = displayText,
                                         provider = message.provider ?: if (failureClass != null) value.nativeTrace?.provider else null,
@@ -1311,7 +1306,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val snapshot=state.value
         val original=snapshot.messages.getOrNull(snapshot.messages.lastIndex-1)
         val retained=activeAttachment
-        if(target?.id==answerId&&target.incomplete&&original?.role=="user"&&retained?.retryUserId==original.id&&original.text.contains("[Lampiran: ")&&
+        if(target!=null&&target.id==answerId&&target.incomplete&&original!=null&&original.role=="user"&&retained!=null&&retained.retryUserId==original.id&&original.text.contains("[Lampiran: ")&&
             snapshot.loaded&&!snapshot.busy&&!archiveMutation&&storageReadable&&AttachmentContinuity.receiptValid(retained,System.currentTimeMillis())&&!retained.hasReceipts){
             val prompt=original.text.substringBeforeLast("\n\n[Lampiran: ").trim()
             val prefix=ChatBranching.prefix(snapshot.messages,original.id,includeSelected=false)?:return false

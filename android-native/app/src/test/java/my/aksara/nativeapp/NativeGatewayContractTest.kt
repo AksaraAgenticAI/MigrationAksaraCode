@@ -201,4 +201,14 @@ class NativeGatewayContractTest {
             assertEquals(question,1,plan.getJSONArray("providers").length())
         }
     }
+    @Test fun consentedAttachmentRoutesRespectPrivateBoundaries(){
+        val doc=JSONObject().put("question","Summarize this").put("documentText","A simple botanical report.")
+        fun providers(payload:JSONObject)=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan").getJSONArray("providers")
+        assertEquals(1,providers(doc).length())
+        assertTrue(providers(doc.put("documentFallbackConsent",true)).length()>1)
+        assertEquals(1,providers(doc.put("documentText","private key")).length())
+        val image=JSONObject().put("question","Describe this image").put("media",org.json.JSONArray().put(JSONObject().put("mimeType","image/png").put("data","AAAA")))
+        assertEquals(1,providers(image).length())
+        assertTrue(providers(image.put("imageFallbackConsent",true)).length()>1)
+    }
 }

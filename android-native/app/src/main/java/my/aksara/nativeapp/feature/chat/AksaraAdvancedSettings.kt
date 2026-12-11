@@ -272,6 +272,7 @@ internal object AksaraTechRegistry {
     val routingPrefs=remember(context){context.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE)}
     var contextFallback by rememberSaveable { mutableStateOf(routingPrefs.getBoolean("context_fallback",true)) }
     var imageFallback by rememberSaveable { mutableStateOf(routingPrefs.getBoolean("image_fallback",false)) }
+    var documentFallback by rememberSaveable { mutableStateOf(routingPrefs.getBoolean("document_fallback",false)) }
     AdvancedFact("Model respons terakhir",state.lastModel.ifBlank{"Belum dilaporkan"})
     AksaraText("Model dipilih automatik mengikut tugasan, kuota dan kesihatan provider.",size=10.5f,color=AksaraColors.muted)
     AdvancedFact("Provider terakhir",state.lastProvider.ifBlank{"Belum disahkan"})
@@ -287,6 +288,8 @@ internal object AksaraTechRegistry {
     if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
         AksaraText(uiLabel("Allow eligible cloud vision providers to process selected images and the current question. History and memory are excluded from alternative vision routes. Do not enable for sensitive images.","Benarkan provider vision cloud yang layak memproses imej terpilih dan soalan semasa. Sejarah dan memori tidak disertakan dalam laluan alternatif. Jangan aktifkan untuk imej sensitif."),size=11f,line=16f,color=AksaraColors.muted)
         AksaraButton(uiLabel(if(imageFallback)"Image sharing: On" else "Image sharing: Off",if(imageFallback)"Perkongsian imej: On" else "Perkongsian imej: Off"),{imageFallback=!imageFallback;routingPrefs.edit().putBoolean("image_fallback",imageFallback).apply()},Modifier.fillMaxWidth(),height=38.dp,enabled=!state.busy)
+        AksaraText(uiLabel("Allow eligible cloud text models to analyze extracted document text and the current question, without history or memory. Do not enable for confidential documents.","Benarkan model teks cloud yang layak menganalisis teks dokumen dan soalan semasa tanpa sejarah atau memori. Jangan aktifkan untuk dokumen sulit."),size=11f,line=16f,color=AksaraColors.muted)
+        AksaraButton(uiLabel(if(documentFallback)"Document sharing: On" else "Document sharing: Off",if(documentFallback)"Perkongsian dokumen: On" else "Perkongsian dokumen: Off"),{documentFallback=!documentFallback;routingPrefs.edit().putBoolean("document_fallback",documentFallback).apply()},Modifier.fillMaxWidth(),height=38.dp,enabled=!state.busy)
     }
     AksaraText("Untuk diagnostik langsung, taip status adaptive ai dalam Bilik Antara.",size=10.5f,color=AksaraColors.muted)
     state.providers.forEach { (id,status) -> AdvancedFact(id,status) }

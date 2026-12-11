@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-12-11",
+  "updated": "2026-12-12",
   "policy": {
     "scope": "bundled-offline-curated",
     "memory_default": true,
@@ -52,7 +52,8 @@
       "facts": [
         "Adaptive menyediakan laluan provider teks built-in yang layak seperti NaraRouter, OpenRouter, Groq, Gemini, SeaLion (SEA-LION), CloudFlare, Crow-LLM (CrowLLM) dan ApisFree-LLM (APIsFreeLLM). NaraRouter memerlukan pengesahan akses percuma dan kuota sebenar; Kilo Gateway kekal dalam Hermes, bukan Main Chat. Gemini Live dan AI Horde bukan provider chat teks.",
         "Routing ikut kemampuan, akses, kuota, privasi dan bukti runtime. BYOK menggunakan credential personal; Hybrid memilih akses berdasarkan polisi. Ready bukan bukti Online.",
-        "Alibaba Cloud Paid Core digugurkan; Aksara Free Fallback ialah kumpulan provider percuma. ChatGPT Plus ialah sambungan pilihan dengan autentikasi sah; status sebenar perlu disemak daripada runtime. FreeAPILLM ialah endpoint alternatif APIsFreeLLM untuk soalan awam tanpa konteks peribadi; bukan provider atau kuota baharu. Status inferens sebenar mesti berdasarkan bukti runtime."
+        "Alibaba Cloud Paid Core digugurkan; Aksara Free Fallback ialah kumpulan provider percuma. ChatGPT Plus ialah sambungan pilihan dengan autentikasi sah; status sebenar perlu disemak daripada runtime. FreeAPILLM ialah endpoint alternatif APIsFreeLLM untuk soalan awam tanpa konteks peribadi; bukan provider atau kuota baharu. Status inferens sebenar mesti berdasarkan bukti runtime.",
+        "AI Models ialah tajuk panel Adaptive, BYOK dan Hybrid. Laluan Adaptive vision dan teks dokumen yang layak menerima kebenaran perkongsian berasingan (OFF secara lalai); laluan alternatif tidak menghantar sejarah atau memori. Dokumen sulit, media tidak disokong, resit upload besar, serta sekatan kos dan privasi tidak dibuka secara senyap. ChatGPT Plus dan BYOK menggunakan pengangkutan sendiri apabila layak. Dynamic Island menyatukan status pemulihan chat dan Retry/Dismiss; hasil peranti dan pariti penuh belum disahkan."
       ]
     },
     {

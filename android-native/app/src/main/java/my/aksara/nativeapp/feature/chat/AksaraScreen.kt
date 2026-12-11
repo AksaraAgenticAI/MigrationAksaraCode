@@ -1076,7 +1076,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
                                     Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").aksaraMotionEntrance(message.id,enabled=animateMessage)) {
-                                    if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&message.failureClass=="cancelled")) AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,
+                                    if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&!state.busy)) AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,
                                         highlighted=highlightedMessageId==message.id,
                                         listening=listen.activeId==message.id,
                                         onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},

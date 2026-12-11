@@ -97,7 +97,7 @@ internal class AksaraSpeechInput(private val context:Context){
                     val text=best(results).trim().take(20000)
                     val callback=result
                     release()
-                    if(text.isNotBlank())callback?.invoke(text) else error="No speech recognized"
+                    if(text.isNotBlank())callback?.invoke(text) else if(!allowSystemRecognition&&!speechStarted&&offerSystemRecovery(purpose,language,onResult)) Unit else error="No speech recognized"
                 }}
                 override fun onError(code:Int){if(current()){
                     val safeToFallback=!speechStarted&&!stopping&&partial.isBlank()
