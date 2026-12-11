@@ -56,7 +56,7 @@ internal object AdaptiveMenuRoutes {
         THINKING->"Thinking Mode"
         FREE->"Aksara Free Fallback"
         AGENTIC->"Agentic Cortex Engine"
-        else->if(isByokDetail(id))"AI Models" else if(isFreeDetail(id))ProviderIdentity.of(detailId(id))?.name?:detailId(id) else null
+        else->if(isByokDetail(id))my.aksara.nativeapp.core.network.PersonalProviderCatalog.providers.firstOrNull{it.id==byokProvider(id)}?.name?:"AI Models" else if(isFreeDetail(id))ProviderIdentity.of(detailId(id))?.name?:detailId(id) else null
     }
 }
 

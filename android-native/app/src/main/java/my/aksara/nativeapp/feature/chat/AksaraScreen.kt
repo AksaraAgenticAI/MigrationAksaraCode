@@ -265,11 +265,11 @@ const val WelcomeText = "Good to see you, curious mind."
                             uploadStatus="Membaca: ${details.name}"
                             AttachmentReader.read(context,uri)
                         }
-                        fresh+=file
+                        fresh+=my.aksara.nativeapp.core.platform.AttachmentPreviewReader.enrich(context,uri,details.mimeType,file)
                         if(details.mimeType=="application/pdf") {
                             uploadStatus="Memproses PDF secara setempat: ${details.name}"
                             val localDocument=AttachmentReader.readPdfLocally(context,uri)
-                            fresh[fresh.lastIndex]=file.copy(text=localDocument,media=null)
+                            fresh[fresh.lastIndex]=fresh.last().copy(text=localDocument,media=null)
                         }
                     }
                     val selected=attachments+fresh
@@ -380,6 +380,7 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     var chatLaunch by remember { mutableStateOf<NativeLaunch?>(null) }
     var tutorialDraft by rememberSaveable { mutableStateOf<String?>(null) }
+    var undoDraft by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(nativeRequest?.id) {
         val request=nativeRequest?:return@LaunchedEffect
         when(request.target){
@@ -473,7 +474,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
     CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
     workspaceModal()
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides state.copy(error=attachmentError?:state.error),LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides state.copy(error=attachmentError?:state.error),LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
     Box(Modifier.fillMaxSize()) {
@@ -536,6 +537,7 @@ const val WelcomeText = "Good to see you, curious mind."
         },
         onDeleteSession = vm::deleteSession, onDeleteMessage=vm::deleteMessage,
         sentUndo=sentUndo,onUndoSentTurn=vm::undoSentTurn,
+         undoDraft=undoDraft,onUndoDraftConsumed={undoDraft=null},
         onImportSessions = { importPicker.launch(arrayOf("application/json","text/plain")) },
         onEditAndSend = { id,q -> vm.forkAndSendFrom(id,q).also{if(it)clearPlugins()} },
         onBranch = { id -> vm.forkFrom(id).also{if(it)clearPlugins()} }, onRegenerate = vm::regenerateFrom,
@@ -715,7 +717,7 @@ const val WelcomeText = "Good to see you, curious mind."
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
     onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true},
      ambientEnabled:Boolean=false,ambientOpening:AmbientOpening?=null,onAmbientReplyVisible:(Boolean)->Unit={},
-     attachmentPreviews:List<Attachment> = emptyList(),onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false) {
+     attachmentPreviews:List<Attachment> = emptyList(),onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false,undoDraft:String?=null,onUndoDraftConsumed:()->Unit={}) {
     val sendHapticView=androidx.compose.ui.platform.LocalView.current
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
@@ -762,6 +764,13 @@ const val WelcomeText = "Good to see you, curious mind."
     var previousComposerIme by remember { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingTutorialDraft by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(undoDraft,screenActive){
+        val restored=undoDraft?:return@LaunchedEffect
+        if(!screenActive)return@LaunchedEffect
+        if(draft.isBlank()&&editingId==null){draft=restored;overlay=null}
+        else{pendingTutorialDraft=restored;overlay="tutorial-draft"}
+        onUndoDraftConsumed()
+    }
     LaunchedEffect(tutorialDraft){
         val text=tutorialDraft?:return@LaunchedEffect
         if(draft.isBlank()&&editingId==null){draft=text;overlay=null}
@@ -1191,17 +1200,6 @@ const val WelcomeText = "Good to see you, curious mind."
                         Modifier.weight(1f),size=10.5f,color=AksaraColors.gold)
                     AksaraButton(uiLabel("Cancel","Batal"),{editingId=null;draft=""},height=29.dp,size=10f)
                 }
-                val availableUndo=sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())&&draft.isBlank()&&editingId==null}
-                if(availableUndo!=null) Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=2.dp),
-                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    AksaraText(uiLabel("Message sent","Mesej dihantar"),Modifier.weight(1f),size=10.5f,color=AksaraUnifiedGlass.secondary)
-                    AksaraButton(uiLabel("Undo","Buat asal"),{
-                        jumpScope.launch{
-                            val restored=onUndoSentTurn(availableUndo)
-                            if(restored!=null&&draft.isBlank()&&editingId==null){draft=restored;autoFollow=true}
-                        }
-                    },icon="trash",height=32.dp,size=10.5f,radius=12.dp,iconSize=15.dp)
-                }
                 val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading && !pluginLoading &&
                     (draft.isNotBlank() || hasAttachments) && (editingId==null || (!hasAttachments && selectedPlugins.isEmpty()))
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
@@ -1465,7 +1463,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
 @Composable private fun ComposerAttachmentPreview(attachment:Attachment,onRemove:()->Unit){
     val media=attachment.media
     val data=media?.optString("data").orEmpty()
-    val mime=media?.optString("mimeType").orEmpty()
+    val mime=attachment.previewMime.ifBlank{media?.optString("mimeType").orEmpty()}
     val image by produceState<ImageBitmap?>(null,data,mime){
         value=if(mime.startsWith("image/")&&data.length in 4..4_800_000) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){
             runCatching{
@@ -1479,14 +1477,16 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         }else null
     }
     val removeLabel=uiLabel("Remove attachment","Buang lampiran")
-    val thumbnail=image
+    val thumbnail=attachment.previewBitmap?.asImageBitmap()?:image
+    val duration=attachment.durationMs?.let{ms->val seconds=ms/1000;String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60)}
     if(thumbnail!=null) Box(Modifier.size(width=96.dp,height=112.dp).clip(RoundedCornerShape(14.dp))){
-        Image(thumbnail,contentDescription=attachment.name,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+        Image(thumbnail,contentDescription=attachment.name,modifier=Modifier.fillMaxSize(),contentScale=if(mime=="application/pdf")ContentScale.Fit else ContentScale.Crop)
+        if(duration!=null)AksaraText(duration,Modifier.align(Alignment.BottomStart).background(Color.Black.copy(alpha=.65f),RoundedCornerShape(6.dp)).padding(4.dp),size=10f,color=Color.White)
         Box(Modifier.align(Alignment.TopEnd).size(40.dp).background(Color.Black.copy(alpha=.55f),CircleShape).aksaraBouncyClick(onClick=onRemove).semantics{contentDescription=removeLabel},contentAlignment=Alignment.Center){AksaraIcon("trash",Modifier.size(18.dp),AksaraSemanticColour.error)}
     } else AksaraGlassSurface(Modifier.widthIn(max=220.dp),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
         Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraIcon("attachment-folder-open",Modifier.size(23.dp),AksaraUnifiedGlass.primary)
-            AksaraText(attachment.name,Modifier.widthIn(max=130.dp),size=12f,maxLines=2)
+            AksaraIcon(when{mime.startsWith("audio/")->"audio";mime.startsWith("video/")->"video";mime.startsWith("image/")->"attachment-gallery";else->"attachment-folder-open"},Modifier.size(23.dp),AksaraUnifiedGlass.primary)
+            Column(Modifier.widthIn(max=130.dp)){AksaraText(attachment.name,size=12f,maxLines=2);if(duration!=null)AksaraText(duration,size=10f,color=AksaraUnifiedGlass.secondary)}
             Box(Modifier.size(40.dp).aksaraBouncyClick(onClick=onRemove).semantics{contentDescription=removeLabel},contentAlignment=Alignment.Center){AksaraIcon("trash",Modifier.size(18.dp),AksaraSemanticColour.error)}
         }
     }

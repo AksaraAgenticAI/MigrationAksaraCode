@@ -89,6 +89,8 @@ internal data class WorkspaceActivity(val label:String,val status:String)
 internal val LocalWorkspaceActivity=compositionLocalOf<List<WorkspaceActivity>>{emptyList()}
 internal val LocalWorkspaceAmbient=compositionLocalOf<String?>{null}
 internal val LocalWorkspaceNotice=compositionLocalOf<WorkspaceNotice?>{null}
+internal val LocalWorkspaceUndo=compositionLocalOf<SentTurnUndo?>{null}
+internal val LocalWorkspaceUndoAction=staticCompositionLocalOf<((SentTurnUndo)->Unit)?>{null}
 internal val LocalWorkspaceRetry=staticCompositionLocalOf<((String)->Boolean)?>{null}
 internal val LocalWorkspaceDismiss=staticCompositionLocalOf<(() -> Unit)?>{null}
 internal val LocalWorkspaceIslandHeight=compositionLocalOf{0.dp}
@@ -204,6 +206,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val motion=aksaraMotionAllowed()
     val ambient=LocalWorkspaceAmbient.current?.takeIf{operations.isEmpty()}
     val notice=LocalWorkspaceNotice.current?.kind
+    val undo=LocalWorkspaceUndo.current
+    val undoAction=LocalWorkspaceUndoAction.current
     val retry=LocalWorkspaceRetry.current
     val dismiss=LocalWorkspaceDismiss.current
     val recovery=current?.takeIf{!it.busy&&it.error!=null}
@@ -237,6 +241,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         AksaraIcon(if(display.label=="Reading Mode")"headphones" else "activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
                         AksaraText(if(expanded&&interactive)"Live Execution" else display.status,Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=13f,weight=550,maxLines=3,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else AksaraUnifiedGlass.primary)
                         if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=AksaraUnifiedGlass.secondary)
+                    }
+                    if(display.label=="Chat"&&undo!=null&&undoAction!=null&&allowInteraction){
+                        WorkspaceHeaderIcon("trash",uiLabel("Undo sent message","Buat asal mesej dihantar"),{undoAction(undo)})
                     }
                     if(display.label=="Recovery"&&recovery!=null&&allowInteraction){
                         if(retryId!=null&&retry!=null)WorkspaceHeaderIcon("refresh",uiLabel("Retry","Cuba semula"),{retry(retryId)})

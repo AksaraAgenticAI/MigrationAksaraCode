@@ -22,7 +22,10 @@ test("Undo joins its exact owning request before canonical encrypted removal",()
  assert.match(vm,/job.cancelAndJoin\(\)[\s\S]*sessionMutations.removeSentTurn\(offer.userId,offer.assistantId\)/);
  assert.match(m,/planSentTurnRemoval\(merged,current.sessionStarts,ids\[0\],ids\[1\]\)/);
  assert.match(m,/store.save\(plan.archive,plan.starts\)[\s\S]*messages=value.messages.filterNot/);
- assert.match(s,/icon="trash",height=32.dp/);
+ assert.match(s,/LocalWorkspaceUndoAction provides/);
+ const island=read("feature/chat/AksaraWorkspaceNavigation.kt");
+ assert.match(island,/WorkspaceHeaderIcon\("trash",uiLabel\("Undo sent message"/);
+ assert.doesNotMatch(s,/val availableUndo=sentUndo/);
 });
 test("speech disconnect recovery is bounded and never silently opts into system recognition",()=>{
  const v=read("feature/voice/AksaraSpeechInput.kt");
