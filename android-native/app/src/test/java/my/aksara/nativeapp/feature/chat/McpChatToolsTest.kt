@@ -102,4 +102,15 @@ class McpChatToolsTest {
         assertEquals(8, entries.map { it.id }.toSet().size)
         assertTrue(entries.all { it.endpoint.startsWith("https://") && it.allowedTools.isNotEmpty() })
     }
+
+    @Test fun explicitPrivateRequestAndRegisteredCustomNamesAreRecognized(){
+        assertTrue(McpChatTools.explicitPrivateRequest("Guna Gmail untuk semak surat"))
+        assertTrue(McpChatTools.explicitPrivateRequest("Use Google Workspace to list files"))
+        assertTrue(McpChatTools.explicitPrivateRequest("Guna MCP untuk cari data"))
+        assertFalse(McpChatTools.explicitPrivateRequest("Guna Context7 untuk semak dokumentasi"))
+        assertFalse(McpChatTools.explicitPrivateRequest("Apa itu GitHub?"))
+        val custom=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("fixture","Project Vault","https://example.invalid/mcp",setOf("lookup"),1L,true.toString(),true)
+        assertTrue(McpChatTools.namedRegistration("Guna Project Vault untuk semak",listOf(custom)))
+        assertFalse(McpChatTools.namedRegistration("Apa itu Project Vault?",listOf(custom)))
+    }
 }

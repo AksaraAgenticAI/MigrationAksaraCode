@@ -85,6 +85,22 @@ internal object McpChatTools {
         (Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) ||
             (McpPublicCatalog.entries.map { it.name } + McpConnectorCatalog.entries.map { it.name } + "Google Workspace").any { name -> Regex("""\b""" + Regex.escape(name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) })
 
+    internal fun explicitSyntax(question:String):Boolean=explicit.containsMatchIn(question)
+
+    internal fun explicitPrivateRequest(question:String):Boolean = explicitSyntax(question) &&
+        (Regex("""\bMCP\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) ||
+            (McpConnectorCatalog.entries.map{it.name}+"Google Workspace").any { name ->
+                Regex("""\b"""+Regex.escape(name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) })
+
+    internal fun namedRegistration(question:String,rows:List<McpIntegrationService.ServerSummary>):Boolean =
+        explicitSyntax(question)&&rows.any { row -> Regex("""\b"""+Regex.escape(row.name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) }
+
+    suspend fun explicitRegisteredRequest(context:Context,question:String):Boolean = withContext(Dispatchers.IO) {
+        try { namedRegistration(question,McpIntegrationService.get(context).registrations()) }
+        catch(cancelled:CancellationException){throw cancelled}
+        catch(_:Exception){false}
+    }
+
     internal fun publicPlanEligible(registrations: List<McpIntegrationService.ServerSummary>, ids: List<String>): Boolean =
         ids.isNotEmpty() && ids.all { id ->
             val entry = McpPublicCatalog.find(id)
@@ -109,7 +125,7 @@ internal object McpChatTools {
                     planSelection: (suspend (String, JSONObject) -> JSONObject)? = null,
                     planRequired: Boolean = false,
                     planRecipient: String? = null): ChatEvent.Done? {
-        if (!safeRequest(question)) return if (explicitRequest(question)) unavailable("MCP tidak digunakan untuk permintaan sensitif atau ditolak.") else null
+        if (!safeRequest(question)) return if (explicitSyntax(question)) unavailable("MCP tidak digunakan untuk permintaan sensitif atau ditolak.") else null
         if (!explicit.containsMatchIn(question) && !read.containsMatchIn(question)) return null
         val service = McpIntegrationService.get(context)
         val registrations = try { withContext(Dispatchers.IO) { service.registrations() } }

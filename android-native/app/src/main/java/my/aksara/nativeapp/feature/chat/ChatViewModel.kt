@@ -441,8 +441,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         val note = if(newAttachment) "\n\n[Lampiran: "+AttachmentContinuity.manifest(attachmentNames)+"]" else ""
         val privateModel=if(nativeDeterministic)NativeExecutionIntent.MODEL else if(localOnly)LocalChatRoute.MODEL else null
+        val explicitMcp = !localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(question)
         val user = Message(UUID.randomUUID().toString(), "user", question+note,
-            provider=if(privateModel!=null)"aksara_local" else null,model=privateModel)
+            provider=if(privateModel!=null)"aksara_local" else null,model=privateModel,
+            researchStatus=if(explicitMcp&&McpChatTools.explicitPrivateRequest(question))"mcp_private_request" else null)
         val assistant = Message(UUID.randomUUID().toString(), "assistant", "", incomplete = true,
             provider = if(privateModel!=null) "aksara_local" else null, model = privateModel)
         val acceptedAmbient=if(!localOnly&&!publicOnly&&effective==null&&!hasPlugin&&documentText.isBlank()&&
@@ -499,6 +501,59 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     ensureActive()
                     if(activeRequestId!=requestId)return@launch
                     mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=result.text,incomplete=false,provider="aksara_local",model=NativeExecutionIntent.MODEL,researchStatus=if(result.success)"native_observation" else "native_unavailable",toolsUsed=if(result.responseTool=="autonomous.artifact"&&!result.success)emptyList() else listOf(result.responseTool))else it},lastProvider="aksara_local",lastModel=NativeExecutionIntent.MODEL,completedRequests=v.completedRequests+(if(result.success)1 else 0),failedRequests=v.failedRequests+(if(result.success)0 else 1),error=null,responsePhase="finalizing")}
+                    return@launch
+                }
+                suspend fun runMcp(api:ChatApi,personalSession:PersonalInferenceSession?,personalRoutePresent:Boolean,eligible:Boolean,explicit:Boolean):Boolean {
+                    val planMcp=planSelected&&ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&personalSession==null&&explicit&&
+                        !personalRoutePresent
+                    val mcpResult = if(!eligible) ChatEvent.Done("Connector requires Native Core and a standalone request. No data sent.","aksara_local",emptyList(),model="mcp-native",researchStatus="mcp_unavailable") else McpChatTools.run(getApplication<Application>(), api, question,
+                        approve = { proposal -> if(activeRequestId==requestId)awaitMcpApproval(proposal) else false },
+                        planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector() else null,
+                        planRequired = planSelected && personalSession == null && !personalRoutePresent,
+                        planRecipient = if(planMcp) ChatGptTrialOwner.session?.let { "ChatGPT Plus · "+it.registrationLabel()+" · "+ChatGptTrialOwner.chosen } else null,
+                        progress = { tool, status ->
+                            if (activeRequestId == requestId) mutable.update { it.copy(responsePhase = "native_tool", executionTools = it.executionTools + (tool to status)) }
+                        })
+                    if (mcpResult != null) {
+                        ensureActive()
+                        if (activeRequestId != requestId) return true
+                        val success = McpChatTools.completed(mcpResult)
+                        mutable.update { v -> v.copy(messages = v.messages.map {
+                            if (it.id == user.id && mcpResult.researchStatus in setOf("mcp_private_result", "mcp_private_partial"))
+                                it.copy(researchStatus = "mcp_private_request")
+                            else if (it.id == assistant.id) it.copy(text = mcpResult.reply, incomplete = false,
+                                provider = mcpResult.provider, model = mcpResult.model,
+                                researchStatus = mcpResult.researchStatus, toolsUsed = mcpResult.toolsUsed,
+                                evidenceLevel = mcpResult.evidenceLevel) else it
+                        }, lastProvider = mcpResult.provider, lastModel = mcpResult.model,
+                            lastResearchStatus = mcpResult.researchStatus, lastToolsUsed = mcpResult.toolsUsed,
+                            lastEvidenceLevel = mcpResult.evidenceLevel,
+                            completedRequests = v.completedRequests + if (success) 1 else 0,
+                            failedRequests = v.failedRequests + if (success) 0 else 1, responsePhase = "finalizing") }
+                        return true
+                    }
+                    return false
+                }
+                // Explicit MCP is a standalone execution route, not a request for web research.
+                // Resolve before owner-memory learning or generic model/local-intent preflight.
+                val registeredMcp=if(!explicitMcp&&!localOnly&&!nativeDeterministic&&!publicOnly&&McpChatTools.explicitSyntax(question))
+                    McpChatTools.explicitRegisteredRequest(getApplication<Application>(),question) else false
+                if(explicitMcp||registeredMcp){
+                    if(registeredMcp){
+                        mutable.update{v->v.copy(messages=v.messages.map{if(it.id==user.id)it.copy(researchStatus="mcp_private_request")else it})}
+                        withContext(NonCancellable){persistArchive()}
+                    }
+                    val eligible=BuildConfig.NATIVE_CORE_ENABLED&&effective==null&&documentText.isBlank()&&!hasPlugin
+                    val selectedPersonal=if(eligible)withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(question)}else null
+                    val scopedSession=selectedPersonal?.let{(access,credential)->PersonalInferenceSession(getApplication<Application>(),access,credential)}
+                    val scopedApi=scopedSession?.let{this@ChatViewModel.api.withPersonal(it)}?:this@ChatViewModel.api
+                    if(runMcp(scopedApi,scopedSession,selectedPersonal!=null,eligible,true))return@launch
+                    // Never infer or guess a result for an explicitly named connector that disappeared.
+                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(
+                        text="Connector unavailable. No ordinary chat fallback was attempted.",incomplete=false,provider="aksara_local",
+                        model="mcp-native",researchStatus="mcp_unavailable")else it},
+                        lastProvider="aksara_local",lastModel="mcp-native",lastResearchStatus="mcp_unavailable",
+                        failedRequests=v.failedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
                 val memoryQuestion=if(localOnly)LocalChatRoute.question(question) else question
@@ -1031,38 +1086,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         completedRequests=value.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
-                // MCP extends the existing native path after local tool precedence.
+                // Implicit public documentation MCP retains existing local tool precedence.
                 if (nativeEligible && !nativeAgent && !question.trimStart().startsWith("/") &&
-                    (personalSession == null || personalSession.publicResearchAllowed)) {
-                    val planMcp=planSelected&&ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&personalSession==null&&McpChatTools.explicitRequest(question)&&
-                        personalRoute==null
-                    val mcpResult = McpChatTools.run(getApplication<Application>(), api, question,
-                        approve = { proposal -> if(activeRequestId==requestId)awaitMcpApproval(proposal) else false },
-                        planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector() else null,
-                        planRequired = planSelected && personalSession == null && personalRoute == null,
-                        planRecipient = if(planMcp) ChatGptTrialOwner.session?.let { "ChatGPT Plus · "+it.registrationLabel()+" · "+ChatGptTrialOwner.chosen } else null,
-                        progress = { tool, status ->
-                            if (activeRequestId == requestId) mutable.update { it.copy(responsePhase = "native_tool", executionTools = it.executionTools + (tool to status)) }
-                        })
-                    if (mcpResult != null) {
-                        ensureActive()
-                        if (activeRequestId != requestId) return@launch
-                        val success = McpChatTools.completed(mcpResult)
-                        mutable.update { v -> v.copy(messages = v.messages.map {
-                            if (it.id == user.id && mcpResult.researchStatus in setOf("mcp_private_result", "mcp_private_partial"))
-                                it.copy(researchStatus = "mcp_private_request")
-                            else if (it.id == assistant.id) it.copy(text = mcpResult.reply, incomplete = false,
-                                provider = mcpResult.provider, model = mcpResult.model,
-                                researchStatus = mcpResult.researchStatus, toolsUsed = mcpResult.toolsUsed,
-                                evidenceLevel = mcpResult.evidenceLevel) else it
-                        }, lastProvider = mcpResult.provider, lastModel = mcpResult.model,
-                            lastResearchStatus = mcpResult.researchStatus, lastToolsUsed = mcpResult.toolsUsed,
-                            lastEvidenceLevel = mcpResult.evidenceLevel,
-                            completedRequests = v.completedRequests + if (success) 1 else 0,
-                            failedRequests = v.failedRequests + if (success) 0 else 1, responsePhase = "finalizing") }
-                        return@launch
-                    }
-                }
+                    (personalSession == null || personalSession.publicResearchAllowed) && runMcp(api, personalSession, personalRoute!=null, true, false)) return@launch
                 val episode=if(!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin)NativeEpisodicMemory.request(question,previous.isEmpty())else null
                 if(!publicOnly&&episode!=null&&savedContext.memoryEnabled&&contextReadable)mutable.update{it.copy(responsePhase="recall")}
                 val recalled=if(episode!=null&&savedContext.memoryEnabled&&contextReadable)withContext(Dispatchers.Default){NativeEpisodicMemory.retrieve(state.value.archive,state.value.sessionStarts,(previous.map{it.id}+user.id+assistant.id).toSet(),episode.topic,cloud=episode.cloud,checkCancelled={ensureActive()})}else emptyList()
