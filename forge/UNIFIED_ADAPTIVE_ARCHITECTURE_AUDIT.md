@@ -40,3 +40,6 @@ Shared arithmetic remains provider-independent. Explicit native-function arithme
 
 ## Final targeted source consistency pass
 Token totals now remain unknown unless the provider actually reports them; the gateway and Android cumulative telemetry no longer infer totals from input/output components, whose reasoning semantics differ. Previously persisted totals are not retroactively rewritten. The non-streaming personal adapter now preserves the existing narrow transport error classification for authorized fallback, without paid replay. Regression fixtures cover missing totals. Source changes only; build, Forge, production and device behavior remain separate verification gates.
+
+## Global language source-audit follow-up
+Existing appearance locale is used at the presentation boundary for account controls, MCP configuration, token telemetry, attachment disclosures/accessibility, dashboard labels, library navigation, camera controls and legacy native-tool panels. Model/provider identifiers, user text, literary works, prompts, external tool output and machine state are unchanged. Unknown external diagnostics remain original rather than inventing translations. Source audit is not a device-render certification; remaining dynamic technical strings and untouched UI surfaces require coverage verification.

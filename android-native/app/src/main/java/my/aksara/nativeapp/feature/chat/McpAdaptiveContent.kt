@@ -35,7 +35,7 @@ internal fun McpPluginsDialog(onClose: () -> Unit) {
     AksaraGlassModal(onClose = back, preferredHeight = if(customOpen) 520.dp else androidx.compose.ui.unit.Dp.Unspecified) {
         Column(Modifier.fillMaxWidth().then(if(customOpen) Modifier.fillMaxHeight() else Modifier)
             .padding(AksaraSpacing.dialogPadding), verticalArrangement = Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
-            AksaraDialogHeader(if (customOpen) "Custom MCP" else "MCP Plugins", onBack = back)
+            AksaraDialogHeader(if (customOpen) uiLabel("Custom MCP","MCP tersuai") else uiLabel("MCP Plugins","Plugin MCP"), onBack = back)
             BoxWithConstraints(Modifier.fillMaxWidth().then(if(customOpen) Modifier.weight(1f) else Modifier)) {
                 val count=McpPublicCatalog.entries.count { it.id != "public-huggingface" }.coerceAtLeast(1)
                 val rowHeight = ((maxHeight - 36.dp - 4.dp*count) / count).coerceIn(34.dp, 44.dp)
@@ -92,17 +92,17 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                 McpProviderMark(entry, Modifier.size(ProviderListIconSize))
                 Column(Modifier.weight(1f)) {
                     AksaraText(entry.name, size = 13f, weight = 500, color = AksaraUnifiedGlass.primary)
-                    if (saved) AksaraText(if (service.isConnected(entry.id)) "Connected" else "Enabled", size = 10f, color = AksaraUnifiedGlass.secondary)
+                    if (saved) AksaraText(uiStatusLabel(if (service.isConnected(entry.id)) "Connected" else "Enabled"), size = 10f, color = AksaraUnifiedGlass.secondary)
                 }
                 if (saved) {
-                    AksaraButton("Disconnect", {
+                    AksaraButton(uiLabel("Disconnect","Putuskan sambungan"), {
                         service.removeServer(entry.id)
                         savedServers = service.registrations()
                         if (serverId == entry.id) { serverId = ""; serverName = ""; tools = emptyList(); selectedTool = ""; output = "" }
                         status = ""
                     }, height = 34.dp, size = 10f, enabled = !busy)
                 } else {
-                    AksaraButton(if (entry.id in authRequired) "Authorize" else "Connect", {
+                    AksaraButton(if (entry.id in authRequired) uiLabel("Authorize","Benarkan") else uiLabel("Connect","Sambung"), {
                         busy = true; status = ""; output = ""
                         scope.launch {
                             try {
@@ -129,20 +129,20 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                             finally { busy = false }
                         }
                     }, height = 34.dp, size = 10f, enabled = !busy)
-                    if (entry.id in authRequired) AksaraButton("Retry", { authRequired = authRequired - entry.id; status = "" }, height = 34.dp, size = 10f, enabled = !busy)
+                    if (entry.id in authRequired) AksaraButton(uiLabel("Retry","Cuba semula"), { authRequired = authRequired - entry.id; status = "" }, height = 34.dp, size = 10f, enabled = !busy)
                 }
             }
         }
-        AksaraButton("Custom MCP", { status = ""; output = ""; onCustomOpen() }, Modifier.fillMaxWidth(), height = 36.dp, enabled = !busy)
+        AksaraButton(uiLabel("Custom MCP","MCP tersuai"), { status = ""; output = ""; onCustomOpen() }, Modifier.fillMaxWidth(), height = 36.dp, enabled = !busy)
         } else {
-        McpInput("Server name", name, { name = it })
-        McpInput("HTTPS endpoint", endpoint, { endpoint = it })
-        McpInput("Bearer token · optional", token, { token = it }, secret = true)
-        McpInput("Allowed tool names · comma separated", allowlist, { allowlist = it })
+        McpInput(uiLabel("Server name","Nama pelayan"), name, { name = it })
+        McpInput(uiLabel("HTTPS endpoint","Endpoint HTTPS"), endpoint, { endpoint = it })
+        McpInput(uiLabel("Bearer token · optional","Token bearer · pilihan"), token, { token = it }, secret = true)
+        McpInput(uiLabel("Allowed tool names · comma separated","Nama alat dibenarkan · pisahkan dengan koma"), allowlist, { allowlist = it })
         AksaraButton("OAuth", { oauthOpen = !oauthOpen }, Modifier.fillMaxWidth(), height = 36.dp, enabled = !busy)
         if (oauthOpen) {
-            McpInput("Public client ID (optional)", oauthClientId, { oauthClientId = it })
-            AksaraButton("Authorize", {
+            McpInput(uiLabel("Public client ID (optional)","ID klien awam (pilihan)"), oauthClientId, { oauthClientId = it })
+            AksaraButton(uiLabel("Authorize","Benarkan"), {
                 busy = true
                 scope.launch {
                     try {
@@ -155,12 +155,12 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                     finally { busy = false }
                 }
             }, Modifier.fillMaxWidth(), height = 36.dp, enabled = !busy && name.isNotBlank() && endpoint.isNotBlank() && allowlist.isNotBlank())
-            AksaraButton("Refresh", {
+            AksaraButton(uiLabel("Refresh","Segarkan"), {
                 savedServers = runCatching { service.registrations() }.getOrDefault(emptyList())
             }, Modifier.fillMaxWidth(), height = 32.dp, enabled = !busy)
         }
         if (savedServers.any { !McpPublicCatalog.isReserved(it.id) }) {
-            AksaraText("Registered servers", size = 10.5f, weight = 600)
+            AksaraText(uiLabel("Registered servers","Pelayan berdaftar"), size = 10.5f, weight = 600)
             savedServers.filterNot { McpPublicCatalog.isReserved(it.id) }.forEach { server ->
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 10.dp) {
                     Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -168,7 +168,7 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                             AksaraText(server.name, size = 10.5f, weight = 600)
                             AksaraText(server.endpoint, size = 8.5f, color = AksaraColors.muted)
                         }
-                        AksaraButton("Connect", {
+                        AksaraButton(uiLabel("Connect","Sambung"), {
                             if (!busy) {
                                 busy = true
                                 scope.launch {
@@ -191,7 +191,7 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                                 }
                             }
                         }, height = 30.dp, size = 9f, enabled = !busy)
-                        AksaraButton("Remove", {
+                        AksaraButton(uiLabel("Remove","Buang"), {
                             service.removeServer(server.id)
                             savedServers = runCatching { service.registrations() }.getOrDefault(emptyList())
                             if (serverId == server.id) {
@@ -205,7 +205,7 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                 }
             }
         }
-        AksaraButton(if (busy) "Connecting…" else "Register & Connect", {
+        AksaraButton(if (busy) uiLabel("Connecting…","Menyambung…") else uiLabel("Register & Connect","Daftar & sambung"), {
             if (busy) return@AksaraButton
             busy = true
             status = ""
@@ -262,7 +262,7 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                     Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         AksaraText(tool.name, size = 11f, weight = 650)
                         if (tool.description.isNotBlank()) AksaraText(tool.description.take(240), size = 9.5f, color = AksaraColors.muted)
-                        AksaraButton(if (selectedTool == tool.name) "Selected" else "Select tool", {
+                        AksaraButton(if (selectedTool == tool.name) uiLabel("Selected","Dipilih") else uiLabel("Select tool","Pilih alat"), {
                             selectedTool = tool.name
                             arguments = "{}"
                             output = ""
@@ -271,7 +271,7 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                 }
             }
             if (selectedTool.isNotBlank()) {
-                AksaraText("Arguments · JSON", size = 10.5f, weight = 600)
+                AksaraText(uiLabel("Arguments · JSON","Argumen · JSON"), size = 10.5f, weight = 600)
                 val schema = tools.firstOrNull { it.name == selectedTool }?.inputSchema
                 if (schema != null) {
                     val fields = schema.optJSONObject("properties") ?: JSONObject()
@@ -280,14 +280,14 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                     val values = remember(serverId, selectedTool) { mutableStateMapOf<String, String>() }
                     fields.keys().asSequence().toList().sorted().forEach { key ->
                         val type = fields.getJSONObject(key).optString("type")
-                        McpInput(key + if (key in requiredNames) " (required)" else "", values[key].orEmpty(), { value ->
+                        McpInput(key + if (key in requiredNames) uiLabel(" (required)"," (wajib)") else "", values[key].orEmpty(), { value ->
                             values[key] = value
                             arguments = runCatching { McpArgumentSchema.fromFields(schema, values).toString() }.getOrElse { "" }
                         }, multiline = type == "array" || type == "object")
                     }
                 }
                 McpInput("JSON", arguments, { arguments = it }, multiline = true)
-                AksaraButton(if (busy) "Running…" else "Approve & Run $selectedTool", {
+                AksaraButton(if (busy) uiLabel("Running…","Sedang berjalan…") else uiLabel("Approve & Run $selectedTool","Luluskan & jalankan $selectedTool"), {
                     if (busy) return@AksaraButton
                     val approvedServer = serverId
                     val approvedTool = selectedTool
@@ -307,7 +307,7 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                     }
                 }, Modifier.fillMaxWidth(), height = 36.dp, size = 10f, enabled = !busy)
             }
-            AksaraButton("Remove MCP server", {
+            AksaraButton(uiLabel("Remove MCP server","Buang pelayan MCP"), {
                 service.removeServer(serverId)
                 savedServers = service.registrations()
                 serverId = ""
@@ -319,7 +319,7 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
             }, Modifier.fillMaxWidth(), height = 32.dp, size = 9.5f, enabled = !busy)
         }
         }
-        if(customOpen&&status.isNotBlank()&&status!="Connected") AksaraText(status,size=10f,color=AksaraUnifiedGlass.primary)
+        if(customOpen&&status.isNotBlank()&&status!="Connected") AksaraText(uiStatusLabel(status),size=10f,color=AksaraUnifiedGlass.primary)
         LaunchedEffect(status,customOpen){
             if(!customOpen&&status.isNotBlank()){
                 // Do not place provider error text, tool arguments or secrets in the process bus.
@@ -332,7 +332,7 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
             }
         }
         if (output.isNotBlank()) {
-            AksaraText("Tool result", size = 10.5f, weight = 650)
+            AksaraText(uiLabel("Tool result","Hasil alat"), size = 10.5f, weight = 650)
             AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 10.dp) {
                 AksaraText(output, Modifier.fillMaxWidth().padding(9.dp), size = 9.5f, line = 14f)
             }

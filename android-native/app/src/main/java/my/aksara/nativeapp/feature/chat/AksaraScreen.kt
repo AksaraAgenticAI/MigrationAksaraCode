@@ -676,7 +676,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         AksaraText(uiLabel("Review attachments","Semak lampiran"),size=17f,weight=650)
                         Spacer(Modifier.height(8.dp))
-                        AksaraText("Fail yang dipilih mungkin dihantar ke Gemini Files untuk dianalisis. Ia tidak akan dimuat naik sehingga kau benarkan. Jangan pilih dokumen sensitif tanpa keperluan.",
+                        AksaraText(uiLabel("Selected files may be sent to Gemini Files for analysis. Upload requires your approval. Avoid selecting sensitive documents unnecessarily.","Fail yang dipilih mungkin dihantar ke Gemini Files untuk dianalisis. Muat naik memerlukan kelulusan kau. Elakkan dokumen sensitif tanpa keperluan."),
                             size=12f,line=19f,color=AksaraColors.muted)
                         Spacer(Modifier.height(13.dp))
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1200,8 +1200,9 @@ const val WelcomeText = "Good to see you, curious mind."
                             Row(Modifier.padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                                 AksaraIcon("plugin",Modifier.size(15.dp),AksaraUnifiedGlass.highlightInk)
                                 AksaraText(skill.name,size=11f,color=AksaraUnifiedGlass.primary)
+                                val removeSkillDescription=uiLabel("Remove ","Buang ")+skill.name
                                 Box(Modifier.size(23.dp).clickable{onRemovePlugin(skill.id)}
-                                    .semantics{contentDescription="Remove "+skill.name},contentAlignment=Alignment.Center){
+                                    .semantics{contentDescription=removeSkillDescription},contentAlignment=Alignment.Center){
                                     AksaraIcon("close",Modifier.size(14.dp),AksaraUnifiedGlass.secondary)
                                 }
                             }
@@ -1217,6 +1218,8 @@ const val WelcomeText = "Good to see you, curious mind."
                 }
                 val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading && !pluginLoading &&
                     (draft.isNotBlank() || hasAttachments) && (editingId==null || (!hasAttachments && selectedPlugins.isEmpty()))
+                val attachmentsDescription=uiLabel("Attachments","Lampiran")
+                val composerDescription=uiLabel("Write a message to Aksara A.I","Tulis mesej untuk Aksara A.I")
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
                 AksaraGlassSurface(
@@ -1229,7 +1232,7 @@ const val WelcomeText = "Good to see you, curious mind."
                             Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) {
                                 Box(Modifier.fillMaxSize().clip(CircleShape)
                                     .aksaraBouncyClick { if(overlay=="attachments") overlay=null else open("attachments") }
-                                    .semantics {contentDescription="Attachments"},contentAlignment=Alignment.Center) {
+                                    .semantics {contentDescription=attachmentsDescription},contentAlignment=Alignment.Center) {
                                     AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
                                 }
                             }
@@ -1244,7 +1247,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         editor={
                             BasicTextField(draft,{draft=it},Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp)
                                 .onFocusChanged{composerFocused=it.isFocused;if(it.isFocused){autoFollow=true;composerThinkingPending=false;composerThinkingOpen=false;composerThinkingClosing=false}}
-                                .semantics {contentDescription="Tulis mesej untuk Aksara A.I"}
+                                .semantics {contentDescription=composerDescription}
                                 .testTagCompat("input"),
                                 textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
                                 cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box(Modifier.fillMaxWidth(),contentAlignment=if(composerExpanded)Alignment.CenterStart else Alignment.Center) {
@@ -1462,7 +1465,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
     val shape=CircleShape
     Box(Modifier.size(13.dp).clip(shape)) {
         Image(painter=painterResource(R.drawable.aksara_icon_transparent),
-            contentDescription="Aksara A.I circular avatar",modifier=Modifier.fillMaxSize(),
+            contentDescription=uiLabel("Aksara A.I circular avatar","Avatar bulat Aksara A.I"),modifier=Modifier.fillMaxSize(),
             contentScale=ContentScale.FillBounds)
     }
 }

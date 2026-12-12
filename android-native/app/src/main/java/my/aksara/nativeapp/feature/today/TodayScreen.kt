@@ -434,7 +434,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             else "Waktu solat tidak tersedia. Semak zon atau sumber.")
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth().weight(if(compact).20f else .20f),"Pasaran kripto",onClick={ detailWindow="crypto" }) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).20f else .20f),uiLabel("Crypto market","Pasaran kripto"),onClick={ detailWindow="crypto" }) {
                     Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -453,8 +453,9 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 }
                                 AksaraText(coin?.usd?.let(::money)?:"—",size=11f,line=15f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End,tabularNums=true)
                                 Spacer(Modifier.width(8.dp))
+                                val missingPriceDescription=uiLabel("Price change unavailable","Perubahan harga tidak tersedia")
                                 if(coin!=null)CryptoChangeText(coin.change24h,Modifier.widthIn(min=40.dp),size=10.4f)
-                                else AksaraText("—",Modifier.widthIn(min=40.dp).semantics{contentDescription="Price change unavailable"},size=10.4f,color=todayMuted,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+                                else AksaraText("—",Modifier.widthIn(min=40.dp).semantics{contentDescription=missingPriceDescription},size=10.4f,color=todayMuted,textAlign=androidx.compose.ui.text.style.TextAlign.End)
                             }
                         }
                         if(dashboard.crypto?.freshness==TodayFreshness.STALE)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,
@@ -469,7 +470,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         Row(Modifier.fillMaxWidth(),
                             verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            AksaraText("Development Activity",Modifier.weight(1f),
+                            AksaraText(uiLabel("Development Activity","Aktiviti pembangunan"),Modifier.weight(1f),
                                 size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
                         }
                         if(dashboard.github?.value!=null) {
@@ -489,7 +490,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 "Sedang berjalan"->uiLabel("Running","Sedang berjalan")
                                 else->uiStatusLabel(commit.releaseApk)
                             }
-                            AksaraText("Release APK: "+releaseLabel,
+                            AksaraText(uiLabel("Release APK: ","APK keluaran: ")+releaseLabel,
                                 size=9.5f,line=13f,color=ciColor)
                         } else TodayPending(uiLabel("GitHub activity unavailable.","Aktiviti GitHub belum tersedia."))
                     }

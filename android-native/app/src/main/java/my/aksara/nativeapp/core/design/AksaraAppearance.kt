@@ -184,7 +184,11 @@ internal class AksaraAppearanceController(context:Context) {
     if(LocalAksaraAppearance.current?.state?.language=="ms")malay else english
 /** Presentation-only translation: never feed localized text into routing or evidence checks. */
 @Composable internal fun uiStatusLabel(raw:String):String {
-    if(uiLabel("en","ms")=="en")return raw
+    return localizedUiStatus(raw,uiLabel("en","ms")=="ms")
+}
+/** Pure presentation mapping, independent of provider IDs, operation state and system locale. */
+internal fun localizedUiStatus(raw:String,malay:Boolean):String {
+    if(!malay)return raw
     val parts=raw.split(" · ",limit=2)
     val key=parts[0].trim().trimEnd('…').lowercase(java.util.Locale.ROOT)
     val localized=when(key){
@@ -239,6 +243,25 @@ internal class AksaraAppearanceController(context:Context) {
         "not checked"->"Belum disemak"
         "install interrupted"->"Pemasangan terganggu"
         "status unavailable"->"Status tidak tersedia"
+        "not connected"->"Belum disambungkan"
+        "signed out"->"Log keluar"
+        "sign in again"->"Log masuk semula"
+        "storage unavailable"->"Storan tidak tersedia"
+        "operation timed out"->"Operasi tamat masa"
+        "connection not verified"->"Sambungan belum disahkan"
+        "enabled"->"Diaktifkan"
+        "selected"->"Dipilih"
+        "connection failed"->"Sambungan gagal"
+        "mcp connection failed"->"Sambungan MCP gagal"
+        "authorize in browser"->"Benarkan dalam pelayar"
+        "complete authorization in browser"->"Lengkapkan kebenaran dalam pelayar"
+        "keyless access denied. authorize or retry."->"Akses tanpa kunci ditolak. Benarkan atau cuba semula."
+        "provider access denied (403). retry on an allowed connection."->"Akses provider ditolak (403). Cuba semula pada sambungan yang dibenarkan."
+        "oauth discovery or authorization failed"->"Penemuan atau kebenaran OAuth gagal"
+        "tool returned an error"->"Alat memulangkan ralat"
+        "tool completed"->"Alat selesai"
+        "tool call failed"->"Panggilan alat gagal"
+        "server removed"->"Pelayan dibuang"
         "active"->"Aktif"
         "online"->"Dalam talian"
         "connected"->"Disambungkan"
