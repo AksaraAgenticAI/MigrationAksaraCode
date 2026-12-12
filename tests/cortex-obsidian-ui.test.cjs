@@ -237,7 +237,8 @@ test('New Cortex UI uses white customizable icon and text tokens without gold ac
  assert.match(history,/if\(persist&&eligible\(text\)\)/);
  assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent\)/);
  const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt","utf8");
- assert.match(shared,/iconColor:Color=AksaraColors\.gold/);
+ assert.match(shared,/iconColor:Color=AksaraColors\.foregroundInk/);
+ assert.doesNotMatch(shared,/AksaraColors\.gold|AksaraUnifiedGlass\.accent/);
  assert.match(shared,/AksaraIcon\(icon,Modifier\.size\(20\.dp\),iconColor\)/);
 });
 
