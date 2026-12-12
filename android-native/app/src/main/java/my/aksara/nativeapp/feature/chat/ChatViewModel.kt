@@ -628,6 +628,43 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
+                // A direct shared calculator invocation is independent of the selected LLM.
+                // Do not send history, notes, credentials, attachments or the original prose.
+                val calculatorExpression=if(BuildConfig.NATIVE_CORE_ENABLED&&!publicOnly&&effective==null&&
+                    documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&
+                    (uploadedFiles?.length()?:0)==0&&!NativeSemanticRetrieval.isPrivate(question))
+                    SharedCalculatorIntent.expression(question) else null
+                if(calculatorExpression!=null){
+                    val started=android.os.SystemClock.elapsedRealtime()
+                    mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf("native_calculator" to "running"))}
+                    val response=try{
+                        withTimeoutOrNull(15_000L){api.post(BackendRoutes.CHAT,JSONObject()
+                            .put("question","kira "+calculatorExpression).put("calculatorOnly",true)
+                            .put("contextFallback",false))}
+                    }catch(e:CancellationException){throw e}catch(_:Exception){null}
+                    ensureActive()
+                    if(activeRequestId!=requestId)return@launch
+                    val receipt=response?.optJSONObject("calculation")
+                    val value=receipt?.optDouble("value",Double.NaN)
+                    val tools=response?.optJSONArray("toolsUsed")
+                    val observed=response!=null&&response.optString("provider")=="aksara_local"&&response.optString("model")=="native-calculator"&&
+                        receipt?.optString("expression")==calculatorExpression&&value!=null&&value.isFinite()&&
+                        tools!=null&&tools.length()==1&&tools.optString(0)=="native_calculator"&&response.optString("reply").toDoubleOrNull()==value
+                    val reply=if(observed)"Hasil calculator: "+response!!.optString("reply")+"\n\n*Dikira oleh calculator Aksara Gateway, bukan inferens model.*"
+                        else "Calculator Aksara belum dapat mengesahkan hasil. Tiada inferens model atau fallback diminta."
+                    val used=if(observed)listOf("native_calculator") else emptyList()
+                    val status=if(observed)"native_observation" else "native_unavailable"
+                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=reply,incomplete=false,
+                        provider="aksara_local",model="native-calculator",researchStatus=status,toolsUsed=used,
+                        evidenceLevel=if(observed)"native_observation" else "no_external_evidence")else it},
+                        lastProvider="aksara_local",lastModel="native-calculator",lastResearchStatus=status,lastToolsUsed=used,
+                        lastEvidenceLevel=if(observed)"native_observation" else "no_external_evidence",
+                        executionTools=mapOf("native_calculator" to if(observed)"returned" else "unavailable"),
+                        lastRequestMs=android.os.SystemClock.elapsedRealtime()-started,
+                        completedRequests=v.completedRequests+if(observed)1 else 0,
+                        failedRequests=v.failedRequests+if(observed)0 else 1,responsePhase="finalizing")}
+                    return@launch
+                }
                 // Plan is the primary Adaptive cloud route for supported turns, not a replacement
                 // for private native actions, local commands, explicit MCP approval or BYOK/Hybrid.
                 // Snapshot personal admission once. Adaptive automatic access may be configured

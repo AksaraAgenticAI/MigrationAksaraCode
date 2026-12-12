@@ -582,6 +582,16 @@ async function handler(event){
  const ip=String(event.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0];
  if(throttle(ip,r.purpose))return response(429,{code:"NATIVE_INGRESS_RATE_LIMIT",error:r.purpose==="chat"?"Had permintaan chat native sementara.":"Had kerja tambahan native sementara.",retryAfterSeconds:60});
  if(process.env.AKSARA_V5_GLOBAL_GUARD==="true"){try{await GlobalGuard.reserve({ip,purpose:r.purpose,signal:event.signal});}catch(e){return response(e.status===429?429:503,{code:e.status===429?"NATIVE_SHARED_RATE_LIMIT":"NATIVE_SHARED_GUARD_UNAVAILABLE",error:"Had atau kawalan kuota tidak tersedia.",retryAfterSeconds:e.retryAfterSeconds||60});}}
+ // A tool-only invocation must never silently become model inference.
+ if(p.calculatorOnly===true){
+  if(r.privateContext||r.purpose!=="chat"||r.format!=="default"||r.history.length||r.notes||r.summary||r.episode||r.doc||r.skillContext||r.media.length||r.files.length||r.search||r.url||p.nativeIntentOnly===true||p.nativeSynthesis===true)return response(400,{error:"Calculator-only accepts an isolated arithmetic expression."});
+  if(!flags.toolExecutionEnabled)return response(503,{error:"Calculator unavailable."});
+  if(event.signal?.aborted)return response(499,{error:"Cancelled."});
+  const calculation=Potential.calculation(r,flags);
+  if(!calculation)return response(400,{error:"Invalid or unsupported arithmetic expression."});
+  const output={reply:String(calculation.value),provider:"aksara_local",model:"native-calculator",sources:[],toolsUsed:["native_calculator"],calculation,reviewApplied:false};
+  return response(200,{...output,evidenceProfile:Evidence.summarize(output)});
+ }
  const control=requestControl(24500,event.signal),deadline=Date.now()+24500;
  let emitted=false;
  if(/^izin transkripsi groq\b/i.test(r.q)){

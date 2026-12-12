@@ -880,3 +880,22 @@ test("Nara exact-model manifest respects existing capability disable flags",()=>
   assert.equal(disabled.providers.find(x=>x.id==="nararouter").features[key].verified,false);
  }
 });
+
+test("calculator-only refuses private context and malformed expressions without provider inference",async()=>{
+ const isolated=(question,extra={})=>req({question,calculatorOnly:true,...extra});
+ const call=payload=>G.handler({httpMethod:"POST",body:JSON.stringify(payload),headers:{"x-nf-client-connection-ip":"calculator-only-fixture"}});
+ const old=process.env.AKSARA_DISABLE_TOOLS;
+ try{
+  delete process.env.AKSARA_DISABLE_TOOLS;
+  const good=await call(isolated("kira (847 * 293) + 1957"));
+  assert.equal(good.statusCode,200);
+  const body=JSON.parse(good.body);
+  assert.equal(body.reply,"250128");
+  assert.deepEqual(body.toolsUsed,["native_calculator"]);
+  assert.equal(body.model,"native-calculator");
+  assert.equal((await call(isolated("kira 2+3",{memoryNotes:"private"}))).statusCode,400);
+  assert.equal((await call(isolated("kira 1/0"))).statusCode,400);
+  process.env.AKSARA_DISABLE_TOOLS="true";
+  assert.equal((await call(isolated("kira 2+3"))).statusCode,503);
+ }finally{if(old===undefined)delete process.env.AKSARA_DISABLE_TOOLS;else process.env.AKSARA_DISABLE_TOOLS=old;}
+});
