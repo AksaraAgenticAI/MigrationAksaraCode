@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.chrisbanes.haze.*
 import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.engine.voice.VoiceState
 import my.aksara.engine.avatar.VoiceAvatarView
 
@@ -31,7 +32,6 @@ import my.aksara.engine.avatar.VoiceAvatarView
     val margins=aksaraDeviceMargins()
     val endCallDescription=uiLabel("End call","Tamatkan sesi")
     val latestVolume by rememberUpdatedState(onVolume)
-    val haze=LocalBackdrop.current
     val voiceBackdrop=remember{HazeState()}
     val flatTheme=aksaraFlatTheme()
     val flatVoiceScene=remember { HazeState() }
@@ -48,11 +48,8 @@ import my.aksara.engine.avatar.VoiceAvatarView
     var captionDraft by remember { mutableStateOf("") }
     val audioMotion=aksaraMotionAllowed()&&!preview&&state.ready&&state.mic&&state.phase=="listening"
     val micPulse by animateFloatAsState(if(audioMotion)state.micLevel.toFloat().coerceIn(0f,1f) else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-mic-level")
-    val voiceGlassStyle=remember(AksaraThemeState.theme) {
-        HazeStyle(tints=emptyList(),backgroundColor=AksaraThemeState.background,blurRadius=29.75.dp,noiseFactor=0f)
-    }
     BoxWithConstraints(Modifier.fillMaxSize()){
-        Box(Modifier.fillMaxSize().hazeSource(voiceBackdrop).hazeEffect(haze,voiceGlassStyle).background(AksaraThemeState.background))
+        ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop),ocean=true)
         CompositionLocalProvider(LocalBackdrop provides voiceBackdrop){
         val compact=maxWidth<=360.dp
         val side=maxOf(if(compact)8.dp else 11.dp,margins.horizontal)
@@ -95,7 +92,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                 }
             }
             Spacer(Modifier.height(5.dp))
-            AksaraGlassSurface(Modifier.padding(horizontal=side).fillMaxWidth().wrapContentHeight(),radius=20.dp,blur=22.dp,brush=GlassGradient,border=AksaraColors.border,saturation=1.15f){
+            AksaraGlassSurface(Modifier.padding(horizontal=side).fillMaxWidth().wrapContentHeight(),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
                 Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp)){
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         Column(Modifier.weight(1f)){AksaraText(uiLabel("Language Style","Gaya bahasa"),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary);Spacer(Modifier.height(4.dp));AksaraButton(style,{voiceDialog="style"},Modifier.fillMaxWidth(),size=if(style.length>16)9.5f else 11f,height=42.dp,radius=17.dp)}
@@ -119,8 +116,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
             Spacer(Modifier.height(10.dp))
             // Three primary controls only. PTT and captions remain in Voice & Audio settings.
             AksaraGlassSurface(Modifier.padding(horizontal=side).fillMaxWidth().height(76.dp),
-                radius=20.dp,blur=22.dp,brush=GlassGradient,
-                border=AksaraColors.border,saturation=1.15f) {
+                radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
                 Row(Modifier.align(Alignment.Center),horizontalArrangement=Arrangement.spacedBy(27.dp),
                     verticalAlignment=Alignment.CenterVertically) {
                     val holdDescription=uiLabel("Hold to speak","Tekan dan tahan untuk bercakap")

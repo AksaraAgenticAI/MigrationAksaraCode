@@ -2,7 +2,6 @@ package my.aksara.nativeapp.feature.today
 
 import android.Manifest
 import android.content.Context
-import android.location.Geocoder
 import android.location.Location
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -101,16 +100,6 @@ internal fun prayerTimelineProgress(prayer:TodayPrayer?, now:LocalTime):Float? {
     return if(next>previous) ((current-previous).toFloat()/(next-previous)).coerceIn(0f,1f) else null
 }
 
-@Suppress("DEPRECATION")
-private fun resolveCity(context:Context,location:Location):String? {
-    if(!Geocoder.isPresent())return null
-    return runCatching {
-        val place=Geocoder(context,malay).getFromLocation(location.latitude,location.longitude,1)
-            ?.firstOrNull()
-        listOf(place?.locality,place?.subAdminArea,place?.subLocality)
-            .firstOrNull { !it.isNullOrBlank() }
-    }.getOrNull()
-}
 
 private fun localIsoTime(iso:String):String?=runCatching {
     Instant.parse(iso).atZone(malaysiaZone)
@@ -250,22 +239,40 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                 val moved=previous==null || previous.distanceTo(found)>1500f
                 dashboard.latestLocation=found
                 if(moved) {
-                    dashboard.city=null
                     dashboard.weather=null
                     if(manualPrayerZone==null)dashboard.prayer=null
-                    launch { dashboard.city=withContext(Dispatchers.IO) { resolveCity(context,found) } }
+                }
+                // A cached area belongs to its successful fix, not to the last GPS poll.
+                if(dashboard.cityLocation?.distanceTo(found)?.let{it>1500f}==true) {
+                    dashboard.city=null
+                    dashboard.cityLocation=null
+                    dashboard.cityStale=false
+                    dashboard.lastCityAttempt=0L
+                }
+                if(TodayAreaPolicy.shouldResolve(dashboard.city, dashboard.lastCityAttempt, now, shouldLocate, forceReload)) {
+                    dashboard.lastCityAttempt=now
+                    launch {
+                        val resolved=resolveTodayArea(context,found)
+                        if(resolved!=null) {
+                            dashboard.city=resolved
+                            dashboard.cityLocation=Location(found)
+                            dashboard.cityStale=false
+                        }else{
+                            dashboard.cityStale=dashboard.city!=null
+                        }
+                    }
                 }
                 launch { dashboard.weather=repo.weather(found,force=forceReload) }
                 if(manualPrayerZone==null)
                     launch { dashboard.prayer=repo.prayer(found,force=forceReload) }
             } else if(previous==null) {
-                dashboard.city=null;dashboard.weather=null
+                dashboard.clearCity();dashboard.weather=null
                 if(manualPrayerZone==null)dashboard.prayer=null
             }
         } else {
             dashboard.latestLocation=null
             dashboard.locationReady=false
-            dashboard.city=null
+            dashboard.clearCity()
             dashboard.weather=null
             if(manualPrayerZone==null)dashboard.prayer=null
         }
@@ -389,7 +396,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             if(value!=null&&permissionLocation){
                                 AksaraText(String.format(Locale.US,"%.1f°C",value.celsius),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                    AksaraText((dashboard.city?:uiLabel("Current location","Lokasi semasa")).take(22),Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,color=todayMuted)
+                                    AksaraText((dashboard.city?.let{if(dashboard.cityStale)it+" · "+uiLabel("Cached","Cache")else it}?:uiLabel("Current location","Lokasi semasa")).take(32),Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,color=todayMuted)
                                 }
                                 Spacer(Modifier.height(if(compact)3.dp else 6.dp))
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -512,7 +519,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                     kind=detailWindow!!,onClose={detailWindow=if(detailWindow=="map")"weather" else null},clock=clock,
                     weather=dashboard.weather,prayer=dashboard.prayer,
                     coins=dashboard.crypto,github=dashboard.github,
-                    location=dashboard.latestLocation,city=dashboard.city,detailRepo=detailRepo,
+                    location=dashboard.latestLocation,city=dashboard.city?.let{if(dashboard.cityStale)it+" · "+uiLabel("Cached","Cache")else it},detailRepo=detailRepo,
                     onNavigate={ detailWindow=it },
                     onPrayerZoneSelected={ zone ->
                         val selected=zone.takeIf { it.isNotBlank() }

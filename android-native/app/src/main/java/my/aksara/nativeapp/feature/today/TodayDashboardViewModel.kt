@@ -19,6 +19,10 @@ internal class TodayDashboardViewModel : ViewModel() {
     var github by mutableStateOf<TodayFeed<TodayCommit>?>(null)
     var latestLocation by mutableStateOf<Location?>(null)
     var city by mutableStateOf<String?>(null)
+    var cityLocation:Location?=null
+    var cityStale by mutableStateOf(false)
+    var lastCityAttempt=0L
+    fun clearCity(){city=null;cityLocation=null;cityStale=false;lastCityAttempt=0L}
     var locating by mutableStateOf(false)
     var locationReady by mutableStateOf(false)
     var lastLocationCheck by mutableLongStateOf(0L)

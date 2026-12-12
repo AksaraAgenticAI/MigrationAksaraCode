@@ -73,7 +73,7 @@ internal fun AksaraSettings(
                     when {
                         expanded=="customize"->AksaraCustomizeTitle(customizePage)
                         evaluationPage->uiLabel("Evaluation & Benchmark","Evaluation & Benchmark")
-                        privacyPage->if(memoryPage=="lock")uiLabel("Access Lock","Kunci Akses")else uiLabel("Privacy","Privasi")
+                        privacyPage->uiLabel("Privacy","Privasi")
                         advancedPage->advancedTitle?:uiLabel("Aksara Engineering","Kejuruteraan Aksara")
                         else->when(expanded){
                             "Chat & Lampiran"->when(memoryPage){"summary"->uiLabel("Memory Summary","Ringkasan Memori");"settings"->uiLabel("Memory Settings","Tetapan Memori");else->uiLabel("Chat & Attachments","Chat & Lampiran")}
@@ -95,8 +95,7 @@ internal fun AksaraSettings(
                     } else if(evaluationPage) {
                         AksaraEvaluationBenchmark(state)
                     } else if(privacyPage) {
-                        if(memoryPage=="lock") AksaraAccessLockContent()
-                        else AksaraPrivacyDataControl(onErase=onErase,onAccessLock={memoryPage="lock"},onConnectors=onConnectors,enabled=state.loaded&&!state.busy)
+                        AksaraPrivacyDataControl(onErase=onErase,enabled=state.loaded&&!state.busy)
                     } else if(advancedPage) {
                         AksaraAdvancedSettings(state,onBack={advancedPage=false},onRefresh=onRefresh,onMode=onMode,registerBack={advancedBack=it},onTitle={advancedTitle=it})
                     } else if(expanded.isBlank()) {
@@ -105,7 +104,6 @@ internal fun AksaraSettings(
                             AdaptiveEntryRow(state,showStatus=true,onClick=onAdaptive)
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsRow(uiLabel("Privacy","Privasi"),"shield",{notice="";privacyPage=true})
                             AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"palette",{expanded="customize";customizePage=""})
                             AksaraSettingsRow(uiLabel("Notification","Notifikasi"),"notification-settings",{notice="";expanded="Notification"})
                         }
@@ -116,6 +114,7 @@ internal fun AksaraSettings(
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{notice="";expanded="Report a Problem"})
+                            AksaraSettingsRow(uiLabel("Privacy","Privasi"),"shield",{notice="";privacyPage=true})
                             AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
                         }
 
@@ -231,22 +230,7 @@ internal fun AksaraSettings(
     }
 }
 
-@Composable
-private fun AksaraAccessLockContent(){
-    val activity=LocalContext.current as? my.aksara.nativeapp.MainActivity
-                                            if(activity!=null){
-                                                val enabled by activity.vaultEnabledState.collectAsState()
-                                                val authenticating by activity.vaultAuthenticationState.collectAsState()
-                                                val lockNotice by activity.vaultNoticeState.collectAsState()
-                                                val enable=uiLabel("Enable","Dayakan");val disable=uiLabel("Disable","Nyahdayakan")
-                                                AksaraGlobalSelector(listOf(enable,disable),if(enabled)enable else disable,enabled=!authenticating){choice->
-                                                    activity.setVaultEnabled(choice==enable)
-                                                }
-                                                if(enabled)AksaraButton(uiLabel("Lock Now","Kunci sekarang"),activity::lockVault,Modifier.fillMaxWidth(),height=AksaraGlassTokens.controlHeight,enabled=!authenticating)
-                                                if(lockNotice.isNotBlank())AksaraText(lockNotice,size=11f,color=AksaraSemanticColour.error)
-                                            }else AksaraText(uiLabel("Access lock unavailable","Kunci akses tidak tersedia"),size=12f,color=AksaraSemanticColour.secondary)
 
-}
 
 @Composable
 private fun SettingsLabel(text:String) =
