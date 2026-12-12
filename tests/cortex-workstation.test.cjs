@@ -124,5 +124,86 @@ test('SSH registration validates host and public pin without contacting the dest
   const profile = path.join(home,'.local/state/aksara-workspaces/remote.json');
   assert.equal(fs.statSync(profile).mode & 0o777, 0o600);
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(profile))).sort(),
-    ['host','identity','key','kind','path','port','user']);
+    ['host','identity','key','kind','path','port','registration','user']);
+});
+
+test('named dispatch preserves literal stdin, locks the selected project and rejects replaced registrations', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cortex-dispatch-'));
+  t.after(() => fs.rmSync(home, {recursive:true, force:true}));
+  const entry = path.resolve('android-native/app/src/cortex/assets/cortex-foundation/aksara-workspace');
+  const env = {...process.env, HOME:home};
+  const argv = args => ['-I',entry,...args];
+  const invoke = (args,input='') => spawnSync('python3',argv(args),{env,input,encoding:'utf8',timeout:12000});
+  const dir=path.join(home,"folder with ' quotes");
+  fs.mkdirSync(dir);
+  assert.equal(invoke(['local','project',dir]).status,0);
+  const profile=()=>JSON.parse(invoke(['profiles']).stdout);
+  const {revision}=profile();
+  const route=['dispatch','project',revision];
+  assert.equal(invoke([...route,'cat'],'$(false) / λ').stdout,'$(false) / λ');
+  assert.equal(invoke([...route,'sh','-c','exit 37']).status,37);
+  const owner=spawn('python3',argv([...route,'python3','-c',
+    'from pathlib import Path; import time; Path("ready").touch(); time.sleep(15)']),{env});
+  t.after(()=>owner.kill());
+  const exit=new Promise(resolve=>owner.once('exit',resolve));
+  await until(()=>fs.existsSync(path.join(dir,'ready')));
+  assert.equal(invoke([...route,'true']).status,75);
+  owner.kill('SIGTERM');
+  assert.equal(await exit,143);
+  assert.equal(invoke([...route,'true']).status,0);
+  assert.equal(invoke(['remove','project']).status,0);
+  assert.equal(invoke(['local','project',dir]).status,0);
+  assert.notEqual(profile().revision,revision);
+  assert.equal(invoke([...route,'touch','unexpected']).status,1);
+  assert.equal(fs.existsSync(path.join(dir,'unexpected')),false);
+});
+
+test('project reader used by Android preserves UTF-8 and refuses escapes, links and oversized buffers',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-project-read-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const engine=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentEngine.kt','utf8');
+  const script=engine.split('"project-files","project-read"->listOf("python3","-I","-c","""')[1]
+    .split('""".trimIndent()')[0].replace(/^ {16}/gm,'');
+  const read=name=>spawnSync('python3',['-I','-c',script,'project-read',name],{cwd:root,encoding:'utf8',timeout:4000});
+  const source='print("λ")\n'.repeat(4000);
+  fs.writeFileSync(path.join(root,'file.py'),source);
+  const result=read('file.py');
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(Buffer.from(result.stdout.slice(7),'base64').toString(),source);
+  fs.symlinkSync(root,path.join(root,'alias'));
+  fs.symlinkSync('file.py',path.join(root,'link.py'));
+  fs.writeFileSync(path.join(root,'huge.py'),'a'.repeat(65537));
+  fs.writeFileSync(path.join(root,'.secret.py'),'private');
+  for(const name of ['../file.py','.secret.py','huge.py','alias/file.py','link.py']){
+    const bad=read(name);
+    assert.notEqual(bad.status,0,name);
+    assert.equal(bad.stdout,'');
+  }
+});
+
+test('Python DAP refuses foreign attachment and verifies an owned breakpoint, locals and step when available',t=>{
+  const adapter='android-native/app/src/cortex/assets/cortex-foundation/aksara_python_debug.py';
+  const python=process.env.CORTEX_TEST_PYTHON||'python3';
+  const run=rows=>{
+    const r=spawnSync(python,['-I',adapter,'session'],{
+      input:rows.map(x=>JSON.stringify(x)+'\n').join(''), encoding:'utf8',timeout:45000
+    });
+    assert.equal(r.status,0,r.stderr);
+    return r.stdout.trim().split('\n').map(line=>JSON.parse(line.slice('@AKSARA_INSPECT:'.length)));
+  };
+  const initial={suffix:'.py',query:'breakpoint',text:'x=1\nx+=41\nprint(x)\n',position:{line:1}};
+  const rejected=run([{...initial,query:'attach',pid:process.pid}]);
+  assert.equal(rejected[0].state,'closed');
+  assert.match(rejected[0].rows[0],/Invalid Python buffer/);
+  const events=run([initial,{seq:1,action:'next'},{seq:2,action:'backtrace'},{seq:3,action:'close'}]);
+  if(spawnSync(python,['-I','-c','import debugpy']).status!==0){
+    assert.equal(events[0].state,'closed');
+    assert.match(events[0].rows[0],/Install debugpy/);
+    t.diagnostic('Missing-adapter path verified. Live stepping requires debugpy.');
+    return;
+  }
+  assert.deepEqual(events.map(e=>e.state),['ready','ready','ready','closed']);
+  assert.match(events[0].rows.join(' '),/x=1/);
+  assert.match(events[1].rows.join(' '),/x=42/);
+  assert.match(events[2].rows.join(' '),/Stack: .*:3/);
 });

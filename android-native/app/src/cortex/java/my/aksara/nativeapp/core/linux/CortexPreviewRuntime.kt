@@ -247,6 +247,7 @@ internal object CortexPreviewRuntime {
         val root = Environment.getCortexRoot(context).canonicalFile
         val shell = File(BootstrapManager.getInitialShellCommand(context)).canonicalFile
         check(shell.isFile && shell.path.startsWith(root.path + "/")) { "Ubuntu shell tidak sah; Android fallback disekat." }
+        check(CortexArm64Elf.valid(shell)) { "Cortex doctor: invalid Ubuntu ARM64 shell ELF" }
         return shell
     }
 
@@ -257,8 +258,8 @@ internal object CortexPreviewRuntime {
         val candidates = listOf("usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
             "usr/lib/aarch64-linux-gnu/ld-2.43.so", "lib/ld-linux-aarch64.so.1",
             "lib/aarch64-linux-gnu/ld-linux-aarch64.so.1", "usr/lib/ld-linux-aarch64.so.1")
-        return candidates.asSequence().map { File(root, it).canonicalFile }
-            .firstOrNull { it.isFile && it.path.startsWith(root.path + "/") }
+        return candidates.asSequence().mapNotNull { runCatching { File(root, it).canonicalFile }.getOrNull() }.distinct()
+            .firstOrNull { it.path.startsWith(root.path + "/") && CortexArm64Elf.valid(it, loader=true) }
             ?: error("Cortex doctor: Ubuntu glibc loader tidak ditemui.")
     }
 

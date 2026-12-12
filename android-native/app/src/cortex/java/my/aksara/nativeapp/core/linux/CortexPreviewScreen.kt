@@ -166,6 +166,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal val nativeAgents=CortexNativeAgentController(app,viewModelScope){ publishSessions() }
     private val rawSlots=mutableStateMapOf<CortexSlot,Boolean>()
     private val rawOperations=mutableMapOf<CortexSlot,String>()
+    private val projectTerminals=mutableStateMapOf<CortexSlot,String>()
+    internal fun projectTerminal(slot:CortexSlot)=projectTerminals[slot]
     internal fun raw(slot:CortexSlot)=rawSlots[slot]==true
     internal fun rawActive(slot:CortexSlot)=sessions[slot]?.isRunning==true
     internal fun showRaw(slot:CortexSlot,operation:String="run") {
@@ -375,8 +377,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         rawSlots[slot]=true
         launchAgent(slot,"resume-approval",session)
     }
-    internal fun launchAgent(slot:CortexSlot,operation:String="run",resumeId:String="") {
-        if(operation !in setOf("run","provider","execution-policy","resume-approval") || (operation in setOf("execution-policy","resume-approval")&&slot!=CortexSlot.HERMES) || (operation=="resume-approval"&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(resumeId)) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
+    internal fun launchAgent(slot:CortexSlot,operation:String="run",resumeId:String="",project:CortexProject?=null) {
+        if(project!=null&&(operation !in setOf("shell","agent","sftp")||nativeAgents.queueRunning(slot)||status!="Ready"))return
+        if((project==null&&operation !in setOf("run","provider","execution-policy","resume-approval")) || (operation in setOf("execution-policy","resume-approval")&&slot!=CortexSlot.HERMES) || (operation=="resume-approval"&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(resumeId)) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
         val app=getApplication<Application>()
         val info = android.app.ActivityManager.MemoryInfo()
         app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
@@ -390,12 +393,21 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                     check(CortexPreviewRuntime.installed(app)) { "Pasang Ubuntu melalui Main Session dahulu." }
                     CortexPreviewRuntime.prepareAgentScripts(app)
                     Triple(CortexPreviewRuntime.runner(app).absolutePath,CortexPreviewRuntime.agentPath(app,CortexPreviewRuntime.home(app).absolutePath),
-                        CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents "+operation+" "+agentId(slot)+if(operation=="resume-approval")" "+resumeId else ""))
+                        if(project!=null){
+                            val args=listOf(operation,project.name,"--revision",project.revision)+
+                                if(operation=="agent")listOf(agentId(slot)) else emptyList()
+                            CortexPreviewRuntime.agentArgv(app,"-c","exec /usr/local/bin/aksara-workspace \"\$@\"","aksara",*args.toTypedArray())
+                        }else CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents "+operation+" "+agentId(slot)+if(operation=="resume-approval")" "+resumeId else ""))
                 }
+                if(project!=null&&(selectedSlot!=slot||nativeAgents.isBusy(slot)||nativeAgents.queueRunning(slot)))return@launch
                 sessions.remove(slot)?.finishIfRunning()
                 val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.agentEnv(app,slot==CortexSlot.HERMES),3000,this@CortexPreviewViewModel)
                 agentExit.remove(slot)
                 if(resourceWarning==null) agentErrors.remove(slot) else agentErrors[slot]=resourceWarning
+                if(project!=null){
+                    projectTerminals[slot]=project.label
+                    rawSlots[slot]=true
+                }
                 rawOperations[slot]=operation
                 sessions[slot]=next
                 if(selectedSlot==slot) terminal?.let{if(it.currentSession!==next)it.attachSession(next)}
@@ -585,6 +597,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             agentExit[entry.key]=code
             val finishedOperation=rawOperations.remove(entry.key)
             if(finishedOperation=="provider"&&code==0)rawSlots[entry.key]=false
+            if(projectTerminals.remove(entry.key)!=null){
+                rawSlots[entry.key]=false
+            }
             if(session===finishedSession) terminal?.onScreenUpdated()
             refreshAgents()
         }
@@ -770,6 +785,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             } else if (!mainSelected && vm.session==null) {
                 CortexAgentSlotPreview(selectedSlot,vm.slotStatus(selectedSlot),vm.agentMessage(selectedSlot),Modifier.weight(1f).fillMaxWidth()){vm.launchAgent(selectedSlot)}
             } else if (vm.session != null) {
+                vm.projectTerminal(selectedSlot)?.let{label->
+                    Text(label,color=uiAccent(),fontSize=11.sp,maxLines=2)
+                }
                 val terminalTheme=AksaraThemeState.theme
                 AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)

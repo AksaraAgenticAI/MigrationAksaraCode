@@ -2,12 +2,14 @@
 """Persistent Cortex projects. Every operation names its execution target."""
 import argparse
 import base64
+import fcntl
 import hashlib
 import ipaddress
 import json
 import os
 from pathlib import Path
 import re
+import secrets
 import shlex
 import subprocess
 import sys
@@ -16,6 +18,35 @@ import tempfile
 STORE = Path.home() / ".local/state/aksara-workspaces"
 # Only these static workloads are sent by an explicit verify request.
 PROBES = {
+    "runtime": """mkdir 'child dir'
+printf '%s\\n' '#!/bin/bash' 'test "$1" = "two words" || exit 1' 'exit "$EXPECTED"' >'child dir/child'
+chmod 755 'child dir/child'
+ln -s 'child dir/child' run
+test -x run
+code=0
+EXPECTED=42 bash -c 'exec ./run "two words"' || code=$?
+test "$code" = 42
+sleep 60 &
+child=$!
+kill -TERM "$child"
+status=0
+wait "$child" || status=$?
+test "$status" = 143
+echo "$code" """,
+    "dpkg": """export PATH="$PATH:/usr/sbin:/sbin"
+mkdir -p package/DEBIAN package/usr/share/cortex-probe
+chmod 755 package/DEBIAN
+printf '%s\\n' 'Package: cortex-probe' 'Version: 1.0' 'Architecture: all' 'Maintainer: Cortex <test@example.invalid>' 'Description: Disposable local fixture' >package/DEBIAN/control
+echo 42 >package/usr/share/cortex-probe/result
+dpkg-deb --build package probe.deb
+root="$PWD/root"
+mkdir -p "$root/var/lib/dpkg"/{info,updates,triggers,parts}
+touch "$root/var/lib/dpkg/status"
+dpkg --log="$PWD/dpkg.log" --root="$root" --force-not-root --install "$PWD/probe.deb"
+value=$(cat "$root/usr/share/cortex-probe/result")
+dpkg --log="$PWD/dpkg.log" --root="$root" --force-not-root --purge cortex-probe
+test ! -e "$root/usr/share/cortex-probe/result"
+echo "$value" """,
     "gh": """git init -q
 git remote add origin https://github.com/AksaraAgenticAI/MigrationAksaraCode.git
 git config remote.origin.gh-resolved base
@@ -87,8 +118,6 @@ cd "$scratch"
             shlex.quote(script) + '); test "${result##*$\'\\n\'}" = 42; echo VERIFIED-' + tool]
 
 
-
-
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -132,6 +161,93 @@ def publish(path, data):
         os.link(tmp.name, path)
 
 
+def profile(path):
+    require(not path.is_symlink() and path.stat().st_size <= 32768, "Invalid profile")
+    raw = path.read_bytes()
+    data = json.loads(raw)
+    validate(data)
+    return data, hashlib.sha256(raw).hexdigest()
+
+
+def describe(name, p, revision):
+    address = f'{p["user"]}@{p["host"]}:{p["port"]}' if p["kind"] == "ssh" else "local"
+    return dict(name=name, kind=p["kind"], revision=revision, label=f'{name} · {address} · {p["path"]}')
+
+
+def checkpoint(args):
+    # No messages, tool arguments, model settings or credentials on disk.
+    return STORE / ("session-" + args.revision + "-" + args.backend)
+
+
+def remember(args, session):
+    dest = checkpoint(args)
+    with tempfile.NamedTemporaryFile(dir=STORE, delete=False) as tmp:
+        temp = Path(tmp.name)
+        try:
+            tmp.write(session.encode("ascii"))
+            tmp.flush()
+            os.fsync(tmp.fileno())
+            os.replace(temp, dest)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def turn(args, project):
+    # Only explicitly submitted stdin goes to the selected agent. Do not copy
+    # Android provider settings, prompts from history, or raw tool payloads.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from aksara_agent_protocol import VerificationStream
+    if args.backend == "opencode":
+        command = ["opencode", "run", "--format", "json", "--agent", args.mode]
+    else:
+        require(args.mode == "build", "Hermes does not expose OpenCode plan mode")
+        command = ["hermes", "chat", "--oneshot", "--format", "stream-json", "--query-file", "-"]
+    if args.session:
+        require(re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", args.session), "Invalid session")
+        command += ["--session" if args.backend == "opencode" else "--resume", args.session]
+    directory = None
+    if project["kind"] == "local":
+        # The managed launcher owns the agent and workspace locks and selects
+        # Hermes' configured bridge or the installed OpenCode CLI.
+        directory = project["path"]
+        child = ["/usr/local/bin/aksara-agents", "headless", *command]
+    else:
+        child = [sys.executable, "-I", __file__, "dispatch", args.name, args.revision, *command]
+    evidence = VerificationStream(args.backend)
+    total = 0
+    recorded = ""
+    with subprocess.Popen(child, cwd=directory, stdout=subprocess.PIPE) as proc:
+        try:
+            while True:
+                line = proc.stdout.readline(1048577)
+                if not line:
+                    break
+                total += len(line)
+                require(len(line) <= 1048576 and total <= 8388608, "Agent event limit")
+                try:
+                    row = json.loads(line)
+                except (ValueError, UnicodeError):
+                    continue
+                if not isinstance(row, dict):
+                    continue
+                evidence.accept(line)
+                if evidence.session and evidence.session != recorded:
+                    require(not recorded and (not args.session or evidence.session == args.session),
+                            "Session identity changed")
+                    recorded = evidence.session
+                    remember(args, recorded)
+                if row.get("type") in ("tool_use", "tool_result", "step_finish", "error"):
+                    print(json.dumps(dict(type=row["type"], count=len(evidence.tools))), flush=True)
+            code = proc.wait()
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+    if code or not evidence.completed(code):
+        sys.exit(code if code > 0 else 70)
+    print(json.dumps(dict(type="result", session=evidence.session, answer=evidence.answer,
+                          tools=len(evidence.tools)), ensure_ascii=False))
+
+
 def execute(args, p):
     digest = validate(p)
     path = p["path"]
@@ -143,7 +259,14 @@ def execute(args, p):
         if remote:
             print("SHA256:" + base64.b64encode(digest).decode().rstrip("="))
         return
-    if action == "run":
+    if action == "dispatch":
+        require(args.command, "Missing project operation")
+        # Run the same packaged supervisor on either end. It binds the lock
+        # to the real working directory and cleans owned process trees.
+        supervisor = Path(__file__).with_name("aksara-supervisor.py")
+        entry = ["-c", supervisor.read_text()] if remote else [str(supervisor)]
+        command = ["python3", "-I", *entry, "--workspace", ".", "--", *args.command]
+    elif action == "run":
         require(args.command, "Specify an executable and its arguments")
         command = args.command
     elif action == "verify":
@@ -186,6 +309,16 @@ def execute(args, p):
         options.extend(["-o", "PubkeyAuthentication=no"])
     os.environ.pop("SSH_ASKPASS", None)
     os.environ["SSH_ASKPASS_REQUIRE"] = "never"
+    if action in ("connect", "dispatch"):
+        # Only reuse a master explicitly opened for this exact registration.
+        # Keep the AF_UNIX path short even with a long Android data prefix.
+        os.chdir(STORE)
+        socket = Path("m-" + args.revision[:32])
+        if action == "connect":
+            os.execv("/usr/bin/ssh", ["ssh", *options, "-M", "-N", "-S", str(socket), p["host"]])
+        options.extend(["-o", "BatchMode=yes"])
+        if socket.is_socket():
+            options.extend(["-S", str(socket)])
     if action in ("run", "verify"):
         options.append("-n")  # Never drain local stdin into a remote job.
     if action == "shell":
@@ -209,9 +342,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("list")
-    for action in ("local", "ssh", "show", "agent", "verify", "remove", "shell", "run", "sftp", "forward", "reverse"):
+    actions.add_parser("profiles")
+    for action in ("dispatch", "turn", "last", "connect", "local", "ssh", "show", "agent", "verify", "remove", "shell", "run", "sftp", "forward", "reverse"):
         sub = actions.add_parser(action)
         sub.add_argument("name")
+        if action in ("agent", "shell", "sftp"):
+            sub.add_argument("--revision")
         if action in ("local", "ssh"):
             sub.add_argument("path")
         if action == "ssh":
@@ -224,13 +360,28 @@ def main():
             sub.add_argument("backend", choices=("hermes", "opencode"))
         if action == "verify":
             sub.add_argument("tool", choices=PROBES)
-        if action == "run":
+        if action in ("dispatch", "turn", "last"):
+            sub.add_argument("revision")
+        if action in ("turn", "last"):
+            sub.add_argument("backend", choices=("opencode", "hermes"))
+        if action == "turn":
+            sub.add_argument("--mode", choices=("build", "plan"), default="build")
+            sub.add_argument("--session")
+        if action in ("run", "dispatch"):
             sub.add_argument("command", nargs=argparse.REMAINDER)
         if action in ("forward", "reverse"):
             sub.add_argument("listen", type=int)
             sub.add_argument("destination", type=int)
     args = parser.parse_args()
     STORE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if args.action == "profiles":
+        for file in sorted(STORE.glob("*.json")):
+            try:
+                require(re.fullmatch("[A-Za-z0-9_][A-Za-z0-9_-]{0,63}", file.stem), "Invalid name")
+                print(json.dumps(describe(file.stem, *profile(file)), ensure_ascii=False))
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                print("Invalid project profile skipped", file=sys.stderr)
+        return
     if args.action == "list":
         for project in sorted(STORE.glob("*.json")):
             print(project.stem, json.loads(project.read_text())["kind"])
@@ -238,7 +389,10 @@ def main():
     require(re.fullmatch("[A-Za-z0-9_-]{1,64}", args.name), "Invalid project name")
     project = STORE / (args.name + ".json")
     if args.action == "remove":
+        revision = hashlib.sha256(project.read_bytes()).hexdigest()
         project.unlink()
+        for backend in ("opencode", "hermes"):
+            (STORE / ("session-" + revision + "-" + backend)).unlink(missing_ok=True)
         return
     if args.action in ("local", "ssh"):
         p = dict(kind=args.action, path=args.path)
@@ -252,9 +406,28 @@ def main():
                            text=True, check=True, stdout=subprocess.DEVNULL)
             p.update(user=args.user, host=args.host, port=args.port, identity=args.identity, key=key)
         validate(p)
+        # Re-registering the same host and path must invalidate old editor sessions.
+        p["registration"] = secrets.token_hex(16)
         publish(project, json.dumps(p))
         args.action = "show"
-    execute(args, json.loads(project.read_text()))
+    p, revision = profile(project)
+    if args.action in ("dispatch", "turn", "last") or getattr(args, "revision", None) is not None:
+        require(args.revision == revision, "Project changed. Select it again.")
+    if args.action == "connect":
+        args.revision = revision
+    if args.action == "last":
+        saved = checkpoint(args)
+        if saved.is_file() and not saved.is_symlink():
+            session = saved.read_text()
+            require(re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", session), "Invalid checkpoint")
+            print(session)
+    elif args.action == "turn":
+        # Serialize journal updates even if a second client races a reconnect.
+        with open(STORE / ("turn-" + revision + ".lock"), "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            turn(args, p)
+    else:
+        execute(args, p)
 
 
 if __name__ == "__main__":

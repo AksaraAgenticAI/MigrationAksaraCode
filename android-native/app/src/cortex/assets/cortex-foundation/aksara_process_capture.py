@@ -43,10 +43,10 @@ def capture(argv,cwd=None,input=None,timeout=180,log_directory=None,supervisor=N
             process=subprocess.Popen([sys.executable,str(runner),*argv],cwd=cwd,
                 stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
                 stdout=output,stderr=subprocess.STDOUT,start_new_session=True)
-            if process.stdin is not None:
-                try:process.stdin.write(input.encode('utf-8'));process.stdin.close()
-                except BrokenPipeError:pass
-            try:process.wait(timeout=timeout)
+            # A child may stall before reading its input. Include pipe writes
+            # in the same deadline and always allow the supervisor to reap.
+            try:
+                process.communicate(input=None if input is None else input.encode('utf-8'),timeout=timeout)
             except subprocess.TimeoutExpired:
                 timed_out=True
                 process.send_signal(signal.SIGTERM)
@@ -58,6 +58,7 @@ def capture(argv,cwd=None,input=None,timeout=180,log_directory=None,supervisor=N
                 process.terminate()
                 try:process.wait(timeout=5)
                 except subprocess.TimeoutExpired:process.kill();process.wait()
+            if process is not None and process.stdin is not None:process.stdin.close()
         code=process.returncode
         code=code if code>=0 else 128-code
         output.flush()

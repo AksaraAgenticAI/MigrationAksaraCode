@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -43,9 +44,37 @@ class ProcessCaptureTest(unittest.TestCase):
     def test_nested_supervisor_and_detached_term_ignoring_descendant_are_reaped(self):
         marker=self.root/'nested-pid'
         code='import os,sys,signal,time;signal.signal(signal.SIGTERM,signal.SIG_IGN);open(sys.argv[1],"w").write(str(os.getpid()));time.sleep(30)'
-        result=self.run_command([sys.executable,str(ASSETS/'aksara-supervisor.py'),sys.executable,'-c',code,str(marker)],timeout=.5)
+        # The clock alone cannot establish that the third interpreter has
+        # installed SIG_IGN. Exercise that specific state before cancelling.
+        runner=[sys.executable,str(ASSETS/'aksara-supervisor.py')]
+        nested=runner+[sys.executable,'-c',code,str(marker)]
+        with subprocess.Popen(runner+nested,start_new_session=True) as outer:
+            try:
+                until=time.monotonic()+10
+                while not (marker.exists() and marker.read_text().isdigit()):
+                    self.assertIsNone(outer.poll())
+                    self.assertLess(time.monotonic(),until,'nested child did not become ready')
+                    time.sleep(.01)
+                pid=int(marker.read_text())
+                self.assertTrue(alive(pid))
+                outer.terminate()
+                self.assertEqual(143,outer.wait(timeout=5))
+                self.assertFalse(alive(pid),'nested detached process survived cancellation')
+            finally:
+                if outer.poll() is None:outer.terminate()
+        # Keep the original short capture deadline independently of readiness.
+        marker.unlink()
+        result=self.run_command(nested,timeout=.5)
         self.assertEqual(124,result.returncode);self.assertTrue(result.timed_out)
-        self.assertFalse(alive(int(marker.read_text())),'nested detached process survived cancellation')
+        if marker.exists():self.assertFalse(alive(int(marker.read_text())))
+
+    def test_stalled_stdin_cannot_bypass_deadline(self):
+        started=time.monotonic()
+        result=capture([sys.executable,'-c','import time;time.sleep(12)'],
+                       input='x'*2097152,timeout=.5,log_directory=self.root)
+        self.assertTrue(result.timed_out)
+        self.assertEqual(124,result.returncode)
+        self.assertLess(time.monotonic()-started,7)
 
     def test_normal_exit_also_cleans_detached_children(self):
         marker=self.root/'detached-pid'

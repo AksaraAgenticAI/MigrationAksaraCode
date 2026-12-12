@@ -40,6 +40,59 @@ class VerificationTest(unittest.TestCase):
         for event in events:stream.accept(json.dumps(event) if not isinstance(event,str) else event)
         return stream
 
+    def test_bound_project_turn_protocol_and_recovery(self):
+        # Feed vendor-shaped event fixtures through the real launcher, transport
+        # and parser. This is not evidence of provider inference.
+        entry=ASSETS/'aksara-workspace'
+        def invoke(*args,stdin=''):
+            return subprocess.run([sys.executable,'-I',str(entry),*args],input=stdin,
+                                  text=True,capture_output=True,timeout=12)
+        self.assertEqual(invoke('local','sample',str(self.root)).returncode,0)
+        profile=json.loads(invoke('profiles').stdout)
+        revision=profile['revision']
+        import runpy
+        module=runpy.run_path(str(entry))
+        program=module['turn']
+        from types import SimpleNamespace
+        import contextlib,io
+        for backend in ('opencode','hermes'):
+            args=SimpleNamespace(name='sample',revision=revision,backend=backend,session=None,mode='build')
+            if backend=='opencode':
+                rows=[{'type':'text','sessionID':'ses_test','part':{'text':'answer'}},
+                      {'type':'step_finish','part':{'reason':'stop'}}]
+            else:
+                rows=[{'type':'system','session_id':'ses_test'},
+                      {'type':'result','text':'answer','exit_code':0}]
+            from unittest.mock import MagicMock
+            def fixture(events):
+                proc=MagicMock()
+                proc.stdout=io.BytesIO(b''.join(json.dumps(row).encode()+b'\n' for row in events))
+                proc.wait.return_value=0
+                proc.poll.return_value=0
+                proc.__enter__.return_value=proc
+                return proc
+            for kind in ('local','ssh'):
+                output=io.StringIO()
+                with patch.object(subprocess,'Popen',return_value=fixture(rows)) as launch,contextlib.redirect_stdout(output):
+                    program(args,dict(kind=kind,path=str(self.root)))
+                argv=launch.call_args.args[0]
+                if kind=='local':
+                    self.assertEqual(argv[:3],['/usr/local/bin/aksara-agents','headless',backend])
+                    self.assertEqual(launch.call_args.kwargs['cwd'],str(self.root))
+                else:
+                    self.assertIn('dispatch',argv)
+                    self.assertIn(revision,argv)
+                self.assertEqual(json.loads(output.getvalue().splitlines()[-1])['answer'],'answer')
+                self.assertEqual(invoke('last','sample',revision,backend).stdout.strip(),'ses_test')
+            with patch.object(subprocess,'Popen',return_value=fixture(rows[:1])):
+                with self.assertRaises(SystemExit) as error:program(args,dict(kind='ssh'))
+                self.assertEqual(error.exception.code,70)
+            args.session='ses_other'
+            with patch.object(subprocess,'Popen',return_value=fixture(rows)):
+                with self.assertRaises(ValueError):program(args,dict(kind='ssh'))
+        self.assertEqual(invoke('remove','sample').returncode,0)
+        self.assertFalse(list((self.root/'.local/state/aksara-workspaces').glob('session-*')))
+
     def test_banner_or_intermediate_step_cannot_pass(self):
         self.assertFalse(self.stream('opencode',['Install complete!','AKSARA_OK']).verified(0))
         text={'type':'text','part':{'text':'AKSARA_OK'}}
