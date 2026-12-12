@@ -25,7 +25,9 @@ internal class McpServerRegistry(context: Context) {
         val bearerToken: String?,
         val allowedTools: Set<String>,
         val createdAt: Long,
-        val oauth: OAuthGrant? = null
+        val oauth: OAuthGrant? = null,
+        // Opaque grant identity: rotate on re-registration, preserve on token refresh.
+        val authorizationRevision: String = ""
     ) {
         override fun toString(): String =
             "Registration(id=$id, name=$name, endpoint=$endpoint, bearerToken=<redacted>, " +
@@ -59,7 +61,8 @@ internal class McpServerRegistry(context: Context) {
         require(stableId.matches(Regex("[A-Za-z0-9_-]{1,64}")))
         val previous = current.firstOrNull { it.id == stableId }
         val row = Registration(stableId, normalizedName, uri.toASCIIString(), bearerToken,
-            allowedTools.toSet(), previous?.createdAt ?: System.currentTimeMillis(), oauth)
+            allowedTools.toSet(), previous?.createdAt ?: System.currentTimeMillis(), oauth,
+            UUID.randomUUID().toString())
         if (previous == null) require(current.size < MAX_SERVERS) { "MCP server limit reached." }
         current.removeAll { it.id == stableId }
         current += row
@@ -137,6 +140,7 @@ internal object McpServerRegistryCodec {
                 .put("token", row.bearerToken ?: JSONObject.NULL)
                 .put("tools", JSONArray(row.allowedTools.sorted()))
                 .put("createdAt", row.createdAt)
+                .put("authorizationRevision", row.authorizationRevision)
                 .put("oauth", row.oauth?.let { grant -> JSONObject().put("tokenEndpoint", grant.tokenEndpoint)
                     .put("clientId", grant.clientId).put("refreshToken", grant.refreshToken ?: JSONObject.NULL)
                     .put("expiresAt", grant.expiresAt ?: JSONObject.NULL).put("resource", grant.resource ?: JSONObject.NULL) } ?: JSONObject.NULL))
@@ -165,7 +169,8 @@ internal object McpServerRegistryCodec {
                     grant.getString("tokenEndpoint"), grant.getString("clientId"),
                     grant.optString("refreshToken").takeIf { !grant.isNull("refreshToken") },
                     grant.optLong("expiresAt").takeIf { !grant.isNull("expiresAt") },
-                    grant.optString("resource").takeIf { !grant.isNull("resource") }) }
+                    grant.optString("resource").takeIf { !grant.isNull("resource") }) },
+                authorizationRevision = row.optString("authorizationRevision", "")
             ).also(::validate)
         }
         require(rows.map { it.id }.distinct().size == rows.size)
@@ -193,5 +198,7 @@ internal object McpServerRegistryCodec {
             }
         }
         require(row.createdAt > 0)
+        require(row.authorizationRevision.isEmpty() ||
+            row.authorizationRevision.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")))
     }
 }

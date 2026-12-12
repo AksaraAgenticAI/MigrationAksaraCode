@@ -71,6 +71,26 @@ class McpSecurityProtocolTest {
         assertFalse(grant.toString().contains("rotated"))
     }
 
+    @Test fun registrationRevisionSurvivesStorageAndRefreshButInvalidatesPriorApproval() {
+        val grant = McpServerRegistry.OAuthGrant("https://example.com/token", "client", "refresh", 1000L)
+        val original = McpServerRegistry.Registration("connector-test", "Example", "https://example.com/mcp",
+            "access", setOf("lookup"), 1L, grant, "00000000-0000-4000-8000-000000000001")
+        val replacement = original.copy(bearerToken = "different-account-token",
+            authorizationRevision = "00000000-0000-4000-8000-000000000002")
+        fun summary(row: McpServerRegistry.Registration) =
+            my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
+                row.id, row.name, row.endpoint, row.allowedTools, row.createdAt, row.authorizationRevision)
+        assertEquals(original, McpServerRegistryCodec.decode(McpServerRegistryCodec.encode(listOf(original))).single())
+        assertEquals(summary(original), summary(original.copy(bearerToken = "refreshed", oauth = grant.copy(expiresAt = 2000L))))
+        assertFalse(summary(original) == summary(replacement))
+        val legacy = JSONArray(String(McpServerRegistryCodec.encode(listOf(original)), Charsets.UTF_8))
+        legacy.getJSONObject(0).remove("authorizationRevision")
+        assertEquals("", McpServerRegistryCodec.decode(legacy.toString().toByteArray()).single().authorizationRevision)
+        assertThrows(IllegalArgumentException::class.java) {
+            McpServerRegistryCodec.encode(listOf(original.copy(authorizationRevision = "not-a-revision")))
+        }
+    }
+
     @Test fun onlyPinnedHuggingFaceProfileMayUseQuery() {
         assertEquals("bouquet=openai", McpEndpointPolicy.validate("https://huggingface.co/mcp?bouquet=openai",false).rawQuery)
         assertThrows(IllegalArgumentException::class.java) {

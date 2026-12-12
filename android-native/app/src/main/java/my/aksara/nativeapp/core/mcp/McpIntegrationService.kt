@@ -17,7 +17,8 @@ internal class McpIntegrationService(context: Context) : Closeable {
         val name: String,
         val endpoint: String,
         val allowedTools: Set<String>,
-        val createdAt: Long
+        val createdAt: Long,
+        val authorizationRevision: String = ""
     )
 
     private val registry = McpServerRegistry(context)
@@ -59,7 +60,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
     }
 
     fun registrations(): List<ServerSummary> = registry.list().map {
-        ServerSummary(it.id, it.name, it.endpoint, it.allowedTools, it.createdAt)
+        ServerSummary(it.id, it.name, it.endpoint, it.allowedTools, it.createdAt, it.authorizationRevision)
     }
 
     fun registerServer(
@@ -81,7 +82,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
             }
         }
         val row = registry.register(id, name, endpoint, bearerToken, allowedTools, oauth)
-        ServerSummary(row.id, row.name, row.endpoint, row.allowedTools, row.createdAt)
+        ServerSummary(row.id, row.name, row.endpoint, row.allowedTools, row.createdAt, row.authorizationRevision)
     }
 
     private fun expired(row: McpServerRegistry.Registration): Boolean =
