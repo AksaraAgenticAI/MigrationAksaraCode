@@ -139,8 +139,8 @@ internal fun cameraActivity(phase:String?):WorkspaceActivity? = when(phase){
 
 internal fun workspaceProgressLabel(label:String,raw:String?):String = raw?.toIntOrNull()?.takeIf{it in 0..100}?.let{"$label · $it%"} ?: label
 
-internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null):List<WorkspaceActivity> = buildList {
-    if(chat.busy) add(WorkspaceActivity("Chat",ChatResponseLifecycle.label(chat.responsePhase).ifBlank{"Active"}))
+internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null,english:Boolean=false):List<WorkspaceActivity> = buildList {
+    if(chat.busy) add(WorkspaceActivity("Chat",ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Active" else "Aktif"}))
     if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()}))
     if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Studio","Generating Image"))
     if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt"))
@@ -200,7 +200,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val stop=onStop?:LocalWorkspaceStop.current
     val cancellations=LocalWorkspaceCancellation.current ?: NativeRuntimeBus.cancellations
     val operations=(extra+LocalWorkspaceActivity.current).distinctBy{it.label}.let { entries ->
-        if(current?.busy==true&&entries.none{it.label=="Chat"})listOf(WorkspaceActivity("Chat",ChatResponseLifecycle.label(current.responsePhase).ifBlank{"Active"}))+entries else entries
+        if(current?.busy==true&&entries.none{it.label=="Chat"})listOf(WorkspaceActivity("Chat",ChatResponseLifecycle.label(current.responsePhase,uiLabel("en","ms")=="en").ifBlank{"Active"}))+entries else entries
     }
     var expanded by remember { mutableStateOf(false) }
     val openIsland=LocalWorkspaceIslandOpen.current

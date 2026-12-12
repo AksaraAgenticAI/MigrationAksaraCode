@@ -21,7 +21,19 @@ data class ChatState(val messages: List<Message> = emptyList(), val archive: Lis
 
 /** Real request stages only; no simulated provider connection or fake progress %. */
 internal object ChatResponseLifecycle {
-    fun label(phase:String):String = when(phase) {
+    fun label(phase:String,english:Boolean=false):String = if(english)when(phase){
+        "saving" -> "Saving message"
+        "context" -> "Preparing context"
+        "recall" -> "Retrieving local session memory"
+        "embedding_install" -> "Installing E5-Small semantic model"
+        "native_tool" -> "Running native tools"
+        "semantic_intent" -> "Resolving intent · Semantic Routing"
+        "connecting" -> "Connecting to backend"
+        "streaming" -> "Generating response"
+        "finalizing" -> "Saving response"
+        "reflecting" -> "Evaluating experience"
+        else -> ""
+    }else when(phase) {
         "saving" -> "Menyimpan mesej"
         "context" -> "Menyediakan konteks"
         "recall" -> "Mencari ingatan sesi setempat"

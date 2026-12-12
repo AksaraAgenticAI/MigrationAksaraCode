@@ -49,7 +49,13 @@ internal fun ProviderHealthSnapshot.withRetainedChatEvidence(prior:ProviderHealt
     return prior?.providers.orEmpty().fold(this){next,row->
         val evidence=row.lastInference
         if(evidence?.reason=="session_inference"&&evidence.http==200&&evidence.checkedAt!=null)
-            next.withObservedChat(row.id,evidence.model,evidence.checkedAt,now)
+            next.withObservedChat(row.id,evidence.model,evidence.checkedAt,now).let{merged->
+                val current=merged.providers.firstOrNull{it.id==row.id}
+                if(current?.model==evidence.model&&current.status in setOf("ready","online")&&now>=evidence.checkedAt&&now-evidence.checkedAt<=15*60_000L&&
+                    (current.lastInference?.checkedAt?:0L)<evidence.checkedAt)
+                    merged.copy(providers=merged.providers.map{if(it.id==row.id)it.copy(lastInference=evidence)else it})
+                else merged
+            }
         else next
     }
 }

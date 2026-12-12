@@ -291,9 +291,9 @@ internal fun formatDashboardHijri(raw:String):String {
 }
 
 /** Inspect only actual source samples. Buttons provide the same navigation as tapping the plot. */
-@Composable private fun DashboardSampleChart(values:List<Double>,labels:List<String>,format:(Double)->String){
+@Composable private fun DashboardSampleChart(values:List<Double>,labels:List<String>,startAtFirst:Boolean=false,format:(Double)->String){
     if(values.size<2||labels.size!=values.size||values.any{!it.isFinite()})return
-    var selected by remember(values){mutableIntStateOf(values.lastIndex)}
+    var selected by remember(values,labels,startAtFirst){mutableIntStateOf(if(startAtFirst)0 else values.lastIndex)}
     val low=values.minOrNull()?:return
     val high=values.maxOrNull()?:return
     val span=(high-low).coerceAtLeast(0.000001)
@@ -323,15 +323,15 @@ internal fun formatDashboardHijri(raw:String):String {
         drawCircle(marker,radius=4.dp.toPx(),center=p)
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-        DetailNote(format(low));DetailNote(format(high))
+        DetailNote(uiLabel("Min: ","Min: ")+format(low));DetailNote(uiLabel("Max: ","Maks: ")+format(high))
     }
 }
 
 /** Actual Open-Meteo temperature samples, never a synthetic activity sparkline. */
 @Composable private fun HourlyTemperatureChart(hours:List<TodayForecastHour>) {
-    val values=hours.take(12)
+    val values=hours
     if(values.size<2)return
-    DashboardSampleChart(values.map{it.celsius},values.map{it.time.replace("T"," • ")}){formatNumber(it)+"°C"}
+    DashboardSampleChart(values.map{it.celsius},values.map{it.time.replace("T"," • ")},startAtFirst=true){formatNumber(it)+"°C"}
 }
 
 @Composable private fun WeatherDetail(

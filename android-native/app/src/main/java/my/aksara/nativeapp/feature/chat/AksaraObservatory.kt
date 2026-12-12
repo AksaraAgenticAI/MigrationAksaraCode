@@ -115,7 +115,7 @@ internal object ObservatoryPolicy {
                     AksaraText(uiLabel("Local status only; not a server heartbeat or proof that a token is valid. Pairing and sensitive approvals remain explicit.","Status setempat sahaja; bukan heartbeat server atau bukti token masih sah. Pairing dan kelulusan sensitif kekal eksplisit."),size=10f,line=15f,color=AksaraColors.muted)
                 }
                 else->{
-                    ObservationFact(uiLabel("Chat phase","Fasa chat"),if(state.busy)ChatResponseLifecycle.label(state.responsePhase).ifBlank{uiLabel("Processing","Memproses")} else uiLabel("No active request","Tiada request aktif"))
+                    ObservationFact(uiLabel("Chat phase","Fasa chat"),if(state.busy)ChatResponseLifecycle.label(state.responsePhase,uiLabel("en","ms")=="en").ifBlank{uiLabel("Processing","Memproses")} else uiLabel("No active request","Tiada request aktif"))
                     ObservationFact(uiLabel("Completed responses (session)","Respons lengkap (sesi)"),state.completedRequests.toString())
                     ObservationFact(uiLabel("Errors (session)","Ralat (sesi)"),state.failedRequests.toString())
                     ObservationFact(uiLabel("Last latency","Latency terakhir"),state.lastRequestMs?.let{"$it ms"}?:uiLabel("Not reported","Belum dilaporkan"))

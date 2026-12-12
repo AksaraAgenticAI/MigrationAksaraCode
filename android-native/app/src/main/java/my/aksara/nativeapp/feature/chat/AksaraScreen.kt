@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -160,7 +162,8 @@ const val WelcomeText = "Good to see you, curious mind."
         if(job!=null)cancellations.register("Attachments",job){job.cancel()}
         onDispose{if(job!=null)cancellations.unregister("Attachments",job)}
     }
-    val liveActivity=remember(state.busy,state.responsePhase,runtimeSnapshot.latest,mediaActivity?.state,dashboardRefreshing,attachmentLoading,uploadStatus,pluginLoading,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity) + buildList {
+    val activityEnglish=uiLabel("en","ms")=="en"
+    val liveActivity=remember(activityEnglish,state.busy,state.responsePhase,runtimeSnapshot.latest,mediaActivity?.state,dashboardRefreshing,attachmentLoading,uploadStatus,pluginLoading,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish) + buildList {
         if(dashboardRefreshing)add(WorkspaceActivity("Dashboard","Refreshing Dashboard Data"))
         if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments"))
         if(pluginLoading)add(WorkspaceActivity("Skill Plugins","Loading skill"))
@@ -1320,12 +1323,14 @@ const val WelcomeText = "Good to see you, curious mind."
                 else if(overlay=="message-select-text") {
                     val selected=state.messages.firstOrNull{it.id==selectionMessageId}
                     if(selected==null)LaunchedEffect(selectionMessageId){dismissOverlay()}
-                    else AksaraGlassModal(onClose={dismissOverlay()},preferredHeight=420.dp){
-                        Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    else AksaraGlassModal(onClose={dismissOverlay()},preferredHeight=androidx.compose.ui.unit.Dp.Unspecified){
+                        Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
                             AksaraDialogHeader(uiLabel("Select text","Pilih teks"),onBack={dismissOverlay()})
-                            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())){
-                                if(selected.text.none{it in "*#`|["})SelectionContainer{AksaraText(selected.text,Modifier.fillMaxWidth(),size=15f,line=23.85f)}
-                                else NativeMarkdown(selected.text,Modifier.fillMaxWidth())
+                            Column(Modifier.heightIn(max=320.dp).fillMaxWidth().verticalScroll(rememberScrollState())){
+                                CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(AksaraSemanticColour.primary,AksaraSemanticColour.primary.copy(alpha=.28f))){
+                                    if(selected.text.none{it in "*#`|["})SelectionContainer{AksaraText(selected.text,Modifier.fillMaxWidth(),size=15f,line=23.85f)}
+                                    else NativeMarkdown(selected.text,Modifier.fillMaxWidth())
+                                }
                             }
                         }
                     }

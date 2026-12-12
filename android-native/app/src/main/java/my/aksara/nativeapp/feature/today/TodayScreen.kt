@@ -397,9 +397,9 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 }
                                 if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText(uiLabel("Stale data","Data lama"),size=9f,line=11f,color=todayGold)
                             }else{
-                                AksaraText(if(!permissionLocation)"Benarkan lokasi" else if(dashboard.locating)"Mencari lokasi…" else "Cuaca tiada",size=10f,line=13f,color=todayMuted)
+                                AksaraText(if(!permissionLocation)uiLabel("Allow location","Benarkan lokasi") else if(dashboard.locating)uiLabel("Locating…","Mencari lokasi…") else uiLabel("Weather unavailable","Cuaca tiada"),size=10f,line=13f,color=todayMuted)
                                 Spacer(Modifier.height(if(compact)3.dp else 6.dp))
-                                AksaraText("Cuaca dan angin",size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
+                                AksaraText(uiLabel("Weather and wind","Cuaca dan angin"),size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
                             }
                         }
                     }
