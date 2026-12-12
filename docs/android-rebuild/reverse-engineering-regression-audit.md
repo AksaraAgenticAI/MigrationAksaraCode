@@ -122,3 +122,10 @@ Owner direction: combine Adaptive Capability & Privacy Routing and whole-reposit
 ## Neutral ink regression follow-up
 
 - Cortex Hermes preflight run 794 at head fb58dd7 failed one of 181 tests (178 passed, two skipped) because the shared settings-row default assertion still required the retired `AksaraColors.gold` accessor. Align the positive assertion with `foregroundInk` and explicitly reject both legacy accessor names in that shared source. Preserve the existing icon, clipboard and borderless contracts. Reviewed all 28 root Node suites for remaining references to these accessors; remaining negative/fixture references are intentional. New-head CI results are pending.
+
+## Exact-model capability selection
+
+- Cortex Hermes preflight run 795 passed at b5fca5a after the neutral-ink assertion correction.
+- Nara model capability evidence now has independent bounded keys for the four admitted catalogue models, sharing the existing warm-instance observation store and 30-minute freshness window. Provider-level last observation cannot erase another model's evidence. The manifest exposes the exact model evidence separately; no user interface changes or claims of durable cross-instance memory.
+- Tool/image routing prefers fresh exact-model evidence where present and eligible, but keeps the existing configured exploration model when evidence is absent, expired or cooling down. No new providers, keys or consent exceptions. Multimodal evidence is successful transport with admitted media, not independently scored visual understanding.
+- Compatible transport distinguishes returned model metadata from the requested fallback name; a successful answer without model metadata can still be delivered, but cannot create exact-model capability proof. Two-call function attribution requires reported model metadata on both calls. Add fixtures for independent evidence, expiry, preference, and missing upstream model metadata. No live-provider success or new-head CI is claimed.

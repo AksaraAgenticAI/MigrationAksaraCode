@@ -12,12 +12,14 @@ const configured=(env,key)=>typeof env[key]==="string"&&!!env[key].trim();
 const observations=new Map();
 function observe(id,feature,now=Date.now(),model=""){
  if(!Mesh.CHAT_PROVIDERS.includes(id)||!["chat","urlContext","googleSearch","codeExecution","structuredOutput","multimodal","embeddings","functionCalling","browserSearch","rerank","speechToText"].includes(feature)||!Number.isFinite(now))return;
- const key=id+":"+feature,old=observations.get(key);
- if(old&&old.at>now)return;
- observations.set(key,{at:now,model:typeof model==="string"&&/^[a-zA-Z0-9._:/-]{1,140}$/.test(model)?model:""});
+ const name=typeof model==="string"&&/^[a-zA-Z0-9._:/-]{1,140}$/.test(model)?model:"";
+ const record=key=>{const old=observations.get(key);if(!old||old.at<=now)observations.set(key,{at:now,model:name});};
+ record(id+":"+feature);
+ // Bounded exact-model keys for the admitted Nara catalogue only; no unbounded dynamic IDs.
+ if(id==="nararouter"&&Mesh.NARA_MODELS.includes(name))record(id+":"+feature+":"+name);
 }
-function evidence(id,key,enabled,now=Date.now()){
- const row=observations.get(id+":"+key);
+function evidence(id,key,enabled,now=Date.now(),model=""){
+ const row=observations.get(id+":"+key+(model?":"+model:""));
  if(!enabled||!row||now-row.at<0||now-row.at>=1800000)return {verified:false};
  return {verified:true,verifiedAt:row.at,...(row.model?{verifiedModel:row.model}:{})};
 }
@@ -28,6 +30,7 @@ function manifest({env=process.env,providers=[],model="",freeModels=[]}={}){
  const row=(id,features)=>({id,configured:id==="gemini"?slots>0:enabled(id),features:Object.fromEntries(Object.entries({chat:feature(true,id==="gemini"?slots>0:enabled(id),"native"),...features}).map(([key,value])=>[key,{...value,...evidence(id,key,value.configured)}]))});
  const feature=(supported,configured,execution)=>({supported,configured:!!configured,execution,verified:false});
  return {revision:2,scope:"configuration_and_recent_warm_instance_tool_evidence",
+  modelEvidence:{nararouter:Mesh.NARA_MODELS.map(id=>({id,features:Object.fromEntries(["chat","structuredOutput","multimodal","functionCalling"].map(key=>[key,evidence("nararouter",key,enabled("nararouter"),Date.now(),id)]))}))},
   providers:[
    row("gemini",{textToSpeech:feature(true,configured(env,"GEMINI_API_KEY")&&f.toolExecutionEnabled&&env.STUDIO_DISABLED!=="true","studio_wav_explicit"),chat:feature(true,slots&&f.aiEnabled,"native"),reasoning:feature(true,slots&&f.aiEnabled,"adaptive_chat"),urlContext:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"ENABLE_URL_CONTEXT",true),"native"),googleSearch:feature(true,slots&&f.researchEnabled&&f.toolExecutionEnabled&&yes(env,"AKSARA_GOOGLE_SEARCH_GROUNDING"),"isolated_public_fallback"),codeExecution:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"ENABLE_CODE_EXECUTION",true),"native_explicit"),structuredOutput:feature(true,slots,"native_json"),multimodal:feature(true,slots,"gemini_only_consent"),embeddings:feature(true,configured(env,"GEMINI_API_KEY")&&f.semanticEnabled&&yes(env,"AKSARA_NATIVE_EMBEDDINGS"),"native_semantic"),functionCalling:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"AKSARA_GEMINI_FUNCTIONS_ENABLED",true),"bounded_calculator")}),
    row("groq",{textToSpeech:feature(true,enabled("groq")&&f.toolExecutionEnabled&&env.STUDIO_DISABLED!=="true","studio_wav_explicit"),multimodal:feature(true,enabled("groq")&&env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false","explicit_image_consent"),speechToText:feature(true,enabled("groq")&&f.toolExecutionEnabled,"explicit_audio_transcription"),reasoning:feature(true,enabled("groq"),"adaptive_chat"),browserSearch:feature(true,enabled("groq")&&f.toolExecutionEnabled&&yes(env,"AKSARA_GROQ_BROWSER_ENABLED",true),"public_only"),codeExecution:feature(true,enabled("groq")&&f.toolExecutionEnabled&&yes(env,"AKSARA_GROQ_CODE_ENABLED",true),"public_explicit"),structuredOutput:feature(true,enabled("groq"),"json_object"),functionCalling:feature(true,enabled("groq")&&f.toolExecutionEnabled,"bounded_calculator")}),

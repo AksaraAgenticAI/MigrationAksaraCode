@@ -849,3 +849,21 @@ test("explicit web veto wins over direct URL, search flags and intent recovery",
  assert.equal(Intent.publicWebAllowed(r,r.q,raw),true);
  assert.equal(Intent.publicWebAllowed({...r,skillContext:"PRIVATE"},r.q,raw),false);
 });
+
+test("Nara exact-model evidence remains independent of provider-level last reply and expires",()=>{
+ const P=require("../netlify/functions/aksara-native-provider-potential");
+ const R=require("../netlify/functions/aksara-native-model-registry-v5");
+ const now=Date.now()+1000,m="mistral-medium-free",g="glm-5.3-flash-free";
+ P.observe("nararouter","functionCalling",now,g);
+ P.observe("nararouter","functionCalling",now+1,m);
+ P.observe("nararouter","functionCalling",now+2,"");
+ assert.deepEqual(P.evidence("nararouter","functionCalling",true,now+2),{verified:true,verifiedAt:now+2});
+ assert.equal(P.evidence("nararouter","functionCalling",true,now+2,g).verifiedModel,g);
+ assert.equal(P.evidence("nararouter","functionCalling",true,now+2,m).verifiedModel,m);
+ assert.equal(P.evidence("nararouter","multimodal",true,now+2,g).verified,false);
+ assert.equal(P.evidence("nararouter","functionCalling",false,now+2,g).verified,false);
+ assert.equal(P.evidence("nararouter","functionCalling",true,now+1800000,g).verified,false);
+ P.observe("nararouter","multimodal",now,m);
+ assert.equal(R.selectNaraModel("low",false,false,true,now+2),m);
+ assert.equal(R.selectNaraModel("low",false,false,true,now+1800000),g);
+});

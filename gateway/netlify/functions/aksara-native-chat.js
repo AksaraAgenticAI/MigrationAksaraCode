@@ -440,7 +440,7 @@ async function probeOneProvider(ai,id){
      try{
       const result=await Router.complete({system,history:[],question,maxTokens:512,only:[id],nativeTransport:true,cloudflareAI:ai,deadline:start+budget-500,timeoutMs,signal:control.signal,reasoningLevel:"low",synthetic:true});
       const verified=healthProbeResult(id,result,start);
-      if(verified.status==="online")Potential.observe(id,"chat",verified.checkedAt,verified.model);
+      if(verified.status==="online")Potential.observe(id,"chat",verified.checkedAt,result.modelReported===false?"":verified.model);
       return verified;
      }catch(error){return healthProbeResult(id,null,start,Date.now(),error);}
     };
@@ -727,7 +727,16 @@ async function handler(event){
    }
   }
   if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
-  if(r.purpose==="chat"){recent.set(answer.provider,{at:Date.now(),model:answer.model});Potential.observe(answer.provider,"chat",Date.now(),answer.model);if(r.format==="json"&&Potential.validJson(answer.reply))Potential.observe(answer.provider,"structuredOutput",Date.now(),answer.model);if(answer.toolsUsed?.includes("native_function_calculator"))Potential.observe(answer.provider,"functionCalling",Date.now(),answer.model);if(answer.toolsUsed?.some(t=>["code_execution","code_interpreter"].includes(t)))Potential.observe(answer.provider,"codeExecution",Date.now(),answer.model);if(answer.toolsUsed?.includes("browser_search"))Potential.observe(answer.provider,"browserSearch",Date.now(),answer.model);if(Number.isInteger(answer.mediaAccepted)&&answer.mediaAccepted>0)Potential.observe(answer.provider,"multimodal",Date.now(),answer.model);}
+  if(r.purpose==="chat"){
+   recent.set(answer.provider,{at:Date.now(),model:answer.model});
+   const evidenceModel=answer.modelReported===false?"":answer.model,observedAt=Date.now();
+   Potential.observe(answer.provider,"chat",observedAt,evidenceModel);
+   if(r.format==="json"&&Potential.validJson(answer.reply))Potential.observe(answer.provider,"structuredOutput",observedAt,evidenceModel);
+   if(answer.toolsUsed?.includes("native_function_calculator"))Potential.observe(answer.provider,"functionCalling",observedAt,evidenceModel);
+   if(answer.toolsUsed?.some(t=>["code_execution","code_interpreter"].includes(t)))Potential.observe(answer.provider,"codeExecution",observedAt,evidenceModel);
+   if(answer.toolsUsed?.includes("browser_search"))Potential.observe(answer.provider,"browserSearch",observedAt,evidenceModel);
+   if(Number.isInteger(answer.mediaAccepted)&&answer.mediaAccepted>0)Potential.observe(answer.provider,"multimodal",observedAt,evidenceModel);
+  }
   if(r.purpose==="summary")return response(200,{summary:answer.reply.slice(0,4000)});
   const sources=ctx.refs.map(({title,url})=>({title,url}));
   for(const s of Array.isArray(answer.sources)?answer.sources:[]){if(Evidence.safeUrl(s.url)&&!sources.some(x=>x.url===s.url)&&sources.length<8)sources.push({title:s.title,url:s.url});}

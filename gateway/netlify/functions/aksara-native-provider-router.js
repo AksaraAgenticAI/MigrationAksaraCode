@@ -270,11 +270,11 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     }
     throw e;
    }
-   let data;
+   let data,modelReported=false;
    if(body.stream&&onDelta&&res.body&&/text\/event-stream/i.test(res.headers?.get("content-type")||"")){
     let full="",finish="",model=body.model,usage=null,started=false,sent=0;
     await readSSE(res.body,chunk=>{
-     if(chunk.model)model=chunk.model;
+     if(typeof chunk.model==="string"&&chunk.model.trim()){model=chunk.model;modelReported=true;}
      if(provider.id==="nararouter"&&model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
     if(classifierModel(model))throw Object.assign(new Error("Classifier is not a chat model"),{status:502});
      if(chunk.usage)usage=chunk.usage;
@@ -303,6 +303,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }else{
     control.extend(Math.min(bufferedTimeoutMs,firstResponseDeadline-Date.now()));
     data=await readBoundedJson(res);
+    modelReported=typeof data?.model==="string"&&!!data.model.trim();
    }
    if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
    if(!data?.error)singleChoice(data);
@@ -317,7 +318,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     body.messages=[...body.messages,{role:"assistant",content:message.content||null,tool_calls:calls,...(message.reasoning_details?{reasoning_details:message.reasoning_details}:{})},{role:"tool",tool_call_id:call.id,content:JSON.stringify(result)}];
     if(["sealion","crowllm","nararouter"].includes(provider.id)){delete body.tool_choice;delete body.tools;}else body.tool_choice="none";
     const second=await send();if(!second.ok){try{await second.body?.cancel();}catch(_){}throw Object.assign(new Error("Function response failed"),{status:second.status,reason:"function_response_failed"});}
-    data=await readBoundedJson(second);finalQuotaHeaders=second.headers;functionExecuted=true;
+    data=await readBoundedJson(second);modelReported=modelReported&&typeof data?.model==="string"&&!!data.model.trim();finalQuotaHeaders=second.headers;functionExecuted=true;
    }
    if(data?.error)throw Object.assign(new Error("Provider gateway error"),{status:Number(data.error.code)||502,reason:"gateway_error"});
    if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
@@ -348,7 +349,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    }
    const finishReason=String(data?.choices?.[0]?.finish_reason||"");
-   return {reply:text.trim().slice(0,40000),provider:provider.id,model:data.model||body.model,mediaAccepted:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,partial:finishReason==="length"||text.length>40000,task,attempts,elapsedMs:Date.now()-attemptStarted,
+   return {reply:text.trim().slice(0,40000),provider:provider.id,model:data.model||body.model,modelReported,mediaAccepted:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,partial:finishReason==="length"||text.length>40000,task,attempts,elapsedMs:Date.now()-attemptStarted,
      reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[])]};
   }catch(err){
    if(signal?.aborted)throw err;

@@ -31,9 +31,12 @@ test("native chat owns provider statistics while adapter observes real Nara mode
   const before={...Runtime.get("nararouter")};let model="";
   global.fetch=async(url,opts)=>{assert.equal(url,"https://router.bynara.id/v1/chat/completions");model=JSON.parse(opts.body).model;return Response.json({model,choices:[{message:{content:"OK"},finish_reason:"stop"}]});};
   const options={system:"Fixture",history:[],question:"Fixture",only:["nararouter"],maxTokens:512,reasoningLevel:"low",observeRuntime:false};
-  const probe=await Router.complete({...options,synthetic:true});assert.equal(probe.reply,"OK");
+  const probe=await Router.complete({...options,synthetic:true});assert.equal(probe.reply,"OK");assert.equal(probe.modelReported,true);
   assert.equal(Runtime.get("nararouter:"+model).ok,0);
-  const answer=await Router.complete(options);assert.equal(answer.reply,"OK");assert.equal(Runtime.get("nararouter:"+model).ok,1);assert.deepEqual(Runtime.get("nararouter"),before);
+  const answer=await Router.complete(options);assert.equal(answer.reply,"OK");assert.equal(answer.modelReported,true);assert.equal(Runtime.get("nararouter:"+model).ok,1);assert.deepEqual(Runtime.get("nararouter"),before);
+  global.fetch=async()=>Response.json({choices:[{message:{content:"OK"},finish_reason:"stop"}]});
+  const unnamed=await Router.complete({...options,synthetic:true});
+  assert.equal(unnamed.reply,"OK");assert.equal(unnamed.modelReported,false);
   const counts=new Map(M.NARA_MODELS.map(id=>[id,Runtime.get("nararouter:"+id).fail]));
   global.fetch=async(url,opts)=>{model=JSON.parse(opts.body).model;return new Response("unavailable",{status:503,headers:{"retry-after":"15"}});};
   const failed=await Router.complete(options);assert.equal(failed.attempts[0].provider,"nararouter");

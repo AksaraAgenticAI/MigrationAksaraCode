@@ -10,12 +10,16 @@ function select(providers,{thinking="low",images=false,task="general",prefer=""}
 }
 function selectNaraModel(level,stream=false,tool=false,vision=false,now=Date.now()){
  const allowed=require("./aksara-adaptive-mesh").NARA_MODELS;
- const preferred=vision?[allowed[1]]:tool?[allowed[0]]:level==="high"?[allowed[1],allowed[0],allowed[2],allowed[3]]:allowed;
+ const feature=vision?"multimodal":tool?"functionCalling":null;
+ const observed=feature?allowed.filter(model=>require("./aksara-native-provider-potential").evidence("nararouter",feature,true,now,model).verified):[];
+ // Keep the configured exploration route; only exact, fresh evidence can add another model.
+ const preferred=feature?[...new Set([...observed,vision?allowed[1]:allowed[0]])]:level==="high"?[allowed[1],allowed[0],allowed[2],allowed[3]]:allowed;
  // Reuse the observed runtime, not an independent routing engine. All non-Mistral
  // replies use buffered transport until their SSE capability is independently proven.
  const ids=preferred.map(model=>"nararouter:"+model);
  const ordered=R.order(ids,level,now);
- return ordered[0]?.slice("nararouter:".length)||null;
+ const verified=ordered.find(id=>observed.includes(id.slice("nararouter:".length)));
+ return (verified||ordered[0])?.slice("nararouter:".length)||null;
 }
 function observeNaraModel(model,ok,ms,status,retryAfterSeconds){
  if(require("./aksara-adaptive-mesh").NARA_MODELS.includes(model))R.observe("nararouter:"+model,ok,ms,status,Date.now(),retryAfterSeconds);
