@@ -194,5 +194,5 @@ test("derived context identity cannot survive a cleared, failed or incomplete in
  const clear=code.slice(code.indexOf("suspend fun clearDerivedContext()"),code.indexOf("suspend fun ensureUnifiedContextEngine()"));
  assert.match(clear,/derivedIndexMutex\.withLock\s*\{[\s\S]*?indexedContextFingerprint = null[\s\S]*?semanticVectorIndex\.clear\(\)/);
  assert.match(code,/indexedContextFingerprint = null\s*engine\.rebuildIndex\(semanticCorpus, memoryEnabled = true\)\s*indexedContextFingerprint = fingerprint/);
- assert.match(code,/val baseMatches = indexedContextFingerprint == ChatContextFingerprint\.compute\(completed\)[\s\S]*?indexedContextFingerprint = null[\s\S]*?if \(indexed && baseMatches\)/);
+ assert.match(code,/val baseMatches = indexedContextFingerprint == ChatContextFingerprint\.compute\(indexedCorpus\)[\s\S]*?indexedContextFingerprint = null[\s\S]*?if \(indexed && baseMatches\)[\s\S]*?ChatContextFingerprint\.compute\(/);
 });

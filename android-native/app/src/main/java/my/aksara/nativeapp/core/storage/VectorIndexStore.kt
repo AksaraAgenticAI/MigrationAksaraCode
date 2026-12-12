@@ -44,7 +44,9 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
         require(modelVersion.matches(Regex("[A-Za-z0-9._:-]{1,100}")))
         val normalizedQuery = VectorMath.normalized(query)
         val boundedLimit = limit.coerceIn(1, 20)
-        val matches = ArrayList<VectorMatch>()
+        // Keep only the best requested rows while scanning the full eligible index.
+        // Decryption remains streaming, and result memory is independent of archive size.
+        val matches = ArrayList<VectorMatch>(boundedLimit)
         helper.readableDatabase.rawQuery(
             "SELECT source_id_hash, dimensions, vector_ciphertext FROM vectors " +
                 "WHERE model_version = ?",
@@ -56,10 +58,16 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
                 val stored = runCatching { decode(decrypt(cursor.getBlob(2)), dimensions) }.getOrNull()
                     ?: continue
                 val score = VectorMath.cosineNormalized(normalizedQuery, stored)
-                if (score.isFinite()) matches += VectorMatch(cursor.getString(0), score)
+                if (score.isFinite()) {
+                    val candidate = VectorMatch(cursor.getString(0), score)
+                    val position = matches.indexOfFirst { it.similarity < score }
+                    if (position >= 0) matches.add(position, candidate)
+                    else if (matches.size < boundedLimit) matches.add(candidate)
+                    if (matches.size > boundedLimit) matches.removeAt(matches.lastIndex)
+                }
             }
         }
-        return matches.sortedByDescending { it.similarity }.take(boundedLimit)
+        return matches
     }
 
     override fun deleteSource(sourceId: String): Int =

@@ -1309,6 +1309,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 var inferenceHistory = completed
                 val inferenceMemoryNotes = savedContext.memoryNotes
                 var semanticContextEngine: UnifiedContextEngine? = null
+                var indexedSemanticCorpus: List<Message> = emptyList()
                 if (!isolatedContext && !publicOnly && ContextPolicy.canRankHistory(question, state.value.archive.size) &&
                     savedContext.memoryEnabled && contextReadable && episode == null &&
                     effective == null && documentText.isBlank() && !hasPlugin &&
@@ -1318,6 +1319,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         val engine = ensureUnifiedContextEngine()
                         if (engine != null) {
                             val semanticCorpus = state.value.archive
+                            indexedSemanticCorpus = semanticCorpus
                             val fingerprint = contextFingerprint(semanticCorpus)
                             val retrievalStarted = android.os.SystemClock.elapsedRealtime()
                             val retrieval = derivedContext.retrieve(engine, previous, semanticCorpus, question, fingerprint,
@@ -1420,7 +1422,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             text = finished.reply, incomplete = false,
                             provider = finished.provider, model = finished.model
                         )
-                        ChatPerformanceTrace.section("aksara.chat.index_completed_turn") { derivedContext.indexCompletedTurn(semanticContextEngine, previous, user, completedAssistant) }
+                        ChatPerformanceTrace.section("aksara.chat.index_completed_turn") { derivedContext.indexCompletedTurn(semanticContextEngine, indexedSemanticCorpus, user, completedAssistant) }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
