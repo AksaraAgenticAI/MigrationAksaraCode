@@ -12,6 +12,13 @@ class ProviderTelemetryRegressionTest{
         assertEquals(45L,u.total)
         assertNull(u.costUsd)
     }
+    @Test fun missingTotalIsNotEstimatedFromInputAndOutput(){
+        val usage=ProviderUsage(10,4,null,reasoning=3)
+        assertEquals(usage,ProviderUsage.parse(usage.toJson()))
+        val gemini=ProviderUsage.fromProvider("gemini",JSONObject("""{"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":4,"thoughtsTokenCount":3}}"""))!!
+        assertNull(gemini.total)
+        assertEquals(3L,gemini.reasoning)
+    }
     @Test fun reportedUsageRoundTripsWithoutInventingOtherFields(){
         val usage=ProviderUsage(5983,42,6384)
         assertEquals(usage,ProviderUsage.parse(usage.toJson()))

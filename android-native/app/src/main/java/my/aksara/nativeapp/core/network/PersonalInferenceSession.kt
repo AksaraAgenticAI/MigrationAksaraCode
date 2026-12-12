@@ -294,7 +294,7 @@ internal object PersonalInferenceWire{
         continuation.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback{
             override fun onFailure(call:Call,e:IOException){
-                if(continuation.isActive)continuation.resumeWith(Result.failure(IOException("Personal provider connection failed; request was not replayed.")))
+                if(continuation.isActive)continuation.resumeWith(Result.failure(HybridFallbackPolicy.transport(e)))
             }
             override fun onResponse(call:Call,response:Response){
                 val result=runCatching{
@@ -306,7 +306,11 @@ internal object PersonalInferenceWire{
                         JSONObject(source.readUtf8())
                     }
                 }
-                val safe=result.fold({Result.success(it)},{Result.failure(if(it is ApiFailure)it else IOException("Personal provider response unavailable or invalid."))})
+                val safe=result.fold({Result.success(it)},{Result.failure(when(it){
+                    is ApiFailure->it
+                    is IOException->HybridFallbackPolicy.transport(it)
+                    else->IOException("Personal provider response unavailable or invalid.")
+                })})
                 if(continuation.isActive)continuation.resumeWith(safe)
             }
         })

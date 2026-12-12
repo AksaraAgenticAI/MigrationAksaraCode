@@ -23,7 +23,8 @@ data class ProviderUsage(val input:Long?,val output:Long?,val total:Long?,val co
         private fun cost(row:JSONObject?,key:String):Double?=(row?.opt(key) as? Number)?.toDouble()?.takeIf{it.isFinite()&&it>=0&&it<=1_000_000}
         fun parse(row:JSONObject?):ProviderUsage?{
             val input=count(row,"input");val output=count(row,"output")
-            val total=count(row,"total")?:if(input!=null&&output!=null)input+output else null
+            // Provider token semantics differ (e.g. Gemini reasoning). A missing total is unknown.
+            val total=count(row,"total")
             val price=cost(row,"costUsd");val reasoning=count(row,"reasoning");val cachedInput=count(row,"cachedInput")
             val calls=count(row,"calls")?.takeIf{it in 1..16}?.toInt();val reportedCalls=count(row,"reportedCalls")?.takeIf{calls!=null&&it in 0..calls.toLong()}?.toInt()
             return if(input==null&&output==null&&total==null&&price==null&&reasoning==null&&cachedInput==null&&calls==null)null else ProviderUsage(input,output,total,price,reasoning,cachedInput,calls,reportedCalls)
@@ -86,7 +87,7 @@ internal object ProviderTelemetry{
     }
     fun observe(id:String,usage:ProviderUsage?,quota:ProviderQuota?=null){
         if(id !in ids)return
-        val total=usage?.total?:usage?.let{if(it.input!=null&&it.output!=null)it.input+it.output else null}
+        val total=usage?.total
         val day=LocalDate.now().toString();val month=day.take(7)
         synchronized(lock){
             change(id){old->

@@ -8,6 +8,13 @@ test("usage is observed and excludes provider credentials and balance",()=>{
  assert.equal(normalize("openrouter",{cost:0}).costUsd,0);
 });
 
+test("missing total is unknown even when component counts are present",()=>{
+ const usage=normalize("gemini",{promptTokenCount:10,candidatesTokenCount:4,thoughtsTokenCount:3});
+ assert.equal(usage.total,undefined);
+ assert.equal(usage.reasoning,3);
+ assert.equal(normalize("groq",{prompt_tokens:10,completion_tokens:4}).total,undefined);
+});
+
 test("quota accepts bounded provider headers only",()=>{
  const {quota}=require("../netlify/functions/lib/aksara-provider-usage");
  assert.deepEqual(quota(new Headers({"x-ratelimit-remaining-tokens":"80","x-ratelimit-limit-tokens":"100","x-ratelimit-reset-tokens":"7.5s","authorization":"secret"})),{remaining:80,limit:100,reset:"7.5s"});
