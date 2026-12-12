@@ -330,3 +330,91 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             }})
     }
 }
+
+
+/** Uses the existing encrypted vault, key field and Liquid Glass controls; no mode or model settings. */
+@Composable internal fun AdaptiveFallbackCredentialContent(provider:String,chatBusy:Boolean,onChanged:()->Unit){
+    val context=LocalContext.current.applicationContext
+    val vault=remember(context){PersonalProviderVault(context)}
+    val api=remember{my.aksara.nativeapp.core.network.ChatApi(my.aksara.nativeapp.BuildConfig.API_ORIGIN)}
+    val scope=rememberCoroutineScope()
+    var saved by remember(provider){mutableStateOf(false)}
+    var readable by remember(provider){mutableStateOf(false)}
+    var editing by remember(provider){mutableStateOf(false)}
+    var secret by remember(provider){mutableStateOf("")}
+    var account by remember(provider){mutableStateOf("")}
+    var freeTier by remember(provider){mutableStateOf(false)}
+    var verified by remember(provider){mutableStateOf(false)}
+    var working by remember(provider){mutableStateOf(false)}
+    var status by remember(provider){mutableStateOf("")}
+    val busy=chatBusy||working
+    LaunchedEffect(vault,provider){
+        try{saved=withContext(Dispatchers.IO){provider in vault.adaptiveRevisions()};readable=true}
+        catch(e:CancellationException){throw e}
+        catch(_:Exception){status="Vault unavailable"}
+    }
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        AksaraText(if(saved)uiLabel("Personal key configured","Kunci peribadi dikonfigurasi") else uiLabel("Default credential route","Laluan kelayakan lalai"),size=10f,color=AksaraColors.muted)
+        AksaraButton(uiLabel("Change API Key","Tukar API Key"),{
+            editing=!editing;secret="";account="";freeTier=false;verified=false;status=""
+        },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&readable)
+        if(editing){
+            PersonalProviderField("API Key",secret,{secret=it;verified=false;status=""},password=true,enabled=!busy)
+            if(provider=="workers_ai")PersonalProviderField("Cloudflare Account ID",account,{account=it;verified=false;status=""},enabled=!busy)
+            if(provider=="groq")AksaraButton(uiLabel("Free-tier account: ","Akaun pelan percuma: ")+if(freeTier)uiLabel("Confirmed","Disahkan") else uiLabel("Confirm","Sahkan"),{
+                freeTier=!freeTier;verified=false;status=""
+            },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
+            AksaraText(uiLabel("Your key is encrypted on this device and sent securely to Aksara Native Gateway for this provider. Adaptive Routing stays automatic. Provider quotas and charges may apply. Verify Connection sends a small test request.","Kunci anda dienkripsi pada peranti dan dihantar secara selamat ke Aksara Native Gateway untuk provider ini. Adaptive Routing kekal automatik. Kuota dan caj provider mungkin dikenakan. Sahkan sambungan menghantar permintaan ujian kecil."),size=10f,color=AksaraColors.muted)
+            val valid=my.aksara.nativeapp.core.network.AdaptiveCredentialProviders.valid(provider,secret,account)&&(provider!="groq"||freeTier)
+            AksaraButton(uiLabel("Verify Connection","Sahkan sambungan"),{
+                val key=secret;val accountId=account
+                working=true;verified=false;status=""
+                scope.launch{
+                    try{
+                        val result=api.withAdaptiveDraft(provider,key,accountId).post(my.aksara.nativeapp.core.network.BackendRoutes.CHAT,
+                            org.json.JSONObject().put("providerStatus",true).put("probe",true).put("probeProvider",provider))
+                        val rows=result.getJSONArray("providers")
+                        val row=(0 until rows.length()).map{rows.getJSONObject(it)}.first{it.optString("id")==provider}
+                        verified=result.optInt("adaptiveCredentialRevision")==1&&result.optString("probeStatus")=="completed"&&
+                            row.optString("credentialRevision").let{it.isNotBlank()&&it!="default"}&&row.optInt("http") in 200..299&&row.optString("status") in setOf("ready","online")
+                        status=if(verified)"Verified" else "Verification failed or unavailable"
+                    }catch(e:CancellationException){throw e}
+                    catch(_:Exception){status="Verification failed or unavailable"}
+                    finally{working=false}
+                }
+            },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&valid)
+            AksaraButton(uiLabel("Save Key","Simpan kunci"),{
+                val key=secret;val accountId=account
+                working=true
+                scope.launch{
+                    try{
+                        withContext(Dispatchers.IO){vault.saveAdaptive(provider,key,accountId)}
+                        saved=true;secret="";account="";verified=false;editing=false;status="Key saved";onChanged()
+                    }catch(e:CancellationException){throw e}
+                    catch(_:Exception){status="Key not saved"}
+                    finally{working=false}
+                }
+            },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&readable&&valid&&verified)
+        }
+        if(saved)AksaraButton(uiLabel("Remove Key","Buang kunci"),{
+            working=true
+            scope.launch{
+                try{
+                    withContext(Dispatchers.IO){vault.removeAdaptive(provider)}
+                    saved=false;secret="";account="";verified=false;editing=false;status="Default route restored";onChanged()
+                }catch(e:CancellationException){throw e}
+                catch(_:Exception){status="Key removal failed"}
+                finally{working=false}
+            }
+        },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&readable)
+        if(status.isNotBlank())AksaraText(when(status){
+            "Vault unavailable"->uiLabel("Encrypted vault unavailable","Vault terenkripsi tidak tersedia")
+            "Verified"->uiLabel("Connection verified","Sambungan disahkan")
+            "Verification failed or unavailable"->uiLabel("Verification failed or unavailable","Pengesahan gagal atau tidak tersedia")
+            "Key saved"->uiLabel("Key saved · connection status refreshing","Kunci disimpan · status sambungan dimuat semula")
+            "Key not saved"->uiLabel("Key not saved","Kunci tidak disimpan")
+            "Default route restored"->uiLabel("Default credential route restored","Laluan kelayakan lalai dipulihkan")
+            else->uiLabel("Key removal failed","Gagal membuang kunci")
+        },size=10f,color=AksaraColors.muted)
+    }
+}

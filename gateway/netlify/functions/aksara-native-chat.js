@@ -1,11 +1,12 @@
 "use strict";
+const Credentials=require("./lib/adaptive-credentials");
 /* Dedicated Android inference gateway. No Web Brain, Web prompt composer, Web
  * history retrieval or Web skills. Only reuse bounded infrastructure adapters.
  * Native strategy is an untrusted, validated protocol, never an arbitrary system prompt. */
 const {boundedText,requestControl,readSSE}=require("./lib/aksara-transport");
 const Security=require("./aksara-security-shield");
 const Upload=require("./lib/aksara-large-upload");
-const Pool=require("./lib/gemini-native-pool").createPool();
+const Pool=Credentials.scoped(()=>require("./lib/gemini-native-pool").createPool());
 const Router=require("./aksara-native-provider-router");
 const Cloudflare=require("./aksara-cloudflare-rest");
 const Cap=require("./aksara-capabilities");
@@ -28,14 +29,14 @@ const TASKS=new Set(["health","summary","reflection","research","creative","tech
 const EFFORT=new Set(["low","medium","high"]);
 const MIME=new Set(["application/pdf","image/jpeg","image/png","image/webp","image/gif","audio/mpeg","audio/wav","audio/mp4","audio/ogg","audio/webm","video/mp4","video/webm"]);
 const PRIVATE=/\b(password|kata laluan|secret|api key|token|medical|kesihatan|diagnosis|alamat|nombor telefon|peribadi|bank|credential|private key|kad pengenalan|nric|passport|pasport|otp|pin number|access key|authorization|bearer|telefon|akaun|ubat|gaji|salary|social security|recovery code|seed phrase|frasa pemulihan|kata sandi|kata kunci rahsia|kad kredit|credit card|debit card|ssn|date of birth|tarikh lahir|birth date|home address|alamat rumah|iban|swift code|routing number|nombor akaun|account number|credit card number)\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{6,}\b|\b\d{6}-\d{2}-\d{4}\b|\b(?:\d[ -]?){13,19}\b/i;
-const recent=new Map(),rate=new Map();
+const recent=Credentials.scoped(()=>new Map()),rate=new Map();
 const Runtime=require("./aksara-native-runtime-v5").sharedRuntime;
 const ResearchV5=require("./aksara-native-research-v5");
 const Parity=require("./aksara-native-parity-v5");
 const Analysis=require("./aksara-native-analysis-v5");
 const CoreSkills=require("./aksara-native-skills-v9");
-const modelFor=effort=>{const value=effort==="high"?process.env.GEMINI_MODEL_COMPLEX:process.env.GEMINI_MODEL_FAST;
- return MODELS.has(value)?value:MODELS.has(process.env.GEMINI_MODEL)?process.env.GEMINI_MODEL:"gemini-3.5-flash-lite";};
+const modelFor=effort=>{const value=effort==="high"?Credentials.env().GEMINI_MODEL_COMPLEX:Credentials.env().GEMINI_MODEL_FAST;
+ return MODELS.has(value)?value:MODELS.has(Credentials.env().GEMINI_MODEL)?Credentials.env().GEMINI_MODEL:"gemini-3.5-flash-lite";};
 function fail(status,message){return Object.assign(Error(message),{status});}
 function validate(p){
  if(!p||p.nativeProtocol!==1||!p.nativePlan||typeof p.nativePlan!=="object")throw fail(400,"Native protocol tidak disokong.");
@@ -195,8 +196,8 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
  let model=modelFor(r.effort);const slot=r.files.length?null:Pool.pick();
  const started=Date.now();
  let retried=false;
- const key=r.files.length?process.env.GEMINI_API_KEY:slot?.apiKey;
- if(!key){const rows=Pool.snapshot(process.env,model);const quota=!r.files.length&&rows.length>0&&rows.every(x=>x.status==="offline"&&x.http===429);throw fail(quota?429:503,quota?"Semua slot Gemini sedang cooldown kuota.":"Gemini tidak tersedia.");}
+ const key=r.files.length?Credentials.env().GEMINI_API_KEY:slot?.apiKey;
+ if(!key){const rows=Pool.snapshot(Credentials.env(),model);const quota=!r.files.length&&rows.length>0&&rows.every(x=>x.status==="offline"&&x.http===429);throw fail(quota?429:503,quota?"Semua slot Gemini sedang cooldown kuota.":"Gemini tidak tersedia.");}
  const control=requestControl(Math.max(1,Math.min(firstBudget,deadline-Date.now())),signal);
  const contents=[];
  for(const m of r.history){
@@ -214,26 +215,26 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
   generationConfig:{maxOutputTokens:r.purpose==="reflection"?500:r.purpose==="summary"?1400:r.outputBudget||2500,
   thinkingConfig:{thinkingLevel:r.effort},...(r.purpose==="reflection"||r.format==="json"&&!tools.length?{responseMimeType:"application/json"}:{})},...(tools.length?{tools}:{}),...(r.mcpNativeDecision?{toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:[MCP_DECISION_NAME]}}}:functionTask?{toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:["aksara_calculate"]}}}:{})};
  try{
-  const call=()=>fetchFn("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+(onDelta&&!functionTask?":streamGenerateContent?alt=sse":":generateContent"),{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body),signal:control.signal,...(r.mcpPinned?{redirect:"error"}:{})});
+  const call=()=>fetchFn("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+(onDelta&&!functionTask?":streamGenerateContent?alt=sse":":generateContent"),{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body),signal:control.signal,redirect:"error"});
   let response=await call();
   // Retry only a rejected optional thinking parameter, not quota, auth, timeouts or an answer.
   if(!r.mcpPinned&&response.status===400&&!retried&&!control.signal.aborted){
    const detail=await response.clone().json().catch(()=>({}));
    if(/thinking(?:config|level|_config|_level| budget)|thinking level/i.test(String(detail?.error?.message||""))){
     retried=true;
-    const alternate=[process.env.GEMINI_MODEL_COMPLEX,process.env.GEMINI_MODEL,process.env.GEMINI_MODEL_FAST,"gemini-3.1-flash-lite","gemini-3.5-flash-lite"].find(x=>MODELS.has(x)&&x!==model);
+    const alternate=[Credentials.env().GEMINI_MODEL_COMPLEX,Credentials.env().GEMINI_MODEL,Credentials.env().GEMINI_MODEL_FAST,"gemini-3.1-flash-lite","gemini-3.5-flash-lite"].find(x=>MODELS.has(x)&&x!==model);
     if(r.purpose==="chat"&&alternate)model=alternate;else delete body.generationConfig.thinkingConfig;
     response=await call();
    }
   }
   // A rejected model ID may use one approved alternate, within the same deadline. Never retry quota or auth failures.
   if(!r.mcpPinned&&response.status===404&&!retried&&!control.signal.aborted&&deadline-Date.now()>2500){
-   const alternate=[process.env.GEMINI_MODEL_FAST,process.env.GEMINI_MODEL,process.env.GEMINI_MODEL_COMPLEX,"gemini-3.1-flash-lite"].find(x=>MODELS.has(x)&&x!==model);
+   const alternate=[Credentials.env().GEMINI_MODEL_FAST,Credentials.env().GEMINI_MODEL,Credentials.env().GEMINI_MODEL_COMPLEX,"gemini-3.1-flash-lite"].find(x=>MODELS.has(x)&&x!==model);
    if(alternate){model=alternate;retried=true;if(r.purpose!=="chat")delete body.generationConfig.thinkingConfig;response=await call();}
   }
   // One bounded retry for a pre-stream transient 503; no quota/auth retry, no key rotation, no privacy downgrade.
   if(!r.mcpPinned&&response.status===503&&!retried&&!control.signal.aborted&&deadline-Date.now()>3500&&!response.headers?.get("retry-after")){
-   const alternate=[process.env.GEMINI_MODEL_FAST,process.env.GEMINI_MODEL,process.env.GEMINI_MODEL_COMPLEX].find(x=>MODELS.has(x)&&x!==model);
+   const alternate=[Credentials.env().GEMINI_MODEL_FAST,Credentials.env().GEMINI_MODEL,Credentials.env().GEMINI_MODEL_COMPLEX].find(x=>MODELS.has(x)&&x!==model);
    if(alternate){model=alternate;if(r.purpose!=="chat")delete body.generationConfig.thinkingConfig;}
    if(response.body?.cancel)await response.body.cancel().catch(()=>{});
    retried=true;response=await call();
@@ -282,13 +283,13 @@ async function semanticRank(p,signal,fetchFn=fetch){
  const blocked=/(?:https?:\/\/|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\d{6,})/i;
  if(q.length<4||q.length>240||PRIVATE.test(q)||blocked.test(q)||!topics.length||topics.length>16||
     topics.some(t=>typeof t!=="string"||t.length<2||t.length>80||PRIVATE.test(t)||blocked.test(t)))throw fail(400,"Input semantik tidak layak.");
- if(process.env.AKSARA_NATIVE_EMBEDDINGS!=="true")throw fail(503,"Gemini Embedding belum diaktifkan oleh pemilik.");
- const key=process.env.GEMINI_API_KEY;if(!key)throw fail(503,"Gemini Embedding tidak tersedia.");
+ if(Credentials.env().AKSARA_NATIVE_EMBEDDINGS!=="true")throw fail(503,"Gemini Embedding belum diaktifkan oleh pemilik.");
+ const key=Credentials.env().GEMINI_API_KEY;if(!key)throw fail(503,"Gemini Embedding tidak tersedia.");
  const model="models/gemini-embedding-001";
  const control=requestControl(3500,signal);
  try{
   const requests=[q,...topics].map((text,i)=>({model,content:{parts:[{text}]},taskType:i===0?"RETRIEVAL_QUERY":"RETRIEVAL_DOCUMENT",outputDimensionality:256}));
-  const res=await fetchFn("https://generativelanguage.googleapis.com/v1beta/"+model+":batchEmbedContents",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({requests}),signal:control.signal});
+  const res=await fetchFn("https://generativelanguage.googleapis.com/v1beta/"+model+":batchEmbedContents",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({requests}),signal:control.signal,redirect:"error"});
   if(!res.ok)throw fail(res.status,"Embedding upstream tidak tersedia.");
   const data=await res.json(),v=data?.embeddings?.map(e=>e.values);
   if(!Array.isArray(v)||v.length!==requests.length||v.some(a=>!Array.isArray(a)||a.length!==256||a.some(n=>!Number.isFinite(n))))throw fail(502,"Embedding tidak sah.");
@@ -313,12 +314,12 @@ async function nativeResearch(r,signal,deadline){
  let result=r.url?await WebReader.read(r.url,{crawl:r.crawl,signal}):{sources:[],status:"not_requested"};
  const webReadReport=result.webReadReport;
  if(!result.sources.length&&!r.crawl){
-  const reserveGoogle=r.search&&!r.url&&process.env.AKSARA_GOOGLE_SEARCH_GROUNDING==="true"&&!!process.env.GEMINI_API_KEY;
+  const reserveGoogle=r.search&&!r.url&&Credentials.env().AKSARA_GOOGLE_SEARCH_GROUNDING==="true"&&!!Credentials.env().GEMINI_API_KEY;
   const primarySignal=reserveGoogle?AbortSignal.any([signal,AbortSignal.timeout(Math.max(1,Math.min(4500,deadline-Date.now()-2500)))]):signal;
   try{result=await Research.research(r.url||r.webQuery||r.q,{search:r.search,hasLink:!!r.url,sensitive:false},{signal:primarySignal});}catch(_){result={sources:[],status:"research_unavailable"};}
  }
  const q=r.q.replace(/^(?:tolong\s+)?(?:cari|carikan|semak|kajian|research)\s+(?:sumber\s+)?/i,"").trim();
- if(r.search&&!r.url&&!r.privateContext&&!result.sources.length&&process.env.AKSARA_GOOGLE_SEARCH_GROUNDING!=="true"&&q!==r.q&&q.length>=4&&q.length<=180&&deadline-Date.now()>9000&&!signal.aborted){
+ if(r.search&&!r.url&&!r.privateContext&&!result.sources.length&&Credentials.env().AKSARA_GOOGLE_SEARCH_GROUNDING!=="true"&&q!==r.q&&q.length>=4&&q.length<=180&&deadline-Date.now()>9000&&!signal.aborted){
   const second=await Research.research(q,{search:true,hasLink:false,sensitive:false},{signal});
   if(second.sources.length)result={...second,gapRetry:true};
  }
@@ -349,7 +350,7 @@ async function modelBenchmark(r,signal,deadline,ai,{geminiCall=gemini,routerCall
  }
  return {provider,model,checks,passed:checks.filter(c=>c.pass).length,total:cases.length,completed:checks.length===cases.length,scope:"live_exact_contract_not_general_intelligence"};
 }
-function response(status,data){return {statusCode:status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Access-Control-Allow-Origin":process.env.ALLOWED_ORIGIN||ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"},body:status===204?"":JSON.stringify({...data,nativeProtocol:1})};}
+function response(status,data){return {statusCode:status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Access-Control-Allow-Origin":Credentials.env().ALLOWED_ORIGIN||ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"},body:status===204?"":JSON.stringify({...data,nativeProtocol:1})};}
 function throttle(ip,purpose="chat",now=Date.now(),buckets=rate){
  const lane=purpose==="chat"?"chat":purpose==="health"?"health":"aux";
  const key=lane+":"+ip,limit=lane==="chat"?12:lane==="health"?3:4;
@@ -392,17 +393,17 @@ function resolveProviderHealth({id,enabled,old,observed,cooldown,pool=[],probe,n
 function statusSnapshot(ai,freeModels=null,probes=[]){
  const configuredProviders=Router.configured(ai);
  const available=configuredProviders.map(p=>p.id);
- const pool=Pool.snapshot(process.env,modelFor("low"));
+ const pool=Pool.snapshot(Credentials.env(),modelFor("low"));
  const now=Date.now(),routerHealth=Router.availability(ai);
- const providers=PROVIDERS.map(id=>resolveProviderHealth({
+ const providers=PROVIDERS.map(id=>({...resolveProviderHealth({
   id,enabled:id==="gemini"?pool.length>0:available.includes(id),old:recent.get(id),observed:Runtime.get(id,now),
   cooldown:Math.max(0,Math.ceil((Runtime.get(id,now).until-now)/1000),routerHealth.find(p=>p.provider===id)?.retryAfterSeconds||0),
   pool,probe:probes.find(p=>p.id===id),now,model:id==="gemini"?modelFor("low"):recent.get(id)?.model||configuredProviders.find(p=>p.id===id)?.model
- }));
- return {ok:true,providers,checkedAt:Date.now(),capabilities:Cap.manifest(),environmentCatalogue:Environment.snapshot(),providerPotential:Potential.manifest({providers:Router.configured(ai),model:modelFor("high"),freeModels:freeModels?.models||[]}),nativeCore:true,nativeRevision:5,nativePatch:"adaptive-mesh-v1-v5",skillRegistryRevision:9,skillContextRevision:1,coreSkillCount:CoreSkills.rows.length,externalSkillCount:CoreSkills.external.length,identityRevision:IDENTITY_REVISION,providerHealthRevision:3,nativeParityRevision:3,postForgeRepairRevision:1,freeModels:freeModels||{status:"unavailable",models:[],total:0},runtime:Runtime.diagnostics()};
+ }),credentialRevision:Credentials.revision(id)}));
+ return {ok:true,providers,adaptiveCredentialRevision:1,checkedAt:Date.now(),capabilities:Cap.manifest(),environmentCatalogue:Environment.snapshot(),providerPotential:Potential.manifest({providers:Router.configured(ai),model:modelFor("high"),freeModels:freeModels?.models||[]}),nativeCore:true,nativeRevision:5,nativePatch:"adaptive-mesh-v1-v5",skillRegistryRevision:9,skillContextRevision:1,coreSkillCount:CoreSkills.rows.length,externalSkillCount:CoreSkills.external.length,identityRevision:IDENTITY_REVISION,providerHealthRevision:3,nativeParityRevision:3,postForgeRepairRevision:1,freeModels:freeModels||{status:"unavailable",models:[],total:0},runtime:Runtime.diagnostics()};
 }
-const healthProbes={at:0,rows:[],pending:null};
-const providerProbePending=new Map();
+const healthProbes=Credentials.scoped(()=>({at:0,rows:[],pending:null}));
+const providerProbePending=Credentials.scoped(()=>new Map());
 function freshProbeRows(now=Date.now()){return healthProbes.rows.filter(row=>now-row.checkedAt>=0&&now-row.checkedAt<healthProbeCacheTtl());}
 function probeIds(ids,target=""){return [...new Set(ids)].filter(id=>PROVIDERS.includes(id)&&(!target||id===target));}
 function healthProbeCacheTtl(){return 90000;}
@@ -413,11 +414,11 @@ function healthProbeBudget(id){return id==="openrouter"?15000:11000;}
 const manualProbeAllowed=env=>env.AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE!=="false";
 // A connection check is deliberately not generateContent: Refresh must not spend
 // Gemini generation quota or change the chat credential pool / cooldown.
-async function probeGeminiConnection({signal,fetchFn=fetch,env=process.env,now=Date.now}={}){
+async function probeGeminiConnection({signal,fetchFn=fetch,env=Credentials.env(),now=Date.now}={}){
  const start=now(),model=modelFor("low"),slot=Pool.configured(env)[0];
  if(!slot)return null;
  try{
-  const response=await fetchFn("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model),{method:"GET",headers:{"x-goog-api-key":slot.apiKey},signal});
+  const response=await fetchFn("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model),{method:"GET",headers:{"x-goog-api-key":slot.apiKey},signal,redirect:"error"});
   const http=response.status;
   if(response.body?.cancel)await response.body.cancel().catch(()=>{});
   return {id:"gemini",status:response.ok?"ready":"offline",model,reason:response.ok?"model_metadata_verified":http===429?"metadata_rate_limit":"metadata_rejected",http,latencyMs:now()-start,checkedAt:now()};
@@ -616,15 +617,15 @@ function validateAdaptiveMcp(p){
 }
 async function adaptiveMcpRoute(signal){
  const model=modelFor("low");
- const geminiReady=Pool.snapshot(process.env,model).some(slot=>slot.status!=="offline");
- return Router.mcpRoute(Cloudflare.create({env:process.env}),signal,geminiReady?model:null);
+ const geminiReady=Pool.snapshot(Credentials.env(),model).some(slot=>slot.status!=="offline");
+ return Router.mcpRoute(Cloudflare.create({env:Credentials.env()}),signal,geminiReady?model:null);
 }
 async function compatibleMcp(r,system,signal,deadline){
  const declaration=pinnedMcpDecisionTool().functionDeclarations[0];
  const tool=r.mcpNativeDecision?{type:"function",function:{name:declaration.name,description:declaration.description,parameters:declaration.parametersJsonSchema}}:null;
  return Router.complete({system,question:r.q,history:[],format:"json",only:[r.recipient],attachIdentity:false,
   signal,deadline,timeoutMs:Math.max(1,deadline-Date.now()),maxTokens:r.outputBudget,reasoningLevel:"low",
-  cloudflareAI:Cloudflare.create({env:process.env}),pinnedMcp:{provider:r.recipient,model:r.model,tool,replay:r.replay,
+  cloudflareAI:Cloudflare.create({env:Credentials.env()}),pinnedMcp:{provider:r.recipient,model:r.model,tool,replay:r.replay,
    parse:call=>parseCompatibleMcp(call,r.recipient,r.model)}});
 }
 function validatePinnedMcp(p){
@@ -638,7 +639,7 @@ function validatePinnedMcp(p){
 }
 async function handlePinnedMcp(event,{geminiCall=gemini,discover=adaptiveMcpRoute,flagsFor=Security.flags,reserve=GlobalGuard.reserve,throttleCall=throttle}={}){
  const origin=event.headers?.origin||event.headers?.Origin;
- if(origin&&origin!==(process.env.ALLOWED_ORIGIN||ORIGIN))return response(403,{error:"Origin tidak dibenarkan."});
+ if(origin&&origin!==(Credentials.env().ALLOWED_ORIGIN||ORIGIN))return response(403,{error:"Origin tidak dibenarkan."});
  if(event.httpMethod==="OPTIONS")return response(204,{});
  if(event.httpMethod!=="POST")return response(405,{error:"Gunakan POST."});
  if(typeof event.body!=="string"||Buffer.byteLength(event.body)>256000)return response(413,{error:"Permintaan terlalu besar."});
@@ -648,7 +649,7 @@ async function handlePinnedMcp(event,{geminiCall=gemini,discover=adaptiveMcpRout
  if(event.signal?.aborted)return response(499,{error:"Cancelled."});
  const ip=String(event.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0];
  if(throttleCall(ip,"chat"))return response(429,{error:"Native ingress rate limit.",retryAfterSeconds:60});
- if(process.env.AKSARA_V5_GLOBAL_GUARD==="true"){
+ if(Credentials.env().AKSARA_V5_GLOBAL_GUARD==="true"){
   try{await reserve({ip,purpose:"chat",signal:event.signal});}
   catch(e){return response(e.status===429?429:503,{error:"Native quota guard unavailable.",retryAfterSeconds:e.retryAfterSeconds||60});}
  }
@@ -681,23 +682,23 @@ async function handlePinnedMcp(event,{geminiCall=gemini,discover=adaptiveMcpRout
 
 async function handler(event){
  const origin=event.headers?.origin||event.headers?.Origin;
- if(origin&&origin!==(process.env.ALLOWED_ORIGIN||ORIGIN))return response(403,{error:"Origin tidak dibenarkan."});
+ if(origin&&origin!==(Credentials.env().ALLOWED_ORIGIN||ORIGIN))return response(403,{error:"Origin tidak dibenarkan."});
  if(event.httpMethod==="OPTIONS")return response(204,{});
  if(event.httpMethod!=="POST")return response(405,{error:"Gunakan POST."});
  if(typeof event.body!=="string"||Buffer.byteLength(event.body)>5400000)return response(413,{error:"Permintaan terlalu besar."});
  let p,r;try{p=JSON.parse(event.body);r=validate(p);}catch(e){return response(e.status||400,{error:e.status?e.message:"JSON tidak sah."});}
- const flags=Security.flags(),ai=Cloudflare.create({env:process.env});
+ const flags=Security.flags(),ai=Cloudflare.create({env:Credentials.env()});
  if(r.purpose==="health"){
   const target=p.probeProvider===undefined?"":p.probeProvider;
   if(target!==""&&(!PROVIDERS.includes(target)||p.probe!==true))return response(400,{error:"Invalid provider probe target."});
   const catalog=Router.configured(ai).some(x=>x.id==="openrouter")?Router.freeCatalog():Promise.resolve(null);
   const ip=String(event.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0];
-  let probe=p.probe===true&&flags.aiEnabled&&manualProbeAllowed(process.env);
+  let probe=p.probe===true&&flags.aiEnabled&&manualProbeAllowed(Credentials.env());
   const forceProbe=p.probe===true;
   const cached=healthProbeCacheFresh(Date.now(),forceProbe);
   if(probe&&!cached&&!(target?providerProbePending.has(target):healthProbes.pending)){
    if(throttle(ip,"health"))probe=false;
-   if(probe&&process.env.AKSARA_V5_GLOBAL_GUARD==="true"){
+   if(probe&&Credentials.env().AKSARA_V5_GLOBAL_GUARD==="true"){
     try{await GlobalGuard.reserve({ip,purpose:"health",signal:event.signal});}catch(_){probe=false;}
    }
   }
@@ -708,7 +709,7 @@ async function handler(event){
  if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});
  const ip=String(event.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0];
  if(throttle(ip,r.purpose))return response(429,{code:"NATIVE_INGRESS_RATE_LIMIT",error:r.purpose==="chat"?"Had permintaan chat native sementara.":"Had kerja tambahan native sementara.",retryAfterSeconds:60});
- if(process.env.AKSARA_V5_GLOBAL_GUARD==="true"){try{await GlobalGuard.reserve({ip,purpose:r.purpose,signal:event.signal});}catch(e){return response(e.status===429?429:503,{code:e.status===429?"NATIVE_SHARED_RATE_LIMIT":"NATIVE_SHARED_GUARD_UNAVAILABLE",error:"Had atau kawalan kuota tidak tersedia.",retryAfterSeconds:e.retryAfterSeconds||60});}}
+ if(Credentials.env().AKSARA_V5_GLOBAL_GUARD==="true"){try{await GlobalGuard.reserve({ip,purpose:r.purpose,signal:event.signal});}catch(e){return response(e.status===429?429:503,{code:e.status===429?"NATIVE_SHARED_RATE_LIMIT":"NATIVE_SHARED_GUARD_UNAVAILABLE",error:"Had atau kawalan kuota tidak tersedia.",retryAfterSeconds:e.retryAfterSeconds||60});}}
  // A tool-only invocation must never silently become model inference.
  if(p.calculatorOnly===true){
   if(r.privateContext||r.purpose!=="chat"||r.format!=="default"||r.history.length||r.notes||r.summary||r.ideas.length||r.episode||r.doc||r.skillContext||r.media.length||r.files.length||r.search||r.url||r.verify||p.nativeIntentOnly===true||p.nativeSynthesis===true)return response(400,{error:"Calculator-only accepts an isolated arithmetic expression."});
@@ -793,7 +794,7 @@ async function handler(event){
   const routeStarted=Date.now();
   const inferenceDeadline=recoveryEligible&&!r.url&&!r.search?Math.max(Date.now()+1000,deadline-4000):deadline;
   const functionTask=flags.toolExecutionEnabled?Potential.functionRequest(r):null;
-  const configured=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:allowed.includes(id)).filter(id=>!functionTask||id!=="gemini"||process.env.AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false");
+  const configured=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:allowed.includes(id)).filter(id=>!functionTask||id!=="gemini"||Credentials.env().AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false");
   const order=Runtime.order(configured,r.effort,Date.now(),r.preferred,r.task).filter(id=>!functionTask||id==="gemini"||allowed.includes(id));
   // Authorized image routes use existing health/capability ordering; function requests
   // prefer real provider tool execution over gateway-only calculation.
@@ -927,5 +928,5 @@ function finalizeNativeDiagnostics(output,builders){
  if(unavailable.length){result.diagnosticsStatus="partial";result.diagnosticsUnavailable=unavailable;}
  return result;
 }
-module.exports={handler,handlePinnedMcp,validatePinnedMcp,parsePinnedMcpDecision,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
+module.exports={handler:event=>Credentials.run(event,handler),handlePinnedMcp:(event,options)=>Credentials.run(event,safe=>handlePinnedMcp(safe,options)),validatePinnedMcp,parsePinnedMcpDecision,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
 module.exports.config={path:"/.netlify/functions/aksara-native-chat",rateLimit:{windowLimit:30,windowSize:60,aggregateBy:["ip","domain"]}};

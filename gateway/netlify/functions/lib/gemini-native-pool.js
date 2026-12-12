@@ -1,4 +1,5 @@
 "use strict";
+const Credentials=require("./adaptive-credentials");
 // A chat-only Gemini credential pool. Never put API keys in public status.
 const SECRET_NAMES=Object.freeze([
   "GEMINI_API_KEY","GEMINI_API_KEY_2","GEMINI_API_KEY_3","GEMINI_API_KEY_4"
@@ -8,7 +9,7 @@ const safeNumber=(value,max)=>Number.isFinite(value)&&value>=0?Math.min(Math.rou
 function createPool(){
   let cursor=0,knownPoolSize=0;
   const health=new Map();
-  function configured(env=process.env){
+  function configured(env=Credentials.env()){
     const seen=new Set();
     return SECRET_NAMES.map((name,index)=>({slot:index+1,apiKey:typeof env[name]==="string"?env[name].trim():""}))
       .filter(entry=>{
@@ -17,7 +18,7 @@ function createPool(){
         return true;
       });
   }
-  function pick(env=process.env){
+  function pick(env=Credentials.env()){
     const entries=configured(env);
     knownPoolSize=entries.length;
     if(!entries.length)return null;
@@ -60,7 +61,7 @@ function createPool(){
         auth?"authentication_or_access":http===429?"rate_limit":http===503?"health_upstream_busy":
         error.name==="AbortError"?"health_timeout":"upstream_error"))});
   }
-  function snapshot(env=process.env,model=""){
+  function snapshot(env=Credentials.env(),model=""){
     const now=Date.now();
     return configured(env).map(({slot})=>{
       const data=health.get(slot),blocked=!!data&&data.blockedUntil>now;

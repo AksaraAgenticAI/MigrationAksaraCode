@@ -34,11 +34,22 @@ import my.aksara.nativeapp.core.design.*
     }
     val agenticStatusColor=AksaraSemanticColour.status(when{agenticReadyCount==2->"Installed";agenticReadyCount==1->"Partial";else->agenticStatus})
     val snapshot=state.providerHealth
+    val vault=remember(context){my.aksara.nativeapp.core.network.PersonalProviderVault(context)}
+    var credentialRevisions by remember{mutableStateOf<Map<String,String>?>(null)}
+    var credentialChange by remember{mutableStateOf(0)}
+    LaunchedEffect(vault,snapshot,expandedId,credentialChange){
+        credentialRevisions=try{kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){vault.adaptiveRevisions()}}
+            catch(e:kotlinx.coroutines.CancellationException){throw e}
+            catch(_:Exception){null}
+    }
+    fun currentDetail(id:String)=snapshot?.providers?.firstOrNull{it.id==id}?.takeIf{
+        credentialRevisions!=null&&it.credentialRevision==(credentialRevisions?.get(id)?:"default")
+    }
     val backend=state.providers.firstOrNull{it.first=="backend"}?.second
     fun normalizedStatus(id:String):String {
-        val detail=snapshot?.providers?.firstOrNull{it.id==id}
+        val detail=currentDetail(id)
         return detail?.let{ProviderConnectionStatus.state(it.status,it.http?:0,it.reason)}
-            ?:state.providers.firstOrNull{it.first==id}?.second?:"Unverified"
+            ?:"Unverified"
     }
     fun label(id:String)=ProviderIdentity.of(id)?.name?:id
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
@@ -89,19 +100,24 @@ import my.aksara.nativeapp.core.design.*
                 }
             }
         }else{
-            val detail=snapshot?.providers?.firstOrNull{it.id==expandedId}
+            val detail=currentDetail(expandedId)
             val normalized=normalizedStatus(expandedId)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 ProviderBrandIcon(expandedId,Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
                 AksaraText(label(expandedId),Modifier.weight(1f),size=13f,weight=650)
                 AksaraText(providerHealthLabel(expandedId,normalized),size=10f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
             }
+            if(expandedId in my.aksara.nativeapp.core.network.AdaptiveCredentialProviders.ids) {
+                key(expandedId){AdaptiveFallbackCredentialContent(expandedId,state.busy||state.providerRefreshing){
+                    credentialRevisions=null;credentialChange++;onRefresh()
+                }}
+            }
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                 Column(Modifier.fillMaxWidth().padding(9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
                     val summary=healthSummary(detail,normalized)
                     AksaraText(summary,size=12f,line=16f,weight=650,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
                     if(!detail?.model.isNullOrBlank()) AksaraText(detail!!.model,size=10f,line=14f)
-                    ProviderTelemetryContent(expandedId,detail?.connectionProbe)
+                    if(detail!=null)ProviderTelemetryContent(expandedId,detail.connectionProbe)
                     val reason=detail?.reason.orEmpty()
                     val reasonText=when(reason){"native_gateway_configured"->uiLabel("Configured · inference not tested","Dikonfigurasi · belum diuji");"synthetic_inference_verified"->uiLabel("Inference probe passed","Ujian inferens berjaya");"model_metadata_verified"->uiLabel("API connection verified · inference not tested","Sambungan API disahkan · inferens belum diuji");"metadata_rate_limit"->uiLabel("Google metadata API rate limit","Had API metadata Google");"recent_reply","session_inference"->uiLabel("Actual inference succeeded","Inferens sebenar berjaya");"cooldown"->uiLabel("Provider cooldown","Cooldown provider");"not_configured"->uiLabel("Not configured","Belum dikonfigurasi");else->healthReason(reason).ifBlank{backend?:uiLabel("Unverified","Belum disahkan")}}
                     if(reasonText.isNotBlank() && reasonText!=summary) AksaraText(reasonText,size=10f,line=14f,color=AksaraColors.muted)
@@ -118,8 +134,8 @@ import my.aksara.nativeapp.core.design.*
                     if(expandedId=="gemini"&&detail!=null&&detail.slots.isNotEmpty()){
                         AksaraText(uiLabel("Gemini slots · ","Slot Gemini · ")+detail.slots.joinToString("  |  "){it.slot.toString()+": "+(it.http?.let{code->"HTTP $code"}?:healthLabel(it.status))},size=9f,line=13f,color=AksaraColors.muted)
                     }
-                    if(expandedId=="openrouter"&&(snapshot?.catalogTotal?:0)>0) AksaraText(uiLabel("Catalogue: ","Katalog: ")+snapshot!!.catalogTotal+uiLabel(" models listed"," model disenaraikan"),size=9f,line=13f,color=AksaraColors.muted)
-                    snapshot?.potential?.firstOrNull{it.id==expandedId}?.let{group->
+                    if(detail!=null&&expandedId=="openrouter"&&(snapshot?.catalogTotal?:0)>0) AksaraText(uiLabel("Catalogue: ","Katalog: ")+snapshot!!.catalogTotal+uiLabel(" models listed"," model disenaraikan"),size=9f,line=13f,color=AksaraColors.muted)
+                    snapshot?.potential?.firstOrNull{it.id==expandedId&&detail!=null}?.let{group->
                         group.catalogCount?.let{AksaraText(uiLabel("Model metadata: $it","Metadata model: $it"),size=9f,line=12f,color=AksaraColors.muted)}
                         AksaraText(uiLabel("CAPABILITY","KEUPAYAAN")+" · "+group.features.count{it.verified}+uiLabel(" verified · "," disahkan · ")+group.features.count{it.configured}+uiLabel(" configured"," dikonfigurasi"),size=10f,weight=650,color=AksaraSemanticColour.primary)
                         group.features.chunked(2).forEach{pair->

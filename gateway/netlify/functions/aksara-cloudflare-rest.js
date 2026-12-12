@@ -1,11 +1,12 @@
 "use strict";
+const Credentials=require("./lib/adaptive-credentials");
 /* Netlify bridge to Cloudflare's native Workers AI REST endpoint.
  * No AI Gateway unified billing, no prompt logging, no browser credentials.
  * Retains the binding-style ai.run interface used by the original router.
  */
 const MODEL="@cf/zai-org/glm-4.7-flash";
 const BASE="https://api.cloudflare.com/client/v4/accounts/";
-function settings(env=process.env){
+function settings(env=Credentials.env()){
  if(env.AKSARA_FREE_FALLBACKS!=="true"||env.AKSARA_WORKERS_REST_ENABLED==="false")return null;
  const account=String(env.CLOUDFLARE_ACCOUNT_ID||"").trim();
  const token=String(env.CLOUDFLARE_WORKERS_AI_TOKEN||env.CLOUDFLARE_API_TOKEN||env.CLOUDFLARE_AUTH_TOKEN||"").trim();
@@ -14,7 +15,7 @@ function settings(env=process.env){
 }
 // Safe, non-secret readiness diagnostics. A configured adapter is not yet a
 // verified inference. No credential value, account ID or prompt is returned.
-function readiness(env=process.env){
+function readiness(env=Credentials.env()){
  if(env.AKSARA_FREE_FALLBACKS!=="true")return {enabled:false,reason:"fallbacks_disabled"};
  if(env.AKSARA_WORKERS_REST_ENABLED==="false")return {enabled:false,reason:"rest_disabled"};
  if(!/^[0-9a-f]{32}$/i.test(String(env.CLOUDFLARE_ACCOUNT_ID||"").trim()))
@@ -49,7 +50,7 @@ async function probe(ai,{signal,timeoutMs=7500}={}){
    reason,...(status?{http:status}:{}),latencyMs:Date.now()-start};
  }
 }
-function create({env=process.env,fetchFn=globalThis.fetch}={}){
+function create({env=Credentials.env(),fetchFn=globalThis.fetch}={}){
  const config=settings(env);
  if(!config||typeof fetchFn!=="function")return null;
  return {

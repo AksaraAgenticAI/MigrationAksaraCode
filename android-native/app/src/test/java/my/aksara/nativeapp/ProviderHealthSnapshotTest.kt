@@ -1,6 +1,8 @@
 package my.aksara.nativeapp
 
 import my.aksara.nativeapp.feature.chat.ProviderHealthParser
+import my.aksara.nativeapp.feature.chat.withConcurrentChatEvidence
+import my.aksara.nativeapp.feature.chat.withRetainedChatEvidence
 import org.json.JSONObject
 import org.json.JSONArray
 import org.junit.Assert.*
@@ -93,5 +95,20 @@ class ProviderHealthSnapshotTest {
         assertEquals(8,parsed.providers.size)
         assertEquals(8,parsed.potential.size)
         assertEquals("configured",parsed.environment?.rows?.single()?.value)
+    }
+    @Test fun credentialChangesCannotRetainPreviousConnectionEvidence(){
+        fun snapshot(revision:String,status:String,reason:String="")=ProviderHealthParser.parse(
+            JSONObject().put("providers",JSONArray().put(JSONObject().put("id","groq").put("model","fixture-model")
+                .put("status",status).put("credentialRevision",revision).put("lastInference",JSONObject()
+                    .put("http",200).put("checkedAt",1000L).put("reason",reason).put("model","fixture-model")))))
+        val old=snapshot("previous-key","online","session_inference")
+        val replacement=snapshot("replacement-key","ready")
+        val removed=snapshot("default","ready")
+        for(current in listOf(replacement,removed)){
+            assertEquals("ready",current.providers.single().status)
+            assertEquals("ready",current.withConcurrentChatEvidence(old,"groq",1100L).providers.single().status)
+            assertFalse(current.withRetainedChatEvidence(old,1100L).potential.any{it.features.any{feature->feature.verified}})
+        }
+        assertEquals("online",snapshot("previous-key","ready").withConcurrentChatEvidence(old,"groq",1100L).providers.single().status)
     }
 }

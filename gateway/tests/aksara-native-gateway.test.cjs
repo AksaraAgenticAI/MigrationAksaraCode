@@ -1047,3 +1047,90 @@ test("Adaptive model admission reuses free controls, keeps anonymous text out an
  assert.deepEqual(await router.mcpRoute({run:async()=>{throw Error("no inference in discovery");}}),
   {provider:"workers_ai",model:"@cf/zai-org/glm-4.7-flash"});
 });
+
+const Credentials=require("../netlify/functions/lib/adaptive-credentials");
+const adaptiveRevision="12345678-1234-1234-1234-123456789abc";
+const adaptiveEvent=(rows,extra={})=>({httpMethod:"POST",headers:{},body:JSON.stringify({...extra,adaptiveCredentials:rows})});
+const adaptiveRow=(key="synthetic-personal-key",accountId="")=>({key,accountId,revision:adaptiveRevision});
+test("Adaptive credential schema admits exactly seven keyed fallbacks and rejects anonymous/config injection",()=>{
+ for(const id of ["gemini","groq","openrouter","sealion","crowllm","nararouter","workers_ai"])
+  assert.ok(Object.keys(Credentials.parse({[id]:adaptiveRow("synthetic-key",id==="workers_ai"?"a".repeat(32):"")})).length);
+ for(const rows of [{apisfreellm:adaptiveRow()},{openai:adaptiveRow()},{workers_ai:adaptiveRow()},{groq:{...adaptiveRow(),url:"https://evil.invalid"}},{groq:adaptiveRow("bad\nkey")},JSON.parse('{"__proto__":{"key":"synthetic-key"}}')])
+  assert.throws(()=>Credentials.parse(rows));
+});
+test("Adaptive credentials remain request-local across concurrent accounts, rejection, replacement and removal",async()=>{
+ const saved=process.env.GROQ_API_KEY,free=process.env.GROQ_FREE_CONFIRMED;
+ process.env.GROQ_API_KEY="synthetic-built-in";
+ const state=Credentials.scoped(()=>new Map());state.set("health","default");
+ const run=key=>Credentials.run(adaptiveEvent({groq:adaptiveRow(key)}),async safe=>{
+  assert.equal(JSON.parse(safe.body).adaptiveCredentials,undefined);
+  assert.equal(state.get("health"),undefined);state.set("health",key);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(Credentials.env().GROQ_API_KEY,key);assert.equal(state.get("health"),key);
+  return {statusCode:200,body:JSON.stringify({reply:"ok",providers:[{id:"groq"}]})};
+ });
+ try{
+  const results=await Promise.all([run("synthetic-user-one"),run("synthetic-user-two")]);
+  assert.ok(results.every(r=>JSON.parse(r.body).adaptiveCredentialRevision===1));
+  await run("synthetic-replacement");
+  await assert.rejects(Credentials.run(adaptiveEvent({groq:adaptiveRow()}),async()=>{throw Error("fixture");}));
+  assert.equal(Credentials.env().GROQ_API_KEY,"synthetic-built-in");assert.equal(state.get("health"),"default");
+  assert.equal(process.env.GROQ_FREE_CONFIRMED,free);
+  await Credentials.run({body:"{}"},async()=>{assert.equal(Credentials.env().GROQ_API_KEY,"synthetic-built-in");return {};});
+ }finally{if(saved===undefined)delete process.env.GROQ_API_KEY;else process.env.GROQ_API_KEY=saved;}
+});
+test("Adaptive dispatch reuses existing adapters, replaces the Gemini pool, and isolates default cooldown",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router"),Pool=require("../netlify/functions/lib/gemini-native-pool");
+ const runtime=require("../netlify/functions/aksara-native-runtime-v5").sharedRuntime;
+ const old=process.env.AKSARA_FREE_FALLBACKS;process.env.AKSARA_FREE_FALLBACKS="true";
+ const original=global.fetch;const actual=[];
+ global.fetch=async(url,opts)=>{
+  actual.push({url,auth:opts.headers.Authorization});
+  assert.equal(opts.redirect,"error");
+  assert.ok(!opts.body.includes("synthetic-personal-key"));
+  return Response.json({model:"openai/gpt-oss-120b",choices:[{index:0,message:{content:"fixture answer"},finish_reason:"stop"}]});
+ };
+ try{
+  const before=runtime.get("groq");
+  await Credentials.run(adaptiveEvent({groq:adaptiveRow(),gemini:adaptiveRow("synthetic-gemini-key")}),async()=>{
+   assert.equal(Router.configured().find(p=>p.id==="groq").url,"https://api.groq.com/openai/v1/chat/completions");
+   assert.equal(Pool.configured().length,1);assert.equal(Pool.configured()[0].apiKey,"synthetic-gemini-key");
+   const result=await Router.complete({system:"fixture",history:[],question:"fixture",only:["groq"],nativeTransport:true,deadline:Date.now()+10000});
+   assert.equal(result.reply,"fixture answer");runtime.observe("groq",false,1,401);
+   assert.ok(runtime.get("groq").until>Date.now());
+   return {statusCode:200,body:JSON.stringify(result)};
+  });
+  assert.deepEqual(runtime.get("groq"),before);
+  assert.deepEqual(actual,[{url:"https://api.groq.com/openai/v1/chat/completions",auth:"Bearer synthetic-personal-key"}]);
+ }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
+});
+test("Adaptive secret redaction covers split streaming chunks, escaped JSON and diagnostic property names",async()=>{
+ const key='synthetic-"key\\fixture',chunks=[];
+ const result=await Credentials.run({...adaptiveEvent({groq:adaptiveRow(key)}),onDelta:x=>chunks.push(x)},async event=>{
+  for(const chunk of ["hello ",key.slice(0,6),key.slice(6)," done"])event.onDelta(chunk);
+  return {statusCode:200,body:JSON.stringify({reply:key,diagnostics:{[key]:key}})};
+ });
+ assert.equal(chunks.join(""),"hello [redacted] done");
+ assert.deepEqual(JSON.parse(result.body).diagnostics,{"[redacted]":"[redacted]"});
+ assert.equal(JSON.parse(result.body).reply,"[redacted]");
+});
+test("Adaptive targeted health uses personal credentials without reusing built-in probe evidence",async()=>{
+ const original=global.fetch,old=process.env.AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE;const calls=[];
+ process.env.AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE="true";
+ global.fetch=async(url,opts)=>{
+  calls.push({url,opts});
+  if(String(url).includes("openrouter.ai"))return Response.json({data:[]});
+  if(String(url).includes("generativelanguage.googleapis.com"))return new Response("{}",{status:401});
+  return Response.json({data:[]});
+ };
+ try{
+  const event=adaptiveEvent({gemini:adaptiveRow()},req({providerStatus:true,probe:true,probeProvider:"gemini",nativePlan:{purpose:"health",task:"health",effort:"low",providers:["gemini"]}}));
+  // req() returns the ordinary validated Native plan used by the existing health route.
+  const response=await G.handler(event),data=JSON.parse(response.body);
+  assert.equal(response.statusCode,200);assert.equal(data.adaptiveCredentialRevision,1);
+  const row=data.providers.find(p=>p.id==="gemini");
+  assert.equal(row.credentialRevision,adaptiveRevision);assert.equal(row.http,401);
+  assert.notEqual(row.status,"online");assert.ok(!response.body.includes("synthetic-personal-key"));
+  assert.ok(calls.some(c=>c.opts.headers?.["x-goog-api-key"]==="synthetic-personal-key"));
+ }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE;else process.env.AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE=old;}
+});
