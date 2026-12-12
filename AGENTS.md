@@ -14,6 +14,8 @@ Every UI PR must pass the automatic Global UI Compliance Audit in Android Source
 
 ## Aksara Forge (all repository work)
 
+Use the repository-scoped [Aksara Engineering Orchestrator](.agents/skills/aksara-engineering-orchestrator/SKILL.md) for continuous, token-efficient execution. It delegates to existing Forge playbooks and does not replace mandatory governance or verification.
+
 Read [Forge index](forge/README.md) and [Constitution](forge/CONSTITUTION.md) before implementation. Run `node forge/forge.cjs plan <changed-path> ...` to identify applicable skills and existing validation. For unknown scope, inspect the repository and load the root-audit skill. Read only relevant skill playbooks and authoritative domain contracts; do not treat historical documentation as current source truth.
 
 Use `node forge/forge.cjs audit` for a read-only tracked-source inventory and candidate findings. Record baseline commit, root cause, impact, alternatives, evidence level, unresolved items and risk-based tests in the PR. Do not claim E5/E6/E7 from a compile or source check. Preserve the mandatory UI rules above, release ownership, cache and owner-approved architecture. Forge is development-only; never package it into the APK or deploy it as an additional runtime. Never weaken a check to get green or alter locked policy without explicit owner approval.
