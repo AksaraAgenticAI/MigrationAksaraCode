@@ -169,7 +169,14 @@ internal object McpChatTools {
         if ((planRequired || planSelection != null) && !selectWithPlan)
             return unavailable("Selected ChatGPT route cannot handle this MCP connection yet. No provider fallback was attempted.")
         val personalRecipient = api.pinnedPersonalToolRecipient()
-        val adaptiveRecipient = if(privateDialogue && !selectWithPlan && !planRequired && personalRecipient==null) api.adaptiveMcpRecipient() else null
+        val adaptiveRoute = if (privateDialogue && !selectWithPlan && !planRequired && personalRecipient == null) {
+            try {
+                withTimeoutOrNull(minOf(10_000L, remainingExecutionMs(elapsedMs()))) { api.adaptiveMcpRoute() }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { null }
+        } else null
+        val adaptiveRecipient = adaptiveRoute?.recipient
+        var continuation: JSONObject? = null
         val privateRecipient = if(privateDialogue) (if(selectWithPlan) planRecipient else personalRecipient ?: adaptiveRecipient) else null
         if (privateDialogue && privateRecipient == null)
             return unavailable("No protected MCP provider is available. No connector data was sent.")
@@ -274,7 +281,10 @@ internal object McpChatTools {
                     if(selectWithPlan){
                         if(protectedData(data.toString()))null
                         else requireNotNull(planSelection)(instructions,JSONObject(data.toString()).put("freshExchange",freshExchange))
-                    }else if(adaptiveRecipient!=null) api.postAdaptiveMcpSelection(providerQuestion,allowContact,beforeDispatch,nativeDecision=toolsAllowed)
+                    } else if (adaptiveRoute != null) api.postAdaptiveMcpSelection(
+                        adaptiveRoute, providerQuestion, allowContact, beforeDispatch, toolsAllowed,
+                        if (freshExchange) null else continuation
+                    )
                     else api.postPinnedToolSelection(JSONObject().put("question", providerQuestion)
                         .put("nativeSynthesis", true).put("contextFallback", false).put("mediaFallback", false)
                         .apply { if(nativePersonalSelection){
@@ -307,6 +317,18 @@ internal object McpChatTools {
             val args = parsed.optJSONObject("arguments")
             if (index == null || !index.toDouble().isFinite() || index.toDouble() != index.toInt().toDouble() || index.toInt() !in visible || args == null) {
                 failure = "Tiada cadangan panggilan MCP yang sah."; break
+            }
+            if (adaptiveRoute != null && !freshExchange) {
+                val next = response.optJSONObject("continuation")
+                val proposal = next?.optJSONObject("args")
+                if (next == null || next.optString("provider") != adaptiveRoute.provider ||
+                    next.optString("model") != adaptiveRoute.model || proposal == null ||
+                    proposal.optString("decision") != "call" || proposal.optInt("index", -1) != index.toInt() ||
+                    runCatching { actionKey("", "", JSONObject(proposal.getString("arguments_json"))) }.getOrNull() != actionKey("", "", args)) {
+                    failure = "Mismatched protected connector proposal."
+                    break
+                }
+                continuation = next
             }
             val candidate = candidates[index.toInt()]
             val frozen = args.toString()

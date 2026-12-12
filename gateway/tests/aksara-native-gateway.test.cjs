@@ -947,3 +947,86 @@ test("protected native MCP Gemini decision is a typed proposal, not an execution
  }});
  assert.equal(result.statusCode,200);const output=JSON.parse(result.body);assert.equal(output.nativeDecision,true);assert.deepEqual(output.toolsUsed,[]);
 });
+
+const protectedRequest=(body,options={})=>G.handlePinnedMcp({httpMethod:"POST",headers:{},body:JSON.stringify(body)},{
+ flagsFor:()=>({aiEnabled:true,toolExecutionEnabled:true}),throttleCall:()=>false,reserve:async()=>{},...options
+});
+const proposal={decision:"call",index:0,arguments_json:'{"q":"fixture"}',answer:""};
+const isolated={nativeMcpProtocol:2,recipient:"groq",model:"openai/gpt-oss-120b",nativeDecision:true,disclosureApproved:true,question:"Fixture"};
+const observed='Fixture\n'+JSON.stringify({observations:[{data:"fixture result"}]});
+
+test("Adaptive MCP discovers a named recipient without sending a prompt or invoking inference",async()=>{
+ let calls=0;
+ const options={discover:async()=>{calls++;return {provider:"groq",model:isolated.model,key:"redacted"};}};
+ const request={nativeMcpProtocol:2,discover:true};
+ const r=await protectedRequest(request,options);
+ assert.deepEqual(JSON.parse(r.body),{nativeProtocol:1,nativeMcpProtocol:2,provider:"groq",model:isolated.model});
+ for(const extra of [{question:"fixture"},{history:[]},{disclosureApproved:true}]){
+  assert.equal((await protectedRequest({...request,...extra},options)).statusCode,400);
+ }
+ assert.equal(calls,1);
+ for(const patch of [{recipient:"apisfreellm"},{recipient:"unknown"},{model:""},{history:[]},{disclosureApproved:false},{question:"password fixture"}])
+  assert.throws(()=>G.validatePinnedMcp({...isolated,...patch}));
+});
+
+test("Gemini continuation preserves only the signed call and bounded result, rejects cross-route replay",async()=>{
+ const model="gemini-3.5-flash-lite";
+ const body={...isolated,recipient:"gemini",model};
+ const part={functionCall:{id:"a",name:"aksara_mcp_decision",args:proposal},thoughtSignature:"c2ln"};
+ const first=await protectedRequest(body,{geminiCall:async()=>({provider:"gemini",model,reply:'{"index":0,"arguments":{"q":"fixture"}}',candidate:{content:{parts:[{text:"private thought"},part]}}})});
+ assert.equal(first.statusCode,200);
+ assert.ok(!first.body.includes("private thought"));
+ const {continuation}=JSON.parse(first.body);
+ const again={...body,question:observed,continuation};
+ const replay=G.validatePinnedMcp(again).geminiReplay;
+ assert.deepEqual(replay[0].parts,[part]);
+ assert.deepEqual(replay[1].parts[0].functionResponse,{name:"aksara_mcp_decision",id:"a",response:{data:"fixture result"}});
+ assert.equal(G.validatePinnedMcp(body).geminiReplay,undefined);
+ for(const patch of [{recipient:"groq"},{model:"other"},{question:"empty"},{continuation:{...continuation,extra:true}},{continuation:{...continuation,signature:"invalid!"}}])
+  assert.throws(()=>G.validatePinnedMcp({...again,...patch}));
+});
+
+test("Protected compatible transport sends one function and replays a single result without calculator, redirects or fallback",async t=>{
+ const env={AKSARA_FREE_FALLBACKS:"true",GROQ_API_KEY:"fixture",GROQ_FREE_CONFIRMED:"true"};
+ for(const [k,v] of Object.entries(env)){
+  const old=process.env[k];t.after(()=>{if(old===undefined)delete process.env[k];else process.env[k]=old;});process.env[k]=v;
+ }
+ const sent=[];
+ const call={id:"call_1",type:"function",function:{name:"aksara_mcp_decision",arguments:JSON.stringify(proposal)}};
+ t.mock.method(global,"fetch",async(url,options)=>{
+  sent.push({url,redirect:options.redirect,...JSON.parse(options.body)});
+  const choice=sent.length===2?{finish_reason:"stop",message:{content:'{"answer":"confirmed"}'}}:
+   {finish_reason:"tool_calls",message:{tool_calls:sent.length===1?[call]:[call,call]}};
+  return Response.json({model:isolated.model,choices:[choice]});
+ });
+ assert.equal((await protectedRequest({...isolated,model:"other"})).statusCode,503);
+ assert.equal(sent.length,0);
+ const first=await protectedRequest(isolated);
+ assert.equal(first.statusCode,200);
+ assert.equal(sent[0].redirect,"error");
+ assert.equal(sent[0].tools.length,1);
+ assert.equal(sent[0].tools[0].function.name,call.function.name);
+ assert.equal(sent[0].messages.length,2);
+ assert.equal(sent[0].messages[1].content,isolated.question);
+ const {nativeDecision,...final}=isolated;
+ const last=await protectedRequest({...final,question:observed,continuation:JSON.parse(first.body).continuation});
+ assert.equal(last.statusCode,200);
+ assert.deepEqual(sent[1].messages.slice(-2),[{role:"assistant",content:null,tool_calls:[call]},{role:"tool",tool_call_id:"call_1",content:'{"data":"fixture result"}'}]);
+ assert.equal(sent[1].tools,undefined);
+ assert.equal((await protectedRequest(isolated)).statusCode,503);
+ assert.equal(sent.length,3);
+ assert.ok(sent.every(body=>body.url==="https://api.groq.com/openai/v1/chat/completions"));
+});
+
+test("Workers REST preserves the pinned MCP declaration and rejects unrelated functions",async()=>{
+ const rest=require("../netlify/functions/aksara-cloudflare-rest");
+ const bodies=[];
+ const ai=rest.create({env:{AKSARA_FREE_FALLBACKS:"true",CLOUDFLARE_ACCOUNT_ID:"a".repeat(32),CLOUDFLARE_WORKERS_AI_TOKEN:"fixture-only"},
+  fetchFn:async(_,options)=>{bodies.push(JSON.parse(options.body));return Response.json({result:{response:"fixture"}});}});
+ for(const name of ["aksara_mcp_decision","unknown"]){
+  await ai.run(rest.MODEL,{messages:[{role:"user",content:"fixture"}],tools:[{type:"function",function:{name}}]});
+ }
+ assert.equal(bodies[0].tools[0].function.name,"aksara_mcp_decision");
+ assert.equal(bodies[0].parallel_tool_calls,false);
+ assert.equal(bodies[1].tools,undefined);
+});

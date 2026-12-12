@@ -179,22 +179,43 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
 
     internal fun nativeMcpSelectionAvailable():Boolean = personalSession?.nativeMcpSelectionAvailable() == true
 
-    internal fun adaptiveMcpRecipient():String? = if(nativeCore && personalSession == null)
-        "Aksara Native Gateway ("+nativeOrigin+") · Gemini" else null
+    internal data class AdaptiveMcpRoute(val provider: String, val model: String, val origin: String) {
+        val recipient get() = "Aksara Native Gateway ($origin) · $provider · $model"
+    }
 
-    /** A distinct versioned endpoint prevents an older deployment from silently treating
-     * approved connector data as ordinary chat. No normal chat or billing fallback. */
-    internal suspend fun postAdaptiveMcpSelection(question:String,allowContact:Boolean=false,beforeDispatch:()->Unit={},nativeDecision:Boolean=false):JSONObject {
-        check(adaptiveMcpRecipient()!=null)
-        require(question.isNotBlank()&&question.length<=32000&&!(if(allowContact)NativeSensitiveInput.connectorDetected(question) else NativeSensitiveInput.detected(question)))
-        val payload=JSONObject().put("nativeMcpProtocol",1).put("recipient","gemini")
-            .put("disclosureApproved",true).put("question",question)
-            .apply { if(nativeDecision)put("nativeDecision",true) }
+    /** Resolve a single recipient before disclosure. No user or connector data in discovery. */
+    internal suspend fun adaptiveMcpRoute(): AdaptiveMcpRoute? {
+        if (!nativeCore || personalSession != null) return null
+        val result = postRaw(BackendRoutes.NATIVE_MCP, JSONObject().put("nativeMcpProtocol", 2).put("discover", true))
+        check(result.optInt("nativeProtocol") == 1 && result.optInt("nativeMcpProtocol") == 2)
+        val provider = result.getString("provider")
+        val model = result.getString("model")
+        require(provider in setOf("gemini", "groq", "workers_ai", "openrouter", "sealion", "crowllm", "nararouter"))
+        require(Regex("[@a-zA-Z0-9_./:-]{1,140}").matches(model))
+        return AdaptiveMcpRoute(provider, model, nativeOrigin)
+    }
+
+    internal suspend fun postAdaptiveMcpSelection(
+        route: AdaptiveMcpRoute, question: String, allowContact: Boolean, beforeDispatch: () -> Unit,
+        nativeDecision: Boolean, continuation: JSONObject?
+    ): JSONObject {
+        check(nativeCore && personalSession == null && route.origin == nativeOrigin)
+        require(question.isNotBlank() && question.length <= 32000 &&
+            !(if (allowContact) NativeSensitiveInput.connectorDetected(question) else NativeSensitiveInput.detected(question)))
+        val payload = JSONObject().put("nativeMcpProtocol", 2).put("recipient", route.provider)
+            .put("model", route.model).put("disclosureApproved", true).put("question", question)
+        if (nativeDecision) payload.put("nativeDecision", true)
+        if (continuation != null) {
+            require(continuation.getString("provider") == route.provider && continuation.getString("model") == route.model)
+            payload.put("continuation", continuation)
+        }
         return NativeInferenceScheduler.run {
             beforeDispatch()
-            postRaw(BackendRoutes.NATIVE_MCP,payload).also { result ->
-                check(result.optInt("nativeProtocol")==1&&result.optInt("nativeMcpProtocol")==1&&
-                    result.optString("provider")=="gemini"&&(!nativeDecision||result.optBoolean("nativeDecision"))) { "Protected MCP gateway protocol or recipient mismatch." }
+            postRaw(BackendRoutes.NATIVE_MCP, payload).also { result ->
+                check(result.optInt("nativeProtocol") == 1 && result.optInt("nativeMcpProtocol") == 2 &&
+                    result.optString("provider") == route.provider && result.optString("model") == route.model &&
+                    result.optBoolean("nativeDecision") == nativeDecision && !result.optBoolean("reviewApplied") &&
+                    result.getJSONArray("toolsUsed").length() == 0) { "Protected MCP gateway protocol or recipient mismatch." }
             }
         }
     }
