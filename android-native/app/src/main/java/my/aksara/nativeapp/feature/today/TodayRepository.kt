@@ -62,8 +62,11 @@ internal data class TodayPullRequest(val number:Int,val author:String?,val merge
         append("PR #").append(number)
         val names=approvers.map(::todayGitHubDisplayName).distinct()
         val mergedBy=merger?.let(::todayGitHubDisplayName)
-        if(names.isNotEmpty()) append(" • ").append(names.joinToString(", ")).append(" approved")
-        if(mergedBy!=null) append(" • ").append(mergedBy).append(" merged")
+        if(mergedBy!=null && names==listOf(mergedBy)) append(" • Approved & merged by ").append(mergedBy)
+        else {
+            if(names.isNotEmpty()) append(" • ").append(names.joinToString(", ")).append(" approved")
+            if(mergedBy!=null) append(" • ").append(mergedBy).append(" merged")
+        }
     }
     val displayMessage:String get()=buildString {
         append("PR #").append(number)

@@ -104,15 +104,18 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  assert.match(screen,/Column\(Modifier\.align\(Alignment\.BottomCenter\)\.fillMaxWidth\(\)\.heightIn\(max=\(maxHeight-margins\.top-margins\.bottom\)/);
  assert.match(screen,/ComposerThinkingPopover\(state,onRefresh/);
 });
-test('Approved UI label removals and centered voice headings remain enforced',()=>{
+test('Approved UI label removals and compact voice selectors remain enforced',()=>{
  const quote=read(chat+'QuoteFilsafatLibrary.kt'),settings=read(chat+'AksaraSettings.kt');
  assert.doesNotMatch(quote,/groups\.getValue\(name\)\.size|quotes\.orEmpty\(\)\.size\} Quotes/);
  assert.match(quote,/AksaraButton\(name,\{category=name\}/);
  assert.doesNotMatch(settings,/SettingsLabel\(uiLabel\("Memory","Memori"\)\)/);
  for(const label of ['Captions','Microphone Mode']){
-  assert.ok(settings.includes('contentAlignment=Alignment.Center){SettingsLabel(uiLabel("'+label+'"'),label);
+  assert.ok(settings.includes('AksaraCompactSelector(uiLabel("'+label+'"'),label);
  }
- assert.match(settings,/SettingsLabel\(uiLabel\("Captions","Kapsyen"\)\)/);
+ assert.match(settings,/AksaraCompactSelector\(uiLabel\("Captions","Kapsyen"\),listOf\("On","Off"\),if\(captions\)"On" else "Off"\)/);
+ assert.match(settings,/preferences\.edit\(\)\.putBoolean\("captions_visible",captions\)\.apply\(\)/);
+ assert.match(settings,/preferences\.edit\(\)\.putBoolean\("push_to_talk",pushToTalk\)\.apply\(\)/);
+ assert.doesNotMatch(settings,/SettingsLabel\(uiLabel\("(Captions|Microphone Mode)"/);
  assert.match(settings,/"Audio Devices" -> \{\s*my\.aksara\.nativeapp\.feature\.voice\.VoiceAudioDeviceSettings\(\)/);
  assert.match(settings,/"Voice & Audio" -> \{\s*VoiceModelsContent\(state\.busy\)/);
 });

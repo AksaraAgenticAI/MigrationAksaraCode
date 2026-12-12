@@ -78,6 +78,8 @@ class WorkspaceActivityPolicyTest {
     }
     @Test fun voiceMenuOrderIsOwnerApproved(){
         assertEquals(listOf("Microphone","Voice Chat","Voice Notes","Listening Mode","Live Translation"),voiceMenuItems.map{it.label})
+        assertEquals("voice-notes-signature",voiceMenuItems[2].icon)
+        org.junit.Assert.assertTrue(my.aksara.nativeapp.core.design.isKnownAksaraIcon(voiceMenuItems[2].icon))
     }
 
     @Test fun chatGptTrialShowsOnlyRealActiveStages(){

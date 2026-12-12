@@ -38,7 +38,9 @@ class TodayParsersTest {
           "pull_request_reviews":[{"user":{"login":"ShaifulRidhwan-PenulisPuisiGayaBebas"},"state":"APPROVED"}]
         }""")
         assertEquals("PR #129 · Aksara Agent · Approved & merged by Shaiful Ridhwan",TodayParsers.commit(root.toString()).displayMessage)
+        assertEquals("PR #129 • Approved & merged by Shaiful Ridhwan",TodayParsers.commit(root.toString()).dashboardMessage)
         root.remove("pull_request_reviews")
+        assertEquals("PR #129 • Shaiful Ridhwan merged",TodayParsers.commit(root.toString()).dashboardMessage)
         assertEquals("PR #129 · Aksara Agent · Merged by Shaiful Ridhwan",TodayParsers.commit(root.toString()).displayMessage)
         root.getJSONObject("pull_request").put("merge_commit_sha","unrelated")
         assertEquals("Merge pull request #129 from example/feature",TodayParsers.commit(root.toString()).displayMessage)

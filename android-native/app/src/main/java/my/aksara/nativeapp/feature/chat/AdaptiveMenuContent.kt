@@ -92,9 +92,7 @@ internal object AdaptiveMenuRoutes {
                 val (name,qualifier)=AdaptiveMenuRoutes.identity(id)
                 Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
                     AksaraText(name,size=15f,weight=650,maxLines=1,softWrap=false)
-                    AksaraGlassSurface(Modifier.widthIn(max=122.dp),radius=7.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent){
-                        AksaraText(qualifier,Modifier.padding(horizontal=5.dp,vertical=2.dp),size=9.5f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,maxLines=1,softWrap=false)
-                    }
+                    AdaptiveQualifier(qualifier)
                 }
                 val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->ChatGptTrialOwner.status;AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
                 val statusColour=AksaraSemanticColour.status(providerStatus)
@@ -260,5 +258,12 @@ internal object LocalModelOperationOwner {
             }
         }
         if(error.isNotBlank())AksaraText(error,size=10f,color=AksaraUnifiedGlass.secondary)
+    }
+}
+
+/** Shared compact qualifier for Adaptive model and routing rows. */
+@Composable internal fun AdaptiveQualifier(label:String){
+    AksaraGlassSurface(Modifier.widthIn(max=122.dp),radius=7.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent){
+        AksaraText(label,Modifier.padding(horizontal=5.dp,vertical=2.dp),size=9.5f,line=12f,weight=500,color=AksaraUnifiedGlass.secondary,maxLines=1,softWrap=false)
     }
 }

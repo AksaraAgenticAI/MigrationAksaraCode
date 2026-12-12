@@ -295,13 +295,13 @@ test("Ambient English is a separate catalog and profile never echoes memory text
   assert.doesNotMatch(profile,/ChatApi|api\.post|embed\(/);
 });
 
-test("all modal glass uses one global blur and tint regardless of alignment or IME",()=>{
+test("wallpaper modal restores optical material while flat themes retain current blur and tint",()=>{
  const design=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt"),"utf8");
  const modal=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraGlassModal.kt"),"utf8");
  const overlay=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt"),"utf8");
  assert.match(design,/val modalBlur = 8\.dp/);
- assert.match(design,/material == LiquidGlassRole\.Modal -> AksaraGlassTokens\.modalBlur[\s\S]*?ime -> 2\.dp/);
- assert.match(design,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.modalWallpaperTint/);
+ assert.match(design,/material == LiquidGlassRole\.Modal && !AksaraThemeState\.isDefault -> AksaraGlassTokens\.modalBlur[\s\S]*?ime -> 2\.dp/);
+ assert.match(design,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)\(if\(useShader\)AksaraGlassTokens\.modalWallpaperShaderTint else AksaraGlassTokens\.modalWallpaperTint\)/);
  assert.match(modal,/val blur get\(\) = AksaraGlassTokens\.modalBlur/);
  assert.doesNotMatch(modal,/blur = if\(bottomAligned\)|surfaceTint = if\(bottomAligned/);
  assert.doesNotMatch(overlay,/blur=if\(kind=="voice-permission"\)/);

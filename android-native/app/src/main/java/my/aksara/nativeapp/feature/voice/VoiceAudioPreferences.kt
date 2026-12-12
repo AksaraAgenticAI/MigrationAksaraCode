@@ -17,6 +17,8 @@ import my.aksara.nativeapp.core.design.AksaraButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import my.aksara.nativeapp.feature.chat.AksaraGlobalSelector
+import my.aksara.nativeapp.feature.chat.AksaraCompactSelector
+import my.aksara.nativeapp.core.design.uiLabel
 import my.aksara.nativeapp.core.design.AksaraText
 import my.aksara.nativeapp.core.design.AksaraSemanticColour
 
@@ -63,7 +65,7 @@ internal fun VoiceAudioDeviceSettings(){
         val registered=runCatching{manager.registerAudioDeviceCallback(callback,Handler(Looper.getMainLooper()))}.isSuccess
         onDispose{if(registered)runCatching{manager.unregisterAudioDeviceCallback(callback)}}
     }
-    AksaraGlobalSelector(listOf("Automatic","Manual"),if(manual)"Manual" else "Automatic"){choice->
+    AksaraCompactSelector(uiLabel("Audio Devices","Peranti Audio"),listOf("Automatic","Manual"),if(manual)"Manual" else "Automatic"){choice->
         VoiceAudioPreferences.setManual(context,choice=="Manual");refresh()
     }
     if(manual){

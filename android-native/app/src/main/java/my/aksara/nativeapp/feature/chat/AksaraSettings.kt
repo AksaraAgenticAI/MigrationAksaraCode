@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -86,7 +87,7 @@ internal fun AksaraSettings(
                 )
                 Spacer(Modifier.height(10.dp))
                 key(expanded,privacyPage,evaluationPage,advancedPage,customizePage,memoryPage) {
-                AksaraModalPages((if(compactDetail) Modifier.fillMaxWidth() else Modifier.weight(1f)).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage,memoryPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=privacyPage || evaluationPage || expanded.isNotBlank()) {
+                AksaraModalPages((if(compactDetail) Modifier.fillMaxWidth() else Modifier.weight(1f)).then(if(privacyPage)Modifier.clipToBounds() else Modifier).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage,memoryPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=privacyPage || evaluationPage || expanded.isNotBlank()) {
                     if(expanded=="account") {
                         LocalAccountSettings()
                     } else if(expanded=="customize") {
@@ -198,17 +199,14 @@ internal fun AksaraSettings(
                                              my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.set(context,false);fallbackAllowed=false
                                          },Modifier.fillMaxWidth(),height=36.dp)
                                      }
-                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Microphone Mode","Mod mikrofon"))}
-                                    AksaraGlobalSelector(listOf("Push-to-Talk","Hands-free"),if(pushToTalk)"Push-to-Talk" else "Hands-free"){choice->
+                                    AksaraCompactSelector(uiLabel("Microphone Mode","Mod mikrofon"),listOf("Push-to-Talk","Hands-free"),if(pushToTalk)"Push-to-Talk" else "Hands-free"){choice->
                                         pushToTalk=choice=="Push-to-Talk"
                                         preferences.edit().putBoolean("push_to_talk",pushToTalk).apply()
                                     }
-                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Captions","Kapsyen"))}
-                                    AksaraGlobalSelector(listOf("On","Off"),if(captions)"On" else "Off"){choice->
+                                    AksaraCompactSelector(uiLabel("Captions","Kapsyen"),listOf("On","Off"),if(captions)"On" else "Off"){choice->
                                         captions=choice=="On"
                                         preferences.edit().putBoolean("captions_visible",captions).apply()
                                     }
-                                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Audio Devices","Peranti Audio"))}
                                     my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
                                 }
                                 "Tentang Aksara" -> {

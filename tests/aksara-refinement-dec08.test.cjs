@@ -11,7 +11,8 @@ test('Memory and reporting reuse existing actions with centered layouts and one 
  assert.ok(settings.includes('AksaraSettingsRow(uiLabel("Privacy","Privasi"),"shield",{notice="";privacyPage=true})'));
  assert.ok(settings.includes('privacyPage->if(memoryPage=="lock")uiLabel("Access Lock","Kunci Akses")else uiLabel("Privacy","Privasi")'));
  assert.ok(settings.includes('AksaraPrivacyDataControl(onErase=onErase,onAccessLock={memoryPage="lock"}'));
- assert.ok(read(chat+'AksaraPrivacyDataControl.kt').includes('AksaraSettingsRow(uiLabel("Access Lock","Kunci Akses"),"lock",onAccessLock)'));
+ assert.ok(read(chat+'AksaraPrivacyDataControl.kt').includes('AksaraSettingsRow(uiLabel("Access Lock","Kunci Akses"),"track-lock",onAccessLock)'));
+ assert.ok(read(root+'main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt').includes('"track-lock" to listOf('));
  const header=read(chat+'AksaraGlassModal.kt');
  assert.match(settings,/AksaraDialogHeader\(/);
  assert.match(header,/fun AksaraDialogHeader\(/);
