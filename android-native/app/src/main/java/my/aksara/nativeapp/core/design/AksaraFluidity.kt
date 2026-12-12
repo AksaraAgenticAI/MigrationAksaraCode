@@ -35,6 +35,7 @@ internal object FluidityTypography {
 // Cache the GPU effect per lens geometry; unsupported devices retain a readable fallback.
 internal class FluidityLens {
     private val shader = if(Build.VERSION.SDK_INT >= 33) runCatching { RuntimeShader(SOURCE) }.onFailure { android.util.Log.w("AksaraOptics", "Optical shader unavailable", it) }.getOrNull() else null
+    val available: Boolean get() = shader != null
     private var width = -1f
     private var height = -1f
     private var radius = -1f
@@ -52,7 +53,7 @@ internal class FluidityLens {
             activeShader.setFloatUniform("corner",corner)
             activeShader.setFloatUniform("strength",amount)
             android.graphics.RenderEffect.createRuntimeShaderEffect(activeShader,"backdrop").asComposeRenderEffect()
-        }.getOrNull()
+        }.onFailure { android.util.Log.w("AksaraOptics","Optical render effect unavailable",it) }.getOrNull()
         return cached
     }
     private companion object {
