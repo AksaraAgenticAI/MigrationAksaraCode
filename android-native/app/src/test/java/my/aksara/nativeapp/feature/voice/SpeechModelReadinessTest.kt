@@ -10,5 +10,8 @@ class SpeechModelReadinessTest {
         assertEquals("Not installed",SpeechModelReadiness.status("en-US",listOf("en-GB"),emptyList(),listOf("en-US")))
         assertEquals("Unverified",SpeechModelReadiness.status("ms-MY",emptyList(),emptyList(),emptyList()))
         assertFalse(SpeechModelReadiness.matches("ms-MY","en-US"))
+        assertTrue(SpeechModelReadiness.mixedLanguages(listOf("ms-MY","en-US")))
+        assertFalse(SpeechModelReadiness.mixedLanguages(listOf("ms-MY")))
+        assertFalse(SpeechModelReadiness.mixedLanguages(listOf("ms-MY","en-GB")))
     }
 }

@@ -81,7 +81,7 @@ test("Dashboard retains its five remaining destinations, ocean and freshness; pr
   assert.match(s,/AksaraText\(symbol,[\s\S]*?coin\?\.usd\?\.let\(::money\)\?:"—"[\s\S]*?if\(coin!=null\)CryptoChangeText\(coin\.change24h,[\s\S]*?else AksaraText\("—"/);
   assert.match(s,/TodayFreshness.STALE/);
   assert.match(d,/PrayerDetail\(prayer,monthly,clock.toLocalTime\(\),onPrayerZoneSelected\)/);
-  assert.match(d,/nextPrayer\(data,now\)/);
+  assert.match(d,/nextPrayer\(data,now,uiLabel\("en","ms"\)=="en"\)/);
   assert.match(d,/prayerTimelineProgress\(data,now\)/);
 });
 test("Header lens is scoped and content backing is transparent with theme-aware modal tint",()=>{
@@ -419,7 +419,9 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  const o=read(main+"feature/chat/AksaraOverlay.kt"),p=read(main+"feature/chat/ProviderHealthContent.kt"),s=read(main+"feature/chat/AksaraScreen.kt"),search=read(main+"feature/chat/AksaraSearchHub.kt");
  const access=read(main+"feature/chat/PersonalProviderContent.kt");
  assert.match(access,/ProviderHealthContent\(state,onRefresh/);
- assert.match(access,/listOf\("Adaptive","BYOK","Hybrid"\)/);
+ assert.match(access,/listOf\("Adaptive","BYOK"\)/);
+ assert.doesNotMatch(access,/listOf\("Adaptive","BYOK","Hybrid"\)/);
+ assert.match(access,/Automatic Adaptive use/);
  const listen=read(main+"feature/chat/MessageListenEngine.kt"),counts=read(main+"core/design/PackageCountLabel.kt"),c=read(cortex);
  const thinking=o.split('"thinking" -> {')[1].split('"attachments" -> {')[0];
  assert.doesNotMatch(thinking,/NativeThinkingContent\(state,onMode\)/);

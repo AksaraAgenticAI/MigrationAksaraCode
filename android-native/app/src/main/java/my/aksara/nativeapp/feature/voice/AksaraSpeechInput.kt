@@ -199,7 +199,15 @@ internal class AksaraSpeechInput(private val context:Context){
                             val requested=!pending&&runCatching{engine.triggerModelDownload(intent)}.isSuccess
                             release();if(offerSystemRecovery(purpose,language,onResult))return
                             error=when{pending->"Speech model download pending";requested->"Speech model requested. Retry when Android finishes.";else->"On-device language model unavailable"}
-                        }else launchRecognition()
+                        }else {
+                            // Only enable switching when both exact/base language assets are reported installed.
+                            // Never make the alternate language download a prerequisite for single-language dictation.
+                            if(Build.VERSION.SDK_INT>=34&&purpose=="dictation"&&SpeechModelReadiness.mixedLanguages(support.installedOnDeviceLanguages)){
+                                intent.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH,RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                                intent.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,arrayListOf("ms-MY","en-US"))
+                            }
+                            launchRecognition()
+                        }
                     }
                     override fun onError(error:Int){launchRecognition()}
                 })}catch(_:Exception){launchRecognition()}

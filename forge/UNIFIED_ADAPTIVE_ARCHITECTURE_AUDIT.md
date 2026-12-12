@@ -1,0 +1,27 @@
+# Unified Adaptive architecture — PR 174 evidence ledger
+
+Baseline main 560c92a175a27a5cd2e87f2b9ad2c5ceb10d0c4f. Owner-approved scope: one PR; no per-file commit churn. Identity: Adaptive AI. Cortex runtime excluded from changes; local product knowledge wording is synchronized only. GitHub dashboard refresh report withdrawn by owner.
+
+## Verified previous head
+Head d642ce2ea77f99038fab997624dec15cdee6c533:
+- Android compile and debug unit tests: successful, Actions job 150485163962, build successful 2026-12-12T04:10:32Z.
+- Dependency SBOM: successful, job 150485163760.
+- Source-check: failed, job 150485164329. Three observed failing assertions: renamed fallback label, obsolete three-tab expectation, locale argument to prayer countdown. The new contract is asserted rather than disabling the tests. New head requires fresh checks.
+- Performance paired/Cortex checks skipped; not evidence of performance or runtime validation.
+
+## Source trace, changes and remaining evidence
+
+| Scope | Trace / source change | Remaining verification |
+|---|---|---|
+| 01 | PersonalProviderVault -> request-scoped PersonalInferenceSession; remove Hybrid tab, retain encrypted legacy policy value and explicit revocation. ChatGPT admission checks actual personal route. | Real provider fallback and authentication/cost isolation; legacy route identifiers remain for persisted compatibility. |
+| 02 | SharedCalculatorIntent -> ChatViewModel -> existing Gateway Potential.calculation -> isolated receipt; no inference fallback. | Production endpoint deploy; provider-native function calling still distinct; general capability parity not proved. |
+| 03 | Brain.nativeIdentityFor -> systemParts -> contextMetrics; narrow compact prompt for unrelated standalone requests, no history truncation or removal of full engineering ledger. NativeRequestTrace records context components. | Real provider input/output/reasoning token comparison and latency; no estimated savings presented as billing data. |
+| 04 | ChatInferenceReducer -> ProviderHealthSnapshot exact-model fresh chat evidence -> refresh merge. | Verify real receipt and model-specific capability rows; no tool/reasoning promotion from chat alone. |
+| 05 | Locale-aware status, Dashboard condition/holiday/countdown, signed crypto, compact text selection, aligned hourly samples. | Global language coverage and visual regression on device; targeted source audit not exhaustive. |
+| 06 | Ordered native diagnostic intent -> existing refresh coordinator -> health/capability and config report. | Live provider execution, all registered integrations, diagnostic cancellation and coverage; no paid synthetic calls without authorization. |
+| 07 | Canonical note capture/recall -> encrypted context; archive boundary resolution; private recall excluded from cloud history. | Cross-session recall, deletion/Memory OFF, semantic and provider parity on device. |
+| 08 | Session management action-specific picker, retain import/export/share/delete. | Physical UI and storage regression. |
+| 09 | Source trace and evidence ledger; product identity synchronized across gateway and local knowledge. | Full Forge root audit and behavior/evidence coverage not yet established. |
+| 10 | Android speech support/readiness, segmented results, model locale matching, mixed-language switching only when installed, bounded recording. | Actual OEM recognizer may ignore hints; 5/15/30/60 second, code-switch, cold restart/download, cancel and partial recovery physical QA. |
+
+No claim of full completion, no real provider charges or physical tests triggered by this audit. No new duplicate model or runtime engine.

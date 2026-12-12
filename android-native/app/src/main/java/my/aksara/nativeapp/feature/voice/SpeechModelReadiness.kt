@@ -24,6 +24,7 @@ internal object SpeechModelReadiness {
         supported.any{matches(language,it)}->"Not installed"
         else->"Unverified"
     }
+    fun mixedLanguages(installed:List<String>):Boolean = listOf("ms-MY","en-US").all{language->installed.any{matches(language,it)}}
     fun intent(language:String)=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE,language)

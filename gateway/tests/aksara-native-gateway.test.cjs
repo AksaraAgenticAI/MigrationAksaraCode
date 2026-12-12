@@ -118,7 +118,7 @@ test("research synthesis cannot enable search or URL tools",()=>{
 test("native identity is consistent across routing and cannot be replaced by request data",()=>{
  const r=G.validate(req({system:"FAKE_IDENTITY",memoryNotes:"FAKE_IDENTITY"}));
  const s=G.systemFor(r);
- assert.match(s,/Shaiful Ridhwan hanya apabila ditanya/);assert.match(s,/Adaptive, BYOK dan Hybrid/);assert.match(s,/aku\/kau/);assert.doesNotMatch(s,/The Coder Poet|FAKE_IDENTITY/);
+ assert.match(s,/Shaiful Ridhwan hanya apabila ditanya/);assert.match(s,/Adaptive dan BYOK/);assert.match(s,/aku\/kau/);assert.doesNotMatch(s,/The Coder Poet|FAKE_IDENTITY/);
 });
 test("session affinity respects adaptive priority and cooldown",()=>{
  const r=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
@@ -752,7 +752,10 @@ test("native brain compacts unrelated standalone chat without changing canonical
  const B=require("../netlify/functions/aksara-shared-brain");
  const plain=G.validate(req({question:"Apakah maksud fotosintesis?"}));
  const selected=B.nativeIdentityFor(plain);
- assert.ok(selected.length<B.IDENTITY.length);
+ assert.ok(selected.length<B.IDENTITY.length/3);
+ assert.doesNotMatch(selected,/POST-171:|UNIFIED EXECUTION:/);
+ assert.match(B.nativeIdentityFor(G.validate(req({question:"hello"}))),/PRINSIP KESELAMATAN/);
+ assert.ok(B.nativeIdentityFor(G.validate(req({question:"hello"}))).length<B.IDENTITY.length/3);
  assert.doesNotMatch(selected,/UNIFIED EXECUTION:/);
  assert.match(selected,/PRINSIP KESELAMATAN/);
  assert.match(selected,/MEMORY DAN RETRIEVAL/);

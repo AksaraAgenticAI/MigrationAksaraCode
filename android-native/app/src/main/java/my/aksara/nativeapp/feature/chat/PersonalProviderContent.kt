@@ -296,7 +296,17 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 }
             },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
         }
-        if(status.isNotBlank())AksaraText(status,size=10f,color=AksaraColors.muted)
+        if(status.isNotBlank())AksaraText(when(status){
+            "Encrypted vault unavailable"->uiLabel("Encrypted vault unavailable","Vault terenkripsi tidak tersedia")
+            "Connection or catalogue verification failed"->uiLabel("Connection or catalogue verification failed","Pengesahan sambungan atau katalog gagal")
+            "Configuration saved"->uiLabel("Configuration saved","Konfigurasi disimpan")
+            "Configuration not saved"->uiLabel("Configuration not saved","Konfigurasi tidak disimpan")
+            "Automatic access revoked"->uiLabel("Automatic access revoked","Akses automatik dibatalkan")
+            "Access not changed"->uiLabel("Access not changed","Akses tidak berubah")
+            "Access not enabled"->uiLabel("Access not enabled","Akses tidak diaktifkan")
+            "Key removal failed"->uiLabel("Key removal failed","Gagal membuang kunci")
+            else->status
+        },size=10f,color=AksaraColors.muted)
     }
 }
 @Composable private fun PersonalProviderField(label:String,value:String,onValue:(String)->Unit,password:Boolean=false,enabled:Boolean=true){
