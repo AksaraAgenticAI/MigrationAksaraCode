@@ -12,6 +12,15 @@ internal object PersonalToolSelection {
     internal const val MCP_NAME="aksara_mcp_decision"
     private val actions=listOf("chat","studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research")
     private val transports=setOf("openrouter","anthropic","gemini")
+    private val mcpTransports=transports+setOf("openai","deepseek","groq","mistral")
+    // Conservative, documented chat-completions models; capability metadata may extend Mistral.
+    internal fun documentedMcpSupport(provider:String,model:String):Boolean=when(provider){
+        "openai"->model in setOf("gpt-4.1","gpt-5")
+        "deepseek"->model in setOf("deepseek-flash","deepseek-v4-pro")
+        "groq"->model in setOf("llama-3.1-8b-instant","llama-3.30-70b-versatile","qwen/qwen3.8-27b")
+        "mistral"->model=="mistral-small-2506"
+        else->false
+    }
     // Exact documented model IDs, intersected with the user's observed catalogue.
     // Unknown models still chat and use the existing local router. This is not
     // a chat-model allowlist or a claim that live inference has been verified.
@@ -42,7 +51,7 @@ internal object PersonalToolSelection {
     fun applyCalculator(body:JSONObject,provider:String)=applyFunction(body,provider,CalculatorFunctionContract.NAME,
         "Calculate only the exact arithmetic expression requested by the user.",CalculatorFunctionContract.schema(),true)
     internal fun mcpEligible(profile:PersonalProviderVault.Profile,access:PersonalProviderVault.Access):Boolean =
-        profile.provider in transports && profile.toolCalling && access.maxCalls >= 2 &&
+        profile.provider in mcpTransports && profile.toolCalling && access.maxCalls >= 2 &&
             minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)>=256
 
     internal fun applyMcp(body:JSONObject,provider:String,allowTools:Boolean=true){
@@ -77,20 +86,23 @@ internal object PersonalToolSelection {
     }
 
     private fun applyFunction(body:JSONObject,provider:String,name:String,description:String,schema:JSONObject,force:Boolean){
-        require(provider in transports)
+        require(provider in transports || (name==MCP_NAME&&provider in mcpTransports))
         val fn=JSONObject().put("name",name).put("description",description)
         when(provider){
             "anthropic"->body.put("tools",JSONArray().put(fn.put("input_schema",schema)))
                 .put("tool_choice",if(force)JSONObject().put("type","tool").put("name",name) else JSONObject().put("type","auto"))
             "gemini"->body.put("tools",JSONArray().put(JSONObject().put("functionDeclarations",JSONArray().put(fn.put("parametersJsonSchema",schema)))))
                 .put("toolConfig",JSONObject().put("functionCallingConfig",if(force)JSONObject().put("mode","ANY").put("allowedFunctionNames",JSONArray().put(name)) else JSONObject().put("mode","AUTO")))
-            else->body.put("tools",JSONArray().put(JSONObject().put("type","function").put("function",fn.put("parameters",schema))))
-                .put("tool_choice",JSONObject().put("type","function").put("function",JSONObject().put("name",name)))
-                .put("provider",JSONObject().put("require_parameters",true))
+            else->{
+                body.put("tools",JSONArray().put(JSONObject().put("type","function").put("function",fn.put("parameters",schema))))
+                    .put("tool_choice",if(provider=="mistral")"any" else JSONObject().put("type","function").put("function",JSONObject().put("name",name)))
+                if(provider=="openrouter")body.put("provider",JSONObject().put("require_parameters",true))
+                if(name==MCP_NAME&&provider in setOf("openai","groq","mistral"))body.put("parallel_tool_calls",false)
+            }
         }
     }
     private fun arguments(data:JSONObject,provider:String,name:String):JSONObject?{
-        if(provider !in transports||data.has("error")||data.optString("type")=="error")return null
+        if((provider !in transports&&(name!=MCP_NAME||provider !in mcpTransports))||data.has("error")||data.optString("type")=="error")return null
         val args:JSONObject
         when(provider){
             "anthropic"->{

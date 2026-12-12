@@ -13,7 +13,7 @@ internal class PersonalMcpReplay(private val provider:String,question:String){
     private var pending:String?=null
     private val ids=mutableSetOf<String>()
     init{
-        require(provider in setOf("gemini","anthropic","openrouter"))
+        require(provider in setOf("gemini","anthropic","openrouter","openai","deepseek","groq","mistral"))
         require(question.isNotBlank()&&question.length<=32000)
         if(provider=="gemini")history.put(JSONObject().put("role","user")
             .put("parts",JSONArray().put(JSONObject().put("text",question))))
@@ -45,7 +45,12 @@ internal class PersonalMcpReplay(private val provider:String,question:String){
             else->{
                 val message=response.getJSONArray("choices").getJSONObject(0).getJSONObject("message")
                 require(message.optString("role")=="assistant")
-                message to message.getJSONArray("tool_calls").getJSONObject(0).getString("id")
+                val calls=message.getJSONArray("tool_calls")
+                // OpenRouter and DeepSeek need their original provider reasoning fields on replay.
+                // Other compatible transports receive the documented assistant message fields only.
+                val replay=if(provider in setOf("openrouter","deepseek"))message else JSONObject()
+                    .put("role","assistant").put("content",message.opt("content")?:JSONObject.NULL).put("tool_calls",calls)
+                replay to calls.getJSONObject(0).getString("id")
             }
         }
         require(id.isNotBlank()&&id.length<=256&&id.none{it.isWhitespace()||it.isISOControl()}&&ids.add(id))

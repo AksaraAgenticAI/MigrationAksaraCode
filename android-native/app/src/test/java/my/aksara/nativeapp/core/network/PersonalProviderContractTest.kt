@@ -332,4 +332,41 @@ class PersonalProviderContractTest {
             assertThrows(IllegalArgumentException::class.java){replay.resolve(observation)}
         }
     }
+
+    @Test fun documentedCompatibleProvidersReuseMcpSelectionAndResultReplay(){
+        val fixtures=mapOf("openai" to "gpt-4.1","deepseek" to "deepseek-flash","groq" to "llama-3.1-8b-instant","mistral" to "mistral-small-2506")
+        for((provider,model) in fixtures){
+            assertTrue(PersonalToolSelection.documentedMcpSupport(provider,model))
+            assertFalse(PersonalToolSelection.documentedMcpSupport(provider,"unknown-model"))
+            val profile=PersonalProviderVault.Profile(provider,model,toolCalling=true)
+            val access=PersonalProviderVault.Access("BYOK",provider,maxCalls=2)
+            assertTrue(PersonalToolSelection.mcpEligible(profile,access))
+            assertFalse(PersonalToolSelection.eligible(profile,access,"Jana imej taman"))
+            val body=JSONObject()
+            PersonalToolSelection.applyMcp(body,provider)
+            assertFalse(body.has("provider"))
+            assertTrue(body.getJSONArray("tools").length()==1)
+            if(provider=="mistral")assertEquals("any",body.getString("tool_choice"))
+            val args=JSONObject().put("decision","call").put("index",0).put("arguments_json","{}").put("answer","")
+            val message=JSONObject().put("role","assistant").put("content",JSONObject.NULL)
+                .put("reasoning_content","opaque fixture")
+                .put("tool_calls",org.json.JSONArray().put(JSONObject().put("id","call_fixture").put("type","function")
+                    .put("function",JSONObject().put("name",PersonalToolSelection.MCP_NAME).put("arguments",args.toString()))))
+            val response=JSONObject().put("choices",org.json.JSONArray().put(JSONObject().put("finish_reason","tool_calls").put("message",message)))
+            assertEquals(0,PersonalToolSelection.parseMcp(response,provider)?.getInt("index"))
+            val replay=PersonalMcpReplay(provider,"fixture request")
+            replay.accept(response)
+            replay.resolve(JSONObject().put("server","fixture").put("tool","lookup").put("data","result"))
+            val history=replay.requestHistory()
+            assertEquals("call_fixture",history.getJSONObject(2).getString("tool_call_id"))
+            assertEquals(provider=="deepseek",history.getJSONObject(1).has("reasoning_content"))
+            PersonalToolSelection.applyMcp(body,provider,false)
+            assertEquals("none",body.getString("tool_choice"))
+        }
+    }
+    @Test fun mistralExplicitCapabilityCanEnableOrDisableMcp(){
+        val models=PersonalProviderCatalog.parse("mistral",JSONObject("""{"data":[{"id":"fixture","capabilities":{"function_calling":true}},{"id":"mistral-small-2506","capabilities":{"function_calling":false}}]}"""))
+        assertTrue(models.first{it.id=="fixture"}.toolCalling)
+        assertFalse(models.first{it.id=="mistral-small-2506"}.toolCalling)
+    }
 }
