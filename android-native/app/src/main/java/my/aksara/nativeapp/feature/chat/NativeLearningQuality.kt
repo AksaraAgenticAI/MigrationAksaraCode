@@ -34,7 +34,7 @@ internal object NativeLearningQuality {
             return AksaraReflection.Command("Format: pilihan kekal: bahasa/gaya/panjang/tahap teknikal/format => nilai")
         val marker="[Pilihan pengguna] $topic => "
         val next=(s.memoryNotes.lines().filterNot{it.startsWith(marker,true)||it.isBlank()}+(marker+value)).joinToString("\n")
-        if(next.length>8000)return AksaraReflection.Command("Memori penuh.")
+        if(next.length>NativeMemoryDefaults.MAX_NOTE_CHARS)return AksaraReflection.Command("Memori penuh.")
         return AksaraReflection.Command("Pilihan terkini disimpan.",s.copy(memoryNotes=next))
     }
     fun evaluate(q:String,s:SavedConversationContext):AksaraReflection.Command?{

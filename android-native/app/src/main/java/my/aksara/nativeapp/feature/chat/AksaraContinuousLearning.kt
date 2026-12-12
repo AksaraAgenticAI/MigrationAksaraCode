@@ -27,7 +27,7 @@ internal object AksaraContinuousLearning {
         if(canonical==projection)return s
         val nonSkills=s.memoryNotes.lines().filter{allNoteSkills(it).isEmpty()}
         val notes=(nonSkills+ s.learning.skills.map{"$marker${it.topic} => ${it.lesson}"}).joinToString("\n")
-        require(notes.length<=8000){"Ledger projection exceeds memory budget; original record retained."}
+        require(notes.length<=NativeMemoryDefaults.MAX_NOTE_CHARS){"Ledger projection exceeds memory budget; original record retained."}
         return s.copy(memoryNotes=notes)
     }
     private fun event(l:LearningLedger,kind:String):LearningLedger =
@@ -70,17 +70,28 @@ internal object AksaraContinuousLearning {
             (s.learning.reviewDay!=now/86_400_000L||s.learning.dailyReviews<12)
     fun attempted(s:SavedConversationContext,now:Long=System.currentTimeMillis()):SavedConversationContext =
         if(!s.memoryEnabled)s else s.copy(learning=event(s.learning.copy(attempts=s.learning.attempts+1,lastAttemptAt=now,reviewDay=now/86_400_000L,dailyReviews=if(s.learning.reviewDay==now/86_400_000L)s.learning.dailyReviews+1 else 1),"model-review-attempt"))
+    /** Count only complete, current lessons delivered to a successful inference.
+     * Neither a local turn nor plan access authorizes a provider review. */
+    fun recordUsage(s: SavedConversationContext, delivered: String): SavedConversationContext {
+        if (!s.memoryEnabled || delivered.isBlank()) return s
+        val used = notesSkills(delivered).associate { key(it.first) to it.second }
+        if (used.isEmpty()) return s
+        val skills = s.learning.skills.map {
+            if (!it.retired && used[key(it.topic)] == it.lesson) it.copy(uses = it.uses + 1) else it
+        }
+        return if (skills == s.learning.skills) s else s.copy(learning = s.learning.copy(skills = skills))
+    }
+
     fun reviewed(s:SavedConversationContext,usedNotes:String,proposal:Boolean,hasIssue:Boolean,latencyMs:Long=0,contextChars:Int=0,reviewedByModel:Boolean=false,sources:List<Pair<String,String>> = emptyList(),evidenceLevel:String="no_external_evidence"):SavedConversationContext{
         if(!s.memoryEnabled)return s
-        val used=notesSkills(usedNotes).associate{key(it.first) to it.second}
-        val l=s.learning
+        val l=recordUsage(s,usedNotes).learning
+        val delivered=l.skills.zip(s.learning.skills).count { (after,before) -> after.uses != before.uses }
         val at=System.currentTimeMillis()
-        val sample=LearningSample(at,latencyMs.coerceIn(0,180000),used.size.coerceAtMost(2),contextChars.coerceIn(0,28000),hasIssue,reviewed=reviewedByModel)
+        val sample=LearningSample(at,latencyMs.coerceIn(0,180000),delivered.coerceAtMost(2),contextChars.coerceIn(0,28000),hasIssue,reviewed=reviewedByModel)
         val safeSources=if(evidenceLevel in setOf("page_text","search_excerpt","grounded_search"))sources.take(6).mapNotNull{(title,url)->
             runCatching{java.net.URI(url)}.getOrNull()?.takeIf{it.scheme=="https"&&it.host!=null&&it.userInfo==null&&it.query==null&&it.fragment==null}?.let{EvidenceLink(at,title.take(120),url.take(1800),evidenceLevel,at.toString())}
         }else emptyList()
-        return s.copy(learning=event(l.copy(evidenceLinks=(l.evidenceLinks+safeSources).takeLast(48),samples=(l.samples+sample).takeLast(96),reviews=l.reviews+1,proposals=l.proposals+if(proposal)1 else 0,
-            skills=l.skills.map{if(used[key(it.topic)]==it.lesson)it.copy(uses=it.uses+1) else it}),
+        return s.copy(learning=event(l.copy(evidenceLinks=(l.evidenceLinks+safeSources).takeLast(48),samples=(l.samples+sample).takeLast(96),reviews=l.reviews+1,proposals=l.proposals+if(proposal)1 else 0),
             if(hasIssue)"reflection: evidence gap" else "reflection: response complete"))
     }
     fun failed(s:SavedConversationContext,kind:String):SavedConversationContext =
@@ -147,7 +158,7 @@ internal object AksaraContinuousLearning {
                 if(value.length !in 3..300||value.any{it.isISOControl()}||value.contains("=>")||!NativeMemoryIntegrity.eligibleNote("$topic $value")||NativeSemanticRetrieval.isPrivate("$topic $value"))return AksaraReflection.Command("Format: ingat fakta: topik => maklumat. Jangan simpan rahsia.")
                 (lines.filter{it.isNotBlank()}+("$factMarker$topic => $value")).joinToString("\n")
             }
-            if(next.length>8000)return AksaraReflection.Command("Memori penuh.")
+            if(next.length>NativeMemoryDefaults.MAX_NOTE_CHARS)return AksaraReflection.Command("Memori penuh.")
             val previous=l.factStamps.firstOrNull{key(it.topic)==key(topic)}
             val stamps=l.factStamps.filterNot{key(it.topic)==key(topic)}
             val updated=if(mode=="lupakan fakta:")stamps else (stamps+FactStamp(topic,(previous?.revision?:0)+1,System.currentTimeMillis())).takeLast(40)

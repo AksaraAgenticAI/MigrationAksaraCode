@@ -74,6 +74,19 @@ internal class ChatDerivedContextCoordinator(
 
     suspend fun awaitPendingClear() { indexClearJob?.join() }
 
+    suspend fun recallArchive(
+        archive: List<Message>, starts: List<String>, exclude: Set<String>, request: NativeEpisodicMemory.Request
+    ) = withContext(Dispatchers.Default) {
+        NativeEpisodicMemory.ranked(archive, starts, exclude, request, { ensureActive() }) { topic, hits ->
+            if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@ranked null
+            awaitPendingClear()
+            withTimeoutOrNull(1500L) {
+                val engine = ensureUnifiedContextEngine() ?: return@withTimeoutOrNull null
+                derivedIndexMutex.withLock { engine.rankArchive(topic, hits) }
+            }
+        }
+    }
+
     suspend fun retrieve(
         engine: UnifiedContextEngine,
         completed: List<Message>,

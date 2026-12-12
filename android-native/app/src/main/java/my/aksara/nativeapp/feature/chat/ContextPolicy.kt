@@ -5,8 +5,7 @@ import my.aksara.nativeapp.core.storage.ThoughtEntry
 import java.util.Locale
 
 /**
- * Request-local adapter of the web Context Manager 3.0 selection contract.
- * The server remains authoritative for reasoning, retrieval and provider routing.
+ * Android selects eligible history and memory before route-specific serialization.
  */
 object ContextPolicy {
     fun mergeThoughtLedger(existing:List<ThoughtEntry>, incoming:List<ThoughtEntry>):List<ThoughtEntry> {
@@ -155,6 +154,7 @@ object ContextPolicy {
         setOf("research","kajian","penyelidikan"),
         setOf("source","sources","sumber","rujukan","evidence","bukti"),
         setOf("memory","memori","ingatan"),
+        setOf("project","projek"),
         setOf("test","tests","testing","ujian","menguji"),
         setOf("workflow","prosedur","langkah"),
         setOf("code","coding","kod","pengaturcaraan"),
@@ -169,10 +169,14 @@ object ContextPolicy {
     internal fun conceptTokens(text:String):Set<String> = expandConceptTokens(tokens(text))
     private fun expandConceptTokens(base:Set<String>):Set<String> =
         base+conceptAliases.filter{group->group.any{it in base}}.flatten()
-    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList()):String {
+    internal fun canRankHistory(question: String, rows: Int) =
+        rows >= 2 && question.length in 3..400 && !NativeSemanticRetrieval.isPrivate(question)
+
+    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true):String {
+        if(!enabled||NativeSemanticRetrieval.isPrivate(question))return ""
         val questionTokens=tokens(question)
         val target=expandConceptTokens(questionTokens)
-        val lines=NativeMemoryIntegrity.consolidate(notes).trim().take(8000).lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&!LinuxMigrationContext.obsoleteNote(it)}
+        val lines=NativeMemoryIntegrity.consolidate(notes).trim().lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&!LinuxMigrationContext.obsoleteNote(it)}
         val active=ledger?.skills?.associateBy{it.topic.trim().lowercase(Locale.ROOT)}.orEmpty()
         // When a structured ledger is supplied it is authoritative for inference.
         // Notes remain the editable compatibility projection; never resurrect a
@@ -202,7 +206,7 @@ object ContextPolicy {
         fun add(line:String){if(line.length+2<=left){selected.add(line);left-=line.length+2}}
         ranked.forEach(::add);facts.forEach(::add);preferences.forEach(::add)
         if(raw.length<=1400){ordinary.forEach(::add)}
-        else ordinary.take(80).mapIndexed{i,item->
+        else ordinary.mapIndexed{i,item->
             Triple(i,item,tokens(item).count{it in target}*8+if(universal.containsMatchIn(item))4 else 0)
         }.filter{it.third>0}.sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenBy{it.first})
             .take(8).forEach{add(it.second)}

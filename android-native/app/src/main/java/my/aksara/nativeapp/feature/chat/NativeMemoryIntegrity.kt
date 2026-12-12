@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.storage.NativeMemoryDefaults
+
 import java.util.Locale
 
 /** Latest explicit structured entry wins. Free-form notes are preserved, not guessed at. */
@@ -13,7 +15,7 @@ internal object NativeMemoryIntegrity{
     }
     fun consolidate(notes:String):String{
         val seen=mutableSetOf<String>()
-        return notes.take(8000).lines().asReversed().filter{line->val k=key(line.trim());k==null||seen.add(k)}.asReversed().joinToString("\n")
+        return notes.take(NativeMemoryDefaults.MAX_NOTE_CHARS).lines().asReversed().filter{line->val k=key(line.trim());k==null||seen.add(k)}.asReversed().joinToString("\n")
     }
     fun factKeys(notes:String):Set<String> = consolidate(notes).lines().filter{it.startsWith("[Pengetahuan pengguna] ")}.map{it.removePrefix("[Pengetahuan pengguna] ").substringBefore(" => ").trim().lowercase(Locale.ROOT)}.toSet()
     /** Voice shares the same quarantine policy as Chat without receiving the full ledger. */

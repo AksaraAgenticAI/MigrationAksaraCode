@@ -2,6 +2,7 @@ package my.aksara.nativeapp.feature.chat
 
 import java.io.Closeable
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.embedding.TextEmbeddingRuntime
 import my.aksara.nativeapp.core.embedding.EmbeddingPurpose
@@ -83,6 +84,19 @@ internal class UnifiedContextEngine(
             true
         }
 
+    /** Reuse the installed runtime without replacing the active vector/graph index. */
+    suspend fun rankArchive(topic: String, hits: List<NativeEpisodicMemory.Hit>) =
+        withContext(Dispatchers.Default) {
+            val query = VectorMath.normalized(embeddingRuntime.embed(topic, EmbeddingPurpose.QUERY))
+            hits.map { hit ->
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val passage = embeddingRuntime.embed(hit.user + "\n" + hit.answer, EmbeddingPurpose.PASSAGE)
+                val similarity = VectorMath.cosineNormalized(query, VectorMath.normalized(passage))
+                require(similarity.isFinite())
+                hit to similarity
+            }.sortedByDescending { (hit, similarity) -> hit.score + similarity * 4f }.map { it.first }
+        }
+
     suspend fun retrieve(
         messages: List<Message>,
         question: String,
@@ -101,7 +115,7 @@ internal class UnifiedContextEngine(
         } else {
             ""
         }
-        if (!memoryEnabled || question.length !in 4..400 ||
+        if (!memoryEnabled || question.length !in 3..400 ||
             NativeSemanticRetrieval.isPrivate(question)) {
             return@withContext RetrievedContext(ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns), emptyList(), selectedMemory, emptyList())
         }
@@ -189,7 +203,7 @@ internal class UnifiedContextEngine(
         val chunks = DocumentTextChunker.chunk(documentText)
         if (chunks.isEmpty()) return@withContext DocumentRecall("", 0, 0, 0)
         val budget = maxChars.coerceIn(1000, 20_000)
-        if (question.length !in 4..400 || chunks.size == 1) {
+        if (question.length !in 3..400 || chunks.size == 1) {
             val selected = chunks.take(1)
             val text = selected.joinToString("\n\n") {
                 "[Document source: " + safeName + " · " + it.location + "]\n" + it.text

@@ -7,6 +7,18 @@ import org.junit.Test
 class AksaraContinuousLearningTest {
     private fun teach(s:SavedConversationContext,lesson:String)=AksaraContinuousLearning.sync(s.copy(memoryNotes=
         AksaraAdaptiveLearning.command("belajar: Kotlin => $lesson",true,s.memoryNotes)!!.notes!!),now=100)
+    @Test fun successfulDeliveryDoesNotImplyReviewOrApproval() {
+        val s = teach(SavedConversationContext(), "uji coroutine")
+        val notes = ContextPolicy.selectMemory(s.memoryNotes, "Kotlin", s.learning)
+        val counted = AksaraContinuousLearning.recordUsage(s, notes)
+        assertEquals(1, counted.learning.skills.single().uses)
+        assertEquals(s.learning.reviews, counted.learning.reviews)
+        assertEquals(s.learning.attempts, counted.learning.attempts)
+        assertEquals(s, AksaraContinuousLearning.recordUsage(s, notes.dropLast(1)))
+        val disabled = s.copy(memoryEnabled = false)
+        assertEquals(disabled, AksaraContinuousLearning.recordUsage(disabled, notes))
+    }
+
     @Test fun versionsFeedbackAndRollback(){
         val first=teach(SavedConversationContext(),"uji coroutine")
         val second=teach(first,"uji structured concurrency")

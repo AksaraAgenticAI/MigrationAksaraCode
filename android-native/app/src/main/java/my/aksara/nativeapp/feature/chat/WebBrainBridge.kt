@@ -67,8 +67,7 @@ internal object WebBrainBridge {
         // Attach only the visible greeting as request-local assistant context, never to ChatState.
         val transportHistory = ambientHistory(recent,ambientReply,
             personalContextLimits?.chars ?: 60_000,personalContextLimits?.turns ?: 24)
-        val notes = if (memoryEnabled && !NativeSemanticRetrieval.isPrivate(question))
-            ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics) else ""
+        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled)
         val result = JSONObject()
             // Preserve the on-screen user turn; opt-in writing stages affect only inference.
             .put("question", WritingWorkflow.forInference(question))

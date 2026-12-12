@@ -55,6 +55,22 @@ internal class ChatContextMaintenance(
         }
     }
 
+    suspend fun recordUsage(delivered: String) {
+        val old = savedContext
+        val next = AksaraContinuousLearning.recordUsage(old, delivered)
+        if (next === old) return
+        savedContext = next
+        try {
+            persistContext()
+            mutable.update { it.copy(learning = AksaraContinuousLearning.snapshot(savedContext)) }
+        } catch (e: CancellationException) {
+            if (savedContext === next) savedContext = old
+            throw e
+        } catch (_: Exception) {
+            if (savedContext === next) savedContext = old
+        }
+    }
+
     suspend fun review(
         api: ChatApi, question: String, finished: ChatEvent.Done,
         previous: List<Message>, user: Message, assistant: Message,

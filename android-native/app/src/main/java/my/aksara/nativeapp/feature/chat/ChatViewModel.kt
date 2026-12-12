@@ -256,7 +256,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             NativeRuntimeBus.clearSkillMetrics()
             derivedContext.scheduleClear()
         }
-        savedContext = savedContext.copy(memoryEnabled = enabled, memoryNotes = notes.take(8000),
+        savedContext = savedContext.copy(memoryEnabled = enabled, memoryNotes = notes.take(NativeMemoryDefaults.MAX_NOTE_CHARS),
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
             lastReflection=if(!enabled&&notes.isBlank())"" else savedContext.lastReflection,
             learning=if(!enabled&&notes.isBlank())LearningLedger() else savedContext.learning,
@@ -592,12 +592,41 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
                     return@launch
                 }
+                // Resolve historical intent once, before creating any provider or llama.cpp session.
+                val archiveRequest = if (!publicOnly && effective == null && documentText.isBlank() &&
+                    !hasPlugin && attachmentNames.isEmpty() && (media?.length() ?: 0) == 0 &&
+                    (uploadedFiles?.length() ?: 0) == 0)
+                    NativeEpisodicMemory.request(memoryQuestion, previous.isEmpty()) else null
+                val archiveEnabled = savedContext.memoryEnabled && contextReadable && storageReadable
+                var archiveHits: List<NativeEpisodicMemory.Hit>? = null
+                suspend fun recall(request: NativeEpisodicMemory.Request): List<NativeEpisodicMemory.Hit> {
+                    if (!archiveEnabled || request.topic.isBlank()) return emptyList()
+                    archiveHits?.let { return it }
+                    mutable.update { it.copy(responsePhase = "recall") }
+                    val snapshot = state.value
+                    return derivedContext.recallArchive(snapshot.archive, snapshot.sessionStarts,
+                        (previous.map { it.id } + user.id + assistant.id).toSet(), request).also { archiveHits = it }
+                }
+                if (archiveRequest != null && (localOnly || !archiveRequest.cloud)) {
+                    val reply = when {
+                        !archiveEnabled -> "Memori tidak tersedia."
+                        archiveRequest.topic.isBlank() -> "Format: ingat sesi lama: topik"
+                        else -> NativeEpisodicMemory.render(recall(archiveRequest.copy(cloud = false)))
+                    }
+                    val model = "native-episodic-v1"
+                    mutable.update { v -> v.copy(messages = v.messages.map {
+                        if (it.id == assistant.id) it.copy(text = reply, incomplete = false,
+                            provider = "aksara_local", model = model) else it
+                    }, lastProvider = "aksara_local", lastModel = model,
+                        completedRequests = v.completedRequests + 1, responsePhase = "finalizing") }
+                    return@launch
+                }
                 // Private local inference is dispatched before any transport/session creation,
                 // cloud summary, MCP, reflection, public search or device-link processing.
                 if(localOnly){
                     val localQuestion=LocalChatRoute.question(question)
-                    val notes=if(savedContext.memoryEnabled&&contextReadable)
-                        ContextPolicy.selectMemory(savedContext.memoryNotes,localQuestion,savedContext.learning) else ""
+                    val notes=ContextPolicy.selectMemory(savedContext.memoryNotes, localQuestion,
+                        savedContext.learning, enabled = savedContext.memoryEnabled && contextReadable)
                     val prompt=LocalChatRoute.prompt(localQuestion,previous,notes,savedContext.memoryEnabled&&contextReadable)
                     renderer=pending.startRenderer(this)
                     checkpoint=pending.startCheckpoint(this)
@@ -643,6 +672,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)
                             it.copy(text=answer,incomplete=false,provider="aksara_local",model=LocalChatRoute.MODEL)else it},
                             lastProvider="aksara_local",lastModel=LocalChatRoute.MODEL,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
+                        if (answer.isNotBlank()) contextMaintenance.recordUsage(LocalChatRoute.selectedNotes(notes))
                     }
                     return@launch
                 }
@@ -773,12 +803,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     return@launch
                 }
-                val planEpisode=NativeEpisodicMemory.request(question,previous.isEmpty())
+                val planEpisode=archiveRequest
                 val explicitPlanArchive=if(planSelected&&planEpisode?.cloud==true&&!publicOnly&&!hasPlugin&&effective==null&&
                     documentText.isBlank()&&savedContext.memoryEnabled&&contextReadable&&!NativeSemanticRetrieval.isPrivate(question)&&
                     personalRoute==null){
-                    val hits=withContext(Dispatchers.Default){NativeEpisodicMemory.retrieve(state.value.archive,state.value.sessionStarts,
-                        (previous.map{it.id}+user.id+assistant.id).toSet(),planEpisode.topic,cloud=true,checkCancelled={ensureActive()})}
+                    val hits=recall(planEpisode)
                     if(hits.isEmpty())"" else NativeEpisodicMemory.context(hits).takeUnless{NativeSemanticRetrieval.isPrivate(it)}.orEmpty()
                 }else ""
                 val planAttachment=if(planSelected&&!hasPlugin)ChatGptPlanRouting.attachmentParts(effective,planModel) else null
@@ -798,11 +827,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 var planFallback=false
                 if(planAdmitted){
                     val useMemory=savedContext.memoryEnabled&&contextReadable
-                    val notes=if(useMemory)ContextPolicy.selectMemory(savedContext.memoryNotes,question,savedContext.learning) else ""
+                    val notes=ContextPolicy.selectMemory(savedContext.memoryNotes, question, savedContext.learning, enabled = useMemory)
                     var preferredPlanIds=emptySet<String>()
                     // The existing encrypted archive/index remains authoritative. Local optional E5
                     // and graph ranking is used for the current session, never remote embedding.
-                    if(useMemory&&explicitPlanArchive.isBlank()&&!planWeb&&!planSkill&&planNative==null&&planAttachment==null&&previous.size>=4&&
+                    if(useMemory&&explicitPlanArchive.isBlank()&&!planWeb&&!planSkill&&planNative==null&&planAttachment==null&&
+                        ContextPolicy.canRankHistory(question, previous.size) &&
                         NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())){
                         try{
                             derivedContext.awaitPendingClear()
@@ -892,6 +922,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             NativeEcosystemBridge.chatCompleted()
                             if(result.toolsUsed.contains("openai_web_search"))NativeEcosystemBridge.researchCompleted()
                             derivedContext.invalidateFingerprint()
+                            if (useMemory && !planWeb && !planSkill && planNative == null && planAttachment == null &&
+                                explicitPlanArchive.isBlank() && result.reply.isNotBlank()) {
+                                contextMaintenance.recordUsage(ChatGptPlanRouting.selectedNotes(notes))
+                            }
                             return@launch
                         }
                         renderer?.cancelAndJoin();renderer=null
@@ -1094,9 +1128,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // Implicit public documentation MCP retains existing local tool precedence.
                 if (nativeEligible && !nativeAgent && !question.trimStart().startsWith("/") &&
                     (personalSession == null || personalSession.publicResearchAllowed) && runMcp(api, personalSession, personalRoute!=null, true, false)) return@launch
-                val episode=if(!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin)NativeEpisodicMemory.request(question,previous.isEmpty())else null
-                if(!publicOnly&&episode!=null&&savedContext.memoryEnabled&&contextReadable)mutable.update{it.copy(responsePhase="recall")}
-                val recalled=if(episode!=null&&savedContext.memoryEnabled&&contextReadable)withContext(Dispatchers.Default){NativeEpisodicMemory.retrieve(state.value.archive,state.value.sessionStarts,(previous.map{it.id}+user.id+assistant.id).toSet(),episode.topic,cloud=episode.cloud,checkCancelled={ensureActive()})}else emptyList()
+                val episode=archiveRequest.takeIf { BuildConfig.NATIVE_CORE_ENABLED }
+                val recalled=if(episode!=null)recall(episode) else emptyList()
                 val localEpisode=if(episode==null)null else if(!savedContext.memoryEnabled||!contextReadable)"Memori tidak tersedia." else if(episode.topic.isBlank())"Format: ingat sesi lama: topik (setempat), atau rujuk sesi lama: soalan (Gemini sahaja)." else if(!episode.cloud||recalled.isEmpty())NativeEpisodicMemory.render(recalled) else null
                 val localBridge=if(!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin&&episode==null)withContext(Dispatchers.IO){runCatching{NativeEcosystemBridge.answer(getApplication<Application>(),question)}.getOrElse{"Snapshot setempat tidak tersedia."}}else null
                 val direct=localEpisode?:localBridge
@@ -1240,7 +1273,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 var inferenceHistory = completed
                 val inferenceMemoryNotes = savedContext.memoryNotes
                 var semanticContextEngine: UnifiedContextEngine? = null
-                if (!isolatedContext && !publicOnly && question.length >= 24 && completed.size >= 4 &&
+                if (!isolatedContext && !publicOnly && ContextPolicy.canRankHistory(question, completed.size) &&
                     savedContext.memoryEnabled && contextReadable && episode == null &&
                     effective == null && documentText.isBlank() && !hasPlugin &&
                     NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())) {

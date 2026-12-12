@@ -8,6 +8,7 @@ import my.aksara.nativeapp.core.storage.VectorMatch
 import my.aksara.nativeapp.core.storage.VectorMath
 import my.aksara.engine.knowledgegraph.InMemoryKnowledgeGraphStore
 import my.aksara.nativeapp.feature.chat.UnifiedContextEngine
+import my.aksara.nativeapp.feature.chat.NativeEpisodicMemory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,6 +17,18 @@ import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 
 class UnifiedContextEngineTest {
+    @Test fun archiveRerankingPreservesActiveIndex() = runBlocking {
+        val index = FakeIndex()
+        val engine = UnifiedContextEngine(index, FakeEmbedding(), "e5-test-v1")
+        engine.rebuildIndex(eligibleAndExcludedRows(), true)
+        val before = index.sourceHashes.toSet()
+        val hits = listOf(NativeEpisodicMemory.Hit(2, "alpha", "other", 4),
+            NativeEpisodicMemory.Hit(1, "alpha target", "related", 4))
+        assertEquals(hits.last(), engine.rankArchive("needle", hits).first())
+        assertEquals(before, index.sourceHashes)
+        engine.close()
+    }
+
     @Test fun rebuildIndexesOnlyEligibleCompleteNonPrivatePairs() = runBlocking {
         val index = FakeIndex()
         val embedding = FakeEmbedding()

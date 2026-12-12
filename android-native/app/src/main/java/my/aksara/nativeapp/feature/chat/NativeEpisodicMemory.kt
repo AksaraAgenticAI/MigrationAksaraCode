@@ -99,11 +99,11 @@ internal object NativeEpisodicMemory {
     }
     /**
      * Search retained sessions, not only the latest 40 sessions/100 messages.
-     * Keep just three unique best hits in memory; no extra persistent index or network.
+     * Keep a bounded shortlist in memory; no extra persistent index or network.
      * The caller checks cancellation between candidates during long local scans.
      */
     fun retrieve(archive:List<Message>,starts:List<String>,exclude:Set<String>,topic:String,
-                 cloud:Boolean=false,checkCancelled:()->Unit={}):List<Hit>{
+                 cloud:Boolean=false,limit:Int=3,checkCancelled:()->Unit={}):List<Hit>{
         val target=ContextPolicy.conceptTokens(topic)
         if(target.isEmpty())return emptyList()
         val rank=compareByDescending<Hit>{it.score}.thenByDescending{it.at}
@@ -115,14 +115,16 @@ internal object NativeEpisodicMemory {
                 checkCancelled()
                 if(row.role!="user"||next.role!="assistant"||row.incomplete||next.incomplete||
                     row.text.isBlank()||next.text.isBlank())continue
-                // Reject irrelevant candidates before allocating filtered history or scanning
-                // private answer text. Every retained candidate still passes the same guards.
+                // Cloud excerpts still require a match in the owner's question. Explicit
+                // local searches can also find a term first introduced in the reply.
                 val overlap=ContextPolicy.conceptTokens(row.text).count{it in target}
-                if(overlap==0)continue
+                if(cloud && overlap==0)continue
+                val answerOverlap=ContextPolicy.conceptTokens(next.text).count{it in target}
+                if(overlap==0 && answerOverlap==0)continue
                 if(cloudHistory(listOf(row,next)).size!=2)continue
                 if(cloud&&(NativeSemanticRetrieval.isPrivate(row.text)||NativeSemanticRetrieval.isPrivate(next.text)))continue
                 val hit=Hit(row.at,row.text.take(500),next.text.take(900),
-                    overlap*4+ContextPolicy.conceptTokens(next.text).count{it in target})
+                    overlap*4+answerOverlap)
                 val duplicate=best.indexOfFirst{it.user==hit.user}
                 if(duplicate>=0){
                     if(rank.compare(hit,best[duplicate])>=0)continue
@@ -130,11 +132,34 @@ internal object NativeEpisodicMemory {
                 }
                 best.add(hit)
                 best.sortWith(rank)
-                if(best.size>3)best.removeAt(best.lastIndex)
+                if(best.size>limit.coerceIn(1,8))best.removeAt(best.lastIndex)
             }
         }
         return best
     }
+    /** Only the filtered shortlist is eligible for local E5. Never embed private excerpts. */
+    suspend fun ranked(
+        archive: List<Message>, starts: List<String>, exclude: Set<String>, request: Request,
+        checkCancelled: () -> Unit, rank: suspend (String, List<Hit>) -> List<Hit>?
+    ): List<Hit> {
+        val sensitive = NativeSemanticRetrieval.isPrivate(request.topic)
+        if (request.cloud && sensitive) return emptyList()
+        val hits = retrieve(archive, starts, exclude, request.topic, request.cloud, 8, checkCancelled)
+        val fallback = hits.take(3)
+        if (hits.size < 2 || sensitive || hits.any {
+                NativeSemanticRetrieval.isPrivate(it.user) || NativeSemanticRetrieval.isPrivate(it.answer)
+            }) return fallback
+        return try {
+            rank(request.topic, hits)?.take(3) ?: fallback
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            fallback
+        } catch (_: LinkageError) {
+            fallback
+        }
+    }
+
     private fun stamp(at:Long):String=runCatching{
         Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
     }.getOrDefault("Tarikh tidak tersedia")

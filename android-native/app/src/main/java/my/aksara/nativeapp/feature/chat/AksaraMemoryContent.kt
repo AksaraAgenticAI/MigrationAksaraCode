@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.storage.NativeMemoryDefaults
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
@@ -26,7 +28,7 @@ internal fun AksaraMemoryContent(state:ChatState,onMemory:(Boolean,String)->Unit
     Spacer(Modifier.height(8.dp))
     if(editing){
         AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=130.dp,max=280.dp),radius=13.dp,border=androidx.compose.ui.graphics.Color.Transparent){
-            BasicTextField(draft,{draft=it.take(8000)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraUnifiedGlass.primary))
+            BasicTextField(draft,{draft=it.take(NativeMemoryDefaults.MAX_NOTE_CHARS)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraUnifiedGlass.primary))
         }
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraButton(uiLabel("Cancel","Batal"),{draft=state.memoryNotes;editing=false},Modifier.weight(1f),height=36.dp)

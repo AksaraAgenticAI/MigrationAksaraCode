@@ -67,9 +67,12 @@ private fun voiceStyleInstruction(style:String):String=when(style){
         my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(chatHistory)
             .lastOrNull{it.role=="user"}?.text.orEmpty()
     }
-    val notes=if(!memoryEnabled||my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval.isPrivate(openingQuestion))""
-        else if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.ContextPolicy.selectMemory(memoryNotes,openingQuestion).take(700)
+    val notes = remember(memoryEnabled, memoryNotes, openingQuestion, BuildConfig.NATIVE_CORE_ENABLED) {
+        if (!memoryEnabled || my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval.isPrivate(openingQuestion)) ""
+        else if (BuildConfig.NATIVE_CORE_ENABLED)
+            my.aksara.nativeapp.feature.chat.ContextPolicy.selectMemory(memoryNotes, openingQuestion).take(700)
         else memoryNotes.take(700)
+    }
     val modePrompt=when(mode){"gelap"->"Kritikal, mendalam dan sinis secara beralasan.";"adaptive"->"Sesuaikan strategi pada setiap giliran: jelas dan praktikal bagi soalan mudah, kritikal dan reflektif bagi masalah kompleks; hormati format yang diminta." ;else->"Santai, jelas dan responsif."}
     val lock="UTAMAKAN Bahasa Melayu Malaysia (ms-MY) sepanjang perbualan. " +
         "Jangan tiba-tiba bertukar ke bahasa Sepanyol, Inggeris atau bahasa lain. " +

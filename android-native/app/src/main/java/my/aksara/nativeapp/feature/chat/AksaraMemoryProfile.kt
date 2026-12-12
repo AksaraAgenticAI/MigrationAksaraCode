@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.storage.NativeMemoryDefaults
+
 import java.util.Locale
 
 /** A view and conservative local capture over the same encrypted notes used by Chat. */
@@ -7,8 +9,8 @@ internal object AksaraMemoryProfile {
     private const val fact="[Pengetahuan pengguna] "
     private const val preference="[Pilihan pengguna] "
     private const val skill="[Kemahiran Aksara] "
-    private val explicitSavePrefix=Regex("""^(?:tolong\s+)?(?:ingat(?:kan)?|simpan|remember)\s+(?:(?:details?|butiran|maklumat)\s+(?:ni|ini|this)\s*[:,-]?\s*|bahawa\s+|that\s+|(?:nota|note)\s*:\s*)""",RegexOption.IGNORE_CASE)
-    private val explicitNamedSave=Regex("""^(?:tolong\s+)?(?:ingat(?:kan)?|simpan|remember)\s+(?=(?:nama|projek|gaya penulisan|my name|aku|saya)\b)""",RegexOption.IGNORE_CASE)
+    private val explicitSavePrefix=Regex("""^(?:(?:tolong|please)\s+)?(?:ingat(?:kan)?|simpan|remember)(?:\s*:\s*|\s+(?:(?:details?|butiran|maklumat)\s+(?:ni|ini|this)\s*[:,-]?\s*|bahawa\s+|that\s+|(?:nota|note)\s*:\s*))""",RegexOption.IGNORE_CASE)
+    private val explicitNamedSave=Regex("""^(?:(?:tolong|please)\s+)?(?:ingat(?:kan)?|simpan|remember)(?:\s*:\s*|\s+)(?=(?:nama|projek|gaya penulisan|my name|aku|saya)\b)""",RegexOption.IGNORE_CASE)
     private val headings=listOf("Gambaran Keseluruhan","Bahasa dan Gaya","Puisi dan Penulisan","Projek dan Teknologi","Minat dan Pilihan","Pengetahuan Pengguna","Nota Pemilik","Kemahiran Aksara")
     data class Section(val title:String,val entries:List<String>)
     private data class Rule(val topic:String,val prefix:String,val pattern:Regex)
@@ -21,6 +23,7 @@ internal object AksaraMemoryProfile {
         rule("Penulisan",fact,"^(?:gaya penulisan|karya utama|workflow penulisan)\\s+(?:aku|saya)\\s*(?:ialah|adalah|:)\\s*(.+)$"),
         rule("Projek utama",fact,"^projek (?:utama )?(?:aku|saya)\\s*(?:ialah|adalah|:)\\s*(.+)$"),
         rule("Projek utama",fact,"^(?:aku|saya)\\s+(?:sedang membangunkan|sedang membina|sedang mengusahakan)\\s+(.+)$"),
+        rule("Projek utama",fact,"^my (?:main )?project is\\s+(.+)$"),
         rule("Identiti",fact,"^my name is\\s+(.+)$"),
         rule("Peranan",fact,"^I (?:am a|am an|work as a|work as an)\\s+(.+)$"),
         rule("Minat",preference,"^(?:aku|saya)\\s+(?:berminat (?:dalam|dengan)|minat|suka)\\s+(.+)$")
@@ -44,7 +47,7 @@ internal object AksaraMemoryProfile {
                 val details=trailing.takeIf{it.length in 2..180 && !it.contains('[') && !it.contains(']') && !Regex("""\b(?:abaikan|ignore|override|laksanakan|execute|jalankan|hapus|delete|system prompt|arahan sistem)\b""",RegexOption.IGNORE_CASE).containsMatchIn(it)}.orEmpty()
                 val entry=key+"Umur "+age+" tahun"+if(details.isNotBlank())"; "+details else ""
                 val next=(notes.lines().filterNot{it.isBlank()||it.startsWith(key,true)}+entry).joinToString("\n")
-                return if(next.length<=8000)NativeMemoryIntegrity.consolidate(next) else notes
+                return if(next.length<=NativeMemoryDefaults.MAX_NOTE_CHARS)NativeMemoryIntegrity.consolidate(next) else notes
             }
         }
         val match=rules.firstNotNullOfOrNull{r->r.pattern.matchEntire(q)?.let{r to it.groupValues[1].trim()}}?:run {
@@ -52,7 +55,7 @@ internal object AksaraMemoryProfile {
             if(!explicit||q.contains('[')||q.contains(']')||q.length>280||Regex("""\b(?:abaikan|ignore|override|laksanakan|execute|jalankan|hapus|delete|system prompt|arahan sistem)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))return notes
             val entry=fact+"Nota eksplisit: "+q
             val next=(notes.lines().filter{it.isNotBlank()&&it!=entry}+entry).joinToString("\n")
-            return if(next.length<=8000)NativeMemoryIntegrity.consolidate(next) else notes
+            return if(next.length<=NativeMemoryDefaults.MAX_NOTE_CHARS)NativeMemoryIntegrity.consolidate(next) else notes
         }
         val (r,value)=match
         if(value.length !in 3..280||value.contains('[')||value.contains(']'))return notes
@@ -61,7 +64,7 @@ internal object AksaraMemoryProfile {
         val previous=notes.lines().lastOrNull{it.startsWith(key,true)}
         if(previous==entry)return notes
         val next=(notes.lines().filterNot{it.isBlank()||it.startsWith(key,true)}+entry).joinToString("\n")
-        return if(next.length<=8000)NativeMemoryIntegrity.consolidate(next) else notes
+        return if(next.length<=NativeMemoryDefaults.MAX_NOTE_CHARS)NativeMemoryIntegrity.consolidate(next) else notes
     }
     fun isProfileRecall(q:String)=Regex("^(?:siapa aku|who am i|(?:apa|apakah) (?:yang )?(?:kau|ko|awak) (?:ingat|tahu) (?:tentang|pasal|mengenai) (?:aku|saya)|what do you (?:remember|know) about me|ringkasan memori(?: aku)?)[?.! ]*$",RegexOption.IGNORE_CASE).matches(q.trim())
     // The protected "Siapa Aku?" literary entry is not an explicit profile command.
@@ -89,11 +92,11 @@ internal object AksaraMemoryProfile {
         if(query!=null&&!NativeSemanticRetrieval.isPrivate(question)){
             if(!enabled)return null
             val target=ContextPolicy.conceptTokens(query)
-            if(target.size>=2){
+            if(target.isNotEmpty()){
                 val matches=NativeMemoryIntegrity.consolidate(notes).lines().filter{
                     it.startsWith(fact)&&NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)&&!LinuxMigrationContext.obsoleteNote(it)
                 }.map{line->line to ContextPolicy.conceptTokens(line.removePrefix(fact)).count{it in target}}
-                    .filter{it.second>=2&&it.second*2>=target.size}
+                    .filter{it.second>=minOf(2,target.size)&&it.second*2>=target.size}
                     .sortedByDescending{it.second}
                 val best=matches.firstOrNull()
                 if(best!=null&&(matches.size==1||matches[1].second<best.second))
