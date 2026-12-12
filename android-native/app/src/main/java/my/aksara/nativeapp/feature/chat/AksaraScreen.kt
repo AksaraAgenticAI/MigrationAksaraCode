@@ -127,9 +127,9 @@ const val WelcomeText = "Good to see you, curious mind."
     val context = LocalContext.current
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     val routingPrefs=remember(context){context.getSharedPreferences("aksara_native_routing",Context.MODE_PRIVATE)}
-    var attachmentRouteAllowed by remember(routingPrefs){mutableStateOf(routingPrefs.getBoolean("context_fallback",true))}
+    var attachmentRouteAllowed by remember(routingPrefs){mutableStateOf(routingPrefs.getBoolean("context_fallback",false))}
     DisposableEffect(routingPrefs){
-        val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,key->if(key=="context_fallback")attachmentRouteAllowed=routingPrefs.getBoolean("context_fallback",true)}
+        val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,key->if(key=="context_fallback")attachmentRouteAllowed=routingPrefs.getBoolean("context_fallback",false)}
         routingPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose{routingPrefs.unregisterOnSharedPreferenceChangeListener(listener)}
     }

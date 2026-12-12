@@ -726,8 +726,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     // unconsented private context. Existing Adaptive transport owns fallback.
                     val fallbackPrefs=getApplication<Application>().getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE)
                     val allowPlanFallback=explicitPlanArchive.isBlank()&&planAttachment==null&&planNative==null&&!planSkill&&
-                        fallbackPrefs.getBoolean("context_fallback",true)&&
-                        (previous.isEmpty()&&notes.isBlank()||fallbackPrefs.contains("context_fallback"))
+                        (previous.isEmpty()&&notes.isBlank()||fallbackPrefs.getBoolean("context_fallback",false))
                     if(ChatGptTrialOwner.blocked.isNotBlank()&&allowPlanFallback)planFallback=true
                     else {
                         renderer=pending.startRenderer(this)
@@ -851,7 +850,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // Explicit Studio requests and clear variations use model reasoning; local matching is outage recovery.
                 val selected=if((localImage!=null||imageFollowUp&&priorImagePrompt.isNotBlank())&&!nativeAgent){
                     mutable.update{it.copy(responsePhase="semantic_intent")}
-                    val sharing=getApplication<Application>().getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",true)
+                    val sharing=getApplication<Application>().getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",false)
                     val decision=SemanticNativeActions.resolve(api,question,priorImagePrompt,sharing)
                     ensureActive()
                     semanticResolved=decision!=null

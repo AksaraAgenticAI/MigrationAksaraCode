@@ -191,7 +191,7 @@ internal class AksaraSpeechInput(private val context:Context){
                     override fun onSupportResult(support:RecognitionSupport){
                         if(generation!=token||owner!=purpose||started)return
                         handler.removeCallbacks(probe)
-                        val matches:(String)->Boolean={it.equals(language,true)||it.substringBefore('-').equals(language.substringBefore('-'),true)}
+                        val matches:(String)->Boolean={SpeechModelReadiness.matches(language,it)}
                         val installed=support.installedOnDeviceLanguages.any(matches)
                         val pending=support.pendingOnDeviceLanguages.any(matches)
                         val downloadable=support.supportedOnDeviceLanguages.any(matches)

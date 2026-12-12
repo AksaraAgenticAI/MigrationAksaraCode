@@ -270,14 +270,14 @@ internal object AksaraTechRegistry {
 @Composable private fun AdvancedModelRouting(state:ChatState){
     val context=LocalContext.current
     val routingPrefs=remember(context){context.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE)}
-    var contextFallback by rememberSaveable { mutableStateOf(routingPrefs.getBoolean("context_fallback",true)) }
+    var contextFallback by rememberSaveable { mutableStateOf(routingPrefs.getBoolean("context_fallback",false)) }
     AdvancedFact(uiLabel("Last response model","Model respons terakhir"),state.lastModel.ifBlank{uiLabel("Not reported","Belum dilaporkan")})
     AksaraText(uiLabel("Models are selected automatically according to task, quota and provider health.","Model dipilih automatik mengikut tugasan, kuota dan kesihatan provider."),size=10.5f,color=AksaraColors.muted)
     AdvancedFact(uiLabel("Last provider","Provider terakhir"),state.lastProvider.ifBlank{uiLabel("Unverified","Belum disahkan")})
     AdvancedFact("Gateway",if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED)"Android Native" else "Web Gateway")
     AdvancedHeading(uiLabel("Adaptive routing","Routing Adaptive"))
     if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
-        AksaraText(uiLabel("Eligible providers may receive selected chat context. When sending attachments, the composer explains which data may be shared. Turn off to prevent additional context sharing. Private data, costs and provider capabilities remain protected.","Provider yang layak boleh menerima konteks chat terpilih. Semasa menghantar lampiran, composer menerangkan data yang boleh dikongsi. Matikan untuk menghalang perkongsian konteks tambahan. Privasi, kos dan kemampuan provider kekal dilindungi."),size=11f,line=16f,color=AksaraColors.muted)
+        AksaraText(uiLabel("Automatic routing stays available for eligible standalone requests. Enable context sharing only if additional eligible providers may receive selected conversation context. Attachment sharing still requires its own approval. Existing explicit choices are preserved.","Routing automatik kekal tersedia untuk permintaan tersendiri yang layak. Aktifkan perkongsian konteks hanya jika provider tambahan yang layak boleh menerima konteks perbualan terpilih. Perkongsian lampiran masih memerlukan kelulusan sendiri. Pilihan eksplisit sedia ada dikekalkan."),size=11f,line=16f,color=AksaraColors.muted)
         AksaraButton(uiLabel(if(contextFallback)"Context sharing: On" else "Context sharing: Off",if(contextFallback)"Perkongsian konteks: On" else "Perkongsian konteks: Off"),{
             contextFallback=!contextFallback
             routingPrefs.edit().putBoolean("context_fallback",contextFallback).apply()
