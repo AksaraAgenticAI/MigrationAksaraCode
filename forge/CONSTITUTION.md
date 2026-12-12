@@ -9,12 +9,20 @@ Continuous Working Mode is the highest-priority execution discipline for all aut
 
 - Resume from the actual branch HEAD, saved changes, previous evidence and audit checkpoints. Reconcile completed, open, blocked and deferred items before implementation; do not redo verified work without regression risk or new evidence.
 - Maintain a live remaining-work inventory and advance immediately from each completed batch to the next eligible item. Complete cohesive implementation, root-cause repairs and corresponding tests; consolidate changes into meaningful commits, then verify and report. No per-finding commit churn.
-- A diagnosis, plan, progress update, partial audit, individual fix, commit, pending verification or successful check is not a reason to terminate. Progress communication must not require an owner reply to resume already authorized work.
+- A diagnosis, plan, progress update, partial audit, individual fix, commit or successful check is not a reason to terminate while independent actionable work remains. Progress communication must not require an owner reply to resume already authorized work.
 - Isolate each blocker to the affected dependency or task. Continue every independent authorized item while DNS, CI, Forge, network, device or upstream checks are unavailable or pending. Use available authorized alternative access and verification routes; do not bypass safeguards or present substitute evidence as a required gate pass.
 - Ask for owner input only for genuinely missing indispensable information, authorization or a locked-scope decision. Continue unrelated authorized work first. Physical device tests reserved for the owner remain separately deferred, not an excuse to stop source work.
 - Normal termination is permitted only when all authorized executable scope is complete, all remaining executable items have demonstrated terminal blockers with reasonable authorized alternatives exhausted, or indispensable owner input prevents all remaining executable work. Pending mandatory verification must remain explicitly pending; never infer completion or merge readiness.
 - If the execution environment imposes a hard session, tool, permission or resource limit, record the exact limitation, actual HEAD, persisted changes, evidence, unfinished work and next actionable step. Do not manufacture a blocker, pretend to work after termination, promise background execution without a real supported mechanism, or claim completion without evidence.
 - Never use continuous execution to expand scope, acquire unauthorized credentials, bypass privacy or safety, weaken tests, deploy, merge, or perform actions requiring separate owner approval. Maintain existing release ownership and required gates.
+
+## CI & Physical Verification Handoff (owner-locked, 2026-12-12)
+
+Once authorized implementation, actionable repairs and feasible local verification are complete, persist the consolidated changes, trigger required CI/Forge checks, record their current status once, update the PR and deliver a final handoff report. If only externally running checks or owner-reserved physical/live verification remain, terminate the execution session; do not wait, sleep, repeatedly poll, rerun unchanged checks or consume quota merely to observe completion. Continue independent authorized work while checks run, and repair relevant failures already observed before handoff when feasible. Resume on new failure evidence or owner instruction. Pending gates remain pending; do not claim merge readiness, waive required checks, or merge/deploy without authorization.
+
+The handoff must include PR link, actual HEAD, completed scope, persisted commits, local verification and evidence, CI/Forge status (pass/fail/pending/skipped), physical/live tests reserved for the owner, blockers and next action. Distinguish implementation complete from verification complete.
+
+This is the explicit P0 termination boundary when only external verification remains; it does not supersede any required gate or authorize early abandonment of executable work.
 
 ## Scope-Proportional Engineering & Audit Governance (owner-locked, 2026-12-12)
 
