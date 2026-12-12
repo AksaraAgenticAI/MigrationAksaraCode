@@ -71,7 +71,7 @@ jobs:
               {r['path']:r['sha256'] for r in rows},sort_keys=True))
           PY
           cp "$RUNNER_TEMP/workstation/"{apt-index-sha256.txt,apt-index-uris.txt,ubuntu-packages.tsv,final-archive-smoke.txt,offline-repair-smoke.txt} evidence/
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: cold-workstation-${{ matrix.leg }}
           path: evidence/
@@ -117,7 +117,7 @@ jobs:
           pathlib.Path('workstation-reproducibility.json').write_text(json.dumps(report,indent=2,sort_keys=True))
           print(json.dumps({k:v for k,v in report.items() if k not in {'changed_regular_files','changed_content_paths','changed_member_metadata_paths'}},indent=2))
           PY
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: workstation-reproducibility-report
           path: workstation-reproducibility.json

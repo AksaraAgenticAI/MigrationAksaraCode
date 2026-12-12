@@ -83,7 +83,7 @@ jobs:
           python3 forge/provider-mutation.py forge/kotlin-ast/build/compiler-classpath.txt "$RUNNER_TEMP/forge-mutation-evidence/mutation.json"
       - name: Upload Forge mutation evidence
         if: steps.forge-report.outputs.generated == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aksara-forge-mutation-evidence
           path: ${{ runner.temp }}/forge-mutation-evidence/mutation.json
@@ -101,7 +101,7 @@ jobs:
           node forge/forge.cjs verify-evidence "$RUNNER_TEMP/forge-report"
       - name: Upload Forge evidence
         if: steps.forge-report.outputs.generated == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aksara-forge-evidence
           path: |
@@ -226,7 +226,7 @@ jobs:
           python3 forge/ir-summary.py "$RUNNER_TEMP/forge-ir-evidence/ir.jsonl" "$RUNNER_TEMP/forge-ir-evidence/summary.json"
       - name: Upload compiler IR evidence
         if: steps.forge-ir.outputs.enabled == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aksara-forge-ir-evidence
           path: ${{ runner.temp }}/forge-ir-evidence/
@@ -248,7 +248,7 @@ jobs:
           echo "generated=true" >> "$GITHUB_OUTPUT"
       - name: Upload compiled Forge bytecode evidence
         if: steps.forge-bytecode.outputs.generated == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aksara-forge-bytecode-evidence
           path: ${{ runner.temp }}/forge-bytecode-evidence/
@@ -260,7 +260,7 @@ jobs:
           python3 forge/product-evidence.py android-native/app/build/test-results/testDebugUnitTest/TEST-my.aksara.nativeapp.feature.chat.ForgeProductConformanceTest.xml "$RUNNER_TEMP/forge-product-evidence/product.json"
       - name: Upload Forge product evidence
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aksara-forge-product-evidence
           path: ${{ runner.temp }}/forge-product-evidence/product.json
@@ -331,7 +331,7 @@ jobs:
           ' _ "$(id -un)" "$HOME" "$sdk/emulator:$sdk/platform-tools:/usr/bin:/bin" "$sdk" "$RUNNER_TEMP/forge-avd" "$app" "$test_apk" "$RUNNER_TEMP/forge-visual-evidence"
       - name: Upload Forge visual evidence and failure diagnostics
         if: ${{ !cancelled() && (steps.forge-visual.outcome == 'success' || steps.forge-visual.outcome == 'failure') }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aksara-forge-visual-device-evidence
           path: ${{ runner.temp }}/forge-visual-evidence/
@@ -353,7 +353,7 @@ jobs:
         if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
         run: |
           python3 android-native/ci/verify_local_generative_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk --disabled | tee "$RUNNER_TEMP/local-generative-evidence/disabled-apk.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: aksara-local-generative-apk-evidence
           path: ${{ runner.temp }}/local-generative-evidence/
@@ -459,7 +459,7 @@ jobs:
             ip link set lo up
             exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" ANDROID_HOME="$4" ANDROID_SDK_ROOT="$4" ANDROID_AVD_HOME="$5" bash forge/performance-ci.sh performance-api35 "$6"
           ' _ "$(id -un)" "$HOME" "$sdk/emulator:$sdk/platform-tools:/usr/bin:/bin" "$sdk" "$RUNNER_TEMP/performance-avd" "$RUNNER_TEMP/performance-emulator-logs"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: aksara-performance-paired-evidence
