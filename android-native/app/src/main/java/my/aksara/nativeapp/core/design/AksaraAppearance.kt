@@ -417,5 +417,3 @@ internal fun resolveAppearanceTextColor(default:Color,hex:String?):Color = if(Ak
 
 /** Optical shaders are deferred during the initial frames of a workspace transition. */
 internal val LocalWorkspaceOpticsReady=staticCompositionLocalOf { true }
-/** Optional workspace modal admission; isolated and camera hosts keep their existing optical policy. */
-internal val LocalWallpaperModalOpticsReady=staticCompositionLocalOf<Boolean?> { null }
