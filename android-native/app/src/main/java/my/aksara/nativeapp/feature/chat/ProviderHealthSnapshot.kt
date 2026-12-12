@@ -14,7 +14,7 @@ data class ProviderHealthDetail(
     val http: Int?, val latencyMs: Long?, val reason: String,
     val slots: List<ProviderSlotHealth>,
     val retryAfterSeconds: Long? = null, val lastInference: ProviderCheckEvidence? = null,
-    val connectionProbe: ProviderCheckEvidence? = null
+    val connectionProbe: ProviderCheckEvidence? = null, val credentialRevision:String="default"
 )
 data class ObservedProviderRuntime(val id:String,val successes:Int,val failures:Int,val averageMs:Long?,val cooldownSeconds:Long?)
 data class ProviderCapabilityDetail(val id:String,val supported:Boolean,val configured:Boolean,val execution:String,val verified:Boolean,val verifiedModel:String="",val verifiedAt:Long?=null)
@@ -53,7 +53,7 @@ internal fun ProviderHealthSnapshot.withConcurrentChatEvidence(prior:ProviderHea
     if(id !in ProviderConnectionStatus.expected||evidence.reason!="session_inference"||evidence.http!=200||
         evidence.model.isBlank()||at<=0||at>now||now-at>15*60_000L)return this
     val current=providers.firstOrNull{it.id==id}?:return this
-    if(current.status!="ready"||current.model!=evidence.model||
+    if(current.credentialRevision!=prior?.providers?.firstOrNull{it.id==id}?.credentialRevision||current.status!="ready"||current.model!=evidence.model||
         (current.lastInference?.checkedAt?:0L)>at)return this
     return copy(providers=providers.map{row->if(row.id==id)
         row.copy(status="online",http=200,latencyMs=evidence.latencyMs,reason=evidence.reason,lastInference=evidence)
@@ -62,7 +62,7 @@ internal fun ProviderHealthSnapshot.withConcurrentChatEvidence(prior:ProviderHea
 internal fun ProviderHealthSnapshot.withRetainedChatEvidence(prior:ProviderHealthSnapshot?,now:Long):ProviderHealthSnapshot {
     return prior?.providers.orEmpty().fold(this){next,row->
         val evidence=row.lastInference
-        if(evidence?.reason=="session_inference"&&evidence.http==200&&evidence.checkedAt!=null)
+        if(providers.firstOrNull{it.id==row.id}?.credentialRevision==row.credentialRevision&&evidence?.reason=="session_inference"&&evidence.http==200&&evidence.checkedAt!=null)
             next.withObservedChat(row.id,evidence.model,evidence.checkedAt,now).let{merged->
                 val current=merged.providers.firstOrNull{it.id==row.id}
                 if(current?.model==evidence.model&&current.status in setOf("ready","online")&&now>=evidence.checkedAt&&now-evidence.checkedAt<=15*60_000L&&
@@ -107,7 +107,7 @@ internal object ProviderHealthParser {
             ProviderHealthDetail(id,name,ProviderConnectionStatus.state(entry.string("status",32),entry.optInt("http"),entry.string("reason",180)),
                 entry.string("model"),entry.number("http",599)?.toInt()?.takeIf{it>=100},
                 entry.number("latencyMs",120_000),entry.string("reason",180),slots,
-                entry.number("retryAfterSeconds",86400),evidence(entry.optJSONObject("lastInference")),evidence(entry.optJSONObject("connectionProbe")))
+                entry.number("retryAfterSeconds",86400),evidence(entry.optJSONObject("lastInference")),evidence(entry.optJSONObject("connectionProbe")),entry.string("credentialRevision",36).ifBlank{"default"})
         }.distinctBy { it.id }
         val catalogue=response.optJSONObject("freeModels")
         val raw=catalogue?.optJSONArray("models")

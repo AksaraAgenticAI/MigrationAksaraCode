@@ -133,6 +133,18 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     private val nativeCore:Boolean = my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED && origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/')),
     private val nativeOrigin:String = if(origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/'))) my.aksara.nativeapp.BuildConfig.NATIVE_API_ORIGIN else origin) {
     private var personalSession:PersonalInferenceSession?=null
+    private var adaptiveVault:PersonalProviderVault?=null
+    private var adaptiveDraft:PersonalProviderVault.Credential?=null
+    private class AdaptiveCredentialDispatch
+    internal fun withAdaptiveDraft(provider:String,key:String,accountId:String=""):ChatApi {
+        require(AdaptiveCredentialProviders.valid(provider,key,accountId))
+        return ChatApi(origin,client,nativeCore,nativeOrigin).also {
+            it.adaptiveDraft=PersonalProviderVault.Credential(PersonalProviderVault.Profile(provider,"adaptive"),key,accountId,java.util.UUID.randomUUID().toString())
+        }
+    }
+    internal fun withAdaptiveVault(context:android.content.Context):ChatApi = apply {
+        adaptiveVault=PersonalProviderVault(context.applicationContext)
+    }
     internal fun withPersonal(session:PersonalInferenceSession):ChatApi {
         check(nativeCore){"Personal inference requires Native Core."}
         return ChatApi(origin,client,nativeCore,nativeOrigin).also{it.personalSession=session}
@@ -160,14 +172,35 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         return NativeInferenceScheduler.run{personal.recoverMedia(task,receipt)}
     }
     private fun targetOrigin(path:String):String = if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM,BackendRoutes.NATIVE_MCP)) nativeOrigin else origin
-    private fun request(path: String, payload: JSONObject):Request {
+    private suspend fun request(path: String, payload: JSONObject):Request {
         val resolved=BackendRoutes.resolve(path,nativeCore)
-        val body=if(nativeCore && (resolved==BackendRoutes.NATIVE_CHAT || resolved==BackendRoutes.NATIVE_STREAM)) NativeRequestPolicy.prepare(payload) else payload
+        val body=if(nativeCore && (resolved==BackendRoutes.NATIVE_CHAT || resolved==BackendRoutes.NATIVE_STREAM)) NativeRequestPolicy.prepare(payload) else JSONObject(payload.toString())
+        var adaptiveDispatch=false
+        // Added only at dispatch, after policy/context construction. Never written to a chat payload,
+        // saved session, memory, diagnostics or telemetry. Only the configured HTTPS native gateway.
+        if(nativeCore&&personalSession==null&&resolved in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM,BackendRoutes.NATIVE_MCP)&&
+            nativeOrigin==BackendRoutes.nativeGatewayOrigin&&nativeOrigin.startsWith("https://")) {
+            val credentials=try{
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){adaptiveDraft?.let{listOf(it)}?:adaptiveVault?.adaptiveCredentials().orEmpty()}
+            }catch(e:CancellationException){throw e}
+            catch(_:Exception){throw IOException("Encrypted credential vault unavailable")}
+            if(credentials.isNotEmpty()) {
+                val rows=JSONObject()
+                credentials.forEach { credential -> credential.useKey { key ->
+                    rows.put(credential.profile.provider,JSONObject().put("key",key).put("accountId",credential.accountId).put("revision",credential.revision))
+                } }
+                body.put("adaptiveCredentials",rows)
+                adaptiveDispatch=true
+            }
+        }
         return Request.Builder().url(targetOrigin(path).trimEnd('/') + resolved)
             .header("Origin", origin).header("Accept", "application/x-ndjson, application/json")
+            .apply{if(adaptiveDispatch)tag(AdaptiveCredentialDispatch::class.java,AdaptiveCredentialDispatch())}
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
     }
-    private fun verifyNative(data:JSONObject,path:String){
+    private fun verifyNative(data:JSONObject,path:String,request:Request?=null){
+        if(request?.tag(AdaptiveCredentialDispatch::class.java)!=null&&data.optInt("adaptiveCredentialRevision")!=1)
+            throw IOException("Adaptive credential gateway unavailable")
         if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM) && data.optInt("nativeProtocol")!=1)
             throw IOException("Native Gateway protocol tidak sepadan. Web Brain tidak digunakan.")
     }
@@ -250,8 +283,10 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val scheduled=nativeCore&&BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT&&!payload.optBoolean("providerStatus")&&!payload.optBoolean("probe")
         return if(scheduled)NativeInferenceScheduler.run{postRaw(path,payload)}else postRaw(path,payload)
     }
-    private suspend fun postRaw(path: String, payload: JSONObject): JSONObject = kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
-        val call=client.newCall(request(path,payload))
+    private suspend fun postRaw(path: String, payload: JSONObject): JSONObject {
+        val prepared=request(path,payload)
+        return kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+        val call=client.newCall(prepared)
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object:Callback {
             override fun onFailure(call:Call,e:IOException){if(continuation.isActive)continuation.resumeWith(Result.failure(BackendNetworkErrors.translate(e,targetOrigin(path))))}
@@ -259,12 +294,13 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                 val result=runCatching {response.use { res ->
                     val data=try{JSONObject(res.body?.boundedText(2_000_000).orEmpty())}catch(e:Exception){if(res.isSuccessful)throw IOException("Backend memulangkan JSON tidak sah.",e) else JSONObject()}
                     if(!res.isSuccessful)throw ApiFailure(res.code,if(nativeCore && BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT && res.code==404) "Native Gateway belum dideploy. Web Brain tidak digunakan." else data.optString("error","HTTP ${res.code}"),retryAfter(res,data))
-                    verifyNative(data,path)
+                    verifyNative(data,path,prepared)
                     data
                 }}
                 if(continuation.isActive)continuation.resumeWith(result)
             }
         })
+    }
     }
     fun chat(payload: JSONObject): Flow<ChatEvent> = (personalSession?.takeIf{nativeCore}?.let{personal->
         flow<ChatEvent>{NativeInferenceScheduler.run{
@@ -310,7 +346,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         val data=runCatching { JSONObject(res.body?.boundedText(2_000_000).orEmpty()) }
                             .getOrElse { throw IOException("Pelayan tidak memulangkan NDJSON atau JSON yang sah.") }
                         if(data.optString("reply").isBlank())throw IOException("Pelayan memulangkan respons tanpa jawapan.")
-                        verifyNative(data,BackendRoutes.STREAM)
+                        verifyNative(data,BackendRoutes.STREAM,call.request())
                         send(Ndjson.parse(data.put("type","done").toString())!!)
                         close(); return@launchSafely
                     }
@@ -327,7 +363,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         }
                         if(nativeCore && line.isNotBlank()){
                             val frame=JSONObject(line)
-                            if(frame.optString("type")=="done")verifyNative(frame,BackendRoutes.STREAM)
+                            if(frame.optString("type")=="done")verifyNative(frame,BackendRoutes.STREAM,call.request())
                         }
                         val event = Ndjson.parse(line)
                         if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > 40_000) throw IOException("Jawapan melebihi had.") }

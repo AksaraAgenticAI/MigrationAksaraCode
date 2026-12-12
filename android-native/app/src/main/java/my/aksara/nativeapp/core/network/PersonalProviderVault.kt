@@ -23,15 +23,15 @@ internal class PersonalProviderVault(context:Context) {
             require(!transientFallback||(mode=="Hybrid"&&billingFallback))
         }
     }
-    internal class Credential(val profile:Profile,private val secret:String){
+    internal class Credential(val profile:Profile,private val secret:String,val accountId:String="",val revision:String=""){
         init{require(PersonalProviderCatalog.validKey(secret))}
         suspend fun <T> useKey(block:suspend (String)->T):T=block(secret)
         internal fun encoded()=JSONObject().put("provider",profile.provider).put("model",profile.model)
             .put("contextTokens",profile.contextTokens?:JSONObject.NULL).put("outputTokens",profile.outputTokens?:JSONObject.NULL)
-            .put("reasoning",JSONArray(profile.reasoning.sorted())).put("toolCalling",profile.toolCalling).put("secret",secret)
+            .put("reasoning",JSONArray(profile.reasoning.sorted())).put("toolCalling",profile.toolCalling).put("secret",secret).put("accountId",accountId).put("revision",revision)
         override fun toString()="[Personal credential redacted]"
     }
-    private data class Stored(val profiles:List<Credential> = emptyList(),val access:Access=Access())
+    private data class Stored(val profiles:List<Credential> = emptyList(),val access:Access=Access(),val adaptive:List<Credential> = emptyList())
     private val file=AtomicFile(File(context.applicationContext.noBackupFilesDir,"personal-providers-v1.enc"))
     private fun exists()=file.baseFile.exists()||File(file.baseFile.path+".bak").exists()
     private fun key(create:Boolean):SecretKey{
@@ -65,12 +65,22 @@ internal class PersonalProviderVault(context:Context) {
             val a=container.optJSONObject("access")
             val access=if(a==null)Access()else Access(a.getString("mode"),a.getString("provider"),a.getInt("outputBudget"),a.getInt("maxCalls"),a.optBoolean("publicResearch",false),a.optBoolean("billingFallback",false),a.optBoolean("transientFallback",false))
             require(access.mode=="Adaptive"||profiles.any{it.profile.provider==access.provider})
-            return Stored(profiles,access)
+            val adaptiveRows=container.optJSONArray("adaptive")?:JSONArray()
+            require(adaptiveRows.length()<=AdaptiveCredentialProviders.ids.size)
+            val adaptive=(0 until adaptiveRows.length()).map { i ->
+                val row=adaptiveRows.getJSONObject(i)
+                val id=row.getString("provider")
+                val account=row.optString("accountId","")
+                require(AdaptiveCredentialProviders.valid(id,row.getString("secret"),account))
+                Credential(Profile(id,"adaptive"),row.getString("secret"),account,row.getString("revision").also{require(it.matches(Regex("[a-f0-9-]{36}")))})
+            }
+            require(adaptive.map{it.profile.provider}.distinct().size==adaptive.size)
+            return Stored(profiles,access,adaptive)
         }finally{plain.fill(0)}
     }
     private fun persist(stored:Stored){
         val a=stored.access
-        val plain=JSONObject().put("profiles",JSONArray().apply{stored.profiles.forEach{put(it.encoded())}})
+        val plain=JSONObject().put("adaptive",JSONArray().apply{stored.adaptive.forEach{put(it.encoded())}}).put("profiles",JSONArray().apply{stored.profiles.forEach{put(it.encoded())}})
             .put("access",JSONObject().put("mode",a.mode).put("provider",a.provider).put("outputBudget",a.outputBudget).put("maxCalls",a.maxCalls).put("publicResearch",a.publicResearch).put("billingFallback",a.billingFallback).put("transientFallback",a.transientFallback))
             .toString().toByteArray(Charsets.UTF_8)
         val encrypted=try{McpRegistryCipher{key(!exists())}.encrypt(plain)}finally{plain.fill(0)}
@@ -87,7 +97,22 @@ internal class PersonalProviderVault(context:Context) {
         // Changing the key or selected model revokes previously granted use.
         ProviderTelemetry.clear("byok_"+provider)
         persist(Stored(stored.profiles.filterNot{it.profile.provider==provider}+Credential(Profile(provider,model.id,model.contextTokens,model.outputTokens,model.reasoning,model.toolCalling),secret),
-            if(stored.access.provider==provider)Access()else stored.access))
+            if(stored.access.provider==provider)Access()else stored.access,stored.adaptive))
+    }
+    fun adaptiveRevisions():Map<String,String> = synchronized(lock){load().adaptive.associate{it.profile.provider to it.revision}}
+    fun adaptiveCredentials():List<Credential> = synchronized(lock){load().adaptive}
+    fun saveAdaptive(provider:String,secret:String,accountId:String="")=synchronized(lock){
+        require(AdaptiveCredentialProviders.valid(provider,secret,accountId))
+        val stored=load()
+        persist(stored.copy(adaptive=stored.adaptive.filterNot{it.profile.provider==provider}+
+            Credential(Profile(provider,"adaptive"),secret,accountId,java.util.UUID.randomUUID().toString())))
+        ProviderTelemetry.clear(provider)
+    }
+    fun removeAdaptive(provider:String)=synchronized(lock){
+        require(provider in AdaptiveCredentialProviders.ids)
+        val stored=load()
+        persist(stored.copy(adaptive=stored.adaptive.filterNot{it.profile.provider==provider}))
+        ProviderTelemetry.clear(provider)
     }
     fun activate(access:Access)=synchronized(lock){
         val stored=load()
@@ -108,7 +133,7 @@ internal class PersonalProviderVault(context:Context) {
         PersonalProviderCatalog.provider(provider)
         val stored=load()
         ProviderTelemetry.clear("byok_"+provider)
-        persist(Stored(stored.profiles.filterNot{it.profile.provider==provider},if(stored.access.provider==provider)Access()else stored.access))
+        persist(Stored(stored.profiles.filterNot{it.profile.provider==provider},if(stored.access.provider==provider)Access()else stored.access,stored.adaptive))
     }
     fun clear()=synchronized(lock){
         ProviderTelemetry.clearAll()

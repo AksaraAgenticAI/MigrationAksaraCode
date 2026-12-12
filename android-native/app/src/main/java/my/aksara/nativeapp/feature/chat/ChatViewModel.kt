@@ -21,7 +21,7 @@ import java.util.UUID
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal val ambient=AmbientController(app)
-    private val api = ChatApi(BuildConfig.API_ORIGIN)
+    private val api = ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app)
     private val nativeBridge = AksaraNativeSystemBridge(app, api)
     private val mcpApprovals = ChatMcpApprovalCoordinator()
     internal val mcpApproval = mcpApprovals.approval

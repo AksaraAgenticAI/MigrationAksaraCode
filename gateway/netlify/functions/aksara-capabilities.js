@@ -1,4 +1,5 @@
 "use strict";
+const Credentials=require("./lib/adaptive-credentials");
 /* Central tool/capability policy. Never mistake a configured tool for a tool used.
  * No paid web-search activation without a distinct owner opt-in. */
 const Tavily=require("./aksara-tavily");
@@ -12,7 +13,7 @@ function webEligible({question="",hasLink=false,search=false,sensitive=false,pri
   if(hasLink)return !!safePublicUrl(question);
   return !!search&&String(question).length>=4&&String(question).length<=1800;
 }
-function offered(provider,{question="",hasLink=false,search=false,calculate=false,sensitive=false,privateContext=false,attachment=false,account=false}={},env=process.env){
+function offered(provider,{question="",hasLink=false,search=false,calculate=false,sensitive=false,privateContext=false,attachment=false,account=false}={},env=Credentials.env()){
   const allowed=webEligible({question,hasLink,search,sensitive,privateContext,attachment,account});
   const tools=[];
   if(provider==="groq"){
@@ -31,7 +32,7 @@ function offered(provider,{question="",hasLink=false,search=false,calculate=fals
 }
 const FUNCTION_NAME="knowledge_search";
 const KNOWLEDGE_DECLARATION={name:FUNCTION_NAME,description:"Cari petikan sebenar daripada indeks karya awam AKSARA apabila pengguna meminta penemuan atau perbandingan karya.",parameters:{type:"OBJECT",properties:{query:{type:"STRING",description:"Topik atau judul karya yang diminta."}},required:["query"]}};
-function geminiFunctions({question="",hasLink=false,sensitive=false,attachment=false,works=false}={},env=process.env){
+function geminiFunctions({question="",hasLink=false,sensitive=false,attachment=false,works=false}={},env=Credentials.env()){
   if(!yes(env,"AKSARA_GEMINI_FUNCTIONS_ENABLED",true)||!works||hasLink||sensitive||attachment)return [];
   if(!/(?:cari|carikan|temukan|jumpa|petikan|banding|senarai).{0,80}(?:puisi|sajak|karya|trilogi|tetralogi)|(?:puisi|sajak|karya).{0,40}(?:cari|petikan|banding)/i.test(question))return [];
   return [{functionDeclarations:[KNOWLEDGE_DECLARATION]}];
@@ -50,7 +51,7 @@ function executed(provider,data){
   // claim from merely providing a tool declaration.
   return result;
 }
-function manifest(env=process.env){
+function manifest(env=Credentials.env()){
   return {
     gemini:{urlContext:env.ENABLE_URL_CONTEXT!=="false"&&env.AKSARA_DISABLE_TOOLS!=="true",
       codeExecution:env.ENABLE_CODE_EXECUTION!=="false"&&env.AKSARA_DISABLE_TOOLS!=="true",

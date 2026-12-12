@@ -1,4 +1,5 @@
 "use strict";
+const Credentials=require("./lib/adaptive-credentials");
 // Native capability contract. Configuration is not proof of execution.
 // All outbound research gets only the bounded public query, never session context.
 const Google=require("./aksara-google-grounding");
@@ -9,7 +10,7 @@ const Cloudflare=require("./aksara-cloudflare-rest");
 const Mesh=require("./aksara-adaptive-mesh");
 const yes=(env,key,defaultOn=false)=>defaultOn?env[key]!=="false":env[key]==="true";
 const configured=(env,key)=>typeof env[key]==="string"&&!!env[key].trim();
-const observations=new Map();
+const observations=Credentials.scoped(()=>new Map());
 function observe(id,feature,now=Date.now(),model=""){
  if(!Mesh.CHAT_PROVIDERS.includes(id)||!["chat","urlContext","googleSearch","codeExecution","structuredOutput","multimodal","embeddings","functionCalling","browserSearch","rerank","speechToText"].includes(feature)||!Number.isFinite(now))return;
  const name=typeof model==="string"&&/^[a-zA-Z0-9._:/-]{1,140}$/.test(model)?model:"";
@@ -24,7 +25,7 @@ function evidence(id,key,enabled,now=Date.now(),model=""){
  return {verified:true,verifiedAt:row.at,...(row.model?{verifiedModel:row.model}:{})};
 }
 const safePublicQuery=q=>typeof q==="string"&&q.length>=4&&q.length<=180&&!/https?:|@|\d{6,}|(?:api.?key|token|password|kata laluan|rahsia|peribadi|private|alamat rumah|credential|passport|pasport|otp)/i.test(q);
-function manifest({env=process.env,providers=[],model="",freeModels=[]}={}){
+function manifest({env=Credentials.env(),providers=[],model="",freeModels=[]}={}){
  const f=Security.flags(env),enabled=id=>providers.some(p=>p.id===id);
  const slots=["GEMINI_API_KEY","GEMINI_API_KEY_2","GEMINI_API_KEY_3","GEMINI_API_KEY_4"].filter(k=>configured(env,k)).length;
  const row=(id,features)=>({id,configured:id==="gemini"?slots>0:enabled(id),features:Object.fromEntries(Object.entries({chat:feature(true,id==="gemini"?slots>0:enabled(id),"native"),...features}).map(([key,value])=>[key,{...value,...evidence(id,key,value.configured)}]))});
@@ -51,7 +52,7 @@ function wantsCode(r){
  return r?.purpose==="chat"&&!r.url&&!r.search&&r.format!=="json"&&!r.media?.length&&!r.files?.length&&!r.doc&&!r.skillContext&&
  /\b(?:jalankan|run|execute|laksanakan|uji|test)\b.{0,45}\b(?:python|kod|code|script|skrip|program)\b|\b(?:python|kod|code|script|skrip)\b.{0,45}\b(?:jalankan|execute|run|uji)\b/i.test(r.q||"");
 }
-function geminiTools(r,research,flags,env=process.env){
+function geminiTools(r,research,flags,env=Credentials.env()){
  if(!flags.toolExecutionEnabled)return [];
  if(r.url&&research.status!=="page-read"&&yes(env,"ENABLE_URL_CONTEXT",true))return [{url_context:{}}];
  if(functionRequest(r)&&yes(env,"AKSARA_GEMINI_FUNCTIONS_ENABLED",true))return [{functionDeclarations:[{...FUNCTION_SPEC,parameters:{type:"OBJECT",properties:{expression:{type:"STRING"}},required:["expression"]}}]}];
@@ -64,7 +65,7 @@ function codeEvidence(candidate){
 }
 // Public search fallback uses Google metadata plus the provider's grounded synthesis.
 // The synthesis is not presented as a quote from any one cited page.
-async function googleFallback(q,{env=process.env,signal,deadline=Date.now()+5000,search=Google.search}={}){
+async function googleFallback(q,{env=Credentials.env(),signal,deadline=Date.now()+5000,search=Google.search}={}){
  if(!yes(env,"AKSARA_GOOGLE_SEARCH_GROUNDING")||env.AKSARA_DISABLE_TOOLS==="true"||env.AKSARA_DISABLE_RESEARCH==="true"||!safePublicQuery(q)||!Google.eligible({question:q,search:true},env)||!configured(env,"GEMINI_API_KEY")||deadline-Date.now()<1000||signal?.aborted)return null;
  const result=await search({question:q,apiKey:env.GEMINI_API_KEY,signal,deadline});
  if(result?.status!=="success"||!result.reply||!Array.isArray(result.sources))return null;
@@ -90,13 +91,13 @@ function arithmetic(expression){
 function calculation(r,flags){if(!flags.toolExecutionEnabled||r.purpose!=="chat"||r.url||r.search||r.media?.length||r.files?.length||r.doc||r.skillContext)return null;
  const m=String(r.q||"").trim().match(/^(?:kira|calculate|hitung|berapa)\s*:?\s*([0-9.+*/()% \t-]+)\??$/i);
  if(!m)return null;const value=arithmetic(m[1]);return value===null?null:{expression:m[1].trim(),value};}
-function nativeFunctionProvider(id,env=process.env){
+function nativeFunctionProvider(id,env=Credentials.env()){
  return ["gemini","groq","workers_ai","openrouter","crowllm","nararouter"].includes(id)||id==="sealion"&&Mesh.seaModel(env)===Mesh.SEA_INSTRUCT;
 }
-function imageProvider(id,env=process.env){
+function imageProvider(id,env=Credentials.env()){
  return id==="openrouter"||id==="groq"&&env.GROQ_FREE_CONFIRMED==="true"||id==="nararouter"&&env.AKSARA_FREE_FALLBACKS==="true"&&configured(env,"NARA_API_KEY");
 }
-function imageConsent({question,purpose,media,files,doc,episode,synthesis,sensitive,format,consent=false},env=process.env){
+function imageConsent({question,purpose,media,files,doc,episode,synthesis,sensitive,format,consent=false},env=Credentials.env()){
  return purpose==="chat"&&!synthesis&&!sensitive&&!doc&&!episode&&!files?.length&&format!=="json"&&
  (consent===true||/^izin fallback imej:\s*\S/i.test(question))&&Array.isArray(media)&&media.length>=1&&media.length<=3&&
  media.every(m=>["image/jpeg","image/png","image/webp"].includes(m.mimeType)&&typeof m.data==="string"&&m.data.length<=4800000)&&
@@ -118,7 +119,7 @@ function executeFunction(name,args,expected){
  const value=arithmetic(args.expression);
  return value===null?null:{expression:expected.expression,value};
 }
-async function rerankPublic(q,sources,{ai,env=process.env,signal}={}){
+async function rerankPublic(q,sources,{ai,env=Credentials.env(),signal}={}){
  if(!yes(env,"AKSARA_WORKERS_RERANK_ENABLED")||env.AKSARA_DISABLE_TOOLS==="true"||!safePublicQuery(q)||!ai||typeof ai.rerankPublic!=="function"||signal?.aborted)return sources;
  const list=sources.slice(0,6);
  if(list.length<2||list.some(x=>!["search-snippet","tavily-search"].includes(x.kind)||!x.extract))return sources;
@@ -132,8 +133,8 @@ async function rerankPublic(q,sources,{ai,env=process.env,signal}={}){
 }
 // Metadata-only discovery, manual health refresh, fixed provider endpoints.
 // Never promote a discovered model to paid inference or claim it is operational.
-const catalogCache=new Map();
-async function discoverModels({env=process.env,providers=[],signal,fetchFn=fetch,now=Date.now()}={}){
+const catalogCache=Credentials.scoped(()=>new Map());
+async function discoverModels({env=Credentials.env(),providers=[],signal,fetchFn=fetch,now=Date.now()}={}){
  const enabled=id=>providers.some(p=>p.id===id);
  const specs=[
   {id:"gemini",key:env.GEMINI_API_KEY||env.GEMINI_API_KEY_2||env.GEMINI_API_KEY_3||env.GEMINI_API_KEY_4,url:"https://generativelanguage.googleapis.com/v1beta/models?pageSize=100"},
@@ -157,7 +158,7 @@ async function discoverModels({env=process.env,providers=[],signal,fetchFn=fetch
 async function embedPublic(q,sources,options={}){
  const ranked=sources;
  if(ranked.some(s=>Number.isFinite(s.rerankScore)))return ranked;
- const {env=process.env,signal,fetchFn=fetch}=options;
+ const {env=Credentials.env(),signal,fetchFn=fetch}=options;
  if(!yes(env,"AKSARA_SEALION_EMBEDDINGS_ENABLED")||!yes(env,"AKSARA_FREE_FALLBACKS")||env.AKSARA_DISABLE_TOOLS==="true"||!configured(env,"SEALION_API_KEY")||!safePublicQuery(q)||signal?.aborted)return ranked;
  const list=ranked.slice(0,6);
  if(list.length<2||list.some(x=>!["search-snippet","tavily-search"].includes(x.kind)||!x.extract))return ranked;
@@ -183,7 +184,7 @@ function audioRequest(r){
  const match=/^izin transkripsi groq\s*:?\s*$/i.exec(String(r.q||"").trim());
  return match&&r.purpose==="chat"&&!r.episode&&!r.doc&&!r.skillContext&&!r.files?.length&&!r.synthesis&&r.media?.length===1&&Object.hasOwn(AUDIO_EXT,r.media[0].mimeType)?{provider:"groq",audio:r.media[0]}:null;
 }
-async function transcribe(request,{env=process.env,signal,fetchFn=fetch}={}){
+async function transcribe(request,{env=Credentials.env(),signal,fetchFn=fetch}={}){
  const spec=AUDIO_MODELS[request?.provider],audio=request?.audio;
  if(!spec||!audio||!Object.hasOwn(AUDIO_EXT,audio.mimeType)||typeof audio.data!=="string"||audio.data.length>4800000||!/^[A-Za-z0-9+/]+={0,2}$/.test(audio.data))throw Object.assign(Error("Fail audio tidak sah."),{status:400});
  if(env.AKSARA_DISABLE_TOOLS==="true"||env.AKSARA_FREE_FALLBACKS!=="true"||!configured(env,spec.key)||env.GROQ_FREE_CONFIRMED!=="true")throw Object.assign(Error("Transkripsi provider belum tersedia."),{status:503});

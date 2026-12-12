@@ -1,6 +1,7 @@
 "use strict";
+const Credentials=require("./lib/adaptive-credentials");
 // Public health response: fixed allowlist of non-secret feature settings only.
-// Never enumerate process.env or echo an unvalidated string, credential, ID or URL.
+// Never enumerate Credentials.env() or echo an unvalidated string, credential, ID or URL.
 const rows=[
  ["Provider & Routing","AKSARA_FREE_FALLBACKS","false","native + web","Laluan provider sandaran percuma"],
  ["Provider & Routing","GROQ_FREE_CONFIRMED","false","native + web","Pengesahan kuota percuma Groq"],
@@ -65,7 +66,7 @@ function boundedNumber(env,key,defaultValue,min,max){
  if(typeof raw==="string"&&/^[0-9]{1,6}$/.test(raw)&&Number(raw)>=min&&Number(raw)<=max)return {value:String(Number(raw)),source:"explicit"};
  return {value:"invalid",source:"invalid"};
 }
-function snapshot(env=process.env,now=Date.now()){
+function snapshot(env=Credentials.env(),now=Date.now()){
  const result=rows.map(([group,key,defaultValue,scope,description])=>({group,key,scope,description,...readValue(env,key,defaultValue,new Set(["true","false"]))}));
  for(const [group,key,defaultValue,min,max,scope,description] of budgets)result.push({group,key,scope,description,...boundedNumber(env,key,defaultValue,min,max)});
  for(const [key,description] of models)result.push({group:"Model Configuration",key,scope:"native + web",description,...readValue(env,key,"auto",allowedModels)});

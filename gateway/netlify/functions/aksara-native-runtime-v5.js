@@ -20,5 +20,5 @@ function createRuntime(){
  return {get,observe,order,diagnostics};
 }
 // One observed native routing state per warm gateway process. Factory remains for isolated tests.
-const sharedRuntime=createRuntime();
+const sharedRuntime=require("./lib/adaptive-credentials").scoped(createRuntime);
 module.exports={createRuntime,sharedRuntime};
