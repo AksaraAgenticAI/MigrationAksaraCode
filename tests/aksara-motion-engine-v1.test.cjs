@@ -193,6 +193,6 @@ test("derived context identity cannot survive a cleared, failed or incomplete in
  const code=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatDerivedContextCoordinator.kt"),"utf8");
  const clear=code.slice(code.indexOf("suspend fun clearDerivedContext()"),code.indexOf("suspend fun ensureUnifiedContextEngine()"));
  assert.match(clear,/derivedIndexMutex\.withLock\s*\{[\s\S]*?indexedContextFingerprint = null[\s\S]*?semanticVectorIndex\.clear\(\)/);
- assert.match(code,/indexedContextFingerprint = null\s*engine\.rebuildIndex\(completed, memoryEnabled = true\)\s*indexedContextFingerprint = fingerprint/);
- assert.match(code,/val baseMatches = indexedContextFingerprint == ChatContextFingerprint\.compute\(completed\)[\s\S]*?indexedContextFingerprint = null[\s\S]*?if \(indexed && baseMatches\)/);
+ assert.match(code,/indexedContextFingerprint = null\s*engine\.rebuildIndex\(semanticCorpus, memoryEnabled = true, factStamps = factStamps\)\s*indexedContextFingerprint = fingerprint/);
+ assert.match(code,/val baseMatches = indexedContextFingerprint == ChatContextFingerprint\.compute\(indexedCorpus\)[\s\S]*?indexedContextFingerprint = null[\s\S]*?if \(indexed && baseMatches\)[\s\S]*?ChatContextFingerprint\.compute\(/);
 });

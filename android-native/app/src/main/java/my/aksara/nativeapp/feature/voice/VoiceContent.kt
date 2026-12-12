@@ -43,7 +43,8 @@ private fun voiceStyleInstruction(style:String):String=when(style){
 @Composable fun VoiceContent(onClose:()->Unit,mode:String="cahaya",onMode:(String)->Unit={},
     chatHistory:List<Message> = emptyList(), memoryEnabled:Boolean=false, memoryNotes:String="",
     onCompletedTurns:(List<VoiceContextTurn>)->Unit = {},
-    onStatus:(String,Boolean)->Unit={_,_->},initialRoutePicker:Boolean=false) {
+    onStatus:(String,Boolean)->Unit={_,_->},initialRoutePicker:Boolean=false,
+    factStamps:List<my.aksara.nativeapp.core.storage.FactStamp> = emptyList()) {
     val context=LocalContext.current
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
     var style by rememberSaveable {mutableStateOf(if(BuildConfig.NATIVE_CORE_ENABLED)"Bahasa Santai" else preferences.getString("language_style","Bahasa Santai")?.takeIf{it in VoiceLanguageStyles}?:"Bahasa Santai")}
@@ -58,7 +59,8 @@ private fun voiceStyleInstruction(style:String):String=when(style){
     }
     // Exactly the current chat's completed turns, not the user's entire encrypted archive.
     val conversation=remember {
-        VoiceContextSync.snapshot((if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(chatHistory)else my.aksara.nativeapp.feature.chat.LocalChatRoute.cloudSafeHistory(chatHistory)).filterNot{it.incomplete}
+        val currentHistory=my.aksara.nativeapp.feature.chat.ContextPolicy.withoutSupersededPairs(chatHistory,factStamps)
+        VoiceContextSync.snapshot((if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(currentHistory)else my.aksara.nativeapp.feature.chat.LocalChatRoute.cloudSafeHistory(currentHistory)).filterNot{it.incomplete}
             .map{VoiceContextTurn(it.role,it.text)},limit=12,maxChars=4600)
     }
     // Match the opening text context, not each newly appended voice turn.
@@ -67,9 +69,12 @@ private fun voiceStyleInstruction(style:String):String=when(style){
         my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(chatHistory)
             .lastOrNull{it.role=="user"}?.text.orEmpty()
     }
-    val notes=if(!memoryEnabled||my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval.isPrivate(openingQuestion))""
-        else if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.ContextPolicy.selectMemory(memoryNotes,openingQuestion).take(700)
+    val notes = remember(memoryEnabled, memoryNotes, openingQuestion, BuildConfig.NATIVE_CORE_ENABLED) {
+        if (!memoryEnabled || my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval.isPrivate(openingQuestion)) ""
+        else if (BuildConfig.NATIVE_CORE_ENABLED)
+            my.aksara.nativeapp.feature.chat.ContextPolicy.selectMemory(memoryNotes, openingQuestion).take(700)
         else memoryNotes.take(700)
+    }
     val modePrompt=when(mode){"gelap"->"Kritikal, mendalam dan sinis secara beralasan.";"adaptive"->"Sesuaikan strategi pada setiap giliran: jelas dan praktikal bagi soalan mudah, kritikal dan reflektif bagi masalah kompleks; hormati format yang diminta." ;else->"Santai, jelas dan responsif."}
     val lock="UTAMAKAN Bahasa Melayu Malaysia (ms-MY) sepanjang perbualan. " +
         "Jangan tiba-tiba bertukar ke bahasa Sepanyol, Inggeris atau bahasa lain. " +

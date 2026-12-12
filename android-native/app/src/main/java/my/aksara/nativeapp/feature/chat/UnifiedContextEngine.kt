@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.embedding.TextEmbeddingRuntime
 import my.aksara.nativeapp.core.embedding.EmbeddingPurpose
 import my.aksara.nativeapp.core.storage.Message
+import my.aksara.nativeapp.core.storage.FactStamp
 import my.aksara.nativeapp.core.storage.VectorIndex
 import my.aksara.nativeapp.core.storage.VectorMath
 import my.aksara.engine.knowledgegraph.GraphEdge
@@ -14,6 +15,7 @@ import my.aksara.engine.knowledgegraph.GraphTraversalRequest
 import my.aksara.engine.knowledgegraph.KnowledgeGraphStore
 import my.aksara.engine.knowledgegraph.KnowledgeGraphTraversal
 import java.security.MessageDigest
+import kotlinx.coroutines.ensureActive
 
 /**
  * Coordinates bounded conversational context with the rebuildable local semantic index.
@@ -37,7 +39,8 @@ internal class UnifiedContextEngine(
     }
 
     /** Rebuild derived vectors from eligible user/assistant turns; never persist message text. */
-    suspend fun rebuildIndex(messages: List<Message>, memoryEnabled: Boolean): Int =
+    suspend fun rebuildIndex(messages: List<Message>, memoryEnabled: Boolean,
+                             factStamps: List<FactStamp> = emptyList()): Int =
         withContext(Dispatchers.IO) {
             if (!memoryEnabled) {
                 vectorIndex.clear()
@@ -49,8 +52,13 @@ internal class UnifiedContextEngine(
             vectorIndex.retainModelVersion(modelVersion)
             var indexed = 0
             // Preserve the original adjacent user/assistant pair before any filtering.
-            // Bound work to the last 120 original messages, not a fabricated compacted history.
-            for ((user, row) in recallPairs(messages.takeLast(MAX_REBUILD_MESSAGES))) {
+            // The encrypted archive is canonical. Rebuild from every eligible pair so
+            // semantic recall can cross session boundaries after restart.
+            val eligibleIds = ContextPolicy.withoutSupersededPairs(messages, factStamps)
+                .map { it.id }.toSet()
+            for ((user, row) in recallPairs(messages)) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                if (user.id !in eligibleIds || row.id !in eligibleIds) continue
                 val source = (user.text.take(1800) + "\n" + row.text.take(1800)).take(3600)
                 val vector = embeddingRuntime.embed(source, EmbeddingPurpose.PASSAGE)
                 vectorIndex.upsert(user.id, modelVersion, vector)
@@ -83,15 +91,33 @@ internal class UnifiedContextEngine(
             true
         }
 
+    /** Reuse the installed runtime without replacing the active vector/graph index. */
+    suspend fun rankArchive(topic: String, hits: List<NativeEpisodicMemory.Hit>) =
+        withContext(Dispatchers.Default) {
+            val query = VectorMath.normalized(embeddingRuntime.embed(topic, EmbeddingPurpose.QUERY))
+            hits.map { hit ->
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val passage = embeddingRuntime.embed(hit.user + "\n" + hit.answer, EmbeddingPurpose.PASSAGE)
+                val similarity = VectorMath.cosineNormalized(query, VectorMath.normalized(passage))
+                require(similarity.isFinite())
+                hit to similarity
+            }.sortedByDescending { (hit, similarity) -> hit.score + similarity * 4f }.map { it.first }
+        }
+
     suspend fun retrieve(
         messages: List<Message>,
         question: String,
         memoryNotes: String,
         memoryEnabled: Boolean,
         maxHistoryChars: Int = 28_000,
-        maxHistoryTurns: Int = 24
+        maxHistoryTurns: Int = 24,
+        semanticMessages: List<Message> = messages,
+        factStamps: List<FactStamp> = emptyList()
     ): RetrievedContext = withContext(Dispatchers.IO) {
+        val supersededActiveIds = messages.map { it.id }.toSet() -
+            ContextPolicy.withoutSupersededPairs(messages, factStamps).map { it.id }.toSet()
         val eligibleMessages = NativeEpisodicMemory.cloudHistory(messages)
+            .filterNot { it.id in supersededActiveIds }
             .filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user", "assistant") }
         val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars, maxHistoryTurns, fillSpare=false)
         // Memory OFF and privacy-filtered requests must never receive saved notes,
@@ -101,14 +127,20 @@ internal class UnifiedContextEngine(
         } else {
             ""
         }
-        if (!memoryEnabled || question.length !in 4..400 ||
+        if (!memoryEnabled || question.length !in 3..400 ||
             NativeSemanticRetrieval.isPrivate(question)) {
             return@withContext RetrievedContext(ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns), emptyList(), selectedMemory, emptyList())
         }
         val queryVector = embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY)
         val matches = vectorIndex.search(queryVector, modelVersion, 8)
             .filter { it.similarity >= MIN_SEMANTIC_SIMILARITY }
-        val pairsBySource = recallPairs(messages).associateBy { hash(it.first.id) }
+        // Explicit owner revisions outrank older conversational assertions. Keep
+        // the archive intact for explicit historical recall, but do not promote a
+        // superseded topic into the current inference context.
+        val eligibleSemanticIds = ContextPolicy.withoutSupersededPairs(semanticMessages, factStamps)
+            .map { it.id }.toSet()
+        val pairsBySource = recallPairs(semanticMessages).filter { it.first.id in eligibleSemanticIds && it.second.id in eligibleSemanticIds }
+            .associateBy { hash(it.first.id) }
         val semanticPairs = matches.filter { it.similarity.isFinite() && it.similarity <= 1f }
             .sortedByDescending { it.similarity }
             .mapNotNull { match -> pairsBySource[match.sourceIdHash]?.let { listOf(it.first, it.second) } }
@@ -160,7 +192,7 @@ internal class UnifiedContextEngine(
                 combinedRows.add(row);included.add(row.id);remaining-=row.text.length
             }
         }
-        val chronological = eligibleMessages.withIndex().associate { it.value.id to it.index }
+        val chronological = semanticMessages.withIndex().associate { it.value.id to it.index }
         val combined=combinedRows.sortedBy{row->chronological.getValue(row.id)}
         RetrievedContext(
             history = combined,
@@ -189,7 +221,7 @@ internal class UnifiedContextEngine(
         val chunks = DocumentTextChunker.chunk(documentText)
         if (chunks.isEmpty()) return@withContext DocumentRecall("", 0, 0, 0)
         val budget = maxChars.coerceIn(1000, 20_000)
-        if (question.length !in 4..400 || chunks.size == 1) {
+        if (question.length !in 3..400 || chunks.size == 1) {
             val selected = chunks.take(1)
             val text = selected.joinToString("\n\n") {
                 "[Document source: " + safeName + " · " + it.location + "]\n" + it.text
@@ -294,7 +326,6 @@ internal class UnifiedContextEngine(
             .joinToString("") { "%02x".format(it) }
 
     companion object {
-        private const val MAX_REBUILD_MESSAGES = 120
         private const val MIN_SEMANTIC_SIMILARITY = 0.62f
         private const val SEMANTIC_SOURCE_MARKER = "[Memori semantik setempat · arkib perbualan · bukan fakta runtime semasa]"
         private const val GRAPH_SOURCE_MARKER = "[Konteks graf pengetahuan setempat · konsep berkaitan · arkib perbualan]"

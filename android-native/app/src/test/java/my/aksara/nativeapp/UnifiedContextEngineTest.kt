@@ -3,11 +3,13 @@ package my.aksara.nativeapp
 import my.aksara.nativeapp.core.embedding.EmbeddingPurpose
 import my.aksara.nativeapp.core.embedding.TextEmbeddingRuntime
 import my.aksara.nativeapp.core.storage.Message
+import my.aksara.nativeapp.core.storage.FactStamp
 import my.aksara.nativeapp.core.storage.VectorIndex
 import my.aksara.nativeapp.core.storage.VectorMatch
 import my.aksara.nativeapp.core.storage.VectorMath
 import my.aksara.engine.knowledgegraph.InMemoryKnowledgeGraphStore
 import my.aksara.nativeapp.feature.chat.UnifiedContextEngine
+import my.aksara.nativeapp.feature.chat.NativeEpisodicMemory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,6 +18,87 @@ import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 
 class UnifiedContextEngineTest {
+    @Test fun explicitFactRevisionKeepsOlderTopicOutOfCurrentContext() = runBlocking {
+        val index = FakeIndex()
+        val engine = UnifiedContextEngine(index, FakeEmbedding(), "e5-test-v1")
+        val old = listOf(
+            Message("old-user", "user", "Aksara architecture uses the old design", at = 10),
+            Message("old-answer", "assistant", "needle old design", at = 11)
+        )
+        val current = listOf(
+            Message("new-user", "user", "Aksara architecture uses the new design", at = 30),
+            Message("new-answer", "assistant", "needle new design", at = 31)
+        )
+        val stamps = listOf(FactStamp("Aksara architecture", 2, 20))
+        engine.rebuildIndex(old + current, true, stamps)
+        assertFalse(index.sourceHashes.contains(hash("old-user")))
+        val result = engine.retrieve(old + current, "needle architecture", "", true,
+            semanticMessages = old + current,
+            factStamps = stamps)
+        assertFalse(result.history.any { it.id == "old-user" || it.id == "old-answer" })
+        assertFalse(result.semanticMatches.any { it.id == "old-user" })
+        assertTrue(result.history.any { it.id == "new-user" })
+        engine.close()
+    }
+
+    @Test fun shortFactTopicUsesWholeWordBoundary() {
+        val rows = listOf(Message("one", "user", "AI design", at = 1),
+            Message("two", "assistant", "old", at = 2),
+            Message("three", "user", "AIRA design", at = 1),
+            Message("four", "assistant", "unrelated", at = 2))
+        val filtered = my.aksara.nativeapp.feature.chat.ContextPolicy.withoutSupersededPairs(
+            rows, listOf(FactStamp("AI", 2, 10, forgotten = true)))
+        assertEquals(listOf("three", "four"), filtered.map { it.id })
+    }
+
+    @Test fun archiveRerankingPreservesActiveIndex() = runBlocking {
+        val index = FakeIndex()
+        val engine = UnifiedContextEngine(index, FakeEmbedding(), "e5-test-v1")
+        engine.rebuildIndex(eligibleAndExcludedRows(), true)
+        val before = index.sourceHashes.toSet()
+        val hits = listOf(NativeEpisodicMemory.Hit(2, "alpha", "other", 4),
+            NativeEpisodicMemory.Hit(1, "alpha target", "related", 4))
+        assertEquals(hits.last(), engine.rankArchive("needle", hits).first())
+        assertEquals(before, index.sourceHashes)
+        engine.close()
+    }
+
+    @Test fun semanticRecallCanUseAnOlderSessionWithoutMakingItChronologicalHistory() = runBlocking {
+        val index = FakeIndex()
+        val engine = UnifiedContextEngine(index, FakeEmbedding(), "e5-test-v1")
+        val old = listOf(
+            Message("old-user", "user", "Earlier planning", at = 1),
+            Message("old-answer", "assistant", "needle answer", at = 2)
+        )
+        val current = listOf(
+            Message("current-user", "user", "Current question", at = 3),
+            Message("current-answer", "assistant", "Current answer", at = 4)
+        )
+        engine.rebuildIndex(old + current, true)
+        val result = engine.retrieve(current, "needle query", "", true,
+            maxHistoryChars = 4000, semanticMessages = old + current)
+        assertTrue("semantic=${result.semanticMatches.map { it.id }} history=${result.history.map { it.id }}",
+            result.semanticMatches.any { it.id == "old-user" })
+        assertTrue(result.history.first { it.id == "old-user" }.text.startsWith("[Memori semantik setempat"))
+        engine.close()
+    }
+
+    @Test fun archiveRebuildDoesNotDropAnEligibleTurnBeyondTheFormerWindow() = runBlocking {
+        val index = FakeIndex()
+        val engine = UnifiedContextEngine(index, FakeEmbedding(), "e5-test-v1")
+        val archive = buildList {
+            add(Message("old-user", "user", "Old planning"))
+            add(Message("old-answer", "assistant", "needle answer"))
+            repeat(130) { n ->
+                add(Message("u$n", "user", "Ordinary topic $n"))
+                add(Message("a$n", "assistant", "Ordinary answer $n"))
+            }
+        }
+        assertEquals(131, engine.rebuildIndex(archive, true))
+        assertTrue(index.sourceHashes.contains(hash("old-user")))
+        engine.close()
+    }
+
     @Test fun rebuildIndexesOnlyEligibleCompleteNonPrivatePairs() = runBlocking {
         val index = FakeIndex()
         val embedding = FakeEmbedding()

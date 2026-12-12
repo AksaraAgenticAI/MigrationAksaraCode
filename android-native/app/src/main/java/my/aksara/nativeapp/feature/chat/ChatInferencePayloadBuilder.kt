@@ -40,7 +40,8 @@ internal class ChatInferencePayloadBuilder(
             question = if(publicOnly) publicQuestion else if (LinuxMigrationContext.concernsLinux(question)) {
                 val facts = withContext(Dispatchers.IO) { LinuxMigrationContext.runtimeInstruction(app) }
                 question + "\n\n[Konteks runtime aplikasi, bukan permintaan tambahan: " + facts + "]"
-            } else question, completed = inferenceHistory.map { row ->
+            } else question, completed = ContextPolicy.withoutSupersededPairs(
+                inferenceHistory, savedContext.learning.factStamps).map { row ->
                 row.copy(text=LinuxMigrationContext.historyForInference(row.text))
             }, thoughtMode = mutable.value.mode,
             summary = if(isolatedContext) "" else LinuxMigrationContext.historyForInference(savedContext.summary), memoryEnabled = savedContext.memoryEnabled && !isolatedContext,

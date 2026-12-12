@@ -2,13 +2,32 @@ package my.aksara.nativeapp.feature.chat
 
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.ThoughtEntry
+import my.aksara.nativeapp.core.storage.FactStamp
 import java.util.Locale
 
 /**
- * Request-local adapter of the web Context Manager 3.0 selection contract.
- * The server remains authoritative for reasoning, retrieval and provider routing.
+ * Android selects eligible history and memory before route-specific serialization.
  */
 object ContextPolicy {
+    /** Preserve canonical history while excluding assertions superseded by an
+     * explicit owner fact revision or forget event from ordinary inference. */
+    fun withoutSupersededPairs(rows: List<Message>, stamps: List<FactStamp>): List<Message> {
+        if (stamps.isEmpty()) return rows
+        val rules = stamps.filter { it.topic.isNotBlank() && it.at > 0 }.map { stamp ->
+            stamp to Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(stamp.topic) +
+                "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
+        }
+        val matching = rows.filter { row -> rules.any { (stamp, pattern) ->
+            stamp.at > row.at && pattern.containsMatchIn(row.text)
+        } }.map { it.id }.toSet()
+        val paired = rows.zipWithNext().filter { (user, answer) ->
+            user.role == "user" && answer.role == "assistant" && rules.any { (stamp, pattern) ->
+                stamp.at > user.at &&
+                (pattern.containsMatchIn(user.text) || pattern.containsMatchIn(answer.text))
+            }
+        }.flatMap { listOf(it.first.id, it.second.id) }.toSet()
+        return rows.filterNot { it.id in matching || it.id in paired }
+    }
     fun mergeThoughtLedger(existing:List<ThoughtEntry>, incoming:List<ThoughtEntry>):List<ThoughtEntry> {
         val result=existing.toMutableList()
         incoming.take(6).forEach { item ->
@@ -155,6 +174,7 @@ object ContextPolicy {
         setOf("research","kajian","penyelidikan"),
         setOf("source","sources","sumber","rujukan","evidence","bukti"),
         setOf("memory","memori","ingatan"),
+        setOf("project","projek"),
         setOf("test","tests","testing","ujian","menguji"),
         setOf("workflow","prosedur","langkah"),
         setOf("code","coding","kod","pengaturcaraan"),
@@ -169,10 +189,14 @@ object ContextPolicy {
     internal fun conceptTokens(text:String):Set<String> = expandConceptTokens(tokens(text))
     private fun expandConceptTokens(base:Set<String>):Set<String> =
         base+conceptAliases.filter{group->group.any{it in base}}.flatten()
-    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList()):String {
+    internal fun canRankHistory(question: String, rows: Int) =
+        rows >= 2 && question.length in 3..400 && !NativeSemanticRetrieval.isPrivate(question)
+
+    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true):String {
+        if(!enabled||NativeSemanticRetrieval.isPrivate(question))return ""
         val questionTokens=tokens(question)
         val target=expandConceptTokens(questionTokens)
-        val lines=NativeMemoryIntegrity.consolidate(notes).trim().take(8000).lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&!LinuxMigrationContext.obsoleteNote(it)}
+        val lines=NativeMemoryIntegrity.consolidate(notes).trim().lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&!LinuxMigrationContext.obsoleteNote(it)}
         val active=ledger?.skills?.associateBy{it.topic.trim().lowercase(Locale.ROOT)}.orEmpty()
         // When a structured ledger is supplied it is authoritative for inference.
         // Notes remain the editable compatibility projection; never resurrect a
@@ -202,7 +226,7 @@ object ContextPolicy {
         fun add(line:String){if(line.length+2<=left){selected.add(line);left-=line.length+2}}
         ranked.forEach(::add);facts.forEach(::add);preferences.forEach(::add)
         if(raw.length<=1400){ordinary.forEach(::add)}
-        else ordinary.take(80).mapIndexed{i,item->
+        else ordinary.mapIndexed{i,item->
             Triple(i,item,tokens(item).count{it in target}*8+if(universal.containsMatchIn(item))4 else 0)
         }.filter{it.third>0}.sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenBy{it.first})
             .take(8).forEach{add(it.second)}

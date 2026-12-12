@@ -5,6 +5,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import my.aksara.nativeapp.core.storage.Message
+import my.aksara.nativeapp.core.storage.FactStamp
 
 /** Owns optional local embedding runtime and derived indexes.
  * Encrypted canonical memory remains in SessionContextStore/SessionStore.
@@ -74,36 +75,57 @@ internal class ChatDerivedContextCoordinator(
 
     suspend fun awaitPendingClear() { indexClearJob?.join() }
 
+    suspend fun recallArchive(
+        archive: List<Message>, starts: List<String>, exclude: Set<String>,
+        request: NativeEpisodicMemory.Request, factStamps: List<FactStamp> = emptyList()
+    ) = withContext(Dispatchers.Default) {
+        NativeEpisodicMemory.ranked(archive, starts, exclude, request, { ensureActive() }, factStamps) { topic, hits ->
+            if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@ranked null
+            awaitPendingClear()
+            withTimeoutOrNull(1500L) {
+                val engine = ensureUnifiedContextEngine() ?: return@withTimeoutOrNull null
+                derivedIndexMutex.withLock { engine.rankArchive(topic, hits) }
+            }
+        }
+    }
+
     suspend fun retrieve(
         engine: UnifiedContextEngine,
         completed: List<Message>,
+        semanticCorpus: List<Message>,
         question: String,
         fingerprint: String,
         maxHistoryChars: Int,
-        maxHistoryTurns: Int
-    ): UnifiedContextEngine.RetrievedContext = derivedIndexMutex.withLock {
+        maxHistoryTurns: Int,
+        factStamps: List<FactStamp> = emptyList()
+    ): UnifiedContextEngine.RetrievedContext {
+        awaitPendingClear()
+        return derivedIndexMutex.withLock {
         if (indexedContextFingerprint != fingerprint) {
             // A failed or cancelled rebuild can leave a partially replaced index.
             indexedContextFingerprint = null
-            engine.rebuildIndex(completed, memoryEnabled = true)
+            engine.rebuildIndex(semanticCorpus, memoryEnabled = true, factStamps = factStamps)
             indexedContextFingerprint = fingerprint
         }
         engine.retrieve(completed, question, "", memoryEnabled = true,
-            maxHistoryChars = maxHistoryChars, maxHistoryTurns = maxHistoryTurns)
+            maxHistoryChars = maxHistoryChars, maxHistoryTurns = maxHistoryTurns,
+            semanticMessages = semanticCorpus, factStamps = factStamps)
+        }
     }
 
     suspend fun indexCompletedTurn(
         engine: UnifiedContextEngine?,
-        completed: List<Message>,
+        indexedCorpus: List<Message>,
         user: Message,
         assistant: Message
     ) {
         derivedIndexMutex.withLock {
-            val baseMatches = indexedContextFingerprint == ChatContextFingerprint.compute(completed)
+            val baseMatches = indexedContextFingerprint == ChatContextFingerprint.compute(indexedCorpus)
             indexedContextFingerprint = null
             val indexed = engine?.indexCompletedTurn(user, assistant, memoryEnabled = true) == true
             // A single successful upsert cannot prove all preceding turns are indexed.
-            if (indexed && baseMatches) indexedContextFingerprint = ChatContextFingerprint.compute(completed + user + assistant)
+            if (indexed && baseMatches) indexedContextFingerprint = ChatContextFingerprint.compute(
+                indexedCorpus.filterNot { it.id == user.id || it.id == assistant.id } + user + assistant)
         }
     }
 
