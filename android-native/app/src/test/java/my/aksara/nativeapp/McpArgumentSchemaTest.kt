@@ -90,6 +90,7 @@ class McpArgumentSchemaTest {
         assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"x":1}"""),schema)}
         assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"y":5}"""),schema)}
         assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"z":false}"""),schema)}
-        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validateSchema(JSONObject("""{"type":"object","properties":{"x":{"\$ref":"https://example.invalid/schema"}}}"""))}
+        val unsupported = JSONObject().put("type","object").put("properties",JSONObject().put("x",JSONObject().put("\$ref","https://example.invalid/schema")))
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validateSchema(unsupported)}
     }
 }
