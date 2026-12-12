@@ -158,7 +158,7 @@ class AttributionAndLiteUiTest {
         compose.onNodeWithTag("thinking-provider-panel").assertIsDisplayed()
         compose.onNodeWithTag("thinking-mode-panel").assertDoesNotExist()
         compose.onNodeWithText("BYOK").assertExists()
-        compose.onNodeWithText("Hybrid").assertExists()
+        compose.onNodeWithText("Hybrid").assertDoesNotExist()
         compose.onNodeWithText("Adaptive").performClick()
         compose.onNode(hasText("Thinking Mode") or hasText("Mod Pemikiran")).performClick()
         listOf("Quick Thinking","Autonomous","Deep Reasoning").forEach {
@@ -209,13 +209,17 @@ class AttributionAndLiteUiTest {
     @Test fun searchHubAndMemoryManagementRemainSeparate() {
         compose.setContent { AksaraScreen(ChatState(loaded = true)) }
         compose.onNodeWithContentDescription("Search").performClick()
-        compose.onNodeWithContentDescription("Cari mesej, tajuk atau sesi").assertExists()
+        compose.onNode(hasContentDescription("Search messages, titles or sessions") or hasContentDescription("Cari mesej, tajuk atau sesi")).assertExists()
         compose.onNode(hasText("New Chat") or hasText("Chat Baharu")).assertExists()
         compose.onNode(hasContentDescription("Back") or hasContentDescription("Kembali")).performClick()
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNode(hasText("Memory & Privacy") or hasText("Memori & Privasi")).performClick()
         compose.onNode(hasText("Session") or hasText("Sesi")).performClick()
-        compose.onNode(hasText("Choose a session") or hasText("Pilih sesi")).assertExists()
+        compose.onNode(hasText("Choose a session") or hasText("Pilih sesi")).assertDoesNotExist()
+        compose.onNode(hasText("Open Session") or hasText("Buka sesi dipilih")).assertDoesNotExist()
+        compose.onNode(hasText("Open all messages") or hasText("Buka semua mesej")).assertDoesNotExist()
+        compose.onNodeWithText("Import JSON").assertExists()
+        compose.onNode(hasText("Export All Sessions") or hasText("Eksport semua sesi")).assertExists()
     }
 
     @Test fun hubDoesNotExposeRetiredMainWebsiteEntry() {

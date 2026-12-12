@@ -33,7 +33,7 @@ internal object NativeEpisodicMemory {
 
     enum class ArchiveBoundary { FIRST, LAST }
 
-    private val archiveBoundaryMs = Regex("""^(?:apa|apakah|ingat semula)\s+(?:mesej|soalan|pesanan)\s+(pertama|terawal|terakhir|terkini)(?:\s+(?:aku|saya|ku))?\s+(?:dalam\s+(?:semua sesi|semua chat|seluruh arkib|seluruh sejarah)|merentas sesi|sejak mula)$""", RegexOption.IGNORE_CASE)
+    private val archiveBoundaryMs = Regex("""^(?:apa|apakah|ingat semula)\s+(?:mesej|soalan|pesanan)\s+(pertama|terawal|terakhir|terkini)(?:\s+(?:aku|saya|ku))?\s+(?:dalam\s+(?:semua sesi|semua chat|seluruh arkib|seluruh sejarah)|(?:di|dalam|sejak mula guna) (?:aplikasi aksara|aksara app|app aksara)|merentas sesi|sejak mula)$""", RegexOption.IGNORE_CASE)
     private val archiveBoundaryEn = Regex("""^what (?:was|is) my (first|earliest|last|latest) (?:message|question) (?:across (?:all )?(?:sessions|chats|conversations)|in (?:my )?(?:entire|full) (?:chat )?history)$""", RegexOption.IGNORE_CASE)
     private val firstBoundaryTerms = setOf("pertama", "terawal", "first", "earliest")
     private val localStatusQuestions = setOf("status linux", "status peranti", "status workspace")

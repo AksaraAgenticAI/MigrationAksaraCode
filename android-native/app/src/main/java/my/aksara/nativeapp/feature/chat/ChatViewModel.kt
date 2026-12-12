@@ -630,11 +630,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // Plan is the primary Adaptive cloud route for supported turns, not a replacement
                 // for private native actions, local commands, explicit MCP approval or BYOK/Hybrid.
+                // Snapshot personal admission once. Adaptive automatic access may be configured
+                // without excluding ChatGPT on turns not admitted to the personal provider.
+                val personalRoute=if(question.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(if(publicOnly)publicQuestion else question)}
                 val planModel=ChatGptTrialOwner.chosen
                 val planEpisode=NativeEpisodicMemory.request(question,previous.isEmpty())
                 val explicitPlanArchive=if(planSelected&&planEpisode?.cloud==true&&!publicOnly&&!hasPlugin&&effective==null&&
                     documentText.isBlank()&&savedContext.memoryEnabled&&contextReadable&&!NativeSemanticRetrieval.isPrivate(question)&&
-                    withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}){
+                    personalRoute==null){
                     val hits=withContext(Dispatchers.Default){NativeEpisodicMemory.retrieve(state.value.archive,state.value.sessionStarts,
                         (previous.map{it.id}+user.id+assistant.id).toSet(),planEpisode.topic,cloud=true,checkCancelled={ensureActive()})}
                     if(hits.isEmpty())"" else NativeEpisodicMemory.context(hits).takeUnless{NativeSemanticRetrieval.isPrivate(it)}.orEmpty()
@@ -652,7 +655,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     AksaraAdaptiveLearning.command(question,savedContext.memoryEnabled,savedContext.memoryNotes)==null&&
                     AksaraContinuousLearning.command(question,savedContext)==null&&AksaraReflection.command(question,savedContext)==null&&
                     (planNative!=null||NativeRuntimePlanner.plan(question,previous)==null)&&
-                    withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}
+                    personalRoute==null
                 var planFallback=false
                 if(planAdmitted){
                     val useMemory=savedContext.memoryEnabled&&contextReadable
@@ -759,7 +762,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(planFallback)mutable.update{it.copy(responsePhase="connecting")}
                 // Snapshot the access policy for the entire turn. Every nested
                 // Main Chat model call uses this same request-scoped transport.
-                val personalRoute=if(question.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(if(publicOnly)publicQuestion else question)}
                 val personalSession=personalRoute?.let{(access,credential)->
                     check(BuildConfig.NATIVE_CORE_ENABLED){"Personal inference requires Native Core."}
                     PersonalInferenceSession(getApplication<Application>(),access,credential)
@@ -885,7 +887,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&
                         nativeRequest.requests.toSet()==localCandidate.requests.toSet()&&
                         ChatGptNativeDelegation.admitted(nativeRequest)&&
-                        withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}){
+                        personalRoute==null){
                         ChatGptTrialOwner.delegateNative(nativeRequest,nativeBridge,progress)
                     }else nativeBridge.executePlan(nativeRequest,progress)
                     ensureActive()
@@ -915,7 +917,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if (nativeEligible && !nativeAgent && !question.trimStart().startsWith("/") &&
                     (personalSession == null || personalSession.publicResearchAllowed)) {
                     val planMcp=planSelected&&ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&personalSession==null&&McpChatTools.explicitRequest(question)&&
-                        withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}
+                        personalRoute==null
                     val mcpResult = McpChatTools.run(getApplication<Application>(), api, question,
                         approve = { proposal -> awaitMcpApproval(proposal) },
                         planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector() else null,
@@ -1167,7 +1169,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     isCurrentRequest = { activeRequestId == requestId },
                     elapsedMs = { android.os.SystemClock.elapsedRealtime()-inferenceStarted },
                     finalizeDelegated = if(planSelected&&personalSession==null&&!publicOnly&&!hasPlugin&&effective!=null&&planAttachment==null&&
-                        ChatGptTrialOwner.blocked.isBlank()&&withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).access().mode=="Adaptive"}){
+                        ChatGptTrialOwner.blocked.isBlank()&&personalRoute==null){
                         { observation ->
                             val handoff=if(observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.all{it=="consented_image_fallback"}&&
                                 observation.researchStatus !in setOf("native_unavailable","native_partial","research_partial")&&observation.sources.isEmpty())
