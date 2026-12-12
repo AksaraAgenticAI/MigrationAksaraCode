@@ -175,7 +175,16 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val personal=personalSession
         if(personal!=null&&nativeCore&&BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT&&
             !payload.optBoolean("providerStatus")&&!payload.optBoolean("probe"))
-            return NativeInferenceScheduler.run{personal.post(payload)}
+            return NativeInferenceScheduler.run{
+                try{personal.post(payload)}
+                catch(e:IOException){
+                    currentCoroutineContext().ensureActive()
+                    val billing=e is ApiFailure&&e.status==402
+                    val fallback=(if(billing)personal.billingFallbackPayload(payload) else null)
+                        ?:personal.transientFallbackPayload(payload,e)?:throw e
+                    postRaw(path,fallback).put("fallbackUsed",true)
+                }
+            }
         val scheduled=nativeCore&&BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT&&!payload.optBoolean("providerStatus")&&!payload.optBoolean("probe")
         return if(scheduled)NativeInferenceScheduler.run{postRaw(path,payload)}else postRaw(path,payload)
     }

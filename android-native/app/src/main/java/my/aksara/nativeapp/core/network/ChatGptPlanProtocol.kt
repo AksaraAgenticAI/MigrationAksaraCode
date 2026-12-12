@@ -129,7 +129,17 @@ internal object ChatGptPlanProtocol {
             .put("call_id",id).put("output",text).apply{if(this@ToolCall.type=="function_call"){put("namespace",namespace);put("name",name)}}
     }
     data class Turn(val text:String,val output:JSONArray,val calls:List<ToolCall>,val sources:List<Pair<String,String>>,val webCompleted:Boolean,
-                    val usage:Map<String,Int> = emptyMap(),val localTools:List<String> = emptyList())
+                    val usage:Map<String,Int> = emptyMap(),val localTools:List<String> = emptyList(),
+                    val usageCalls:Int?=null,val usageReportedCalls:Int?=null){
+        fun providerUsage():ProviderUsage? {
+            val calls=usageCalls?:1
+            val reported=usageReportedCalls?:if(usage.isEmpty())0 else 1
+            if(usage.isEmpty()&&usageCalls==null)return null
+            fun count(key:String)=usage[key]?.toLong()
+            return ProviderUsage(count("input_tokens"),count("output_tokens"),count("total_tokens"),
+                reasoning=count("reasoning_tokens"),cachedInput=count("cached_tokens"),calls=calls,reportedCalls=reported)
+        }
+    }
 
     fun completedText(lines:Sequence<String>,onDelta:(String)->Unit={}):String {
         val turn=completedTurn(lines,onDelta)
@@ -170,9 +180,13 @@ internal object ChatGptPlanProtocol {
                     require(response==null||response.optString("status","completed")=="completed")
                     items=response?.optJSONArray("output")?:JSONArray()
                     usage=response?.optJSONObject("usage")?.let{u->
-                        listOf("input_tokens","output_tokens","total_tokens").mapNotNull{key->
-                            u.optInt(key,-1).takeIf{it>=0}?.let{key to it}
-                        }.toMap()
+                        buildMap {
+                            fun count(row:JSONObject?,key:String):Int?=(row?.opt(key) as? Number)?.toDouble()?.takeIf{it.isFinite()&&it in 0.0..1_000_000_000.0&&it%1==0.0}?.toInt()
+                            for(key in listOf("input_tokens","output_tokens","total_tokens"))
+                                count(u,key)?.let{put(key,it)}
+                            count(u.optJSONObject("output_tokens_details"),"reasoning_tokens")?.let{put("reasoning_tokens",it)}
+                            count(u.optJSONObject("input_tokens_details"),"cached_tokens")?.let{put("cached_tokens",it)}
+                        }
                     }.orEmpty()
                     completed=true;break
                 }

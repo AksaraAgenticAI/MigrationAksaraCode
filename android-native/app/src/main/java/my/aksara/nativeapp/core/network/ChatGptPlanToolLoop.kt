@@ -40,12 +40,21 @@ internal object ChatGptPlanToolLoop {
                     exchange:suspend (JSONArray,Boolean)->ChatGptPlanProtocol.Turn,
                     execute:suspend (ChatGptPlanProtocol.ToolCall)->String):ChatGptPlanProtocol.Turn{
         val dialogue=Dialogue(initial)
-        val usage=linkedMapOf<String,Int>()
+        val usage=linkedMapOf<String,Long>()
+        var reportedCalls=0
         repeat(7){round->
             currentCoroutineContext().ensureActive()
             val turn=exchange(dialogue.requestInput(),round<6)
-            turn.usage.forEach{(key,count)->usage[key]=((usage[key]?:0).toLong()+count).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()}
-            if(turn.calls.isEmpty())return turn.copy(usage=usage.toMap())
+            // Missing usage in any exchange makes that field unknown for the whole tool loop.
+            if(turn.usage.isNotEmpty())reportedCalls++
+            if(round==0)turn.usage.forEach{(key,count)->usage[key]=count.toLong()}
+            else {
+                usage.keys.retainAll(turn.usage.keys)
+                usage.keys.toList().forEach{key->usage[key]=usage.getValue(key)+turn.usage.getValue(key)}
+            }
+            if(turn.calls.isEmpty())return turn.copy(
+                usage=usage.filterValues{it in 0L..1_000_000_000L}.mapValues{it.value.toInt()},
+                usageCalls=round+1,usageReportedCalls=reportedCalls)
             if(round==6)throw ChatGptStreamFailure("Tool round limit reached")
             val call=checkNotNull(dialogue.accept(turn,allowed))
             currentCoroutineContext().ensureActive()

@@ -327,9 +327,9 @@ internal object ChatGptTrialOwner {
             val evidence=actual
             val done=if(evidence==null)my.aksara.nativeapp.core.network.ChatEvent.Done(
                 "Data pasaran tidak disahkan oleh tool. Tiada harga akan diteka.","chatgpt_plan",emptyList(),
-                model=model,researchStatus="native_unavailable")
+                model=model,researchStatus="native_unavailable",usage=turn.providerUsage())
             else if(evidence.researchStatus=="native_unavailable")evidence
-            else evidence.copy(reply=turn.text+"\n\n"+evidence.reply,provider="chatgpt_plan",model=model)
+            else evidence.copy(reply=turn.text+"\n\n"+evidence.reply,provider="chatgpt_plan",model=model,usage=turn.providerUsage())
             model to done
         }
 

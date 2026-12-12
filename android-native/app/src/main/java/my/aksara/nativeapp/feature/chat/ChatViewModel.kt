@@ -630,13 +630,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // A direct shared calculator invocation is independent of the selected LLM.
                 // Do not send history, notes, credentials, attachments or the original prose.
-                val calculatorExpression=if(BuildConfig.NATIVE_CORE_ENABLED&&!publicOnly&&effective==null&&
+                val calculatorExpression=if(BuildConfig.NATIVE_CORE_ENABLED&&effective==null&&
                     documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&
                     (uploadedFiles?.length()?:0)==0&&!NativeSemanticRetrieval.isPrivate(question))
-                    SharedCalculatorIntent.expression(question) else null
+                    SharedCalculatorIntent.expression(if(publicOnly)publicQuestion else question) else null
                 if(calculatorExpression!=null){
                     val started=android.os.SystemClock.elapsedRealtime()
-                    mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf("native_calculator" to "running"))}
+                    mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf("native_calculator" to "running"),
+                        nativeTrace=NativeRequestTrace("math","none","math","default","direct",0,0,false,false,0,
+                            requestId=requestId,mode=it.mode,audit=mapOf("Transport" to "Shared Gateway calculator")))}
                     val response=try{
                         withTimeoutOrNull(15_000L){api.post(BackendRoutes.CHAT,SharedCalculatorReceipt.request(calculatorExpression))}
                     }catch(e:CancellationException){throw e}catch(_:Exception){null}
@@ -655,6 +657,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         lastEvidenceLevel=if(observed)"native_observation" else "no_external_evidence",
                         executionTools=mapOf("native_calculator" to if(observed)"returned" else "unavailable"),
                         lastRequestMs=android.os.SystemClock.elapsedRealtime()-started,
+                        nativeTrace=v.nativeTrace?.copy(outcome=if(observed)"done" else "unavailable",provider="aksara_local",
+                            model="native-calculator",http=if(observed)200 else null,latencyMs=android.os.SystemClock.elapsedRealtime()-started),
                         completedRequests=v.completedRequests+if(observed)1 else 0,
                         failedRequests=v.failedRequests+if(observed)0 else 1,responsePhase="finalizing")}
                     return@launch
@@ -726,7 +730,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         renderer=pending.startRenderer(this)
                         checkpoint=pending.startCheckpoint(this)
                         inferenceStarted=android.os.SystemClock.elapsedRealtime()
-                        mutable.update{it.copy(responsePhase="connecting")}
+                        mutable.update{it.copy(responsePhase="connecting",nativeTrace=NativeRequestTrace.forChatGptPlan(
+                            input,requestId,it.mode,planModel,effort,planWeb,planAttachment!=null))}
                         val emitted=java.util.concurrent.atomic.AtomicBoolean(false)
                         val deltas=kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.UNLIMITED)
                         val result=try{
@@ -759,7 +764,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                             "chatgpt_plan",if(webVerified)turn.sources else emptyList(),model=response.first,
                                             researchStatus=if(unavailable)"native_unavailable" else if(webVerified)"web_search" else "",
                                             toolsUsed=turn.localTools+if(webVerified)listOf("openai_web_search") else emptyList(),
-                                            evidenceLevel=if(webVerified)"search_excerpt" else "no_external_evidence",nativeAudit=audit)
+                                            evidenceLevel=if(webVerified)"search_excerpt" else "no_external_evidence",nativeAudit=audit,usage=turn.providerUsage())
                                     }
                                 }finally{
                                     deltas.close()

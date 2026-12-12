@@ -53,6 +53,7 @@ internal class PersonalInferenceSession(
         val result=complete(payload)
         val data=JSONObject().put("nativeProtocol",1).put("reply",result.reply).put("provider",result.provider)
             .put("model",result.model).put("researchStatus",result.researchStatus)
+        result.usage?.let{data.put("providerUsage",it.toJson())}
         if(payload.optBoolean("summarize"))data.put("summary",result.reply)
         return data
     }
