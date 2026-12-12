@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.mcp.McpIntegrationService
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
+import my.aksara.nativeapp.core.mcp.McpConnectorCatalog
 import my.aksara.nativeapp.core.mcp.McpArgumentSchema
 import my.aksara.nativeapp.core.mcp.McpOAuth
 import my.aksara.nativeapp.core.mcp.McpHttpFailure
@@ -159,9 +160,9 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                 savedServers = runCatching { service.registrations() }.getOrDefault(emptyList())
             }, Modifier.fillMaxWidth(), height = 32.dp, enabled = !busy)
         }
-        if (savedServers.any { !McpPublicCatalog.isReserved(it.id) }) {
+        if (savedServers.any { !McpPublicCatalog.isReserved(it.id) && !McpConnectorCatalog.isReserved(it.id) }) {
             AksaraText(uiLabel("Registered servers","Pelayan berdaftar"), size = 10.5f, weight = 600)
-            savedServers.filterNot { McpPublicCatalog.isReserved(it.id) }.forEach { server ->
+            savedServers.filterNot { McpPublicCatalog.isReserved(it.id) || McpConnectorCatalog.isReserved(it.id) }.forEach { server ->
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 10.dp) {
                     Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -297,7 +298,8 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                     scope.launch {
                         try {
                             val parsed = JSONObject(approvedArguments)
-                            val result = service.callTool(approvedServer, approvedTool, parsed, userApproved = true, expectedServer = approvedRegistration)
+                            val reviewedTool=tools.firstOrNull{it.name==approvedTool}?:error("Review the tool again.")
+                            val result = service.callTool(approvedServer, approvedTool, parsed, userApproved = true, expectedServer = approvedRegistration,expectedTool=reviewedTool)
                             output = result.content.toString().take(5000)
                             status = if (result.isError) "Tool returned an error" else "Tool completed"
                         } catch (cancelled: CancellationException) { throw cancelled }

@@ -498,11 +498,30 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         if (CortexSlot.MAIN.name in interruptedSlots) detail += " Sesi terdahulu terhenti; command tidak diulang."
     }
 
+    private var paletteEmulator:com.termux.terminal.TerminalEmulator?=null
+    private var paletteTheme:String?=null
+    private fun applyTerminalPalette(){
+        val emulator=session?.emulator?:return
+        val theme=AksaraThemeState.theme
+        if(paletteEmulator===emulator&&paletteTheme==theme)return
+        val colors=emulator.mColors.mCurrentColors
+        val light=theme=="light"
+        val palette=if(light)intArrayOf(0xFF211E1B.toInt(),0xFF972D35.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF514A43.toInt(),0xFF5C554D.toInt(),0xFFAD303A.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF211E1B.toInt())
+            else intArrayOf(0xFF16191D.toInt(),0xFFF1A5A1.toInt(),0xFF87D6AD.toInt(),0xFFFFC5A8.toInt(),0xFFA9C7F0.toInt(),0xFFD6B2DB.toInt(),0xFF80CFC0.toInt(),0xFFD6DEE8.toInt(),0xFFAEB9C7.toInt(),0xFFF1A5A1.toInt(),0xFF9ED8B5.toInt(),0xFFFFC5A8.toInt(),0xFFA9C7F0.toInt(),0xFFD6B2DB.toInt(),0xFF80CFC0.toInt(),0xFFF4F7FB.toInt())
+        palette.copyInto(colors)
+        colors[256]=if(light)0xFF211E1B.toInt() else 0xFFF4F7FB.toInt() // default foreground
+        colors[258]=if(light)0xFF514A43.toInt() else 0xFFD6DEE8.toInt() // cursor
+        // Keep emulator background as configured by the existing transparent terminal host.
+        paletteEmulator=emulator;paletteTheme=theme
+        terminal?.invalidate()
+    }
+
     fun attach(view: TerminalView) {
-        if(terminal === view && view.currentSession === session) return
+        if(terminal === view && view.currentSession === session){applyTerminalPalette();return}
         terminal = view
         view.setTerminalViewClient(this)
         session?.let { if (view.currentSession !== it) view.attachSession(it) }
+        applyTerminalPalette()
         publishSessions()
     }
     fun detach(view: TerminalView) { if (terminal === view) terminal = null; if(pendingTerminalFrame === view) pendingTerminalFrame=null }
@@ -543,6 +562,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     override fun onTextChanged(changedSession: TerminalSession) {
         if(session !== changedSession) return
         val view=terminal ?: return
+        applyTerminalPalette()
         if(pendingTerminalFrame === view) return
         pendingTerminalFrame=view
         view.postOnAnimation {
@@ -750,13 +770,14 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             } else if (!mainSelected && vm.session==null) {
                 CortexAgentSlotPreview(selectedSlot,vm.slotStatus(selectedSlot),vm.agentMessage(selectedSlot),Modifier.weight(1f).fillMaxWidth()){vm.launchAgent(selectedSlot)}
             } else if (vm.session != null) {
+                val terminalTheme=AksaraThemeState.theme
                 AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 10f, ctx.resources.displayMetrics).toInt().coerceAtLeast(1))
                     setTypeface(ctx.resources.getFont(my.aksara.nativeapp.R.font.jetbrains_mono_regular))
                     isFocusable=true; isFocusableInTouchMode=true
                     vm.attach(this)
-                } }, update={ vm.attach(it) }, onRelease={ vm.detach(it) }, modifier=Modifier.weight(1f).fillMaxWidth())
+                } }, update={ terminalTheme.let{_->vm.attach(it)} }, onRelease={ vm.detach(it) }, modifier=Modifier.weight(1f).fillMaxWidth())
             } else {
                 Column(Modifier.weight(1f).padding(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     if(vm.status in setOf("Setup","Installing")) {

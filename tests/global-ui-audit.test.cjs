@@ -29,7 +29,7 @@ test("Global UI rejects new gold, hard white rims, symbol/emoji icons, remote ic
 });
 test("Attachment and modal surfaces share optical material and borderless policy",()=>{
   const d=read(main+"core/design/AksaraDesign.kt");
-  assert.match(d,/LiquidGlassRole\.Modal, LiquidGlassRole\.Floating ->/);
+  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.modalWallpaperTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating ->/);
   assert.match(d,/else if\(optical && accent == null\) null/);
   assert.match(read(main+"feature/chat/AttachmentsPopover.kt"),/AksaraGlassModal\([^\n]*border=Color\.Transparent,bottomAligned=true/);
   const modal=read(main+"feature/chat/AksaraGlassModal.kt");
@@ -151,7 +151,7 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Settings","Tetapan Memori"\)/);
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Clear Memory","Kosongkan Memori"\),\{confirmClearMemory=true\},enabled=canEdit,destructive=true\)/);
   assert.match(settings,/if\(confirmClearMemory\)\{[\s\S]*?onMemory\(false,""\)/);
-  assert.match(settings,/AksaraGlobalSelector\(listOf\("On","Off"\),if\(state\.memoryEnabled\)"On" else "Off",enabled=canEdit\)/);
+  assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)on else off,enabled=canEdit\)/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
   assert.ok(hub.includes('Arrangement.spacedBy(6.dp),enabled=false'));
   assert.ok(skills.includes('OfficialSkillLibrary.organizations.forEach'));
@@ -226,7 +226,7 @@ test("Global visual policy reaches real workspace backing, native text and metri
   const markdown=read(main+"core/design/FluidityMarkdown.kt");
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
   const browser=read(main+"feature/browser/AksaraBrowserActivity.kt");
-  for(const color of ["FFF5F5F5","FFFFFFFF","FFEAEAEA","FFDCDCDC","FF171717","FF626262","FF737373"])assert.ok(policy.includes("0x"+color),color);
+  for(const color of ["FFF5F1EB","FFFFFCF8","FFE9E2D9","FFD1C6B8","FF211E1B","FF514A43","FF554E47"])assert.ok(policy.includes("0x"+color),color);
   assert.match(wallpaper,/if\(selectedTheme=="light"\)AksaraVisualPolicy\.lightBackground else Color\.Black/);
   assert.match(design,/LocalAksaraSurfaceColor provides textSurface/);
   assert.match(design,/tabularNums:Boolean=role==AksaraTypeRole\.METRIC/);
@@ -265,7 +265,7 @@ test("retired text icon and thinking icon helpers cannot re-enter the active con
  assert.doesNotMatch(screen,/leadingText\s*=/);
  assert.doesNotMatch(thinking,/fun thinkingModeIcon|AksaraIcon\(thinkingModeIcon/);
  assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
- assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=tint\)/);
+ assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=AksaraUnifiedGlass\.secondary\)/);
  assert.match(thinking,/semantics\{selected=active==index\}/);
 });
 
@@ -280,4 +280,27 @@ test("Neutral ink accessors retain the previous values and do not restore gold a
  assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
  assert.doesNotMatch(design,/\bval gold get\(|\bval accent get\(/);
  assert.match(design,/color==AksaraColors\.foregroundInk \|\| color==AksaraUnifiedGlass\.highlightInk/);
+});
+
+test("All connector catalogue entries use bundled marks at the shared provider size",()=>{
+  const catalog=read(main+"core/mcp/McpConnectorCatalog.kt");
+  const design=read(main+"core/design/AksaraDesign.kt");
+  const dialog=read(main+"feature/chat/AksaraConnectorsDialog.kt");
+  const ids=[...catalog.matchAll(/Entry\("connector-([a-z]+)"/g)].map(m=>m[1]);
+  assert.equal(new Set(ids).size,13);
+  for(const id of [...ids,"workspace"]){
+    assert.ok(design.includes('"connector-'+id+'" -> my.aksara.nativeapp.R.drawable.connector_'+id));
+    const vector=read("android-native/app/src/main/res/drawable/connector_"+id+".xml");
+    assert.match(vector,/^<vector .*android:width="23dp" android:height="23dp"/);
+    assert.match(vector,/<path android:pathData="/);
+  }
+  assert.ok(dialog.includes("AksaraIcon(item.id, Modifier.size(ProviderListIconSize))"));
+  const buttons = [...dialog.matchAll(/AksaraButton\((item\.name|"Google Workspace"),[^\n]+\n([^\n]+)/g)];
+  assert.deepEqual(buttons.map(m=>m[1]),["item.name",'"Google Workspace"']);
+  for(const [,label,params] of buttons){
+    assert.equal((params.match(/\bicon\s*=/g)||[]).length,1);
+    assert.equal((params.match(/\biconSize\s*=/g)||[]).length,1);
+    const icon=label==="item.name"?"item.id":'"connector-workspace"';
+    assert.ok(params.includes("icon = "+icon+", iconSize = ProviderListIconSize"));
+  }
 });

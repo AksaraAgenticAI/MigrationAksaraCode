@@ -44,4 +44,14 @@ class SessionTransferCodecTest {
             SessionTransferCodec.decode(SessionTransferCodec.encode(emptyList(),emptyList()))
         }
     }
+
+    @Test fun privateConnectorMarkersSurviveExplicitExportImport(){
+        val privateRows=listOf(Message("u","user","Private fixture",researchStatus="mcp_private_request"),
+            Message("a","assistant","Private result",researchStatus="mcp_private_result",toolsUsed=listOf("mcp.connector-gmail.lookup")))
+        val result=SessionTransferCodec.decode(SessionTransferCodec.encode(privateRows,listOf("u"))).messages
+        assertEquals(privateRows.map{it.researchStatus},result.map{it.researchStatus})
+        assertEquals(privateRows[1].toolsUsed,result[1].toolsUsed)
+        assertTrue(my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(result).isEmpty())
+        assertTrue(my.aksara.nativeapp.feature.chat.LocalChatRoute.cloudSafeHistory(result).isEmpty())
+    }
 }

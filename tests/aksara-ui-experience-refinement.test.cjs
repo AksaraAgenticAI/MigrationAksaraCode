@@ -7,7 +7,7 @@ test('access lock has a distinct capture policy and shared selector',()=>{
  const a=read('MainActivity.kt'),s=read('feature/chat/AksaraSettings.kt');
  assert.match(a,/VaultCapturePolicy\.blocks\(vaultLocked\.value,vaultAuthentication\.value,captureOwners\.isNotEmpty\(\)/);
  assert.match(a,/setVaultLocked\(false\);refreshEntryPermissions\(\)/);
- assert.match(s,/AksaraGlobalSelector\(listOf\("Enable","Disable"\)/);
+ assert.match(s,/AksaraGlobalSelector\(listOf\(enable,disable\),if\(enabled\)enable else disable,enabled=!authenticating/);
  assert.doesNotMatch(s,/Lock settings/);
  assert.match(read('feature/chat/AksaraVaultGate.kt'),/ChatWallpaper\(/);
  assert.match(read('feature/chat/PersonalProviderContent.kt'),/ProtectSensitiveCapture\(password&&value.isNotBlank\(\)\)/);

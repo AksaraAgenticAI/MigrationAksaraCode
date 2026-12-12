@@ -41,10 +41,133 @@ class McpChatToolsTest {
         assertNull(McpChatTools.parse("plain text"))
     }
 
+    @Test fun selectedPlanPublicAdapterRejectsAuthenticatedAndUnpinnedRegistrations() {
+        val entry = requireNotNull(McpPublicCatalog.find("public-exa"))
+        val row = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
+            entry.id, entry.name, entry.endpoint, entry.allowedTools, 1L)
+        assertTrue(McpChatTools.publicPlanEligible(listOf(row), listOf(row.id)))
+        assertFalse(McpChatTools.publicPlanEligible(listOf(row.copy(authenticated = true)), listOf(row.id)))
+        assertFalse(McpChatTools.publicPlanEligible(listOf(row.copy(allowedTools = setOf("write"))), listOf(row.id)))
+        assertFalse(McpChatTools.publicPlanEligible(listOf(row.copy(endpoint = "https://example.com/mcp")), listOf(row.id)))
+        assertFalse(McpChatTools.publicPlanEligible(listOf(row), emptyList()))
+    }
+
+    @Test fun privateConnectorAndCustomDataRequireSeparateDisclosure() {
+        val entry = requireNotNull(McpPublicCatalog.find("public-context7"))
+        val public = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id, entry.name, entry.endpoint, entry.allowedTools, 1L)
+        val github = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("connector-github", "GitHub", "https://api.githubcopilot.com/mcp/", setOf("lookup"), 2L, authenticated = true)
+        val custom = public.copy(id = "custom-fixture")
+        val rows = listOf(public, github, custom)
+        assertTrue(McpChatTools.explicitRequest("Guna GitHub untuk semak repo"))
+        assertEquals(listOf(github.id), McpChatTools.registeredTargets("Guna GitHub untuk semak repo", rows))
+        assertFalse(McpChatTools.requiresPrivateDisclosure(rows, listOf(public.id)))
+        assertTrue(McpChatTools.requiresPrivateDisclosure(rows, listOf(github.id)))
+        assertTrue(McpChatTools.requiresPrivateDisclosure(rows, listOf(custom.id)))
+        assertTrue(McpChatTools.requiresPrivateDisclosure(rows, listOf(public.id, github.id)))
+        assertTrue(McpChatTools.requiresPrivateDisclosure(listOf(public.copy(authenticated = true)), listOf(public.id)))
+    }
+
+    @Test fun missingConnectorDoesNotWidenToGenericMcpOrSameNamedCustomServer() {
+        val github = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
+            "connector-github", "GitHub", "https://api.githubcopilot.com/mcp/", setOf("lookup"), 1L, authenticated = true)
+        val other = github.copy(id = "custom-example", name = "Example", endpoint = "https://example.com/mcp")
+        val sameName = other.copy(name = "GitHub")
+        val question = "Guna GitHub MCP untuk semak repo"
+        assertTrue(McpChatTools.registeredTargets(question, listOf(other)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets(question, listOf(sameName)).isEmpty())
+        assertEquals(listOf(github.id), McpChatTools.registeredTargets(question, listOf(sameName, github)))
+    }
+
+    @Test fun privateConnectorTurnsStayOutOfOrdinaryCloudHistory() {
+        val user = my.aksara.nativeapp.core.storage.Message("u", "user", "Guna Gmail untuk semak surat")
+        val answer = my.aksara.nativeapp.core.storage.Message("a", "assistant", "Private result", provider = "chatgpt_plan", researchStatus = "mcp_private_result")
+        assertTrue(McpChatTools.privateHistoryRow(answer))
+        assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user, answer)).isEmpty())
+        assertTrue(LocalChatRoute.cloudSafeHistory(listOf(user, answer)).isEmpty())
+        assertTrue(McpChatTools.explicitRequest("Guna Google Workspace untuk semak dokumen"))
+        val google = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("connector-gmail", "Gmail", "https://gmailmcp.googleapis.com/mcp/v1", setOf("lookup"), 2L, authenticated = true)
+        assertEquals(listOf(google.id), McpChatTools.registeredTargets("Guna Google Workspace untuk semak dokumen", listOf(google)))
+    }
+
+    @Test fun partialMcpResultsAreNotCompletedTasks() {
+        fun result(status: String, tools: List<String>) = my.aksara.nativeapp.core.network.ChatEvent.Done(
+            "result", "fixture", emptyList(), researchStatus = status, toolsUsed = tools)
+        assertTrue(McpChatTools.completed(result("mcp_result", listOf("mcp.lookup"))))
+        assertFalse(McpChatTools.completed(result("mcp_partial", listOf("mcp.lookup"))))
+        assertFalse(McpChatTools.completed(result("mcp_result", emptyList())))
+    }
+
+    @Test fun executionBudgetUsesRemainingProviderCallsAndActualObservationSize() {
+        assertTrue(McpChatTools.canSelectTool(null, 100000, 1000))
+        assertTrue(McpChatTools.canSelectTool(10, 100000, 1000))
+        assertTrue(McpChatTools.canSelectTool(2, 100000, 1000))
+        assertFalse(McpChatTools.canSelectTool(1, 100000, 1000))
+        assertFalse(McpChatTools.canSelectTool(0, 100000, 1000))
+        assertFalse(McpChatTools.canSelectTool(null, 240000, 1000))
+        assertFalse(McpChatTools.canSelectTool(null, 1000, 420000))
+    }
+
     @Test fun catalogueContainsEightUniqueHttpsReadOnlyPresets() {
         val entries = McpPublicCatalog.entries
         assertEquals(8, entries.size)
         assertEquals(8, entries.map { it.id }.toSet().size)
         assertTrue(entries.all { it.endpoint.startsWith("https://") && it.allowedTools.isNotEmpty() })
+    }
+
+    @Test fun explicitPrivateRequestAndRegisteredCustomNamesAreRecognized(){
+        assertTrue(McpChatTools.explicitPrivateRequest("Guna Gmail untuk semak surat"))
+        assertTrue(McpChatTools.explicitPrivateRequest("Use Google Workspace to list files"))
+        assertTrue(McpChatTools.explicitPrivateRequest("Guna MCP untuk cari data"))
+        assertFalse(McpChatTools.explicitPrivateRequest("Guna Context7 untuk semak dokumentasi"))
+        assertFalse(McpChatTools.explicitPrivateRequest("Apa itu GitHub?"))
+        val custom=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("fixture","Project Vault","https://example.invalid/mcp",setOf("lookup"),1L,true.toString(),true)
+        assertTrue(McpChatTools.namedRegistration("Guna Project Vault untuk semak",listOf(custom)))
+        assertFalse(McpChatTools.namedRegistration("Apa itu Project Vault?",listOf(custom)))
+    }
+
+    @Test fun contactAddressesAreAllowedOnlyForExplicitAuthorizedGoogleTarget(){
+        val gmail=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("connector-gmail","Gmail","https://gmailmcp.googleapis.com/mcp/v1",setOf("lookup"),1L,authenticated=true)
+        val entry=requireNotNull(McpPublicCatalog.find("public-context7"))
+        val public=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,entry.allowedTools,1L)
+        val q="Guna Gmail untuk cari surat daripada alice@example.invalid"
+        assertEquals(listOf(gmail.id),McpChatTools.registeredTargets(q,listOf(gmail,public)))
+        assertTrue(McpChatTools.registeredTargets(q,listOf(gmail.copy(authenticated=false),public)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets("Guna Gmail dan Context7 untuk alice@example.invalid",listOf(gmail,public)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets("Guna Gmail untuk cari password alice@example.invalid",listOf(gmail)).isEmpty())
+        val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
+        assertTrue(gate.detected("alice@example.invalid"))
+        assertFalse(gate.connectorDetected("alice@example.invalid"))
+        assertTrue(gate.connectorDetected("api key alice@example.invalid"))
+        assertTrue(gate.connectorDetected("OTP 123456"))
+    }
+
+    @Test fun duplicateActionIdentityIgnoresKeyOrderButNotActualValues(){
+        val a=JSONObject("""{"query":"fixture","nested":{"a":1,"b":true}}""")
+        val b=JSONObject("""{"nested":{"b":true,"a":1.0},"query":"fixture"}""")
+        assertEquals(McpChatTools.actionKey("s","t",a),McpChatTools.actionKey("s","t",b))
+        assertFalse(McpChatTools.actionKey("s","t",a)==McpChatTools.actionKey("s","other",a))
+        assertFalse(McpChatTools.actionKey("s","t",a)==McpChatTools.actionKey("s","t",JSONObject("""{"query":"fixture","nested":{"a":"1","b":true}}""")))
+    }
+
+    @Test fun oversizedObservationExplicitlyMarksPartialEvidence(){
+        val content=org.json.JSONArray().put(JSONObject().put("type","text").put("text","x".repeat(5000)))
+        val result=McpChatTools.boundedObservation("fixture","lookup",content)
+        assertTrue(result.getBoolean("truncated"))
+        assertEquals(4000,result.getString("data").length)
+        assertEquals(content.toString().length,result.getInt("originalChars"))
+        val small=McpChatTools.boundedObservation("fixture","lookup",org.json.JSONArray().put("ok"))
+        assertFalse(small.getBoolean("truncated"))
+    }
+
+    @Test fun requestDeadlineIncludesDiscoveryAndNeverBecomesNegative(){
+        assertEquals(420000L,McpChatTools.remainingExecutionMs(0L))
+        assertEquals(1L,McpChatTools.remainingExecutionMs(419999L))
+        assertEquals(0L,McpChatTools.remainingExecutionMs(420000L))
+        assertEquals(0L,McpChatTools.remainingExecutionMs(Long.MAX_VALUE))
+    }
+
+    @Test fun freshExchangeBudgetRemainsBounded(){
+        assertEquals(0L,McpChatTools.remainingExecutionMs(420001L))
+        assertEquals(30000L,McpChatTools.remainingExecutionMs(390000L))
     }
 }

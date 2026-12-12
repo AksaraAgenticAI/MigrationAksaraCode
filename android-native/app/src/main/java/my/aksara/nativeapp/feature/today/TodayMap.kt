@@ -117,7 +117,7 @@ internal object TodayMapConfig {
         Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter)
             .background(Color(0xA9324149)).padding(horizontal=6.dp,vertical=5.dp)) {
             Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                AksaraText(city ?: "Lokasi semasa",size=10f,weight=650)
+                AksaraText(city ?: uiLabel("Current location","Lokasi semasa"),size=10f,weight=650)
                 AksaraText(TodayMapConfig.credits,size=7.5f,color=Color(0xFFD2DCEB))
             }
         }

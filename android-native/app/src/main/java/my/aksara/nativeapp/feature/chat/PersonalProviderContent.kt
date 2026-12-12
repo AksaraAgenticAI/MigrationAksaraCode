@@ -3,6 +3,10 @@ package my.aksara.nativeapp.feature.chat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
@@ -68,13 +72,9 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         if(!accessReadable&&expandedId.isBlank())AksaraText(uiLabel("Personal vault not available","Vault peribadi tidak tersedia"),size=10f,color=AksaraColors.muted)
         when {
             expandedId==AdaptiveMenuRoutes.THINKING -> {
-                if(onMode!=null) thinkingModeIds.forEach { id ->
-                    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onMode(id);onExpandedChange("")},radius=12.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent,surfaceTint=if(state.mode==id)AksaraUnifiedGlass.primary.copy(alpha=.16f) else androidx.compose.ui.graphics.Color.Transparent){
-                        Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                            AksaraText(thinkingModeLabel(id),size=13f,weight=if(state.mode==id)650 else 500,color=AksaraUnifiedGlass.primary)
-                            AksaraText(thinkingModeDescription(id),size=11f,color=AksaraSemanticColour.status(thinkingModeLabel(id)))
-                        }
-                    }
+                if(onMode!=null) ThinkingModeSelector(state.mode,!state.busy){ id ->
+                    onMode(id)
+                    onExpandedChange("")
                 }
             }
             AdaptiveMenuRoutes.isByokDetail(expandedId) -> Unit
@@ -311,10 +311,16 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
 }
 @Composable private fun PersonalProviderField(label:String,value:String,onValue:(String)->Unit,password:Boolean=false,enabled:Boolean=true){
     ProtectSensitiveCapture(password&&value.isNotBlank())
+    val requester=remember{BringIntoViewRequester()}
+    var focused by remember{mutableStateOf(false)}
+    val density=LocalDensity.current
+    val ime=WindowInsets.ime
+    val keyboardVisible by remember(ime,density){derivedStateOf{ime.getBottom(density)>0}}
+    LaunchedEffect(focused,keyboardVisible){if(focused&&keyboardVisible)requester.bringIntoView()}
     if(!password)AksaraText(label,size=10f,color=AksaraColors.muted)
     AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=38.dp),radius=10.dp){
         BasicTextField(value=value,onValueChange={onValue(it.take(if(password)4096 else 200))},
-            modifier=Modifier.fillMaxWidth().padding(9.dp),singleLine=true,enabled=enabled,
+            modifier=Modifier.fillMaxWidth().bringIntoViewRequester(requester).onFocusChanged{focused=it.isFocused}.padding(9.dp),singleLine=true,enabled=enabled,
             keyboardOptions=KeyboardOptions(keyboardType=if(password)KeyboardType.Password else KeyboardType.Text),
             visualTransformation=if(password)PasswordVisualTransformation() else VisualTransformation.None,
             textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=12.sp),

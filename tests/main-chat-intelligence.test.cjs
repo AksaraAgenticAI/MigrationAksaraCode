@@ -129,7 +129,7 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(today,/clock\.format\(timeFormatter\),size=if\(compact\)25f else 33f/);
  assert.match(today,/String\.format\(Locale\.US,"%.1f°C",value\.celsius\),size=if\(compact\)25f else 33f/);
  assert.match(today,/AksaraText\(dateLabel,Modifier\.weight\(1f\)/);
- assert.match(today,/AksaraText\(\(dashboard\.city\?:"Lokasi semasa"\)\.take\(22\),Modifier\.weight\(1f\)/);
+ assert.match(today,/AksaraText\(\(dashboard\.city\?:uiLabel\("Current location","Lokasi semasa"\)\)\.take\(22\),Modifier\.weight\(1f\)/);
  assert.match(today,/AksaraText\(malaysiaEvent,Modifier\.weight\(1f\)[^\n]*maxLines=2,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
  assert.match(today,/nextStateHoliday\(current\.entries,calendarDay\)/);
  assert.match(today,/todayCondition\(value\.code\).*value\.windKmh/);
@@ -206,7 +206,7 @@ test("MCP is accessible from Attachment with explicit per-call approval",()=>{
  assert.match(mcp,/val approvedTool = selectedTool/);
  assert.match(mcp,/val approvedArguments = arguments/);
  assert.match(mcp,/JSONObject\(approvedArguments\)/);
- assert.match(mcp,/service\.callTool\(approvedServer, approvedTool, parsed, userApproved = true, expectedServer = approvedRegistration\)/);
+ assert.match(mcp,/service\.callTool\(approvedServer, approvedTool, parsed, userApproved = true, expectedServer = approvedRegistration,expectedTool=reviewedTool\)/);
  assert.match(service,/connecting\[id\] === client/);
  assert.match(client,/require\(userApproved\)/);
  assert.match(mcp,/Approve & Run/);

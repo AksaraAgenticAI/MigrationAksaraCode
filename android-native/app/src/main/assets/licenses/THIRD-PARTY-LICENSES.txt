@@ -2,9 +2,9 @@ AKSARA ANDROID THIRD-PARTY LICENSE TEXTS
 Generated from the resolved Android CycloneDX SBOM. Preserve the license text and the associated upstream package attribution.
 This file is an attribution bundle, not legal advice or legal clearance.
 
-Resolved components: 259
+Resolved components: 264
 Distinct embedded license texts: 8
-Upstream terms references without embedded text: 14
+Upstream terms references without embedded text: 18
 
 ==============================================================================
 LICENSE: Apache-2.0
@@ -115,6 +115,7 @@ USED BY:
 - kotlinx-coroutines-core-jvm 1.10.2 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm@1.10.2?type=jar
 - kotlinx-coroutines-core-jvm 1.9.0 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm@1.9.0?type=jar
 - kotlinx-coroutines-guava 1.10.2 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-guava@1.10.2?type=jar
+- kotlinx-coroutines-play-services 1.10.2 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-play-services@1.10.2?type=jar
 - kotlinx-serialization-bom 1.7.3 | pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-bom@1.7.3?type=pom
 - kotlinx-serialization-core 1.7.3 | pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-core@1.7.3?type=pom
 - kotlinx-serialization-core-jvm 1.7.3 | pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-core-jvm@1.7.3?type=jar
@@ -144,7 +145,7 @@ USED BY:
 - lifecycle-viewmodel-savedstate 2.9.1 | pkg:maven/androidx.lifecycle/lifecycle-viewmodel-savedstate@2.9.1?type=pom
 - lifecycle-viewmodel-savedstate-android 2.9.1 | pkg:maven/androidx.lifecycle/lifecycle-viewmodel-savedstate-android@2.9.1?type=aar
 - listenablefuture 9999.0-empty-to-avoid-conflict-with-guava | pkg:maven/com.google.guava/listenablefuture@9999.0-empty-to-avoid-conflict-with-guava?type=jar
-- loader 1.0.0 | pkg:maven/androidx.loader/loader@1.0.0?type=aar
+- loader 1.1.0 | pkg:maven/androidx.loader/loader@1.1.0?type=aar
 - material 1.8.3 | pkg:maven/androidx.compose.material/material@1.8.3?type=pom
 - material-android 1.8.3 | pkg:maven/androidx.compose.material/material-android@1.8.3?type=aar
 - material-icons-core 1.7.8 | pkg:maven/androidx.compose.material/material-icons-core@1.7.8?type=pom
@@ -910,6 +911,27 @@ The CycloneDX metadata does not embed the full terms text. Review the current up
 
 ==============================================================================
 UPSTREAM TERMS REFERENCE: Android Software Development Kit License
+PACKAGE: play-services-auth 22.0.0
+PACKAGE URL: pkg:maven/com.google.android.gms/play-services-auth@22.0.0?type=aar
+OFFICIAL SOURCE: https://developer.android.com/studio/terms.html
+The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
+
+==============================================================================
+UPSTREAM TERMS REFERENCE: Android Software Development Kit License
+PACKAGE: play-services-auth-api-phone 18.0.2
+PACKAGE URL: pkg:maven/com.google.android.gms/play-services-auth-api-phone@18.0.2?type=aar
+OFFICIAL SOURCE: https://developer.android.com/studio/terms.html
+The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
+
+==============================================================================
+UPSTREAM TERMS REFERENCE: Android Software Development Kit License
+PACKAGE: play-services-auth-base 18.0.10
+PACKAGE URL: pkg:maven/com.google.android.gms/play-services-auth-base@18.0.10?type=aar
+OFFICIAL SOURCE: https://developer.android.com/studio/terms.html
+The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
+
+==============================================================================
+UPSTREAM TERMS REFERENCE: Android Software Development Kit License
 PACKAGE: play-services-base 18.5.0
 PACKAGE URL: pkg:maven/com.google.android.gms/play-services-base@18.5.0?type=aar
 OFFICIAL SOURCE: https://developer.android.com/studio/terms.html
@@ -917,8 +939,15 @@ The CycloneDX metadata does not embed the full terms text. Review the current up
 
 ==============================================================================
 UPSTREAM TERMS REFERENCE: Android Software Development Kit License
-PACKAGE: play-services-basement 18.4.0
-PACKAGE URL: pkg:maven/com.google.android.gms/play-services-basement@18.4.0?type=aar
+PACKAGE: play-services-basement 18.9.0
+PACKAGE URL: pkg:maven/com.google.android.gms/play-services-basement@18.9.0?type=aar
+OFFICIAL SOURCE: https://developer.android.com/studio/terms.html
+The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
+
+==============================================================================
+UPSTREAM TERMS REFERENCE: Android Software Development Kit License
+PACKAGE: play-services-fido 20.0.1
+PACKAGE URL: pkg:maven/com.google.android.gms/play-services-fido@20.0.1?type=aar
 OFFICIAL SOURCE: https://developer.android.com/studio/terms.html
 The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
 
@@ -978,3 +1007,16 @@ PACKAGE URL: pkg:maven/com.google.mlkit/vision-interfaces@16.3.0?type=aar
 OFFICIAL SOURCE: https://developers.google.com/ml-kit/terms
 The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
 
+
+Connector marks (identification only, no endorsement)
+GitHub https://github.githubassets.com/favicons/favicon.svg
+Netlify https://www.netlify.com/favicon/v2/icon.svg
+Sentry symbol from https://sentry.io/astro-assets/sentry-logo.svg
+Notion inline navigation logo from https://www.notion.com/
+Google product marks from https://workspace.google.com/ and Google productlogos:
+https://www.gstatic.com/images/branding/productlogos/{gmail,drive,calendar,docs,slides,chat,tasks}_2026/v2/web/192px.svg
+https://www.gstatic.com/images/branding/productlogos/sheets_2026q3/v1/web/192px.svg
+https://fonts.gstatic.com/s/i/productlogos/contacts/v1/192px.svg
+https://www.gstatic.com/images/branding/productlogos/googleg/v6/24px.svg
+Adapted to local Android vectors. SVG alpha masks use clipping, Gaussian blur filters omitted.
+All trademarks belong to their respective owners.

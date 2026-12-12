@@ -1,8 +1,35 @@
 # Forge Constitution
 Owner: Shaiful Ridhwan. Locked decisions require explicit owner approval to amend. Global standards are mandatory; adaptive guidelines permit documented engineering judgment. In conflicts, safety, privacy, owner-approved constraints and the authoritative domain contract take priority; report conflicts rather than silently inventing precedence.
 
+## P0 — Continuous Working Mode (owner-locked, 2026-12-12)
+
+Continuous Execution Mode is the same mandatory standard as Continuous Working Mode. Apply it together with Batch Execution & Consolidated Verification on every PR.
+
+Continuous Working Mode is the highest-priority execution discipline for all authorized repository work, subject to the Constitution's safety, privacy, authorization, scope and authoritative-contract boundaries. It operates together with Batch Execution & Consolidated Verification: Complete → Consolidate → Verify → Report.
+
+- Resume from the actual branch HEAD, saved changes, previous evidence and audit checkpoints. Reconcile completed, open, blocked and deferred items before implementation; do not redo verified work without regression risk or new evidence.
+- Maintain a live remaining-work inventory and advance immediately from each completed batch to the next eligible item. Complete cohesive implementation, root-cause repairs and corresponding tests; consolidate changes into meaningful commits, then verify and report. No per-finding commit churn.
+- A diagnosis, plan, progress update, partial audit, individual fix, commit, pending verification or successful check is not a reason to terminate. Progress communication must not require an owner reply to resume already authorized work.
+- Isolate each blocker to the affected dependency or task. Continue every independent authorized item while DNS, CI, Forge, network, device or upstream checks are unavailable or pending. Use available authorized alternative access and verification routes; do not bypass safeguards or present substitute evidence as a required gate pass.
+- Ask for owner input only for genuinely missing indispensable information, authorization or a locked-scope decision. Continue unrelated authorized work first. Physical device tests reserved for the owner remain separately deferred, not an excuse to stop source work.
+- Normal termination is permitted only when all authorized executable scope is complete, all remaining executable items have demonstrated terminal blockers with reasonable authorized alternatives exhausted, or indispensable owner input prevents all remaining executable work. Pending mandatory verification must remain explicitly pending; never infer completion or merge readiness.
+- If the execution environment imposes a hard session, tool, permission or resource limit, record the exact limitation, actual HEAD, persisted changes, evidence, unfinished work and next actionable step. Do not manufacture a blocker, pretend to work after termination, promise background execution without a real supported mechanism, or claim completion without evidence.
+- Never use continuous execution to expand scope, acquire unauthorized credentials, bypass privacy or safety, weaken tests, deploy, merge, or perform actions requiring separate owner approval. Maintain existing release ownership and required gates.
+
+## Scope-Proportional Engineering & Audit Governance (owner-locked, 2026-12-12)
+
+Continuous execution means finishing authorized work, not generating extra work. Inspect relevant source and dependencies, implement the approved change, verify affected behavior, and finish. Select investigation depth by actual scope, concrete evidence and technical risk, not by habit or maximum available reasoning.
+
+- Routine edits: targeted source inspection and appropriate affected tests. No automatic reverse engineering, global audit or full repository audit.
+- Defects: investigate the root cause proportionately; expand tracing only when the cause remains uncertain or evidence indicates wider impact.
+- Integration audit: required when affected interfaces, data flows or dependencies warrant it. Global audit: required when an approved global change or demonstrated systemic risk warrants it.
+- Reverse engineering: use only when explicitly authorized, or when unresolved behavior, unavailable implementation contracts or concrete technical evidence makes reconstruction necessary within the approved scope. Stop expanding once sufficient evidence is obtained.
+- Full repository audit: use only when explicitly authorized, mandated by an existing authoritative gate, or justified by documented systemic risk within approved scope. Report unrelated findings without automatically expanding implementation.
+- Reuse valid prior inspection and verification evidence. Do not repeat deep audits after routine commits or unchanged results; revisit only affected evidence.
+- Existing explicitly approved audits and mandatory CI, Forge, security, privacy and UI compliance gates remain binding. This standard changes discretionary investigation depth, not required verification or approval boundaries.
+
 ## Principles
-1. Audit before implementation.
+1. Proportionate inspection before implementation; deeper audit only when justified.
 2. Root cause before repair.
 3. Reuse before creation.
 4. Consolidate before expansion.
@@ -24,7 +51,7 @@ Owner: Shaiful Ridhwan. Locked decisions require explicit owner approval to amen
 20. Continuously improve the harness under owner governance.
 
 ## Deep audit rules
-Root cause first; recursively trace dependencies and call chains; inspect historical context; verify cross-system impact; do not assume; disclose incomplete work; no blind refactor; independently verify when possible (otherwise label self-review); prevent recurrence; close only with evidence. Depth is risk-based: small changes use targeted audit, critical changes require surface, source, structural, integration, runtime, root-cause and historical analysis. Runtime evidence cannot be inferred from source.
+When a deep audit is justified under Scope-Proportional Engineering & Audit Governance, trace relevant dependencies and call chains, examine historical context when material, and verify affected cross-system behavior. Select surface, source, structural, integration, runtime, root-cause and historical analysis according to the actual risk and unresolved questions; do not automatically run every category. Avoid assumptions and blind refactors, disclose incomplete work, independently verify when possible (otherwise label self-review), and close findings with evidence. Runtime evidence cannot be inferred from source.
  
 ## Non-negotiable boundaries
 Zero Forge UI/APK footprint. Preserve the existing global UI contract, unified intelligence architecture, Cortex runtime, privacy/consent boundaries and Workstation → Cortex → APK ownership. No new external credentials, network probes, production traffic, third-party tooling, release behavior or permission expansion without justified scope and appropriate approval. Do not add tools solely for their names. No automated mutation of locked policy, auto-merge, or bypassing existing checks. No secrets, private logs or user content in evidence. Keep analysis read-only until implementation is authorized. No blind deletion of fallbacks, JNI/reflection entrypoints, generated assets or vendor code.
@@ -34,3 +61,7 @@ Product identity is Adaptive AI, not a fixed provider count. Runtime knowledge m
 
 ## Global capability freedom and safety governance (owner-locked, P0)
 Capability-first across Chat, Code, Cortex, MCP, Skills, Memory, Voice, Camera Vision, media and native execution. Never constrain an eligible provider, tool, model or engine merely by brand, stale configuration, unsupported assumption or cosmetic mode label. Preserve actual safety, privacy, credential protection, consent, cost/quotas, provider terms, protocol and device constraints. Audit every restriction against an authoritative contract, source and available runtime evidence; record the owner, rationale, scope, and removal/reconsideration condition. Unknown capabilities remain unverified, not falsely supported or globally prohibited. Respect the user-selected provider and existing paid authorization; no silent paid fallback, destructive action or cross-provider private disclosure. Reuse existing permission and routing owners; do not add redundant switches. Prefer least-data routing when broader context is not required. No bypass of valid safeguards. For consolidated PRs, batch coherent source and tests before commit; avoid per-file commit churn. Forge must surface legacy conflicts as evidence-backed findings, not invent restrictions.
+
+
+## Batch Execution & Consolidated Verification (owner-locked, 2026-12-12)
+Complete → Consolidate → Verify → Report. Inventory the full approved scope and dependencies first; complete coherent implementation batches with their regression tests, then consolidate risk-based integration/root-cause review and final verification. Group related changes into meaningful commits; do not commit per finding or repeatedly re-audit unchanged verified surfaces without regression risk. Commit counts are planning targets, never a reason to omit evidence or repairs. Continue independent work while CI, Forge, network or device checks are pending; isolate and report genuine blockers, and never bypass required gates. Reuse existing architecture; do not expand scope without owner approval. Ask for permission only when genuinely needed. Report actual completed scope, evidence, unresolved work and blockers, not activity alone; never label an unverified draft complete or ready to merge. Physical/device verification remains distinct from source and CI evidence.

@@ -8,10 +8,10 @@ const read=p=>fs.readFileSync(p,'utf8');
 
 test('Memory and reporting reuse existing actions with centered layouts and one selector',()=>{
  const settings=read(chat+'AksaraSettings.kt'),memory=read(chat+'AksaraMemoryContent.kt');
- assert.ok(settings.includes('MemoryNavigationRow(uiLabel("Privacy Settings","Tetapan Privasi"),{privacyPage=true})'));
- assert.ok(settings.includes('privacyPage->uiLabel("Privacy & Data","Privasi & Data")'));
- assert.ok(settings.includes('MemoryNavigationRow(uiLabel("Access Lock","Kunci Akses"),{memoryPage="lock"})'));
- assert.ok(settings.includes('"lock"->uiLabel("Access Lock","Kunci Akses")'));
+ assert.ok(settings.includes('AksaraSettingsRow(uiLabel("Privacy","Privasi"),"shield",{notice="";privacyPage=true})'));
+ assert.ok(settings.includes('privacyPage->if(memoryPage=="lock")uiLabel("Access Lock","Kunci Akses")else uiLabel("Privacy","Privasi")'));
+ assert.ok(settings.includes('AksaraPrivacyDataControl(onErase=onErase,onAccessLock={memoryPage="lock"}'));
+ assert.ok(read(chat+'AksaraPrivacyDataControl.kt').includes('AksaraSettingsRow(uiLabel("Access Lock","Kunci Akses"),"lock",onAccessLock)'));
  const header=read(chat+'AksaraGlassModal.kt');
  assert.match(settings,/AksaraDialogHeader\(/);
  assert.match(header,/fun AksaraDialogHeader\(/);

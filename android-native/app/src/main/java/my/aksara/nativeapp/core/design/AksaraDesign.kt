@@ -63,6 +63,11 @@ object AksaraGlassTokens {
     val capsuleBlur = 16.dp
     /** Shared backdrop blur for Main Chat, OpenCode and Hermes message bubbles. */
     val bubbleBlur = 3.dp
+    // One modal material for sheets, settings, approvals and registered dialogs.
+    val modalBlur = 8.dp
+    val modalWallpaperFocusBlur = 20.dp
+    val modalWallpaperTint = Color(0x660A1722)
+    const val modalFlatOpacity = .97f
     val capsuleRadius = 999.dp
     val controlHeight = 42.dp
     val controlRadius = 17.dp
@@ -245,15 +250,17 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val effectiveBlur = when {
         // Fixed role priority: Bubble is always 3.dp, including IME and shader states.
         material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur
+        material == LiquidGlassRole.Modal -> AksaraGlassTokens.modalBlur
         ime -> 2.dp
         !useShader && optical -> 6.dp
         else -> 1.dp
     }
     val effectStyle = remember(effectiveBlur) { HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=effectiveBlur,noiseFactor=0f) }
     val parentSurface=LocalAksaraSurfaceColor.current ?: AksaraThemeState.background
-    val tone = surfaceTint ?: when(material) {
+    val tone = (if(material==LiquidGlassRole.Modal)null else surfaceTint) ?: when(material) {
         LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x63081521) else AksaraThemeState.surface
-        LiquidGlassRole.Modal, LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)if(useShader)Color(0x350A1722) else Color(0x550A1722) else AksaraThemeState.surface.copy(alpha=.94f)
+        LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)AksaraGlassTokens.modalWallpaperTint else AksaraThemeState.surface.copy(alpha=AksaraGlassTokens.modalFlatOpacity)
+        LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)if(useShader)Color(0x350A1722) else Color(0x550A1722) else AksaraThemeState.surface.copy(alpha=.94f)
         LiquidGlassRole.Row -> if(AksaraThemeState.isDefault)Color(0x0DFFFFFF) else AksaraThemeState.secondarySurface
         LiquidGlassRole.Bubble -> bubbleTint ?: AksaraUnifiedGlass.chatBubble
         else -> Color.Transparent
@@ -409,6 +416,8 @@ private val iconPaths = mapOf(
     "network" to listOf("M5 5.5 12 12l7-7M12 12l7.3 7M12 12 4.8 18.5", "m12 7.2 1.25 3.55L16.8 12l-3.55 1.25L12 16.8l-1.25-3.55L7.2 12l3.55-1.25Z"),
     "grid" to listOf("M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z"),
     "voice" to listOf("M3 10v4m4-7v10m5-13v16m5-13v10m4-7v4"),
+    // Connector: two interlocking service ports, not the Skill plug or MCP tree.
+    "attachment-connector" to listOf("M3 5h7a3 3 0 0 1 3 3v3H9V8H6v8h3v-3h4v3a3 3 0 0 1-3 3H3Z","M21 5h-7v3h4v8h-4v3h7Z","M10 12h7"),
     "attachment-mcp-nodes" to listOf("M12 8v3m0 0-6 4m6-4 6 4","M9 2h6v6H9Z","M3 15h6v6H3Z","M15 15h6v6h-6Z"),
     "plugin" to listOf("M9 3v4m6-4v4M7 7h10v3a5 5 0 0 1-5 5h0a5 5 0 0 1-5-5V7Zm5 8v6M9 7H5m10 0h4"),
     "mic" to listOf("M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-4 0h8"),
@@ -422,10 +431,42 @@ private val iconPaths = mapOf(
     "benchmark-neural" to listOf("M4 19V5","M4 19h16","M8 16v-4","M12 16V8","M16 16V5","M18.5 5.5h.1"),
     "report-issue" to listOf("M5 3h14v18H5Z","M8 8h8M8 12h5","M15.5 15.5v.2","M15.5 18v.2")
 )
+private fun connectorDrawable(name: String): Int? = when (name) {
+    "connector-github" -> my.aksara.nativeapp.R.drawable.connector_github
+    "connector-netlify" -> my.aksara.nativeapp.R.drawable.connector_netlify
+    "connector-sentry" -> my.aksara.nativeapp.R.drawable.connector_sentry
+    "connector-notion" -> my.aksara.nativeapp.R.drawable.connector_notion
+    "connector-gmail" -> my.aksara.nativeapp.R.drawable.connector_gmail
+    "connector-drive" -> my.aksara.nativeapp.R.drawable.connector_drive
+    "connector-calendar" -> my.aksara.nativeapp.R.drawable.connector_calendar
+    "connector-docs" -> my.aksara.nativeapp.R.drawable.connector_docs
+    "connector-sheets" -> my.aksara.nativeapp.R.drawable.connector_sheets
+    "connector-slides" -> my.aksara.nativeapp.R.drawable.connector_slides
+    "connector-chat" -> my.aksara.nativeapp.R.drawable.connector_chat
+    "connector-tasks" -> my.aksara.nativeapp.R.drawable.connector_tasks
+    "connector-contacts" -> my.aksara.nativeapp.R.drawable.connector_contacts
+    "connector-workspace" -> my.aksara.nativeapp.R.drawable.connector_workspace
+    else -> null
+}
+
 /** Accessible to regression tests so an unknown icon cannot silently render blank. */
-internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(name)
+internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(name) || connectorDrawable(name) != null
+internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = connectorDrawable(name) != null || (iconPaths[name]?.let { path ->
+    iconPaths.values.count { it==path }==1
+} ?: false)
 
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk) {
+    val connector = connectorDrawable(name)
+    if (connector != null) {
+        val monochrome = name == "connector-github" || name == "connector-netlify" || name == "connector-sentry"
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(connector),
+            contentDescription = null, // The adjacent accessible label names the connector.
+            modifier = modifier,
+            colorFilter = if (monochrome) androidx.compose.ui.graphics.ColorFilter.tint(AksaraUnifiedGlass.primary) else null
+        )
+        return
+    }
     val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current
     val brand=name in setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde")
@@ -457,7 +498,7 @@ fun Modifier.aksaraModalForeground(hidden:Boolean):Modifier =
 @Composable internal fun AksaraModalFocusLayer(scene:HazeState,progress:Float,modifier:Modifier=Modifier) {
     if(progress<=.001f)return
     val strength=progress.coerceIn(0f,1f)
-    val style=remember(strength){HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=(20f*strength).dp,noiseFactor=0f)}
+    val style=remember(strength){HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=AksaraGlassTokens.modalWallpaperFocusBlur*strength,noiseFactor=0f)}
     Box(modifier.then(Modifier.hazeEffect(scene,style)).background(Color.Black.copy(alpha=.04f*strength))
         .pointerInput(Unit){awaitPointerEventScope{while(true){awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}})
 }
