@@ -295,6 +295,12 @@ test("All connector catalogue entries use bundled marks at the shared provider s
     assert.match(vector,/<path android:pathData="/);
   }
   assert.ok(dialog.includes("AksaraIcon(item.id, Modifier.size(ProviderListIconSize))"));
-  assert.ok(dialog.includes("icon = item.id, iconSize = ProviderListIconSize"));
-  assert.ok(dialog.includes('icon = "connector-workspace", iconSize = ProviderListIconSize'));
+  const buttons = [...dialog.matchAll(/AksaraButton\((item\.name|"Google Workspace"),[^\n]+\n([^\n]+)/g)];
+  assert.deepEqual(buttons.map(m=>m[1]),["item.name",'"Google Workspace"']);
+  for(const [,label,params] of buttons){
+    assert.equal((params.match(/\bicon\s*=/g)||[]).length,1);
+    assert.equal((params.match(/\biconSize\s*=/g)||[]).length,1);
+    const icon=label==="item.name"?"item.id":'"connector-workspace"';
+    assert.ok(params.includes("icon = "+icon+", iconSize = ProviderListIconSize"));
+  }
 });

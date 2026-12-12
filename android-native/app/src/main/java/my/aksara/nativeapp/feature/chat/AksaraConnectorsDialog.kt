@@ -140,7 +140,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                             pair.forEach { item ->
                                 AksaraGlassSurface(Modifier.weight(1f), radius = 14.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
                                     AksaraButton(item.name, { entry = item; tools = emptyList(); chosen = emptySet() },
-                                        Modifier.fillMaxWidth().padding(4.dp), icon = item.id, iconSize = ProviderListIconSize, icon = "connector-workspace", iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy)
+                                        Modifier.fillMaxWidth().padding(4.dp), icon = item.id, iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy)
                                 }
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -148,7 +148,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                     }
                     AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 14.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
                         AksaraButton("Google Workspace", { workspaceOpen = true; tools = emptyList(); chosen = emptySet() },
-                            Modifier.fillMaxWidth().padding(4.dp), height = 50.dp, size = 12f, enabled = !busy)
+                            Modifier.fillMaxWidth().padding(4.dp), icon = "connector-workspace", iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy)
                     }
                     }
                 } else {

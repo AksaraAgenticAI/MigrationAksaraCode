@@ -1030,3 +1030,20 @@ test("Workers REST preserves the pinned MCP declaration and rejects unrelated fu
  assert.equal(bodies[0].parallel_tool_calls,false);
  assert.equal(bodies[1].tools,undefined);
 });
+
+test("Adaptive model admission reuses free controls, keeps anonymous text out and honors Gemini cooldown",async t=>{
+ const router=require("../netlify/functions/aksara-native-provider-router");
+ const runtime=require("../netlify/functions/aksara-native-runtime-v5").sharedRuntime;
+ const keys=["AKSARA_FREE_FALLBACKS","GROQ_FREE_CONFIRMED","GROQ_API_KEY","OPENROUTER_API_KEY","CROWLLM_API_KEY","NARA_API_KEY","SEALION_API_KEY"];
+ for(const key of keys){
+  const old=process.env[key];delete process.env[key];
+  t.after(()=>{if(old!==undefined)process.env[key]=old;else delete process.env[key];});
+ }
+ process.env.AKSARA_FREE_FALLBACKS="true";
+ process.env.GROQ_API_KEY="fixture";
+ assert.equal(await router.mcpRoute(null),null);
+ t.mock.method(runtime,"order",ids=>ids.filter(id=>id!=="gemini"));
+ assert.equal(await router.mcpRoute(null,undefined,"gemini-3.5-flash-lite"),null);
+ assert.deepEqual(await router.mcpRoute({run:async()=>{throw Error("no inference in discovery");}}),
+  {provider:"workers_ai",model:"@cf/zai-org/glm-4.7-flash"});
+});

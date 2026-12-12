@@ -67,6 +67,17 @@ class McpChatToolsTest {
         assertTrue(McpChatTools.requiresPrivateDisclosure(listOf(public.copy(authenticated = true)), listOf(public.id)))
     }
 
+    @Test fun missingConnectorDoesNotWidenToGenericMcpOrSameNamedCustomServer() {
+        val github = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
+            "connector-github", "GitHub", "https://api.githubcopilot.com/mcp/", setOf("lookup"), 1L, authenticated = true)
+        val other = github.copy(id = "custom-example", name = "Example", endpoint = "https://example.com/mcp")
+        val sameName = other.copy(name = "GitHub")
+        val question = "Guna GitHub MCP untuk semak repo"
+        assertTrue(McpChatTools.registeredTargets(question, listOf(other)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets(question, listOf(sameName)).isEmpty())
+        assertEquals(listOf(github.id), McpChatTools.registeredTargets(question, listOf(sameName, github)))
+    }
+
     @Test fun privateConnectorTurnsStayOutOfOrdinaryCloudHistory() {
         val user = my.aksara.nativeapp.core.storage.Message("u", "user", "Guna Gmail untuk semak surat")
         val answer = my.aksara.nativeapp.core.storage.Message("a", "assistant", "Private result", provider = "chatgpt_plan", researchStatus = "mcp_private_result")

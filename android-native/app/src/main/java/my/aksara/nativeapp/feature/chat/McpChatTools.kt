@@ -56,7 +56,16 @@ internal object McpChatTools {
 
     internal fun registeredTargets(question: String, registrations: List<McpIntegrationService.ServerSummary>): List<String> {
         if (!safeRequest(question)) return emptyList()
-        val named = if (explicit.containsMatchIn(question)) registrations.filter { row ->
+        // A custom registration must never impersonate an official connector. A missing
+        // named service must not widen a request containing "MCP" to every registration.
+        val explicitRequest = explicitSyntax(question)
+        val requested = if (explicitRequest) McpConnectorCatalog.entries.filter { entry ->
+            Regex("""\b""" + Regex.escape(entry.name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)
+        } else emptyList()
+        if (requested.any { entry -> registrations.none { it.id == entry.id && it.endpoint == entry.endpoint } })
+            return emptyList()
+        val named = if (explicitRequest) registrations.filter { row ->
+            if (requested.any { it.name.equals(row.name, true) && it.id != row.id }) return@filter false
             Regex("""\b""" + Regex.escape(row.name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)
         } else emptyList()
         if (named.isNotEmpty()) return contactSafeTargets(question,registrations,named.map { it.id })
@@ -153,6 +162,8 @@ internal object McpChatTools {
         val privateDialogue = requiresPrivateDisclosure(registrations, ids)
         val sharing=ConnectorSharingPolicy.read(context)
         if(privateDialogue&&sharing.mode==ConnectorSharingPolicy.Mode.LOCAL)return unavailable("Private connector cloud sharing is disabled in Privacy. No data was sent.")
+        suspend fun awaitApproval(request: Approval): Boolean =
+            withTimeoutOrNull(remainingExecutionMs(elapsedMs())) { approve(request) } == true
         var approvedScope=false
         val singleNamedGoogle=ids.singleOrNull()?.let{ id ->
             McpConnectorCatalog.googleEntries.firstOrNull{it.id==id}?.let{ entry ->
@@ -177,6 +188,7 @@ internal object McpChatTools {
         } else null
         val adaptiveRecipient = adaptiveRoute?.recipient
         var continuation: JSONObject? = null
+        val callIds = mutableSetOf<String>()
         val privateRecipient = if(privateDialogue) (if(selectWithPlan) planRecipient else personalRecipient ?: adaptiveRecipient) else null
         if (privateDialogue && privateRecipient == null)
             return unavailable("No protected MCP provider is available. No connector data was sent.")
@@ -259,7 +271,7 @@ internal object McpChatTools {
                 progress("mcp.disclosure", "queued")
                 val disclosure = Approval(java.util.UUID.randomUUID().toString(), requireNotNull(privateRecipient),
                     if(selectWithPlan) "ChatGPT Plus" else if(adaptiveRecipient!=null) "Protected Adaptive route · no fallback" else "Direct personal provider", "Private connector data disclosure", providerQuestion, disclosure = true,requestDisclosure=sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC)
-                if (!approve(disclosure) || elapsedMs() >= MAX_EXECUTION_MS) {
+                if (!awaitApproval(disclosure) || elapsedMs() >= MAX_EXECUTION_MS) {
                     progress("mcp.disclosure", "unavailable"); failure = "Private connector data disclosure was not authorized."; break
                 }
                 approvedScope=true
@@ -328,6 +340,11 @@ internal object McpChatTools {
                     failure = "Mismatched protected connector proposal."
                     break
                 }
+                val id = next.optString("id")
+                if (id.isBlank() && adaptiveRoute.provider != "gemini" || id.isNotBlank() && !callIds.add(id)) {
+                    failure = "Missing or repeated connector function identifier."
+                    break
+                }
                 continuation = next
             }
             val candidate = candidates[index.toInt()]
@@ -344,7 +361,7 @@ internal object McpChatTools {
             if(!scopedRead){
                 progress(toolId, "queued")
                 val approval = Approval(java.util.UUID.randomUUID().toString(), candidate.server.name, candidate.server.endpoint, candidate.tool.name, frozen)
-                if (!approve(approval)) {
+                if (!awaitApproval(approval)) {
                     progress(toolId, "unavailable")
                     failure = "Panggilan MCP tidak diluluskan."; break
                 }

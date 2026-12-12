@@ -616,8 +616,8 @@ function validateAdaptiveMcp(p){
 }
 async function adaptiveMcpRoute(signal){
  const model=modelFor("low");
- if(Pool.snapshot(process.env,model).some(slot=>slot.status!=="offline"))return {provider:"gemini",model};
- return Router.mcpRoute(Cloudflare.create({env:process.env}),signal);
+ const geminiReady=Pool.snapshot(process.env,model).some(slot=>slot.status!=="offline");
+ return Router.mcpRoute(Cloudflare.create({env:process.env}),signal,geminiReady?model:null);
 }
 async function compatibleMcp(r,system,signal,deadline){
  const declaration=pinnedMcpDecisionTool().functionDeclarations[0];

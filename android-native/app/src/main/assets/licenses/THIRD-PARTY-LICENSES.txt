@@ -1009,8 +1009,10 @@ The CycloneDX metadata does not embed the full terms text. Review the current up
 
 
 Connector marks (identification only, no endorsement)
-GitHub, Netlify, Sentry and Notion monochrome paths via Simple Icons
-https://simpleicons.org/ (CC0-1.0 collection, individual brand rights retained).
+GitHub https://github.githubassets.com/favicons/favicon.svg
+Netlify https://www.netlify.com/favicon/v2/icon.svg
+Sentry symbol from https://sentry.io/astro-assets/sentry-logo.svg
+Notion inline navigation logo from https://www.notion.com/
 Google product marks from https://workspace.google.com/ and Google productlogos:
 https://www.gstatic.com/images/branding/productlogos/{gmail,drive,calendar,docs,slides,chat,tasks}_2026/v2/web/192px.svg
 https://www.gstatic.com/images/branding/productlogos/sheets_2026q3/v1/web/192px.svg

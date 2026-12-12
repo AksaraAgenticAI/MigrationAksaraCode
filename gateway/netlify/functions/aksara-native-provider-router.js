@@ -203,7 +203,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     providerMessages=[{...providerMessages[0],content:providerMessages[0].content+freeQuality(task,reasoningLevel)},...providerMessages.slice(1)];
    }
    const groqVision=provider.id==="groq"&&images.length>0;
-   const crowTool=provider.id==="crowllm"&&(!!pinnedMcp||!!functionTask&&format!=="json")&&await Mesh.crowFree(Mesh.CROW_TOOL_MODEL,{signal:control.signal});
+   const crowTool=provider.id==="crowllm"&&(!!pinnedMcp||!!functionTask&&format!=="json"&&await Mesh.crowFree(Mesh.CROW_TOOL_MODEL,{signal:control.signal}));
    const model=pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||provider.model;
    if(pinnedMcp){
     if(model!==pinnedMcp.model||!await eligibleMcpModel(provider,model,control.signal))continue;
@@ -557,8 +557,13 @@ async function eligibleMcpModel(provider,model,signal){
 function freeToolModel(row){
  return /^[a-z0-9._/-]+:free$/i.test(row.id)&&["tools","tool_choice"].every(k=>row.supportedParameters.includes(k));
 }
-async function mcpRoute(ai,signal){
- for(const p of rankProviders(configured(ai),"general")){
+async function mcpRoute(ai,signal,geminiModel){
+ const available=configured(ai).filter(p=>p.id!=="apisfreellm");
+ if(geminiModel)available.push({id:"gemini",model:geminiModel});
+ const order=require("./aksara-native-runtime-v5").sharedRuntime.order(available.map(p=>p.id),"low");
+ for(const id of order){
+  const p=available.find(row=>row.id===id);
+  if(id==="gemini")return {provider:id,model:p.model};
   if(signal?.aborted||Date.now()<(cooldown.get(p.id)||0))continue;
   const model=p.id==="openrouter"?(await freeCatalog()).models.find(freeToolModel)?.id:
    p.id==="nararouter"?Registry.selectNaraModel("low",false,true):p.id==="crowllm"?Mesh.CROW_TOOL_MODEL:p.model;
