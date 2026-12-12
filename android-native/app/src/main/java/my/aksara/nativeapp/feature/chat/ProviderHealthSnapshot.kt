@@ -25,7 +25,7 @@ data class ProviderHealthSnapshot(
     val checkedAt: Long?, val providers: List<ProviderHealthDetail>,
     val catalogModels: List<String>, val catalogTotal: Int,
     val catalogStatus: String, val runtime:List<ObservedProviderRuntime> = emptyList(), val probeStatus:String = "",
-    val potential:List<ProviderCapabilityGroup> = emptyList(), val sharedTools:Map<String,Boolean> = emptyMap(), val environment:NetlifyEnvironmentSnapshot? = null
+    val potential:List<ProviderCapabilityGroup> = emptyList(), val sharedTools:Map<String,Boolean> = emptyMap(), val environment:NetlifyEnvironmentSnapshot? = null, val probeTarget:String = ""
 ) {
     val connectedCount get() = providers.count { it.status == "online" }
     val readyCount get() = providers.count { it.status == "ready" }
@@ -121,7 +121,7 @@ internal object ProviderHealthParser {
         return ProviderHealthSnapshot(
             response.number("checkedAt",4_102_444_800_000),rows,models,
             (catalogue?.optInt("total",models.size)?:models.size).coerceAtLeast(models.size),
-            catalogue.string("status",35),observed,response.string("probeStatus",64),potential,sharedTools,environment)
+            catalogue.string("status",35),observed,response.string("probeStatus",64),potential,sharedTools,environment,response.string("probeTarget",35).takeIf{it in names}.orEmpty())
     }
 }
 
@@ -133,9 +133,9 @@ internal fun targetedProviderReport(snapshot:ProviderHealthSnapshot?,id:String,r
     if(row==null){append("Status belum tersedia. Tiada ujian berjaya disahkan.");return@buildString}
     append("Status: "+row.status+"\n")
     if(row.model.isNotBlank())append("Model: "+row.model+"\n")
-    if(refresh)append("Semakan gateway dikongsi dengan provider lain; bukan ujian model tersendiri.\n")
+    if(refresh)append(if(snapshot?.probeTarget==id)"Probe provider terpilih; semakan metadata bukan bukti inference.\n" else "Gateway tidak mengesahkan probe provider terpilih.\n")
     val probe=row.connectionProbe
-    if(refresh&&snapshot.probeStatus!="completed")append("Ujian langsung belum disahkan: "+snapshot.probeStatus.ifBlank{"unavailable"}+"\n")
+    if(refresh&&(snapshot?.probeTarget!=id||snapshot.probeStatus!="completed"))append("Ujian langsung belum disahkan: "+snapshot?.probeStatus.orEmpty().ifBlank{"unavailable"}+"\n")
     if(probe!=null){
         append("Bukti probe: "+(probe.http?.let{"HTTP $it"}?:"HTTP tidak dilaporkan")+" · "+probe.reason)
         probe.latencyMs?.let{append(" · $it ms")}

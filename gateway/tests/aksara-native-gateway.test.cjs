@@ -761,3 +761,16 @@ test("native brain compacts unrelated standalone chat without changing canonical
   assert.equal(B.nativeIdentityFor(G.validate(req(extra))),B.IDENTITY);
  }
 });
+
+test("named health probes select only the requested eligible provider",()=>{
+ assert.deepEqual(G.probeIds(["gemini","groq","nararouter","nararouter","ai_horde"],"nararouter"),["nararouter"]);
+ assert.deepEqual(G.probeIds(["gemini","groq"],"nararouter"),[]);
+ assert.deepEqual(G.probeIds(["gemini","groq","groq","ai_horde"]),["gemini","groq"]);
+});
+test("health rejects arbitrary or unrequested targeted probe",async()=>{
+ const nativePlan={purpose:"health",task:"health",effort:"low",providers:["gemini"]};
+ for(const payload of [{probe:true,probeProvider:"https://unknown.invalid"},{probe:false,probeProvider:"nararouter"}]){
+  const out=await G.handler({httpMethod:"POST",body:JSON.stringify(req({nativePlan,providerStatus:true,...payload}))});
+  assert.equal(out.statusCode,400);
+ }
+});

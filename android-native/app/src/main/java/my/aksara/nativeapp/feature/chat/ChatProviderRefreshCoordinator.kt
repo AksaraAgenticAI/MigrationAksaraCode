@@ -11,7 +11,8 @@ internal class ChatProviderRefreshCoordinator(
     private val scope: CoroutineScope,
     private val mutable: MutableStateFlow<ChatState>,
     private val fetchHealth: suspend (Boolean) -> JSONObject,
-    private val nowMs: () -> Long = { android.os.SystemClock.elapsedRealtime() }
+    private val nowMs: () -> Long = { android.os.SystemClock.elapsedRealtime() },
+    private val fetchTargetHealth: (suspend (String) -> JSONObject)? = null
 ) {
     private data class ParsedHealth(
         val capabilities: List<P3Intelligence.Capability>,
@@ -23,11 +24,18 @@ internal class ChatProviderRefreshCoordinator(
     private val providerRefreshGate = LatestRefreshGate()
     private var providerRefreshJob: Job? = null
     private var providerRefreshIsProbe = false
-    fun refreshProviders(probe:Boolean=false): Job {
+    private var providerRefreshTarget = ""
+    fun refreshProviders(probe:Boolean=false): Job = refresh(probe,"")
+    fun refreshTarget(id:String):Job {
+        require(id in ProviderConnectionStatus.expected)
+        return refresh(true,id)
+    }
+    private fun refresh(probe:Boolean,target:String): Job {
         // Only the latest health refresh may publish status; a late older request
         // must never undo a newer verified result or outage report.
-        providerRefreshJob?.takeIf { it.isActive && (providerRefreshIsProbe || !probe) }?.let { return it }
+        providerRefreshJob?.takeIf { it.isActive && (!probe || providerRefreshIsProbe && providerRefreshTarget==target) }?.let { return it }
         providerRefreshIsProbe = probe
+        providerRefreshTarget = target
         val requestId = providerRefreshGate.begin()
         val completedAtStart=mutable.value.completedRequests
         providerRefreshJob?.cancel()
@@ -35,7 +43,9 @@ internal class ChatProviderRefreshCoordinator(
         return scope.launch {
         try {
             val started=nowMs()
-            val response = withTimeout(if(probe) 26_000L else 20_000L){fetchHealth(probe)}
+            val response = withTimeout(if(probe) 26_000L else 20_000L){
+                if(target.isNotBlank())requireNotNull(fetchTargetHealth)(target) else fetchHealth(probe)
+            }
             val healthMs=nowMs()-started
             val parsed = withContext(Dispatchers.Default) {
                 val capabilities = P3Intelligence.inventory(response)

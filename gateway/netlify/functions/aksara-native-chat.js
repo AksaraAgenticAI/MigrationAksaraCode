@@ -398,6 +398,9 @@ function statusSnapshot(ai,freeModels=null,probes=[]){
  return {ok:true,providers,checkedAt:Date.now(),capabilities:Cap.manifest(),environmentCatalogue:Environment.snapshot(),providerPotential:Potential.manifest({providers:Router.configured(ai),model:modelFor("high"),freeModels:freeModels?.models||[]}),nativeCore:true,nativeRevision:5,nativePatch:"adaptive-mesh-v1-v5",skillRegistryRevision:9,skillContextRevision:1,coreSkillCount:CoreSkills.rows.length,externalSkillCount:CoreSkills.external.length,identityRevision:IDENTITY_REVISION,providerHealthRevision:3,nativeParityRevision:3,postForgeRepairRevision:1,freeModels:freeModels||{status:"unavailable",models:[],total:0},runtime:Runtime.diagnostics()};
 }
 const healthProbes={at:0,rows:[],pending:null};
+const providerProbePending=new Map();
+function freshProbeRows(now=Date.now()){return healthProbes.rows.filter(row=>now-row.checkedAt>=0&&now-row.checkedAt<healthProbeCacheTtl());}
+function probeIds(ids,target=""){return [...new Set(ids)].filter(id=>PROVIDERS.includes(id)&&(!target||id===target));}
 function healthProbeCacheTtl(){return 90000;}
 function healthProbeCacheFresh(now=Date.now(),force=false){
  return !force&&healthProbes.at>0&&now-healthProbes.at<healthProbeCacheTtl();
@@ -418,13 +421,9 @@ async function probeGeminiConnection({signal,fetchFn=fetch,env=process.env,now=D
   return {id:"gemini",status:"ready",model,reason:"metadata_inconclusive",latencyMs:now()-start,checkedAt:now()};
  }
 }
-async function probeProviders(ai,{force=false}={}){
- const now=Date.now();
- if(healthProbeCacheFresh(now,force))return healthProbes.rows;
- if(healthProbes.pending)return healthProbes.pending;
- healthProbes.pending=(async()=>{
-  const ids=["gemini",...Router.configured(ai).map(p=>p.id)].filter(id=>id!=="gemini"||Pool.configured().length>0);
-  const rows=await Promise.all(ids.map(async id=>{
+async function probeOneProvider(ai,id){
+ if(providerProbePending.has(id))return providerProbePending.get(id);
+ const pending=(async()=>{
    const start=Date.now();
    if(Runtime.get(id,start).until>start)return null;
    const routerWait=Router.availability(ai).find(p=>p.provider===id)?.retryAfterSeconds||0;
@@ -448,8 +447,25 @@ async function probeProviders(ai,{force=false}={}){
    }catch(error){
     return healthProbeResult(id,null,start,Date.now(),error);
    }finally{control.close();}
-  }));
-  healthProbes.at=Date.now();healthProbes.rows=rows.filter(Boolean);return healthProbes.rows;
+ })();
+ providerProbePending.set(id,pending);
+ try{return await pending;}finally{if(providerProbePending.get(id)===pending)providerProbePending.delete(id);}
+}
+async function probeProviders(ai,{force=false,target=""}={}){
+ const now=Date.now();
+ const ids=probeIds(["gemini",...Router.configured(ai).map(p=>p.id)].filter(id=>id!=="gemini"||Pool.configured().length>0),target);
+ if(target){
+  if(!ids.length)return [];
+  const row=await probeOneProvider(ai,target);
+  const previous=freshProbeRows().filter(item=>item.id!==target);
+  healthProbes.rows=[...previous,...(row?[row]:[])];
+  return row?[row]:[];
+ }
+ if(healthProbeCacheFresh(now,force))return freshProbeRows();
+ if(healthProbes.pending)return healthProbes.pending;
+ healthProbes.pending=(async()=>{
+  const rows=(await Promise.all(ids.map(id=>probeOneProvider(ai,id)))).filter(Boolean);
+  healthProbes.at=Date.now();healthProbes.rows=rows;return rows;
  })();
  try{return await healthProbes.pending;}finally{healthProbes.pending=null;}
 }
@@ -544,19 +560,22 @@ async function handler(event){
  let p,r;try{p=JSON.parse(event.body);r=validate(p);}catch(e){return response(e.status||400,{error:e.status?e.message:"JSON tidak sah."});}
  const flags=Security.flags(),ai=Cloudflare.create({env:process.env});
  if(r.purpose==="health"){
+  const target=p.probeProvider===undefined?"":p.probeProvider;
+  if(target!==""&&(!PROVIDERS.includes(target)||p.probe!==true))return response(400,{error:"Invalid provider probe target."});
   const catalog=Router.configured(ai).some(x=>x.id==="openrouter")?Router.freeCatalog():Promise.resolve(null);
   const ip=String(event.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0];
   let probe=p.probe===true&&flags.aiEnabled&&manualProbeAllowed(process.env);
   const forceProbe=p.probe===true;
   const cached=healthProbeCacheFresh(Date.now(),forceProbe);
-  if(probe&&!cached&&!healthProbes.pending){
+  if(probe&&!cached&&!(target?providerProbePending.has(target):healthProbes.pending)){
    if(throttle(ip,"health"))probe=false;
    if(probe&&process.env.AKSARA_V5_GLOBAL_GUARD==="true"){
     try{await GlobalGuard.reserve({ip,purpose:"health",signal:event.signal});}catch(_){probe=false;}
    }
   }
-  const [freeModels,rows,providerCatalog]=await Promise.all([catalog,probe?probeProviders(ai,{force:forceProbe}):Promise.resolve(cached?healthProbes.rows:[]),probe?Potential.discoverModels({providers:Router.configured(ai),signal:event.signal}):Promise.resolve([])]);
-  return response(200,{...statusSnapshot(ai,freeModels,rows),providerCatalog,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":rows.length?"completed":"no_eligible_provider"});
+  const [freeModels,rows,providerCatalog]=await Promise.all([catalog,probe?probeProviders(ai,{force:forceProbe,target}):Promise.resolve(freshProbeRows()),probe?Potential.discoverModels({providers:Router.configured(ai).filter(row=>!target||row.id===target),signal:event.signal}):Promise.resolve([])]);
+  const observations=target?[...freshProbeRows().filter(row=>row.id!==target),...rows.filter(row=>row.id===target)]:rows;
+  return response(200,{...statusSnapshot(ai,freeModels,observations),providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
  }
  if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});
  const ip=String(event.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0];
@@ -761,5 +780,5 @@ function finalizeNativeDiagnostics(output,builders){
  if(unavailable.length){result.diagnosticsStatus="partial";result.diagnosticsUnavailable=unavailable;}
  return result;
 }
-module.exports={handler,validate,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
+module.exports={handler,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
 module.exports.config={path:"/.netlify/functions/aksara-native-chat",rateLimit:{windowLimit:30,windowSize:60,aggregateBy:["ip","domain"]}};
