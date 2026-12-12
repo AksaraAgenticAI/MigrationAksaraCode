@@ -10,8 +10,13 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.PowerManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -39,10 +44,22 @@ internal object NativeResourceGovernor{
     fun parallelism(context:Context):Int=if(allowExtraWork(context))2 else 1
     fun allowExtraWork(context:Context):Boolean=allowWork(context,384L*1024*1024)
 
-    /** Optional UI motion samples on resume and resource changes, not a short polling loop. */
-    fun observeExtraWork(context:Context):Flow<Boolean> {
+    private val observerScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+    private var sharedExtraWork:SharedFlow<Boolean>? = null
+
+    /** One application-context observer for all active UI collectors. Stop and
+     * discard the last sample when nobody is subscribed; resume samples afresh. */
+    @Synchronized fun observeExtraWork(context:Context):Flow<Boolean> {
+        sharedExtraWork?.let { return it }
         val app=context.applicationContext
-        return callbackFlow<Unit> {
+        return extraWorkEvents(app).shareIn(observerScope,
+            SharingStarted.WhileSubscribed(stopTimeoutMillis=0,replayExpirationMillis=0),
+            replay=1).also { sharedExtraWork=it }
+    }
+
+    /** Optional UI motion samples on resume and resource changes, not a short polling loop. */
+    private fun extraWorkEvents(app:Context):Flow<Boolean> =
+        callbackFlow<Unit> {
             val receiver=object:BroadcastReceiver(){
                 override fun onReceive(context:Context?,intent:Intent?){trySend(Unit)}
             }
@@ -75,7 +92,7 @@ internal object NativeResourceGovernor{
                 if(memoryRegistered)runCatching { app.unregisterComponentCallbacks(memory) }
             }
         }.conflate().map { withContext(Dispatchers.IO){allowExtraWork(app)} }.distinctUntilChanged()
-    }
+
     fun allowModelWork(context:Context,requiredAvailableBytes:Long):Boolean=requiredAvailableBytes>0&&allowWork(context,requiredAvailableBytes)
     private fun allowWork(context:Context, minimumAvailableBytes:Long):Boolean=runCatching{
         val am=context.getSystemService(ActivityManager::class.java)

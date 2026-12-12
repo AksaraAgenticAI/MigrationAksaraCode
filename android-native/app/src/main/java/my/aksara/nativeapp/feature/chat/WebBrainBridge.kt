@@ -68,11 +68,16 @@ internal object WebBrainBridge {
         val transportHistory = ambientHistory(recent,ambientReply,
             personalContextLimits?.chars ?: 60_000,personalContextLimits?.turns ?: 24)
         val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled)
+        val serializedHistory = safeHistory(transportHistory)
+        // Fixed modes ignore history. Adaptive mode uses the pre-greeting history;
+        // reuse its already filtered JSON only when the same list is transported.
+        val modeHistory = if(thoughtMode!="adaptive") null
+            else if(transportHistory === recent) serializedHistory else safeHistory(recent)
         val result = JSONObject()
             // Preserve the on-screen user turn; opt-in writing stages affect only inference.
             .put("question", WritingWorkflow.forInference(question))
-            .put("history", safeHistory(transportHistory))
-            .put("thoughtMode", my.aksara.nativeapp.core.network.NativeCognitivePlan.resolveMode(thoughtMode,question,safeHistory(recent)))
+            .put("history", serializedHistory)
+            .put("thoughtMode", my.aksara.nativeapp.core.network.NativeCognitivePlan.resolveMode(thoughtMode,question,modeHistory))
             .put("contextFallback", false)
             .put("mediaFallback", false)
             .put("summary", summary.take(4000))

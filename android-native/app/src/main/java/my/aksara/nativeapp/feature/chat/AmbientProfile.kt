@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import java.util.Locale
+import my.aksara.nativeapp.core.storage.Message
 
 /** Only coarse, allowlisted topic categories leave this local classifier. Never echo private notes. */
 internal data class AmbientProfile(val language:String="ms",val preferredCategories:Set<String> = emptySet()) {
@@ -14,8 +15,10 @@ internal data class AmbientProfile(val language:String="ms",val preferredCategor
             "humour" to setOf("humor","humour","joke","jokes","jenaka","lawak","komedi","comedy"),
             "reflection" to setOf("renungan","reflection","curiosity","perspektif","perspective")
         )
-        fun derive(state:ChatState):AmbientProfile {
-            val active=state.messages.asReversed().asSequence().filter{it.role=="user"&&!it.incomplete&&!McpChatTools.privateHistoryRow(it)}.take(3).toList()
+        fun activeUsers(messages:List<Message>):List<Message> =
+            messages.asReversed().asSequence().filter{it.role=="user"&&!it.incomplete&&!McpChatTools.privateHistoryRow(it)}.take(3).toList()
+
+        fun derive(state:ChatState,active:List<Message> = activeUsers(state.messages)):AmbientProfile {
             val prior=if(state.memoryEnabled)state.archive.asReversed().asSequence().filter{it.role=="user"&&!it.incomplete&&!McpChatTools.privateHistoryRow(it)}.take(6).toList()else emptyList()
             val safeActive=active.map{it.text.take(500)}.filter{!NativeSemanticRetrieval.isPrivate(it)}
             val safePrior=prior.map{it.text.take(500)}.filter{!NativeSemanticRetrieval.isPrivate(it)}

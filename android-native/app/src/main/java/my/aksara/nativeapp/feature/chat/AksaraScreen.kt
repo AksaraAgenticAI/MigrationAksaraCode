@@ -423,10 +423,10 @@ const val WelcomeText = "Good to see you, curious mind."
     val ambientIsland=ambientPresentation?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L}?.text
     var islandHeight by remember{mutableIntStateOf(0)}
     val islandSlotHeight=with(LocalDensity.current){islandHeight.toDp()}
-    val ambientUsers=state.messages.asReversed().asSequence().filter{it.role=="user"&&!it.incomplete}.take(3).toList()
+    val ambientUsers=remember(state.messages){AmbientProfile.activeUsers(state.messages)}
     val ambientLanguage=uiLabel("en","ms")
     val ambientProfile=remember(ambientUsers,state.archive,state.memoryEnabled,state.memoryNotes,ambientLanguage){
-        AmbientProfile.derive(state).copy(language=ambientLanguage)
+        AmbientProfile.derive(state,ambientUsers).copy(language=ambientLanguage)
     }
     val latestAmbientProfile by rememberUpdatedState(ambientProfile)
     val dashboardFocus by aksaraModalFocusProgress(todayOpen)
@@ -478,9 +478,10 @@ const val WelcomeText = "Good to see you, curious mind."
     val renderBudget=!keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=motionBudget && renderBudget)
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
+    val workspaceChatState=if(attachmentError==null)state else remember(state,attachmentError){state.copy(error=attachmentError)}
     CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
     workspaceModal()
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides state.copy(error=attachmentError?:state.error),LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
     Box(Modifier.fillMaxSize()) {
@@ -514,7 +515,7 @@ const val WelcomeText = "Good to see you, curious mind."
             my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it })
         } else AksaraLinuxScreen(onBack={ navigation.chat() },onDialogVisibilityChange={ linuxDialogVisible=it })
       } else {
-        AksaraScreen(state.copy(error = attachmentError ?: state.error), onSend = { q ->
+        AksaraScreen(workspaceChatState, onSend = { q ->
         val textDocs = attachments.filter { it.text.isNotBlank() }
         val text = textDocs.joinToString("\n\n") { "[DOKUMEN: " + it.name + "]\n" + it.text + "\n[TAMAT DOKUMEN]" }
         val name = textDocs.joinToString(", ") { it.name }.take(100)
@@ -640,7 +641,7 @@ const val WelcomeText = "Good to see you, curious mind."
             val headerTop=aksaraDeviceMargins().top+63.dp
             Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else headerTop)
                 .onSizeChanged{islandHeight=it.height}) {
-                WorkspaceLiveActivity(page==linuxPage,state.copy(error=attachmentError?:state.error),vm::stop,forceVisible=true,allowInteraction=!modalActive)
+                WorkspaceLiveActivity(page==linuxPage,workspaceChatState,vm::stop,forceVisible=true,allowInteraction=!modalActive)
             }
         }
     } else SideEffect{islandHeight=0}

@@ -51,7 +51,7 @@ const checks=[
       "remember(message.id)",
       "seenMotionMessages.add(message.id)",
       "aksaraMotionEntrance(message.id,enabled=animateMessage)",
-      "LocalWorkspaceChatState provides state.copy(error=attachmentError?:state.error)",
+      "LocalWorkspaceChatState provides workspaceChatState",
       "LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()}",
       "ReactiveSendButton(enabled=canSubmit,controlSize=40.dp)"
     ]

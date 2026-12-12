@@ -128,3 +128,11 @@ test("glass optics are independent of optional motion resource pressure",()=>{
   for(const token of ["ACTION_BATTERY_CHANGED","ACTION_POWER_SAVE_MODE_CHANGED","addThermalStatusListener","registerComponentCallbacks","awaitClose","unregisterReceiver","removeThermalStatusListener","unregisterComponentCallbacks","distinctUntilChanged()"])assert.ok(g.includes(token),token);
   assert.match(g,/heavyWorkBatteryWarning\(context\)/);
 });
+
+test("resource observers share one lifecycle and preserve fresh admission",()=>{
+ const g=read(main+"feature/chat/NativeResourceGovernor.kt");
+ assert.match(g,/sharedExtraWork\?\.let \{ return it \}/);
+ assert.match(g,/SharingStarted\.WhileSubscribed\(stopTimeoutMillis=0,replayExpirationMillis=0\)/);
+ assert.match(g,/replay=1\)\.also \{ sharedExtraWork=it \}/);
+ assert.equal((g.match(/callbackFlow<Unit>/g)||[]).length,1);
+});
