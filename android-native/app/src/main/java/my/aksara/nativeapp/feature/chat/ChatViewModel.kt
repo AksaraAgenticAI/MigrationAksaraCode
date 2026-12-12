@@ -865,6 +865,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 append("\n**Shared tools**\n")
                                 shared.forEach{(key,enabled)->append("- "+capabilityLabel(key)+": "+(if(enabled)"Configured" else "Not enabled")+"\n")}
                             }
+                            if(AdaptiveDiagnosticIntent.matches(question)){
+                                append("\n**Account and personal routes**\n")
+                                append("- ChatGPT Plus: "+(if(planSelected)"Selected account route; capability execution not tested" else "Not selected for this turn")+"\n")
+                                val profiles=try{withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).profiles()}}
+                                    catch(e:CancellationException){throw e}catch(_:Exception){null}
+                                if(profiles==null)append("- BYOK catalogue unavailable\n")
+                                else if(profiles.isEmpty())append("- BYOK: no configured profiles\n")
+                                else profiles.forEach{profile->append("- BYOK "+profile.provider+" / "+profile.model+": Configured; execution not tested\n")}
+                                append("\n**Diagnostic coverage**\n")
+                                append("- Gateway health: "+(snapshot?.probeStatus?.ifBlank{"Not reported"}?:"Unavailable")+"\n")
+                                append("- Native tool execution, memory, fallback, privacy and voice: Not tested by this health probe.\n")
+                            }
                             append("\nNative tools dan Cloud Studio mempunyai laluan berasingan. Degraded tidak semestinya semua provider gagal.")
                         }
                         val observed=snapshot!=null&&(target.isBlank()||snapshot.providers.any{it.id==target})

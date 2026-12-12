@@ -139,6 +139,9 @@ internal class AksaraSpeechInput(private val context:Context){
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE,language)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
+                // Hints only: the installed Android recognition service may ignore these.
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,2500L)
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,1800L)
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,!allowSystemRecognition)
                 .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
             var started=false

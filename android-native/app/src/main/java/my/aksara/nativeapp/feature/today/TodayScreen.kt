@@ -47,16 +47,16 @@ private val todayMuted get()=AksaraUnifiedGlass.secondary
 private val todayGold get()=AksaraUnifiedGlass.highlightInk
 private val malay=Locale("ms","MY")
 private val malaysiaZone=ZoneId.of("Asia/Kuala_Lumpur")
-private fun todayCondition(code:Int)=when(code) {
-    0 -> "Cerah"
-    1,2 -> "Sebahagiannya berawan"
-    3 -> "Berawan"
-    45,48 -> "Berkabus"
-    51,53,55,56,57 -> "Gerimis"
-    61,63,65,66,67,80,81,82 -> "Hujan"
-    71,73,75,77,85,86 -> "Salji"
-    95,96,99 -> "Ribut petir"
-    else -> "Keadaan cuaca"
+@Composable private fun todayCondition(code:Int)=when(code) {
+    0 -> uiLabel("Clear","Cerah")
+    1,2 -> uiLabel("Partly cloudy","Sebahagiannya berawan")
+    3 -> uiLabel("Cloudy","Berawan")
+    45,48 -> uiLabel("Fog","Berkabus")
+    51,53,55,56,57 -> uiLabel("Drizzle","Gerimis")
+    61,63,65,66,67,80,81,82 -> uiLabel("Rain","Hujan")
+    71,73,75,77,85,86 -> uiLabel("Snow","Salji")
+    95,96,99 -> uiLabel("Thunderstorm","Ribut petir")
+    else -> uiLabel("Weather conditions","Keadaan cuaca")
 }
 
 private fun todayCoinGlyph(symbol:String):String=when(symbol.uppercase(Locale.US)) {
@@ -70,7 +70,7 @@ private fun money(value:Double):String=NumberFormat.getCurrencyInstance(Locale.U
     maximumFractionDigits=if(value<1.0)4 else 2
 }.format(value)
 
-internal fun nextPrayer(prayer:TodayPrayer?,now:LocalTime):Pair<String,String>? {
+internal fun nextPrayer(prayer:TodayPrayer?,now:LocalTime,english:Boolean=false):Pair<String,String>? {
     if(prayer==null)return null
     val next=prayer.times.firstOrNull { (_,time) ->
         runCatching { LocalTime.parse(time).isAfter(now) }.getOrDefault(false)
@@ -79,7 +79,7 @@ internal fun nextPrayer(prayer:TodayPrayer?,now:LocalTime):Pair<String,String>? 
     val remaining=if(minutes<0)minutes+24L*60L else minutes
     val hours=remaining/60L
     val mins=remaining%60L
-    val duration=when {
+    val duration=if(english)listOfNotNull(hours.takeIf{it>0}?.let{"$it "+if(it==1L)"hour" else "hours"},mins.takeIf{it>0||hours==0L}?.let{"$it "+if(it==1L)"minute" else "minutes"}).joinToString(" ") else when {
         hours>0 && mins>0 -> "$hours jam $mins minit"
         hours>0 -> "$hours jam"
         else -> "$mins minit"
@@ -304,7 +304,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         val current=holidaysRepo.fetch(calendarDay.year,state)
         var event=nextStateHoliday(current.entries,calendarDay)
         if(event==null && current.entries.isNotEmpty())event=nextStateHoliday(holidaysRepo.fetch(calendarDay.year+1,state).entries,calendarDay)
-        value=event?.let{(if(it.date==calendarDay)"" else it.date.format(DateTimeFormatter.ofPattern("d MMM",calendarLocale))+" · ")+it.name}
+        value=event?.let{(if(it.date==calendarDay)"" else it.date.format(DateTimeFormatter.ofPattern("d MMM",calendarLocale))+" · ")+localizedHolidayName(it.name,calendarLocale.language=="en")}
             ?:holidayDataUnavailable
     }
     val prayerNow=clock.toLocalTime()
@@ -393,7 +393,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 }
                                 Spacer(Modifier.height(if(compact)3.dp else 6.dp))
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                    AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f km/j",value.windKmh),Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
+                                    AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f",value.windKmh)+uiLabel(" km/h"," km/j"),Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
                                 }
                                 if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText(uiLabel("Stale data","Data lama"),size=9f,line=11f,color=todayGold)
                             }else{

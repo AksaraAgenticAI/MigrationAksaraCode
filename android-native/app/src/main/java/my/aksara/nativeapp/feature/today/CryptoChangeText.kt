@@ -10,10 +10,15 @@ import java.util.Locale
 import kotlin.math.abs
 
 internal fun cryptoChangeMagnitude(change:Double):String=String.format(Locale.US,"%.2f%%",abs(change))
+internal fun cryptoSignedChange(change:Double):String = when {
+    change>0 -> "+"+cryptoChangeMagnitude(change)
+    change<0 -> "−"+cryptoChangeMagnitude(change)
+    else -> cryptoChangeMagnitude(change)
+}
 @Composable internal fun CryptoChangeText(change:Double,modifier:Modifier=Modifier,size:Float=11f){
     val magnitude=cryptoChangeMagnitude(change)
     val direction=when{change>0->"Up";change<0->"Down";else->"Unchanged"}
-    AksaraText(magnitude,modifier.semantics{contentDescription="$direction $magnitude"},
+    AksaraText(cryptoSignedChange(change),modifier.semantics{contentDescription="$direction $magnitude"},
         size=size,weight=600,color=when{change>0->AksaraSemanticColour.success;change<0->AksaraSemanticColour.error;else->AksaraSemanticColour.secondary},
         tabularNums=true,textAlign=TextAlign.End)
 }

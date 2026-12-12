@@ -82,6 +82,7 @@ import java.util.Locale
         if(problem.isNotBlank())AksaraText(problem,size=11f,color=AksaraSemanticColour.error)
         if(owner.error.isNotBlank())AksaraText(owner.error,size=11f,color=AksaraSemanticColour.error)
     }else{
+        AksaraText(uiLabel("Translation models are separate from Android speech recognition models.","Model terjemahan berasingan daripada model pengecaman pertuturan Android."),size=11f,color=AksaraSemanticColour.secondary)
         LocalVoiceTranslation.languages.forEach{(code,name)->
             val ready=code=="en"||code in installed
             val working=owner.workingId=="translation:$code"
