@@ -125,6 +125,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                             AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 14.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
                                 Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    AksaraIcon(item.id, Modifier.size(ProviderListIconSize))
                                     Column(Modifier.weight(1f)) {
                                         AksaraText(item.name, size = 13f, weight = 550)
                                         if (rows.any { it.id == item.id }) AksaraText(uiLabel("Authorized","Dibenarkan"), size = 10f, color = AksaraUnifiedGlass.secondary)
@@ -139,7 +140,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                             pair.forEach { item ->
                                 AksaraGlassSurface(Modifier.weight(1f), radius = 14.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
                                     AksaraButton(item.name, { entry = item; tools = emptyList(); chosen = emptySet() },
-                                        Modifier.fillMaxWidth().padding(4.dp), height = 50.dp, size = 12f, enabled = !busy)
+                                        Modifier.fillMaxWidth().padding(4.dp), icon = item.id, iconSize = ProviderListIconSize, icon = "connector-workspace", iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy)
                                 }
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))

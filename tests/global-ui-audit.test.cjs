@@ -281,3 +281,20 @@ test("Neutral ink accessors retain the previous values and do not restore gold a
  assert.doesNotMatch(design,/\bval gold get\(|\bval accent get\(/);
  assert.match(design,/color==AksaraColors\.foregroundInk \|\| color==AksaraUnifiedGlass\.highlightInk/);
 });
+
+test("All connector catalogue entries use bundled marks at the shared provider size",()=>{
+  const catalog=read(main+"core/mcp/McpConnectorCatalog.kt");
+  const design=read(main+"core/design/AksaraDesign.kt");
+  const dialog=read(main+"feature/chat/AksaraConnectorsDialog.kt");
+  const ids=[...catalog.matchAll(/Entry\("connector-([a-z]+)"/g)].map(m=>m[1]);
+  assert.equal(new Set(ids).size,13);
+  for(const id of [...ids,"workspace"]){
+    assert.ok(design.includes('"connector-'+id+'" -> my.aksara.nativeapp.R.drawable.connector_'+id));
+    const vector=read("android-native/app/src/main/res/drawable/connector_"+id+".xml");
+    assert.match(vector,/^<vector .*android:width="23dp" android:height="23dp"/);
+    assert.match(vector,/<path android:pathData="/);
+  }
+  assert.ok(dialog.includes("AksaraIcon(item.id, Modifier.size(ProviderListIconSize))"));
+  assert.ok(dialog.includes("icon = item.id, iconSize = ProviderListIconSize"));
+  assert.ok(dialog.includes('icon = "connector-workspace", iconSize = ProviderListIconSize'));
+});

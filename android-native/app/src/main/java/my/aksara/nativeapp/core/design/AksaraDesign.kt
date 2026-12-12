@@ -432,12 +432,41 @@ private val iconPaths = mapOf(
     "report-issue" to listOf("M5 3h14v18H5Z","M8 8h8M8 12h5","M15.5 15.5v.2","M15.5 18v.2")
 )
 /** Accessible to regression tests so an unknown icon cannot silently render blank. */
-internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(name)
-internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = iconPaths[name]?.let { path ->
+private fun connectorDrawable(name: String): Int? = when (name) {
+        "connector-github" -> my.aksara.nativeapp.R.drawable.connector_github
+        "connector-netlify" -> my.aksara.nativeapp.R.drawable.connector_netlify
+        "connector-sentry" -> my.aksara.nativeapp.R.drawable.connector_sentry
+        "connector-notion" -> my.aksara.nativeapp.R.drawable.connector_notion
+        "connector-gmail" -> my.aksara.nativeapp.R.drawable.connector_gmail
+        "connector-drive" -> my.aksara.nativeapp.R.drawable.connector_drive
+        "connector-calendar" -> my.aksara.nativeapp.R.drawable.connector_calendar
+        "connector-docs" -> my.aksara.nativeapp.R.drawable.connector_docs
+        "connector-sheets" -> my.aksara.nativeapp.R.drawable.connector_sheets
+        "connector-slides" -> my.aksara.nativeapp.R.drawable.connector_slides
+        "connector-chat" -> my.aksara.nativeapp.R.drawable.connector_chat
+        "connector-tasks" -> my.aksara.nativeapp.R.drawable.connector_tasks
+        "connector-contacts" -> my.aksara.nativeapp.R.drawable.connector_contacts
+        "connector-workspace" -> my.aksara.nativeapp.R.drawable.connector_workspace
+        else -> null
+    }
+
+internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(name) || connectorDrawable(name) != null
+internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = connectorDrawable(name) != null || (iconPaths[name]?.let { path ->
     iconPaths.values.count { it==path }==1
-} ?: false
+} ?: false)
 
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk) {
+    val connector = connectorDrawable(name)
+    if (connector != null) {
+        val monochrome = name == "connector-github" || name == "connector-notion" || name == "connector-sentry"
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(connector),
+            contentDescription = null, // The adjacent accessible label names the connector.
+            modifier = modifier,
+            colorFilter = if (monochrome) androidx.compose.ui.graphics.ColorFilter.tint(AksaraUnifiedGlass.primary) else null
+        )
+        return
+    }
     val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current
     val brand=name in setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde")

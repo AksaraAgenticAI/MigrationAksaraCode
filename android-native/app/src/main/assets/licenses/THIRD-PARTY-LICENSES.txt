@@ -1007,3 +1007,14 @@ PACKAGE URL: pkg:maven/com.google.mlkit/vision-interfaces@16.3.0?type=aar
 OFFICIAL SOURCE: https://developers.google.com/ml-kit/terms
 The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
 
+
+Connector marks (identification only, no endorsement)
+GitHub, Netlify, Sentry and Notion monochrome paths via Simple Icons
+https://simpleicons.org/ (CC0-1.0 collection, individual brand rights retained).
+Google product marks from https://workspace.google.com/ and Google productlogos:
+https://www.gstatic.com/images/branding/productlogos/{gmail,drive,calendar,docs,slides,chat,tasks}_2026/v2/web/192px.svg
+https://www.gstatic.com/images/branding/productlogos/sheets_2026q3/v1/web/192px.svg
+https://fonts.gstatic.com/s/i/productlogos/contacts/v1/192px.svg
+https://www.gstatic.com/images/branding/productlogos/googleg/v6/24px.svg
+Adapted to local Android vectors. SVG alpha masks use clipping, Gaussian blur filters omitted.
+All trademarks belong to their respective owners.
