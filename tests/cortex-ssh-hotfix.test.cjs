@@ -29,3 +29,18 @@ test('SSH UI reuses the existing approval and terminal owners',()=>{
  assert.match(screen,/launchAgent\(slot,"connect",project=target\)/);
  assert.match(screen,/if\(sshAuthentication\)Text/);
 });
+
+test('Cortex Hub uses aligned shared rows and evidence-backed status',()=>{
+ assert.match(manager,/AksaraSettingsRow\("SSH","server",open,value=uiStatusLabel\(status\)/);
+ assert.match(screen,/value=githubStatus/);
+ assert.match(screen,/CortexPanelProbe\.github\(context,false\)/);
+ assert.match(screen,/value=if\(runtimeMetrics!=null\)uiLabel\("Monitoring","Memantau"\)/);
+});
+test('Aksara Local is the last selector route, explicitly returning from SSH; no separate local dock',()=>{
+ const selector=screen.slice(screen.indexOf('private fun CortexEngineSelector('),screen.indexOf('private fun CortexAgentSlotPreview('));
+ assert.ok(selector.indexOf('CortexSlot.entries.forEach')<selector.indexOf('Text("Aksara Local"'));
+ assert.doesNotMatch(selector,/allowAutomatic|Text\(uiLabel\("Automatic"/);
+ assert.doesNotMatch(screen,/uiLabel\("Local","Tempatan"\)/);
+ assert.match(screen,/if\(!vm\.ssh\.taskLocked\)\{vm\.chooseSsh\(null\);vm\.selectAutomaticEngineering\(\)\}/);
+ assert.match(manager,/AgentButton\("Use SSH in Code",enabled\)\{vm\.chooseSsh\(target\)\}/);
+});

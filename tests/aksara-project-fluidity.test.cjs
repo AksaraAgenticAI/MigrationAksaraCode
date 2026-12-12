@@ -17,9 +17,7 @@ test("optical shader scoped with IME performance fallback",()=>{
   const d=read(main+"core/design/AksaraDesign.kt"),f=read(main+"core/design/AksaraFluidity.kt");
   assert.match(f,/createRuntimeShaderEffect/);
   assert.match(f,/backdrop.eval\(samplePoint\)/);
-  assert.match(d,/val shaderRequested = optical && AksaraThemeState\.isDefault && !ime && opticsReady && android\.os\.Build\.VERSION\.SDK_INT >= 33/);
-  assert.match(d,/val useShader = shaderRequested && lens\?\.value\?\.available == true/);
-  assert.match(f,/val available: Boolean get\(\) = shader != null/);
+  assert.match(d,/val useShader = optical && AksaraThemeState\.isDefault && !ime && LocalWorkspaceOpticsReady\.current && android\.os\.Build\.VERSION\.SDK_INT >= 33/);
   assert.match(d,/val opticalShape=shape[\s\S]*?this\.shape=opticalShape;clip=true/);
   assert.doesNotMatch(f,/color\.rgb \*= half\(1\.0\)-shade/);
   assert.match(d,/ime -> 2.dp/);

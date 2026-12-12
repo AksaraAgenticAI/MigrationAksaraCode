@@ -302,7 +302,7 @@ test("wallpaper modal restores optical material while flat themes retain current
  assert.match(design,/val modalBlur = 8\.dp/);
  assert.match(design,/material == LiquidGlassRole\.Modal && !AksaraThemeState\.isDefault -> AksaraGlassTokens\.modalBlur[\s\S]*?ime -> 2\.dp/);
  assert.match(design,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)\(if\(useShader\)AksaraGlassTokens\.modalWallpaperShaderTint else AksaraGlassTokens\.modalWallpaperTint\)/);
- assert.match(modal,/val blur get\(\) = if\(AksaraThemeState\.isDefault\) 4\.dp else AksaraGlassTokens\.modalBlur/);
+ assert.match(modal,/val blur get\(\) = AksaraGlassTokens\.modalBlur/);
  assert.doesNotMatch(modal,/blur = if\(bottomAligned\)|surfaceTint = if\(bottomAligned/);
  assert.doesNotMatch(overlay,/blur=if\(kind=="voice-permission"\)/);
 });
