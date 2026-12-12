@@ -37,7 +37,7 @@ const checks=[
     "App resource budget and literary typography protection",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt",
     [
-      "NativeResourceGovernor.allowExtraWork(context)",
+      "NativeResourceGovernor.observeExtraWork(context)",
       "Lifecycle.State.RESUMED",
       "LocalAksaraMotionBudget provides motionBudget",
       "LocalAksaraMotionBudget provides (destinationReady && motionBudget)",

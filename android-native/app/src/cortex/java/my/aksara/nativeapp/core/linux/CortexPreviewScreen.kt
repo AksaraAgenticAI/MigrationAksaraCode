@@ -102,6 +102,7 @@ import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collect
 import java.io.File
 
 private val red get() = AksaraThemeState.foreground
@@ -1709,10 +1710,7 @@ private fun CortexAnimationAllowed():Boolean {
     var allowed by remember { mutableStateOf(false) }
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while(true) {
-                allowed=withContext(Dispatchers.IO) { NativeResourceGovernor.allowExtraWork(context) }
-                delay(2500)
-            }
+            NativeResourceGovernor.observeExtraWork(context).collect { allowed=it }
         }
     }
     return allowed

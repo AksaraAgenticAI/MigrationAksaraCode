@@ -50,8 +50,8 @@ class GlobalVisualPolicyTest {
         assertEquals(8f,AksaraGlassTokens.modalBlur.value,0f)
         assertEquals(20f,AksaraGlassTokens.modalWallpaperFocusBlur.value,0f)
         assertEquals(3f,AksaraGlassTokens.bubbleBlur.value,0f)
-        assertEquals(Color(0x550A1722),AksaraGlassTokens.modalWallpaperTint)
-        assertEquals(Color(0x350A1722),AksaraGlassTokens.modalWallpaperShaderTint)
+        assertEquals(Color(0x350A1722),AksaraGlassTokens.wallpaperOpticalTint)
+        assertEquals(1f,AksaraGlassTokens.wallpaperOpticalBlur.value,0f)
         assertEquals(.97f,AksaraGlassTokens.modalFlatOpacity,0f)
     }
 }

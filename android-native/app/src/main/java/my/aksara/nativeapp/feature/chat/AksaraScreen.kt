@@ -469,15 +469,13 @@ const val WelcomeText = "Good to see you, curious mind."
         motionLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
             // Let the initial workspace draw before scheduling optional motion work.
             withFrameNanos { }
-            while(true){
-                value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){NativeResourceGovernor.allowExtraWork(context)}
-                kotlinx.coroutines.delay(2500)
-            }
+            NativeResourceGovernor.observeExtraWork(context).collect { value=it }
         }
     }
     fun navigateDashboard(page:Int) = navigation.navigate(page)
-    val renderBudget=motionBudget && !keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
-    FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=renderBudget)
+    // Resource pressure may reduce animation/refresh work, not the glass material.
+    val renderBudget=!keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
+    FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=motionBudget && renderBudget)
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
     CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
     workspaceModal()

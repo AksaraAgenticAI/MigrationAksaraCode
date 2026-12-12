@@ -21,7 +21,10 @@ test("optical shader scoped with IME performance fallback",()=>{
   assert.match(d,/val opticalShape=shape[\s\S]*?this\.shape=opticalShape;clip=true/);
   assert.doesNotMatch(f,/color\.rgb \*= half\(1\.0\)-shade/);
   assert.match(d,/ime -> 2.dp/);
-  assert.match(d,/!useShader && optical -> 6\.dp/);
+  assert.match(d,/optical && AksaraThemeState\.isDefault -> AksaraGlassTokens\.wallpaperOpticalBlur[\s\S]*?ime -> 2\.dp[\s\S]*?optical -> 6\.dp/);
+  assert.match(d,/val wallpaperOpticalBlur = 1\.dp/);
+  assert.match(d,/val wallpaperOpticalTint = Color\(0x350A1722\)/);
+  assert.doesNotMatch(d,/!useShader && optical|if\(useShader\).*Tint/);
   assert.match(read(main+"feature/chat/AksaraScreen.kt"),/LocalAksaraMotionLocked provides false/);
   assert.match(read(main+"feature/chat/AksaraOverlay.kt"),/Sebarang akses pengubahsuaian oleh Agentic A.I. adalah DISEKAT SEPENUHNYA/);
 });
@@ -110,4 +113,18 @@ test("Modal focus is separate from the foreground source and survives dismissal"
  assert.doesNotMatch(s,/if\(overlay!=null && overlay !in setOf\("attachments","voice-menu"\)\)/);
  const island=s.indexOf('AksaraModalFocusLayer(islandScene,islandFocus');
  assert.ok(island>=0 && s.indexOf('if(islandOpen) CompositionLocalProvider')>island);
+});
+
+test("glass optics are independent of optional motion resource pressure",()=>{
+  const s=read(main+"feature/chat/AksaraScreen.kt");
+  const g=read(main+"feature/chat/NativeResourceGovernor.kt");
+  const c=read(cortex+"CortexPreviewScreen.kt");
+  assert.match(s,/val renderBudget=!keyboardOpen/);
+  assert.doesNotMatch(s,/val renderBudget=motionBudget|delay\(2500\)/);
+  assert.match(s,/permitted=motionBudget && renderBudget/);
+  assert.match(s,/observeExtraWork\(context\)\.collect/);
+  assert.match(c,/observeExtraWork\(context\)\.collect/);
+  assert.doesNotMatch(c,/delay\(2500\)/);
+  for(const token of ["ACTION_BATTERY_CHANGED","ACTION_POWER_SAVE_MODE_CHANGED","addThermalStatusListener","registerComponentCallbacks","awaitClose","unregisterReceiver","removeThermalStatusListener","unregisterComponentCallbacks","distinctUntilChanged()"])assert.ok(g.includes(token),token);
+  assert.match(g,/heavyWorkBatteryWarning\(context\)/);
 });
