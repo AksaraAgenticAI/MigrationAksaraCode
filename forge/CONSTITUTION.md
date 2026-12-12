@@ -3,6 +3,8 @@ Owner: Shaiful Ridhwan. Locked decisions require explicit owner approval to amen
 
 ## P0 — Continuous Working Mode (owner-locked, 2026-12-12)
 
+Continuous Execution Mode is the same mandatory standard as Continuous Working Mode. Apply it together with Batch Execution & Consolidated Verification on every PR.
+
 Continuous Working Mode is the highest-priority execution discipline for all authorized repository work, subject to the Constitution's safety, privacy, authorization, scope and authoritative-contract boundaries. It operates together with Batch Execution & Consolidated Verification: Complete → Consolidate → Verify → Report.
 
 - Resume from the actual branch HEAD, saved changes, previous evidence and audit checkpoints. Reconcile completed, open, blocked and deferred items before implementation; do not redo verified work without regression risk or new evidence.

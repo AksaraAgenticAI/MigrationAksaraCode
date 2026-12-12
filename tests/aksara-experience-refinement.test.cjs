@@ -23,7 +23,7 @@ test('quote selection creates assistant-only local receipt and retains session b
 test('existing Adaptive selector is shared with memory and voice',()=>{
  const selector=read(chat+'AksaraModeSegments.kt'),settings=read(chat+'AksaraSettings.kt');
  assert.match(selector,/AksaraGlobalSelector\(labels,selected,enabled/);
- assert.match(settings,/AksaraGlobalSelector\(listOf\("On","Off"\),if\(state\.memoryEnabled\)/);
+ assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)/);
  assert.doesNotMatch(settings,/AksaraGlobalSelector\(VoiceLanguageStyles/);
  const voice=read(chat+"../voice/VoiceScreen.kt");
  assert.match(voice,/AksaraGlobalSelector\(VoiceLanguageStyles,style,vertical=true\)/);
@@ -101,7 +101,7 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  assert.match(screen,/AksaraModalFocusLayer\(scene,thinkingFocus,Modifier.fillMaxSize\(\)\)/);
  assert.match(screen,/aksaraModalForeground\(\(focusVisible\|\|thinkingFocusVisible\) && !flatTheme\)/);
  assert.match(screen,/thinkingAnchorBottom=it.positionInRoot\(\).y\+it.size.height/);
- assert.match(screen,/Column\(Modifier\.align\(Alignment\.BottomCenter\)\.fillMaxWidth\(\)\.heightIn\(max=\(viewportHeight-margins\.top-margins\.bottom\)/);
+ assert.match(screen,/Column\(Modifier\.align\(Alignment\.BottomCenter\)\.fillMaxWidth\(\)\.heightIn\(max=\(maxHeight-margins\.top-margins\.bottom\)/);
  assert.match(screen,/ComposerThinkingPopover\(state,onRefresh/);
 });
 test('Approved UI label removals and centered voice headings remain enforced',()=>{
@@ -128,7 +128,7 @@ test('Settings shares a single icon column and label baseline across account, Ad
  assert.match(settings,/Box\(Modifier.size\(20.dp\),contentAlignment=Alignment.Center\)\{icon\(\)\}/);
  assert.match(account,/AksaraSettingsAlignedRow\(uiLabel\("Account","Akaun"\)/);
  const entry=adaptive.slice(adaptive.indexOf('fun AdaptiveEntryRow'));
- assert.match(entry,/AksaraSettingsAlignedRow\("Adaptive AI"/);
+ assert.match(entry,/AksaraSettingsAlignedRow\("AI Models"/);
  assert.match(entry,/AksaraIcon\("adapter",Modifier.size\(20.dp\)/);
  assert.doesNotMatch(entry,/ReactiveAdaptiveIcon/);
 });

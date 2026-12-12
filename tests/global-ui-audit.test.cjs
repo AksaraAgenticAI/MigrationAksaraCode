@@ -29,7 +29,7 @@ test("Global UI rejects new gold, hard white rims, symbol/emoji icons, remote ic
 });
 test("Attachment and modal surfaces share optical material and borderless policy",()=>{
   const d=read(main+"core/design/AksaraDesign.kt");
-  assert.match(d,/LiquidGlassRole\.Modal, LiquidGlassRole\.Floating ->/);
+  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.modalWallpaperTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating ->/);
   assert.match(d,/else if\(optical && accent == null\) null/);
   assert.match(read(main+"feature/chat/AttachmentsPopover.kt"),/AksaraGlassModal\([^\n]*border=Color\.Transparent,bottomAligned=true/);
   const modal=read(main+"feature/chat/AksaraGlassModal.kt");
@@ -151,7 +151,7 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Settings","Tetapan Memori"\)/);
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Clear Memory","Kosongkan Memori"\),\{confirmClearMemory=true\},enabled=canEdit,destructive=true\)/);
   assert.match(settings,/if\(confirmClearMemory\)\{[\s\S]*?onMemory\(false,""\)/);
-  assert.match(settings,/AksaraGlobalSelector\(listOf\("On","Off"\),if\(state\.memoryEnabled\)"On" else "Off",enabled=canEdit\)/);
+  assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)on else off,enabled=canEdit\)/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
   assert.ok(hub.includes('Arrangement.spacedBy(6.dp),enabled=false'));
   assert.ok(skills.includes('OfficialSkillLibrary.organizations.forEach'));
@@ -265,7 +265,7 @@ test("retired text icon and thinking icon helpers cannot re-enter the active con
  assert.doesNotMatch(screen,/leadingText\s*=/);
  assert.doesNotMatch(thinking,/fun thinkingModeIcon|AksaraIcon\(thinkingModeIcon/);
  assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
- assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=tint\)/);
+ assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=AksaraUnifiedGlass\.secondary\)/);
  assert.match(thinking,/semantics\{selected=active==index\}/);
 });
 

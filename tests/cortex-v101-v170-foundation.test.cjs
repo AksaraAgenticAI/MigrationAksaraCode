@@ -562,6 +562,7 @@ test('Workspace save requires original content, rejects symlinks and publishes a
    const source=path.join(root,'main.py'),before='print(1)\n',after='print(2)\n';
    const hash=text=>crypto.createHash('sha256').update(text).digest('hex');
    fs.writeFileSync(source,before,{mode:0o640});
+   fs.chmodSync(source,0o640); // Establish the fixture even under a restrictive umask.
    const run=(writePath,expectedSha256,text)=>spawnSync('python3',['-I','-c',script],{cwd:root,input:JSON.stringify({writePath,expectedSha256,text}),encoding:'utf8',timeout:5000});
    assert.match(run('main.py',hash('stale'),after).stdout,/Original changed/);
    assert.equal(fs.readFileSync(source,'utf8'),before);
