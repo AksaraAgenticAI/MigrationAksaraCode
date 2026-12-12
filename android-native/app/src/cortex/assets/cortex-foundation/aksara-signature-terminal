@@ -13,20 +13,20 @@ if [[ -n $_cortex_kernel && ${AKSARA_ANDROID_RELEASE:-} =~ ^[0-9]+(\.[0-9]+)*$ ]
     _cortex_kernel+=" · Android $AKSARA_ANDROID_RELEASE"
 fi
 _cortex_arch=$(uname -m 2>/dev/null)
-printf '\033[38;2;223;193;139m%s\033[0m\n' 'Aksara Linux • Cortex Engine Terminal'
-printf '\033[38;2;181;169;160m%s\033[0m\n\n' 'Developer Workstation Environment'
-_cortex_line() { printf '\033[38;2;223;193;139m%-13s\033[0m %s\n' "$1" "$2"; }
+printf '\033[36m%s\033[0m\n' 'Aksara Linux • Cortex Engine Terminal'
+printf '\033[90m%s\033[0m\n\n' 'Developer Workstation Environment'
+_cortex_line() { printf '\033[36m%-13s\033[0m %s\n' "$1" "$2"; }
 _cortex_line OS "${_cortex_os:-Unavailable}"
 _cortex_line Kernel "${_cortex_kernel:-Unavailable}"
 _cortex_line Architecture "${_cortex_arch:-Unavailable}"
 _cortex_line Shell "GNU Bash"
 _cortex_line Runtime "Native ELF Loader"
 _cortex_line Environment "Android Sandbox"
-printf '\n\033[38;2;119;211;160m● Runtime initialized\033[0m\n\n'
+printf '\n\033[32m● Runtime initialized\033[0m\n\n'
 unset _cortex_os _cortex_kernel _cortex_arch
 unset -f _cortex_line
 # ANSI cursor color and blinking block; supported by the terminal emulator when available.
-printf '\033]12;#DFC18B\007\033[1 q'
+printf '\033[1 q'
 _cortex_prompt() {
     local rc=$? branch
     branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) || branch=''
@@ -42,7 +42,7 @@ if declare -p PROMPT_COMMAND 2>/dev/null | grep -q '^declare -a'; then
 else
     PROMPT_COMMAND="_cortex_prompt${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 fi
-PS1='\[\e[48;2;223;193;139m\e[38;2;21;27;35m\] CORTEX \[\e[0m\e[48;2;53;59;67m\e[38;2;223;193;139m\] \w \[\e[0m\]$(if [[ -n $CORTEX_PROMPT_BRANCH ]]; then printf " git:%s" "$CORTEX_PROMPT_BRANCH"; fi)$(if (( CORTEX_PROMPT_EXIT != 0 )); then printf " exit:%s" "$CORTEX_PROMPT_EXIT"; fi)\n\[\e[38;2;223;193;139m\]❯ \[\e[0m\]'
+PS1='\[\e[7m\] CORTEX \[\e[0m\e[36m\] \w \[\e[0m\]$(if [[ -n $CORTEX_PROMPT_BRANCH ]]; then printf " git:%s" "$CORTEX_PROMPT_BRANCH"; fi)$(if (( CORTEX_PROMPT_EXIT != 0 )); then printf " exit:%s" "$CORTEX_PROMPT_EXIT"; fi)\n\[\e[36m\]❯ \[\e[0m\]'
 # Readline history completion for real shell input (Ctrl-R / Up).
 bind '"\e[A": history-search-backward' 2>/dev/null
 bind '"\e[B": history-search-forward' 2>/dev/null

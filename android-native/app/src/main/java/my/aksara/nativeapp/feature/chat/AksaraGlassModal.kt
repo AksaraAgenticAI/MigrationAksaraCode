@@ -74,7 +74,8 @@ internal fun AksaraGlassModal(
                     .testTag("aksara-glass-modal")
                     .clickable(enabled = false) {},
                 radius = AksaraModalStyle.radius,
-                blur = AksaraModalStyle.blur,
+                blur = if(bottomAligned)18.dp else AksaraModalStyle.blur,
+                surfaceTint = if(bottomAligned && AksaraThemeState.isDefault)Color(0xC20A1722) else null,
                 role = LiquidGlassRole.Modal,
                 border = border
             ) {

@@ -75,7 +75,7 @@ internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Quick Thinking
     androidx.activity.compose.BackHandler { if(!closing)back() }
     Column(modifier.aksaraAttachmentEntrance(closing,.5f),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraGlassSurface(Modifier.fillMaxWidth().weight(1f,fill=false).testTag("thinking-provider-panel"),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
+        AksaraGlassSurface(Modifier.fillMaxWidth().weight(1f,fill=false).testTag("thinking-provider-panel"),radius=20.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(expandedId.isBlank()){
                     AksaraDialogHeader("AI Models",onBack={back()})

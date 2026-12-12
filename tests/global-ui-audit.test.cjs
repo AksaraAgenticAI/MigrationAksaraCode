@@ -226,7 +226,7 @@ test("Global visual policy reaches real workspace backing, native text and metri
   const markdown=read(main+"core/design/FluidityMarkdown.kt");
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
   const browser=read(main+"feature/browser/AksaraBrowserActivity.kt");
-  for(const color of ["FFF5F5F5","FFFFFFFF","FFEAEAEA","FFDCDCDC","FF171717","FF626262","FF737373"])assert.ok(policy.includes("0x"+color),color);
+  for(const color of ["FFF5F1EB","FFFFFCF8","FFE9E2D9","FFD1C6B8","FF211E1B","FF514A43","FF5C554D"])assert.ok(policy.includes("0x"+color),color);
   assert.match(wallpaper,/if\(selectedTheme=="light"\)AksaraVisualPolicy\.lightBackground else Color\.Black/);
   assert.match(design,/LocalAksaraSurfaceColor provides textSurface/);
   assert.match(design,/tabularNums:Boolean=role==AksaraTypeRole\.METRIC/);

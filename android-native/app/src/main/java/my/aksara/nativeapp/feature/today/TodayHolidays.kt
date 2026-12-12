@@ -17,6 +17,14 @@ internal data class TodayHolidayFeed(val entries:List<TodayHoliday>,val cached:B
 internal fun nextStateHoliday(entries:List<TodayHoliday>,today:LocalDate):TodayHoliday?=
     entries.filter{!it.date.isBefore(today)}.minByOrNull{it.date}
 
+/** Calendar-day difference, not elapsed hours; same-day and singular labels are explicit. */
+internal fun holidayCountdownLabel(event:TodayHoliday,today:LocalDate,english:Boolean):String {
+    val days=java.time.temporal.ChronoUnit.DAYS.between(today,event.date).coerceAtLeast(0)
+    val remaining=if(english)when(days){0L->"Today";1L->"1 day away";else->"$days days away"}
+        else when(days){0L->"Hari ini";else->"$days hari lagi"}
+    return localizedHolidayName(event.name,english)+" · "+remaining
+}
+
 /** Translate known source labels for display only; preserve unmatched official names. */
 internal fun localizedHolidayName(name:String,english:Boolean):String {
     val labels=mapOf("Hari Krismas" to "Christmas Day","Hari Tahun Baru" to "New Year's Day",

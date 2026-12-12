@@ -63,7 +63,7 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
                             if(index==0)navigation?.chat() else navigation?.linux()
                         }
                     }),contentAlignment=Alignment.Center) {
-                    AksaraText(label,size=12f,weight=if(selected)550 else 500,color=if(selected)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
+                    AksaraText(label,size=12f,weight=if(selected)700 else 500,color=if(selected)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
                 }
             }
         }

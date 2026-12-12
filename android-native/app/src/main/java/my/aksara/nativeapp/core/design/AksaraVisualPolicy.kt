@@ -6,13 +6,13 @@ import androidx.compose.ui.graphics.luminance
 
 /** Presentation-only shared policy for the existing appearance and typography systems. */
 internal object AksaraVisualPolicy {
-    val lightBackground=Color(0xFFF5F5F5)
-    val lightSurface=Color(0xFFFFFFFF)
-    val lightSecondarySurface=Color(0xFFEAEAEA)
-    val lightSelectedSurface=Color(0xFFDCDCDC)
-    val lightPrimary=Color(0xFF171717)
-    val lightSecondary=Color(0xFF626262)
-    val lightMuted=Color(0xFF737373)
+    val lightBackground=Color(0xFFF5F1EB)
+    val lightSurface=Color(0xFFFFFCF8)
+    val lightSecondarySurface=Color(0xFFE9E2D9)
+    val lightSelectedSurface=Color(0xFFD1C6B8)
+    val lightPrimary=Color(0xFF211E1B)
+    val lightSecondary=Color(0xFF514A43)
+    val lightMuted=Color(0xFF5C554D)
     fun opticalWeight(requested:Int):Int = when(requested){
         400->450
         450->500

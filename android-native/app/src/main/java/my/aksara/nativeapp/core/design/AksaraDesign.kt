@@ -245,6 +245,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val effectiveBlur = when {
         // Fixed role priority: Bubble is always 3.dp, including IME and shader states.
         material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur
+        material == LiquidGlassRole.Modal && blur >= 12.dp -> blur
         ime -> 2.dp
         !useShader && optical -> 6.dp
         else -> 1.dp
@@ -253,7 +254,8 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val parentSurface=LocalAksaraSurfaceColor.current ?: AksaraThemeState.background
     val tone = surfaceTint ?: when(material) {
         LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x63081521) else AksaraThemeState.surface
-        LiquidGlassRole.Modal, LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)if(useShader)Color(0x350A1722) else Color(0x550A1722) else AksaraThemeState.surface.copy(alpha=.94f)
+        LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)Color(0xB80A1722) else AksaraThemeState.surface.copy(alpha=.97f)
+        LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)if(useShader)Color(0x350A1722) else Color(0x550A1722) else AksaraThemeState.surface.copy(alpha=.94f)
         LiquidGlassRole.Row -> if(AksaraThemeState.isDefault)Color(0x0DFFFFFF) else AksaraThemeState.secondarySurface
         LiquidGlassRole.Bubble -> bubbleTint ?: AksaraUnifiedGlass.chatBubble
         else -> Color.Transparent

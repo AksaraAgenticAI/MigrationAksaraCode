@@ -26,7 +26,7 @@ class GlobalVisualPolicyTest {
     }
     @Test fun paletteIsExactlyTheLockedNeutralSet(){
         val p=AksaraVisualPolicy
-        assertEquals(listOf(Color(0xFFF5F5F5),Color(0xFFFFFFFF),Color(0xFFEAEAEA),Color(0xFFDCDCDC),Color(0xFF171717),Color(0xFF626262),Color(0xFF737373)),
+        assertEquals(listOf(Color(0xFFF5F1EB),Color(0xFFFFFCF8),Color(0xFFE9E2D9),Color(0xFFD1C6B8),Color(0xFF211E1B),Color(0xFF514A43),Color(0xFF5C554D)),
             listOf(p.lightBackground,p.lightSurface,p.lightSecondarySurface,p.lightSelectedSurface,p.lightPrimary,p.lightSecondary,p.lightMuted))
     }
     @Test fun contrastAcrossLockedSurfaces(){

@@ -32,4 +32,11 @@ END:VCALENDAR"""
         assertFalse(MalaysiaCalendarEvents.isMalaysiaHolidayCalendar("Personal","person@example.com"))
         assertFalse(MalaysiaCalendarEvents.isMalaysiaHolidayCalendar("Malaysia work","person@example.com"))
     }
+    @Test fun holidayCountdownUsesActualCalendarDaysAndLanguage(){
+        val holiday=TodayHoliday(LocalDate.of(2026,12,25),"Christmas Day",false)
+        assertEquals("Christmas Day · 13 days away",holidayCountdownLabel(holiday,LocalDate.of(2026,12,12),true))
+        assertEquals("Hari Krismas · 13 hari lagi",holidayCountdownLabel(holiday,LocalDate.of(2026,12,12),false))
+        assertEquals("Christmas Day · 1 day away",holidayCountdownLabel(holiday,LocalDate.of(2026,12,24),true))
+        assertEquals("Christmas Day · Today",holidayCountdownLabel(holiday,holiday.date,true))
+    }
 }
