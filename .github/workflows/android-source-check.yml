@@ -11,7 +11,7 @@ permissions:
   contents: read
 env:
   # Master repairs need the existing full Forge evidence path, even without Forge source edits.
-  FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/post-forge-master-') || github.head_ref == 'feat/hybrid-composer-dynamic-island' || github.head_ref == 'feat/chatgpt-native-bubble-refinement' || github.head_ref == 'feat/chatgpt-connection-refinement' || github.head_ref == 'feat/chatgpt-deep-integration' || github.head_ref == 'refine/aksara-experience-2026-12-10' || github.head_ref == 'fix/global-ui-regression-dec10' || github.head_ref == 'feature/aksara-unified-execution-engine' || github.head_ref == 'fix/aksara-ui-experience-refinement' }}
+  FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/post-forge-master-') || github.head_ref == 'feat/hybrid-composer-dynamic-island' || github.head_ref == 'feat/chatgpt-native-bubble-refinement' || github.head_ref == 'feat/chatgpt-connection-refinement' || github.head_ref == 'feat/chatgpt-deep-integration' || github.head_ref == 'refine/aksara-experience-2026-12-10' || github.head_ref == 'fix/global-ui-regression-dec10' || github.head_ref == 'feature/aksara-unified-execution-engine' || github.head_ref == 'fix/aksara-ui-experience-refinement' || github.head_ref == 'repair/aksara-reverse-engineering-regression-audit' }}
 jobs:
   source-check:
     runs-on: ubuntu-latest
@@ -129,6 +129,25 @@ jobs:
       - name: Run restored human experience, voice and refinement contracts
         if: ${{ !cancelled() }}
         run: node --test tests/aksara-human-experience.test.cjs tests/aksara-unified-experience-voice.test.cjs tests/aksara-refinement-dec08.test.cjs
+      - name: Run Motion Engine V1 source contracts
+        if: ${{ !cancelled() }}
+        run: node --test tests/aksara-motion-engine-v1.test.cjs
+      - name: Verify root Node source-test inventory
+        if: ${{ !cancelled() }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const { execFileSync } = require('node:child_process');
+          const tracked = execFileSync('git', ['ls-files', '-z', 'tests/'], { encoding: 'utf8' })
+            .split('\0').filter(p => /^tests\/[^/]+\.test\.cjs$/.test(p)).sort();
+          assert.ok(tracked.length > 0, 'No root source tests discovered');
+          const workflow = fs.readFileSync('.github/workflows/android-source-check.yml', 'utf8').split('\n  android-compile:')[0];
+          const scheduled = workflow.split('\n').filter(line => /^\s*(?:- run: |run: )?node --test tests\//.test(line))
+            .flatMap(line => line.match(/tests\/[^\s]+\.test\.cjs/g) || []).sort();
+          assert.deepEqual(scheduled, tracked, 'Root test inventory differs from explicit source-check commands');
+          console.log('Root Node suites scheduled exactly once:', tracked.length);
+          NODE
       - run: node --test tests/cortex-full-workstation.test.cjs
         if: ${{ !cancelled() }}
       - run: node --test tests/workstation-maturity-v25.test.cjs tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/cortex-resilience.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs
