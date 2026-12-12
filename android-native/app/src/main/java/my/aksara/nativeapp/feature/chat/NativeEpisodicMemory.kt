@@ -76,7 +76,7 @@ internal object NativeEpisodicMemory {
     private val localModels=setOf("native-system-bridge-v6","native-episodic-v1","native-archive-boundary-v1","native-profile-recall-v1","native-profile-capture-v1","native-ecosystem-v1","native-agent","native-benchmark-report","native-skill-transfer","native-experience-replay","adaptive-reflection-v2","adaptive-learning-v1","native-skill-registry-v9","native-identity-v2","project-registry-v8")
     // Provider attribution is authoritative even when a new local model ID is introduced.
     // Keep the legacy model list for older archives without provider metadata.
-    private fun localResult(row:Message)=row.provider=="aksara_local"||row.model in localModels
+    private fun localResult(row:Message)=row.provider=="aksara_local"||row.model in localModels||McpChatTools.privateHistoryRow(row)
     // Only a verifiable, static public identity exchange may cross the local boundary.
     // Unknown local models, device observations, recalled messages and workspace data remain excluded.
     private fun publicIdentity(user:Message,answer:Message?):Boolean =
@@ -90,7 +90,7 @@ internal object NativeEpisodicMemory {
             if(m.role=="user"){
                 val q=m.text.trim().lowercase(java.util.Locale.ROOT)
                 identityTurn=publicIdentity(m,rows.getOrNull(index+1))
-                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||publicOnlyPrefix.containsMatchIn(q)||LocalChatRoute.localUser(m)||request(q)!=null||archiveBoundary(q)!=null||AksaraMemoryProfile.isExplicitRecall(q)||AksaraMemoryProfile.isSavedFactRecall(q)||AksaraMemoryProfile.isExplicitSave(q)||AdaptiveDiagnosticIntent.matches(q)||q.startsWith("diagnostik linux:")||q in localStatusQuestions
+                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||publicOnlyPrefix.containsMatchIn(q)||LocalChatRoute.localUser(m)||McpChatTools.privateHistoryRow(m)||request(q)!=null||archiveBoundary(q)!=null||AksaraMemoryProfile.isExplicitRecall(q)||AksaraMemoryProfile.isSavedFactRecall(q)||AksaraMemoryProfile.isExplicitSave(q)||AdaptiveDiagnosticIntent.matches(q)||q.startsWith("diagnostik linux:")||q in localStatusQuestions
                 !localTurn
             }else if(m.role=="assistant"){
                 !localTurn&&(!localResult(m)||identityTurn&&m.model=="native-identity-v2")

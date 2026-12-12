@@ -1040,6 +1040,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         approve = { proposal -> if(activeRequestId==requestId)awaitMcpApproval(proposal) else false },
                         planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector() else null,
                         planRequired = planSelected && personalSession == null && personalRoute == null,
+                        planRecipient = if(planMcp) ChatGptTrialOwner.session?.let { "ChatGPT Plus · "+it.registrationLabel()+" · "+ChatGptTrialOwner.chosen } else null,
                         progress = { tool, status ->
                             if (activeRequestId == requestId) mutable.update { it.copy(responsePhase = "native_tool", executionTools = it.executionTools + (tool to status)) }
                         })
@@ -1048,7 +1049,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         if (activeRequestId != requestId) return@launch
                         val success = McpChatTools.completed(mcpResult)
                         mutable.update { v -> v.copy(messages = v.messages.map {
-                            if (it.id == assistant.id) it.copy(text = mcpResult.reply, incomplete = false,
+                            if (it.id == user.id && mcpResult.researchStatus in setOf("mcp_private_result", "mcp_private_partial"))
+                                it.copy(researchStatus = "mcp_private_request")
+                            else if (it.id == assistant.id) it.copy(text = mcpResult.reply, incomplete = false,
                                 provider = mcpResult.provider, model = mcpResult.model,
                                 researchStatus = mcpResult.researchStatus, toolsUsed = mcpResult.toolsUsed,
                                 evidenceLevel = mcpResult.evidenceLevel) else it

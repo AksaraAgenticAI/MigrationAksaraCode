@@ -67,6 +67,17 @@ class McpChatToolsTest {
         assertTrue(McpChatTools.requiresPrivateDisclosure(listOf(public.copy(authenticated = true)), listOf(public.id)))
     }
 
+    @Test fun privateConnectorTurnsStayOutOfOrdinaryCloudHistory() {
+        val user = my.aksara.nativeapp.core.storage.Message("u", "user", "Guna Gmail untuk semak surat")
+        val answer = my.aksara.nativeapp.core.storage.Message("a", "assistant", "Private result", provider = "chatgpt_plan", researchStatus = "mcp_private_result")
+        assertTrue(McpChatTools.privateHistoryRow(answer))
+        assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user, answer)).isEmpty())
+        assertTrue(LocalChatRoute.cloudSafeHistory(listOf(user, answer)).isEmpty())
+        assertTrue(McpChatTools.explicitRequest("Guna Google Workspace untuk semak dokumen"))
+        val google = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("connector-gmail", "Gmail", "https://gmailmcp.googleapis.com/mcp/v1", setOf("lookup"), 2L, authenticated = true)
+        assertEquals(listOf(google.id), McpChatTools.registeredTargets("Guna Google Workspace untuk semak dokumen", listOf(google)))
+    }
+
     @Test fun partialMcpResultsAreNotCompletedTasks() {
         fun result(status: String, tools: List<String>) = my.aksara.nativeapp.core.network.ChatEvent.Done(
             "result", "fixture", emptyList(), researchStatus = status, toolsUsed = tools)

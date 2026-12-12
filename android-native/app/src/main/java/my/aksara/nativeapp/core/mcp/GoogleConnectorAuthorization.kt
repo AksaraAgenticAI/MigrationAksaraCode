@@ -46,7 +46,7 @@ internal object GoogleConnectorAuthorization {
     suspend fun request(context: Context, consent: Consent): AuthorizationResult = suspendCancellableCoroutine { continuation ->
         val request = AuthorizationRequest.builder()
             .setRequestedScopes(consent.requested.map(::Scope))
-            .setOptOutOfIncludeGrantedScopes(true)
+            .setOptOutIncludingGrantedScopes(true)
             .build()
         Identity.getAuthorizationClient(context).authorize(request)
             .addOnSuccessListener { result -> if (continuation.isActive) continuation.resumeWith(Result.success(result)) }
@@ -59,7 +59,7 @@ internal object GoogleConnectorAuthorization {
     suspend fun persist(context: Context, consent: Consent, result: AuthorizationResult) = withContext(Dispatchers.IO) {
         require(!result.hasResolution())
         val granted = result.grantedScopes.toSet()
-        require(granted.containsAll(consent.requested)) { "Requested Google scopes were not granted." }
+        require(granted == consent.requested) { "Google returned different scopes; review authorization again." }
         val access = requireNotNull(result.accessToken)
         require(access.length in 1..4096 && access.none { it.isWhitespace() || it.isISOControl() })
         val entry = requireNotNull(McpConnectorCatalog.find(consent.connectorId))

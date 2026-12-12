@@ -35,6 +35,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
     val owner = LocalLifecycleOwner.current
     var rows by remember { mutableStateOf(emptyList<McpIntegrationService.ServerSummary>()) }
     var entry by remember { mutableStateOf<McpConnectorCatalog.Entry?>(null) }
+    var workspaceOpen by remember { mutableStateOf(false) }
     var tools by remember { mutableStateOf(emptyList<StreamableMcpClient.Tool>()) }
     var chosen by remember { mutableStateOf(emptySet<String>()) }
     var busy by remember { mutableStateOf(false) }
@@ -54,7 +55,11 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
     fun back() {
         if (busy) { operation?.cancel(); return }
         githubFlow = null; googleFlow = null
-        if (entry == null) onClose() else { entry = null; tools = emptyList(); chosen = emptySet() }
+        when {
+            entry != null -> { entry = null; tools = emptyList(); chosen = emptySet() }
+            workspaceOpen -> workspaceOpen = false
+            else -> onClose()
+        }
     }
     fun runOperation(action: suspend () -> Unit) {
         if (busy) return
@@ -91,16 +96,31 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
             }
         }
     }
-    androidx.activity.compose.BackHandler(enabled = entry != null || busy) { back() }
-    AksaraGlassModal(onClose = { back() }, preferredHeight = 520.dp) {
+    androidx.activity.compose.BackHandler(enabled = entry != null || workspaceOpen || busy) { back() }
+    val detail = workspaceOpen || entry != null
+    AksaraGlassModal(onClose = { back() }, preferredHeight = if(detail) 520.dp else androidx.compose.ui.unit.Dp.Unspecified) {
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AksaraDialogHeader(entry?.name ?: uiLabel("Connectors","Penyambung"), onBack = { back() })
-            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            AksaraDialogHeader(entry?.name ?: if (workspaceOpen) "Google Workspace" else uiLabel("Connectors","Penyambung"), onBack = { back() })
+            Column(Modifier.fillMaxWidth().then(if(detail) Modifier.weight(1f, fill = false) else Modifier).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val selected = entry
                 if (selected == null) {
-                    McpConnectorCatalog.entries.chunked(2).forEach { pair ->
+                    if (workspaceOpen) {
+                        McpConnectorCatalog.googleEntries.forEach { item ->
+                            AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 14.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
+                                Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        AksaraText(item.name, size = 13f, weight = 550)
+                                        if (rows.any { it.id == item.id }) AksaraText(uiLabel("Authorized","Dibenarkan"), size = 10f, color = AksaraUnifiedGlass.secondary)
+                                    }
+                                    AksaraButton(uiLabel("Manage","Urus"), { entry = item; tools = emptyList(); chosen = emptySet() }, height = 34.dp, size = 10f, enabled = !busy)
+                                }
+                            }
+                        }
+                    } else {
+                    McpConnectorCatalog.standaloneEntries.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { item ->
                                 AksaraGlassSurface(Modifier.weight(1f), radius = 14.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
@@ -110,6 +130,11 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
+                    }
+                    AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 14.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
+                        AksaraButton("Google Workspace", { workspaceOpen = true; tools = emptyList(); chosen = emptySet() },
+                            Modifier.fillMaxWidth().padding(4.dp), height = 50.dp, size = 12f, enabled = !busy)
+                    }
                     }
                 } else {
                     val registration = rows.firstOrNull { it.id == selected.id }

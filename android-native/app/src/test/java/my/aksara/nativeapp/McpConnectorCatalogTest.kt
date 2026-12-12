@@ -16,6 +16,8 @@ class McpConnectorCatalogTest {
         assertEquals(13,entries.map{it.endpoint}.distinct().size)
         assertTrue(entries.all{McpConnectorCatalog.isReserved(it.id)&&McpEndpointPolicy.validate(it.endpoint,false).scheme=="https"})
         assertEquals(9,entries.count{it.authorization==McpConnectorCatalog.Authorization.GOOGLE_WORKSPACE_CLIENT})
+        assertEquals(listOf("GitHub","Netlify","Sentry","Notion"), McpConnectorCatalog.standaloneEntries.map { it.name })
+        assertEquals(entries.drop(4), McpConnectorCatalog.googleEntries)
         assertEquals(3,entries.count{it.authorization==McpConnectorCatalog.Authorization.DISCOVERED_PUBLIC_CLIENT})
         assertEquals(McpConnectorCatalog.Authorization.REGISTERED_GITHUB_APP,entries.first().authorization)
     }

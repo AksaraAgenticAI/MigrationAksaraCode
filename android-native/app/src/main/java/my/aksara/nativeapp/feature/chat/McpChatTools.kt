@@ -12,6 +12,7 @@ import my.aksara.nativeapp.core.mcp.McpConnectorCatalog
 import my.aksara.nativeapp.core.mcp.StreamableMcpClient
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.ChatEvent
+import my.aksara.nativeapp.core.storage.Message
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -46,6 +47,10 @@ internal object McpChatTools {
             Regex("""\b""" + Regex.escape(row.name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)
         } else emptyList()
         if (named.isNotEmpty()) return named.map { it.id }
+        if (explicit.containsMatchIn(question) && Regex("""\bGoogle Workspace\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)) {
+            val googleIds = McpConnectorCatalog.googleEntries.map { it.id }.toSet()
+            return registrations.filter { it.id in googleIds }.map { it.id }
+        }
         if (explicit.containsMatchIn(question) && Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)) {
             // Generic explicit MCP requests may consider every enabled server, including Custom MCP.
             return registrations.map { it.id }
@@ -78,7 +83,7 @@ internal object McpChatTools {
 
     fun explicitRequest(question: String): Boolean = explicit.containsMatchIn(question) &&
         (Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) ||
-            (McpPublicCatalog.entries.map { it.name } + McpConnectorCatalog.entries.map { it.name }).any { name -> Regex("""\b""" + Regex.escape(name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) })
+            (McpPublicCatalog.entries.map { it.name } + McpConnectorCatalog.entries.map { it.name } + "Google Workspace").any { name -> Regex("""\b""" + Regex.escape(name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) })
 
     internal fun publicPlanEligible(registrations: List<McpIntegrationService.ServerSummary>, ids: List<String>): Boolean =
         ids.isNotEmpty() && ids.all { id ->
@@ -91,14 +96,19 @@ internal object McpChatTools {
     internal fun requiresPrivateDisclosure(registrations: List<McpIntegrationService.ServerSummary>, ids: List<String>): Boolean =
         !publicPlanEligible(registrations, ids)
 
+    internal fun privateHistoryRow(row: Message): Boolean =
+        row.researchStatus in setOf("mcp_private_result", "mcp_private_partial", "mcp_private_request") ||
+            row.toolsUsed.any { it.startsWith("mcp.") && !it.startsWith("mcp.public-") }
+
     internal fun completed(result: ChatEvent.Done): Boolean =
-        result.researchStatus == "mcp_result" && result.toolsUsed.isNotEmpty()
+        result.researchStatus in setOf("mcp_result", "mcp_private_result") && result.toolsUsed.isNotEmpty()
 
     suspend fun run(context: Context, api: ChatApi, question: String,
                     approve: suspend (Approval) -> Boolean,
                     progress: (String, String) -> Unit,
                     planSelection: (suspend (String, JSONObject) -> JSONObject)? = null,
-                    planRequired: Boolean = false): ChatEvent.Done? {
+                    planRequired: Boolean = false,
+                    planRecipient: String? = null): ChatEvent.Done? {
         if (!safeRequest(question)) return if (explicitRequest(question)) unavailable("MCP tidak digunakan untuk permintaan sensitif atau ditolak.") else null
         if (!explicit.containsMatchIn(question) && !read.containsMatchIn(question)) return null
         val service = McpIntegrationService.get(context)
@@ -109,15 +119,15 @@ internal object McpChatTools {
         if (ids.isEmpty()) {
             return if (explicitRequest(question)) unavailable("MCP tidak aktif atau permintaan tidak sesuai untuk carian awam.") else null
         }
-        // Until private tool disclosure is implemented, never substitute a gateway
-        // for a selected ChatGPT plan, or send authenticated results via its public adapter.
-        val selectWithPlan = planSelection != null && publicPlanEligible(registrations, ids)
+        val privateDialogue = requiresPrivateDisclosure(registrations, ids)
+        // The plan adapter is request-bound to the selected account and model. Private use
+        // additionally requires an explicit recipient and per-exchange disclosure approval.
+        val selectWithPlan = planSelection != null && (!privateDialogue || planRecipient != null)
         if ((planRequired || planSelection != null) && !selectWithPlan)
             return unavailable("Selected ChatGPT route cannot handle this MCP connection yet. No provider fallback was attempted.")
-        val privateDialogue = requiresPrivateDisclosure(registrations, ids)
-        val privateRecipient = if (privateDialogue) api.pinnedPersonalToolRecipient() else null
+        val privateRecipient = if (privateDialogue) (if (selectWithPlan) planRecipient else api.pinnedPersonalToolRecipient()) else null
         if (privateDialogue && privateRecipient == null)
-            return unavailable("Private MCP requires a selected direct personal provider. No connector data was sent to Adaptive or another provider.")
+            return unavailable("Private MCP requires a selected direct provider. No connector data was sent to Adaptive or another provider.")
         val candidates = mutableListOf<Candidate>()
         for (id in ids) {
             val entry = registrations.firstOrNull { it.id == id } ?: continue
@@ -177,7 +187,7 @@ internal object McpChatTools {
                 }
                 progress("mcp.disclosure", "queued")
                 val disclosure = Approval(java.util.UUID.randomUUID().toString(), requireNotNull(privateRecipient),
-                    "Direct personal provider", "Private connector data disclosure", providerQuestion, disclosure = true)
+                    if(selectWithPlan) "ChatGPT Plus" else "Direct personal provider", "Private connector data disclosure", providerQuestion, disclosure = true)
                 if (!approve(disclosure) || elapsedMs() >= MAX_EXECUTION_MS) {
                     progress("mcp.disclosure", "unavailable"); failure = "Private connector data disclosure was not authorized."; break
                 }
@@ -206,7 +216,7 @@ internal object McpChatTools {
             val answer = parsed.opt("answer") as? String
             if (!answer.isNullOrBlank() && used.isNotEmpty() && parsed.length() == 1) {
                 return ChatEvent.Done(answer.take(16000), selectionProvider.ifBlank { "aksara_local" }, emptyList(),
-                    model = selectionModel, researchStatus = "mcp_result", toolsUsed = used.toList(),
+                    model = selectionModel, researchStatus = if(privateDialogue) "mcp_private_result" else "mcp_result", toolsUsed = used.toList(),
                     evidenceLevel = "no_external_evidence")
             }
             if (!toolsAllowed) {
@@ -254,7 +264,7 @@ internal object McpChatTools {
         if (used.isEmpty()) return unavailable(failure.ifBlank { "Tiada hasil MCP diterima." })
         // A model failure cannot erase successful observations or imply a completed synthesis.
         return ChatEvent.Done((failure.ifBlank { "Ringkasan model tidak tersedia." }) + "\n\n" + observations.toString(2).take(14000),
-            "aksara_local", emptyList(), model = "mcp-native", researchStatus = "mcp_partial", toolsUsed = used,
+            "aksara_local", emptyList(), model = "mcp-native", researchStatus = if(privateDialogue) "mcp_private_partial" else "mcp_partial", toolsUsed = used,
             evidenceLevel = "no_external_evidence")
     }
 
