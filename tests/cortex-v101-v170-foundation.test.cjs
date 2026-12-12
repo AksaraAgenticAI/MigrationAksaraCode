@@ -35,7 +35,7 @@ test('quick doctor avoids network and build tasks, marks presence-only checks',(
 });
 test('compact Cortex header uses the floating engine selector instead of tabs',()=>{
   assert.doesNotMatch(screen,/CortexTriNode\(slot,health/);
-  assert.match(screen,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot\)/);
+  assert.match(screen,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,allowAutomatic=remote==null\)/);
   assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
   assert.doesNotMatch(screen,/SessionChip|selectableGroup\(\)/);
   const selector=section(screen,'private fun CortexEngineSelector','private fun CortexAgentSlotPreview');
@@ -156,8 +156,8 @@ test('provider online requires successful inference; storage order and CPU are l
 });
 
 test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
- const bubble=section(panel,'private fun CortexAgentBubble','private fun AgentButton');
- assert.match(bubble,/if\(fromUser\)\(LocalAksaraAccount.current\?\.name\?:"Guest"\) else if\(slot==CortexSlot.OPENCODE\)"OpenCode Agent" else "Hermes Agent"/);
+ const bubble=section(panel,'internal fun CortexAgentBubble','internal fun AgentButton');
+ assert.match(bubble,/if\(fromUser\)\(LocalAksaraAccount\.current\?\.name\?:"Guest"\) else when\(slot\)\{CortexSlot\.MAIN->"SSH Terminal";CortexSlot\.OPENCODE->"OpenCode Agent";CortexSlot\.HERMES->"Hermes Agent"\}/);
  assert.match(bubble,/LocalAccountAvatar\(Modifier.size\(20.dp\)\)/);
  assert.match(bubble,/horizontalAlignment=Alignment.Start/);
  assert.match(bubble,/if\(fromUser\)Alignment.CenterEnd else Alignment.CenterStart/);

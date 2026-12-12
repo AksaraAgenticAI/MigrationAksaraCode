@@ -52,7 +52,7 @@ test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\]\?\.let\{if\(it=="Verified"\) "Installed" else it\} \?: "Checking"/);
  assert.match(s,/CortexAgentRuntime.health\(app,agentId\(it\)\)/);
  assert.match(s,/if\(selectedSlot!=CortexSlot.MAIN && session\?\.isRunning!=true\) return/);
- assert.match(s,/fun command\(value: String\) \{ vm.selectSlot\(CortexSlot.MAIN\)/);
+ assert.match(s,/fun command\(value: String\) \{ if\(!vm\.ssh\.taskLocked\)\{vm\.chooseSsh\(null\);vm\.selectSlot\(CortexSlot\.MAIN\)/);
  assert.match(s,/CortexAgentSlotPreview\(selectedSlot/);
  assert.match(s,/CortexNativeAgentPanel\(selectedSlot/);
  const slotPicker=s.slice(s.indexOf('Row(Modifier.fillMaxWidth().selectableGroup()'),s.indexOf('AksaraGlassSurface(Modifier.weight(1f)'));
@@ -66,7 +66,7 @@ test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
  assert.match(s,/AksaraSendGlyph\(enabled \|\| canInterrupt\)/);
  const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ReactiveControls.kt","utf8");
  assert.match(shared,/AksaraIcon\("send",modifier.size\(21.dp\)/);
- assert.match(s,/onInterrupt=\{vm.interrupt\(\)\}/);
+ assert.match(s,/onInterrupt=\{if\(remote!=null\)vm\.ssh\.cancel\(\) else vm\.interrupt\(\)\}/);
  assert.match(s,/onLongClick=if\(canInterrupt\) onInterrupt else null/);
  assert.match(s,/onSend=\{if\(enabled\) onEnter\(\)\}/);
  assert.doesNotMatch(s,/Text\("\$\{vm.activeCount\} sesi · QA"/);
@@ -268,7 +268,7 @@ test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
 test('Engine selector replaces the three tabs while preserving Ubuntu terminal identity',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
- assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot\)/);
+ assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,allowAutomatic=remote==null\)/);
  assert.match(s,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });
