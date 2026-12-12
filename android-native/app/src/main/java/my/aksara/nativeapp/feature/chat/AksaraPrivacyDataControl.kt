@@ -47,7 +47,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,onAccessLock:()
                 policy=ConnectorSharingPolicy.read(context)
             }
             PrivacyNote(when(policy.mode){
-                ConnectorSharingPolicy.Mode.AUTOMATIC->uiLabel("Approve a named provider once per connector request. Subsequent exchanges within that request reuse the approval.","Luluskan penyedia tertentu sekali bagi setiap permintaan Connector. Pertukaran berikutnya menggunakan kelulusan sama.")
+                ConnectorSharingPolicy.Mode.AUTOMATIC->uiLabel("Approve a named provider once per connector request. Subsequent exchanges and eligible read-only actions for a single named Google service reuse the approval.","Luluskan penyedia tertentu sekali bagi setiap permintaan Connector. Pertukaran berikutnya dan tindakan baca sahaja yang layak untuk satu servis Google dinamakan menggunakan kelulusan sama.")
                 ConnectorSharingPolicy.Mode.ASK->uiLabel("Review private connector data before every provider exchange.","Semak data Connector peribadi sebelum setiap pertukaran dengan penyedia.")
                 ConnectorSharingPolicy.Mode.LOCAL->uiLabel("Block private connector inference that requires cloud sharing. Local-only inference is not yet available for these requests.","Sekat inferens Connector peribadi yang memerlukan perkongsian awan. Inferens setempat belum tersedia untuk permintaan ini.")
             })

@@ -151,6 +151,12 @@ internal object McpChatTools {
         val sharing=ConnectorSharingPolicy.read(context)
         if(privateDialogue&&sharing.mode==ConnectorSharingPolicy.Mode.LOCAL)return unavailable("Private connector cloud sharing is disabled in Privacy. No data was sent.")
         var approvedScope=false
+        val singleNamedGoogle=ids.singleOrNull()?.let{ id ->
+            McpConnectorCatalog.googleEntries.firstOrNull{it.id==id}?.let{ entry ->
+                explicitSyntax(question)&&Regex("""\b"""+Regex.escape(entry.name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)&&
+                    !Regex("""\b(?:MCP|Google Workspace)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
+            }
+        }==true
         fun policyCurrent()=ConnectorSharingPolicy.read(context)==sharing
         val allowContact=privateDialogue&&googleContactRequest(question)&&contactEligible(registrations,ids)
         fun protectedData(text:String)=if(allowContact)NativeSensitiveInput.connectorDetected(text) else NativeSensitiveInput.detected(text)
@@ -286,11 +292,15 @@ internal object McpChatTools {
                 failure = "Parameter MCP tidak sah atau mengandungi data yang dilindungi."; break
             }
             val toolId = "mcp." + candidate.server.id + "." + candidate.tool.name
-            progress(toolId, "queued")
-            val approval = Approval(java.util.UUID.randomUUID().toString(), candidate.server.name, candidate.server.endpoint, candidate.tool.name, frozen)
-            if (!approve(approval)) {
-                progress(toolId, "unavailable")
-                failure = "Panggilan MCP tidak diluluskan."; break
+            val scopedRead=privateDialogue&&singleNamedGoogle&&approvedScope&&sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC&&policyCurrent()&&
+                service.eligibleScopedRead(candidate.server,candidate.tool.name)
+            if(!scopedRead){
+                progress(toolId, "queued")
+                val approval = Approval(java.util.UUID.randomUUID().toString(), candidate.server.name, candidate.server.endpoint, candidate.tool.name, frozen)
+                if (!approve(approval)) {
+                    progress(toolId, "unavailable")
+                    failure = "Panggilan MCP tidak diluluskan."; break
+                }
             }
             // Approval can take time; do not start an action after the execution deadline.
             if(privateDialogue&&!policyCurrent()){progress(toolId,"unavailable");failure="Data Sharing settings changed.";break}
@@ -309,7 +319,7 @@ internal object McpChatTools {
                         val withinBudget=elapsedMs()<MAX_EXECUTION_MS&&(!privateDialogue||policyCurrent())
                         progress(toolId,if(accepted&&withinBudget)"running" else "unavailable")
                         accepted&&withinBudget
-                    })
+                    },scopedRead=if(scopedRead)sharing else null)
                 if (result.isError) { progress(toolId, "unavailable"); failure = "Server MCP memulangkan ralat."; break }
                 val text = result.content.toString().take(4000)
                 if (result.content.length() == 0) {

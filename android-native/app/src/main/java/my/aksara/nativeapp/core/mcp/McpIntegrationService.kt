@@ -201,6 +201,13 @@ internal class McpIntegrationService(context: Context) : Closeable {
         return connectServer(id)
     }
 
+    /** Only immutable, pinned Google read tools under a verified read-only grant. */
+    fun eligibleScopedRead(expected:ServerSummary,tool:String):Boolean=synchronized(lifecycleLock){
+        if(closed||registrations().firstOrNull{it.id==expected.id}!=expected)return@synchronized false
+        val row=registry.list().firstOrNull{it.id==expected.id}?:return@synchronized false
+        GoogleReadToolPolicy.eligible(expected,tool,row.oauth?.google?.scopes)
+    }
+
     suspend fun callTool(
         serverId: String,
         toolName: String,
@@ -208,7 +215,8 @@ internal class McpIntegrationService(context: Context) : Closeable {
         userApproved: Boolean,
         expectedServer: ServerSummary,
         expectedTool: StreamableMcpClient.Tool? = null,
-        approveForm: (suspend (GoogleMcpProtocol.Form)->Boolean)? = null
+        approveForm: (suspend (GoogleMcpProtocol.Form)->Boolean)? = null,
+        scopedRead:ConnectorSharingPolicy.Snapshot?=null
     ): StreamableMcpClient.ToolResult {
         require(userApproved) { "MCP tool execution requires explicit user approval." }
         val approvedArguments = JSONObject(arguments.toString())
@@ -220,6 +228,10 @@ internal class McpIntegrationService(context: Context) : Closeable {
             check(!closed)
             require(registrations().firstOrNull { it.id == serverId } == expectedServer) {
                 "MCP registration changed; approve a new request."
+            }
+            if(scopedRead!=null)require(scopedRead.mode==ConnectorSharingPolicy.Mode.AUTOMATIC&&
+                ConnectorSharingPolicy.read(appContext)==scopedRead&&eligibleScopedRead(expectedServer,toolName)&&expectedTool!=null) {
+                "Scoped read permission changed; start a new request."
             }
             clients[serverId] ?: error("MCP connection was revoked.")
         }
