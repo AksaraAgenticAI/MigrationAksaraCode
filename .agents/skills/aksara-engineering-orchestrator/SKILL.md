@@ -32,6 +32,25 @@ Complete → Consolidate → Verify → Report.
 - Batch independent reads when supported; use bounded retries with a technical reason and switch to an authorized alternative when a route fails. Never spin on unchanged DNS or CI status.
 - Do not optimize token cost by omitting essential context, weakening safety, skipping required verification, or guessing at unseen source.
 
+## Adaptive Reasoning & Token Budget Governance
+
+Maximize verified useful work per unit of available quota, not reasoning volume. Use the lowest sufficient reasoning depth for each work item and escalate when uncertainty, risk or failed attempts justify it.
+
+| Work class | Recommended effort |
+| --- | --- |
+| Mechanical edits, labels, icons, straightforward documentation | Low |
+| Ordinary bug fixes, regression repair, bounded feature implementation | Medium |
+| Complex provider routing, privacy/security boundaries, concurrency, critical root-cause analysis | High |
+| Exceptionally difficult cross-system architecture or unresolved critical reverse engineering | Extra High, only when justified |
+
+These are task-level recommendations, not a claim that the agent can change its own model or platform reasoning setting. Respect the owner's selected model and effort. Where dynamic effort is unavailable, adapt analysis depth within the active session; do not switch models, invoke paid agents or launch parallel agents solely to follow this table.
+
+- Start with targeted evidence and a bounded hypothesis; escalate depth only when new evidence or risk warrants it. De-escalate after resolving the difficult dependency.
+- Prefer deterministic tools, narrow diffs and existing test/evidence artifacts over expensive repeated reasoning or large context dumps. Avoid speculative refactors and redundant multi-agent reviews.
+- Keep the working checkpoint compact; retain exact errors, revisions and unresolved dependencies rather than entire repetitive logs.
+- If reliable quota information is available, prioritize blocking and high-value authorized work and minimize avoidable overhead. Do not invent quota telemetry or hard token limits.
+- Quota conservation is not a reason to stop authorized actionable work prematurely, skip mandatory gates, reduce necessary analysis, or weaken privacy/security. A real platform quota limit is handled using the existing checkpoint and termination rules.
+
 ## Verification and evidence
 
 Use Forge test-impact and other existing tools where applicable. Run targeted regression tests during implementation when useful; consolidate broader validation after related changes. Reuse successful evidence for unchanged, unaffected inputs only where the governing gate permits it. Invalidate evidence on relevant source, dependency, configuration, environment or contract changes. Required CI/Forge checks still run as mandated, even if similar checks previously passed. Preserve exact failure details and distinguish source review, compilation, runtime and physical-device evidence. Never weaken or delete tests merely to obtain green status.
