@@ -80,7 +80,7 @@ function validate(p){
  // Never silently add an unrequested provider to a chat route. Internal non-chat purposes keep their independent transport contracts.
  const providers=purpose!=="chat"?(protectedRoute?["gemini"]:requested):imageFallback?requested.filter(id=>id==="gemini"||Potential.imageProvider(id)):protectedRoute?requested.filter(id=>id==="gemini"):requested;
  if(!providers.length)throw fail(400,protectedRoute?"No authorized provider for this protected context.":"Tiada provider native dipilih.");
- const deny=/\b(jangan cari|tanpa carian|jangan guna web|tak perlu cari|jangan buka|no search|do not browse)\b/i.test(q);
+ const deny=Intent.webDenied(q);
  const publicMatch=q.match(/^cari sumber awam:\s*(.+)$/i);
  const publicQuery=purpose==="chat"&&!episode&&!deny&&!media.length&&!files.length&&!doc&&!skillContext&&publicMatch&&publicMatch[1]===n.publicQuery&&n.publicQuery.length>=4&&n.publicQuery.length<=180&&!PRIVATE.test(n.publicQuery)&&!/(https?:\/\/|\d{6,})/i.test(n.publicQuery)?n.publicQuery:null;
  // Only a public URL is extracted from user-authored turns; never forward the history to the reader.

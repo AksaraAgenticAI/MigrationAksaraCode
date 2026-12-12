@@ -42,7 +42,9 @@ async function choose({question,order,deadline,signal,infer,now=Date.now}){
  }
  return null;
 }
+// One explicit web veto shared by validation, typed intent and recovery.
+function webDenied(q){return !(!/\b(jangan cari|tanpa carian|jangan guna web|jangan guna internet|tanpa web|tanpa internet|tak perlu cari|jangan buka|no search|no web|without web|do not browse|don't browse)\b/i.test(q));}
 function publicWebAllowed(r,q,raw){
- return r.purpose==="chat"&&!raw.nativeSynthesis&&!r.episode&&!r.doc&&!r.media.length&&!r.files.length&&(!r.privateContext||r.contextFallback===true)&&!/\b(jangan cari|tanpa carian|jangan guna web|jangan guna internet|tanpa web|tanpa internet|tak perlu cari|jangan buka|no search|no web|without web|do not browse|don't browse)\b/i.test(q);
+ return r.purpose==="chat"&&!raw.nativeSynthesis&&!r.episode&&!r.doc&&!r.media.length&&!r.files.length&&(!r.privateContext||r.contextFallback===true)&&!r.skillContext&&!webDenied(q);
 }
-module.exports={SYSTEM,ACTIONS,eligible,explicitVeto,parse,publicWebAllowed,recoveryHint,refusal,choose};
+module.exports={SYSTEM,ACTIONS,eligible,webDenied,explicitVeto,parse,publicWebAllowed,recoveryHint,refusal,choose};

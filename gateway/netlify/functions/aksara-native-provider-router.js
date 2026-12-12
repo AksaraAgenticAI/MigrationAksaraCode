@@ -329,12 +329,16 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    validateChatReply(text,data.model||body.model);
    if(format==="json"){try{JSON.parse(text);}catch(_){throw Object.assign(new Error("Invalid JSON output"),{status:502,reason:"invalid_json"});}}
    if(text.length>40000&&format==="json")throw Object.assign(new Error("JSON reply exceeds output budget"),{status:502,reason:"response_too_large"});
+   if(signal?.aborted||control.signal.aborted)throw new DOMException("Dihentikan","AbortError");
    if(onDelta&&!emitted){emitted=true;onDelta(text.trim().slice(0,40000));}
+   if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");
    if(!synthetic){
    cooldown.delete(provider.id);CircuitV7.success(provider.id);
    freeQuotaFailures.delete(provider.id);
    preferredProvider=provider.id;
-   if(observeRuntime){Registry.observe(provider.id,{ok:true,latencyMs:Date.now()-attemptStarted});if(naraModel)Registry.observeNaraModel(naraModel,true,Date.now()-attemptStarted,200,0);}
+   // Main native chat owns aggregate provider observations; this adapter owns model attempts.
+   if(observeRuntime)Registry.observe(provider.id,{ok:true,latencyMs:Date.now()-attemptStarted});
+   if(naraModel)Registry.observeNaraModel(naraModel,true,Date.now()-attemptStarted,200,0);
    if(provider.id==="openrouter")recentOpenRouter={model:data.model||body.model,at:Date.now()};
    if(provider.id==="workers_ai")recentWorkersAI={model:data.model||body.model,at:Date.now()};
    // A real answer is stronger evidence than a cached synthetic health probe.
@@ -359,7 +363,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     const standardWait=quotaExhausted?FREE_QUOTA_RECHECK_MS:(err.retryAfterSeconds?err.retryAfterSeconds*1000:errorToCooldown(status));
     const wait=Math.max(standardWait,circuit.retryMs);
    if(!synthetic){
-    if(observeRuntime){Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});if(naraModel)Registry.observeNaraModel(naraModel,false,Date.now()-attemptStarted,status,Math.ceil(wait/1000));}
+    if(observeRuntime)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
+    if(naraModel)Registry.observeNaraModel(naraModel,false,Date.now()-attemptStarted,status,Math.ceil(wait/1000));
     cooldown.set(provider.id,Date.now()+wait);
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
     if(preferredProvider===provider.id)preferredProvider="";

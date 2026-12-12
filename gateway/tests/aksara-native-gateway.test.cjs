@@ -832,3 +832,20 @@ test("native envelope covers the bounded composition rather than an invented mod
  assert.equal(providerQuestion(composed,true),composed);
  assert.match(composed,/\[END_UNTRUSTED_SELECTED_SKILLS\]/);
 });
+
+
+test("explicit web veto wins over direct URL, search flags and intent recovery",()=>{
+ const Intent=require("../netlify/functions/aksara-native-intent");
+ const plan={purpose:"chat",task:"research",effort:"low",providers:["gemini","groq"],search:true};
+ for(const veto of ["jangan cari","tanpa carian","jangan guna web","jangan guna internet","tanpa web","tanpa internet","tak perlu cari","jangan buka","no search","no web","without web","do not browse","don't browse"]){
+  const q="Ringkaskan https://example.org/ "+veto;
+  const raw=req({question:q,nativePlan:plan});
+  const r=G.validate(raw);
+  assert.equal(r.url,null,veto);assert.equal(r.search,false,veto);assert.equal(r.crawl,false,veto);
+  assert.equal(Intent.publicWebAllowed(r,q,raw),false,veto);
+ }
+ const raw=req({question:"Baca https://example.org/",nativePlan:plan});
+ const r=G.validate(raw);assert.equal(r.url,"https://example.org/");
+ assert.equal(Intent.publicWebAllowed(r,r.q,raw),true);
+ assert.equal(Intent.publicWebAllowed({...r,skillContext:"PRIVATE"},r.q,raw),false);
+});
