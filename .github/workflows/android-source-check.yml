@@ -149,7 +149,7 @@ jobs:
           assert.deepEqual(scheduled, tracked, 'Root test inventory differs from explicit source-check commands');
           console.log('Root Node suites scheduled exactly once:', tracked.length);
           NODE
-      - run: node --test tests/cortex-full-workstation.test.cjs
+      - run: node --test tests/cortex-full-workstation.test.cjs tests/cortex-ssh-hotfix.test.cjs
         if: ${{ !cancelled() }}
       - run: node --test tests/workstation-maturity-v25.test.cjs tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/cortex-resilience.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs
         if: ${{ !cancelled() }}

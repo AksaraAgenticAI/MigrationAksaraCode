@@ -365,7 +365,7 @@ def main():
     for action in ("dispatch", "managed", "decision", "turn", "last", "connect", "local", "ssh", "show", "agent", "verify", "remove", "shell", "run", "sftp", "forward", "reverse"):
         sub = actions.add_parser(action)
         sub.add_argument("name")
-        if action in ("agent", "shell", "sftp"):
+        if action in ("agent", "shell", "sftp", "connect", "remove"):
             sub.add_argument("--revision")
         if action in ("local", "ssh"):
             sub.add_argument("path")
@@ -409,7 +409,9 @@ def main():
     require(re.fullmatch("[A-Za-z0-9_-]{1,64}", args.name), "Invalid project name")
     project = STORE / (args.name + ".json")
     if args.action == "remove":
-        revision = hashlib.sha256(project.read_bytes()).hexdigest()
+        _, revision = profile(project)
+        if args.revision is not None:
+            require(args.revision == revision, "Project changed. Select it again.")
         project.unlink()
         for backend in ("opencode", "hermes"):
             (STORE / ("session-" + revision + "-" + backend)).unlink(missing_ok=True)

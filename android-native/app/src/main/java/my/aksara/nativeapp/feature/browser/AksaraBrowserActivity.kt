@@ -47,6 +47,7 @@ import androidx.compose.runtime.key
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.chat.ChatWallpaper
 
 open class AksaraBrowserActivity : ComponentActivity() {
     private var activeBrowserView: WebView? = null
@@ -66,11 +67,21 @@ open class AksaraBrowserActivity : ComponentActivity() {
         val initialUrl = intent.getStringExtra(EXTRA_URL)?.takeIf(::isSafeWebUrl)
             ?: HOME_URL
         setContent {
-            AksaraBrowserScreen(
-                initialUrl = initialUrl,
-                onClose = { finish() },
-                onWebViewChanged = { activeBrowserView = it }
-            )
+            val appearance=remember { AksaraAppearanceController(this@AksaraBrowserActivity) }
+            val wallpaperPhoto=rememberAksaraWallpaperPhoto(appearance)
+            SideEffect {
+                WindowInsetsControllerCompat(window,window.decorView).apply {
+                    isAppearanceLightStatusBars=AksaraThemeState.isLight
+                    isAppearanceLightNavigationBars=AksaraThemeState.isLight
+                }
+            }
+            CompositionLocalProvider(LocalAksaraAppearance provides appearance,LocalAksaraWallpaperPhoto provides wallpaperPhoto) {
+                AksaraBrowserScreen(
+                    initialUrl = initialUrl,
+                    onClose = { finish() },
+                    onWebViewChanged = { activeBrowserView = it }
+                )
+            }
         }
     }
 
@@ -160,12 +171,12 @@ private fun AksaraBrowserScreen(
     CompositionLocalProvider(LocalBackdrop provides haze) {
         // Reserve real layout space for both chrome bars. Web content and
         // error overlays occupy only the weighted viewport, never system bars.
+        Box(Modifier.fillMaxSize()) {
+        ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze),ocean=true)
         Column(
             Modifier.fillMaxSize()
-                .background(AksaraThemeState.background)
                 .safeDrawingPadding()
                 .imePadding()
-                .hazeSource(haze)
         ) {
             Column(
                 Modifier.fillMaxWidth()
@@ -175,10 +186,7 @@ private fun AksaraBrowserScreen(
                     Modifier.fillMaxWidth(),
                     radius = 19.dp,
                     blur = 16.dp,
-                    brush = Brush.linearGradient(
-                        listOf(AksaraUnifiedGlass.primary.copy(alpha = .08f), AksaraUnifiedGlass.primary.copy(alpha = .04f), AksaraThemeState.background.copy(alpha = .65f))
-                    ),
-                    border = AksaraUnifiedGlass.primary.copy(alpha = .12f),
+                    border = Color.Transparent,
                     role = LiquidGlassRole.Floating
                 ) {
                     Row(
@@ -471,10 +479,7 @@ private fun AksaraBrowserScreen(
                     .padding(horizontal = 18.dp, vertical = 9.dp),
                 radius = 999.dp,
                 blur = 17.dp,
-                brush = Brush.linearGradient(
-                    listOf(AksaraUnifiedGlass.primary.copy(alpha = .12f), AksaraUnifiedGlass.primary.copy(alpha = .05f), AksaraThemeState.background.copy(alpha = .65f))
-                ),
-                border = AksaraUnifiedGlass.primary.copy(alpha = .18f),
+                border = Color.Transparent,
                 role = LiquidGlassRole.Floating
             ) {
                 Row(
@@ -502,6 +507,7 @@ private fun AksaraBrowserScreen(
                     BrowserDockAction("Tutup browser", "close", onClose)
                 }
             }
+        }
         }
     }
 }

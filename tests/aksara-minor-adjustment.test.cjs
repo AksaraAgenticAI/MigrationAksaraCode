@@ -87,7 +87,11 @@ test("Theme switching restores original Liquid Glass materials and refreshes the
   const voice = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
   assert.match(design, /remember\(icon,AksaraThemeState\.theme\)/);
   assert.match(design, /LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)\(if\(useShader\)AksaraGlassTokens\.modalWallpaperShaderTint else AksaraGlassTokens\.modalWallpaperTint\) else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)if\(useShader\)Color\(0x350A1722\) else Color\(0x550A1722\)/);
-  assert.match(voice, /remember\(AksaraThemeState\.theme\)/);
+  assert.match(voice, /ChatWallpaper\(Modifier\.fillMaxSize\(\)\.hazeSource\(voiceBackdrop\),ocean=true\)/);
+  assert.match(voice, /val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);
+  assert.doesNotMatch(voice, /voiceGlassStyle/);
+  const wallpaper = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt");
+  assert.match(wallpaper,/if\(selectedTheme=="light"\)AksaraVisualPolicy\.lightBackground else Color\.Black/);
 });
 
 test("Default optical glass removes hard white rim while preserving optional edges", () => {

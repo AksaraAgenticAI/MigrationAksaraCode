@@ -53,9 +53,9 @@ private fun AgentMarkdown(value:String) {
 /** Lightweight translucent bubbles over the existing blurred Cortex surface.
  * Keep user prompts selectable and engine replies in the existing Markdown renderer. */
 @Composable
-private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,status:String?=null,onMenu:((String)->Unit)?=null){
+internal fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,status:String?=null,onMenu:((String)->Unit)?=null){
     if(value.isEmpty())return
-    val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Guest") else if(slot==CortexSlot.OPENCODE)"OpenCode Agent" else "Hermes Agent"
+    val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Guest") else when(slot){CortexSlot.MAIN->"SSH Terminal";CortexSlot.OPENCODE->"OpenCode Agent";CortexSlot.HERMES->"Hermes Agent"}
     val bubbleShape=RoundedCornerShape(22.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=4.dp)){
         val cap=maxWidth*(if(fromUser).85f else .94f)
@@ -89,7 +89,7 @@ private fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,stat
 }
 
 @Composable
-private fun AgentButton(label:String,enabled:Boolean=true,action:()->Unit) {
+internal fun AgentButton(label:String,enabled:Boolean=true,action:()->Unit) {
     AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(enabled=enabled,onClick=action),radius=13.dp,blur=4.dp,brush=GlassGradient,border=agentEdge) {
         AksaraText(label,Modifier.padding(horizontal=10.dp,vertical=11.dp),size=12f,color=if(enabled)agentGold else agentMuted)
     }
@@ -133,7 +133,7 @@ private fun CortexArtifactCard(entry:CortexPreviewRuntime.StorageEntry,onOpen:()
 }
 
 @Composable
-private fun AgentField(label:String,value:String,limit:Int=160,onValue:(String)->Unit) {
+internal fun AgentField(label:String,value:String,limit:Int=160,onValue:(String)->Unit) {
     Text(label,color=uiTextColor(agentMuted),fontSize=11.sp)
     BasicTextField(value=value,onValueChange={onValue(it.take(limit))},singleLine=true,
         textStyle=AksaraTypography.style(size=12f,color=uiTextColor(agentText)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(uiAccent()),
@@ -173,24 +173,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
     var clearHistory by remember(slot){mutableStateOf(false)}
     var previewArtifact by remember(slot){mutableStateOf<String?>(null)}
     var previewPosition by remember(slot){mutableStateOf<Pair<Int,Int>?>(null)}
-    s.approval?.let{approval->
-        my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={},
-            title={Text(slot.label+" · "+uiLabel("Approval Required","Kelulusan Diperlukan"),color=uiAccent())},
-            text={
-                Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    controller.projectApprovalLabel(slot)?.let{Text(it,color=uiAccent(),fontSize=12.sp)}
-                    if(approval.description.isNotBlank())Text(approval.description,color=uiTextColor(agentText),fontSize=12.sp)
-                    SelectionContainer{Text(approval.command,color=uiAccent(),fontSize=12.sp,fontFamily=FluidityTypography.mono)}
-                    Text(if(s.approvalSending)uiLabel("Waiting for agent confirmation…","Menunggu pengesahan agent…") else if(approval.alwaysAllowed) uiLabel("Always Allow remembers the rule offered by the agent, including matching future commands. Review it first.","Always Allow mengingati peraturan yang agent tawarkan, termasuk arahan sepadan pada masa depan. Semak dahulu.") else uiLabel("Allow this command once only. Review it before approving.","Benarkan arahan ini sekali sahaja. Semak arahan sebelum meluluskan."),color=uiTextColor(agentMuted),fontSize=11.sp)
-                    if(s.diagnostic.isNotBlank())Text(s.diagnostic,color=agentRed,fontSize=11.sp)
-                }
-            },
-            confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                if(approval.alwaysAllowed)TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"once")}){Text(uiLabel("Allow Once","Benarkan Sekali"),color=uiAccent())}
-                Button(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,if(approval.alwaysAllowed)"always" else "once")},colors=ButtonDefaults.buttonColors(containerColor=agentGold,contentColor=if(AksaraThemeState.isLight)Color.White else Color(0xFF171C23))){Text(if(approval.alwaysAllowed)uiLabel("Always Allow","Sentiasa Benarkan") else uiLabel("Allow Once","Benarkan Sekali"))}
-            }},
-            dismissButton={TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"deny")}){Text(uiLabel("Deny","Tolak"),color=agentRed)}})
-    }
+    CortexSharedAgentApproval(slot,controller)
     if(s.artifactNotice&&!busy){
         my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={controller.dismissArtifactNotice(slot)},title={Text(uiLabel("Task Artifacts","Artifak Tugasan"),color=uiAccent())},text={
             Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState())){
@@ -691,4 +674,27 @@ private fun ProjectTools(slot:CortexSlot,vm:CortexPreviewViewModel){
         }
     }
     if(status.isNotBlank())SelectionContainer{Text(status,color=uiTextColor(agentText),fontSize=12.sp)}
+}
+
+@Composable
+internal fun CortexSharedAgentApproval(slot:CortexSlot,controller:CortexNativeAgentController){
+    val s=controller.state(slot)
+    s.approval?.let{approval->
+        my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={},
+            title={Text(slot.label+" · "+uiLabel("Approval Required","Kelulusan Diperlukan"),color=uiAccent())},
+            text={
+                Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    controller.projectApprovalLabel(slot)?.let{Text(it,color=uiAccent(),fontSize=12.sp)}
+                    if(approval.description.isNotBlank())Text(approval.description,color=uiTextColor(agentText),fontSize=12.sp)
+                    SelectionContainer{Text(approval.command,color=uiAccent(),fontSize=12.sp,fontFamily=FluidityTypography.mono)}
+                    Text(if(s.approvalSending)uiLabel("Waiting for agent confirmation…","Menunggu pengesahan agent…") else if(approval.alwaysAllowed) uiLabel("Always Allow remembers the rule offered by the agent, including matching future commands. Review it first.","Always Allow mengingati peraturan yang agent tawarkan, termasuk arahan sepadan pada masa depan. Semak dahulu.") else uiLabel("Allow this command once only. Review it before approving.","Benarkan arahan ini sekali sahaja. Semak arahan sebelum meluluskan."),color=uiTextColor(agentMuted),fontSize=11.sp)
+                    if(s.diagnostic.isNotBlank())Text(s.diagnostic,color=agentRed,fontSize=11.sp)
+                }
+            },
+            confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                if(approval.alwaysAllowed)TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"once")}){Text(uiLabel("Allow Once","Benarkan Sekali"),color=uiAccent())}
+                Button(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,if(approval.alwaysAllowed)"always" else "once")},colors=ButtonDefaults.buttonColors(containerColor=agentGold,contentColor=if(AksaraThemeState.isLight)Color.White else Color(0xFF171C23))){Text(if(approval.alwaysAllowed)uiLabel("Always Allow","Sentiasa Benarkan") else uiLabel("Allow Once","Benarkan Sekali"))}
+            }},
+            dismissButton={TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"deny")}){Text(uiLabel("Deny","Tolak"),color=agentRed)}})
+    }
 }

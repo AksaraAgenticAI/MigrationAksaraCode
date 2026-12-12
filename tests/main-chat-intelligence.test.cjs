@@ -129,7 +129,7 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(today,/clock\.format\(timeFormatter\),size=if\(compact\)25f else 33f/);
  assert.match(today,/String\.format\(Locale\.US,"%.1f°C",value\.celsius\),size=if\(compact\)25f else 33f/);
  assert.match(today,/AksaraText\(dateLabel,Modifier\.weight\(1f\)/);
- assert.match(today,/AksaraText\(\(dashboard\.city\?:uiLabel\("Current location","Lokasi semasa"\)\)\.take\(22\),Modifier\.weight\(1f\)/);
+ assert.match(today,/AksaraText\(\(dashboard\.city\?\.let\{if\(dashboard\.cityStale\)it\+" · "\+uiLabel\("Cached","Cache"\)else it\}\?:uiLabel\("Current location","Lokasi semasa"\)\)\.take\(32\),Modifier\.weight\(1f\)/);
  assert.match(today,/AksaraText\(malaysiaEvent,Modifier\.weight\(1f\)[^\n]*maxLines=2,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
  assert.match(today,/nextStateHoliday\(current\.entries,calendarDay\)/);
  assert.match(today,/todayCondition\(value\.code\).*value\.windKmh/);

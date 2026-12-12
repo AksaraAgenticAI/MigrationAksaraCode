@@ -1,7 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import android.content.Intent
-import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -14,7 +12,7 @@ import my.aksara.nativeapp.feature.voice.SpeechFallbackConsent
 
 /** Local controls only. Never imply control over remote provider retention or training. */
 @Composable
-internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,onAccessLock:()->Unit,onConnectors:()->Unit,enabled:Boolean){
+internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean){
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     var policy by remember{mutableStateOf(ConnectorSharingPolicy.read(context))}
@@ -31,14 +29,33 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,onAccessLock:()
         ConnectorSharingPolicy.Mode.LOCAL->uiLabel("Keep Connector Data Local","Kekalkan Data Connector Setempat")
     }}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)){
-        PrivacySection(uiLabel("Data Privacy","Privasi Data")){
-            PrivacyNote(uiLabel("Control how Aksara accesses and shares your data. Cloud providers process requests under their own terms.","Kawal cara Aksara mengakses dan berkongsi data. Penyedia awan memproses permintaan mengikut terma masing-masing."))
-            AksaraButton(uiLabel("Privacy Notice","Notis Privasi"),{details=!details},Modifier.fillMaxWidth(),height=36.dp)
-            if(details){
-                PrivacyNote(uiLabel("Local account and session storage. JSON export contains plain-text session archives, not original attachments or memory. Remote retention and training are controlled by each provider.","Akaun dan sesi disimpan setempat. Eksport JSON mengandungi arkib sesi teks biasa, bukan lampiran asal atau memori. Retensi dan latihan awan dikawal penyedia masing-masing."))
-                AksaraText("ML Kit OCR",size=13f,weight=650)
-                PrivacyNote(uiLabel("Image OCR runs on-device. The SDK may contact Google for model updates and compatibility and send performance/usage metrics; images and OCR results are not sent to Google for OCR processing.","OCR imej diproses pada peranti. SDK boleh hubungi Google untuk kemas kini model dan keserasian serta menghantar metrik prestasi/penggunaan; imej dan hasil OCR tidak dihantar ke Google untuk pemprosesan OCR."))
+        PrivacySection(uiLabel("AI Provider Privacy","Privasi Penyedia AI")){
+            PrivacyNote(uiLabel("Aksara does not control provider training, retention or remote deletion. Review the terms of your selected service. Connector access does not authorize a different provider.","Aksara tidak mengawal latihan, retensi atau pemadaman awan penyedia. Semak terma servis yang dipilih. Akses Connector tidak membenarkan penyedia lain."))
+        }
+        PrivacySection(""){
+            val activity=context as? my.aksara.nativeapp.MainActivity
+            if(activity!=null){
+                val lockedEnabled by activity.vaultEnabledState.collectAsState()
+                val authenticating by activity.vaultAuthenticationState.collectAsState()
+                val lockNotice by activity.vaultNoticeState.collectAsState()
+                val on=uiLabel("On","Hidup");val off=uiLabel("Off","Mati")
+                AksaraCompactSelector(uiLabel("Access Lock","Kunci Akses"),listOf(on,off),if(lockedEnabled)on else off,enabled=enabled&&!authenticating){choice->
+                    activity.setVaultEnabled(choice==on)
+                }
+                PrivacyNote(uiLabel("Protect access to Aksara with device authentication.","Lindungi akses kepada Aksara dengan pengesahan peranti."))
+                if(lockedEnabled)AksaraButton(uiLabel("Lock Now","Kunci sekarang"),activity::lockVault,Modifier.fillMaxWidth(),height=AksaraGlassTokens.controlHeight,enabled=!authenticating)
+                if(lockNotice.isNotBlank())AksaraText(lockNotice,size=11f,color=AksaraSemanticColour.error)
+            }else{
+                AksaraText(uiLabel("Access Lock","Kunci Akses"),size=13f,weight=650)
+                PrivacyNote(uiLabel("Access lock unavailable","Kunci akses tidak tersedia"))
             }
+        }
+        PrivacySection(""){
+            val on=uiLabel("Allow","Benarkan");val off=uiLabel("Ask","Tanya")
+            AksaraCompactSelector(uiLabel("Voice Data","Data Suara"),listOf(on,off),if(fallback)on else off,enabled=enabled){choice->
+                SpeechFallbackConsent.set(context,choice==on);fallback=SpeechFallbackConsent.allowed(context)
+            }
+            PrivacyNote(uiLabel("System speech recognition may use its own network. Permission can be revoked here; cloud voice processing follows the selected provider.","Pengecaman pertuturan sistem mungkin menggunakan rangkaian sendiri. Kebenaran boleh ditarik balik di sini; pemprosesan suara awan mengikut penyedia."))
         }
         PrivacySection(""){
             AksaraCompactSelector(uiLabel("Data Sharing","Perkongsian Data"),labels,labels[modes.indexOf(policy.mode)],enabled=enabled){choice->
@@ -53,21 +70,15 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,onAccessLock:()
             })
             if(policyError)AksaraText(uiLabel("Could not save setting.","Tetapan gagal disimpan."),size=11f,color=AksaraSemanticColour.error)
         }
-        PrivacySection(uiLabel("AI Provider Privacy","Privasi Penyedia AI")){
-            PrivacyNote(uiLabel("Aksara does not control provider training, retention or remote deletion. Review the terms of your selected service. Connector access does not authorize a different provider.","Aksara tidak mengawal latihan, retensi atau pemadaman awan penyedia. Semak terma servis yang dipilih. Akses Connector tidak membenarkan penyedia lain."))
-        }
-        PrivacySection(""){
-            PrivacyNote(uiLabel("System speech recognition may use its own network. Permission can be revoked here; cloud voice processing follows the selected provider.","Pengecaman pertuturan sistem mungkin menggunakan rangkaian sendiri. Kebenaran boleh ditarik balik di sini; pemprosesan suara awan mengikut penyedia."))
-            val on=uiLabel("Allow","Benarkan");val off=uiLabel("Ask","Tanya")
-            AksaraCompactSelector(uiLabel("Voice Data","Data Suara"),listOf(on,off),if(fallback)on else off,enabled=enabled){choice->
-                SpeechFallbackConsent.set(context,choice==on);fallback=SpeechFallbackConsent.allowed(context)
+        PrivacySection(uiLabel("Data Privacy","Privasi Data")){
+            PrivacyNote(uiLabel("Control how Aksara accesses and shares your data. Cloud providers process requests under their own terms.","Kawal cara Aksara mengakses dan berkongsi data. Penyedia awan memproses permintaan mengikut terma masing-masing."))
+            AksaraButton(uiLabel("Privacy Notice","Notis Privasi"),{details=!details},Modifier.fillMaxWidth(),height=36.dp)
+            if(details){
+                PrivacyNote(uiLabel("Local account and session storage. JSON export contains plain-text session archives, not original attachments or memory. Remote retention and training are controlled by each provider.","Akaun dan sesi disimpan setempat. Eksport JSON mengandungi arkib sesi teks biasa, bukan lampiran asal atau memori. Retensi dan latihan awan dikawal penyedia masing-masing."))
+                AksaraText("ML Kit OCR",size=13f,weight=650)
+                PrivacyNote(uiLabel("Image OCR runs on-device. The SDK may contact Google for model updates and compatibility and send performance/usage metrics; images and OCR results are not sent to Google for OCR processing.","OCR imej diproses pada peranti. SDK boleh hubungi Google untuk kemas kini model dan keserasian serta menghantar metrik prestasi/penggunaan; imej dan hasil OCR tidak dihantar ke Google untuk pemprosesan OCR."))
             }
         }
-        AksaraSettingsRow(uiLabel("Connector Permissions","Kebenaran Connector"),"attachment-connector",onConnectors)
-        AksaraSettingsRow(uiLabel("App Permissions","Kebenaran Aplikasi"),"shield",{
-            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply{data=android.net.Uri.parse("package:"+context.packageName)})
-        })
-        AksaraSettingsRow(uiLabel("Access Lock","Kunci Akses"),"track-lock",onAccessLock)
         PrivacySection(uiLabel("Delete Local Chat Data","Padam Data Chat Setempat")){
             PrivacyNote(uiLabel("Studio, profile, Linux files and remote provider records are excluded.","Data Studio, profil, fail Linux dan rekod awan penyedia tidak termasuk."))
             if(!confirmErase)AksaraButton(uiLabel("Review local deletion","Semak pemadaman setempat"),{confirmErase=true},Modifier.fillMaxWidth(),height=38.dp,enabled=enabled&&!erasing)

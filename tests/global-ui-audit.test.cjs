@@ -315,14 +315,34 @@ test("post-176 refinement reuses the global selector and retains privacy control
   assert.ok(selector.includes("Modifier.width(156.dp).height(AksaraGlassTokens.controlHeight)"));
   assert.ok(selector.includes("if(expanded&&enabled)AksaraGlobalSelector(labels,selected,enabled=enabled,vertical=true)"));
   for(const label of ["Microphone Mode","Captions"])assert.ok(settings.includes('AksaraCompactSelector(uiLabel("'+label+'"'));
-  for(const label of ["Data Sharing","Voice Data"])assert.ok(privacy.includes('AksaraCompactSelector(uiLabel("'+label+'"'));
+  for(const label of ["Access Lock","Data Sharing","Voice Data"])assert.ok(privacy.includes('AksaraCompactSelector(uiLabel("'+label+'"'));
   assert.ok(voice.includes('AksaraCompactSelector(uiLabel("Audio Devices"'));
   assert.ok(privacy.includes("ConnectorSharingPolicy.set(context,mode)"));
   assert.ok(privacy.includes("SpeechFallbackConsent.set(context,choice==on)"));
-  assert.ok(privacy.includes('"Kunci Akses"),"track-lock",onAccessLock)'));
+  assert.ok(privacy.includes("activity.setVaultEnabled(choice==on)"));
+  assert.ok(privacy.includes("activity::lockVault"));
   assert.ok(design.includes("Color(0x550A1722)"));
   assert.ok(design.includes("Color(0x350A1722)"));
   assert.ok(design.includes("const val modalFlatOpacity = .97f"));
   assert.ok(read(main+"feature/chat/PersonalProviderContent.kt").includes('AdaptiveQualifier(uiLabel("Routing","Laluan"))'));
   assert.ok(!read(main+"feature/chat/AksaraHub.kt").includes('HubDestination("Connectors"'));
+});
+
+
+test("visual hotfix keeps shared wallpaper optics and six privacy sections",()=>{
+  const browser=read(main+"feature/browser/AksaraBrowserActivity.kt");
+  const voice=read(main+"feature/voice/VoiceScreen.kt");
+  const settings=read(main+"feature/chat/AksaraSettings.kt");
+  const privacy=read(main+"feature/chat/AksaraPrivacyDataControl.kt");
+  assert.ok(browser.includes("ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze),ocean=true)"));
+  assert.ok(browser.includes("LocalAksaraWallpaperPhoto provides wallpaperPhoto"));
+  assert.ok(voice.includes("ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop),ocean=true)"));
+  assert.ok(!voice.includes("voiceGlassStyle"));
+  const menu=settings.slice(settings.indexOf('uiLabel("Report a Problem"'),settings.indexOf('uiLabel("About Aksara"',settings.indexOf('uiLabel("Report a Problem"')));
+  assert.ok(menu.includes('uiLabel("Privacy"'));
+  const body=privacy.slice(privacy.indexOf('    Column(Modifier.fillMaxWidth()'),privacy.indexOf('@Composable private fun PrivacySection'));
+  const order=["AI Provider Privacy","Access Lock","Voice Data","Data Sharing","Data Privacy","Delete Local Chat Data"].map(x=>body.indexOf('uiLabel("'+x+'"'));
+  assert.ok(order.every((x,i)=>x>=0&&(i===0||x>order[i-1])));
+  assert.doesNotMatch(body,/Connector Permissions|App Permissions/);
+  assert.ok(body.indexOf('uiLabel("Voice Data"')<body.indexOf("System speech recognition may use"));
 });
