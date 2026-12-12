@@ -184,16 +184,17 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
 
     /** A distinct versioned endpoint prevents an older deployment from silently treating
      * approved connector data as ordinary chat. No normal chat or billing fallback. */
-    internal suspend fun postAdaptiveMcpSelection(question:String,allowContact:Boolean=false,beforeDispatch:()->Unit={}):JSONObject {
+    internal suspend fun postAdaptiveMcpSelection(question:String,allowContact:Boolean=false,beforeDispatch:()->Unit={},nativeDecision:Boolean=false):JSONObject {
         check(adaptiveMcpRecipient()!=null)
         require(question.isNotBlank()&&question.length<=32000&&!(if(allowContact)NativeSensitiveInput.connectorDetected(question) else NativeSensitiveInput.detected(question)))
         val payload=JSONObject().put("nativeMcpProtocol",1).put("recipient","gemini")
             .put("disclosureApproved",true).put("question",question)
+            .apply { if(nativeDecision)put("nativeDecision",true) }
         return NativeInferenceScheduler.run {
             beforeDispatch()
             postRaw(BackendRoutes.NATIVE_MCP,payload).also { result ->
                 check(result.optInt("nativeProtocol")==1&&result.optInt("nativeMcpProtocol")==1&&
-                    result.optString("provider")=="gemini") { "Protected MCP gateway protocol or recipient mismatch." }
+                    result.optString("provider")=="gemini"&&(!nativeDecision||result.optBoolean("nativeDecision"))) { "Protected MCP gateway protocol or recipient mismatch." }
             }
         }
     }

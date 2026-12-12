@@ -14,3 +14,6 @@ Use `node forge/forge.cjs audit` for a read-only tracked-source inventory and ca
 
 ## Mandatory capability freedom (P0)
 Apply the owner-locked Global Capability Freedom & Safety Governance in forge/CONSTITUTION.md. Trace restrictions to evidence and an authoritative safety, privacy, cost, provider or technical contract. No provider-name monopoly or duplicate permissions without justification; no silent expansion of data or paid access. Report gaps honestly and batch coherent changes/tests before commit.
+
+## Mandatory batch execution
+Follow the owner-locked Batch Execution & Consolidated Verification standard in [Forge Constitution](forge/CONSTITUTION.md) on every PR. Consolidate related implementation and tests before commits; continue independent work while gates are pending. Preserve all verification requirements and report unresolved blockers explicitly.

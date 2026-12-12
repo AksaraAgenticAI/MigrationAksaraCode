@@ -927,3 +927,23 @@ test("protected MCP handler uses exactly the existing Gemini transport, no other
  const failed=await G.handlePinnedMcp({httpMethod:"POST",headers:{},body:JSON.stringify(body)},{...deps,geminiCall:async()=>{calls++;throw Error("offline");}});
  assert.equal(failed.statusCode,503);assert.equal(calls,2);
 });
+
+
+test("protected native MCP Gemini decision is a typed proposal, not an execution",async()=>{
+ const body={nativeMcpProtocol:1,recipient:"gemini",disclosureApproved:true,question:"Fixture catalogue",nativeDecision:true};
+ assert.equal(G.validatePinnedMcp(body).mcpNativeDecision,true);
+ assert.throws(()=>G.validatePinnedMcp({...body,nativeDecision:false}));
+ const call={name:"aksara_mcp_decision",args:{decision:"call",index:0,arguments_json:'{"q":"fixture"}',answer:""}};
+ const candidate={finishReason:"STOP",content:{parts:[{functionCall:call}]}};
+ assert.deepEqual(G.parsePinnedMcpDecision(candidate),{index:0,arguments:{q:"fixture"}});
+ const reply={...call,args:{decision:"answer",index:-1,arguments_json:"{}",answer:"fixture"}};
+ assert.deepEqual(G.parsePinnedMcpDecision({finishReason:"STOP",content:{parts:[{functionCall:reply}]}}),{answer:"fixture"});
+ for(const bad of [{...call,name:"aksara_calculate"},{...call,args:{...call.args,extra:true}},{...call,args:{...call.args,index:0.5}},{...call,args:{...call.args,arguments_json:"[]"}}])assert.throws(()=>G.parsePinnedMcpDecision({finishReason:"STOP",content:{parts:[{functionCall:bad}]}}));
+ assert.throws(()=>G.parsePinnedMcpDecision({finishReason:"MAX_TOKENS",content:candidate.content}));
+ assert.throws(()=>G.parsePinnedMcpDecision({finishReason:"STOP",content:{parts:[{functionCall:call},{functionCall:call}]}}));
+ const result=await G.handlePinnedMcp({httpMethod:"POST",headers:{},body:JSON.stringify(body)},{flagsFor:()=>({aiEnabled:true,toolExecutionEnabled:true}),throttleCall:()=>false,reserve:async()=>{},geminiCall:async(r,system,q,tools)=>{
+  assert.equal(r.mcpNativeDecision,true);assert.equal(q,body.question);assert.equal(tools.length,1);assert.equal(tools[0].functionDeclarations[0].name,"aksara_mcp_decision");assert.deepEqual(r.history,[]);
+  return {provider:"gemini",model:"fixture",reply:JSON.stringify(G.parsePinnedMcpDecision(candidate))};
+ }});
+ assert.equal(result.statusCode,200);const output=JSON.parse(result.body);assert.equal(output.nativeDecision,true);assert.deepEqual(output.toolsUsed,[]);
+});

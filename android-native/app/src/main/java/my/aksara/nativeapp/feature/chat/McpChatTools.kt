@@ -235,7 +235,7 @@ internal object McpChatTools {
             val nativePersonalSelection = !selectWithPlan && api.nativeMcpSelectionAvailable()
             val freshExchange=privateDialogue&&sharing.mode==ConnectorSharingPolicy.Mode.ASK
             if((freshExchange||!nativePersonalSelection&&!selectWithPlan)&&boundedObservations.length()<observations.length())truncated=true
-            val instructions = if (nativePersonalSelection && toolsAllowed)
+            val instructions = if ((nativePersonalSelection || adaptiveRecipient!=null) && toolsAllowed)
                 "Use aksara_mcp_decision to select one listed index with exact arguments or answer from verified observations. Never invent evidence. For Context7 resolve the library ID before query-docs."
             else if (!toolsAllowed)
                 "Return JSON only: {\"answer\":\"answer based only on supplied observations; cite actual source URLs when present\"}. No more tools."
@@ -274,7 +274,7 @@ internal object McpChatTools {
                     if(selectWithPlan){
                         if(protectedData(data.toString()))null
                         else requireNotNull(planSelection)(instructions,JSONObject(data.toString()).put("freshExchange",freshExchange))
-                    }else if(adaptiveRecipient!=null) api.postAdaptiveMcpSelection(providerQuestion,allowContact,beforeDispatch)
+                    }else if(adaptiveRecipient!=null) api.postAdaptiveMcpSelection(providerQuestion,allowContact,beforeDispatch,nativeDecision=toolsAllowed)
                     else api.postPinnedToolSelection(JSONObject().put("question", providerQuestion)
                         .put("nativeSynthesis", true).put("contextFallback", false).put("mediaFallback", false)
                         .apply { if(nativePersonalSelection){
