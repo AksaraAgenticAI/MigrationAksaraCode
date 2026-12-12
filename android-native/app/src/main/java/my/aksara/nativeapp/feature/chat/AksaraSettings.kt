@@ -234,8 +234,9 @@ private fun AksaraAccessLockContent(){
                                                 val enabled by activity.vaultEnabledState.collectAsState()
                                                 val authenticating by activity.vaultAuthenticationState.collectAsState()
                                                 val lockNotice by activity.vaultNoticeState.collectAsState()
-                                                AksaraGlobalSelector(listOf("Enable","Disable"),if(enabled)"Enable" else "Disable",enabled=!authenticating){choice->
-                                                    activity.setVaultEnabled(choice=="Enable")
+                                                val enable=uiLabel("Enable","Dayakan");val disable=uiLabel("Disable","Nyahdayakan")
+                                                AksaraGlobalSelector(listOf(enable,disable),if(enabled)enable else disable,enabled=!authenticating){choice->
+                                                    activity.setVaultEnabled(choice==enable)
                                                 }
                                                 if(enabled)AksaraButton(uiLabel("Lock Now","Kunci sekarang"),activity::lockVault,Modifier.fillMaxWidth(),height=AksaraGlassTokens.controlHeight,enabled=!authenticating)
                                                 if(lockNotice.isNotBlank())AksaraText(lockNotice,size=11f,color=AksaraSemanticColour.error)

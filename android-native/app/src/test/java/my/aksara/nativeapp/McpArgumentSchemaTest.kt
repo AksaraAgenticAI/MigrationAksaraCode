@@ -66,4 +66,30 @@ class McpArgumentSchemaTest {
             McpArgumentSchema.validate(JSONObject().put("query", "x".repeat(9000)), schema)
         }
     }
+
+    @Test fun nullableUnionAndTypedAdditionalPropertiesAreValidated(){
+        val schema=JSONObject("""{"type":"object","required":["title"],"properties":{"title":{"type":["string","null"]},"meta":{"type":"object","additionalProperties":{"type":"integer"}}},"additionalProperties":false}""")
+        McpArgumentSchema.validate(JSONObject("""{"title":null,"meta":{"a":1}}"""),schema)
+        McpArgumentSchema.validate(JSONObject("""{"title":"fixture","meta":{"a":1}}"""),schema)
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"title":3}"""),schema)}
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"title":null,"meta":{"a":"1"}}"""),schema)}
+    }
+
+    @Test fun enumAndConstDoNotConfuseStringsWithNumbersOrNull(){
+        val schema=JSONObject("""{"type":"object","properties":{"x":{"enum":[1,null,{"a":2}]}}}""")
+        McpArgumentSchema.validate(JSONObject("""{"x":1}"""),schema)
+        McpArgumentSchema.validate(JSONObject("""{"x":null}"""),schema)
+        McpArgumentSchema.validate(JSONObject("""{"x":{"a":2}}"""),schema)
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"x":"1"}"""),schema)}
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"x":"null"}"""),schema)}
+    }
+
+    @Test fun compositionsEnforceExactOneAndAll(){
+        val schema=JSONObject("""{"type":"object","properties":{"x":{"oneOf":[{"type":"integer"},{"type":"number"}]},"y":{"allOf":[{"type":"number","minimum":2},{"type":"number","exclusiveMaximum":5}]},"z":{"anyOf":[{"type":"string"},{"type":"null"}]}}}""")
+        McpArgumentSchema.validate(JSONObject("""{"x":1.5,"y":3,"z":null}"""),schema)
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"x":1}"""),schema)}
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"y":5}"""),schema)}
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"z":false}"""),schema)}
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validateSchema(JSONObject("""{"type":"object","properties":{"x":{"\$ref":"https://example.invalid/schema"}}}"""))}
+    }
 }

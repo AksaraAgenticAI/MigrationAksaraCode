@@ -1022,10 +1022,10 @@ const val WelcomeText = "Good to see you, curious mind."
         if(value in setOf("voice","voice-audio")) {voiceIndicator=VoiceLinkState.CONNECTING}
         val voiceRoutes=setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation")
         if(value in voiceRoutes&&overlay !in voiceRoutes)voiceParent=overlay
-        if(value=="memory-session-manager")sessionsParent=overlay
+        if(value=="memory-session-manager")sessionsParent=overlay?.let{if(it=="settings"||it.startsWith("settings:"))"settings:Chat & Lampiran" else it}
         if(value=="connection")connectionParent=overlay?.takeIf{it=="thinking"||it=="settings"||it.startsWith("settings:")}
         else connectionParent=null
-        if(value=="connectors") connectorsParent=overlay?.takeIf{it=="attachments"||it=="portal"}
+        if(value=="connectors") connectorsParent=overlay?.let{when{it=="settings"||it.startsWith("settings:")->"settings:privacy";it=="attachments"||it=="portal"->it;else->null}}
         overlay = value
     }
     LaunchedEffect(externalRequest?.id) {
