@@ -45,7 +45,7 @@ internal object PersonalToolSelection {
         profile.provider in transports && profile.toolCalling && access.maxCalls >= 2 &&
             minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)>=256
 
-    internal fun applyMcp(body:JSONObject,provider:String){
+    internal fun applyMcp(body:JSONObject,provider:String,allowTools:Boolean=true){
         val fields=JSONObject()
             .put("decision",JSONObject().put("type","string").put("enum",JSONArray(listOf("call","answer"))))
             .put("index",JSONObject().put("type","integer"))
@@ -54,6 +54,11 @@ internal object PersonalToolSelection {
         val schema=JSONObject().put("type","object").put("properties",fields)
             .put("required",JSONArray(listOf("decision","index","arguments_json","answer"))).put("additionalProperties",false)
         applyFunction(body,provider,MCP_NAME,"Choose exactly one listed tool or answer from verified observations. For call, use its index, JSON object arguments and an empty answer. For answer, use index -1, arguments_json {} and the answer text. This does not execute a tool.",schema,true)
+        if(!allowTools)when(provider){
+            "gemini"->body.put("toolConfig",JSONObject().put("functionCallingConfig",JSONObject().put("mode","NONE")))
+            "anthropic"->body.put("tool_choice",JSONObject().put("type","none"))
+            else->body.put("tool_choice","none")
+        }
     }
 
     internal fun parseMcp(data:JSONObject,provider:String):JSONObject?{

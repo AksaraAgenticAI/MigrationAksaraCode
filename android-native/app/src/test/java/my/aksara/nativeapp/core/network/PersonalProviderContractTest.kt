@@ -302,4 +302,34 @@ class PersonalProviderContractTest {
         val answer=JSONObject().put("decision","answer").put("index",-1).put("arguments_json","{}").put("answer","Verified result")
         assertEquals("Verified result",PersonalToolSelection.parseMcp(openrouter(answer),"openrouter")?.getString("answer"))
     }
+
+    @Test fun nativeMcpReplayPreservesCallIdentityAndOpaqueProviderBlocks(){
+        val args=JSONObject().put("decision","call").put("index",0).put("arguments_json","{}").put("answer","")
+        val observation=JSONObject().put("server","fixture").put("tool","lookup").put("data","verified")
+        val openMessage=JSONObject("""{"role":"assistant","content":null,"reasoning_details":[{"type":"reasoning.encrypted","data":"opaque"}]}""")
+            .put("tool_calls",JSONArray().put(JSONObject().put("id","call_fixture").put("type","function")
+                .put("function",JSONObject().put("name",PersonalToolSelection.MCP_NAME).put("arguments",args.toString()))))
+        val open=JSONObject().put("choices",JSONArray().put(JSONObject().put("finish_reason","tool_calls").put("message",openMessage)))
+        val claude=JSONObject().put("stop_reason","tool_use").put("content",JSONArray().put(JSONObject().put("type","tool_use")
+            .put("id","toolu_fixture").put("name",PersonalToolSelection.MCP_NAME).put("input",args)))
+        val gemini=JSONObject().put("candidates",JSONArray().put(JSONObject().put("finishReason","STOP").put("content",
+            JSONObject().put("role","model").put("parts",JSONArray().put(JSONObject().put("thoughtSignature","opaque")
+                .put("functionCall",JSONObject().put("id","g_fixture").put("name",PersonalToolSelection.MCP_NAME).put("args",args)))))))
+        for((provider,response) in listOf("openrouter" to open,"anthropic" to claude,"gemini" to gemini)){
+            val replay=PersonalMcpReplay(provider,"fixture request")
+            replay.accept(response)
+            assertThrows(IllegalStateException::class.java){replay.requestHistory()}
+            replay.resolve(observation)
+            val rows=replay.requestHistory()
+            assertEquals(3,rows.length())
+            val result=rows.getJSONObject(2).toString()
+            assertTrue(result.contains("verified"))
+            assertTrue(result.contains(when(provider){"gemini"->"g_fixture";"anthropic"->"toolu_fixture";else->"call_fixture"}))
+            if(provider!="anthropic")assertTrue(rows.getJSONObject(1).toString().contains("opaque"))
+            val body=JSONObject()
+            PersonalToolSelection.applyMcp(body,provider,false)
+            assertTrue(body.toString().contains(if(provider=="gemini")"NONE" else "none"))
+            assertThrows(IllegalArgumentException::class.java){replay.resolve(observation)}
+        }
+    }
 }

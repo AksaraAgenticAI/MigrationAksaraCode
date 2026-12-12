@@ -195,8 +195,8 @@ internal object McpChatTools {
             }
             latest.asReversed().forEach { boundedObservations.put(it) }
             val data = JSONObject().put("request", question).put("tools", catalogue).put("observations", boundedObservations)
-            val nativePersonalSelection = toolsAllowed && !selectWithPlan && api.nativeMcpSelectionAvailable()
-            val instructions = if (nativePersonalSelection)
+            val nativePersonalSelection = !selectWithPlan && api.nativeMcpSelectionAvailable()
+            val instructions = if (nativePersonalSelection && toolsAllowed)
                 "Use aksara_mcp_decision to select one listed index with exact arguments or answer from verified observations. Never invent evidence. For Context7 resolve the library ID before query-docs."
             else if (!toolsAllowed)
                 "Return JSON only: {\"answer\":\"answer based only on supplied observations; cite actual source URLs when present\"}. No more tools."
@@ -225,7 +225,11 @@ internal object McpChatTools {
                         else requireNotNull(planSelection)(instructions,data)
                     }else if(adaptiveRecipient!=null) api.postAdaptiveMcpSelection(providerQuestion)
                     else api.postPinnedToolSelection(JSONObject().put("question", providerQuestion)
-                        .put("nativeSynthesis", true).put("contextFallback", false).put("mediaFallback", false), requirePersonal = privateDialogue, nativeMcp = nativePersonalSelection)
+                        .put("nativeSynthesis", true).put("contextFallback", false).put("mediaFallback", false)
+                        .apply { if(nativePersonalSelection){
+                            put("mcpAllowTools",toolsAllowed)
+                            if(boundedObservations.length()>0)put("mcpObservation",boundedObservations.getJSONObject(boundedObservations.length()-1))
+                        } }, requirePersonal = privateDialogue, nativeMcp = nativePersonalSelection)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { null }
