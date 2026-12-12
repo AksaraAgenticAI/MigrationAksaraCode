@@ -67,6 +67,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.*
 import java.time.format.DateTimeFormatter
@@ -454,7 +455,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     kotlinx.coroutines.delay(existing.remaining(android.os.SystemClock.elapsedRealtime()).coerceAtLeast(1L))
                     continue
                 }
-                if(!ambientEligible){kotlinx.coroutines.delay(1000L);continue}
+                if(!ambientEligible){snapshotFlow { ambientEligible }.first { it };continue}
                 val message=vm.ambient.nextIsland(ambientEpoch,latestAmbientProfile)
                 if(message!=null&&ambientEligible)vm.ambient.publishIsland(message,ambientEpoch)
                 else {

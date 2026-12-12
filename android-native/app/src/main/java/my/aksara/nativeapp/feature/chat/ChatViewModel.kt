@@ -201,7 +201,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun setMode(mode: String) { if(!archiveMutation&&!state.value.busy&&mode in listOf("cahaya","adaptive","gelap")) { thinkingPrefs.edit().putString("mode",mode).apply(); mutable.update { it.copy(mode = mode) } } }
     private suspend fun ensureUnifiedContextEngine(): UnifiedContextEngine? = derivedContext.ensureUnifiedContextEngine()
 
-    private fun contextFingerprint(messages: List<Message>): String = ChatContextFingerprint.compute(messages)
+    private suspend fun contextFingerprint(messages: List<Message>): String = withContext(Dispatchers.Default) {
+        ChatContextFingerprint.compute(messages) { ensureActive() }
+    }
 
     private suspend fun persistContext() = persistence.persistContext()
     private suspend fun persistArchive() = persistence.persistArchive()

@@ -66,6 +66,27 @@ class ChatCoreBoundaryTest {
         assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", ChatContextFingerprint.compute(emptyList()))
     }
 
+    @Test fun fingerprintRetainsExactByteFormatAndChecksCancellation() {
+        val rows = listOf(Message("a","user","你好 🌹"),Message("b","assistant","Melayu",incomplete=true))
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        rows.forEach { row ->
+            digest.update(row.id.toByteArray(Charsets.UTF_8))
+            digest.update(0.toByte())
+            digest.update(row.role.toByteArray(Charsets.UTF_8))
+            digest.update(0.toByte())
+            digest.update(row.text.toByteArray(Charsets.UTF_8))
+            digest.update(if(row.incomplete) 1.toByte() else 0.toByte())
+        }
+        var visited=0
+        assertEquals(digest.digest().joinToString("") { "%02x".format(it) },
+            ChatContextFingerprint.compute(rows) { visited++ })
+        assertEquals(rows.size,visited)
+        try {
+            ChatContextFingerprint.compute(rows) { throw kotlinx.coroutines.CancellationException("fixture") }
+            fail("Cancellation must propagate")
+        } catch (_: kotlinx.coroutines.CancellationException) {}
+    }
+
     @Test fun stateAndLifecycleDefaultsRemainCompatible() {
         val state = ChatState()
         assertFalse(state.loaded)
