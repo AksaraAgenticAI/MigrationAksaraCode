@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
