@@ -244,7 +244,8 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(ambient,/"ambient\/sentences-ms\.tsv"/);
   assert.match(ambient,/"ambient\/sentences-en\.tsv"/);
   assert.match(ambient,/app\.assets\.open\(path\)/);
-  assert.match(screen,/AmbientProfile\.derive\(state\)/);
+  assert.match(screen,/AmbientProfile\.derive\(state,ambientUsers\)/);
+  assert.match(screen,/val ambientUsers=remember\(state.messages\)\{AmbientProfile.activeUsers\(state.messages\)\}/);
   const island=fs.readFileSync(path.join(src,"AksaraWorkspaceNavigation.kt"),"utf8");
   assert.doesNotMatch(ambient,/ChatApi|api\.post|SessionStore|indexCompletedTurn|rebuildIndex/);
   assert.doesNotMatch(screen,/ambientEnabled=true,ambientOpening=/);

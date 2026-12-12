@@ -321,8 +321,9 @@ test("post-176 refinement reuses the global selector and retains privacy control
   assert.ok(privacy.includes("SpeechFallbackConsent.set(context,choice==on)"));
   assert.ok(privacy.includes("activity.setVaultEnabled(choice==on)"));
   assert.ok(privacy.includes("activity::lockVault"));
-  assert.ok(design.includes("Color(0x550A1722)"));
-  assert.ok(design.includes("Color(0x350A1722)"));
+  assert.ok(design.includes("val wallpaperOpticalTint = Color(0x350A1722)"));
+  assert.ok(design.includes("val wallpaperOpticalBlur = 1.dp"));
+  assert.ok(!design.includes("Color(0x550A1722)"));
   assert.ok(design.includes("const val modalFlatOpacity = .97f"));
   assert.ok(read(main+"feature/chat/PersonalProviderContent.kt").includes('AdaptiveQualifier(uiLabel("Routing","Laluan"))'));
   assert.ok(!read(main+"feature/chat/AksaraHub.kt").includes('HubDestination("Connectors"'));
