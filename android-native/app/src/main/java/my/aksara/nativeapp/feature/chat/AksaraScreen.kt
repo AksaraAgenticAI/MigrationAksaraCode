@@ -1145,7 +1145,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                     Box(Modifier.height(37.dp)
                                         .aksaraBouncyClick { if(title=="Quote Filsafat")open("quote-library") else onJourney(question) }.padding(horizontal=11.dp),contentAlignment=Alignment.Center) {
                                         Row(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
-                                            AksaraText("↗",size=11.5f,line=16.1f,weight=500,color=AksaraColors.gold)
+                                            AksaraIcon("arrow-right",Modifier.size(12.dp),AksaraUnifiedGlass.primary)
                                             AksaraText(title,size=11.5f,line=16.1f,weight=500,color=AksaraColors.text)
                                         }
                                     }
@@ -1158,7 +1158,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 verticalAlignment=Alignment.CenterVertically
                             ) {
                                 if(nextJourney!=null) AksaraButton(nextJourney,{if(nextJourney=="Quote Filsafat")open("quote-library") else onJourney(nextJourney)},
-                                    Modifier.weight(1f),size=11f,height=37.dp,radius=999.dp,leadingText="↗")
+                                    Modifier.weight(1f),icon="arrow-right",size=11f,height=37.dp,radius=999.dp,iconSize=12.dp)
                                 else Spacer(Modifier.weight(1f))
                                 if(!autoFollow && list.canScrollForward) AksaraButton(
                                     uiLabel("Jump to latest message","Ke mesej terkini"),{
@@ -1182,7 +1182,8 @@ const val WelcomeText = "Good to see you, curious mind."
                     }
                 } else if(attachmentName!=null) Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=2.dp),
                     verticalAlignment=Alignment.CenterVertically) {
-                    AksaraText("📎 "+attachmentName,Modifier.weight(1f),size=10.5f)
+                    AksaraIcon("attach",Modifier.size(14.dp),AksaraUnifiedGlass.primary)
+                    AksaraText(attachmentName,Modifier.weight(1f).padding(start=5.dp),size=10.5f)
                     val removeDescription=uiLabel("Remove attachment","Buang lampiran")
                     Box(Modifier.size(36.dp).aksaraBouncyClick(onClick=onClearAttachment).semantics{contentDescription=removeDescription},contentAlignment=Alignment.Center){
                         AksaraIcon("trash",Modifier.size(18.dp),AksaraSemanticColour.error)

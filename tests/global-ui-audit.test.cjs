@@ -130,7 +130,7 @@ test("Camera live optical source is isolated from capture, bounded and uses shar
 test("Post-release refinement keeps fixed directories, direct setup and shared provider icons",()=>{
   const mcp=read(main+"feature/chat/McpAdaptiveContent.kt");
   const settings=read(main+"feature/chat/AksaraSettings.kt");
-  const glyph=read(main+"feature/chat/AdaptiveNeuralMotion.kt");
+  const glyph=read(main+"feature/chat/AdaptiveProviderGlyph.kt");
   const hub=read(main+"feature/chat/AksaraHub.kt");
   const camera=read(main+"feature/chat/CameraVisionDialog.kt");
   const skills=read(main+"feature/chat/OfficialPluginsDialog.kt");
@@ -240,4 +240,18 @@ test("Thinking Mode uses the owner-approved global palette in both ink variants"
   assert.match(design,/s=="quick thinking"->ink\(0xFFF4C5D1,0xFF90475A\)/);
   assert.match(design,/s=="autonomous"->ink\(0xFF80CFC0,0xFF155D55\)/);
   assert.match(design,/s=="deep reasoning"->ink\(0xFFD6B2DB,0xFF7C4282\)/);
+});
+
+test("retired neural overview stays removed while mounted provider glyph and vector controls remain",()=>{
+ const glyph=read(main+"feature/chat/AdaptiveProviderGlyph.kt");
+ const provider=read(main+"feature/chat/ProviderHealthContent.kt");
+ const screen=read(main+"feature/chat/AksaraScreen.kt");
+ const linux=read(main+"core/linux/AksaraLinuxScreen.kt");
+ assert.equal(fs.existsSync(path.join(root,main+"feature/chat/AdaptiveNeuralMotion.kt")),false);
+ assert.doesNotMatch(glyph,/AdaptiveOrbitMotion|AdaptiveNeuralOverview|excursionGroup/);
+ assert.match(glyph,/selectedProviderGlyph\(id,lastProvider,busy\)/);
+ assert.match(provider,/AdaptiveProviderGlyph\(id,normalized,state\.providerRefreshing,state\.lastProvider,state\.busy,/);
+ assert.match(screen,/AksaraIcon\("attach",Modifier\.size\(14\.dp\)/);
+ assert.match(screen,/icon="arrow-right",size=11f,height=37\.dp/);
+ assert.match(linux,/testTag\("linux-close-session-\$index"\)[\s\S]{0,400}AksaraIcon\("close"/);
 });

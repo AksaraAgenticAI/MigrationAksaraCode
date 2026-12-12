@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
@@ -221,11 +223,12 @@ fun AksaraLinuxScreen(
                                         else if (active) LinuxDeckMint else AksaraColors.muted))
                                 AksaraText(slot.name, size = 11f,
                                     color = if (active) AksaraColors.text else AksaraColors.muted)
-                                AksaraText("×",
-                                    Modifier.testTag("linux-close-session-$index")
-                                        .clickable { vm.closeSession(index) }
-                                        .padding(horizontal = 3.dp),
-                                    size = 15f, color = LinuxDeckCrimson)
+                                val closeDescription=uiLabel("Close session","Tutup sesi")
+                                Box(Modifier.size(28.dp).testTag("linux-close-session-$index")
+                                    .aksaraBouncyClick { vm.closeSession(index) }
+                                    .semantics{contentDescription=closeDescription},contentAlignment=Alignment.Center) {
+                                    AksaraIcon("close",Modifier.size(14.dp),AksaraSemanticColour.error)
+                                }
                             }
                         }
                         if (vm.installed && vm.slots.size < 6 && !vm.installing) {
