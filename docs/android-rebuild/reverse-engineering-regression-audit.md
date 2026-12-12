@@ -68,3 +68,10 @@ Owner direction: combine Adaptive Capability & Privacy Routing and whole-reposit
 - Capability observations retain the latest actual model and timestamp per provider/feature, reject stale and out-of-order observations, and expose exact model where known in the existing detail. Provider-level Verified means observed on that model, not every model. Evidence remains warm-instance scoped, not a persistent model registry.
 - Successful two-call native calculator function round trips aggregate each numeric usage field only when reported for both calls; explicitly report metadata coverage. No assumed zeros or double counting. Excludes failed attempts, classifier, research and other auxiliary calls; not complete billing.
 - Tests cover expired/disabled evidence and missing usage. Android and gateway CI pending.
+
+## Auxiliary route and packaging review
+
+- Optional cross-review now intersects its reviewer with the original authorized provider set. Missing authorization permits no reviewer. Anonymous adapters do not inherit an Authorization header, redirects are rejected and reviewer JSON is bounded. Existing owner opt-in, public-only review, quota policy and no-overwrite behavior remain.
+- Compatible provider dispatch text metrics now measure the first adapter-shaped message set (including actual truncation and split system messages), not the upstream composition estimate. Image data and tool schemas excluded. Gemini's metric remains the logical route-text measurement; wire accounting is not claimed. A completed two-call function uses final response quota headers.
+- Confirmed identical branding groups `90-aksara-intro.sh` and `aksara-fetch.sh` are consumed by both payload build scripts and APK migration (`AksaraLinuxRuntime.kt`, `linux/branding/`); keep both packaging copies. No dead-code inference from identical bytes.
+- Remaining legacy finding: router's 30,000-character question envelope may shorten a 40,000-character consented document or other composed text. Review model-aware context budgeting and fence preservation before changing provider limits. Full-tree source review and CI still open.

@@ -792,3 +792,17 @@ test("capability observations identify the exact observed model and expire indep
  P.observe("nararouter","chat",now-1,"older-model");
  assert.equal(P.evidence("nararouter","chat",true,now).verifiedModel,"mistral-medium-free");
 });
+
+test("cross-review cannot expand the authorized provider set",()=>{
+ const R=require("../netlify/functions/aksara-native-provider-router");
+ const rows=[{id:"groq"},{id:"apisfreellm"},{id:"openrouter"}];
+ assert.equal(R.selectReviewer(rows,"gemini",undefined),null);
+ assert.equal(R.selectReviewer(rows,"gemini",["gemini"]),null);
+ assert.equal(R.selectReviewer(rows,"gemini",["apisfreellm"],Date.now()).id,"apisfreellm");
+ assert.equal(R.selectReviewer(rows,"groq",["groq"]),null);
+});
+test("adapter text accounting measures actual shaped messages and excludes image bytes",()=>{
+ const {dispatchTextMetrics}=require("../netlify/functions/lib/aksara-transport");
+ const messages=[{role:"system",content:"é"},{role:"system",content:"x"},{role:"user",content:"abc"},{role:"user",content:[{type:"text",text:"hi"},{type:"image_url",image_url:{url:"data:private"}}]}];
+ assert.deepEqual(dispatchTextMetrics(messages,1),{systemBytes:3,questionBytes:2,historyBytes:3,historyTurns:1,totalTextBytes:8,scope:"selected_route_text_only_excludes_wire_tools_media_and_internal_calls"});
+});

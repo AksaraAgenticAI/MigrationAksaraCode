@@ -76,4 +76,15 @@ async function readBoundedJson(response,maxBytes=2000000){
   return JSON.parse(text+decoder.decode());
  }finally{try{await reader.cancel();}catch(_){}reader.releaseLock();}
 }
-module.exports={boundedText,boundedHistory,requestControl,readSSE,waitFor,readBoundedJson};
+// Measure the first actual adapter message set after shaping, excluding images,
+// tool schemas, wire overhead and subsequent calls. Numeric metadata only.
+function dispatchTextMetrics(messages,historyCount){
+ const bytes=value=>Buffer.byteLength(typeof value==="string"?value:"","utf8");
+ const content=m=>typeof m.content==="string"?bytes(m.content):Array.isArray(m.content)?m.content.reduce((n,p)=>n+(p?.type==="text"?bytes(p.text):0),0):0;
+ const systemBytes=messages.filter(m=>m.role==="system").reduce((n,m)=>n+content(m),0);
+ const turns=messages.filter(m=>m.role!=="system");
+ const history=turns.slice(0,historyCount),question=turns.slice(historyCount);
+ const historyBytes=history.reduce((n,m)=>n+content(m),0),questionBytes=question.reduce((n,m)=>n+content(m),0);
+ return {systemBytes,questionBytes,historyBytes,historyTurns:history.length,totalTextBytes:systemBytes+historyBytes+questionBytes,scope:"selected_route_text_only_excludes_wire_tools_media_and_internal_calls"};
+}
+module.exports={boundedText,boundedHistory,requestControl,readSSE,waitFor,readBoundedJson,dispatchTextMetrics};
