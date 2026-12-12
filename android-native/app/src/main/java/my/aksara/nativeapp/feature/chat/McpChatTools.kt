@@ -125,9 +125,11 @@ internal object McpChatTools {
         val selectWithPlan = planSelection != null && (!privateDialogue || planRecipient != null)
         if ((planRequired || planSelection != null) && !selectWithPlan)
             return unavailable("Selected ChatGPT route cannot handle this MCP connection yet. No provider fallback was attempted.")
-        val privateRecipient = if (privateDialogue) (if (selectWithPlan) planRecipient else api.pinnedPersonalToolRecipient()) else null
+        val personalRecipient = api.pinnedPersonalToolRecipient()
+        val adaptiveRecipient = if(privateDialogue && !selectWithPlan && !planRequired && personalRecipient==null) api.adaptiveMcpRecipient() else null
+        val privateRecipient = if(privateDialogue) (if(selectWithPlan) planRecipient else personalRecipient ?: adaptiveRecipient) else null
         if (privateDialogue && privateRecipient == null)
-            return unavailable("Private MCP requires a selected direct provider. No connector data was sent to Adaptive or another provider.")
+            return unavailable("No protected MCP provider is available. No connector data was sent.")
         val candidates = mutableListOf<Candidate>()
         for (id in ids) {
             val entry = registrations.firstOrNull { it.id == id } ?: continue
@@ -190,7 +192,7 @@ internal object McpChatTools {
                 }
                 progress("mcp.disclosure", "queued")
                 val disclosure = Approval(java.util.UUID.randomUUID().toString(), requireNotNull(privateRecipient),
-                    if(selectWithPlan) "ChatGPT Plus" else "Direct personal provider", "Private connector data disclosure", providerQuestion, disclosure = true)
+                    if(selectWithPlan) "ChatGPT Plus" else if(adaptiveRecipient!=null) "Protected Adaptive route · no fallback" else "Direct personal provider", "Private connector data disclosure", providerQuestion, disclosure = true)
                 if (!approve(disclosure) || elapsedMs() >= MAX_EXECUTION_MS) {
                     progress("mcp.disclosure", "unavailable"); failure = "Private connector data disclosure was not authorized."; break
                 }
@@ -205,7 +207,8 @@ internal object McpChatTools {
                     if(selectWithPlan){
                         if(my.aksara.nativeapp.core.network.NativeSensitiveInput.detected(data.toString()))null
                         else requireNotNull(planSelection)(instructions,data)
-                    }else api.postPinnedToolSelection(JSONObject().put("question", providerQuestion)
+                    }else if(adaptiveRecipient!=null) api.postAdaptiveMcpSelection(providerQuestion)
+                    else api.postPinnedToolSelection(JSONObject().put("question", providerQuestion)
                         .put("nativeSynthesis", true).put("contextFallback", false).put("mediaFallback", false), requirePersonal = privateDialogue, nativeMcp = nativePersonalSelection)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }

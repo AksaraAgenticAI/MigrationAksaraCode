@@ -21,9 +21,9 @@ internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
 
     AttachmentMenuItem("Documents","Dokumen","attachment-folder-open"),
+    AttachmentMenuItem("Connector","Connectors","network"),
     AttachmentMenuItem("Skill Plugins","Plugins","plugin"),
-    AttachmentMenuItem("MCP Plugins","McpPlugins","attachment-mcp-nodes"),
-    AttachmentMenuItem("Connectors","Connectors","network")
+    AttachmentMenuItem("MCP Plugins","McpPlugins","attachment-mcp-nodes")
 )
 
 /** Anchored directly above the composer button; stay inside the visible window. */

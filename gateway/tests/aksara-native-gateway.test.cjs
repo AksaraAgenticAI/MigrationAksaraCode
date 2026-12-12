@@ -903,3 +903,25 @@ test("calculator-only refuses private context and malformed expressions without 
   assert.equal((await call(isolated("kira 2+3"))).statusCode,503);
  }finally{if(old===undefined)delete process.env.AKSARA_DISABLE_TOOLS;else process.env.AKSARA_DISABLE_TOOLS=old;}
 });
+
+test("protected MCP wire accepts only the approved pinned Gemini envelope",()=>{
+ const request={nativeMcpProtocol:1,recipient:"gemini",disclosureApproved:true,question:"Fixture catalogue and observations"};
+ const r=G.validatePinnedMcp(request);
+ assert.equal(r.mcpPinned,true);assert.deepEqual(r.history,[]);assert.deepEqual(r.files,[]);assert.deepEqual(r.media,[]);
+ for(const patch of [{recipient:"groq"},{disclosureApproved:false},{history:[]},{nativePlan:{}},{question:"password fixture"},{question:"x".repeat(32001)}])
+  assert.throws(()=>G.validatePinnedMcp({...request,...patch}));
+});
+test("protected MCP handler uses exactly the existing Gemini transport, no other tools or context",async()=>{
+ const body={nativeMcpProtocol:1,recipient:"gemini",disclosureApproved:true,question:"Fixture observation"};
+ let calls=0;
+ const deps={flagsFor:()=>({aiEnabled:true,toolExecutionEnabled:true}),throttleCall:()=>false,reserve:async()=>{},geminiCall:async(r,system,q,tools)=>{
+  calls++;assert.equal(r.mcpPinned,true);assert.equal(q,body.question);assert.deepEqual(tools,[]);assert.deepEqual(r.history,[]);
+  return {provider:"gemini",model:"fixture",reply:JSON.stringify({answer:"fixture"})};
+ }};
+ const result=await G.handlePinnedMcp({httpMethod:"POST",headers:{},body:JSON.stringify(body)},deps);
+ assert.equal(result.statusCode,200);assert.equal(JSON.parse(result.body).nativeMcpProtocol,1);assert.equal(calls,1);
+ const rejected=await G.handlePinnedMcp({httpMethod:"POST",headers:{},body:JSON.stringify({...body,recipient:"groq"})},deps);
+ assert.equal(rejected.statusCode,400);assert.equal(calls,1);
+ const failed=await G.handlePinnedMcp({httpMethod:"POST",headers:{},body:JSON.stringify(body)},{...deps,geminiCall:async()=>{calls++;throw Error("offline");}});
+ assert.equal(failed.statusCode,503);assert.equal(calls,2);
+});

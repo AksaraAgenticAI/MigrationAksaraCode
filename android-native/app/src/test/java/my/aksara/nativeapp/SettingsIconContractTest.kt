@@ -29,10 +29,10 @@ class SettingsIconContractTest {
     }
     @Test fun hubOnlyContainsUserFacingApplications(){
         val routes=my.aksara.nativeapp.feature.chat.AksaraHubDestinations.map{it.route}
-        assertEquals(listOf("browser","literary-notice","music-player","video-editor","studio"),routes)
+        assertEquals(listOf("browser","literary-notice","music-player","video-editor","studio","connectors"),routes)
         val destinations=my.aksara.nativeapp.feature.chat.AksaraHubDestinations
-        assertEquals(listOf("globe","novel","audio","video","image"),destinations.map{it.icon})
-        assertEquals(listOf("Browser","Sastera","Music Player","Video Editor","Image Generation"),destinations.map{it.title})
+        assertEquals(listOf("globe","novel","audio","video","image","network"),destinations.map{it.icon})
+        assertEquals(listOf("Browser","Sastera","Music Player","Video Editor","Image Generation","Connectors"),destinations.map{it.title})
         assertTrue(destinations.all{isKnownAksaraIcon(it.icon)})
     }
     @Test fun everySettingsCategoryHasADistinctDrawableIcon() {
@@ -55,14 +55,16 @@ class SettingsIconContractTest {
     @Test fun cameraVisionAndSkillPluginsFollowLockedAttachmentOrder() {
         val items = my.aksara.nativeapp.feature.chat.attachmentMenuItems
         assertEquals(
-            listOf("Camera Vision","Photos","Documents","Skill Plugins","MCP Plugins"),
+            listOf("Camera Vision","Photos","Documents","Connector","Skill Plugins","MCP Plugins"),
             items.map { it.label }
         )
         assertEquals("camera", items[0].icon)
-        assertEquals("plugin", items[3].icon)
+        assertEquals("network", items[3].icon)
+        assertEquals("plugin", items[4].icon)
         assertEquals("attachment-mcp-nodes", items.last().icon)
         assertEquals("CameraVision", items[0].category)
-        assertEquals("Plugins", items[3].category)
+        assertEquals("Connectors", items[3].category)
+        assertEquals("Plugins", items[4].category)
         assertEquals("McpPlugins", items.last().category)
     }
 }

@@ -14,6 +14,7 @@ object BackendRoutes {
     const val STREAM = "/.netlify/functions/bilik-antara-stream"
     const val NATIVE_CHAT = "/.netlify/functions/aksara-native-chat"
     const val NATIVE_STREAM = "/.netlify/functions/aksara-native-stream"
+    const val NATIVE_MCP = "/.netlify/functions/aksara-native-mcp"
     fun resolve(path:String,nativeCore:Boolean):String = if(!nativeCore)path else when(path){
         CHAT -> NATIVE_CHAT
         STREAM -> NATIVE_STREAM

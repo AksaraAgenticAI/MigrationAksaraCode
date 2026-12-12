@@ -159,7 +159,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the original Gemini provider."}
         return NativeInferenceScheduler.run{personal.recoverMedia(task,receipt)}
     }
-    private fun targetOrigin(path:String):String = if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM)) nativeOrigin else origin
+    private fun targetOrigin(path:String):String = if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM,BackendRoutes.NATIVE_MCP)) nativeOrigin else origin
     private fun request(path: String, payload: JSONObject):Request {
         val resolved=BackendRoutes.resolve(path,nativeCore)
         val body=if(nativeCore && (resolved==BackendRoutes.NATIVE_CHAT || resolved==BackendRoutes.NATIVE_STREAM)) NativeRequestPolicy.prepare(payload) else payload
@@ -178,6 +178,24 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     internal fun pinnedPersonalToolRecipient(): String? = personalSession?.let { "${it.providerId} · ${it.modelId}" }
 
     internal fun nativeMcpSelectionAvailable():Boolean = personalSession?.nativeMcpSelectionAvailable() == true
+
+    internal fun adaptiveMcpRecipient():String? = if(nativeCore && personalSession == null)
+        "Aksara Native Gateway ("+nativeOrigin+") · Gemini" else null
+
+    /** A distinct versioned endpoint prevents an older deployment from silently treating
+     * approved connector data as ordinary chat. No normal chat or billing fallback. */
+    internal suspend fun postAdaptiveMcpSelection(question:String):JSONObject {
+        check(adaptiveMcpRecipient()!=null)
+        require(question.isNotBlank()&&question.length<=32000&&!NativeSensitiveInput.detected(question))
+        val payload=JSONObject().put("nativeMcpProtocol",1).put("recipient","gemini")
+            .put("disclosureApproved",true).put("question",question)
+        return NativeInferenceScheduler.run {
+            postRaw(BackendRoutes.NATIVE_MCP,payload).also { result ->
+                check(result.optInt("nativeProtocol")==1&&result.optInt("nativeMcpProtocol")==1&&
+                    result.optString("provider")=="gemini") { "Protected MCP gateway protocol or recipient mismatch." }
+            }
+        }
+    }
 
     internal suspend fun postPinnedToolSelection(payload: JSONObject, requirePersonal: Boolean = false, nativeMcp: Boolean = false): JSONObject {
         val personal = personalSession
