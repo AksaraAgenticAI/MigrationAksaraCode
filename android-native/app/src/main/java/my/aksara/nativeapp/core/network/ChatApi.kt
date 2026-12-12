@@ -184,12 +184,13 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
 
     /** A distinct versioned endpoint prevents an older deployment from silently treating
      * approved connector data as ordinary chat. No normal chat or billing fallback. */
-    internal suspend fun postAdaptiveMcpSelection(question:String,allowContact:Boolean=false):JSONObject {
+    internal suspend fun postAdaptiveMcpSelection(question:String,allowContact:Boolean=false,beforeDispatch:()->Unit={}):JSONObject {
         check(adaptiveMcpRecipient()!=null)
         require(question.isNotBlank()&&question.length<=32000&&!(if(allowContact)NativeSensitiveInput.connectorDetected(question) else NativeSensitiveInput.detected(question)))
         val payload=JSONObject().put("nativeMcpProtocol",1).put("recipient","gemini")
             .put("disclosureApproved",true).put("question",question)
         return NativeInferenceScheduler.run {
+            beforeDispatch()
             postRaw(BackendRoutes.NATIVE_MCP,payload).also { result ->
                 check(result.optInt("nativeProtocol")==1&&result.optInt("nativeMcpProtocol")==1&&
                     result.optString("provider")=="gemini") { "Protected MCP gateway protocol or recipient mismatch." }
@@ -197,13 +198,17 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         }
     }
 
-    internal suspend fun postPinnedToolSelection(payload: JSONObject, requirePersonal: Boolean = false, nativeMcp: Boolean = false): JSONObject {
+    internal suspend fun postPinnedToolSelection(payload: JSONObject, requirePersonal: Boolean = false, nativeMcp: Boolean = false,beforeDispatch:()->Unit={}): JSONObject {
         val personal = personalSession
         if (personal == null) {
             check(!requirePersonal) { "Private tool data requires a pinned personal provider." }
+            beforeDispatch()
             return post(BackendRoutes.CHAT, payload)
         }
-        return NativeInferenceScheduler.run { if(nativeMcp) personal.requestMcpSelection(payload) else personal.post(payload) }
+        return NativeInferenceScheduler.run {
+            beforeDispatch()
+            if(nativeMcp) personal.requestMcpSelection(payload) else personal.post(payload)
+        }
     }
 
     suspend fun post(path: String, payload: JSONObject): JSONObject {

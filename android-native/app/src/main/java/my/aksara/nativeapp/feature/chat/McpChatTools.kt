@@ -39,6 +39,7 @@ internal object McpChatTools {
     internal fun canSelectTool(remainingProviderCalls: Int?, observationChars: Int, elapsedMs: Long): Boolean =
         (remainingProviderCalls == null || remainingProviderCalls > 1) &&
             observationChars < MAX_OBSERVATION_CHARS - 12000 && elapsedMs < MAX_EXECUTION_MS
+    internal fun remainingExecutionMs(elapsedMs:Long):Long = (MAX_EXECUTION_MS-elapsedMs.coerceIn(0L,MAX_EXECUTION_MS)).coerceAtLeast(0L)
     private const val MAX_CATALOG_CHARS = 18000
     private fun googleContactRequest(question:String):Boolean=explicitSyntax(question)&&
         (McpConnectorCatalog.googleEntries.map{it.name}+"Google Workspace").any{name->
@@ -139,6 +140,8 @@ internal object McpChatTools {
                     planRecipient: String? = null): ChatEvent.Done? {
         if (!safeRequest(question)) return if (explicitSyntax(question)) unavailable("MCP tidak digunakan untuk permintaan sensitif atau ditolak.") else null
         if (!explicit.containsMatchIn(question) && !read.containsMatchIn(question)) return null
+        val started = System.nanoTime()
+        fun elapsedMs() = (System.nanoTime() - started) / 1_000_000L
         val service = McpIntegrationService.get(context)
         val registrations = try { withContext(Dispatchers.IO) { service.registrations() } }
         catch (cancelled: CancellationException) { throw cancelled }
@@ -170,12 +173,16 @@ internal object McpChatTools {
         val privateRecipient = if(privateDialogue) (if(selectWithPlan) planRecipient else personalRecipient ?: adaptiveRecipient) else null
         if (privateDialogue && privateRecipient == null)
             return unavailable("No protected MCP provider is available. No connector data was sent.")
+        fun disclosureStillAllowed():Boolean = !privateDialogue || (approvedScope&&policyCurrent()&&
+            service.registrations().let{current->ids.all{id->current.firstOrNull{it.id==id}==registrations.firstOrNull{it.id==id}}})
         val candidates = mutableListOf<Candidate>()
         for (id in ids) {
+            if(remainingExecutionMs(elapsedMs())==0L)return unavailable("Connector discovery exceeded the request deadline.")
+            if(privateDialogue&&!policyCurrent())return unavailable("Data Sharing settings changed.")
             val entry = registrations.firstOrNull { it.id == id } ?: continue
             progress("mcp.discovery", "running")
             try {
-                val tools = withTimeoutOrNull(22_000L) { service.ensureConnected(id) }.orEmpty()
+                val tools = withTimeoutOrNull(minOf(22_000L,remainingExecutionMs(elapsedMs()))) { service.ensureConnected(id) }.orEmpty()
                 tools.forEach { candidates.add(Candidate(entry, it)) }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { progress("mcp.discovery", "unavailable") }
@@ -197,9 +204,8 @@ internal object McpChatTools {
         var selectionProvider = ""
         var selectionModel = ""
         var failure = ""
-        val started = System.nanoTime()
-        fun elapsedMs() = (System.nanoTime() - started) / 1_000_000L
         while (true) {
+            if(remainingExecutionMs(elapsedMs())==0L){failure="Connector request deadline reached.";break}
             val remainingCalls = api.remainingPinnedToolSelections()
             if (remainingCalls == 0) {
                 failure = "Selected provider's authorized inference allowance is exhausted."
@@ -220,8 +226,14 @@ internal object McpChatTools {
                 if (cost <= remaining) { latest.add(row); remaining -= cost }
             }
             latest.asReversed().forEach { boundedObservations.put(it) }
+            // Stateful replay must never resolve a pending call with an older observation.
+            if(observations.length()>0 && (boundedObservations.length()==0 ||
+                boundedObservations.getJSONObject(boundedObservations.length()-1)!==observations.getJSONObject(observations.length()-1))){
+                failure="Latest connector observation exceeds the inference window.";break
+            }
             val data = JSONObject().put("request", question).put("tools", catalogue).put("observations", boundedObservations)
             val nativePersonalSelection = !selectWithPlan && api.nativeMcpSelectionAvailable()
+            if(!nativePersonalSelection&&!selectWithPlan&&boundedObservations.length()<observations.length())truncated=true
             val instructions = if (nativePersonalSelection && toolsAllowed)
                 "Use aksara_mcp_decision to select one listed index with exact arguments or answer from verified observations. Never invent evidence. For Context7 resolve the library ID before query-docs."
             else if (!toolsAllowed)
@@ -252,17 +264,22 @@ internal object McpChatTools {
                 progress("mcp.disclosure", "running")
             }
             val response = try {
-                withTimeoutOrNull(30_000L) {
+                withTimeoutOrNull(minOf(30_000L,remainingExecutionMs(elapsedMs()))) {
+                    val beforeDispatch={
+                        check(remainingExecutionMs(elapsedMs())>0L){"Connector request deadline reached."}
+                        check(disclosureStillAllowed()){"Connector authorization or Data Sharing changed before dispatch."}
+                    }
+                    beforeDispatch()
                     if(selectWithPlan){
                         if(protectedData(data.toString()))null
                         else requireNotNull(planSelection)(instructions,data)
-                    }else if(adaptiveRecipient!=null) api.postAdaptiveMcpSelection(providerQuestion,allowContact)
+                    }else if(adaptiveRecipient!=null) api.postAdaptiveMcpSelection(providerQuestion,allowContact,beforeDispatch)
                     else api.postPinnedToolSelection(JSONObject().put("question", providerQuestion)
                         .put("nativeSynthesis", true).put("contextFallback", false).put("mediaFallback", false)
                         .apply { if(nativePersonalSelection){
                             put("mcpAllowTools",toolsAllowed)
                             if(boundedObservations.length()>0)put("mcpObservation",boundedObservations.getJSONObject(boundedObservations.length()-1))
-                        } }, requirePersonal = privateDialogue, nativeMcp = nativePersonalSelection)
+                        } }, requirePersonal = privateDialogue, nativeMcp = nativePersonalSelection,beforeDispatch=beforeDispatch)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { null }

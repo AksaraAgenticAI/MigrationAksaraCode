@@ -147,4 +147,11 @@ class McpChatToolsTest {
         val small=McpChatTools.boundedObservation("fixture","lookup",org.json.JSONArray().put("ok"))
         assertFalse(small.getBoolean("truncated"))
     }
+
+    @Test fun requestDeadlineIncludesDiscoveryAndNeverBecomesNegative(){
+        assertEquals(420000L,McpChatTools.remainingExecutionMs(0L))
+        assertEquals(1L,McpChatTools.remainingExecutionMs(419999L))
+        assertEquals(0L,McpChatTools.remainingExecutionMs(420000L))
+        assertEquals(0L,McpChatTools.remainingExecutionMs(Long.MAX_VALUE))
+    }
 }
