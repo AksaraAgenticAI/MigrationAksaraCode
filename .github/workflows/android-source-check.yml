@@ -110,6 +110,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Global UI Compliance Audit
+        if: ${{ !cancelled() }}
         env:
           UI_AUDIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
         run: |

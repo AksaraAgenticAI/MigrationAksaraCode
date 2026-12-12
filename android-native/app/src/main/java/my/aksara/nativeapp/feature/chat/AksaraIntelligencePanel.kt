@@ -35,7 +35,7 @@ internal object IntelligenceCatalogue{
     val m=state.learning
     fun ask(q:String){if(!state.busy&&q.isNotBlank())onAsk(q)}
     if(page.isBlank()){
-        AksaraText("Native Cognitive Architecture · V9",size=10.5f,color=AksaraColors.gold)
+        AksaraText("Native Cognitive Architecture · V9",size=10.5f,color=AksaraColors.foregroundInk)
         IntelligenceCatalogue.entries.forEach{entry->
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp,border=AksaraModalStyle.border){
                 Row(Modifier.fillMaxWidth().clickable{page=entry.title}.padding(horizontal=10.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
@@ -50,7 +50,7 @@ internal object IntelligenceCatalogue{
         return
     }
     AksaraDialogHeader(page,onBack={page=""},closeModal=false)
-    AksaraText(IntelligenceCatalogue.entries.first{it.title==page}.subtitle,size=11f,color=AksaraColors.gold)
+    AksaraText(IntelligenceCatalogue.entries.first{it.title==page}.subtitle,size=11f,color=AksaraColors.foregroundInk)
     when(page){
         "Skill Intelligence"->{
             AksaraSkillContent(state)
@@ -172,7 +172,7 @@ internal object IntelligenceCatalogue{
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=10.dp){
         Column(Modifier.padding(9.dp)){
             AksaraText(hint,size=10f,color=AksaraColors.muted)
-            BasicTextField(value,onChange,Modifier.fillMaxWidth(),textStyle=AksaraTypography.style(12f,17f),cursorBrush=androidx.compose.ui.graphics.SolidColor(AksaraColors.gold),singleLine=true)
+            BasicTextField(value,onChange,Modifier.fillMaxWidth(),textStyle=AksaraTypography.style(12f,17f),cursorBrush=androidx.compose.ui.graphics.SolidColor(AksaraColors.foregroundInk),singleLine=true)
         }
     }
 }

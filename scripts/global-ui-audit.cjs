@@ -47,16 +47,31 @@ function audit(base){
   }
   return {checked,failures};
 }
-module.exports={violations,audit};
+// Whole checkout, not only new diff lines. Use tracked immutable source, including
+// unchanged legacy paths, so a clean PR cannot conceal earlier violations.
+function auditTracked(){
+  const files=git("ls-tree","-r","--name-only","-z","HEAD").split("\0").filter(file=>androidUi.test(file));
+  if(!files.length)throw Error("No tracked Android UI source found");
+  const failures=[];
+  for(const file of files){
+    const content=git("show","HEAD:"+file);
+    content.split("\n").forEach((line,i)=>{for(const rule of violations(file,line))failures.push({file,line:i+1,rule});});
+  }
+  return {checked:files.length,failures};
+}
+module.exports={violations,audit,auditTracked};
 if(require.main===module){
   const base=process.env.UI_AUDIT_BASE;
   if(!base||/^0+$/.test(base)){
     if(process.env.GITHUB_EVENT_NAME==="pull_request")throw Error("UI audit requires the PR base SHA");
-    console.log("No diff base supplied; architecture tests still run separately.");
+    console.log("No diff base supplied; full tracked-source audit still runs.");
   }else{
+    // Validate the PR base/ref, preserving the existing changed-source report.
     const result=audit(base);
-    for(const f of result.failures)console.error(f.file+":"+f.line+" ["+f.rule+"]");
     console.log("Global UI changed-source audit: "+result.checked+" Kotlin files, "+result.failures.length+" violations.");
-    if(result.failures.length)process.exitCode=1;
   }
+  const result=auditTracked();
+  for(const f of result.failures)console.error(f.file+":"+f.line+" ["+f.rule+"]");
+  console.log("Global UI full tracked-source audit: "+result.checked+" Kotlin files, "+result.failures.length+" violations.");
+  if(result.failures.length)process.exitCode=1;
 }

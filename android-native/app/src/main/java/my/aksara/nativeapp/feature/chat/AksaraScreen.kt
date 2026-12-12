@@ -1195,7 +1195,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     selectedPlugins.forEach { skill ->
                         AksaraGlassSurface(Modifier.height(30.dp),radius=999.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
                             Row(Modifier.padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                AksaraIcon("plugin",Modifier.size(15.dp),AksaraUnifiedGlass.accent)
+                                AksaraIcon("plugin",Modifier.size(15.dp),AksaraUnifiedGlass.highlightInk)
                                 AksaraText(skill.name,size=11f,color=AksaraUnifiedGlass.primary)
                                 Box(Modifier.size(23.dp).clickable{onRemovePlugin(skill.id)}
                                     .semantics{contentDescription="Remove "+skill.name},contentAlignment=Alignment.Center){
@@ -1209,7 +1209,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 if(editingId!=null) Row(Modifier.fillMaxWidth().padding(horizontal=9.dp,vertical=4.dp),
                     verticalAlignment=Alignment.CenterVertically) {
                     AksaraText(uiLabel("Edit message · save as a new branch","Edit mesej · simpan sebagai cabang baharu"),
-                        Modifier.weight(1f),size=10.5f,color=AksaraColors.gold)
+                        Modifier.weight(1f),size=10.5f,color=AksaraColors.foregroundInk)
                     AksaraButton(uiLabel("Cancel","Batal"),{editingId=null;draft=""},height=29.dp,size=10f)
                 }
                 val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading && !pluginLoading &&
@@ -1338,7 +1338,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 else if(overlay in setOf("voice-foundation-notes","voice-foundation-translation")) VoiceDetailFoundation(overlay=="voice-foundation-notes",onClose={dismissOverlay()},speech=speech,listen=listen,onUseTranscript={text->appendSpeech(text);dismissOverlay()})
                 else if(overlay=="tutorial-draft") AksaraGlassModal(onClose={pendingTutorialDraft=null;overlay=null},preferredHeight=240.dp){
                     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                        AksaraText(uiLabel("Replace chat draft?","Gantikan draf chat?"),size=16f,weight=700,color=AksaraColors.gold)
+                        AksaraText(uiLabel("Replace chat draft?","Gantikan draf chat?"),size=16f,weight=700,color=AksaraColors.foregroundInk)
                         AksaraText(uiLabel("The current draft has not been sent. The tutorial command only fills the composer; it does not execute automatically.","Draf semasa belum dihantar. Arahan tutorial hanya akan mengisi chatbox, bukan terus dijalankan."),size=12f,line=18f)
                         Spacer(Modifier.weight(1f))
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){

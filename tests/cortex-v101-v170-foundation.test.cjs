@@ -332,6 +332,7 @@ test('Source editor checks unsaved buffers through the existing inspector',()=>{
  assert.ok(artifact.includes('TextRange(offset)'));
  assert.ok(!artifact.includes('0xFFDFC18B'));
  assert.ok(!artifact.includes('AksaraUnifiedGlass.accent'));
+ assert.ok(!artifact.includes('AksaraUnifiedGlass.highlightInk'));
  assert.ok(artifact.includes('Save Copy creates a separate revision. Save Original requires confirmation and unchanged source.'));
  assert.ok(artifact.includes('Files.createLink(target.toPath(),temp.toPath())'));
  assert.ok(engine.includes('sys.stdin.buffer.read(400001)'));

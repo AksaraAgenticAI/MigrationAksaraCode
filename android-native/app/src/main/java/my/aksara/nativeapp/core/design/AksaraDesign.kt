@@ -70,8 +70,8 @@ object AksaraGlassTokens {
 }
 object AksaraColors {
     val text get()=if(AksaraThemeState.isDefault)Color(0xFFFFF4E4) else AksaraThemeState.foreground
-    // Compatibility accessor for existing consumers; the actual palette is neutral.
-    val gold get()=AksaraThemeState.foreground
+    // Neutral foreground for controls; keep the original theme-resolved value.
+    val foregroundInk get()=AksaraThemeState.foreground
     val muted get()=if(AksaraThemeState.isDefault)Color(0xFFB9C1CD) else if(AksaraThemeState.isLight)AksaraThemeState.muted else AksaraThemeState.secondary
     val border get()=if(AksaraThemeState.isDefault)Color(190,201,214,55) else AksaraThemeState.edge.copy(alpha=.42f)
 }
@@ -80,7 +80,7 @@ object AksaraUnifiedGlass {
     val primary get()=if(AksaraThemeState.isDefault)Color(0xFFF4F7FB) else AksaraThemeState.foreground
     val secondary get()=if(AksaraThemeState.isDefault)Color(0xFFD6DEE8) else AksaraThemeState.secondary
     val muted get()=if(AksaraThemeState.isDefault)Color(0xFFAEB9C7) else AksaraThemeState.muted
-    val accent get()=if(AksaraThemeState.isDefault)Color.White else AksaraThemeState.foreground
+    val highlightInk get()=if(AksaraThemeState.isDefault)Color.White else AksaraThemeState.foreground
     val ready get()=if(AksaraThemeState.isLight)Color(0xFF176B43) else Color(0xFF9ED8B5)
     val edge get()=if(AksaraThemeState.isDefault)Color.White.copy(alpha=.17f) else AksaraThemeState.edge
     val chatBubble get()=when {AksaraThemeState.isDefault->Color(0x66262626);AksaraThemeState.isLight->AksaraThemeState.secondarySurface;else->Color(0x66111111)}
@@ -180,7 +180,7 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
         if(locked)FluidityTypography.literaryHeading else FluidityTypography.body
     } else family
     val ink=when {
-        !locked && (fluid || LocalAksaraAppearance.current!=null) && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent) -> uiAccent()
+        !locked && (fluid || LocalAksaraAppearance.current!=null) && (color==AksaraColors.foregroundInk || color==AksaraUnifiedGlass.highlightInk) -> uiAccent()
         fluid && color==AksaraColors.text -> AksaraUnifiedGlass.primary
         fluid && !locked && color==AksaraColors.muted -> AksaraUnifiedGlass.secondary
         else -> color
@@ -194,7 +194,7 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
     return AksaraTypography.style(refinedSize, refinedLine, weight, resolved,optical=optical).copy(letterSpacing = (if(optical&&tracking==0f)AksaraVisualPolicy.trackingSp(refinedSize) else tracking).sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null)
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
-// Optional screen-local outline accent; the default preserves the shared gold palette.
+// Optional screen-local outline accent; the default preserves the shared theme palette.
 val LocalGlassOutlineAccent = staticCompositionLocalOf<Color?> { null }
 // Paint between the nearest backdrop root and a descendant filter, e.g. the status bar tint.
 val LocalBackdropPaints=staticCompositionLocalOf<List<HazeState>>{emptyList()}
@@ -425,14 +425,14 @@ private val iconPaths = mapOf(
 /** Accessible to regression tests so an unknown icon cannot silently render blank. */
 internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(name)
 
-@Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.gold) {
+@Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk) {
     val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current
     val brand=name in setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde")
     val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted)
     val ink=when {
         brand->color
-        customize && !brand && (color==AksaraColors.gold || color==AksaraUnifiedGlass.accent)->uiIconAccent()
+        customize && !brand && (color==AksaraColors.foregroundInk || color==AksaraUnifiedGlass.highlightInk)->uiIconAccent()
         customize && !brand && neutralIcon->uiCustomIcon(color)
         else->color
     }

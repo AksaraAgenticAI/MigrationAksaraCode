@@ -125,7 +125,7 @@ internal object ObservatoryPolicy {
             ids.forEach{id->runtime.metrics[id]?.let{metric->
                 ObservationFact(id,""+metric.success+"/"+metric.calls+" OK · "+metric.lastMs+" ms")
                 Box(Modifier.fillMaxWidth().height(3.dp).background(AksaraColors.muted.copy(alpha=.2f),RoundedCornerShape(2.dp))){
-                    Box(Modifier.fillMaxWidth(if(metric.calls>0)(metric.success.toFloat()/metric.calls).coerceIn(0f,1f) else 0f).height(3.dp).background(AksaraColors.gold,RoundedCornerShape(2.dp)))
+                    Box(Modifier.fillMaxWidth(if(metric.calls>0)(metric.success.toFloat()/metric.calls).coerceIn(0f,1f) else 0f).height(3.dp).background(AksaraColors.foregroundInk,RoundedCornerShape(2.dp)))
                 }
             }}
             if(events.isNotEmpty()){

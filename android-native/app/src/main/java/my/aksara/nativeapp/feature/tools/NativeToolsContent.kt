@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 @Composable private fun NativeInput(value:String,onValue:(String)->Unit,hint:String,max:Int=300) {
     AksaraGlassSurface(Modifier.fillMaxWidth().height(49.dp),radius=13.dp){
         BasicTextField(value,{if(it.length<=max)onValue(it)},Modifier.fillMaxSize().padding(12.dp),
-            singleLine=true,textStyle=AksaraTypography.style(12f,18f),cursorBrush=SolidColor(AksaraColors.gold),
+            singleLine=true,textStyle=AksaraTypography.style(12f,18f),cursorBrush=SolidColor(AksaraColors.foregroundInk),
             decorationBox={inner->Box{if(value.isBlank())AksaraText(hint,size=12f,color=AksaraColors.muted);inner()}})
     }
 }
@@ -106,7 +106,7 @@ import java.util.concurrent.TimeUnit
     ).forEach{(name,value)->AksaraGlassSurface(Modifier.fillMaxWidth().height(43.dp),radius=12.dp){
         Row(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
             AksaraText(name,Modifier.weight(1f),size=11.5f)
-            AksaraText(value,size=11f,color=AksaraColors.gold)
+            AksaraText(value,size=11f,color=AksaraColors.foregroundInk)
         }
     };Spacer(Modifier.height(7.dp))}
     AksaraText("Kontrak kecerdasan backend",size=12f,weight=600)

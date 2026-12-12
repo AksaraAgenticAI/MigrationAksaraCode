@@ -376,7 +376,7 @@ import my.aksara.nativeapp.feature.tools.*
 @Composable private fun FeatureRow(name:String,desc:String,icon:String,height:Dp=72.dp,motionIndex:Int=-1,animateMotion:Boolean=true,onClick:()->Unit) {
     AksaraGlassSurface(Modifier.fillMaxWidth().height(height).then(if(motionIndex>=0)Modifier.aksaraMotionEntrance(name,enabled=animateMotion,delayMillis=motionIndex*AksaraMotionTokens.staggerMs) else Modifier).aksaraBouncyClick(onClick=onClick),radius=14.dp) {
         Row(Modifier.fillMaxSize().padding(horizontal=11.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
-            AksaraIcon(icon,Modifier.size(28.dp),AksaraColors.gold)
+            AksaraIcon(icon,Modifier.size(28.dp),AksaraColors.foregroundInk)
             Column(Modifier.weight(1f)) {
                 AksaraText(name,size=12.5f,line=16.25f,weight=600)
             }

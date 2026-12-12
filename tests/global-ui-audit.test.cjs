@@ -3,7 +3,7 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
-const {violations}=require("../scripts/global-ui-audit.cjs");
+const {violations,auditTracked}=require("../scripts/global-ui-audit.cjs");
 const root=path.resolve(__dirname,"..");
 const main="android-native/app/src/main/java/my/aksara/nativeapp/";
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
@@ -266,4 +266,17 @@ test("retired text icon and thinking icon helpers cannot re-enter the active con
  assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
  assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=tint\)/);
  assert.match(thinking,/semantics\{selected=active==index\}/);
+});
+
+
+test("Full tracked Android UI passes every existing pattern gate, including unchanged sources",()=>{
+  const report=auditTracked();assert.ok(report.checked>0);
+  assert.deepEqual(report.failures,[]);
+});
+test("Neutral ink accessors retain the previous values and do not restore gold aliases",()=>{
+ const design=read(main+"core/design/AksaraDesign.kt");
+ assert.match(design,/val foregroundInk get\(\)=AksaraThemeState\.foreground/);
+ assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
+ assert.doesNotMatch(design,/\bval gold get\(|\bval accent get\(/);
+ assert.match(design,/color==AksaraColors\.foregroundInk \|\| color==AksaraUnifiedGlass\.highlightInk/);
 });

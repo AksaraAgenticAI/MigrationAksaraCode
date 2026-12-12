@@ -216,7 +216,7 @@ internal fun AksaraExplorer() {
             notice = if (it.isEmpty()) "Folder kosong." else "${it.size} item (paparan maksimum 200)."
         }.onFailure { notice = it.message ?: "Workspace tidak dapat dibaca." }
     }
-    AksaraText("AKSARA EXPLORER", size=14f, weight=700, color=AksaraColors.gold)
+    AksaraText("AKSARA EXPLORER", size=14f, weight=700, color=AksaraColors.foregroundInk)
     AksaraText("/workspace" + parts.joinToString("") { "/"+it },size=11f,line=15f)
     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
         AksaraButton(uiLabel("Parent folder","Naik"),{ parts=parts.dropLast(1);selected="";confirmDelete=false },Modifier.weight(1f),height=35.dp,enabled=parts.isNotEmpty()&&!busy)
@@ -239,10 +239,10 @@ internal fun AksaraExplorer() {
     }
     AksaraText(uiLabel("New folder / file name","Nama folder baharu / nama fail baharu"),size=10f,color=AksaraColors.muted)
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=10.dp){
-        BasicTextField(name,{name=it.take(200)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraColors.gold))
+        BasicTextField(name,{name=it.take(200)},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraColors.foregroundInk))
     }
     moving?.let{source->
-        AksaraText("Pindah: "+source.second+" → folder semasa",size=10f,color=AksaraColors.gold)
+        AksaraText("Pindah: "+source.second+" → folder semasa",size=10f,color=AksaraColors.foregroundInk)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraButton(uiLabel("Move here","Pindah ke sini"),{val folder=parts;val n=name.ifBlank{source.second};perform{
                 Files.move(WorkspaceOperations.regular(root,source.first,source.second).toPath(),WorkspaceOperations.child(root,folder,n).toPath());"Fail dipindahkan."
@@ -255,7 +255,7 @@ internal fun AksaraExplorer() {
     }},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy&&name.isNotBlank())
     AksaraButton(uiLabel("ZIP current folder","ZIP folder semasa"),{val folder=parts;val n=name;perform{WorkspaceArchives.zipCurrent(context,root,folder,n)}},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy&&name.endsWith(".zip",true))
     if(selected.isNotBlank()){
-        AksaraText("Fail: "+selected,size=11f,color=AksaraColors.gold)
+        AksaraText("Fail: "+selected,size=11f,color=AksaraColors.foregroundInk)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraButton("Preview",{val folder=parts;val n=selected;busy=true;previewBitmap=null;scope.launch{
                 try{
@@ -406,7 +406,7 @@ internal fun AksaraSystemMonitor(state:ChatState) {
         }
         }
     }
-    AksaraText("AKSARA SYSTEM MONITOR",size=14f,weight=700,color=AksaraColors.gold)
+    AksaraText("AKSARA SYSTEM MONITOR",size=14f,weight=700,color=AksaraColors.foregroundInk)
     AksaraText(notice,size=10f,color=AksaraColors.muted)
     AksaraRuntimeGraph(uiLabel("Process CPU · % of one core","CPU proses · % satu teras"),cpuHistory,100.0)
     AksaraRuntimeGraph(uiLabel("Process PSS · MiB","PSS proses · MiB"),pssHistory,1.0)
@@ -469,7 +469,7 @@ private fun AksaraRuntimeGraph(label:String,values:List<Double>,minScale:Double)
     val peak=maxOf(minScale,values.maxOrNull()?:minScale)
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
         Column(Modifier.fillMaxWidth().padding(10.dp)){
-            AksaraText(label,size=11f,weight=650,color=AksaraColors.gold)
+            AksaraText(label,size=11f,weight=650,color=AksaraColors.foregroundInk)
             AksaraText(if(values.isEmpty())"Menunggu sampel" else "Skala 0–"+String.format(Locale.ROOT,"%.1f",peak)+" · "+values.size+" sampel sebenar",size=10f,color=AksaraColors.muted)
             androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(76.dp).padding(vertical=6.dp)){
                 val spacing=size.width/29f
@@ -481,7 +481,7 @@ private fun AksaraRuntimeGraph(label:String,values:List<Double>,minScale:Double)
                 values.zipWithNext().forEachIndexed{i,(a,b)->
                     val x1=spacing*(30-values.size+i)
                     val x2=x1+spacing
-                    drawLine(AksaraColors.gold,androidx.compose.ui.geometry.Offset(x1,baseline*(1-(a/peak).coerceIn(0.0,1.0).toFloat())),androidx.compose.ui.geometry.Offset(x2,baseline*(1-(b/peak).coerceIn(0.0,1.0).toFloat())),strokeWidth=2.dp.toPx())
+                    drawLine(AksaraColors.foregroundInk,androidx.compose.ui.geometry.Offset(x1,baseline*(1-(a/peak).coerceIn(0.0,1.0).toFloat())),androidx.compose.ui.geometry.Offset(x2,baseline*(1-(b/peak).coerceIn(0.0,1.0).toFloat())),strokeWidth=2.dp.toPx())
                 }
             }
         }

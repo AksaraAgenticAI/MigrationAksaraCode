@@ -60,17 +60,17 @@ import java.io.File
                 AksaraText(uiLabel("Text-to-Speech · WAV · 200 characters","Text-to-Speech · WAV · 200 aksara"),size=11f,color=AksaraColors.muted)
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     listOf("gemini" to "Gemini", "groq" to "Groq").forEach{(id,label)->
-                        AksaraButton(label,{provider=id;if(id=="groq"&&language=="ms")language="en";stop();result=null},Modifier.weight(1f),enabled=!busy,contentColor=if(provider==id)AksaraColors.gold else AksaraColors.muted)
+                        AksaraButton(label,{provider=id;if(id=="groq"&&language=="ms")language="en";stop();result=null},Modifier.weight(1f),enabled=!busy,contentColor=if(provider==id)AksaraColors.foregroundInk else AksaraColors.muted)
                     }
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     listOf("ms" to "Melayu", "en" to "English", "ar" to "Arab").forEach{(id,label)->
-                        AksaraButton(label,{language=id;stop();result=null},Modifier.weight(1f),size=10f,enabled=!busy&&(id!="ms"||provider=="gemini"),contentColor=if(language==id)AksaraColors.gold else AksaraColors.muted)
+                        AksaraButton(label,{language=id;stop();result=null},Modifier.weight(1f),size=10f,enabled=!busy&&(id!="ms"||provider=="gemini"),contentColor=if(language==id)AksaraColors.foregroundInk else AksaraColors.muted)
                     }
                 }
                 AksaraText(if(provider=="groq")"Orpheus · English / Arab Saudi" else "Gemini Flash TTS · Aoede",size=10f,color=AksaraColors.muted)
                 AksaraGlassSurface(Modifier.fillMaxWidth().height(105.dp),radius=14.dp){
-                    BasicTextField(text,{if(it.length<=200&&!busy)text=it},Modifier.fillMaxSize().padding(12.dp),textStyle=AksaraTypography.style(13f,19f),cursorBrush=SolidColor(AksaraColors.gold))
+                    BasicTextField(text,{if(it.length<=200&&!busy)text=it},Modifier.fillMaxSize().padding(12.dp),textStyle=AksaraTypography.style(13f,19f),cursorBrush=SolidColor(AksaraColors.foregroundInk))
                 }
                 AksaraText(text.length.toString()+"/200",size=10f,color=AksaraColors.muted)
                 AksaraButton(if(busy)uiLabel("Cancel","Batal") else uiLabel("Generate audio","Jana audio"),{if(busy)job?.cancel()else{
@@ -80,7 +80,7 @@ import java.io.File
                         catch(e:CancellationException){message="Dibatalkan.";throw e}catch(e:Exception){message=e.message?:"Audio gagal."}
                         finally{busy=false;job=null}
                     }
-                }},Modifier.fillMaxWidth(),height=42.dp,enabled=busy||text.isNotBlank(),contentColor=AksaraColors.gold)
+                }},Modifier.fillMaxWidth(),height=42.dp,enabled=busy||text.isNotBlank(),contentColor=AksaraColors.foregroundInk)
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     AksaraButton(if(playing)uiLabel("Stop","Henti") else uiLabel("Play","Main"),{if(playing)stop()else{
                         try{

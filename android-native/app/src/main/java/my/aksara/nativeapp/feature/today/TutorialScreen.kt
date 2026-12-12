@@ -99,7 +99,7 @@ internal object TutorialAvailability {
                 if(query.isBlank())LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     item(key="tutorial-tools"){
                         Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
-                            AksaraText("Intelligence Toolkit",size=12f,weight=650,color=AksaraColors.gold)
+                            AksaraText("Intelligence Toolkit",size=12f,weight=650,color=AksaraColors.foregroundInk)
                             tutorialTools.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                 row.forEach{(id,label)->
                                     AksaraGlassSurface(Modifier.weight(1f).height(36.dp).aksaraBouncyClick{toolPage=id},radius=12.dp){
@@ -124,14 +124,14 @@ internal object TutorialAvailability {
                     }
                 }
             }else if(lesson==null&&category!=null){
-                AksaraText(category.title,size=16f,weight=700,color=AksaraColors.gold)
+                AksaraText(category.title,size=16f,weight=700,color=AksaraColors.foregroundInk)
                 LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     items(category.lessons,key={it.id}){item->TutorialRow(item.title,tutorialAvailabilityDisplay(TutorialAvailability.label(item,signals)),category.id){lessonId=item.id}}
                 }
             }else if(lesson!=null){
                 key(lesson.id){
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                        AksaraText(lesson.title,size=19f,line=24f,weight=700,color=AksaraColors.gold)
+                        AksaraText(lesson.title,size=19f,line=24f,weight=700,color=AksaraColors.foregroundInk)
                         AksaraText(lesson.engine,size=11f,color=AksaraColors.muted)
                         AksaraText(tutorialAvailabilityDisplay(TutorialAvailability.label(lesson,signals)),size=11f,color=when(TutorialAvailability.label(lesson,signals)){"Perlu setup / kebenaran"->AksaraSemanticColour.warning;"Perlu semakan runtime"->AksaraSemanticColour.status("not checked");else->AksaraSemanticColour.information})
                         TutorialParagraph(uiLabel("01 · What does it do?","01 · Apa fungsinya?"),lesson.purpose)
@@ -150,7 +150,7 @@ internal object TutorialAvailability {
                         lesson.examples.forEach{example->
                             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                                 Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                                    AksaraText(example.text,size=12f,line=17f,color=AksaraColors.gold)
+                                    AksaraText(example.text,size=12f,line=17f,color=AksaraColors.foregroundInk)
                                     if(example.route==TutorialRegistry.Route.TEMPLATE)AksaraText(uiLabel("Replace the ID with its actual value first.","Gantikan ID dengan nilai sebenar dahulu."),size=10f,color=AksaraColors.muted)
                                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                         AksaraButton(if(copied==example.text)uiLabel("Copied","Disalin") else uiLabel("Copy","Salin"),{
@@ -182,7 +182,7 @@ internal object TutorialAvailability {
     }
 }
 @Composable private fun TutorialParagraph(title:String,body:String){
-    AksaraText(title,size=13f,weight=650,color=AksaraColors.gold)
+    AksaraText(title,size=13f,weight=650,color=AksaraColors.foregroundInk)
     AksaraText(body,size=12f,line=18f,color=AksaraColors.muted)
 }
 

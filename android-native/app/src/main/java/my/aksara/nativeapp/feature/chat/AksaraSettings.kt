@@ -229,7 +229,7 @@ internal fun AksaraSettings(
                         }
                     }
                     if(notice.isNotBlank()) {
-                        AksaraText(notice,Modifier.aksaraMotionEntrance(notice,enabled=!state.busy),size=11f,line=16f,color=AksaraColors.gold)
+                        AksaraText(notice,Modifier.aksaraMotionEntrance(notice,enabled=!state.busy),size=11f,line=16f,color=AksaraColors.foregroundInk)
                     }
                     if(expanded.isNotBlank() || advancedPage) Spacer(Modifier.height(6.dp))
                 }
@@ -241,7 +241,7 @@ internal fun AksaraSettings(
 
 @Composable
 private fun SettingsLabel(text:String) =
-    AksaraText(text,size=12f,weight=600,color=AksaraColors.gold)
+    AksaraText(text,size=12f,weight=600,color=AksaraColors.foregroundInk)
 
 @Composable
 private fun SettingsFact(name:String,value:String) {

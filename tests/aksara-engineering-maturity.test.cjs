@@ -462,7 +462,7 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.match(agentic,/AksaraText\(name/);
   assert.match(agentic,/"Installed"/);
   assert.doesNotMatch(agentic,/Agentic Software Engineering|Adaptive Agentic Intelligence|Code generation|Persistent memory|AksaraButton|Launch |Open /);
-  assert.doesNotMatch(agentic,/AksaraColors.gold|accent.copy/);
+  assert.doesNotMatch(agentic,/AksaraColors.gold|AksaraColors.foregroundInk|accent.copy/);
   assert.equal((agentic.match(/AksaraGlassSurface\(/g)||[]).length,1);
   assert.match(agentic,/agentNames\.forEach/);
   assert.match(agentic,/evidence=="Setup Required" -> "Setup required"/);

@@ -81,7 +81,7 @@ private fun StudioInput(value: String, onValueChange: (String) -> Unit, hint: St
         BasicTextField(value, onValueChange,
             modifier=Modifier.fillMaxSize().padding(12.dp).semantics { contentDescription=hint },
             textStyle=AksaraTypography.style(13f, 19f),
-            cursorBrush=SolidColor(AksaraColors.gold),
+            cursorBrush=SolidColor(AksaraColors.foregroundInk),
             decorationBox={ inner ->
                 Box {
                     if(value.isEmpty()) AksaraText(hint, size=12f, color=AksaraColors.muted)
@@ -166,11 +166,11 @@ private fun StudioIdeas(onPick:(String)->Unit,onClose:()->Unit) {
                 my.aksara.nativeapp.feature.chat.AksaraDialogHeader(uiLabel("Prompt Ideas","Idea Prompt"),onClose,size=17f)
                 AksaraText("Koleksi arahan kreatif · boleh disunting",size=10.5f,color=AksaraColors.muted)
                 StudioPromptIdeas.categories.chunked(3).forEach{group->
-                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{c->AksaraButton(c,{category=c;round=0},Modifier.weight(1f),height=32.dp,size=9f,contentColor=if(category==c)AksaraColors.gold else AksaraColors.text)}}
+                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{c->AksaraButton(c,{category=c;round=0},Modifier.weight(1f),height=32.dp,size=9f,contentColor=if(category==c)AksaraColors.foregroundInk else AksaraColors.text)}}
                 }
                 visible.forEach{idea->
                     AksaraGlassSurface(Modifier.fillMaxWidth().clickable{onPick(idea.prompt)},radius=12.dp,blur=4.dp){
-                        Column(Modifier.padding(10.dp)){AksaraText(idea.title,size=12f,weight=650,color=AksaraColors.gold);AksaraText(idea.prompt,size=10.5f,line=15f,color=AksaraColors.muted)}
+                        Column(Modifier.padding(10.dp)){AksaraText(idea.title,size=12f,weight=650,color=AksaraColors.foregroundInk);AksaraText(idea.prompt,size=10.5f,line=15f,color=AksaraColors.muted)}
                     }
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -288,7 +288,7 @@ fun StudioContent() {
     Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
         listOf(StudioPage.GENERATE to uiLabel("Canvas","Kanvas"),StudioPage.GALLERY to uiLabel("Gallery","Galeri"),StudioPage.HISTORY to uiLabel("History","Sejarah"),StudioPage.SETTINGS to uiLabel("Settings","Tetapan")).forEach{(p,label)->
-            AksaraButton(label,{page=p.name},Modifier.weight(1f),size=10f,height=36.dp,radius=12.dp,contentColor=if(page==p.name)AksaraColors.gold else AksaraColors.muted)
+            AksaraButton(label,{page=p.name},Modifier.weight(1f),size=10f,height=36.dp,radius=12.dp,contentColor=if(page==p.name)AksaraColors.foregroundInk else AksaraColors.muted)
         }
     }
     Spacer(Modifier.height(12.dp))
@@ -302,7 +302,7 @@ fun StudioContent() {
                     AksaraText(if(busy)uiLabel("Generating image…","Sedang menjana imej…") else uiLabel("Empty canvas","Kanvas kosong"),size=16f,weight=650)
                 }
                 Box(Modifier.align(Alignment.TopStart).padding(9.dp).background(AksaraThemeState.background.copy(alpha=.88f),RoundedCornerShape(8.dp)).padding(7.dp)){
-                    AksaraText((item?.model?:when(model){"klein"->"FLUX.2 Klein";"schnell"->"FLUX.1 Schnell";"horde"->"AI Horde Queue";else->"OVH Beta"})+" · "+(item?.ratio?:ratio),size=9f,color=AksaraColors.gold)
+                    AksaraText((item?.model?:when(model){"klein"->"FLUX.2 Klein";"schnell"->"FLUX.1 Schnell";"horde"->"AI Horde Queue";else->"OVH Beta"})+" · "+(item?.ratio?:ratio),size=9f,color=AksaraColors.foregroundInk)
                 }
             }
             if(preview!=null){
@@ -335,7 +335,7 @@ fun StudioContent() {
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                     listOf("txt2img" to "Teks", "img2img" to "Imej", "inpainting" to "Mask").forEach{(id,label)->
-                        AksaraButton(label,{hordeMode=id},Modifier.weight(1f),size=10f,height=32.dp,enabled=!busy&&picking==0,contentColor=if(hordeMode==id)AksaraColors.gold else AksaraColors.muted)
+                        AksaraButton(label,{hordeMode=id},Modifier.weight(1f),size=10f,height=32.dp,enabled=!busy&&picking==0,contentColor=if(hordeMode==id)AksaraColors.foregroundInk else AksaraColors.muted)
                     }
                 }
                 if(hordeMode!="txt2img"){
@@ -368,7 +368,7 @@ fun StudioContent() {
                         Column(Modifier.padding(7.dp)){
                             val thumb by produceState<Bitmap?>(null,record.id){value=store.thumbnail(record)}
                             if(thumb!=null)Image(thumb!!.asImageBitmap(),"Karya "+record.model,Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).clickable{open(record)},contentScale=ContentScale.Crop)else Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
-                            AksaraText(record.model,size=10f,weight=650,color=AksaraColors.gold)
+                            AksaraText(record.model,size=10f,weight=650,color=AksaraColors.foregroundInk)
                             AksaraText(record.width.toString()+"×"+record.height,size=9f,color=AksaraColors.muted)
                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){AksaraButton(uiLabel("Open","Buka"),{open(record)},Modifier.weight(1f),height=29.dp,size=9f);AksaraButton(uiLabel("Delete","Padam"),{confirmDelete=record.id;studioDialog="delete"},Modifier.weight(1f),height=29.dp,size=9f)}
                         }
@@ -377,7 +377,7 @@ fun StudioContent() {
                 Spacer(Modifier.height(8.dp))
             }else items(found,key={it.id}){record->
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp){Column(Modifier.padding(10.dp)){
-                    AksaraText(record.model+" · "+java.text.SimpleDateFormat("dd/MM HH:mm",Locale.getDefault()).format(java.util.Date(record.createdAt)),size=10f,color=AksaraColors.gold)
+                    AksaraText(record.model+" · "+java.text.SimpleDateFormat("dd/MM HH:mm",Locale.getDefault()).format(java.util.Date(record.createdAt)),size=10f,color=AksaraColors.foregroundInk)
                     AksaraText(record.prompt.take(140),size=11f,line=15f)
                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){AksaraButton(uiLabel("Open","Buka"),{open(record)},Modifier.weight(1f),height=32.dp,size=10f);AksaraButton(uiLabel("Use prompt","Guna prompt"),{usePrompt(record)},Modifier.weight(1f),height=32.dp,size=10f);AksaraButton(uiLabel("Delete","Padam"),{confirmDelete=record.id;studioDialog="delete"},Modifier.weight(1f),height=32.dp,size=10f)}
                 }};Spacer(Modifier.height(7.dp))

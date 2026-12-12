@@ -145,7 +145,7 @@ import my.aksara.nativeapp.core.design.*
         }){Text("Open With")}})
     }
     Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-        AksaraText(filename,size=13f,weight=650,color=AksaraColors.gold)
+        AksaraText(filename,size=13f,weight=650,color=AksaraColors.foregroundInk)
         AksaraText(file.length().toString()+" bytes · "+artifact.kind.name,size=10f,color=AksaraColors.muted)
         if(playing&&artifact.kind==AutonomousCore.Kind.VIDEO)AndroidView(factory={ctx->VideoView(ctx).apply{
             setVideoPath(file.absolutePath)

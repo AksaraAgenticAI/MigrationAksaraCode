@@ -16,14 +16,14 @@ Mandatory for every new or modified Android UI, including Chat, Linux/Cortex, Da
 ## Mandatory merge gate
 
 1. Inspect the changed UI and its integration against every item above.
-2. Run the Global UI Compliance Audit inside Android Source Checks: the architecture tests plus changed-source lint against the PR base. A detected new violation fails source-check. Do not suppress or weaken the check to get green.
+2. Run the Global UI Compliance Audit inside Android Source Checks: the architecture tests plus full tracked-source lint (with a changed-source report against the PR base). Any detected violation fails source-check, including in unchanged files. Do not suppress or weaken the check to get green.
 3. Record manual review evidence in the PR: impacted routes, Light/Dark, layout on compact/large screens, modal opening/closing and nesting, focus/scroll/input, accessibility and performance. Record any untested items honestly. Physical-device checks are separate; a reviewer may explicitly defer device checks to the Basic APK QA without claiming visual verification.
 4. Obtain review of the evidence before merge. CI green is necessary, not sufficient for aesthetic or runtime correctness.
 5. Any exception requires explicit owner approval with exact file, reason and scope; update the contract/test only when approved.
 
 ## Automation coverage and limitations
 
-The source gate detects specific new Kotlin patterns (legacy gold tokens, hard white outlines, obvious glyph/emoji icons, literal remote icon URLs, raw dialogs without the shared focus hook) and checks key shared components/integration. It does not parse every Kotlin expression or measure actual appearance. Legacy code is not silently rewritten by the gate; new or modified UI must still undergo manual review. No automatic check can prove visual consistency, icon alignment or real frame rate.
+The source gate detects specific Kotlin patterns throughout tracked Android app production source (legacy gold tokens, hard white outlines, obvious glyph/emoji icons, literal remote icon URLs, raw dialogs without the shared focus hook) and checks key shared components/integration. It does not parse every Kotlin expression or measure actual appearance. Legacy code is not silently rewritten by the gate; every finding requires review and new or modified UI must still undergo manual review. Neutral foreground and highlight ink retain theme resolution; retired aliases are not reintroduced. No automatic check can prove visual consistency, icon alignment or real frame rate.
 
 Local verification:
 ```sh

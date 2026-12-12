@@ -28,7 +28,7 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
 @Composable private fun ToolInput(value:String,onChange:(String)->Unit,placeholder:String,singleLine:Boolean=true){
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
         BasicTextField(value,onChange,Modifier.fillMaxWidth().padding(12.dp),singleLine=singleLine,
-            textStyle=AksaraTypography.style(12f,18f).copy(color=AksaraUnifiedGlass.primary,fontFamily=FluidityTypography.body),cursorBrush=SolidColor(AksaraColors.gold),
+            textStyle=AksaraTypography.style(12f,18f).copy(color=AksaraUnifiedGlass.primary,fontFamily=FluidityTypography.body),cursorBrush=SolidColor(AksaraColors.foregroundInk),
             decorationBox={inner->Box{if(value.isBlank())AksaraText(placeholder,size=12f,color=AksaraColors.muted);inner()}})
     }
 }
@@ -54,13 +54,13 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
             var tick by remember{mutableIntStateOf(0)}
             val inventory by produceState("Memeriksa…",tick){value=withContext(Dispatchers.IO){AutonomousRuntimeCatalog.inventory(context.applicationContext)}}
             Column(modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraText("Runtime Readiness",size=17f,weight=700,color=AksaraColors.gold)
+                AksaraText("Runtime Readiness",size=17f,weight=700,color=AksaraColors.foregroundInk)
                 AksaraText(uiLabel("OS, binary and last chat-provider status snapshot. No automatic cloud probes.","Snapshot OS, binari dan status provider terakhir daripada chat. Tiada probe cloud automatik."),size=11f,line=16f,color=AksaraColors.muted)
                 AksaraButton(uiLabel("Refresh locally","Refresh setempat"),{tick++;onRefresh()},Modifier.fillMaxWidth(),height=36.dp)
                 signals.values.forEach{s->AksaraText(s.label+" · "+when(s.available){true->"Dikesan / diizinkan";false->"Belum tersedia";null->"Belum disahkan"},size=12f,line=17f)}
-                AksaraText("Adaptive AI · status terakhir",size=13f,weight=650,color=AksaraColors.gold)
+                AksaraText("Adaptive AI · status terakhir",size=13f,weight=650,color=AksaraColors.foregroundInk)
                 ProviderConnectionStatus.expected.forEach{id->AksaraText(id+" · "+(providers.firstOrNull{it.first==id}?.second?:"Belum dilaporkan"),size=11f,line=16f)}
-                AksaraText("Skill inventory",size=13f,weight=650,color=AksaraColors.gold)
+                AksaraText("Skill inventory",size=13f,weight=650,color=AksaraColors.foregroundInk)
                 AksaraText(inventory,size=11f,line=16f,color=AksaraColors.muted)
                 CommandActions("status adaptive ai",onTry)
                 CommandActions("/agent diagnostics",onTry)
@@ -70,7 +70,7 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
         "fix"->{
             var query by rememberSaveable{mutableStateOf("")}
             Column(modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraText("Intelligent Troubleshooting",size=17f,weight=700,color=AksaraColors.gold)
+                AksaraText("Intelligent Troubleshooting",size=17f,weight=700,color=AksaraColors.foregroundInk)
                 ToolInput(query,{query=it.take(300)},"Contoh: 429, timeout, FFmpeg…")
                 if(signals.values.any{it.available==false})AksaraText("Snapshot setempat: "+signals.values.filter{it.available==false}.joinToString{it.label},size=10f,line=15f,color=AksaraColors.muted)
                 val fixes=remember(query){TutorialIntelligence.fixes(query)}
@@ -78,7 +78,7 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
                 fixes.forEach{fix->
                     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                            AksaraText(fix.title,size=13f,weight=650,color=AksaraColors.gold)
+                            AksaraText(fix.title,size=13f,weight=650,color=AksaraColors.foregroundInk)
                             AksaraText(fix.advice,size=11f,line=16f)
                             AksaraButton(uiLabel("Open guide","Buka panduan"),{onLesson(fix.lesson)},Modifier.fillMaxWidth(),height=32.dp,size=10f)
                             fix.command?.let{CommandActions(it,onTry)}
@@ -92,15 +92,15 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
             var tick by remember{mutableIntStateOf(0)}
             val checks by produceState<List<TutorialIntelligence.Check>>(emptyList(),tick){value=withContext(Dispatchers.Default){TutorialIntelligence.checks()}}
             Column(modifier,verticalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraText("Capability Testing",size=17f,weight=700,color=AksaraColors.gold)
+                AksaraText("Capability Testing",size=17f,weight=700,color=AksaraColors.foregroundInk)
                 AksaraText(uiLabel("Local parser check only. No API, shell, installation or rendering is run. Actual functional tests must be started separately.","Semakan parser setempat sahaja. Tiada API, shell, pemasangan atau render dijalankan. Semua ujian fungsi sebenar perlu dimulakan sendiri."),size=11f,line=16f,color=AksaraColors.muted)
-                AksaraText("PASS "+checks.count{it.result=="PASS"}+" · FAIL "+checks.count{it.result=="FAIL"}+" · MANUAL "+checks.count{it.result=="MANUAL"},size=12f,color=AksaraColors.gold)
+                AksaraText("PASS "+checks.count{it.result=="PASS"}+" · FAIL "+checks.count{it.result=="FAIL"}+" · MANUAL "+checks.count{it.result=="MANUAL"},size=12f,color=AksaraColors.foregroundInk)
                 AksaraButton(uiLabel("Repeat parser check","Ulang semakan parser"),{tick++},Modifier.fillMaxWidth(),height=34.dp,size=10f)
                 LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     items(checks){c->
                         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                             Column(Modifier.padding(9.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                AksaraText(c.result+" · "+c.lesson,size=11f,weight=650,color=AksaraColors.gold)
+                                AksaraText(c.result+" · "+c.lesson,size=11f,weight=650,color=AksaraColors.foregroundInk)
                                 AksaraText(c.command,size=11f,line=16f)
                                 AksaraText(c.detail,size=10f,color=AksaraColors.muted)
                             }
@@ -110,11 +110,11 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
             }
         }
         "changes"->Column(modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
-            AksaraText("Feature Changelog",size=17f,weight=700,color=AksaraColors.gold)
+            AksaraText("Feature Changelog",size=17f,weight=700,color=AksaraColors.foregroundInk)
             TutorialIntelligence.changelog.reversed().forEach{(version,description)->
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                        AksaraText(version,size=13f,weight=650,color=AksaraColors.gold)
+                        AksaraText(version,size=13f,weight=650,color=AksaraColors.foregroundInk)
                         AksaraText(description,size=12f,line=17f)
                     }
                 }
@@ -135,7 +135,7 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
         TutorialIntelligence.build(TutorialIntelligence.Request(type,subject,seconds.toIntOrNull()?:0,resolution,fps.toInt(),ratio))
     }}
     Column(modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraText("Interactive Command Builder",size=17f,weight=700,color=AksaraColors.gold)
+        AksaraText("Interactive Command Builder",size=17f,weight=700,color=AksaraColors.foregroundInk)
         AksaraText(uiLabel("Choose an output, enter parameters and review the draft. No task is submitted automatically.","Pilih hasil, isi parameter dan semak draf. Tiada tugasan dihantar automatik."),size=11f,line=16f,color=AksaraColors.muted)
         ToolChoice(TutorialIntelligence.Builder.entries.map{it.label},type.label){label->selected=TutorialIntelligence.Builder.entries.first{it.label==label}.name;subject=if(selected=="VIDEO")"neuron" else ""}
         ToolInput(subject,{subject=it.take(2000)},if(type==TutorialIntelligence.Builder.PYTHON)"Kod Python literal" else "Topik atau objektif",type==TutorialIntelligence.Builder.VIDEO)
@@ -150,7 +150,7 @@ internal val tutorialTools=listOf("builder" to "Command Builder","readiness" to 
             ToolChoice(AutonomousVideo.ratios,ratio){ratio=it}
         }
         result?.getOrNull()?.let{command->
-            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){AksaraText(command,Modifier.padding(12.dp),size=12f,line=18f,color=AksaraColors.gold)}
+            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){AksaraText(command,Modifier.padding(12.dp),size=12f,line=18f,color=AksaraColors.foregroundInk)}
             CommandActions(command,onTry)
         }?:AksaraText(if(subject.isBlank()) (if(type==TutorialIntelligence.Builder.PYTHON)"Masukkan kod Python dahulu." else "Masukkan topik atau objektif dahulu.") else result?.exceptionOrNull()?.message?.takeUnless{it=="Failed requirement."}?:"Semak parameter yang dipilih.",size=11f,line=16f,color=AksaraColors.muted)
         BuilderSetup(type,signals,onRefresh,result?.getOrNull()?.startsWith("/agent run media:")==true)

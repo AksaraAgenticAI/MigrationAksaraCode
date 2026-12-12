@@ -175,7 +175,7 @@ internal object StudioGateway {
     Spacer(Modifier.height(10.dp))
     AksaraGlassSurface(Modifier.fillMaxWidth().height(116.dp),radius=16.dp) {
         BasicTextField(prompt,{if(it.length<=1200)prompt=it},Modifier.fillMaxSize().padding(12.dp),
-            textStyle=AksaraTypography.style(13f,19f),cursorBrush=SolidColor(AksaraColors.gold),
+            textStyle=AksaraTypography.style(13f,19f),cursorBrush=SolidColor(AksaraColors.foregroundInk),
             decorationBox={inner->Box {if(prompt.isBlank())AksaraText(uiLabel("What do you want to see?","Apa yang kau nak lihat?"),size=13f,color=AksaraColors.muted);inner()}})
     }
     Spacer(Modifier.height(8.dp))

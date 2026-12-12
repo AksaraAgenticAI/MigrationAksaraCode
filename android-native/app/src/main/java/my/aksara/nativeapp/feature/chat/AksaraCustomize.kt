@@ -25,7 +25,7 @@ import my.aksara.nativeapp.core.design.*
         Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=AksaraSpacing.settingsClusterVertical),content=content)
     }
 }
-@Composable internal fun AksaraSettingsRow(title:String,icon:String,onClick:()->Unit,value:String?=null,iconColor:Color=AksaraColors.gold) {
+@Composable internal fun AksaraSettingsRow(title:String,icon:String,onClick:()->Unit,value:String?=null,iconColor:Color=AksaraColors.foregroundInk) {
     AksaraSettingsAlignedRow(title,onClick,value=value,icon={AksaraIcon(icon,Modifier.size(20.dp),iconColor)})
 }
 
@@ -128,11 +128,11 @@ private fun wallpaperDisplayName(id:String):String =
         ChatWallpaper(Modifier.fillMaxSize(),ocean=true)
         Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                listOf("menu","search","grid","settings").forEach { AksaraIcon(it,Modifier.size(22.dp),AksaraColors.gold) }
+                listOf("menu","search","grid","settings").forEach { AksaraIcon(it,Modifier.size(22.dp),AksaraColors.foregroundInk) }
             }
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp,role=LiquidGlassRole.Row) {
                 Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                    AksaraIcon("brain",Modifier.size(20.dp),AksaraColors.gold)
+                    AksaraIcon("brain",Modifier.size(20.dp),AksaraColors.foregroundInk)
                     AksaraText("Adaptive AI",Modifier.weight(1f).padding(start=8.dp),size=12f,color=uiAccent(),weight=500)
                     AksaraText(uiLabel("Ready","Sedia"),size=10f,color=AksaraUnifiedGlass.ready)
                 }
