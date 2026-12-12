@@ -7,6 +7,11 @@ import org.json.JSONObject
 
 /** Request-local replay only. Caller owns the existing registry and execution permission. */
 internal object ChatGptPlanToolLoop {
+    // Existing serialized replay protection, not a fixed number of tool calls.
+    internal const val MAX_REPLAY_CHARS = 240000
+    private const val MAX_RESULT_CHARS = 12000
+    // A JSON string can encode one UTF-16 code unit in six characters.
+    private const val RESULT_RESERVE = MAX_RESULT_CHARS * 6 + 512
     fun namespace(name:String,description:String,tools:JSONArray):JSONArray=
         JSONArray().put(JSONObject().put("type","namespace").put("name",name)
             .put("description",description).put("tools",tools))
@@ -16,21 +21,29 @@ internal object ChatGptPlanToolLoop {
         private val seen=mutableSetOf<String>()
         private var pending:ChatGptPlanProtocol.ToolCall?=null
         fun requestInput():JSONArray=JSONArray(input.toString())
+        fun canAcceptMore():Boolean = pending == null &&
+            input.toString().length + RESULT_RESERVE < MAX_REPLAY_CHARS
         fun accept(turn:ChatGptPlanProtocol.Turn,allowed:(ChatGptPlanProtocol.ToolCall)->Boolean):ChatGptPlanProtocol.ToolCall?{
             check(pending==null)
             if(turn.calls.isEmpty())return null
             val call=turn.calls.singleOrNull()?:throw ChatGptStreamFailure("Expected one tool call")
-            if(!allowed(call)||!seen.add(call.id)||seen.size>6)
+            if(!allowed(call)||call.id in seen)
                 throw ChatGptStreamFailure("Tool call not admitted")
-            require(turn.output.length()>0&&input.toString().length+turn.output.toString().length<=240000)
+            // Reserve space for the result before executing the admitted action.
+            if(turn.output.length()==0 ||
+                input.toString().length+turn.output.toString().length+RESULT_RESERVE > MAX_REPLAY_CHARS)
+                throw ChatGptStreamFailure("Tool replay context limit reached before execution")
+            seen.add(call.id)
             for(i in 0 until turn.output.length())input.put(turn.output.getJSONObject(i))
             pending=call
             return call
         }
         fun resolve(text:String){
             val call=checkNotNull(pending)
-            require(text.length<=12000&&input.toString().length+text.length<=240000)
-            input.put(call.result(text))
+            val result = call.result(text)
+            require(text.length<=MAX_RESULT_CHARS &&
+                input.toString().length+result.toString().length+1<=MAX_REPLAY_CHARS)
+            input.put(result)
             pending=null
         }
     }
@@ -42,9 +55,11 @@ internal object ChatGptPlanToolLoop {
         val dialogue=Dialogue(initial)
         val usage=linkedMapOf<String,Long>()
         var reportedCalls=0
-        repeat(7){round->
+        var round=0
+        while(true){
             currentCoroutineContext().ensureActive()
-            val turn=exchange(dialogue.requestInput(),round<6)
+            val toolsAllowed=dialogue.canAcceptMore()
+            val turn=exchange(dialogue.requestInput(),toolsAllowed)
             // Missing usage in any exchange makes that field unknown for the whole tool loop.
             if(turn.usage.isNotEmpty())reportedCalls++
             if(round==0)turn.usage.forEach{(key,count)->usage[key]=count.toLong()}
@@ -55,13 +70,13 @@ internal object ChatGptPlanToolLoop {
             if(turn.calls.isEmpty())return turn.copy(
                 usage=usage.filterValues{it in 0L..1_000_000_000L}.mapValues{it.value.toInt()},
                 usageCalls=round+1,usageReportedCalls=reportedCalls)
-            if(round==6)throw ChatGptStreamFailure("Tool round limit reached")
+            if(!toolsAllowed)throw ChatGptStreamFailure("Tool replay context limit reached")
             val call=checkNotNull(dialogue.accept(turn,allowed))
             currentCoroutineContext().ensureActive()
             val result=execute(call)
             currentCoroutineContext().ensureActive()
             dialogue.resolve(result)
+            round++
         }
-        throw ChatGptStreamFailure("Tool exchange did not complete")
     }
 }

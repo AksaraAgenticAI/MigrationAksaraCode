@@ -32,6 +32,7 @@ internal class PersonalInferenceSession(
     val providerId="byok_"+credential.profile.provider
     val modelId=credential.profile.model
     val publicResearchAllowed get()=access.publicResearch
+    internal fun remainingInferenceCalls():Int = (access.maxCalls-attempts.get()).coerceAtLeast(0)
     internal fun billingFallbackPayload(payload:JSONObject):JSONObject? =
         if(access.billingFallback&&attempts.get()==1)BillingFallbackPolicy.payload(payload) else null
     internal fun transientFallbackPayload(payload:JSONObject,error:IOException):JSONObject? =

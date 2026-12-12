@@ -60,6 +60,16 @@ class McpChatToolsTest {
         assertFalse(McpChatTools.completed(result("mcp_result", emptyList())))
     }
 
+    @Test fun executionBudgetUsesRemainingProviderCallsAndActualObservationSize() {
+        assertTrue(McpChatTools.canSelectTool(null, 100000, 1000))
+        assertTrue(McpChatTools.canSelectTool(10, 100000, 1000))
+        assertTrue(McpChatTools.canSelectTool(2, 100000, 1000))
+        assertFalse(McpChatTools.canSelectTool(1, 100000, 1000))
+        assertFalse(McpChatTools.canSelectTool(0, 100000, 1000))
+        assertFalse(McpChatTools.canSelectTool(null, 240000, 1000))
+        assertFalse(McpChatTools.canSelectTool(null, 1000, 420000))
+    }
+
     @Test fun catalogueContainsEightUniqueHttpsReadOnlyPresets() {
         val entries = McpPublicCatalog.entries
         assertEquals(8, entries.size)

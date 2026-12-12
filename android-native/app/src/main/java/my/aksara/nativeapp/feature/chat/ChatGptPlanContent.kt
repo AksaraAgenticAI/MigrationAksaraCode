@@ -290,7 +290,7 @@ internal object ChatGptTrialOwner {
                 check(observations.length()>0)
                 currentDialogue.resolve(observations.getJSONObject(observations.length()-1).toString())
             }
-            val last=instructions.contains("No more tools.")
+            val last=instructions.contains("No more tools.")||!currentDialogue.canAcceptMore()
             val (model,turn)=respondTurn(currentDialogue.requestInput(),if(last)null else tools)
             val call=currentDialogue.accept(turn){!last&&it.namespace=="aksara_mcp"&&it.name=="select"&&it.type=="function_call"}
             val reply=if(call==null)JSONObject().put("answer",turn.text) else {

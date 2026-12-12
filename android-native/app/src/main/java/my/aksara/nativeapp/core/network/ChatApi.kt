@@ -173,6 +173,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     }
     /** Tool observations may include private external data. Never apply a general
      * inference fallback policy to the request-local tool selection dialogue. */
+    internal fun remainingPinnedToolSelections():Int? = personalSession?.remainingInferenceCalls()
+
     internal suspend fun postPinnedToolSelection(payload: JSONObject): JSONObject {
         val personal = personalSession ?: return post(BackendRoutes.CHAT, payload)
         return NativeInferenceScheduler.run { personal.post(payload) }

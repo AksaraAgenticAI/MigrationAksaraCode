@@ -28,7 +28,13 @@ internal object McpChatTools {
     private val docs = Regex("""\b(?:dokumentasi|documentation|official docs|docs rasmi|rujukan API)\b""", RegexOption.IGNORE_CASE)
     private val read = Regex("""^\s*(?:(?:tolong|please)\s+)?(?:cari|semak|rujuk|search|find|check|compare|bandingkan)\b""", RegexOption.IGNORE_CASE)
 
-    private const val MAX_CALLS = 6
+    // Bound local observation storage, not the number of successful tool actions.
+    private const val MAX_OBSERVATION_CHARS = 240000
+    // Match the existing seven-minute interactive operation watchdog; no automatic continuation.
+    private const val MAX_EXECUTION_MS = 420000L
+    internal fun canSelectTool(remainingProviderCalls: Int?, observationChars: Int, elapsedMs: Long): Boolean =
+        (remainingProviderCalls == null || remainingProviderCalls > 1) &&
+            observationChars < MAX_OBSERVATION_CHARS - 12000 && elapsedMs < MAX_EXECUTION_MS
     private const val MAX_CATALOG_CHARS = 18000
     private fun safeRequest(question: String): Boolean = question.length in 4..1200 &&
         question.none { it.isISOControl() } && !veto.containsMatchIn(question) && !NativeSemanticRetrieval.isPrivate(question)
@@ -129,7 +135,19 @@ internal object McpChatTools {
         var selectionProvider = ""
         var selectionModel = ""
         var failure = ""
-        for (round in 0..MAX_CALLS) {
+        val started = System.nanoTime()
+        fun elapsedMs() = (System.nanoTime() - started) / 1_000_000L
+        while (true) {
+            val remainingCalls = api.remainingPinnedToolSelections()
+            if (remainingCalls == 0) {
+                failure = "Selected provider's authorized inference allowance is exhausted."
+                break
+            }
+            val toolsAllowed = canSelectTool(remainingCalls, observations.toString().length, elapsedMs())
+            if (!toolsAllowed && used.isEmpty()) {
+                failure = "Tool execution requires an inference call for selection and one for the final result, within the execution budget."
+                break
+            }
             val boundedObservations = JSONArray()
             // Prioritize the latest observation so the next tool can consume a fresh result.
             val latest = mutableListOf<JSONObject>()
@@ -141,7 +159,7 @@ internal object McpChatTools {
             }
             latest.asReversed().forEach { boundedObservations.put(it) }
             val data = JSONObject().put("request", question).put("tools", catalogue).put("observations", boundedObservations)
-            val instructions = if (round == MAX_CALLS)
+            val instructions = if (!toolsAllowed)
                 "Return JSON only: {\"answer\":\"answer based only on supplied observations; cite actual source URLs when present\"}. No more tools."
             else "Return JSON only, either {\"index\":0,\"arguments\":{}} for one useful tool with exact schema arguments, or {\"answer\":\"answer from supplied observations\"}. Never invent evidence. For Context7 resolve the library ID before query-docs."
             val response = try {
@@ -166,7 +184,10 @@ internal object McpChatTools {
                     model = selectionModel, researchStatus = "mcp_result", toolsUsed = used.toList(),
                     evidenceLevel = "no_external_evidence")
             }
-            if (round == MAX_CALLS) break
+            if (!toolsAllowed) {
+                failure = "Execution budget reached before final synthesis."
+                break
+            }
             val index = parsed.opt("index") as? Number
             val args = parsed.optJSONObject("arguments")
             if (index == null || !index.toDouble().isFinite() || index.toDouble() != index.toInt().toDouble() || index.toInt() !in visible || args == null) {
@@ -184,6 +205,12 @@ internal object McpChatTools {
             if (!approve(approval)) {
                 progress(toolId, "unavailable")
                 failure = "Panggilan MCP tidak diluluskan."; break
+            }
+            // Approval can take time; do not start an action after the execution deadline.
+            if (elapsedMs() >= MAX_EXECUTION_MS) {
+                progress(toolId, "unavailable")
+                failure = "Execution time budget reached before the approved action started."
+                break
             }
             progress(toolId, "running")
             try {
