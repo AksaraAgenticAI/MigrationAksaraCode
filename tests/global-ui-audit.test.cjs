@@ -346,3 +346,14 @@ test("visual hotfix keeps shared wallpaper optics and six privacy sections",()=>
   assert.doesNotMatch(body,/Connector Permissions|App Permissions/);
   assert.ok(body.indexOf('uiLabel("Voice Data"')<body.indexOf("System speech recognition may use"));
 });
+
+test("Wallpaper modal retains pre-175 tint overrides without changing flat material",()=>{
+  const d=read(main+"core/design/AksaraDesign.kt");
+  const modal=read(main+"feature/chat/AksaraGlassModal.kt");
+  assert.match(d,/val tone = \(if\(material==LiquidGlassRole\.Modal && !AksaraThemeState\.isDefault\)null else surfaceTint\) \?: when\(material\)/);
+  assert.match(d,/material == LiquidGlassRole\.Modal && !AksaraThemeState\.isDefault -> AksaraGlassTokens\.modalBlur\s+ime -> 2\.dp\s+!useShader && optical -> 6\.dp\s+else -> 1\.dp/);
+  assert.match(modal,/val blur get\(\) = if\(AksaraThemeState\.isDefault\) 4\.dp else AksaraGlassTokens\.modalBlur/);
+  assert.match(d,/const val modalFlatOpacity = \.97f/);
+  assert.match(d,/val modalWallpaperFocusBlur = 20\.dp/);
+  assert.match(d,/val bubbleBlur = 3\.dp/);
+});

@@ -259,7 +259,8 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     }
     val effectStyle = remember(effectiveBlur) { HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=effectiveBlur,noiseFactor=0f) }
     val parentSurface=LocalAksaraSurfaceColor.current ?: AksaraThemeState.background
-    val tone = (if(material==LiquidGlassRole.Modal)null else surfaceTint) ?: when(material) {
+    // Wallpaper Liquid Glass retains the original caller tint contract; flat modals retain their unified opaque material.
+    val tone = (if(material==LiquidGlassRole.Modal && !AksaraThemeState.isDefault)null else surfaceTint) ?: when(material) {
         LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x63081521) else AksaraThemeState.surface
         LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)(if(useShader)AksaraGlassTokens.modalWallpaperShaderTint else AksaraGlassTokens.modalWallpaperTint) else AksaraThemeState.surface.copy(alpha=AksaraGlassTokens.modalFlatOpacity)
         LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)if(useShader)Color(0x350A1722) else Color(0x550A1722) else AksaraThemeState.surface.copy(alpha=.94f)
