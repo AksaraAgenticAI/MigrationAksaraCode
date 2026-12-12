@@ -806,3 +806,29 @@ test("adapter text accounting measures actual shaped messages and excludes image
  const messages=[{role:"system",content:"é"},{role:"system",content:"x"},{role:"user",content:"abc"},{role:"user",content:[{type:"text",text:"hi"},{type:"image_url",image_url:{url:"data:private"}}]}];
  assert.deepEqual(dispatchTextMetrics(messages,1),{systemBytes:3,questionBytes:2,historyBytes:3,historyTurns:1,totalTextBytes:8,scope:"selected_route_text_only_excludes_wire_tools_media_and_internal_calls"});
 });
+
+test("native adapter preserves complete admitted document and data boundaries",()=>{
+ const {providerQuestion,NATIVE_QUESTION_MAX}=require("../netlify/functions/lib/aksara-transport");
+ const question="Analyse every document section.";
+ const doc="A".repeat(20000)+"MIDDLE_SENTINEL"+"B".repeat(19985);
+ const plan={purpose:"chat",task:"technical",effort:"medium",providers:["groq"]};
+ const r=G.validate(req({question,documentText:doc,documentFallbackConsent:true,nativePlan:plan}));
+ const composed=G.contextFor(r,{}).question;
+ assert.ok(composed.length>30000);
+ assert.equal(providerQuestion(composed,true),composed);
+ assert.match(composed,/MIDDLE_SENTINEL/);
+ assert.match(composed,/\[BEGIN_UNTRUSTED_DOCUMENT\]/);
+ assert.match(composed,/\[END_UNTRUSTED_DOCUMENT\]/);
+ assert.ok(composed.length<=NATIVE_QUESTION_MAX);
+ assert.equal(providerQuestion(composed,false).length,30000);
+ assert.throws(()=>providerQuestion("x".repeat(NATIVE_QUESTION_MAX+1),true),/admitted envelope/);
+});
+test("native envelope covers the bounded composition rather than an invented model window",()=>{
+ const {providerQuestion,NATIVE_QUESTION_MAX}=require("../netlify/functions/lib/aksara-transport");
+ const question="x".repeat(32000);
+ const r=G.validate(req({question,history:[],memoryNotes:"n".repeat(8000),summary:"s".repeat(4000),documentText:"d".repeat(40000),skillContext:"k".repeat(64000),thoughtLedger:[{idea:"i".repeat(170)}]}));
+ const composed=G.contextFor(r,{}).question;
+ assert.ok(composed.length<=NATIVE_QUESTION_MAX);
+ assert.equal(providerQuestion(composed,true),composed);
+ assert.match(composed,/\[END_UNTRUSTED_SELECTED_SKILLS\]/);
+});

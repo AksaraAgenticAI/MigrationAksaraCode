@@ -5,7 +5,7 @@
  * No automatic paid model fallback: OpenRouter uses free-only routing.
  * Groq requires explicit confirmation of an account's free tier.
  */
-const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatchTextMetrics}=require("./lib/aksara-transport");
+const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion}=require("./lib/aksara-transport");
 const Registry=require("./aksara-native-model-registry-v5");
 const Mesh=require("./aksara-adaptive-mesh");
 const Brain=require("./aksara-shared-brain");
@@ -143,14 +143,15 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    x&&["image/jpeg","image/png","image/webp"].includes(x.mimeType)&&
    typeof x.data==="string"&&x.data.length<=4800000&&/^[A-Za-z0-9+/]+={0,2}$/.test(x.data)):[];
  if(Array.isArray(mediaImages)&&mediaImages.length!==images.length)return {error:"unsupported_media",attempts:[]};
+ const admittedQuestion=providerQuestion(question,nativeTransport);
  const imageContent=images.length?[
-  {type:"text",text:boundedText(question,30000)},
+  {type:"text",text:admittedQuestion},
   ...images.map(x=>({type:"image_url",image_url:{url:"data:"+x.mimeType+";base64,"+x.data}}))
  ]:null;
  const messages=[
   {role:"system",content:safeMessage(nativeTransport&&!synthetic&&attachIdentity?Brain.attach(system):system)+(nativeTransport?"":"\nSANDARAN: Identiti kekal Aksara A.I. Utamakan fungsi aplikasi; sebut pembangun hanya jika ditanya. Kekalkan Bahasa Melayu Malaysia santai dan kata ganti AKU, bukan SAYA. Ikut nada serta konteks terdahulu. Emoji pilihan sahaja jika sesuai dengan konteks; tiada bilangan wajib. Jawapan teknikal, ilmiah, falsafah dan serius boleh tanpa emoji. Jangan tambah pada kod, JSON, format ketat atau karya jika tidak diminta. Jawab dalam Melayu walaupun model asal dilatih untuk bahasa lain. Jangan hasilkan fakta atau sumber rekaan. Tiada alat carian web, pelaksanaan kod atau URL Context aktif pada laluan ini; imej hanya tersedia apabila benar-benar dilampirkan dan pengguna membenarkan sandaran imej.")},
   ...(nativeTransport&&!images.length&&Array.isArray(history)?history.slice(-24).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,32000)})):boundedHistory(history,images.length?18000:30000)),
-  {role:"user",content:imageContent||boundedText(question,30000)}
+  {role:"user",content:imageContent||admittedQuestion}
  ];
  const attempts=[];
  const available=configured(cloudflareAI);

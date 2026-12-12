@@ -163,7 +163,7 @@ function contextFor(r,research){
 // backup providers. If any history looks sensitive, omit the entire history.
 function safeFallbackContext(r){
  if(!r.safeContextFallback)return r;
- return {...r,history:r.history.some(m=>PRIVATE.test(m.content))?[]:r.history,notes:"",summary:"",ideas:[],episode:"",doc:"",documentName:"",skillContext:"",media:[],files:[],search:false,url:null,publicQuery:null,verify:false,privateContext:true};
+ return {...r,history:r.history.some(m=>PRIVATE.test(m.content))?[]:r.history,notes:"",summary:"",ideas:[],episode:"",priorImagePrompt:"",doc:"",documentName:"",skillContext:"",media:[],files:[],search:false,url:null,publicQuery:null,webQuery:"",verify:false,privateContext:true};
 }
 function providerFailure(configured,attempted,lastStatus,runtime,now=Date.now()){
  const blocked=configured.map(id=>runtime.get(id,now)).filter(row=>row.until>now);
