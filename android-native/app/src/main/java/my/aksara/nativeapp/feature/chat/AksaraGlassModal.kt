@@ -23,7 +23,8 @@ import my.aksara.nativeapp.core.design.*
  */
 internal object AksaraModalStyle {
     val radius = 27.dp
-    val blur get() = AksaraGlassTokens.modalBlur
+    // Restore the pre-175 wallpaper shell request; flat Light/Dark retain 8dp.
+    val blur get() = if(AksaraThemeState.isDefault) 4.dp else AksaraGlassTokens.modalBlur
     val border get()=Color.Transparent
     val scrim get()=Color.Black.copy(alpha=.025f)
     val side = 21.dp

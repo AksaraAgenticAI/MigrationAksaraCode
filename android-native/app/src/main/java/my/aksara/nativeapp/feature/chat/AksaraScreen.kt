@@ -349,16 +349,17 @@ const val WelcomeText = "Good to see you, curious mind."
     val linuxPage = chatPage + 1
     var currentPage by rememberSaveable { mutableStateOf(chatPage) }
     var todayOpen by rememberSaveable { mutableStateOf(false) }
-    val workspaceBackdrop=remember { HazeState() }
+    // Refresh only capture ownership across theme changes, never the workspace saveable state.
+    val workspaceBackdrop=remember(AksaraThemeState.theme) { HazeState() }
     val modalRegistry=remember { AksaraModalRegistry() }
     val registeredFocus by aksaraModalFocusProgress(modalRegistry.active)
     val registeredFocusVisible=modalRegistry.active||registeredFocus>.001f
     val flatTheme=aksaraFlatTheme()
-    val flatTodayBackdrop=remember { HazeState() }
-    val flatWorkspaceScene=remember { HazeState() }
+    val flatTodayBackdrop=remember(AksaraThemeState.theme) { HazeState() }
+    val flatWorkspaceScene=remember(AksaraThemeState.theme) { HazeState() }
     val todayBackdrop=if(flatTheme) flatTodayBackdrop else workspaceBackdrop
     val workspaceScene=if(flatTheme) flatWorkspaceScene else workspaceBackdrop
-    val flatIslandScene=remember { HazeState() }
+    val flatIslandScene=remember(AksaraThemeState.theme) { HazeState() }
     val islandScene=if(flatTheme)flatIslandScene else workspaceBackdrop
     var islandOpen by remember { mutableStateOf(false) }
     val islandFocus by aksaraModalFocusProgress(islandOpen)
@@ -491,7 +492,9 @@ const val WelcomeText = "Good to see you, curious mind."
         Box(Modifier.fillMaxSize().then(if(flatTheme && dashboardFocusVisible) Modifier.hazeSource(todayBackdrop,zIndex=0f) else Modifier)) {
             Box(Modifier.fillMaxSize().then(if(flatTheme && (overlayVisible || linuxDialogVisible)) Modifier.hazeSource(workspaceScene,zIndex=0f) else Modifier)) {
                 Box(Modifier.fillMaxSize().testTagCompat("workspace-wallpaper")) {
-                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),ocean=true)
+                    key(workspaceBackdrop) {
+                        ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop),ocean=true)
+                    }
                 }
             }
         }
@@ -504,7 +507,8 @@ const val WelcomeText = "Good to see you, curious mind."
           destinationReady=true
           android.util.Log.d("AksaraWorkspace","destination composed: $page")
       }
-      CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && motionBudget),LocalWorkspaceOpticsReady provides (destinationReady && renderBudget)) {
+      CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && motionBudget),LocalWorkspaceOpticsReady provides (destinationReady && renderBudget),
+          LocalWallpaperModalOpticsReady provides (destinationReady && motionBudget && !keyboardOpen)) {
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
       Box(Modifier.fillMaxSize().aksaraModalForeground(registeredFocusVisible).then(if(registeredFocusVisible)Modifier.clearAndSetSemantics{} else Modifier)) {
@@ -727,10 +731,10 @@ const val WelcomeText = "Good to see you, curious mind."
      attachmentPreviews:List<Attachment> = emptyList(),onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false,undoDraft:String?=null,onUndoDraftConsumed:()->Unit={}) {
     val sendHapticView=androidx.compose.ui.platform.LocalView.current
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
-    val backdrop = rootBackdrop ?: remember { HazeState() }
+    val backdrop = rootBackdrop ?: remember(AksaraThemeState.theme) { HazeState() }
     val flatTheme=aksaraFlatTheme()
     val rootScene=LocalWorkspaceSceneBackdrop.current
-    val localScene=remember { HazeState() }
+    val localScene=remember(AksaraThemeState.theme) { HazeState() }
     val scene = if(flatTheme) rootScene ?: localScene else backdrop
     // Modal visibility is transient; restoring it across workspaces can leave stale input shields.
     var overlay by remember(initialOverlay) { mutableStateOf(initialOverlay) }

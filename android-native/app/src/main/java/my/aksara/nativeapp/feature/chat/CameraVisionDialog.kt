@@ -1099,6 +1099,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             LocalCameraGlassReady provides (glassEnabled && glassReady),
             LocalCameraGlassTint provides glassTint,
             LocalWorkspaceOpticsReady provides (glassEnabled && glassReady && recording==null),
+            LocalWallpaperModalOpticsReady provides null,
             LocalGlassOutlineAccent provides null) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val cameraViewportHeight=maxHeight

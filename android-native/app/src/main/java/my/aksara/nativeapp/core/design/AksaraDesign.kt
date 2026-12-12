@@ -243,10 +243,18 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val optical = material == LiquidGlassRole.Floating || material == LiquidGlassRole.Modal
     // Bubbles sample the live backdrop too, but stay on the lightweight Haze path.
     val samplesBackdrop = optical || material == LiquidGlassRole.Bubble
-    val useShader = optical && AksaraThemeState.isDefault && !ime && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
+    // A visible modal has its own static optical admission, independent of background agent activity.
+    val opticsReady = if(material == LiquidGlassRole.Modal) LocalWallpaperModalOpticsReady.current ?: LocalWorkspaceOpticsReady.current else LocalWorkspaceOpticsReady.current
+    val shaderRequested = optical && AksaraThemeState.isDefault && !ime && opticsReady && android.os.Build.VERSION.SDK_INT >= 33
     val haze = LocalBackdrop.current
-    // Do not recreate a compiled shader after each IME or workspace budget transition.
+    // Keep the compiled shader; rebuild only the decorative draw node when the scene changes.
     val lens = remember { if(android.os.Build.VERSION.SDK_INT >= 33) lazy { FluidityLens() } else null }
+    val useShader = shaderRequested && lens?.value?.available == true
+    if(material == LiquidGlassRole.Modal && my.aksara.nativeapp.BuildConfig.DEBUG) {
+        LaunchedEffect(AksaraThemeState.theme,ime,opticsReady,shaderRequested,useShader) {
+            android.util.Log.d("AksaraOptics","modal theme=${AksaraThemeState.theme} ime=$ime ready=$opticsReady requested=$shaderRequested active=$useShader")
+        }
+    }
     val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
     // Keep a small amount of spatial detail for refraction; never feed a 28dp blur to a lens.
     val effectiveBlur = when {
@@ -259,7 +267,8 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     }
     val effectStyle = remember(effectiveBlur) { HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=effectiveBlur,noiseFactor=0f) }
     val parentSurface=LocalAksaraSurfaceColor.current ?: AksaraThemeState.background
-    val tone = (if(material==LiquidGlassRole.Modal)null else surfaceTint) ?: when(material) {
+    // Wallpaper Liquid Glass retains the original caller tint contract; flat modals retain their unified opaque material.
+    val tone = (if(material==LiquidGlassRole.Modal && !AksaraThemeState.isDefault)null else surfaceTint) ?: when(material) {
         LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x63081521) else AksaraThemeState.surface
         LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)(if(useShader)AksaraGlassTokens.modalWallpaperShaderTint else AksaraGlassTokens.modalWallpaperTint) else AksaraThemeState.surface.copy(alpha=AksaraGlassTokens.modalFlatOpacity)
         LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)if(useShader)Color(0x350A1722) else Color(0x550A1722) else AksaraThemeState.surface.copy(alpha=.94f)
@@ -288,7 +297,10 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
                 this.shape=opticalShape;clip=true
                 renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,refractionScale)
             } else Modifier
-            Box(Modifier.matchParentSize().clip(shape).then(opticalLayer).hazeEffect(haze,effectStyle))
+            // Never key the surface content: composer, navigation, focus and modal state must survive.
+            key(AksaraThemeState.theme,haze,useShader) {
+                Box(Modifier.matchParentSize().clip(shape).then(opticalLayer).hazeEffect(haze,effectStyle))
+            }
         }
         // Always draw the shared material even when backdrop sampling is unavailable.
         Box(Modifier.matchParentSize().background(tone))
@@ -506,6 +518,9 @@ fun Modifier.aksaraModalForeground(hidden:Boolean):Modifier =
     if(progress<=.001f)return
     val strength=progress.coerceIn(0f,1f)
     val style=remember(strength){HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=AksaraGlassTokens.modalWallpaperFocusBlur*strength,noiseFactor=0f)}
-    Box(modifier.then(Modifier.hazeEffect(scene,style)).background(Color.Black.copy(alpha=.04f*strength))
-        .pointerInput(Unit){awaitPointerEventScope{while(true){awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}})
+    // Drop the previous theme's optical capture, not the animation progress or dialog content.
+    key(AksaraThemeState.theme,scene) {
+        Box(modifier.then(Modifier.hazeEffect(scene,style)).background(Color.Black.copy(alpha=.04f*strength))
+            .pointerInput(Unit){awaitPointerEventScope{while(true){awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}})
+    }
 }

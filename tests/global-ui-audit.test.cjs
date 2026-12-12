@@ -116,6 +116,7 @@ test("Camera live optical source is isolated from capture, bounded and uses shar
   assert.match(camera,/CameraLiveGlassSource\(cameraGlassFrame,cameraBackdrop,Modifier\.matchParentSize\(\)\)/);
   assert.match(camera,/LocalBackdrop provides cameraBackdrop/);
   assert.match(camera,/LocalWorkspaceOpticsReady provides \(glassEnabled && glassReady && recording==null\)/);
+  assert.match(camera,/LocalWallpaperModalOpticsReady provides null/);
   assert.match(camera,/!mode\.isHighSpeed && !liveVideoEnabled && \(!busy \|\| recording!=null\)/);
   assert.match(glass,/source\.bitmap/);
   assert.match(glass,/repeatOnLifecycle\(Lifecycle\.State\.RESUMED\)/);
@@ -345,4 +346,28 @@ test("visual hotfix keeps shared wallpaper optics and six privacy sections",()=>
   assert.ok(order.every((x,i)=>x>=0&&(i===0||x>order[i-1])));
   assert.doesNotMatch(body,/Connector Permissions|App Permissions/);
   assert.ok(body.indexOf('uiLabel("Voice Data"')<body.indexOf("System speech recognition may use"));
+});
+
+test("Wallpaper modal retains pre-175 tint overrides without changing flat material",()=>{
+  const d=read(main+"core/design/AksaraDesign.kt");
+  const modal=read(main+"feature/chat/AksaraGlassModal.kt");
+  assert.match(d,/val tone = \(if\(material==LiquidGlassRole\.Modal && !AksaraThemeState\.isDefault\)null else surfaceTint\) \?: when\(material\)/);
+  assert.match(d,/material == LiquidGlassRole\.Modal && !AksaraThemeState\.isDefault -> AksaraGlassTokens\.modalBlur\s+ime -> 2\.dp\s+!useShader && optical -> 6\.dp\s+else -> 1\.dp/);
+  assert.match(modal,/val blur get\(\) = if\(AksaraThemeState\.isDefault\) 4\.dp else AksaraGlassTokens\.modalBlur/);
+  assert.match(d,/const val modalFlatOpacity = \.97f/);
+  assert.match(d,/val modalWallpaperFocusBlur = 20\.dp/);
+  assert.match(d,/val bubbleBlur = 3\.dp/);
+});
+
+test("Theme transitions refresh optical capture without remounting workspace or glass content",()=>{
+  const d=read(main+"core/design/AksaraDesign.kt"),screen=read(main+"feature/chat/AksaraScreen.kt");
+  assert.match(d,/key\(AksaraThemeState\.theme,haze,useShader\) \{\s+Box\(Modifier\.matchParentSize\(\)\.clip\(shape\)\.then\(opticalLayer\)\.hazeEffect\(haze,effectStyle\)\)\s+\}/);
+  assert.match(d,/key\(AksaraThemeState\.theme,scene\)/);
+  assert.match(screen,/val workspaceBackdrop=remember\(AksaraThemeState\.theme\) \{ HazeState\(\) \}/);
+  assert.match(screen,/key\(workspaceBackdrop\) \{\s+ChatWallpaper/);
+  assert.match(screen,/workspaceState\.SaveableStateProvider\(page\)/);
+  assert.doesNotMatch(screen,/SaveableStateProvider\((?:AksaraThemeState\.theme|Pair\(page)/);
+  assert.match(d,/if\(material == LiquidGlassRole\.Modal\) LocalWallpaperModalOpticsReady\.current \?: LocalWorkspaceOpticsReady\.current else LocalWorkspaceOpticsReady\.current/);
+  assert.match(screen,/LocalWallpaperModalOpticsReady provides \(destinationReady && motionBudget && !keyboardOpen\)/);
+  assert.match(screen,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
 });
