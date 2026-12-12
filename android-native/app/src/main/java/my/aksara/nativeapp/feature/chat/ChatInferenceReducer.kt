@@ -8,6 +8,11 @@ internal object ChatInferenceReducer {
         value: ChatState, assistantId: String, event: ChatEvent,
         nativeCoreEnabled: Boolean, elapsedMs: () -> Long, wallMs: () -> Long
     ): ChatState {
+        val completed=event as? ChatEvent.Done
+        val observed=completed?.takeIf{it.provider in ProviderConnectionStatus.expected&&
+            it.model.isNotBlank()&&it.reply.isNotBlank()&&it.nativeAction==null&&
+            it.researchStatus !in setOf("native_unavailable","native_partial","research_partial")}
+        val now=wallMs()
         return value.copy(messages = value.messages.map { m ->
                         if (m.id != assistantId) m else when (event) {
                             is ChatEvent.Delta -> m.copy(text = m.text + event.text)
@@ -27,9 +32,9 @@ internal object ChatInferenceReducer {
                                 durationMs=elapsedMs(),
                                 fallbackUsed=event.nativeAudit["Fallback used"]?.toBooleanStrictOrNull())
                         }
-                    }, providers = if(event is ChatEvent.Done && event.provider in ProviderConnectionStatus.expected) value.providers.map { (id,status) -> id to if(id==event.provider) "online" else status } else value.providers,
-                        providerHealth = if(event is ChatEvent.Done && event.provider in ProviderConnectionStatus.expected) value.providerHealth?.let { snapshot -> snapshot.copy(providers=snapshot.providers.map { row -> if(row.id==event.provider) row.copy(status="online",http=200,latencyMs=elapsedMs(),model=event.model.ifBlank{row.model},reason="Inferens berjaya pada sesi ini",lastInference=ProviderCheckEvidence(200,elapsedMs(),wallMs(),"session_inference")) else row }) } else value.providerHealth,
-                        nativeTrace = if(event is ChatEvent.Done) value.nativeTrace?.let{trace->trace.copy(outcome=if(event.researchStatus=="native_unavailable")"unavailable" else "done",provider=event.provider,model=event.model,audit=event.nativeAudit,acceptedCoreSkills=event.acceptedCoreSkills?.filter{it in trace.coreSkills},http=200,latencyMs=elapsedMs())} else value.nativeTrace,
+                    }, providers = if(observed!=null) value.providers.map { (id,status) -> id to if(id==observed.provider) "online" else status } else value.providers,
+                        providerHealth = if(observed!=null) value.providerHealth?.let { snapshot -> snapshot.copy(providers=snapshot.providers.map { row -> if(row.id==observed.provider) row.copy(status="online",http=200,latencyMs=elapsedMs(),model=observed.model,reason="session_inference",lastInference=ProviderCheckEvidence(200,elapsedMs(),now,"session_inference",observed.usage,observed.model)) else row }).withObservedChat(observed.provider,observed.model,now,now) } else value.providerHealth,
+                        nativeTrace = if(event is ChatEvent.Done) value.nativeTrace?.let{trace->trace.copy(outcome=if(event.researchStatus=="native_unavailable")"unavailable" else "done",provider=event.provider,model=event.model,audit=trace.audit+event.nativeAudit,acceptedCoreSkills=event.acceptedCoreSkills?.filter{it in trace.coreSkills},http=200,latencyMs=elapsedMs())} else value.nativeTrace,
                         lastProvider = if(event is ChatEvent.Done) event.provider else value.lastProvider,
                         lastModel = if(event is ChatEvent.Done) event.model else value.lastModel,
                         lastResearchStatus = if(event is ChatEvent.Done) event.researchStatus else value.lastResearchStatus,

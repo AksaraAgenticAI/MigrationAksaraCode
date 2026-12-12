@@ -40,6 +40,24 @@ class ChatInferenceReducerTest {
         assertFalse(result.messages.last().incomplete)
     }
 
+    @Test fun actualChatEvidenceIsModelSpecificAndDoesNotProveOtherCapabilities(){
+        val chat=ProviderCapabilityDetail("chat",true,true,"native",false)
+        val tools=ProviderCapabilityDetail("functionCalling",true,true,"native",false)
+        val snapshot=ProviderHealthSnapshot(100L,listOf(ProviderHealthDetail("gemini","Gemini","ready","fixture",null,null,"metadata",emptyList())),emptyList(),0,"ready",potential=listOf(ProviderCapabilityGroup("gemini",listOf(chat,tools))))
+        val event=ChatEvent.Done("answer","gemini",emptyList(),model="fixture")
+        val result=ChatInferenceReducer.apply(initial.copy(providerHealth=snapshot),"a",event,true,{42L},{200L})
+        val actual=result.providerHealth!!
+        assertTrue(actual.potential.single().features.first().verified)
+        assertFalse(actual.potential.single().features.last().verified)
+        assertEquals("fixture",actual.providers.single().lastInference!!.model)
+        assertTrue(snapshot.withRetainedChatEvidence(actual,300L).potential.single().features.first().verified)
+        assertFalse(snapshot.withRetainedChatEvidence(actual,900_201L).potential.single().features.first().verified)
+        assertFalse(snapshot.withObservedChat("gemini","another",200L,300L).potential.single().features.first().verified)
+        val failure=ChatInferenceReducer.apply(initial.copy(providerHealth=snapshot),"a",event.copy(researchStatus="native_unavailable"),true,{42L},{200L})
+        assertFalse(failure.providerHealth!!.potential.single().features.first().verified)
+        assertEquals("ready",failure.providers.first().second)
+    }
+
     @Test fun deltaDoesNotChangeProviderEvidenceOrCompletionCount() {
         val result=ChatInferenceReducer.apply(initial,"a",ChatEvent.Delta(" token"),true,{42L},{100L})
         assertEquals("partial token",result.messages.last().text)
