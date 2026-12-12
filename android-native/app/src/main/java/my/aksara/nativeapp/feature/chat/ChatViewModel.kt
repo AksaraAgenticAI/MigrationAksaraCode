@@ -285,6 +285,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 summarizedThrough = stamped.summarizedThrough, thoughtLedger = stamped.thoughtLedger,
                 adaptiveDrafts = stamped.adaptiveDrafts, lastReflection = stamped.lastReflection,
                 learning = savedContext.learning.copy(factStamps = stamped.learning.factStamps))
+        } else if (notes.isBlank()) {
+            val stamped = AksaraContinuousLearning.stampFactChanges(beforeMemoryEdit, "")
+            savedContext = savedContext.copy(summary = stamped.summary,
+                summarizedThrough = stamped.summarizedThrough, thoughtLedger = stamped.thoughtLedger,
+                learning = LearningLedger(factStamps = stamped.learning.factStamps.map { it.copy(forgotten = true) }))
         }
         savedContext=AksaraContinuousLearning.sync(savedContext)
         val pendingMemoryEdit = savedContext
