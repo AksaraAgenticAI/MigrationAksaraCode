@@ -29,10 +29,10 @@ class SettingsIconContractTest {
     }
     @Test fun hubOnlyContainsUserFacingApplications(){
         val routes=my.aksara.nativeapp.feature.chat.AksaraHubDestinations.map{it.route}
-        assertEquals(listOf("browser","literary-notice","music-player","video-editor","studio","connectors"),routes)
+        assertEquals(listOf("browser","literary-notice","music-player","video-editor","studio"),routes)
         val destinations=my.aksara.nativeapp.feature.chat.AksaraHubDestinations
-        assertEquals(listOf("globe","novel","audio","video","image","attachment-connector"),destinations.map{it.icon})
-        assertEquals(listOf("Browser","Sastera","Music Player","Video Editor","Image Generation","Connectors"),destinations.map{it.title})
+        assertEquals(listOf("globe","novel","audio","video","image"),destinations.map{it.icon})
+        assertEquals(listOf("Browser","Sastera","Music Player","Video Editor","Image Generation"),destinations.map{it.title})
         assertTrue(destinations.all{isKnownAksaraIcon(it.icon)})
     }
     @Test fun everySettingsCategoryHasADistinctDrawableIcon() {
@@ -50,6 +50,8 @@ class SettingsIconContractTest {
         assertFalse("Evaluation icon must be unique", SettingsCategoryIcons.values.filter { it == "benchmark-neural" }.size > 1)
         assertTrue(isKnownAksaraIcon("settings"))
         assertTrue(isKnownAksaraIcon("home"))
+        assertTrue(isKnownAksaraIcon("track-lock"))
+        assertTrue(isKnownAksaraIcon("voice-notes-signature"))
         listOf("image","camera","video","file-text","audio","document-intelligence","benchmark-neural").forEach { icon ->
             assertTrue("Missing attachment icon $icon",isKnownAksaraIcon(icon))
         }

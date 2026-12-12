@@ -101,7 +101,10 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         if(tab=="Adaptive"&&expandedId.isBlank()&&onMode!=null){
             Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onExpandedChange(AdaptiveMenuRoutes.THINKING)}.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 AksaraIcon("gauge",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
-                AksaraText(uiLabel("Thinking Mode","Mod Pemikiran"),Modifier.weight(1f),size=13f,weight=550)
+                Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    AksaraText(uiLabel("Thinking Mode","Mod Pemikiran"),size=13f,weight=550,maxLines=1,softWrap=false)
+                    AdaptiveQualifier(uiLabel("Routing","Laluan"))
+                }
                 AksaraText(thinkingModeLabel(state.mode),size=AksaraTypeRole.STATUS.size,color=AksaraSemanticColour.status(thinkingModeLabel(state.mode)))
             }
         }
@@ -354,7 +357,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         catch(_:Exception){status="Vault unavailable"}
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-        AksaraText(if(saved)uiLabel("Personal key configured","Kunci peribadi dikonfigurasi") else uiLabel("Default credential route","Laluan kelayakan lalai"),size=10f,color=AksaraColors.muted)
+        if(saved)AksaraText(uiLabel("Personal key configured","Kunci peribadi dikonfigurasi"),size=10f,color=AksaraColors.muted)
         AksaraButton(uiLabel("Change API Key","Tukar API Key"),{
             editing=!editing;secret="";account="";freeTier=false;verified=false;status=""
         },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&readable)

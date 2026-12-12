@@ -51,7 +51,7 @@ internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugi
 internal val voiceMenuItems=listOf(
     AttachmentMenuItem("Microphone","microphone","mic"),
     AttachmentMenuItem("Voice Chat","voice","voice"),
-    AttachmentMenuItem("Voice Notes","notes","document-intelligence"),
+    AttachmentMenuItem("Voice Notes","notes","voice-notes-signature"),
     AttachmentMenuItem("Listening Mode","listen","headphones"),
     AttachmentMenuItem("Live Translation","translation","live-translation")
 )

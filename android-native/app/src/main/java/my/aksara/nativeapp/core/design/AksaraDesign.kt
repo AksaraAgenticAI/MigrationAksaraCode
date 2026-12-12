@@ -66,7 +66,9 @@ object AksaraGlassTokens {
     // One modal material for sheets, settings, approvals and registered dialogs.
     val modalBlur = 8.dp
     val modalWallpaperFocusBlur = 20.dp
-    val modalWallpaperTint = Color(0x660A1722)
+    // Restore pre-175 wallpaper material; flat Light/Dark keep their current tokens.
+    val modalWallpaperTint = Color(0x550A1722)
+    val modalWallpaperShaderTint = Color(0x350A1722)
     const val modalFlatOpacity = .97f
     val capsuleRadius = 999.dp
     val controlHeight = 42.dp
@@ -250,7 +252,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val effectiveBlur = when {
         // Fixed role priority: Bubble is always 3.dp, including IME and shader states.
         material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur
-        material == LiquidGlassRole.Modal -> AksaraGlassTokens.modalBlur
+        material == LiquidGlassRole.Modal && !AksaraThemeState.isDefault -> AksaraGlassTokens.modalBlur
         ime -> 2.dp
         !useShader && optical -> 6.dp
         else -> 1.dp
@@ -259,7 +261,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val parentSurface=LocalAksaraSurfaceColor.current ?: AksaraThemeState.background
     val tone = (if(material==LiquidGlassRole.Modal)null else surfaceTint) ?: when(material) {
         LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x63081521) else AksaraThemeState.surface
-        LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)AksaraGlassTokens.modalWallpaperTint else AksaraThemeState.surface.copy(alpha=AksaraGlassTokens.modalFlatOpacity)
+        LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)(if(useShader)AksaraGlassTokens.modalWallpaperShaderTint else AksaraGlassTokens.modalWallpaperTint) else AksaraThemeState.surface.copy(alpha=AksaraGlassTokens.modalFlatOpacity)
         LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)if(useShader)Color(0x350A1722) else Color(0x550A1722) else AksaraThemeState.surface.copy(alpha=.94f)
         LiquidGlassRole.Row -> if(AksaraThemeState.isDefault)Color(0x0DFFFFFF) else AksaraThemeState.secondarySurface
         LiquidGlassRole.Bubble -> bubbleTint ?: AksaraUnifiedGlass.chatBubble
@@ -450,8 +452,8 @@ private fun connectorDrawable(name: String): Int? = when (name) {
 }
 
 /** Accessible to regression tests so an unknown icon cannot silently render blank. */
-internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(name) || connectorDrawable(name) != null
-internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = connectorDrawable(name) != null || (iconPaths[name]?.let { path ->
+internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(name) || connectorDrawable(name) != null || name=="voice-notes-signature"
+internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = name=="voice-notes-signature" || connectorDrawable(name) != null || (iconPaths[name]?.let { path ->
     iconPaths.values.count { it==path }==1
 } ?: false)
 
@@ -476,6 +478,10 @@ internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = connectorDrawable
         customize && !brand && (color==AksaraColors.foregroundInk || color==AksaraUnifiedGlass.highlightInk)->uiIconAccent()
         customize && !brand && neutralIcon->uiCustomIcon(color)
         else->color
+    }
+    if(name=="voice-notes-signature") {
+        androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.ic_voice_notes_signature),contentDescription=null,modifier=modifier,colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(ink))
+        return
     }
     if(name=="fusion-core") {
         androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.ic_fusion_core),contentDescription=null,modifier=modifier,colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(ink))

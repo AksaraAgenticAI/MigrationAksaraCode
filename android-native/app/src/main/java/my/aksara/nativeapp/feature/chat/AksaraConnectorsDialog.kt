@@ -138,18 +138,14 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                     McpConnectorCatalog.standaloneEntries.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { item ->
-                                AksaraGlassSurface(Modifier.weight(1f), radius = 14.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
-                                    AksaraButton(item.name, { entry = item; tools = emptyList(); chosen = emptySet() },
-                                        Modifier.fillMaxWidth().padding(4.dp), icon = item.id, iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy)
-                                }
+                                AksaraButton(item.name, { entry = item; tools = emptyList(); chosen = emptySet() },
+                                        Modifier.weight(1f), icon = item.id, iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy)
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
-                    AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 14.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
-                        AksaraButton("Google Workspace", { workspaceOpen = true; tools = emptyList(); chosen = emptySet() },
-                            Modifier.fillMaxWidth().padding(4.dp), icon = "connector-workspace", iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy)
-                    }
+                    AksaraButton("Google Workspace", { workspaceOpen = true; tools = emptyList(); chosen = emptySet() },
+                            Modifier.fillMaxWidth(), icon = "connector-workspace", iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy)
                     }
                 } else {
                     val registration = rows.firstOrNull { it.id == selected.id }

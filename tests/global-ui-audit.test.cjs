@@ -29,7 +29,7 @@ test("Global UI rejects new gold, hard white rims, symbol/emoji icons, remote ic
 });
 test("Attachment and modal surfaces share optical material and borderless policy",()=>{
   const d=read(main+"core/design/AksaraDesign.kt");
-  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.modalWallpaperTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating ->/);
+  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)\(if\(useShader\)AksaraGlassTokens\.modalWallpaperShaderTint else AksaraGlassTokens\.modalWallpaperTint\) else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating ->/);
   assert.match(d,/else if\(optical && accent == null\) null/);
   assert.match(read(main+"feature/chat/AttachmentsPopover.kt"),/AksaraGlassModal\([^\n]*border=Color\.Transparent,bottomAligned=true/);
   const modal=read(main+"feature/chat/AksaraGlassModal.kt");
@@ -303,4 +303,26 @@ test("All connector catalogue entries use bundled marks at the shared provider s
     const icon=label==="item.name"?"item.id":'"connector-workspace"';
     assert.ok(params.includes("icon = "+icon+", iconSize = ProviderListIconSize"));
   }
+});
+
+
+test("post-176 refinement reuses the global selector and retains privacy controls",()=>{
+  const selector=read(main+"feature/chat/AksaraModeSegments.kt");
+  const settings=read(main+"feature/chat/AksaraSettings.kt");
+  const privacy=read(main+"feature/chat/AksaraPrivacyDataControl.kt");
+  const voice=read(main+"feature/voice/VoiceAudioPreferences.kt");
+  const design=read(main+"core/design/AksaraDesign.kt");
+  assert.ok(selector.includes("Modifier.width(156.dp).height(AksaraGlassTokens.controlHeight)"));
+  assert.ok(selector.includes("if(expanded&&enabled)AksaraGlobalSelector(labels,selected,enabled=enabled,vertical=true)"));
+  for(const label of ["Microphone Mode","Captions"])assert.ok(settings.includes('AksaraCompactSelector(uiLabel("'+label+'"'));
+  for(const label of ["Data Sharing","Voice Data"])assert.ok(privacy.includes('AksaraCompactSelector(uiLabel("'+label+'"'));
+  assert.ok(voice.includes('AksaraCompactSelector(uiLabel("Audio Devices"'));
+  assert.ok(privacy.includes("ConnectorSharingPolicy.set(context,mode)"));
+  assert.ok(privacy.includes("SpeechFallbackConsent.set(context,choice==on)"));
+  assert.ok(privacy.includes('"Kunci Akses"),"track-lock",onAccessLock)'));
+  assert.ok(design.includes("Color(0x550A1722)"));
+  assert.ok(design.includes("Color(0x350A1722)"));
+  assert.ok(design.includes("const val modalFlatOpacity = .97f"));
+  assert.ok(read(main+"feature/chat/PersonalProviderContent.kt").includes('AdaptiveQualifier(uiLabel("Routing","Laluan"))'));
+  assert.ok(!read(main+"feature/chat/AksaraHub.kt").includes('HubDestination("Connectors"'));
 });

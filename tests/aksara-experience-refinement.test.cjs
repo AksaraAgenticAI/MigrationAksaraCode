@@ -110,7 +110,7 @@ test('Approved UI label removals and centered voice headings remain enforced',()
  assert.match(quote,/AksaraButton\(name,\{category=name\}/);
  assert.doesNotMatch(settings,/SettingsLabel\(uiLabel\("Memory","Memori"\)\)/);
  for(const label of ['Captions','Microphone Mode']){
-  assert.ok(settings.includes('contentAlignment=Alignment.Center){SettingsLabel(uiLabel("'+label+'"'),label);
+  assert.ok(settings.includes('AksaraCompactSelector(uiLabel("'+label+'"'),label);
  }
  assert.match(settings,/SettingsLabel\(uiLabel\("Captions","Kapsyen"\)\)/);
  assert.match(settings,/"Audio Devices" -> \{\s*my\.aksara\.nativeapp\.feature\.voice\.VoiceAudioDeviceSettings\(\)/);

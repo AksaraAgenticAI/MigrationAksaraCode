@@ -63,3 +63,27 @@ internal fun AksaraGlobalSelector(labels:List<String>,selected:String,enabled:Bo
 /** For rich or scrollable rows whose variable content cannot share a moving indicator. */
 @Composable internal fun Modifier.aksaraGlobalSelectionRow(selected:Boolean,enabled:Boolean=true,onClick:()->Unit):Modifier =
     this.clip(RoundedCornerShape(12.dp)).background(AksaraUnifiedGlass.primary.copy(alpha=if(selected).14f else 0f)).aksaraMotionClick(enabled=enabled,selected=selected,onClick=onClick)
+
+/** Compact settings presentation of the existing global selector. */
+@Composable
+internal fun AksaraCompactSelector(label:String,labels:List<String>,selected:String,enabled:Boolean=true,onSelect:(String)->Unit){
+    require(labels.isNotEmpty())
+    var expanded by remember(label){mutableStateOf(false)}
+    LaunchedEffect(enabled){if(!enabled)expanded=false}
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraText(label,Modifier.weight(1f),size=13f,weight=550)
+            AksaraGlassSurface(Modifier.width(156.dp).height(AksaraGlassTokens.controlHeight)
+                .aksaraBouncyClick(enabled=enabled){expanded=!expanded},
+                radius=12.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent){
+                AksaraText(selected,Modifier.align(Alignment.Center).padding(horizontal=8.dp),
+                    size=12f,line=14f,weight=600,maxLines=2,textAlign=androidx.compose.ui.text.style.TextAlign.Center,
+                    overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
+        if(expanded&&enabled)AksaraGlobalSelector(labels,selected,enabled=enabled,vertical=true){choice->
+            expanded=false
+            onSelect(choice)
+        }
+    }
+}
