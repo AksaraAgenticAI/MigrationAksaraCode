@@ -207,7 +207,8 @@ internal class McpIntegrationService(context: Context) : Closeable {
         arguments: JSONObject,
         userApproved: Boolean,
         expectedServer: ServerSummary,
-        expectedTool: StreamableMcpClient.Tool? = null
+        expectedTool: StreamableMcpClient.Tool? = null,
+        approveForm: (suspend (GoogleMcpProtocol.Form)->Boolean)? = null
     ): StreamableMcpClient.ToolResult {
         require(userApproved) { "MCP tool execution requires explicit user approval." }
         val approvedArguments = JSONObject(arguments.toString())
@@ -224,7 +225,15 @@ internal class McpIntegrationService(context: Context) : Closeable {
         }
         // Never retry a submitted tool call: it may already have executed remotely.
         return try {
-            client.callTool(toolName, approvedArguments, userApproved,expectedTool)
+            client.callTool(toolName, approvedArguments, userApproved,expectedTool,approveForm?.let { handler ->
+                { form:GoogleMcpProtocol.Form ->
+                    val decision=handler(form)
+                    synchronized(lifecycleLock){
+                        check(!closed&&clients[serverId]===client&&registrations().firstOrNull{it.id==serverId}==expectedServer) { "Connector authorization changed during approval." }
+                    }
+                    decision
+                }
+            })
         } catch (failure: java.io.IOException) {
             synchronized(lifecycleLock) {
                 if (clients[serverId] === client) {

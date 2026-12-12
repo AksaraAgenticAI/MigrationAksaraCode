@@ -654,7 +654,7 @@ const val WelcomeText = "Good to see you, curious mind."
         AksaraNativeGlassDialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AksaraText(if(proposal.disclosure)uiLabel("Data Disclosure","Perkongsian Data") else if(proposal.engineering)uiLabel("Agent Approval","Kelulusan Agent") else uiLabel("MCP Approval","Kelulusan MCP"), size = 16f, weight = 650)
+                        AksaraText(if(proposal.disclosure)uiLabel("Data Disclosure","Perkongsian Data") else if(proposal.engineering)uiLabel("Agent Approval","Kelulusan Agent") else if(proposal.serverConfirmation)uiLabel("Server Confirmation","Pengesahan Server") else uiLabel("MCP Approval","Kelulusan MCP"), size = 16f, weight = 650)
                         AksaraText(proposal.server, size = 13f, weight = 600)
                         AksaraText(proposal.endpoint, size = 10f, color = AksaraUnifiedGlass.secondary)
                         AksaraText(proposal.tool, size = 12f)
@@ -664,7 +664,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         AksaraText(if(proposal.engineering)uiLabel("Approve this exact command once with existing application permissions. No additional sandbox or permanent approval.","Benarkan arahan tepat ini sekali dengan izin aplikasi sedia ada. Tiada sandbox tambahan atau kelulusan kekal.") else if(proposal.disclosure)uiLabel("Allow this exact data to be sent once through the named route. No provider fallback.","Benarkan data tepat ini dihantar sekali melalui laluan yang dinyatakan. Tiada fallback provider.") else uiLabel("Parameters are sent to this server. Private results require separate approval before provider disclosure.","Parameter dihantar ke server ini. Hasil peribadi memerlukan kelulusan berasingan sebelum dikongsi dengan provider."), size = 11f, color = AksaraUnifiedGlass.secondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AksaraButton(uiLabel("Deny","Tolak"), { vm.resolveMcpApproval(proposal.id, false) }, Modifier.weight(1f), height = 40.dp)
-                            AksaraButton(if(proposal.engineering||proposal.disclosure)uiLabel("Allow Once","Benarkan Sekali") else uiLabel("Approve","Benarkan"), { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
+                            AksaraButton(if(proposal.engineering||proposal.disclosure||proposal.serverConfirmation)uiLabel("Allow Once","Benarkan Sekali") else uiLabel("Approve","Benarkan"), { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
                         }
                     }
                 }

@@ -22,7 +22,7 @@ import org.json.JSONObject
  */
 internal object McpChatTools {
     data class Approval(val id: String, val server: String, val endpoint: String,
-                        val tool: String, val arguments: String, val engineering:Boolean=false, val disclosure:Boolean=false)
+                        val tool: String, val arguments: String, val engineering:Boolean=false, val disclosure:Boolean=false, val serverConfirmation:Boolean=false)
     private data class Candidate(val server: McpIntegrationService.ServerSummary,
                                  val tool: StreamableMcpClient.Tool)
     private val explicit = Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:guna|gunakan|use|pakai|cari melalui|semak melalui|rujuk)\s+""", RegexOption.IGNORE_CASE)
@@ -275,7 +275,15 @@ internal object McpChatTools {
             }
             progress(toolId, "running")
             try {
-                val result = service.callTool(candidate.server.id, candidate.tool.name, JSONObject(frozen), userApproved = true, expectedServer = candidate.server,expectedTool=candidate.tool)
+                val result = service.callTool(candidate.server.id, candidate.tool.name, JSONObject(frozen), userApproved = true, expectedServer = candidate.server,expectedTool=candidate.tool,
+                    approveForm={ form ->
+                        progress(toolId,"queued")
+                        val accepted=approve(Approval(java.util.UUID.randomUUID().toString(),candidate.server.name,candidate.server.endpoint,
+                            candidate.tool.name,form.message+"\n\n"+form.question+"\n\n"+frozen,serverConfirmation=true))
+                        val withinBudget=elapsedMs()<MAX_EXECUTION_MS
+                        progress(toolId,if(accepted&&withinBudget)"running" else "unavailable")
+                        accepted&&withinBudget
+                    })
                 if (result.isError) { progress(toolId, "unavailable"); failure = "Server MCP memulangkan ralat."; break }
                 val text = result.content.toString().take(4000)
                 if (result.content.length() == 0) {
