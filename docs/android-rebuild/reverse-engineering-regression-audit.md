@@ -145,3 +145,9 @@ Owner direction: combine Adaptive Capability & Privacy Routing and whole-reposit
 - Fix derived-index ownership: invalidate the indexed fingerprint inside the clear mutex, invalidate before rebuild or incremental write, and only advance a successful incremental update when the preceding fingerprint matched the canonical base. This avoids marking a partially rebuilt or cleared index current. Add source ordering regressions; existing engine/device behavioral tests are still required.
 - Nara manifest per-model and provider-level evidence now shares the same configured feature flags; disabling tools or image fallback cannot leave stale verified model claims for those features. This changes diagnostics, not admission or capability freedom. Add disabled-flag fixture.
 - Exact-head CI, Forge and physical validation pending. No source or test deletion based solely on heuristic call counts.
+
+## Current interaction fixtures
+
+- Reconcile remaining historical assertions in AttributionAndLiteUiTest with actual mounted UI: message-specific Details for plain/Markdown content and model provenance, current welcome starters, single AI Models panel and nested Thinking Mode, draft retention, shared back control, split Search/Memory session management, current Hub entries, and localized voice end action. No retired portal, dual-panel, splash artwork or inline upload cancellation UI is reintroduced.
+- Composer processing test verifies send disabled; root upload cancellation remains owned by the shared NativeRuntimeBus registry and its registered upload job, not the obsolete composer callback. Physical cancellation and emulator instrumentation must be verified in execution; source inspection is not a behavioral pass.
+- Cortex Hermes preflight run 798 passed at 016921a. Exact-head Android checks and Forge still required. No coverage percentage or complete reachability claim.

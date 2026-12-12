@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.feature.chat.*
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.platform.AttachmentReader
@@ -55,16 +54,18 @@ class AttributionAndLiteUiTest {
         compose.setContent {
             AksaraScreen(ChatState(messages = listOf(
                 Message("u", "user", "Uji provider"),
-                Message("a1", "assistant", "Jawapan Gemini.", provider = "gemini"),
-                Message("a2", "assistant", "Jawapan Groq.", provider = "groq"),
-                Message("a3", "assistant", "Belum diketahui.")
+                Message("a1", "assistant", "Jawapan pertama.", provider = "gemini", model = "fixture-gemini"),
+                Message("a2", "assistant", "**Jawapan kedua.**", provider = "groq", model = "fixture-groq")
             ), loaded = true))
         }
-        compose.onNodeWithText("Gemini").assertExists()
-        compose.onNodeWithText("Groq").assertExists()
-        compose.onNodeWithText("Belum disahkan").assertExists()
-        compose.onNodeWithContentDescription("Code Engine").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Terminal").assertDoesNotExist()
+        fun details(text: String, model: String) {
+            compose.onNodeWithText(text, substring = true).performTouchInput { longClick() }
+            compose.onNodeWithText("Details").performClick()
+            compose.onNodeWithText(model).assertExists()
+            compose.onNode(hasContentDescription("Back") or hasContentDescription("Kembali")).performClick()
+        }
+        details("Jawapan pertama.", "fixture-gemini")
+        details("Jawapan kedua.", "fixture-groq")
     }
 
     @Test fun attachmentAloneEnablesSubmitAndGeneratesRealRequest() {
@@ -98,17 +99,15 @@ class AttributionAndLiteUiTest {
         org.junit.Assert.assertNotNull(android.graphics.BitmapFactory.decodeByteArray(compressed,0,compressed.size))
     }
 
-    @Test fun uploadProgressDisablesSendAndAllowsCancellation() {
-        var stopped=false
+    @Test fun attachmentProcessingDisablesComposerSend() {
+        var submitted = false
         compose.setContent {
             AksaraScreen(ChatState(loaded=true),attachmentName="video.mp4",
-                attachmentLoading=true,uploadStatus="Muat naik video.mp4: 48%",
-                onCancelUpload={stopped=true})
+                attachmentLoading=true,uploadStatus="Uploading attachment · 48%",
+                onSend={submitted=true;true})
         }
-        compose.onNodeWithText("Muat naik video.mp4: 48%").assertExists()
-        compose.onNodeWithContentDescription("Hantar soalan").assertIsNotEnabled()
-        compose.onNodeWithText("Batal").performClick()
-        compose.runOnIdle { org.junit.Assert.assertTrue(stopped) }
+        compose.onNodeWithTag("send-glass-button").assertIsNotEnabled()
+        compose.runOnIdle { org.junit.Assert.assertFalse(submitted) }
     }
 
     @Test fun attachmentSheetUsesCurrentActionsAndRetainsDocumentPicker() {
@@ -123,50 +122,48 @@ class AttributionAndLiteUiTest {
         compose.runOnIdle { assertEquals("Dokumen",picked) }
     }
 
-    @Test fun onlySiapaAkuIsShownAsTheWelcomeStarter() {
+    @Test fun currentWelcomeStartersAndIdleComposer() {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
-        compose.onNodeWithText("Siapa Aku").assertExists()
+        listOf("Who am i","Quote Filsafat","Puisi Gaya Bebas").forEach {
+            compose.onNodeWithText(it).assertExists()
+        }
         compose.onNodeWithText("The Coder Poet").assertDoesNotExist()
         compose.onNodeWithTag("thinking-glass-button").assertDoesNotExist()
         compose.onNodeWithTag("send-glass-button").assertDoesNotExist()
-        compose.onNodeWithText("Tanya atau lampirkan fail").assertDoesNotExist()
     }
 
-
-    @Test fun composerThinkingLabelKeepsEditorAndExistingModeIds() {
+    @Test fun composerThinkingLabelKeepsDraftAndExistingModeIds() {
         val selected = androidx.compose.runtime.mutableStateOf("cahaya")
         compose.setContent {
             AksaraScreen(ChatState(loaded=true,mode=selected.value),onMode={ selected.value=it })
         }
-        val editor=compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I")
-        compose.onNodeWithTag("thinking-glass-button").assertDoesNotExist()
-        editor.performClick().assertIsFocused()
-        editor.performTextInput("Draft retained")
-        compose.onNodeWithTag("thinking-glass-button").assertExists().performClick()
+        val editor=compose.onNodeWithTag("input")
+        editor.performClick().performTextInput("Draft retained")
+        compose.onNodeWithTag("thinking-glass-button").performClick()
+        compose.onNodeWithTag("thinking-provider-panel").assertIsDisplayed()
+        compose.onNodeWithText("Adaptive").performClick()
+        compose.onNode(hasText("Thinking Mode") or hasText("Mod Pemikiran")).performClick()
         compose.onNodeWithText("Deep Reasoning",substring=false).performClick()
         compose.runOnIdle { assertEquals("gelap",selected.value) }
-        editor.assertIsFocused()
-        compose.onNodeWithTag("thinking-glass-button").assert(
-            androidx.compose.ui.test.SemanticsMatcher.expectValue(
-                androidx.compose.ui.semantics.SemanticsProperties.StateDescription,"Deep Reasoning · Sedia"))
+        compose.onNode(hasContentDescription("Back") or hasContentDescription("Kembali")).performClick()
+        editor.assertTextContains("Draft retained")
         compose.onNodeWithTag("send-glass-button").assertIsEnabled()
     }
 
-    @Test fun thinkingAndProviderPanelsRemainAboveSuggestions() {
+    @Test fun oneProviderPanelOwnsThinkingNavigation() {
         compose.setContent {
             AksaraScreen(ChatState(loaded=true,mode="adaptive"),attachmentName="fixture.txt")
         }
         compose.onNodeWithTag("thinking-glass-button").performClick()
-        compose.onNodeWithTag("thinking-mode-panel").assertIsDisplayed()
         compose.onNodeWithTag("thinking-provider-panel").assertIsDisplayed()
+        compose.onNodeWithTag("thinking-mode-panel").assertDoesNotExist()
         compose.onNodeWithText("BYOK").assertExists()
         compose.onNodeWithText("Hybrid").assertExists()
-        compose.onNodeWithText("Automatically adjusts reasoning depth.").assertDoesNotExist()
-        val thinking=compose.onNodeWithTag("thinking-mode-panel").fetchSemanticsNode().boundsInRoot
-        val provider=compose.onNodeWithTag("thinking-provider-panel").fetchSemanticsNode().boundsInRoot
-        val suggestions=compose.onNodeWithTag("thinking-suggestion-row").fetchSemanticsNode().boundsInRoot
-        org.junit.Assert.assertTrue("Thinking and provider must be visually separated",thinking.bottom<=provider.top)
-        org.junit.Assert.assertTrue("Provider must not overlap suggestions",provider.bottom<=suggestions.top)
+        compose.onNodeWithText("Adaptive").performClick()
+        compose.onNode(hasText("Thinking Mode") or hasText("Mod Pemikiran")).performClick()
+        listOf("Quick Thinking","Autonomous","Deep Reasoning").forEach {
+            compose.onNodeWithText(it).assertExists()
+        }
     }
 
     @Test fun smartComposerIdleAndTypingKeepVoiceAndConditionalSend() {
@@ -187,66 +184,61 @@ class AttributionAndLiteUiTest {
 
     @Test fun nativeMenusUseSharedLiquidGlassModalChrome() {
         compose.setContent { AksaraScreen(ChatState(loaded = true)) }
-        compose.onNodeWithContentDescription("Carian, sesi dan memori").performClick()
-        compose.onNodeWithTag("aksara-glass-modal").assertExists()
-        compose.onNodeWithText("×").performClick()
-        compose.onNodeWithContentDescription("Settings").performClick()
-        compose.onNodeWithTag("aksara-glass-modal").assertExists()
-        compose.onNodeWithText("Buka Voice & pilih peranti").assertDoesNotExist()
-        compose.onNodeWithText("×").performClick()
-        compose.onNodeWithContentDescription("Explore").performClick()
-        compose.onNodeWithTag("aksara-glass-modal").assertExists()
-        compose.onNodeWithText("×").performClick()
-        compose.onNodeWithContentDescription("Connection").performClick()
-        compose.onNodeWithTag("aksara-glass-modal").assertExists()
+        fun openAndClose(description:String) {
+            compose.onNodeWithContentDescription(description).performClick()
+            compose.onNodeWithTag("aksara-glass-modal").assertExists()
+            compose.onNodeWithText("×").assertDoesNotExist()
+            compose.onNode(hasContentDescription("Back") or hasContentDescription("Kembali")).performClick()
+            compose.onNodeWithTag("aksara-glass-modal").assertDoesNotExist()
+        }
+        openAndClose("Search")
+        openAndClose("Settings")
+        openAndClose("Aksara HUB")
     }
 
     @Test fun voicePreviewKeepsThreePrimaryActionsWithoutPttOrCcButtons() {
         compose.setContent {
             AksaraScreen(ChatState(loaded=true),initialOverlay="voice-fixture")
         }
-        compose.onNodeWithContentDescription("Tamatkan sesi").assertExists()
+        compose.onNode(hasContentDescription("End call") or hasContentDescription("Tamatkan sesi")).assertExists()
         compose.onNodeWithText("PTT").assertDoesNotExist()
         compose.onNodeWithText("PTT ON").assertDoesNotExist()
         compose.onNodeWithText("CC").assertDoesNotExist()
     }
 
-    @Test fun searchHubContainsMessagesSessionsAndMemory() {
+    @Test fun searchHubAndMemoryManagementRemainSeparate() {
         compose.setContent { AksaraScreen(ChatState(loaded = true)) }
-        compose.onNodeWithContentDescription("Carian, sesi dan memori").performClick()
-        compose.onNodeWithText("Cari Mesej").assertExists()
-        compose.onNodeWithText("Sesi & Sejarah").assertExists()
-        compose.onNodeWithText("Memori").assertExists()
-        compose.onNodeWithText("Sesi & Sejarah").performClick()
-        compose.onNodeWithText("Import JSON").assertExists()
-        compose.onNodeWithText("Memori").performClick()
-        compose.onNodeWithText("Urus Memori & Privasi dalam Tetapan").assertExists()
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNodeWithContentDescription("Cari mesej, tajuk atau sesi").assertExists()
+        compose.onNode(hasText("New Chat") or hasText("Chat Baharu")).assertExists()
+        compose.onNode(hasContentDescription("Back") or hasContentDescription("Kembali")).performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNode(hasText("Memory & Privacy") or hasText("Memori & Privasi")).performClick()
+        compose.onNode(hasText("Session") or hasText("Sesi")).performClick()
+        compose.onNode(hasText("Choose a session") or hasText("Pilih sesi")).assertExists()
     }
 
-    @Test fun externalHomeRequiresConfirmationAndCancelStaysInApp() {
+    @Test fun hubDoesNotExposeRetiredMainWebsiteEntry() {
         compose.setContent { AksaraScreen(ChatState(loaded = true)) }
-        compose.onNodeWithContentDescription("Explore").performClick()
-        compose.onNodeWithText("Laman Utama").performClick()
-        compose.onNodeWithText("Buka Laman Utama?").assertExists()
-        compose.onNodeWithText("Anda akan dibawa keluar", substring = true).assertExists()
-        compose.onNodeWithText("Batal").performClick()
-        compose.onNodeWithText("Buka Laman Utama?").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Aksara HUB").performClick()
+        compose.onNodeWithText("Aksara HUB").assertExists()
+        compose.onNodeWithText("Main Website").assertDoesNotExist()
+        compose.onNodeWithText("Laman Utama").assertDoesNotExist()
+        compose.onNodeWithText("Browser").assertExists()
+        compose.onNode(hasContentDescription("Back") or hasContentDescription("Kembali")).performClick()
+        compose.onNodeWithTag("input").assertExists()
     }
 
-    @Test fun composerRemainsFocusableAndPortalHidesExperimentalEngines() {
+    @Test fun composerRemainsFocusableAndHubHidesExperimentalEngines() {
         compose.setContent { AksaraScreen(ChatState(loaded = true)) }
-        compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").performClick().assertIsFocused()
-        compose.onNodeWithContentDescription("Explore").performClick()
-        compose.onNodeWithText("Explore").assertExists()
-        compose.onNodeWithText("Game · Linux").assertDoesNotExist()
-        compose.onNodeWithText("Laman Utama").assertExists()
-        compose.onNodeWithText("Image Generation").assertExists()
-        compose.onNodeWithText("Sastera").assertExists()
-        compose.onNodeWithText("Prestasi A.I.").assertDoesNotExist()
-        compose.onNodeWithText("Sesi & Sejarah").assertDoesNotExist()
-        compose.onNodeWithText("Settings").assertDoesNotExist()
-        compose.onNodeWithText("Security Lab").assertDoesNotExist()
-        compose.onNodeWithText("Pengetahuan & Rujukan").assertDoesNotExist()
-        compose.onNodeWithText("Privasi & Tetapan").assertDoesNotExist()
+        compose.onNodeWithTag("input").performClick().assertIsFocused()
+        compose.onNodeWithContentDescription("Aksara HUB").performClick()
+        listOf("Browser","Image Generation","Sastera","Music Player","Video Editor").forEach {
+            compose.onNodeWithText(it).assertExists()
+        }
+        listOf("Game · Linux","Play Station","Main Website","Laman Utama","System Monitor","Security Lab").forEach {
+            compose.onNodeWithText(it).assertDoesNotExist()
+        }
     }
+
 }
