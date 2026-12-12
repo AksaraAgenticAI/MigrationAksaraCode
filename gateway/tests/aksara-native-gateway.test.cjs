@@ -774,3 +774,9 @@ test("health rejects arbitrary or unrequested targeted probe",async()=>{
   assert.equal(out.statusCode,400);
  }
 });
+
+test("gateway protects sensitive text categories already recognized by Android",()=>{
+ for(const question of ["credit card details","tarikh lahir saya","iban transfer","nombor akaun saya","1234 5678 9012 3456"]){
+  assert.throws(()=>G.validate(req({question,nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"]}})),/No authorized provider/);
+ }
+});

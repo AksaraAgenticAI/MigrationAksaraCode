@@ -54,3 +54,11 @@ Owner direction: combine Adaptive Capability & Privacy Routing and whole-reposit
 - Forge artifact 16582597716 from run 2342, checkout ad6c7aedf601a5899a80ceb268eac27cbe233ccb: all 9 report digests matched manifest. 1,230 tracked blobs, 828 source blobs, 260 tests, 215 mapped tests, 309 mapped Kotlin files and 69 without candidate mapping; 45 unmapped tests, 8 ambiguous test entries. Candidate mapping is not coverage.
 - All five unresolved literal groups manually classified: Forge evidence-manifest and symbol-index tests use synthetic fixtures; Global UI audit uses synthetic NewFeature.kt; retired gaming tests explicitly assert absent ChessActivity/GameActivity; hub/browser/studio test explicitly asserts absent LocalSDTurboEngine. Preserve these tests. No stale positive contract in these five groups.
 - Whole-tree review remains open. 94 legacy gold candidates, two emoji candidates, one symbol candidate, two duplicated packaging script groups and the remaining unmapped source/test candidates still require caller and contract review. No removal based solely on a report.
+
+## Provider metadata and capability evidence batch
+
+- Preserve explicit reasoning and cached-input metadata without adding overlapping categories to total. Do not retrospectively infer the 359-token difference in the screenshot.
+- Multimodal evidence requires media included by the actual successful adapter; URL Context evidence requires Gemini. Reject missing/future warm-instance evidence.
+- Intent-only classifier skips redundant product persona injection; normal chat identity unchanged.
+- Align existing Android sensitive-text categories with gateway. Not anonymization or a general prohibition on alternative providers.
+- Source-check 2344 passed at preceding head. Android and exact-head CI/device verification remain open; no claim of model-specific capability parity or complete billing accounting.

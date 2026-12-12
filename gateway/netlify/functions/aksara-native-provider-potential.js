@@ -15,7 +15,7 @@ const safePublicQuery=q=>typeof q==="string"&&q.length>=4&&q.length<=180&&!/http
 function manifest({env=process.env,providers=[],model="",freeModels=[]}={}){
  const f=Security.flags(env),enabled=id=>providers.some(p=>p.id===id);
  const slots=["GEMINI_API_KEY","GEMINI_API_KEY_2","GEMINI_API_KEY_3","GEMINI_API_KEY_4"].filter(k=>configured(env,k)).length;
- const row=(id,features)=>({id,configured:id==="gemini"?slots>0:enabled(id),features:Object.fromEntries(Object.entries({chat:feature(true,id==="gemini"?slots>0:enabled(id),"native"),...features}).map(([key,value])=>[key,{...value,verified:value.configured&&Date.now()-(observations.get(id+":"+key)||0)<1800000}]))});
+ const row=(id,features)=>({id,configured:id==="gemini"?slots>0:enabled(id),features:Object.fromEntries(Object.entries({chat:feature(true,id==="gemini"?slots>0:enabled(id),"native"),...features}).map(([key,value])=>[key,{...value,verified:value.configured&&observations.has(id+":"+key)&&Date.now()-observations.get(id+":"+key)>=0&&Date.now()-observations.get(id+":"+key)<1800000}]))});
  const feature=(supported,configured,execution)=>({supported,configured:!!configured,execution,verified:false});
  return {revision:2,scope:"configuration_and_recent_warm_instance_tool_evidence",
   providers:[

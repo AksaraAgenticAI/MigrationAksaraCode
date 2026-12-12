@@ -18,6 +18,14 @@ class ProviderTelemetryRegressionTest{
         assertEquals(ProviderUsage(null,0,0),ProviderUsage.parse(ProviderUsage(null,0,0).toJson()))
         assertNull(ProviderUsage.parse(ProviderUsage(null,null,null).toJson()))
     }
+    @Test fun explicitReasoningAndCacheDoNotChangeReportedTotal(){
+        val u=ProviderUsage.fromProvider("gemini",JSONObject("""{"usageMetadata":{"promptTokenCount":5983,"candidatesTokenCount":42,"totalTokenCount":6384,"thoughtsTokenCount":359,"cachedContentTokenCount":100}}"""))!!
+        assertEquals(6384L,u.total)
+        assertEquals(359L,u.reasoning)
+        assertEquals(100L,u.cachedInput)
+        assertEquals(u,ProviderUsage.parse(u.toJson()))
+        assertNull(ProviderUsage.parse(JSONObject().put("reasoning","359")))
+    }
     @Test fun billingFallbackDropsProtectedContextAndNeverReplaysMedia(){
         val input=JSONObject().put("question","Terangkan Kotlin").put("memoryNotes","secret note")
             .put("history",JSONArray().put(JSONObject().put("role","user").put("content","Hello")))

@@ -27,7 +27,7 @@ const PURPOSES=new Set(["health","summary","reflection","chat","semantic","bench
 const TASKS=new Set(["health","summary","reflection","research","creative","technical","critical","general","semantic","benchmark"]);
 const EFFORT=new Set(["low","medium","high"]);
 const MIME=new Set(["application/pdf","image/jpeg","image/png","image/webp","image/gif","audio/mpeg","audio/wav","audio/mp4","audio/ogg","audio/webm","video/mp4","video/webm"]);
-const PRIVATE=/\b(password|kata laluan|secret|api key|token|medical|kesihatan|diagnosis|alamat|nombor telefon|peribadi|bank|credential|private key|kad pengenalan|nric|passport|pasport|otp|pin number|access key|authorization|bearer|telefon|akaun|ubat|gaji|salary|social security|recovery code|seed phrase|frasa pemulihan|kata sandi|kata kunci rahsia)\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{6,}\b|\b\d{6}-\d{2}-\d{4}\b/i;
+const PRIVATE=/\b(password|kata laluan|secret|api key|token|medical|kesihatan|diagnosis|alamat|nombor telefon|peribadi|bank|credential|private key|kad pengenalan|nric|passport|pasport|otp|pin number|access key|authorization|bearer|telefon|akaun|ubat|gaji|salary|social security|recovery code|seed phrase|frasa pemulihan|kata sandi|kata kunci rahsia|kad kredit|credit card|debit card|ssn|date of birth|tarikh lahir|birth date|home address|alamat rumah|iban|swift code|routing number|nombor akaun|account number|credit card number)\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{6,}\b|\b\d{6}-\d{2}-\d{4}\b|\b(?:\d[ -]?){13,19}\b/i;
 const recent=new Map(),rate=new Map();
 const Runtime=require("./aksara-native-runtime-v5").sharedRuntime;
 const ResearchV5=require("./aksara-native-research-v5");
@@ -269,7 +269,7 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
   if(candidate.finishReason==="MAX_TOKENS"&&r.format!=="json")reply=reply.slice(0,39900)+"\n\n[Had output provider dicapai.]";
   if(r.format==="json"&&!Potential.validJson(reply))throw fail(502,"JSON Gemini tidak sah.");
   if(slot&&r.purpose==="chat")Pool.success(slot.slot,{model,latencyMs:Date.now()-started});
-  return {reply:reply.trim(),provider:"gemini",model,data,candidate,toolsUsed:[...(Potential.codeEvidence(candidate)?["code_execution"]:[]),...(functionExecuted?["native_function_calculator"]:[])],reasoningRequested:r.effort,reasoningParameterSent:!!body.generationConfig.thinkingConfig};
+  return {reply:reply.trim(),provider:"gemini",model,data,candidate,mediaAccepted:r.media.length+r.files.length,toolsUsed:[...(Potential.codeEvidence(candidate)?["code_execution"]:[]),...(functionExecuted?["native_function_calculator"]:[])],reasoningRequested:r.effort,reasoningParameterSent:!!body.generationConfig.thinkingConfig};
  }catch(e){const error=control.signal.aborted&&!signal?.aborted&&!e.status?fail(504,"Gemini inference timeout"):e;if(slot&&!signal?.aborted&&(r.purpose==="chat"||[401,403,429].includes(error.status)))Pool.failure(slot.slot,error,{model,latencyMs:Date.now()-started});throw error;}finally{control.close();}
 }
 async function semanticRank(p,signal,fetchFn=fetch){
@@ -483,7 +483,7 @@ async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false}={}){
   const question=intentQuestion(provider);
   try{
    return provider==="gemini"?await gemini(reduced,Intent.SYSTEM,question,[],{signal:rc.signal,deadline:Date.now()+budget,firstBudget:budget}):
-    await Router.complete({system:Intent.SYSTEM,question,history:[],maxTokens:1000,only:[provider],nativeTransport:true,cloudflareAI:ai,deadline:Date.now()+budget,timeoutMs:budget,signal:rc.signal,reasoningLevel:"low",format:"json",task:"general"});
+    await Router.complete({system:Intent.SYSTEM,question,history:[],maxTokens:1000,only:[provider],nativeTransport:true,attachIdentity:false,cloudflareAI:ai,deadline:Date.now()+budget,timeoutMs:budget,signal:rc.signal,reasoningLevel:"low",format:"json",task:"general"});
   }finally{rc.close();}
  }});
 }
@@ -726,7 +726,7 @@ async function handler(event){
    }
   }
   if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
-  if(r.purpose==="chat"){recent.set(answer.provider,{at:Date.now(),model:answer.model});Potential.observe(answer.provider,"chat");if(r.format==="json"&&Potential.validJson(answer.reply))Potential.observe(answer.provider,"structuredOutput");if(answer.toolsUsed?.includes("native_function_calculator"))Potential.observe(answer.provider,"functionCalling");if(answer.toolsUsed?.some(t=>["code_execution","code_interpreter"].includes(t)))Potential.observe(answer.provider,"codeExecution");if(answer.toolsUsed?.includes("browser_search"))Potential.observe(answer.provider,"browserSearch");if(r.media.length||r.files.length)Potential.observe(answer.provider,"multimodal");}
+  if(r.purpose==="chat"){recent.set(answer.provider,{at:Date.now(),model:answer.model});Potential.observe(answer.provider,"chat");if(r.format==="json"&&Potential.validJson(answer.reply))Potential.observe(answer.provider,"structuredOutput");if(answer.toolsUsed?.includes("native_function_calculator"))Potential.observe(answer.provider,"functionCalling");if(answer.toolsUsed?.some(t=>["code_execution","code_interpreter"].includes(t)))Potential.observe(answer.provider,"codeExecution");if(answer.toolsUsed?.includes("browser_search"))Potential.observe(answer.provider,"browserSearch");if(Number.isInteger(answer.mediaAccepted)&&answer.mediaAccepted>0)Potential.observe(answer.provider,"multimodal");}
   if(r.purpose==="summary")return response(200,{summary:answer.reply.slice(0,4000)});
   const sources=ctx.refs.map(({title,url})=>({title,url}));
   for(const s of Array.isArray(answer.sources)?answer.sources:[]){if(Evidence.safeUrl(s.url)&&!sources.some(x=>x.url===s.url)&&sources.length<8)sources.push({title:s.title,url:s.url});}
@@ -742,7 +742,7 @@ async function handler(event){
    // Do not attribute generic snippet search to a provider without metadata.
   }
   else if(research.status==="encyclopedia"&&sources.length)used.push("wikipedia_summary");
-  const trace=r.url?Cap.urlTrace(answer.data,tools,r.url):null;
+  const trace=r.url&&answer.provider==="gemini"?Cap.urlTrace(answer.data,tools,r.url):null;
   if(trace?.status==="success"){Potential.observe("gemini","urlContext");used.push("url_context");if(!sources.some(x=>x.url===r.url))sources.push({title:"Halaman dibaca melalui URL Context",url:r.url});}
   let cross=null;
   if(r.verify&&flags.reviewEnabled&&deadline-Date.now()>3500&&!control.signal.aborted){

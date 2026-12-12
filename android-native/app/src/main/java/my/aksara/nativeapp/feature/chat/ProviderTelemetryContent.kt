@@ -17,8 +17,10 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     if(usage!=null)AksaraText(uiLabel("Last reported reply","Respons terakhir dengan metadata"),size=9f,color=AksaraColors.muted)
     AksaraText("Input: "+n(usage?.input)+" · Output: "+n(usage?.output),size=9f,color=AksaraColors.muted)
     AksaraText("Total: "+n(usage?.total?:usage?.let{if(it.input!=null&&it.output!=null)it.input+it.output else null}),size=9f,color=AksaraColors.muted)
+    usage?.reasoning?.let{AksaraText(uiLabel("Reported reasoning: $it","Reasoning dilaporkan: $it"),size=9f,color=AksaraColors.muted)}
+    usage?.cachedInput?.let{AksaraText(uiLabel("Reported cached input: $it","Input cache dilaporkan: $it"),size=9f,color=AksaraColors.muted)}
     val other=usage?.let{u->if(u.input!=null&&u.output!=null&&u.total!=null) (u.total-u.input-u.output).takeIf{it>0} else null}
-    other?.let{AksaraText(uiLabel("Other reported tokens: $it","Token lain dilaporkan: $it"),size=9f,color=AksaraColors.muted)}
+    other?.let{AksaraText(uiLabel("Total minus input/output: $it","Jumlah tolak input/output: $it"),size=9f,color=AksaraColors.muted)}
     probeUsage?.let{p->
         AksaraText(uiLabel("Health probe","Ujian sambungan")+(probe?.model?.takeIf{it.isNotBlank()}?.let{" · "+it}.orEmpty()),size=9f,weight=550)
         AksaraText("Input: "+n(p.input)+" · Output: "+n(p.output)+" · Total: "+n(p.total),size=9f,color=AksaraColors.muted)

@@ -15,17 +15,17 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /** Observed metadata only. No prompts, keys, response bodies or billing guesses are retained. */
-data class ProviderUsage(val input:Long?,val output:Long?,val total:Long?,val costUsd:Double?=null){
-    fun toJson()=JSONObject().apply{input?.let{put("input",it)};output?.let{put("output",it)};total?.let{put("total",it)};costUsd?.let{put("costUsd",it)}}
-    fun merge(other:ProviderUsage)=ProviderUsage(other.input?:input,other.output?:output,other.total?:total,other.costUsd?:costUsd)
+data class ProviderUsage(val input:Long?,val output:Long?,val total:Long?,val costUsd:Double?=null,val reasoning:Long?=null,val cachedInput:Long?=null){
+    fun toJson()=JSONObject().apply{input?.let{put("input",it)};output?.let{put("output",it)};total?.let{put("total",it)};costUsd?.let{put("costUsd",it)};reasoning?.let{put("reasoning",it)};cachedInput?.let{put("cachedInput",it)}}
+    fun merge(other:ProviderUsage)=ProviderUsage(other.input?:input,other.output?:output,other.total?:total,other.costUsd?:costUsd,other.reasoning?:reasoning,other.cachedInput?:cachedInput)
     companion object {
         private fun count(row:JSONObject?,key:String):Long?=(row?.opt(key) as? Number)?.toDouble()?.takeIf{it.isFinite()&&it>=0&&it<=1_000_000_000&&it%1==0.0}?.toLong()
         private fun cost(row:JSONObject?,key:String):Double?=(row?.opt(key) as? Number)?.toDouble()?.takeIf{it.isFinite()&&it>=0&&it<=1_000_000}
         fun parse(row:JSONObject?):ProviderUsage?{
             val input=count(row,"input");val output=count(row,"output")
             val total=count(row,"total")?:if(input!=null&&output!=null)input+output else null
-            val price=cost(row,"costUsd")
-            return if(input==null&&output==null&&total==null&&price==null)null else ProviderUsage(input,output,total,price)
+            val price=cost(row,"costUsd");val reasoning=count(row,"reasoning");val cachedInput=count(row,"cachedInput")
+            return if(input==null&&output==null&&total==null&&price==null&&reasoning==null&&cachedInput==null)null else ProviderUsage(input,output,total,price,reasoning,cachedInput)
         }
         fun fromProvider(provider:String,event:JSONObject):ProviderUsage?{
             val row=when(provider){
@@ -37,7 +37,9 @@ data class ProviderUsage(val input:Long?,val output:Long?,val total:Long?,val co
             val output=count(row,when(provider){"gemini"->"candidatesTokenCount";"anthropic"->"output_tokens";else->"completion_tokens"})
             val total=count(row,if(provider=="gemini")"totalTokenCount" else "total_tokens")
             val price=if(provider=="openrouter")cost(row,"cost")else null
-            return if(input==null&&output==null&&total==null&&price==null)null else ProviderUsage(input,output,total,price)
+            val reasoning=if(provider=="gemini")count(row,"thoughtsTokenCount")else count(row.optJSONObject("completion_tokens_details"),"reasoning_tokens")
+            val cachedInput=when(provider){"gemini"->count(row,"cachedContentTokenCount");"anthropic"->count(row,"cache_read_input_tokens");else->count(row.optJSONObject("prompt_tokens_details"),"cached_tokens")}
+            return if(input==null&&output==null&&total==null&&price==null&&reasoning==null&&cachedInput==null)null else ProviderUsage(input,output,total,price,reasoning,cachedInput)
         }
     }
 }

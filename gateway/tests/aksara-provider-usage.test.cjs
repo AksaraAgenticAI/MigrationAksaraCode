@@ -13,3 +13,9 @@ test("quota accepts bounded provider headers only",()=>{
  assert.deepEqual(quota(new Headers({"x-ratelimit-remaining-tokens":"80","x-ratelimit-limit-tokens":"100","x-ratelimit-reset-tokens":"7.5s","authorization":"secret"})),{remaining:80,limit:100,reset:"7.5s"});
  assert.equal(quota(new Headers({"x-ratelimit-remaining-tokens":"-1"})),null);
 });
+
+test("reasoning and cached input are reported independently without inflating totals",()=>{
+ assert.deepEqual(normalize("gemini",{promptTokenCount:5983,candidatesTokenCount:42,totalTokenCount:6384,thoughtsTokenCount:359,cachedContentTokenCount:100}),{input:5983,output:42,total:6384,costUsd:undefined,reasoning:359,cachedInput:100});
+ assert.deepEqual(normalize("nararouter",{prompt_tokens:10,completion_tokens:5,total_tokens:15,completion_tokens_details:{reasoning_tokens:3},prompt_tokens_details:{cached_tokens:2}}),{input:10,output:5,total:15,costUsd:undefined,reasoning:3,cachedInput:2});
+ assert.equal(normalize("groq",{completion_tokens_details:{reasoning_tokens:-1},prompt_tokens_details:{cached_tokens:"10"}}),null);
+});
