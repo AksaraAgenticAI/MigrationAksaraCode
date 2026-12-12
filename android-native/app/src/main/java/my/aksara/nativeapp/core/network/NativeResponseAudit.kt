@@ -12,6 +12,15 @@ internal object NativeResponseAudit {
         number("Prompt sections",prompt,"outputSections")
         number("Prompt duplicates",prompt,"duplicates")
         number("Prompt characters",prompt,"characters")
+        val dispatch=a?.optJSONObject("dispatch")
+        if(dispatch?.optString("scope")=="selected_route_text_only_excludes_wire_tools_media_and_internal_calls"){
+            fun bytes(label:String,key:String){val n=(dispatch.opt(key) as? Number)?.toDouble()?.takeIf{it.isFinite()&&it%1==0.0&&it in 0.0..2_000_000.0}?.toLong();n?.let{put(label,it.toString())}}
+            bytes("System text bytes","systemBytes")
+            bytes("Question/context bytes","questionBytes")
+            bytes("History text bytes","historyBytes")
+            bytes("Dispatch text bytes","totalTextBytes")
+            number("Dispatch history turns",dispatch,"historyTurns")
+        }
         number("Document characters",a,"documentCharacters")
         number("Document sections",a,"documentSections")
         number("Session decisions",a,"decisionCount")

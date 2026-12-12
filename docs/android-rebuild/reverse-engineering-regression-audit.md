@@ -40,3 +40,10 @@ Owner direction: combine Adaptive Capability & Privacy Routing and whole-reposit
 - Dispatch byte metrics measure the actual selected route's text payload sections only; this is not a tokenizer, usage estimate or complete wire accounting. No raw text added to diagnostics. Actual token-efficiency reductions remain open.
 - Direct named provider queries (e.g. "uji NaraRouter") reuse existing native provider health refresh. Report the selected provider only and distinguish reported probe evidence from inference readiness. Refresh currently uses the shared multi-provider health call; not an isolated benchmark. No new cloud tool or provider endpoint.
 - Full capability routing and privacy audit, context optimization, targeted probe isolation, full repository legacy review and CI/Forge/physical verification remain open.
+
+## Context and regression batch
+
+- Correct both source assertions identified in source-check 2341 and 2342. Retain the message action contract, right-aligned quote source, shared callback and explicit selection. Add assertions for the actual renderer gesture ownership.
+- Existing canonical Shared Brain has 22,643 characters at the preceding head; its historical unified execution ledger is 11,295 characters. Keep the full canonical knowledge and other consumers unchanged. Only clearly standalone, low-effort general/creative chat with no private or continuity context, product cues, media or tools omits this engineering ledger. All technical, protected, ambiguous and product requests retain the entire brain. The reduction is measured in source characters, not billed tokens. Actual answer quality, recall and token deltas require representative provider/device evaluation.
+- Expose scoped numeric dispatch byte metrics in the existing NativeResponseAudit; no raw prompts or invented token measurements.
+- Full repository review and broader context/capability improvements remain open. No claims of complete audit.

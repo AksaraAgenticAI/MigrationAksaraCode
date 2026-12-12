@@ -747,3 +747,17 @@ test("protected chat and consented image routes never silently add an unrequeste
 test("dispatch text accounting counts UTF-8 bytes without inferring token counts",()=>{
  assert.deepEqual(G.contextMetrics("é","x",[{content:"abc"}]),{systemBytes:2,questionBytes:1,historyBytes:3,historyTurns:1,totalTextBytes:6,scope:"selected_route_text_only_excludes_wire_tools_media_and_internal_calls"});
 });
+
+test("native brain compacts unrelated standalone chat without changing canonical identity or engineering continuity",()=>{
+ const B=require("../netlify/functions/aksara-shared-brain");
+ const plain=G.validate(req({question:"Apakah maksud fotosintesis?"}));
+ const selected=B.nativeIdentityFor(plain);
+ assert.ok(selected.length<B.IDENTITY.length);
+ assert.doesNotMatch(selected,/UNIFIED EXECUTION:/);
+ assert.match(selected,/PRINSIP KESELAMATAN/);
+ assert.match(selected,/MEMORY DAN RETRIEVAL/);
+ assert.match(B.IDENTITY,/UNIFIED EXECUTION:/);
+ for(const extra of [{question:"Terangkan Aksara Cortex"},{question:"Sambung kerja tadi"},{history:[{role:"user",content:"fotosintesis"}]},{memoryNotes:"protected memory"},{question:"Terangkan fotosintesis",nativePlan:{purpose:"chat",task:"technical",effort:"high",providers:["gemini"]}}]){
+  assert.equal(B.nativeIdentityFor(G.validate(req(extra))),B.IDENTITY);
+ }
+});
