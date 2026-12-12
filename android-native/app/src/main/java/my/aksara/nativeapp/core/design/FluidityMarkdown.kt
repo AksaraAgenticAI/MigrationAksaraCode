@@ -44,7 +44,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     return parts.ifEmpty{listOf(MarkdownSegment(source))}
 }
 
-@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraUnifiedGlass.primary,terminalOutput:Boolean=false,alignEnd:Boolean=false) {
+@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraUnifiedGlass.primary,terminalOutput:Boolean=false,alignEnd:Boolean=false,onMessageLongPress:(()->Unit)?=null) {
     val resolvedColor=uiTextColor(color)
     val latestSource=rememberUpdatedState(value)
     var parts by remember { mutableStateOf(listOf(MarkdownSegment(value))) }
@@ -55,7 +55,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     }
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         parts.forEachIndexed { index, part -> key(index,part.language) {
-            if(part.language==null) FluidityMarkdownText(part.text,size,line,resolvedColor,terminalOutput,alignEnd)
+            if(part.language==null) FluidityMarkdownText(part.text,size,line,resolvedColor,terminalOutput,alignEnd,onMessageLongPress)
             else {
                 val clipboard=LocalClipboardManager.current
                 val codeBackground=if(AksaraThemeState.isLight)AksaraThemeState.secondarySurface else Color(0xD0141C24)
@@ -67,11 +67,12 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
                         Spacer(Modifier.weight(1f))
                         AksaraText("Copy",Modifier.clickable{clipboard.setText(AnnotatedString(part.text))}.padding(4.dp),size=10f,weight=500,color=codeLabel)
                     }
-                    SelectionContainer {
+                    val codeContent:@Composable ()->Unit={
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
                             AksaraText(part.text,size=size-1f,line=(size-1f)*1.45f,color=codeInk,family=FluidityTypography.mono)
                         }
                     }
+                    if(onMessageLongPress==null)SelectionContainer{codeContent()} else codeContent()
                 }
             }
         } }
@@ -80,7 +81,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
 
 /** Conflated parsing off the main thread; UI application stays on the main thread
  * and uses Markwon.setParsedMarkdown, preserving span and plugin lifecycle. */
-@Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,terminalOutput:Boolean,alignEnd:Boolean) {
+@Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,terminalOutput:Boolean,alignEnd:Boolean,onMessageLongPress:(()->Unit)?) {
     val context=LocalContext.current
     val renderer=remember(context){Markwon.builder(context).usePlugin(SoftBreakAddsNewLinePlugin.create()).usePlugin(TablePlugin.create(context)).build()}
     val latest=rememberUpdatedState(value)
@@ -97,9 +98,8 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
         paint.isSubpixelText=true
         includeFontPadding=false
         setPadding(0,0,0,0)
-        setTextIsSelectable(true)
         setLinkTextColor(color.toArgb())
-        movementMethod=android.text.method.LinkMovementMethod.getInstance()
+        configureMarkdownMessageGesture(this,onMessageLongPress)
     }},update={view->
         view.gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         if(view.textSize != size*view.resources.displayMetrics.scaledDensity)view.textSize=size
@@ -114,5 +114,18 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
         if(content!=null) {
             if(view.tag!==content){renderer.setParsedMarkdown(view,content);view.tag=content}
         }else if(view.tag!=value){view.text=value;view.tag=value}
+        configureMarkdownMessageGesture(view,onMessageLongPress)
     })
+}
+
+/** TextViews own their native gesture dispatch. In a message bubble, explicitly
+ * forward long press to the same action owner as Compose text; in selection
+ * and non-chat surfaces keep Android selection and link handling. */
+internal fun configureMarkdownMessageGesture(view:android.widget.TextView,onMessageLongPress:(()->Unit)?){
+    val selectable=onMessageLongPress==null
+    if(view.isTextSelectable!=selectable)view.setTextIsSelectable(selectable)
+    if(view.movementMethod!==android.text.method.LinkMovementMethod.getInstance())view.movementMethod=android.text.method.LinkMovementMethod.getInstance()
+    if(onMessageLongPress!=null)view.setOnLongClickListener{onMessageLongPress();true}
+    else view.setOnLongClickListener(null)
+    view.isLongClickable=true
 }

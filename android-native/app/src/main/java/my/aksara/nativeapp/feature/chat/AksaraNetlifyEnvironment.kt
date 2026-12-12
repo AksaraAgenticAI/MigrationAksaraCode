@@ -20,7 +20,7 @@ import java.util.Date
     val invalid=rows.count{it.source=="invalid"}
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=4.dp,border=AksaraModalStyle.border){
         Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-            AksaraText("NETLIFY · ENVIRONMENT",size=11f,weight=700,color=AksaraColors.gold)
+            AksaraText("NETLIFY · ENVIRONMENT",size=11f,weight=700,color=AksaraColors.foregroundInk)
             EnvironmentFact("Variable berdaftar",if(snapshot==null)"Belum dilaporkan" else rows.size.toString())
             EnvironmentFact("Kategori",groups.size.toString())
             EnvironmentFact("Explicit / Default / Invalid","$explicit / $defaults / $invalid")
@@ -31,7 +31,7 @@ import java.util.Date
         AksaraText("Manifest belum diterima.",size=11f,line=16f,color=AksaraColors.muted)
     }
     groups.forEach{(group,entries)->
-        AksaraText(group,size=12f,weight=650,color=AksaraColors.gold)
+        AksaraText(group,size=12f,weight=650,color=AksaraColors.foregroundInk)
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,blur=4.dp,border=AksaraModalStyle.border){
             Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 entries.forEach{entry->
@@ -39,7 +39,7 @@ import java.util.Date
                         AksaraText(entry.key,size=10.5f,line=14f,weight=650)
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                             AksaraText(entry.description,Modifier.weight(1f),size=10f,line=14f,color=AksaraColors.muted)
-                            AksaraText(entry.value,size=10.5f,weight=650,color=if(entry.source=="invalid")ProviderStatusPalette.color("misconfigured") else AksaraColors.gold)
+                            AksaraText(entry.value,size=10.5f,weight=650,color=if(entry.source=="invalid")ProviderStatusPalette.color("misconfigured") else AksaraColors.foregroundInk)
                         }
                         AksaraText((when(entry.source){"explicit"->"Explicit";"default"->"Default";else->"Invalid"})+" · "+entry.scope,size=9f,line=12f,color=AksaraColors.muted)
                     }

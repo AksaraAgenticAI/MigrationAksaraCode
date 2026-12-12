@@ -361,13 +361,13 @@ internal class AksaraAppearanceController(context:Context) {
 @Composable internal fun uiCustomIcon(default:Color):Color {
     val hex=LocalAksaraAppearance.current?.state?.iconHex
     return if(!LocalAksaraMotionLocked.current && hex!=null && hex!="F4F7FB") appearanceColor(hex)?:default
-        else if(default==AksaraColors.gold||default==AksaraUnifiedGlass.accent||default==AksaraUnifiedGlass.primary||default==AksaraUnifiedGlass.secondary||default==AksaraUnifiedGlass.muted) AksaraThemeState.foreground
+        else if(default==AksaraColors.foregroundInk||default==AksaraUnifiedGlass.highlightInk||default==AksaraUnifiedGlass.primary||default==AksaraUnifiedGlass.secondary||default==AksaraUnifiedGlass.muted) AksaraThemeState.foreground
         else default
 }
 
 /** Resolve text roles to the selected black/white theme; semantic status text remains intact. */
 internal fun resolveAppearanceTextColor(default:Color,hex:String?):Color = if(AksaraThemeState.isLight) default else when(default) {
-    AksaraUnifiedGlass.primary,AksaraColors.text,AksaraColors.gold,AksaraUnifiedGlass.accent -> AksaraThemeState.foreground
+    AksaraUnifiedGlass.primary,AksaraColors.text,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk -> AksaraThemeState.foreground
     AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.muted -> AksaraThemeState.secondary
     else -> default
 }

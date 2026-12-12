@@ -725,3 +725,158 @@ test("optional diagnostic failure preserves a completed response and independent
  if(process.env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false")assert.equal(G.validate(req({...input,imageFallbackConsent:true})).imageFallback,true);
  assert.equal(G.validate(req({question:"Describe this image",media,nativePlan:{...nativePlan,visionSearch:false},imageFallbackConsent:true})).imageFallback,false);
  });
+
+test("synthetic provider probe preserves only normalized observed usage and rejects misrouted evidence",()=>{
+ const result={provider:"nararouter",model:"mistral-medium-free",reply:"OK",usage:{prompt_tokens:12,completion_tokens:4,total_tokens:19,secret:"do not expose"}};
+ const row=G.healthProbeResult("nararouter",result,1000,1200);
+ assert.deepEqual(JSON.parse(JSON.stringify(row.usage)),{input:12,output:4,total:19});
+ assert.equal(G.healthProbeResult("groq",result,1000,1200).usage,undefined);
+ assert.equal(G.healthProbeResult("nararouter",{...result,reply:""},1000,1200).usage,undefined);
+});
+
+test("protected chat and consented image routes never silently add an unrequested provider",()=>{
+ const nativePlan={purpose:"chat",task:"general",effort:"low",providers:["groq"]};
+ assert.throws(()=>G.validate(req({nativePlan,memoryNotes:"protected note"})),/No authorized provider/);
+ assert.deepEqual(G.validate(req({nativePlan,question:"Terangkan entropi"})).providers,["groq"]);
+ if(process.env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false"){
+  const plan={...nativePlan,providers:["openrouter"]};
+  const r=G.validate(req({nativePlan:plan,imageFallbackConsent:true,media:[{mimeType:"image/png",data:"AAAA"}]}));
+  assert.equal(r.imageFallback,true);assert.deepEqual(r.providers,["openrouter"]);
+ }
+});
+test("dispatch text accounting counts UTF-8 bytes without inferring token counts",()=>{
+ assert.deepEqual(G.contextMetrics("é","x",[{content:"abc"}]),{systemBytes:2,questionBytes:1,historyBytes:3,historyTurns:1,totalTextBytes:6,scope:"selected_route_text_only_excludes_wire_tools_media_and_internal_calls"});
+});
+
+test("native brain compacts unrelated standalone chat without changing canonical identity or engineering continuity",()=>{
+ const B=require("../netlify/functions/aksara-shared-brain");
+ const plain=G.validate(req({question:"Apakah maksud fotosintesis?"}));
+ const selected=B.nativeIdentityFor(plain);
+ assert.ok(selected.length<B.IDENTITY.length);
+ assert.doesNotMatch(selected,/UNIFIED EXECUTION:/);
+ assert.match(selected,/PRINSIP KESELAMATAN/);
+ assert.match(selected,/MEMORY DAN RETRIEVAL/);
+ assert.match(B.IDENTITY,/UNIFIED EXECUTION:/);
+ for(const extra of [{question:"Terangkan Aksara Cortex"},{question:"Sambung kerja tadi"},{history:[{role:"user",content:"fotosintesis"}]},{memoryNotes:"protected memory"},{question:"Terangkan fotosintesis",nativePlan:{purpose:"chat",task:"technical",effort:"high",providers:["gemini"]}}]){
+  assert.equal(B.nativeIdentityFor(G.validate(req(extra))),B.IDENTITY);
+ }
+});
+
+test("named health probes select only the requested eligible provider",()=>{
+ assert.deepEqual(G.probeIds(["gemini","groq","nararouter","nararouter","ai_horde"],"nararouter"),["nararouter"]);
+ assert.deepEqual(G.probeIds(["gemini","groq"],"nararouter"),[]);
+ assert.deepEqual(G.probeIds(["gemini","groq","groq","ai_horde"]),["gemini","groq"]);
+});
+test("health rejects arbitrary or unrequested targeted probe",async()=>{
+ const nativePlan={purpose:"health",task:"health",effort:"low",providers:["gemini"]};
+ for(const payload of [{probe:true,probeProvider:"https://unknown.invalid"},{probe:false,probeProvider:"nararouter"}]){
+  const out=await G.handler({httpMethod:"POST",body:JSON.stringify(req({nativePlan,providerStatus:true,...payload}))});
+  assert.equal(out.statusCode,400);
+ }
+});
+
+test("gateway protects sensitive text categories already recognized by Android",()=>{
+ for(const question of ["credit card details","tarikh lahir saya","iban transfer","nombor akaun saya","1234 5678 9012 3456"]){
+  assert.throws(()=>G.validate(req({question,nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"]}})),/No authorized provider/);
+ }
+});
+
+test("capability observations identify the exact observed model and expire independently",()=>{
+ const P=require("../netlify/functions/aksara-native-provider-potential");
+ const now=Date.now();
+ P.observe("nararouter","chat",now,"mistral-medium-free");
+ assert.deepEqual(P.evidence("nararouter","chat",true,now),{verified:true,verifiedAt:now,verifiedModel:"mistral-medium-free"});
+ assert.deepEqual(P.evidence("nararouter","multimodal",true,now),{verified:false});
+ assert.deepEqual(P.evidence("nararouter","chat",true,now+1800000),{verified:false});
+ assert.deepEqual(P.evidence("nararouter","chat",false,now),{verified:false});
+ P.observe("nararouter","chat",now-1,"older-model");
+ assert.equal(P.evidence("nararouter","chat",true,now).verifiedModel,"mistral-medium-free");
+});
+
+test("cross-review cannot expand the authorized provider set",()=>{
+ const R=require("../netlify/functions/aksara-native-provider-router");
+ const rows=[{id:"groq"},{id:"apisfreellm"},{id:"openrouter"}];
+ assert.equal(R.selectReviewer(rows,"gemini",undefined),null);
+ assert.equal(R.selectReviewer(rows,"gemini",["gemini"]),null);
+ assert.equal(R.selectReviewer(rows,"gemini",["apisfreellm"],Date.now()).id,"apisfreellm");
+ assert.equal(R.selectReviewer(rows,"groq",["groq"]),null);
+});
+test("adapter text accounting measures actual shaped messages and excludes image bytes",()=>{
+ const {dispatchTextMetrics}=require("../netlify/functions/lib/aksara-transport");
+ const messages=[{role:"system",content:"é"},{role:"system",content:"x"},{role:"user",content:"abc"},{role:"user",content:[{type:"text",text:"hi"},{type:"image_url",image_url:{url:"data:private"}}]}];
+ assert.deepEqual(dispatchTextMetrics(messages,1),{systemBytes:3,questionBytes:2,historyBytes:3,historyTurns:1,totalTextBytes:8,scope:"selected_route_text_only_excludes_wire_tools_media_and_internal_calls"});
+});
+
+test("native adapter preserves complete admitted document and data boundaries",()=>{
+ const {providerQuestion,NATIVE_QUESTION_MAX}=require("../netlify/functions/lib/aksara-transport");
+ const question="Analyse every document section.";
+ const doc="A".repeat(20000)+"MIDDLE_SENTINEL"+"B".repeat(19985);
+ const plan={purpose:"chat",task:"technical",effort:"medium",providers:["groq"]};
+ const r=G.validate(req({question,documentText:doc,documentFallbackConsent:true,nativePlan:plan}));
+ const composed=G.contextFor(r,{}).question;
+ assert.ok(composed.length>30000);
+ assert.equal(providerQuestion(composed,true),composed);
+ assert.match(composed,/MIDDLE_SENTINEL/);
+ assert.match(composed,/\[BEGIN_UNTRUSTED_DOCUMENT\]/);
+ assert.match(composed,/\[END_UNTRUSTED_DOCUMENT\]/);
+ assert.ok(composed.length<=NATIVE_QUESTION_MAX);
+ assert.equal(providerQuestion(composed,false).length,30000);
+ assert.throws(()=>providerQuestion("x".repeat(NATIVE_QUESTION_MAX+1),true),/admitted envelope/);
+});
+test("native envelope covers the bounded composition rather than an invented model window",()=>{
+ const {providerQuestion,NATIVE_QUESTION_MAX}=require("../netlify/functions/lib/aksara-transport");
+ const question="x".repeat(32000);
+ const r=G.validate(req({question,history:[],memoryNotes:"n".repeat(8000),summary:"s".repeat(4000),documentText:"d".repeat(40000),skillContext:"k".repeat(64000),thoughtLedger:[{idea:"i".repeat(170)}]}));
+ const composed=G.contextFor(r,{}).question;
+ assert.ok(composed.length<=NATIVE_QUESTION_MAX);
+ assert.equal(providerQuestion(composed,true),composed);
+ assert.match(composed,/\[END_UNTRUSTED_SELECTED_SKILLS\]/);
+});
+
+
+test("explicit web veto wins over direct URL, search flags and intent recovery",()=>{
+ const Intent=require("../netlify/functions/aksara-native-intent");
+ const plan={purpose:"chat",task:"research",effort:"low",providers:["gemini","groq"],search:true};
+ for(const veto of ["jangan cari","tanpa carian","jangan guna web","jangan guna internet","tanpa web","tanpa internet","tak perlu cari","jangan buka","no search","no web","without web","do not browse","don't browse"]){
+  const q="Ringkaskan https://example.org/ "+veto;
+  const raw=req({question:q,nativePlan:plan});
+  const r=G.validate(raw);
+  assert.equal(r.url,null,veto);assert.equal(r.search,false,veto);assert.equal(r.crawl,false,veto);
+  assert.equal(Intent.publicWebAllowed(r,q,raw),false,veto);
+ }
+ const raw=req({question:"Baca https://example.org/",nativePlan:plan});
+ const r=G.validate(raw);assert.equal(r.url,"https://example.org/");
+ assert.equal(Intent.publicWebAllowed(r,r.q,raw),true);
+ assert.equal(Intent.publicWebAllowed({...r,skillContext:"PRIVATE"},r.q,raw),false);
+});
+
+test("Nara exact-model evidence remains independent of provider-level last reply and expires",()=>{
+ const P=require("../netlify/functions/aksara-native-provider-potential");
+ const R=require("../netlify/functions/aksara-native-model-registry-v5");
+ const now=Date.now()+1000,m="mistral-medium-free",g="glm-5.3-flash-free";
+ P.observe("nararouter","functionCalling",now,g);
+ P.observe("nararouter","functionCalling",now+1,m);
+ P.observe("nararouter","functionCalling",now+2,"");
+ assert.deepEqual(P.evidence("nararouter","functionCalling",true,now+2),{verified:true,verifiedAt:now+2});
+ assert.equal(P.evidence("nararouter","functionCalling",true,now+2,g).verifiedModel,g);
+ assert.equal(P.evidence("nararouter","functionCalling",true,now+2,m).verifiedModel,m);
+ assert.equal(P.evidence("nararouter","multimodal",true,now+2,g).verified,false);
+ assert.equal(P.evidence("nararouter","functionCalling",false,now+2,g).verified,false);
+ assert.equal(P.evidence("nararouter","functionCalling",true,now+1800000,g).verified,false);
+ P.observe("nararouter","multimodal",now,m);
+ assert.equal(R.selectNaraModel("low",false,false,true,now+2),m);
+ assert.equal(R.selectNaraModel("low",false,false,true,now+1800000),g);
+});
+
+test("Nara exact-model manifest respects existing capability disable flags",()=>{
+ const P=require("../netlify/functions/aksara-native-provider-potential"),model="glm-5.3-flash-free",now=Date.now();
+ P.observe("nararouter","functionCalling",now,model);
+ P.observe("nararouter","multimodal",now,model);
+ const read=env=>P.manifest({env,providers:[{id:"nararouter"}]});
+ const disabled=read({AKSARA_DISABLE_TOOLS:"true",AKSARA_IMAGE_FALLBACK_ENABLED:"false"});
+ const row=disabled.modelEvidence.nararouter.find(x=>x.id===model);
+ for(const key of ["functionCalling","multimodal"]){
+  assert.equal(row.features[key].configured,false);assert.equal(row.features[key].verified,false);
+  assert.equal(disabled.providers.find(x=>x.id==="nararouter").features[key].verified,false);
+ }
+});

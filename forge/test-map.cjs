@@ -25,7 +25,7 @@ function mapTests(ast,tests){
     }
   }
   const all=tests.map(t=>{
-    const candidates=new Map(),ambiguous=[];
+    const candidates=new Map(),ambiguous=[],unresolvedLiterals=[];
     const add=(p,reason)=>{
       if(!byPath.has(p))return;
       const variant=sourceSet(t.path),target=sourceSet(p);
@@ -46,27 +46,46 @@ function mapTests(ast,tests){
       if(names.length===1)add(names[0],"filename-convention");
       else if(names.length>1)ambiguous.push({kind:"filename",name:testName,paths:names.sort()});
       // Same-package names in the test body are candidates, not compiler resolution.
-      const words=new Set(t.content.match(/[A-Za-z_]\w*/g)||[]);
+      const body=t.content.replace(/^\s*(?:package|import)\s+[^\n]+$/gm,"");
+      const words=new Set(body.match(/[A-Za-z_]\w*/g)||[]);
+      const wildcardPackages=[...new Set([...t.content.matchAll(/^\s*import\s+([\w.]+)\.\*[ \t]*$/gm)].map(m=>m[1]))];
+      const explicitNames=new Set([...t.content.matchAll(/^\s*import\s+([\w.]+)(?:\s+as\s+(\w+))?[ \t]*$/gm)].map(m=>m[2]||m[1].split(".").pop()));
       for(const word of words){
         const hits=[...(bySymbol.get(pkg+"."+word)||[])];
         if(hits.length===1)add(hits[0],"same-package-name-candidate");
+        if(explicitNames.has(word)||hits.length)continue;
+        const imported=[...new Set(wildcardPackages.flatMap(p=>[...(bySymbol.get(p+"."+word)||[])]))].filter(p=>{
+          const variant=sourceSet(t.path),target=sourceSet(p);
+          return !((variant==="cortexTest"&&target==="noCortex")||(variant==="noCortexTest"&&target==="cortex"));
+        });
+        if(imported.length===1)add(imported[0],"wildcard-import-name-candidate");
+        else if(imported.length>1)ambiguous.push({kind:"wildcard-import",name:word,paths:imported.sort()});
       }
     }
     // Existing Node source-contract tests often use read("feature/chat/File.kt").
     // Match explicit repository suffix literals only when unambiguous.
     for(const m of t.content.matchAll(/["'\x60]([A-Za-z0-9_./-]+\.kt)["'\x60]/g)){
       const v=m[1].replace(/^(?:\.\.\/|\.\/)+/,"");
-      if(!v.includes("/"))continue;
       const hits=[...byPath.keys()].filter(p=>p===v||p.endsWith("/"+v));
-      if(hits.length===1)add(hits[0],"literal-source-path");
+      if(hits.length===1)add(hits[0],v.includes("/")?"literal-source-path":"literal-basename-candidate");
       else if(hits.length>1)ambiguous.push({kind:"literal-path",name:v,paths:hits.sort()});
+      else if(v.includes("/") && /(?:^|\/)(?:java|feature|core|src)\//.test(v))unresolvedLiterals.push(v);
     }
-    return {path:t.path,kind,candidates:[...candidates].map(([source,reasons])=>({source,reasons:[...reasons].sort()})).sort((a,b)=>a.source.localeCompare(b.source)),ambiguous};
+    return {path:t.path,kind,candidates:[...candidates].map(([source,reasons])=>({source,reasons:[...reasons].sort()})).sort((a,b)=>a.source.localeCompare(b.source)),ambiguous,unresolvedLiterals:[...new Set(unresolvedLiterals)].sort()};
   }).sort((a,b)=>a.path.localeCompare(b.path));
   const mapped=new Set(all.flatMap(t=>t.candidates.map(c=>c.source)));
+  const reverse=new Map([...byPath.keys()].map(p=>[p,[]]));
+  for(const t of all)for(const c of t.candidates)reverse.get(c.source).push({test:t.path,kind:t.kind,reasons:c.reasons});
+  const review={sourceToTests:[...reverse].sort(([a],[b])=>a.localeCompare(b)).map(([source,tests])=>({source,tests})),
+    unmappedTests:all.filter(t=>!t.candidates.length).map(t=>t.path),
+    // Keep the original inventory intact; distinguish non-Kotlin suites from Kotlin-link review.
+    nonKotlinScopeUnmappedTests:all.filter(t=>!t.candidates.length&&(t.kind==="python"||/^(?:gateway|forge)\//.test(t.path))).map(t=>t.path),
+    kotlinLinkReviewTests:all.filter(t=>!t.candidates.length&&t.kind!=="python"&&!/^(?:gateway|forge)\//.test(t.path)).map(t=>t.path),
+    unresolvedLiteralCandidates:all.filter(t=>t.unresolvedLiterals.length).map(t=>({test:t.path,paths:t.unresolvedLiterals})),
+    ambiguousTests:all.filter(t=>t.ambiguous.length).map(t=>t.path)};
   const byKind={};
   for(const t of all)byKind[t.kind]=(byKind[t.kind]||0)+1;
-  return {commit:ast.header.commit,counts:{testFiles:all.length,byKind,withCandidates:all.filter(t=>t.candidates.length).length,sourceFilesWithCandidates:mapped.size,sourceFilesWithoutCandidates:byPath.size-mapped.size},tests:all,limitations:["Candidate links based on names, imports and literal paths, not test execution or line coverage.","Comments, indirect calls, generated tests, parameterization and dynamic references can be missed or overcounted.","Never skip mandatory checks or claim a source file untested solely from this report. Instrumentation tests require a device/emulator."]};
+  return {commit:ast.header.commit,counts:{testFiles:all.length,byKind,withCandidates:all.filter(t=>t.candidates.length).length,sourceFilesWithCandidates:mapped.size,sourceFilesWithoutCandidates:byPath.size-mapped.size},tests:all,review,limitations:["Unresolved literal references can intentionally assert removal, reference an excluded source set, or be stale. Review intent and history before changes.","The reverse index includes unique basename matches as candidates, not resolved call graphs.","Candidate links based on names, imports (including wildcard names) and literal paths, not test execution or line coverage.","Python, gateway and Forge suites without Kotlin candidates are separately identified; this Kotlin map does not measure their native test coverage.","Comments, indirect calls, generated tests, parameterization and dynamic references can be missed or overcounted.","Never skip mandatory checks or claim a source file untested solely from this report. Instrumentation tests require a device/emulator."]};
 }
 function select(report,paths){
   if(!paths.length||paths.some(p=>!safePath(p)))throw Error("valid changed paths required");

@@ -15,16 +15,18 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /** Observed metadata only. No prompts, keys, response bodies or billing guesses are retained. */
-data class ProviderUsage(val input:Long?,val output:Long?,val total:Long?,val costUsd:Double?=null){
-    fun merge(other:ProviderUsage)=ProviderUsage(other.input?:input,other.output?:output,other.total?:total,other.costUsd?:costUsd)
+data class ProviderUsage(val input:Long?,val output:Long?,val total:Long?,val costUsd:Double?=null,val reasoning:Long?=null,val cachedInput:Long?=null,val calls:Int?=null,val reportedCalls:Int?=null){
+    fun toJson()=JSONObject().apply{input?.let{put("input",it)};output?.let{put("output",it)};total?.let{put("total",it)};costUsd?.let{put("costUsd",it)};reasoning?.let{put("reasoning",it)};cachedInput?.let{put("cachedInput",it)};calls?.let{put("calls",it)};reportedCalls?.let{put("reportedCalls",it)}}
+    fun merge(other:ProviderUsage)=ProviderUsage(other.input?:input,other.output?:output,other.total?:total,other.costUsd?:costUsd,other.reasoning?:reasoning,other.cachedInput?:cachedInput,other.calls?:calls,other.reportedCalls?:reportedCalls)
     companion object {
         private fun count(row:JSONObject?,key:String):Long?=(row?.opt(key) as? Number)?.toDouble()?.takeIf{it.isFinite()&&it>=0&&it<=1_000_000_000&&it%1==0.0}?.toLong()
         private fun cost(row:JSONObject?,key:String):Double?=(row?.opt(key) as? Number)?.toDouble()?.takeIf{it.isFinite()&&it>=0&&it<=1_000_000}
         fun parse(row:JSONObject?):ProviderUsage?{
             val input=count(row,"input");val output=count(row,"output")
             val total=count(row,"total")?:if(input!=null&&output!=null)input+output else null
-            val price=cost(row,"costUsd")
-            return if(input==null&&output==null&&total==null&&price==null)null else ProviderUsage(input,output,total,price)
+            val price=cost(row,"costUsd");val reasoning=count(row,"reasoning");val cachedInput=count(row,"cachedInput")
+            val calls=count(row,"calls")?.takeIf{it in 1..16}?.toInt();val reportedCalls=count(row,"reportedCalls")?.takeIf{calls!=null&&it in 0..calls.toLong()}?.toInt()
+            return if(input==null&&output==null&&total==null&&price==null&&reasoning==null&&cachedInput==null&&calls==null)null else ProviderUsage(input,output,total,price,reasoning,cachedInput,calls,reportedCalls)
         }
         fun fromProvider(provider:String,event:JSONObject):ProviderUsage?{
             val row=when(provider){
@@ -36,7 +38,9 @@ data class ProviderUsage(val input:Long?,val output:Long?,val total:Long?,val co
             val output=count(row,when(provider){"gemini"->"candidatesTokenCount";"anthropic"->"output_tokens";else->"completion_tokens"})
             val total=count(row,if(provider=="gemini")"totalTokenCount" else "total_tokens")
             val price=if(provider=="openrouter")cost(row,"cost")else null
-            return if(input==null&&output==null&&total==null&&price==null)null else ProviderUsage(input,output,total,price)
+            val reasoning=if(provider=="gemini")count(row,"thoughtsTokenCount")else count(row.optJSONObject("completion_tokens_details"),"reasoning_tokens")
+            val cachedInput=when(provider){"gemini"->count(row,"cachedContentTokenCount");"anthropic"->count(row,"cache_read_input_tokens");else->count(row.optJSONObject("prompt_tokens_details"),"cached_tokens")}
+            return if(input==null&&output==null&&total==null&&price==null&&reasoning==null&&cachedInput==null)null else ProviderUsage(input,output,total,price,reasoning,cachedInput)
         }
     }
 }
@@ -68,7 +72,9 @@ internal object ProviderTelemetry{
         val p=context.applicationContext.getSharedPreferences("aksara_provider_usage_v1",Context.MODE_PRIVATE)
         prefs=p
         val restored=ids.mapNotNull{id->
-            if(!p.contains(id+".day"))null else id to ProviderTelemetryRow(day=p.getString(id+".day","").orEmpty(),month=p.getString(id+".month","").orEmpty(),dailyTokens=p.getLong(id+".daily",0).coerceAtLeast(0),monthlyTokens=p.getLong(id+".monthly",0).coerceAtLeast(0),totalsObserved=true)
+            val usage=runCatching{p.getString(id+".usage",null)?.let{ProviderUsage.parse(JSONObject(it))}}.getOrNull()
+            val totals=p.contains(id+".day")
+            if(!totals&&usage==null)null else id to ProviderTelemetryRow(usage=usage,day=p.getString(id+".day","").orEmpty(),month=p.getString(id+".month","").orEmpty(),dailyTokens=p.getLong(id+".daily",0).coerceAtLeast(0),monthlyTokens=p.getLong(id+".monthly",0).coerceAtLeast(0),totalsObserved=totals)
         }.toMap()
         mutable.value=restored+mutable.value
     }
@@ -84,14 +90,16 @@ internal object ProviderTelemetry{
         val day=LocalDate.now().toString();val month=day.take(7)
         synchronized(lock){
             change(id){old->
-                val next=old.copy(http=200,usage=usage,observedTokens=old.observedTokens+(total?:0),reportedReplies=old.reportedReplies+if(total!=null)1 else 0,
+                val next=old.copy(http=200,usage=usage?:old.usage,observedTokens=old.observedTokens+(total?:0),reportedReplies=old.reportedReplies+if(total!=null)1 else 0,
                     day=day,month=month,dailyTokens=(if(old.day==day)old.dailyTokens else 0)+(total?:0),
                     monthlyTokens=(if(old.month==month)old.monthlyTokens else 0)+(total?:0),totalsObserved=old.totalsObserved||total!=null)
                 if(quota==null)next else next.copy(rateRemaining=quota.remaining,rateLimit=quota.limit,reset=quota.reset,quotaAt=System.currentTimeMillis())
             }
             val row=mutable.value[id]?:return@synchronized
-            if(row.totalsObserved)runCatching{prefs?.edit()?.putString(id+".day",row.day)?.putString(id+".month",row.month)
-                ?.putLong(id+".daily",row.dailyTokens)?.putLong(id+".monthly",row.monthlyTokens)?.apply()}
+            runCatching{prefs?.edit()?.apply{
+                if(row.totalsObserved)putString(id+".day",row.day).putString(id+".month",row.month).putLong(id+".daily",row.dailyTokens).putLong(id+".monthly",row.monthlyTokens)
+                row.usage?.let{putString(id+".usage",it.toJson().toString())}
+            }?.apply()}
         }
     }
     fun http(id:String,response:Response){
@@ -102,7 +110,7 @@ internal object ProviderTelemetry{
     }
     fun clear(id:String)=synchronized(lock){
         mutable.update{it-id}
-        prefs?.edit()?.remove(id+".day")?.remove(id+".month")?.remove(id+".daily")?.remove(id+".monthly")?.apply()
+        prefs?.edit()?.remove(id+".day")?.remove(id+".month")?.remove(id+".daily")?.remove(id+".monthly")?.remove(id+".usage")?.apply()
     }
     fun clearAll()=synchronized(lock){mutable.value=emptyMap();prefs?.edit()?.clear()?.apply();Unit}
     fun balanceUnavailable(id:String){change(id){it.copy(balance=null,balanceAt=System.currentTimeMillis())}}

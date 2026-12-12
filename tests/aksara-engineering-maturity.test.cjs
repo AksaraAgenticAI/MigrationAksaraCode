@@ -308,7 +308,7 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.match(diag,/rows.count\{it.group=="poetry"\}==33/);
   assert.match(screen,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
   assert.match(design,/val primary get\(\)=if\(AksaraThemeState\.isDefault\)Color\(0xFFF4F7FB\) else AksaraThemeState\.foreground/);
-  assert.match(design,/val accent get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
+  assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
 });
 
 test("Composer preserves one editor, focus-driven Main Chat and Cortex measured geometry",()=>{
@@ -462,7 +462,7 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.match(agentic,/AksaraText\(name/);
   assert.match(agentic,/"Installed"/);
   assert.doesNotMatch(agentic,/Agentic Software Engineering|Adaptive Agentic Intelligence|Code generation|Persistent memory|AksaraButton|Launch |Open /);
-  assert.doesNotMatch(agentic,/AksaraColors.gold|accent.copy/);
+  assert.doesNotMatch(agentic,/AksaraColors.gold|AksaraColors.foregroundInk|accent.copy/);
   assert.equal((agentic.match(/AksaraGlassSurface\(/g)||[]).length,1);
   assert.match(agentic,/agentNames\.forEach/);
   assert.match(agentic,/evidence=="Setup Required" -> "Setup required"/);

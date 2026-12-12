@@ -10,14 +10,30 @@ const Mesh=require("./aksara-adaptive-mesh");
 const yes=(env,key,defaultOn=false)=>defaultOn?env[key]!=="false":env[key]==="true";
 const configured=(env,key)=>typeof env[key]==="string"&&!!env[key].trim();
 const observations=new Map();
-function observe(id,feature,now=Date.now()){if(require("./aksara-adaptive-mesh").CHAT_PROVIDERS.includes(id)&&["chat","urlContext","googleSearch","codeExecution","structuredOutput","multimodal","embeddings","functionCalling","browserSearch","rerank","speechToText"].includes(feature))observations.set(id+":"+feature,now);}
+function observe(id,feature,now=Date.now(),model=""){
+ if(!Mesh.CHAT_PROVIDERS.includes(id)||!["chat","urlContext","googleSearch","codeExecution","structuredOutput","multimodal","embeddings","functionCalling","browserSearch","rerank","speechToText"].includes(feature)||!Number.isFinite(now))return;
+ const name=typeof model==="string"&&/^[a-zA-Z0-9._:/-]{1,140}$/.test(model)?model:"";
+ const record=key=>{const old=observations.get(key);if(!old||old.at<=now)observations.set(key,{at:now,model:name});};
+ record(id+":"+feature);
+ // Bounded exact-model keys for the admitted Nara catalogue only; no unbounded dynamic IDs.
+ if(id==="nararouter"&&Mesh.NARA_MODELS.includes(name))record(id+":"+feature+":"+name);
+}
+function evidence(id,key,enabled,now=Date.now(),model=""){
+ const row=observations.get(id+":"+key+(model?":"+model:""));
+ if(!enabled||!row||now-row.at<0||now-row.at>=1800000)return {verified:false};
+ return {verified:true,verifiedAt:row.at,...(row.model?{verifiedModel:row.model}:{})};
+}
 const safePublicQuery=q=>typeof q==="string"&&q.length>=4&&q.length<=180&&!/https?:|@|\d{6,}|(?:api.?key|token|password|kata laluan|rahsia|peribadi|private|alamat rumah|credential|passport|pasport|otp)/i.test(q);
 function manifest({env=process.env,providers=[],model="",freeModels=[]}={}){
  const f=Security.flags(env),enabled=id=>providers.some(p=>p.id===id);
  const slots=["GEMINI_API_KEY","GEMINI_API_KEY_2","GEMINI_API_KEY_3","GEMINI_API_KEY_4"].filter(k=>configured(env,k)).length;
- const row=(id,features)=>({id,configured:id==="gemini"?slots>0:enabled(id),features:Object.fromEntries(Object.entries({chat:feature(true,id==="gemini"?slots>0:enabled(id),"native"),...features}).map(([key,value])=>[key,{...value,verified:value.configured&&Date.now()-(observations.get(id+":"+key)||0)<1800000}]))});
+ const row=(id,features)=>({id,configured:id==="gemini"?slots>0:enabled(id),features:Object.fromEntries(Object.entries({chat:feature(true,id==="gemini"?slots>0:enabled(id),"native"),...features}).map(([key,value])=>[key,{...value,...evidence(id,key,value.configured)}]))});
  const feature=(supported,configured,execution)=>({supported,configured:!!configured,execution,verified:false});
+ const naraEnabled=enabled("nararouter")&&f.aiEnabled;
+ const naraFeatures={chat:feature(true,naraEnabled,"native"),reasoning:feature(true,naraEnabled,"allowlisted_model"),structuredOutput:feature(true,naraEnabled,"gateway_json_validation"),multimodal:feature(true,naraEnabled&&env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false","explicit_image_consent"),functionCalling:feature(true,naraEnabled&&f.toolExecutionEnabled,"bounded_calculator")};
+ const observedAt=Date.now();
  return {revision:2,scope:"configuration_and_recent_warm_instance_tool_evidence",
+  modelEvidence:{nararouter:Mesh.NARA_MODELS.map(id=>({id,features:Object.fromEntries(["chat","structuredOutput","multimodal","functionCalling"].map(key=>[key,{...naraFeatures[key],...evidence("nararouter",key,naraFeatures[key].configured,observedAt,id)}]))}))},
   providers:[
    row("gemini",{textToSpeech:feature(true,configured(env,"GEMINI_API_KEY")&&f.toolExecutionEnabled&&env.STUDIO_DISABLED!=="true","studio_wav_explicit"),chat:feature(true,slots&&f.aiEnabled,"native"),reasoning:feature(true,slots&&f.aiEnabled,"adaptive_chat"),urlContext:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"ENABLE_URL_CONTEXT",true),"native"),googleSearch:feature(true,slots&&f.researchEnabled&&f.toolExecutionEnabled&&yes(env,"AKSARA_GOOGLE_SEARCH_GROUNDING"),"isolated_public_fallback"),codeExecution:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"ENABLE_CODE_EXECUTION",true),"native_explicit"),structuredOutput:feature(true,slots,"native_json"),multimodal:feature(true,slots,"gemini_only_consent"),embeddings:feature(true,configured(env,"GEMINI_API_KEY")&&f.semanticEnabled&&yes(env,"AKSARA_NATIVE_EMBEDDINGS"),"native_semantic"),functionCalling:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"AKSARA_GEMINI_FUNCTIONS_ENABLED",true),"bounded_calculator")}),
    row("groq",{textToSpeech:feature(true,enabled("groq")&&f.toolExecutionEnabled&&env.STUDIO_DISABLED!=="true","studio_wav_explicit"),multimodal:feature(true,enabled("groq")&&env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false","explicit_image_consent"),speechToText:feature(true,enabled("groq")&&f.toolExecutionEnabled,"explicit_audio_transcription"),reasoning:feature(true,enabled("groq"),"adaptive_chat"),browserSearch:feature(true,enabled("groq")&&f.toolExecutionEnabled&&yes(env,"AKSARA_GROQ_BROWSER_ENABLED",true),"public_only"),codeExecution:feature(true,enabled("groq")&&f.toolExecutionEnabled&&yes(env,"AKSARA_GROQ_CODE_ENABLED",true),"public_explicit"),structuredOutput:feature(true,enabled("groq"),"json_object"),functionCalling:feature(true,enabled("groq")&&f.toolExecutionEnabled,"bounded_calculator")}),
@@ -26,7 +42,7 @@ function manifest({env=process.env,providers=[],model="",freeModels=[]}={}){
    ,row("sealion",{structuredOutput:feature(true,enabled("sealion"),"gateway_json_validation"),reasoning:feature(true,enabled("sealion")&&Mesh.seaModel(env)===Mesh.SEA_REASONING,"adaptive"),functionCalling:feature(true,enabled("sealion")&&f.toolExecutionEnabled&&Mesh.seaModel(env)===Mesh.SEA_INSTRUCT,"bounded_calculator"),embeddings:feature(true,enabled("sealion")&&f.toolExecutionEnabled&&yes(env,"AKSARA_SEALION_EMBEDDINGS_ENABLED"),"public_query_only")})
    ,row("crowllm",{functionCalling:feature(true,enabled("crowllm")&&f.toolExecutionEnabled,"zero_price_model_conditional"),structuredOutput:feature(true,enabled("crowllm"),"gateway_json_validation")})
    ,row("apisfreellm",{reasoning:feature(true,enabled("apisfreellm"),"adaptive_chat"),structuredOutput:feature(true,enabled("apisfreellm"),"openai_compatible")})
-   ,row("nararouter",{reasoning:feature(true,enabled("nararouter"),"allowlisted_model"),multimodal:feature(true,enabled("nararouter"),"explicit_image_consent"),functionCalling:feature(true,enabled("nararouter")&&f.toolExecutionEnabled,"bounded_calculator")})
+   ,row("nararouter",naraFeatures)
    ,{id:"ai_horde",configured:require("./lib/aksara-horde-queue").configured(env),features:{chat:feature(false,false,"queue_only"),imageToImage:feature(true,require("./lib/aksara-horde-queue").configured(env)&&env.STUDIO_DISABLED!=="true","studio_source_consent"),inpainting:feature(true,require("./lib/aksara-horde-queue").configured(env)&&env.STUDIO_DISABLED!=="true","studio_mask_consent"),imageGeneration:feature(true,require("./lib/aksara-horde-queue").configured(env)&&env.STUDIO_DISABLED!=="true","studio_queue_explicit_selection")}}
   ],
   shared:{nativeRead:f.researchEnabled&&f.toolExecutionEnabled,nativeCrawl:f.researchEnabled&&f.toolExecutionEnabled,calculator:f.toolExecutionEnabled,tavily:f.researchEnabled&&yes(env,"AKSARA_TAVILY_ENABLED")&&configured(env,"TAVILY_API_KEY"),brave:f.researchEnabled&&yes(env,"AKSARA_WEB_SEARCH_ENABLED")&&configured(env,"BRAVE_SEARCH_API_KEY"),geminiSlots:slots,workersRest:Cloudflare.readiness(env).enabled,freeModelCount:freeModels.length,primaryModel:model}};
@@ -157,7 +173,7 @@ async function embedPublic(q,sources,options={}){
   const a=rows[0].embedding,normA=Math.hypot(...a);
   if(!normA||!Number.isFinite(normA))return ranked;
   const result=list.map((x,i)=>{const b=rows[i+1].embedding,normB=Math.hypot(...b);if(!normB||!Number.isFinite(normB))throw Error("invalid_vector");const score=a.reduce((sum,v,j)=>sum+(v/normA)*(b[j]/normB),0);return {...x,rerankScore:score,rerankProvider:"sealion"};});
-  observe("sealion","embeddings");
+  observe("sealion","embeddings",Date.now(),"aisingapore/SEA-LION-ModernBERT-Embedding-600M");
   return [...result.sort((a,b)=>b.rerankScore-a.rerankScore),...ranked.slice(6)];
  }catch(_){return ranked;}
 }
@@ -177,7 +193,7 @@ async function transcribe(request,{env=process.env,signal,fetchFn=fetch}={}){
  if(!res.ok)throw Object.assign(Error("Transkripsi ditolak (HTTP "+res.status+")."),{status:res.status});
  const data=await res.json();
  if(typeof data.text!=="string"||!data.text.trim()||data.text.length>40000)throw Object.assign(Error("Transkripsi kosong atau tidak sah."),{status:502});
- observe(request.provider,"speechToText");return {reply:data.text.trim(),provider:request.provider,model:spec.model,toolsUsed:["audio_transcription"],sources:[],researchStatus:"not_requested",reviewApplied:false};
+ observe(request.provider,"speechToText",Date.now(),spec.model);return {reply:data.text.trim(),provider:request.provider,model:spec.model,toolsUsed:["audio_transcription"],sources:[],researchStatus:"not_requested",reviewApplied:false};
 }
 function groqSources(data){
  const message=data?.choices?.[0]?.message,rows=[];
@@ -192,4 +208,4 @@ function groqSources(data){
  const seen=new Set();
  return rows.flatMap(x=>{const url=Evidence.safeUrl(x.url);if(!url||seen.has(url))return [];seen.add(url);return [{url,title:String(x.title||new URL(url).hostname).slice(0,140)}];}).slice(0,6);
 }
-module.exports={nativeFunctionProvider,audioRequest,transcribe,imageProvider,groqSources,observe,embedPublic,imageConsent,discoverModels,functionTool,functionRequest,executeFunction,rerankPublic,manifest,wantsCode,geminiTools,codeEvidence,googleFallback,safePublicQuery,arithmetic,calculation,validJson};
+module.exports={evidence,nativeFunctionProvider,audioRequest,transcribe,imageProvider,groqSources,observe,embedPublic,imageConsent,discoverModels,functionTool,functionRequest,executeFunction,rerankPublic,manifest,wantsCode,geminiTools,codeEvidence,googleFallback,safePublicQuery,arithmetic,calculation,validJson};

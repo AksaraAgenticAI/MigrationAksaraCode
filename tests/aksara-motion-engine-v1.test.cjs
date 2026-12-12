@@ -9,7 +9,7 @@ const checks=[
     "Shared press and haptics",
     "android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt",
     [
-      "pressMs=95",
+      "pressMs=90",
       "pressScale=.96f",
       "collectIsPressedAsState",
       "AksaraHaptics.play",
@@ -34,13 +34,14 @@ const checks=[
     ]
   ],
   [
-    "App resource budget and literary protection",
+    "App resource budget and literary typography protection",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt",
     [
       "NativeResourceGovernor.allowExtraWork(context)",
       "Lifecycle.State.RESUMED",
       "LocalAksaraMotionBudget provides motionBudget",
-      "LocalAksaraMotionLocked provides (overlay in setOf(\"library\",\"novel\",\"literary-notice\"))"
+      "LocalAksaraMotionBudget provides (destinationReady && motionBudget)",
+      "LocalAksaraPrecisionProtected provides (overlay in setOf(\"library\",\"novel\",\"literary-notice\",\"quote-library\",\"terminal\"))"
     ]
   ],
   [
@@ -50,26 +51,30 @@ const checks=[
       "remember(message.id)",
       "seenMotionMessages.add(message.id)",
       "aksaraMotionEntrance(message.id,enabled=animateMessage)",
-      "aksaraMotionEntrance(state.error,enabled=!state.busy)",
-      "ReactiveSendButton(enabled=canSubmit)"
+      "LocalWorkspaceChatState provides state.copy(error=attachmentError?:state.error)",
+      "LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()}",
+      "ReactiveSendButton(enabled=canSubmit,controlSize=40.dp)"
     ]
   ],
   [
-    "Thinking discrete choices with Hermes logo and no slider",
+    "Thinking discrete text choices, selection and deliberate haptic",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt",
     [
       "thinkingModeIds.forEachIndexed",
-      "AksaraIcon(thinkingModeIcon(id),Modifier.size(32.dp),tint)",
+      "AksaraText(thinkingModeLabel(id)",
+      "AksaraHaptics.play(hapticView,AksaraHapticEvent.SELECTION)",
+      "if(enabled && index!=active)",
+      "onMode(thinkingModeIds[index])",
       "semantics{selected=active==index}",
       "hapticFeedback=false",
-      "CircleShape"
+      "aksaraMotionClick(enabled=enabled,hapticFeedback=false){select(index)}"
     ]
   ],
   [
     "Passive dialog exit and attachment stagger",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt",
     [
-      "passiveDialog=kind in setOf(\"thinking\",\"attachments\",\"plugins\",\"connection\")",
+      "passiveDialog=kind !in setOf(\"voice\",\"voice-audio\")",
       "animateClose=passiveDialog&&aksaraMotionAllowed()&&!state.busy",
       "aksaraMotionDismiss(closing)",
       "awaitPointerEvent().changes.forEach{it.consume()}",
@@ -81,17 +86,18 @@ const checks=[
     "Empty Plugins and navigation",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt",
     [
-      "FeatureRow(\"Plugins\",\"\",\"plugin\"",
+      "FeatureRow(\"Skill Plugins\",\"\",\"plugin\"",
+      "FeatureRow(\"MCP Plugins\",\"\",\"attachment-mcp-nodes\"",
       "onNavigate(\"plugins\")",
       "aksaraMotionEntrance(kind,enabled=!state.busy)",
-      "Spacer(Modifier.height(112.dp)"
+      "onNavigate(\"mcp-plugins\")"
     ]
   ],
   [
     "Settings page and notice",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt",
     [
-      "aksaraMotionEntrance(Triple(expanded,privacyPage,advancedPage),enabled=!state.busy)",
+      "aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage),enabled=!state.busy)",
       "aksaraBouncyClick(onClick=toggle)",
       "aksaraMotionEntrance(notice,enabled=!state.busy)"
     ]
@@ -102,7 +108,7 @@ const checks=[
     [
       "aksaraMotionColor(ProviderStatusPalette.color(normalized))",
       "aksaraBouncyClick{onExpandedChange",
-      "active&&aksaraMotionAllowed()"
+      "AdaptiveProviderGlyph("
     ]
   ],
   [
@@ -111,7 +117,8 @@ const checks=[
     [
       "iconPhase(motionVisible && active, 800)",
       "status in setOf(VoiceLinkState.LIVE,VoiceLinkState.CONNECTING)",
-      "aksaraBouncyClick(enabled=enabled, onClick=onClick)"
+      "aksaraMotionClick(enabled=enabled,hapticFeedback=false,onClick=onClick)",
+      "if (!enabled || !allowMotion) return rememberUpdatedState(0f)"
     ]
   ],
   [
@@ -120,7 +127,9 @@ const checks=[
     [
       "state.micLevel.toFloat().coerceIn(0f,1f)",
       "state.phase==\"listening\"",
-      "aksaraMotionChange(state.phase)",
+      "val audioMotion=aksaraMotionAllowed()&&!preview&&state.ready&&state.mic&&state.phase==\"listening\"",
+      "if(audioMotion)tween(95) else snap()",
+      "scaleY=1f+.18f*micPulse",
       "aksaraModalEntrance()"
     ]
   ],
@@ -140,13 +149,14 @@ const checks=[
     ]
   ],
   [
-    "Cortex tabs and runtime",
+    "Cortex engine selector and runtime navigation",
     "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt",
     [
-      "aksaraMotionColor(if(selected) pale else muted)",
-      "aksaraMotionChange(selectedSlot)",
-      "aksaraBouncyClick(onClick=onMonitor)",
-      "role=Role.Tab"
+      "CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot)",
+      "val selected=!automatic&&slot==selectedSlot",
+      "aksaraBouncyClick{expanded=false;onAutomatic()}",
+      "aksaraBouncyClick(onClick={expanded=false;onSelect(slot)})",
+      "AksaraSettingsRow(\"System Monitor\",\"gauge\",{dialog=\"Settings:Runtime\"}"
     ]
   ],
   [
@@ -164,4 +174,25 @@ const checks=[
 for(const [name,file,needles] of checks) test(name,()=>{
   const source=fs.readFileSync(path.join(__dirname,"..",file),"utf8");
   for(const needle of needles)assert.ok(source.includes(needle),`${file}: missing ${needle}`);
+});
+
+test("Thinking selection does not resurrect retired icon or slider",()=>{
+  const source=fs.readFileSync(path.join(__dirname,"..","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt"),"utf8");
+  assert.doesNotMatch(source,/thinkingModeIcon\(|\bSlider\s*\(/);
+});
+test("Provider status motion uses factual state and shared motion gate",()=>{
+  const dir=path.join(__dirname,"..","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat");
+  const glyph=fs.readFileSync(path.join(dir,"AdaptiveProviderGlyph.kt"),"utf8");
+  const controls=fs.readFileSync(path.join(dir,"ReactiveControls.kt"),"utf8");
+  assert.ok(glyph.includes('iconPhase(refreshing, 600)'));
+  assert.ok(glyph.includes('iconPhase(status.equals("online",true) && !refreshing, 1800)'));
+  assert.ok(controls.includes('if (!enabled || !allowMotion) return rememberUpdatedState(0f)'));
+});
+
+test("derived context identity cannot survive a cleared, failed or incomplete index",()=>{
+ const code=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatDerivedContextCoordinator.kt"),"utf8");
+ const clear=code.slice(code.indexOf("suspend fun clearDerivedContext()"),code.indexOf("suspend fun ensureUnifiedContextEngine()"));
+ assert.match(clear,/derivedIndexMutex\.withLock\s*\{[\s\S]*?indexedContextFingerprint = null[\s\S]*?semanticVectorIndex\.clear\(\)/);
+ assert.match(code,/indexedContextFingerprint = null\s*engine\.rebuildIndex\(completed, memoryEnabled = true\)\s*indexedContextFingerprint = fingerprint/);
+ assert.match(code,/val baseMatches = indexedContextFingerprint == ChatContextFingerprint\.compute\(completed\)[\s\S]*?indexedContextFingerprint = null[\s\S]*?if \(indexed && baseMatches\)/);
 });

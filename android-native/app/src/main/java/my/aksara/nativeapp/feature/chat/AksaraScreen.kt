@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -729,6 +730,7 @@ const val WelcomeText = "Good to see you, curious mind."
     var overlay by remember(initialOverlay) { mutableStateOf(initialOverlay) }
     var messageActions by remember { mutableStateOf<List<MessageContextAction>>(emptyList()) }
     var messageActionId by remember { mutableStateOf<String?>(null) }
+    var selectionMessageId by remember { mutableStateOf<String?>(null) }
     var connectionParent by remember { mutableStateOf<String?>(null) }
     var voiceParent by remember { mutableStateOf<String?>(null) }
     var sessionsParent by remember { mutableStateOf<String?>(null) }
@@ -1035,6 +1037,7 @@ const val WelcomeText = "Good to see you, curious mind."
     fun dismissOverlay() {
         if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
         if(overlay=="message-actions"){messageActions=emptyList();messageActionId=null}
+        if(overlay=="message-select-text")selectionMessageId=null
         if(overlay=="tutorial-draft")pendingTutorialDraft=null
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
@@ -1104,6 +1107,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                         highlighted=highlightedMessageId==message.id,
                                         listening=listen.activeId==message.id,
                                         onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},
+                                        onSelectText={selectionMessageId=message.id;open("message-select-text")},
                                         onListen=if(message.role=="assistant" && !message.incomplete) ({if(speech.owner==null&&!voiceHolding)listen.toggle(message.id,message.text)}) else null,
                                         onCopy={
                                             val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -1141,7 +1145,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                     Box(Modifier.height(37.dp)
                                         .aksaraBouncyClick { if(title=="Quote Filsafat")open("quote-library") else onJourney(question) }.padding(horizontal=11.dp),contentAlignment=Alignment.Center) {
                                         Row(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
-                                            AksaraText("↗",size=11.5f,line=16.1f,weight=500,color=AksaraColors.gold)
+                                            AksaraIcon("arrow-right",Modifier.size(12.dp),AksaraUnifiedGlass.primary)
                                             AksaraText(title,size=11.5f,line=16.1f,weight=500,color=AksaraColors.text)
                                         }
                                     }
@@ -1154,7 +1158,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 verticalAlignment=Alignment.CenterVertically
                             ) {
                                 if(nextJourney!=null) AksaraButton(nextJourney,{if(nextJourney=="Quote Filsafat")open("quote-library") else onJourney(nextJourney)},
-                                    Modifier.weight(1f),size=11f,height=37.dp,radius=999.dp,leadingText="↗")
+                                    Modifier.weight(1f),icon="arrow-right",size=11f,height=37.dp,radius=999.dp,iconSize=12.dp)
                                 else Spacer(Modifier.weight(1f))
                                 if(!autoFollow && list.canScrollForward) AksaraButton(
                                     uiLabel("Jump to latest message","Ke mesej terkini"),{
@@ -1178,7 +1182,8 @@ const val WelcomeText = "Good to see you, curious mind."
                     }
                 } else if(attachmentName!=null) Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=2.dp),
                     verticalAlignment=Alignment.CenterVertically) {
-                    AksaraText("📎 "+attachmentName,Modifier.weight(1f),size=10.5f)
+                    AksaraIcon("attach",Modifier.size(14.dp),AksaraUnifiedGlass.primary)
+                    AksaraText(attachmentName,Modifier.weight(1f).padding(start=5.dp),size=10.5f)
                     val removeDescription=uiLabel("Remove attachment","Buang lampiran")
                     Box(Modifier.size(36.dp).aksaraBouncyClick(onClick=onClearAttachment).semantics{contentDescription=removeDescription},contentAlignment=Alignment.Center){
                         AksaraIcon("trash",Modifier.size(18.dp),AksaraSemanticColour.error)
@@ -1190,7 +1195,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     selectedPlugins.forEach { skill ->
                         AksaraGlassSurface(Modifier.height(30.dp),radius=999.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
                             Row(Modifier.padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                AksaraIcon("plugin",Modifier.size(15.dp),AksaraUnifiedGlass.accent)
+                                AksaraIcon("plugin",Modifier.size(15.dp),AksaraUnifiedGlass.highlightInk)
                                 AksaraText(skill.name,size=11f,color=AksaraUnifiedGlass.primary)
                                 Box(Modifier.size(23.dp).clickable{onRemovePlugin(skill.id)}
                                     .semantics{contentDescription="Remove "+skill.name},contentAlignment=Alignment.Center){
@@ -1204,7 +1209,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 if(editingId!=null) Row(Modifier.fillMaxWidth().padding(horizontal=9.dp,vertical=4.dp),
                     verticalAlignment=Alignment.CenterVertically) {
                     AksaraText(uiLabel("Edit message · save as a new branch","Edit mesej · simpan sebagai cabang baharu"),
-                        Modifier.weight(1f),size=10.5f,color=AksaraColors.gold)
+                        Modifier.weight(1f),size=10.5f,color=AksaraColors.foregroundInk)
                     AksaraButton(uiLabel("Cancel","Batal"),{editingId=null;draft=""},height=29.dp,size=10f)
                 }
                 val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading && !pluginLoading &&
@@ -1312,6 +1317,19 @@ const val WelcomeText = "Good to see you, curious mind."
                 else if(overlay=="quote-library") QuoteFilsafatLibrary(onClose={dismissOverlay()},enabled=state.loaded&&!state.busy,onSelect={question->
                     if(onQuote(question)){overlay=null;autoFollow=true}
                 })
+                else if(overlay=="message-select-text") {
+                    val selected=state.messages.firstOrNull{it.id==selectionMessageId}
+                    if(selected==null)LaunchedEffect(selectionMessageId){dismissOverlay()}
+                    else AksaraGlassModal(onClose={dismissOverlay()},preferredHeight=420.dp){
+                        Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                            AksaraDialogHeader(uiLabel("Select text","Pilih teks"),onBack={dismissOverlay()})
+                            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())){
+                                if(selected.text.none{it in "*#`|["})SelectionContainer{AksaraText(selected.text,Modifier.fillMaxWidth(),size=15f,line=23.85f)}
+                                else NativeMarkdown(selected.text,Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                }
                 else if(overlay=="message-actions") MessageContextDialog(messageActions,onClose={dismissOverlay()},onSelect={action->
                     val valid=state.messages.any{it.id==messageActionId}
                     overlay=null;messageActions=emptyList();messageActionId=null
@@ -1320,7 +1338,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 else if(overlay in setOf("voice-foundation-notes","voice-foundation-translation")) VoiceDetailFoundation(overlay=="voice-foundation-notes",onClose={dismissOverlay()},speech=speech,listen=listen,onUseTranscript={text->appendSpeech(text);dismissOverlay()})
                 else if(overlay=="tutorial-draft") AksaraGlassModal(onClose={pendingTutorialDraft=null;overlay=null},preferredHeight=240.dp){
                     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                        AksaraText(uiLabel("Replace chat draft?","Gantikan draf chat?"),size=16f,weight=700,color=AksaraColors.gold)
+                        AksaraText(uiLabel("Replace chat draft?","Gantikan draf chat?"),size=16f,weight=700,color=AksaraColors.foregroundInk)
                         AksaraText(uiLabel("The current draft has not been sent. The tutorial command only fills the composer; it does not execute automatically.","Draf semasa belum dihantar. Arahan tutorial hanya akan mengisi chatbox, bukan terus dijalankan."),size=12f,line=18f)
                         Spacer(Modifier.weight(1f))
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -1366,19 +1384,21 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,
     onEdit:(()->Unit)?=null,onBranch:(()->Unit)?=null,
     onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false,
-    onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null) {
+    onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null,onSelectText:(()->Unit)?=null) {
     val ai=message.role!="user"
     val displayText=if(message.model=="local-philosophy-quote")compactPhilosophyAttribution(message.text) else message.text
     val showActions=!initial && !message.id.startsWith("welcome") && !message.incomplete
     val actions=if(showActions) buildList {
         if(ai&&onListen!=null)add(MessageContextAction(if(listening)"Stop" else "Listen",if(listening)"stop" else "speaker",onListen))
         if(onCopy!=null)add(MessageContextAction("Copy","copy",onCopy))
+        if(onSelectText!=null&&displayText.isNotBlank())add(MessageContextAction("Select text","file-text",onSelectText))
         if(!ai&&onEdit!=null)add(MessageContextAction("Edit","pencil",onEdit))
         if(!ai&&onReuse!=null)add(MessageContextAction("Reuse","repeat"){onReuse(message.text)})
         if(ai&&onRetry!=null)add(MessageContextAction("Regenerate","refresh",onRetry))
         if(onDetails!=null)add(MessageContextAction("Details","info",onDetails))
         if(onDelete!=null)add(MessageContextAction("Delete","trash",onDelete))
     } else emptyList()
+    val messageLongPress:(()->Unit)?=if(onMenu!=null&&actions.isNotEmpty())({onMenu(actions)}) else null
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val contentWidth=maxWidth
         val style=AksaraTypography.style(15f,23.85f).copy(letterSpacing=(-.12).sp,
@@ -1397,7 +1417,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         Box(Modifier.fillMaxWidth(),contentAlignment=if(ai)Alignment.CenterStart else Alignment.CenterEnd) {
             AksaraGlassSurface(
                 Modifier.width(bubbleWidth).testTagCompat("bubble")
-                    .then(if(onMenu!=null&&actions.isNotEmpty())Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick={onMenu(actions)},onClick={}) else Modifier),
+                    .then(if(messageLongPress!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick=messageLongPress,onClick={}) else Modifier),
                 radius=22.dp,shape=RoundedCornerShape(22.dp),role=LiquidGlassRole.Bubble,
                 border=if(highlighted)uiAccent().copy(alpha=.92f) else Color.Transparent,
                 bubbleTint=AksaraUnifiedGlass.chatBubble
@@ -1414,14 +1434,14 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                     val quoteFooter=displayText.substringAfterLast("\n\n","").takeIf{message.model=="local-philosophy-quote"&&it.contains(" • [Source](")&&it.endsWith(")")}
                     if(quoteFooter!=null){
                         AksaraText(displayText.substringBeforeLast("\n\n"),Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
-                        NativeMarkdown(quoteFooter,Modifier.fillMaxWidth(),alignEnd=true)
+                        NativeMarkdown(quoteFooter,Modifier.fillMaxWidth(),alignEnd=true,onMessageLongPress=messageLongPress)
                     } else if(message.text.isEmpty() && !studio && !video) {
                         AksaraText("•••",Modifier.fillMaxWidth(),size=15f,line=23f,color=AksaraUnifiedGlass.primary)
                     } else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||message.text.none {it in "*#`|["})) {
                         AksaraText(displayText,Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
                     } else {
                         Column(Modifier.fillMaxWidth()) {
-                            if(message.text.isNotEmpty()) NativeMarkdown(displayText,Modifier.fillMaxWidth())
+                            if(message.text.isNotEmpty()) NativeMarkdown(displayText,Modifier.fillMaxWidth(),onMessageLongPress=messageLongPress)
                             if(studio) my.aksara.nativeapp.feature.studio.StudioChatImage(message.studioImageId!!)
                             if(video) AutonomousVideoCard(message.id)
                         }
@@ -1441,8 +1461,8 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             contentScale=ContentScale.FillBounds)
     }
 }
-@Composable private fun NativeMarkdown(value:String,modifier:Modifier,alignEnd:Boolean=false) {
-    if(LocalFluidityEnabled.current){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary,alignEnd=alignEnd);return}
+@Composable private fun NativeMarkdown(value:String,modifier:Modifier,alignEnd:Boolean=false,onMessageLongPress:(()->Unit)?=null) {
+    if(LocalFluidityEnabled.current){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary,alignEnd=alignEnd,onMessageLongPress=onMessageLongPress);return}
     val context=LocalContext.current
     val renderer=remember {Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
     val resolvedColor=uiTextColor(AksaraUnifiedGlass.primary)
@@ -1452,8 +1472,8 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         typeface=ctx.resources.getFont(R.font.dm_sans);fontVariationSettings=AksaraVisualPolicy.nativeBodyAxes;includeFontPadding=false
         paint.isLinearText=true;paint.isSubpixelText=true
         setLineHeight((23.85f*resources.displayMetrics.scaledDensity).toInt());letterSpacing=AksaraVisualPolicy.trackingSp(15f)/15f;setPadding(0,0,0,0)
-        setTextIsSelectable(true);setLinkTextColor(textColor)
-        movementMethod=android.text.method.LinkMovementMethod.getInstance()
+        setLinkTextColor(textColor)
+        configureMarkdownMessageGesture(this,onMessageLongPress)
     }},update={ view ->
         view.setTextColor(textColor)
         view.setLinkTextColor(textColor)
@@ -1464,6 +1484,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             renderer.setMarkdown(view,value)
             view.tag=value
         }
+        configureMarkdownMessageGesture(view,onMessageLongPress)
     })
 }
 

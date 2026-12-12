@@ -89,6 +89,22 @@ class VisualHostLifecycleTest {
         } finally {compose.runOnIdle {account.changeName(original);AksaraThemeState.set("default")}}
     }
 
+    @Test fun nativeMarkdownLongPressUsesMessageOwnerAndSelectionRemainsExplicit(){
+        compose.activityRule.scenario.onActivity { activity->
+            val view=android.widget.TextView(activity)
+            view.text="Selectable Markdown text"
+            var calls=0
+            my.aksara.nativeapp.core.design.configureMarkdownMessageGesture(view){calls++}
+            assertFalse(view.isTextSelectable)
+            assertTrue(view.performLongClick())
+            assertEquals(1,calls)
+            my.aksara.nativeapp.core.design.configureMarkdownMessageGesture(view,null)
+            assertTrue(view.isTextSelectable)
+            assertEquals(1,calls)
+            assertSame(android.text.method.LinkMovementMethod.getInstance(),view.movementMethod)
+        }
+    }
+
     @Test fun actualFlatWorkspaceBackgroundUsesSoftLightAndPreservesDark(){
         compose.activityRule.scenario.onActivity { AksaraThemeState.set("light") }
         try {

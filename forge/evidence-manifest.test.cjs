@@ -43,3 +43,15 @@ test("durable report rejects surviving mutants and legacy manifests remain verif
  const f=fixture();const d=JSON.parse(f["durable-model.json"]);d.mutants[0].passed=true;f["durable-model.json"]=Buffer.from(JSON.stringify(d));a.throws(()=>buildManifest(f,commit),/durable model/);
  delete f["durable-model.json"];a.equal(buildManifest(f,commit,{legacy:true}).reports.length,8);a.throws(()=>buildManifest(f,commit),/missing report/);
 });
+
+test("reverse audit exposes unique basename, unresolved path and unmapped candidates without calling them defects",()=>{
+ const other={...row,path:"android-native/app/src/cortex/java/p/Other.kt",declarations:[]};
+ const r=mapTests({header,rows:[row,other]},[
+   {path:"tests/contract.test.cjs",content:'read("Example.kt"); absent("feature/chat/Retired.kt")'},
+   {path:"tests/unmapped.test.cjs",content:"assert.equal(1,1)"}
+ ]);
+ a.deepEqual(r.review.sourceToTests.find(x=>x.source===p).tests,[{test:"tests/contract.test.cjs",kind:"node",reasons:["literal-basename-candidate"]}]);
+ a.deepEqual(r.review.unresolvedLiteralCandidates,[{test:"tests/contract.test.cjs",paths:["feature/chat/Retired.kt"]}]);
+ a.deepEqual(r.review.unmappedTests,["tests/unmapped.test.cjs"]);
+ a.deepEqual(r.review.sourceToTests.find(x=>x.source===other.path).tests,[]);
+});

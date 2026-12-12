@@ -72,7 +72,7 @@ internal fun StudioTemplateGallery(onSelect:(ImageTemplate)->Unit) {
     Spacer(Modifier.height(10.dp))
     var category by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("Semua") }
     val categories=listOf("Semua","Sastera","Visual","Reka bentuk")
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){categories.forEach{c->AksaraButton(c,{category=c},Modifier.weight(1f),height=32.dp,size=9f,contentColor=if(category==c)AksaraColors.gold else AksaraColors.muted)}}
+    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){categories.forEach{c->AksaraButton(c,{category=c},Modifier.weight(1f),height=32.dp,size=9f,contentColor=if(category==c)AksaraColors.foregroundInk else AksaraColors.muted)}}
     Spacer(Modifier.height(8.dp))
     StudioTemplates.all.filter{when(category){"Sastera"->it.id in setOf("literature","book","fantasy","wallpaper");"Visual"->it.id in setOf("portrait","cinema","cosmos","fashion","illustration","comic");"Reka bentuk"->it.id in setOf("poster","logo","interior","product","architecture","sticker");else->true}}.chunked(2).forEach { row ->
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {

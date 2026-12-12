@@ -20,11 +20,11 @@ import my.aksara.nativeapp.core.design.*
                 modifier=Modifier.size(38.dp),
                 contentScale=ContentScale.Fit
             )
-            AksaraText("AKSARA A.I",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraColors.gold)
+            AksaraText("AKSARA A.I",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraColors.foregroundInk)
             AksaraText("ANTARA AKSARA DAN CODE",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
             AksaraText("An independent intelligence ecosystem built for conversation, creativity and computation.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary)
             Spacer(Modifier.height(2.dp))
-            AksaraText("Developed by Shaiful Ridhwan",size=10.5f,weight=550,color=AksaraColors.gold)
+            AksaraText("Developed by Shaiful Ridhwan",size=10.5f,weight=550,color=AksaraColors.foregroundInk)
         }
     }
 }

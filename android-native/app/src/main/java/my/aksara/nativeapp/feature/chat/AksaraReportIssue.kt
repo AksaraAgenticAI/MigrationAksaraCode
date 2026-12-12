@@ -128,7 +128,7 @@ private fun ReportInput(value:String,onValue:(String)->Unit,hint:String,singleLi
                 modifier=Modifier.fillMaxWidth().heightIn(min=if(singleLine)22.dp else 112.dp),
                 singleLine=singleLine,
                 textStyle=AksaraTypography.style(12f,18f,color=AksaraUnifiedGlass.primary),
-                cursorBrush=androidx.compose.ui.graphics.SolidColor(AksaraColors.gold)
+                cursorBrush=androidx.compose.ui.graphics.SolidColor(AksaraColors.foregroundInk)
             )
         }
     }

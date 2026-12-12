@@ -14,6 +14,8 @@ Human Experience implementation: [source contract and remaining device evidence]
 
 Post-171 [physical refinement and legacy policy audit](docs/android-rebuild/post-171-physical-refinement.md): AI Models, consented adaptive vision and extracted document text, shared recovery and local previews. Source implementation; CI, Forge, and device acceptance are not implied.
 
+PR #173 [Unified Intelligence & Reverse Engineering audit](docs/android-rebuild/reverse-engineering-regression-audit.md) records source-level privacy and model evidence, whole-tree UI pattern checks, restored regression suites and test-map limitations. Candidate links are not executed coverage; exact-head CI and device validation remain separate acceptance gates.
+
 ## Ecosystem
 
 | Area | Source-level capabilities |
@@ -110,3 +112,7 @@ Documentation baseline: merged main-branch source reviewed on 7 December 2026. P
 ### Voice and experience reliability
 
 Default Journey uses 30 linked technical introductions and 10 additional local questions, with the original philosophy and free-verse collections unchanged. The shared voice paths preserve Gemini Live; recognition support, model provisioning, network-aware model operations, playback preparation and optical rendering are tracked separately from device verification. Native speech candidates remain evaluation-only. See [the reliability acceptance record](docs/android-rebuild/aksara-unified-voice-reliability-dec11.md).
+
+### Regression and legacy review
+
+Use the existing [Forge reverse engineering audit](docs/android-rebuild/reverse-engineering-regression-audit.md) to inspect source-to-test candidates, legacy UI tokens, obsolete contracts and reachability evidence. Reports are advisory; all required CI and physical QA remain mandatory.

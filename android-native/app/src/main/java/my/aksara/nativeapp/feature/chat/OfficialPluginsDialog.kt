@@ -58,7 +58,7 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
                         Row(Modifier.fillMaxWidth().heightIn(min=40.dp).aksaraBouncyClick{onSelect(skill)}.padding(horizontal=6.dp,vertical=7.dp),
                             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                             OfficialOrganizationMark(skill.organization,Modifier.size(21.dp))
-                            AksaraText(skill.name,size=13f,weight=500,color=if(skill.id in selected)AksaraUnifiedGlass.accent else AksaraUnifiedGlass.primary)
+                            AksaraText(skill.name,size=13f,weight=500,color=if(skill.id in selected)AksaraUnifiedGlass.highlightInk else AksaraUnifiedGlass.primary)
                         }
                     }
                 }

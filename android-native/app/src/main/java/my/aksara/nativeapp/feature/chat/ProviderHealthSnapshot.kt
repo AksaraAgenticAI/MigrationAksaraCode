@@ -1,13 +1,14 @@
 package my.aksara.nativeapp.feature.chat
 
 import org.json.JSONObject
+import my.aksara.nativeapp.core.network.ProviderUsage
 
 /** Only actual backend evidence is displayed; configured/listed is never a successful inference. */
 data class ProviderSlotHealth(
     val slot: Int, val status: String, val model: String,
     val http: Int?, val latencyMs: Long?, val checkedAt: Long?, val reason: String
 )
-data class ProviderCheckEvidence(val http:Int?,val latencyMs:Long?,val checkedAt:Long?,val reason:String)
+data class ProviderCheckEvidence(val http:Int?,val latencyMs:Long?,val checkedAt:Long?,val reason:String,val usage:ProviderUsage?=null,val model:String="")
 data class ProviderHealthDetail(
     val id: String, val name: String, val status: String, val model: String,
     val http: Int?, val latencyMs: Long?, val reason: String,
@@ -16,7 +17,7 @@ data class ProviderHealthDetail(
     val connectionProbe: ProviderCheckEvidence? = null
 )
 data class ObservedProviderRuntime(val id:String,val successes:Int,val failures:Int,val averageMs:Long?,val cooldownSeconds:Long?)
-data class ProviderCapabilityDetail(val id:String,val supported:Boolean,val configured:Boolean,val execution:String,val verified:Boolean)
+data class ProviderCapabilityDetail(val id:String,val supported:Boolean,val configured:Boolean,val execution:String,val verified:Boolean,val verifiedModel:String="",val verifiedAt:Long?=null)
 data class ProviderCapabilityGroup(val id:String,val features:List<ProviderCapabilityDetail>,val catalogCount:Int?=null)
 data class NetlifyEnvironmentEntry(val group:String,val key:String,val scope:String,val description:String,val value:String,val source:String)
 data class NetlifyEnvironmentSnapshot(val checkedAt:Long?,val rows:List<NetlifyEnvironmentEntry>)
@@ -24,7 +25,7 @@ data class ProviderHealthSnapshot(
     val checkedAt: Long?, val providers: List<ProviderHealthDetail>,
     val catalogModels: List<String>, val catalogTotal: Int,
     val catalogStatus: String, val runtime:List<ObservedProviderRuntime> = emptyList(), val probeStatus:String = "",
-    val potential:List<ProviderCapabilityGroup> = emptyList(), val sharedTools:Map<String,Boolean> = emptyMap(), val environment:NetlifyEnvironmentSnapshot? = null
+    val potential:List<ProviderCapabilityGroup> = emptyList(), val sharedTools:Map<String,Boolean> = emptyMap(), val environment:NetlifyEnvironmentSnapshot? = null, val probeTarget:String = ""
 ) {
     val connectedCount get() = providers.count { it.status == "online" }
     val readyCount get() = providers.count { it.status == "ready" }
@@ -42,7 +43,7 @@ internal object ProviderHealthParser {
         return value.takeIf { it in 0..max }
     }
     private fun evidence(row:JSONObject?):ProviderCheckEvidence? = row?.let {
-        ProviderCheckEvidence(it.number("http",599)?.toInt()?.takeIf{code->code>=100},it.number("latencyMs",120000),it.number("checkedAt",4_102_444_800_000),it.string("reason",180))
+        ProviderCheckEvidence(it.number("http",599)?.toInt()?.takeIf{code->code>=100},it.number("latencyMs",120000),it.number("checkedAt",4_102_444_800_000),it.string("reason",180),ProviderUsage.parse(it.optJSONObject("usage")),it.string("model"))
     }
     fun parse(response:JSONObject):ProviderHealthSnapshot {
         val array=response.optJSONArray("providers")
@@ -91,7 +92,7 @@ internal object ProviderHealthParser {
             val features=row.optJSONObject("features")?:return@group null
             val items=features.keys().asSequence().take(24).mapNotNull { key ->
                 val item=features.optJSONObject(key)?:return@mapNotNull null
-                ProviderCapabilityDetail(key.take(50),item.optBoolean("supported"),item.optBoolean("configured"),item.string("execution",80),item.optBoolean("verified"))
+                ProviderCapabilityDetail(key.take(50),item.optBoolean("supported"),item.optBoolean("configured"),item.string("execution",80),item.optBoolean("verified"),item.string("verifiedModel",140).takeIf{it.matches(Regex("[a-zA-Z0-9._:/-]{1,140}"))}.orEmpty(),item.number("verifiedAt",4_102_444_800_000))
             }.toList()
             val catalogCount=(0 until (catalogRows?.length()?:0).coerceAtMost(16)).mapNotNull { j ->
                 catalogRows?.optJSONObject(j)?.takeIf{it.string("id",35)==id&&it.string("status",35) in setOf("metadata_ready","metadata_stale")}?.optJSONArray("models")?.length()
@@ -120,6 +121,29 @@ internal object ProviderHealthParser {
         return ProviderHealthSnapshot(
             response.number("checkedAt",4_102_444_800_000),rows,models,
             (catalogue?.optInt("total",models.size)?:models.size).coerceAtLeast(models.size),
-            catalogue.string("status",35),observed,response.string("probeStatus",64),potential,sharedTools,environment)
+            catalogue.string("status",35),observed,response.string("probeStatus",64),potential,sharedTools,environment,response.string("probeTarget",35).takeIf{it in names}.orEmpty())
+    }
+}
+
+/** Report existing gateway observations, never synthesize a successful probe from Online alone. */
+internal fun targetedProviderReport(snapshot:ProviderHealthSnapshot?,id:String,refresh:Boolean):String=buildString{
+    val name=ProviderIdentity.of(id)?.name?:id
+    append("**"+name+" · Diagnostik Adaptive AI**\n\n")
+    val row=snapshot?.providers?.firstOrNull{it.id==id}
+    if(row==null){append("Status belum tersedia. Tiada ujian berjaya disahkan.");return@buildString}
+    append("Status: "+row.status+"\n")
+    if(row.model.isNotBlank())append("Model: "+row.model+"\n")
+    if(refresh)append(if(snapshot?.probeTarget==id)"Probe provider terpilih; semakan metadata bukan bukti inference.\n" else "Gateway tidak mengesahkan probe provider terpilih.\n")
+    val probe=row.connectionProbe
+    if(refresh&&(snapshot?.probeTarget!=id||snapshot.probeStatus!="completed"))append("Ujian langsung belum disahkan: "+snapshot?.probeStatus.orEmpty().ifBlank{"unavailable"}+"\n")
+    if(probe!=null){
+        append("Bukti probe: "+(probe.http?.let{"HTTP $it"}?:"HTTP tidak dilaporkan")+" · "+probe.reason)
+        probe.latencyMs?.let{append(" · $it ms")}
+        probe.checkedAt?.let{append(" · "+java.time.Instant.ofEpochMilli(it))}
+        append("\n")
+        probe.usage?.let{u->append("Token probe: input "+(u.input?.toString()?:"Unavailable")+" · output "+(u.output?.toString()?:"Unavailable")+" · total "+(u.total?.toString()?:"Unavailable")+"\n")}
+    }else append("Tiada bukti probe dalam snapshot.\n")
+    snapshot.potential.firstOrNull{it.id==id}?.features?.forEach{f->
+        append("- "+f.id+": "+(if(f.verified)"Verified" else if(f.configured)"Configured" else if(f.supported)"Not enabled" else "Unsupported")+"\n")
     }
 }

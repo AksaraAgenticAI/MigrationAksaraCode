@@ -27,6 +27,15 @@ internal object NativeToolRouter {
     private val retry=Regex("^(?:semakkan|semak|cek|check|refresh|segar semula|cuba lagi|ulang semakan)(?: (?:sekali lagi|lagi|semula|balik|yang tadi|tu|itu))?$")
     private val coin=Regex("\\b(bitcoin|btc(?:usd)?|ethereum|eth(?:usd)?|solana|sol(?:usd)?|kripto|crypto)\\b")
     private val other=Regex("\\b(puisi|cerita|caption|skrip|kod|tutorial|terjemah|sejarah|ramalan harga|beli|jual|trade|invest|pelaburan|bandingkan|kenapa|mengapa|analisis|strategi)\\b")
+    // Only direct status/test requests for known Adaptive provider identities.
+    private fun providerDiagnostic(q:String):Request? {
+        val match=Regex("^(?:(?:tolong|please|boleh kau|can you) )?(uji|test|semak|check|refresh|status|diagnostik|diagnose) (?:(?:sambungan|connection|status|provider) )?([a-z0-9 _-]+)$").matchEntire(q)?:return null
+        val alias=match.groupValues[2].trim().replace(" ","").replace("-","").replace("_","")
+        val id=ProviderConnectionStatus.expected.firstOrNull{key->
+            listOf(key,ProviderIdentity.of(key)?.name.orEmpty()).any{value->value.lowercase(Locale.ROOT).replace(" ","").replace("-","").replace("_","")==alias}
+        }?:return null
+        return Request(Tool.PROVIDER_HEALTH,id,match.groupValues[1] !in setOf("status","diagnostik","diagnose"))
+    }
     fun explicit(text:String):Request? {
         val q=norm(text).replace(Regex("\\bwakti\\b(?= solat)"),"waktu")
         if(q.length>500 || text.contains('\n'))return null
@@ -37,6 +46,7 @@ internal object NativeToolRouter {
             return Request(Tool.LINUX,"agents:"+when{subject=="opencode"->"opencode";subject.startsWith("hermes")->"hermes";else->"all"},true)
         }
         if(q in setOf("status ekosistem","status native bridge","senarai keupayaan native"))return Request(Tool.REGISTRY)
+        providerDiagnostic(q)?.let{return it}
         if(q in setOf("diagnostik multi ai","diagnostik multi a.i","status provider","status multi ai","status multi a.i","status adaptive ai","diagnostik adaptive ai"))return Request(Tool.PROVIDER_HEALTH)
         if(q in setOf("refresh provider","refresh multi ai","refresh multi a.i","semak provider","uji provider","uji sambungan provider","segar semula multi ai","refresh adaptive ai","segar semula adaptive ai","uji adaptive ai"))return Request(Tool.PROVIDER_HEALTH,refresh=true)
         if(q in setOf("senarai semua pakej linux","senarai semua pakej alpine","senarai semua pakej kali"))return Request(Tool.LINUX,"all:1")

@@ -65,6 +65,18 @@ class NativeToolRouterTest {
         assertNull(NativeToolRouter.explicit("jalankan Hermes Agent"))
         assertNull(NativeToolRouter.explicit("status OpenClaw"))
     }
+    @Test fun namedProviderDiagnosticsUseExistingNativeTool(){
+        for((q,id) in mapOf("uji NaraRouter" to "nararouter","test OpenRouter" to "openrouter","semak sambungan Groq" to "groq","check CloudFlare" to "workers_ai")){
+            val request=NativeRuntimePlanner.plan(q)?.requests?.single()
+            assertEquals(q,NativeToolRouter.Tool.PROVIDER_HEALTH,request?.tool)
+            assertEquals(q,id,request?.argument)
+            assertEquals(q,true,request?.refresh)
+        }
+        assertEquals(false,NativeToolRouter.explicit("status Gemini")?.refresh)
+        assertNull(NativeToolRouter.explicit("jangan uji NaraRouter"))
+        assertNull(NativeToolRouter.explicit("cara test NaraRouter"))
+        assertNull(NativeToolRouter.explicit("test random-provider"))
+    }
     @Test fun pagedInventoryAndProviderDiagnostics(){
         assertEquals("all:1",NativeToolRouter.explicit("senarai semua pakej Linux")?.argument)
         assertEquals("all:2",NativeToolRouter.explicit("pakej Linux halaman 2")?.argument)

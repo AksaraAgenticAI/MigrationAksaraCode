@@ -77,7 +77,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var storageReadable = true
     private var activeAttachment: ActiveAttachment? = null
     private val providerRefresh = ChatProviderRefreshCoordinator(viewModelScope, mutable,
-        fetchHealth = { probe -> api.post(BackendRoutes.CHAT, JSONObject().put("providerStatus", true).put("probe",probe)) })
+        fetchHealth = { probe -> api.post(BackendRoutes.CHAT, JSONObject().put("providerStatus", true).put("probe",probe)) },
+        fetchTargetHealth = { id -> api.post(BackendRoutes.CHAT,JSONObject().put("providerStatus",true).put("probe",true).put("probeProvider",id)) })
     private val workspaceCheckpoint = ChatWorkspaceCheckpointCoordinator(store, viewModelScope) {
         mutable.update{it.copy(error="Workspace checkpoint could not be saved")}
     }
@@ -839,11 +840,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }else if(nativeAgent&&autonomousObservation==null)nativeBridge.executeAgent(nativeRequest,progress)
                     else if(nativeRequest.requests.singleOrNull()?.tool==NativeToolRouter.Tool.PROVIDER_HEALTH){
                         progress("provider.health","running")
-                        refreshProviders(nativeRequest.requests.single().refresh).join()
+                        val target=nativeRequest.requests.single().argument
+                        val refresh=nativeRequest.requests.single().refresh
+                        if(refresh&&target.isNotBlank())providerRefresh.refreshTarget(target).join() else refreshProviders(refresh).join()
                         progress("provider.health",if(state.value.providerHealth==null)"unavailable" else "returned")
                         val snapshot=state.value.providerHealth
                         val rows=state.value.providers
-                        val report=buildString{
+                        val report=if(target.isNotBlank())targetedProviderReport(snapshot,target,nativeRequest.requests.single().refresh) else buildString{
                             append("**Diagnostik Adaptive AI**\n\nStatus: "+ProviderConnectionStatus.label(rows)+"\n\n")
                             if(snapshot==null)append(rows.firstOrNull{it.first=="backend"}?.second?:"Gateway belum disahkan")
                             else snapshot.providers.forEach{p->
@@ -864,7 +867,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             }
                             append("\nNative tools dan Cloud Studio mempunyai laluan berasingan. Degraded tidak semestinya semua provider gagal.")
                         }
-                        ChatEvent.Done(report,"aksara_local",emptyList(),model="native-system-bridge-v6",researchStatus=if(snapshot==null)"native_unavailable" else "native_observation",toolsUsed=listOf("provider.health"),evidenceLevel=if(snapshot==null)"no_external_evidence" else "native_observation")
+                        val observed=snapshot!=null&&(target.isBlank()||snapshot.providers.any{it.id==target})
+                        ChatEvent.Done(report,"aksara_local",emptyList(),model="native-system-bridge-v6",researchStatus=if(!observed)"native_unavailable" else "native_observation",toolsUsed=listOf("provider.health"),evidenceLevel=if(!observed)"no_external_evidence" else "native_observation")
                     }else if(planSelected&&personalSession==null&&!nativeAgent&&localCandidate!=null&&
                         ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&
                         nativeRequest.requests.toSet()==localCandidate.requests.toSet()&&

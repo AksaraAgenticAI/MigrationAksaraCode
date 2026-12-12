@@ -78,7 +78,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                                             Modifier.weight(1f),size=10f,line=14f,color=AksaraColors.text)
                                         AksaraText(uiLabel("Correct","Betulkan"),Modifier.clickable {
                                             captionDraft=state.lastHeard;voiceDialog="caption"
-                                        },size=9.5f,color=AksaraColors.gold)
+                                        },size=9.5f,color=AksaraColors.foregroundInk)
                                     }
                                 }
                                 if(state.lastSpoken.isNotBlank()) {
@@ -141,9 +141,9 @@ import my.aksara.engine.avatar.VoiceAvatarView
                                     true
                                 }
                             },radius=999.dp,blur=12.dp,
-                            border=if(state.talkHeld)AksaraColors.gold else AksaraColors.border) {
+                            border=if(state.talkHeld)AksaraColors.foregroundInk else AksaraColors.border) {
                             AksaraIcon("mic",Modifier.align(Alignment.Center).size(24.dp),
-                                if(state.talkHeld)AksaraColors.gold else AksaraColors.text)
+                                if(state.talkHeld)AksaraColors.foregroundInk else AksaraColors.text)
                         }
                     } else AksaraButton("",onMic,Modifier.width(56.dp).semantics {
                         contentDescription=if(state.mic)"Tutup mikrofon" else "Buka mikrofon"

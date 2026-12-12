@@ -3,7 +3,7 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
-const {violations}=require("../scripts/global-ui-audit.cjs");
+const {violations,auditTracked}=require("../scripts/global-ui-audit.cjs");
 const root=path.resolve(__dirname,"..");
 const main="android-native/app/src/main/java/my/aksara/nativeapp/";
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
@@ -130,7 +130,7 @@ test("Camera live optical source is isolated from capture, bounded and uses shar
 test("Post-release refinement keeps fixed directories, direct setup and shared provider icons",()=>{
   const mcp=read(main+"feature/chat/McpAdaptiveContent.kt");
   const settings=read(main+"feature/chat/AksaraSettings.kt");
-  const glyph=read(main+"feature/chat/AdaptiveNeuralMotion.kt");
+  const glyph=read(main+"feature/chat/AdaptiveProviderGlyph.kt");
   const hub=read(main+"feature/chat/AksaraHub.kt");
   const camera=read(main+"feature/chat/CameraVisionDialog.kt");
   const skills=read(main+"feature/chat/OfficialPluginsDialog.kt");
@@ -233,4 +233,50 @@ test("Global visual policy reaches real workspace backing, native text and metri
   assert.match(markdown,/fontVariationSettings=AksaraVisualPolicy\.nativeBodyAxes/);
   assert.match(notification,/weight=weight\.weight,color=uiTextColor\(color\)/);
   assert.match(browser,/setBackgroundColor\(webBackdrop\)/);
+});
+
+test("Thinking Mode uses the owner-approved global palette in both ink variants",()=>{
+  const design=read(main+"core/design/AksaraDesign.kt");
+  assert.match(design,/s=="quick thinking"->ink\(0xFFF4C5D1,0xFF90475A\)/);
+  assert.match(design,/s=="autonomous"->ink\(0xFF80CFC0,0xFF155D55\)/);
+  assert.match(design,/s=="deep reasoning"->ink\(0xFFD6B2DB,0xFF7C4282\)/);
+});
+
+test("retired neural overview stays removed while mounted provider glyph and vector controls remain",()=>{
+ const glyph=read(main+"feature/chat/AdaptiveProviderGlyph.kt");
+ const provider=read(main+"feature/chat/ProviderHealthContent.kt");
+ const screen=read(main+"feature/chat/AksaraScreen.kt");
+ const linux=read(main+"core/linux/AksaraLinuxScreen.kt");
+ assert.equal(fs.existsSync(path.join(root,main+"feature/chat/AdaptiveNeuralMotion.kt")),false);
+ assert.doesNotMatch(glyph,/AdaptiveOrbitMotion|AdaptiveNeuralOverview|excursionGroup/);
+ assert.match(glyph,/selectedProviderGlyph\(id,lastProvider,busy\)/);
+ assert.match(provider,/AdaptiveProviderGlyph\(id,normalized,state\.providerRefreshing,state\.lastProvider,state\.busy,/);
+ assert.match(screen,/AksaraIcon\("attach",Modifier\.size\(14\.dp\)/);
+ assert.match(screen,/icon="arrow-right",size=11f,height=37\.dp/);
+ assert.match(linux,/testTag\("linux-close-session-\$index"\)[\s\S]{0,400}AksaraIcon\("close"/);
+});
+
+test("retired text icon and thinking icon helpers cannot re-enter the active controls",()=>{
+ const design=read(main+"core/design/AksaraDesign.kt");
+ const thinking=read(main+"feature/chat/NativeThinkingContent.kt");
+ const screen=read(main+"feature/chat/AksaraScreen.kt");
+ assert.doesNotMatch(design,/leadingText/);
+ assert.doesNotMatch(screen,/leadingText\s*=/);
+ assert.doesNotMatch(thinking,/fun thinkingModeIcon|AksaraIcon\(thinkingModeIcon/);
+ assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
+ assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=tint\)/);
+ assert.match(thinking,/semantics\{selected=active==index\}/);
+});
+
+
+test("Full tracked Android UI passes every existing pattern gate, including unchanged sources",()=>{
+  const report=auditTracked();assert.ok(report.checked>0);
+  assert.deepEqual(report.failures,[]);
+});
+test("Neutral ink accessors retain the previous values and do not restore gold aliases",()=>{
+ const design=read(main+"core/design/AksaraDesign.kt");
+ assert.match(design,/val foregroundInk get\(\)=AksaraThemeState\.foreground/);
+ assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
+ assert.doesNotMatch(design,/\bval gold get\(|\bval accent get\(/);
+ assert.match(design,/color==AksaraColors\.foregroundInk \|\| color==AksaraUnifiedGlass\.highlightInk/);
 });

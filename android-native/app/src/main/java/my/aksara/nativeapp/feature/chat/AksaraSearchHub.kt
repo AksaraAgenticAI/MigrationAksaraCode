@@ -130,7 +130,7 @@ internal fun AksaraSearchHub(
                         item {
                             AksaraText(
                                 uiLabel("Matching sessions (","Sesi sepadan (") + matches.sessions.size + ")",
-                                size = 12.5f, weight = 650, color = AksaraColors.gold
+                                size = 12.5f, weight = 650, color = AksaraColors.foregroundInk
                             )
                         }
                     }
@@ -178,7 +178,7 @@ internal fun AksaraSearchHub(
                             Spacer(Modifier.height(6.dp))
                             AksaraText(
                                 uiLabel("Matching messages (","Mesej sepadan (") + matches.messages.size + ")",
-                                size = 12.5f, weight = 650, color = AksaraColors.gold
+                                size = 12.5f, weight = 650, color = AksaraColors.foregroundInk
                             )
                         }
                         items(matches.messages, key = { "message-" + it.second.id }) { (session, message) ->
@@ -192,7 +192,7 @@ internal fun AksaraSearchHub(
                                 }, radius = 14.dp
                             ) {
                                 Column(Modifier.fillMaxWidth().padding(11.dp)) {
-                                    AksaraText(plainMessagePreview(session.title), size = 10f, color = AksaraColors.gold)
+                                    AksaraText(plainMessagePreview(session.title), size = 10f, color = AksaraColors.foregroundInk)
                                     Spacer(Modifier.height(4.dp))
                                     AksaraText(
                                         (if (message.role == "user") profileName+": " else "Aksara: ") +
@@ -257,7 +257,7 @@ internal fun AksaraSearchHub(
                                         confirmDelete = false
                                     }, radius = 12.dp,
                                     border = if (selectedSessionId == session.startId)
-                                        AksaraColors.gold else AksaraColors.border
+                                        AksaraColors.foregroundInk else AksaraColors.border
                                 ) {
                                     AksaraText(
                                         plainMessagePreview(session.title),

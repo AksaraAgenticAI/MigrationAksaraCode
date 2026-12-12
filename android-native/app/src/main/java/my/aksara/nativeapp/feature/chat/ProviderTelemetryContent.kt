@@ -5,16 +5,27 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.network.ProviderTelemetry
 
 /** Shared compact detail for Adaptive and personal providers. */
-@Composable internal fun ProviderTelemetryContent(id:String){
+@Composable internal fun ProviderTelemetryContent(id:String,probe:ProviderCheckEvidence?=null){
     val rows by ProviderTelemetry.state.collectAsState()
     val row=rows[id]
     val usage=row?.usage
+    val probeUsage=probe?.usage?.takeIf{probe.http==200&&probe.reason in setOf("synthetic_inference_verified","anonymous_free_inference_verified")}
     var now by remember{mutableStateOf(System.currentTimeMillis())}
     LaunchedEffect(row?.quotaAt){while(true){now=System.currentTimeMillis();kotlinx.coroutines.delay(1000)}}
     fun n(value:Long?)=value?.toString()?:"Unavailable"
-    AksaraText("Token Usage",size=10f,weight=650)
+    AksaraText(uiLabel("Token Usage","Penggunaan token"),size=10f,weight=650)
+    if(usage!=null)AksaraText(uiLabel("Last reported reply","Respons terakhir dengan metadata"),size=9f,color=AksaraColors.muted)
     AksaraText("Input: "+n(usage?.input)+" · Output: "+n(usage?.output),size=9f,color=AksaraColors.muted)
     AksaraText("Total: "+n(usage?.total?:usage?.let{if(it.input!=null&&it.output!=null)it.input+it.output else null}),size=9f,color=AksaraColors.muted)
+    usage?.calls?.let{calls->AksaraText(uiLabel("Inference calls: "+(usage.reportedCalls?.toString()?:"?")+" / $calls with usage","Panggilan inferens: "+(usage.reportedCalls?.toString()?:"?")+" / $calls dengan metadata"),size=9f,color=AksaraColors.muted)}
+    usage?.reasoning?.let{AksaraText(uiLabel("Reported reasoning: $it","Reasoning dilaporkan: $it"),size=9f,color=AksaraColors.muted)}
+    usage?.cachedInput?.let{AksaraText(uiLabel("Reported cached input: $it","Input cache dilaporkan: $it"),size=9f,color=AksaraColors.muted)}
+    val other=usage?.let{u->if(u.input!=null&&u.output!=null&&u.total!=null) (u.total-u.input-u.output).takeIf{it>0} else null}
+    other?.let{AksaraText(uiLabel("Total minus input/output: $it","Jumlah tolak input/output: $it"),size=9f,color=AksaraColors.muted)}
+    probeUsage?.let{p->
+        AksaraText(uiLabel("Health probe","Ujian sambungan")+(probe?.model?.takeIf{it.isNotBlank()}?.let{" · "+it}.orEmpty()),size=9f,weight=550)
+        AksaraText("Input: "+n(p.input)+" · Output: "+n(p.output)+" · Total: "+n(p.total),size=9f,color=AksaraColors.muted)
+    }
     if(row?.totalsObserved==true){
         val day=java.time.LocalDate.now().toString()
         AksaraText("Today: "+(if(row.day==day)row.dailyTokens else 0)+" · Month: "+(if(row.month==day.take(7))row.monthlyTokens else 0)+" observed tokens",size=9f,color=AksaraColors.muted)
@@ -23,7 +34,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     if(id.startsWith("byok_")){
         row?.http?.let{AksaraText(if(it==402)"HTTP 402 · Billing rejected" else "HTTP "+it,size=9f,color=AksaraColors.muted)}
         AksaraText("Credit: "+(row?.balance?:"Unavailable"),size=9f,color=AksaraColors.muted)
-    }else AksaraText("Credit: Unavailable",size=9f,color=AksaraColors.muted)
+    }else AksaraText(uiLabel("Credit: Not exposed by shared gateway","Kredit: Tidak didedahkan gateway kongsi"),size=9f,color=AksaraColors.muted)
     val fresh=row?.quotaAt?.let{now-it in 0..60000}==true
     if(fresh&&row?.rateRemaining!=null){
         AksaraText("Token quota: "+row.rateRemaining+" / "+n(row.rateLimit)+" (observed)",size=9f,color=AksaraColors.muted)

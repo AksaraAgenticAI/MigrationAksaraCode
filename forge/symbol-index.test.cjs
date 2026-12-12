@@ -32,3 +32,32 @@ test("rank by measured function span without calling it complexity",()=>{
  const r=buildIndex(parseAst(input([x])));
  a.equal(r.hotspots.largestFunctions[0].name,"b");
 });
+
+test("test map links referenced wildcard imports without claiming resolution or including conflicting flavors",()=>{
+ const {mapTests}=require("./test-map.cjs");
+ const obj=(name)=>({name,kind:"KtObjectDeclaration"});
+ const paths=["android-native/app/src/main/A.kt","android-native/app/src/main/B.kt","android-native/app/src/noCortex/C.kt","android-native/app/src/cortex/D.kt","android-native/app/src/main/E.kt"];
+ const ast={header,rows:[
+  {path:paths[0],package:"alpha",declarations:[obj("Target")]},
+  {path:paths[1],package:"beta",declarations:[obj("Target")]},
+  {path:paths[2],package:"alpha",declarations:[obj("Variant")]},
+  {path:paths[3],package:"alpha",declarations:[obj("Variant")]},
+  {path:paths[4],package:"alpha",declarations:[obj("Unused")]}
+ ]};
+ const t=(name,content)=>({path:"android-native/app/src/cortexTest/"+name+".kt",content});
+ const result=mapTests(ast,[
+  t("OneTest","package fixture\nimport alpha.*\nfun check() { Target.run(); Variant.run() }"),
+  t("BothTest","package fixture\nimport alpha.*\nimport beta.*\nfun check() { Target.run() }"),
+  t("ExplicitTest","package fixture\nimport alpha.*\nimport beta.Target\nfun check() { Target.run() }"),
+  {path:"gateway/tests/fixture.test.cjs",content:"require('node:test')"}
+ ]);
+ const one=result.tests.find(x=>x.path.endsWith("/OneTest.kt"));
+ a.deepEqual(one.candidates.map(x=>x.source),[paths[3],paths[0]].sort((x,y)=>x.localeCompare(y)));
+ a.ok(one.candidates.every(x=>x.reasons.includes("wildcard-import-name-candidate")));
+ const both=result.tests.find(x=>x.path.endsWith("/BothTest.kt"));
+ a.equal(both.candidates.length,0);a.ok(both.ambiguous.some(x=>x.kind==="wildcard-import"&&x.name==="Target"));
+ const explicit=result.tests.find(x=>x.path.endsWith("/ExplicitTest.kt"));
+ a.deepEqual(explicit.candidates.map(x=>x.source),[paths[1]]);
+ a.deepEqual(result.review.nonKotlinScopeUnmappedTests,["gateway/tests/fixture.test.cjs"]);
+ a.ok(result.review.kotlinLinkReviewTests.some(x=>x.endsWith("/BothTest.kt")));
+});

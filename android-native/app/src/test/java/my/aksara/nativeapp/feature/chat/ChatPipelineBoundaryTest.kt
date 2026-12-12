@@ -63,6 +63,27 @@ class ChatPipelineBoundaryTest {
         assertNotNull(state.value.providerHealth)
     }
 
+    @Test fun namedProbeDoesNotReuseDifferentActiveProbe() = runTest {
+        val state=MutableStateFlow(ChatState())
+        val calls=mutableListOf<String>()
+        val wait=CompletableDeferred<JSONObject>()
+        val owner=ChatProviderRefreshCoordinator(this,state,{ wait.await() },{testScheduler.currentTime},fetchTargetHealth={id->
+            calls.add(id)
+            wait.await()
+        })
+        val nara=owner.refreshTarget("nararouter")
+        runCurrent()
+        assertSame(nara,owner.refreshTarget("nararouter"))
+        val groq=owner.refreshTarget("groq")
+        runCurrent()
+        assertTrue(nara.isCancelled)
+        assertEquals(listOf("nararouter","groq"),calls)
+        wait.complete(JSONObject().put("probeTarget","groq").put("probeStatus","completed").put("providers",JSONArray().put(JSONObject().put("id","groq").put("status","online").put("http",200))))
+        groq.join()
+        assertEquals("groq",state.value.providerHealth?.probeTarget)
+        assertFalse(state.value.providerRefreshing)
+    }
+
     @Test fun failedProviderRefreshClearsStaleEvidence() = runTest {
         val state = MutableStateFlow(ChatState(providers=listOf("gemini" to "online")))
         val owner = ChatProviderRefreshCoordinator(this,state,{ throw java.io.IOException("Backend unreachable") }, { testScheduler.currentTime })

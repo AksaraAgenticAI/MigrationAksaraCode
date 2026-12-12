@@ -16,6 +16,16 @@ class NativeAnalysisContractTest{
         assertEquals("invalid_json",audit["Format audit"])
         assertFalse(audit.values.any{it.contains("private")||it.contains("secret")})
     }
+    @Test fun selectedRouteTextAccountingIsNumericAndScoped(){
+        val payload=JSONObject("""{"nativeAnalysis":{"dispatch":{"scope":"selected_route_text_only_excludes_wire_tools_media_and_internal_calls","systemBytes":22643,"questionBytes":120,"historyBytes":40,"totalTextBytes":22803,"historyTurns":1,"raw":"secret"}}}""")
+        val audit=NativeResponseAudit.parse(payload)
+        assertEquals("22643",audit["System text bytes"])
+        assertEquals("22803",audit["Dispatch text bytes"])
+        assertEquals("1",audit["Dispatch history turns"])
+        assertFalse(audit.values.any{it.contains("secret")})
+        payload.getJSONObject("nativeAnalysis").getJSONObject("dispatch").put("scope","unverified")
+        assertFalse(NativeResponseAudit.parse(payload).containsKey("Dispatch text bytes"))
+    }
     @Test fun evidenceLinksRejectUnknownSourceAndUnsafeUrl(){
         val payload=JSONObject("""{"evidenceGraph":{"sources":[{"id":"s1","url":"https://example.org/a","title":"Source"},{"id":"s2","url":"http://bad.test","title":"Bad"}],"claims":[{"id":"c1","text":"Claim","edges":[{"source":"s1","relation":"cited"},{"source":"s2","relation":"cited"},{"source":"s3","relation":"lexical_overlap"}]}]}}""")
         assertEquals(1,NativeEvidenceLinks.parse(payload,setOf("https://example.org/a")).size)

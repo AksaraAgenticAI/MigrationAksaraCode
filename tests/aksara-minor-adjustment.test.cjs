@@ -60,7 +60,15 @@ test("Main chat uses a contextual menu and retains provider provenance", () => {
   for (const label of ["Copy","Reuse","Edit","Listen","Regenerate","Details","Delete"]) assert.ok(bubble.includes('"' + label + '"'),label);
   assert.doesNotMatch(bubble,/MessageContextAction\("Branch"/);
   assert.match(bubble, /bubbleTint=AksaraUnifiedGlass.chatBubble/);
-  assert.match(bubble, /onLongClick=\{onMenu\(actions\)\}/);
+  assert.match(bubble, /val messageLongPress:\(\(\)->Unit\)\?=if\(onMenu!=null&&actions\.isNotEmpty\(\)\)\(\{onMenu\(actions\)\}\) else null/);
+  assert.match(bubble, /onLongClick=messageLongPress/);
+  assert.match(bubble, /NativeMarkdown\(displayText,Modifier\.fillMaxWidth\(\),onMessageLongPress=messageLongPress\)/);
+  assert.match(bubble, /MessageContextAction\("Select text","file-text",onSelectText\)/);
+  assert.match(chat, /overlay=="message-select-text"/);
+  const markdown=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/FluidityMarkdown.kt");
+  assert.match(markdown,/val selectable=onMessageLongPress==null/);
+  assert.match(markdown,/setOnLongClickListener\{onMessageLongPress\(\);true\}/);
+  assert.match(markdown,/if\(onMessageLongPress==null\)SelectionContainer\{codeContent\(\)\} else codeContent\(\)/);
   assert.doesNotMatch(bubble, /"aksara-provider-arrow"/);
   assert.doesNotMatch(bubble, /ChatBubbleIconAction|Diterima|Dihantar/);
   assert.match(chat, /MessageContextDialog\(messageActions/);

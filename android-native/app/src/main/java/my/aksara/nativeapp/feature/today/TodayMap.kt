@@ -358,12 +358,12 @@ internal object TodayMapConfig {
                 }
                 if(route!=null && routeMode=="auto") {
                     AksaraText(uiLabel("Live traffic · TomTom (optional, own key)","Trafik langsung • TomTom (pilihan, kunci sendiri)"),
-                        size=11f,weight=650,color=AksaraColors.gold)
+                        size=11f,weight=650,color=AksaraColors.foregroundInk)
                     AksaraGlassSurface(Modifier.fillMaxWidth().height(39.dp),radius=12.dp) {
                         BasicTextField(trafficKey,{trafficKey=it.take(128)},
                             Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=9.dp),
                             singleLine=true,visualTransformation=PasswordVisualTransformation(),textStyle=AksaraTypography.style(11f,16f).copy(fontFamily=FluidityTypography.body,color=AksaraUnifiedGlass.primary),
-                            cursorBrush=SolidColor(AksaraColors.gold),
+                            cursorBrush=SolidColor(AksaraColors.foregroundInk),
                             decorationBox={inner->Box(contentAlignment=Alignment.CenterStart) {
                                 if(trafficKey.isBlank())AksaraText(uiLabel("Enter your TomTom API key (not saved)","Masukkan TomTom API key (tidak disimpan)"),Modifier.fillMaxWidth(),size=10.5f,color=AksaraColors.muted,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                                 inner()
@@ -390,7 +390,7 @@ internal object TodayMapConfig {
                             flow.currentKmh+uiLabel(" km/h (free flow "," km/j (lancar ")+flow.freeFlowKmh+uiLabel(" km/h)"," km/j)")+
                             (if(flow.roadClosed)uiLabel(" · ROAD CLOSED"," • JALAN DITUTUP") else ""),
                             size=10.5f,color=if(flow.roadClosed)AksaraSemanticColour.error
-                            else AksaraColors.gold)
+                            else AksaraColors.foregroundInk)
                         AksaraText(uiLabel("A single TomTom segment sample, not traffic ETA for the entire route. The key stays in this session; Aksara does not enable billing.","Sampel satu segmen TomTom, bukan ETA trafik seluruh laluan. Key kekal dalam sesi ini sahaja; tiada bil diaktifkan oleh Aksara."),
                             size=9.5f,color=AksaraColors.muted)
                     } else AksaraText(uiLabel("Not configured. Without a TomTom key, only standard Valhalla ETA is used.","Belum dikonfigurasikan. Tanpa kunci TomTom, hanya ETA Valhalla biasa digunakan."),size=9.5f,color=AksaraColors.muted)
@@ -416,7 +416,7 @@ internal object TodayMapConfig {
                         val progress=navProgress
                         AksaraText(uiLabel("Live GPS · ","GPS langsung • ")+(if(session.voiceAvailable)
                             uiLabel("Malay voice active","Suara Melayu aktif") else uiLabel("Malay voice unavailable on device","Suara Melayu tidak tersedia pada peranti")),
-                            size=10f,color=AksaraColors.gold)
+                            size=10f,color=AksaraColors.foregroundInk)
                         if(progress!=null) {
                             AksaraText(String.format(Locale.US,uiLabel("%.1f km remaining · %.0f m to instruction","Baki %.1f km • Jarak ke arahan %.0f m"),
                                 progress.remainingMetres/1000.0,
@@ -432,7 +432,7 @@ internal object TodayMapConfig {
                     val result=route!!
                     AksaraText(String.format(Locale.US,uiLabel("%.1f km · %d min","%.1f km • %d minit"),
                         result.kilometres,(result.seconds+59)/60),size=12f,
-                        weight=700,color=AksaraColors.gold)
+                        weight=700,color=AksaraColors.foregroundInk)
                     AksaraText(uiLabel("Valhalla ETA excludes traffic. The TomTom reading above is a separate segment.","ETA Valhalla tidak mengambil kira trafik. Bacaan TomTom di atas ialah segmen berasingan."),
                         size=9.5f,color=AksaraColors.muted)
                     result.steps.take(3).forEach { step ->

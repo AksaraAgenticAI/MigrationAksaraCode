@@ -74,14 +74,14 @@ import my.aksara.nativeapp.core.design.*
         AksaraText(value.toString(),size=11f,weight=650)
     }
     Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(8.dp)).background(AksaraColors.border)){
-        Box(Modifier.fillMaxWidth((value.toFloat()/max.coerceAtLeast(1)).coerceIn(0f,1f)).fillMaxHeight().background(AksaraColors.gold))
+        Box(Modifier.fillMaxWidth((value.toFloat()/max.coerceAtLeast(1)).coerceIn(0f,1f)).fillMaxHeight().background(AksaraColors.foregroundInk))
     }
 }
 
 @Composable private fun CognitivePulse(m:LearningSnapshot){
     val samples=m.samples
     val good=samples.filter{!it.failed&&it.latencyMs>0}
-    val gold=AksaraColors.gold
+    val foregroundInk=AksaraColors.foregroundInk
     val muted=AksaraColors.muted
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,border=AksaraModalStyle.border){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -93,7 +93,7 @@ import my.aksara.nativeapp.core.design.*
                     val step=size.width/(recent.size.coerceAtLeast(1))
                     recent.forEachIndexed{i,s->
                         val height=(s.latencyMs.toFloat()/max)*size.height
-                        drawLine(gold,Offset((i+0.5f)*step,size.height),Offset((i+0.5f)*step,size.height-height),strokeWidth=(step*0.65f).coerceAtLeast(1f))
+                        drawLine(foregroundInk,Offset((i+0.5f)*step,size.height),Offset((i+0.5f)*step,size.height-height),strokeWidth=(step*0.65f).coerceAtLeast(1f))
                     }
                 }
                 AksaraText("Purata "+(good.map{it.latencyMs}.average()/1000.0).let{String.format(java.util.Locale.ROOT,"%.1f s",it)}+" · "+good.size+" sampel · puncak "+max+" ms",size=10f,color=muted)

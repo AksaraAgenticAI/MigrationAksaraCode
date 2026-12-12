@@ -213,16 +213,16 @@ internal fun AksaraDeepResearch() {
             }
         }
     }
-    AksaraText("AKSARA DEEP RESEARCH",size=14f,weight=700,color=AksaraColors.gold)
+    AksaraText("AKSARA DEEP RESEARCH",size=14f,weight=700,color=AksaraColors.foregroundInk)
     AksaraText(uiLabel("The topic is sent to the Netlify backend only after you start. Chat history and personal memory are not accessed.","Topik dihantar ke backend Netlify hanya selepas mula. Tiada akses sejarah chat atau memori peribadi."),size=10f,line=15f,color=AksaraColors.muted)
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=10.dp){
-        BasicTextField(topic,{topic=it.take(1800)},Modifier.fillMaxWidth().heightIn(min=70.dp).padding(10.dp),enabled=job==null,textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraColors.gold))
+        BasicTextField(topic,{topic=it.take(1800)},Modifier.fillMaxWidth().heightIn(min=70.dp).padding(10.dp),enabled=job==null,textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraColors.foregroundInk))
     }
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
         AksaraButton(uiLabel("Start research","Mula kajian"),{start(false)},Modifier.weight(1f),height=36.dp,enabled=job==null&&topic.isNotBlank())
         AksaraButton("Stop",{job?.cancel()},Modifier.weight(1f),height=36.dp,enabled=job!=null)
     }
-    AksaraText(status,size=11f,color=AksaraColors.gold)
+    AksaraText(status,size=11f,color=AksaraColors.foregroundInk)
     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
         AksaraButton(if(persist)"Checkpoint ON" else "Checkpoint OFF",{
             persist=!persist

@@ -191,7 +191,7 @@ internal object AksaraTechRegistry {
                 selected.sources.forEach { AksaraText(it,size=10f,line=15f,color=AksaraColors.muted) }
                 AdvancedHeading("Verification")
                 AksaraText("Source identified · Runtime not guaranteed",
-                    size=10.5f,color=AksaraColors.gold)
+                    size=10.5f,color=AksaraColors.foregroundInk)
                 AksaraText(selected.caveat,size=10.5f,line=16f,color=AksaraColors.muted)
                 if(selected.id=="metrics") {
                     // Single owner for the former Settings > Sistem & Diagnostik tools.
@@ -255,7 +255,7 @@ internal object AksaraTechRegistry {
 
 @Composable private fun AdvancedHeading(label:String){
     Spacer(Modifier.height(2.dp))
-    AksaraText(label,size=12f,weight=600,color=AksaraColors.gold)
+    AksaraText(label,size=12f,weight=600,color=AksaraColors.foregroundInk)
 }
 @Composable private fun AdvancedFact(label:String,value:String){
     Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)){
