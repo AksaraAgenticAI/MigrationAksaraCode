@@ -804,16 +804,16 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,allowAutomatic=remote==null)
+                CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,onAutomatic={if(!vm.ssh.taskLocked){vm.chooseSsh(null);vm.selectAutomaticEngineering()}},onSelect=vm::selectSlot)
                 Spacer(Modifier.weight(1f))
                 if(remote==null && !mainSelected && vm.raw(selectedSlot)) {
                     Text(uiLabel("Native UI","UI Native"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
                     if(vm.rawActive(selectedSlot)) Text(uiLabel("Stop","Henti"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
                     else Text(uiLabel("Relaunch","Lancarkan Semula"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
                 }
+                if(remote!=null) Text("SSH · "+remote.name,color=uiTextColor(pale),fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).aksaraBouncyClick{if(!vm.ssh.taskLocked)dialog="Execution Environment"})
                 if(remote==null&&mainSelected) CortexCompactMetrics(runtimeMetrics){dialog="Runtime"}
             }
-            HorizontalDivider(color=glassEdge.copy(alpha=.45f))
             if(remote!=null){
                 CortexSshConversation(vm.ssh,selectedSlot,Modifier.weight(1f).fillMaxWidth()){vm.sshReady(selectedSlot)}
             } else if (nativeSelected) {
@@ -857,12 +857,6 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         }
                     }
                 }
-            }
-        }
-        AksaraGlassSurface(Modifier.height(32.dp).widthIn(min=84.dp,max=240.dp).aksaraBouncyClick{if(!vm.ssh.taskLocked)dialog="Execution Environment"},radius=16.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
-            Row(Modifier.padding(horizontal=12.dp).fillMaxHeight(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                AksaraIcon(if(remote==null)"terminal" else "server",Modifier.size(14.dp),uiAccent())
-                Text(if(remote==null)uiLabel("Local","Tempatan") else "SSH · "+remote.name,color=uiTextColor(pale),fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
         }
         if(sshAuthentication)Text(uiLabel("Authenticate directly in the terminal. Then verify your connection in Cortex HUB.","Sahkan log masuk terus dalam terminal. Kemudian semak sambungan di Cortex HUB."),color=uiAccent(),fontSize=11.sp)
@@ -930,11 +924,12 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     ) {
             when(dialog.removePrefix("Settings:")) {
                 "Cortex HUB" -> AksaraSettingsCluster {
+                    val githubStatus=CortexHubGitHubStatus(vm.status)
                     CortexSshHubRow(vm.ssh){dialogOrigin="Cortex HUB";dialog="SSH"}
-                    AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex HUB";dialog="GitHub"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex HUB";dialog="GitHub"},value=githubStatus,iconColor=AksaraUnifiedGlass.primary)
 
                     AksaraSettingsRow("Packages","package",{dialogOrigin="Cortex HUB";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
-                    AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex HUB";dialog="Doctor"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex HUB";dialog="Doctor"},value=if(runtimeMetrics!=null)uiLabel("Monitoring","Memantau") else uiLabel("Checking","Menyemak"),iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex HUB";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
                 }
                 "SSH" -> CortexSshManagerPanel(vm,onAuthenticate={target->if(vm.authenticateSsh(target)){dialog="";dialogOrigin=""}else vm.ssh.report("No terminal slot available for authentication.")})
@@ -1215,7 +1210,7 @@ private fun CortexEngineSelector(
     selectedSlot:CortexSlot,
     modifier:Modifier=Modifier,
     automatic:Boolean=false,onAutomatic:()->Unit={},
-    onSelect:(CortexSlot)->Unit,allowAutomatic:Boolean=true
+    onSelect:(CortexSlot)->Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -1230,9 +1225,9 @@ private fun CortexEngineSelector(
                 verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(8.dp)
             ) {
-                CortexEngineLogo(selectedSlot,Modifier.size(20.dp))
+                if(automatic) AksaraIcon("terminal",Modifier.size(20.dp),AksaraUnifiedGlass.primary) else CortexEngineLogo(selectedSlot,Modifier.size(20.dp))
                 Text(
-                    if(automatic) "Automatic" else if(selectedSlot==CortexSlot.MAIN) "Cortex Ubuntu" else selectedSlot.navigationLabel,
+                    if(automatic) "Aksara Local" else if(selectedSlot==CortexSlot.MAIN) "Cortex Ubuntu" else selectedSlot.navigationLabel,
                     color=uiTextColor(pale),
                     fontSize=12.sp,
                     fontFamily=FluidityTypography.heading,
@@ -1260,9 +1255,6 @@ private fun CortexEngineSelector(
                     Modifier.fillMaxWidth().padding(6.dp),
                     verticalArrangement=Arrangement.spacedBy(3.dp)
                 ) {
-                    if(allowAutomatic)Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if(automatic)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent).aksaraBouncyClick{expanded=false;onAutomatic()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
-                        Text(uiLabel("Automatic","Automatik"),color=uiTextColor(pale),fontSize=12.sp,fontWeight=if(automatic)FontWeight(AksaraVisualPolicy.opticalWeight(600)) else FontWeight(AksaraVisualPolicy.opticalWeight(500)))
-                    }
                     CortexSlot.entries.forEach { slot ->
                         val selected=!automatic&&slot==selectedSlot
                         Row(
@@ -1285,6 +1277,10 @@ private fun CortexEngineSelector(
                                 overflow=TextOverflow.Ellipsis
                             )
                         }
+                    }
+                    Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if(automatic)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent).aksaraBouncyClick{expanded=false;onAutomatic()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                        AksaraIcon("terminal",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
+                        Text("Aksara Local",color=uiTextColor(pale),fontSize=12.sp,fontFamily=FluidityTypography.body,fontWeight=if(automatic)FontWeight(AksaraVisualPolicy.opticalWeight(600)) else FontWeight(AksaraVisualPolicy.opticalWeight(500)))
                     }
                 }
             }
@@ -1845,6 +1841,25 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
         val missing=group.packages.filter{inventory?.containsKey(it)!=true}
         if(inventory!=null && missing.isNotEmpty()) CortexModalAction("Install Missing Packages","package"){command("sudo apt-get update && sudo apt-get install --no-remove -y "+missing.joinToString(" "))}
     }
+}
+
+/** Local credential presence is not proof of a successful GitHub network connection. */
+@Composable
+private fun CortexHubGitHubStatus(runtime:String):String {
+    val context=LocalContext.current
+    val resume=CortexResumeTick()
+    var status by remember(runtime,resume){mutableStateOf(if(runtime=="Ready")"Checking" else "Not connected")}
+    LaunchedEffect(runtime,resume){
+        if(runtime=="Ready")try{
+            val local=CortexPanelProbe.github(context,false)
+            status=when{
+                local.lines.any{it=="auth\tConfigured"} -> "Configured"
+                local.lines.any{it=="auth\tNot Configured"} -> "Not connected"
+                else -> "Unknown"
+            }
+        }catch(e:CancellationException){throw e}catch(_:Exception){status="Unknown"}
+    }
+    return uiStatusLabel(status)
 }
 
 @Composable
