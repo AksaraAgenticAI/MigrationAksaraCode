@@ -113,7 +113,7 @@ internal class StreamableMcpClient(
         }
     }
 
-    suspend fun callTool(name: String, arguments: JSONObject, userApproved: Boolean): ToolResult =
+    suspend fun callTool(name: String, arguments: JSONObject, userApproved: Boolean, expectedTool:Tool?=null): ToolResult =
         protocolMutex.withLock {
             withContext(Dispatchers.IO) {
                 checkOpen()
@@ -122,6 +122,7 @@ internal class StreamableMcpClient(
                 require(userApproved) { "MCP tool execution requires explicit user approval." }
                 require(name in allowedTools) { "MCP tool is not in the configured allow-list." }
                 val tool = discoveredTools[name] ?: error("MCP tool has not been discovered.")
+                if(expectedTool!=null)require(toolMatchesApproval(expectedTool,tool)) { "MCP tool changed; review and approve again." }
                 McpArgumentSchema.validate(arguments, tool.inputSchema)
                 val result = rpc("tools/call", JSONObject()
                     .put("name", name).put("arguments", arguments))
@@ -267,6 +268,8 @@ internal class StreamableMcpClient(
     }
 
     companion object {
+        internal fun toolMatchesApproval(expected:Tool,actual:Tool):Boolean = expected.name==actual.name&&
+            expected.description==actual.description&&expected.inputSchema.toString()==actual.inputSchema.toString()
         private const val PREFERRED_PROTOCOL_VERSION = "2025-11-25"
         private val SUPPORTED_PROTOCOL_VERSIONS = setOf("2025-03-26", "2025-06-18", "2025-11-25")
         private const val MAX_TOOLS = 128

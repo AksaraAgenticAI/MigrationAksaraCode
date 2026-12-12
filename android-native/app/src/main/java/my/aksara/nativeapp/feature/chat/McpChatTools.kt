@@ -255,7 +255,7 @@ internal object McpChatTools {
             }
             progress(toolId, "running")
             try {
-                val result = service.callTool(candidate.server.id, candidate.tool.name, JSONObject(frozen), userApproved = true, expectedServer = candidate.server)
+                val result = service.callTool(candidate.server.id, candidate.tool.name, JSONObject(frozen), userApproved = true, expectedServer = candidate.server,expectedTool=candidate.tool)
                 if (result.isError) { progress(toolId, "unavailable"); failure = "Server MCP memulangkan ralat."; break }
                 val text = result.content.toString().take(4000)
                 if (result.content.length() == 0) {

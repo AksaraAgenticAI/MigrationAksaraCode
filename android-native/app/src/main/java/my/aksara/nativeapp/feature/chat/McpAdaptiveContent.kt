@@ -298,7 +298,8 @@ internal fun McpAdaptiveContent(customOpen: Boolean, onCustomOpen: () -> Unit, r
                     scope.launch {
                         try {
                             val parsed = JSONObject(approvedArguments)
-                            val result = service.callTool(approvedServer, approvedTool, parsed, userApproved = true, expectedServer = approvedRegistration)
+                            val reviewedTool=tools.firstOrNull{it.name==approvedTool}?:error("Review the tool again.")
+                            val result = service.callTool(approvedServer, approvedTool, parsed, userApproved = true, expectedServer = approvedRegistration,expectedTool=reviewedTool)
                             output = result.content.toString().take(5000)
                             status = if (result.isError) "Tool returned an error" else "Tool completed"
                         } catch (cancelled: CancellationException) { throw cancelled }

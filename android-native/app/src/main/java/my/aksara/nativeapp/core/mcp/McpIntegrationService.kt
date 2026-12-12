@@ -22,7 +22,8 @@ internal class McpIntegrationService(context: Context) : Closeable {
         val authenticated: Boolean = false
     )
 
-    private val registry = McpServerRegistry(context)
+    private val appContext=context.applicationContext
+    private val registry = McpServerRegistry(appContext)
     private val clients = ConcurrentHashMap<String, StreamableMcpClient>()
     private val connectionMutex = Mutex()
     private val lifecycleLock = Any()
@@ -61,6 +62,17 @@ internal class McpIntegrationService(context: Context) : Closeable {
         }
     }
 
+    fun googleAccount():McpServerRegistry.GoogleGrant?=synchronized(lifecycleLock){registry.list().firstNotNullOfOrNull{it.oauth?.google}}
+
+    fun disconnectGoogleWorkspace()=synchronized(lifecycleLock){
+        check(!closed)
+        authorizationEpoch++
+        McpOAuth.cancelPending()
+        val ids=McpConnectorCatalog.googleEntries.map{it.id}.toSet()
+        ids.forEach(::disconnect)
+        registry.removeMany(ids)
+    }
+
     fun registrations(): List<ServerSummary> = registry.list().map {
         ServerSummary(it.id, it.name, it.endpoint, it.allowedTools, it.createdAt, it.authorizationRevision, it.bearerToken != null)
     }
@@ -95,8 +107,10 @@ internal class McpIntegrationService(context: Context) : Closeable {
 
     private suspend fun refreshIfNeeded(id: String) {
         val current = registry.list().firstOrNull { it.id == id } ?: error("MCP registration missing.")
+        val google=McpConnectorCatalog.find(id)?.authorization==McpConnectorCatalog.Authorization.GOOGLE_WORKSPACE_CLIENT
+        if(google)require(current.oauth?.google!=null) { "Reauthorize Google Workspace to bind the account." }
         if (!expired(current)) return
-        val fresh = McpOAuth.refresh(current)
+        val fresh = if(google)GoogleConnectorAuthorization.renew(appContext,current) else McpOAuth.refresh(current)
         synchronized(lifecycleLock) {
             check(!closed && registry.replaceIfCurrent(current, fresh)) { "MCP registration changed during refresh." }
         }
@@ -192,7 +206,8 @@ internal class McpIntegrationService(context: Context) : Closeable {
         toolName: String,
         arguments: JSONObject,
         userApproved: Boolean,
-        expectedServer: ServerSummary
+        expectedServer: ServerSummary,
+        expectedTool: StreamableMcpClient.Tool? = null
     ): StreamableMcpClient.ToolResult {
         require(userApproved) { "MCP tool execution requires explicit user approval." }
         val approvedArguments = JSONObject(arguments.toString())
@@ -209,7 +224,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
         }
         // Never retry a submitted tool call: it may already have executed remotely.
         return try {
-            client.callTool(toolName, approvedArguments, userApproved)
+            client.callTool(toolName, approvedArguments, userApproved,expectedTool)
         } catch (failure: java.io.IOException) {
             synchronized(lifecycleLock) {
                 if (clients[serverId] === client) {

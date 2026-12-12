@@ -34,6 +34,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val owner = LocalLifecycleOwner.current
     var rows by remember { mutableStateOf(emptyList<McpIntegrationService.ServerSummary>()) }
+    var workspaceAccount by remember { mutableStateOf<String?>(null) }
     var entry by remember { mutableStateOf<McpConnectorCatalog.Entry?>(null) }
     var workspaceOpen by remember { mutableStateOf(false) }
     var tools by remember { mutableStateOf(emptyList<StreamableMcpClient.Tool>()) }
@@ -45,6 +46,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
     var googleFlow by remember { mutableStateOf<GoogleConnectorAuthorization.Consent?>(null) }
     LaunchedEffect(refresh) {
         rows = withContext(Dispatchers.IO) { runCatching { service.registrations() }.getOrDefault(emptyList()) }
+        workspaceAccount=withContext(Dispatchers.IO){runCatching{service.googleAccount()?.email}.getOrNull()}
     }
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refresh++ }
@@ -107,6 +109,12 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                 val selected = entry
                 if (selected == null) {
                     if (workspaceOpen) {
+                        workspaceAccount?.let { AksaraText(it,size=12f,weight=550) }
+                        if(rows.any{row->McpConnectorCatalog.googleEntries.any{it.id==row.id}}){
+                            AksaraButton(uiLabel("Disconnect Workspace","Putuskan Workspace"),{
+                                runOperation { withContext(Dispatchers.IO){service.disconnectGoogleWorkspace()};tools=emptyList();chosen=emptySet() }
+                            },Modifier.fillMaxWidth(),height=34.dp,enabled=!busy)
+                        }
                         McpConnectorCatalog.googleEntries.forEach { item ->
                             AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 14.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
                                 Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -167,6 +175,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                         if (my.aksara.nativeapp.BuildConfig.GOOGLE_MCP_ANDROID_CLIENT_ID.isBlank()) {
                             AksaraText(uiLabel("Official Google OAuth configuration required","Konfigurasi OAuth Google rasmi diperlukan"), size = 12f)
                         } else {
+                            AksaraText(uiLabel("Includes Google account identity to keep all services on the same account.","Termasuk identiti akaun Google untuk memastikan semua servis menggunakan akaun yang sama."),size=10f,color=AksaraUnifiedGlass.secondary)
                             AksaraButton(uiLabel("Authorize read access","Benarkan akses baca"), { authorizeGoogle(selected.id, false) },
                                 Modifier.fillMaxWidth(), enabled = !busy && googleFlow == null)
                             if (GoogleConnectorAuthorization.supportsWrite(selected.id)) {
