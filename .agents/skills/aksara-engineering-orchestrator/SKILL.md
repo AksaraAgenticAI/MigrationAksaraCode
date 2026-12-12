@@ -16,11 +16,15 @@ Resolve the actual checkout, branch, HEAD, active task/PR and authorized scope. 
 Complete → Consolidate → Verify → Report.
 
 1. Reconcile remaining work into actionable, completed, blocked and owner-deferred items.
-2. Use `node forge/forge.cjs plan <changed-path> ...` with actual paths and load only relevant playbooks. For unknown or cross-system scope, follow forge/skills/root-audit/SKILL.md and forge/EVIDENCE.md. Respect mandatory repository-wide audit requirements.
+2. Use `node forge/forge.cjs plan <changed-path> ...` with actual paths and load only relevant playbooks. Resolve unknown scope through targeted inspection first. Load forge/skills/root-audit/SKILL.md and forge/EVIDENCE.md when approved scope, material cross-system risk or mandatory requirements justify a deep audit.
 3. Implement coherent batches, trace confirmed root causes, reuse shared architecture and add relevant regression coverage.
 4. Consolidate related changes into meaningful commits; do not commit per file or minor finding.
 5. Verify impacted systems and required gates, then proceed immediately to the next eligible item. Progress updates, commits and pending checks are not stop conditions.
 6. Finish with evidence, actual HEAD, completed scope, outstanding verification and precise limitations.
+
+## Scope-proportional execution
+
+Apply the Constitution's Scope-Proportional Engineering & Audit Governance. Default to inspect relevant code → implement → verify affected systems → finish. Do not automatically perform reverse engineering, full repository audits, global audits or speculative refactoring. For a defect, investigate its actual cause; expand to integration or system-wide analysis only when evidence, approved scope or required gates warrant it. Stop investigation when sufficient evidence exists. Keep expressly approved audits and mandatory checks; do not repeat valid evidence without an impact or regression reason.
 
 ## Anti-redundancy and token economy
 
@@ -41,7 +45,7 @@ Maximize verified useful work per unit of available quota, not reasoning volume.
 | Mechanical edits, labels, icons, straightforward documentation | Low |
 | Ordinary bug fixes, regression repair, bounded feature implementation | Medium |
 | Complex provider routing, privacy/security boundaries, concurrency, critical root-cause analysis | High |
-| Exceptionally difficult cross-system architecture or unresolved critical reverse engineering | Extra High, only when justified |
+| Exceptionally difficult approved cross-system architecture or justified unresolved critical reverse engineering | Extra High, only when justified |
 
 These are task-level recommendations, not a claim that the agent can change its own model or platform reasoning setting. Respect the owner's selected model and effort. Where dynamic effort is unavailable, adapt analysis depth within the active session; do not switch models, invoke paid agents or launch parallel agents solely to follow this table.
 
