@@ -4,7 +4,7 @@ mode="${1:-}"
 check() {
   local label="$1" command="$2"
   if command -v "$command" >/dev/null 2>&1; then
-    printf '[PASS] %-22s %s\n' "$label" "$(command -v "$command")"
+    printf '[FOUND] %-22s %s\n' "$label" "$(command -v "$command")"
     return 0
   fi
   printf '[MISSING] %-20s %s\n' "$label" "$command"
@@ -25,7 +25,7 @@ for item in 'Process list:ps' 'Process signals:pkill' 'Open files:lsof' 'Multipl
   check "$label" "$cmd" || failed=1
 done
 printf '\n[Network and transfer]\n'
-for item in 'IP tools:ip' 'Ping:ping' 'Netcat:nc' 'Socket relay:socat' 'DNS:dig' 'HTTP:curl' 'Downloader:aria2c' 'Sync:rsync' 'SSH:ssh'; do
+for item in 'IP tools:ip' 'Ping:ping' 'Netcat:nc' 'Socket relay:socat' 'DNS:dig' 'HTTP:curl' 'Downloader:aria2c' 'Sync:rsync' 'SSH:ssh' 'SFTP:sftp' 'Host keys:ssh-keygen'; do
   label="${item%%:*}"; cmd="${item#*:}"
   check "$label" "$cmd" || failed=1
 done
@@ -40,6 +40,7 @@ else printf '[LIMITED] Shared storage path unavailable or permission not granted
 printf '\\n[Android native API bridge]\\n'
 check 'Native API bridge' aksara-native || failed=1
 printf '%s\\n' 'Run aksara-native status, battery, storage, clipboard-get, clipboard-set, notify, open, share, notification-settings or storage-settings.'
+printf '%s\n' 'Use aksara-workspace --help for local projects, pinned SSH, SFTP and forwarding.'
 printf '\n[Platform limits]\n'
 printf '%s\n' 'No Android root, systemd service manager, Docker daemon, FUSE mount, kernel modules, or privileged Android API is provided by this rootless userland.'
 printf '%s\n' 'Some tools (ptrace/debuggers, background daemons, raw sockets) remain subject to Android kernel and SELinux policy.'

@@ -1,0 +1,264 @@
+#!/usr/bin/python3 -I
+"""Persistent Cortex projects. Every operation names its execution target."""
+import argparse
+import base64
+import hashlib
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+
+STORE = Path.home() / ".local/state/aksara-workspaces"
+# Only these static workloads are sent by an explicit verify request.
+PROBES = {
+    "gh": """git init -q
+git remote add origin https://github.com/AksaraAgenticAI/MigrationAksaraCode.git
+git config remote.origin.gh-resolved base
+export GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1
+repo=$(gh repo set-default --view)
+test "$repo" = AksaraAgenticAI/MigrationAksaraCode
+echo 42""",
+    "python": """python3 -m venv env
+env/bin/python -m pip --version
+env/bin/python -c 'import sys; assert sys.prefix != sys.base_prefix; print(6*7)'""",
+    "node": """echo '{"scripts":{"test":"node test.js"}}' >package.json
+echo 'console.log(6*7)' >test.js
+npm --offline --silent test""",
+    "git": """git init -q origin
+echo 42 >origin/value
+git -C origin add value
+git -C origin -c user.name=Probe -c user.email=probe@example.invalid commit -qm fixture
+git clone -q --no-local origin copy
+echo modified >>copy/value
+test -n "$(git -C copy status --porcelain)"
+head -1 copy/value""",
+    "c": """echo '#include <stdio.h>
+int main(void){printf("%d",6*7);}' >test.c
+cc test.c -o test && ./test""",
+    "cpp": """echo '#include <iostream>
+int main(){std::cout << 6*7;}' >test.cpp
+c++ test.cpp -o test && ./test""",
+    "go": """echo 'package main
+import "fmt"
+func main(){fmt.Println(6*7)}' >main.go
+GOTOOLCHAIN=local GOPROXY=off go run main.go""",
+    "rust": """cargo new --quiet --vcs none probe
+echo 'fn main(){println!("{}",6*7)}' >probe/src/main.rs
+cargo run --quiet --offline --manifest-path probe/Cargo.toml""",
+    "java": """echo 'class Probe {public static void main(String[] a){System.out.println(6*7);}}' >Probe.java
+javac Probe.java
+java Probe""",
+    "cmake": """echo 'cmake_minimum_required(VERSION 3.16)
+project(probe C)
+add_executable(probe main.c)' >CMakeLists.txt
+echo '#include <stdio.h>
+int main(void){printf("%d",6*7);}' >main.c
+cmake -G 'Unix Makefiles' -S . -B build
+make -C build
+./build/probe""",
+    "ffmpeg": """ffmpeg -nostdin -v error -f lavfi -i color=size=42x42 -frames:v 1 -threads 1 frame.png
+ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 frame.png""",
+    "network": """python3 -I -c 'import socket
+with socket.socket() as server:
+    server.bind(("127.0.0.1", 0))
+    server.listen()
+    with socket.create_connection(server.getsockname(), timeout=3) as client:
+        conn, _ = server.accept()
+        with conn:
+            conn.sendall(b"42")
+            print(client.recv(2).decode())'""",
+}
+
+
+def verification(tool):
+    script = """set -euo pipefail
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+cd "$scratch"
+""" + PROBES[tool]
+    # Preserve failures even if a broken executable prints the expected value.
+    return ["/bin/bash", "-c", 'set -e; result=$(timeout -k 5 180 bash -ec ' +
+            shlex.quote(script) + '); test "${result##*$\'\\n\'}" = 42; echo VERIFIED-' + tool]
+
+
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def port(value):
+    n = int(value)
+    require(1 <= n <= 65535, "Invalid TCP port")
+    return n
+
+
+def validate(p):
+    path = p["path"]
+    require(path.startswith("/") and ".." not in path.split("/") and
+            all(c.isprintable() for c in path), "Specify an absolute project directory")
+    if p["kind"] == "local":
+        return
+    require(p["kind"] == "ssh", "Unknown execution environment")
+    host = p["host"]
+    if ":" in host:
+        ipaddress.IPv6Address(host)
+        require("%" not in host, "Scoped address unsupported")
+    else:
+        require(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]*", host), "Invalid host")
+    require(re.fullmatch(r"[\w.][\w.-]*", p["user"], re.ASCII), "Invalid SSH user")
+    port(p["port"])
+    if p["identity"]:
+        require(Path(p["identity"]).is_absolute() and
+                not any(c in p["identity"] for c in "%$\r\n"), "Invalid identity path")
+    key = p["key"]
+    require(re.fullmatch(r"[\w@.-]+ [A-Za-z0-9+/]+=*", key), "Invalid public host key")
+    return hashlib.sha256(base64.b64decode(key.split()[1], validate=True)).digest()
+
+
+def publish(path, data):
+    # Publish a complete file without replacing an existing project.
+    with tempfile.NamedTemporaryFile(dir=STORE) as tmp:
+        tmp.write(data.encode())
+        tmp.flush()
+        os.fsync(tmp.fileno())
+        os.link(tmp.name, path)
+
+
+def execute(args, p):
+    digest = validate(p)
+    path = p["path"]
+    remote = p["kind"] == "ssh"
+    action = args.action
+    target = f'{p["user"]}@{p["host"]}:{p["port"]}' if remote else "local"
+    print(f"[{args.name}] {target} {path}", file=sys.stderr, flush=True)
+    if action == "show":
+        if remote:
+            print("SHA256:" + base64.b64encode(digest).decode().rstrip("="))
+        return
+    if action == "run":
+        require(args.command, "Specify an executable and its arguments")
+        command = args.command
+    elif action == "verify":
+        command = verification(args.tool)
+    elif action == "agent":
+        require(sys.stdin.isatty(), "Agent launch requires an interactive terminal")
+        # Remote CLI sessions use only software and provider settings on that host.
+        command = [args.backend] if remote else ["/usr/local/bin/aksara-agents", "project", args.backend]
+    elif action == "shell":
+        command = ["/bin/bash", "-i"]
+    else:
+        require(remote, "An SSH project is required")
+    if not remote:
+        # A parent Git invocation must not redirect a job into a different checkout.
+        for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
+            os.environ.pop(name, None)
+        os.chdir(path)
+        os.execvp(command[0], command)
+
+    # Pin the exact supplied host key. Ignore ambient proxy, agent and forwarding settings.
+    known = STORE / digest.hex()
+    record = "cortex-project " + p["key"] + "\n"
+    if not known.exists():
+        try:
+            publish(known, record)
+        except FileExistsError:
+            pass
+    require(known.read_text() == record, "Unexpected known_hosts entry")
+    options = ["-F", "/dev/null"]
+    for setting in ("HostKeyAlias=cortex-project", "StrictHostKeyChecking=yes",
+                    "GlobalKnownHostsFile=/dev/null", "UpdateHostKeys=no",
+                    "IdentityAgent=none", "IdentitiesOnly=yes", "ForwardAgent=no",
+                    "ConnectTimeout=15", "ServerAliveInterval=15", "ServerAliveCountMax=3",
+                    "ExitOnForwardFailure=yes", "Port=" + str(p["port"]), "User=" + p["user"],
+                    "UserKnownHostsFile=" + shlex.quote(str(known))):
+        options.extend(["-o", setting])
+    if p["identity"]:
+        options.extend(["-i", p["identity"]])
+    else:
+        options.extend(["-o", "PubkeyAuthentication=no"])
+    os.environ.pop("SSH_ASKPASS", None)
+    os.environ["SSH_ASKPASS_REQUIRE"] = "never"
+    if action in ("run", "verify"):
+        options.append("-n")  # Never drain local stdin into a remote job.
+    if action == "shell":
+        require(sys.stdin.isatty(), "Interactive SSH requires a terminal")
+    if action == "sftp":
+        host = p["host"]
+        if ":" in host:
+            host = "[" + host + "]"
+        require(not set("*?[]\\").intersection(path), "SFTP project path contains glob characters")
+        os.execv("/usr/bin/sftp", ["sftp", *options, host + ":" + path.rstrip("/") + "/"])
+    if action in ("forward", "reverse"):
+        spec = f"127.0.0.1:{port(args.listen)}:127.0.0.1:{port(args.destination)}"
+        options.extend(["-N", "-L" if action == "forward" else "-R", spec, p["host"]])
+    else:
+        options.extend(["-t" if action in ("shell", "agent") else "-T", p["host"],
+                        "cd " + shlex.quote(path) + " && exec " + shlex.join(command)])
+    os.execv("/usr/bin/ssh", ["ssh", *options])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("list")
+    for action in ("local", "ssh", "show", "agent", "verify", "remove", "shell", "run", "sftp", "forward", "reverse"):
+        sub = actions.add_parser(action)
+        sub.add_argument("name")
+        if action in ("local", "ssh"):
+            sub.add_argument("path")
+        if action == "ssh":
+            sub.add_argument("user")
+            sub.add_argument("host")
+            sub.add_argument("host_key", help="Trusted server public host key file")
+            sub.add_argument("--port", type=int, default=22)
+            sub.add_argument("--identity", help="Encrypted private key path, otherwise prompt for password")
+        if action == "agent":
+            sub.add_argument("backend", choices=("hermes", "opencode"))
+        if action == "verify":
+            sub.add_argument("tool", choices=PROBES)
+        if action == "run":
+            sub.add_argument("command", nargs=argparse.REMAINDER)
+        if action in ("forward", "reverse"):
+            sub.add_argument("listen", type=int)
+            sub.add_argument("destination", type=int)
+    args = parser.parse_args()
+    STORE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if args.action == "list":
+        for project in sorted(STORE.glob("*.json")):
+            print(project.stem, json.loads(project.read_text())["kind"])
+        return
+    require(re.fullmatch("[A-Za-z0-9_-]{1,64}", args.name), "Invalid project name")
+    project = STORE / (args.name + ".json")
+    if args.action == "remove":
+        project.unlink()
+        return
+    if args.action in ("local", "ssh"):
+        p = dict(kind=args.action, path=args.path)
+        if args.action == "local":
+            root = Path(args.path).resolve(strict=True)
+            require(root.is_dir(), "Expected a project directory")
+            p["path"] = str(root)
+        else:
+            key = " ".join(Path(args.host_key).read_text().split()[:2])
+            subprocess.run(["/usr/bin/ssh-keygen", "-lf", "-"], input=key + "\n",
+                           text=True, check=True, stdout=subprocess.DEVNULL)
+            p.update(user=args.user, host=args.host, port=args.port, identity=args.identity, key=key)
+        validate(p)
+        publish(project, json.dumps(p))
+        args.action = "show"
+    execute(args, json.loads(project.read_text()))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        sys.exit(f"Workspace error: {error}")

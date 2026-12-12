@@ -83,3 +83,46 @@ test('Hermes bridge cancels only its admitted task and preserves truthful unknow
  const r=spawnSync('python3',['android-native/ci/test-cortex-hermes-bridge.py'],{encoding:'utf8',timeout:30000});
  assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
 });
+
+test('Cortex workspace binds commands to immutable named targets and reports real exits', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cortex-project-'));
+  t.after(() => fs.rmSync(home, {recursive:true, force:true}));
+  const entry = path.resolve('android-native/app/src/cortex/assets/cortex-foundation/aksara-workspace');
+  const invoke = (...args) => spawnSync('python3', ['-I', entry, ...args], {
+    env:{...process.env, HOME:home}, encoding:'utf8', timeout:15000
+  });
+  const project = path.join(home, "owner's project");
+  fs.mkdirSync(project);
+  assert.equal(invoke('local','one',project).status, 0);
+  assert.equal(invoke('local','one',home).status, 1);
+  assert.equal(invoke('local','../escape',home).status, 1);
+  assert.equal(invoke('run','one','pwd').stdout.trim(), fs.realpathSync(project));
+  assert.equal(invoke('run','one','sh','-c','exit 19').status, 19);
+  assert.equal(invoke('run','one','echo','$(touch unexpected)').stdout.trim(), '$(touch unexpected)');
+  assert.equal(invoke('forward','one','8000','80').status, 1);
+  assert.equal(invoke('verify','one','network').stdout.trim(), 'VERIFIED-network');
+  assert.equal(invoke('verify','one','git').stdout.trim(), 'VERIFIED-git');
+  fs.rmdirSync(project);
+  assert.equal(invoke('run','one','true').status, 1);
+  assert.equal(invoke('remove','one').status, 0);
+  assert.equal(invoke('show','one').status, 1);
+});
+
+test('SSH registration validates host and public pin without contacting the destination', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cortex-host-'));
+  t.after(() => fs.rmSync(home, {recursive:true, force:true}));
+  const key = path.join(home, 'key');
+  assert.equal(spawnSync('ssh-keygen', ['-q','-t','ed25519','-N','','-f',key]).status, 0);
+  const entry = 'android-native/app/src/cortex/assets/cortex-foundation/aksara-workspace';
+  const register = (host, file, port='22') => spawnSync('python3',
+    ['-I',entry,'ssh','remote','/project','developer',host,file,'--port',port],
+    {env:{...process.env, HOME:home},encoding:'utf8'});
+  assert.equal(register('host;false',key+'.pub').status, 1);
+  assert.equal(register('host',key).status, 1);
+  assert.equal(register('host',key+'.pub','65536').status, 1);
+  assert.match(register('::1',key+'.pub').stdout, /^SHA256:/);
+  const profile = path.join(home,'.local/state/aksara-workspaces/remote.json');
+  assert.equal(fs.statSync(profile).mode & 0o777, 0o600);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(profile))).sort(),
+    ['host','identity','key','kind','path','port','user']);
+});
