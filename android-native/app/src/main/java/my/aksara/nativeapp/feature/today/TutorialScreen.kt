@@ -91,15 +91,15 @@ internal object TutorialAvailability {
                     if(found!=null){categoryId=found.id;lessonId=id;toolPage=null}
                 },Modifier.weight(1f).fillMaxWidth())
             }else if(lesson==null&&category==null){
-                AksaraGlobalSearchField(query,{query=it},modifier=Modifier.testTag("tutorial-search"),contentDescription="Search tutorials")
+                AksaraGlobalSearchField(query,{query=it},modifier=Modifier.testTag("tutorial-search"),contentDescription=uiLabel("Search tutorials","Cari tutorial"))
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    AksaraText(TutorialRegistry.categories.size.toString()+" kategori · "+TutorialRegistry.lessons.size+" panduan",Modifier.weight(1f),size=10f,color=AksaraColors.muted)
-                    AksaraButton("Refresh",{refresh++},height=28.dp,size=9.5f)
+                    AksaraText(TutorialRegistry.categories.size.toString()+uiLabel(" categories · "," kategori · ")+TutorialRegistry.lessons.size+uiLabel(" guides"," panduan"),Modifier.weight(1f),size=10f,color=AksaraColors.muted)
+                    AksaraButton(uiLabel("Refresh","Segarkan"),{refresh++},height=28.dp,size=9.5f)
                 }
                 if(query.isBlank())LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     item(key="tutorial-tools"){
                         Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
-                            AksaraText("Intelligence Toolkit",size=12f,weight=650,color=AksaraColors.foregroundInk)
+                            AksaraText(uiLabel("Intelligence Toolkit","Kit Alat Kecerdasan"),size=12f,weight=650,color=AksaraColors.foregroundInk)
                             tutorialTools.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                 row.forEach{(id,label)->
                                     AksaraGlassSurface(Modifier.weight(1f).height(36.dp).aksaraBouncyClick{toolPage=id},radius=12.dp){

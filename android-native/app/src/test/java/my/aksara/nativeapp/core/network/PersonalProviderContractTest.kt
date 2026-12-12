@@ -5,6 +5,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PersonalProviderContractTest {
+    @Test fun calculatorFunctionChecksExactArgumentsAcrossExistingAdapters(){
+        val openrouter=JSONObject("""{"choices":[{"finish_reason":"tool_calls","message":{"tool_calls":[{"type":"function","function":{"name":"aksara_calculate","arguments":"{\"expression\":\"37 * 24\"}"}}]}}]}""")
+        val gemini=JSONObject("""{"candidates":[{"finishReason":"STOP","content":{"parts":[{"functionCall":{"name":"aksara_calculate","args":{"expression":"37*24"}}}]}}]}""")
+        val anthropic=JSONObject("""{"stop_reason":"tool_use","content":[{"type":"tool_use","name":"aksara_calculate","input":{"expression":"37*24"}}]}""")
+        for((id,data) in listOf("openrouter" to openrouter,"gemini" to gemini,"anthropic" to anthropic)){
+            assertTrue(PersonalToolSelection.calculatorMatched(data,id,"37*24"))
+            assertFalse(PersonalToolSelection.calculatorMatched(data,id,"37*25"))
+            val body=JSONObject();PersonalToolSelection.applyCalculator(body,id)
+            assertTrue(body.toString().contains("aksara_calculate"))
+        }
+        assertFalse(CalculatorFunctionContract.matches(JSONObject().put("expression","37*24").put("extra","bad"),"37*24"))
+    }
     @Test fun fixedOriginAndProviderSpecificAuthentication(){
         val key="synthetic-test-key"
         for(provider in PersonalProviderCatalog.providers){

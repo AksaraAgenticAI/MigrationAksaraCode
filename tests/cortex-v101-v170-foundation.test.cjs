@@ -642,7 +642,8 @@ test('Locked provider-language surfaces use paired locale labels for sensitive c
  const root='android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/';
  const personal=read(root+'PersonalProviderContent.kt'),health=read(root+'ProviderHealthContent.kt');
  assert.ok(personal.includes('uiLabel("Public Research: ","Kajian Awam: ")'));
- assert.ok(personal.includes('uiLabel("Billing Fallback: ","Fallback Bil: ")'));
+ assert.ok(personal.includes('uiLabel("Fallback: ","Laluan sandaran: ")'));
+ assert.ok(personal.includes('uiLabel("Automatic Adaptive use: ","Penggunaan Adaptive automatik: ")'));
  assert.ok(personal.includes('uiLabel("Configuration not saved","Konfigurasi tidak disimpan")'));
  assert.ok(health.includes('uiLabel("CAPABILITY","KEUPAYAAN")'));
  assert.ok(health.includes('uiLabel("Gateway validation","Pengesahan Gateway")'));

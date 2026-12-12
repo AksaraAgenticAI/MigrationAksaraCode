@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -125,9 +127,9 @@ const val WelcomeText = "Good to see you, curious mind."
     val context = LocalContext.current
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     val routingPrefs=remember(context){context.getSharedPreferences("aksara_native_routing",Context.MODE_PRIVATE)}
-    var attachmentRouteAllowed by remember(routingPrefs){mutableStateOf(routingPrefs.getBoolean("context_fallback",true))}
+    var attachmentRouteAllowed by remember(routingPrefs){mutableStateOf(routingPrefs.getBoolean("context_fallback",false))}
     DisposableEffect(routingPrefs){
-        val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,key->if(key=="context_fallback")attachmentRouteAllowed=routingPrefs.getBoolean("context_fallback",true)}
+        val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,key->if(key=="context_fallback")attachmentRouteAllowed=routingPrefs.getBoolean("context_fallback",false)}
         routingPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose{routingPrefs.unregisterOnSharedPreferenceChangeListener(listener)}
     }
@@ -160,7 +162,8 @@ const val WelcomeText = "Good to see you, curious mind."
         if(job!=null)cancellations.register("Attachments",job){job.cancel()}
         onDispose{if(job!=null)cancellations.unregister("Attachments",job)}
     }
-    val liveActivity=remember(state.busy,state.responsePhase,runtimeSnapshot.latest,mediaActivity?.state,dashboardRefreshing,attachmentLoading,uploadStatus,pluginLoading,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity) + buildList {
+    val activityEnglish=uiLabel("en","ms")=="en"
+    val liveActivity=remember(activityEnglish,state.busy,state.responsePhase,runtimeSnapshot.latest,mediaActivity?.state,dashboardRefreshing,attachmentLoading,uploadStatus,pluginLoading,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish) + buildList {
         if(dashboardRefreshing)add(WorkspaceActivity("Dashboard","Refreshing Dashboard Data"))
         if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments"))
         if(pluginLoading)add(WorkspaceActivity("Skill Plugins","Loading skill"))
@@ -673,7 +676,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         AksaraText(uiLabel("Review attachments","Semak lampiran"),size=17f,weight=650)
                         Spacer(Modifier.height(8.dp))
-                        AksaraText("Fail yang dipilih mungkin dihantar ke Gemini Files untuk dianalisis. Ia tidak akan dimuat naik sehingga kau benarkan. Jangan pilih dokumen sensitif tanpa keperluan.",
+                        AksaraText(uiLabel("Selected files may be sent to Gemini Files for analysis. Upload requires your approval. Avoid selecting sensitive documents unnecessarily.","Fail yang dipilih mungkin dihantar ke Gemini Files untuk dianalisis. Muat naik memerlukan kelulusan kau. Elakkan dokumen sensitif tanpa keperluan."),
                             size=12f,line=19f,color=AksaraColors.muted)
                         Spacer(Modifier.height(13.dp))
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1197,8 +1200,9 @@ const val WelcomeText = "Good to see you, curious mind."
                             Row(Modifier.padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                                 AksaraIcon("plugin",Modifier.size(15.dp),AksaraUnifiedGlass.highlightInk)
                                 AksaraText(skill.name,size=11f,color=AksaraUnifiedGlass.primary)
+                                val removeSkillDescription=uiLabel("Remove ","Buang ")+skill.name
                                 Box(Modifier.size(23.dp).clickable{onRemovePlugin(skill.id)}
-                                    .semantics{contentDescription="Remove "+skill.name},contentAlignment=Alignment.Center){
+                                    .semantics{contentDescription=removeSkillDescription},contentAlignment=Alignment.Center){
                                     AksaraIcon("close",Modifier.size(14.dp),AksaraUnifiedGlass.secondary)
                                 }
                             }
@@ -1214,6 +1218,8 @@ const val WelcomeText = "Good to see you, curious mind."
                 }
                 val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading && !pluginLoading &&
                     (draft.isNotBlank() || hasAttachments) && (editingId==null || (!hasAttachments && selectedPlugins.isEmpty()))
+                val attachmentsDescription=uiLabel("Attachments","Lampiran")
+                val composerDescription=uiLabel("Write a message to Aksara A.I","Tulis mesej untuk Aksara A.I")
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
                 AksaraGlassSurface(
@@ -1226,7 +1232,7 @@ const val WelcomeText = "Good to see you, curious mind."
                             Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) {
                                 Box(Modifier.fillMaxSize().clip(CircleShape)
                                     .aksaraBouncyClick { if(overlay=="attachments") overlay=null else open("attachments") }
-                                    .semantics {contentDescription="Attachments"},contentAlignment=Alignment.Center) {
+                                    .semantics {contentDescription=attachmentsDescription},contentAlignment=Alignment.Center) {
                                     AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
                                 }
                             }
@@ -1241,7 +1247,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         editor={
                             BasicTextField(draft,{draft=it},Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp)
                                 .onFocusChanged{composerFocused=it.isFocused;if(it.isFocused){autoFollow=true;composerThinkingPending=false;composerThinkingOpen=false;composerThinkingClosing=false}}
-                                .semantics {contentDescription="Tulis mesej untuk Aksara A.I"}
+                                .semantics {contentDescription=composerDescription}
                                 .testTagCompat("input"),
                                 textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
                                 cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box(Modifier.fillMaxWidth(),contentAlignment=if(composerExpanded)Alignment.CenterStart else Alignment.Center) {
@@ -1320,12 +1326,14 @@ const val WelcomeText = "Good to see you, curious mind."
                 else if(overlay=="message-select-text") {
                     val selected=state.messages.firstOrNull{it.id==selectionMessageId}
                     if(selected==null)LaunchedEffect(selectionMessageId){dismissOverlay()}
-                    else AksaraGlassModal(onClose={dismissOverlay()},preferredHeight=420.dp){
-                        Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    else AksaraGlassModal(onClose={dismissOverlay()},preferredHeight=androidx.compose.ui.unit.Dp.Unspecified){
+                        Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
                             AksaraDialogHeader(uiLabel("Select text","Pilih teks"),onBack={dismissOverlay()})
-                            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())){
-                                if(selected.text.none{it in "*#`|["})SelectionContainer{AksaraText(selected.text,Modifier.fillMaxWidth(),size=15f,line=23.85f)}
-                                else NativeMarkdown(selected.text,Modifier.fillMaxWidth())
+                            Column(Modifier.heightIn(max=320.dp).fillMaxWidth().verticalScroll(rememberScrollState())){
+                                CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(AksaraSemanticColour.primary,AksaraSemanticColour.primary.copy(alpha=.28f))){
+                                    if(selected.text.none{it in "*#`|["})SelectionContainer{AksaraText(selected.text,Modifier.fillMaxWidth(),size=15f,line=23.85f)}
+                                    else NativeMarkdown(selected.text,Modifier.fillMaxWidth())
+                                }
                             }
                         }
                     }
@@ -1457,7 +1465,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
     val shape=CircleShape
     Box(Modifier.size(13.dp).clip(shape)) {
         Image(painter=painterResource(R.drawable.aksara_icon_transparent),
-            contentDescription="Aksara A.I circular avatar",modifier=Modifier.fillMaxSize(),
+            contentDescription=uiLabel("Aksara A.I circular avatar","Avatar bulat Aksara A.I"),modifier=Modifier.fillMaxSize(),
             contentScale=ContentScale.FillBounds)
     }
 }

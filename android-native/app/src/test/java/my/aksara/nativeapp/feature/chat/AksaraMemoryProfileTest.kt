@@ -57,6 +57,17 @@ class AksaraMemoryProfileTest{
         assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user,answer)).isEmpty())
         assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user)).isEmpty())
     }
+    @Test fun explicitSavedFactRecallUsesOnlyUniqueMatchingCanonicalNote(){
+        val notes=AksaraMemoryProfile.learn("","Ingat bahawa nama projek eksperimen aku ialah Niraksara-8264 dan warna kegemarannya ialah ungu.")
+        val question="Apakah nama projek eksperimen dan warna yang aku beritahu tadi?"
+        assertTrue(notes.isNotBlank())
+        assertTrue(AksaraMemoryProfile.recall(question,notes,true)!!.contains("Niraksara-8264"))
+        assertNull(AksaraMemoryProfile.recall(question,notes,false))
+        assertNull(AksaraMemoryProfile.recall(question,"",true))
+        assertNull(AksaraMemoryProfile.recall("Apakah suhu planet yang aku beritahu tadi?",notes,true))
+        assertNull(AksaraMemoryProfile.recall("Apa itu projek eksperimen?",notes,true))
+    }
+
     @Test fun avoidsQuestionsSecretsAndUnrelatedRequests(){
         for(q in listOf("Nama aku ialah siapa?","Nama aku ialah password rahsia","buatkan projek Kotlin","Aku minat \"contoh\"","Aku minat https://example.com"))assertEquals(q,"nota",AksaraMemoryProfile.learn("nota",q))
     }

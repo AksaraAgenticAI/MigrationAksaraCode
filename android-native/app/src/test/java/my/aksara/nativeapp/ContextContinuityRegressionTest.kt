@@ -65,6 +65,9 @@ class ContextContinuityRegressionTest {
         val rows=listOf(newest,assistant(2,"reply"),old,assistant(1,"reply"),pending)
         val first=NativeEpisodicMemory.archiveBoundary("apa mesej pertama aku dalam semua sesi")!!
         val last=NativeEpisodicMemory.archiveBoundary("what was my last message across all chats?")!!
+        assertEquals(first,NativeEpisodicMemory.archiveBoundary("apa mesej pertama aku di aksara app"))
+        assertEquals(first,NativeEpisodicMemory.archiveBoundary("apa mesej pertama aku dalam aplikasi Aksara?"))
+        assertNull(NativeEpisodicMemory.archiveBoundary("apa mesej pertama aku di chat?"))
         assertNull(NativeEpisodicMemory.archiveBoundary("apa mesej pertama aku"))
         assertNull(NativeEpisodicMemory.archiveBoundary("write a story about my first message across all chats"))
         assertTrue(NativeEpisodicMemory.recallArchiveBoundary(rows,listOf(newest),setOf(pending.id),first).endsWith(old.text))

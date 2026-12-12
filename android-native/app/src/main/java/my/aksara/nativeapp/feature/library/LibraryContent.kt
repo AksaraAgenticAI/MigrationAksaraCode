@@ -53,9 +53,9 @@ private data class Section(val title:String,val paragraphs:List<String>)
         value=query,
         onValueChange={query=it.take(100)},
         modifier=Modifier.fillMaxWidth(),
-        contentDescription="Cari karya"
+        contentDescription=uiLabel("Search works","Cari karya")
     )
-    if(error!=null)AksaraText(error.orEmpty(),size=11f,color=Color(0xffffaa9d))
+    if(error!=null)AksaraText(uiLabel("Unable to load the original work.","Naskhah asal tidak dapat dimuatkan."),size=11f,color=Color(0xffffaa9d))
     LaunchedEffect(poems,initialPoemId){ if(initialPoemId>=0 && query.isBlank()) poems.firstOrNull{it.id==initialPoemId}?.let{query=it.title} }
     val filtered=remember(poems,query){
         val q=query.trim().lowercase()
@@ -76,7 +76,7 @@ private data class Section(val title:String,val paragraphs:List<String>)
         }
         Spacer(Modifier.height(7.dp))
     }
-    if(filtered.isEmpty()&&error==null&&poems.isNotEmpty())AksaraText("Tiada karya sepadan.",size=12f,color=AksaraColors.muted)
+    if(filtered.isEmpty()&&error==null&&poems.isNotEmpty())AksaraText(uiLabel("No matching works.","Tiada karya sepadan."),size=12f,color=AksaraColors.muted)
 }
 
 @Composable fun NovelContent() {
@@ -100,21 +100,21 @@ private data class Section(val title:String,val paragraphs:List<String>)
     Spacer(Modifier.height(14.dp))
     AksaraText("ANTARA CAHAYA DAN GELAP",size=15f,weight=700,family=AksaraTypography.heading)
     Spacer(Modifier.height(12.dp))
-    if(error!=null)AksaraText(error.orEmpty(),size=12f,color=Color(0xffffaa9d))
+    if(error!=null)AksaraText(uiLabel("Unable to load the original work.","Naskhah asal tidak dapat dimuatkan."),size=12f,color=Color(0xffffaa9d))
     if(sections.isEmpty()){
-        if(error==null)AksaraText("Memuatkan naskhah asal…",size=12f)
+        if(error==null)AksaraText(uiLabel("Loading original manuscript…","Memuatkan naskhah asal…"),size=12f)
         // An unreadable or missing novel asset is an error, not a valid empty chapter.
         return
     }
     val safe=novelIndexOrNull(index,sections.size)?:return
     val chapter=sections[safe]
-    AksaraText("Bahagian "+(safe+1)+"/"+sections.size+" · "+chapter.title,size=13f,weight=600)
+    AksaraText(uiLabel("Section ","Bahagian ")+(safe+1)+"/"+sections.size+" · "+chapter.title,size=13f,weight=600)
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
-        AksaraButton("Sebelum",{
+        AksaraButton(uiLabel("Previous","Sebelum"),{
             index=(safe-1).coerceAtLeast(0);prefs.edit().putInt("section",index).apply()
         },Modifier.weight(1f),height=38.dp,enabled=safe>0)
-        AksaraButton("Seterusnya",{
+        AksaraButton(uiLabel("Next","Seterusnya"),{
             index=(safe+1).coerceAtMost(sections.lastIndex);prefs.edit().putInt("section",index).apply()
         },Modifier.weight(1f),height=38.dp,enabled=safe<sections.lastIndex)
     }

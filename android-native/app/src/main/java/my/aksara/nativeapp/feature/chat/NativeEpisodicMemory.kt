@@ -33,7 +33,7 @@ internal object NativeEpisodicMemory {
 
     enum class ArchiveBoundary { FIRST, LAST }
 
-    private val archiveBoundaryMs = Regex("""^(?:apa|apakah|ingat semula)\s+(?:mesej|soalan|pesanan)\s+(pertama|terawal|terakhir|terkini)(?:\s+(?:aku|saya|ku))?\s+(?:dalam\s+(?:semua sesi|semua chat|seluruh arkib|seluruh sejarah)|merentas sesi|sejak mula)$""", RegexOption.IGNORE_CASE)
+    private val archiveBoundaryMs = Regex("""^(?:apa|apakah|ingat semula)\s+(?:mesej|soalan|pesanan)\s+(pertama|terawal|terakhir|terkini)(?:\s+(?:aku|saya|ku))?\s+(?:dalam\s+(?:semua sesi|semua chat|seluruh arkib|seluruh sejarah)|(?:di|dalam|sejak mula guna) (?:aplikasi aksara|aksara app|app aksara)|merentas sesi|sejak mula)$""", RegexOption.IGNORE_CASE)
     private val archiveBoundaryEn = Regex("""^what (?:was|is) my (first|earliest|last|latest) (?:message|question) (?:across (?:all )?(?:sessions|chats|conversations)|in (?:my )?(?:entire|full) (?:chat )?history)$""", RegexOption.IGNORE_CASE)
     private val firstBoundaryTerms = setOf("pertama", "terawal", "first", "earliest")
     private val localStatusQuestions = setOf("status linux", "status peranti", "status workspace")
@@ -90,7 +90,7 @@ internal object NativeEpisodicMemory {
             if(m.role=="user"){
                 val q=m.text.trim().lowercase(java.util.Locale.ROOT)
                 identityTurn=publicIdentity(m,rows.getOrNull(index+1))
-                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||publicOnlyPrefix.containsMatchIn(q)||LocalChatRoute.localUser(m)||request(q)!=null||archiveBoundary(q)!=null||AksaraMemoryProfile.isExplicitRecall(q)||AksaraMemoryProfile.isExplicitSave(q)||q.startsWith("diagnostik linux:")||q in localStatusQuestions
+                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||publicOnlyPrefix.containsMatchIn(q)||LocalChatRoute.localUser(m)||request(q)!=null||archiveBoundary(q)!=null||AksaraMemoryProfile.isExplicitRecall(q)||AksaraMemoryProfile.isSavedFactRecall(q)||AksaraMemoryProfile.isExplicitSave(q)||AdaptiveDiagnosticIntent.matches(q)||q.startsWith("diagnostik linux:")||q in localStatusQuestions
                 !localTurn
             }else if(m.role=="assistant"){
                 !localTurn&&(!localResult(m)||identityTurn&&m.model=="native-identity-v2")

@@ -47,16 +47,16 @@ private val todayMuted get()=AksaraUnifiedGlass.secondary
 private val todayGold get()=AksaraUnifiedGlass.highlightInk
 private val malay=Locale("ms","MY")
 private val malaysiaZone=ZoneId.of("Asia/Kuala_Lumpur")
-private fun todayCondition(code:Int)=when(code) {
-    0 -> "Cerah"
-    1,2 -> "Sebahagiannya berawan"
-    3 -> "Berawan"
-    45,48 -> "Berkabus"
-    51,53,55,56,57 -> "Gerimis"
-    61,63,65,66,67,80,81,82 -> "Hujan"
-    71,73,75,77,85,86 -> "Salji"
-    95,96,99 -> "Ribut petir"
-    else -> "Keadaan cuaca"
+@Composable private fun todayCondition(code:Int)=when(code) {
+    0 -> uiLabel("Clear","Cerah")
+    1,2 -> uiLabel("Partly cloudy","Sebahagiannya berawan")
+    3 -> uiLabel("Cloudy","Berawan")
+    45,48 -> uiLabel("Fog","Berkabus")
+    51,53,55,56,57 -> uiLabel("Drizzle","Gerimis")
+    61,63,65,66,67,80,81,82 -> uiLabel("Rain","Hujan")
+    71,73,75,77,85,86 -> uiLabel("Snow","Salji")
+    95,96,99 -> uiLabel("Thunderstorm","Ribut petir")
+    else -> uiLabel("Weather conditions","Keadaan cuaca")
 }
 
 private fun todayCoinGlyph(symbol:String):String=when(symbol.uppercase(Locale.US)) {
@@ -70,7 +70,7 @@ private fun money(value:Double):String=NumberFormat.getCurrencyInstance(Locale.U
     maximumFractionDigits=if(value<1.0)4 else 2
 }.format(value)
 
-internal fun nextPrayer(prayer:TodayPrayer?,now:LocalTime):Pair<String,String>? {
+internal fun nextPrayer(prayer:TodayPrayer?,now:LocalTime,english:Boolean=false):Pair<String,String>? {
     if(prayer==null)return null
     val next=prayer.times.firstOrNull { (_,time) ->
         runCatching { LocalTime.parse(time).isAfter(now) }.getOrDefault(false)
@@ -79,7 +79,7 @@ internal fun nextPrayer(prayer:TodayPrayer?,now:LocalTime):Pair<String,String>? 
     val remaining=if(minutes<0)minutes+24L*60L else minutes
     val hours=remaining/60L
     val mins=remaining%60L
-    val duration=when {
+    val duration=if(english)listOfNotNull(hours.takeIf{it>0}?.let{"$it "+if(it==1L)"hour" else "hours"},mins.takeIf{it>0||hours==0L}?.let{"$it "+if(it==1L)"minute" else "minutes"}).joinToString(" ") else when {
         hours>0 && mins>0 -> "$hours jam $mins minit"
         hours>0 -> "$hours jam"
         else -> "$mins minit"
@@ -304,7 +304,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         val current=holidaysRepo.fetch(calendarDay.year,state)
         var event=nextStateHoliday(current.entries,calendarDay)
         if(event==null && current.entries.isNotEmpty())event=nextStateHoliday(holidaysRepo.fetch(calendarDay.year+1,state).entries,calendarDay)
-        value=event?.let{(if(it.date==calendarDay)"" else it.date.format(DateTimeFormatter.ofPattern("d MMM",calendarLocale))+" · ")+it.name}
+        value=event?.let{(if(it.date==calendarDay)"" else it.date.format(DateTimeFormatter.ofPattern("d MMM",calendarLocale))+" · ")+localizedHolidayName(it.name,calendarLocale.language=="en")}
             ?:holidayDataUnavailable
     }
     val prayerNow=clock.toLocalTime()
@@ -393,13 +393,13 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 }
                                 Spacer(Modifier.height(if(compact)3.dp else 6.dp))
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                    AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f km/j",value.windKmh),Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
+                                    AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f",value.windKmh)+uiLabel(" km/h"," km/j"),Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
                                 }
                                 if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText(uiLabel("Stale data","Data lama"),size=9f,line=11f,color=todayGold)
                             }else{
-                                AksaraText(if(!permissionLocation)"Benarkan lokasi" else if(dashboard.locating)"Mencari lokasi…" else "Cuaca tiada",size=10f,line=13f,color=todayMuted)
+                                AksaraText(if(!permissionLocation)uiLabel("Allow location","Benarkan lokasi") else if(dashboard.locating)uiLabel("Locating…","Mencari lokasi…") else uiLabel("Weather unavailable","Cuaca tiada"),size=10f,line=13f,color=todayMuted)
                                 Spacer(Modifier.height(if(compact)3.dp else 6.dp))
-                                AksaraText("Cuaca dan angin",size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
+                                AksaraText(uiLabel("Weather and wind","Cuaca dan angin"),size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
                             }
                         }
                     }
@@ -434,7 +434,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             else "Waktu solat tidak tersedia. Semak zon atau sumber.")
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth().weight(if(compact).20f else .20f),"Pasaran kripto",onClick={ detailWindow="crypto" }) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).20f else .20f),uiLabel("Crypto market","Pasaran kripto"),onClick={ detailWindow="crypto" }) {
                     Column(Modifier.fillMaxSize().padding(horizontal=if(compact)9.dp else 14.dp,
                         vertical=if(compact)3.dp else 8.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -453,8 +453,9 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 }
                                 AksaraText(coin?.usd?.let(::money)?:"—",size=11f,line=15f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End,tabularNums=true)
                                 Spacer(Modifier.width(8.dp))
+                                val missingPriceDescription=uiLabel("Price change unavailable","Perubahan harga tidak tersedia")
                                 if(coin!=null)CryptoChangeText(coin.change24h,Modifier.widthIn(min=40.dp),size=10.4f)
-                                else AksaraText("—",Modifier.widthIn(min=40.dp).semantics{contentDescription="Price change unavailable"},size=10.4f,color=todayMuted,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+                                else AksaraText("—",Modifier.widthIn(min=40.dp).semantics{contentDescription=missingPriceDescription},size=10.4f,color=todayMuted,textAlign=androidx.compose.ui.text.style.TextAlign.End)
                             }
                         }
                         if(dashboard.crypto?.freshness==TodayFreshness.STALE)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,
@@ -469,7 +470,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         Row(Modifier.fillMaxWidth(),
                             verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            AksaraText("Development Activity",Modifier.weight(1f),
+                            AksaraText(uiLabel("Development Activity","Aktiviti pembangunan"),Modifier.weight(1f),
                                 size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
                         }
                         if(dashboard.github?.value!=null) {
@@ -489,7 +490,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 "Sedang berjalan"->uiLabel("Running","Sedang berjalan")
                                 else->uiStatusLabel(commit.releaseApk)
                             }
-                            AksaraText("Release APK: "+releaseLabel,
+                            AksaraText(uiLabel("Release APK: ","APK keluaran: ")+releaseLabel,
                                 size=9.5f,line=13f,color=ciColor)
                         } else TodayPending(uiLabel("GitHub activity unavailable.","Aktiviti GitHub belum tersedia."))
                     }

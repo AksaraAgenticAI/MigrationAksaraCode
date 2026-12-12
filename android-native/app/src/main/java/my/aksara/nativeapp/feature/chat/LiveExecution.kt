@@ -45,7 +45,7 @@ internal object LiveExecutionIntent {
                 AksaraIcon("activity",Modifier.size(18.dp),AksaraUnifiedGlass.primary)
                 Column(Modifier.weight(1f)){
                     AksaraText("AKSARA · LIVE EXECUTION",size=11f,weight=650,color=AksaraUnifiedGlass.primary)
-                    AksaraText(ChatResponseLifecycle.label(state.responsePhase).ifBlank{"Memproses permintaan"},size=11f,line=16f)
+                    AksaraText(ChatResponseLifecycle.label(state.responsePhase,uiLabel("en","ms")=="en").ifBlank{uiLabel("Processing request","Memproses permintaan")},size=11f,line=16f)
                 }
             }
             state.nativeTrace?.let{trace->AksaraText("Strategi: "+trace.reasoning+" · Effort: "+trace.effort+" · "+trace.mode,size=10f,color=AksaraColors.muted)}

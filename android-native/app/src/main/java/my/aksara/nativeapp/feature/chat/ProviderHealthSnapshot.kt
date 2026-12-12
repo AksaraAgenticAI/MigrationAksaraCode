@@ -32,6 +32,48 @@ data class ProviderHealthSnapshot(
     val remainingCount get() = providers.size - connectedCount - readyCount
 }
 
+/** Only exact-model recent completed chat evidence, never capability claims from metadata. */
+internal fun ProviderHealthSnapshot.withObservedChat(provider:String,model:String,at:Long,now:Long):ProviderHealthSnapshot {
+    if(provider !in ProviderConnectionStatus.expected||model.isBlank()||at<=0||at>now||now-at>15*60_000L)return this
+    val row=providers.firstOrNull{it.id==provider}?:return this
+    if(row.model!=model||row.status !in setOf("ready","online"))return this
+    return copy(potential=potential.map{group->
+        if(group.id!=provider)group else group.copy(features=group.features.map{feature->
+            if(feature.id!="chat"||!feature.supported||!feature.configured||
+                (feature.verifiedAt?:0L)>=at)feature else
+                feature.copy(verified=true,verifiedModel=model,verifiedAt=at)
+        })
+    })
+}
+/** A concurrent chat may promote only the exact ready model, never a changed model or outage. */
+internal fun ProviderHealthSnapshot.withConcurrentChatEvidence(prior:ProviderHealthSnapshot?,provider:String?,now:Long):ProviderHealthSnapshot {
+    val id=provider?:return this
+    val evidence=prior?.providers?.firstOrNull{it.id==id}?.lastInference?:return this
+    val at=evidence.checkedAt?:return this
+    if(id !in ProviderConnectionStatus.expected||evidence.reason!="session_inference"||evidence.http!=200||
+        evidence.model.isBlank()||at<=0||at>now||now-at>15*60_000L)return this
+    val current=providers.firstOrNull{it.id==id}?:return this
+    if(current.status!="ready"||current.model!=evidence.model||
+        (current.lastInference?.checkedAt?:0L)>at)return this
+    return copy(providers=providers.map{row->if(row.id==id)
+        row.copy(status="online",http=200,latencyMs=evidence.latencyMs,reason=evidence.reason,lastInference=evidence)
+        else row})
+}
+internal fun ProviderHealthSnapshot.withRetainedChatEvidence(prior:ProviderHealthSnapshot?,now:Long):ProviderHealthSnapshot {
+    return prior?.providers.orEmpty().fold(this){next,row->
+        val evidence=row.lastInference
+        if(evidence?.reason=="session_inference"&&evidence.http==200&&evidence.checkedAt!=null)
+            next.withObservedChat(row.id,evidence.model,evidence.checkedAt,now).let{merged->
+                val current=merged.providers.firstOrNull{it.id==row.id}
+                if(current?.model==evidence.model&&current.status in setOf("ready","online")&&now>=evidence.checkedAt&&now-evidence.checkedAt<=15*60_000L&&
+                    (current.lastInference?.checkedAt?:0L)<evidence.checkedAt)
+                    merged.copy(providers=merged.providers.map{if(it.id==row.id)it.copy(lastInference=evidence)else it})
+                else merged
+            }
+        else next
+    }
+}
+
 internal object ProviderHealthParser {
     private val names = mapOf("gemini" to "Gemini", "groq" to "Groq",
         "workers_ai" to "CloudFlare", "openrouter" to "OpenRouter", "sealion" to "SeaLion", "crowllm" to "Crow-LLM", "apisfreellm" to "ApisFree-LLM", "nararouter" to "NaraRouter")
@@ -88,7 +130,8 @@ internal object ProviderHealthParser {
         val potential=(0 until (potentialRows?.length()?:0).coerceAtMost(16)).mapNotNull group@{ i ->
             val row=potentialRows?.optJSONObject(i)?:return@group null
             val id=row.string("id",35)
-            if(id !in names)return@group null
+            // Horde is a media-only capability group, never a chat provider health row.
+            if(id !in names&&id!="ai_horde")return@group null
             val features=row.optJSONObject("features")?:return@group null
             val items=features.keys().asSequence().take(24).mapNotNull { key ->
                 val item=features.optJSONObject(key)?:return@mapNotNull null

@@ -40,6 +40,55 @@ class ChatInferenceReducerTest {
         assertFalse(result.messages.last().incomplete)
     }
 
+    @Test fun actualChatEvidenceIsModelSpecificAndDoesNotProveOtherCapabilities(){
+        val chat=ProviderCapabilityDetail("chat",true,true,"native",false)
+        val tools=ProviderCapabilityDetail("functionCalling",true,true,"native",false)
+        val snapshot=ProviderHealthSnapshot(100L,listOf(ProviderHealthDetail("gemini","Gemini","ready","fixture",null,null,"metadata",emptyList())),emptyList(),0,"ready",potential=listOf(ProviderCapabilityGroup("gemini",listOf(chat,tools))))
+        val event=ChatEvent.Done("answer","gemini",emptyList(),model="fixture")
+        val result=ChatInferenceReducer.apply(initial.copy(providerHealth=snapshot),"a",event,true,{42L},{200L})
+        val actual=result.providerHealth!!
+        assertTrue(actual.potential.single().features.first().verified)
+        assertFalse(actual.potential.single().features.last().verified)
+        assertEquals("fixture",actual.providers.single().lastInference!!.model)
+        assertTrue(snapshot.withRetainedChatEvidence(actual,300L).potential.single().features.first().verified)
+        assertFalse(snapshot.withRetainedChatEvidence(actual,900_201L).potential.single().features.first().verified)
+        assertFalse(snapshot.withObservedChat("gemini","another",200L,300L).potential.single().features.first().verified)
+        val failure=ChatInferenceReducer.apply(initial.copy(providerHealth=snapshot),"a",event.copy(researchStatus="native_unavailable"),true,{42L},{200L})
+        assertFalse(failure.providerHealth!!.potential.single().features.first().verified)
+        assertEquals("ready",failure.providers.first().second)
+    }
+
+    @Test fun concurrentRefreshNeverPromotesAnotherModelOrOutage() {
+        val evidence=ProviderCheckEvidence(200,42L,200L,"session_inference",model="fixture")
+        val row=ProviderHealthDetail("gemini","Gemini","ready","fixture",null,null,"metadata",emptyList())
+        val fresh=ProviderHealthSnapshot(300L,listOf(row),emptyList(),0,"ready")
+        val prior=fresh.copy(providers=listOf(row.copy(status="online",lastInference=evidence)))
+        assertEquals("online",fresh.withConcurrentChatEvidence(prior,"gemini",300L).providers.single().status)
+        val changed=fresh.copy(providers=listOf(row.copy(model="another")))
+        assertEquals(changed,changed.withConcurrentChatEvidence(prior,"gemini",300L))
+        val outage=fresh.copy(providers=listOf(row.copy(status="offline")))
+        assertEquals(outage,outage.withConcurrentChatEvidence(prior,"gemini",300L))
+        assertEquals(fresh,fresh.withConcurrentChatEvidence(prior,"gemini",900_201L))
+        assertEquals(fresh,fresh.withConcurrentChatEvidence(prior,"gemini",199L))
+        val newer=fresh.copy(providers=listOf(row.copy(lastInference=evidence.copy(checkedAt=250L,http=503))))
+        assertEquals(newer,newer.withConcurrentChatEvidence(prior,"gemini",300L))
+    }
+
+    @Test fun inspectorUsesRequestUsageAndNeverCarriesPreviousUsageForward() {
+        val trace=NativeRequestTrace("technical","high","coding","default","analysis",0,0,false,false,1)
+        val usage=my.aksara.nativeapp.core.network.ProviderUsage(12,4,19,reasoning=3)
+        val event=ChatEvent.Done("answer","gemini",emptyList(),model="fixture",usage=usage)
+        val first=ChatInferenceReducer.apply(initial.copy(nativeTrace=trace),"a",event,true,{42L},{100L})
+        val rows=first.nativeTrace!!.rows().toMap()
+        assertEquals("12",rows["Input tokens"])
+        assertEquals("3",rows["Reasoning tokens"])
+        assertEquals("19",rows["Total tokens"])
+        assertEquals("Not reported",rows["Reported cost (USD)"])
+        assertEquals("12",first.nativeTrace!!.rows(false).toMap()["Token input"])
+        val second=ChatInferenceReducer.apply(first,"a",event.copy(usage=null),true,{42L},{100L})
+        assertEquals("Not reported",second.nativeTrace!!.rows().toMap()["Input tokens"])
+    }
+
     @Test fun deltaDoesNotChangeProviderEvidenceOrCompletionCount() {
         val result=ChatInferenceReducer.apply(initial,"a",ChatEvent.Delta(" token"),true,{42L},{100L})
         assertEquals("partial token",result.messages.last().text)

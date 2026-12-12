@@ -84,7 +84,18 @@ internal object ObservatoryPolicy {
         Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraText("LIVE OBSERVATORY",size=10f,weight=700,color=AksaraUnifiedGlass.primary,tracking=.6f)
             if(ids.isNotEmpty())ObservationFact(uiLabel("Last activity","Aktiviti terakhir"),observationDisplay(ObservatoryPolicy.summary(route,state.executionTools,runtime)))
-            local?.let{ObservationFact(uiLabel("Local snapshot","Snapshot setempat"),it)}
+            local?.let{snapshot->
+                val display=when {
+                    snapshot=="Kali disahkan dipasang"->uiLabel("Linux installation detected","Pemasangan Linux dikesan")
+                    snapshot=="Kali belum disahkan"->uiLabel("Linux installation not verified","Pemasangan Linux belum disahkan")
+                    snapshot=="Direktori workspace tersedia"->uiLabel("Workspace directory available","Direktori workspace tersedia")
+                    snapshot=="Workspace belum tersedia"->uiLabel("Workspace unavailable","Workspace belum tersedia")
+                    snapshot=="Sejarah tidak dapat dibaca"->uiLabel("History unreadable","Sejarah tidak dapat dibaca")
+                    snapshot.endsWith(" rekod imej setempat")->snapshot.substringBefore(" ")+uiLabel(" local image records"," rekod imej setempat")
+                    else->snapshot
+                }
+                ObservationFact(uiLabel("Local snapshot","Snapshot setempat"),display)
+            }
             when(route){
                 "research"->{
                     ObservationFact(uiLabel("Research with results (process)","Kajian dengan hasil (proses)"),activity.research.toString())
@@ -115,7 +126,7 @@ internal object ObservatoryPolicy {
                     AksaraText(uiLabel("Local status only; not a server heartbeat or proof that a token is valid. Pairing and sensitive approvals remain explicit.","Status setempat sahaja; bukan heartbeat server atau bukti token masih sah. Pairing dan kelulusan sensitif kekal eksplisit."),size=10f,line=15f,color=AksaraColors.muted)
                 }
                 else->{
-                    ObservationFact(uiLabel("Chat phase","Fasa chat"),if(state.busy)ChatResponseLifecycle.label(state.responsePhase).ifBlank{uiLabel("Processing","Memproses")} else uiLabel("No active request","Tiada request aktif"))
+                    ObservationFact(uiLabel("Chat phase","Fasa chat"),if(state.busy)ChatResponseLifecycle.label(state.responsePhase,uiLabel("en","ms")=="en").ifBlank{uiLabel("Processing","Memproses")} else uiLabel("No active request","Tiada request aktif"))
                     ObservationFact(uiLabel("Completed responses (session)","Respons lengkap (sesi)"),state.completedRequests.toString())
                     ObservationFact(uiLabel("Errors (session)","Ralat (sesi)"),state.failedRequests.toString())
                     ObservationFact(uiLabel("Last latency","Latency terakhir"),state.lastRequestMs?.let{"$it ms"}?:uiLabel("Not reported","Belum dilaporkan"))

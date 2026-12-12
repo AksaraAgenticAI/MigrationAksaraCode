@@ -99,13 +99,14 @@ import my.aksara.engine.avatar.VoiceAvatarView
                 Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp)){
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         Column(Modifier.weight(1f)){AksaraText(uiLabel("Language Style","Gaya bahasa"),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary);Spacer(Modifier.height(4.dp));AksaraButton(style,{voiceDialog="style"},Modifier.fillMaxWidth(),size=if(style.length>16)9.5f else 11f,height=42.dp,radius=17.dp)}
-                        Column(Modifier.weight(1f)){AksaraText("Thinking Mode",size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary);Spacer(Modifier.height(4.dp));AksaraButton(my.aksara.nativeapp.feature.chat.thinkingModeLabel(mode),{voiceDialog="mode"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
+                        Column(Modifier.weight(1f)){AksaraText(uiLabel("Thinking Mode","Mod pemikiran"),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary);Spacer(Modifier.height(4.dp));AksaraButton(my.aksara.nativeapp.feature.chat.thinkingModeLabel(mode),{voiceDialog="mode"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
                     }
-                    Spacer(Modifier.height(8.dp));AksaraText("Volume",size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary);Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(8.dp));AksaraText(uiLabel("Volume","Volum"),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary);Spacer(Modifier.height(4.dp))
                     AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp),radius=17.dp,blur=10.dp){
                         Row(Modifier.fillMaxSize().padding(horizontal=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             val volumeAccent=uiAccent()
-                            Canvas(Modifier.weight(1f).height(30.dp).semantics{contentDescription="Volume suara Aksara";progressBarRangeInfo=ProgressBarRangeInfo(state.volume,0f..1f);setProgress{onVolume(it);true}}.pointerInput(Unit){detectDragGestures(onDragStart={if(size.width>0)latestVolume((it.x/size.width).coerceIn(0f,1f))}){change,_->change.consume();if(size.width>0)latestVolume((change.position.x/size.width).coerceIn(0f,1f))}}){
+                            val volumeDescription=uiLabel("Aksara voice volume","Volum suara Aksara")
+                            Canvas(Modifier.weight(1f).height(30.dp).semantics{contentDescription=volumeDescription;progressBarRangeInfo=ProgressBarRangeInfo(state.volume,0f..1f);setProgress{onVolume(it);true}}.pointerInput(Unit){detectDragGestures(onDragStart={if(size.width>0)latestVolume((it.x/size.width).coerceIn(0f,1f))}){change,_->change.consume();if(size.width>0)latestVolume((change.position.x/size.width).coerceIn(0f,1f))}}){
                                 val cy=size.height/2;drawLine(Color(180,185,189,90),Offset(0f,cy),Offset(size.width,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round);drawLine(volumeAccent,Offset(0f,cy),Offset(size.width*state.volume,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round);drawCircle(volumeAccent.copy(alpha=.8f),8.dp.toPx(),Offset(size.width*state.volume,cy));drawCircle(volumeAccent,6.dp.toPx(),Offset(size.width*state.volume,cy))
                             }
                             AksaraText("${(state.volume*100).toInt()}%",Modifier.width(35.dp),size=12f,line=15.6f)
@@ -122,6 +123,11 @@ import my.aksara.engine.avatar.VoiceAvatarView
                 border=AksaraColors.border,saturation=1.15f) {
                 Row(Modifier.align(Alignment.Center),horizontalArrangement=Arrangement.spacedBy(27.dp),
                     verticalAlignment=Alignment.CenterVertically) {
+                    val holdDescription=uiLabel("Hold to speak","Tekan dan tahan untuk bercakap")
+                    val pttDescription=uiLabel("Enable microphone for Push-to-Talk","Aktifkan mikrofon untuk Push-to-Talk")
+                    val pttAction=uiLabel("Enable PTT microphone","Aktifkan mikrofon PTT")
+                    val micDescription=if(state.mic)uiLabel("Mute microphone","Tutup mikrofon") else uiLabel("Unmute microphone","Buka mikrofon")
+                    val speakerDescription=if(state.speaker)uiLabel("Mute speaker","Senyapkan suara") else uiLabel("Unmute speaker","Buka suara")
                     if(state.pushToTalk && !preview) {
                         AksaraGlassSurface(Modifier.size(56.dp)
                             .pointerInput(state.ready,state.mic,state.pushToTalk) {
@@ -133,10 +139,9 @@ import my.aksara.engine.avatar.VoiceAvatarView
                                 })
                             }
                             .semantics {
-                                contentDescription=if(state.mic)"Tekan dan tahan untuk bercakap"
-                                    else "Aktifkan mikrofon untuk Push-to-Talk"
+                                contentDescription=if(state.mic)holdDescription else pttDescription
                                 testTag="voice-push-to-talk"
-                                onClick(label="Aktifkan mikrofon PTT") {
+                                onClick(label=pttAction) {
                                     if(!state.mic)onMic()
                                     true
                                 }
@@ -146,7 +151,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                                 if(state.talkHeld)AksaraColors.foregroundInk else AksaraColors.text)
                         }
                     } else AksaraButton("",onMic,Modifier.width(56.dp).semantics {
-                        contentDescription=if(state.mic)"Tutup mikrofon" else "Buka mikrofon"
+                        contentDescription=micDescription
                     },icon="mic",height=56.dp,radius=999.dp,iconSize=24.dp)
                     AksaraGlassSurface(Modifier.size(56.dp).aksaraBouncyClick(onClick=onClose)
                         .semantics{contentDescription=endCallDescription;testTag="voice-end-session"},
@@ -157,13 +162,13 @@ import my.aksara.engine.avatar.VoiceAvatarView
                             Color.White)
                     }
                     AksaraButton("",onSpeaker,Modifier.width(56.dp).semantics {
-                        contentDescription=if(state.speaker)"Senyapkan suara" else "Buka suara"
+                        contentDescription=speakerDescription
                     },icon="speaker",height=56.dp,radius=999.dp,iconSize=24.dp)
                 }
             }
             if(state.pushToTalk) {
-                AksaraText(if(state.talkHeld)"Mendengar suara kau…" else
-                    "PTT aktif · tahan ikon mikrofon untuk bercakap",
+                AksaraText(if(state.talkHeld)uiLabel("Listening to you…","Mendengar suara kau…") else
+                    uiLabel("PTT active · hold the microphone to speak","PTT aktif · tahan ikon mikrofon untuk bercakap"),
                     Modifier.fillMaxWidth().padding(top=6.dp),size=10.5f,
                     color=AksaraColors.muted)
             }
@@ -176,7 +181,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
             AksaraGlassSurface(Modifier.padding(24.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
                 my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(modePicker || routePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker){
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(
-                        if(modePicker)"Thinking Mode" else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Language Style","Gaya bahasa"),
+                        if(modePicker)uiLabel("Thinking Mode","Mod pemikiran") else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Language Style","Gaya bahasa"),
                         onBack={voiceDialog=null},size=17f
                     )
                     
@@ -197,26 +202,27 @@ import my.aksara.engine.avatar.VoiceAvatarView
                             enabled=captionDraft.isNotBlank() && state.ready)
                     } else if(routePicker){
                         Spacer(Modifier.height(6.dp))
+                        val automaticLabel=uiLabel("Automatic","Automatik")
                         val devices=state.routes.mapIndexed{index,device->
                             val name=device.name.take(45)
-                            (if(state.routes.count{it.name.take(45)==name}>1||name=="Automatik")name+" ("+(index+1)+")" else name) to device.id
+                            (if(state.routes.count{it.name.take(45)==name}>1||name==automaticLabel)name+" ("+(index+1)+")" else name) to device.id
                         }
-                        val labels=listOf("Automatik")+devices.map{it.first}
-                        val selected=devices.firstOrNull{it.second==state.selectedRouteId}?.first?:"Automatik"
+                        val labels=listOf(automaticLabel)+devices.map{it.first}
+                        val selected=devices.firstOrNull{it.second==state.selectedRouteId}?.first?:automaticLabel
                         my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(labels,selected,vertical=true){choice->
                             onAudioRoute(devices.firstOrNull{it.first==choice}?.second)
                             voiceDialog=null
                         }
                         Spacer(Modifier.height(6.dp))
                         var diagnostics by remember{mutableStateOf(false)}
-                        AksaraButton(if(diagnostics)"Hide diagnostics" else "Audio diagnostics",{diagnostics=!diagnostics},Modifier.fillMaxWidth(),height=36.dp)
+                        AksaraButton(if(diagnostics)uiLabel("Hide diagnostics","Sembunyikan diagnostik") else uiLabel("Audio diagnostics","Diagnostik audio"),{diagnostics=!diagnostics},Modifier.fillMaxWidth(),height=36.dp)
                         if(diagnostics){
-                        AksaraText("PCM MIC 16 kHz · output 24 kHz · bingkai "+state.captureFrameMs+"ms",
+                        AksaraText(uiLabel("PCM MIC 16 kHz · output 24 kHz · frame ","PCM MIC 16 kHz · output 24 kHz · bingkai ")+state.captureFrameMs+"ms",
                             size=10f,color=AksaraColors.muted)
-                        AksaraText("AEC "+(if(state.echoCancellation)"ON" else "Belum tersedia")+
-                            " · Noise "+(if(state.noiseSuppression)"ON" else "Belum tersedia")+
-                            " · AGC "+(if(state.automaticGainControl)"ON" else "Unavailable")+
-                            " · Aras MIC "+(state.micLevel*100).toInt()+"%",
+                        AksaraText("AEC "+(if(state.echoCancellation)"ON" else uiLabel("Unavailable","Belum tersedia"))+
+                            " · Noise "+(if(state.noiseSuppression)"ON" else uiLabel("Unavailable","Belum tersedia"))+
+                            " · AGC "+(if(state.automaticGainControl)"ON" else uiLabel("Unavailable","Tidak tersedia"))+
+                            uiLabel(" · MIC level "," · Aras MIC ")+(state.micLevel*100).toInt()+"%",
                             size=10f,color=AksaraColors.muted)
                         }
                     } else if(modePicker){

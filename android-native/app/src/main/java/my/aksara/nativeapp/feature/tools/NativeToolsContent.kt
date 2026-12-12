@@ -42,8 +42,8 @@ import java.util.concurrent.TimeUnit
     var topic by rememberSaveable{mutableStateOf("")}
     var result by remember{mutableStateOf("")}
     Spacer(Modifier.height(13.dp))
-    AksaraText("Pusat Pengetahuan & Rujukan",size=13f,weight=650)
-    AksaraText("Karya asal ada dalam Perpustakaan offline. Rujukan awam dihantar kepada Aksara melalui chat.",size=11f,color=AksaraColors.muted)
+    AksaraText(uiLabel("Knowledge & References","Pusat Pengetahuan & Rujukan"),size=13f,weight=650)
+    AksaraText(uiLabel("Original works are in the offline Library. Public references are sent to Aksara through Chat.","Karya asal ada dalam Perpustakaan offline. Rujukan awam dihantar kepada Aksara melalui chat."),size=11f,color=AksaraColors.muted)
     Spacer(Modifier.height(10.dp))
     val tabs=listOf("wiki" to "Wikipedia","url" to "URL","calc" to "Kira")
     my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(tabs.map{it.second},tabs.firstOrNull{it.first==tab}?.second.orEmpty()){choice->tab=tabs.first{it.second==choice}.first;result=""}
@@ -51,7 +51,7 @@ import java.util.concurrent.TimeUnit
     NativeInput(topic,{topic=it},when(tab){"wiki"->"Contoh: relativiti khas";"url"->"https://example.com/artikel";else->"(12+8)*3"},1600)
     Spacer(Modifier.height(10.dp))
     if(tab=="calc") {
-        AksaraButton("Kira dalam sandbox",{
+        AksaraButton(uiLabel("Calculate in sandbox","Kira dalam sandbox"),{
             val expr=topic.trim()
             if(expr.isBlank()||expr.length>85||!expr.matches(Regex("[0-9+*\\-/().\\s]+"))){
                 result="Ungkapan hanya boleh mengandungi nombor, +, -, *, / dan kurungan."
@@ -61,7 +61,7 @@ import java.util.concurrent.TimeUnit
             }
         },Modifier.fillMaxWidth())
     } else {
-        AksaraButton("Hantar kepada Aksara A.I.",{
+        AksaraButton(uiLabel("Send to Aksara A.I.","Hantar kepada Aksara A.I."),{
             val q=topic.trim()
             if(tab=="wiki"&&q.length>=2)onAsk("Cari rujukan Wikipedia tentang "+q+". Nyatakan sumber dan batas bukti.")
             else if(tab=="url"){
@@ -93,8 +93,8 @@ import java.util.concurrent.TimeUnit
     }
     LaunchedEffect(Unit){refresh()}
     Spacer(Modifier.height(13.dp))
-    AksaraText("Diagnostik Android · Bacaan tempatan",size=13f,weight=650)
-    AksaraText("Nilai ini diambil daripada telefon semasa panel dibuka, bukan anggaran CI.",size=11f,color=AksaraColors.muted)
+    AksaraText(uiLabel("Android diagnostics · Local readings","Diagnostik Android · Bacaan tempatan"),size=13f,weight=650)
+    AksaraText(uiLabel("These values are read from the phone when the panel opens, not estimated from CI.","Nilai ini diambil daripada telefon semasa panel dibuka, bukan anggaran CI."),size=11f,color=AksaraColors.muted)
     Spacer(Modifier.height(10.dp))
     listOf(
         "RAM peranti" to if(sampled)total.toString()+" MiB" else "Memuatkan",
@@ -109,7 +109,7 @@ import java.util.concurrent.TimeUnit
             AksaraText(value,size=11f,color=AksaraColors.foregroundInk)
         }
     };Spacer(Modifier.height(7.dp))}
-    AksaraText("Kontrak kecerdasan backend",size=12f,weight=600)
+    AksaraText(uiLabel("Backend intelligence contract","Kontrak kecerdasan backend"),size=12f,weight=600)
     listOf(
         "Ringkasan sesi" to state.summaryStatus,
         "Memori pilihan" to if(state.memoryEnabled)"Aktif" else "Dimatikan",
@@ -122,10 +122,10 @@ import java.util.concurrent.TimeUnit
         AksaraText(name+": "+value,size=10.5f,color=AksaraColors.muted)
         Spacer(Modifier.height(5.dp))
     }
-    AksaraText("Penyedia backend",size=12f,weight=600)
+    AksaraText(uiLabel("Backend providers","Penyedia backend"),size=12f,weight=600)
     state.providers.forEach{(id,status)->AksaraText(id+" · "+status,size=11f,color=AksaraColors.muted)}
     Spacer(Modifier.height(10.dp))
-    AksaraButton("Segarkan metrik dan provider", {refresh();onRefresh()},Modifier.fillMaxWidth())
+    AksaraButton(uiLabel("Refresh metrics and providers","Segarkan metrik dan provider"), {refresh();onRefresh()},Modifier.fillMaxWidth())
 }
 
 private object HeaderAudit {
@@ -160,12 +160,12 @@ private object HeaderAudit {
     var report by remember{mutableStateOf("Belum ada ujian.")}
     var checking by remember{mutableStateOf(false)}
     Spacer(Modifier.height(14.dp))
-    AksaraText("Security Lab · Audit pasif",size=13f,weight=650)
-    AksaraText("Semak header keselamatan HTTPS milik sendiri atau yang kau dibenarkan menguji. Tiada brute force, port scan atau eksploit dihantar.",size=11f,color=AksaraColors.muted)
+    AksaraText(uiLabel("Security Lab · Passive audit","Security Lab · Audit pasif"),size=13f,weight=650)
+    AksaraText(uiLabel("Inspect HTTPS security headers on sites you own or are authorized to test. No brute force, port scan or exploit is sent.","Semak header keselamatan HTTPS milik sendiri atau yang kau dibenarkan menguji. Tiada brute force, port scan atau eksploit dihantar."),size=11f,color=AksaraColors.muted)
     Spacer(Modifier.height(10.dp))
     NativeInput(url,{url=it},"https://domain-yang-dibenarkan.example",1200)
     Spacer(Modifier.height(9.dp))
-    AksaraButton(if(checking)"Menyemak…" else "Audit header HTTPS",{
+    AksaraButton(if(checking)uiLabel("Checking…","Menyemak…") else uiLabel("Audit HTTPS headers","Audit header HTTPS"),{
         if(!checking){scope.launch{
             checking=true
             try{report=HeaderAudit.inspect(url)}
@@ -186,8 +186,8 @@ private object HeaderAudit {
     var checking by remember{mutableStateOf(false)}
     var results by remember{mutableStateOf(mapOf<String,String>())}
     Spacer(Modifier.height(12.dp))
-    AksaraText("Semakan runtime native",size=13f,weight=650)
-    AksaraText("Hanya hasil proses berasingan yang benar-benar dijalankan boleh dilabel LULUS.",size=10.5f,color=AksaraColors.muted)
+    AksaraText(uiLabel("Native runtime checks","Semakan runtime native"),size=13f,weight=650)
+    AksaraText(uiLabel("Only an actually executed separate process can be marked PASS.","Hanya hasil proses berasingan yang benar-benar dijalankan boleh dilabel LULUS."),size=10.5f,color=AksaraColors.muted)
     Spacer(Modifier.height(9.dp))
     listOf("javascript" to "JavaScript (Rhino)","sql" to "SQL (SQLite bundled)","shell" to "Android shell (sandbox)").forEach{(id,label)->
         AksaraGlassSurface(Modifier.fillMaxWidth().height(49.dp),radius=12.dp){
@@ -198,7 +198,7 @@ private object HeaderAudit {
         }
         Spacer(Modifier.height(6.dp))
     }
-    AksaraButton(if(checking)"Menguji…" else "Uji tiga runtime sebenar",{
+    AksaraButton(if(checking)uiLabel("Testing…","Menguji…") else uiLabel("Test three actual runtimes","Uji tiga runtime sebenar"),{
         if(!checking)scope.launch{
             checking=true
             val tests=listOf(Triple("javascript","1+1","2"),Triple("sql","SELECT 1+1 AS result","2"),Triple("shell","printf AKSARA","AKSARA"))
@@ -212,14 +212,14 @@ private object HeaderAudit {
         }
     },Modifier.fillMaxWidth(),enabled=!checking)
     Spacer(Modifier.height(10.dp))
-    AksaraButton("Buka Code Workspace / Terminal",{onNavigate("terminal")},Modifier.fillMaxWidth())
+    AksaraButton(uiLabel("Open Code Workspace / Terminal","Buka Code Workspace / Terminal"),{onNavigate("terminal")},Modifier.fillMaxWidth())
     Spacer(Modifier.height(13.dp))
-    AksaraText("Belum tersedia: Python/Pyodide, TypeScript, C++20, HTML/CSS preview native, Linux userland. Paparan ini tidak menyamar sebagai compiler yang belum dipasang.",size=11f,line=17f,color=AksaraColors.muted)
+    AksaraText(uiLabel("Unavailable here: Python/Pyodide, TypeScript, C++20, native HTML/CSS preview, Linux userland. This panel does not pretend to be an installed compiler.","Belum tersedia: Python/Pyodide, TypeScript, C++20, HTML/CSS preview native, Linux userland. Paparan ini tidak menyamar sebagai compiler yang belum dipasang."),size=11f,line=17f,color=AksaraColors.muted)
 }
 
 @Composable fun AdvancedEnginesContent(){
     Spacer(Modifier.height(12.dp))
-    AksaraText("Enjin lanjutan Android",size=13f,weight=650)
+    AksaraText(uiLabel("Advanced Android engines","Enjin lanjutan Android"),size=13f,weight=650)
     listOf(
         "Linux userland / Termux-style" to "Belum dipasang. Shell Android sandbox sedia ada boleh digunakan dalam Terminal.",
         "Game Aksara 3D" to "Filament 3D sudah digunakan untuk avatar Voice. Game dengan rig dan input belum disatukan.",

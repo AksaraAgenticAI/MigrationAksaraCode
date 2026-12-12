@@ -254,7 +254,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                 val onDay=holidays!!.entries.filter { it.date==selected }
                 if(onDay.isNotEmpty()) {
                     onDay.forEach { item ->
-                        AksaraText(item.name+" • "+selected.format(
+                        AksaraText(localizedHolidayName(item.name,locale.language=="en")+" • "+selected.format(
                             DateTimeFormatter.ofPattern("d MMMM yyyy",locale)),
                             size=11f,weight=650,color=AksaraSemanticColour.primary)
                         if(item.tentative)DetailNote(uiLabel("Tentative date.","Tarikh tertakluk pada perubahan."))
@@ -263,13 +263,13 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                 val inMonth=holidays!!.entries.filter { YearMonth.from(it.date)==month }
                 inMonth.take(20).forEach { item ->
                     WindowLine(item.date.format(DateTimeFormatter.ofPattern("d MMM",locale)),
-                        item.name+(if(item.tentative)uiLabel(" (tentative)"," (tentatif)") else ""))
+                        localizedHolidayName(item.name,locale.language=="en")+(if(item.tentative)uiLabel(" (tentative)"," (tentatif)") else ""))
                 }
             }
         }
         holidays?.entries?.filter { it.date>=LocalDate.now(kl) }
             ?.minByOrNull { it.date }?.let { upcoming ->
-                DetailNote(uiLabel("Next holiday: ","Cuti seterusnya: ")+upcoming.name+" · "+
+                DetailNote(uiLabel("Next holiday: ","Cuti seterusnya: ")+localizedHolidayName(upcoming.name,locale.language=="en")+" · "+
                     upcoming.date.format(DateTimeFormatter.ofPattern("d MMM yyyy",locale)))
             }
         if(holidays?.cached==true)AksaraText(uiLabel("Cached","Cache"),size=10f,color=AksaraSemanticColour.warning)
@@ -291,9 +291,9 @@ internal fun formatDashboardHijri(raw:String):String {
 }
 
 /** Inspect only actual source samples. Buttons provide the same navigation as tapping the plot. */
-@Composable private fun DashboardSampleChart(values:List<Double>,labels:List<String>,format:(Double)->String){
+@Composable private fun DashboardSampleChart(values:List<Double>,labels:List<String>,startAtFirst:Boolean=false,format:(Double)->String){
     if(values.size<2||labels.size!=values.size||values.any{!it.isFinite()})return
-    var selected by remember(values){mutableIntStateOf(values.lastIndex)}
+    var selected by remember(values,labels,startAtFirst){mutableIntStateOf(if(startAtFirst)0 else values.lastIndex)}
     val low=values.minOrNull()?:return
     val high=values.maxOrNull()?:return
     val span=(high-low).coerceAtLeast(0.000001)
@@ -323,15 +323,15 @@ internal fun formatDashboardHijri(raw:String):String {
         drawCircle(marker,radius=4.dp.toPx(),center=p)
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-        DetailNote(format(low));DetailNote(format(high))
+        DetailNote(uiLabel("Min: ","Min: ")+format(low));DetailNote(uiLabel("Max: ","Maks: ")+format(high))
     }
 }
 
 /** Actual Open-Meteo temperature samples, never a synthetic activity sparkline. */
 @Composable private fun HourlyTemperatureChart(hours:List<TodayForecastHour>) {
-    val values=hours.take(12)
+    val values=hours
     if(values.size<2)return
-    DashboardSampleChart(values.map{it.celsius},values.map{it.time.replace("T"," • ")}){formatNumber(it)+"°C"}
+    DashboardSampleChart(values.map{it.celsius},values.map{it.time.replace("T"," • ")},startAtFirst=true){formatNumber(it)+"°C"}
 }
 
 @Composable private fun WeatherDetail(
@@ -400,29 +400,29 @@ private val reminders=listOf(
     now:java.time.LocalTime,onManualZone:(String)->Unit
 ) {
     val data=prayer?.value
-    GlassSection("Jadual waktu solat hari ini") {
-        if(data==null){DetailNote("Waktu solat tidak tersedia. Benarkan lokasi atau pilih zon JAKIM.");prayer?.error?.let{DetailNote(it)}}
+    GlassSection(uiLabel("Today's Prayer Times","Jadual waktu solat hari ini")) {
+        if(data==null){DetailNote(uiLabel("Prayer times unavailable. Allow location or select a JAKIM zone.","Waktu solat tidak tersedia. Benarkan lokasi atau pilih zon JAKIM."));prayer?.error?.let{DetailNote(it)}}
         else {
-            DetailNote("Zon "+data.zone+" • "+formatDashboardHijri(data.hijri))
-            val next=nextPrayer(data,now)
+            DetailNote(uiLabel("Zone ","Zon ")+data.zone+" • "+formatDashboardHijri(data.hijri))
+            val next=nextPrayer(data,now,uiLabel("en","ms")=="en")
             if(next!=null){
-                DetailNote("Seterusnya")
+                DetailNote(uiLabel("Next Prayer","Seterusnya"))
                 AksaraText(next.first,size=26f,weight=650)
                 AksaraText(next.second+uiLabel(" remaining"," lagi"),size=18f,weight=600,tabularNums=true)
-            }else DetailNote("Waktu seterusnya tidak tersedia")
+            }else DetailNote(uiLabel("Next prayer unavailable","Waktu seterusnya tidak tersedia"))
             data.times.forEach { (name,time)->WindowLine(name,time) }
             prayerTimelineProgress(data,now)?.let { fraction ->
                 Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(4.dp)).background(AksaraSemanticColour.secondary.copy(alpha=.20f))) {
                     Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(AksaraSemanticColour.primary))
                 }
             }
-            DetailNote("Sumber: "+data.source)
+            DetailNote(uiLabel("Source: ","Sumber: ")+data.source.replace("melalui",uiLabel("via","melalui")))
         }
     }
     var zoneInput by remember { mutableStateOf(prayer?.value?.zone.orEmpty()) }
     var manualError by remember { mutableStateOf(false) }
-    GlassSection("Zon solat manual") {
-        DetailNote("Gunakan kod zon JAKIM jika GPS atau pengesanan automatik gagal. Contoh: SGR01.")
+    GlassSection(uiLabel("Manual Prayer Zone","Zon solat manual")) {
+        DetailNote(uiLabel("Use a JAKIM zone code if GPS or automatic detection fails. Example: SGR01.","Gunakan kod zon JAKIM jika GPS atau pengesanan automatik gagal. Contoh: SGR01."))
         AksaraGlassSurface(Modifier.fillMaxWidth().height(42.dp),radius=12.dp) {
             BasicTextField(zoneInput,{zoneInput=it.uppercase(Locale.US).take(5)},
                 Modifier.fillMaxSize().padding(12.dp),singleLine=true,
@@ -433,7 +433,7 @@ private val reminders=listOf(
                     inner()
                 }})
         }
-        if(manualError)DetailNote("Kod zon perlu berbentuk SGR01, WLY01 dan sebagainya.")
+        if(manualError)DetailNote(uiLabel("Use a zone code such as SGR01 or WLY01.","Kod zon perlu berbentuk SGR01, WLY01 dan sebagainya."))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             AksaraButton(uiLabel("Apply zone","Guna zon"),{
                 val code=zoneInput.trim()
@@ -447,18 +447,25 @@ private val reminders=listOf(
         }
     }
     var verseIndex by remember { mutableIntStateOf(LocalDate.now(kl).dayOfYear%reminders.size) }
-    GlassSection("Tazkirah ringkas") {
-        AksaraText(reminders[verseIndex],size=12f,line=19f)
-        DetailNote("Renungan editorial Aksara. Bukan ayat al-Quran, hadis atau fatwa.")
+    GlassSection(uiLabel("Short Reflection","Tazkirah ringkas")) {
+        val englishReminders=listOf(
+            "Check your intentions before starting a task. Small things matter when done with care.",
+            "Take a few minutes to reflect on how you treat others today.",
+            "Do not let busyness obscure gratitude for what you already have.",
+            "Time does not return. Choose one good thing you can do today.",
+            "Pause distractions briefly, then return to your responsibilities with greater care.",
+            "Gentle advice makes it easier for someone to learn and change.")
+        AksaraText(uiLabel(englishReminders[verseIndex],reminders[verseIndex]),size=12f,line=19f)
+        DetailNote(uiLabel("Aksara editorial reflection. Not a Quranic verse, hadith or fatwa.","Renungan editorial Aksara. Bukan ayat al-Quran, hadis atau fatwa."))
         AksaraButton(uiLabel("Another reflection","Renungan lain"),{
             verseIndex=(verseIndex+1+Random.nextInt(reminders.size-1))%reminders.size
         },Modifier.fillMaxWidth(),height=35.dp,size=10f)
     }
     var allDays by remember { mutableStateOf(false) }
-    GlassSection("Takwim solat bulanan") {
+    GlassSection(uiLabel("Monthly Prayer Calendar","Takwim solat bulanan")) {
         val entries=month?.value
-        if(entries.isNullOrEmpty()) DetailNote(if(data==null)"Zon belum diketahui."
-            else if(month==null)"Mendapatkan jadual bulanan…" else "Jadual bulanan belum tersedia daripada sumber.")
+        if(entries.isNullOrEmpty()) DetailNote(if(data==null)uiLabel("Zone unknown.","Zon belum diketahui.")
+            else if(month==null)uiLabel("Loading monthly prayer times…","Mendapatkan jadual bulanan…") else uiLabel("Monthly prayer times unavailable from source.","Jadual bulanan belum tersedia daripada sumber."))
         else {
             (if(allDays)entries else entries.take(7)).forEach { entry ->
                 AksaraText(entry.date+" • "+formatDashboardHijri(entry.hijri),size=10.5f,color=AksaraSemanticColour.primary)

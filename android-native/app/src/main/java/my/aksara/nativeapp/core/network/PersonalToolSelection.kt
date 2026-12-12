@@ -33,18 +33,27 @@ internal object PersonalToolSelection {
         val schema=JSONObject().put("type","object").put("properties",fields)
             .put("required",JSONArray(listOf("action","prompt"))).put("additionalProperties",false)
         val description="Choose only the explicitly requested existing capability: studio.generate (image creation), studio.history, system.monitor, linux.inventory, explorer.list, provider.health, deep_research. Use a prompt only for image creation or research. Otherwise select chat with an empty prompt. Never execute anything."
-        val fn=JSONObject().put("name",NAME).put("description",description)
+        applyFunction(body,provider,NAME,description,schema,false)
+    }
+    fun calculatorEligible(profile:PersonalProviderVault.Profile,access:PersonalProviderVault.Access)=
+        profile.provider in transports&&profile.toolCalling&&access.maxCalls>=1&&
+            minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)>=256
+    fun applyCalculator(body:JSONObject,provider:String)=applyFunction(body,provider,CalculatorFunctionContract.NAME,
+        "Calculate only the exact arithmetic expression requested by the user.",CalculatorFunctionContract.schema(),true)
+    private fun applyFunction(body:JSONObject,provider:String,name:String,description:String,schema:JSONObject,force:Boolean){
+        require(provider in transports)
+        val fn=JSONObject().put("name",name).put("description",description)
         when(provider){
             "anthropic"->body.put("tools",JSONArray().put(fn.put("input_schema",schema)))
-                .put("tool_choice",JSONObject().put("type","auto"))
+                .put("tool_choice",if(force)JSONObject().put("type","tool").put("name",name) else JSONObject().put("type","auto"))
             "gemini"->body.put("tools",JSONArray().put(JSONObject().put("functionDeclarations",JSONArray().put(fn.put("parametersJsonSchema",schema)))))
-                .put("toolConfig",JSONObject().put("functionCallingConfig",JSONObject().put("mode","AUTO")))
+                .put("toolConfig",JSONObject().put("functionCallingConfig",if(force)JSONObject().put("mode","ANY").put("allowedFunctionNames",JSONArray().put(name)) else JSONObject().put("mode","AUTO")))
             else->body.put("tools",JSONArray().put(JSONObject().put("type","function").put("function",fn.put("parameters",schema))))
-                .put("tool_choice",JSONObject().put("type","function").put("function",JSONObject().put("name",NAME)))
+                .put("tool_choice",JSONObject().put("type","function").put("function",JSONObject().put("name",name)))
                 .put("provider",JSONObject().put("require_parameters",true))
         }
     }
-    fun parse(data:JSONObject,provider:String="openrouter"):NativeActionDirective?{
+    private fun arguments(data:JSONObject,provider:String,name:String):JSONObject?{
         if(provider !in transports||data.has("error")||data.optString("type")=="error")return null
         val args:JSONObject
         when(provider){
@@ -53,7 +62,7 @@ internal object PersonalToolSelection {
                 val blocks=data.optJSONArray("content")?:return null
                 val calls=(0 until blocks.length()).mapNotNull{blocks.optJSONObject(it)?.takeIf{b->b.optString("type")=="tool_use"}}
                 val call=calls.singleOrNull()?:return null
-                if(call.optString("name")!=NAME)return null
+                if(call.optString("name")!=name)return null
                 args=call.optJSONObject("input")?:return null
             }
             "gemini"->{
@@ -64,7 +73,7 @@ internal object PersonalToolSelection {
                 val parts=candidate.optJSONObject("content")?.optJSONArray("parts")?:return null
                 val calls=(0 until parts.length()).mapNotNull{parts.optJSONObject(it)?.optJSONObject("functionCall")}
                 val call=calls.singleOrNull()?:return null
-                if(call.optString("name")!=NAME)return null
+                if(call.optString("name")!=name)return null
                 args=call.optJSONObject("args")?:return null
             }
             else->{
@@ -77,13 +86,19 @@ internal object PersonalToolSelection {
                 val call=calls.optJSONObject(0)?:return null
                 if(call.optString("type")!="function")return null
                 val fn=call.optJSONObject("function")?:return null
-                if(fn.optString("name")!=NAME)return null
+                if(fn.optString("name")!=name)return null
                 val raw=fn.opt("arguments") as? String ?:return null
                 if(raw.length>6000)return null
                 args=try{JSONObject(raw)}catch(_:Exception){return null}
             }
         }
-        if(args.toString().length>6000||args.keys().asSequence().toSet()!=setOf("action","prompt"))return null
+        return args.takeIf{it.toString().length<=6000}
+    }
+    fun calculatorMatched(data:JSONObject,provider:String,expected:String)=
+        CalculatorFunctionContract.matches(arguments(data,provider,CalculatorFunctionContract.NAME),expected)
+    fun parse(data:JSONObject,provider:String="openrouter"):NativeActionDirective?{
+        val args=arguments(data,provider,NAME)?:return null
+        if(args.keys().asSequence().toSet()!=setOf("action","prompt"))return null
         val action=args.opt("action") as? String ?:return null
         if(action !in actions)return null
         val prompt=args.opt("prompt") as? String ?:return null

@@ -134,13 +134,13 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   const hub=read(main+"feature/chat/AksaraHub.kt");
   const camera=read(main+"feature/chat/CameraVisionDialog.kt");
   const skills=read(main+"feature/chat/OfficialPluginsDialog.kt");
-  assert.ok(mcp.includes('if (customOpen) "Custom MCP" else "MCP Plugins"'));
+  assert.ok(mcp.includes('if (customOpen) uiLabel("Custom MCP","MCP tersuai") else uiLabel("MCP Plugins","Plugin MCP")'));
   assert.match(mcp,/preferredHeight = if\(customOpen\) 520\.dp else androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
   assert.match(mcp,/if \(customOpen\) Modifier\.fillMaxHeight\(\)\.verticalScroll\(rememberScrollState\(\)\) else Modifier/);
   assert.match(mcp,/\.padding\(AksaraSpacing\.dialogPadding\)/);
   assert.match(mcp,/if\(customOpen\) Modifier\.weight\(1f\) else Modifier/);
   assert.ok(mcp.includes('filterNot { it.id == "public-huggingface" }'));
-  assert.match(mcp,/if\s*\(customOpen\s*&&\s*status\.isNotBlank\(\)\s*&&\s*status\s*!=\s*"Connected"\)\s*AksaraText\(status/);
+  assert.match(mcp,/if\s*\(customOpen\s*&&\s*status\.isNotBlank\(\)\s*&&\s*status\s*!=\s*"Connected"\)\s*AksaraText\(uiStatusLabel\(status\)/);
   assert.match(mcp,/if\s*\(!customOpen\s*&&\s*status\.isNotBlank\(\)\)/);
   assert.match(mcp,/status\s*==\s*"Connected"\s*->\s*WorkspaceNoticeKind\.MCP_CONNECTED/);
   assert.match(mcp,/WorkspaceNoticeKind\.MCP_AUTH_REQUIRED/);
@@ -207,7 +207,8 @@ test("Migrated semantic surfaces keep raw status identity separate from localize
   const voice=read(main+"feature/chat/VoiceModelsContent.kt");
   const cortex=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt");
   assert.match(appearance,/fun uiStatusLabel\(raw:String\)/);
-  assert.match(appearance,/if\(uiLabel\("en","ms"\)=="en"\)return raw/);
+  assert.match(appearance,/return localizedUiStatus\(raw,uiLabel\("en","ms"\)=="ms"\)/);
+  assert.match(appearance,/if\(!malay\)return raw/);
   assert.match(design,/"active","online","connected"/);
   assert.match(design,/"verified","completed"/);
   assert.match(design,/s=="installed" \|\| s.startsWith\("installed ·"\)/);

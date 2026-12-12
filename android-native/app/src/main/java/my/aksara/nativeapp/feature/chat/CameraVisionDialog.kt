@@ -1140,7 +1140,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             Text(if (liveObjectUnavailable) "Objects unavailable" else labels.ifBlank { "Objects" }, color = Color.White,
                                 modifier = Modifier.align(Alignment.TopCenter).padding(top=70.dp).background(Color.Black.copy(alpha = 0.65f),CircleShape).padding(8.dp))
                         }
-                        if(focusLocked)Text("Focus lock",color=Color.White,modifier=Modifier.align(Alignment.TopCenter).padding(top=108.dp).background(Color.Black.copy(alpha=.6f),CircleShape).padding(8.dp))
+                        if(focusLocked)Text(uiLabel("Focus lock","Kunci fokus"),color=Color.White,modifier=Modifier.align(Alignment.TopCenter).padding(top=108.dp).background(Color.Black.copy(alpha=.6f),CircleShape).padding(8.dp))
                          if (streaming) liveQuality?.let { sample ->
                             Text(if(smartSelfie)"Auto Selfie: "+CameraDirector.guidance(sample,directorFace,true) else if(directorEnabled)CameraDirector.guidance(sample,directorFace,front) else "Light ${sample.light}%   Detail ${sample.detail}%",
                                 color = Color.White, fontSize = 12.sp,
@@ -1191,8 +1191,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             val uri = selected
             if (uri != null) {
                 if(processing && !selectedVideo && filterJob?.isActive==true) Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                    Text("Processing photo",color=Color.White,modifier=Modifier.weight(1f))
-                    AksaraButton("Cancel",{filterJob?.cancel()})
+                    Text(uiLabel("Processing photo","Memproses foto"),color=Color.White,modifier=Modifier.weight(1f))
+                    AksaraButton(uiLabel("Cancel","Batal"),{filterJob?.cancel()})
                 }
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     if (selectedVideo) {
@@ -1212,13 +1212,13 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 if (selectedVideo) {
                      if (processing) {
                          Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                             Text("Processing video", color = Color.White, modifier = Modifier.weight(1f))
-                             AksaraButton("Cancel", { videoEditJob?.cancel() })
+                             Text(uiLabel("Processing video","Memproses video"), color = Color.White, modifier = Modifier.weight(1f))
+                             AksaraButton(uiLabel("Cancel","Batal"), { videoEditJob?.cancel() })
                          }
                      }
                      Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         CameraVideoFocusMode.entries.forEach { focusMode ->
-                        AksaraButton(focusMode.label,{
+                        AksaraButton(cameraDisplayLabel(focusMode.label),{
                             processing=true
                             val source=originalUri ?: uri
                             videoEditJob=scope.launch {
@@ -1239,7 +1239,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             }
                         },enabled=!processing && !saving)
                         }
-                        if (!processing && processedFile!=null) AksaraButton("Reset",{
+                        if (!processing && processedFile!=null) AksaraButton(uiLabel("Reset","Tetapkan semula"),{
                             selected=originalUri; selectedOwnedFile=originalOwnedFile
                             processedFile?.delete(); processedFile=null; saved=false
                         },enabled=!saving)
@@ -1249,13 +1249,13 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     val editable=!saving && !processing && !ocrLoading && !inspecting && !referenceBusy
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         CameraStudioTab.entries.forEach{tab->
-                            Text(tab.label,color=if(studioTab==tab)Color.White else Color.Gray,
+                            Text(cameraDisplayLabel(tab.label),color=if(studioTab==tab)Color.White else Color.Gray,
                                 modifier=Modifier.clickable(enabled=editable){studioTab=tab}.padding(10.dp))
                         }
                     }
                     if(processedFile!=null) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){
-                        Text(if(comparing)"Edited" else "Original",color=Color.White,modifier=Modifier.clickable(enabled=editable){comparing=!comparing;inspector=null}.padding(8.dp))
-                        Text("Reset",color=Color.White,modifier=Modifier.clickable(enabled=editable){
+                        Text(if(comparing)uiLabel("Edited","Disunting") else uiLabel("Original","Asal"),color=Color.White,modifier=Modifier.clickable(enabled=editable){comparing=!comparing;inspector=null}.padding(8.dp))
+                        Text(uiLabel("Reset","Tetapkan semula"),color=Color.White,modifier=Modifier.clickable(enabled=editable){
                             selected=originalUri;selectedOwnedFile=originalOwnedFile;processedFile?.delete();processedFile=null
                             comparing=false;inspector=null;saved=false;adjust=CameraPhotoAdjustments();editRotation=0;editMirror=false;editRatio=null
                         }.padding(8.dp))
@@ -1266,11 +1266,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         CameraStudioSlider("Contrast",adjust.contrast,-.6f.. .6f,editable){adjust=adjust.copy(contrast=it)}
                         CameraStudioSlider("Saturation",adjust.saturation,-1f..1f,editable){adjust=adjust.copy(saturation=it)}
                         CameraStudioSlider("Warmth",adjust.warmth,-1f..1f,editable){adjust=adjust.copy(warmth=it)}
-                        AksaraButton("Apply",{val options=adjust;studioEdit(uri){CameraPhotoStudio.adjust(context,uri,it,options)}},Modifier.fillMaxWidth(),enabled=editable)
+                        AksaraButton(uiLabel("Apply","Terapkan"),{val options=adjust;studioEdit(uri){CameraPhotoStudio.adjust(context,uri,it,options)}},Modifier.fillMaxWidth(),enabled=editable)
                     }
                     if(studioTab==CameraStudioTab.FILTERS){
                         CameraLiveFilter.entries.forEach{item->
-                            Text(item.label,color=Color.White,modifier=Modifier.fillMaxWidth().clickable(enabled=editable){
+                            Text(cameraDisplayLabel(item.label),color=Color.White,modifier=Modifier.fillMaxWidth().clickable(enabled=editable){
                                 if(item==CameraLiveFilter.ORIGINAL){
                                     selected=originalUri;selectedOwnedFile=originalOwnedFile;processedFile?.delete();processedFile=null;comparing=false;saved=false
                                 }else studioEdit(uri){item.save(context,uri,it)}
@@ -1280,7 +1280,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     if(studioTab==CameraStudioTab.BEAUTY){
                         CameraStudioSlider("Skin smoothing",beautySmooth,0f..1f,editable){beautySmooth=it}
                         CameraStudioSlider("Soft light",beautyLight,0f..1f,editable){beautyLight=it}
-                        AksaraButton("Apply",{val smooth=beautySmooth;val light=beautyLight;studioEdit(uri){CameraPhotoStudio.beauty(context,uri,it,smooth,light)}},Modifier.fillMaxWidth(),enabled=editable&&(beautySmooth>0f||beautyLight>0f))
+                        AksaraButton(uiLabel("Apply","Terapkan"),{val smooth=beautySmooth;val light=beautyLight;studioEdit(uri){CameraPhotoStudio.beauty(context,uri,it,smooth,light)}},Modifier.fillMaxWidth(),enabled=editable&&(beautySmooth>0f||beautyLight>0f))
                     }
                     if(studioTab==CameraStudioTab.CROP){
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
@@ -1290,16 +1290,16 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
                             Text("Rotate ${editRotation}°",color=Color.White,modifier=Modifier.clickable(enabled=editable){editRotation=(editRotation+90)%360}.padding(10.dp))
-                            Text(if(editMirror)"Mirror On" else "Mirror Off",color=Color.White,modifier=Modifier.clickable(enabled=editable){editMirror=!editMirror}.padding(10.dp))
+                            Text(if(editMirror)uiLabel("Mirror On","Cermin hidup") else uiLabel("Mirror Off","Cermin mati"),color=Color.White,modifier=Modifier.clickable(enabled=editable){editMirror=!editMirror}.padding(10.dp))
                         }
-                        AksaraButton("Apply",{val ratio=editRatio;val rotation=editRotation;val mirror=editMirror;studioEdit(uri){CameraPhotoStudio.crop(context,uri,it,ratio,rotation,mirror)}},Modifier.fillMaxWidth(),enabled=editable)
+                        AksaraButton(uiLabel("Apply","Terapkan"),{val ratio=editRatio;val rotation=editRotation;val mirror=editMirror;studioEdit(uri){CameraPhotoStudio.crop(context,uri,it,ratio,rotation,mirror)}},Modifier.fillMaxWidth(),enabled=editable)
                     }
                     if(studioTab==CameraStudioTab.AI){
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Compare", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy && !inspecting && !ocrLoading) {
+                        Text(uiLabel("Compare","Banding"), color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy && !inspecting && !ocrLoading) {
                             comparePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }.padding(8.dp))
-                        Text("Remember", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy && !inspecting && !ocrLoading) {
+                        Text(uiLabel("Remember","Ingat"), color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy && !inspecting && !ocrLoading) {
                             referenceBusy = true
                             scope.launch {
                                 try {
@@ -1311,7 +1311,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 finally { referenceBusy = false }
                             }
                         }.padding(8.dp))
-                        Text("Objects", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy && !inspecting && !ocrLoading) {
+                        Text(uiLabel("Objects","Objek"), color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !referenceBusy && !inspecting && !ocrLoading) {
                             inspecting = true
                             scope.launch {
                                 try { objects = CameraObjectVision.detect(context,uri) }
@@ -1321,7 +1321,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 finally { inspecting = false }
                             }
                         }.padding(8.dp))
-                        Text("References", color = Color.White, modifier = Modifier.clickable(enabled = !referenceBusy) {
+                        Text(uiLabel("References","Rujukan"), color = Color.White, modifier = Modifier.clickable(enabled = !referenceBusy) {
                             referencePanel = !referencePanel
                         }.padding(8.dp))
                     }
@@ -1331,7 +1331,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             bitmap?.let { Image(it,uiLabel("First image","Imej pertama"),Modifier.weight(1f).fillMaxHeight(),contentScale = ContentScale.Fit) }
                             comparisonBitmap?.let { Image(it,uiLabel("Second image","Imej kedua"),Modifier.weight(1f).fillMaxHeight(),contentScale = ContentScale.Fit) }
                         }
-                        AksaraButton("Benchmark",{
+                        AksaraButton(uiLabel("Benchmark","Ujian prestasi"),{
                             inspecting = true
                             scope.launch {
                                 try { benchmarkReport = CameraQualityBenchmark.compare(context,uri,second) }
@@ -1349,9 +1349,9 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             },Modifier.fillMaxWidth())
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            AksaraButton("Compare AI",{ deliverComparison(uri,second) },Modifier.weight(1f),
+                            AksaraButton(uiLabel("Compare AI","Banding AI"),{ deliverComparison(uri,second) },Modifier.weight(1f),
                                 enabled = !processing && !saving && !referenceBusy && !inspecting && !ocrLoading && comparisonBitmap != null)
-                            AksaraButton("Clear",{ comparisonUri = null },Modifier.weight(1f),enabled = !referenceBusy && !inspecting)
+                            AksaraButton(uiLabel("Clear","Kosongkan"),{ comparisonUri = null },Modifier.weight(1f),enabled = !referenceBusy && !inspecting)
                         }
                     }
                     if (referencePanel) {
@@ -1361,11 +1361,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
                                     Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(ref.lastModified())),
                                         color = Color.White,fontSize = 11.sp,modifier = Modifier.weight(1f))
-                                    AksaraButton("Use",{
+                                    AksaraButton(uiLabel("Use","Guna"),{
                                         comparisonUri = CameraVisualReferences.uri(context,ref)
                                         referencePanel = false
                                     },enabled = !referenceBusy)
-                                    AksaraButton("Delete",{
+                                    AksaraButton(uiLabel("Delete","Padam"),{
                                         referenceBusy = true
                                         scope.launch {
                                             try {
@@ -1383,7 +1383,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         }
                     }
                     objects?.let { regions ->
-                        Text(if (regions.isEmpty()) "Tiada objek dikesan" else regions.joinToString("   ") { it.label + " " + (it.confidence*100).toInt() + "%" },
+                        Text(if (regions.isEmpty()) uiLabel("No objects detected","Tiada objek dikesan") else regions.joinToString("   ") { it.label + " " + (it.confidence*100).toInt() + "%" },
                             color = Color.White,fontSize = 12.sp,modifier = Modifier.fillMaxWidth().heightIn(max = 72.dp).verticalScroll(rememberScrollState()))
                     }
                     referenceMessage?.let { Text(it,color = Color.LightGray,fontSize = 11.sp) }
@@ -1396,7 +1396,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             else->listOf(CameraImageEffect.ENHANCE,CameraImageEffect.RESTORE,CameraImageEffect.MONO)
                         }
                         effects.forEach { effect ->
-                            Text(effect.label, color = Color.White, modifier = Modifier.clickable(enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy) {
+                            Text(cameraDisplayLabel(effect.label), color = Color.White, modifier = Modifier.clickable(enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy) {
                                 studioEdit(uri){CameraImagePipeline.process(context,uri,effect,it)}
                             }.padding(8.dp))
                         }
@@ -1413,7 +1413,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 finally { inspecting = false }
                             }
                         }.padding(8.dp))
-                        Text("Inspector", color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !inspecting) {
+                        Text(uiLabel("Inspector","Pemeriksa"), color = Color.White, modifier = Modifier.clickable(enabled = !processing && !saving && !inspecting) {
                             inspecting = true
                             scope.launch {
                                 try { inspector = CameraImagePipeline.inspect(context, displayUri ?: uri) }
@@ -1425,7 +1425,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     }
                     if (barcodeChecked) {
                         val result = barcode
-                        Text(if (result == null) "Tiada kod dikesan" else result.format + ": " + result.text,
+                        Text(if (result == null) uiLabel("No code detected","Tiada kod dikesan") else result.format + ": " + result.text,
                             color = Color.White, fontSize = 12.sp,
                             modifier = Modifier.fillMaxWidth().heightIn(max = 80.dp).verticalScroll(rememberScrollState()))
                         if (result != null) AksaraButton(uiLabel("Copy code","Salin kod"), {
@@ -1449,7 +1449,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 .setPrimaryClip(ClipData.newPlainText("Camera Vision OCR", result))
                         }, Modifier.fillMaxWidth())
                     }
-                    AksaraButton(if (ocrLoading) "OCR" else "Ekstrak teks", {
+                    AksaraButton(if (ocrLoading) "OCR" else uiLabel("Extract text","Ekstrak teks"), {
                         ocrLoading = true
                         scope.launch {
                             try {
@@ -1463,8 +1463,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 }
                 if (!selectedVideo && !selectedRaw && studioTab==CameraStudioTab.ANALYZE) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AksaraButton("Analyze", { deliver(uri, mode.prompt().ifBlank { CameraUltimateMode.VISION.prompt() }) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
-                        if (BuildConfig.NATIVE_CORE_ENABLED) AksaraButton("Search", { deliver(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
+                        AksaraButton(uiLabel("Analyze","Analisis"), { deliver(uri, mode.prompt().ifBlank { CameraUltimateMode.VISION.prompt() }) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
+                        if (BuildConfig.NATIVE_CORE_ENABLED) AksaraButton(uiLabel("Search","Cari"), { deliver(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
                     }
                 }
                 val developSource = if (selectedRaw) selectedOwnedFile else rawBurstFiles.lastOrNull { it.extension == "dng" }
@@ -1473,7 +1473,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     Slider(value=rawEv,onValueChange={rawEv=it},valueRange=-2f..2f,enabled=!saving && !processing)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         AksaraButton(if(rawCameraWb) "Camera WB" else "Auto WB",{rawCameraWb=!rawCameraWb},Modifier.weight(1f),enabled=!saving && !processing)
-                        AksaraButton("Develop RAW",{
+                        AksaraButton(uiLabel("Develop RAW","Proses RAW"),{
                             processing=true
                             scope.launch {
                                 val output=File(developSource.parentFile,"develop-${UUID.randomUUID()}.jpg")
@@ -1508,8 +1508,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     },Modifier.fillMaxWidth(),enabled = !saving && !processing && !referenceBusy && rawSavedFiles.size < rawBurstFiles.size)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!selectedRaw) AksaraButton("Attach", { deliver(uri, "") }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
-                    AksaraButton(if (saved) "Saved" else "Save", {
+                    if (!selectedRaw) AksaraButton(uiLabel("Attach","Lampirkan"), { deliver(uri, "") }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
+                    AksaraButton(if (saved) uiLabel("Saved","Disimpan") else uiLabel("Save","Simpan"), {
                         saving = true
                         val isVideo = selectedVideo
                         scope.launch {
@@ -1519,7 +1519,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             finally { saving = false }
                         }
                     }, Modifier.weight(1f), enabled = !saving && !saved && !processing && !ocrLoading && !inspecting)
-                    AksaraButton("Retake", {
+                    AksaraButton(uiLabel("Retake","Rakam semula"), {
                         rawBurstFiles.forEach { it.delete() }; rawBurstFiles = emptyList(); rawSavedFiles = emptySet()
                         selectedOwnedFile?.delete(); originalOwnedFile?.delete(); processedFile?.delete()
                         selectedOwnedFile = null; originalOwnedFile = null; originalUri = null; processedFile = null
@@ -1533,29 +1533,29 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 if (settingsOpen) {
                     Column(Modifier.fillMaxWidth().heightIn(max=220.dp).verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                            Text("Camera Settings",color=Color.White,fontSize=16.sp)
-                            Text("Done",color=Color.White,modifier=Modifier.clickable { settingsOpen=false }.padding(10.dp))
+                            Text(uiLabel("Camera Settings","Tetapan kamera"),color=Color.White,fontSize=16.sp)
+                            Text(uiLabel("Done","Selesai"),color=Color.White,modifier=Modifier.clickable { settingsOpen=false }.padding(10.dp))
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                            Text("Grid",color=Color.White)
+                            Text(uiLabel("Grid","Grid"),color=Color.White)
                             androidx.compose.material3.Switch(checked=grid,onCheckedChange={grid=it},enabled=!busy)
                         }
                         if(!mode.isHighSpeed&&mode.extension==null)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                            Text("AI Director",color=Color.White)
+                            Text(uiLabel("AI Director","Pengarah AI"),color=Color.White)
                             androidx.compose.material3.Switch(checked=directorEnabled,onCheckedChange={directorEnabled=it},enabled=!busy)
                         }
-                        if(directorEnabled&&!directorAvailable)Text("Director unavailable",color=Color.LightGray,fontSize=11.sp)
+                        if(directorEnabled&&!directorAvailable)Text(uiLabel("Director unavailable","Pengarah tidak tersedia"),color=Color.LightGray,fontSize=11.sp)
                         if(front&&filterMode)CameraStudioSlider("Selfie beauty",selfieBeauty,0f..1f,!busy){selfieBeauty=it}
                         if(front&&mode==CameraUltimateMode.PHOTO&&directorEnabled&&directorAvailable)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                            Text("Auto Selfie",color=Color.White)
+                            Text(uiLabel("Auto Selfie","Swafoto auto"),color=Color.White)
                             androidx.compose.material3.Switch(checked=smartSelfie,onCheckedChange={smartSelfie=it;stableSelfieSamples=0;if(it)settingsOpen=false},enabled=!busy&&streaming&&countdown==0)
                         }
                         if (mode.isVideo && stabilizationAvailable) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                            Text("Stabilization",color=Color.White)
+                            Text(uiLabel("Stabilization","Penstabilan"),color=Color.White)
                             androidx.compose.material3.Switch(checked=stabilization,onCheckedChange={stabilization=it},enabled=!busy)
                         }
                         if (!mode.isVideo) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                            Text("Timer",color=Color.White)
+                            Text(uiLabel("Timer","Pemasa"),color=Color.White)
                             listOf(0,3,10).forEach { value ->
                                 Text(if(value==0)"Off" else "${value}s",color=if(timer==value)Color.White else Color.Gray,
                                     modifier=Modifier.clickable(enabled=!busy&&countdown==0){timer=value}.padding(8.dp))
@@ -1574,12 +1574,12 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 }
                 if (supportsFilters && filterMode && !settingsOpen) {
                     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.End) {
-                        Text("Filters",color=Color.White,modifier=Modifier.clickable(enabled=!busy){filtersOpen=!filtersOpen}.padding(8.dp))
+                        Text(uiLabel("Filters","Penapis"),color=Color.White,modifier=Modifier.clickable(enabled=!busy){filtersOpen=!filtersOpen}.padding(8.dp))
                     }
                     if(filtersOpen) CameraGlassChrome(Modifier.padding(horizontal=12.dp),radius=999.dp) {
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
                             CameraLiveFilter.entries.forEach { item ->
-                                Text(item.label,color=if(filter==item)Color.White else Color.LightGray,modifier=Modifier.clickable(enabled=!busy){filter=item}.padding(8.dp))
+                                Text(cameraDisplayLabel(item.label),color=if(filter==item)Color.White else Color.LightGray,modifier=Modifier.clickable(enabled=!busy){filter=item}.padding(8.dp))
                             }
                         }
                     }
@@ -1601,7 +1601,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 AksaraButton(if (manualFocus) "Auto AF" else "Manual AF", {
                                     configurePro(manualExposure, !manualFocus, whiteBalance)
                                 }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
-                                if (manualFocus) AksaraButton("Apply focus", {
+                                if (manualFocus) AksaraButton(uiLabel("Apply focus","Terapkan fokus"), {
                                     configurePro(manualExposure, true, whiteBalance)
                                 }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
                             }
@@ -1628,7 +1628,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 AksaraButton(if (manualExposure) "Auto AE" else "Manual AE", {
                                     configurePro(!manualExposure, manualFocus, whiteBalance)
                                 }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
-                                if (manualExposure) AksaraButton("Apply", {
+                                if (manualExposure) AksaraButton(uiLabel("Apply","Terapkan"), {
                                     configurePro(manualExposure, manualFocus, whiteBalance)
                                 }, Modifier.weight(1f), enabled = !busy && !manualUpdating)
                             }
@@ -1644,7 +1644,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     }
                 }
                 if (mode == CameraUltimateMode.VISION) {
-                    AksaraButton("Spatial", {
+                    AksaraButton(uiLabel("Spatial","Spatial"), {
                         close()
                         context.startActivity(android.content.Intent(context,CameraSpatialActivity::class.java))
                     }, enabled = streaming && !busy && countdown == 0)
@@ -1666,13 +1666,13 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 if (mode.isVideo) {
                     if(mode==CameraUltimateMode.VIDEO){
                         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                            Text("Live Effects",color=Color.White)
+                            Text(uiLabel("Live Effects","Kesan langsung"),color=Color.White)
                             androidx.compose.material3.Switch(checked=liveVideoEnabled,onCheckedChange={liveVideoEnabled=it},enabled=!busy)
                         }
                         if(liveVideoEnabled&&videoEffect!=null){
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                 CameraLiveFilter.entries.forEach{item->
-                                    Text(item.label,color=if(liveVideoFilter==item)Color.White else Color.Gray,
+                                    Text(cameraDisplayLabel(item.label),color=if(liveVideoFilter==item)Color.White else Color.Gray,
                                         modifier=Modifier.clickable(enabled=!stopping){liveVideoFilter=item}.padding(8.dp))
                                 }
                             }
@@ -1706,7 +1706,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                 modifier = Modifier.clickable(enabled = !busy) { quality = option }.padding(6.dp))
                         }
                         if (recording != null && !stopping) {
-                            Text(if (paused) "Resume" else "Pause", color = Color.White, modifier = Modifier.clickable {
+                            Text(if (paused) uiLabel("Resume","Sambung") else uiLabel("Pause","Jeda"), color = Color.White, modifier = Modifier.clickable {
                                 if (paused) recording?.resume() else recording?.pause()
                             }.padding(6.dp))
                         }
@@ -1720,7 +1720,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                     modifier = Modifier.clickable(enabled = !busy) { requestedFps = fps }.padding(6.dp))
                             }
                         }
-                    } else Text(if (mic) "Audio aktif" else "Audio tidak aktif", color = Color.LightGray,
+                    } else Text(if (mic) uiLabel("Audio on","Audio aktif") else uiLabel("Audio off","Audio tidak aktif"), color = Color.LightGray,
                         modifier = Modifier.clickable(enabled = !busy) { if (mic) mic = false else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mic = true else microphone.launch(Manifest.permission.RECORD_AUDIO) }.padding(8.dp))
                 }
                 }
@@ -1748,7 +1748,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             CameraModeRail(rail,mode,!busy&&countdown==0,Modifier.fillMaxWidth().padding(horizontal=52.dp)) { item ->
                                 mode=item; filtersOpen=false; moreModes=false
                             }
-                            if(extras.isNotEmpty()) Text(if(moreModes)"Main" else "More",color=Color.White,
+                            if(extras.isNotEmpty()) Text(if(moreModes)uiLabel("Main","Utama") else uiLabel("More","Lagi"),color=Color.White,
                                 modifier=Modifier.align(Alignment.CenterEnd).aksaraBouncyClick(enabled=!busy&&countdown==0){moreModes=!moreModes;filtersOpen=false}.padding(horizontal=10.dp,vertical=12.dp))
                         }
                     }
@@ -1758,7 +1758,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     if(thumbnail==null) CameraControl(R.drawable.ic_camera_ultimate_gallery, "Gallery", !busy && countdown == 0, ::pick)
                     else Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                         .clickable(enabled=!busy&&countdown==0,role=Role.Button,onClickLabel="Gallery",onClick=::pick)) {
-                        Image(thumbnail,contentDescription="Gallery",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                        Image(thumbnail,contentDescription=uiLabel("Gallery","Galeri"),modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                     }
                     Box(Modifier.size(76.dp).clip(CircleShape).border(3.dp, Color.White, CircleShape)
                         .clickable(enabled = !stopping && (recording != null || (streaming && !busy)), role = Role.Button,
@@ -1792,7 +1792,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
 
 @Composable
 private fun CameraStudioSlider(label:String,value:Float,range:ClosedFloatingPointRange<Float>,enabled:Boolean,onChange:(Float)->Unit){
-    Text("$label ${"%.2f".format(value)}",color=Color.White,fontSize=12.sp)
+    Text(cameraDisplayLabel(label)+" ${"%.2f".format(value)}",color=Color.White,fontSize=12.sp)
     Slider(value=value,onValueChange=onChange,valueRange=range,enabled=enabled)
 }
 
@@ -1803,7 +1803,7 @@ private fun CameraProDial(label:String,reading:String,value:Float,valueRange:Clo
         .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
         .background(Color.Black.copy(alpha=.28f)).padding(horizontal=12.dp,vertical=4.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            Text(label,color=Color.LightGray,fontSize=11.sp)
+            Text(cameraDisplayLabel(label),color=Color.LightGray,fontSize=11.sp)
             Text(reading,color=Color.White,fontSize=12.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold)
         }
         val span=valueRange.endInclusive-valueRange.start
@@ -1852,7 +1852,7 @@ private fun CameraModeRail(modes:List<CameraUltimateMode>,mode:CameraUltimateMod
                 userScrollEnabled=enabled,modifier=Modifier.fillMaxSize()) { index ->
                 val item=modes[index]
                 Box(Modifier.fillMaxSize().aksaraBouncyClick(enabled=enabled){onSelect(item)},contentAlignment=Alignment.Center) {
-                    Text(item.label,color=if(item==mode)Color.White else Color.LightGray,
+                    Text(cameraDisplayLabel(item.label),color=if(item==mode)Color.White else Color.LightGray,
                         fontSize=12.sp,maxLines=1,softWrap=false,
                         fontWeight=if(item==mode)androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal)
                     if(item==mode) Box(Modifier.align(Alignment.BottomCenter).padding(bottom=5.dp).size(18.dp,2.dp).background(Color.White,CircleShape))
@@ -1881,7 +1881,7 @@ private fun CameraMoreGrid(modes:List<CameraUltimateMode>,selected:CameraUltimat
                                 else -> "camera"
                             }
                             AksaraIcon(icon,Modifier.size(21.dp),Color.White)
-                            Text(item.label,color=Color.White,fontSize=11.sp,maxLines=1)
+                            Text(cameraDisplayLabel(item.label),color=Color.White,fontSize=11.sp,maxLines=1)
                         }
                     }
                 }
@@ -1896,7 +1896,7 @@ private fun CameraMoreGrid(modes:List<CameraUltimateMode>,selected:CameraUltimat
 private fun CameraControl(icon: Int, label: String, enabled: Boolean, action: () -> Unit) {
     CameraGlassChrome(Modifier.size(48.dp).clip(CircleShape)
         .clickable(enabled = enabled, role = Role.Button, onClick = action),radius=999.dp) {
-        Icon(painterResource(icon), contentDescription = label, tint = if (enabled) Color.White else Color.Gray,
+        Icon(painterResource(icon), contentDescription = cameraDisplayLabel(label), tint = if (enabled) Color.White else Color.Gray,
             modifier = Modifier.align(Alignment.Center).size(24.dp))
     }
 }
@@ -1953,3 +1953,39 @@ private suspend fun saveCameraMedia(context: Context, uri: Uri, video: Boolean, 
 }
 
 private fun meterClose(meter: CameraLiveMeter?) { runCatching { meter?.close() } }
+
+/** Camera control names are localized at presentation, never in mode IDs or prompts. */
+@Composable private fun cameraDisplayLabel(label:String):String=when(label){
+    "Photo"->uiLabel("Photo","Foto")
+    "Video"->uiLabel("Video","Video")
+    "High Speed"->uiLabel("High Speed","Kelajuan tinggi")
+    "Slow Motion"->uiLabel("Slow Motion","Gerak perlahan")
+    "Portrait"->uiLabel("Portrait","Potret")
+    "Night"->uiLabel("Night","Malam")
+    "Fusion"->uiLabel("Fusion","Gabungan")
+    "Focus Stack"->uiLabel("Focus Stack","Tindan fokus")
+    "Vision"->uiLabel("Vision","Visi")
+    "Text"->uiLabel("Text","Teks")
+    "Scan"->uiLabel("Scan","Imbas")
+    "Search"->uiLabel("Search","Cari")
+    "Close"->uiLabel("Close","Tutup")
+    "Settings"->uiLabel("Settings","Tetapan")
+    "Timer"->uiLabel("Timer","Pemasa")
+    "Flash"->uiLabel("Flash","Denyar")
+    "Gallery"->uiLabel("Gallery","Galeri")
+    "Switch camera"->uiLabel("Switch camera","Tukar kamera")
+    "Exposure"->uiLabel("Exposure","Dedahan")
+    "Contrast"->uiLabel("Contrast","Kontras")
+    "Saturation"->uiLabel("Saturation","Ketepuan")
+    "Warmth"->uiLabel("Warmth","Kehangatan")
+    "Skin smoothing"->uiLabel("Skin smoothing","Melicinkan kulit")
+    "Soft light"->uiLabel("Soft light","Cahaya lembut")
+    "Selfie beauty"->uiLabel("Selfie beauty","Cantik swafoto")
+    "Original"->uiLabel("Original","Asal")
+    "Adjust"->uiLabel("Adjust","Laras")
+    "Filters"->uiLabel("Filters","Penapis")
+    "Beauty"->uiLabel("Beauty","Kecantikan")
+    "Crop"->uiLabel("Crop","Pangkas")
+    "Depth Off"->uiLabel("Depth Off","Kedalaman mati")
+    else->label
+}

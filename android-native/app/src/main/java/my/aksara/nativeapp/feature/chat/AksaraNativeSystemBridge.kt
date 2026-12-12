@@ -37,6 +37,7 @@ internal object NativeToolRouter {
         return Request(Tool.PROVIDER_HEALTH,id,match.groupValues[1] !in setOf("status","diagnostik","diagnose"))
     }
     fun explicit(text:String):Request? {
+        if(AdaptiveDiagnosticIntent.matches(text))return Request(Tool.PROVIDER_HEALTH,refresh=true)
         val q=norm(text).replace(Regex("\\bwakti\\b(?= solat)"),"waktu")
         if(q.length>500 || text.contains('\n'))return null
         if(q in setOf("distro apa","distro linux apa","kita guna distro apa","kita guna linux apa","linux apa kita guna","kita pakai distro apa","apa distro kita","status kali","status kali linux","status aksara kali linux","kali dah dipasang","kali dah pasang","kali dah dipasang ke","kali sudah dipasang","kali dah install"))return Request(Tool.LINUX,"identity",true)

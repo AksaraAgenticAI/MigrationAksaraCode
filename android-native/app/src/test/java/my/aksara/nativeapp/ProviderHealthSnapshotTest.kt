@@ -72,6 +72,13 @@ class ProviderHealthSnapshotTest {
         assertEquals(1, snapshot.readyCount)
         assertEquals(0, snapshot.remainingCount)
     }
+    @Test fun mediaQueueCapabilityDoesNotInflateChatProviderCount(){
+        val payload=JSONObject("""{"providers":[{"id":"gemini","status":"ready"}],"providerPotential":{"providers":[{"id":"ai_horde","features":{"imageGeneration":{"supported":true,"configured":true,"verified":false}}}]}}""")
+        val parsed=ProviderHealthParser.parse(payload)
+        assertEquals(1,parsed.providers.size)
+        assertEquals("ai_horde",parsed.potential.single().id)
+        assertFalse(parsed.potential.single().features.single().verified)
+    }
     @Test fun meshCapabilitiesAndPresenceAreNotTruncated(){
         val ids=listOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter")
         val providers=org.json.JSONArray()

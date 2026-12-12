@@ -84,25 +84,55 @@ internal class AksaraSpeechInput(private val context:Context){
         try{
             val engine=if(allowSystemRecognition)SpeechRecognizer.createSpeechRecognizer(context) else SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             recognizer=engine
+            val segmented=Build.VERSION.SDK_INT>=33&&purpose=="dictation"
+            val transcript=SpeechSegments()
             engine.setRecognitionListener(object:RecognitionListener{
                 private fun current()=generation==token&&owner==purpose
                 override fun onReadyForSpeech(params:Bundle?){}
                 private var speechStarted=false
+                private var receivedSegments=false
                 override fun onBeginningOfSpeech(){if(current())speechStarted=true}
                 override fun onRmsChanged(rmsdB:Float){if(current())level=if(rmsdB.isFinite())((rmsdB+2f)/12f).coerceIn(0f,1f)else 0f}
                 override fun onBufferReceived(buffer:ByteArray?){}
-                override fun onEndOfSpeech(){if(current()){level=0f;stopping=true;armTimeout(token,8000L)}}
-                override fun onPartialResults(results:Bundle?){if(current())partial=best(results)}
+                override fun onEndOfSpeech(){if(current()){
+                    level=0f
+                    // Segmented services can report a pause before the next segment.
+                    if(!segmented){stopping=true;armTimeout(token,8000L)}
+                }}
+                override fun onPartialResults(results:Bundle?){if(current())partial=transcript.preview(best(results))}
+                override fun onSegmentResults(results:Bundle){
+                    if(current()&&segmented){
+                        receivedSegments=true
+                        transcript.add(best(results))
+                        partial=transcript.text()
+                    }
+                }
+                override fun onEndOfSegmentedSession(){
+                    if(current()&&segmented){
+                        val text=transcript.text()
+                        val callback=result
+                        release()
+                        if(text.isNotBlank())callback?.invoke(text) else error="No speech recognized"
+                    }
+                }
                 override fun onResults(results:Bundle?){if(current()){
-                    val text=best(results).trim().take(20000)
+                    val text=if(receivedSegments)transcript.preview(best(results)) else best(results).trim().take(20000)
                     val callback=result
                     release()
                     if(text.isNotBlank())callback?.invoke(text) else if(!allowSystemRecognition&&!speechStarted&&offerSystemRecovery(purpose,language,onResult)) Unit else error="No speech recognized"
                 }}
                 override fun onError(code:Int){if(current()){
                     val safeToFallback=!speechStarted&&!stopping&&partial.isBlank()
+                    val captured=if(segmented)transcript.text() else ""
+                    val capturedCallback=result
                     val safeReconnect=SpeechReconnectPolicy.allowed(code,reconnects,purpose,stopping,speechStarted,partial.isNotBlank())
                     release()
+                    if(captured.isNotBlank()){
+                        // Preserve confirmed segments only; never replay captured audio.
+                        error="Recognition interrupted; completed segments retained"
+                        capturedCallback?.invoke(captured)
+                        return
+                    }
                     if(safeReconnect){
                         // Keep the intent visibly busy across the bounded reconnect gap.
                         val retryGeneration=generation
@@ -139,13 +169,17 @@ internal class AksaraSpeechInput(private val context:Context){
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE,language)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
+                // Hints only: the installed Android recognition service may ignore these.
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,2500L)
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,1800L)
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,!allowSystemRecognition)
                 .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
+            if(segmented)intent.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION,RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS)
             var started=false
             fun launchRecognition(){
                 if(generation!=token||owner!=purpose||started)return
                 started=true;probing=false
-                try{engine.startListening(intent);armTimeout(token,60_000L)}
+                try{engine.startListening(intent);armTimeout(token,65_000L,finishFirst=purpose=="dictation")}
                 catch(_:Exception){release();if(!allowSystemRecognition&&offerSystemRecovery(purpose,language,onResult))return;error="Speech recognizer unavailable"}
             }
             if(Build.VERSION.SDK_INT>=33&&!allowSystemRecognition&&purpose!="hold"){
@@ -157,7 +191,7 @@ internal class AksaraSpeechInput(private val context:Context){
                     override fun onSupportResult(support:RecognitionSupport){
                         if(generation!=token||owner!=purpose||started)return
                         handler.removeCallbacks(probe)
-                        val matches:(String)->Boolean={it.equals(language,true)||it.substringBefore('-').equals(language.substringBefore('-'),true)}
+                        val matches:(String)->Boolean={SpeechModelReadiness.matches(language,it)}
                         val installed=support.installedOnDeviceLanguages.any(matches)
                         val pending=support.pendingOnDeviceLanguages.any(matches)
                         val downloadable=support.supportedOnDeviceLanguages.any(matches)
@@ -165,7 +199,15 @@ internal class AksaraSpeechInput(private val context:Context){
                             val requested=!pending&&runCatching{engine.triggerModelDownload(intent)}.isSuccess
                             release();if(offerSystemRecovery(purpose,language,onResult))return
                             error=when{pending->"Speech model download pending";requested->"Speech model requested. Retry when Android finishes.";else->"On-device language model unavailable"}
-                        }else launchRecognition()
+                        }else {
+                            // Only enable switching when both exact/base language assets are reported installed.
+                            // Never make the alternate language download a prerequisite for single-language dictation.
+                            if(Build.VERSION.SDK_INT>=34&&purpose=="dictation"&&SpeechModelReadiness.mixedLanguages(support.installedOnDeviceLanguages)){
+                                intent.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH,RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                                intent.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,arrayListOf("ms-MY","en-US"))
+                            }
+                            launchRecognition()
+                        }
                     }
                     override fun onError(error:Int){launchRecognition()}
                 })}catch(_:Exception){launchRecognition()}
@@ -174,7 +216,7 @@ internal class AksaraSpeechInput(private val context:Context){
         }catch(e:Exception){release();if(!allowSystemRecognition&&offerSystemRecovery(purpose,language,onResult))return true;error="Speech recognizer unavailable";return false}
     }
     private fun startOffline(app:Application,purpose:String,language:String,onResult:(String)->Unit):Boolean{
-        val recorder=VoiceNoteRecorder(context,maxDurationMs=55_000)
+        val recorder=VoiceNoteRecorder(context,maxDurationMs=65_000)
         recorder.start()
         if(recorder.phase!="recording"){error=recorder.error?:"Could not start offline capture";recorder.cancel();return false}
         val token=++generation
@@ -184,11 +226,11 @@ internal class AksaraSpeechInput(private val context:Context){
             while(generation==token&&owner==purpose&&!stopping){
                 level=recorder.level
                 if(recorder.phase=="idle"){finishOffline(app);break}
-                if(recorder.elapsedMs>=54_000L){finishOffline(app);break}
+                if(recorder.elapsedMs>=64_000L){finishOffline(app);break}
                 delay(100L)
             }
         }
-        armTimeout(token,60_000L)
+        armTimeout(token,67_000L,finishFirst=true)
         return true
     }
     private fun finishOffline(app:Application){
@@ -211,9 +253,9 @@ internal class AksaraSpeechInput(private val context:Context){
         offlineJob=job;job.start()
     }
     private fun best(bundle:Bundle?):String=bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-    private fun armTimeout(token:Long,delay:Long){
+    private fun armTimeout(token:Long,delay:Long,finishFirst:Boolean=false){
         timeout?.let(handler::removeCallbacks)
-        val task=Runnable{if(generation==token&&owner!=null){release();error="Speech recognition timed out"}}
+        val task=Runnable{if(generation==token&&owner!=null){if(finishFirst&&!stopping)finish() else {release();error="Speech recognition timed out"}}}
         timeout=task;handler.postDelayed(task,delay)
     }
     fun finish(){

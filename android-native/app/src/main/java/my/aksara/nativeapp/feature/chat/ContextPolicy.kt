@@ -39,7 +39,7 @@ object ContextPolicy {
     private val malayLocale = Locale.forLanguageTag("ms-MY")
     private fun tokens(text:String):Set<String> = conceptTokenPattern.findAll(text.take(12000).lowercase(malayLocale))
         .map { it.value }.filter { it !in stop }.take(72).toSet()
-    private val sessionFirstPattern=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:pertama|mula-mula)(?:\s+(?:aku|saya|ku))?(?:\s+(?:dalam\s+)?(?:sesi|chat|perbualan)\s+(?:ini|ni))?|what was my first (?:message|question)(?: in this (?:chat|session|conversation))?)$""",RegexOption.IGNORE_CASE)
+    private val sessionFirstPattern=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:pertama|mula-mula)(?:\s+(?:aku|saya|ku))?(?:\s+(?:(?:dalam|di)\s+)?(?:sesi|chat|perbualan)(?:\s+(?:ini|ni))?)?|what was my first (?:message|question)(?: in this (?:chat|session|conversation))?)$""",RegexOption.IGNORE_CASE)
     private val sessionLastPattern=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:terakhir|sebelum ini|sebelum ni|tadi)(?:\s+(?:aku|saya|ku))?|what was my (?:last|previous) (?:message|question))$""",RegexOption.IGNORE_CASE)
     /** Exact active-session recall uses the on-device conversation, not a provider's selected context. */
     internal fun sessionRecall(messages:List<Message>,question:String):String? {

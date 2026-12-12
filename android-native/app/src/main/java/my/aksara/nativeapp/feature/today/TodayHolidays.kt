@@ -17,6 +17,14 @@ internal data class TodayHolidayFeed(val entries:List<TodayHoliday>,val cached:B
 internal fun nextStateHoliday(entries:List<TodayHoliday>,today:LocalDate):TodayHoliday?=
     entries.filter{!it.date.isBefore(today)}.minByOrNull{it.date}
 
+/** Translate known source labels for display only; preserve unmatched official names. */
+internal fun localizedHolidayName(name:String,english:Boolean):String {
+    val labels=mapOf("Hari Krismas" to "Christmas Day","Hari Tahun Baru" to "New Year's Day",
+        "Hari Kebangsaan" to "National Day","Hari Malaysia" to "Malaysia Day",
+        "Hari Pekerja" to "Labour Day")
+    return if(english)labels[name]?:name else labels.entries.firstOrNull{it.value==name}?.key?:name
+}
+
 internal object MalaysiaHolidayStates {
     val all=linkedMapOf(
         "JHR" to "Johor", "KDH" to "Kedah", "KTN" to "Kelantan",

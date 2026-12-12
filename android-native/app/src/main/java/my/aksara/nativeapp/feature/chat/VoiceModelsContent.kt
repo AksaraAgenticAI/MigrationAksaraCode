@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.voice.LocalVoiceTranslation
 import my.aksara.nativeapp.feature.voice.OfflineSpeechModels
+import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
 import java.util.Locale
 
 @Composable internal fun VoiceModelsContent(chatBusy:Boolean){
@@ -25,10 +26,19 @@ import java.util.Locale
     var speechRows by remember{mutableStateOf<List<OfflineSpeechModels.Row>>(emptyList())}
     val progress by owner.progress.collectAsState()
     val available=remember{runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false)}
+    var speechLanguageStatus by remember{mutableStateOf<Map<String,String>>(emptyMap())}
     var attemptedDefault by remember{mutableStateOf(false)}
-    LaunchedEffect(tab,owner.job){
+    LaunchedEffect(tab,owner.job,chatBusy){
         if(tab=="Speech"&&owner.job==null){
-            try{speechRows=OfflineSpeechModels.rows(app);problem=""}
+            try{
+                speechRows=OfflineSpeechModels.rows(app);problem=""
+                if(!chatBusy){
+                    speechLanguageStatus=emptyMap()
+                    val english=SpeechModelReadiness.query(app,"en-US")
+                    val malay=SpeechModelReadiness.query(app,"ms-MY")
+                    speechLanguageStatus=mapOf("en" to english,"ms" to malay)
+                }
+            }
             catch(e:CancellationException){throw e}
             catch(_:Exception){problem="Speech catalog unavailable"}
         }
@@ -51,6 +61,10 @@ import java.util.Locale
             Column(Modifier.weight(1f)){
                 AksaraText("Android Speech",size=14f,weight=600)
                 AksaraText(uiLabel("System Engine","Enjin sistem"),size=11f,color=AksaraSemanticColour.secondary)
+                for((code,name) in listOf("en" to uiLabel("English","Bahasa Inggeris"),"ms" to uiLabel("Malay","Bahasa Melayu"))){
+                    val readiness=speechLanguageStatus[code]?:if(available)"Unverified" else "Unavailable"
+                    AksaraText(name+" · "+uiStatusLabel(readiness),size=10f,color=AksaraSemanticColour.secondary)
+                }
             }
             if(selected)AksaraButton(if(available)uiLabel("Use","Guna") else uiLabel("Reset","Tetap semula"),{owner.start(app,"speech:system","Select"){OfflineSpeechModels.select(app,"")}},height=36.dp,enabled=owner.job==null&&!chatBusy)
             else AksaraText(uiStatusLabel(if(available)"Default" else "Unavailable"),size=11f,color=AksaraSemanticColour.status(if(available)"Default" else "Unavailable"))
@@ -82,6 +96,7 @@ import java.util.Locale
         if(problem.isNotBlank())AksaraText(problem,size=11f,color=AksaraSemanticColour.error)
         if(owner.error.isNotBlank())AksaraText(owner.error,size=11f,color=AksaraSemanticColour.error)
     }else{
+        AksaraText(uiLabel("Translation models are separate from Android speech recognition models.","Model terjemahan berasingan daripada model pengecaman pertuturan Android."),size=11f,color=AksaraSemanticColour.secondary)
         LocalVoiceTranslation.languages.forEach{(code,name)->
             val ready=code=="en"||code in installed
             val working=owner.workingId=="translation:$code"

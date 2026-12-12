@@ -51,6 +51,9 @@ class TodayChatV2RegressionTest {
     @Test fun lifecycleLabelsCorrespondToActualTransportStages() {
         assertEquals("Menyimpan mesej",ChatResponseLifecycle.label("saving"))
         assertEquals("Menghubungi backend",ChatResponseLifecycle.label("connecting"))
+        assertEquals("Connecting to backend",ChatResponseLifecycle.label("connecting",true))
+        assertEquals("Generating response",ChatResponseLifecycle.label("streaming",true))
+        assertEquals("",ChatResponseLifecycle.label("idle",true))
         assertEquals("Menjana respons",ChatResponseLifecycle.label("streaming"))
         assertEquals("",ChatResponseLifecycle.label("idle"))
     }

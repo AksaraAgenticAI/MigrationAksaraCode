@@ -5,7 +5,8 @@ function normalize(provider,row){
  const count=k=>Number.isSafeInteger(row[k])&&row[k]>=0&&row[k]<=1e9?row[k]:undefined;
  const input=count(provider==="gemini"?"promptTokenCount":"prompt_tokens");
  const output=count(provider==="gemini"?"candidatesTokenCount":"completion_tokens");
- const total=count(provider==="gemini"?"totalTokenCount":"total_tokens")??(input!==undefined&&output!==undefined?input+output:undefined);
+ // Do not estimate a provider's total: reasoning/cache semantics may differ.
+ const total=count(provider==="gemini"?"totalTokenCount":"total_tokens");
  const costUsd=provider==="openrouter"&&typeof row.cost==="number"&&Number.isFinite(row.cost)&&row.cost>=0&&row.cost<=1e6?row.cost:undefined;
  const detail=(obj,key)=>Number.isSafeInteger(obj?.[key])&&obj[key]>=0&&obj[key]<=1e9?obj[key]:undefined;
  const reasoning=provider==="gemini"?count("thoughtsTokenCount"):detail(row.completion_tokens_details,"reasoning_tokens");

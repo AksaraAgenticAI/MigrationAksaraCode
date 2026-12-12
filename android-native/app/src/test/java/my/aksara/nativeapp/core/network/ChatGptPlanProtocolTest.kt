@@ -155,6 +155,23 @@ class ChatGptPlanProtocolTest {
         assertEquals("finished",result.text)
         assertEquals(25,result.usage["total_tokens"])
     }
+    @Test fun partialToolUsageNeverPretendsToBeFullRequestTotal()=kotlinx.coroutines.runBlocking{
+        val first=ChatGptPlanProtocol.completedTurn(sequenceOf(complete(function()))).copy(usage=mapOf("total_tokens" to 10,"input_tokens" to 7))
+        val final=ChatGptPlanProtocol.Turn("finished",JSONArray(),emptyList(),emptyList(),false,mapOf("input_tokens" to 9))
+        var exchanges=0
+        val result=ChatGptPlanToolLoop.run(JSONArray(),{true},{_,_->if(exchanges++==0)first else final},{"verified"})
+        assertFalse(result.usage.containsKey("total_tokens"))
+        assertEquals(16,result.usage["input_tokens"])
+        assertEquals(2,result.providerUsage()?.calls)
+        assertEquals(2,result.providerUsage()?.reportedCalls)
+        assertNull(result.providerUsage()?.total)
+    }
+    @Test fun responseUsageIncludesOnlyActualNumericDetails(){
+        val turn=ChatGptPlanProtocol.completedTurn(sequenceOf("""data: {"type":"response.completed","response":{"output":[{"type":"message","content":[{"type":"output_text","text":"OK"}]}],"usage":{"input_tokens":15,"output_tokens":8,"total_tokens":23,"input_tokens_details":{"cached_tokens":5},"output_tokens_details":{"reasoning_tokens":3}}}}"""))
+        assertEquals(5L,turn.providerUsage()?.cachedInput)
+        assertEquals(3L,turn.providerUsage()?.reasoning)
+        assertEquals(23L,turn.providerUsage()?.total)
+    }
     @Test fun toolCancellationDoesNotStartAnotherExchange()=kotlinx.coroutines.runBlocking{
         val first=ChatGptPlanProtocol.completedTurn(sequenceOf(complete(function())))
         var exchanges=0

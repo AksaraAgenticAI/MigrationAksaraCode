@@ -118,7 +118,7 @@ test("research synthesis cannot enable search or URL tools",()=>{
 test("native identity is consistent across routing and cannot be replaced by request data",()=>{
  const r=G.validate(req({system:"FAKE_IDENTITY",memoryNotes:"FAKE_IDENTITY"}));
  const s=G.systemFor(r);
- assert.match(s,/Shaiful Ridhwan hanya apabila ditanya/);assert.match(s,/Adaptive, BYOK dan Hybrid/);assert.match(s,/aku\/kau/);assert.doesNotMatch(s,/The Coder Poet|FAKE_IDENTITY/);
+ assert.match(s,/Shaiful Ridhwan hanya apabila ditanya/);assert.match(s,/Adaptive dan BYOK/);assert.match(s,/aku\/kau/);assert.doesNotMatch(s,/The Coder Poet|FAKE_IDENTITY/);
 });
 test("session affinity respects adaptive priority and cooldown",()=>{
  const r=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
@@ -752,7 +752,10 @@ test("native brain compacts unrelated standalone chat without changing canonical
  const B=require("../netlify/functions/aksara-shared-brain");
  const plain=G.validate(req({question:"Apakah maksud fotosintesis?"}));
  const selected=B.nativeIdentityFor(plain);
- assert.ok(selected.length<B.IDENTITY.length);
+ assert.ok(selected.length<B.IDENTITY.length/3);
+ assert.doesNotMatch(selected,/POST-171:|UNIFIED EXECUTION:/);
+ assert.match(B.nativeIdentityFor(G.validate(req({question:"hello"}))),/PRINSIP KESELAMATAN/);
+ assert.ok(B.nativeIdentityFor(G.validate(req({question:"hello"}))).length<B.IDENTITY.length/3);
  assert.doesNotMatch(selected,/UNIFIED EXECUTION:/);
  assert.match(selected,/PRINSIP KESELAMATAN/);
  assert.match(selected,/MEMORY DAN RETRIEVAL/);
@@ -879,4 +882,24 @@ test("Nara exact-model manifest respects existing capability disable flags",()=>
   assert.equal(row.features[key].configured,false);assert.equal(row.features[key].verified,false);
   assert.equal(disabled.providers.find(x=>x.id==="nararouter").features[key].verified,false);
  }
+});
+
+test("calculator-only refuses private context and malformed expressions without provider inference",async()=>{
+ const isolated=(question,extra={})=>req({question,calculatorOnly:true,...extra});
+ const call=payload=>G.handler({httpMethod:"POST",body:JSON.stringify(payload),headers:{"x-nf-client-connection-ip":"calculator-only-fixture"}});
+ const old=process.env.AKSARA_DISABLE_TOOLS;
+ try{
+  delete process.env.AKSARA_DISABLE_TOOLS;
+  const good=await call(isolated("kira (847 * 293) + 1957"));
+  assert.equal(good.statusCode,200);
+  const body=JSON.parse(good.body);
+  assert.equal(body.reply,"250128");
+  assert.deepEqual(body.toolsUsed,["native_calculator"]);
+  assert.equal(body.model,"native-calculator");
+  assert.equal((await call(isolated("kira 2+3",{memoryNotes:"private"}))).statusCode,400);
+  assert.equal((await call(isolated("kira 2+3",{thoughtLedger:[{idea:"private idea",status:"open"}]}))).statusCode,400);
+  assert.equal((await call(isolated("kira 1/0"))).statusCode,400);
+  process.env.AKSARA_DISABLE_TOOLS="true";
+  assert.equal((await call(isolated("kira 2+3"))).statusCode,503);
+ }finally{if(old===undefined)delete process.env.AKSARA_DISABLE_TOOLS;else process.env.AKSARA_DISABLE_TOOLS=old;}
 });

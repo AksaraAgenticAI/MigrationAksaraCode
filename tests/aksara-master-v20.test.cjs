@@ -64,7 +64,7 @@ test("Plugin search uses shared Search UI law and settings share compact modal s
  const globalSearch=read("main/java/my/aksara/nativeapp/core/design/AksaraGlobalSearchField.kt");
  assert.match(globalSearch,/AksaraIcon\("search", Modifier.size\(18\.dp\)/);
  assert.match(globalSearch,/AksaraText\("Search",Modifier.align\(Alignment.Center\)/);
- assert.ok(plugin.includes('contentDescription="Search skills"'));
+ assert.ok(plugin.includes('contentDescription=uiLabel("Search skills","Cari kemahiran")'));
  assert.ok(!plugin.includes('AksaraText("Search skills"'));
  const design=read("main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
  assert.ok(design.includes("modalContentGap = 6.dp"));

@@ -68,6 +68,12 @@ internal object AksaraMemoryProfile {
     fun isExplicitRecall(question:String):Boolean =
         isProfileRecall(question)&&!Regex("^(?:siapa aku|who am i)[?.! ]*$",RegexOption.IGNORE_CASE).matches(question.trim())
     /** Explicit profile recall is rendered locally from canonical notes, never model invention. */
+    /** Explicit historical note queries may retrieve a unique matching saved fact locally. */
+    private fun savedFactQuery(question:String):String? =
+        Regex("""^(?:apa|apakah)\s+(.{3,120}?)\s+yang\s+(?:aku|saya)\s+(?:minta\s+kau\s+ingat|beritahu|berikan|sebut)\s+(?:tadi|sebelum ini|sebelum ni|dulu)[?.! ]*$""",RegexOption.IGNORE_CASE)
+            .matchEntire(question.trim())?.groupValues?.get(1)
+    fun isSavedFactRecall(question:String):Boolean=savedFactQuery(question)!=null
+
     fun recall(question:String,notes:String,enabled:Boolean):String? {
         val personAge=Regex("""^(?:berapa(?:kah)? umur |umur )([\p{L}][\p{L} '-]{1,48})(?:\s+berapa(?:kah)?)?[?.! ]*$""",RegexOption.IGNORE_CASE).matchEntire(question.trim())
         if(personAge!=null&&!NativeSemanticRetrieval.isPrivate(question)){
@@ -77,6 +83,21 @@ internal object AksaraMemoryProfile {
                 val key=fact+"Individu "+name+" => "
                 val saved=NativeMemoryIntegrity.consolidate(notes).lines().lastOrNull{it.startsWith(key,true)&&NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)}
                 if(saved!=null)return "Dalam memori, "+name+" dinyatakan "+saved.substringAfter(" => ").substringBefore(";").lowercase(Locale.ROOT)+"."
+            }
+        }
+        val query=savedFactQuery(question)
+        if(query!=null&&!NativeSemanticRetrieval.isPrivate(question)){
+            if(!enabled)return null
+            val target=ContextPolicy.conceptTokens(query)
+            if(target.size>=2){
+                val matches=NativeMemoryIntegrity.consolidate(notes).lines().filter{
+                    it.startsWith(fact)&&NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)&&!LinuxMigrationContext.obsoleteNote(it)
+                }.map{line->line to ContextPolicy.conceptTokens(line.removePrefix(fact)).count{it in target}}
+                    .filter{it.second>=2&&it.second*2>=target.size}
+                    .sortedByDescending{it.second}
+                val best=matches.firstOrNull()
+                if(best!=null&&(matches.size==1||matches[1].second<best.second))
+                    return "Daripada nota memori tersimpan:\n\n"+best.first.removePrefix(fact).replace(" => ",": ")
             }
         }
         if(!isExplicitRecall(question))return null

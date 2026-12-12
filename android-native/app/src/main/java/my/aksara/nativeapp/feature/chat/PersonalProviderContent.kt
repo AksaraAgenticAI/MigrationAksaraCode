@@ -42,37 +42,19 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     var tab by remember{mutableStateOf("Adaptive")}
     var accessReadable by remember{mutableStateOf(false)}
     var changing by remember{mutableStateOf(false)}
-    val hybridRoute=AdaptiveMenuRoutes.isHybrid(expandedId)
-    val configureHybrid=expandedId==AdaptiveMenuRoutes.HYBRID_PROVIDERS||AdaptiveMenuRoutes.isHybridDetail(expandedId)
-    val primaryPage=expandedId==AdaptiveMenuRoutes.HYBRID_PRIMARY
-    val fallbackPage=expandedId==AdaptiveMenuRoutes.HYBRID_FALLBACK
-    var fallbackConsent by remember(tab){mutableStateOf(false)}
-    var fallbackError by remember(tab){mutableStateOf(false)}
-    LaunchedEffect(expandedId){if(!fallbackPage){fallbackConsent=false;fallbackError=false}}
-    fun saveFallback(enabled:Boolean){
-        if(access.mode!="Hybrid"||changing||state.busy)return
-        changing=true;fallbackError=false
-        val next=access.copy(billingFallback=enabled,transientFallback=enabled)
-        scope.launch {
-            try{withContext(Dispatchers.IO){vault.activate(next)};access=next;fallbackConsent=false;onExpandedChange("")}
-            catch(e:CancellationException){throw e}
-            catch(_:Exception){fallbackError=true}
-            finally{changing=false}
-        }
-    }
     LaunchedEffect(vault){
-        try{access=withContext(Dispatchers.IO){vault.access()};tab=access.mode;accessReadable=true}
+        try{access=withContext(Dispatchers.IO){vault.access()};tab=if(access.mode=="BYOK")"BYOK" else "Adaptive";accessReadable=true}
         catch(e:CancellationException){throw e}
         catch(_:Exception){accessReadable=false}
     }
     val pageScroll=key(tab,expandedId){rememberScrollState()}
     Column(Modifier.fillMaxWidth().then(if(overviewScrollable||tab!="Adaptive"||expandedId.isNotBlank())Modifier.verticalScroll(pageScroll) else Modifier),
         verticalArrangement=Arrangement.spacedBy(6.dp)){
-        if(expandedId.isBlank()||hybridRoute||AdaptiveMenuRoutes.isByokDetail(expandedId)){
-            val modes=listOf("Adaptive","BYOK","Hybrid")
+        if(expandedId.isBlank()||AdaptiveMenuRoutes.isByokDetail(expandedId)){
+            val modes=listOf("Adaptive","BYOK")
             AksaraModeSegments(modes,tab,!state.busy){tab=it;onExpandedChange("")}
         }
-        if(expandedId.isBlank()&&tab=="Adaptive"&&access.mode!="Adaptive"){
+        if(expandedId.isBlank()&&tab=="Adaptive"&&access.mode=="BYOK"){
             AksaraButton(uiLabel("Use Adaptive","Guna Adaptive"),{
                 changing=true
                 scope.launch{
@@ -84,29 +66,6 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             },Modifier.fillMaxWidth(),height=34.dp,enabled=!state.busy&&!changing&&accessReadable)
         }
         if(!accessReadable&&expandedId.isBlank())AksaraText(uiLabel("Personal vault not available","Vault peribadi tidak tersedia"),size=10f,color=AksaraColors.muted)
-        if(tab=="Hybrid"&&(expandedId.isBlank()||hybridRoute)){
-            if(primaryPage){
-                HybridOption("Automatic",if(access.mode=="Hybrid")"Default" else "",enabled=!state.busy&&!changing){
-                    onExpandedChange(if(access.mode!="Hybrid")AdaptiveMenuRoutes.HYBRID_PROVIDERS else "")
-                }
-            } else if(fallbackPage){
-                if(access.mode!="Hybrid") AksaraButton(uiLabel("Configure","Konfigurasi"),{onExpandedChange(AdaptiveMenuRoutes.HYBRID_PROVIDERS)},Modifier.fillMaxWidth(),height=36.dp)
-                else {
-                    HybridOption("Automatic",if(access.transientFallback)"Active" else "",enabled=!state.busy&&!changing){if(!access.transientFallback)fallbackConsent=true else onExpandedChange("")}
-                    HybridOption("Off",if(!access.billingFallback)"Active" else "",enabled=!state.busy&&!changing){if(access.billingFallback)saveFallback(false) else onExpandedChange("")}
-                    if(fallbackConsent){
-                        AksaraText(uiLabel("Before output, HTTP 402, 429, 502, 503, 504 or a connection failure or timeout may route eligible text and bounded non-sensitive history to Adaptive. The first request may still incur charges. Protected context stays local.","Sebelum output, HTTP 402, 429, 502, 503, 504 atau kegagalan sambungan atau had masa boleh menghalakan teks yang layak dan sejarah tidak sensitif yang terhad kepada Adaptive. Permintaan pertama mungkin masih dikenakan caj. Konteks terlindung kekal tempatan."),size=10f,color=AksaraColors.muted)
-                        AksaraButton(uiLabel("Confirm","Sahkan"),{saveFallback(true)},Modifier.fillMaxWidth(),height=36.dp,enabled=!changing&&!state.busy)
-                    }
-                    if(fallbackError)AksaraText(uiLabel("Configuration not saved","Konfigurasi tidak disimpan"),size=10f,color=AksaraColors.muted)
-                }
-            } else if(!configureHybrid) {
-                HybridOption("Primary","Automatic",enabled=!state.busy&&accessReadable){onExpandedChange(AdaptiveMenuRoutes.HYBRID_PRIMARY)}
-                HybridOption("Provider","Configure",enabled=!state.busy&&accessReadable){onExpandedChange(AdaptiveMenuRoutes.HYBRID_PROVIDERS)}
-                HybridOption("Fallback",when{access.mode!="Hybrid"->"Off";access.transientFallback->"Automatic";access.billingFallback->"Billing only";else->"Off"},enabled=!state.busy&&accessReadable){onExpandedChange(AdaptiveMenuRoutes.HYBRID_FALLBACK)}
-                if(expandedId.isBlank()&&onHybridInfo!=null)AksaraButton(uiLabel("About Hybrid AI","Apa itu Hybrid AI?"),onHybridInfo,Modifier.fillMaxWidth(),height=36.dp,enabled=!state.busy)
-            }
-        }
         when {
             expandedId==AdaptiveMenuRoutes.THINKING -> {
                 if(onMode!=null) thinkingModeIds.forEach { id ->
@@ -118,12 +77,12 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     }
                 }
             }
-            hybridRoute || AdaptiveMenuRoutes.isByokDetail(expandedId) -> Unit
+            AdaptiveMenuRoutes.isByokDetail(expandedId) -> Unit
             AdaptiveMenuRoutes.isChatGpt(expandedId) -> ChatGptPlanContent(state.busy,expandedId,onExpandedChange)
             expandedId==AdaptiveMenuRoutes.ALIBABA -> Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){
                 AksaraText(uiLabel("Incoming","Akan Datang"),size=15f,weight=600)
             }
-            expandedId==AdaptiveMenuRoutes.LOCAL -> LocalModelCatalogContent(state.busy,accessReadable&&access.mode=="Adaptive")
+            expandedId==AdaptiveMenuRoutes.LOCAL -> LocalModelCatalogContent(state.busy,accessReadable&&access.mode!="BYOK")
             expandedId==AdaptiveMenuRoutes.FREE -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
                 expandedId="",onExpandedChange={onExpandedChange(AdaptiveMenuRoutes.freeDetail(it))},showRefresh=true,showAgentic=false)
             AdaptiveMenuRoutes.isFreeDetail(expandedId) -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
@@ -134,10 +93,10 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             tab=="Adaptive"||expandedId.isNotBlank() -> ProviderHealthContent(state,onRefresh,
                 Modifier.fillMaxWidth(),expandedId=expandedId,onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
         }
-        if(tab=="BYOK"&&(expandedId.isBlank()||AdaptiveMenuRoutes.isByokDetail(expandedId))||tab=="Hybrid"&&configureHybrid){
-            key(tab){PersonalProviderContent(state.busy,tab,access,{access=it},null,showRefresh=tab=="BYOK",onActivated={if(tab=="Hybrid")onExpandedChange("")},
-                hybridSelection=if(tab=="Hybrid")expandedId.takeIf(AdaptiveMenuRoutes::isHybridDetail)?.let(AdaptiveMenuRoutes::hybridProvider).orEmpty() else expandedId.takeIf(AdaptiveMenuRoutes::isByokDetail)?.let(AdaptiveMenuRoutes::byokProvider).orEmpty(),
-                onHybridSelection={id->onExpandedChange(if(tab=="BYOK"){if(id.isBlank())"" else AdaptiveMenuRoutes.byokDetail(id)}else if(id.isBlank())AdaptiveMenuRoutes.HYBRID_PROVIDERS else AdaptiveMenuRoutes.hybridDetail(id))})}
+        if(tab=="BYOK"&&(expandedId.isBlank()||AdaptiveMenuRoutes.isByokDetail(expandedId))){
+            key(tab){PersonalProviderContent(state.busy,tab,access,{access=it},null,showRefresh=true,
+                hybridSelection=expandedId.takeIf(AdaptiveMenuRoutes::isByokDetail)?.let(AdaptiveMenuRoutes::byokProvider).orEmpty(),
+                onHybridSelection={id->onExpandedChange(if(id.isBlank())"" else AdaptiveMenuRoutes.byokDetail(id))})}
         }
         if(tab=="Adaptive"&&expandedId.isBlank()&&onMode!=null){
             Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onExpandedChange(AdaptiveMenuRoutes.THINKING)}.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -149,13 +108,6 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     }
 }
 
-@Composable private fun HybridOption(label:String,value:String,enabled:Boolean,onClick:()->Unit){
-    Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=enabled,onClick=onClick).padding(horizontal=4.dp),
-        verticalAlignment=Alignment.CenterVertically){
-        AksaraText(label,Modifier.weight(1f),size=13f,weight=500)
-        if(value.isNotBlank())AksaraText(value,size=12f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.End)
-    }
-}
 @Composable private fun PersonalProviderContent(chatBusy:Boolean,tab:String,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,builtInRefresh:(()->Unit)?,showRefresh:Boolean=true,onActivated:()->Unit={},hybridSelection:String?=null,onHybridSelection:(String)->Unit={}){
     val context=LocalContext.current.applicationContext
     val vault=remember(context){PersonalProviderVault(context)}
@@ -176,7 +128,8 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     var budget by remember{mutableStateOf(access.outputBudget.toString())}
     var calls by remember{mutableStateOf(access.maxCalls.toString())}
     var publicResearch by remember{mutableStateOf(access.publicResearch)}
-    var billingFallback by remember{mutableStateOf(access.billingFallback)}
+    var billingFallback by remember{mutableStateOf(if(access.provider.isBlank())true else access.billingFallback)}
+    var automaticAccess by remember{mutableStateOf(access.mode=="Hybrid")}
     var confirm by remember{mutableStateOf(false)}
     val busy=chatBusy||working
     LaunchedEffect(vault){
@@ -185,6 +138,16 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         catch(_:Exception){status="Encrypted vault unavailable"}
     }
     LaunchedEffect(hybridSelection){if(hybridSelection!=null){secret="";models=emptyList();filter="";checkedKey=false;visibleCount=8;status="";confirm=false;model=profiles.firstOrNull{it.provider==hybridSelection}?.model.orEmpty()}}
+    // Never carry a previous provider's consent or limits into a newly selected provider.
+    LaunchedEffect(selected,access){
+        val own=access.provider==selected&&selected.isNotBlank()
+        budget=if(own)access.outputBudget.toString() else "8192"
+        calls=if(own)access.maxCalls.toString() else "1"
+        publicResearch=own&&access.publicResearch
+        automaticAccess=own&&access.mode=="Hybrid"
+        billingFallback=if(own)access.billingFallback else true
+        confirm=false
+    }
     // Draft keys are not rememberSaveable and are cleared on provider changes and successful save.
     fun reset(){select("");secret="";models=emptyList();model="";filter="";checkedKey=false;visibleCount=8;status="";confirm=false}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -281,12 +244,24 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                         finally{working=false}
                     }
                 },Modifier.fillMaxWidth(),height=32.dp,enabled=!busy)
+                if(access.mode=="Hybrid"&&access.provider==selected)AksaraButton(uiLabel("Revoke automatic access","Batalkan akses automatik"),{
+                    working=true
+                    scope.launch{
+                        try{val next=PersonalProviderVault.Access();withContext(Dispatchers.IO){vault.activate(next)};onAccess(next);automaticAccess=false;status="Automatic access revoked"}
+                        catch(e:CancellationException){throw e}
+                        catch(_:Exception){status="Access not changed"}
+                        finally{working=false}
+                    }
+                },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
                 PersonalProviderField("Output token allowance",budget,{budget=it.filter(Char::isDigit).take(6);confirm=false},enabled=!busy)
                 PersonalProviderField("Maximum model calls per task",calls,{calls=it.filter(Char::isDigit).take(2);confirm=false},enabled=!busy)
                 AksaraButton(uiLabel("Public Research: ","Kajian Awam: ")+if(publicResearch)uiLabel("On","Aktif") else uiLabel("Off","Tidak Aktif"),{
                     publicResearch=!publicResearch;confirm=false
                 },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
-                AksaraButton(uiLabel("Billing Fallback: ","Fallback Bil: ")+if(billingFallback)uiLabel("On","Aktif") else uiLabel("Off","Tidak Aktif"),{
+                AksaraButton(uiLabel("Automatic Adaptive use: ","Penggunaan Adaptive automatik: ")+if(automaticAccess)uiLabel("On","Aktif") else uiLabel("Off","Tidak Aktif"),{
+                    automaticAccess=!automaticAccess;confirm=false
+                },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
+                AksaraButton(uiLabel("Fallback: ","Laluan sandaran: ")+if(billingFallback)uiLabel("On","Aktif") else uiLabel("Off","Tidak Aktif"),{
                     billingFallback=!billingFallback;confirm=false
                 },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
                 val allowedBudget=budget.toIntOrNull()?.takeIf{it in 1..131072}
@@ -296,15 +271,15 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     if(provider.id=="openai"||provider.id=="gemini")AksaraText(uiLabel("Premium media requires an explicit /agent run premiumimage, premiumedit, premiumvideo or premiumanimate command. Generation charges are separate from text tokens; cancelling locally may not cancel billing.","Media premium memerlukan arahan eksplisit /agent run premiumimage, premiumedit, premiumvideo atau premiumanimate. Caj penjanaan berasingan daripada token teks; pembatalan tempatan mungkin tidak membatalkan caj."),size=10f,color=AksaraColors.muted)
                     if(saved.toolCalling&&(allowedCalls?:0)>=2)AksaraText(uiLabel("Explicit supported native tool requests may use one additional model call for selection, within the per-task allowance.","Permintaan tool native yang disokong secara eksplisit boleh menggunakan satu panggilan model tambahan untuk pemilihan, dalam had setiap tugasan."),size=10f,color=AksaraColors.muted)
                     if(publicResearch)AksaraText(uiLabel("Explicit public research topics may be sent to built-in Gateway search providers for evidence; synthesis uses your personal model. Do not include confidential information.","Topik kajian awam eksplisit mungkin dihantar kepada provider carian Gateway untuk bukti; sintesis menggunakan model peribadi. Jangan sertakan maklumat sulit."),size=10f,color=AksaraColors.muted)
-                    if(billingFallback)AksaraText(if(tab=="Hybrid"&&access.provider==selected&&access.transientFallback)uiLabel("Before output, HTTP 402, 429, 502, 503, 504 or connection failure or timeout may route eligible text to Adaptive. The first request may still incur charges. Protected context stays local.","Sebelum output, HTTP 402, 429, 502, 503, 504 atau kegagalan sambungan atau had masa boleh menghalakan teks yang layak kepada Adaptive. Permintaan pertama mungkin masih dikenakan caj. Konteks terlindung kekal tempatan.") else uiLabel("On HTTP 402 before output, eligible text and bounded non-sensitive history may go to Adaptive. Memory notes, attachments and protected context stay local.","Pada HTTP 402 sebelum output, teks layak dan sejarah tidak sensitif terhad mungkin dihantar kepada Adaptive. Nota memori, lampiran dan konteks terlindung kekal tempatan."),size=10f,color=AksaraColors.muted)
-                    if(tab=="Hybrid")AksaraText(uiLabel("Personal calls are allowed on deep or high-effort requests; other requests use Adaptive and its existing context-sharing policy.","Panggilan peribadi dibenarkan untuk permintaan mendalam atau usaha tinggi; permintaan lain menggunakan Adaptive dan polisi perkongsian konteks sedia ada."),size=10f,color=AksaraColors.muted)
+                    if(billingFallback)AksaraText(if(automaticAccess)uiLabel("Before output, HTTP 402, 429, 502, 503, 504 or connection failure or timeout may route eligible text to Adaptive. The first request may still incur charges. Protected context stays local.","Sebelum output, HTTP 402, 429, 502, 503, 504 atau kegagalan sambungan atau had masa boleh menghalakan teks yang layak kepada Adaptive. Permintaan pertama mungkin masih dikenakan caj. Konteks terlindung kekal tempatan.") else uiLabel("On HTTP 402 before output, eligible text and bounded non-sensitive history may go to Adaptive. Memory notes, attachments and protected context stay local.","Pada HTTP 402 sebelum output, teks layak dan sejarah tidak sensitif terhad mungkin dihantar kepada Adaptive. Nota memori, lampiran dan konteks terlindung kekal tempatan."),size=10f,color=AksaraColors.muted)
+                    if(automaticAccess)AksaraText(uiLabel("Personal calls are allowed on deep or high-effort requests; other requests use Adaptive and its existing context-sharing policy.","Panggilan peribadi dibenarkan untuk permintaan mendalam atau usaha tinggi; permintaan lain menggunakan Adaptive dan polisi perkongsian konteks sedia ada."),size=10f,color=AksaraColors.muted)
                 }
-                AksaraButton(if(confirm)uiLabel("Confirm","Sahkan")+" "+tab else uiLabel("Use","Guna")+" "+tab,{
+                AksaraButton(if(confirm)uiLabel("Confirm","Sahkan") else if(automaticAccess)uiLabel("Use with Adaptive","Guna dengan Adaptive") else uiLabel("Use BYOK","Guna BYOK"),{
                     if(!confirm){confirm=true;return@AksaraButton}
-                    val next=PersonalProviderVault.Access(tab,selected,requireNotNull(allowedBudget),requireNotNull(allowedCalls),publicResearch,billingFallback,tab=="Hybrid"&&billingFallback&&access.provider==selected&&access.transientFallback)
+                    val next=PersonalProviderVault.Access(if(automaticAccess)"Hybrid" else "BYOK",selected,requireNotNull(allowedBudget),requireNotNull(allowedCalls),publicResearch,billingFallback,automaticAccess&&billingFallback)
                     working=true
                     scope.launch{
-                        try{withContext(Dispatchers.IO){vault.activate(next)};onAccess(next);confirm=false;status="Active: "+next.mode;onActivated()}
+                        try{withContext(Dispatchers.IO){vault.activate(next)};onAccess(next);confirm=false;status=if(next.mode=="Hybrid")"Active: Adaptive" else "Active: BYOK";onActivated()}
                         catch(e:CancellationException){throw e}
                         catch(_:Exception){status="Access not enabled"}
                         finally{working=false}
@@ -321,7 +296,17 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 }
             },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
         }
-        if(status.isNotBlank())AksaraText(status,size=10f,color=AksaraColors.muted)
+        if(status.isNotBlank())AksaraText(when(status){
+            "Encrypted vault unavailable"->uiLabel("Encrypted vault unavailable","Vault terenkripsi tidak tersedia")
+            "Connection or catalogue verification failed"->uiLabel("Connection or catalogue verification failed","Pengesahan sambungan atau katalog gagal")
+            "Configuration saved"->uiLabel("Configuration saved","Konfigurasi disimpan")
+            "Configuration not saved"->uiLabel("Configuration not saved","Konfigurasi tidak disimpan")
+            "Automatic access revoked"->uiLabel("Automatic access revoked","Akses automatik dibatalkan")
+            "Access not changed"->uiLabel("Access not changed","Akses tidak berubah")
+            "Access not enabled"->uiLabel("Access not enabled","Akses tidak diaktifkan")
+            "Key removal failed"->uiLabel("Key removal failed","Gagal membuang kunci")
+            else->status
+        },size=10f,color=AksaraColors.muted)
     }
 }
 @Composable private fun PersonalProviderField(label:String,value:String,onValue:(String)->Unit,password:Boolean=false,enabled:Boolean=true){

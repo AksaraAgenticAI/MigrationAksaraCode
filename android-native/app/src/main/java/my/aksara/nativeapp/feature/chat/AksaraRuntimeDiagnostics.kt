@@ -20,14 +20,14 @@ internal fun safeRuntimeEvents(snapshot:NativeRuntimeBus.Snapshot):List<NativeRu
     val snapshot by NativeRuntimeBus.state.collectAsState()
     val rows=remember(snapshot){safeRuntimeEvents(snapshot)}
     AksaraSettingsCluster{
-        if(rows.isEmpty())AksaraText("No runtime events observed",size=11f,color=AksaraUnifiedGlass.secondary)
+        if(rows.isEmpty())AksaraText(uiLabel("No runtime events observed","Tiada acara runtime diperhatikan"),size=11f,color=AksaraUnifiedGlass.secondary)
         rows.forEach{row->
             val time=remember(row.at){java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(row.at))}
             Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 AksaraText(time, size=10f,color=AksaraUnifiedGlass.secondary)
                 Column(Modifier.weight(1f)){
                     AksaraText(row.module.removePrefix("cortex.agent.").replaceFirstChar{it.uppercase()},size=11.5f,weight=500)
-                    AksaraText(row.status+(if(row.elapsedMs>0)" · "+row.elapsedMs+" ms" else ""),size=10.5f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(uiStatusLabel(row.status)+(if(row.elapsedMs>0)" · "+row.elapsedMs+" ms" else ""),size=10.5f,color=AksaraUnifiedGlass.secondary)
                 }
             }
         }
@@ -54,12 +54,12 @@ internal fun safeRuntimeEvents(snapshot:NativeRuntimeBus.Snapshot):List<NativeRu
         running=false
     }
     AksaraSettingsCluster{
-        if(running)AksaraText("Checking…",size=11f)
-        checks.forEach{(name,value)->Row(Modifier.fillMaxWidth().padding(vertical=5.dp)){AksaraText(name,Modifier.weight(1f),size=11.5f);AksaraText(value,size=10.5f,color=AksaraUnifiedGlass.secondary)}}
+        if(running)AksaraText(uiLabel("Checking…","Menyemak…"),size=11f)
+        checks.forEach{(name,value)->Row(Modifier.fillMaxWidth().padding(vertical=5.dp)){AksaraText(uiStatusLabel(name),Modifier.weight(1f),size=11.5f);AksaraText(uiStatusLabel(value),size=10.5f,color=AksaraUnifiedGlass.secondary)}}
         if(state!=null){
-            AksaraText("Chat archive · "+if(state.loaded)"Loaded" else "Loading",size=11f)
-            AksaraText("Provider snapshot · "+if(state.providerHealth!=null)"Observed" else "Not observed",size=11f)
+            AksaraText(uiLabel("Chat archive · ","Arkib chat · ")+uiStatusLabel(if(state.loaded)"Loaded" else "Loading"),size=11f)
+            AksaraText(uiLabel("Provider snapshot · ","Snapshot provider · ")+uiStatusLabel(if(state.providerHealth!=null)"Observed" else "Not observed"),size=11f)
         }
     }
-    AksaraButton("Run Local Checks",{tick++},Modifier.fillMaxWidth(),height=36.dp,enabled=!running)
+    AksaraButton(uiLabel("Run Local Checks","Jalankan semakan setempat"),{tick++},Modifier.fillMaxWidth(),height=36.dp,enabled=!running)
 }
