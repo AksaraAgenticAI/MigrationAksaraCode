@@ -64,9 +64,9 @@ object AksaraGlassTokens {
     /** Shared backdrop blur for Main Chat, OpenCode and Hermes message bubbles. */
     val bubbleBlur = 3.dp
     // One modal material for sheets, settings, approvals and registered dialogs.
-    val modalBlur = 18.dp
+    val modalBlur = 8.dp
     val modalWallpaperFocusBlur = 20.dp
-    val modalWallpaperTint = Color(0xC20A1722)
+    val modalWallpaperTint = Color(0x660A1722)
     const val modalFlatOpacity = .97f
     val capsuleRadius = 999.dp
     val controlHeight = 42.dp
