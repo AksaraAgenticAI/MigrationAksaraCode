@@ -881,7 +881,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         progress("provider.health","running")
                         val target=nativeRequest.requests.single().argument
                         val refresh=nativeRequest.requests.single().refresh
-                        if(refresh&&target.isNotBlank())providerRefresh.refreshTarget(target).join() else refreshProviders(refresh).join()
+                        providerRefresh.awaitDiagnostic(refresh,target)
                         progress("provider.health",if(state.value.providerHealth==null)"unavailable" else "returned")
                         val snapshot=state.value.providerHealth
                         val rows=state.value.providers
@@ -914,7 +914,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 else profiles.forEach{profile->append("- BYOK "+profile.provider+" / "+profile.model+": Configured; execution not tested\n")}
                                 append("\n**Diagnostic coverage**\n")
                                 append("- Gateway health: "+(snapshot?.probeStatus?.ifBlank{"Not reported"}?:"Unavailable")+"\n")
-                                append("- Native tool execution, memory, fallback, privacy and voice: Not tested by this health probe.\n")
+                                val app=getApplication<Application>()
+                                val access=try{withContext(Dispatchers.IO){PersonalProviderVault(app).access()}}
+                                    catch(e:CancellationException){throw e}catch(_:Exception){null}
+                                append("- Automatic free routing: Configured; failover execution not tested\n")
+                                append("- Personal access: "+(access?.let{if(it.mode=="Hybrid")"Adaptive (authorized personal provider)" else it.mode}?:"Unavailable")+"\n")
+                                append("- Personal fallback: "+(access?.let{if(it.billingFallback) "Configured" else "Not authorized"}?:"Unavailable")+"\n")
+                                append("- Memory storage: "+(if(!contextReadable)"Unavailable" else if(savedContext.memoryEnabled)"Enabled; "+AksaraMemoryProfile.sections(savedContext.memoryNotes).sumOf{it.entries.size}+" saved entries" else "Disabled")+"; retrieval execution not tested\n")
+                                append("- Speech engine: "+(if(android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(app))"Android on-device service available" else "Android on-device service unavailable")+"; model and transcription not tested\n")
+                                append("- Native tool execution, privacy and recovery: Not tested by this health probe.\n")
                             }
                             append("\nNative tools dan Cloud Studio mempunyai laluan berasingan. Degraded tidak semestinya semua provider gagal.")
                         }

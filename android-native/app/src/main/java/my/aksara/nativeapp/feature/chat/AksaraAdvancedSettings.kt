@@ -283,6 +283,6 @@ internal object AksaraTechRegistry {
             routingPrefs.edit().putBoolean("context_fallback",contextFallback).apply()
         },Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=!state.busy)
     }
-    AksaraText(uiLabel("For live diagnostics, type status adaptive ai in Chat.","Untuk diagnostik langsung, taip status adaptive ai dalam Bilik Antara."),size=10.5f,color=AksaraColors.muted)
+    AksaraText(uiLabel("For live diagnostics, type uji adaptive ai aksara in Chat.","Untuk diagnostik langsung, taip uji adaptive ai aksara dalam Chat."),size=10.5f,color=AksaraColors.muted)
     state.providers.forEach { (id,status) -> AdvancedFact(id,status) }
 }

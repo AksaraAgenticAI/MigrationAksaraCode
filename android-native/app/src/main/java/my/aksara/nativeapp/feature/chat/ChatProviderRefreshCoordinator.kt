@@ -30,6 +30,16 @@ internal class ChatProviderRefreshCoordinator(
         require(id in ProviderConnectionStatus.expected)
         return refresh(true,id)
     }
+    /** A chat diagnostic owns only a refresh it started. Stop cancels that refresh,
+     * never a refresh already running independently in Settings. */
+    suspend fun awaitDiagnostic(probe:Boolean,target:String=""){
+        val existing=providerRefreshJob?.takeIf{it.isActive}
+        val job=if(probe&&target.isNotBlank())refreshTarget(target) else refreshProviders(probe)
+        try{job.join()}catch(e:CancellationException){
+            if(job!==existing)job.cancel()
+            throw e
+        }
+    }
     private fun refresh(probe:Boolean,target:String): Job {
         // Only the latest health refresh may publish status; a late older request
         // must never undo a newer verified result or outage report.

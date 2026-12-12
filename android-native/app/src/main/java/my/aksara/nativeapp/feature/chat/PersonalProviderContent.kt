@@ -138,6 +138,16 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         catch(_:Exception){status="Encrypted vault unavailable"}
     }
     LaunchedEffect(hybridSelection){if(hybridSelection!=null){secret="";models=emptyList();filter="";checkedKey=false;visibleCount=8;status="";confirm=false;model=profiles.firstOrNull{it.provider==hybridSelection}?.model.orEmpty()}}
+    // Never carry a previous provider's consent or limits into a newly selected provider.
+    LaunchedEffect(selected,access){
+        val own=access.provider==selected&&selected.isNotBlank()
+        budget=if(own)access.outputBudget.toString() else "8192"
+        calls=if(own)access.maxCalls.toString() else "1"
+        publicResearch=own&&access.publicResearch
+        automaticAccess=own&&access.mode=="Hybrid"
+        billingFallback=if(own)access.billingFallback else true
+        confirm=false
+    }
     // Draft keys are not rememberSaveable and are cleared on provider changes and successful save.
     fun reset(){select("");secret="";models=emptyList();model="";filter="";checkedKey=false;visibleCount=8;status="";confirm=false}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
