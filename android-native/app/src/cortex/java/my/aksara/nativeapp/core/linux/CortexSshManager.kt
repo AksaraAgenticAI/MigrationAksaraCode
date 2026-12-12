@@ -16,7 +16,6 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 import org.json.JSONObject
 import java.io.File
-import java.util.concurrent.TimeUnit
 import java.security.MessageDigest
 import android.util.Base64
 
@@ -58,6 +57,9 @@ internal class CortexSshManager(
         if(target==null||target in profiles)selected=target
     }
     fun isVerified(target:CortexProject)=target.revision in verified
+    fun invalidate(revision:String){verified=verified-revision}
+    fun invalidateAll(){verified=emptySet()}
+    fun report(message:String){notice=message}
     fun canSubmit(slot:CortexSlot):Boolean{
         val target=selected?:return false
         val backend=owner(slot)
@@ -140,11 +142,11 @@ internal class CortexSshManager(
             require(host.isNotBlank()&&!host.startsWith("-")&&host.none{it.isWhitespace()})
             require(user.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_.-]*")))
             require(path.startsWith("/")&&path.none{it.isISOControl()})
-            require(port.toIntOrNull() in 1..65535)
+            require(port.toIntOrNull()?.let{it in 1..65535}==true)
             require(fingerprint(publicKey)!=null)
             require(identity.isBlank()||identity.startsWith("/")&&identity.none{it.isISOControl()})
             val home=CortexPreviewRuntime.home(app)
-            val temporary=withContext(Dispatchers.IO){File.createTempFile("ssh-host-public-", ".pub",home).apply{writeText(publicKey.trim()+"\n")}}
+            val temporary=withContext(Dispatchers.IO){File.createTempFile("ssh-host-public-", ".pub",home).apply{writeText(publicKey.trim().split(Regex("\\s+")).take(2).joinToString(" ")+"\n")}}
             try{
                 val args=listOf("ssh",name,path,user,host,CortexPreviewRuntime.agentPath(app,temporary.absolutePath),"--port",port)+
                     if(identity.isBlank())emptyList() else listOf("--identity="+identity)
@@ -188,7 +190,16 @@ internal class CortexSshManager(
                 delay(100)
             }
             if(child.isAlive){child.destroyForcibly();throw IllegalStateException("SSH timeout")}
-            val bytes=output.inputStream().use{it.readNBytes(262144)}
+            val bytes=output.inputStream().use{stream->
+                val buffer=ByteArray(8192)
+                val data=java.io.ByteArrayOutputStream()
+                while(data.size()<262144){
+                    val n=stream.read(buffer,0,minOf(buffer.size,262144-data.size()))
+                    if(n<0)break
+                    data.write(buffer,0,n)
+                }
+                data.toByteArray()
+            }
             child.exitValue() to bytes.toString(Charsets.UTF_8)
         }finally{process?.let{if(it.isAlive)it.destroyForcibly()};output.delete()}
     }
@@ -238,9 +249,10 @@ internal class CortexSshManager(
                 Text(target.label,color=uiAccent(),fontSize=13.sp)
                 Text(if(manager.isVerified(target))"Last connection verified" else "Connection not verified",color=uiAccent(),fontSize=11.sp)
                 AgentButton("Verify Connection",enabled){manager.probe(target)}
-                AgentButton("Authenticate in Terminal",enabled&&manager.selected==null){onAuthenticate(target)}
+                AgentButton("Authenticate in Terminal",enabled&&manager.selected==null&&!vm.sshMasterActive(target)){onAuthenticate(target)}
+                if(vm.sshMasterActive(target)||manager.isVerified(target))AgentButton("Disconnect",enabled){vm.disconnectSsh(target)}
                 AgentButton("Use SSH in Code",enabled){vm.chooseSsh(target)}
-                AgentButton("Remove",enabled){remove=target}
+                AgentButton("Remove",enabled&&!vm.sshMasterActive(target)){remove=target}
             }
         }
     }
@@ -290,13 +302,14 @@ internal class CortexSshManager(
     if(manager.profiles.isEmpty())Text("Register a host in Cortex HUB → SSH.",color=uiAccent(),fontSize=12.sp)
 }
 
-@Composable internal fun CortexSshConversation(manager:CortexSshManager,slot:CortexSlot,modifier:Modifier=Modifier){
+@Composable internal fun CortexSshConversation(manager:CortexSshManager,slot:CortexSlot,modifier:Modifier=Modifier,ready:()->Boolean){
     val target=manager.selected?:return
     val scroll=rememberScrollState()
     val history=manager.history(slot)
     LaunchedEffect(history.size){scroll.animateScrollTo(scroll.maxValue)}
     Column(modifier.verticalScroll(scroll).padding(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text(target.label,color=uiAccent(),fontSize=12.sp)
+        if(manager.notice.isNotBlank())Text(manager.notice,color=uiAccent(),fontSize=11.sp)
         if(!manager.isVerified(target))Text("Verify this SSH connection in Cortex HUB before sending tasks.",color=uiAccent(),fontSize=12.sp)
         history.forEach{turn->
             CortexAgentBubble(slot,turn.prompt,true)
@@ -313,7 +326,7 @@ internal class CortexSshManager(
                 SelectionContainer{Text(request.prompt,fontSize=12.sp)}
                 Text("This operation uses the remote account and its permissions. No local fallback.",fontSize=11.sp)
             }},
-            confirmButton={TextButton(onClick=manager::confirm){Text("Send and Run")}},
+            confirmButton={TextButton(onClick={if(ready())manager.confirm() else{manager.dismiss();manager.report("Runtime not ready. Task not started.")}}){Text("Send and Run")}},
             dismissButton={TextButton(onClick=manager::dismiss){Text("Cancel")}})
     }
 }
