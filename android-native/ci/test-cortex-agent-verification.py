@@ -40,6 +40,28 @@ class VerificationTest(unittest.TestCase):
         for event in events:stream.accept(json.dumps(event) if not isinstance(event,str) else event)
         return stream
 
+    def test_forwarded_decision_reuses_inbox_and_refuses_duplicate_or_wrong_session(self):
+        root=self.root/'.local/state/aksara-agents/jobs'
+        root.mkdir(parents=True)
+        job='a'*32
+        nonce='b'*32
+        for agent in ('hermes','opencode'):
+            stem=agent+'-'+job
+            record=root/(stem+'.json')
+            record.write_text(json.dumps(dict(job_id=job,state='admitted',session_id='session-a')))
+            decision=dict(agent=agent,job=job,nonce=nonce,session='session-a',choice='deny')
+            def send(**changes):
+                return subprocess.run([sys.executable,'-I',str(ASSETS/'aksara_approval_decision.py')],
+                                      input=json.dumps(decision|changes),text=True,timeout=5).returncode
+            target=root/(stem+'-decision-'+nonce+'.json')
+            self.assertEqual(send(session='session-b'),65)
+            self.assertFalse(target.exists())
+            self.assertEqual(send(),0)
+            self.assertEqual(send(choice='once'),65)
+            self.assertEqual(json.loads(target.read_text()),dict(job=job,nonce=nonce,choice='deny'))
+            record.unlink()
+            self.assertEqual(send(nonce='c'*32),65)
+
     def test_bound_project_turn_protocol_and_recovery(self):
         # Feed vendor-shaped event fixtures through the real launcher, transport
         # and parser. This is not evidence of provider inference.
@@ -56,7 +78,7 @@ class VerificationTest(unittest.TestCase):
         from types import SimpleNamespace
         import contextlib,io
         for backend in ('opencode','hermes'):
-            args=SimpleNamespace(name='sample',revision=revision,backend=backend,session=None,mode='build')
+            args=SimpleNamespace(name='sample',revision=revision,backend=backend,approval_job=None,session=None,mode='build')
             if backend=='opencode':
                 rows=[{'type':'text','sessionID':'ses_test','part':{'text':'answer'}},
                       {'type':'step_finish','part':{'reason':'stop'}}]

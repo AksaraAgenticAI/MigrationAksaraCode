@@ -205,14 +205,21 @@ def turn(args, project):
     if args.session:
         require(re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", args.session), "Invalid session")
         command += ["--session" if args.backend == "opencode" else "--resume", args.session]
+    if args.approval_job:
+        require(re.fullmatch("[a-f0-9]{32}", args.approval_job), "Invalid job")
+        if args.backend == "opencode":
+            command.append("--prompt-stdin")
+        command = ["/usr/bin/env", "AKSARA_NATIVE_APPROVAL=1",
+                   "AKSARA_NATIVE_JOB_ID=" + args.approval_job,
+                   "/usr/local/bin/aksara-agents", "headless", *command]
     directory = None
-    if project["kind"] == "local":
+    if project["kind"] == "local" and not args.approval_job:
         # The managed launcher owns the agent and workspace locks and selects
         # Hermes' configured bridge or the installed OpenCode CLI.
         directory = project["path"]
         child = ["/usr/local/bin/aksara-agents", "headless", *command]
     else:
-        child = [sys.executable, "-I", __file__, "dispatch", args.name, args.revision, *command]
+        child = [sys.executable, "-I", __file__, "managed" if args.approval_job else "dispatch", args.name, args.revision, *command]
     evidence = VerificationStream(args.backend)
     total = 0
     recorded = ""
@@ -236,6 +243,13 @@ def turn(args, project):
                             "Session identity changed")
                     recorded = evidence.session
                     remember(args, recorded)
+                if args.approval_job and row.get("job_id")==args.approval_job:
+                    subtype=row.get("subtype")
+                    if subtype in ("cortex_approval","cortex_approval_closed") and recorded:
+                        print(json.dumps(row),flush=True)
+                    elif subtype=="cortex_opencode_terminal" and type(row.get("exit_code")) is int:
+                        evidence.failed |= row["exit_code"]!=0
+                        if row["exit_code"]==0:evidence.step="stop"
                 if row.get("type") in ("tool_use", "tool_result", "step_finish", "error"):
                     print(json.dumps(dict(type=row["type"], count=len(evidence.tools))), flush=True)
             code = proc.wait()
@@ -259,7 +273,12 @@ def execute(args, p):
         if remote:
             print("SHA256:" + base64.b64encode(digest).decode().rstrip("="))
         return
-    if action == "dispatch":
+    if action == "decision":
+        command=["python3","-I","-c",Path(__file__).with_name("aksara_approval_decision.py").read_text()]
+    elif action == "managed":
+        require(args.command[:1]==["/usr/bin/env"], "Invalid managed launcher")
+        command=args.command
+    elif action == "dispatch":
         require(args.command, "Missing project operation")
         # Run the same packaged supervisor on either end. It binds the lock
         # to the real working directory and cleans owned process trees.
@@ -309,7 +328,7 @@ def execute(args, p):
         options.extend(["-o", "PubkeyAuthentication=no"])
     os.environ.pop("SSH_ASKPASS", None)
     os.environ["SSH_ASKPASS_REQUIRE"] = "never"
-    if action in ("connect", "dispatch"):
+    if action in ("connect", "dispatch", "managed", "decision"):
         # Only reuse a master explicitly opened for this exact registration.
         # Keep the AF_UNIX path short even with a long Android data prefix.
         os.chdir(STORE)
@@ -343,7 +362,7 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("list")
     actions.add_parser("profiles")
-    for action in ("dispatch", "turn", "last", "connect", "local", "ssh", "show", "agent", "verify", "remove", "shell", "run", "sftp", "forward", "reverse"):
+    for action in ("dispatch", "managed", "decision", "turn", "last", "connect", "local", "ssh", "show", "agent", "verify", "remove", "shell", "run", "sftp", "forward", "reverse"):
         sub = actions.add_parser(action)
         sub.add_argument("name")
         if action in ("agent", "shell", "sftp"):
@@ -360,14 +379,15 @@ def main():
             sub.add_argument("backend", choices=("hermes", "opencode"))
         if action == "verify":
             sub.add_argument("tool", choices=PROBES)
-        if action in ("dispatch", "turn", "last"):
+        if action in ("dispatch", "managed", "decision", "turn", "last"):
             sub.add_argument("revision")
         if action in ("turn", "last"):
             sub.add_argument("backend", choices=("opencode", "hermes"))
         if action == "turn":
             sub.add_argument("--mode", choices=("build", "plan"), default="build")
             sub.add_argument("--session")
-        if action in ("run", "dispatch"):
+            sub.add_argument("--approval-job")
+        if action in ("run", "dispatch", "managed"):
             sub.add_argument("command", nargs=argparse.REMAINDER)
         if action in ("forward", "reverse"):
             sub.add_argument("listen", type=int)
@@ -411,7 +431,7 @@ def main():
         publish(project, json.dumps(p))
         args.action = "show"
     p, revision = profile(project)
-    if args.action in ("dispatch", "turn", "last") or getattr(args, "revision", None) is not None:
+    if args.action in ("dispatch", "managed", "decision", "turn", "last") or getattr(args, "revision", None) is not None:
         require(args.revision == revision, "Project changed. Select it again.")
     if args.action == "connect":
         args.revision = revision

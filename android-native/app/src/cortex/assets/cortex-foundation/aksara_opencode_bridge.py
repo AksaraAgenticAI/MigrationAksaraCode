@@ -267,8 +267,15 @@ def main():
     parser.add_argument('--agent',choices=['plan','build'],required=True)
     parser.add_argument('--model',default='')
     parser.add_argument('--session',default='')
-    parser.add_argument('prompt')
-    try:return run(parser.parse_args())
+    parser.add_argument('--prompt-stdin',action='store_true')
+    parser.add_argument('prompt',nargs='?')
+    try:
+        args=parser.parse_args()
+        if args.prompt_stdin:
+            if args.prompt is not None:raise ValueError("Duplicate prompt")
+            args.prompt=sys.stdin.read(16001)
+        if args.prompt is None or (args.prompt_stdin and not 0<len(args.prompt)<=16000):raise ValueError("Invalid prompt")
+        return run(args)
     except Exception as exc:
         # No raw request bodies, provider credentials, or HTTP auth data in logs.
         print('OpenCode native API: '+(str(exc) if isinstance(exc,BridgeError) else type(exc).__name__),file=sys.stderr,flush=True)

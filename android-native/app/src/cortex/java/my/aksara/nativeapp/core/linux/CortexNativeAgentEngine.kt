@@ -19,7 +19,7 @@ internal data class CortexProject(val name:String,val revision:String,val label:
         require(revision.matches(Regex("[a-f0-9]{64}")))
     }
 }
-internal data class CortexProjectRequest(val target:CortexProject,val path:String="",val prompt:String="",val session:String="",val progress:((String,Int)->Unit)?=null)
+internal data class CortexProjectRequest(val target:CortexProject,val path:String="",val prompt:String="",val session:String="",val progress:((String,Int)->Unit)?=null,val approval:((CortexAgentEvent)->Unit)?=null)
 internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean=false,val agent:String="hermes",val session:String="")
 internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="",val approval:CortexNativeApproval?=null)
 internal data class CortexAgentResult(val exit:Int,val events:Int,val terminal:Boolean,val session:String,val answer:String,val diagnostic:String="")
@@ -384,6 +384,19 @@ internal object CortexNativeAgentEngine {
         my.aksara.nativeapp.feature.chat.EngineeringApprovalInbox.publish(context,
             my.aksara.nativeapp.feature.chat.EngineeringApproval(approval.job,approval.nonce,approval.session,approval.promptId,approval.command,approval.description,approval.alwaysAllowed,approval.agent),choice)
 
+    suspend fun projectDecision(context:Context,target:CortexProject,a:CortexNativeApproval,choice:String):Boolean=withContext(Dispatchers.IO){
+        require(choice in setOf("once","deny")||choice=="always"&&a.alwaysAllowed)
+        val cmd=listOf("/usr/local/bin/aksara-workspace","decision",target.name,target.revision)
+        val process=CortexAgentRuntime.builder(context,CortexAgentRuntime.home(context),cmd)
+            .redirectError(File("/dev/null")).redirectOutput(File("/dev/null")).start()
+        try{
+            process.outputStream.use{it.write(JSONObject().put("agent",a.agent).put("job",a.job)
+                .put("nonce",a.nonce).put("session",a.session).put("choice",choice)
+                .toString().toByteArray(Charsets.UTF_8))}
+            process.waitFor(20,TimeUnit.SECONDS)&&process.exitValue()==0
+        }finally{if(process.isAlive)process.destroyForcibly()}
+    }
+
     suspend fun inspect(context:Context,id:String,folder:File,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null,interaction:CortexInspectorSession?=null,writeTarget:CortexSourceWrite?=null,project:CortexProjectRequest?=null):List<String> = withContext(Dispatchers.IO) {
         require(interaction==null||(sourceSnapshot!=null&&kind in setOf("workspace-symbols","debugger-source")))
         require(interaction?.projectFile==null||kind=="workspace-symbols")
@@ -469,6 +482,7 @@ internal object CortexNativeAgentEngine {
             require(source.toPath().startsWith(folder.toPath())&&source.isFile)
             relative
         }
+        val approvalJob=if(kind=="project-turn"&&project?.target?.remote==true)UUID.randomUUID().toString().replace("-","") else null
         val command=if(kind=="debugger-source"&&sourceSnapshot?.first==".py"){
             require(interaction!=null&&cursorQuery?.first=="breakpoint")
             val adapter=context.assets.open("cortex-foundation/aksara_python_debug.py").bufferedReader().use{it.readText()}
@@ -481,7 +495,8 @@ internal object CortexNativeAgentEngine {
                 val request=requireNotNull(project)
                 require(request.prompt.isNotBlank()&&request.prompt.length<=16000)
                 listOf(launcher,"turn",request.target.name,request.target.revision,id)+
-                    if(request.session.isEmpty())emptyList() else listOf("--session",request.session)
+                    (if(request.session.isEmpty())emptyList() else listOf("--session",request.session))+
+                    (if(approvalJob==null)emptyList() else listOf("--approval-job",approvalJob))
             }
             "project-files","project-read"->listOf("python3","-I","-c","""
                 import base64, os, pathlib, stat, sys
@@ -1271,6 +1286,11 @@ internal object CortexNativeAgentEngine {
                             val line=stream.readLine()?:break
                             val event=runCatching{JSONObject(line)}.getOrNull()?:break
                             offset=stream.filePointer
+                            if(approvalJob!=null&&event.optString("job_id")==approvalJob){
+                                parse(id,event.toString())?.let{approval->
+                                    withContext(Dispatchers.Main){project?.approval?.invoke(approval)}
+                                }
+                            }
                             if(event.has("count"))withContext(Dispatchers.Main){
                                 project?.progress?.invoke(event.getString("type"),event.getInt("count"))
                             }

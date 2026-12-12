@@ -178,6 +178,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             title={Text(slot.label+" · "+uiLabel("Approval Required","Kelulusan Diperlukan"),color=uiAccent())},
             text={
                 Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    controller.projectApprovalLabel(slot)?.let{Text(it,color=uiAccent(),fontSize=12.sp)}
                     if(approval.description.isNotBlank())Text(approval.description,color=uiTextColor(agentText),fontSize=12.sp)
                     SelectionContainer{Text(approval.command,color=uiAccent(),fontSize=12.sp,fontFamily=FluidityTypography.mono)}
                     Text(if(s.approvalSending)uiLabel("Waiting for agent confirmation…","Menunggu pengesahan agent…") else if(approval.alwaysAllowed) uiLabel("Always Allow remembers the rule offered by the agent, including matching future commands. Review it first.","Always Allow mengingati peraturan yang agent tawarkan, termasuk arahan sepadan pada masa depan. Semak dahulu.") else uiLabel("Allow this command once only. Review it before approving.","Benarkan arahan ini sekali sahaja. Semak arahan sebelum meluluskan."),color=uiTextColor(agentMuted),fontSize=11.sp)
@@ -667,7 +668,7 @@ private fun ProjectTools(slot:CortexSlot,vm:CortexPreviewViewModel){
         else{
             Text(target.label+" · "+if(shellMode)"Bash" else slot.label+" · "+session.ifBlank{newSession},color=uiAccent(),fontSize=12.sp)
             if(shellMode)Text(uiLabel("Run this command on the selected machine with your account permissions. Keep secrets out of commands and output.","Jalankan arahan ini pada mesin terpilih dengan izin akaun anda. Elakkan rahsia dalam arahan dan output."),color=uiTextColor(agentMuted),fontSize=11.sp)
-            else Text(uiLabel("Send this prompt to the selected machine. Its CLI may send project data to its provider, charge for usage, run tools and edit files using its own permissions. No Android approval relay.","Hantar prompt ini ke mesin terpilih. CLI boleh menghantar data projek kepada penyedia, mengenakan caj, menjalankan alat dan mengedit fail mengikut izinnya. Tiada saluran kelulusan Android."),color=uiTextColor(agentMuted),fontSize=11.sp)
+            else Text(uiLabel("Send this prompt to the selected machine. Its CLI may send project data to its provider, charge for usage, run tools and edit files using its own permissions. SSH tasks require the managed Cortex agent launcher on the host.","Hantar prompt ini ke mesin terpilih. CLI boleh menghantar data projek kepada penyedia, mengenakan caj, menjalankan alat dan mengedit fail mengikut izinnya. Tugas SSH memerlukan pelancar agent Cortex terurus pada hos."),color=uiTextColor(agentMuted),fontSize=11.sp)
             AgentButton(uiLabel("Send and Run","Hantar dan Jalankan"),!busy){
                 confirm=false;status=""
                 if(shellMode){
