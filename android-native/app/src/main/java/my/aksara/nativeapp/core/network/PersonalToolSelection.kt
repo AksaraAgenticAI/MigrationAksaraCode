@@ -9,6 +9,7 @@ import org.json.JSONObject
  */
 internal object PersonalToolSelection {
     private const val NAME="aksara_select_action"
+    internal const val MCP_NAME="aksara_mcp_decision"
     private val actions=listOf("chat","studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research")
     private val transports=setOf("openrouter","anthropic","gemini")
     // Exact documented model IDs, intersected with the user's observed catalogue.
@@ -40,6 +41,36 @@ internal object PersonalToolSelection {
             minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)>=256
     fun applyCalculator(body:JSONObject,provider:String)=applyFunction(body,provider,CalculatorFunctionContract.NAME,
         "Calculate only the exact arithmetic expression requested by the user.",CalculatorFunctionContract.schema(),true)
+    internal fun mcpEligible(profile:PersonalProviderVault.Profile,access:PersonalProviderVault.Access):Boolean =
+        profile.provider in transports && profile.toolCalling && access.maxCalls >= 2 &&
+            minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)>=256
+
+    internal fun applyMcp(body:JSONObject,provider:String){
+        val fields=JSONObject()
+            .put("decision",JSONObject().put("type","string").put("enum",JSONArray(listOf("call","answer"))))
+            .put("index",JSONObject().put("type","integer"))
+            .put("arguments_json",JSONObject().put("type","string"))
+            .put("answer",JSONObject().put("type","string"))
+        val schema=JSONObject().put("type","object").put("properties",fields)
+            .put("required",JSONArray(listOf("decision","index","arguments_json","answer"))).put("additionalProperties",false)
+        applyFunction(body,provider,MCP_NAME,"Choose exactly one listed tool or answer from verified observations. For call, use its index, JSON object arguments and an empty answer. For answer, use index -1, arguments_json {} and the answer text. This does not execute a tool.",schema,true)
+    }
+
+    internal fun parseMcp(data:JSONObject,provider:String):JSONObject?{
+        val args=arguments(data,provider,MCP_NAME)?:return null
+        if(args.keys().asSequence().toSet()!=setOf("decision","index","arguments_json","answer"))return null
+        val index=args.opt("index") as? Number?:return null
+        if(!index.toDouble().isFinite()||index.toDouble()!=index.toInt().toDouble())return null
+        val raw=args.opt("arguments_json") as? String?:return null
+        val answer=args.opt("answer") as? String?:return null
+        val parameters=runCatching{JSONObject(raw)}.getOrNull()?:return null
+        return when(args.optString("decision")){
+            "call"->if(index.toInt()>=0&&answer.isEmpty())JSONObject().put("index",index.toInt()).put("arguments",parameters)else null
+            "answer"->if(index.toInt()==-1&&parameters.length()==0&&answer.isNotBlank())JSONObject().put("answer",answer)else null
+            else->null
+        }
+    }
+
     private fun applyFunction(body:JSONObject,provider:String,name:String,description:String,schema:JSONObject,force:Boolean){
         require(provider in transports)
         val fn=JSONObject().put("name",name).put("description",description)

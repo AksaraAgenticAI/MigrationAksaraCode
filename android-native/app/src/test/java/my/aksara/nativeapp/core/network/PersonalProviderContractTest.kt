@@ -278,4 +278,28 @@ class PersonalProviderContractTest {
         parts.put(parts.getJSONObject(0))
         assertNull(PersonalToolSelection.parse(geminiResult,"gemini"))
     }
+
+
+    @Test fun nativeMcpDecisionUsesExistingProviderFunctionContracts(){
+        val args=JSONObject().put("decision","call").put("index",2).put("arguments_json","{\"query\":\"fixture\"}").put("answer","")
+        fun openrouter(a:JSONObject)=JSONObject().put("choices",JSONArray().put(JSONObject().put("finish_reason","tool_calls")
+            .put("message",JSONObject().put("tool_calls",JSONArray().put(JSONObject().put("type","function")
+                .put("function",JSONObject().put("name",PersonalToolSelection.MCP_NAME).put("arguments",a.toString())))))))
+        val gemini=JSONObject().put("candidates",JSONArray().put(JSONObject().put("finishReason","STOP")
+            .put("content",JSONObject().put("parts",JSONArray().put(JSONObject().put("functionCall",
+                JSONObject().put("name",PersonalToolSelection.MCP_NAME).put("args",args)))))))
+        val anthropic=JSONObject().put("stop_reason","tool_use").put("content",JSONArray().put(JSONObject().put("type","tool_use")
+            .put("name",PersonalToolSelection.MCP_NAME).put("input",args)))
+        for((provider,data) in listOf("openrouter" to openrouter(args),"gemini" to gemini,"anthropic" to anthropic)){
+            val body=JSONObject();PersonalToolSelection.applyMcp(body,provider)
+            assertTrue(body.toString().contains(PersonalToolSelection.MCP_NAME))
+            val decision=requireNotNull(PersonalToolSelection.parseMcp(data,provider))
+            assertEquals(2,decision.getInt("index"))
+            assertEquals("fixture",decision.getJSONObject("arguments").getString("query"))
+        }
+        assertNull(PersonalToolSelection.parseMcp(openrouter(JSONObject(args.toString()).put("approved",true)),"openrouter"))
+        assertNull(PersonalToolSelection.parseMcp(openrouter(JSONObject(args.toString()).put("index",1.5)),"openrouter"))
+        val answer=JSONObject().put("decision","answer").put("index",-1).put("arguments_json","{}").put("answer","Verified result")
+        assertEquals("Verified result",PersonalToolSelection.parseMcp(openrouter(answer),"openrouter")?.getString("answer"))
+    }
 }

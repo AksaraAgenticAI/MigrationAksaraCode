@@ -177,13 +177,15 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
 
     internal fun pinnedPersonalToolRecipient(): String? = personalSession?.let { "${it.providerId} · ${it.modelId}" }
 
-    internal suspend fun postPinnedToolSelection(payload: JSONObject, requirePersonal: Boolean = false): JSONObject {
+    internal fun nativeMcpSelectionAvailable():Boolean = personalSession?.nativeMcpSelectionAvailable() == true
+
+    internal suspend fun postPinnedToolSelection(payload: JSONObject, requirePersonal: Boolean = false, nativeMcp: Boolean = false): JSONObject {
         val personal = personalSession
         if (personal == null) {
             check(!requirePersonal) { "Private tool data requires a pinned personal provider." }
             return post(BackendRoutes.CHAT, payload)
         }
-        return NativeInferenceScheduler.run { personal.post(payload) }
+        return NativeInferenceScheduler.run { if(nativeMcp) personal.requestMcpSelection(payload) else personal.post(payload) }
     }
 
     suspend fun post(path: String, payload: JSONObject): JSONObject {
