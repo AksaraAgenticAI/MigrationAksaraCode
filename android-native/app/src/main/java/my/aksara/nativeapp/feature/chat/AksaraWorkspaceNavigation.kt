@@ -150,6 +150,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     if(runtime.latest["research.workspace"]?.status=="running")add(WorkspaceActivity("Research","Researching Sources"))
     if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
+    // Long-lived playback is service-owned and remains visible across workspace navigation.
+    MediaPlaybackActivity.activity(runtime.latest[MediaPlaybackActivity.MODULE]?.status)?.let{add(it)}
     if(runtime.latest["mcp.configuration"]?.status=="running")add(WorkspaceActivity("MCP","Configuring MCP"))
     if(runtime.latest["message.listen"]?.status in setOf("running","playing")&&runtime.latest["reading.mode"]?.status!="active")add(WorkspaceActivity("Listen","Playing Response"))
     if(runtime.latest["reading.mode"]?.status=="active")add(WorkspaceActivity("Reading Mode",when(runtime.latest["message.listen"]?.status){"running"->"Preparing audio...";"playing"->"Reading aloud";else->"I’ll read my next response aloud."}))
@@ -239,7 +241,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f,fill=false).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        AksaraIcon(if(display.label=="Reading Mode")"headphones" else "activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
+                        AksaraIcon(if(display.label=="Reading Mode")"headphones" else if(display.label in setOf(MediaPlaybackActivity.MUSIC,MediaPlaybackActivity.RADIO))"audio" else "activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
                         AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else uiStatusLabel(display.status),Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=13f,weight=550,maxLines=3,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else AksaraUnifiedGlass.primary)
                         if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=AksaraUnifiedGlass.secondary)
                     }

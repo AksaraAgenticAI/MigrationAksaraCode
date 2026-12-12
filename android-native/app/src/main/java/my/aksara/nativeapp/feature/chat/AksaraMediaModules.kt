@@ -98,6 +98,7 @@ private fun MediaModuleFrame(title:String,onBack:()->Unit,content:@Composable Co
         AksaraGlassSurface(Modifier.fillMaxSize(),radius=22.dp,blur=7.dp,border=AksaraModalStyle.border) {
             Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=13.dp)) {
                 AksaraDialogHeader(title,onBack=onBack,size=18f)
+                if(title=="Music Player")WorkspaceIslandSlot(false)
                 Spacer(Modifier.height(12.dp))
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),content=content)
             }

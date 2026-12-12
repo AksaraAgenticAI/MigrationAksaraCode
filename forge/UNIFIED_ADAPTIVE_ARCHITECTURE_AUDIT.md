@@ -46,3 +46,6 @@ Existing appearance locale is used at the presentation boundary for account cont
 
 ## Locale presentation follow-up
 Localized the Advanced Settings reference catalogue (all presented module IDs, preserved source paths and route keys), runtime diagnostics, voice controls and accessibility, Studio image controls, tutorial shell and other local panels. Added a pure locale regression fixture for status mapping and the presented catalogue. Tutorial/creative content, arbitrary provider messages and model IDs are not translated as interface labels. Provider parity scope is capability-dependent per owner direction; full live-provider access and physical QA remain verification boundaries. No claim of exhaustive localization of every dynamically generated message or uninspected screen.
+
+## Music and radio Dynamic Island
+MediaSessionService publishes one status-only playback activity from actual Media3 player state. Radio is recognized by the existing RADIO_BROWSER media ID; music/local audio use the same player. Active buffering/playing is visible independently of the Hub screen; pause, end, error and service destruction clear it. The existing owner-scoped cancellation registry stops the service player. No private media metadata is emitted to the runtime bus. Added source-level regression fixtures; playback/device rendering not yet tested.
