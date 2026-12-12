@@ -76,6 +76,25 @@ internal class PersonalInferenceSession(
             .put("nativeAction",JSONObject().put("action",selection.action).put("prompt",selection.prompt)
                 .put("provider",selection.provider).put("model",selection.model))
     }
+    /** One paid call under the existing access grant. Only the expression is shared. */
+    suspend fun requestCalculator(expression:String):CalculatorFunctionContract.Observation? {
+        val profile=credential.profile
+        if(!CalculatorFunctionContract.valid(expression)||!PersonalToolSelection.calculatorEligible(profile,access)||
+            attempts.get()>=access.maxCalls)return null
+        val turns=JSONArray().put(JSONObject().put("role","user").put("content",expression))
+        val limit=minOf(512,access.outputBudget,profile.outputTokens?:access.outputBudget)
+        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,
+            "Call the supplied calculator function using exactly the user expression; do not answer manually.",
+            turns,limit,toolSelection=true,calculatorSelection=true)}
+        if(attempts.incrementAndGet()>access.maxCalls)return null
+        val data=PersonalInferenceWire.send(request,profile.provider)
+        val usage=ProviderUsage.fromProvider(profile.provider,data)
+        runCatching{ProviderTelemetry.observe(providerId,usage)}
+        val reportedModel=data.optString(if(profile.provider=="gemini")"modelVersion" else "model")
+            .takeIf{PersonalProviderCatalog.validModel(it)}.orEmpty()
+        return CalculatorFunctionContract.Observation(providerId,reportedModel,
+            PersonalToolSelection.calculatorMatched(data,profile.provider,expression),usage)
+    }
     private suspend fun prepare(payload:JSONObject,stream:Boolean):Pair<Request,Boolean> {
         val prepared=NativeRequestPolicy.prepare(payload)
         if(prepared.optJSONArray("fileUploads")?.length()?.let{it>0}==true)
@@ -186,7 +205,7 @@ internal object PersonalInferenceWire{
             ImageInput(mime,data)
         }
     }
-    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList(),effort:String="low",toolSelection:Boolean=false):Request{
+    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList(),effort:String="low",toolSelection:Boolean=false,calculatorSelection:Boolean=false):Request{
         require(PersonalProviderCatalog.validModel(profile.model)&&PersonalProviderCatalog.validKey(key)&&limit>0)
         val provider=PersonalProviderCatalog.provider(profile.provider)
         require(images.isEmpty()||(profile.provider in setOf("openai","anthropic","gemini","openrouter")&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
@@ -243,7 +262,8 @@ internal object PersonalInferenceWire{
         if(stream&&profile.provider in setOf("openai","deepseek","openrouter"))body.put("stream_options",JSONObject().put("include_usage",true))
         if(toolSelection){
             require(profile.toolCalling&&!stream&&images.isEmpty())
-            PersonalToolSelection.apply(body,profile.provider)
+            if(calculatorSelection)PersonalToolSelection.applyCalculator(body,profile.provider)
+            else PersonalToolSelection.apply(body,profile.provider)
         }else applyReasoning(profile,body,effort)
         require(body.toString().toByteArray(Charsets.UTF_8).size<=5_350_000)
         return Request.Builder().url(url).header("Accept",if(stream)"text/event-stream"else"application/json")

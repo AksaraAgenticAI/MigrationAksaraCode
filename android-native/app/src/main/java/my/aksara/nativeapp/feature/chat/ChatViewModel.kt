@@ -669,6 +669,55 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // without excluding ChatGPT on turns not admitted to the personal provider.
                 val personalRoute=if(question.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(if(publicOnly)publicQuestion else question)}
                 val planModel=ChatGptTrialOwner.chosen
+                val functionExpression=if(BuildConfig.NATIVE_CORE_ENABLED&&effective==null&&documentText.isBlank()&&
+                    !hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&
+                    !NativeSemanticRetrieval.isPrivate(question))
+                    SharedCalculatorIntent.functionExpression(if(publicOnly)publicQuestion else question) else null
+                if(functionExpression!=null&&(personalRoute!=null||planSelected&&!publicOnly)){
+                    val started=android.os.SystemClock.elapsedRealtime()
+                    val requested=personalRoute?.second?.profile?.let{"byok_"+it.provider}?: "chatgpt_plan"
+                    val requestedModel=personalRoute?.second?.profile?.model?:planModel
+                    mutable.update{v->v.copy(responsePhase="native_tool",executionTools=mapOf("provider_function_request" to "running"),
+                        nativeTrace=NativeRequestTrace("technical","model default","math","default","direct",0,0,false,false,1,
+                            requestId=requestId,mode=v.mode,audit=mapOf("Requested provider" to requested,"Requested model" to requestedModel)))}
+                    val selection=try{
+                        if(personalRoute!=null){
+                            val (access,credential)=personalRoute
+                            NativeInferenceScheduler.run{PersonalInferenceSession(getApplication<Application>(),access,credential).requestCalculator(functionExpression)}
+                        }else if(ChatGptTrialOwner.blocked.isBlank()&&ChatGptPlanRouting.enhancedModel(planModel))
+                            NativeInferenceScheduler.run{ChatGptTrialOwner.requestCalculator(functionExpression)}
+                        else null
+                    }catch(e:CancellationException){throw e}catch(_:Exception){null}
+                    ensureActive()
+                    if(activeRequestId!=requestId)return@launch
+                    val matched=selection?.matched==true
+                    mutable.update{v->v.copy(executionTools=mapOf("provider_function_request" to if(matched)"returned" else "unavailable","native_calculator" to "running"))}
+                    val receipt=try{withTimeoutOrNull(15_000L){this@ChatViewModel.api.post(BackendRoutes.CHAT,SharedCalculatorReceipt.request(functionExpression))}}
+                        catch(e:CancellationException){throw e}catch(_:Exception){null}
+                    val value=SharedCalculatorReceipt.verified(receipt,functionExpression)
+                    ensureActive()
+                    if(activeRequestId!=requestId)return@launch
+                    val tools=(if(matched)listOf("provider_function_request") else emptyList())+
+                        (if(value!=null)listOf("native_calculator") else emptyList())
+                    val reply=buildString{
+                        append(if(value!=null)"Hasil calculator: "+value else "Calculator Gateway belum dapat mengesahkan hasil.")
+                        append(if(matched)"\n\nModel mengeluarkan function call yang sepadan; pengiraan menggunakan calculator Gateway, tanpa sintesis model kedua."
+                            else "\n\nFunction call model tidak disahkan. Tiada dakwaan native function execution dibuat.")
+                    }
+                    val event=ChatEvent.Done(reply,selection?.provider?:"aksara_local",emptyList(),
+                        model=selection?.model?: "native-calculator",
+                        researchStatus=if(value!=null)"native_observation" else "native_unavailable",toolsUsed=tools,
+                        evidenceLevel=if(value!=null)"native_observation" else "no_external_evidence",usage=selection?.usage,
+                        nativeAudit=mapOf("Function request verified" to matched.toString(),"Calculator receipt verified" to (value!=null).toString()))
+                    mutable.update{v->
+                        val result=ChatInferenceReducer.apply(v,assistant.id,event,true,
+                            {android.os.SystemClock.elapsedRealtime()-started},{System.currentTimeMillis()})
+                        result.copy(executionTools=mapOf("provider_function_request" to if(matched)"returned" else "unavailable",
+                            "native_calculator" to if(value!=null)"returned" else "unavailable"),
+                            nativeTrace=result.nativeTrace?.copy(http=if(selection!=null||value!=null)200 else null))
+                    }
+                    return@launch
+                }
                 val planEpisode=NativeEpisodicMemory.request(question,previous.isEmpty())
                 val explicitPlanArchive=if(planSelected&&planEpisode?.cloud==true&&!publicOnly&&!hasPlugin&&effective==null&&
                     documentText.isBlank()&&savedContext.memoryEnabled&&contextReadable&&!NativeSemanticRetrieval.isPrivate(question)&&
@@ -1143,7 +1192,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     savedContext = savedContext.copy(sessionFirstId = firstId, summary = "", summarizedThrough = 0, thoughtLedger = emptyList())
                 }
                 val standaloneGreeting = previous.isEmpty() && BuildConfig.NATIVE_CORE_ENABLED && effective==null && documentText.isBlank() && !hasPlugin && Regex("^(?:hello|hi|hai|helo|hey)[?.! ]*$",RegexOption.IGNORE_CASE).matches(question.trim())
-                val isolatedContext = publicOnly || standaloneGreeting
+                val isolatedContext = publicOnly || standaloneGreeting || functionExpression!=null
                 val completed = if(isolatedContext) emptyList() else (if(BuildConfig.NATIVE_CORE_ENABLED)NativeEpisodicMemory.cloudHistory(previous)else LocalChatRoute.cloudSafeHistory(previous)).filterNot { it.incomplete }
                 val window = ContextPolicy.summaryWindow(completed.size, savedContext.summarizedThrough)
                 if (!BuildConfig.NATIVE_CORE_ENABLED && !publicOnly && window != null && NativeResourceGovernor.allowExtraWork(getApplication<Application>())) {
@@ -1221,7 +1270,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 val payload = inferencePayload.build(
-                    question, publicQuestion, publicOnly, isolatedContext, acceptedAmbient, inferenceHistory,
+                    functionExpression?.let{"guna function calling: kira "+it}?:question,
+                    functionExpression?.let{"guna function calling: kira "+it}?:publicQuestion, publicOnly, isolatedContext, acceptedAmbient, inferenceHistory,
                     completed, inferenceMemoryNotes, documentTextForInference, documentText, documentName,
                     effective, pluginContext, hasPlugin, semanticTopics, semanticContextEngine != null,
                     personalContextLimits, personalRoute, nativeEligible, semanticResolved, episode != null,

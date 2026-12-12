@@ -306,6 +306,25 @@ internal object ChatGptTrialOwner {
     }
     /** Public read-only native observations reuse the typed request chosen by Aksara.
      * Private device, location, Linux, file, media and mutable actions are not exported. */
+    /** Model-native tool selection using the same Responses API adapter; the
+     * canonical calculator result is executed separately, never invented by a model. */
+    suspend fun requestCalculator(expression:String):my.aksara.nativeapp.core.network.CalculatorFunctionContract.Observation =
+        usePlan{active,model->
+            val contract=my.aksara.nativeapp.core.network.CalculatorFunctionContract
+            require(contract.valid(expression))
+            val tools=ChatGptPlanToolLoop.namespace("aksara_native","Aksara calculator",
+                JSONArray().put(JSONObject().put("type","function").put("name",contract.NAME)
+                    .put("description","Calculate only the exact user expression.")
+                    .put("strict",true).put("parameters",contract.schema())))
+            val input=JSONArray()
+                .put(JSONObject().put("role","developer").put("content","Call the calculator exactly once with the user expression. Do not answer manually."))
+                .put(JSONObject().put("role","user").put("content",expression))
+            val turn=ChatGptPlanTrial.respondTurn(active,model,input,tools)
+            val call=turn.calls.singleOrNull()
+            val matched=call!=null&&call.namespace=="aksara_native"&&call.name==contract.NAME&&call.type=="function_call"&&
+                contract.matches(runCatching{JSONObject(call.input)}.getOrNull(),expression)
+            my.aksara.nativeapp.core.network.CalculatorFunctionContract.Observation("chatgpt_plan",model,matched,turn.providerUsage())
+        }
     suspend fun respondPublicNative(input:JSONArray,request:NativeToolRouter.Request,
                     bridge:AksaraNativeSystemBridge,progress:(String,String)->Unit):Pair<String,my.aksara.nativeapp.core.network.ChatEvent.Done> =
         usePlan{active,model->
