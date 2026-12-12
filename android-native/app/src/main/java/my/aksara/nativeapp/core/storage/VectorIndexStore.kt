@@ -47,7 +47,7 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
         val matches = ArrayList<VectorMatch>()
         helper.readableDatabase.rawQuery(
             "SELECT source_id_hash, dimensions, vector_ciphertext FROM vectors " +
-                "WHERE model_version = ? LIMIT 2000",
+                "WHERE model_version = ?",
             arrayOf(modelVersion)
         ).use { cursor ->
             while (cursor.moveToNext()) {

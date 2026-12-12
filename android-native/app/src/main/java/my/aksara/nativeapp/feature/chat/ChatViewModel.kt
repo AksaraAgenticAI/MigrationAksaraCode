@@ -237,6 +237,22 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     catch(e:CancellationException){savedContext=old;throw e}
                     catch(_:Exception){savedContext=old;mutable.update{it.copy(error="Gagal menyimpan memori suara.")}}
                 }
+                val voiceQuestion = messages.lastOrNull { it.role == "user" }?.text.orEmpty()
+                if (voiceQuestion.isNotBlank()) {
+                    val selected = ContextPolicy.selectMemory(savedContext.memoryNotes, voiceQuestion,
+                        savedContext.learning, enabled = savedContext.memoryEnabled)
+                    contextMaintenance.recordUsage(selected)
+                }
+                val voicePair = messages.zipWithNext().lastOrNull { (first, second) ->
+                    first.role == "user" && second.role == "assistant" &&
+                        first.text.isNotBlank() && second.text.isNotBlank()
+                }
+                if (voicePair != null) {
+                    contextMaintenance.reviewLocal(
+                        voicePair.first.text, voicePair.second.text,
+                        state.value.messages.dropLast(2), voicePair.first, voicePair.second
+                    )
+                }
             }
         }
     }
@@ -627,7 +643,23 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val localQuestion=LocalChatRoute.question(question)
                     val notes=ContextPolicy.selectMemory(savedContext.memoryNotes, localQuestion,
                         savedContext.learning, enabled = savedContext.memoryEnabled && contextReadable)
-                    val prompt=LocalChatRoute.prompt(localQuestion,previous,notes,savedContext.memoryEnabled&&contextReadable)
+                    var localHistory = previous
+                    if (savedContext.memoryEnabled && contextReadable && storageReadable &&
+                        ContextPolicy.canRankHistory(localQuestion, state.value.archive.size) &&
+                        NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())) {
+                        try {
+                            val engine = ensureUnifiedContextEngine()
+                            if (engine != null) {
+                                val corpus = state.value.archive
+                                val retrieval = derivedContext.retrieve(engine, previous, corpus, localQuestion,
+                                    contextFingerprint(corpus), 16_000, 24)
+                                localHistory = retrieval.history
+                            }
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { derivedContext.resetEngine() }
+                        catch (_: LinkageError) { derivedContext.resetEngine() }
+                    }
+                    val prompt=LocalChatRoute.prompt(localQuestion,localHistory,notes,savedContext.memoryEnabled&&contextReadable)
                     renderer=pending.startRenderer(this)
                     checkpoint=pending.startCheckpoint(this)
                     inferenceStarted=android.os.SystemClock.elapsedRealtime()
@@ -672,7 +704,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)
                             it.copy(text=answer,incomplete=false,provider="aksara_local",model=LocalChatRoute.MODEL)else it},
                             lastProvider="aksara_local",lastModel=LocalChatRoute.MODEL,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
-                        if (answer.isNotBlank()) contextMaintenance.recordUsage(LocalChatRoute.selectedNotes(notes))
+                        if (answer.isNotBlank()) {
+                            contextMaintenance.recordUsage(LocalChatRoute.selectedNotes(notes))
+                            contextMaintenance.reviewLocal(localQuestion, answer, previous, user, assistant)
+                        }
                     }
                     return@launch
                 }
@@ -832,14 +867,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     // The existing encrypted archive/index remains authoritative. Local optional E5
                     // and graph ranking is used for the current session, never remote embedding.
                     if(useMemory&&explicitPlanArchive.isBlank()&&!planWeb&&!planSkill&&planNative==null&&planAttachment==null&&
-                        ContextPolicy.canRankHistory(question, previous.size) &&
+                        ContextPolicy.canRankHistory(question, state.value.archive.size) &&
                         NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())){
                         try{
                             derivedContext.awaitPendingClear()
                             val engine=ensureUnifiedContextEngine()
                             if(engine!=null){
                                 val began=android.os.SystemClock.elapsedRealtime()
-                                val retrieval=derivedContext.retrieve(engine,previous,question,contextFingerprint(previous),16000,24)
+                                val semanticCorpus = state.value.archive
+                                val retrieval=derivedContext.retrieve(engine,previous,semanticCorpus,question,contextFingerprint(semanticCorpus),16000,24)
                                 val ids=retrieval.history.map{it.id}.toSet()
                                 preferredPlanIds=ids
                                 mutable.update{it.copy(lastRetrievalMs=android.os.SystemClock.elapsedRealtime()-began,
@@ -1273,7 +1309,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 var inferenceHistory = completed
                 val inferenceMemoryNotes = savedContext.memoryNotes
                 var semanticContextEngine: UnifiedContextEngine? = null
-                if (!isolatedContext && !publicOnly && ContextPolicy.canRankHistory(question, completed.size) &&
+                if (!isolatedContext && !publicOnly && ContextPolicy.canRankHistory(question, state.value.archive.size) &&
                     savedContext.memoryEnabled && contextReadable && episode == null &&
                     effective == null && documentText.isBlank() && !hasPlugin &&
                     NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())) {
@@ -1281,9 +1317,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         mutable.update { it.copy(responsePhase = "recall") }
                         val engine = ensureUnifiedContextEngine()
                         if (engine != null) {
-                            val fingerprint = contextFingerprint(previous)
+                            val semanticCorpus = state.value.archive
+                            val fingerprint = contextFingerprint(semanticCorpus)
                             val retrievalStarted = android.os.SystemClock.elapsedRealtime()
-                            val retrieval = derivedContext.retrieve(engine, previous, question, fingerprint,
+                            val retrieval = derivedContext.retrieve(engine, previous, semanticCorpus, question, fingerprint,
                                 maxHistoryChars = personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question, completed.size),
                                 maxHistoryTurns = personalContextLimits?.turns ?: 24)
                             mutable.update { it.copy(

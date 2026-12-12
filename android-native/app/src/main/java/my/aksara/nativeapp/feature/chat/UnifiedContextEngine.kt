@@ -2,7 +2,6 @@ package my.aksara.nativeapp.feature.chat
 
 import java.io.Closeable
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.embedding.TextEmbeddingRuntime
 import my.aksara.nativeapp.core.embedding.EmbeddingPurpose
@@ -15,6 +14,7 @@ import my.aksara.engine.knowledgegraph.GraphTraversalRequest
 import my.aksara.engine.knowledgegraph.KnowledgeGraphStore
 import my.aksara.engine.knowledgegraph.KnowledgeGraphTraversal
 import java.security.MessageDigest
+import kotlinx.coroutines.ensureActive
 
 /**
  * Coordinates bounded conversational context with the rebuildable local semantic index.
@@ -50,8 +50,10 @@ internal class UnifiedContextEngine(
             vectorIndex.retainModelVersion(modelVersion)
             var indexed = 0
             // Preserve the original adjacent user/assistant pair before any filtering.
-            // Bound work to the last 120 original messages, not a fabricated compacted history.
-            for ((user, row) in recallPairs(messages.takeLast(MAX_REBUILD_MESSAGES))) {
+            // The encrypted archive is canonical. Rebuild from every eligible pair so
+            // semantic recall can cross session boundaries after restart.
+            for ((user, row) in recallPairs(messages)) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 val source = (user.text.take(1800) + "\n" + row.text.take(1800)).take(3600)
                 val vector = embeddingRuntime.embed(source, EmbeddingPurpose.PASSAGE)
                 vectorIndex.upsert(user.id, modelVersion, vector)
@@ -103,7 +105,8 @@ internal class UnifiedContextEngine(
         memoryNotes: String,
         memoryEnabled: Boolean,
         maxHistoryChars: Int = 28_000,
-        maxHistoryTurns: Int = 24
+        maxHistoryTurns: Int = 24,
+        semanticMessages: List<Message> = messages
     ): RetrievedContext = withContext(Dispatchers.IO) {
         val eligibleMessages = NativeEpisodicMemory.cloudHistory(messages)
             .filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user", "assistant") }
@@ -122,7 +125,7 @@ internal class UnifiedContextEngine(
         val queryVector = embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY)
         val matches = vectorIndex.search(queryVector, modelVersion, 8)
             .filter { it.similarity >= MIN_SEMANTIC_SIMILARITY }
-        val pairsBySource = recallPairs(messages).associateBy { hash(it.first.id) }
+        val pairsBySource = recallPairs(semanticMessages).associateBy { hash(it.first.id) }
         val semanticPairs = matches.filter { it.similarity.isFinite() && it.similarity <= 1f }
             .sortedByDescending { it.similarity }
             .mapNotNull { match -> pairsBySource[match.sourceIdHash]?.let { listOf(it.first, it.second) } }
@@ -174,7 +177,7 @@ internal class UnifiedContextEngine(
                 combinedRows.add(row);included.add(row.id);remaining-=row.text.length
             }
         }
-        val chronological = eligibleMessages.withIndex().associate { it.value.id to it.index }
+        val chronological = semanticMessages.withIndex().associate { it.value.id to it.index }
         val combined=combinedRows.sortedBy{row->chronological.getValue(row.id)}
         RetrievedContext(
             history = combined,
@@ -308,7 +311,6 @@ internal class UnifiedContextEngine(
             .joinToString("") { "%02x".format(it) }
 
     companion object {
-        private const val MAX_REBUILD_MESSAGES = 120
         private const val MIN_SEMANTIC_SIMILARITY = 0.62f
         private const val SEMANTIC_SOURCE_MARKER = "[Memori semantik setempat · arkib perbualan · bukan fakta runtime semasa]"
         private const val GRAPH_SOURCE_MARKER = "[Konteks graf pengetahuan setempat · konsep berkaitan · arkib perbualan]"

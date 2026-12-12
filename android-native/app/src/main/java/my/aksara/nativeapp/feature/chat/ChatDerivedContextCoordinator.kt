@@ -90,6 +90,7 @@ internal class ChatDerivedContextCoordinator(
     suspend fun retrieve(
         engine: UnifiedContextEngine,
         completed: List<Message>,
+        semanticCorpus: List<Message>,
         question: String,
         fingerprint: String,
         maxHistoryChars: Int,
@@ -98,11 +99,12 @@ internal class ChatDerivedContextCoordinator(
         if (indexedContextFingerprint != fingerprint) {
             // A failed or cancelled rebuild can leave a partially replaced index.
             indexedContextFingerprint = null
-            engine.rebuildIndex(completed, memoryEnabled = true)
+            engine.rebuildIndex(semanticCorpus, memoryEnabled = true)
             indexedContextFingerprint = fingerprint
         }
         engine.retrieve(completed, question, "", memoryEnabled = true,
-            maxHistoryChars = maxHistoryChars, maxHistoryTurns = maxHistoryTurns)
+            maxHistoryChars = maxHistoryChars, maxHistoryTurns = maxHistoryTurns,
+            semanticMessages = semanticCorpus)
     }
 
     suspend fun indexCompletedTurn(

@@ -71,6 +71,47 @@ internal class ChatContextMaintenance(
         }
     }
 
+    /** Complete the deterministic learning lifecycle for local and voice turns.
+     * This path never asks a provider for a reflection proposal. */
+    suspend fun reviewLocal(
+        question: String,
+        reply: String,
+        previous: List<Message>,
+        user: Message,
+        assistant: Message
+    ) {
+        if (!savedContext.memoryEnabled || question.isBlank() || reply.isBlank()) return
+        val contextAtStart = savedContext
+        val finished = ChatEvent.Done(reply, "aksara_local", emptyList(), model = assistant.model ?: "aksara_local")
+        val prepared = withContext(Dispatchers.Default) {
+            val audit = AksaraReflection.audit(question, finished)
+            var candidate = AksaraReflection.record(contextAtStart, audit)
+            if (BuildConfig.NATIVE_CORE_ENABLED) {
+                val experience = (mutable.value.archive.takeLast(100) + previous).distinctBy { it.id }
+                    .filter { it.id != user.id && it.id != assistant.id }
+                candidate = NativeEvolution.cultivate(candidate, question, experience, finished)
+            }
+            audit to candidate
+        }
+        if (savedContext != contextAtStart) return
+        val audit = prepared.first
+        val old = savedContext
+        savedContext = AksaraContinuousLearning.reviewed(
+            prepared.second, "", false,
+            audit.draft != null || finished.nativeAudit["Format audit"]?.let { it != "No detected issue" } == true,
+            contextChars = reply.length
+        )
+        try {
+            persistContext()
+            mutable.update { it.copy(learning = AksaraContinuousLearning.snapshot(savedContext)) }
+        } catch (e: CancellationException) {
+            savedContext = old
+            throw e
+        } catch (_: Exception) {
+            savedContext = old
+        }
+    }
+
     suspend fun review(
         api: ChatApi, question: String, finished: ChatEvent.Done,
         previous: List<Message>, user: Message, assistant: Message,

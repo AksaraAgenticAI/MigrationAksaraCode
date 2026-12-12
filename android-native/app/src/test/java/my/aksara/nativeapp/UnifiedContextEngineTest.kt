@@ -29,6 +29,42 @@ class UnifiedContextEngineTest {
         engine.close()
     }
 
+    @Test fun semanticRecallCanUseAnOlderSessionWithoutMakingItChronologicalHistory() = runBlocking {
+        val index = FakeIndex()
+        val engine = UnifiedContextEngine(index, FakeEmbedding(), "e5-test-v1")
+        val old = listOf(
+            Message("old-user", "user", "Earlier planning", at = 1),
+            Message("old-answer", "assistant", "needle answer", at = 2)
+        )
+        val current = listOf(
+            Message("current-user", "user", "Current question", at = 3),
+            Message("current-answer", "assistant", "Current answer", at = 4)
+        )
+        engine.rebuildIndex(old + current, true)
+        val result = engine.retrieve(current, "needle query", "", true,
+            maxHistoryChars = 4000, semanticMessages = old + current)
+        assertTrue("semantic=${result.semanticMatches.map { it.id }} history=${result.history.map { it.id }}",
+            result.semanticMatches.any { it.id == "old-user" })
+        assertTrue(result.history.first { it.id == "old-user" }.text.startsWith("[Memori semantik setempat"))
+        engine.close()
+    }
+
+    @Test fun archiveRebuildDoesNotDropAnEligibleTurnBeyondTheFormerWindow() = runBlocking {
+        val index = FakeIndex()
+        val engine = UnifiedContextEngine(index, FakeEmbedding(), "e5-test-v1")
+        val archive = buildList {
+            add(Message("old-user", "user", "Old planning"))
+            add(Message("old-answer", "assistant", "needle answer"))
+            repeat(130) { n ->
+                add(Message("u$n", "user", "Ordinary topic $n"))
+                add(Message("a$n", "assistant", "Ordinary answer $n"))
+            }
+        }
+        assertEquals(131, engine.rebuildIndex(archive, true))
+        assertTrue(index.sourceHashes.contains(hash("old-user")))
+        engine.close()
+    }
+
     @Test fun rebuildIndexesOnlyEligibleCompleteNonPrivatePairs() = runBlocking {
         val index = FakeIndex()
         val embedding = FakeEmbedding()
