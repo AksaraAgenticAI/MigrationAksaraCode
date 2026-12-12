@@ -15,9 +15,9 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /** Observed metadata only. No prompts, keys, response bodies or billing guesses are retained. */
-data class ProviderUsage(val input:Long?,val output:Long?,val total:Long?,val costUsd:Double?=null,val reasoning:Long?=null,val cachedInput:Long?=null){
-    fun toJson()=JSONObject().apply{input?.let{put("input",it)};output?.let{put("output",it)};total?.let{put("total",it)};costUsd?.let{put("costUsd",it)};reasoning?.let{put("reasoning",it)};cachedInput?.let{put("cachedInput",it)}}
-    fun merge(other:ProviderUsage)=ProviderUsage(other.input?:input,other.output?:output,other.total?:total,other.costUsd?:costUsd,other.reasoning?:reasoning,other.cachedInput?:cachedInput)
+data class ProviderUsage(val input:Long?,val output:Long?,val total:Long?,val costUsd:Double?=null,val reasoning:Long?=null,val cachedInput:Long?=null,val calls:Int?=null,val reportedCalls:Int?=null){
+    fun toJson()=JSONObject().apply{input?.let{put("input",it)};output?.let{put("output",it)};total?.let{put("total",it)};costUsd?.let{put("costUsd",it)};reasoning?.let{put("reasoning",it)};cachedInput?.let{put("cachedInput",it)};calls?.let{put("calls",it)};reportedCalls?.let{put("reportedCalls",it)}}
+    fun merge(other:ProviderUsage)=ProviderUsage(other.input?:input,other.output?:output,other.total?:total,other.costUsd?:costUsd,other.reasoning?:reasoning,other.cachedInput?:cachedInput,other.calls?:calls,other.reportedCalls?:reportedCalls)
     companion object {
         private fun count(row:JSONObject?,key:String):Long?=(row?.opt(key) as? Number)?.toDouble()?.takeIf{it.isFinite()&&it>=0&&it<=1_000_000_000&&it%1==0.0}?.toLong()
         private fun cost(row:JSONObject?,key:String):Double?=(row?.opt(key) as? Number)?.toDouble()?.takeIf{it.isFinite()&&it>=0&&it<=1_000_000}
@@ -25,7 +25,8 @@ data class ProviderUsage(val input:Long?,val output:Long?,val total:Long?,val co
             val input=count(row,"input");val output=count(row,"output")
             val total=count(row,"total")?:if(input!=null&&output!=null)input+output else null
             val price=cost(row,"costUsd");val reasoning=count(row,"reasoning");val cachedInput=count(row,"cachedInput")
-            return if(input==null&&output==null&&total==null&&price==null&&reasoning==null&&cachedInput==null)null else ProviderUsage(input,output,total,price,reasoning,cachedInput)
+            val calls=count(row,"calls")?.takeIf{it in 1..16}?.toInt();val reportedCalls=count(row,"reportedCalls")?.takeIf{calls!=null&&it in 0..calls.toLong()}?.toInt()
+            return if(input==null&&output==null&&total==null&&price==null&&reasoning==null&&cachedInput==null&&calls==null)null else ProviderUsage(input,output,total,price,reasoning,cachedInput,calls,reportedCalls)
         }
         fun fromProvider(provider:String,event:JSONObject):ProviderUsage?{
             val row=when(provider){

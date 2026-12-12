@@ -62,3 +62,9 @@ Owner direction: combine Adaptive Capability & Privacy Routing and whole-reposit
 - Intent-only classifier skips redundant product persona injection; normal chat identity unchanged.
 - Align existing Android sensitive-text categories with gateway. Not anonymization or a general prohibition on alternative providers.
 - Source-check 2344 passed at preceding head. Android and exact-head CI/device verification remain open; no claim of model-specific capability parity or complete billing accounting.
+
+## Model provenance and multi-call accounting
+
+- Capability observations retain the latest actual model and timestamp per provider/feature, reject stale and out-of-order observations, and expose exact model where known in the existing detail. Provider-level Verified means observed on that model, not every model. Evidence remains warm-instance scoped, not a persistent model registry.
+- Successful two-call native calculator function round trips aggregate each numeric usage field only when reported for both calls; explicitly report metadata coverage. No assumed zeros or double counting. Excludes failed attempts, classifier, research and other auxiliary calls; not complete billing.
+- Tests cover expired/disabled evidence and missing usage. Android and gateway CI pending.

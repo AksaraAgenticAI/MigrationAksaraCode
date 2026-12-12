@@ -128,6 +128,7 @@ import my.aksara.nativeapp.core.design.*
                                     Column(Modifier.weight(1f)){
                                         AksaraText(capabilityLabel(feature.id),size=10f,line=13f)
                                         AksaraText(uiStatusLabel(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}),size=8.5f,line=11f,color=AksaraSemanticColour.status(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}))
+                                        if(feature.verified&&feature.verifiedModel.isNotBlank())AksaraText(feature.verifiedModel,size=8f,line=10f,color=AksaraColors.muted)
                                         if(feature.execution=="shared_gateway_function")AksaraText(uiLabel("Gateway tool","Tool Gateway"),size=8f,line=10f,color=AksaraColors.muted)
                                         if(feature.execution=="zero_price_model_conditional")AksaraText(uiLabel("Free model · conditional","Model percuma · bersyarat"),size=8f,line=10f,color=AksaraColors.muted)
                                         if(feature.execution=="gateway_json_validation")AksaraText(uiLabel("Gateway validation","Pengesahan Gateway"),size=8f,line=10f,color=AksaraColors.muted)

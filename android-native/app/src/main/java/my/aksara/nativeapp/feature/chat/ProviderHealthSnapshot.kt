@@ -17,7 +17,7 @@ data class ProviderHealthDetail(
     val connectionProbe: ProviderCheckEvidence? = null
 )
 data class ObservedProviderRuntime(val id:String,val successes:Int,val failures:Int,val averageMs:Long?,val cooldownSeconds:Long?)
-data class ProviderCapabilityDetail(val id:String,val supported:Boolean,val configured:Boolean,val execution:String,val verified:Boolean)
+data class ProviderCapabilityDetail(val id:String,val supported:Boolean,val configured:Boolean,val execution:String,val verified:Boolean,val verifiedModel:String="",val verifiedAt:Long?=null)
 data class ProviderCapabilityGroup(val id:String,val features:List<ProviderCapabilityDetail>,val catalogCount:Int?=null)
 data class NetlifyEnvironmentEntry(val group:String,val key:String,val scope:String,val description:String,val value:String,val source:String)
 data class NetlifyEnvironmentSnapshot(val checkedAt:Long?,val rows:List<NetlifyEnvironmentEntry>)
@@ -92,7 +92,7 @@ internal object ProviderHealthParser {
             val features=row.optJSONObject("features")?:return@group null
             val items=features.keys().asSequence().take(24).mapNotNull { key ->
                 val item=features.optJSONObject(key)?:return@mapNotNull null
-                ProviderCapabilityDetail(key.take(50),item.optBoolean("supported"),item.optBoolean("configured"),item.string("execution",80),item.optBoolean("verified"))
+                ProviderCapabilityDetail(key.take(50),item.optBoolean("supported"),item.optBoolean("configured"),item.string("execution",80),item.optBoolean("verified"),item.string("verifiedModel",140).takeIf{it.matches(Regex("[a-zA-Z0-9._:/-]{1,140}"))}.orEmpty(),item.number("verifiedAt",4_102_444_800_000))
             }.toList()
             val catalogCount=(0 until (catalogRows?.length()?:0).coerceAtMost(16)).mapNotNull { j ->
                 catalogRows?.optJSONObject(j)?.takeIf{it.string("id",35)==id&&it.string("status",35) in setOf("metadata_ready","metadata_stale")}?.optJSONArray("models")?.length()

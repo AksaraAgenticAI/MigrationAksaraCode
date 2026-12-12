@@ -19,4 +19,17 @@ function quota(headers){
  const reset=typeof raw==="string"&&/^[0-9a-zA-Z. :+-]{1,40}$/.test(raw)?raw:undefined;
  return remaining===undefined&&limit===undefined&&reset===undefined?null:{remaining,limit,reset};
 }
-module.exports={normalize,quota};
+// Sum only fields reported for every successful call. Missing usage is not zero.
+// Count the admitted function round trip, not intent, retries or failed calls.
+function combine(provider,rows){
+ const reports=rows.map(row=>normalize(provider,row));
+ const out={calls:rows.length,reportedCalls:reports.filter(Boolean).length};
+ for(const key of ["input","output","total","costUsd","reasoning","cachedInput"]){
+  if(reports.length&&reports.every(row=>typeof row?.[key]==="number")){
+   const sum=reports.reduce((n,row)=>n+row[key],0);
+   if(Number.isFinite(sum)&&sum>=0&&sum<=(key==="costUsd"?1e6:1e9))out[key]=sum;
+  }
+ }
+ return out;
+}
+module.exports={normalize,quota,combine};

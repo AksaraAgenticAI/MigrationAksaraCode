@@ -780,3 +780,15 @@ test("gateway protects sensitive text categories already recognized by Android",
   assert.throws(()=>G.validate(req({question,nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"]}})),/No authorized provider/);
  }
 });
+
+test("capability observations identify the exact observed model and expire independently",()=>{
+ const P=require("../netlify/functions/aksara-native-provider-potential");
+ const now=Date.now();
+ P.observe("nararouter","chat",now,"mistral-medium-free");
+ assert.deepEqual(P.evidence("nararouter","chat",true,now),{verified:true,verifiedAt:now,verifiedModel:"mistral-medium-free"});
+ assert.deepEqual(P.evidence("nararouter","multimodal",true,now),{verified:false});
+ assert.deepEqual(P.evidence("nararouter","chat",true,now+1800000),{verified:false});
+ assert.deepEqual(P.evidence("nararouter","chat",false,now),{verified:false});
+ P.observe("nararouter","chat",now-1,"older-model");
+ assert.equal(P.evidence("nararouter","chat",true,now).verifiedModel,"mistral-medium-free");
+});

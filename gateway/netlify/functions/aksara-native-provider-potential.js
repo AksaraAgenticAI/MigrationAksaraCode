@@ -10,12 +10,22 @@ const Mesh=require("./aksara-adaptive-mesh");
 const yes=(env,key,defaultOn=false)=>defaultOn?env[key]!=="false":env[key]==="true";
 const configured=(env,key)=>typeof env[key]==="string"&&!!env[key].trim();
 const observations=new Map();
-function observe(id,feature,now=Date.now()){if(require("./aksara-adaptive-mesh").CHAT_PROVIDERS.includes(id)&&["chat","urlContext","googleSearch","codeExecution","structuredOutput","multimodal","embeddings","functionCalling","browserSearch","rerank","speechToText"].includes(feature))observations.set(id+":"+feature,now);}
+function observe(id,feature,now=Date.now(),model=""){
+ if(!Mesh.CHAT_PROVIDERS.includes(id)||!["chat","urlContext","googleSearch","codeExecution","structuredOutput","multimodal","embeddings","functionCalling","browserSearch","rerank","speechToText"].includes(feature)||!Number.isFinite(now))return;
+ const key=id+":"+feature,old=observations.get(key);
+ if(old&&old.at>now)return;
+ observations.set(key,{at:now,model:typeof model==="string"&&/^[a-zA-Z0-9._:/-]{1,140}$/.test(model)?model:""});
+}
+function evidence(id,key,enabled,now=Date.now()){
+ const row=observations.get(id+":"+key);
+ if(!enabled||!row||now-row.at<0||now-row.at>=1800000)return {verified:false};
+ return {verified:true,verifiedAt:row.at,...(row.model?{verifiedModel:row.model}:{})};
+}
 const safePublicQuery=q=>typeof q==="string"&&q.length>=4&&q.length<=180&&!/https?:|@|\d{6,}|(?:api.?key|token|password|kata laluan|rahsia|peribadi|private|alamat rumah|credential|passport|pasport|otp)/i.test(q);
 function manifest({env=process.env,providers=[],model="",freeModels=[]}={}){
  const f=Security.flags(env),enabled=id=>providers.some(p=>p.id===id);
  const slots=["GEMINI_API_KEY","GEMINI_API_KEY_2","GEMINI_API_KEY_3","GEMINI_API_KEY_4"].filter(k=>configured(env,k)).length;
- const row=(id,features)=>({id,configured:id==="gemini"?slots>0:enabled(id),features:Object.fromEntries(Object.entries({chat:feature(true,id==="gemini"?slots>0:enabled(id),"native"),...features}).map(([key,value])=>[key,{...value,verified:value.configured&&observations.has(id+":"+key)&&Date.now()-observations.get(id+":"+key)>=0&&Date.now()-observations.get(id+":"+key)<1800000}]))});
+ const row=(id,features)=>({id,configured:id==="gemini"?slots>0:enabled(id),features:Object.fromEntries(Object.entries({chat:feature(true,id==="gemini"?slots>0:enabled(id),"native"),...features}).map(([key,value])=>[key,{...value,...evidence(id,key,value.configured)}]))});
  const feature=(supported,configured,execution)=>({supported,configured:!!configured,execution,verified:false});
  return {revision:2,scope:"configuration_and_recent_warm_instance_tool_evidence",
   providers:[
@@ -157,7 +167,7 @@ async function embedPublic(q,sources,options={}){
   const a=rows[0].embedding,normA=Math.hypot(...a);
   if(!normA||!Number.isFinite(normA))return ranked;
   const result=list.map((x,i)=>{const b=rows[i+1].embedding,normB=Math.hypot(...b);if(!normB||!Number.isFinite(normB))throw Error("invalid_vector");const score=a.reduce((sum,v,j)=>sum+(v/normA)*(b[j]/normB),0);return {...x,rerankScore:score,rerankProvider:"sealion"};});
-  observe("sealion","embeddings");
+  observe("sealion","embeddings",Date.now(),"aisingapore/SEA-LION-ModernBERT-Embedding-600M");
   return [...result.sort((a,b)=>b.rerankScore-a.rerankScore),...ranked.slice(6)];
  }catch(_){return ranked;}
 }
@@ -177,7 +187,7 @@ async function transcribe(request,{env=process.env,signal,fetchFn=fetch}={}){
  if(!res.ok)throw Object.assign(Error("Transkripsi ditolak (HTTP "+res.status+")."),{status:res.status});
  const data=await res.json();
  if(typeof data.text!=="string"||!data.text.trim()||data.text.length>40000)throw Object.assign(Error("Transkripsi kosong atau tidak sah."),{status:502});
- observe(request.provider,"speechToText");return {reply:data.text.trim(),provider:request.provider,model:spec.model,toolsUsed:["audio_transcription"],sources:[],researchStatus:"not_requested",reviewApplied:false};
+ observe(request.provider,"speechToText",Date.now(),spec.model);return {reply:data.text.trim(),provider:request.provider,model:spec.model,toolsUsed:["audio_transcription"],sources:[],researchStatus:"not_requested",reviewApplied:false};
 }
 function groqSources(data){
  const message=data?.choices?.[0]?.message,rows=[];
@@ -192,4 +202,4 @@ function groqSources(data){
  const seen=new Set();
  return rows.flatMap(x=>{const url=Evidence.safeUrl(x.url);if(!url||seen.has(url))return [];seen.add(url);return [{url,title:String(x.title||new URL(url).hostname).slice(0,140)}];}).slice(0,6);
 }
-module.exports={nativeFunctionProvider,audioRequest,transcribe,imageProvider,groqSources,observe,embedPublic,imageConsent,discoverModels,functionTool,functionRequest,executeFunction,rerankPublic,manifest,wantsCode,geminiTools,codeEvidence,googleFallback,safePublicQuery,arithmetic,calculation,validJson};
+module.exports={evidence,nativeFunctionProvider,audioRequest,transcribe,imageProvider,groqSources,observe,embedPublic,imageConsent,discoverModels,functionTool,functionRequest,executeFunction,rerankPublic,manifest,wantsCode,geminiTools,codeEvidence,googleFallback,safePublicQuery,arithmetic,calculation,validJson};

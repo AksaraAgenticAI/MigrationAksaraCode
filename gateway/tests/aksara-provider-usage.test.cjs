@@ -19,3 +19,12 @@ test("reasoning and cached input are reported independently without inflating to
  assert.deepEqual(normalize("nararouter",{prompt_tokens:10,completion_tokens:5,total_tokens:15,completion_tokens_details:{reasoning_tokens:3},prompt_tokens_details:{cached_tokens:2}}),{input:10,output:5,total:15,costUsd:undefined,reasoning:3,cachedInput:2});
  assert.equal(normalize("groq",{completion_tokens_details:{reasoning_tokens:-1},prompt_tokens_details:{cached_tokens:"10"}}),null);
 });
+
+test("function round-trip usage sums complete observations and does not invent missing calls",()=>{
+ const {combine}=require("../netlify/functions/lib/aksara-provider-usage");
+ const a={promptTokenCount:10,candidatesTokenCount:4,totalTokenCount:16,thoughtsTokenCount:2};
+ const b={promptTokenCount:20,candidatesTokenCount:5,totalTokenCount:28,thoughtsTokenCount:3};
+ assert.deepEqual(combine("gemini",[a,b]),{calls:2,reportedCalls:2,input:30,output:9,total:44,reasoning:5});
+ assert.deepEqual(combine("gemini",[a,null]),{calls:2,reportedCalls:1});
+ assert.deepEqual(combine("groq",[null,null]),{calls:2,reportedCalls:0});
+});
