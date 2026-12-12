@@ -867,3 +867,16 @@ test("Nara exact-model evidence remains independent of provider-level last reply
  assert.equal(R.selectNaraModel("low",false,false,true,now+2),m);
  assert.equal(R.selectNaraModel("low",false,false,true,now+1800000),g);
 });
+
+test("Nara exact-model manifest respects existing capability disable flags",()=>{
+ const P=require("../netlify/functions/aksara-native-provider-potential"),model="glm-5.3-flash-free",now=Date.now();
+ P.observe("nararouter","functionCalling",now,model);
+ P.observe("nararouter","multimodal",now,model);
+ const read=env=>P.manifest({env,providers:[{id:"nararouter"}]});
+ const disabled=read({AKSARA_DISABLE_TOOLS:"true",AKSARA_IMAGE_FALLBACK_ENABLED:"false"});
+ const row=disabled.modelEvidence.nararouter.find(x=>x.id===model);
+ for(const key of ["functionCalling","multimodal"]){
+  assert.equal(row.features[key].configured,false);assert.equal(row.features[key].verified,false);
+  assert.equal(disabled.providers.find(x=>x.id==="nararouter").features[key].verified,false);
+ }
+});

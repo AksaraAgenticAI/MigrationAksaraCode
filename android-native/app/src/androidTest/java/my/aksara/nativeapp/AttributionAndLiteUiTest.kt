@@ -2,7 +2,6 @@ package my.aksara.nativeapp
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
@@ -19,7 +18,7 @@ import org.junit.Test
 class AttributionAndLiteUiTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
 
-    @Test fun cinematicSplashFinishesAndRestoredLaunchSkipsIt() {
+    @Test fun coldAndRestoredLaunchExposeChatImmediatelyWithoutComposeSplash() {
         compose.mainClock.autoAdvance = false
         var restored by androidx.compose.runtime.mutableStateOf(false)
         compose.setContent {
@@ -29,36 +28,27 @@ class AttributionAndLiteUiTest {
                 ) { my.aksara.nativeapp.core.design.AksaraText("Chatbox sedia") }
             }
         }
-        compose.onNodeWithTag("aksara-splash-screen").assertExists()
-        compose.mainClock.advanceTimeBy(2400)
         compose.onNodeWithTag("aksara-splash-screen").assertDoesNotExist()
         compose.onNodeWithText("Chatbox sedia").assertIsDisplayed()
         compose.runOnIdle { restored = true }
         compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithTag("aksara-splash-screen").assertDoesNotExist()
+        compose.onNodeWithText("Chatbox sedia").assertIsDisplayed()
     }
 
-    @Test fun lockedSplashIdentityAndDarkLaunchResources() {
+    @Test fun systemLaunchRetainsBrandedResourcesWithoutRetiredComposeArtwork() {
         compose.setContent { my.aksara.nativeapp.feature.splash.AksaraSplashContent() }
-        compose.onNodeWithText("AKSARA A.I.").assertIsDisplayed()
-        compose.onNodeWithText("ANTARA AKSARA DAN CODE").assertIsDisplayed()
+        compose.onNodeWithText("AKSARA A.I.").assertDoesNotExist()
+        compose.onNodeWithText("ANTARA AKSARA DAN CODE").assertDoesNotExist()
+        compose.onNodeWithTag("aksara-splash-screen").assertDoesNotExist()
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val theme = context.resources.newTheme().apply { applyStyle(R.style.Theme_Aksara_Launch,true) }
         val color = android.util.TypedValue()
+        val icon = android.util.TypedValue()
         org.junit.Assert.assertTrue(theme.resolveAttribute(android.R.attr.windowSplashScreenBackground,color,true))
-        assertEquals(0xFF03040C.toInt(),color.data)
-        val out = java.io.File(context.getExternalFilesDir(null),"visual").apply { mkdirs() }
-        compose.waitForIdle()
-        // Capture this rendered Compose surface, rather than the previous SurfaceFlinger frame.
-        val bitmap = compose.onNodeWithTag("aksara-splash-screen").captureToImage().asAndroidBitmap()
-        val colors = mutableSetOf<Int>()
-        for (y in 0 until bitmap.height step 8) for (x in 0 until bitmap.width step 8) {
-            colors.add(bitmap.getPixel(x,y))
-        }
-        org.junit.Assert.assertTrue("Splash evidence must contain rendered artwork",colors.size > 16)
-        java.io.File(out,"ui-polish-v2-splash.png").outputStream().use {
-            org.junit.Assert.assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))
-        }
+        assertEquals(context.getColor(R.color.aksara_launch_midnight),color.data)
+        org.junit.Assert.assertTrue(theme.resolveAttribute(android.R.attr.windowSplashScreenAnimatedIcon,icon,true))
+        assertEquals(R.drawable.aksara_icon_transparent,icon.resourceId)
     }
 
     @Test fun actualProviderIsAttachedToIndividualMessage() {
@@ -121,14 +111,16 @@ class AttributionAndLiteUiTest {
         compose.runOnIdle { org.junit.Assert.assertTrue(stopped) }
     }
 
-    @Test fun pickerIsNotShownAsCodeTool() {
-        compose.setContent { AksaraScreen(ChatState(loaded = true),initialOverlay = "attachments") }
-        compose.onNodeWithText("Foto").assertExists()
-        compose.onNodeWithText("Video").assertExists()
-        compose.onNodeWithText("Dokumen").assertExists()
-        compose.onNodeWithText("Audio").assertExists()
-        compose.onNodeWithText("Kod").assertDoesNotExist()
-        compose.onNodeWithText("Dokumen teks sehingga 100 KB", substring = true).assertDoesNotExist()
+    @Test fun attachmentSheetUsesCurrentActionsAndRetainsDocumentPicker() {
+        var picked = ""
+        compose.setContent { AksaraScreen(ChatState(loaded = true),initialOverlay = "attachments",
+            onPickAttachment = { picked = it }) }
+        listOf("Camera Vision","Photos","Documents","Skill Plugins","MCP Plugins").forEach {
+            compose.onNodeWithText(it).assertExists()
+        }
+        listOf("Video","Audio","Kod").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        compose.onNodeWithText("Documents").performClick()
+        compose.runOnIdle { assertEquals("Dokumen",picked) }
     }
 
     @Test fun onlySiapaAkuIsShownAsTheWelcomeStarter() {

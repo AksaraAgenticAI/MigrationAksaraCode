@@ -25,8 +25,9 @@ internal class ChatDerivedContextCoordinator(
 
     /** Canonical sessions are authoritative; derived recall can always be rebuilt. */
     suspend fun clearDerivedContext() {
-        indexedContextFingerprint = null
         derivedIndexMutex.withLock {
+            // A queued clear must invalidate the fingerprint AFTER any earlier rebuild.
+            indexedContextFingerprint = null
             withContext(Dispatchers.IO + NonCancellable) {
                 val vector = runCatching { semanticVectorIndex.clear() }
                 val graph = runCatching { knowledgeGraphStore.clear() }
@@ -82,6 +83,8 @@ internal class ChatDerivedContextCoordinator(
         maxHistoryTurns: Int
     ): UnifiedContextEngine.RetrievedContext = derivedIndexMutex.withLock {
         if (indexedContextFingerprint != fingerprint) {
+            // A failed or cancelled rebuild can leave a partially replaced index.
+            indexedContextFingerprint = null
             engine.rebuildIndex(completed, memoryEnabled = true)
             indexedContextFingerprint = fingerprint
         }
@@ -96,8 +99,11 @@ internal class ChatDerivedContextCoordinator(
         assistant: Message
     ) {
         derivedIndexMutex.withLock {
+            val baseMatches = indexedContextFingerprint == ChatContextFingerprint.compute(completed)
+            indexedContextFingerprint = null
             val indexed = engine?.indexCompletedTurn(user, assistant, memoryEnabled = true) == true
-            indexedContextFingerprint = if (indexed) ChatContextFingerprint.compute(completed + user + assistant) else null
+            // A single successful upsert cannot prove all preceding turns are indexed.
+            if (indexed && baseMatches) indexedContextFingerprint = ChatContextFingerprint.compute(completed + user + assistant)
         }
     }
 
