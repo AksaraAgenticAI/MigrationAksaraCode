@@ -133,6 +133,53 @@ internal object AksaraTechRegistry {
     }
 }
 
+/** UI-localized view of the source registry. IDs, paths and routing remain canonical. */
+internal fun localizedTechModule(module:AksaraTechModule,malay:Boolean):AksaraTechModule{
+    fun pick(en:String,ms:String)=if(malay)ms else en
+    return when(module.id){
+        "intelligence-v8"->module.copy(title=pick("Aksara Native Intelligence","Kecerdasan Native Aksara"),subtitle=pick("Native cognitive policy · context and runtime","Polisi kognitif native · konteks dan runtime"),
+            description=pick("The same project facts answer native and backend module questions. Simple factual answers can use the APK without a cloud model.","Fakta projek yang sama digunakan untuk soalan modul native dan backend. Jawapan fakta mudah boleh menggunakan APK tanpa model awan."),flow=if(malay)listOf("Niat pengguna","Fakta projek diketahui","Jawapan setempat atau backend","Metadata provider") else listOf("User intent","Known project facts","Local answer or backend","Provider metadata"),
+            caveat=pick("The registry describes design facts, not runtime health. New backend versions require deployment.","Registri menerangkan fakta reka bentuk, bukan status runtime. Backend baharu perlu dideploy."))
+        "context"->module.copy(title=pick("Chat & Context Pipeline","Pipeline Chat & Konteks"),subtitle=pick("Session, NDJSON, attachments and context","Sesi, NDJSON, lampiran dan konteks"),
+            description=pick("Relevant conversation history and context are prepared before a request. Chat displays streaming text, provider sources, attachments and conversation actions.","Sejarah perbualan dan konteks relevan disediakan sebelum permintaan. Chat memaparkan teks berstrim, sumber provider, lampiran dan tindakan perbualan."),flow=if(malay)listOf("Input & lampiran","Sesi & konteks","Permintaan backend / strim NDJSON","Keadaan mesej & paparan Compose") else listOf("Input & attachments","Session & context","Backend request / NDJSON stream","Message state & Compose rendering"),
+            caveat=pick("Topic selection is not necessarily vector retrieval. Encrypted archived recall requires explicit requests; attachments require sending.","Pemilihan topik bukan semestinya carian vektor. Ingatan arkib tersulit memerlukan permintaan eksplisit; lampiran perlu dihantar."))
+        "router"->module.copy(title=pick("Adaptive AI & Provider Health","Adaptive AI & Kesihatan Provider"),subtitle=pick("Routing, provenance and network health","Routing, asal respons dan kesihatan rangkaian"),
+            description=pick("The active gateway and Native Core policy determine eligible routes and context. Provider metadata reports the resulting route and observed health.","Gateway aktif dan polisi Native Core menentukan laluan dan konteks yang layak. Metadata provider melaporkan laluan dan kesihatan yang diperhatikan."),flow=if(malay)listOf("Permintaan chat & asal API","Routing & pengangkutan","Hasil provider / fallback","Snapshot kesihatan & asal respons") else listOf("Chat request & API origin","Routing & transport","Provider result / fallback","Health snapshot & provenance"),
+            caveat=pick("Configuration does not prove online inference. Backend fallback policy and observed samples govern status; no next-request guarantee.","Konfigurasi bukan bukti inferens dalam talian. Polisi fallback backend dan sampel diperhatikan menentukan status; tiada jaminan permintaan seterusnya."))
+        "thinking"->module.copy(title=pick("Thinking & Verification","Penaakulan & Pengesahan"),subtitle=pick("Autonomous / Deep Reasoning · evidence and review","Autonomi / Penaakulan mendalam · bukti dan semakan"),
+            description=pick("Thinking modes select task-specific strategy, effort, budget and verification. Actual response metadata remains distinct from planner targets.","Mod pemikiran memilih strategi, usaha, bajet dan pengesahan mengikut tugas. Metadata respons sebenar dibezakan daripada sasaran planner."),flow=if(malay)listOf("Mod pemikiran","Model & alat","Metadata bukti","Paparan jawapan") else listOf("Thinking mode","Model & tools","Evidence metadata","Answer display"),
+            caveat=pick("The local planner is a preview. Reviewing an answer does not guarantee correctness.","Planner setempat ialah pratonton. Semakan jawapan bukan jaminan ketepatan."))
+        "recovery"->module.copy(title=pick("Reliability & Recovery","Kebolehpercayaan & Pemulihan"),subtitle=pick("Streaming, cancellation and transport errors","Strim, pembatalan dan ralat pengangkutan"),
+            description=pick("The client distinguishes network failures, response failures and stream cancellation.","Klien membezakan kegagalan rangkaian, respons dan pembatalan strim."),flow=if(malay)listOf("Permintaan","Pengangkutan / strim","Klasifikasi ralat","Maklum balas pengguna") else listOf("Request","Transport / stream","Error classification","User feedback"),
+            caveat=pick("Retry must not duplicate inference that already ran.","Cubaan semula tidak boleh menggandakan inferens yang sudah berjalan."))
+        "voice"->module.copy(title=pick("Voice Architecture","Seni Bina Suara"),subtitle=pick("Gemini Live & audio routing","Gemini Live & routing audio"),
+            description=pick("Live sessions use backend tokens and available Android audio routes.","Sesi Live menggunakan token backend dan laluan audio Android yang tersedia."),flow=if(malay)listOf("Izin mikrofon","Sesi langsung","Audio dupleks","Pemulihan") else listOf("Microphone consent","Live session","Duplex audio","Recovery"),
+            caveat=pick("Bluetooth, volume and reconnection require physical device QA.","Bluetooth, volum dan sambungan semula memerlukan QA peranti fizikal."))
+        "studio"->module.copy(title=pick("Studio","Studio"),subtitle=pick("Cloud image generation","Penjanaan imej awan"),
+            description=pick("Studio uses backend endpoints for image generation and prompt enhancement.","Studio menggunakan endpoint backend untuk penjanaan imej dan penambahbaikan prompt."),flow=if(malay)listOf("Prompt","Backend Studio","Provider imej","Pratonton") else listOf("Prompt","Studio backend","Image provider","Preview"),
+            caveat=pick("Quotas and providers may change.","Kuota dan provider mungkin berubah."))
+        "research"->module.copy(title=pick("Deep Research & Evidence","Kajian Mendalam & Bukti"),subtitle=pick("Research, tools, sources and evidence","Kajian, alat, sumber dan bukti"),
+            description=pick("Tool information and evidence levels are displayed when the backend reports them.","Maklumat alat dan tahap bukti dipaparkan apabila backend melaporkannya."),flow=if(malay)listOf("Soalan","Polisi alat backend","Sumber","Metadata jawapan") else listOf("Question","Backend tool policy","Sources","Answer metadata"),
+            caveat=pick("Tool metadata does not establish source accuracy or tool availability.","Metadata alat bukan bukti ketepatan sumber atau ketersediaan alat."))
+        "explorer"->module.copy(title=pick("Explorer","Explorer"),subtitle=pick("Workspace & local files","Workspace & fail setempat"),
+            description=pick("Authorized local workspace file operations reuse Cortex. New or changed files can be previewed, and selected scripts can run in a separate PTY.","Operasi fail workspace setempat yang dibenarkan menggunakan Cortex. Fail baharu atau berubah boleh dipratonton, dan skrip terpilih boleh dijalankan dalam PTY berasingan."),flow=if(malay)listOf("Workspace","Inventori","Pemeriksaan fail","Operasi eksplisit") else listOf("Workspace","Inventory","File inspection","Explicit operation"),
+            caveat=pick("No file access outside the authorized scope; file operations require user action.","Tiada akses fail di luar skop dibenarkan; operasi fail memerlukan tindakan pengguna."))
+        "media"->module.copy(title=pick("Media Engine","Enjin Media"),subtitle=pick("FFmpeg · local processing","FFmpeg · pemprosesan setempat"),
+            description=pick("Extract WAV audio or MP4 clips from selected files. Autonomous /agent chooses an existing renderer or media agent; artifacts are checked for format, dimensions, FPS and duration.","Ekstrak audio WAV atau klip MP4 daripada fail terpilih. Autonomous /agent memilih renderer atau media agent sedia ada; hasil diperiksa mengikut format, dimensi, FPS dan durasi."),flow=if(malay)listOf("Pilih media","FFmpeg setempat","Output workspace","Eksport pilihan") else listOf("Select media","Local FFmpeg","Workspace output","Optional export"),
+            caveat=pick("No upload. Operations require explicit file and action selection; codec compatibility depends on input.","Tiada muat naik. Operasi memerlukan pemilihan fail dan tindakan eksplisit; keserasian codec bergantung pada input."))
+        "memory"->module.copy(title=pick("Memory & Privacy","Memori & Privasi"),subtitle=pick("Consent, encrypted drafts and sessions","Izin, draf tersulit dan sesi"),
+            description=pick("Sessions, encrypted drafts and memory preferences are controlled in the app.","Sesi, draf tersulit dan pilihan memori dikawal dalam aplikasi."),flow=if(malay)listOf("Izin pengguna","Storan setempat","Pulihkan","Eksport pilihan") else listOf("User consent","Local storage","Restore","Optional export"),
+            caveat=pick("JSON exports are plain text. Memory defaults to ON on fresh installations; OFF is respected.","Eksport JSON ialah teks biasa. Memori ON secara lalai untuk pemasangan baharu; pilihan OFF dihormati."))
+        "compose"->module.copy(title=pick("Android UI Runtime","Runtime UI Android"),subtitle=pick("Kotlin, Compose, Haze","Kotlin, Compose, Haze"),
+            description=pick("Components share Liquid Glass tokens, typography and animation.","Komponen berkongsi token Liquid Glass, tipografi dan animasi."),flow=if(malay)listOf("Keadaan Compose","Token Glass","Paparan Haze","Navigasi") else listOf("Compose state","Glass tokens","Haze rendering","Navigation"),
+            caveat=pick("Performance and visual parity require physical device testing.","Prestasi dan pariti visual memerlukan ujian peranti fizikal."))
+        "metrics"->module.copy(title=pick("System Monitor & Diagnostics","Pemantauan Sistem & Diagnostik"),subtitle=pick("CPU, RAM, battery, processes and diagnostics","CPU, RAM, bateri, proses dan diagnostik"),
+            description=pick("Displays Android process metrics, network status and local app readings.","Memaparkan metrik proses Android, status rangkaian dan bacaan aplikasi setempat."),flow=if(malay)listOf("Runtime","Snapshot metrik","Laporan UI") else listOf("Runtime","Metrics snapshot","UI report"),
+            caveat=pick("Heap is not total RAM. Thermal, battery and Bluetooth tests require a real device.","Heap bukan jumlah RAM. Ujian haba, bateri dan Bluetooth memerlukan peranti sebenar."))
+        else->module
+    }
+}
+
 @Composable internal fun AksaraAdvancedSettings(state: ChatState, onBack: () -> Unit, onRefresh: () -> Unit, onDetail:(Boolean)->Unit={}, onMode:(String)->Unit={}, registerBack:((()->Unit)?)->Unit={},onTitle:(String?)->Unit={}) {
     var group by rememberSaveable { mutableStateOf("") }
     var moduleId by rememberSaveable { mutableStateOf("") }
@@ -140,8 +187,9 @@ internal object AksaraTechRegistry {
     val exportReport=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")){ uri ->
         if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri,"wt")?.use{it.write(NativeRequestTrace.report(state).toByteArray(Charsets.UTF_8))}}
     }
-    val selected = AksaraTechRegistry.groups.flatMap{AksaraTechRegistry.presentationModules(it.first)}.firstOrNull { it.id == moduleId }
-    LaunchedEffect(group,moduleId){onDetail(group.isNotBlank()||moduleId.isNotBlank());onTitle(selected?.title?:group.takeIf{it.isNotBlank()})}
+    val malay=uiLabel("en","ms")=="ms"
+    val selected = AksaraTechRegistry.groups.flatMap{AksaraTechRegistry.presentationModules(it.first)}.firstOrNull { it.id == moduleId }?.let{localizedTechModule(it,malay)}
+    LaunchedEffect(group,moduleId,malay){onDetail(group.isNotBlank()||moduleId.isNotBlank());onTitle(selected?.title?:group.takeIf{it.isNotBlank()})}
     fun back(){when {selected!=null->moduleId="";group.isNotBlank()->group="";else->onBack()}}
     val currentBack by rememberUpdatedState<()->Unit>({back()})
     DisposableEffect(Unit){registerBack{currentBack()};onDispose{registerBack(null);onTitle(null)}}
@@ -165,7 +213,7 @@ internal object AksaraTechRegistry {
                         AdvancedHeading(uiLabel("Research & Evidence","Kajian & Bukti"))
                         AdvancedFact(uiLabel("Last tools","Alat terakhir"),state.lastToolsUsed.joinToString().ifBlank{uiLabel("Not reported","Tidak dilaporkan")})
                         AdvancedFact(uiLabel("Research status","Status research"),state.lastResearchStatus.ifBlank{uiLabel("Not reported","Tidak dilaporkan")})
-                        AdvancedFact("Evidence",state.lastEvidenceLevel)
+                        AdvancedFact(uiLabel("Evidence","Bukti"),state.lastEvidenceLevel)
                         AksaraDeepResearch()
                     }
                     "metrics"->AksaraSystemMonitor(state)
@@ -214,7 +262,7 @@ internal object AksaraTechRegistry {
                         val active by my.aksara.nativeapp.core.network.NativeInferenceScheduler.activeCount.collectAsState()
                         AdvancedFact(uiLabel("Native inference lane","Laluan inferens native"),uiLabel("$active / 2 active","$active / 2 aktif"))
                     }
-                    AdvancedFact("Context",state.summaryStatus)
+                    AdvancedFact(uiLabel("Context","Konteks"),uiStatusLabel(state.summaryStatus))
                     AdvancedFact(uiLabel("Memory","Memori"),if(state.memoryEnabled)"ON" else "OFF")
                     AdvancedFact(uiLabel("Saved notes","Nota tersimpan"),state.memoryNotes.length.toString()+uiLabel(" characters"," aksara"))
                     AksaraButton(uiLabel("Copy diagnostic report","Salin laporan diagnostik"),{
@@ -241,7 +289,8 @@ internal object AksaraTechRegistry {
             }
             group.isNotBlank() -> {
                 AksaraTechRegistry.presentationModules(group).forEach { module ->
-                    AdvancedCard(AksaraTechRegistry.moduleIcons.getValue(module.id),module.title,module.subtitle){moduleId=module.id}
+                    val display=localizedTechModule(module,malay)
+                    AdvancedCard(AksaraTechRegistry.moduleIcons.getValue(module.id),display.title,display.subtitle){moduleId=module.id}
                 }
 
             }
@@ -284,5 +333,5 @@ internal object AksaraTechRegistry {
         },Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=!state.busy)
     }
     AksaraText(uiLabel("For live diagnostics, type uji adaptive ai aksara in Chat.","Untuk diagnostik langsung, taip uji adaptive ai aksara dalam Chat."),size=10.5f,color=AksaraColors.muted)
-    state.providers.forEach { (id,status) -> AdvancedFact(id,status) }
+    state.providers.forEach { (id,status) -> AdvancedFact(id,uiStatusLabel(status)) }
 }

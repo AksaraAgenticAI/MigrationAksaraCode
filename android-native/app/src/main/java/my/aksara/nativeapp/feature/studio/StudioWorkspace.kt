@@ -107,11 +107,11 @@ private fun StudioViewer(bitmap: Bitmap, onClose: () -> Unit) {
                     shift=if(zoom>1f)shift+pan else Offset.Zero
                 }
             }, contentAlignment=Alignment.Center) {
-                Image(bitmap.asImageBitmap(), "Paparan imej penuh", Modifier.fillMaxSize()
+                Image(bitmap.asImageBitmap(), uiLabel("Full image view","Paparan imej penuh"), Modifier.fillMaxSize()
                     .graphicsLayer(scaleX=zoom,scaleY=zoom,translationX=shift.x,translationY=shift.y),
                     contentScale=ContentScale.Fit)
             }
-            AksaraText("Cubit untuk zum · seret untuk bergerak", Modifier.fillMaxWidth(),
+            AksaraText(uiLabel("Pinch to zoom · drag to move","Cubit untuk zum · seret untuk bergerak"), Modifier.fillMaxWidth(),
                 size=11f,color=AksaraColors.muted)
         }
     }
@@ -125,7 +125,7 @@ private fun StudioConfirm(title: String, onConfirm: () -> Unit, onCancel: () -> 
                 AksaraText(title,size=14f,weight=600)
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     AksaraButton(uiLabel("Cancel","Batal"),onCancel,Modifier.weight(1f))
-                    AksaraButton("Sahkan",onConfirm,Modifier.weight(1f))
+                    AksaraButton(uiLabel("Confirm","Sahkan"),onConfirm,Modifier.weight(1f))
                 }
             }
         }
@@ -145,10 +145,10 @@ internal fun StudioChatImage(id:String) {
     var full by remember(id){mutableStateOf<Bitmap?>(null)}
     val scope=rememberCoroutineScope()
     if(thumb!=null){
-        Image(thumb!!.asImageBitmap(),"Imej Studio dalam chat",Modifier.fillMaxWidth().heightIn(max=320.dp).padding(10.dp).clip(RoundedCornerShape(12.dp)).clickable{
+        Image(thumb!!.asImageBitmap(),uiLabel("Studio image in Chat","Imej Studio dalam chat"),Modifier.fillMaxWidth().heightIn(max=320.dp).padding(10.dp).clip(RoundedCornerShape(12.dp)).clickable{
             scope.launch{full=store.list().firstOrNull{it.id==id}?.let{store.bitmap(it)}}
         },contentScale=ContentScale.Fit)
-        AksaraText("Sentuh untuk lihat penuh",Modifier.padding(horizontal=12.dp,vertical=5.dp),size=10f,color=AksaraColors.muted)
+        AksaraText(uiLabel("Tap to view full image","Sentuh untuk lihat penuh"),Modifier.padding(horizontal=12.dp,vertical=5.dp),size=10f,color=AksaraColors.muted)
     }else AksaraText(uiLabel("Preview unavailable or image deleted.","Pratonton belum tersedia atau imej telah dipadam."),Modifier.padding(12.dp),size=10f,color=AksaraColors.muted)
     full?.let{StudioViewer(it){full=null}}
 }
@@ -164,7 +164,7 @@ private fun StudioIdeas(onPick:(String)->Unit,onClose:()->Unit) {
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().heightIn(max=580.dp).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 my.aksara.nativeapp.feature.chat.AksaraDialogHeader(uiLabel("Prompt Ideas","Idea Prompt"),onClose,size=17f)
-                AksaraText("Koleksi arahan kreatif · boleh disunting",size=10.5f,color=AksaraColors.muted)
+                AksaraText(uiLabel("Editable creative prompt collection","Koleksi arahan kreatif · boleh disunting"),size=10.5f,color=AksaraColors.muted)
                 StudioPromptIdeas.categories.chunked(3).forEach{group->
                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{c->AksaraButton(c,{category=c;round=0},Modifier.weight(1f),height=32.dp,size=9f,contentColor=if(category==c)AksaraColors.foregroundInk else AksaraColors.text)}}
                 }
@@ -174,7 +174,7 @@ private fun StudioIdeas(onPick:(String)->Unit,onClose:()->Unit) {
                     }
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    AksaraButton("Idea lain",{round++},Modifier.weight(1f),height=36.dp)
+                    AksaraButton(uiLabel("More ideas","Idea lain"),{round++},Modifier.weight(1f),height=36.dp)
                 }
             }
         }

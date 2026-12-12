@@ -51,7 +51,7 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
             finally{job=null}
         }
     }
-    AksaraText("MEDIA ENGINE · FFmpeg",size=13f,weight=700,color=AksaraColors.foregroundInk)
+    AksaraText(uiLabel("MEDIA ENGINE · FFmpeg","ENJIN MEDIA · FFmpeg"),size=13f,weight=700,color=AksaraColors.foregroundInk)
     AksaraButton(uiLabel("Select media","Pilih media"),{picker.launch(arrayOf("audio/*","video/*"))},Modifier.fillMaxWidth(),height=35.dp,enabled=job==null)
     AksaraText(uiLabel("Duration from start (1–300 seconds)","Tempoh dari awal (1–300 saat)"),size=10f,color=AksaraColors.muted)
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=10.dp){
@@ -61,7 +61,7 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
         AksaraButton(uiLabel("Extract WAV","Ekstrak WAV"),{start(AksaraMediaEngine.Mode.AUDIO_WAV)},Modifier.weight(1f),height=36.dp,enabled=job==null&&input!=null&&(seconds.toIntOrNull()?:0) in 1..300)
         AksaraButton(uiLabel("MP4 clip","Klip MP4"),{start(AksaraMediaEngine.Mode.VIDEO_CLIP)},Modifier.weight(1f),height=36.dp,enabled=job==null&&input!=null&&(seconds.toIntOrNull()?:0) in 1..300)
     }
-    if(job!=null)AksaraButton("Stop",{job?.cancel()},Modifier.fillMaxWidth(),height=36.dp)
+    if(job!=null)AksaraButton(uiLabel("Stop","Henti"),{job?.cancel()},Modifier.fillMaxWidth(),height=36.dp)
     result?.let{saved->AksaraButton(uiLabel("Export ","Eksport ")+saved.file.name,{exporter.launch(saved.file.name)},Modifier.fillMaxWidth(),height=36.dp)}
     val displayStatus=when(status){
         "Pilih audio atau video."->uiLabel("Select audio or video.",status)
