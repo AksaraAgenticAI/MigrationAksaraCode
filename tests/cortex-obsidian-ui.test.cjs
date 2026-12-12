@@ -222,8 +222,8 @@ test('Cortex top bar matches Main Chat geometry and metrics stay at the far righ
  assert.match(cortexTop,/AksaraWorkspaceSwitch\(true,Modifier\.weight\(1f\)\)/);
  assert.doesNotMatch(cortexTop,/Spacer\(Modifier\.width\(40\.dp\)\)/);
  assert.match(mainTop,/AksaraWorkspaceSwitch\(false,Modifier\.weight\(1f\)\)/);
- const sessionHeader=s.slice(s.indexOf('Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp)'),s.indexOf('HorizontalDivider(color=glassEdge.copy(alpha=.45f)'));
- assert.ok(sessionHeader.indexOf('modifier=Modifier.weight(1f)') < sessionHeader.indexOf('CortexCompactMetrics(runtimeMetrics)'));
+ const sessionHeader=s.slice(s.indexOf('Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp)'),s.indexOf('            if(remote!=null){'));
+ assert.ok(sessionHeader.indexOf('Spacer(Modifier.weight(1f))') >= 0 && sessionHeader.indexOf('Spacer(Modifier.weight(1f))') < sessionHeader.indexOf('CortexCompactMetrics(runtimeMetrics)'));
  assert.match(sessionHeader,/CortexCompactMetrics\(runtimeMetrics\)/);
 });
 test('New Cortex UI uses white customizable icon and text tokens without gold accents',()=>{
@@ -268,7 +268,7 @@ test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
 test('Engine selector replaces the three tabs while preserving Ubuntu terminal identity',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
- assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,allowAutomatic=remote==null\)/);
+ assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=\{if\(!vm\.ssh\.taskLocked\)\{vm\.chooseSsh\(null\);vm\.selectAutomaticEngineering\(\)\}\},onSelect=vm::selectSlot\)/);
  assert.match(s,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });

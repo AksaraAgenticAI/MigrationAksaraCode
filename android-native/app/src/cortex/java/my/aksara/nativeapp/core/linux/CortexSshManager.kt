@@ -216,13 +216,8 @@ internal class CortexSshManager(
 
 @Composable internal fun CortexSshHubRow(manager:CortexSshManager,open:()->Unit){
     LaunchedEffect(Unit){manager.refresh()}
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(48.dp).aksaraBouncyClick(onClick=open),radius=12.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
-        Row(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            AksaraIcon("server",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
-            Text("SSH",color=uiAccent(),fontSize=13.sp,modifier=Modifier.weight(1f))
-            Text(if(manager.checking)"Checking" else if(manager.running)"Working" else if(manager.verified.isNotEmpty())"Verified" else if(manager.profiles.isEmpty())"Not configured" else "Not verified",color=uiAccent(),fontSize=11.sp)
-        }
-    }
+    val status=if(manager.checking)"Checking" else if(manager.running)"Working" else if(manager.verified.isNotEmpty())"Verified" else if(manager.profiles.isEmpty())"Not configured" else "Not verified"
+    my.aksara.nativeapp.feature.chat.AksaraSettingsRow("SSH","server",open,value=uiStatusLabel(status),iconColor=AksaraUnifiedGlass.primary)
 }
 
 @Composable internal fun CortexSshManagerPanel(vm:CortexPreviewViewModel,onAuthenticate:(CortexProject)->Unit){
@@ -244,7 +239,7 @@ internal class CortexSshManager(
     if(manager.notice.isNotBlank())Text(manager.notice,color=uiAccent(),fontSize=12.sp)
     if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth())
     manager.profiles.forEach{target->
-        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
             Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Text(target.label,color=uiAccent(),fontSize=13.sp)
                 Text(if(manager.isVerified(target))"Last connection verified" else "Connection not verified",color=uiAccent(),fontSize=11.sp)
@@ -295,7 +290,7 @@ internal class CortexSshManager(
 @Composable internal fun CortexSshEnvironmentPanel(vm:CortexPreviewViewModel,close:()->Unit){
     val manager=vm.ssh
     LaunchedEffect(Unit){manager.refresh()}
-    AgentButton("Local",!manager.taskLocked){vm.chooseSsh(null);close()}
+    AgentButton("Aksara Local",!manager.taskLocked){vm.chooseSsh(null);close()}
     manager.profiles.forEach{target->
         AgentButton("SSH · "+target.label,!manager.taskLocked){vm.chooseSsh(target);close()}
     }
