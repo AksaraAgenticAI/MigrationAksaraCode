@@ -45,8 +45,9 @@ internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Quick Thinking
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                         AksaraText(thinkingModeLabel(id),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass.primary)
-                        AksaraText(thinkingModeDescription(id),size=12f,line=16f,color=tint)
+                        AksaraText(thinkingModeDescription(id),size=12f,line=16f,color=AksaraUnifiedGlass.secondary)
                     }
+                    if(active==index) AksaraText(uiLabel("Selected","Dipilih"),size=AksaraTypeRole.STATUS.size,weight=550,color=tint)
                 }
             }
         }

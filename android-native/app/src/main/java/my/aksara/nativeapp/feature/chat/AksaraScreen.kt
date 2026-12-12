@@ -1298,10 +1298,14 @@ const val WelcomeText = "Good to see you, curious mind."
             }
             AksaraModalFocusLayer(scene,thinkingFocus,Modifier.fillMaxSize())
             if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides scene){
+                // The composer provider sheet is a sibling of the IME-aware chat column.
+                // Resize its own available viewport; the wallpaper and focus layer stay full-screen.
                 Box(Modifier.fillMaxSize()){
                     Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismissComposerThinking()})
-                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max=(viewportHeight-margins.top-margins.bottom).coerceAtLeast(0.dp)).padding(horizontal=margins.horizontal).padding(bottom=margins.bottom),verticalArrangement=Arrangement.Bottom){
+                    BoxWithConstraints(Modifier.fillMaxSize().imePadding()){
+                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max=(maxHeight-margins.top-margins.bottom).coerceAtLeast(0.dp)).padding(horizontal=margins.horizontal).padding(bottom=margins.bottom),verticalArrangement=Arrangement.Bottom){
                         ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode=onMode,modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing,onHybridInfo={dismissComposerThinking();onJourney("Apa Itu Hybrid AI?")})
+                    }
                     }
                 }
             }
