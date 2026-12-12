@@ -970,7 +970,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     decision?.let{SemanticNativeActions.personalPlan(it,question)}
                 }else localCandidate
                 val nativeRequest=selected?.let{NativeRuntimePlanner.adapt(it,savedContext)}
-                if(nativeRequest!=null||nativeAgent){
+                // Keep native dispatch in its own coroutine state machine. Inlining this
+                // branch into send can exceed the JVM method bytecode limit.
+                suspend fun dispatchNativeRequest() {
                     mutable.update{it.copy(responsePhase="native_tool",executionTools=nativeRequest?.requests?.associate{r->r.tool.id to "queued"}?:emptyMap())}
                     val progress:(String,String)->Unit={tool,status->
                         if(activeRequestId==requestId)mutable.update{it.copy(executionTools=it.executionTools+(tool to status))}
@@ -1064,7 +1066,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         ChatGptTrialOwner.delegateNative(nativeRequest,nativeBridge,progress)
                     }else nativeBridge.executePlan(nativeRequest,progress)
                     ensureActive()
-                    if(activeRequestId!=requestId)return@launch
+                    if(activeRequestId!=requestId)return
                     val reply=result.reply+if(result.sources.isNotEmpty())
                         EvidenceIntegrity.formatSources(result.sources,result.evidenceLevel) else ""
                     if(nativeRequest?.requests?.singleOrNull()?.tool==NativeToolRouter.Tool.PROVIDER_HEALTH)NativeRuntimeBus.publish("provider.health",if(result.researchStatus=="native_unavailable")"unavailable" else "ok",android.os.SystemClock.elapsedRealtime()-started,true)
@@ -1084,6 +1086,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         lastRequestMs=android.os.SystemClock.elapsedRealtime()-started,
                         learning=AksaraContinuousLearning.snapshot(savedContext),
                         completedRequests=value.completedRequests+1,responsePhase="finalizing")}
+                }
+                if (nativeRequest != null || nativeAgent) {
+                    dispatchNativeRequest()
                     return@launch
                 }
                 // Implicit public documentation MCP retains existing local tool precedence.
