@@ -255,3 +255,15 @@ test("retired neural overview stays removed while mounted provider glyph and vec
  assert.match(screen,/icon="arrow-right",size=11f,height=37\.dp/);
  assert.match(linux,/testTag\("linux-close-session-\$index"\)[\s\S]{0,400}AksaraIcon\("close"/);
 });
+
+test("retired text icon and thinking icon helpers cannot re-enter the active controls",()=>{
+ const design=read(main+"core/design/AksaraDesign.kt");
+ const thinking=read(main+"feature/chat/NativeThinkingContent.kt");
+ const screen=read(main+"feature/chat/AksaraScreen.kt");
+ assert.doesNotMatch(design,/leadingText/);
+ assert.doesNotMatch(screen,/leadingText\s*=/);
+ assert.doesNotMatch(thinking,/fun thinkingModeIcon|AksaraIcon\(thinkingModeIcon/);
+ assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
+ assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=tint\)/);
+ assert.match(thinking,/semantics\{selected=active==index\}/);
+});

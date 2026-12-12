@@ -1,25 +1,19 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
 
 internal val thinkingModeIds=listOf("cahaya","adaptive","gelap")
 internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Quick Thinking";"gelap"->"Deep Reasoning";else->"Autonomous"}
-internal fun thinkingModeIcon(mode:String)=when(mode){"cahaya"->"sun";"gelap"->"moon";else->"person-outline"}
 @Composable internal fun thinkingModeDescription(mode:String)=when(mode){
     "cahaya"->uiLabel("Fast responses for everyday tasks.","Jawapan pantas dan terus untuk tugasan harian.")
     "gelap"->uiLabel("Extended reasoning for complex tasks.","Analisis lebih teliti untuk masalah kompleks dan tugasan terperinci.")
