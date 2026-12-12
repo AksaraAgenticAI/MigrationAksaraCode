@@ -9,11 +9,15 @@ test("recording completion uses local or explicit per-file transcription; send p
  assert.match(notes,/VoiceFileTranscription.transcribe\(file,consented=true\)/);
  assert.match(file,/require\(consented&&eligible\(file\)\)/);
  const use=notes.slice(notes.indexOf("fun useTranscript"),notes.indexOf("RegisterWorkspaceCancellation"));
- assert.ok(use.indexOf("store.save(capturedTranscript,audio)")<use.lastIndexOf("onUseTranscript(text)"));
+ const save=use.indexOf("store.save(capturedTranscript,audio)"),send=use.lastIndexOf("onUseTranscript(text)");
+ assert.ok(save>=0&&send>save,"recorded audio must be saved before its transcript is handed off");
+ assert.match(use,/if\(audio==null\)\{onUseTranscript\(text\);return\}/);
+ assert.match(use,/Could not save note; audio retained/);
 });
 test("translation checks client readiness and retains original for retry",()=>{
  const translation=read("feature/voice/LocalVoiceTranslation.kt"),ui=read("feature/chat/LocalConversationTranslation.kt");
- assert.ok(translation.indexOf("client.downloadModelIfNeeded")<translation.indexOf("client.translate(text)"));
+ const ready=translation.indexOf("client.downloadModelIfNeeded"),translate=translation.indexOf("client.translate(text)");
+ assert.ok(ready>=0&&translate>ready,"model readiness must precede actual translation");
  assert.match(ui,/translate\(original,capturingFromRight\)/);
  assert.match(ui,/nextDirection=!fromRight/);
  assert.match(ui,/speech.declineSystemRecognition|SpeechRecoveryControl/);

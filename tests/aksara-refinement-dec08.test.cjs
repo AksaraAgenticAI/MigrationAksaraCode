@@ -8,8 +8,14 @@ const read=p=>fs.readFileSync(p,'utf8');
 
 test('Memory and reporting reuse existing actions with centered layouts and one selector',()=>{
  const settings=read(chat+'AksaraSettings.kt'),memory=read(chat+'AksaraMemoryContent.kt');
- assert.ok(settings.includes('AksaraButton(uiLabel("Privacy & Data","Privasi & Data"),{privacyPage=true}'));
- assert.ok(settings.includes('contentAlignment=Alignment.Center){SettingsLabel(uiLabel("Access lock"'));
+ assert.ok(settings.includes('MemoryNavigationRow(uiLabel("Privacy Settings","Tetapan Privasi"),{privacyPage=true})'));
+ assert.ok(settings.includes('privacyPage->uiLabel("Privacy & Data","Privasi & Data")'));
+ assert.ok(settings.includes('MemoryNavigationRow(uiLabel("Access Lock","Kunci Akses"),{memoryPage="lock"})'));
+ assert.ok(settings.includes('"lock"->uiLabel("Access Lock","Kunci Akses")'));
+ const header=read(chat+'AksaraGlassModal.kt');
+ assert.match(settings,/AksaraDialogHeader\(/);
+ assert.match(header,/fun AksaraDialogHeader\(/);
+ assert.match(header,/contentAlignment\s*=\s*Alignment\.Center/);
  assert.ok(memory.includes('horizontalAlignment=Alignment.CenterHorizontally'));
  assert.ok(memory.includes('onMemory(state.memoryEnabled,draft)'));
  const report=read(chat+'AksaraReportIssue.kt'),provider=read(chat+'PersonalProviderContent.kt'),selector=read(chat+'AksaraModeSegments.kt');
@@ -21,8 +27,8 @@ test('Memory and reporting reuse existing actions with centered layouts and one 
 });
 test('Cortex Settings and System Monitor share content-fit modal without scroll',()=>{
  const c=read(cortex+'CortexPreviewScreen.kt'),modal=read(chat+'AksaraGlassModal.kt');
- assert.ok(c.includes('"Settings","System Monitor" -> androidx.compose.ui.unit.Dp.Unspecified'));
- assert.ok(c.includes('"System Monitor","Settings" -> Modifier.fillMaxWidth()'));
+ assert.ok(c.includes('"Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified'));
+ assert.ok(c.includes('"System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()'));
  assert.ok(modal.includes('if(!preferredHeight.isSpecified) Modifier.wrapContentHeight()'));
  assert.ok(c.includes('"Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()'));
 });
@@ -47,7 +53,7 @@ test('Clipboard stores explicit tutorial copies; no auto-send, bounded history',
  assert.ok(c.includes('setInput(item);closeDialog()'));
  assert.ok(c.includes('CortexClipboardHistory.clear()'));
 });
-test('Ambient opening freezes revealed content, never writes session or memory rows',()=>{
+test('Ambient greeting remains route-independent and never writes session or memory rows',()=>{
  const a=read(chat+'AmbientIntelligence.kt'),s=read(chat+'AksaraScreen.kt');
  assert.ok(a.includes('if(entry.started(activity is my.aksara.nativeapp.MainActivity))mutable.value++'));
  assert.ok(a.includes('if(!main||opened)return false'));
@@ -55,7 +61,11 @@ test('Ambient opening freezes revealed content, never writes session or memory r
  assert.ok(a.includes('override fun onActivityStopped(activity:Activity){}'));
  assert.ok(a.includes('if(epoch<=latestEpoch)return'));
  assert.ok(a.includes('fun freezeRevealed():AmbientOpening'));
- assert.ok(s.includes('vm.ambient.freezeVisible(ambientEpoch)'));
- assert.ok(s.includes('opening?.let{vm.ambient.consume(it.epoch)}'));
+ assert.ok(a.includes('if(islandMutable.value==expected&&expected.remaining(now)==0L)islandMutable.value=null'));
+ assert.ok(s.includes('LaunchedEffect(ambientPresentation)'));
+ assert.ok(s.includes('vm.ambient.expireIsland(event)'));
+ assert.ok(s.includes('if(message!=null&&ambientEligible)vm.ambient.publishIsland(message,ambientEpoch)'));
+ assert.ok(!s.includes('vm.ambient.freezeVisible(ambientEpoch)'));
+ assert.ok(!s.includes('opening?.let{vm.ambient.consume(it.epoch)}'));
  assert.ok(!a.includes('SessionStore'));
 });

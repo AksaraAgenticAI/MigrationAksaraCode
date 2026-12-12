@@ -126,6 +126,9 @@ jobs:
 
       - run: node --test tests/aksara-master-v20.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-v101-v170-foundation.test.cjs
         if: ${{ !cancelled() }}
+      - name: Run restored human experience, voice and refinement contracts
+        if: ${{ !cancelled() }}
+        run: node --test tests/aksara-human-experience.test.cjs tests/aksara-unified-experience-voice.test.cjs tests/aksara-refinement-dec08.test.cjs
       - run: node --test tests/cortex-full-workstation.test.cjs
         if: ${{ !cancelled() }}
       - run: node --test tests/workstation-maturity-v25.test.cjs tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/cortex-resilience.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs
