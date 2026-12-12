@@ -129,4 +129,22 @@ class McpChatToolsTest {
         assertTrue(gate.connectorDetected("api key alice@example.invalid"))
         assertTrue(gate.connectorDetected("OTP 123456"))
     }
+
+    @Test fun duplicateActionIdentityIgnoresKeyOrderButNotActualValues(){
+        val a=JSONObject("""{"query":"fixture","nested":{"a":1,"b":true}}""")
+        val b=JSONObject("""{"nested":{"b":true,"a":1.0},"query":"fixture"}""")
+        assertEquals(McpChatTools.actionKey("s","t",a),McpChatTools.actionKey("s","t",b))
+        assertFalse(McpChatTools.actionKey("s","t",a)==McpChatTools.actionKey("s","other",a))
+        assertFalse(McpChatTools.actionKey("s","t",a)==McpChatTools.actionKey("s","t",JSONObject("""{"query":"fixture","nested":{"a":"1","b":true}}""")))
+    }
+
+    @Test fun oversizedObservationExplicitlyMarksPartialEvidence(){
+        val content=org.json.JSONArray().put(JSONObject().put("type","text").put("text","x".repeat(5000)))
+        val result=McpChatTools.boundedObservation("fixture","lookup",content)
+        assertTrue(result.getBoolean("truncated"))
+        assertEquals(4000,result.getString("data").length)
+        assertEquals(content.toString().length,result.getInt("originalChars"))
+        val small=McpChatTools.boundedObservation("fixture","lookup",org.json.JSONArray().put("ok"))
+        assertFalse(small.getBoolean("truncated"))
+    }
 }

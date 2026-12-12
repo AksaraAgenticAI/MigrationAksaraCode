@@ -192,6 +192,8 @@ internal object McpChatTools {
         if (visible.isEmpty()) return unavailable("Skema MCP melebihi had konteks.")
         val observations = JSONArray()
         val used = mutableListOf<String>()
+        val submitted=mutableSetOf<String>()
+        var truncated=false
         var selectionProvider = ""
         var selectionModel = ""
         var failure = ""
@@ -272,8 +274,10 @@ internal object McpChatTools {
             if (parsed == null) { failure = "Cadangan tool daripada provider tidak sah."; break }
             val answer = parsed.opt("answer") as? String
             if (!answer.isNullOrBlank() && used.isNotEmpty() && parsed.length() == 1) {
-                return ChatEvent.Done(answer.take(16000), selectionProvider.ifBlank { "aksara_local" }, emptyList(),
-                    model = selectionModel, researchStatus = if(privateDialogue) "mcp_private_result" else "mcp_result", toolsUsed = used.toList(),
+                val partial=truncated||answer.length>16000
+                val reply=if(partial)"Connector result is partial: some content exceeded the response limit.\n\n"+answer.take(16000) else answer
+                return ChatEvent.Done(reply, selectionProvider.ifBlank { "aksara_local" }, emptyList(),
+                    model = selectionModel, researchStatus = if(privateDialogue) (if(partial)"mcp_private_partial" else "mcp_private_result") else (if(partial)"mcp_partial" else "mcp_result"), toolsUsed = used.toList(),
                     evidenceLevel = "no_external_evidence")
             }
             if (!toolsAllowed) {
@@ -292,6 +296,8 @@ internal object McpChatTools {
                 failure = "Parameter MCP tidak sah atau mengandungi data yang dilindungi."; break
             }
             val toolId = "mcp." + candidate.server.id + "." + candidate.tool.name
+            val key=actionKey(candidate.server.id,candidate.tool.name,args)
+            if(key in submitted){failure="Identical connector action already submitted. No automatic replay.";break}
             val scopedRead=privateDialogue&&singleNamedGoogle&&approvedScope&&sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC&&policyCurrent()&&
                 service.eligibleScopedRead(candidate.server,candidate.tool.name)
             if(!scopedRead){
@@ -309,6 +315,7 @@ internal object McpChatTools {
                 failure = "Execution time budget reached before the approved action started."
                 break
             }
+            submitted.add(key)
             progress(toolId, "running")
             try {
                 val result = service.callTool(candidate.server.id, candidate.tool.name, JSONObject(frozen), userApproved = true, expectedServer = candidate.server,expectedTool=candidate.tool,
@@ -321,11 +328,12 @@ internal object McpChatTools {
                         accepted&&withinBudget
                     },scopedRead=if(scopedRead)sharing else null)
                 if (result.isError) { progress(toolId, "unavailable"); failure = "Server MCP memulangkan ralat."; break }
-                val text = result.content.toString().take(4000)
                 if (result.content.length() == 0) {
                     progress(toolId, "unavailable"); failure = "Server MCP tidak memulangkan kandungan."; break
                 }
-                observations.put(JSONObject().put("server", candidate.server.name).put("tool", candidate.tool.name).put("data", text))
+                val observation=boundedObservation(candidate.server.name,candidate.tool.name,result.content)
+                truncated=truncated||observation.optBoolean("truncated")
+                observations.put(observation)
                 used.add(toolId)
                 progress(toolId, "returned")
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -336,6 +344,25 @@ internal object McpChatTools {
         return ChatEvent.Done((failure.ifBlank { "Ringkasan model tidak tersedia." }) + "\n\n" + observations.toString(2).take(14000),
             "aksara_local", emptyList(), model = "mcp-native", researchStatus = if(privateDialogue) "mcp_private_partial" else "mcp_partial", toolsUsed = used,
             evidenceLevel = "no_external_evidence")
+    }
+
+    /** A request-local deduplication identity, independent of JSON object key order.
+     * No automatic retries of a submitted action, even if the server outcome is unknown. */
+    internal fun actionKey(server:String,tool:String,args:JSONObject):String {
+        fun canonical(value:Any):String=when(value){
+            is JSONObject->value.keys().asSequence().sorted().joinToString(",","{","}"){key->JSONObject.quote(key)+":"+canonical(value.get(key))}
+            is JSONArray->(0 until value.length()).joinToString(",","[","]"){canonical(value.get(it))}
+            is Number->java.math.BigDecimal(value.toString()).stripTrailingZeros().toPlainString()
+            is String->JSONObject.quote(value)
+            else->value.toString()
+        }
+        return JSONObject.quote(server)+":"+JSONObject.quote(tool)+":"+canonical(args)
+    }
+
+    internal fun boundedObservation(server:String,tool:String,content:JSONArray):JSONObject {
+        val text=content.toString()
+        return JSONObject().put("server",server).put("tool",tool).put("data",text.take(4000))
+            .put("truncated",text.length>4000).put("originalChars",text.length)
     }
 
     internal fun parse(raw: String): JSONObject? = runCatching {
