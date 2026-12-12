@@ -43,6 +43,8 @@ class SettingsIconContractTest {
             assertTrue("Unknown icon for $category: $icon", isKnownAksaraIcon(icon))
         }
         assertEquals("chat", SettingsCategoryIcons["Chat & Lampiran"])
+        assertEquals("shield",SettingsCategoryIcons["Privacy"])
+        assertFalse(SettingsCategoryIcons.containsKey("Memori & Privasi"))
         assertTrue(SettingsCategoryIcons.containsKey("Evaluation & Benchmark"))
         assertFalse(SettingsCategoryIcons.containsKey("Advanced Settings"))
         assertFalse("Evaluation icon must be unique", SettingsCategoryIcons.values.filter { it == "benchmark-neural" }.size > 1)

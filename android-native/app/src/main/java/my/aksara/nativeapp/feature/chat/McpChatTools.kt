@@ -12,6 +12,7 @@ import my.aksara.nativeapp.core.mcp.McpConnectorCatalog
 import my.aksara.nativeapp.core.mcp.StreamableMcpClient
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.ChatEvent
+import my.aksara.nativeapp.core.mcp.ConnectorSharingPolicy
 import my.aksara.nativeapp.core.network.NativeSensitiveInput
 import my.aksara.nativeapp.core.storage.Message
 import org.json.JSONArray
@@ -23,7 +24,7 @@ import org.json.JSONObject
  */
 internal object McpChatTools {
     data class Approval(val id: String, val server: String, val endpoint: String,
-                        val tool: String, val arguments: String, val engineering:Boolean=false, val disclosure:Boolean=false, val serverConfirmation:Boolean=false)
+                        val tool: String, val arguments: String, val engineering:Boolean=false, val disclosure:Boolean=false, val serverConfirmation:Boolean=false,val requestDisclosure:Boolean=false)
     private data class Candidate(val server: McpIntegrationService.ServerSummary,
                                  val tool: StreamableMcpClient.Tool)
     private val explicit = Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:guna|gunakan|use|pakai|cari melalui|semak melalui|rujuk)\s+""", RegexOption.IGNORE_CASE)
@@ -147,6 +148,10 @@ internal object McpChatTools {
             return if (explicitRequest(question)) unavailable("MCP tidak aktif atau permintaan tidak sesuai untuk carian awam.") else null
         }
         val privateDialogue = requiresPrivateDisclosure(registrations, ids)
+        val sharing=ConnectorSharingPolicy.read(context)
+        if(privateDialogue&&sharing.mode==ConnectorSharingPolicy.Mode.LOCAL)return unavailable("Private connector cloud sharing is disabled in Privacy. No data was sent.")
+        var approvedScope=false
+        fun policyCurrent()=ConnectorSharingPolicy.read(context)==sharing
         val allowContact=privateDialogue&&googleContactRequest(question)&&contactEligible(registrations,ids)
         fun protectedData(text:String)=if(allowContact)NativeSensitiveInput.connectorDetected(text) else NativeSensitiveInput.detected(text)
         // The plan adapter is request-bound to the selected account and model. Private use
@@ -219,12 +224,19 @@ internal object McpChatTools {
                 if (protectedData(providerQuestion)) {
                     failure = "Protected data detected. Private connector content was not sent."; break
                 }
+                if(!policyCurrent()){failure="Data Sharing settings changed. Start a new connector request.";break}
+                val decision=ConnectorSharingPolicy.decision(sharing.mode,approvedScope)
+                if(decision==ConnectorSharingPolicy.Decision.BLOCK){failure="Private connector cloud sharing is disabled.";break}
+                if(decision==ConnectorSharingPolicy.Decision.ASK){
                 progress("mcp.disclosure", "queued")
                 val disclosure = Approval(java.util.UUID.randomUUID().toString(), requireNotNull(privateRecipient),
-                    if(selectWithPlan) "ChatGPT Plus" else if(adaptiveRecipient!=null) "Protected Adaptive route · no fallback" else "Direct personal provider", "Private connector data disclosure", providerQuestion, disclosure = true)
+                    if(selectWithPlan) "ChatGPT Plus" else if(adaptiveRecipient!=null) "Protected Adaptive route · no fallback" else "Direct personal provider", "Private connector data disclosure", providerQuestion, disclosure = true,requestDisclosure=sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC)
                 if (!approve(disclosure) || elapsedMs() >= MAX_EXECUTION_MS) {
                     progress("mcp.disclosure", "unavailable"); failure = "Private connector data disclosure was not authorized."; break
                 }
+                approvedScope=true
+                }
+                if(!policyCurrent()){failure="Data Sharing settings changed. No additional data sent.";break}
                 val current = service.registrations()
                 if (ids.any { id -> current.firstOrNull { it.id == id } != registrations.firstOrNull { it.id == id } }) {
                     progress("mcp.disclosure", "unavailable"); failure = "Connector authorization changed before disclosure."; break
@@ -281,6 +293,7 @@ internal object McpChatTools {
                 failure = "Panggilan MCP tidak diluluskan."; break
             }
             // Approval can take time; do not start an action after the execution deadline.
+            if(privateDialogue&&!policyCurrent()){progress(toolId,"unavailable");failure="Data Sharing settings changed.";break}
             if (elapsedMs() >= MAX_EXECUTION_MS) {
                 progress(toolId, "unavailable")
                 failure = "Execution time budget reached before the approved action started."
@@ -293,7 +306,7 @@ internal object McpChatTools {
                         progress(toolId,"queued")
                         val accepted=approve(Approval(java.util.UUID.randomUUID().toString(),candidate.server.name,candidate.server.endpoint,
                             candidate.tool.name,form.message+"\n\n"+form.question+"\n\n"+frozen,serverConfirmation=true))
-                        val withinBudget=elapsedMs()<MAX_EXECUTION_MS
+                        val withinBudget=elapsedMs()<MAX_EXECUTION_MS&&(!privateDialogue||policyCurrent())
                         progress(toolId,if(accepted&&withinBudget)"running" else "unavailable")
                         accepted&&withinBudget
                     })
