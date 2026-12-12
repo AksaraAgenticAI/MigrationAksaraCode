@@ -139,8 +139,19 @@ internal fun cameraActivity(phase:String?):WorkspaceActivity? = when(phase){
 
 internal fun workspaceProgressLabel(label:String,raw:String?):String = raw?.toIntOrNull()?.takeIf{it in 0..100}?.let{"$label · $it%"} ?: label
 
+/** Current request only: no tool arguments, observations, account names or credentials in Island. */
+internal fun mcpWorkspaceStatus(tools:Map<String,String>,english:Boolean):String? {
+    if(tools["mcp.disclosure"]=="queued")return if(english)"Awaiting Data Approval" else "Menunggu Kelulusan Data"
+    if(tools["mcp.disclosure"]=="running")return if(english)"Processing Connector Data" else "Memproses Data Connector"
+    if(tools["mcp.discovery"]=="running")return if(english)"Discovering Tools" else "Mencari Alat"
+    val actions=tools.filterKeys{it.startsWith("mcp.")&&it!="mcp.discovery"&&it!="mcp.disclosure"}
+    if(actions.values.any{it=="queued"})return if(english)"Awaiting Tool Approval" else "Menunggu Kelulusan Alat"
+    if(actions.values.any{it=="running"})return if(english)"Running Connector Tool" else "Menjalankan Alat Connector"
+    return null
+}
+
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null,english:Boolean=false):List<WorkspaceActivity> = buildList {
-    if(chat.busy) add(WorkspaceActivity("Chat",ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Active" else "Aktif"}))
+    if(chat.busy) add(WorkspaceActivity("Chat",mcpWorkspaceStatus(chat.executionTools,english) ?: ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Active" else "Aktif"}))
     if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()}))
     if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Studio","Generating Image"))
     if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt"))
@@ -153,6 +164,10 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     // Long-lived playback is service-owned and remains visible across workspace navigation.
     MediaPlaybackActivity.activity(runtime.latest[MediaPlaybackActivity.MODULE]?.status)?.let{add(it)}
     if(runtime.latest["mcp.configuration"]?.status=="running")add(WorkspaceActivity("MCP","Configuring MCP"))
+    when(runtime.latest["connector.configuration"]?.status){
+        "authorizing"->add(WorkspaceActivity("Connector",if(english)"Authorizing Connector" else "Membenarkan Connector"))
+        "running"->add(WorkspaceActivity("Connector",if(english)"Configuring Connector" else "Mengkonfigurasi Connector"))
+    }
     if(runtime.latest["message.listen"]?.status in setOf("running","playing")&&runtime.latest["reading.mode"]?.status!="active")add(WorkspaceActivity("Listen","Playing Response"))
     if(runtime.latest["reading.mode"]?.status=="active")add(WorkspaceActivity("Reading Mode",when(runtime.latest["message.listen"]?.status){"running"->"Preparing audio...";"playing"->"Reading aloud";else->"I’ll read my next response aloud."}))
     if(runtime.latest["microphone.capture"]?.status=="running")add(WorkspaceActivity("Microphone","Listening"))

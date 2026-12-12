@@ -409,6 +409,8 @@ private val iconPaths = mapOf(
     "network" to listOf("M5 5.5 12 12l7-7M12 12l7.3 7M12 12 4.8 18.5", "m12 7.2 1.25 3.55L16.8 12l-3.55 1.25L12 16.8l-1.25-3.55L7.2 12l3.55-1.25Z"),
     "grid" to listOf("M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z"),
     "voice" to listOf("M3 10v4m4-7v10m5-13v16m5-13v10m4-7v4"),
+    // Connector: two interlocking service ports, not the Skill plug or MCP tree.
+    "attachment-connector" to listOf("M3 5h7a3 3 0 0 1 3 3v3H9V8H6v8h3v-3h4v3a3 3 0 0 1-3 3H3Z","M21 5h-7v3h4v8h-4v3h7Z","M10 12h7"),
     "attachment-mcp-nodes" to listOf("M12 8v3m0 0-6 4m6-4 6 4","M9 2h6v6H9Z","M3 15h6v6H3Z","M15 15h6v6h-6Z"),
     "plugin" to listOf("M9 3v4m6-4v4M7 7h10v3a5 5 0 0 1-5 5h0a5 5 0 0 1-5-5V7Zm5 8v6M9 7H5m10 0h4"),
     "mic" to listOf("M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-4 0h8"),
@@ -424,6 +426,9 @@ private val iconPaths = mapOf(
 )
 /** Accessible to regression tests so an unknown icon cannot silently render blank. */
 internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(name)
+internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = iconPaths[name]?.let { path ->
+    iconPaths.values.count { it==path }==1
+} ?: false
 
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk) {
     val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }

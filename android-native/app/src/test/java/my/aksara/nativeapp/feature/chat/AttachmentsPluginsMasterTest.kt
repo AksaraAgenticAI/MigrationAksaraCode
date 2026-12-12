@@ -12,6 +12,7 @@ class AttachmentsPluginsMasterTest {
     @Test fun exactMenuOrderAndDistinctKnownGlyphs() {
         assertEquals(listOf("Camera Vision","Photos","Documents","Connector","Skill Plugins","MCP Plugins"),attachmentMenuItems.map{it.label})
         assertEquals(6,attachmentMenuItems.map{it.icon}.distinct().size)
+        assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork("attachment-connector"))
         assertTrue((attachmentMenuItems.map{it.icon}+"attachment-plus").all{isKnownAksaraIcon(it)})
         assertEquals("CameraVision",attachmentMenuItems[0].category)
         assertEquals("Connectors",attachmentMenuItems[3].category)

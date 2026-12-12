@@ -31,7 +31,7 @@ class SettingsIconContractTest {
         val routes=my.aksara.nativeapp.feature.chat.AksaraHubDestinations.map{it.route}
         assertEquals(listOf("browser","literary-notice","music-player","video-editor","studio","connectors"),routes)
         val destinations=my.aksara.nativeapp.feature.chat.AksaraHubDestinations
-        assertEquals(listOf("globe","novel","audio","video","image","network"),destinations.map{it.icon})
+        assertEquals(listOf("globe","novel","audio","video","image","attachment-connector"),destinations.map{it.icon})
         assertEquals(listOf("Browser","Sastera","Music Player","Video Editor","Image Generation","Connectors"),destinations.map{it.title})
         assertTrue(destinations.all{isKnownAksaraIcon(it.icon)})
     }
@@ -59,7 +59,8 @@ class SettingsIconContractTest {
             items.map { it.label }
         )
         assertEquals("camera", items[0].icon)
-        assertEquals("network", items[3].icon)
+        assertEquals("attachment-connector", items[3].icon)
+        assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork(items[3].icon))
         assertEquals("plugin", items[4].icon)
         assertEquals("attachment-mcp-nodes", items.last().icon)
         assertEquals("CameraVision", items[0].category)

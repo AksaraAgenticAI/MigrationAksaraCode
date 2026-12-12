@@ -51,9 +51,15 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refresh++ }
         owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer); NativeRuntimeBus.publish("mcp.configuration","idle") }
+        onDispose { owner.lifecycle.removeObserver(observer); NativeRuntimeBus.publish("connector.configuration","idle") }
     }
-    LaunchedEffect(busy) { NativeRuntimeBus.publish("mcp.configuration", if (busy) "running" else "idle") }
+    LaunchedEffect(busy,googleFlow,githubFlow) {
+        NativeRuntimeBus.publish("connector.configuration",when {
+            googleFlow!=null||githubFlow!=null -> "authorizing"
+            busy -> "running"
+            else -> "idle"
+        })
+    }
     fun back() {
         if (busy) { operation?.cancel(); return }
         githubFlow = null; googleFlow = null
