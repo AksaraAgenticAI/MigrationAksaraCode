@@ -198,6 +198,10 @@ internal object McpServerRegistryCodec {
                 require(resource == row.endpoint || (row.endpoint == "https://mcp.exa.ai/mcp?login" && resource == "https://mcp.exa.ai/mcp"))
             }
         }
+        if (McpConnectorCatalog.isReserved(row.id)) {
+            McpConnectorCatalog.requireRegistration(row.id, row.name, row.endpoint, row.bearerToken != null,
+                row.oauth != null, row.allowedTools)
+        }
         require(row.createdAt > 0)
         require(row.authorizationRevision.isEmpty() ||
             row.authorizationRevision.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")))

@@ -75,7 +75,9 @@ internal class McpIntegrationService(context: Context) : Closeable {
     ): ServerSummary = synchronized(lifecycleLock) {
         check(!closed)
         require(expectedAuthorizationEpoch == null || expectedAuthorizationEpoch == authorizationEpoch) { "MCP authorization was revoked." }
-        id?.let(::disconnect)
+        if (id != null && McpConnectorCatalog.isReserved(id)) {
+            McpConnectorCatalog.requireRegistration(id, name, endpoint, bearerToken != null, oauth != null, allowedTools)
+        }
         if (id != null && McpPublicCatalog.isReserved(id)) {
             val entry = requireNotNull(McpPublicCatalog.find(id))
             require(name == entry.name && McpPublicCatalog.matchesEndpoint(entry, endpoint, oauth != null) && ((bearerToken == null && oauth == null) || (bearerToken != null && oauth != null)) && allowedTools == entry.allowedTools) {
@@ -83,6 +85,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
             }
         }
         val row = registry.register(id, name, endpoint, bearerToken, allowedTools, oauth)
+        id?.let(::disconnect)
         ServerSummary(row.id, row.name, row.endpoint, row.allowedTools, row.createdAt, row.authorizationRevision, row.bearerToken != null)
     }
 

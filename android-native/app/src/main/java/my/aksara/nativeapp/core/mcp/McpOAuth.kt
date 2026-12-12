@@ -61,6 +61,19 @@ internal object McpOAuth {
         get(url)
     } ?: error("OAuth discovery unavailable.")
 
+    /** Reuse the existing public-client PKCE flow for compatible official connectors.
+     * Registered GitHub and Google Workspace authorization require their own documented
+     * client configuration before being admitted; never guess credentials or scopes.
+     * The caller must supply an explicitly reviewed tool allowlist.
+     */
+    suspend fun beginConnector(context: Context, id: String, allowedTools: Set<String>, publicClientId: String = "") {
+        val entry = requireNotNull(McpConnectorCatalog.find(id))
+        require(entry.authorization == McpConnectorCatalog.Authorization.DISCOVERED_PUBLIC_CLIENT) {
+            "This connector requires its registered service-specific OAuth configuration."
+        }
+        begin(context, entry.name, entry.endpoint, allowedTools, publicClientId, entry.id)
+    }
+
     suspend fun begin(context: Context, name: String, endpoint: String, allowedTools: Set<String>,
                       suppliedClientId: String = "", catalogId: String? = null) {
         val epoch = McpIntegrationService.get(context).authorizationEpoch()
@@ -68,8 +81,14 @@ internal object McpOAuth {
             val requestedEndpoint = validate(endpoint).toASCIIString()
             val connectionEndpoint = if (catalogId == "public-exa") "https://mcp.exa.ai/mcp?login" else requestedEndpoint
             if (catalogId != null) {
-                val entry = requireNotNull(McpPublicCatalog.find(catalogId))
-                require(entry.name == name && entry.endpoint == requestedEndpoint && entry.allowedTools == allowedTools)
+                if (McpConnectorCatalog.isReserved(catalogId)) {
+                    val entry = requireNotNull(McpConnectorCatalog.find(catalogId))
+                    require(entry.authorization == McpConnectorCatalog.Authorization.DISCOVERED_PUBLIC_CLIENT)
+                    require(entry.name == name && entry.endpoint == requestedEndpoint)
+                } else {
+                    val entry = requireNotNull(McpPublicCatalog.find(catalogId))
+                    require(entry.name == name && entry.endpoint == requestedEndpoint && entry.allowedTools == allowedTools)
+                }
             }
             require(name.trim().length in 1..64 && allowedTools.isNotEmpty())
             require(allowedTools.size <= 64 && allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
@@ -145,7 +164,7 @@ internal object McpOAuth {
         require(access.length in 1..4096 && access.none { it.isISOControl() || it.isWhitespace() })
         val grant = grantFrom(token, flow.tokenEndpoint, flow.clientId, null).copy(resource = flow.resource)
         val service = McpIntegrationService.get(context)
-        val existing = service.registrations().firstOrNull { it.endpoint == flow.resource && it.name == flow.name && !McpPublicCatalog.isReserved(it.id) }
+        val existing = service.registrations().firstOrNull { it.endpoint == flow.resource && it.name == flow.name && !McpPublicCatalog.isReserved(it.id) && !McpConnectorCatalog.isReserved(it.id) }
         val registration = service.registerServer(id = flow.catalogId ?: existing?.id, name = flow.name, endpoint = flow.connectionEndpoint,
             bearerToken = access, allowedTools = flow.allowedTools, oauth = grant, expectedAuthorizationEpoch = flow.authorizationEpoch)
         try {
