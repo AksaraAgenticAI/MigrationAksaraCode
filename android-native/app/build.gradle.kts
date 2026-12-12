@@ -19,6 +19,9 @@ val dedicatedGatewayOrigin = "https://aksara-native-gateway.netlify.app"
 fun quotedBuildConfig(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 val audiusApiKey = providers.gradleProperty("audiusApiKey").orElse(providers.environmentVariable("AUDIUS_API_KEY")).getOrElse("")
 val jamendoClientId = providers.gradleProperty("jamendoClientId").orElse(providers.environmentVariable("JAMENDO_CLIENT_ID")).getOrElse("")
+// Public OAuth client identifiers only. Never include a client secret in the APK.
+val connectorGitHubClientId = providers.gradleProperty("connectorGitHubClientId").orElse(providers.environmentVariable("AKSARA_GITHUB_MCP_CLIENT_ID")).getOrElse("")
+val connectorGoogleClientId = providers.gradleProperty("connectorGoogleClientId").orElse(providers.environmentVariable("AKSARA_GOOGLE_MCP_ANDROID_CLIENT_ID")).getOrElse("")
 val enableCortexPreview = providers.gradleProperty("enableCortexPreview").orNull == "true"
 // Runtime included by default; model weights remain explicitly downloaded by the user.
 val enableLocalGenerative = providers.gradleProperty("aksaraLocalGenerative").orNull != "false"
@@ -294,6 +297,8 @@ android {
         buildConfigField("boolean", "CORTEX_PREVIEW", enableCortexPreview.toString())
         buildConfigField("String", "AUDIUS_API_KEY", quotedBuildConfig(audiusApiKey))
         buildConfigField("String", "JAMENDO_CLIENT_ID", quotedBuildConfig(jamendoClientId))
+        buildConfigField("String", "GITHUB_MCP_CLIENT_ID", quotedBuildConfig(connectorGitHubClientId))
+        buildConfigField("String", "GOOGLE_MCP_ANDROID_CLIENT_ID", quotedBuildConfig(connectorGoogleClientId))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_ORIGIN", "\""+(if (aksaraDedicatedGateway) dedicatedGatewayOrigin else "https://shaifulridhwan-penulispuisigayabebas.netlify.app")+"\"")
         buildConfigField("String", "NATIVE_API_ORIGIN", "\""+(if (aksaraDedicatedGateway) dedicatedGatewayOrigin else "https://native-gateway--shaifulridhwan-penulispuisigayabebas.netlify.app")+"\"")
@@ -458,6 +463,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     // Lazy, CPU-first local embedding inference. Pinned E5-Small model/tokenizer are packaged as generated APK assets.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.31.1")
     // Hugging Face tokenizers are compiled from pinned Rust sources for Android ARM64.

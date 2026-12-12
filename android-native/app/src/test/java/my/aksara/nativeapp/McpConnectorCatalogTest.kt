@@ -20,6 +20,18 @@ class McpConnectorCatalogTest {
         assertEquals(McpConnectorCatalog.Authorization.REGISTERED_GITHUB_APP,entries.first().authorization)
     }
 
+    @Test fun googleScopeRequestsStayInsideSelectedService() {
+        val google = my.aksara.nativeapp.core.mcp.GoogleConnectorAuthorization
+        val read = google.scopes("connector-gmail", false)
+        val write = google.scopes("connector-gmail", true)
+        assertTrue("https://www.googleapis.com/auth/gmail.readonly" in read)
+        assertFalse("https://www.googleapis.com/auth/gmail.modify" in read)
+        assertTrue("https://www.googleapis.com/auth/gmail.modify" in write)
+        assertTrue(read.none { it.contains("/drive") })
+        assertFalse(google.supportsWrite("connector-contacts"))
+        assertThrows(IllegalArgumentException::class.java) { google.scopes("connector-github", false) }
+    }
+
     @Test fun reservedConnectorCannotUseAnUnpinnedEndpointOrUnauthenticatedRegistration() {
         val entry=requireNotNull(McpConnectorCatalog.find("connector-sentry"))
         val grant=McpServerRegistry.OAuthGrant("https://mcp.sentry.dev/token","fixture-client",null,null,entry.endpoint)

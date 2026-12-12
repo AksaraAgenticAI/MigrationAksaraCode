@@ -1,6 +1,9 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.layout.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -14,11 +17,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.mcp.McpConnectorCatalog
 import my.aksara.nativeapp.core.mcp.McpIntegrationService
 import my.aksara.nativeapp.core.mcp.McpOAuth
+import my.aksara.nativeapp.core.mcp.GoogleConnectorAuthorization
 import my.aksara.nativeapp.core.mcp.StreamableMcpClient
 
 /** Hub and Attachments share this surface and the existing encrypted MCP registry. */
@@ -34,6 +39,9 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
     var chosen by remember { mutableStateOf(emptySet<String>()) }
     var busy by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
+    var operation by remember { mutableStateOf<Job?>(null) }
+    var githubFlow by remember { mutableStateOf<McpOAuth.GitHubDeviceGrant?>(null) }
+    var googleFlow by remember { mutableStateOf<GoogleConnectorAuthorization.Consent?>(null) }
     LaunchedEffect(refresh) {
         rows = withContext(Dispatchers.IO) { runCatching { service.registrations() }.getOrDefault(emptyList()) }
     }
@@ -43,15 +51,44 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
         onDispose { owner.lifecycle.removeObserver(observer); NativeRuntimeBus.publish("mcp.configuration","idle") }
     }
     LaunchedEffect(busy) { NativeRuntimeBus.publish("mcp.configuration", if (busy) "running" else "idle") }
-    fun back() { if (busy) return; if (entry == null) onClose() else { entry = null; tools = emptyList(); chosen = emptySet() } }
+    fun back() {
+        if (busy) { operation?.cancel(); return }
+        githubFlow = null; googleFlow = null
+        if (entry == null) onClose() else { entry = null; tools = emptyList(); chosen = emptySet() }
+    }
     fun runOperation(action: suspend () -> Unit) {
         if (busy) return
         busy = true
-        scope.launch {
+        operation = scope.launch {
             try { action() }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.MCP_CONNECTION_FAILED) }
-            finally { busy = false; refresh++ }
+            finally { busy = false; operation = null; refresh++ }
+        }
+    }
+    val googleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        val consent = googleFlow
+        googleFlow = null
+        if (consent != null && entry?.id == consent.connectorId && result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
+            runOperation {
+                val authorized = GoogleConnectorAuthorization.fromIntent(context, requireNotNull(result.data))
+                GoogleConnectorAuthorization.persist(context, consent, authorized)
+                NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.MCP_AUTH_REQUIRED)
+            }
+        }
+    }
+    fun authorizeGoogle(id: String, write: Boolean) {
+        runOperation {
+            val consent = GoogleConnectorAuthorization.consent(context, id, write)
+            val result = GoogleConnectorAuthorization.request(context, consent)
+            if (result.hasResolution()) {
+                googleFlow = consent
+                val pending = requireNotNull(result.pendingIntent)
+                googleLauncher.launch(IntentSenderRequest.Builder(pending.intentSender).build())
+            } else {
+                GoogleConnectorAuthorization.persist(context, consent, result)
+                NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.MCP_AUTH_REQUIRED)
+            }
         }
     }
     androidx.activity.compose.BackHandler(enabled = entry != null || busy) { back() }
@@ -76,7 +113,43 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                     }
                 } else {
                     val registration = rows.firstOrNull { it.id == selected.id }
-                    if (registration == null) {
+                    if (selected.authorization == McpConnectorCatalog.Authorization.REGISTERED_GITHUB_APP) {
+                        if (my.aksara.nativeapp.BuildConfig.GITHUB_MCP_CLIENT_ID.isBlank()) {
+                            AksaraText(uiLabel("Official GitHub App configuration required","Konfigurasi GitHub App rasmi diperlukan"), size = 12f)
+                        } else {
+                            val flow = githubFlow
+                            if (flow == null) {
+                                AksaraButton(uiLabel(if (registration == null) "Authorize GitHub" else "Reauthorize GitHub", "Benarkan GitHub"), {
+                                    runOperation { githubFlow = McpOAuth.beginGitHubDevice(context) }
+                                }, Modifier.fillMaxWidth(), enabled = !busy)
+                            } else {
+                                AksaraText(flow.userCode, size = 18f, weight = 650)
+                                AksaraButton(uiLabel("Open GitHub & authorize","Buka GitHub & benarkan"), {
+                                    runOperation {
+                                        try {
+                                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                                android.net.Uri.parse("https://github.com/login/device")))
+                                            McpOAuth.finishGitHubDevice(context, flow)
+                                            tools = emptyList(); chosen = emptySet()
+                                            NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.MCP_AUTH_REQUIRED)
+                                        } finally { githubFlow = null }
+                                    }
+                                }, Modifier.fillMaxWidth(), enabled = !busy)
+                                AksaraButton(uiLabel("Cancel","Batal"), { operation?.cancel(); githubFlow = null }, Modifier.fillMaxWidth())
+                            }
+                        }
+                    } else if (selected.authorization == McpConnectorCatalog.Authorization.GOOGLE_WORKSPACE_CLIENT) {
+                        if (my.aksara.nativeapp.BuildConfig.GOOGLE_MCP_ANDROID_CLIENT_ID.isBlank()) {
+                            AksaraText(uiLabel("Official Google OAuth configuration required","Konfigurasi OAuth Google rasmi diperlukan"), size = 12f)
+                        } else {
+                            AksaraButton(uiLabel("Authorize read access","Benarkan akses baca"), { authorizeGoogle(selected.id, false) },
+                                Modifier.fillMaxWidth(), enabled = !busy && googleFlow == null)
+                            if (GoogleConnectorAuthorization.supportsWrite(selected.id)) {
+                                AksaraButton(uiLabel("Authorize read & write","Benarkan baca & tulis"), { authorizeGoogle(selected.id, true) },
+                                    Modifier.fillMaxWidth(), enabled = !busy && googleFlow == null)
+                            }
+                        }
+                    } else if (registration == null) {
                         if (selected.authorization == McpConnectorCatalog.Authorization.DISCOVERED_PUBLIC_CLIENT) {
                             AksaraButton(uiLabel("Authorize","Benarkan"), {
                                 runOperation {
@@ -87,7 +160,8 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                         } else {
                             AksaraText(uiLabel("Official OAuth configuration required","Konfigurasi OAuth rasmi diperlukan"), size = 12f)
                         }
-                    } else {
+                    }
+                    if (registration != null) {
                         val connected = service.isConnected(selected.id) && registration.allowedTools.isNotEmpty()
                         AksaraText(uiLabel(if (connected) "Connected" else "Authorized · review tools",
                             if (connected) "Disambungkan" else "Dibenarkan · semak alat"), size = 12f)
