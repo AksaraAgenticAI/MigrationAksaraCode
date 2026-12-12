@@ -23,7 +23,7 @@ import my.aksara.nativeapp.core.design.*
  */
 internal object AksaraModalStyle {
     val radius = 27.dp
-    val blur = 4.dp
+    val blur get() = AksaraGlassTokens.modalBlur
     val border get()=Color.Transparent
     val scrim get()=Color.Black.copy(alpha=.025f)
     val side = 21.dp
@@ -74,8 +74,7 @@ internal fun AksaraGlassModal(
                     .testTag("aksara-glass-modal")
                     .clickable(enabled = false) {},
                 radius = AksaraModalStyle.radius,
-                blur = if(bottomAligned)18.dp else AksaraModalStyle.blur,
-                surfaceTint = if(bottomAligned && AksaraThemeState.isDefault)Color(0xC20A1722) else null,
+                blur = AksaraModalStyle.blur,
                 role = LiquidGlassRole.Modal,
                 border = border
             ) {

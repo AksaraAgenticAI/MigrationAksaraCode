@@ -46,4 +46,11 @@ class GlobalVisualPolicyTest {
         assertTrue(p.shadowAlpha(.9f)>0f)
         assertTrue(p.shadowAlpha(1f,true)<=.141f)
     }
+    @Test fun modalGlassTokensAreGlobalAndSeparateFromBubbleMaterial(){
+        assertEquals(18f,AksaraGlassTokens.modalBlur.value,0f)
+        assertEquals(20f,AksaraGlassTokens.modalWallpaperFocusBlur.value,0f)
+        assertEquals(3f,AksaraGlassTokens.bubbleBlur.value,0f)
+        assertEquals(Color(0xC20A1722),AksaraGlassTokens.modalWallpaperTint)
+        assertEquals(.97f,AksaraGlassTokens.modalFlatOpacity,0f)
+    }
 }

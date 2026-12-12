@@ -63,6 +63,11 @@ object AksaraGlassTokens {
     val capsuleBlur = 16.dp
     /** Shared backdrop blur for Main Chat, OpenCode and Hermes message bubbles. */
     val bubbleBlur = 3.dp
+    // One modal material for sheets, settings, approvals and registered dialogs.
+    val modalBlur = 18.dp
+    val modalWallpaperFocusBlur = 20.dp
+    val modalWallpaperTint = Color(0xC20A1722)
+    const val modalFlatOpacity = .97f
     val capsuleRadius = 999.dp
     val controlHeight = 42.dp
     val controlRadius = 17.dp
@@ -245,16 +250,16 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val effectiveBlur = when {
         // Fixed role priority: Bubble is always 3.dp, including IME and shader states.
         material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur
-        material == LiquidGlassRole.Modal && blur >= 12.dp -> blur
+        material == LiquidGlassRole.Modal -> AksaraGlassTokens.modalBlur
         ime -> 2.dp
         !useShader && optical -> 6.dp
         else -> 1.dp
     }
     val effectStyle = remember(effectiveBlur) { HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=effectiveBlur,noiseFactor=0f) }
     val parentSurface=LocalAksaraSurfaceColor.current ?: AksaraThemeState.background
-    val tone = surfaceTint ?: when(material) {
+    val tone = (if(material==LiquidGlassRole.Modal)null else surfaceTint) ?: when(material) {
         LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x63081521) else AksaraThemeState.surface
-        LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)Color(0xB80A1722) else AksaraThemeState.surface.copy(alpha=.97f)
+        LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)AksaraGlassTokens.modalWallpaperTint else AksaraThemeState.surface.copy(alpha=AksaraGlassTokens.modalFlatOpacity)
         LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)if(useShader)Color(0x350A1722) else Color(0x550A1722) else AksaraThemeState.surface.copy(alpha=.94f)
         LiquidGlassRole.Row -> if(AksaraThemeState.isDefault)Color(0x0DFFFFFF) else AksaraThemeState.secondarySurface
         LiquidGlassRole.Bubble -> bubbleTint ?: AksaraUnifiedGlass.chatBubble
@@ -464,7 +469,7 @@ fun Modifier.aksaraModalForeground(hidden:Boolean):Modifier =
 @Composable internal fun AksaraModalFocusLayer(scene:HazeState,progress:Float,modifier:Modifier=Modifier) {
     if(progress<=.001f)return
     val strength=progress.coerceIn(0f,1f)
-    val style=remember(strength){HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=(20f*strength).dp,noiseFactor=0f)}
+    val style=remember(strength){HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=AksaraGlassTokens.modalWallpaperFocusBlur*strength,noiseFactor=0f)}
     Box(modifier.then(Modifier.hazeEffect(scene,style)).background(Color.Black.copy(alpha=.04f*strength))
         .pointerInput(Unit){awaitPointerEventScope{while(true){awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}})
 }
