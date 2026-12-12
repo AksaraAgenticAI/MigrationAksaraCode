@@ -908,6 +908,8 @@ test("protected MCP wire accepts only the approved pinned Gemini envelope",()=>{
  const request={nativeMcpProtocol:1,recipient:"gemini",disclosureApproved:true,question:"Fixture catalogue and observations"};
  const r=G.validatePinnedMcp(request);
  assert.equal(r.mcpPinned,true);assert.deepEqual(r.history,[]);assert.deepEqual(r.files,[]);assert.deepEqual(r.media,[]);
+ assert.equal(G.validatePinnedMcp({...request,question:"From alice@example.invalid"}).mcpPinned,true);
+ assert.throws(()=>G.validatePinnedMcp({...request,question:"API key alice@example.invalid"}));
  for(const patch of [{recipient:"groq"},{disclosureApproved:false},{history:[]},{nativePlan:{}},{question:"password fixture"},{question:"x".repeat(32001)}])
   assert.throws(()=>G.validatePinnedMcp({...request,...patch}));
 });

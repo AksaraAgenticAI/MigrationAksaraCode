@@ -556,10 +556,11 @@ async function cameraVisionSearch(r,signal,deadline,searchEnabled=true,ai=null){
 /** Protected connector inference uses the existing Gemini transport and ingress policy,
  * but cannot invoke normal chat orchestration, web tools, cross-review or fallback.
  * Approval is enforced on-device; the wire flag is not an authentication credential. */
+function pinnedMcpSensitive(text){return PRIVATE.test(text.replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,"[contact]"));}
 function validatePinnedMcp(p){
  if(!p||typeof p!=="object"||Array.isArray(p)||Object.keys(p).sort().join(",")!=="disclosureApproved,nativeMcpProtocol,question,recipient"||
     p.nativeMcpProtocol!==1||p.recipient!=="gemini"||p.disclosureApproved!==true||
-    typeof p.question!=="string"||!p.question.trim()||p.question.length>32000||PRIVATE.test(p.question))
+    typeof p.question!=="string"||!p.question.trim()||p.question.length>32000||pinnedMcpSensitive(p.question))
   throw fail(400,"Invalid protected MCP request.");
  return {q:p.question,history:[],media:[],files:[],purpose:"chat",effort:"low",format:"json",outputBudget:4000,mcpPinned:true};
 }

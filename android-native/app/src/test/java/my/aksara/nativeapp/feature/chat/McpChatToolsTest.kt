@@ -113,4 +113,20 @@ class McpChatToolsTest {
         assertTrue(McpChatTools.namedRegistration("Guna Project Vault untuk semak",listOf(custom)))
         assertFalse(McpChatTools.namedRegistration("Apa itu Project Vault?",listOf(custom)))
     }
+
+    @Test fun contactAddressesAreAllowedOnlyForExplicitAuthorizedGoogleTarget(){
+        val gmail=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("connector-gmail","Gmail","https://gmailmcp.googleapis.com/mcp/v1",setOf("lookup"),1L,authenticated=true)
+        val entry=requireNotNull(McpPublicCatalog.find("public-context7"))
+        val public=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,entry.allowedTools,1L)
+        val q="Guna Gmail untuk cari surat daripada alice@example.invalid"
+        assertEquals(listOf(gmail.id),McpChatTools.registeredTargets(q,listOf(gmail,public)))
+        assertTrue(McpChatTools.registeredTargets(q,listOf(gmail.copy(authenticated=false),public)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets("Guna Gmail dan Context7 untuk alice@example.invalid",listOf(gmail,public)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets("Guna Gmail untuk cari password alice@example.invalid",listOf(gmail)).isEmpty())
+        val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
+        assertTrue(gate.detected("alice@example.invalid"))
+        assertFalse(gate.connectorDetected("alice@example.invalid"))
+        assertTrue(gate.connectorDetected("api key alice@example.invalid"))
+        assertTrue(gate.connectorDetected("OTP 123456"))
+    }
 }
