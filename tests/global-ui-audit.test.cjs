@@ -116,6 +116,7 @@ test("Camera live optical source is isolated from capture, bounded and uses shar
   assert.match(camera,/CameraLiveGlassSource\(cameraGlassFrame,cameraBackdrop,Modifier\.matchParentSize\(\)\)/);
   assert.match(camera,/LocalBackdrop provides cameraBackdrop/);
   assert.match(camera,/LocalWorkspaceOpticsReady provides \(glassEnabled && glassReady && recording==null\)/);
+  assert.match(camera,/LocalWallpaperModalOpticsReady provides null/);
   assert.match(camera,/!mode\.isHighSpeed && !liveVideoEnabled && \(!busy \|\| recording!=null\)/);
   assert.match(glass,/source\.bitmap/);
   assert.match(glass,/repeatOnLifecycle\(Lifecycle\.State\.RESUMED\)/);
