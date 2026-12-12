@@ -116,7 +116,8 @@ internal object ProviderHealthParser {
         val potential=(0 until (potentialRows?.length()?:0).coerceAtMost(16)).mapNotNull group@{ i ->
             val row=potentialRows?.optJSONObject(i)?:return@group null
             val id=row.string("id",35)
-            if(id !in names)return@group null
+            // Horde is a media-only capability group, never a chat provider health row.
+            if(id !in names&&id!="ai_horde")return@group null
             val features=row.optJSONObject("features")?:return@group null
             val items=features.keys().asSequence().take(24).mapNotNull { key ->
                 val item=features.optJSONObject(key)?:return@mapNotNull null

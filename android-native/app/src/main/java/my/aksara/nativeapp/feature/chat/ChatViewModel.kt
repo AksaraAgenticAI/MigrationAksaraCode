@@ -638,19 +638,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val started=android.os.SystemClock.elapsedRealtime()
                     mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf("native_calculator" to "running"))}
                     val response=try{
-                        withTimeoutOrNull(15_000L){api.post(BackendRoutes.CHAT,JSONObject()
-                            .put("question","kira "+calculatorExpression).put("calculatorOnly",true)
-                            .put("contextFallback",false))}
+                        withTimeoutOrNull(15_000L){api.post(BackendRoutes.CHAT,SharedCalculatorReceipt.request(calculatorExpression))}
                     }catch(e:CancellationException){throw e}catch(_:Exception){null}
                     ensureActive()
                     if(activeRequestId!=requestId)return@launch
-                    val receipt=response?.optJSONObject("calculation")
-                    val value=receipt?.optDouble("value",Double.NaN)
-                    val tools=response?.optJSONArray("toolsUsed")
-                    val observed=response!=null&&response.optString("provider")=="aksara_local"&&response.optString("model")=="native-calculator"&&
-                        receipt?.optString("expression")==calculatorExpression&&value!=null&&value.isFinite()&&
-                        tools!=null&&tools.length()==1&&tools.optString(0)=="native_calculator"&&response.optString("reply").toDoubleOrNull()==value
-                    val reply=if(observed)"Hasil calculator: "+response!!.optString("reply")+"\n\n*Dikira oleh calculator Aksara Gateway, bukan inferens model.*"
+                    val verified=SharedCalculatorReceipt.verified(response,calculatorExpression)
+                    val observed=verified!=null
+                    val reply=if(observed)"Hasil calculator: "+verified+"\n\n*Dikira oleh calculator Aksara Gateway, bukan inferens model.*"
                         else "Calculator Aksara belum dapat mengesahkan hasil. Tiada inferens model atau fallback diminta."
                     val used=if(observed)listOf("native_calculator") else emptyList()
                     val status=if(observed)"native_observation" else "native_unavailable"
@@ -884,6 +878,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         progress("provider.health",if(state.value.providerHealth==null)"unavailable" else "returned")
                         val snapshot=state.value.providerHealth
                         val rows=state.value.providers
+                        val unified=AdaptiveDiagnosticIntent.matches(question)
+                        val fixtureExpression="(847 * 293) + 1957"
+                        val calculatorVerified=if(unified&&snapshot?.sharedTools?.get("calculator")==true){
+                            progress("native_calculator","running")
+                            val receipt=try{withTimeoutOrNull(10_000L){
+                                this@ChatViewModel.api.post(BackendRoutes.CHAT,SharedCalculatorReceipt.request(fixtureExpression))
+                            }}catch(e:CancellationException){throw e}catch(_:Exception){null}
+                            val passed=SharedCalculatorReceipt.verified(receipt,fixtureExpression)=="250128"
+                            progress("native_calculator",if(passed)"returned" else "unavailable")
+                            passed
+                        }else null
+                        ensureActive()
                         val report=if(target.isNotBlank())targetedProviderReport(snapshot,target,nativeRequest.requests.single().refresh) else buildString{
                             append("**Diagnostik Adaptive AI**\n\nStatus: "+ProviderConnectionStatus.label(rows)+"\n\n")
                             if(snapshot==null)append(rows.firstOrNull{it.first=="backend"}?.second?:"Gateway belum disahkan")
@@ -903,9 +909,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 append("\n**Shared tools**\n")
                                 shared.forEach{(key,enabled)->append("- "+capabilityLabel(key)+": "+(if(enabled)"Configured" else "Not enabled")+"\n")}
                             }
-                            if(AdaptiveDiagnosticIntent.matches(question)){
+                            if(unified){
                                 append("\n**Account and personal routes**\n")
-                                append("- ChatGPT Plus: "+(if(planSelected)"Selected account route; capability execution not tested" else "Not selected for this turn")+"\n")
+                                append("- ChatGPT Plus: "+ChatGptTrialOwner.status+"; "+(if(planSelected)"selected route" else "not selected")+"; execution not tested\n")
+                                val reported=snapshot?.providers.orEmpty().map{it.id}.toSet()
+                                ProviderConnectionStatus.expected.filterNot{it in reported}.forEach{id->
+                                    append("- "+(ProviderIdentity.of(id)?.name?:id)+": Not reported by gateway\n")
+                                }
+                                val localRows=try{withTimeoutOrNull(3000L){LocalChatRuntime.models(getApplication<Application>())}}
+                                    catch(e:CancellationException){throw e}catch(_:Exception){null}
+                                append("- On-device LLM: "+(when{localRows==null->"Unverified";localRows.any{it.selected}->"Selected";localRows.any{it.installed}->"Installed";localRows.any{it.available}->"Not installed";else->"Unavailable"})+"; inference not tested\n")
+                                append("- Agentic Cortex Engine: Not tested; outside Main Chat inference\n")
                                 val profiles=try{withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).profiles()}}
                                     catch(e:CancellationException){throw e}catch(_:Exception){null}
                                 if(profiles==null)append("- BYOK catalogue unavailable\n")
@@ -921,12 +935,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 append("- Personal fallback: "+(access?.let{if(it.billingFallback) "Configured" else "Not authorized"}?:"Unavailable")+"\n")
                                 append("- Memory storage: "+(if(!contextReadable)"Unavailable" else if(savedContext.memoryEnabled)"Enabled; "+AksaraMemoryProfile.sections(savedContext.memoryNotes).sumOf{it.entries.size}+" saved entries" else "Disabled")+"; retrieval execution not tested\n")
                                 append("- Speech engine: "+(if(android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(app))"Android on-device service available" else "Android on-device service unavailable")+"; model and transcription not tested\n")
-                                append("- Native tool execution, privacy and recovery: Not tested by this health probe.\n")
+                                append("- Shared calculator: "+(when(calculatorVerified){true->"Verified — synthetic expression matched execution receipt";false->"Unverified — missing or invalid execution receipt";null->"Not tested — gateway capability unavailable or not reported"})+"\n")
+                                val fixture=AksaraMemoryProfile.learn("","Ingat bahawa nama projek eksperimen ialah Niraksara-8264 dan warna ialah ungu.")
+                                val recall=AksaraMemoryProfile.recall("Apakah nama projek eksperimen dan warna yang aku beritahu tadi?",fixture,true)
+                                val memoryFixturePassed=recall?.contains("Niraksara-8264")==true&&
+                                    AksaraMemoryProfile.recall("Apakah nama projek eksperimen dan warna yang aku beritahu tadi?",fixture,false)==null
+                                append("- Memory parser fixture: "+(if(memoryFixturePassed)"Verified" else "Failed")+"; no persistent write or private notes used\n")
+                                append("- Provider-native functions, attachments, privacy and recovery: Not tested by this health probe.\n")
                             }
                             append("\nNative tools dan Cloud Studio mempunyai laluan berasingan. Degraded tidak semestinya semua provider gagal.")
                         }
                         val observed=snapshot!=null&&(target.isBlank()||snapshot.providers.any{it.id==target})
-                        ChatEvent.Done(report,"aksara_local",emptyList(),model="native-system-bridge-v6",researchStatus=if(!observed)"native_unavailable" else "native_observation",toolsUsed=listOf("provider.health"),evidenceLevel=if(!observed)"no_external_evidence" else "native_observation")
+                        ChatEvent.Done(report,"aksara_local",emptyList(),model="native-system-bridge-v6",researchStatus=if(!observed)"native_unavailable" else "native_observation",toolsUsed=(if(observed)listOf("provider.health") else emptyList())+(if(calculatorVerified==true)listOf("native_calculator") else emptyList()),evidenceLevel=if(!observed)"no_external_evidence" else "native_observation")
                     }else if(planSelected&&personalSession==null&&!nativeAgent&&localCandidate!=null&&
                         ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&
                         nativeRequest.requests.toSet()==localCandidate.requests.toSet()&&

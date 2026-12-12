@@ -25,3 +25,6 @@ Head d642ce2ea77f99038fab997624dec15cdee6c533:
 | 10 | Android speech support/readiness, segmented results, model locale matching, mixed-language switching only when installed, bounded recording. | Actual OEM recognizer may ignore hints; 5/15/30/60 second, code-switch, cold restart/download, cancel and partial recovery physical QA. |
 
 No claim of full completion, no real provider charges or physical tests triggered by this audit. No new duplicate model or runtime engine.
+
+## Diagnostic execution refinement
+Unified diagnostic runs the existing isolated arithmetic gateway with a fixed non-user expression only when advertised configured; the same receipt verifier serves chat and diagnostics. A pure in-memory synthetic note parser fixture is also checked, explicitly not proof of encryption or persistence. Provider-native function execution, physical speech, archive deletion and protected-context failover remain separate evidence gates. AI Horde media capability is retained without inflating chat provider counts. Local model catalogue is read, not installed or executed. Production Gateway deployment is necessary before device calculator acceptance.
