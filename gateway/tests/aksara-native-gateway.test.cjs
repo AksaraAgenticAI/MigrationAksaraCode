@@ -897,6 +897,7 @@ test("calculator-only refuses private context and malformed expressions without 
   assert.deepEqual(body.toolsUsed,["native_calculator"]);
   assert.equal(body.model,"native-calculator");
   assert.equal((await call(isolated("kira 2+3",{memoryNotes:"private"}))).statusCode,400);
+  assert.equal((await call(isolated("kira 2+3",{thoughtLedger:[{idea:"private idea",status:"open"}]}))).statusCode,400);
   assert.equal((await call(isolated("kira 1/0"))).statusCode,400);
   process.env.AKSARA_DISABLE_TOOLS="true";
   assert.equal((await call(isolated("kira 2+3"))).statusCode,503);

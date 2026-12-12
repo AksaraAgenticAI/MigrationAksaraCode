@@ -157,12 +157,12 @@ internal object AksaraTechRegistry {
                 when(selected.id){
                     "thinking"->{
                         NativeThinkingContent(state,onMode)
-                        state.nativeTrace?.rows()?.forEach{(label,value)->AdvancedFact(label,value)}
+                        state.nativeTrace?.rows(uiLabel("en","ms")=="en")?.forEach{(label,value)->AdvancedFact(label,value)}
                     }
                     "explorer"->AksaraExplorer()
                     "media"->AksaraMediaPanel()
                     "research"->{
-                        AdvancedHeading("Research & Evidence")
+                        AdvancedHeading(uiLabel("Research & Evidence","Kajian & Bukti"))
                         AdvancedFact(uiLabel("Last tools","Alat terakhir"),state.lastToolsUsed.joinToString().ifBlank{uiLabel("Not reported","Tidak dilaporkan")})
                         AdvancedFact(uiLabel("Research status","Status research"),state.lastResearchStatus.ifBlank{uiLabel("Not reported","Tidak dilaporkan")})
                         AdvancedFact("Evidence",state.lastEvidenceLevel)
@@ -171,15 +171,15 @@ internal object AksaraTechRegistry {
                     "metrics"->AksaraSystemMonitor(state)
                     "router"->{
                         AdvancedModelRouting(state)
-                        AdvancedHeading("Provider Observatory")
+                        AdvancedHeading(uiLabel("Provider Observatory","Pemerhatian Provider"))
                         val observed=state.providerHealth?.runtime.orEmpty()
                         if(observed.isEmpty())AksaraText(uiLabel("No runtime samples reported yet.","Belum ada sampel runtime dilaporkan."),size=10f,color=AksaraColors.muted)
-                        observed.forEach{r->AdvancedFact(r.id,"${r.successes} OK · ${r.failures} gagal · "+(r.averageMs?.let{"$it ms"}?:"—"))}
+                        observed.forEach{r->AdvancedFact(r.id,"${r.successes} OK · ${r.failures} "+uiLabel("failed","gagal")+" · "+(r.averageMs?.let{"$it ms"}?:"—"))}
                         AdvancedFact(uiLabel("Verified online providers","Penyedia disahkan Online"),state.providers.count{it.second=="online"}.toString())
                         AksaraText(uiLabel("Warm-instance samples, not global statistics or a quota guarantee.","Sampel warm instance, bukan statistik global atau jaminan kuota."),size=10f,color=AksaraColors.muted)
                     }
                 }
-                AdvancedHeading("Architecture Flow")
+                AdvancedHeading(uiLabel("Architecture Flow","Aliran Seni Bina"))
                 selected.flow.forEachIndexed { i, step ->
                     AksaraGlassSurface(Modifier.fillMaxWidth(), radius=12.dp,
                         border=AksaraModalStyle.border) {
@@ -187,45 +187,45 @@ internal object AksaraTechRegistry {
                             Modifier.padding(horizontal=12.dp,vertical=8.dp),size=11f,weight=600)
                     }
                 }
-                AdvancedHeading("Implementation References")
+                AdvancedHeading(uiLabel("Implementation References","Rujukan Implementasi"))
                 selected.sources.forEach { AksaraText(it,size=10f,line=15f,color=AksaraColors.muted) }
-                AdvancedHeading("Verification")
-                AksaraText("Source identified · Runtime not guaranteed",
+                AdvancedHeading(uiLabel("Verification","Pengesahan"))
+                AksaraText(uiLabel("Source identified · Runtime not guaranteed","Sumber dikenal pasti · Runtime belum dijamin"),
                     size=10.5f,color=AksaraColors.foregroundInk)
                 AksaraText(selected.caveat,size=10.5f,line=16f,color=AksaraColors.muted)
                 if(selected.id=="metrics") {
                     // Single owner for the former Settings > Sistem & Diagnostik tools.
                     // These are real local metrics, not a claimed live provider test.
-                    AdvancedHeading("Native Intelligence Inspector")
-                    state.nativeTrace?.let{trace->trace.rows().forEach{(key,value)->AdvancedFact(key,value)}} ?: AksaraText(uiLabel("No native request in this session yet.","Belum ada request Native dalam sesi ini."),size=10f,color=AksaraColors.muted)
+                    AdvancedHeading(uiLabel("Native Intelligence Inspector","Pemeriksa Native Intelligence"))
+                    state.nativeTrace?.let{trace->trace.rows(uiLabel("en","ms")=="en").forEach{(key,value)->AdvancedFact(key,value)}} ?: AksaraText(uiLabel("No native request in this session yet.","Belum ada request Native dalam sesi ini."),size=10f,color=AksaraColors.muted)
                     if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
-                        AdvancedHeading("Native Ecosystem · Runtime")
+                        AdvancedHeading(uiLabel("Native Ecosystem · Runtime","Ekosistem Native · Runtime"))
                         val activity by NativeEcosystemBridge.events.collectAsState()
                         AdvancedFact("Chat / Voice / Research", "${activity.chat} / ${activity.voice} / ${activity.research}")
                         AksaraText("ingat sesi lama: topik · rujuk sesi lama: soalan · status peranti · status workspace · status linux · diagnostik linux: kernel",size=10f,line=15f,color=AksaraColors.muted)
                         AksaraText(uiLabel("Explicit episodic recall follows context policy and eligible routes. Native diagnostics can be requested in Chat; this page is read-only.","Ingatan episodik untuk rujukan eksplisit tertakluk kepada polisi konteks dan laluan yang layak. Diagnostik native boleh diminta dalam Chat; halaman ini hanya memerhati."),size=10f,line=15f,color=AksaraColors.muted)
                     }
-                    AdvancedHeading("Self-Diagnostic")
+                    AdvancedHeading(uiLabel("Self-Diagnostic","Diagnostik Kendiri"))
                     AksaraSelfDiagnostic(state)
-                    AdvancedHeading("Runtime Event Journal")
+                    AdvancedHeading(uiLabel("Runtime Event Journal","Jurnal Acara Runtime"))
                     AksaraRuntimeJournal()
-                    AdvancedHeading("Current Runtime Snapshot")
+                    AdvancedHeading(uiLabel("Current Runtime Snapshot","Snapshot Runtime Semasa"))
                     if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
                         val active by my.aksara.nativeapp.core.network.NativeInferenceScheduler.activeCount.collectAsState()
-                        AdvancedFact("Native inference lane","$active / 2 aktif")
+                        AdvancedFact(uiLabel("Native inference lane","Laluan inferens native"),uiLabel("$active / 2 active","$active / 2 aktif"))
                     }
                     AdvancedFact("Context",state.summaryStatus)
                     AdvancedFact(uiLabel("Memory","Memori"),if(state.memoryEnabled)"ON" else "OFF")
-                    AdvancedFact(uiLabel("Saved notes","Nota tersimpan"),state.memoryNotes.length.toString()+" aksara")
+                    AdvancedFact(uiLabel("Saved notes","Nota tersimpan"),state.memoryNotes.length.toString()+uiLabel(" characters"," aksara"))
                     AksaraButton(uiLabel("Copy diagnostic report","Salin laporan diagnostik"),{
                         val clipboard=context.getSystemService(android.content.ClipboardManager::class.java)
                         clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("AKSARA diagnostics",NativeRequestTrace.report(state)))
                     },Modifier.fillMaxWidth(),height=36.dp,size=11f)
                     AksaraButton(uiLabel("Export TXT report","Eksport laporan TXT"),{exportReport.launch("aksara-diagnostics.txt")},Modifier.fillMaxWidth(),height=36.dp,size=11f)
-                    AdvancedFact(uiLabel("Power saving","Penjimatan kuasa"),if(context.getSystemService(PowerManager::class.java)?.isPowerSaveMode==true)"Aktif" else "OFF")
+                    AdvancedFact(uiLabel("Power saving","Penjimatan kuasa"),if(context.getSystemService(PowerManager::class.java)?.isPowerSaveMode==true)uiLabel("Active","Aktif") else "OFF")
                     AksaraModuleObservatory("device-link",state)
                     AksaraIntelligenceDiagnostics(state)
-                    AdvancedHeading("Permission Manager")
+                    AdvancedHeading(uiLabel("Permission Manager","Pengurusan Kebenaran"))
                     val micGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
                     val bluetoothGranted = Build.VERSION.SDK_INT<Build.VERSION_CODES.S ||
                         context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED

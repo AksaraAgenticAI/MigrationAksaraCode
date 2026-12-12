@@ -584,7 +584,7 @@ async function handler(event){
  if(process.env.AKSARA_V5_GLOBAL_GUARD==="true"){try{await GlobalGuard.reserve({ip,purpose:r.purpose,signal:event.signal});}catch(e){return response(e.status===429?429:503,{code:e.status===429?"NATIVE_SHARED_RATE_LIMIT":"NATIVE_SHARED_GUARD_UNAVAILABLE",error:"Had atau kawalan kuota tidak tersedia.",retryAfterSeconds:e.retryAfterSeconds||60});}}
  // A tool-only invocation must never silently become model inference.
  if(p.calculatorOnly===true){
-  if(r.privateContext||r.purpose!=="chat"||r.format!=="default"||r.history.length||r.notes||r.summary||r.episode||r.doc||r.skillContext||r.media.length||r.files.length||r.search||r.url||p.nativeIntentOnly===true||p.nativeSynthesis===true)return response(400,{error:"Calculator-only accepts an isolated arithmetic expression."});
+  if(r.privateContext||r.purpose!=="chat"||r.format!=="default"||r.history.length||r.notes||r.summary||r.ideas.length||r.episode||r.doc||r.skillContext||r.media.length||r.files.length||r.search||r.url||r.verify||p.nativeIntentOnly===true||p.nativeSynthesis===true)return response(400,{error:"Calculator-only accepts an isolated arithmetic expression."});
   if(!flags.toolExecutionEnabled)return response(503,{error:"Calculator unavailable."});
   if(event.signal?.aborted)return response(499,{error:"Cancelled."});
   const calculation=Potential.calculation(r,flags);

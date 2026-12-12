@@ -84,7 +84,18 @@ internal object ObservatoryPolicy {
         Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraText("LIVE OBSERVATORY",size=10f,weight=700,color=AksaraUnifiedGlass.primary,tracking=.6f)
             if(ids.isNotEmpty())ObservationFact(uiLabel("Last activity","Aktiviti terakhir"),observationDisplay(ObservatoryPolicy.summary(route,state.executionTools,runtime)))
-            local?.let{ObservationFact(uiLabel("Local snapshot","Snapshot setempat"),it)}
+            local?.let{snapshot->
+                val display=when {
+                    snapshot=="Kali disahkan dipasang"->uiLabel("Linux installation detected","Pemasangan Linux dikesan")
+                    snapshot=="Kali belum disahkan"->uiLabel("Linux installation not verified","Pemasangan Linux belum disahkan")
+                    snapshot=="Direktori workspace tersedia"->uiLabel("Workspace directory available","Direktori workspace tersedia")
+                    snapshot=="Workspace belum tersedia"->uiLabel("Workspace unavailable","Workspace belum tersedia")
+                    snapshot=="Sejarah tidak dapat dibaca"->uiLabel("History unreadable","Sejarah tidak dapat dibaca")
+                    snapshot.endsWith(" rekod imej setempat")->snapshot.substringBefore(" ")+uiLabel(" local image records"," rekod imej setempat")
+                    else->snapshot
+                }
+                ObservationFact(uiLabel("Local snapshot","Snapshot setempat"),display)
+            }
             when(route){
                 "research"->{
                     ObservationFact(uiLabel("Research with results (process)","Kajian dengan hasil (proses)"),activity.research.toString())

@@ -74,6 +74,21 @@ class ChatInferenceReducerTest {
         assertEquals(newer,newer.withConcurrentChatEvidence(prior,"gemini",300L))
     }
 
+    @Test fun inspectorUsesRequestUsageAndNeverCarriesPreviousUsageForward() {
+        val trace=NativeRequestTrace("technical","high","coding","default","analysis",0,0,false,false,1)
+        val usage=my.aksara.nativeapp.core.network.ProviderUsage(12,4,19,reasoning=3)
+        val event=ChatEvent.Done("answer","gemini",emptyList(),model="fixture",usage=usage)
+        val first=ChatInferenceReducer.apply(initial.copy(nativeTrace=trace),"a",event,true,{42L},{100L})
+        val rows=first.nativeTrace!!.rows().toMap()
+        assertEquals("12",rows["Input tokens"])
+        assertEquals("3",rows["Reasoning tokens"])
+        assertEquals("19",rows["Total tokens"])
+        assertEquals("Not reported",rows["Reported cost (USD)"])
+        assertEquals("12",first.nativeTrace!!.rows(false).toMap()["Token input"])
+        val second=ChatInferenceReducer.apply(first,"a",event.copy(usage=null),true,{42L},{100L})
+        assertEquals("Not reported",second.nativeTrace!!.rows().toMap()["Input tokens"])
+    }
+
     @Test fun deltaDoesNotChangeProviderEvidenceOrCompletionCount() {
         val result=ChatInferenceReducer.apply(initial,"a",ChatEvent.Delta(" token"),true,{42L},{100L})
         assertEquals("partial token",result.messages.last().text)
