@@ -44,7 +44,9 @@ internal object CortexAgentRuntime {
         require(installed(context) && command.isNotEmpty() && folder.isDirectory)
         val scriptIndex=command.indexOf("/usr/local/bin/aksara-agents")
         if(scriptIndex>=0) CortexPreviewRuntime.prepareAgentScripts(context)
-        val hermesAppIdentity=scriptIndex>=0&&command.getOrNull(scriptIndex+2)=="hermes"
+        val projectIndex=command.indexOf("/usr/local/bin/aksara-workspace")
+        val hermesAppIdentity=scriptIndex>=0&&command.getOrNull(scriptIndex+2)=="hermes" ||
+            (projectIndex>=0&&command.getOrNull(projectIndex+1)=="turn"&&command.getOrNull(projectIndex+4)=="hermes")
         val argv=CortexPreviewRuntime.agentArgv(context,"-c","cd -- \"\$1\" || exit 1; shift; exec \"\$@\"", "aksara",folder.absolutePath,*command.toTypedArray())
         return ProcessBuilder(listOf(CortexPreviewRuntime.runner(context).absolutePath)+argv.drop(1)).directory(folder).apply{
             environment().clear()

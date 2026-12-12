@@ -398,7 +398,9 @@ run_agent(){
   else
     step "$agent already installed; no reinstall."
   fi
-  cd "$HOME/agents/$agent"
+  # Project mode inherits the caller's already-selected directory. Keep
+  # legacy launch and restart behaviour for the existing Android panels.
+  if [ "${2:-}" != project ]; then cd "$HOME/agents/$agent"; fi
   if [ "$agent" = hermes ]; then
     configure_hermes || return 1
     step "Starting Hermes. Ctrl+C closes the viewer; accepted work may continue at its gateway. Use the official session controls to stop work."
@@ -418,7 +420,11 @@ case "${1:-status}" in
     done
     ;;
   run|restart) agent="${2:?agent required}"; valid "$agent"; exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents interactive "$agent" ;;
-  interactive) run_agent "${2:?agent required}" ;;
+  project)
+    agent="${2:?agent required}"
+    valid "$agent"
+    exec flock -n -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents interactive "$agent" project ;;
+  interactive) run_agent "${2:?agent required}" "${3:-}" ;;
   headless) agent="${2:?agent required}"; valid "$agent"; shift 2; exec flock -n -F -E 75 "$state/session-$agent.lock" bash /usr/local/bin/aksara-agents headless-locked "$agent" "$@" ;;
   headless-locked) agent="${2:?agent required}"; valid "$agent"; shift 2
     [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent" || { step "$agent not executable; use interactive repair"; exit 69; }

@@ -66,7 +66,7 @@ internal object CortexArtifacts {
         "py"->"python3";"sh","bash"->"bash";"js","mjs","cjs"->"node";else->null
     }
     fun mime(name:String):String=MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.',"").lowercase(java.util.Locale.ROOT))?:"application/octet-stream"
-    fun isText(name:String)=ArtifactReadPreview.isText(name)
+    fun isText(name:String)=ArtifactReadPreview.isText(name)||sourceSuffix(name)!=null
     /** Translate a one-based UTF-16 LSP location without clamping a foreign/stale result. */
     fun sourceOffset(text:String,line:Int,column:Int):Int? {
         if(line<1||column<1)return null
@@ -81,7 +81,7 @@ internal object CortexArtifacts {
         return if(column-1<=length)start+column-1 else null
     }
     fun sourceHash(text:String):String=java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
-    fun sourceSuffix(name:String):String?=("."+name.substringAfterLast('.',"").lowercase(java.util.Locale.ROOT)).takeIf{it in setOf(".c",".cpp",".cc",".cxx",".h",".hpp",".py",".pyi",".go",".ts",".tsx",".js",".jsx")}
+    fun sourceSuffix(name:String):String?=("."+name.substringAfterLast('.',"").lowercase(java.util.Locale.ROOT)).takeIf{it in setOf(".c",".cpp",".cc",".cxx",".h",".hpp",".py",".pyi",".go",".rs",".kt",".java",".lua",".ts",".tsx",".js",".jsx")}
     suspend fun readSource(context:Context,relative:String):String=withContext(Dispatchers.IO){
         require(sourceSuffix(relative)!=null)
         val f=CortexPreviewRuntime.exportSource(context,relative)
@@ -126,8 +126,11 @@ internal object CortexArtifacts {
     }
 }
 
+internal data class CortexProjectBuffer(val request:CortexProjectRequest,val slot:CortexSlot,val source:String,val offset:Int=0)
+
 @Composable
-internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onClose:()->Unit,onExport:()->Unit,initialPosition:Pair<Int,Int>?=null,onRelated:((CortexPreviewRuntime.StorageEntry,Pair<Int,Int>)->Unit)?=null){
+internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onClose:()->Unit,onExport:()->Unit,initialPosition:Pair<Int,Int>?=null,onRelated:((CortexPreviewRuntime.StorageEntry,Pair<Int,Int>)->Unit)?=null,buffer:CortexProjectBuffer?=null,onDefinition:((String,Int,Int)->Unit)?=null){
+    val project=buffer?.request
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val name=relative.substringAfterLast('/')
@@ -146,7 +149,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     val accent=AksaraUnifiedGlass.primary
     val workspace=relative.split('/').takeIf{it.size>=3&&it.first()=="aksara-agent-workspace"}?.get(1)
     val suffix=CortexArtifacts.sourceSuffix(name)
-    val editorSlot=listOf(vm.selectedSlot,CortexSlot.OPENCODE,CortexSlot.HERMES).distinct().firstOrNull{it!=CortexSlot.MAIN&&workspace!=null&&vm.nativeAgents.state(it).workspace==workspace}
+    val editorSlot=buffer?.slot?:listOf(vm.selectedSlot,CortexSlot.OPENCODE,CortexSlot.HERMES).distinct().firstOrNull{it!=CortexSlot.MAIN&&workspace!=null&&vm.nativeAgents.state(it).workspace==workspace}
     var editing by remember(relative){mutableStateOf(false)}
     var editorValue by remember(relative){mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(""))}
     val draft=editorValue.text
@@ -176,6 +179,14 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     fun endSession(){liveSession?.close();liveSession=null;sessionKind="";inspectedDraft=null;inspectedCursor=null;results=emptyList()}
     fun closeEditor(){if(!checking&&!saving){if(editing&&draft!=original){error=closeWarning}else{endSession();onClose()}}}
     LaunchedEffect(relative,pdfPage){
+        if(buffer!=null){
+            original=buffer.source
+            diskHash=CortexArtifacts.sourceHash(original)
+            editorValue=androidx.compose.ui.text.input.TextFieldValue(original,selection=androidx.compose.ui.text.TextRange(buffer.offset))
+            editing=true
+            loading=false
+            return@LaunchedEffect
+        }
         loading=true
         try{
             val f=withContext(Dispatchers.IO){CortexPreviewRuntime.exportSource(context,relative)}
@@ -199,22 +210,24 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
         }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Preview unavailable"}}
         finally{loading=false}
     }
-    my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={closeEditor()},title={Text(name,maxLines=2,color=accent)},
+    my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={closeEditor()},title={Text(if(project==null)name else project.target.label+" · "+project.path,maxLines=4,color=accent)},
         text={Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
             if(loading)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent)
             if(error.isNotBlank())Text(error,color=Color(0xFFE07A88),fontSize=12.sp)
-            file?.let{f->
-                Text(mime+" · "+f.length()+" bytes",fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
+            val f=file
+            if(f!=null||buffer!=null&&editing){
+                if(f!=null)Text(mime+" · "+f.length()+" bytes",fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
+                if(project!=null)Text(uiLabel("Save, language tools and debugging send this buffer to the displayed target. Debug runs code there.","Simpan, alat bahasa dan debug menghantar buffer ini ke sasaran tertera. Debug menjalankan kod di sana."),fontSize=11.sp,color=accent)
                 if(run)CortexArtifactTerminal(relative,vm,onError={error=it})
                 else if(play&&(mime.startsWith("video/")||mime.startsWith("audio/")))AndroidView(
                     factory={ctx->android.widget.VideoView(ctx).apply{
-                        setVideoPath(f.absolutePath)
+                        setVideoPath(requireNotNull(f).absolutePath)
                         setMediaController(android.widget.MediaController(ctx).also{it.setAnchorView(this)})
                         setOnPreparedListener{start()}
                         setOnErrorListener{_,_,_->error="Media playback unavailable";true}
                     }},modifier=Modifier.fillMaxWidth().height(220.dp),onRelease={it.stopPlayback()})
                 else if(image!=null)Image(image!!.asImageBitmap(),contentDescription=name,modifier=Modifier.fillMaxWidth().heightIn(max=280.dp))
-                else if(name.endsWith(".gif",true))ArtifactAnimatedGif(f)
+                else if(name.endsWith(".gif",true))ArtifactAnimatedGif(requireNotNull(f))
                 else if(editing){
                     androidx.compose.foundation.text.BasicTextField(value=editorValue,onValueChange={if(it.text.toByteArray(Charsets.UTF_8).size<=65536){editorValue=it}},enabled=!checking&&!saving&&!(sessionActive&&sessionKind=="debug"),modifier=Modifier.fillMaxWidth().heightIn(min=100.dp,max=220.dp).verticalScroll(rememberScrollState()),textStyle=androidx.compose.ui.text.TextStyle(color=AksaraUnifiedGlass.primary,fontFamily=FontFamily.Monospace,fontSize=12.sp),cursorBrush=androidx.compose.ui.graphics.SolidColor(accent))
                     if(inspectedDraft!=null&&(inspectedDraft!=draft||inspectedCursor?.let{it!=editorValue.selection.end}==true))Text(uiLabel("Results are from an older buffer.","Hasil daripada buffer terdahulu."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
@@ -225,7 +238,10 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                                 val ext=suffix?:return@TextButton
                                 val snapshot=draft
                                 checking=true;results=emptyList();inspectedDraft=snapshot;inspectedCursor=null
-                                if(!vm.nativeAgents.inspect(slot,kind,ext to snapshot){rows->results=rows;checking=false}){checking=false;error=busyWarning}
+                                val done:(List<String>)->Unit={rows->results=rows;checking=false}
+                                val accepted=if(project==null)vm.nativeAgents.inspect(slot,kind,ext to snapshot){done(it)}
+                                    else vm.nativeAgents.inspect(slot,kind,ext to snapshot,project=project,onResult=done)
+                                if(!accepted){checking=false;error=busyWarning}
                             }){Text(label,color=accent)}
                         }
                     }
@@ -240,7 +256,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                                 val line=before.count{it=='\n'}
                                 val column=before.length-(before.lastIndexOf('\n')+1)
                                 checking=true;results=emptyList();inspectedDraft=snapshot;inspectedCursor=offset
-                                if(!vm.nativeAgents.inspect(slot,"workspace-symbols",ext to snapshot,Triple(query,line,column)){rows->results=rows;checking=false}){checking=false;error=busyWarning}
+                                if(!vm.nativeAgents.inspect(slot,"workspace-symbols",ext to snapshot,Triple(query,line,column),project=project){rows->results=rows;checking=false}){checking=false;error=busyWarning}
                             }){Text(label,color=accent)}
                         }
                     }
@@ -252,8 +268,8 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                                 TextButton(enabled=!checking&&!saving,onClick={
                                     val slot=editorSlot?:return@TextButton
                                     val ext=suffix?:return@TextButton
-                                    val owned=CortexInspectorSession(relative.split('/').drop(2).joinToString("/"))
-                                    if(vm.nativeAgents.inspect(slot,"workspace-symbols",ext to draft,interaction=owned)){
+                                    val owned=CortexInspectorSession(project?.path?:relative.split('/').drop(2).joinToString("/"))
+                                    if(vm.nativeAgents.inspect(slot,"workspace-symbols",ext to draft,interaction=owned,project=project)){
                                         liveSession=owned;sessionKind="lsp";results=emptyList();inspectedDraft=null;projectConsent=false
                                     }else error=busyWarning
                                 }){Text(uiLabel("Start LSP","Mula LSP"),color=accent)}
@@ -261,13 +277,13 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                             }
                         }
                     }
-                    if(!sessionActive&&suffix in setOf(".c",".cpp",".cc",".cxx")&&editorSlot!=null){
+                    if(!sessionActive&&suffix in setOf(".c",".cpp",".cc",".cxx",".py")&&editorSlot!=null){
                         if(!debugConsent)Row{
                             TextButton(enabled=!checking&&!saving,onClick={attachMode=false;debugConsent=true}){Text(uiLabel("Debug at Cursor","Debug di Kursor"),color=accent)}
-                            TextButton(enabled=!checking&&!saving,onClick={attachMode=true;debugConsent=true}){Text(uiLabel("Attach to Owned Run","Attach Proses Milik Cortex"),color=accent)}
+                            if(suffix!=".py")TextButton(enabled=!checking&&!saving,onClick={attachMode=true;debugConsent=true}){Text(uiLabel("Attach to Owned Run","Attach Proses Milik Cortex"),color=accent)}
                         }
                         else{
-                            Text(if(attachMode)uiLabel("Compile and start this buffer, then attach only to its verified owned process. Android may refuse ptrace. No other process is eligible.","Kompil dan mulakan buffer ini, kemudian attach hanya kepada proses miliknya yang disahkan. Android mungkin menolak ptrace. Proses lain tidak layak.") else uiLabel("Compile and execute this unsaved buffer in Cortex with application permissions. No additional sandbox. The session holds the workspace until closed.","Kompil dan jalankan buffer belum disimpan dalam Cortex dengan izin aplikasi. Tiada sandbox tambahan. Sesi memegang ruang kerja sehingga ditutup."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
+                            Text(if(project!=null||suffix==".py")uiLabel("Execute this buffer on the displayed target with its account permissions. The debugger can inspect runtime values.","Jalankan buffer ini pada sasaran tertera dengan izin akaunnya. Debugger boleh memeriksa nilai semasa.") else if(attachMode)uiLabel("Compile and start this buffer, then attach only to its verified owned process. Android may refuse ptrace. No other process is eligible.","Kompil dan mulakan buffer ini, kemudian attach hanya kepada proses miliknya yang disahkan. Android mungkin menolak ptrace. Proses lain tidak layak.") else uiLabel("Compile and execute this unsaved buffer in Cortex with application permissions. No additional sandbox. The session holds the workspace until closed.","Kompil dan jalankan buffer belum disimpan dalam Cortex dengan izin aplikasi. Tiada sandbox tambahan. Sesi memegang ruang kerja sehingga ditutup."),fontSize=11.sp,color=AksaraUnifiedGlass.secondary)
                             Row{
                                 TextButton(enabled=!checking&&!saving,onClick={
                                     val slot=editorSlot?:return@TextButton
@@ -276,7 +292,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                                     val offset=editorValue.selection.end.coerceIn(0,snapshot.length)
                                     val line=snapshot.substring(0,offset).count{it=='\n'}
                                     val owned=CortexInspectorSession()
-                                    if(vm.nativeAgents.inspect(slot,"debugger-source",ext to snapshot,Triple(if(attachMode)"attach" else "breakpoint",line,0),interaction=owned)){
+                                    if(vm.nativeAgents.inspect(slot,"debugger-source",ext to snapshot,Triple(if(attachMode)"attach" else "breakpoint",line,0),interaction=owned,project=project)){
                                         debugConsent=false;liveSession=owned;sessionKind="debug";results=emptyList();inspectedDraft=snapshot;inspectedCursor=offset
                                     }else error=busyWarning
                                 }){Text(uiLabel("Confirm Debug","Sahkan Debug"),color=accent)}
@@ -327,7 +343,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                                     Text(uiLabel("Go to","Pergi ke")+" "+line+":"+column,color=accent)
                                 }
                             }
-                            if(onRelated!=null&&workspace!=null&&sessionKind=="lsp"){
+                            if(sessionKind=="lsp"&&((onRelated!=null&&workspace!=null)||(onDefinition!=null&&project!=null))){
                                 val related=locations.mapNotNull{Regex("""^([A-Za-z0-9_./ -]{1,180}):([1-9]\d{0,8}):([1-9]\d{0,8})$""").matchEntire(it)}
                                     .mapNotNull{m->
                                         val path=m.groupValues[1]
@@ -341,6 +357,14 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                                         saving=true;error=""
                                         scope.launch{
                                             try{
+                                                if(onDefinition!=null&&project!=null){
+                                                    endSession()
+                                                    kotlinx.coroutines.withTimeout(10000){
+                                                        while(vm.nativeAgents.isBusy(requireNotNull(editorSlot)))kotlinx.coroutines.delay(100)
+                                                    }
+                                                    onDefinition(path,line,column)
+                                                    return@launch
+                                                }
                                                 val target="aksara-agent-workspace/"+workspace+"/"+path
                                                 val entry=withContext(Dispatchers.IO){
                                                     val f=CortexPreviewRuntime.exportSource(context,target)
@@ -348,7 +372,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                                                     require(CortexArtifacts.sourceOffset(source,line,column)!=null)
                                                     CortexPreviewRuntime.StorageEntry(f.name,target,false,f.length(),f.lastModified())
                                                 }
-                                                endSession();onRelated(entry,line to column)
+                                                endSession();requireNotNull(onRelated)(entry,line to column)
                                             }catch(ex:CancellationException){throw ex}catch(_:Exception){error=navigationFailure}finally{saving=false}
                                         }
                                     }){Text(uiLabel("Open Definition","Buka Definisi")+" · "+path+":"+line,color=accent,maxLines=2)}
@@ -369,7 +393,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                                     val snapshot=draft
                                     val hash=CortexArtifacts.sourceHash(snapshot)
                                     saving=true;writeConsent=false;error=""
-                                    if(!vm.nativeAgents.inspect(slot,"workspace-save",ext to snapshot,writeTarget=CortexSourceWrite(relative.split('/').drop(2).joinToString("/"),diskHash)){rows->
+                                    if(!vm.nativeAgents.inspect(slot,"workspace-save",ext to snapshot,writeTarget=CortexSourceWrite(project?.path?:relative.split('/').drop(2).joinToString("/"),diskHash),project=project){rows->
                                         saving=false
                                         if(rows==listOf("Saved source: "+hash)){diskHash=hash;original=snapshot;text=snapshot;savedName=originalSaved}
                                         else{error=rows.joinToString("\n").take(600).ifBlank{saveFailure}}
@@ -380,20 +404,20 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                         }
                     }
                     Row{
-                        TextButton(enabled=!checking&&!saving&&!sessionActive&&draft!=original,onClick={
+                        if(project==null)TextButton(enabled=!checking&&!saving&&!sessionActive&&draft!=original,onClick={
                             val revision=draft;saving=true;error=""
                             scope.launch{try{savedName=CortexArtifacts.saveSourceRevision(context,relative,revision);original=revision}catch(e:CancellationException){throw e}catch(_:Exception){error=saveFailure}finally{saving=false}}
                         }){Text(uiLabel("Save Copy","Simpan Salinan"),color=accent)}
                         TextButton(enabled=!checking&&!saving,onClick={clipboard.setText(androidx.compose.ui.text.AnnotatedString(draft))}){Text(uiLabel("Copy Buffer","Salin Buffer"),color=accent)}
-                        TextButton(enabled=!checking&&!saving&&!sessionActive,onClick={endSession();editorValue=androidx.compose.ui.text.input.TextFieldValue(original);editing=false;debugConsent=false;results=emptyList();inspectedDraft=null;inspectedCursor=null;error=""}){Text(uiLabel("Discard","Buang"),color=accent)}
+                        TextButton(enabled=!checking&&!saving&&!sessionActive,onClick={endSession();editorValue=androidx.compose.ui.text.input.TextFieldValue(original);if(project==null)editing=false;debugConsent=false;results=emptyList();inspectedDraft=null;inspectedCursor=null;error=""}){Text(uiLabel("Discard","Buang"),color=accent)}
                     }
-                    Text(uiLabel("Save Copy creates a separate revision. Save Original requires confirmation and unchanged source.","Simpan Salinan mencipta revisi berasingan. Simpan Asal memerlukan pengesahan dan sumber tidak berubah."),fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
+                    if(project==null)Text(uiLabel("Save Copy creates a separate revision. Save Original requires confirmation and unchanged source.","Simpan Salinan mencipta revisi berasingan. Simpan Asal memerlukan pengesahan dan sumber tidak berubah."),fontSize=10.sp,color=AksaraUnifiedGlass.secondary)
                 }
                 else if(text!=null){
                     if(name.endsWith(".html",true)||name.endsWith(".htm",true))TextButton(onClick={renderHtml=!renderHtml}){Text(if(renderHtml)uiLabel("View Source","Lihat Sumber") else uiLabel("Static HTML Preview","Pratonton HTML Statik"),color=accent)}
                     if(renderHtml)ArtifactStaticHtml(text.orEmpty()) else ArtifactTextPreview(name,text.orEmpty())
                 }
-                if(!editing&&!run&&!play&&editorSlot!=null&&suffix!=null&&f.length()<=65536)TextButton(enabled=!loading,onClick={scope.launch{
+                if(!editing&&!run&&!play&&editorSlot!=null&&suffix!=null&&f!=null&&f.length()<=65536)TextButton(enabled=!loading,onClick={scope.launch{
                     try{original=CortexArtifacts.readSource(context,relative);diskHash=CortexArtifacts.sourceHash(original);editorValue=androidx.compose.ui.text.input.TextFieldValue(original);editing=true;error=""}catch(e:CancellationException){throw e}catch(_:Exception){error=invalidSource}
                 }}){Text(uiLabel("Source Editor","Editor Sumber"),color=accent)}
                 if(!editing&&!run&&!play&&pdfCount>1)Row{TextButton(onClick={pdfPage--},enabled=pdfPage>0&&!loading){Text(uiLabel("Previous","Sebelum"),color=accent)};Text((pdfPage+1).toString()+"/"+pdfCount,color=AksaraUnifiedGlass.secondary);TextButton(onClick={pdfPage++},enabled=pdfPage<pdfCount-1&&!loading){Text(uiLabel("Next","Seterusnya"),color=accent)}}

@@ -133,9 +133,9 @@ private fun CortexArtifactCard(entry:CortexPreviewRuntime.StorageEntry,onOpen:()
 }
 
 @Composable
-private fun AgentField(label:String,value:String,onValue:(String)->Unit) {
+private fun AgentField(label:String,value:String,limit:Int=160,onValue:(String)->Unit) {
     Text(label,color=uiTextColor(agentMuted),fontSize=11.sp)
-    BasicTextField(value=value,onValueChange={onValue(it.take(160))},singleLine=true,
+    BasicTextField(value=value,onValueChange={onValue(it.take(limit))},singleLine=true,
         textStyle=AksaraTypography.style(size=12f,color=uiTextColor(agentText)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(uiAccent()),
         modifier=Modifier.fillMaxWidth().border(1.dp,agentEdge,RoundedCornerShape(10.dp)).padding(9.dp),
         decorationBox={inner->Box{if(value.isEmpty())Text(uiLabel("Default / Empty","Lalai / Kosong"),color=uiTextColor(agentMuted),fontSize=12.sp);inner()}})
@@ -178,6 +178,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             title={Text(slot.label+" · "+uiLabel("Approval Required","Kelulusan Diperlukan"),color=uiAccent())},
             text={
                 Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    controller.projectApprovalLabel(slot)?.let{Text(it,color=uiAccent(),fontSize=12.sp)}
                     if(approval.description.isNotBlank())Text(approval.description,color=uiTextColor(agentText),fontSize=12.sp)
                     SelectionContainer{Text(approval.command,color=uiAccent(),fontSize=12.sp,fontFamily=FluidityTypography.mono)}
                     Text(if(s.approvalSending)uiLabel("Waiting for agent confirmation…","Menunggu pengesahan agent…") else if(approval.alwaysAllowed) uiLabel("Always Allow remembers the rule offered by the agent, including matching future commands. Review it first.","Always Allow mengingati peraturan yang agent tawarkan, termasuk arahan sepadan pada masa depan. Semak dahulu.") else uiLabel("Allow this command once only. Review it before approving.","Benarkan arahan ini sekali sahaja. Semak arahan sebelum meluluskan."),color=uiTextColor(agentMuted),fontSize=11.sp)
@@ -353,6 +354,8 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             if(!busy)AgentButton(uiLabel("Stop Queue","Henti Giliran")){controller.cancel(slot)}
             return@content
         }
+        // Keep the project editor and live inspector mounted for the entire operation.
+        if((showSettings&&advanced)||!usable)ProjectTools(slot,vm)
         if(busy)return@content
         if(usable && s.operation=="run" && s.prompt.isNotBlank() && s.status in setOf("Failed","Interrupted","Cancelled","Timeout or Output Limit","Unsupported or Incomplete Stream","Partial / Unverified")) {
             Text(uiLabel("Retry may repeat actions or file changes. Inspect the workspace first.","Retry boleh mengulang tindakan atau perubahan fail. Semak workspace dahulu."),color=uiTextColor(agentMuted),fontSize=10.sp)
@@ -576,4 +579,116 @@ private fun CortexAgentOrbit(slot:CortexSlot,busy:Boolean,health:String,progress
         }
         AksaraIcon(slot.icon,Modifier.size(25.dp),agentGold)
     }
+}
+
+// This chooser never changes the main composer, its provider or its queue.
+@Composable
+private fun ProjectTools(slot:CortexSlot,vm:CortexPreviewViewModel){
+    val controller=vm.nativeAgents
+    val busy=controller.isBusy(slot)
+    var shellMode by remember(slot){mutableStateOf(false)}
+    var targets by remember(slot){mutableStateOf(emptyList<CortexProject>())}
+    var selected by remember(slot){mutableStateOf<CortexProject?>(null)}
+    var buffer by remember(slot){mutableStateOf<CortexProjectBuffer?>(null)}
+    var files by remember(slot){mutableStateOf(emptyList<String>())}
+    var path by remember(slot){mutableStateOf("")}
+    var status by remember(slot){mutableStateOf("")}
+    var session by remember(slot){mutableStateOf("")}
+    var prompt by remember(slot){mutableStateOf("")}
+    var confirm by remember(slot){mutableStateOf(false)}
+    val unavailable=uiLabel("Operation unverified. Check the profile and connection before retrying.","Operasi belum disahkan. Semak profil dan sambungan sebelum mencuba lagi.")
+    val empty=uiLabel("No entries","Tiada entri")
+    val newSession=uiLabel("New session","Sesi baharu")
+    val tools=uiLabel("Tool calls","Panggilan alat")
+    val done=uiLabel("Completed","Selesai")
+    fun result(rows:List<String>)=if(rows.isEmpty())empty else rows.joinToString("\n").take(12000)
+    fun select(target:CortexProject?){
+        selected=target;shellMode=false;files=emptyList();status="";session="";prompt="";path="";confirm=false
+    }
+    AgentButton(uiLabel("Local and SSH Projects","Projek Tempatan dan SSH"),!busy){
+        select(null)
+        targets=emptyList()
+        if(!controller.inspect(slot,"project-list"){rows->
+            targets=rows.mapNotNull{line->runCatching{
+                val row=org.json.JSONObject(line)
+                CortexProject(row.getString("name"),row.getString("revision"),row.getString("label"),row.getString("kind")=="ssh")
+            }.getOrNull()}
+            if(targets.isEmpty())status=if(rows.isEmpty())"aksara-workspace --help" else unavailable
+        })status=unavailable
+    }
+    if(selected==null)targets.forEach{target->AgentButton(target.label,!busy){select(target)}}
+    selected?.let{target->
+        val request=CortexProjectRequest(target)
+        Text(target.label,color=uiAccent(),fontSize=12.sp)
+        Text(uiLabel("Only the controls below use this project. The main composer stays local. SSH requires key access or an active aksara-workspace connect session.","Hanya kawalan di bawah menggunakan projek ini. Komposer utama kekal tempatan. SSH memerlukan kunci atau sesi aksara-workspace connect aktif."),color=uiTextColor(agentMuted),fontSize=11.sp)
+        AgentButton(uiLabel("Project Terminal","Terminal Projek"),!busy){vm.launchAgent(slot,"shell",project=target)}
+        if(target.remote)AgentButton("SFTP · "+target.name,!busy){vm.launchAgent(slot,"sftp",project=target)}
+        AgentButton(uiLabel("Interactive Agent","Agent Interaktif")+" · "+slot.label+" · "+target.name,!busy){
+            vm.launchAgent(slot,"agent",project=target)
+        }
+        AgentButton(uiLabel("Browse Source","Semak Sumber"),!busy){
+            if(!controller.inspect(slot,"project-files",project=request){rows->
+                files=rows.filter{CortexArtifacts.sourceSuffix(it)!=null}
+                status=if(files.isEmpty())result(rows) else ""
+            })status=unavailable
+        }
+        if(files.isNotEmpty())Column(Modifier.heightIn(max=180.dp).verticalScroll(rememberScrollState())){
+            files.forEach{entry->AgentButton(entry,!busy){path=entry;files=emptyList()}}
+        }
+        AgentField(uiLabel("Project file","Fail projek"),path){path=it}
+        fun openSource(relative:String,position:Pair<Int,Int>?=null){
+            val open=request.copy(path=relative)
+            if(!controller.inspect(slot,"project-read",project=open){rows->
+                val data=rows.singleOrNull()?.takeIf{it.startsWith("source:")}
+                val source=data?.let{runCatching{String(java.util.Base64.getDecoder().decode(it.removePrefix("source:")),Charsets.UTF_8)}.getOrNull()}
+                val offset=if(position==null)0 else source?.let{CortexArtifacts.sourceOffset(it,position.first,position.second)}
+                if(source==null||offset==null)status=unavailable
+                else{status="";path=relative;buffer=CortexProjectBuffer(open,slot,source,offset)}
+            })status=unavailable
+        }
+        AgentButton(uiLabel("Open Source Editor","Buka Editor Sumber"),!busy&&CortexArtifacts.sourceSuffix(path)!=null){
+            openSource(path)
+        }
+        listOf("changes" to uiLabel("Git Status","Status Git"),"diff" to uiLabel("Git Diff","Perbezaan Git")).forEach{(kind,label)->
+            AgentButton(label,!busy){if(!controller.inspect(slot,kind,project=request){status=result(it)})status=unavailable}
+        }
+        AgentButton(if(shellMode)uiLabel("Switch to Agent","Tukar ke Agent") else uiLabel("Switch to Shell Command","Tukar ke Arahan Shell"),!busy){
+            shellMode=!shellMode;prompt="";confirm=false
+        }
+        if(!shellMode)AgentButton(uiLabel("Select Last Project Session","Pilih Sesi Projek Terakhir"),!busy){
+            if(!controller.inspect(slot,"project-last",project=request){rows->
+                val saved=rows.singleOrNull()?.takeIf{it.matches(Regex("[A-Za-z0-9_.:-]{1,160}"))}
+                if(saved==null)status=if(rows.isEmpty())empty else unavailable
+                else{session=saved;confirm=false;status=""}
+            })status=unavailable
+        }
+        if(!shellMode&&session.isNotEmpty())AgentButton(newSession+" · "+session,!busy){session="";confirm=false}
+        AgentField(if(shellMode)"Bash" else slot.label+" · "+uiLabel("Project task","Tugas projek"),prompt,16000){prompt=it;confirm=false}
+        if(!confirm)AgentButton(uiLabel("Review Project Task","Semak Tugas Projek"),!busy&&prompt.isNotBlank()){confirm=true}
+        else{
+            Text(target.label+" · "+if(shellMode)"Bash" else slot.label+" · "+session.ifBlank{newSession},color=uiAccent(),fontSize=12.sp)
+            if(shellMode)Text(uiLabel("Run this command on the selected machine with your account permissions. Keep secrets out of commands and output.","Jalankan arahan ini pada mesin terpilih dengan izin akaun anda. Elakkan rahsia dalam arahan dan output."),color=uiTextColor(agentMuted),fontSize=11.sp)
+            else Text(uiLabel("Send this prompt to the selected machine. Its CLI may send project data to its provider, charge for usage, run tools and edit files using its own permissions. SSH tasks require the managed Cortex agent launcher on the host.","Hantar prompt ini ke mesin terpilih. CLI boleh menghantar data projek kepada penyedia, mengenakan caj, menjalankan alat dan mengedit fail mengikut izinnya. Tugas SSH memerlukan pelancar agent Cortex terurus pada hos."),color=uiTextColor(agentMuted),fontSize=11.sp)
+            AgentButton(uiLabel("Send and Run","Hantar dan Jalankan"),!busy){
+                confirm=false;status=""
+                if(shellMode){
+                    if(!controller.inspect(slot,"project-shell",project=request.copy(prompt=prompt)){status=result(it)})status=unavailable
+                }else if(!controller.inspect(slot,"project-turn",project=request.copy(prompt=prompt,session=session,progress={event,n->status=event+" · "+tools+" "+n})){rows->
+                    val event=runCatching{org.json.JSONObject(rows.last())}.getOrNull()
+                    if(event!=null&&event.optString("type")=="result"){
+                        session=event.optString("session")
+                        status=done+" · "+tools+" "+event.optInt("tools")+"\n"+event.optString("answer")
+                    }else status=unavailable
+                })status=unavailable
+            }
+            AgentButton(uiLabel("Cancel","Batal")){confirm=false}
+        }
+        buffer?.let{open->
+            key(open){
+                CortexArtifactPreview(open.request.path,vm,onClose={buffer=null},onExport={},buffer=open,
+                    onDefinition={file,line,column->openSource(file,line to column)})
+            }
+        }
+    }
+    if(status.isNotBlank())SelectionContainer{Text(status,color=uiTextColor(agentText),fontSize=12.sp)}
 }

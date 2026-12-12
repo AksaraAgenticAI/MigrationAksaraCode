@@ -322,7 +322,9 @@ internal class CortexNativeAgentController(private val app:Application,private v
         }
         jobs[slot]=job;changed();job.start()
     }
-    fun inspect(slot:CortexSlot,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null,interaction:CortexInspectorSession?=null,writeTarget:CortexSourceWrite?=null,onResult:((List<String>)->Unit)?=null):Boolean {
+    private val projectApprovalTargets=mutableMapOf<CortexSlot,CortexProject>()
+
+    fun inspect(slot:CortexSlot,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null,interaction:CortexInspectorSession?=null,writeTarget:CortexSourceWrite?=null,project:CortexProjectRequest?=null,onResult:((List<String>)->Unit)?=null):Boolean {
         if(isBusy(slot)||queueRunning(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return false
         if(interaction!=null&&!my.aksara.nativeapp.feature.chat.NativeResourceGovernor.allowExtraWork(app))return false
         if(writeTarget!=null&&activeSlots().isNotEmpty())return false
@@ -331,13 +333,25 @@ internal class CortexNativeAgentController(private val app:Application,private v
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try{
                 val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
-                val list=CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery,interaction,writeTarget)
-                update(slot){it.copy(results=if(sourceSnapshot==null)list else emptyList())}
+                val list=if(project==null)CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery,interaction,writeTarget)
+                    else CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery,interaction,writeTarget,
+                        project.copy(approval={event->
+                            if(event.type=="approval"&&event.approval!=null){
+                                projectApprovalTargets[slot]=project.target
+                                update(slot){it.copy(approval=event.approval,approvalSending=false)}
+                            }else if(event.type=="approval_closed"&&state(slot).approval?.let{it.nonce==event.text&&it.session==event.session}==true){
+                                projectApprovalTargets.remove(slot)
+                                update(slot){it.copy(approval=null,approvalSending=false)}
+                            }
+                        }))
+                update(slot){it.copy(results=if(sourceSnapshot==null&&project==null&&kind!="project-list")list else emptyList())}
                 interaction?.finish(list)
                 onResult?.invoke(list)
-            }catch(e:CancellationException){val list=listOf("Cancelled");update(slot){it.copy(results=if(sourceSnapshot==null)list else emptyList(),status=old.status)};interaction?.finish(list);onResult?.invoke(list);throw e}
-            catch(_:Exception){val list=listOf("Inspector unavailable or outcome unverified. Check runtime before retrying.");update(slot){it.copy(results=if(sourceSnapshot==null)list else emptyList(),diagnostic=if(interaction!=null)list.first() else it.diagnostic)};interaction?.finish(list);onResult?.invoke(list)}
-            finally{if(sourceSnapshot!=null)update(slot){it.copy(inspection="",results=emptyList())};jobs.remove(slot);changed()}
+            }catch(e:CancellationException){val list=listOf("Cancelled");update(slot){it.copy(results=if(sourceSnapshot==null&&project==null&&kind!="project-list")list else emptyList(),status=old.status)};interaction?.finish(list);onResult?.invoke(list);throw e}
+            catch(_:Exception){val list=listOf("Inspector unavailable or outcome unverified. Check runtime before retrying.");update(slot){it.copy(results=if(sourceSnapshot==null&&project==null&&kind!="project-list")list else emptyList(),diagnostic=if(interaction!=null)list.first() else it.diagnostic)};interaction?.finish(list);onResult?.invoke(list)}
+            finally{
+                if(projectApprovalTargets.remove(slot)!=null)update(slot){it.copy(approval=null,approvalSending=false)}
+                if(sourceSnapshot!=null||project!=null||kind=="project-list")update(slot){it.copy(inspection="",results=emptyList())};jobs.remove(slot);changed()}
         }
         jobs[slot]=job;AksaraRuntimeService.start(app);changed();job.start()
         return true
@@ -408,13 +422,18 @@ internal class CortexNativeAgentController(private val app:Application,private v
         NativeRuntimeBus.publish("cortex.queue."+id(slot),"queued")
         changed();job.start();return true
     }
+    fun projectApprovalLabel(slot:CortexSlot)=projectApprovalTargets[slot]?.label
     fun respondApproval(slot:CortexSlot,nonce:String,choice:String){
         val current=state(slot)
         val approval=current.approval?:return
         if(slot==CortexSlot.MAIN||approval.agent!=id(slot)||!isBusy(slot)||current.approvalSending||approval.nonce!=nonce||(choice !in setOf("once","deny")&&!(choice=="always"&&approval.alwaysAllowed)))return
+        val target=projectApprovalTargets[slot]
         update(slot){it.copy(approvalSending=true)}
         scope.launch{
-            val sent=try{CortexNativeAgentEngine.respondApproval(app,approval,choice)}catch(e:CancellationException){throw e}catch(_:Exception){false}
+            val sent=try{
+                if(target==null)CortexNativeAgentEngine.respondApproval(app,approval,choice)
+                else CortexNativeAgentEngine.projectDecision(app,target,approval,choice)
+            }catch(e:CancellationException){throw e}catch(_:Exception){false}
             if(!sent&&state(slot).approval?.nonce==nonce)update(slot){it.copy(approvalSending=false,diagnostic="Approval response not delivered. Try again or stop the task.")}
         }
     }
