@@ -110,6 +110,8 @@ internal object NativeEpisodicMemory {
         if(target.isEmpty())return emptyList()
         val rank=compareByDescending<Hit>{it.score}.thenByDescending{it.at}
         val best=mutableListOf<Hit>()
+        val currentIds=if(factStamps.isEmpty())null else
+            ContextPolicy.withoutSupersededPairs(archive,factStamps).map{it.id}.toSet()
         for(session in groupSessions(archive,starts)){
             checkCancelled()
             if(session.messages.any{it.id in exclude})continue
@@ -117,7 +119,7 @@ internal object NativeEpisodicMemory {
                 checkCancelled()
                 if(row.role!="user"||next.role!="assistant"||row.incomplete||next.incomplete||
                     row.text.isBlank()||next.text.isBlank())continue
-                if(ContextPolicy.withoutSupersededPairs(listOf(row,next),factStamps).size!=2)continue
+                if(currentIds!=null&&(row.id !in currentIds||next.id !in currentIds))continue
                 // Cloud excerpts still require a match in the owner's question. Explicit
                 // local searches can also find a term first introduced in the reply.
                 val overlap=ContextPolicy.conceptTokens(row.text).count{it in target}

@@ -41,6 +41,16 @@ class UnifiedContextEngineTest {
         engine.close()
     }
 
+    @Test fun shortFactTopicUsesWholeWordBoundary() {
+        val rows = listOf(Message("one", "user", "AI design", at = 1),
+            Message("two", "assistant", "old", at = 2),
+            Message("three", "user", "AIRA design", at = 1),
+            Message("four", "assistant", "unrelated", at = 2))
+        val filtered = my.aksara.nativeapp.feature.chat.ContextPolicy.withoutSupersededPairs(
+            rows, listOf(FactStamp("AI", 2, 10, forgotten = true)))
+        assertEquals(listOf("three", "four"), filtered.map { it.id })
+    }
+
     @Test fun archiveRerankingPreservesActiveIndex() = runBlocking {
         val index = FakeIndex()
         val engine = UnifiedContextEngine(index, FakeEmbedding(), "e5-test-v1")

@@ -13,14 +13,17 @@ object ContextPolicy {
      * explicit owner fact revision or forget event from ordinary inference. */
     fun withoutSupersededPairs(rows: List<Message>, stamps: List<FactStamp>): List<Message> {
         if (stamps.isEmpty()) return rows
-        val matching = rows.filter { row -> stamps.any { stamp ->
-            stamp.at > row.at && stamp.topic.length >= 6 &&
-                row.text.contains(stamp.topic, ignoreCase = true)
+        val rules = stamps.filter { it.topic.isNotBlank() && it.at > 0 }.map { stamp ->
+            stamp to Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(stamp.topic) +
+                "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
+        }
+        val matching = rows.filter { row -> rules.any { (stamp, pattern) ->
+            stamp.at > row.at && pattern.containsMatchIn(row.text)
         } }.map { it.id }.toSet()
         val paired = rows.zipWithNext().filter { (user, answer) ->
-            user.role == "user" && answer.role == "assistant" && stamps.any { stamp ->
-                stamp.at > user.at && stamp.topic.length >= 6 &&
-                    (user.text.contains(stamp.topic, true) || answer.text.contains(stamp.topic, true))
+            user.role == "user" && answer.role == "assistant" && rules.any { (stamp, pattern) ->
+                stamp.at > user.at &&
+                (pattern.containsMatchIn(user.text) || pattern.containsMatchIn(answer.text))
             }
         }.flatMap { listOf(it.first.id, it.second.id) }.toSet()
         return rows.filterNot { it.id in matching || it.id in paired }
