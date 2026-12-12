@@ -30,7 +30,8 @@ internal object MaturityContracts {
             "Sapaan menggunakan effort ringan" to (NativeCognitivePlan.adaptiveEffort("hai","general","normal","default","gelap")=="low"&&NativeCognitivePlan.adaptiveEffort("hai","general","normal","default","cahaya")=="low"),
             "Gabungan pemerhatian setempat" to (NativeRuntimePlanner.plan("status peranti; semak workspace; status studio")?.requests?.size==3),
             "Tiada campuran private dan cloud automatik" to (NativeRuntimePlanner.plan("status peranti; jana imej: bulan")==null),
-            "Hub lima aplikasi mengekalkan destinasi media" to (hubRoutes==listOf("browser","literary-notice","music-player","video-editor","studio")&&AksaraHubDestinations[2].title=="Music Player"&&AksaraHubDestinations[2].icon=="audio"&&AksaraHubDestinations[3].title=="Video Editor"&&AksaraHubDestinations[3].icon=="video"&&AksaraHubDestinations[4].title=="Image Generation"&&AksaraHubDestinations[4].description=="FLUX · Cloudflare Workers AI"&&AksaraHubDestinations[4].icon=="image")
+            "Hub enam aplikasi mengekalkan destinasi media dan Connectors" to (hubRoutes==listOf("browser","literary-notice","music-player","video-editor","studio","connectors")&&AksaraHubDestinations[2].title=="Music Player"&&AksaraHubDestinations[2].icon=="audio"&&AksaraHubDestinations[3].title=="Video Editor"&&AksaraHubDestinations[3].icon=="video"&&AksaraHubDestinations[4].title=="Image Generation"&&AksaraHubDestinations[4].description=="FLUX · Cloudflare Workers AI"&&AksaraHubDestinations[4].icon=="image"&&
+                AksaraHubDestinations[5].title=="Connectors"&&AksaraHubDestinations[5].icon=="attachment-connector")
         )
     }
 }

@@ -73,13 +73,16 @@ class McpSecurityProtocolTest {
 
     @Test fun registrationRevisionSurvivesStorageAndRefreshButInvalidatesPriorApproval() {
         val grant = McpServerRegistry.OAuthGrant("https://example.com/token", "client", "refresh", 1000L)
-        val original = McpServerRegistry.Registration("connector-test", "Example", "https://example.com/mcp",
+        val original = McpServerRegistry.Registration("custom-test", "Example", "https://example.com/mcp",
             "access", setOf("lookup"), 1L, grant, "00000000-0000-4000-8000-000000000001")
         val replacement = original.copy(bearerToken = "different-account-token",
             authorizationRevision = "00000000-0000-4000-8000-000000000002")
         fun summary(row: McpServerRegistry.Registration) =
             my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
-                row.id, row.name, row.endpoint, row.allowedTools, row.createdAt, row.authorizationRevision)
+                row.id, row.name, row.endpoint, row.allowedTools, row.createdAt, row.authorizationRevision, row.bearerToken != null)
+        assertThrows(IllegalArgumentException::class.java) {
+            McpServerRegistryCodec.encode(listOf(original.copy(id = "connector-test")))
+        }
         assertEquals(original, McpServerRegistryCodec.decode(McpServerRegistryCodec.encode(listOf(original))).single())
         assertEquals(summary(original), summary(original.copy(bearerToken = "refreshed", oauth = grant.copy(expiresAt = 2000L))))
         assertFalse(summary(original) == summary(replacement))
