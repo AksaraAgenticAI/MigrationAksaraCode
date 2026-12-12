@@ -154,4 +154,9 @@ class McpChatToolsTest {
         assertEquals(0L,McpChatTools.remainingExecutionMs(420000L))
         assertEquals(0L,McpChatTools.remainingExecutionMs(Long.MAX_VALUE))
     }
+
+    @Test fun freshExchangeBudgetRemainsBounded(){
+        assertEquals(0L,McpChatTools.remainingExecutionMs(420001L))
+        assertEquals(30000L,McpChatTools.remainingExecutionMs(390000L))
+    }
 }

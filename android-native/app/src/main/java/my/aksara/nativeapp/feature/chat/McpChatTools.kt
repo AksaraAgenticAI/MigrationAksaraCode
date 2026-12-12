@@ -233,7 +233,8 @@ internal object McpChatTools {
             }
             val data = JSONObject().put("request", question).put("tools", catalogue).put("observations", boundedObservations)
             val nativePersonalSelection = !selectWithPlan && api.nativeMcpSelectionAvailable()
-            if(!nativePersonalSelection&&!selectWithPlan&&boundedObservations.length()<observations.length())truncated=true
+            val freshExchange=privateDialogue&&sharing.mode==ConnectorSharingPolicy.Mode.ASK
+            if((freshExchange||!nativePersonalSelection&&!selectWithPlan)&&boundedObservations.length()<observations.length())truncated=true
             val instructions = if (nativePersonalSelection && toolsAllowed)
                 "Use aksara_mcp_decision to select one listed index with exact arguments or answer from verified observations. Never invent evidence. For Context7 resolve the library ID before query-docs."
             else if (!toolsAllowed)
@@ -272,13 +273,14 @@ internal object McpChatTools {
                     beforeDispatch()
                     if(selectWithPlan){
                         if(protectedData(data.toString()))null
-                        else requireNotNull(planSelection)(instructions,data)
+                        else requireNotNull(planSelection)(instructions,JSONObject(data.toString()).put("freshExchange",freshExchange))
                     }else if(adaptiveRecipient!=null) api.postAdaptiveMcpSelection(providerQuestion,allowContact,beforeDispatch)
                     else api.postPinnedToolSelection(JSONObject().put("question", providerQuestion)
                         .put("nativeSynthesis", true).put("contextFallback", false).put("mediaFallback", false)
                         .apply { if(nativePersonalSelection){
                             put("mcpAllowTools",toolsAllowed)
-                            if(boundedObservations.length()>0)put("mcpObservation",boundedObservations.getJSONObject(boundedObservations.length()-1))
+                            put("mcpFreshExchange",freshExchange)
+                            if(!freshExchange&&boundedObservations.length()>0)put("mcpObservation",boundedObservations.getJSONObject(boundedObservations.length()-1))
                         } }, requirePersonal = privateDialogue, nativeMcp = nativePersonalSelection,beforeDispatch=beforeDispatch)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -335,7 +337,7 @@ internal object McpChatTools {
             submitted.add(key)
             progress(toolId, "running")
             try {
-                val result = service.callTool(candidate.server.id, candidate.tool.name, JSONObject(frozen), userApproved = true, expectedServer = candidate.server,expectedTool=candidate.tool,
+                val result = withTimeoutOrNull(remainingExecutionMs(elapsedMs())) { service.callTool(candidate.server.id, candidate.tool.name, JSONObject(frozen), userApproved = true, expectedServer = candidate.server,expectedTool=candidate.tool,
                     approveForm={ form ->
                         progress(toolId,"queued")
                         val accepted=approve(Approval(java.util.UUID.randomUUID().toString(),candidate.server.name,candidate.server.endpoint,
@@ -343,7 +345,8 @@ internal object McpChatTools {
                         val withinBudget=elapsedMs()<MAX_EXECUTION_MS&&(!privateDialogue||policyCurrent())
                         progress(toolId,if(accepted&&withinBudget)"running" else "unavailable")
                         accepted&&withinBudget
-                    },scopedRead=if(scopedRead)sharing else null)
+                    },scopedRead=if(scopedRead)sharing else null) }
+                if(result==null){progress(toolId,"unavailable");failure="Connector deadline reached. Remote action outcome may be unknown; no automatic retry.";break}
                 if (result.isError) { progress(toolId, "unavailable"); failure = "Server MCP memulangkan ralat."; break }
                 if (result.content.length() == 0) {
                     progress(toolId, "unavailable"); failure = "Server MCP tidak memulangkan kandungan."; break
