@@ -49,3 +49,6 @@ Localized the Advanced Settings reference catalogue (all presented module IDs, p
 
 ## Music and radio Dynamic Island
 MediaSessionService publishes one status-only playback activity from actual Media3 player state. Radio is recognized by the existing RADIO_BROWSER media ID; music/local audio use the same player. Active buffering/playing is visible independently of the Hub screen; pause, end, error and service destruction clear it. The existing owner-scoped cancellation registry stops the service player. No private media metadata is emitted to the runtime bus. Added source-level regression fixtures; playback/device rendering not yet tested.
+
+## Source check reconciliation
+Head e641f4a: host-contracts job 150566245263 and source-check job 150566322906 failed on stale source assertions for localized MCP headers/status display, pure locale mapping, Dashboard release and crypto labels, and Skills search accessibility. Updated the assertions to require the localized forms while retaining layout, raw status identity, and accessibility checks. Android compile was still in progress when reviewed. New head requires fresh verification.

@@ -482,7 +482,7 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.match(notification,/channels\.forEach \{ channel ->\s+AksaraSettingsCluster/);
   assert.match(today,/weight\(if\(compact\)\.31f else \.26f\)/);
   assert.match(today,/weight\(if\(compact\)\.29f else \.33f\)/);
-  assert.match(today,/weight\(if\(compact\)\.20f else \.20f\),\"Pasaran kripto\"/);
+  assert.match(today,/weight\(if\(compact\)\.20f else \.20f\),uiLabel\("Crypto market","Pasaran kripto"\)/);
   assert.match(today,/weight\(if\(compact\)\.20f else \.21f\),\"GitHub\"/);
 
   const cortexRuntime=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt");
