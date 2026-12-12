@@ -1,5 +1,9 @@
 # Repository development instructions
 
+## P0 — Continuous Working Mode (mandatory execution priority)
+
+For every authorized implementation task, apply the owner-locked Continuous Working Mode in [Forge Constitution](forge/CONSTITUTION.md#p0--continuous-working-mode-owner-locked-2026-12-12). Resume from the actual HEAD and saved checkpoints; inventory remaining work and execute independent batches without requiring another owner message. Diagnosis, progress reports, individual fixes, commits and pending CI/Forge are not termination conditions. Continue through Complete → Consolidate → Verify → Report; isolate blockers, use authorized alternative routes, and preserve all required gates. Stop only when authorized executable scope is exhausted, every remaining executable item has a demonstrated terminal blocker, or indispensable owner authorization is required and no independent work remains. Never claim continued execution after the actual execution session ends; save a truthful resumable checkpoint if the platform forces termination. Safety, privacy, owner-approved scope, and authoritative contracts retain precedence.
+
 ## Mandatory Global UI Compliance Audit
 
 Before adding or changing any Android UI, read [Aksara Global UI Design Contract](docs/GLOBAL_UI_DESIGN_CONTRACT.md). Use the existing shared Liquid Glass, Liquid Glass Focus, AksaraMotion, typography and native icon registry. Do not introduce gold, white optical outlines, symbol/emoji icons, remote icon URLs or independent modal engines.
