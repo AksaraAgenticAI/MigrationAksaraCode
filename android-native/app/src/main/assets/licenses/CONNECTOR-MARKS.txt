@@ -1,0 +1,34 @@
+Connector marks (identification only, no endorsement)
+GitHub https://github.githubassets.com/favicons/favicon.svg
+Netlify https://www.netlify.com/favicon/v2/icon.svg
+Sentry symbol from https://sentry.io/astro-assets/sentry-logo.svg
+Notion inline navigation logo from https://www.notion.com/
+Google product marks from https://workspace.google.com/ and Google productlogos:
+https://www.gstatic.com/images/branding/productlogos/gmail_2026/v2/web/192px.svg
+https://www.gstatic.com/images/branding/productlogos/drive_2026/v2/web/192px.svg
+https://www.gstatic.com/images/branding/productlogos/calendar_2026/v2/web/192px.svg
+https://www.gstatic.com/images/branding/productlogos/docs_2026/v2/web/192px.svg
+https://www.gstatic.com/images/branding/productlogos/slides_2026/v2/web/192px.svg
+https://www.gstatic.com/images/branding/productlogos/chat_2026/v2/web/192px.svg
+https://www.gstatic.com/images/branding/productlogos/tasks_2026/v2/web/192px.svg
+https://www.gstatic.com/images/branding/productlogos/sheets_2026q3/v1/web/192px.svg
+https://fonts.gstatic.com/s/i/productlogos/contacts/v1/192px.svg
+https://www.gstatic.com/images/branding/productlogos/googleg/v6/24px.svg
+Adapted to local Android vectors. SVG alpha masks use clipping, Gaussian blur filters omitted.
+All trademarks belong to their respective owners.
+
+SHA-256 of Android vector source files
+9454da79cc6de0f5fa2f5bf8de1ba369e2733d4777b23fc9e53ee9b512280873  connector_calendar.xml
+ed34b8f04727b7c474b18ea22c725295c19f084ec52360b5cd3a6e7af86ebb36  connector_chat.xml
+83ce05bb9a757114eaf6d0306da13c05ec92f0e87eb6d8a141206c38e6b2b0e9  connector_contacts.xml
+7df2e6ebf99305e5d76345e8445c312dcb61bff9b05bcb803b877fdb3a81ffb6  connector_docs.xml
+8c890cf39040271e081075dcdc6147b163a0a00e5592c44ed6548b589863e533  connector_drive.xml
+b0283e750e123bb5f77c21799955d5f02e41954be5a30e02f6c7c966642194b2  connector_github.xml
+ed798f1e40f7dc0899ad30e13b28b8bacc31806d022b428eb530c472b619e29a  connector_gmail.xml
+3c82a87ca416c533a56eb54c594b9dfd7b9aa03fa7a5be5df9d087fc5530b1f0  connector_netlify.xml
+54820dffd08b830093e134eedf10145c2e7ec443696e55f08c36244594adb7f8  connector_notion.xml
+09c1e7b587d429f45c89140695741e544dbfbec36c92ebae8b32972e1b540724  connector_sentry.xml
+d090a718f0e2ce18f3ffa11c899fe14169f6bca2af2debc1cf3df2de65d31161  connector_sheets.xml
+97eee925010e0cb99c5cd4b944d9af1dfc02d4695994f285d42562a52adbb9aa  connector_slides.xml
+803dd5f8ef1cf4a7b869640f31b22ae3739d079f8b62467c50de9240c7efc065  connector_tasks.xml
+cc02a9cc10e42148022082cc9f2c2a49793bc00ea377b92362d3a07e91dcd1ef  connector_workspace.xml

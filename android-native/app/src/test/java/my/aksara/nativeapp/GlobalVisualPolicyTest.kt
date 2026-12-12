@@ -26,7 +26,7 @@ class GlobalVisualPolicyTest {
     }
     @Test fun paletteIsExactlyTheLockedNeutralSet(){
         val p=AksaraVisualPolicy
-        assertEquals(listOf(Color(0xFFF5F5F5),Color(0xFFFFFFFF),Color(0xFFEAEAEA),Color(0xFFDCDCDC),Color(0xFF171717),Color(0xFF626262),Color(0xFF737373)),
+        assertEquals(listOf(Color(0xFFF5F1EB),Color(0xFFFFFCF8),Color(0xFFE9E2D9),Color(0xFFD1C6B8),Color(0xFF211E1B),Color(0xFF514A43),Color(0xFF554E47)),
             listOf(p.lightBackground,p.lightSurface,p.lightSecondarySurface,p.lightSelectedSurface,p.lightPrimary,p.lightSecondary,p.lightMuted))
     }
     @Test fun contrastAcrossLockedSurfaces(){
@@ -45,5 +45,12 @@ class GlobalVisualPolicyTest {
         assertEquals(0f,p.shadowAlpha(.6f),.001f)
         assertTrue(p.shadowAlpha(.9f)>0f)
         assertTrue(p.shadowAlpha(1f,true)<=.141f)
+    }
+    @Test fun modalGlassTokensAreGlobalAndSeparateFromBubbleMaterial(){
+        assertEquals(8f,AksaraGlassTokens.modalBlur.value,0f)
+        assertEquals(20f,AksaraGlassTokens.modalWallpaperFocusBlur.value,0f)
+        assertEquals(3f,AksaraGlassTokens.bubbleBlur.value,0f)
+        assertEquals(Color(0x660A1722),AksaraGlassTokens.modalWallpaperTint)
+        assertEquals(.97f,AksaraGlassTokens.modalFlatOpacity,0f)
     }
 }

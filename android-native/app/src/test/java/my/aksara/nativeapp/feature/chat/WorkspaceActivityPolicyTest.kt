@@ -87,4 +87,14 @@ class WorkspaceActivityPolicyTest {
         }
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot("chatgpt.plan" to "idle")).isEmpty())
     }
+
+    @Test fun connectorProgressUsesCurrentChatAndSeparateConfigurationState(){
+        val queued=ChatState(busy=true,responsePhase="native_tool",executionTools=mapOf("mcp.disclosure" to "queued"))
+        assertEquals("Awaiting Data Approval",mcpWorkspaceStatus(queued.executionTools,true))
+        assertEquals("Running Connector Tool",mcpWorkspaceStatus(mapOf("mcp.connector-github.lookup" to "running"),true))
+        assertNull(mcpWorkspaceStatus(mapOf("mcp.discovery" to "returned"),true))
+        val active=activeWorkspaceOperations(queued,snapshot("connector.configuration" to "authorizing"),english=true)
+        assertEquals(listOf(WorkspaceActivity("Chat","Awaiting Data Approval"),WorkspaceActivity("Connector","Authorizing Connector")),active)
+        assertTrue(activeWorkspaceOperations(ChatState(),snapshot("connector.configuration" to "idle")).isEmpty())
+    }
 }

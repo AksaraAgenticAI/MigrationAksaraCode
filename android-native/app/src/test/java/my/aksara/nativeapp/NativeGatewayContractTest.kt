@@ -10,6 +10,44 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NativeGatewayContractTest {
+    @Test fun protectedRoutePinsModelBeforeDisclosureAndRejectsDrift() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val origin = server.url("/").toString().removeSuffix("/")
+            val api = ChatApi(origin, OkHttpClient(), nativeCore = true, nativeOrigin = origin)
+            val receipt = JSONObject().put("nativeProtocol", 1).put("nativeMcpProtocol", 2)
+                .put("provider", "groq").put("model", "openai/gpt-oss-120b")
+            server.enqueue(MockResponse().setBody(receipt.toString()))
+            val route = requireNotNull(api.adaptiveMcpRoute())
+            val discovery = server.takeRequest()
+            assertEquals(BackendRoutes.NATIVE_MCP, discovery.path)
+            val metadata = JSONObject(discovery.body.readUtf8())
+            assertEquals(2, metadata.length())
+            assertTrue(metadata.getBoolean("discover"))
+            assertEquals(2, metadata.getInt("nativeMcpProtocol"))
+            assertTrue(route.recipient.contains(route.model))
+            val changed = receipt.put("nativeDecision", true).put("toolsUsed", org.json.JSONArray()).put("model", "changed")
+            server.enqueue(MockResponse().setBody(changed.toString()))
+            var admitted = false
+            val failure = runCatching {
+                api.postAdaptiveMcpSelection(route, "fixture", false, { admitted = true }, true, null)
+            }.exceptionOrNull()
+            assertTrue(admitted)
+            assertTrue(failure is IllegalStateException)
+            val sent = server.takeRequest()
+            assertEquals(BackendRoutes.NATIVE_MCP, sent.path)
+            val body = JSONObject(sent.body.readUtf8())
+            assertEquals(route.provider, body.getString("recipient"))
+            assertEquals(route.model, body.getString("model"))
+            assertFalse(body.has("continuation"))
+            assertFalse(body.has("history"))
+            assertTrue(runCatching {
+                api.postAdaptiveMcpSelection(route, "fixture", false, { error("consent revoked") }, true, null)
+            }.isFailure)
+            assertEquals(2, server.requestCount)
+        }
+    }
+
     @Test fun singleDedicatedOriginUsesNativeChatAndAllAuxiliaryRoutes()=runBlocking {
         MockWebServer().use { server ->
             server.start()

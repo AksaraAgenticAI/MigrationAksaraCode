@@ -28,12 +28,12 @@ internal object LocalChatRoute {
         return rows.filterIndexed { index, row ->
             when (row.role) {
                 "user" -> {
-                    localTurn = localUser(row) || rows.getOrNull(index + 1)?.let {
-                        it.role == "assistant" && privateModel(it.model)
+                    localTurn = localUser(row) || McpChatTools.privateHistoryRow(row) || rows.getOrNull(index + 1)?.let {
+                        it.role == "assistant" && (privateModel(it.model) || McpChatTools.privateHistoryRow(it))
                     } == true
                     !localTurn
                 }
-                "assistant" -> !localTurn && !privateModel(row.model)
+                "assistant" -> !localTurn && !privateModel(row.model) && !McpChatTools.privateHistoryRow(row)
                 else -> !localTurn
             }
         }

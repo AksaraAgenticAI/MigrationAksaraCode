@@ -88,7 +88,7 @@ internal fun imeViewportFollowDelta(
 // A passive popup must not ride the keyboard's dismissal animation.
 // Editable overlays still use imePadding so search/prompt fields remain visible.
 internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settings:") || kind in setOf(
-    "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins","mcp-plugins","connection","thinking","quote-library"
+    "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins","mcp-plugins","connectors","connection","thinking","quote-library"
 )
 
 const val WelcomeText = "Good to see you, curious mind."
@@ -163,7 +163,7 @@ const val WelcomeText = "Good to see you, curious mind."
         onDispose{if(job!=null)cancellations.unregister("Attachments",job)}
     }
     val activityEnglish=uiLabel("en","ms")=="en"
-    val liveActivity=remember(activityEnglish,state.busy,state.responsePhase,runtimeSnapshot.latest,mediaActivity?.state,dashboardRefreshing,attachmentLoading,uploadStatus,pluginLoading,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish) + buildList {
+    val liveActivity=remember(activityEnglish,state.busy,state.responsePhase,state.executionTools,runtimeSnapshot.latest,mediaActivity?.state,dashboardRefreshing,attachmentLoading,uploadStatus,pluginLoading,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish) + buildList {
         if(dashboardRefreshing)add(WorkspaceActivity("Dashboard","Refreshing Dashboard Data"))
         if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments"))
         if(pluginLoading)add(WorkspaceActivity("Skill Plugins","Loading skill"))
@@ -423,7 +423,10 @@ const val WelcomeText = "Good to see you, curious mind."
     var islandHeight by remember{mutableIntStateOf(0)}
     val islandSlotHeight=with(LocalDensity.current){islandHeight.toDp()}
     val ambientUsers=state.messages.asReversed().asSequence().filter{it.role=="user"&&!it.incomplete}.take(3).toList()
-    val ambientProfile=remember(ambientUsers,state.archive,state.memoryEnabled,state.memoryNotes){AmbientProfile.derive(state)}
+    val ambientLanguage=uiLabel("en","ms")
+    val ambientProfile=remember(ambientUsers,state.archive,state.memoryEnabled,state.memoryNotes,ambientLanguage){
+        AmbientProfile.derive(state).copy(language=ambientLanguage)
+    }
     val latestAmbientProfile by rememberUpdatedState(ambientProfile)
     val dashboardFocus by aksaraModalFocusProgress(todayOpen)
     val dashboardFocusVisible=todayOpen || dashboardFocus>.001f
@@ -651,17 +654,17 @@ const val WelcomeText = "Good to see you, curious mind."
         AksaraNativeGlassDialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AksaraText(if(proposal.engineering)uiLabel("Agent Approval","Kelulusan Agent") else uiLabel("MCP Approval","Kelulusan MCP"), size = 16f, weight = 650)
+                        AksaraText(if(proposal.disclosure)uiLabel("Data Disclosure","Perkongsian Data") else if(proposal.engineering)uiLabel("Agent Approval","Kelulusan Agent") else if(proposal.serverConfirmation)uiLabel("Server Confirmation","Pengesahan Server") else uiLabel("MCP Approval","Kelulusan MCP"), size = 16f, weight = 650)
                         AksaraText(proposal.server, size = 13f, weight = 600)
                         AksaraText(proposal.endpoint, size = 10f, color = AksaraUnifiedGlass.secondary)
                         AksaraText(proposal.tool, size = 12f)
                         Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                             AksaraText(proposal.arguments, size = 11f, line = 16f)
                         }
-                        AksaraText(if(proposal.engineering)uiLabel("Approve this exact command once with existing application permissions. No additional sandbox or permanent approval.","Benarkan arahan tepat ini sekali dengan izin aplikasi sedia ada. Tiada sandbox tambahan atau kelulusan kekal.") else uiLabel("Parameters are sent to this server. Tool results, including Custom MCP data, are shared with the active AI provider.","Parameter dihantar ke server ini. Hasil tool, termasuk data Custom MCP, dikongsi dengan provider AI aktif."), size = 11f, color = AksaraUnifiedGlass.secondary)
+                        AksaraText(if(proposal.engineering)uiLabel("Approve this exact command once with existing application permissions. No additional sandbox or permanent approval.","Benarkan arahan tepat ini sekali dengan izin aplikasi sedia ada. Tiada sandbox tambahan atau kelulusan kekal.") else if(proposal.requestDisclosure)uiLabel("Allow this request and its authorized connector results to use this named route until the request ends. No provider fallback. Verified read-only actions for a single named Google service may reuse this approval; other actions require separate approval.","Benarkan permintaan ini dan hasil Connector yang diluluskan menggunakan laluan ini sehingga permintaan tamat. Tiada fallback penyedia. Tindakan baca sahaja yang disahkan untuk satu servis Google dinamakan boleh menggunakan kelulusan ini; tindakan lain memerlukan kelulusan berasingan.") else if(proposal.disclosure)uiLabel("Allow this exact data to be sent once through the named route. No provider fallback.","Benarkan data tepat ini dihantar sekali melalui laluan yang dinyatakan. Tiada fallback provider.") else uiLabel("Parameters are sent to this server. Private results follow your Data Sharing setting.","Parameter dihantar ke server ini. Hasil peribadi mengikut tetapan Perkongsian Data."), size = 11f, color = AksaraUnifiedGlass.secondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AksaraButton(uiLabel("Deny","Tolak"), { vm.resolveMcpApproval(proposal.id, false) }, Modifier.weight(1f), height = 40.dp)
-                            AksaraButton(if(proposal.engineering)uiLabel("Allow Once","Benarkan Sekali") else uiLabel("Approve","Benarkan"), { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
+                            AksaraButton(if(proposal.requestDisclosure)uiLabel("Allow Request","Benarkan Permintaan")else if(proposal.engineering||proposal.disclosure||proposal.serverConfirmation)uiLabel("Allow Once","Benarkan Sekali") else uiLabel("Approve","Benarkan"), { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
                         }
                     }
                 }
@@ -980,6 +983,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val seenMotionMessages=remember(state.loaded){state.messages.mapTo(mutableSetOf<String>()){it.id}}
     val keyboard = LocalSoftwareKeyboardController.current
     val workspaceNavigation=LocalWorkspaceNavigation.current
+    var connectorsParent by remember { mutableStateOf<String?>(null) }
     fun open(requested: String) {
         if(speech.owner!=null||voiceFoundation!=null)cancelSpeech()
         composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false
@@ -1018,9 +1022,10 @@ const val WelcomeText = "Good to see you, curious mind."
         if(value in setOf("voice","voice-audio")) {voiceIndicator=VoiceLinkState.CONNECTING}
         val voiceRoutes=setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation")
         if(value in voiceRoutes&&overlay !in voiceRoutes)voiceParent=overlay
-        if(value=="memory-session-manager")sessionsParent=overlay
+        if(value=="memory-session-manager")sessionsParent=overlay?.let{if(it=="settings"||it.startsWith("settings:"))"settings:Chat & Lampiran" else it}
         if(value=="connection")connectionParent=overlay?.takeIf{it=="thinking"||it=="settings"||it.startsWith("settings:")}
         else connectionParent=null
+        if(value=="connectors") connectorsParent=overlay?.let{when{it=="settings"||it.startsWith("settings:")->"settings:privacy";it=="attachments"||it=="portal"->it;else->null}}
         overlay = value
     }
     LaunchedEffect(externalRequest?.id) {
@@ -1046,6 +1051,7 @@ const val WelcomeText = "Good to see you, curious mind."
             "explorer","monitor","research"->"settings"
             "library","novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
             "plugins","mcp-plugins"->"attachments"
+            "connectors"->connectorsParent.also{connectorsParent=null}
             "connection"->connectionParent.also{connectionParent=null}
             "voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation"->voiceParent.also{voiceParent=null}
             "memory-session-manager"->sessionsParent.also{sessionsParent=null}
@@ -1295,10 +1301,14 @@ const val WelcomeText = "Good to see you, curious mind."
             }
             AksaraModalFocusLayer(scene,thinkingFocus,Modifier.fillMaxSize())
             if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides scene){
+                // The composer provider sheet is a sibling of the IME-aware chat column.
+                // Resize its own available viewport; the wallpaper and focus layer stay full-screen.
                 Box(Modifier.fillMaxSize()){
                     Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismissComposerThinking()})
-                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max=(viewportHeight-margins.top-margins.bottom).coerceAtLeast(0.dp)).padding(horizontal=margins.horizontal).padding(bottom=margins.bottom),verticalArrangement=Arrangement.Bottom){
+                    BoxWithConstraints(Modifier.fillMaxSize().imePadding()){
+                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max=(maxHeight-margins.top-margins.bottom).coerceAtLeast(0.dp)).padding(horizontal=margins.horizontal).padding(bottom=margins.bottom),verticalArrangement=Arrangement.Bottom){
                         ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode=onMode,modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing,onHybridInfo={dismissComposerThinking();onJourney("Apa Itu Hybrid AI?")})
+                    }
                     }
                 }
             }
@@ -1307,7 +1317,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
-                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")})
+                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")},onConnectors={open("connectors")})
                 else if(overlay=="voice-menu") VoicePopover(onDismiss={overlay=null},onSelect={kind->
                     when(kind){
                         "voice"->open("voice-permission")
@@ -1320,6 +1330,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     if(!state.busy&&editingId==null){onSelectPlugin(skill);overlay=null}
                 })
                 else if(overlay=="mcp-plugins") McpPluginsDialog(onClose={dismissOverlay()})
+                else if(overlay=="connectors") AksaraConnectorsDialog(onClose={dismissOverlay()})
                 else if(overlay=="quote-library") QuoteFilsafatLibrary(onClose={dismissOverlay()},enabled=state.loaded&&!state.busy,onSelect={question->
                     if(onQuote(question)){overlay=null;autoFollow=true}
                 })

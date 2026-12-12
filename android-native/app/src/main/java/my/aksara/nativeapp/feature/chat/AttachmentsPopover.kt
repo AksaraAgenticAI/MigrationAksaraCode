@@ -21,6 +21,7 @@ internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
 
     AttachmentMenuItem("Documents","Dokumen","attachment-folder-open"),
+    AttachmentMenuItem("Connector","Connectors","attachment-connector"),
     AttachmentMenuItem("Skill Plugins","Plugins","plugin"),
     AttachmentMenuItem("MCP Plugins","McpPlugins","attachment-mcp-nodes")
 )
@@ -35,11 +36,12 @@ internal fun attachmentPopupPosition(anchor:IntRect,window:IntSize,popup:IntSize
 }
 
 @Composable
-internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugins:()->Unit,onCameraVision:()->Unit,onMcpPlugins:()->Unit) {
+internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugins:()->Unit,onCameraVision:()->Unit,onMcpPlugins:()->Unit,onConnectors:()->Unit) {
     AksaraInteractionSheet("Attachment",attachmentMenuItems,3,onDismiss) { item ->
         when(item.category) {
             "Plugins" -> onPlugins()
             "McpPlugins" -> onMcpPlugins()
+            "Connectors" -> onConnectors()
             "CameraVision" -> { onDismiss(); onCameraVision() }
             else -> { onDismiss(); onPick(item.category) }
         }

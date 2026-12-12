@@ -23,7 +23,7 @@ import my.aksara.nativeapp.core.design.*
  */
 internal object AksaraModalStyle {
     val radius = 27.dp
-    val blur = 4.dp
+    val blur get() = AksaraGlassTokens.modalBlur
     val border get()=Color.Transparent
     val scrim get()=Color.Black.copy(alpha=.025f)
     val side = 21.dp

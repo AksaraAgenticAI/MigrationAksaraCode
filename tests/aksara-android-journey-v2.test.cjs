@@ -267,7 +267,7 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(island,/LocalWorkspaceAmbient\.current\?\.takeIf\{operations\.isEmpty\(\)\}/);
   assert.match(island,/aksaraBouncyClick\(enabled=interactive\|\|display.label=="Recovery"&&allowInteraction&&recovery!=null\)/);
   assert.match(island,/if\(display.label=="Recovery"&&recovery!=null&&allowInteraction\)/);
-  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", question\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel\)/);
+  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", question\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel,\s*researchStatus=if\(explicitMcp&&McpChatTools\.explicitPrivateRequest\(question\)\)"mcp_private_request" else null\)/);
   assert.match(vm,/val acceptedAmbient=if\(!localOnly&&!publicOnly/);
   const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
   assert.match(vm,/inferencePayload\.build\([\s\S]*?isolatedContext, acceptedAmbient, inferenceHistory/);
@@ -293,4 +293,16 @@ test("Ambient English is a separate catalog and profile never echoes memory text
   assert.match(profile,/if\(!state\.memoryEnabled\)return AmbientProfile\(lang\)/);
   assert.match(profile,/NativeSemanticRetrieval\.isPrivate/);
   assert.doesNotMatch(profile,/ChatApi|api\.post|embed\(/);
+});
+
+test("all modal glass uses one global blur and tint regardless of alignment or IME",()=>{
+ const design=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt"),"utf8");
+ const modal=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraGlassModal.kt"),"utf8");
+ const overlay=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt"),"utf8");
+ assert.match(design,/val modalBlur = 8\.dp/);
+ assert.match(design,/material == LiquidGlassRole\.Modal -> AksaraGlassTokens\.modalBlur[\s\S]*?ime -> 2\.dp/);
+ assert.match(design,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.modalWallpaperTint/);
+ assert.match(modal,/val blur get\(\) = AksaraGlassTokens\.modalBlur/);
+ assert.doesNotMatch(modal,/blur = if\(bottomAligned\)|surfaceTint = if\(bottomAligned/);
+ assert.doesNotMatch(overlay,/blur=if\(kind=="voice-permission"\)/);
 });

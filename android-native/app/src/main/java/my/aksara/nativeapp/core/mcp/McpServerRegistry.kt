@@ -14,7 +14,10 @@ import javax.crypto.SecretKey
 
 /** Encrypted owner-managed MCP endpoint registry. Tokens never enter plaintext preferences or logs. */
 internal class McpServerRegistry(context: Context) {
-    data class OAuthGrant(val tokenEndpoint: String, val clientId: String, val refreshToken: String?, val expiresAt: Long?, val resource: String? = null) {
+    data class GoogleGrant(val subject:String,val email:String,val scopes:Set<String>) {
+        override fun toString() = "GoogleGrant(<redacted>)"
+    }
+    data class OAuthGrant(val tokenEndpoint: String, val clientId: String, val refreshToken: String?, val expiresAt: Long?, val resource: String? = null, val google:GoogleGrant? = null) {
         override fun toString() = "OAuthGrant(<redacted>)"
     }
 
@@ -25,7 +28,9 @@ internal class McpServerRegistry(context: Context) {
         val bearerToken: String?,
         val allowedTools: Set<String>,
         val createdAt: Long,
-        val oauth: OAuthGrant? = null
+        val oauth: OAuthGrant? = null,
+        // Opaque grant identity: rotate on re-registration, preserve on token refresh.
+        val authorizationRevision: String = ""
     ) {
         override fun toString(): String =
             "Registration(id=$id, name=$name, endpoint=$endpoint, bearerToken=<redacted>, " +
@@ -58,8 +63,10 @@ internal class McpServerRegistry(context: Context) {
         val stableId = id ?: UUID.randomUUID().toString()
         require(stableId.matches(Regex("[A-Za-z0-9_-]{1,64}")))
         val previous = current.firstOrNull { it.id == stableId }
+        previous?.oauth?.google?.let { require(oauth?.google?.subject == it.subject) { "Disconnect Google Workspace before switching accounts." } }
         val row = Registration(stableId, normalizedName, uri.toASCIIString(), bearerToken,
-            allowedTools.toSet(), previous?.createdAt ?: System.currentTimeMillis(), oauth)
+            allowedTools.toSet(), previous?.createdAt ?: System.currentTimeMillis(), oauth,
+            UUID.randomUUID().toString())
         if (previous == null) require(current.size < MAX_SERVERS) { "MCP server limit reached." }
         current.removeAll { it.id == stableId }
         current += row
@@ -77,9 +84,11 @@ internal class McpServerRegistry(context: Context) {
         true
     }
 
-    fun remove(id: String): Boolean = synchronized(lock) {
+    fun remove(id: String): Boolean = removeMany(setOf(id))
+
+    fun removeMany(ids:Set<String>): Boolean = synchronized(lock) {
         val current = list().toMutableList()
-        val removed = current.removeAll { it.id == id }
+        val removed = current.removeAll { it.id in ids }
         if (removed) persist(current)
         removed
     }
@@ -121,14 +130,16 @@ internal class McpServerRegistry(context: Context) {
     companion object {
         private val registryLock = Any()
         private const val KEY_ALIAS = "aksara.mcp-registry.v1"
-        private const val MAX_SERVERS = 16
+        // 8 existing public presets + 13 approved connectors + room for custom endpoints.
+        internal const val MAX_SERVERS = 32
     }
 }
 
 /** Pure codec kept separate so registry schema and secret bounds are JVM-testable. */
 internal object McpServerRegistryCodec {
     fun encode(rows: List<McpServerRegistry.Registration>): ByteArray {
-        require(rows.size <= 16 && rows.map { it.id }.distinct().size == rows.size)
+        require(rows.size <= McpServerRegistry.MAX_SERVERS && rows.map { it.id }.distinct().size == rows.size)
+        require(rows.mapNotNull { it.oauth?.google?.subject }.distinct().size <= 1) { "Google Workspace account mismatch." }
         val array = JSONArray()
         rows.forEach { row ->
             validate(row)
@@ -137,9 +148,12 @@ internal object McpServerRegistryCodec {
                 .put("token", row.bearerToken ?: JSONObject.NULL)
                 .put("tools", JSONArray(row.allowedTools.sorted()))
                 .put("createdAt", row.createdAt)
+                .put("authorizationRevision", row.authorizationRevision)
                 .put("oauth", row.oauth?.let { grant -> JSONObject().put("tokenEndpoint", grant.tokenEndpoint)
                     .put("clientId", grant.clientId).put("refreshToken", grant.refreshToken ?: JSONObject.NULL)
-                    .put("expiresAt", grant.expiresAt ?: JSONObject.NULL).put("resource", grant.resource ?: JSONObject.NULL) } ?: JSONObject.NULL))
+                    .put("expiresAt", grant.expiresAt ?: JSONObject.NULL).put("resource", grant.resource ?: JSONObject.NULL)
+                    .put("google",grant.google?.let { g -> JSONObject().put("subject",g.subject).put("email",g.email)
+                        .put("scopes",JSONArray(g.scopes.sorted())) } ?: JSONObject.NULL) } ?: JSONObject.NULL))
         }
         val bytes = array.toString().toByteArray(Charsets.UTF_8)
         require(bytes.size <= 256 * 1024)
@@ -149,7 +163,7 @@ internal object McpServerRegistryCodec {
     fun decode(bytes: ByteArray): List<McpServerRegistry.Registration> {
         require(bytes.size in 2..256 * 1024)
         val array = JSONArray(String(bytes, Charsets.UTF_8))
-        require(array.length() <= 16)
+        require(array.length() <= McpServerRegistry.MAX_SERVERS)
         val rows = (0 until array.length()).map { index ->
             val row = array.getJSONObject(index)
             val tools = row.getJSONArray("tools")
@@ -165,10 +179,17 @@ internal object McpServerRegistryCodec {
                     grant.getString("tokenEndpoint"), grant.getString("clientId"),
                     grant.optString("refreshToken").takeIf { !grant.isNull("refreshToken") },
                     grant.optLong("expiresAt").takeIf { !grant.isNull("expiresAt") },
-                    grant.optString("resource").takeIf { !grant.isNull("resource") }) }
+                    grant.optString("resource").takeIf { !grant.isNull("resource") },
+                    grant.optJSONObject("google")?.let { g ->
+                        val scopes=g.getJSONArray("scopes");require(scopes.length() in 1..20)
+                        McpServerRegistry.GoogleGrant(g.getString("subject"),g.getString("email"),
+                            (0 until scopes.length()).map{scopes.getString(it)}.toSet())
+                    }) },
+                authorizationRevision = row.optString("authorizationRevision", "")
             ).also(::validate)
         }
         require(rows.map { it.id }.distinct().size == rows.size)
+        require(rows.mapNotNull { it.oauth?.google?.subject }.distinct().size <= 1) { "Google Workspace account mismatch." }
         return rows
     }
 
@@ -187,11 +208,24 @@ internal object McpServerRegistryCodec {
             require(grant.clientId.length in 1..1024)
             require(grant.refreshToken == null || grant.refreshToken.length in 1..4096)
             require(grant.expiresAt == null || grant.expiresAt >= 0L)
+            grant.google?.let { g ->
+                require(McpConnectorCatalog.find(row.id)?.authorization == McpConnectorCatalog.Authorization.GOOGLE_WORKSPACE_CLIENT)
+                require(grant.tokenEndpoint=="https://oauth2.googleapis.com/token"&&grant.refreshToken==null&&grant.resource==row.endpoint)
+                require(g.subject.length in 1..128&&g.subject.all{it.isLetterOrDigit()||it in "-_"})
+                require(g.email.length in 3..320&&g.email.contains("@")&&g.email.none{it.isWhitespace()||it.isISOControl()})
+                require(GoogleConnectorAuthorization.validScopes(row.id,g.scopes))
+            }
             grant.resource?.let { resource ->
                 McpEndpointPolicy.validate(resource, false)
                 require(resource == row.endpoint || (row.endpoint == "https://mcp.exa.ai/mcp?login" && resource == "https://mcp.exa.ai/mcp"))
             }
         }
+        if (McpConnectorCatalog.isReserved(row.id)) {
+            McpConnectorCatalog.requireRegistration(row.id, row.name, row.endpoint, row.bearerToken != null,
+                row.oauth != null, row.allowedTools)
+        }
         require(row.createdAt > 0)
+        require(row.authorizationRevision.isEmpty() ||
+            row.authorizationRevision.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")))
     }
 }

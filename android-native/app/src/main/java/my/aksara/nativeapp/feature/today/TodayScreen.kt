@@ -304,11 +304,11 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
         val current=holidaysRepo.fetch(calendarDay.year,state)
         var event=nextStateHoliday(current.entries,calendarDay)
         if(event==null && current.entries.isNotEmpty())event=nextStateHoliday(holidaysRepo.fetch(calendarDay.year+1,state).entries,calendarDay)
-        value=event?.let{(if(it.date==calendarDay)"" else it.date.format(DateTimeFormatter.ofPattern("d MMM",calendarLocale))+" · ")+localizedHolidayName(it.name,calendarLocale.language=="en")}
+        value=event?.let{holidayCountdownLabel(it,calendarDay,calendarLocale.language=="en")}
             ?:holidayDataUnavailable
     }
     val prayerNow=clock.toLocalTime()
-    val countdown=nextPrayer(dashboard.prayer?.value,prayerNow)
+    val countdown=nextPrayer(dashboard.prayer?.value,prayerNow,calendarLocale.language=="en")
     LaunchedEffect(feedActive, dashboard.weather, dashboard.prayer, permissionLocation, manualPrayerZone) {
         if(feedActive) {
             val weather=dashboard.weather
@@ -369,7 +369,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                 // Dashboard cards: clock, weather, prayer, crypto and GitHub.
                 Row(Modifier.fillMaxWidth().weight(if(compact).31f else .26f),
                     horizontalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)){
-                    TodayCard(Modifier.weight(1f).fillMaxHeight(),"Jam dan kalendar",onClick={ detailWindow="clock" }) {
+                    TodayCard(Modifier.weight(1f).fillMaxHeight(),uiLabel("Clock and calendar","Jam dan kalendar"),onClick={ detailWindow="clock" }) {
                         Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
                             verticalArrangement=Arrangement.Center){
                             AksaraText(clock.format(timeFormatter),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
@@ -382,14 +382,14 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             }
                         }
                     }
-                    TodayCard(Modifier.weight(1f).fillMaxHeight(),"Cuaca dan lokasi",onClick={ if(!permissionLocation)explainLocation() else detailWindow="weather" }) {
+                    TodayCard(Modifier.weight(1f).fillMaxHeight(),uiLabel("Weather and location","Cuaca dan lokasi"),onClick={ if(!permissionLocation)explainLocation() else detailWindow="weather" }) {
                         val value=dashboard.weather?.value
                         Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=4.dp),
                             verticalArrangement=Arrangement.Center){
                             if(value!=null&&permissionLocation){
                                 AksaraText(String.format(Locale.US,"%.1f°C",value.celsius),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                    AksaraText((dashboard.city?:"Lokasi semasa").take(22),Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,color=todayMuted)
+                                    AksaraText((dashboard.city?:uiLabel("Current location","Lokasi semasa")).take(22),Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,color=todayMuted)
                                 }
                                 Spacer(Modifier.height(if(compact)3.dp else 6.dp))
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -404,7 +404,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                         }
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth().weight(if(compact).29f else .33f),"Waktu solat",onClick={ detailWindow="prayer" }) {
+                TodayCard(Modifier.fillMaxWidth().weight(if(compact).29f else .33f),uiLabel("Prayer times","Waktu solat"),onClick={ detailWindow="prayer" }) {
                     val value=dashboard.prayer?.value
                     Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=9.dp),
                         verticalArrangement=Arrangement.SpaceEvenly) {
@@ -412,7 +412,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             AksaraText(uiLabel("Prayer Times","Waktu Solat"),Modifier.weight(1f),
                                 size=12.5f,line=16f,weight=600,color=AksaraUnifiedGlass.primary)
-                            AksaraText((value?.zone ?: "—") + if(dashboard.prayer?.freshness==TodayFreshness.STALE) " · Cache lama" else "",size=9f,line=12f,color=todayMuted)
+                            AksaraText((value?.zone ?: "—") + if(dashboard.prayer?.freshness==TodayFreshness.STALE) uiLabel(" · Stale data"," · Data lama") else "",size=9f,line=12f,color=todayMuted)
                         }
                         if(value!=null) {
                             val prayerOrder=listOf("Subuh","Zohor","Asar","Maghrib","Isyak")
@@ -429,9 +429,9 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 }
                             }
                         } else TodayPending(if(!permissionLocation && manualPrayerZone==null)
-                            "Aktifkan lokasi atau pilih zon dalam butiran."
-                            else if(dashboard.prayer==null)"Memuatkan jadual solat…"
-                            else "Waktu solat tidak tersedia. Semak zon atau sumber.")
+                            uiLabel("Enable location or select a zone in details.","Aktifkan lokasi atau pilih zon dalam butiran.")
+                            else if(dashboard.prayer==null)uiLabel("Loading prayer times…","Memuatkan jadual solat…")
+                            else uiLabel("Prayer times unavailable. Check the zone or source.","Waktu solat tidak tersedia. Semak zon atau sumber."))
                     }
                 }
                 TodayCard(Modifier.fillMaxWidth().weight(if(compact).20f else .20f),uiLabel("Crypto market","Pasaran kripto"),onClick={ detailWindow="crypto" }) {

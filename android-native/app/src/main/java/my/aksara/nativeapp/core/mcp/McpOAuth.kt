@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
@@ -61,6 +64,19 @@ internal object McpOAuth {
         get(url)
     } ?: error("OAuth discovery unavailable.")
 
+    /** Reuse the existing public-client PKCE flow for compatible official connectors.
+     * Registered GitHub and Google Workspace authorization require their own documented
+     * client configuration before being admitted; never guess credentials or scopes.
+     * The caller must supply an explicitly reviewed tool allowlist.
+     */
+    suspend fun beginConnector(context: Context, id: String, allowedTools: Set<String> = emptySet(), publicClientId: String = "") {
+        val entry = requireNotNull(McpConnectorCatalog.find(id))
+        require(entry.authorization == McpConnectorCatalog.Authorization.DISCOVERED_PUBLIC_CLIENT) {
+            "This connector requires its registered service-specific OAuth configuration."
+        }
+        begin(context, entry.name, entry.endpoint, allowedTools, publicClientId, entry.id)
+    }
+
     suspend fun begin(context: Context, name: String, endpoint: String, allowedTools: Set<String>,
                       suppliedClientId: String = "", catalogId: String? = null) {
         val epoch = McpIntegrationService.get(context).authorizationEpoch()
@@ -68,10 +84,16 @@ internal object McpOAuth {
             val requestedEndpoint = validate(endpoint).toASCIIString()
             val connectionEndpoint = if (catalogId == "public-exa") "https://mcp.exa.ai/mcp?login" else requestedEndpoint
             if (catalogId != null) {
-                val entry = requireNotNull(McpPublicCatalog.find(catalogId))
-                require(entry.name == name && entry.endpoint == requestedEndpoint && entry.allowedTools == allowedTools)
+                if (McpConnectorCatalog.isReserved(catalogId)) {
+                    val entry = requireNotNull(McpConnectorCatalog.find(catalogId))
+                    require(entry.authorization == McpConnectorCatalog.Authorization.DISCOVERED_PUBLIC_CLIENT)
+                    require(entry.name == name && entry.endpoint == requestedEndpoint)
+                } else {
+                    val entry = requireNotNull(McpPublicCatalog.find(catalogId))
+                    require(entry.name == name && entry.endpoint == requestedEndpoint && entry.allowedTools == allowedTools)
+                }
             }
-            require(name.trim().length in 1..64 && allowedTools.isNotEmpty())
+            require(name.trim().length in 1..64 && (allowedTools.isNotEmpty() || catalogId?.let(McpConnectorCatalog::isReserved) == true))
             require(allowedTools.size <= 64 && allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
             val resourceMetadata = metadata(wellKnown(validate(connectionEndpoint), "oauth-protected-resource"))
             val resource = validate(resourceMetadata.getString("resource")).toASCIIString()
@@ -145,14 +167,70 @@ internal object McpOAuth {
         require(access.length in 1..4096 && access.none { it.isISOControl() || it.isWhitespace() })
         val grant = grantFrom(token, flow.tokenEndpoint, flow.clientId, null).copy(resource = flow.resource)
         val service = McpIntegrationService.get(context)
-        val existing = service.registrations().firstOrNull { it.endpoint == flow.resource && it.name == flow.name && !McpPublicCatalog.isReserved(it.id) }
+        val existing = service.registrations().firstOrNull { it.endpoint == flow.resource && it.name == flow.name && !McpPublicCatalog.isReserved(it.id) && !McpConnectorCatalog.isReserved(it.id) }
         val registration = service.registerServer(id = flow.catalogId ?: existing?.id, name = flow.name, endpoint = flow.connectionEndpoint,
             bearerToken = access, allowedTools = flow.allowedTools, oauth = grant, expectedAuthorizationEpoch = flow.authorizationEpoch)
+        if (McpConnectorCatalog.isReserved(registration.id) && registration.allowedTools.isEmpty())
+            return@withContext "OAuth authorized. Review connector tools before connecting."
         try {
             service.connectServer(registration.id)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: Exception) { return@withContext "OAuth authorized. MCP connection requires verification." }
         "OAuth connected"
+    }
+
+    private const val GITHUB_TOKEN_ENDPOINT = "https://github.com/login/oauth/access_token"
+    internal class GitHubDeviceGrant internal constructor(
+        val userCode: String, internal val deviceCode: String, internal val clientId: String,
+        internal val deadline: Long, internal val intervalSeconds: Long, internal val epoch: Long
+    ) { override fun toString() = "GitHubDeviceGrant(<redacted>)" }
+
+    private fun githubPost(url: String, form: FormBody): JSONObject =
+        document(Request.Builder().url(url).header("Accept", "application/json").post(form).build())
+            ?: error("GitHub OAuth request failed.")
+
+    /** Registered GitHub App device flow. No APK secret, no third-party app identity. */
+    suspend fun beginGitHubDevice(context: Context): GitHubDeviceGrant = withContext(Dispatchers.IO) {
+        val clientId = my.aksara.nativeapp.BuildConfig.GITHUB_MCP_CLIENT_ID.trim()
+        require(clientId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "Configure the registered GitHub App client ID." }
+        val epoch = McpIntegrationService.get(context).authorizationEpoch()
+        val response = githubPost("https://github.com/login/device/code", FormBody.Builder()
+            .add("client_id", clientId).build())
+        require(response.getString("verification_uri") == "https://github.com/login/device")
+        val userCode = response.getString("user_code")
+        val deviceCode = response.getString("device_code")
+        val seconds = response.getLong("expires_in")
+        val interval = response.getLong("interval")
+        require(userCode.matches(Regex("[A-Za-z0-9-]{4,24}")) && deviceCode.length in 1..4096)
+        require(seconds in 1..1800 && interval in 1..60)
+        GitHubDeviceGrant(userCode, deviceCode, clientId, android.os.SystemClock.elapsedRealtime() + seconds * 1000L, interval, epoch)
+    }
+
+    suspend fun finishGitHubDevice(context: Context, flow: GitHubDeviceGrant) = withContext(Dispatchers.IO) {
+        val service = McpIntegrationService.get(context)
+        var interval = flow.intervalSeconds
+        while (android.os.SystemClock.elapsedRealtime() < flow.deadline) {
+            delay(interval * 1000L)
+            currentCoroutineContext().ensureActive()
+            check(android.os.SystemClock.elapsedRealtime() < flow.deadline && service.authorizationEpoch() == flow.epoch) { "GitHub authorization expired or cancelled." }
+            val response = githubPost(GITHUB_TOKEN_ENDPOINT, FormBody.Builder().add("client_id", flow.clientId)
+                .add("device_code", flow.deviceCode).add("grant_type", "urn:ietf:params:oauth:grant-type:device_code").build())
+            when (response.optString("error")) {
+                "authorization_pending" -> continue
+                "slow_down" -> { interval = maxOf(interval + 5, response.optLong("interval", interval + 5)); require(interval <= 300); continue }
+                "" -> Unit
+                else -> error("GitHub device authorization denied or expired.")
+            }
+            require(response.optString("token_type").equals("Bearer", true))
+            val access = response.getString("access_token")
+            require(access.length in 1..4096 && access.none { it.isISOControl() || it.isWhitespace() })
+            currentCoroutineContext().ensureActive()
+            val entry = requireNotNull(McpConnectorCatalog.find("connector-github"))
+            val grant = grantFrom(response, GITHUB_TOKEN_ENDPOINT, flow.clientId, null).copy(resource = entry.endpoint)
+            service.registerServer(entry.id, entry.name, entry.endpoint, access, emptySet(), grant, flow.epoch)
+            return@withContext
+        }
+        error("GitHub device authorization expired.")
     }
 
     internal fun grantFrom(token: JSONObject, tokenEndpoint: String, clientId: String,
@@ -171,10 +249,11 @@ internal object McpOAuth {
         withContext(Dispatchers.IO) {
             val grant = requireNotNull(row.oauth)
             val refresh = grant.refreshToken ?: error("OAuth session expired. Authorize again.")
+            val githubDevice = row.id == "connector-github" && grant.tokenEndpoint == GITHUB_TOKEN_ENDPOINT
             val form = FormBody.Builder().add("grant_type", "refresh_token")
                 .add("client_id", grant.clientId).add("refresh_token", refresh)
-                .add("resource", grant.resource ?: row.endpoint).build()
-            val response = document(Request.Builder().url(grant.tokenEndpoint).post(form).build())
+                .apply { if (!githubDevice) add("resource", grant.resource ?: row.endpoint) }.build()
+            val response = document(Request.Builder().url(grant.tokenEndpoint).header("Accept", "application/json").post(form).build())
                 ?: error("OAuth refresh failed. Authorize again.")
             require(response.optString("token_type").equals("Bearer", true))
             val access = response.getString("access_token")

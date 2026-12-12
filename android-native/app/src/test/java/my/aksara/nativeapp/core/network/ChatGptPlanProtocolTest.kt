@@ -155,6 +155,28 @@ class ChatGptPlanProtocolTest {
         assertEquals("finished",result.text)
         assertEquals(25,result.usage["total_tokens"])
     }
+    @Test fun toolLoopContinuesPastSixDistinctAuthorizedCalls()=kotlinx.coroutines.runBlocking{
+        var exchanges=0
+        var executions=0
+        val final=ChatGptPlanProtocol.Turn("finished",JSONArray(),emptyList(),emptyList(),false)
+        val result=ChatGptPlanToolLoop.run(JSONArray(),{true},{_,enabled->
+            if(exchanges++<10){
+                assertTrue(enabled)
+                ChatGptPlanProtocol.completedTurn(sequenceOf(complete(function("call_"+exchanges))))
+            }else final
+        },{executions++;"observed"})
+        assertEquals(10,executions)
+        assertEquals(11,exchanges)
+        assertEquals("finished",result.text)
+    }
+    @Test fun replayBudgetStopsBeforeExecutingAnActionWithoutResultSpace(){
+        val initial=JSONArray().put(JSONObject().put("role","user").put("content","x".repeat(200000)))
+        val dialogue=ChatGptPlanToolLoop.Dialogue(initial)
+        assertFalse(dialogue.canAcceptMore())
+        val turn=ChatGptPlanProtocol.completedTurn(sequenceOf(complete(function())))
+        assertTrue(runCatching{dialogue.accept(turn){true}}.isFailure)
+        assertEquals(initial.toString(),dialogue.requestInput().toString())
+    }
     @Test fun partialToolUsageNeverPretendsToBeFullRequestTotal()=kotlinx.coroutines.runBlocking{
         val first=ChatGptPlanProtocol.completedTurn(sequenceOf(complete(function()))).copy(usage=mapOf("total_tokens" to 10,"input_tokens" to 7))
         val final=ChatGptPlanProtocol.Turn("finished",JSONArray(),emptyList(),emptyList(),false,mapOf("input_tokens" to 9))

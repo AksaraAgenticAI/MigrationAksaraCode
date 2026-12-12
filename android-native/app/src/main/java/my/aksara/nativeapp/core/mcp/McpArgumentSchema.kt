@@ -2,188 +2,234 @@ package my.aksara.nativeapp.core.mcp
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.math.BigDecimal
 
-/** Fail-closed JSON Schema subset for MCP tool arguments. Unsupported constraints reject the tool. */
+/**
+ * Bounded, fail-closed JSON Schema subset for MCP tool arguments. No external references,
+ * arbitrary regular expressions or silently ignored validation keywords.
+ */
 internal object McpArgumentSchema {
-    fun validateSchema(schema: JSONObject) {
-        validateSchemaNode(schema, 0)
-        require(schema.optString("type") == "object") {
-            "MCP tool input schema must declare an object at its root."
-        }
+    private val types=setOf("object","array","string","integer","number","boolean","null")
+    private val compositions=listOf("anyOf","oneOf","allOf")
+    private val bounds=listOf("minLength","maxLength","minItems","maxItems","minProperties","maxProperties")
+    private val keywords=setOf(
+        "type","properties","required","additionalProperties","items","enum","const",
+        "minimum","maximum","exclusiveMinimum","exclusiveMaximum","minLength","maxLength",
+        "minItems","maxItems","minProperties","maxProperties","anyOf","oneOf","allOf",
+        "description","title","\$schema","default","examples","deprecated","readOnly","writeOnly","\$comment"
+    )
+    private class Budget {
+        private var remaining=MAX_VALIDATION_STEPS
+        fun step(){require(--remaining>=0){"MCP schema validation budget exceeded."}}
+        fun check(){require(remaining>=0){"MCP schema validation budget exceeded."}}
     }
 
-    fun fromFields(schema: JSONObject, fields: Map<String, String>): JSONObject {
-        val properties = schema.optJSONObject("properties") ?: JSONObject()
-        val result = JSONObject()
-        fields.forEach { (key, value) ->
-            if (value.isNotBlank()) {
-                val property = properties.getJSONObject(key)
-                val parsed: Any = when (property.optString("type")) {
-                    "string" -> value
-                    "integer" -> value.toLong()
-                    "number" -> value.toDouble()
-                    "boolean" -> value.toBooleanStrict()
-                    "object" -> JSONObject(value)
-                    "array" -> JSONArray(value)
-                    "null" -> { require(value == "null"); JSONObject.NULL }
-                    else -> error("Unsupported MCP argument type.")
+    fun validateSchema(schema:JSONObject){
+        require(schema.toString().length<=MAX_SCHEMA_CHARS)
+        validateSchemaNode(schema,0,Budget())
+        require(declaredTypes(schema)==setOf("object")){"MCP tool input schema must declare an object at its root."}
+    }
+
+    fun fromFields(schema:JSONObject,fields:Map<String,String>):JSONObject {
+        validateSchema(schema)
+        val properties=schema.optJSONObject("properties")?:JSONObject()
+        val result=JSONObject()
+        fields.forEach{(key,value)->
+            if(value.isNotBlank()){
+                val property=properties.getJSONObject(key)
+                val declared=declaredTypes(property)
+                val type=if(value=="null"&&"null" in declared&&"string" !in declared)"null"
+                    else (declared-"null").singleOrNull()?:declared.singleOrNull()
+                val parsed:Any=when(type){
+                    "string"->value
+                    "integer"->value.toLong()
+                    "number"->value.toDouble()
+                    "boolean"->value.toBooleanStrict()
+                    "object"->JSONObject(value)
+                    "array"->JSONArray(value)
+                    "null"->{require(value=="null");JSONObject.NULL}
+                    else->{
+                        val parser=org.json.JSONTokener(value)
+                        val decoded=parser.nextValue()
+                        require(parser.nextClean()=='\u0000'){"Enter one JSON value."}
+                        decoded
+                    }
                 }
-                result.put(key, parsed)
+                result.put(key,parsed)
             }
         }
         return result
     }
 
-    fun validate(arguments: JSONObject, schema: JSONObject) {
-        require(arguments.toString().length <= MAX_ARGUMENT_CHARS)
+    fun validate(arguments:JSONObject,schema:JSONObject){
+        require(arguments.toString().length<=MAX_ARGUMENT_CHARS)
         validateSchema(schema)
-        validateValue(arguments, schema, 0)
+        validateShape(arguments,0)
+        val budget=Budget()
+        validateValue(arguments,schema,0,budget)
+        budget.check()
     }
 
-    private fun validateSchemaNode(schema: JSONObject, depth: Int) {
-        require(depth <= MAX_DEPTH) { "MCP input schema is nested too deeply." }
-        val allowed = setOf(
-            "type", "properties", "required", "additionalProperties", "items", "enum",
-            "minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems",
-            "minProperties", "maxProperties", "description", "title", "\$schema",
-            "default", "examples", "deprecated", "readOnly", "writeOnly", "\$comment"
-        )
-        val keys = schema.keys()
-        while (keys.hasNext()) {
-            val key = keys.next()
-            require(key in allowed) { "MCP tool schema uses an unsupported constraint: $key" }
+    private fun declaredTypes(schema:JSONObject):Set<String>{
+        val value=schema.opt("type")?:return emptySet()
+        val list=when(value){
+            is String->listOf(value)
+            is JSONArray->{
+                require(value.length() in 1..types.size)
+                (0 until value.length()).map{value.get(it) as? String?:throw IllegalArgumentException("Invalid MCP type.")}
+            }
+            else->throw IllegalArgumentException("Invalid MCP type.")
         }
-        val type = schema.optString("type")
-        require(type in setOf("object", "array", "string", "integer", "number", "boolean", "null")) {
-            "MCP tool schema declares an unsupported type."
-        }
-        if (schema.has("properties")) require(schema.opt("properties") is JSONObject)
-        if (schema.has("required")) require(schema.opt("required") is JSONArray)
-        if (schema.has("items")) require(schema.opt("items") is JSONObject)
-        if (schema.has("enum")) require(schema.opt("enum") is JSONArray)
-        schema.optJSONObject("properties")?.let { properties ->
-            require(properties.length() <= MAX_PROPERTIES)
-            val names = properties.keys()
-            while (names.hasNext()) {
-                val name = names.next()
-                require(name.isNotBlank() && name.length <= 128)
-                validateSchemaNode(properties.getJSONObject(name), depth + 1)
+        require(list.all{it in types}&&list.distinct().size==list.size){"Unsupported MCP type."}
+        return list.toSet()
+    }
+
+    private fun validateSchemaNode(schema:JSONObject,depth:Int,budget:Budget){
+        budget.step()
+        require(depth<=MAX_DEPTH){"MCP input schema is nested too deeply."}
+        require(schema.keys().asSequence().all{it in keywords}){"MCP tool schema uses an unsupported constraint."}
+        val declared=declaredTypes(schema)
+        if(declared.isEmpty())require(schema.has("enum")||schema.has("const")||compositions.any{schema.has(it)}){"MCP schema type is missing."}
+        if(schema.has("properties"))require(schema.opt("properties") is JSONObject)
+        if(schema.has("required"))require(schema.opt("required") is JSONArray)
+        if(schema.has("items"))require(schema.opt("items") is JSONObject)
+        if(schema.has("enum"))require(schema.opt("enum") is JSONArray)
+        schema.optJSONObject("properties")?.let{properties->
+            require(properties.length()<=MAX_PROPERTIES)
+            properties.keys().asSequence().forEach{name->
+                require(name.isNotBlank()&&name.length<=128)
+                validateSchemaNode(properties.getJSONObject(name),depth+1,budget)
             }
         }
-        schema.optJSONArray("required")?.let { required ->
-            require(required.length() <= MAX_PROPERTIES)
-            val names = (0 until required.length()).map { required.getString(it) }
-            require(names.all { it.isNotBlank() && it.length <= 128 } && names.distinct().size == names.size)
-            if (schema.optBoolean("additionalProperties", true) == false) {
-                val properties = schema.optJSONObject("properties") ?: JSONObject()
-                require(names.all { properties.has(it) }) { "Required MCP properties must be declared." }
+        schema.optJSONArray("required")?.let{required->
+            require(required.length()<=MAX_PROPERTIES)
+            val names=(0 until required.length()).map{required.get(it) as? String?:throw IllegalArgumentException("Invalid required field.")}
+            require(names.all{it.isNotBlank()&&it.length<=128}&&names.distinct().size==names.size)
+        }
+        if(schema.has("additionalProperties")){
+            when(val extra=schema.get("additionalProperties")){
+                is Boolean->Unit
+                is JSONObject->validateSchemaNode(extra,depth+1,budget)
+                else->throw IllegalArgumentException("Unsupported additionalProperties.")
             }
         }
-        if (schema.has("additionalProperties")) {
-            require(schema.get("additionalProperties") is Boolean) {
-                "Schema-valued additionalProperties is not supported."
-            }
+        schema.optJSONObject("items")?.let{validateSchemaNode(it,depth+1,budget)}
+        schema.optJSONArray("enum")?.let{values->
+            require(values.length() in 1..MAX_ENUM_VALUES)
+            for(i in 0 until values.length())validateShape(values.get(i),0)
         }
-        schema.optJSONObject("items")?.let { validateSchemaNode(it, depth + 1) }
-        schema.optJSONArray("enum")?.let { require(it.length() in 1..MAX_ENUM_VALUES) }
-        listOf("minimum", "maximum").forEach { key ->
-            if (schema.has(key)) require(schema.get(key) is Number &&
-                schema.optDouble(key).isFinite()) { "MCP schema numeric bound is invalid." }
+        if(schema.has("const"))validateShape(schema.get("const"),0)
+        for(key in compositions)if(schema.has(key)){
+            val alternatives=schema.getJSONArray(key)
+            require(alternatives.length() in 1..MAX_ALTERNATIVES)
+            for(i in 0 until alternatives.length())validateSchemaNode(alternatives.getJSONObject(i),depth+1,budget)
         }
-        listOf("minLength", "maxLength", "minItems", "maxItems", "minProperties", "maxProperties")
-            .forEach { key -> if (schema.has(key)) require(schema.optInt(key, -1) >= 0) }
-        listOf("minLength" to "maxLength", "minItems" to "maxItems", "minProperties" to "maxProperties")
-            .forEach { (minimum, maximum) ->
-                if (schema.has(minimum) && schema.has(maximum)) {
-                    require(schema.optInt(minimum) <= schema.optInt(maximum))
-                }
-            }
-        if (schema.has("minimum") && schema.has("maximum")) {
-            require(schema.optDouble("minimum") <= schema.optDouble("maximum"))
+        for(key in listOf("minimum","maximum","exclusiveMinimum","exclusiveMaximum"))if(schema.has(key)){
+            val n=schema.get(key)
+            require(n is Number&&n.toDouble().isFinite()){"Invalid numeric bound."}
+        }
+        for(key in bounds)if(schema.has(key)){
+            val n=schema.get(key)
+            require(n is Number&&n.toDouble().isFinite()&&n.toDouble()==n.toInt().toDouble()&&n.toInt()>=0){"Invalid integer bound."}
+        }
+        for((min,max) in listOf("minLength" to "maxLength","minItems" to "maxItems","minProperties" to "maxProperties"))
+            if(schema.has(min)&&schema.has(max))require(schema.getInt(min)<=schema.getInt(max))
+        if(schema.has("minimum")&&schema.has("maximum"))require(decimal(schema.get("minimum") as Number)<=decimal(schema.get("maximum") as Number))
+    }
+
+    private fun validateShape(value:Any,depth:Int){
+        require(depth<=MAX_DEPTH){"MCP argument nested too deeply."}
+        when(value){
+            is JSONObject->{require(value.length()<=MAX_PROPERTIES)
+                value.keys().asSequence().forEach{key->require(key.isNotBlank()&&key.length<=128);validateShape(value.get(key),depth+1)}}
+            is JSONArray->{require(value.length()<=MAX_ARRAY_ITEMS)
+                for(i in 0 until value.length())validateShape(value.get(i),depth+1)}
+            is String->require(value.length<=MAX_STRING_CHARS)
+            is Number->require(value.toDouble().isFinite())
+            is Boolean->Unit
+            else->require(value===JSONObject.NULL)
         }
     }
 
-    private fun validateValue(value: Any, schema: JSONObject, depth: Int) {
-        require(depth <= MAX_DEPTH) { "MCP input schema is nested too deeply." }
-        val type = schema.optString("type")
-        when (type) {
-            "object" -> {
-                require(value is JSONObject) { "MCP argument must be an object." }
-                val properties = schema.optJSONObject("properties") ?: JSONObject()
-                val required = schema.optJSONArray("required") ?: JSONArray()
-                require(properties.length() <= MAX_PROPERTIES && required.length() <= MAX_PROPERTIES)
-                if (schema.has("minProperties")) require(value.length() >= schema.optInt("minProperties"))
-                if (schema.has("maxProperties")) require(value.length() <= schema.optInt("maxProperties"))
-                for (i in 0 until required.length()) {
-                    val key = required.getString(i)
-                    require(key.isNotBlank() && value.has(key) && value.opt(key) != JSONObject.NULL) {
-                        "MCP required argument is missing: $key"
+    private fun matchesType(value:Any,type:String):Boolean=when(type){
+        "object"->value is JSONObject
+        "array"->value is JSONArray
+        "string"->value is String
+        "integer"->value is Number&&decimal(value).stripTrailingZeros().scale()<=0
+        "number"->value is Number
+        "boolean"->value is Boolean
+        "null"->value===JSONObject.NULL
+        else->false
+    }
+
+    private fun validateValue(value:Any,schema:JSONObject,depth:Int,budget:Budget){
+        budget.step()
+        require(depth<=MAX_DEPTH)
+        val declared=declaredTypes(schema)
+        require(declared.isEmpty()||declared.any{matchesType(value,it)}){"MCP argument type mismatch."}
+        when(value){
+            is JSONObject->{
+                val properties=schema.optJSONObject("properties")?:JSONObject()
+                val required=schema.optJSONArray("required")?:JSONArray()
+                for(i in 0 until required.length())require(value.has(required.getString(i))){"MCP required argument missing."}
+                checkSize(value.length(),schema,"minProperties","maxProperties")
+                value.keys().asSequence().forEach{key->
+                    val property=properties.optJSONObject(key)
+                    if(property!=null)validateValue(value.get(key),property,depth+1,budget)
+                    else when(val extra=schema.opt("additionalProperties")){
+                        is JSONObject->validateValue(value.get(key),extra,depth+1,budget)
+                        false->throw IllegalArgumentException("MCP argument is not allowed: "+key)
+                        else->Unit
                     }
                 }
-                val keys = value.keys()
-                var count = 0
-                while (keys.hasNext()) {
-                    val key = keys.next()
-                    count++
-                    require(count <= MAX_PROPERTIES) { "MCP object has too many properties." }
-                    val propertySchema = properties.optJSONObject(key)
-                    if (propertySchema == null) {
-                        require(schema.optBoolean("additionalProperties", true)) {
-                            "MCP argument is not allowed: $key"
-                        }
-                    } else {
-                        validateValue(value.get(key), propertySchema, depth + 1)
-                    }
-                }
             }
-            "array" -> {
-                require(value is JSONArray) { "MCP argument must be an array." }
-                require(value.length() <= MAX_ARRAY_ITEMS)
-                if (schema.has("minItems")) require(value.length() >= schema.optInt("minItems"))
-                if (schema.has("maxItems")) require(value.length() <= schema.optInt("maxItems"))
-                val itemSchema = schema.optJSONObject("items")
-                if (itemSchema != null) {
-                    for (i in 0 until value.length()) validateValue(value.get(i), itemSchema, depth + 1)
-                }
+            is JSONArray->{
+                checkSize(value.length(),schema,"minItems","maxItems")
+                schema.optJSONObject("items")?.let{item->for(i in 0 until value.length())validateValue(value.get(i),item,depth+1,budget)}
             }
-            "string" -> {
-                require(value is String) { "MCP argument must be a string." }
-                require(value.length <= MAX_STRING_CHARS)
-                if (schema.has("minLength")) require(value.length >= schema.optInt("minLength"))
-                if (schema.has("maxLength")) require(value.length <= schema.optInt("maxLength"))
+            is String->checkSize(value.codePointCount(0,value.length),schema,"minLength","maxLength")
+            is Number->{
+                val n=decimal(value)
+                if(schema.has("minimum"))require(n>=decimal(schema.get("minimum") as Number))
+                if(schema.has("maximum"))require(n<=decimal(schema.get("maximum") as Number))
+                if(schema.has("exclusiveMinimum"))require(n>decimal(schema.get("exclusiveMinimum") as Number))
+                if(schema.has("exclusiveMaximum"))require(n<decimal(schema.get("exclusiveMaximum") as Number))
             }
-            "integer" -> {
-                require(value is Number && value.toDouble().isFinite() &&
-                    value.toDouble() % 1.0 == 0.0) { "MCP argument must be an integer." }
-                validateNumber(value, schema)
-            }
-            "number" -> {
-                require(value is Number && value.toDouble().isFinite()) { "MCP argument must be a number." }
-                validateNumber(value, schema)
-            }
-            "boolean" -> require(value is Boolean) { "MCP argument must be a boolean." }
-            "null" -> require(value == JSONObject.NULL) { "MCP argument must be null." }
-            else -> throw IllegalArgumentException("MCP argument schema type is missing or unsupported.")
         }
-
-        val enumValues = schema.optJSONArray("enum")
-        if (enumValues != null) {
-            require((0 until enumValues.length()).any { enumValues.opt(it).toString() == value.toString() }) {
-                "MCP argument is outside its allowed values."
+        schema.optJSONArray("enum")?.let{values->require((0 until values.length()).any{equalJson(values.get(it),value)}){"MCP argument outside allowed values."}}
+        if(schema.has("const"))require(equalJson(schema.get("const"),value)){"MCP constant mismatch."}
+        for(key in compositions){
+            val alternatives=schema.optJSONArray(key)?:continue
+            var matched=0
+            for(i in 0 until alternatives.length()){
+                try{validateValue(value,alternatives.getJSONObject(i),depth+1,budget);matched++}
+                catch(_:IllegalArgumentException){budget.check()}
             }
+            require(when(key){"allOf"->matched==alternatives.length();"oneOf"->matched==1;else->matched>0}){"MCP schema alternative mismatch."}
         }
     }
 
-    private fun validateNumber(value: Number, schema: JSONObject) {
-        val number = value.toDouble()
-        if (schema.has("minimum")) require(number >= schema.optDouble("minimum"))
-        if (schema.has("maximum")) require(number <= schema.optDouble("maximum"))
+    private fun checkSize(size:Int,schema:JSONObject,min:String,max:String){
+        if(schema.has(min))require(size>=schema.getInt(min))
+        if(schema.has(max))require(size<=schema.getInt(max))
     }
-
-    private const val MAX_DEPTH = 8
-    private const val MAX_PROPERTIES = 64
-    private const val MAX_ARRAY_ITEMS = 128
-    private const val MAX_STRING_CHARS = 8192
-    private const val MAX_ARGUMENT_CHARS = 32_000
-    private const val MAX_ENUM_VALUES = 64
+    private fun decimal(n:Number)=BigDecimal(n.toString())
+    private fun equalJson(a:Any,b:Any):Boolean=when{
+        a is Number&&b is Number->decimal(a).compareTo(decimal(b))==0
+        a is JSONObject&&b is JSONObject->a.length()==b.length()&&a.keys().asSequence().all{b.has(it)&&equalJson(a.get(it),b.get(it))}
+        a is JSONArray&&b is JSONArray->a.length()==b.length()&&(0 until a.length()).all{equalJson(a.get(it),b.get(it))}
+        a===JSONObject.NULL||b===JSONObject.NULL->a===b
+        a is String&&b is String->a==b
+        a is Boolean&&b is Boolean->a==b
+        else->false
+    }
+    private const val MAX_DEPTH=8
+    private const val MAX_PROPERTIES=64
+    private const val MAX_ARRAY_ITEMS=128
+    private const val MAX_STRING_CHARS=8192
+    private const val MAX_ARGUMENT_CHARS=32000
+    private const val MAX_SCHEMA_CHARS=32000
+    private const val MAX_ENUM_VALUES=64
+    private const val MAX_ALTERNATIVES=8
+    private const val MAX_VALIDATION_STEPS=8192
 }

@@ -251,8 +251,8 @@ internal fun ReactiveAdaptiveIcon(
 @Composable internal fun AdaptiveEntryRow(state:ChatState,showStatus:Boolean,onClick:()->Unit){
     val status=ProviderConnectionStatus.label(state.providers)
     val short=when(status){"Backend unreachable"->"Unreachable";"Status unavailable"->"Unavailable";else->status}
-    AksaraSettingsAlignedRow("Adaptive AI",onClick,value=short.takeIf{showStatus},valueColor=ProviderStatusPalette.color(status),
-        modifier=Modifier.semantics{contentDescription="Adaptive AI";if(showStatus)stateDescription=status;testTag="adaptive-ai-entry"}){
+    AksaraSettingsAlignedRow("AI Models",onClick,value=short.takeIf{showStatus},valueColor=ProviderStatusPalette.color(status),
+        modifier=Modifier.semantics{contentDescription="AI Models";if(showStatus)stateDescription=status;testTag="adaptive-ai-entry"}){
         AksaraIcon("adapter",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
     }
 }

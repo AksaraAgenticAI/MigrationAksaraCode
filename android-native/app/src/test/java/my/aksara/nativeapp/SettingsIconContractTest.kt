@@ -29,10 +29,10 @@ class SettingsIconContractTest {
     }
     @Test fun hubOnlyContainsUserFacingApplications(){
         val routes=my.aksara.nativeapp.feature.chat.AksaraHubDestinations.map{it.route}
-        assertEquals(listOf("browser","literary-notice","music-player","video-editor","studio"),routes)
+        assertEquals(listOf("browser","literary-notice","music-player","video-editor","studio","connectors"),routes)
         val destinations=my.aksara.nativeapp.feature.chat.AksaraHubDestinations
-        assertEquals(listOf("globe","novel","audio","video","image"),destinations.map{it.icon})
-        assertEquals(listOf("Browser","Sastera","Music Player","Video Editor","Image Generation"),destinations.map{it.title})
+        assertEquals(listOf("globe","novel","audio","video","image","attachment-connector"),destinations.map{it.icon})
+        assertEquals(listOf("Browser","Sastera","Music Player","Video Editor","Image Generation","Connectors"),destinations.map{it.title})
         assertTrue(destinations.all{isKnownAksaraIcon(it.icon)})
     }
     @Test fun everySettingsCategoryHasADistinctDrawableIcon() {
@@ -43,6 +43,8 @@ class SettingsIconContractTest {
             assertTrue("Unknown icon for $category: $icon", isKnownAksaraIcon(icon))
         }
         assertEquals("chat", SettingsCategoryIcons["Chat & Lampiran"])
+        assertEquals("shield",SettingsCategoryIcons["Privacy"])
+        assertFalse(SettingsCategoryIcons.containsKey("Memori & Privasi"))
         assertTrue(SettingsCategoryIcons.containsKey("Evaluation & Benchmark"))
         assertFalse(SettingsCategoryIcons.containsKey("Advanced Settings"))
         assertFalse("Evaluation icon must be unique", SettingsCategoryIcons.values.filter { it == "benchmark-neural" }.size > 1)
@@ -55,14 +57,17 @@ class SettingsIconContractTest {
     @Test fun cameraVisionAndSkillPluginsFollowLockedAttachmentOrder() {
         val items = my.aksara.nativeapp.feature.chat.attachmentMenuItems
         assertEquals(
-            listOf("Camera Vision","Photos","Documents","Skill Plugins","MCP Plugins"),
+            listOf("Camera Vision","Photos","Documents","Connector","Skill Plugins","MCP Plugins"),
             items.map { it.label }
         )
         assertEquals("camera", items[0].icon)
-        assertEquals("plugin", items[3].icon)
+        assertEquals("attachment-connector", items[3].icon)
+        assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork(items[3].icon))
+        assertEquals("plugin", items[4].icon)
         assertEquals("attachment-mcp-nodes", items.last().icon)
         assertEquals("CameraVision", items[0].category)
-        assertEquals("Plugins", items[3].category)
+        assertEquals("Connectors", items[3].category)
+        assertEquals("Plugins", items[4].category)
         assertEquals("McpPlugins", items.last().category)
     }
 }
