@@ -52,6 +52,21 @@ class McpChatToolsTest {
         assertFalse(McpChatTools.publicPlanEligible(listOf(row), emptyList()))
     }
 
+    @Test fun privateConnectorAndCustomDataRequireSeparateDisclosure() {
+        val entry = requireNotNull(McpPublicCatalog.find("public-context7"))
+        val public = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id, entry.name, entry.endpoint, entry.allowedTools, 1L)
+        val github = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary("connector-github", "GitHub", "https://api.githubcopilot.com/mcp/", setOf("lookup"), 2L, authenticated = true)
+        val custom = public.copy(id = "custom-fixture")
+        val rows = listOf(public, github, custom)
+        assertTrue(McpChatTools.explicitRequest("Guna GitHub untuk semak repo"))
+        assertEquals(listOf(github.id), McpChatTools.registeredTargets("Guna GitHub untuk semak repo", rows))
+        assertFalse(McpChatTools.requiresPrivateDisclosure(rows, listOf(public.id)))
+        assertTrue(McpChatTools.requiresPrivateDisclosure(rows, listOf(github.id)))
+        assertTrue(McpChatTools.requiresPrivateDisclosure(rows, listOf(custom.id)))
+        assertTrue(McpChatTools.requiresPrivateDisclosure(rows, listOf(public.id, github.id)))
+        assertTrue(McpChatTools.requiresPrivateDisclosure(listOf(public.copy(authenticated = true)), listOf(public.id)))
+    }
+
     @Test fun partialMcpResultsAreNotCompletedTasks() {
         fun result(status: String, tools: List<String>) = my.aksara.nativeapp.core.network.ChatEvent.Done(
             "result", "fixture", emptyList(), researchStatus = status, toolsUsed = tools)

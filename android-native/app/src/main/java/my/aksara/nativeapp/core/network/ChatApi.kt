@@ -175,8 +175,14 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
      * inference fallback policy to the request-local tool selection dialogue. */
     internal fun remainingPinnedToolSelections():Int? = personalSession?.remainingInferenceCalls()
 
-    internal suspend fun postPinnedToolSelection(payload: JSONObject): JSONObject {
-        val personal = personalSession ?: return post(BackendRoutes.CHAT, payload)
+    internal fun pinnedPersonalToolRecipient(): String? = personalSession?.let { "${it.providerId} · ${it.modelId}" }
+
+    internal suspend fun postPinnedToolSelection(payload: JSONObject, requirePersonal: Boolean = false): JSONObject {
+        val personal = personalSession
+        if (personal == null) {
+            check(!requirePersonal) { "Private tool data requires a pinned personal provider." }
+            return post(BackendRoutes.CHAT, payload)
+        }
         return NativeInferenceScheduler.run { personal.post(payload) }
     }
 
