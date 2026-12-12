@@ -2,12 +2,29 @@ package my.aksara.nativeapp.feature.chat
 
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.ThoughtEntry
+import my.aksara.nativeapp.core.storage.FactStamp
 import java.util.Locale
 
 /**
  * Android selects eligible history and memory before route-specific serialization.
  */
 object ContextPolicy {
+    /** Preserve canonical history while excluding assertions superseded by an
+     * explicit owner fact revision or forget event from ordinary inference. */
+    fun withoutSupersededPairs(rows: List<Message>, stamps: List<FactStamp>): List<Message> {
+        if (stamps.isEmpty()) return rows
+        val matching = rows.filter { row -> stamps.any { stamp ->
+            stamp.at > row.at && stamp.topic.length >= 6 &&
+                row.text.contains(stamp.topic, ignoreCase = true)
+        } }.map { it.id }.toSet()
+        val paired = rows.zipWithNext().filter { (user, answer) ->
+            user.role == "user" && answer.role == "assistant" && stamps.any { stamp ->
+                stamp.at > user.at && stamp.topic.length >= 6 &&
+                    (user.text.contains(stamp.topic, true) || answer.text.contains(stamp.topic, true))
+            }
+        }.flatMap { listOf(it.first.id, it.second.id) }.toSet()
+        return rows.filterNot { it.id in matching || it.id in paired }
+    }
     fun mergeThoughtLedger(existing:List<ThoughtEntry>, incoming:List<ThoughtEntry>):List<ThoughtEntry> {
         val result=existing.toMutableList()
         incoming.take(6).forEach { item ->

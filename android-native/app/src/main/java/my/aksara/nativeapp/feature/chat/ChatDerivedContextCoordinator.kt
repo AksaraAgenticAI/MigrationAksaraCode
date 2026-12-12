@@ -5,6 +5,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import my.aksara.nativeapp.core.storage.Message
+import my.aksara.nativeapp.core.storage.FactStamp
 
 /** Owns optional local embedding runtime and derived indexes.
  * Encrypted canonical memory remains in SessionContextStore/SessionStore.
@@ -75,9 +76,10 @@ internal class ChatDerivedContextCoordinator(
     suspend fun awaitPendingClear() { indexClearJob?.join() }
 
     suspend fun recallArchive(
-        archive: List<Message>, starts: List<String>, exclude: Set<String>, request: NativeEpisodicMemory.Request
+        archive: List<Message>, starts: List<String>, exclude: Set<String>,
+        request: NativeEpisodicMemory.Request, factStamps: List<FactStamp> = emptyList()
     ) = withContext(Dispatchers.Default) {
-        NativeEpisodicMemory.ranked(archive, starts, exclude, request, { ensureActive() }) { topic, hits ->
+        NativeEpisodicMemory.ranked(archive, starts, exclude, request, { ensureActive() }, factStamps) { topic, hits ->
             if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@ranked null
             awaitPendingClear()
             withTimeoutOrNull(1500L) {
@@ -94,17 +96,21 @@ internal class ChatDerivedContextCoordinator(
         question: String,
         fingerprint: String,
         maxHistoryChars: Int,
-        maxHistoryTurns: Int
-    ): UnifiedContextEngine.RetrievedContext = derivedIndexMutex.withLock {
+        maxHistoryTurns: Int,
+        factStamps: List<FactStamp> = emptyList()
+    ): UnifiedContextEngine.RetrievedContext {
+        awaitPendingClear()
+        return derivedIndexMutex.withLock {
         if (indexedContextFingerprint != fingerprint) {
             // A failed or cancelled rebuild can leave a partially replaced index.
             indexedContextFingerprint = null
-            engine.rebuildIndex(semanticCorpus, memoryEnabled = true)
+            engine.rebuildIndex(semanticCorpus, memoryEnabled = true, factStamps = factStamps)
             indexedContextFingerprint = fingerprint
         }
         engine.retrieve(completed, question, "", memoryEnabled = true,
             maxHistoryChars = maxHistoryChars, maxHistoryTurns = maxHistoryTurns,
-            semanticMessages = semanticCorpus)
+            semanticMessages = semanticCorpus, factStamps = factStamps)
+        }
     }
 
     suspend fun indexCompletedTurn(

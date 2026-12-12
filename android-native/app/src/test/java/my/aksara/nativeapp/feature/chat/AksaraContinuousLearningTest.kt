@@ -5,6 +5,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraContinuousLearningTest {
+    @Test fun ownerFactCorrectionAdvancesTimestampAndRevision() {
+        val first = AksaraContinuousLearning.stampFactChanges(SavedConversationContext(),
+            "[Pengetahuan pengguna] Aksara architecture => old design", 10)
+        val corrected = AksaraContinuousLearning.stampFactChanges(first.copy(
+            summary = "old design", summarizedThrough = 12,
+            thoughtLedger = listOf(ThoughtEntry("old design", "premis"))),
+            "[Pengetahuan pengguna] Aksara architecture => new design", 20)
+        assertEquals(2, corrected.learning.factStamps.single().revision)
+        assertEquals(20, corrected.learning.factStamps.single().at)
+        assertEquals("", corrected.summary)
+        assertTrue(corrected.thoughtLedger.isEmpty())
+        assertEquals(corrected, AksaraContinuousLearning.stampFactChanges(corrected,
+            corrected.memoryNotes, 30))
+    }
+
     private fun teach(s:SavedConversationContext,lesson:String)=AksaraContinuousLearning.sync(s.copy(memoryNotes=
         AksaraAdaptiveLearning.command("belajar: Kotlin => $lesson",true,s.memoryNotes)!!.notes!!),now=100)
     @Test fun successfulDeliveryDoesNotImplyReviewOrApproval() {

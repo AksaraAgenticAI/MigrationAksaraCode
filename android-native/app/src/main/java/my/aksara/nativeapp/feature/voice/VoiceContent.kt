@@ -43,7 +43,8 @@ private fun voiceStyleInstruction(style:String):String=when(style){
 @Composable fun VoiceContent(onClose:()->Unit,mode:String="cahaya",onMode:(String)->Unit={},
     chatHistory:List<Message> = emptyList(), memoryEnabled:Boolean=false, memoryNotes:String="",
     onCompletedTurns:(List<VoiceContextTurn>)->Unit = {},
-    onStatus:(String,Boolean)->Unit={_,_->},initialRoutePicker:Boolean=false) {
+    onStatus:(String,Boolean)->Unit={_,_->},initialRoutePicker:Boolean=false,
+    factStamps:List<my.aksara.nativeapp.core.storage.FactStamp> = emptyList()) {
     val context=LocalContext.current
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
     var style by rememberSaveable {mutableStateOf(if(BuildConfig.NATIVE_CORE_ENABLED)"Bahasa Santai" else preferences.getString("language_style","Bahasa Santai")?.takeIf{it in VoiceLanguageStyles}?:"Bahasa Santai")}
@@ -58,7 +59,8 @@ private fun voiceStyleInstruction(style:String):String=when(style){
     }
     // Exactly the current chat's completed turns, not the user's entire encrypted archive.
     val conversation=remember {
-        VoiceContextSync.snapshot((if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(chatHistory)else my.aksara.nativeapp.feature.chat.LocalChatRoute.cloudSafeHistory(chatHistory)).filterNot{it.incomplete}
+        val currentHistory=my.aksara.nativeapp.feature.chat.ContextPolicy.withoutSupersededPairs(chatHistory,factStamps)
+        VoiceContextSync.snapshot((if(BuildConfig.NATIVE_CORE_ENABLED)my.aksara.nativeapp.feature.chat.NativeEpisodicMemory.cloudHistory(currentHistory)else my.aksara.nativeapp.feature.chat.LocalChatRoute.cloudSafeHistory(currentHistory)).filterNot{it.incomplete}
             .map{VoiceContextTurn(it.role,it.text)},limit=12,maxChars=4600)
     }
     // Match the opening text context, not each newly appended voice turn.

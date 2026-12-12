@@ -108,7 +108,7 @@ internal object IntelligenceCatalogue{
                     IntelligenceFact("Kumpulan sumber",batch.first().level+" · "+batch.size+" pautan")
                     batch.forEach{source->IntelligenceNote(source.title+" · "+source.url)}
                 }
-                m.factStamps.takeLast(8).forEach{stamp->IntelligenceFact(stamp.topic,"Revisi "+stamp.revision+" · "+java.text.DateFormat.getDateInstance().format(java.util.Date(stamp.at)))}
+                m.factStamps.filterNot{it.forgotten}.takeLast(8).forEach{stamp->IntelligenceFact(stamp.topic,"Revisi "+stamp.revision+" · "+java.text.DateFormat.getDateInstance().format(java.util.Date(stamp.at)))}
                 IntelligenceNote("Sumber dalam respons yang sama bukan bukti bebas atau pengesahan hubungan fakta.")
                 IntelligenceNote("Hubungan co-occurrence dan padanan istilah, bukan fakta disahkan. Fakta pengguna ialah kenyataan pengguna, bukan sumber bebas. Tanya graf bukti atau masa fakta untuk rekod sumber dan revisi.")
             }

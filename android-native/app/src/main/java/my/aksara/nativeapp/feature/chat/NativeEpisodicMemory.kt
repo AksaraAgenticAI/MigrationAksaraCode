@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import my.aksara.nativeapp.core.storage.Message
+import my.aksara.nativeapp.core.storage.FactStamp
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -103,7 +104,8 @@ internal object NativeEpisodicMemory {
      * The caller checks cancellation between candidates during long local scans.
      */
     fun retrieve(archive:List<Message>,starts:List<String>,exclude:Set<String>,topic:String,
-                 cloud:Boolean=false,limit:Int=3,checkCancelled:()->Unit={}):List<Hit>{
+                 cloud:Boolean=false,limit:Int=3,checkCancelled:()->Unit={},
+                 factStamps:List<FactStamp> = emptyList()):List<Hit>{
         val target=ContextPolicy.conceptTokens(topic)
         if(target.isEmpty())return emptyList()
         val rank=compareByDescending<Hit>{it.score}.thenByDescending{it.at}
@@ -115,6 +117,7 @@ internal object NativeEpisodicMemory {
                 checkCancelled()
                 if(row.role!="user"||next.role!="assistant"||row.incomplete||next.incomplete||
                     row.text.isBlank()||next.text.isBlank())continue
+                if(ContextPolicy.withoutSupersededPairs(listOf(row,next),factStamps).size!=2)continue
                 // Cloud excerpts still require a match in the owner's question. Explicit
                 // local searches can also find a term first introduced in the reply.
                 val overlap=ContextPolicy.conceptTokens(row.text).count{it in target}
@@ -141,10 +144,17 @@ internal object NativeEpisodicMemory {
     suspend fun ranked(
         archive: List<Message>, starts: List<String>, exclude: Set<String>, request: Request,
         checkCancelled: () -> Unit, rank: suspend (String, List<Hit>) -> List<Hit>?
+    ): List<Hit> = ranked(archive, starts, exclude, request, checkCancelled, emptyList(), rank)
+
+    suspend fun ranked(
+        archive: List<Message>, starts: List<String>, exclude: Set<String>, request: Request,
+        checkCancelled: () -> Unit, factStamps: List<FactStamp>,
+        rank: suspend (String, List<Hit>) -> List<Hit>?
     ): List<Hit> {
         val sensitive = NativeSemanticRetrieval.isPrivate(request.topic)
         if (request.cloud && sensitive) return emptyList()
-        val hits = retrieve(archive, starts, exclude, request.topic, request.cloud, 8, checkCancelled)
+        val hits = retrieve(archive, starts, exclude, request.topic, request.cloud, 8,
+            checkCancelled, factStamps)
         val fallback = hits.take(3)
         if (hits.size < 2 || sensitive || hits.any {
                 NativeSemanticRetrieval.isPrivate(it.user) || NativeSemanticRetrieval.isPrivate(it.answer)

@@ -3,6 +3,7 @@ package my.aksara.nativeapp
 import my.aksara.nativeapp.core.embedding.EmbeddingPurpose
 import my.aksara.nativeapp.core.embedding.TextEmbeddingRuntime
 import my.aksara.nativeapp.core.storage.Message
+import my.aksara.nativeapp.core.storage.FactStamp
 import my.aksara.nativeapp.core.storage.VectorIndex
 import my.aksara.nativeapp.core.storage.VectorMatch
 import my.aksara.nativeapp.core.storage.VectorMath
@@ -17,6 +18,29 @@ import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 
 class UnifiedContextEngineTest {
+    @Test fun explicitFactRevisionKeepsOlderTopicOutOfCurrentContext() = runBlocking {
+        val index = FakeIndex()
+        val engine = UnifiedContextEngine(index, FakeEmbedding(), "e5-test-v1")
+        val old = listOf(
+            Message("old-user", "user", "Aksara architecture uses the old design", at = 10),
+            Message("old-answer", "assistant", "needle old design", at = 11)
+        )
+        val current = listOf(
+            Message("new-user", "user", "Aksara architecture uses the new design", at = 30),
+            Message("new-answer", "assistant", "needle new design", at = 31)
+        )
+        val stamps = listOf(FactStamp("Aksara architecture", 2, 20))
+        engine.rebuildIndex(old + current, true, stamps)
+        assertFalse(index.sourceHashes.contains(hash("old-user")))
+        val result = engine.retrieve(old + current, "needle architecture", "", true,
+            semanticMessages = old + current,
+            factStamps = stamps)
+        assertFalse(result.history.any { it.id == "old-user" || it.id == "old-answer" })
+        assertFalse(result.semanticMatches.any { it.id == "old-user" })
+        assertTrue(result.history.any { it.id == "new-user" })
+        engine.close()
+    }
+
     @Test fun archiveRerankingPreservesActiveIndex() = runBlocking {
         val index = FakeIndex()
         val engine = UnifiedContextEngine(index, FakeEmbedding(), "e5-test-v1")
