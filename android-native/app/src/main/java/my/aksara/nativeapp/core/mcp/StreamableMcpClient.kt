@@ -31,7 +31,8 @@ internal class StreamableMcpClient(
     private val bearerToken: String?,
     private val allowedTools: Set<String>,
     client: OkHttpClient? = null,
-    allowLocalDevelopment: Boolean = my.aksara.nativeapp.BuildConfig.DEBUG
+    allowLocalDevelopment: Boolean = my.aksara.nativeapp.BuildConfig.DEBUG,
+    private val discoveryOnly: Boolean = false
 ) : Closeable {
     data class Tool(val name: String, val description: String, val inputSchema: JSONObject)
     data class ToolResult(val content: JSONArray, val isError: Boolean)
@@ -93,7 +94,7 @@ internal class StreamableMcpClient(
                     val row = listed.optJSONObject(i) ?: continue
                     val name = row.optString("name")
                     if (!name.matches(Regex("[A-Za-z0-9_.-]{1,96}"))) continue
-                    if (name !in allowedTools) continue
+                    if (!discoveryOnly && name !in allowedTools) continue
                     val schema = row.optJSONObject("inputSchema") ?: continue
                     // Unsupported schemas fail closed per tool, not for the entire server.
                     if (runCatching { McpArgumentSchema.validateSchema(schema) }.isFailure) continue
@@ -117,6 +118,7 @@ internal class StreamableMcpClient(
             withContext(Dispatchers.IO) {
                 checkOpen()
                 check(initialized) { "Connect to the MCP server before calling a tool." }
+                check(!discoveryOnly) { "Discovery-only MCP sessions cannot execute tools." }
                 require(userApproved) { "MCP tool execution requires explicit user approval." }
                 require(name in allowedTools) { "MCP tool is not in the configured allow-list." }
                 val tool = discoveredTools[name] ?: error("MCP tool has not been discovered.")

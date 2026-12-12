@@ -88,7 +88,7 @@ internal fun imeViewportFollowDelta(
 // A passive popup must not ride the keyboard's dismissal animation.
 // Editable overlays still use imePadding so search/prompt fields remain visible.
 internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settings:") || kind in setOf(
-    "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins","mcp-plugins","connection","thinking","quote-library"
+    "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins","mcp-plugins","connectors","connection","thinking","quote-library"
 )
 
 const val WelcomeText = "Good to see you, curious mind."
@@ -980,6 +980,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val seenMotionMessages=remember(state.loaded){state.messages.mapTo(mutableSetOf<String>()){it.id}}
     val keyboard = LocalSoftwareKeyboardController.current
     val workspaceNavigation=LocalWorkspaceNavigation.current
+    var connectorsParent by remember { mutableStateOf<String?>(null) }
     fun open(requested: String) {
         if(speech.owner!=null||voiceFoundation!=null)cancelSpeech()
         composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false
@@ -1021,6 +1022,7 @@ const val WelcomeText = "Good to see you, curious mind."
         if(value=="memory-session-manager")sessionsParent=overlay
         if(value=="connection")connectionParent=overlay?.takeIf{it=="thinking"||it=="settings"||it.startsWith("settings:")}
         else connectionParent=null
+        if(value=="connectors") connectorsParent=overlay?.takeIf{it=="attachments"||it=="portal"}
         overlay = value
     }
     LaunchedEffect(externalRequest?.id) {
@@ -1046,6 +1048,7 @@ const val WelcomeText = "Good to see you, curious mind."
             "explorer","monitor","research"->"settings"
             "library","novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
             "plugins","mcp-plugins"->"attachments"
+            "connectors"->connectorsParent.also{connectorsParent=null}
             "connection"->connectionParent.also{connectionParent=null}
             "voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation"->voiceParent.also{voiceParent=null}
             "memory-session-manager"->sessionsParent.also{sessionsParent=null}
@@ -1307,7 +1310,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
-                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")})
+                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")},onConnectors={open("connectors")})
                 else if(overlay=="voice-menu") VoicePopover(onDismiss={overlay=null},onSelect={kind->
                     when(kind){
                         "voice"->open("voice-permission")
@@ -1320,6 +1323,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     if(!state.busy&&editingId==null){onSelectPlugin(skill);overlay=null}
                 })
                 else if(overlay=="mcp-plugins") McpPluginsDialog(onClose={dismissOverlay()})
+                else if(overlay=="connectors") AksaraConnectorsDialog(onClose={dismissOverlay()})
                 else if(overlay=="quote-library") QuoteFilsafatLibrary(onClose={dismissOverlay()},enabled=state.loaded&&!state.busy,onSelect={question->
                     if(onQuote(question)){overlay=null;autoFollow=true}
                 })

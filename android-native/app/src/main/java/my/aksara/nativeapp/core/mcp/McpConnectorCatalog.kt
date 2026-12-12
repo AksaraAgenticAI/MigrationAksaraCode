@@ -28,6 +28,8 @@ internal object McpConnectorCatalog {
     fun requireRegistration(id:String,name:String,endpoint:String,authenticated:Boolean,hasOAuthGrant:Boolean,allowedTools:Set<String>){
         val entry=requireNotNull(find(id)){"Unknown connector identity."}
         require(entry.name==name&&entry.endpoint==endpoint){"Connector endpoint or identity mismatch."}
-        require(authenticated&&hasOAuthGrant&&allowedTools.isNotEmpty()){"Connector requires authorized OAuth and explicitly allowed tools."}
+        require(authenticated&&hasOAuthGrant){"Connector requires authorized OAuth."}
+        // Empty allowlist is an authorized, discovery-only registration, not execution permission.
+        require(allowedTools.size<=64 && allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
     }
 }

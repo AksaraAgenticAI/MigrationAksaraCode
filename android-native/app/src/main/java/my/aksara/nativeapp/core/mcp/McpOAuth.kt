@@ -66,7 +66,7 @@ internal object McpOAuth {
      * client configuration before being admitted; never guess credentials or scopes.
      * The caller must supply an explicitly reviewed tool allowlist.
      */
-    suspend fun beginConnector(context: Context, id: String, allowedTools: Set<String>, publicClientId: String = "") {
+    suspend fun beginConnector(context: Context, id: String, allowedTools: Set<String> = emptySet(), publicClientId: String = "") {
         val entry = requireNotNull(McpConnectorCatalog.find(id))
         require(entry.authorization == McpConnectorCatalog.Authorization.DISCOVERED_PUBLIC_CLIENT) {
             "This connector requires its registered service-specific OAuth configuration."
@@ -90,7 +90,7 @@ internal object McpOAuth {
                     require(entry.name == name && entry.endpoint == requestedEndpoint && entry.allowedTools == allowedTools)
                 }
             }
-            require(name.trim().length in 1..64 && allowedTools.isNotEmpty())
+            require(name.trim().length in 1..64 && (allowedTools.isNotEmpty() || catalogId?.let(McpConnectorCatalog::isReserved) == true))
             require(allowedTools.size <= 64 && allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
             val resourceMetadata = metadata(wellKnown(validate(connectionEndpoint), "oauth-protected-resource"))
             val resource = validate(resourceMetadata.getString("resource")).toASCIIString()
@@ -167,6 +167,8 @@ internal object McpOAuth {
         val existing = service.registrations().firstOrNull { it.endpoint == flow.resource && it.name == flow.name && !McpPublicCatalog.isReserved(it.id) && !McpConnectorCatalog.isReserved(it.id) }
         val registration = service.registerServer(id = flow.catalogId ?: existing?.id, name = flow.name, endpoint = flow.connectionEndpoint,
             bearerToken = access, allowedTools = flow.allowedTools, oauth = grant, expectedAuthorizationEpoch = flow.authorizationEpoch)
+        if (McpConnectorCatalog.isReserved(registration.id) && registration.allowedTools.isEmpty())
+            return@withContext "OAuth authorized. Review connector tools before connecting."
         try {
             service.connectServer(registration.id)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }

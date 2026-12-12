@@ -31,6 +31,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
     private var authorizationEpoch = 0L
     fun authorizationEpoch(): Long = synchronized(lifecycleLock) { authorizationEpoch }
     private val discovered = mutableMapOf<String, List<StreamableMcpClient.Tool>>()
+    private val connectorReviews = mutableMapOf<String, Pair<ServerSummary, Set<String>>>()
 
     companion object {
         @Volatile private var shared: McpIntegrationService? = null
@@ -101,10 +102,56 @@ internal class McpIntegrationService(context: Context) : Closeable {
         }
     }
 
+    /** Read-only discovery uses the existing OAuth grant, never an executable client. */
+    suspend fun discoverConnectorTools(id: String): List<StreamableMcpClient.Tool> = connectionMutex.withLock {
+        require(McpConnectorCatalog.find(id) != null)
+        refreshIfNeeded(id)
+        val (snapshot, client) = synchronized(lifecycleLock) {
+            check(!closed)
+            val row = registry.list().firstOrNull { it.id == id } ?: error("Authorize connector first.")
+            check(row.oauth != null && row.bearerToken != null)
+            val summary = registrations().first { it.id == id }
+            connectorReviews.remove(id)
+            val temporary = StreamableMcpClient(row.endpoint, row.bearerToken, emptySet(), discoveryOnly = true)
+            connecting[id] = temporary
+            summary to temporary
+        }
+        try {
+            val tools = client.connectAndListTools()
+            synchronized(lifecycleLock) {
+                check(!closed && connecting[id] === client && registrations().firstOrNull { it.id == id } == snapshot) {
+                    "Connector authorization changed during discovery."
+                }
+                connectorReviews[id] = snapshot to tools.map { it.name }.toSet()
+            }
+            tools
+        } finally {
+            synchronized(lifecycleLock) {
+                if (connecting[id] === client) connecting.remove(id)
+                client.close()
+            }
+        }
+    }
+
+    fun approveConnectorTools(id: String, selected: Set<String>): ServerSummary = synchronized(lifecycleLock) {
+        check(!closed)
+        val review = connectorReviews[id] ?: error("Discover tools before approving them.")
+        require(selected.isNotEmpty() && selected.size <= 64 && review.second.containsAll(selected))
+        require(registrations().firstOrNull { it.id == id } == review.first) { "Connector authorization changed." }
+        val row = registry.list().first { it.id == id }
+        val updated = row.copy(allowedTools = selected.toSet(), authorizationRevision = java.util.UUID.randomUUID().toString())
+        check(registry.replaceIfCurrent(row, updated)) { "Connector authorization changed." }
+        disconnect(id)
+        registrations().first { it.id == id }
+    }
+
     suspend fun connectServer(id: String): List<StreamableMcpClient.Tool> = connectionMutex.withLock {
         refreshIfNeeded(id)
         val client = synchronized(lifecycleLock) {
             check(!closed)
+            if (McpConnectorCatalog.isReserved(id)) require(registrations().firstOrNull { it.id == id }?.allowedTools?.isNotEmpty() == true) {
+                "Review and approve connector tools before connecting."
+            }
             disconnect(id)
             (registry.createClient(id) ?: error("MCP server registration was not found."))
                 .also { connecting[id] = it }
@@ -182,6 +229,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
         connecting.remove(serverId)?.close()
         clients.remove(serverId)?.close()
         discovered.remove(serverId)
+        connectorReviews.remove(serverId)
         Unit
     }
 
@@ -194,6 +242,8 @@ internal class McpIntegrationService(context: Context) : Closeable {
 
     fun removeServer(serverId: String): Boolean = synchronized(lifecycleLock) {
         check(!closed)
+        authorizationEpoch++
+        McpOAuth.cancelPending()
         disconnect(serverId)
         registry.remove(serverId)
     }
@@ -205,5 +255,6 @@ internal class McpIntegrationService(context: Context) : Closeable {
         clients.values.forEach { it.close() }
         clients.clear()
         discovered.clear()
+        connectorReviews.clear()
     }
 }

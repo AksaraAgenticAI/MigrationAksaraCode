@@ -31,9 +31,8 @@ class McpConnectorCatalogTest {
         assertThrows(IllegalArgumentException::class.java) {
             McpServerRegistryCodec.encode(listOf(row.copy(bearerToken=null,oauth=null)))
         }
-        assertThrows(IllegalArgumentException::class.java) {
-            McpServerRegistryCodec.encode(listOf(row.copy(allowedTools=emptySet())))
-        }
+        val discoveryOnly = row.copy(allowedTools=emptySet())
+        assertEquals(discoveryOnly, McpServerRegistryCodec.decode(McpServerRegistryCodec.encode(listOf(discoveryOnly))).single())
         assertThrows(IllegalArgumentException::class.java) {
             McpServerRegistryCodec.encode(listOf(row.copy(id="connector-fake")))
         }
