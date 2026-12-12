@@ -327,6 +327,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     Box(modifier.background(AksaraThemeState.background))
 }
 private val iconPaths = mapOf(
+    "server" to listOf("M3 4h18v6H3z","M3 14h18v6H3z","M7 7h.01M7 17h.01"),
     "track-lock" to listOf("M5 10h14v11H5Z","M8 10V6a4 4 0 0 1 8 0v4","M12 14v3"),
     "track-unlock" to listOf("M5 10h14v11H5Z","M8 10V6a4 4 0 0 1 8 0","M12 14v3"),
     "track-muted" to listOf("M3 9h4l5-4v14l-5-4H3Z","M16 9l5 6m0-6-5 6"),
