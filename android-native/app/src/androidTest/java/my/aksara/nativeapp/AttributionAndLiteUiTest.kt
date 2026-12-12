@@ -168,7 +168,7 @@ class AttributionAndLiteUiTest {
 
     @Test fun smartComposerIdleAndTypingKeepVoiceAndConditionalSend() {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
-        val editor=compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I")
+        val editor=compose.onNodeWithTag("input").assert(hasContentDescription("Write a message to Aksara A.I"))
         compose.onNodeWithTag("thinking-glass-button").assertDoesNotExist()
         compose.onNodeWithTag("send-glass-button").assertDoesNotExist()
         compose.onNodeWithTag("voice-composer-button").assertExists()

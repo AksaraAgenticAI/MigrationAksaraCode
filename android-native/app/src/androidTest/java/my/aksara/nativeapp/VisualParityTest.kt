@@ -40,7 +40,7 @@ class VisualParityTest {
             check(!device.hasObject(androidx.test.uiautomator.By.text("Viewing full screen"))){"CAPTURE_OBSTRUCTED: Android immersive education is still visible"}
         }
         device.waitForIdle();dismissSystemEducation()
-        compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I").assertIsNotFocused()
+        compose.onNodeWithTag("input").assert(hasContentDescription("Write a message to Aksara A.I")).assertIsNotFocused()
         compose.onNodeWithTag("thinking-glass-button").assertDoesNotExist()
         compose.onNodeWithTag("send-glass-button").assertDoesNotExist()
         compose.onNodeWithContentDescription("Code Engine").assertDoesNotExist()
@@ -95,7 +95,7 @@ class VisualParityTest {
                 compose.onNodeWithTag("aksara-glass-modal").assertDoesNotExist()
             }
             if(name=="composer-focused") {
-                val editor=compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I")
+                val editor=compose.onNodeWithTag("input").assert(hasContentDescription("Write a message to Aksara A.I"))
                 editor.performClick().assertIsFocused()
                 compose.onNodeWithTag("thinking-glass-button").assertExists()
                 compose.onNodeWithTag("send-glass-button").assertDoesNotExist()
