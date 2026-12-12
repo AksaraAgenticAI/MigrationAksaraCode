@@ -18,7 +18,10 @@ test('adaptive rows and memory avoid duplicate surfaces',()=>{
  assert.match(p,/AksaraIcon\("gauge",Modifier.size\(ProviderListIconSize\)/);
  assert.doesNotMatch(s,/memory entries/);
  assert.match(read('feature/chat/AksaraMemoryContent.kt'),/memory entries/);
- assert.match(read('feature/voice/VoiceAudioPreferences.kt'),/AksaraGlobalSelector\(listOf\("Automatic","Manual"\)/);
+ const audio=read('feature/voice/VoiceAudioPreferences.kt'),selector=read('feature/chat/AksaraModeSegments.kt');
+ assert.match(audio,/AksaraCompactSelector\(uiLabel\("Audio Devices","Peranti Audio"\),listOf\("Automatic","Manual"\),if\(manual\)"Manual" else "Automatic"\)/);
+ assert.match(audio,/VoiceAudioPreferences\.setManual\(context,choice=="Manual"\);refresh\(\)/);
+ assert.match(selector,/if\(expanded&&enabled\)AksaraGlobalSelector\(labels,selected,enabled=enabled,vertical=true\)/);
 });
 test('shared audio controls preserve explicit consent and observe real audio',()=>{
  const s=read('feature/chat/AksaraScreen.kt'),v=read('feature/chat/VoiceUiFoundation.kt'),n=read('feature/chat/VoiceNotesContent.kt'),r=read('feature/voice/AksaraSpeechInput.kt');
