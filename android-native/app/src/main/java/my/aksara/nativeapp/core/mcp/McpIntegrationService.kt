@@ -236,16 +236,17 @@ internal class McpIntegrationService(context: Context) : Closeable {
             clients[serverId] ?: error("MCP connection was revoked.")
         }
         // Never retry a submitted tool call: it may already have executed remotely.
-        return try {
-            client.callTool(toolName, approvedArguments, userApproved,expectedTool,approveForm?.let { handler ->
-                { form:GoogleMcpProtocol.Form ->
-                    val decision=handler(form)
+        val guardedApproval: (suspend (GoogleMcpProtocol.Form) -> Boolean)? = if (approveForm == null) null else {
+            { form: GoogleMcpProtocol.Form ->
+                    val decision=approveForm(form)
                     synchronized(lifecycleLock){
                         check(!closed&&clients[serverId]===client&&registrations().firstOrNull{it.id==serverId}==expectedServer) { "Connector authorization changed during approval." }
                     }
                     decision
-                }
-            })
+            }
+        }
+        return try {
+            client.callTool(toolName, approvedArguments, userApproved, expectedTool, guardedApproval)
         } catch (failure: java.io.IOException) {
             synchronized(lifecycleLock) {
                 if (clients[serverId] === client) {

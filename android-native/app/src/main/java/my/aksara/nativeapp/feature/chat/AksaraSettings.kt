@@ -121,6 +121,12 @@ internal fun AksaraSettings(
                     } else {
                         when(expanded) {
                                 "Chat & Lampiran" -> {
+                                    val exportWarning=uiLabel("JSON export is plain text. Original attachments and memory are excluded.","JSON eksport ialah teks biasa. Lampiran asal dan memori tidak termasuk.")
+                                    val exportCancel=uiLabel("Cancel","Batal")
+                                    val exportConfirm=uiLabel("Export","Eksport")
+                                    val draftSaved=uiLabel("Draft encrypted on this device.","Draf disulitkan pada peranti.")
+                                    val draftSaveFailed=uiLabel("Empty draft, active request, or save failed.","Teks kosong, request aktif, atau simpanan tidak berjaya.")
+                                    val draftDeleteFailed=uiLabel("Could not delete draft.","Gagal memadam draf.")
                                     val canEdit=state.loaded&&!state.busy
                                     when(memoryPage){
                                         "summary"->AksaraMemoryContent(state,onMemory)
@@ -145,7 +151,7 @@ internal fun AksaraSettings(
                                     }
                                     Spacer(Modifier.height(7.dp))
                                     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                                        AksaraButton(uiLabel("Export JSON","Eksport JSON"),{android.app.AlertDialog.Builder(context).setMessage(uiLabel("JSON export is plain text. Original attachments and memory are excluded.","JSON eksport ialah teks biasa. Lampiran asal dan memori tidak termasuk.")).setNegativeButton(uiLabel("Cancel","Batal"),null).setPositiveButton(uiLabel("Export","Eksport")){_,_->onExport()}.show()},Modifier.weight(1f),
+                                        AksaraButton(uiLabel("Export JSON","Eksport JSON"),{android.app.AlertDialog.Builder(context).setMessage(exportWarning).setNegativeButton(exportCancel,null).setPositiveButton(exportConfirm){_,_->onExport()}.show()},Modifier.weight(1f),
                                             height=36.dp,size=10f,enabled=state.loaded&&!state.busy)
                                         AksaraButton(uiLabel("Import JSON","Import JSON"),onImport,Modifier.weight(1f),
                                             height=36.dp,size=10f,enabled=state.loaded&&!state.busy)
@@ -154,8 +160,8 @@ internal fun AksaraSettings(
 
                                     AksaraButton(uiLabel("Save Draft","Simpan Draf"),{
                                         scope.launch {
-                                            if(onSaveDraft(composerDraft))notice=uiLabel("Draft encrypted on this device.","Draf disulitkan pada peranti.")
-                                            else notice=uiLabel("Empty draft, active request, or save failed.","Teks kosong, request aktif, atau simpanan tidak berjaya.")
+                                            if(onSaveDraft(composerDraft))notice=draftSaved
+                                            else notice=draftSaveFailed
                                         }
                                     },Modifier.fillMaxWidth(),height=36.dp,size=10.5f,
                                         enabled=composerDraft.isNotBlank()&&!state.busy)
@@ -170,7 +176,7 @@ internal fun AksaraSettings(
                                                         Modifier.weight(1f),height=31.dp,size=9.5f)
                                                     AksaraButton(uiLabel("Delete","Padam"),{
                                                         scope.launch {
-                                                            if(!onRemoveDraft(item.id))notice=uiLabel("Could not delete draft.","Gagal memadam draf.")
+                                                            if(!onRemoveDraft(item.id))notice=draftDeleteFailed
                                                         }
                                                     },Modifier.weight(1f),height=31.dp,size=9.5f)
                                                 }
