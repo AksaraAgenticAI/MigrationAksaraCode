@@ -58,6 +58,22 @@ class ChatInferenceReducerTest {
         assertEquals("ready",failure.providers.first().second)
     }
 
+    @Test fun concurrentRefreshNeverPromotesAnotherModelOrOutage() {
+        val evidence=ProviderCheckEvidence(200,42L,200L,"session_inference",model="fixture")
+        val row=ProviderHealthDetail("gemini","Gemini","ready","fixture",null,null,"metadata",emptyList())
+        val fresh=ProviderHealthSnapshot(300L,listOf(row),emptyList(),0,"ready")
+        val prior=fresh.copy(providers=listOf(row.copy(status="online",lastInference=evidence)))
+        assertEquals("online",fresh.withConcurrentChatEvidence(prior,"gemini",300L).providers.single().status)
+        val changed=fresh.copy(providers=listOf(row.copy(model="another")))
+        assertEquals(changed,changed.withConcurrentChatEvidence(prior,"gemini",300L))
+        val outage=fresh.copy(providers=listOf(row.copy(status="offline")))
+        assertEquals(outage,outage.withConcurrentChatEvidence(prior,"gemini",300L))
+        assertEquals(fresh,fresh.withConcurrentChatEvidence(prior,"gemini",900_201L))
+        assertEquals(fresh,fresh.withConcurrentChatEvidence(prior,"gemini",199L))
+        val newer=fresh.copy(providers=listOf(row.copy(lastInference=evidence.copy(checkedAt=250L,http=503))))
+        assertEquals(newer,newer.withConcurrentChatEvidence(prior,"gemini",300L))
+    }
+
     @Test fun deltaDoesNotChangeProviderEvidenceOrCompletionCount() {
         val result=ChatInferenceReducer.apply(initial,"a",ChatEvent.Delta(" token"),true,{42L},{100L})
         assertEquals("partial token",result.messages.last().text)

@@ -87,13 +87,14 @@ internal class ChatProviderRefreshCoordinator(
             }
             val (capabilities, modelRegistry, providerHealth, statuses, details) = parsed
             if (providerRefreshGate.isCurrent(requestId)) mutable.update { current ->
-                val recentId=current.lastProvider.takeIf { current.completedRequests>completedAtStart && it in ProviderConnectionStatus.expected && current.providerHealth?.providers?.firstOrNull{row->row.id==it}?.lastInference?.reason=="session_inference" }
-                val resolvedStatuses=statuses.map{(id,status)->id to if(id==recentId && status=="ready")"online" else status}
-                val resolvedHealth=providerHealth.copy(providers=providerHealth.providers.map{row->if(row.id==recentId&&row.status=="ready")row.copy(status="online",http=200,latencyMs=current.lastRequestMs,model=current.lastModel.ifBlank{row.model},reason="session_inference",lastInference=current.providerHealth?.providers?.firstOrNull{it.id==row.id}?.lastInference ?: row.lastInference)else row})
+                val recentId=current.lastProvider.takeIf{current.completedRequests>completedAtStart}
+                val wallNow=System.currentTimeMillis()
+                val resolvedHealth=providerHealth.withConcurrentChatEvidence(current.providerHealth,recentId,wallNow)
+                val resolvedStatuses=statuses.map{(id,status)->id to (resolvedHealth.providers.firstOrNull{it.id==id}?.status?:status)}
                 current.copy(
                 providers = resolvedStatuses, providerDetails = details,
                 capabilities = capabilities, modelRegistry = modelRegistry,
-                providerHealth = resolvedHealth.withRetainedChatEvidence(current.providerHealth,System.currentTimeMillis()), healthRoundTripMs=healthMs) }
+                providerHealth = resolvedHealth.withRetainedChatEvidence(current.providerHealth,wallNow), healthRoundTripMs=healthMs) }
         } catch (e: Exception) {
             if ((e !is CancellationException || e is TimeoutCancellationException) && providerRefreshGate.isCurrent(requestId)) mutable.update {
                 val reason = if(e is TimeoutCancellationException) "Backend error: health timeout" else if (e.message?.startsWith("Backend unreachable") == true) "Backend unreachable"

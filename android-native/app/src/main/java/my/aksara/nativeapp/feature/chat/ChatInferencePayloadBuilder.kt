@@ -49,7 +49,8 @@ internal class ChatInferencePayloadBuilder(
             documentName = (effective?.documentName ?: documentName).ifBlank{if(hasPlugin&&!BuildConfig.NATIVE_CORE_ENABLED)"Selected official skills" else ""},
             media = effective?.let { JSONArray(it.mediaJson) },
             fileUploads = effective?.let { JSONArray(it.receiptsJson) },
-            learningLedger=savedContext.learning,semanticTopics=semanticTopics,
+            learningLedger=if(isolatedContext||!savedContext.memoryEnabled)LearningLedger() else savedContext.learning,
+            semanticTopics=if(isolatedContext||!savedContext.memoryEnabled)emptyList() else semanticTopics,
             historyAlreadySelected=historyAlreadySelected,
             skillContext=if(BuildConfig.NATIVE_CORE_ENABLED)pluginContext else "",
             personalContextLimits=personalContextLimits,
@@ -60,12 +61,12 @@ internal class ChatInferencePayloadBuilder(
                 payload.put("nativeIntentRouting",true)
                 if(semanticResolved)payload.put("nativeIntentResolved",true)
             }
-            if(!publicOnly&&cloudEpisode&&recalled.isNotEmpty())payload.put("episodicContext",NativeEpisodicMemory.context(recalled))
-            payload.put("contextFallback",!hasPlugin&&app.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",false))
+            if(!isolatedContext&&cloudEpisode&&recalled.isNotEmpty())payload.put("episodicContext",NativeEpisodicMemory.context(recalled))
+            payload.put("contextFallback",!isolatedContext&&!hasPlugin&&app.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",false))
             val attachmentSharing=!hasPlugin&&!isolatedContext&&effective?.sharingAuthorized==true&&app.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",false)
             payload.put("imageFallbackConsent",attachmentSharing)
             payload.put("documentFallbackConsent",attachmentSharing)
-            completed.lastOrNull{it.role=="assistant"&&!it.incomplete}?.provider?.let{payload.put("preferredProvider",it)}
+            if(!isolatedContext)completed.lastOrNull{it.role=="assistant"&&!it.incomplete}?.provider?.let{payload.put("preferredProvider",it)}
             if(!isolatedContext&&savedContext.memoryEnabled&&!NativeSemanticRetrieval.isPrivate(question)&&deviceLink.sharedAndLinked){
                 val shared=try{withTimeoutOrNull(3500){deviceLink.notes()}.orEmpty()}catch(e:CancellationException){throw e}catch(_:Exception){""}
                 if(shared.isNotBlank()){
@@ -87,7 +88,7 @@ internal class ChatInferencePayloadBuilder(
         val liveDataTopic = Regex("""\b(cuaca|ramalan|weather|forecast|waktu solat|solat|isyak|isya|maghrib|subuh|zohor|asar)\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)
         val liveDataTime = Regex("""\b(esok|besok|hari ini|hari ni|malam ini|malam ni|today|tomorrow|sekarang|jam|pukul|berapa|waktu|ramalan)\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)
         val locationDenied = Regex("jangan (guna|akses) lokasi|tanpa lokasi", RegexOption.IGNORE_CASE).containsMatchIn(question)
-        if (!publicOnly && liveDataTopic && liveDataTime && !locationDenied &&
+        if (!isolatedContext && liveDataTopic && liveDataTime && !locationDenied &&
             effective==null && documentText.isNullOrBlank() && !hasPlugin &&
             hasTodayLocationPermission(app)) {
             val loc = withTimeoutOrNull(1700L) { todayLocation(app) }

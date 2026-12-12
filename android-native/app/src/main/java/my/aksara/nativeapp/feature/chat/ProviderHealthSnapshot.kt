@@ -45,6 +45,20 @@ internal fun ProviderHealthSnapshot.withObservedChat(provider:String,model:Strin
         })
     })
 }
+/** A concurrent chat may promote only the exact ready model, never a changed model or outage. */
+internal fun ProviderHealthSnapshot.withConcurrentChatEvidence(prior:ProviderHealthSnapshot?,provider:String?,now:Long):ProviderHealthSnapshot {
+    val id=provider?:return this
+    val evidence=prior?.providers?.firstOrNull{it.id==id}?.lastInference?:return this
+    val at=evidence.checkedAt?:return this
+    if(id !in ProviderConnectionStatus.expected||evidence.reason!="session_inference"||evidence.http!=200||
+        evidence.model.isBlank()||at<=0||at>now||now-at>15*60_000L)return this
+    val current=providers.firstOrNull{it.id==id}?:return this
+    if(current.status!="ready"||current.model!=evidence.model||
+        (current.lastInference?.checkedAt?:0L)>at)return this
+    return copy(providers=providers.map{row->if(row.id==id)
+        row.copy(status="online",http=200,latencyMs=evidence.latencyMs,reason=evidence.reason,lastInference=evidence)
+        else row})
+}
 internal fun ProviderHealthSnapshot.withRetainedChatEvidence(prior:ProviderHealthSnapshot?,now:Long):ProviderHealthSnapshot {
     return prior?.providers.orEmpty().fold(this){next,row->
         val evidence=row.lastInference
