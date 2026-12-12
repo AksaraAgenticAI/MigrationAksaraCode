@@ -119,7 +119,6 @@ internal class UnifiedContextEngine(
         val eligibleMessages = NativeEpisodicMemory.cloudHistory(messages)
             .filterNot { it.id in supersededActiveIds }
             .filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user", "assistant") }
-        val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars, maxHistoryTurns, fillSpare=false)
         // Memory OFF and privacy-filtered requests must never receive saved notes,
         // even when this engine is called directly rather than through ChatViewModel.
         val selectedMemory = if (memoryEnabled && !NativeSemanticRetrieval.isPrivate(question)) {
@@ -131,6 +130,7 @@ internal class UnifiedContextEngine(
             NativeSemanticRetrieval.isPrivate(question)) {
             return@withContext RetrievedContext(ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns), emptyList(), selectedMemory, emptyList())
         }
+        val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars, maxHistoryTurns, fillSpare=false)
         val queryVector = embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY)
         val matches = vectorIndex.search(queryVector, modelVersion, 8)
             .filter { it.similarity >= MIN_SEMANTIC_SIMILARITY }

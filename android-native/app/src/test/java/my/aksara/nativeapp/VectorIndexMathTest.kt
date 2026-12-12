@@ -2,6 +2,8 @@ package my.aksara.nativeapp
 
 import my.aksara.nativeapp.core.storage.VectorMath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertArrayEquals
+import java.nio.ByteBuffer
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -30,6 +32,25 @@ class VectorIndexMathTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             VectorMath.normalized(floatArrayOf(Float.NaN, 1f))
+        }
+    }
+
+    @Test fun storedVectorDecodePreservesLegacyBytesAndRejectsInvalidPayloads() {
+        val original = FloatArray(384) { i -> (i - 192) / 384f }
+        original[0] = -0.0f
+        val bytes = ByteBuffer.allocate(original.size * 4).apply {
+            original.forEach { putFloat(it) }
+        }.array()
+        val decoded = VectorMath.decodeStored(bytes, original.size)
+        assertArrayEquals(original.map { it.toRawBits() }.toIntArray(), decoded.map { it.toRawBits() }.toIntArray())
+        assertThrows(IllegalArgumentException::class.java) {
+            VectorMath.decodeStored(bytes, original.size - 1)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VectorMath.decodeStored(ByteBuffer.allocate(4).putFloat(Float.NaN).array(), 1)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VectorMath.decodeStored(ByteBuffer.allocate(4).putFloat(Float.POSITIVE_INFINITY).array(), 1)
         }
     }
 
