@@ -14,6 +14,8 @@ Human Experience implementation: [source contract and remaining device evidence]
 
 Post-171 [physical refinement and legacy policy audit](docs/android-rebuild/post-171-physical-refinement.md): AI Models, consented adaptive vision and extracted document text, shared recovery and local previews. Source implementation; CI, Forge, and device acceptance are not implied.
 
+PR #173 [Unified Intelligence & Reverse Engineering audit](docs/android-rebuild/reverse-engineering-regression-audit.md) records source-level privacy and model evidence, whole-tree UI pattern checks, restored regression suites and test-map limitations. Candidate links are not executed coverage; exact-head CI and device validation remain separate acceptance gates.
+
 ## Ecosystem
 
 | Area | Source-level capabilities |

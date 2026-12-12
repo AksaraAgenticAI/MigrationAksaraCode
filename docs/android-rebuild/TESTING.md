@@ -26,3 +26,12 @@ Practical acceptance checklist:
 CI screenshots use labelled fixtures with backend inference intercepted. The actual live-chat smoke response is separately recorded in `test-evidence/`. The visual job intentionally fails if any screen or component is below 98% SSIM, missing, or uses a different viewport. That threshold does not waive manual inspection.
 
 Do not merge the draft PR or claim full completion while the feature audit or visual report contains critical gaps.
+
+## PR #173 regression acceptance
+
+- Run all 28 tracked root Node suites, gateway suites and Android JVM tests through the existing source checks. Review the Forge manifest and reverse test map at the tested merge checkout, not a different PR head.
+- Verify message gesture ownership on plain text and Markdown; explicit Select text, copy and link behavior; compare actual reply usage with connection probe usage and check missing metadata stays unknown.
+- Verify no-web instructions, provider allowlists and consent boundaries, reduced vs full-context fallback, cancellation before output and after a partial stream. Do not forward private context to a new provider without the appropriate consent.
+- Exercise exact Nara model selection and reported model metadata; separately test streaming, function execution and image understanding using the owner's authorized free account. A model name, HTTP 200 or successful image transport is not proof of correct image understanding.
+- Check Quick Thinking, Autonomous and Deep Reasoning semantic ink in Light/Dark, message selection and all visible global modal/Island interactions on the phone.
+- Review remaining Kotlin candidate gaps by risk; a wildcard-import candidate, source assertion or generated artifact is not a runtime test or line-coverage percentage.
