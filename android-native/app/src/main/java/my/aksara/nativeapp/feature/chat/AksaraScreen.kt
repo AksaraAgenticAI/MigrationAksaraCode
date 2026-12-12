@@ -423,7 +423,10 @@ const val WelcomeText = "Good to see you, curious mind."
     var islandHeight by remember{mutableIntStateOf(0)}
     val islandSlotHeight=with(LocalDensity.current){islandHeight.toDp()}
     val ambientUsers=state.messages.asReversed().asSequence().filter{it.role=="user"&&!it.incomplete}.take(3).toList()
-    val ambientProfile=remember(ambientUsers,state.archive,state.memoryEnabled,state.memoryNotes){AmbientProfile.derive(state)}
+    val ambientLanguage=uiLabel("en","ms")
+    val ambientProfile=remember(ambientUsers,state.archive,state.memoryEnabled,state.memoryNotes,ambientLanguage){
+        AmbientProfile.derive(state).copy(language=ambientLanguage)
+    }
     val latestAmbientProfile by rememberUpdatedState(ambientProfile)
     val dashboardFocus by aksaraModalFocusProgress(todayOpen)
     val dashboardFocusVisible=todayOpen || dashboardFocus>.001f

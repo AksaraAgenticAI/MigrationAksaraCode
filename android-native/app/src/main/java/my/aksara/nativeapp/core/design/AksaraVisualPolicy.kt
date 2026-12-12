@@ -12,7 +12,7 @@ internal object AksaraVisualPolicy {
     val lightSelectedSurface=Color(0xFFD1C6B8)
     val lightPrimary=Color(0xFF211E1B)
     val lightSecondary=Color(0xFF514A43)
-    val lightMuted=Color(0xFF5C554D)
+    val lightMuted=Color(0xFF554E47)
     fun opticalWeight(requested:Int):Int = when(requested){
         400->450
         450->500

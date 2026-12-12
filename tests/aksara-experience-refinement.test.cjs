@@ -89,9 +89,11 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  assert.match(popup,/AksaraDialogHeader\("AI Models",onBack=/);
  const access=read(chat+"PersonalProviderContent.kt");
  assert.match(access,/expandedId==AdaptiveMenuRoutes.THINKING/);
- assert.match(access,/onMode\(id\);onExpandedChange\(""\)/);
+ assert.match(access,/ThinkingModeSelector\(state.mode,!state.busy\)/);
+ assert.match(access,/onMode\(id\)\s*onExpandedChange\(""\)/);
  assert.match(popup,/AdaptiveAccessContent\(state,onRefresh,expandedId/);
- assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=tint\)/);
+ assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=AksaraUnifiedGlass.secondary\)/);
+ assert.match(thinking,/if\(active==index\) AksaraText\(uiLabel\("Selected","Dipilih"\).*color=tint\)/);
  assert.match(thinking,/@Composable internal fun thinkingModeDescription/);
  assert.match(thinking,/thinkingModeIds\.forEachIndexed/);
  assert.doesNotMatch(thinking,/AksaraGlobalSelector|textOnly/);
