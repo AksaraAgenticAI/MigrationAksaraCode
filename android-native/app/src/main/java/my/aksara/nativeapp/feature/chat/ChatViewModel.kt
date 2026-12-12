@@ -1037,15 +1037,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val planMcp=planSelected&&ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&personalSession==null&&McpChatTools.explicitRequest(question)&&
                         personalRoute==null
                     val mcpResult = McpChatTools.run(getApplication<Application>(), api, question,
-                        approve = { proposal -> awaitMcpApproval(proposal) },
+                        approve = { proposal -> if(activeRequestId==requestId)awaitMcpApproval(proposal) else false },
                         planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector() else null,
+                        planRequired = planSelected && personalSession == null && personalRoute == null,
                         progress = { tool, status ->
                             if (activeRequestId == requestId) mutable.update { it.copy(responsePhase = "native_tool", executionTools = it.executionTools + (tool to status)) }
                         })
                     if (mcpResult != null) {
                         ensureActive()
                         if (activeRequestId != requestId) return@launch
-                        val success = mcpResult.toolsUsed.isNotEmpty()
+                        val success = McpChatTools.completed(mcpResult)
                         mutable.update { v -> v.copy(messages = v.messages.map {
                             if (it.id == assistant.id) it.copy(text = mcpResult.reply, incomplete = false,
                                 provider = mcpResult.provider, model = mcpResult.model,

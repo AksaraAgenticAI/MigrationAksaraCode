@@ -124,14 +124,15 @@ internal class McpServerRegistry(context: Context) {
     companion object {
         private val registryLock = Any()
         private const val KEY_ALIAS = "aksara.mcp-registry.v1"
-        private const val MAX_SERVERS = 16
+        // 8 existing public presets + 13 approved connectors + room for custom endpoints.
+        internal const val MAX_SERVERS = 32
     }
 }
 
 /** Pure codec kept separate so registry schema and secret bounds are JVM-testable. */
 internal object McpServerRegistryCodec {
     fun encode(rows: List<McpServerRegistry.Registration>): ByteArray {
-        require(rows.size <= 16 && rows.map { it.id }.distinct().size == rows.size)
+        require(rows.size <= McpServerRegistry.MAX_SERVERS && rows.map { it.id }.distinct().size == rows.size)
         val array = JSONArray()
         rows.forEach { row ->
             validate(row)
@@ -153,7 +154,7 @@ internal object McpServerRegistryCodec {
     fun decode(bytes: ByteArray): List<McpServerRegistry.Registration> {
         require(bytes.size in 2..256 * 1024)
         val array = JSONArray(String(bytes, Charsets.UTF_8))
-        require(array.length() <= 16)
+        require(array.length() <= McpServerRegistry.MAX_SERVERS)
         val rows = (0 until array.length()).map { index ->
             val row = array.getJSONObject(index)
             val tools = row.getJSONArray("tools")

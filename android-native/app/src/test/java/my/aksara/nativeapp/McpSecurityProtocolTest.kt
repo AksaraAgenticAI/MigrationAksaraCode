@@ -155,6 +155,23 @@ class McpSecurityProtocolTest {
         }
     }
 
+    @Test fun registryAccommodatesApprovedConnectorCatalogWithoutRemovingByteBound() {
+        val rows = (1..McpServerRegistry.MAX_SERVERS).map { n ->
+            McpServerRegistry.Registration("server-$n", "Server $n", "https://example.com/mcp",
+                null, setOf("lookup"), n.toLong())
+        }
+        assertTrue(rows.size >= 21)
+        assertEquals(rows, McpServerRegistryCodec.decode(McpServerRegistryCodec.encode(rows)))
+        assertThrows(IllegalArgumentException::class.java) {
+            McpServerRegistryCodec.encode(rows + rows.first().copy(id = "overflow"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            McpServerRegistryCodec.encode(rows.map { it.copy(bearerToken = "x".repeat(4096),
+                oauth = McpServerRegistry.OAuthGrant("https://example.com/token", "client",
+                    "y".repeat(4096), null)) })
+        }
+    }
+
     @Test fun registryCodecRoundTripsOnlyBoundedHttpsRegistrations() {
         val row = McpServerRegistry.Registration(
             id = "server-1",

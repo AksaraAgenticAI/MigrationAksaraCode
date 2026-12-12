@@ -171,6 +171,13 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM) && data.optInt("nativeProtocol")!=1)
             throw IOException("Native Gateway protocol tidak sepadan. Web Brain tidak digunakan.")
     }
+    /** Tool observations may include private external data. Never apply a general
+     * inference fallback policy to the request-local tool selection dialogue. */
+    internal suspend fun postPinnedToolSelection(payload: JSONObject): JSONObject {
+        val personal = personalSession ?: return post(BackendRoutes.CHAT, payload)
+        return NativeInferenceScheduler.run { personal.post(payload) }
+    }
+
     suspend fun post(path: String, payload: JSONObject): JSONObject {
         val personal=personalSession
         if(personal!=null&&nativeCore&&BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT&&

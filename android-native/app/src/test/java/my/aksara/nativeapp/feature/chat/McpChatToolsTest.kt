@@ -41,6 +41,25 @@ class McpChatToolsTest {
         assertNull(McpChatTools.parse("plain text"))
     }
 
+    @Test fun selectedPlanPublicAdapterRejectsAuthenticatedAndUnpinnedRegistrations() {
+        val entry = requireNotNull(McpPublicCatalog.find("public-exa"))
+        val row = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
+            entry.id, entry.name, entry.endpoint, entry.allowedTools, 1L)
+        assertTrue(McpChatTools.publicPlanEligible(listOf(row), listOf(row.id)))
+        assertFalse(McpChatTools.publicPlanEligible(listOf(row.copy(authenticated = true)), listOf(row.id)))
+        assertFalse(McpChatTools.publicPlanEligible(listOf(row.copy(allowedTools = setOf("write"))), listOf(row.id)))
+        assertFalse(McpChatTools.publicPlanEligible(listOf(row.copy(endpoint = "https://example.com/mcp")), listOf(row.id)))
+        assertFalse(McpChatTools.publicPlanEligible(listOf(row), emptyList()))
+    }
+
+    @Test fun partialMcpResultsAreNotCompletedTasks() {
+        fun result(status: String, tools: List<String>) = my.aksara.nativeapp.core.network.ChatEvent.Done(
+            "result", "fixture", emptyList(), researchStatus = status, toolsUsed = tools)
+        assertTrue(McpChatTools.completed(result("mcp_result", listOf("mcp.lookup"))))
+        assertFalse(McpChatTools.completed(result("mcp_partial", listOf("mcp.lookup"))))
+        assertFalse(McpChatTools.completed(result("mcp_result", emptyList())))
+    }
+
     @Test fun catalogueContainsEightUniqueHttpsReadOnlyPresets() {
         val entries = McpPublicCatalog.entries
         assertEquals(8, entries.size)
