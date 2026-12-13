@@ -56,7 +56,8 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
     onVolume:(Float)->Unit={},mode:String="cahaya",onMode:(String)->Unit={},style:String="Default",
     onStyle:(String)->Unit={},onAudioRoute:(Int?)->Unit={},onPushToTalk:(Boolean)->Unit={},
     onTalkHeld:(Boolean)->Unit={},onCorrectCaption:(String)->Boolean={false},
-    captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false,actionableError:String?=null){
+    captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false,actionableError:String?=null,
+    spokenLanguage:String="auto",onSpokenLanguage:(String)->Unit={}){
     val margins=aksaraDeviceMargins()
     val endCallDescription=uiLabel("End call","Tamatkan sesi")
     val latestVolume by rememberUpdatedState(onVolume)
@@ -69,6 +70,11 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
     val voiceFocus by aksaraModalFocusProgress(voiceDialog!=null)
     val modePicker=voiceDialog=="mode"
     val stylePicker=voiceDialog=="style"
+    val spokenLanguageLabels=VoiceSpokenLanguages.associateWith { code -> when(code) {
+        "ms-MY" -> uiLabel("Malay","Bahasa Melayu")
+        "en" -> uiLabel("English","Bahasa Inggeris")
+        else -> uiLabel("Automatic","Automatik")
+    }}
     val routePicker=voiceDialog=="route"
     val captionEditor=voiceDialog=="caption"
     val captionsVisible = captionsEnabled
@@ -218,7 +224,7 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
         if(voiceDialog!=null)CompositionLocalProvider(LocalBackdrop provides voiceScene,LocalFluidityBackProgress provides pickerBack){
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.025f)).clickable{voiceDialog=null},contentAlignment=Alignment.Center){
             AksaraGlassSurface(Modifier.padding(24.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
-                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(modePicker || routePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker){
+                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(modePicker || routePicker || stylePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker){
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(
                         if(modePicker)uiLabel("Thinking Mode","Mod pemikiran") else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Personality","Personaliti"),
                         onBack={voiceDialog=null},size=17f
@@ -270,6 +276,12 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
                         Spacer(Modifier.height(16.dp))
                         my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(VoicePersonalities,style,vertical=true){choice->
                             onStyle(choice)
+                            voiceDialog=null
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        AksaraText(uiLabel("Spoken language","Bahasa pertuturan"),size=11f,color=AksaraUnifiedGlass.secondary)
+                        my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(VoiceSpokenLanguages.map{spokenLanguageLabels.getValue(it)},spokenLanguageLabels.getValue(restoreVoiceSpokenLanguage(spokenLanguage)),vertical=true){choice->
+                            VoiceSpokenLanguages.firstOrNull{spokenLanguageLabels[it]==choice}?.let(onSpokenLanguage)
                             voiceDialog=null
                         }
                     }

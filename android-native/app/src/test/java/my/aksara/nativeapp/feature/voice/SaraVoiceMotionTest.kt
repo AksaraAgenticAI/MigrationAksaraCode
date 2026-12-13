@@ -37,6 +37,26 @@ class SaraVoiceMotionTest {
         assertEquals("paused",saraVoiceWorkspacePhase(speaking.copy(phase="paused")))
         assertEquals("idle",saraVoiceWorkspacePhase(VoiceState()))
     }
+    @Test fun spokenLanguagePreferenceIsIndependentAndRejectsUnknownValues() {
+        assertEquals("auto",restoreVoiceSpokenLanguage(null))
+        assertEquals("auto",restoreVoiceSpokenLanguage("invalid"))
+        assertEquals("ms-MY",restoreVoiceSpokenLanguage("ms-MY"))
+        assertEquals("en",restoreVoiceSpokenLanguage("en"))
+        assertEquals("Sara",restoreVoicePersonality("Sara",null))
+        assertEquals("Default",restoreVoicePersonality("Default",null))
+        assertEquals(true,voiceSpokenLanguageInstruction("en").contains("English"))
+        assertEquals(true,voiceSpokenLanguageInstruction("ms-MY").contains("Bahasa Melayu Malaysia"))
+    }
+    @Test fun measuredLevelsAreBoundedAndInactiveMotionIsZero() {
+        val listening=VoiceState(phase="listening",ready=true,capturingAudio=true,micLevel=2f)
+        assertEquals(1f,saraVoiceLevel(listening,saraVoiceMotion(listening)),.001f)
+        val muted=listening.copy(mic=false)
+        assertEquals(0f,saraVoiceLevel(muted,saraVoiceMotion(muted)),.001f)
+        val speaking=VoiceState(phase="speaking",ready=true,playbackWriting=true,playbackLevel=2f,volume=1f)
+        assertEquals(1f,saraVoiceLevel(speaking,saraVoiceMotion(speaking)),.001f)
+        val paused=speaking.copy(phase="paused")
+        assertEquals(0f,saraVoiceLevel(paused,saraVoiceMotion(paused)),.001f)
+    }
     @Test fun interruptionErrorAndPreviewHavePriority() {
         val state=VoiceState(phase="paused",ready=true,capturingAudio=true,playbackWriting=true)
         assertEquals(SaraMotionState.INTERRUPTED,saraVoiceMotion(state))

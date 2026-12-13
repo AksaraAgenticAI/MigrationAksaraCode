@@ -26,7 +26,14 @@ test('existing Adaptive selector is shared with memory and voice',()=>{
  assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)/);
  assert.doesNotMatch(settings,/AksaraGlobalSelector\(VoiceLanguageStyles/);
  const voice=read(chat+"../voice/VoiceScreen.kt");
- assert.match(voice,/AksaraGlobalSelector\(VoiceLanguageStyles,style,vertical=true\)/);
+ assert.match(voice,/AksaraGlobalSelector\(VoicePersonalities,style,vertical=true\)/);
+ assert.match(voice,/AksaraGlobalSelector\(VoiceSpokenLanguages\.map\{spokenLanguageLabels\.getValue\(it\)\},spokenLanguageLabels\.getValue\(restoreVoiceSpokenLanguage\(spokenLanguage\)\),vertical=true\)/);
+ const voiceOwner=read(chat+"../voice/VoiceContent.kt");
+ assert.match(voiceOwner,/VoicePersonalities=listOf\("Default","Sara"\)/);
+ assert.match(voiceOwner,/VoiceSpokenLanguages=listOf\("auto","ms-MY","en"\)/);
+ assert.match(voiceOwner,/voiceSpokenLanguageInstruction\(spokenLanguage\)/);
+ assert.match(voiceOwner,/putString\("spoken_language",next\)/);
+ assert.doesNotMatch(settings,/import .*VoiceLanguageStyles/);
 });
 
 test('specialized selectors share selection styles and retain disabled options',()=>{
