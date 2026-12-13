@@ -17,4 +17,11 @@ class SaraOwnerSemanticTest {
         assertNull(saraCameraActivity(ocr,"ocr",false).saraStatusId)
         assertEquals("sara.di.image.text",saraCameraActivity(ocr,"ocr",true).saraStatusId)
     }
+    @Test fun retryConnectivityAndValidationRequireOwnerPhase(){
+        assertEquals("sara.di.retry.queued",SaraContentCatalog.chatStatusId("native_tool",false,mapOf("native.read.retry" to "queued")))
+        assertEquals("sara.di.retry.active",SaraContentCatalog.chatStatusId("native_tool",false,mapOf("native.read.retry" to "running")))
+        assertEquals("sara.di.tool_execution.result",SaraContentCatalog.chatStatusId("native_tool",false,mapOf("native.result.validate" to "running")))
+        assertEquals("sara.di.offline.needed",SaraContentCatalog.chatStatusId("native_tool",false,mapOf("autonomous.queue.network" to "running")))
+        assertNull(SaraContentCatalog.chatStatusId("native_tool",false,mapOf("native.read.retry" to "idle")))
+    }
 }
