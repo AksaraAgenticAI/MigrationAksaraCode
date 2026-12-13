@@ -278,7 +278,8 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(vm,/ambient\.replyForRetry\(userId\)/);
   const bridge=fs.readFileSync(path.join(src,"WebBrainBridge.kt"),"utf8");
   assert.match(bridge,/ambientHistory\(recent,ambientReply,/);
-  assert.match(bridge,/\.put\("history", safeHistory\(transportHistory\)\)/);
+  assert.match(bridge,/val serializedHistory = safeHistory\(transportHistory\)/);
+  assert.match(bridge,/\.put\("history", serializedHistory\)/);
   assert.match(bridge,/\.put\("question", WritingWorkflow\.forInference\(question\)\)/);
   assert.match(vm,/ambient\.clearLocal\(\)/);
 });

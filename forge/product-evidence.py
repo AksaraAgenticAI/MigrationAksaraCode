@@ -12,6 +12,7 @@ CASES = {
     "latestRefreshGateMatchesSequentialOwnershipModel": "refresh-ownership",
     "archiveMergeRetainsStableIdsOrderAndLatestVersions": "session-archive",
     "resumedArchiveInsertsNewTurnsBeforeNextSession": "session-continuity",
+    "resumedArchiveAtEndRetainsUpdatesAndFirstNewVersion": "session-continuity",
     "concurrentRefreshOwnershipRejectsAllStaleIds": "concurrent-refresh",
     "intelligenceRoutingAndRecallOfflineCases": "offline-intelligence",
     "retainedHistoryRetrievalAndPrivacyCases": "retained-history-recall",
