@@ -7,8 +7,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Optional build only. The selected descriptor is supplied by an explicitly
- * approved import/activation operation; no implicit model discovery or downloads. */
+/** Default-enabled local runtime; explicit diagnostic opt-out has a separate
+ * fail-closed adapter. Approved installed models only; no implicit downloads. */
 internal object LocalChatRuntime {
     private val owner = Mutex()
     private fun approvedCatalog(snapshot:LocalModelCatalogSnapshot)=LocalModelCatalog(
@@ -46,36 +46,49 @@ internal object LocalChatRuntime {
         outcome(manager(app).remove(modelId))
     }
 
-    suspend fun memoryProposal(app:Application,prompt:String):String? {
-        if(models(app).none{it.installed&&it.selected&&it.available})return null
-        return my.aksara.nativeapp.core.network.NativeInferenceScheduler.run { generate(app,prompt){}.answer }
-    }
+    /** Local memory inference is independent of the user's chat-provider choice.
+     * The caller checks Memory ON, source eligibility and resource admission.
+     * No selection marker is written and no model is downloaded. */
+    suspend fun memoryProposal(app:Application,prompt:String):String? =
+        my.aksara.nativeapp.core.network.NativeInferenceScheduler.run {
+            GlobalModelExecution.run { owner.withLock {
+                if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
+                val model=manager(app).installedDescriptorForMemory()?:return@withLock null
+                infer(app,model,prompt,128,0f){}.answer
+            } }
+        }
 
     suspend fun generate(app: Application, prompt: String, onDelta: (String) -> Unit): LocalChatRoute.Result =
         GlobalModelExecution.run { owner.withLock {
             val model = manager(app).selectedDescriptor() ?: return@withLock LocalChatRoute.Result(error = "Belum ada model setempat yang dipilih. Tiada fallback cloud.")
-            if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" })
-                return@withLock LocalChatRoute.Result(error = "Local Generative memerlukan ARM64.")
-            if (!LlamaCppNative.isAvailable())
-                return@withLock LocalChatRoute.Result(error = "Runtime setempat tidak tersedia.")
-            try {
-                AndroidLocalInference.configure(app)
-                val loaded = CpuLocalInferenceEngine.loadModel(model)
-                if (loaded is LocalInferenceResult.Failure)
-                    return@withLock LocalChatRoute.Result(error = "Model setempat gagal dimuat: " + loaded.code.name)
-                val output = CpuLocalInferenceEngine.generateStreaming(
-                    LocalInferenceRequest(prompt, 128, 0.7f, applyChatTemplate = true), onDelta)
-                when (output) {
-                    is LocalInferenceResult.Success -> LocalChatRoute.Result(answer = output.value.text)
-                    is LocalInferenceResult.Failure -> LocalChatRoute.Result(error = "Inferens setempat gagal: " + output.code.name)
-                }
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { LocalChatRoute.Result(error = "Runtime setempat gagal.") }
-            finally {
-                // Joining/cleanup is independent of the cancelled request.
-                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                    CpuLocalInferenceEngine.unloadModel()
-                }
-            }
+            infer(app,model,prompt,128,0.7f,onDelta)
         } }
+
+    /** The existing native lifecycle is shared by both purposes, not duplicated. */
+    private suspend fun infer(app:Application,model:LocalModelDescriptor,prompt:String,
+                              maxOutputTokens:Int,temperature:Float,onDelta:(String)->Unit):LocalChatRoute.Result {
+        if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" })
+            return LocalChatRoute.Result(error = "Local Generative memerlukan ARM64.")
+        if (!LlamaCppNative.isAvailable())
+            return LocalChatRoute.Result(error = "Runtime setempat tidak tersedia.")
+        return try {
+            AndroidLocalInference.configure(app)
+            val loaded = CpuLocalInferenceEngine.loadModel(model)
+            if (loaded is LocalInferenceResult.Failure)
+                return LocalChatRoute.Result(error = "Model setempat gagal dimuat: " + loaded.code.name)
+            val output = CpuLocalInferenceEngine.generateStreaming(
+                LocalInferenceRequest(prompt,maxOutputTokens,temperature,applyChatTemplate = true),onDelta)
+            when (output) {
+                is LocalInferenceResult.Success -> LocalChatRoute.Result(answer = output.value.text)
+                is LocalInferenceResult.Failure -> LocalChatRoute.Result(error = "Inferens setempat gagal: " + output.code.name)
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { LocalChatRoute.Result(error = "Runtime setempat gagal.") }
+        finally {
+            // Joining/cleanup is independent of the cancelled request.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                CpuLocalInferenceEngine.unloadModel()
+            }
+        }
+    }
 }
