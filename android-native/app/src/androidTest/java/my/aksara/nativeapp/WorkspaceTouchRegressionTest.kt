@@ -99,13 +99,13 @@ class WorkspaceTouchRegressionTest {
         assertEquals(expected.map{it.second},calls)
     }
     @Test fun dynamicIslandStatusTimerAndStopKeepSingleLineGeometry(){
-        val now=AksaraMonotonicClock.nowMillis()
+        val now=36_000_001L
         compose.setContent {
             GlassTestHost {
             androidx.compose.foundation.layout.Box(Modifier.width(280.dp)){
                 WorkspaceLiveActivity(false,chat=ChatState(loaded=true,busy=true),onStop={},
-                    extra=listOf(WorkspaceActivity("Chat","Sara Personal Assistant · Running native tools",UnifiedNotificationEngine.Identity.SARA,startedAtElapsedMs=now-36_000_000L)),
-                    forceVisible=true)
+                    extra=listOf(WorkspaceActivity("Chat","Sara Personal Assistant · Running native tools",UnifiedNotificationEngine.Identity.SARA,startedAtElapsedMs=1L)),
+                    forceVisible=true,clockNow={now})
             }
             }
         }
@@ -114,6 +114,7 @@ class WorkspaceTouchRegressionTest {
         assertTrue("Status must stay on one line",status.fetchSemanticsNode().size.height<with(compose.density){30.dp.roundToPx()})
         val timer=compose.onNodeWithTag("dynamic-island-timer",useUnmergedTree=true)
         timer.assertIsDisplayed()
+        timer.assertTextEquals("10:00:00")
         assertTrue("Timer must stay on one line",timer.fetchSemanticsNode().size.height<with(compose.density){30.dp.roundToPx()})
         compose.onNodeWithContentDescription("Stop operation").assertIsDisplayed()
     }

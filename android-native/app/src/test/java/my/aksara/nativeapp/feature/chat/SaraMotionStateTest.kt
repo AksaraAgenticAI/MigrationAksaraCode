@@ -12,7 +12,6 @@ class SaraMotionStateTest {
         assertEquals(1500, SaraMotionSpec.WORKING_MOTION_MS)
         assertEquals(650, SaraMotionSpec.GREETING_SPRING_MS)
         assertEquals(700, SaraMotionSpec.COMPLETION_BOUNCE_MS)
-        assertEquals(250, SaraMotionSpec.TOUCH_FEEDBACK_MS)
         assertEquals(280, SaraMotionSpec.STATE_TRANSITION_MS)
         assertTrue(SaraMotionSpec.BLINK_MIN_MS in 3000..7000)
         assertTrue(SaraMotionSpec.BLINK_MAX_MS in 3000..7000)

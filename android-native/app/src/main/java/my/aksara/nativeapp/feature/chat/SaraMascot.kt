@@ -17,9 +17,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -75,7 +72,6 @@ internal object SaraMotionSpec {
     const val WORKING_MOTION_MS = 1500
     const val GREETING_SPRING_MS = 650
     const val COMPLETION_BOUNCE_MS = 700
-    const val TOUCH_FEEDBACK_MS = 250
     const val STATE_TRANSITION_MS = 280
     const val BLINK_MIN_MS = 3000
     const val BLINK_MAX_MS = 7000
@@ -117,11 +113,7 @@ internal fun SaraMascot(
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val animate = motionEnabled && aksaraMotionAllowed() && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
-    val scope = rememberCoroutineScope()
-    val touchPulse = remember { Animatable(0f) }
     val blinkMotion = remember { Animatable(1f) }
-    var eyeTrack by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    var eyeTrackY by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val bodyX = remember { Animatable(0f) }
     val bodyY = remember { Animatable(0f) }
     val bodyTilt = remember { Animatable(0f) }
@@ -247,17 +239,10 @@ internal fun SaraMascot(
     }
     val breathScale = if (state == SaraMotionState.SLEEPING) .004f * breath else .012f * breath
     val inputScale = if (state == SaraMotionState.LISTENING) .018f * audioLevel.coerceIn(0f, 1f) else 0f
-    val bodyScale = 1f + .035f * celebration + .055f * greeting + breathScale + inputScale + touchPulse.value
+    val bodyScale = 1f + .035f * celebration + .055f * greeting + breathScale + inputScale
 
     Box(
         modifier = modifier.size(width, height)
-            .then(if (width >= 48.dp && animate) Modifier.pointerInput(state) {
-                detectTapGestures { position ->
-                    eyeTrack = ((position.x / size.width) - .5f).coerceIn(-.5f, .5f)
-                    eyeTrackY = ((position.y / size.height) - .5f).coerceIn(-.5f, .5f)
-                    scope.launch { touchPulse.snapTo(.045f); touchPulse.animateTo(0f, tween(SaraMotionSpec.TOUCH_FEEDBACK_MS)) }
-                }
-            } else Modifier)
             .semantics {
             contentDescription = description
             stateDescription = state.name.lowercase().replaceFirstChar { it.uppercase() }
@@ -324,7 +309,7 @@ internal fun SaraMascot(
                 SaraMotionState.SLEEPING, SaraMotionState.COMPLETED, SaraMotionState.WORKING -> false
                 else -> blink > .35f
             }
-            val eyeShift = (eyeTrack + gazeX.value) * 4f + when (state) {
+            val eyeShift = gazeX.value * 4f + when (state) {
                 SaraMotionState.THINKING -> -2f
                 SaraMotionState.CURIOUS -> 1f
                 SaraMotionState.LISTENING -> .8f
@@ -335,7 +320,7 @@ internal fun SaraMascot(
                     SaraMotionState.SPEAKING -> expressionEyeHeight * unit
                     else -> maxOf(1.4f * unit, expressionEyeHeight * unit * blink)
                 }
-                val eyeShiftY = (eyeTrackY + gazeY.value) * 2.8f
+                val eyeShiftY = gazeY.value * 2.8f
                 drawOval(eye, topLeft = p(34f + eyeShift, 34f + (13f - eyeHeight / unit) / 2f + eyeShiftY), size = Size(8f * unit, eyeHeight))
                 drawOval(eye, topLeft = p(58f + eyeShift, 34f + (13f - eyeHeight / unit) / 2f + eyeShiftY), size = Size(8f * unit, eyeHeight))
             } else if (state == SaraMotionState.WORKING) {
