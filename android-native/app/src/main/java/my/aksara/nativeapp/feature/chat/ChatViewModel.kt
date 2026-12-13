@@ -263,6 +263,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+    private fun saraProjectReceipt(step:String,status:String){
+        if(status!="returned")return
+        when(step){
+            "autonomous.project.resume"->showSaraReceipt("sara.di.continuity.resume")
+            "autonomous.project.checkpoint"->showSaraReceipt("sara.di.continuity.checkpoint",2_000L)
+        }
+    }
+    private fun showSaraProjectCompletion(tools:Map<String,String>,success:Boolean){
+        if(!success)return
+        when{
+            tools["autonomous.project.bundle"]=="partial"||tools["autonomous.project.bundle"]=="returned"&&tools["autonomous.download"]=="unavailable"->showSaraReceipt("sara.di.completion.partial")
+            tools["autonomous.project.bundle"]=="returned"->showSaraReceipt("sara.di.completion.success")
+        }
+    }
     private fun showSaraReceipt(id:String,duration:Long=5_000L){
         mutable.update{it.copy(saraReceiptId=id,saraReceiptUntilElapsedMs=AksaraMonotonicClock.nowMillis()+duration)}
     }
@@ -653,7 +667,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     observedAutonomousId=assistant.id
                     val ctx=getApplication<Application>()
                     val progress:(String,String)->Unit={step,status->
-                        if(activeRequestId==requestId)mutable.update{it.copy(executionTools=it.executionTools+(step to status))}
+                        if(activeRequestId==requestId){
+                            mutable.update{it.copy(executionTools=it.executionTools+(step to status))}
+                            if(saraTurn)saraProjectReceipt(step,status)
+                        }
                     }
                     mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf("autonomous.plan" to "queued"))}
                     val result=ChatAutonomousTurnRunner.run(ctx,api,assistant.id,routeQuestion,false,effective,documentText,
@@ -663,6 +680,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         })
                     ensureActive()
                     if(activeRequestId!=requestId)return@launch
+                    if(saraTurn)showSaraProjectCompletion(state.value.executionTools,result.success)
                     mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=result.text,incomplete=false,provider="aksara_local",model=NativeExecutionIntent.MODEL,researchStatus=if(result.success)"native_observation" else "native_unavailable",toolsUsed=if(result.responseTool=="autonomous.artifact"&&!result.success)emptyList() else listOf(result.responseTool))else it},lastProvider="aksara_local",lastModel=NativeExecutionIntent.MODEL,completedRequests=v.completedRequests+(if(result.success)1 else 0),failedRequests=v.failedRequests+(if(result.success)0 else 1),error=null,responsePhase="finalizing")}
                     return@launch
                 }
@@ -1167,7 +1185,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     observedAutonomousId=assistant.id
                     val ctx=getApplication<Application>()
                     val progress:(String,String)->Unit={step,status->
-                        if(activeRequestId==requestId)mutable.update{it.copy(executionTools=it.executionTools+(step to status))}
+                        if(activeRequestId==requestId){
+                            mutable.update{it.copy(executionTools=it.executionTools+(step to status))}
+                            if(saraTurn)saraProjectReceipt(step,status)
+                        }
                     }
                     mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf("autonomous.plan" to "queued"))}
                     val result=ChatAutonomousTurnRunner.run(ctx,api,assistant.id,routeQuestion,nativeEligible,effective,documentText,
@@ -1180,6 +1201,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val responseTool=result.responseTool
                     ensureActive()
                     if(activeRequestId!=requestId)return@launch
+                    if(saraTurn)showSaraProjectCompletion(state.value.executionTools,result.success)
                     mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=result.text,incomplete=false,provider="aksara_local",model="autonomous-runtime-v25",researchStatus=if(result.success)"native_observation" else "native_unavailable",toolsUsed=if(responseTool=="autonomous.artifact"&&!result.success)emptyList() else listOf(responseTool))else it},lastProvider="aksara_local",lastModel="autonomous-runtime-v25",completedRequests=v.completedRequests+(if(result.success)1 else 0),failedRequests=v.failedRequests+(if(result.success)0 else 1),error=null,responsePhase="finalizing")}
                     return@launch
                 }

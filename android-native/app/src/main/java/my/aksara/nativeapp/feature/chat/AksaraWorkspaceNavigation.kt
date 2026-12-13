@@ -334,7 +334,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }==true
     val selectedPrimary=recoveryLabel?.let{WorkspaceActivity("Recovery",it,identity=if(recoverySara)UnifiedNotificationEngine.Identity.SARA else UnifiedNotificationEngine.Identity.AKSARA,saraStatusId=if(recoverySara)SaraContentCatalog.recoveryStatusId(failure) else null)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: receipt?.let{WorkspaceActivity("Sara Receipt",uiLabel("Sara update","Kemas kini Sara"),identity=UnifiedNotificationEngine.Identity.SARA,saraStatusId=it)} ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
     val primary=when{
-        selectedPrimary?.label=="Chat"&&current?.saraTurn==true&&receipt in setOf("sara.di.cancellation.requested","sara.di.retry.active","sara.di.memory_retrieval.none")->selectedPrimary.copy(saraStatusId=receipt)
+        selectedPrimary?.label=="Chat"&&current?.saraTurn==true&&receipt in setOf("sara.di.cancellation.requested","sara.di.retry.active","sara.di.memory_retrieval.none","sara.di.continuity.resume","sara.di.continuity.checkpoint","sara.di.completion.partial","sara.di.completion.success")->selectedPrimary.copy(saraStatusId=receipt)
         selectedPrimary?.label=="Recovery"&&recoverySara&&receipt in setOf("sara.di.cancellation.confirmed","sara.di.cancellation.unconfirmed")->selectedPrimary.copy(saraStatusId=receipt)
         else->selectedPrimary
     }

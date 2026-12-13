@@ -79,6 +79,8 @@ internal object SaraContentCatalog {
         approvalPending->"sara.di.permission.approval"
         phase=="recall"->"sara.di.memory_retrieval.search"
         phase=="semantic_intent"->"sara.di.intent.interpret"
+        phase=="native_tool" && tools["autonomous.project.restore"]=="running"->"sara.di.continuity.restore"
+        phase=="native_tool" && tools["autonomous.project.dependencies"]=="running"->"sara.di.planning.order"
         phase=="native_tool" && tools["autonomous.queue.network"]=="running"->"sara.di.autonomous.blocked"
         phase=="native_tool" && tools.any{(key,state)->key.startsWith("autonomous.project.step.")&&state=="running"}->"sara.di.autonomous.step"
         phase=="native_tool" && tools["autonomous.project.plan"]=="running"->"sara.di.planning.outline"

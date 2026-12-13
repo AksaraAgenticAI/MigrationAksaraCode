@@ -264,8 +264,12 @@ internal object AutonomousWorkspace {
         val receipts:JSONObject
         val input:String
         if(resume){
-            val saved=withContext(Dispatchers.IO){read(File(folder,"project.json"))}
-            plan=decode(saved.getJSONObject("plan").toString());receipts=saved.getJSONObject("receipts");input=saved.optString("input","")
+            emit("autonomous.project.restore","running")
+            try{
+                val saved=withContext(Dispatchers.IO){read(File(folder,"project.json"))}
+                plan=decode(saved.getJSONObject("plan").toString());receipts=saved.getJSONObject("receipts");input=saved.optString("input","")
+                emit("autonomous.project.restore","returned")
+            }catch(e:Exception){emit("autonomous.project.restore","unavailable");throw e}
         }else{
             emit("autonomous.project.plan","running")
             input=task.objective
@@ -279,9 +283,12 @@ internal object AutonomousWorkspace {
             for(step in plan.steps){val row=receipts.optJSONObject(step.id)?:continue;val found=withContext(Dispatchers.IO){receipt(context,row)}
                 if(found!=null&&row.optBoolean("fullEvidence",true))completed[step.id]=found else receipts.remove(step.id)}
             // Invalidate dependents if a prerequisite disappeared or was changed.
+            emit("autonomous.project.dependencies","running")
             var changed=true
             while(changed){changed=false;for(step in plan.steps)if(step.id in completed&&!completed.keys.containsAll(step.dependsOn)){completed.remove(step.id);receipts.remove(step.id);changed=true}}
+            emit("autonomous.project.dependencies","returned")
             withContext(Dispatchers.IO){save(folder,plan,receipts,"running",input)}
+            if(resume)emit("autonomous.project.resume","returned")
             plan.steps.forEach{emit("autonomous.project.step."+it.id,if(it.id in completed)"returned" else "queued")}
             val failed=mutableSetOf<String>()
             val receiptLock=Mutex()
@@ -308,6 +315,7 @@ internal object AutonomousWorkspace {
                                     }
                                     found
                                 }
+                                emit("autonomous.project.checkpoint","returned")
                                 emit("autonomous.project.step."+step.id,if(result.fullEvidence)"returned" else "partial")
                                 step to artifact
                             }catch(e:CancellationException){throw e}catch(_:Exception){
