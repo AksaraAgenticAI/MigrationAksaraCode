@@ -52,7 +52,7 @@ a shell getprop ro.product.cpu.abi > "$out/abi.txt"
 a shell getprop persist.sys.locale > "$out/locale.txt"
 a shell getprop ro.build.fingerprint > "$out/fingerprint.txt"
 FORGE_DISPOSABLE_OFFLINE_EMULATOR=yes bash forge/visual-offline.sh emulator-5554 "$app" "$test" "$capture"
-for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest SaraMascotVisualTest; do
+for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest SaraMascotVisualTest WorkspaceTouchRegressionTest SaraScheduleIntentTest; do
   timeout 240 adb -s emulator-5554 shell am instrument -w -r \
     -e class "my.aksara.nativeapp.$suite" my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/$suite.txt"
   grep -Eq '^OK \([1-9][0-9]* tests?\)' "$out/$suite.txt"
@@ -69,7 +69,7 @@ manifest = root / "capture/visual-manifest.json"
 report = json.loads(manifest.read_text())
 assert len(report["captures"]) == 44
 suites = []
-for name in ("VisualHostLifecycleTest", "NativeSessionPersistenceTest", "UnifiedNotificationEngineTest", "SaraMascotVisualTest"):
+for name in ("VisualHostLifecycleTest", "NativeSessionPersistenceTest", "UnifiedNotificationEngineTest", "SaraMascotVisualTest", "WorkspaceTouchRegressionTest", "SaraScheduleIntentTest"):
     log = root / (name + ".txt")
     raw = log.read_bytes()
     match = re.search(rb"^OK \(([1-9][0-9]*) tests?\)", raw, re.M)
