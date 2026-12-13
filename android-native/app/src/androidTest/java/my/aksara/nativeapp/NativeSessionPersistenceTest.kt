@@ -16,6 +16,10 @@ import my.aksara.nativeapp.core.storage.ThoughtEntry
 import my.aksara.nativeapp.feature.chat.mergeSessionArchive
 import my.aksara.nativeapp.feature.chat.ChatViewModel
 import my.aksara.nativeapp.feature.chat.ContextPolicy
+import my.aksara.nativeapp.feature.chat.AksaraMemoryProfile
+import my.aksara.nativeapp.feature.chat.ChatGptPlanRouting
+import my.aksara.nativeapp.feature.chat.LocalChatRoute
+import my.aksara.nativeapp.feature.chat.NativeMemoryIntegrity
 import my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval
 import my.aksara.nativeapp.feature.chat.WebBrainBridge
 import my.aksara.nativeapp.core.network.PersonalContextBudget
