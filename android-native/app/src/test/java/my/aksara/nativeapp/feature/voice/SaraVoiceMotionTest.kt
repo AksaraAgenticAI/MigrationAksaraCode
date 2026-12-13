@@ -1,0 +1,36 @@
+package my.aksara.nativeapp.feature.voice
+
+import my.aksara.engine.voice.VoiceState
+import my.aksara.nativeapp.feature.chat.SaraMotionState
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SaraVoiceMotionTest {
+    @Test fun readyDoesNotMeanListeningAndMutedOrReleasedCaptureIsIdle() {
+        val ready=VoiceState(phase="listening",ready=true)
+        assertEquals(SaraMotionState.IDLE,saraVoiceMotion(ready))
+        val capture=ready.copy(capturingAudio=true,micLevel=.4f)
+        assertEquals(SaraMotionState.LISTENING,saraVoiceMotion(capture))
+        assertEquals(.4f,saraVoiceLevel(capture,saraVoiceMotion(capture)),.001f)
+        assertEquals(SaraMotionState.IDLE,saraVoiceMotion(capture.copy(mic=false)))
+        assertEquals(SaraMotionState.IDLE,saraVoiceMotion(capture.copy(pushToTalk=true,talkHeld=false)))
+        assertEquals(SaraMotionState.LISTENING,saraVoiceMotion(capture.copy(pushToTalk=true,talkHeld=true)))
+    }
+    @Test fun queuedOrMutedPlaybackIsNotSpeaking() {
+        val queued=VoiceState(phase="speaking",ready=true)
+        assertEquals(SaraMotionState.IDLE,saraVoiceMotion(queued))
+        val writing=queued.copy(playbackWriting=true,playbackLevel=.6f,volume=.5f)
+        assertEquals(SaraMotionState.SPEAKING,saraVoiceMotion(writing))
+        assertEquals(.3f,saraVoiceLevel(writing,saraVoiceMotion(writing)),.001f)
+        assertEquals(SaraMotionState.IDLE,saraVoiceMotion(writing.copy(speaker=false)))
+        assertEquals(SaraMotionState.IDLE,saraVoiceMotion(writing.copy(volume=0f)))
+        assertEquals(SaraMotionState.IDLE,saraVoiceMotion(writing.copy(ready=false)))
+    }
+    @Test fun interruptionErrorAndPreviewHavePriority() {
+        val state=VoiceState(phase="paused",ready=true,capturingAudio=true,playbackWriting=true)
+        assertEquals(SaraMotionState.INTERRUPTED,saraVoiceMotion(state))
+        assertEquals(SaraMotionState.ERROR,saraVoiceMotion(state,actionableError=true))
+        assertEquals(SaraMotionState.IDLE,saraVoiceMotion(state,preview=true))
+        assertEquals(0f,saraVoiceLevel(state,SaraMotionState.INTERRUPTED),.001f)
+    }
+}

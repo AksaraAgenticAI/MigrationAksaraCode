@@ -410,6 +410,8 @@ const val WelcomeText = "Good to see you, curious mind."
         }
     }
     var overlayVisible by remember { mutableStateOf(false) }
+    // Shared transient route: the root and VoiceScreen select one character in the same composition.
+    val workspaceChatOverlay=remember { mutableStateOf<String?>(null) }
     var todayDialogVisible by remember { mutableStateOf(false) }
     var linuxDialogVisible by remember { mutableStateOf(false) }
     val ambientLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -596,7 +598,7 @@ const val WelcomeText = "Good to see you, curious mind."
         cameraVisionPrompt = cameraVisionPrompt,
         onCameraVisionPromptConsumed = { cameraVisionPrompt = null },
         onDismissError = { attachmentError = null; vm.dismissError() },
-        onOverlayVisibilityChange = { overlayVisible=it },
+        onOverlayVisibilityChange = { overlayVisible=it }, sharedOverlay=workspaceChatOverlay,
         onOpenLinux={navigation.linux()},
         onOpenToday={navigateDashboard(todayPage)},
         onTaskStatus={vm.showTaskQueueStatus(saraTaskStatusLabel)},
@@ -649,7 +651,8 @@ const val WelcomeText = "Good to see you, curious mind."
     AksaraRegisteredModalHost(modalRegistry,workspaceBackdrop,registeredFocus)
     // One stable presentation above the registered modal stack; native Camera owns its separate window.
     if(!cameraVisionOpen&&!islandOpen) {
-                val modalActive=overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||saraShortcutsVisible
+        val voicePresentation=page==chatPage && !todayOpen && workspaceChatOverlay.value in setOf("voice","voice-audio","voice-fixture")
+        val modalActive=voicePresentation||overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||saraShortcutsVisible
         CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
             val headerTop=aksaraDeviceMargins().top+63.dp
             Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else headerTop)
@@ -662,7 +665,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         if(intent.resolveActivity(context.packageManager)!=null)context.startActivity(intent)
                         else NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.CALENDAR_UNAVAILABLE)
                     },
-                    onActivity={islandOpen=true},onShortcutsVisibilityChange={saraShortcutsVisible=it})
+                    onActivity={islandOpen=true},onShortcutsVisibilityChange={saraShortcutsVisible=it},showCharacter=!voicePresentation)
             }
         }
     } else SideEffect{islandHeight=0}
@@ -745,7 +748,7 @@ const val WelcomeText = "Good to see you, curious mind."
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
     onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true},
      ambientEnabled:Boolean=false,ambientOpening:AmbientOpening?=null,onAmbientReplyVisible:(Boolean)->Unit={},
-     attachmentPreviews:List<Attachment> = emptyList(),onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false,undoDraft:String?=null,onUndoDraftConsumed:()->Unit={}) {
+     attachmentPreviews:List<Attachment> = emptyList(),onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false,undoDraft:String?=null,onUndoDraftConsumed:()->Unit={},sharedOverlay:MutableState<String?>?=null) {
     val sendHapticView=androidx.compose.ui.platform.LocalView.current
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
@@ -755,7 +758,8 @@ const val WelcomeText = "Good to see you, curious mind."
     val scene = if(flatTheme) rootScene ?: localScene else backdrop
     val saraTaskStatusLabel=uiLabel("Show my active tasks","Tunjukkan tugasan aktif saya")
     // Modal visibility is transient; restoring it across workspaces can leave stale input shields.
-    var overlay by remember(initialOverlay) { mutableStateOf(initialOverlay) }
+    val localOverlay=remember(initialOverlay) { mutableStateOf(initialOverlay) }
+    var overlay by (sharedOverlay ?: localOverlay)
     var messageActions by remember { mutableStateOf<List<MessageContextAction>>(emptyList()) }
     var messageActionId by remember { mutableStateOf<String?>(null) }
     var selectionMessageId by remember { mutableStateOf<String?>(null) }
@@ -784,7 +788,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val focusVisible=overlay!=null || modalFocus>.001f
     val thinkingFocusVisible=composerThinkingOpen||thinkingFocus>.001f
     LaunchedEffect(focusVisible,thinkingFocusVisible) { onOverlayVisibilityChange(focusVisible||thinkingFocusVisible) }
-    DisposableEffect(Unit) { onDispose { onOverlayVisibilityChange(false) } }
+    DisposableEffect(Unit) { onDispose { sharedOverlay?.value=null;onOverlayVisibilityChange(false) } }
     var voiceIndicator by remember { mutableStateOf(VoiceLinkState.IDLE) }
     var voiceFoundation by remember { mutableStateOf<String?>(null) }
     var finalizedDictation by remember { mutableStateOf("") }

@@ -14,15 +14,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.*
@@ -267,7 +262,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 }
 
 /** Presentation only: existing execution state and cancellation stay authoritative. */
-@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,showSaraAnchor:Boolean=false,onTalk:()->Unit={},onTasks:()->Unit={},onSchedule:()->Unit={},onActivity:()->Unit={},onShortcutsVisibilityChange:(Boolean)->Unit={},clockNow:()->Long={AksaraMonotonicClock.nowMillis()}) {
+@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,showSaraAnchor:Boolean=false,onTalk:()->Unit={},onTasks:()->Unit={},onSchedule:()->Unit={},onActivity:()->Unit={},onShortcutsVisibilityChange:(Boolean)->Unit={},clockNow:()->Long={AksaraMonotonicClock.nowMillis()},showCharacter:Boolean=true) {
     if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
@@ -330,7 +325,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         }else observedCompletionCount=completed
     }
     Box(Modifier.fillMaxWidth().then(if(showSaraAnchor)Modifier.height(84.dp) else Modifier),contentAlignment=Alignment.Center) {
-        if(showSaraAnchor&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState) {
+        if(showCharacter&&showSaraAnchor&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState) {
             Box(Modifier.fillMaxWidth().height(84.dp).clickable { saraShortcutsOpen=true }.semantics{contentDescription="Sara shortcuts";role=Role.Button;testTag="sara-shortcuts-anchor"},contentAlignment=Alignment.Center) {
                 SaraMascot(saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),completedPulse,greetingPulse),engaged=false,width=68.dp,height=54.dp,
                     motionEnabled=motion,description="Sara")
@@ -364,10 +359,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         val identityInk=saraIdentityInk()
                         val saraState=saraIslandMotionState(display.status)
-                        SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
+                        if(showCharacter)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
                             motionEnabled=motion,description="Sara activity")
-                        if(saraState==SaraMotionState.LISTENING||saraState==SaraMotionState.SPEAKING)
-                            SaraVoicePhaseWave(motion)
                         AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else identityInk)
                         if(display.label!="Recovery")Box(Modifier.width(68.dp),contentAlignment=Alignment.CenterStart){
                             elapsedText?.let { AksaraText(it,Modifier.semantics{testTag="dynamic-island-timer"},size=14f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Clip,color=AksaraUnifiedGlass.secondary,tabularNums=true) }
@@ -433,28 +426,14 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     }
     }
-    if(saraShortcutsOpen)SaraHomeDialog(current,!activityVisibility.currentState&&!activityVisibility.targetState,
+    LaunchedEffect(showCharacter){if(!showCharacter)saraShortcutsOpen=false}
+    if(showCharacter&&saraShortcutsOpen)SaraHomeDialog(current,!activityVisibility.currentState&&!activityVisibility.targetState,
         onClose={saraShortcutsOpen=false},onTalk={saraShortcutsOpen=false;onTalk()},
         onTasks={saraShortcutsOpen=false;onTasks()},onSchedule={saraShortcutsOpen=false;onSchedule()},
         onActivity={saraShortcutsOpen=false;onActivity()})
 }
 
-/** Phase-only voice feedback; the island does not receive microphone/playback amplitude. */
-@Composable private fun SaraVoicePhaseWave(motion:Boolean){
-    val transition=rememberInfiniteTransition(label="sara-voice-phase")
-    val phase=if(motion)transition.animateFloat(0f,1f,animationSpec=infiniteRepeatable(tween(820),RepeatMode.Restart),label="sara-voice-phase").value else 0f
-    Canvas(Modifier.size(22.dp,18.dp).semantics{contentDescription="Voice activity indicator"}){
-        val center=size.height/2f
-        val barWidth=size.width/8f
-        repeat(5){index->
-            val wave=kotlin.math.abs(kotlin.math.sin((phase*2f*Math.PI+index*.9).toDouble())).toFloat()
-            val height=size.height*(.28f+.62f*wave)
-            val x=index*size.width/4.5f
-            drawRoundRect(saraIdentityInk(),androidx.compose.ui.geometry.Offset(x,center-height/2f),
-                androidx.compose.ui.geometry.Size(barWidth,height),androidx.compose.ui.geometry.CornerRadius(barWidth,barWidth))
-        }
-    }
-}
+
 
 /** Expanded activity is a shared modal, separate from the measured Chat/Code layout. */
 @Composable internal fun WorkspaceExecutionDialog(operations:List<WorkspaceActivity>,chat:ChatState,onStop:()->Unit,onClose:()->Unit){

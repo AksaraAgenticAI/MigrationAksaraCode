@@ -219,7 +219,7 @@ jobs:
             args+=("-PforgeIrOutput=$RUNNER_TEMP/forge-ir-evidence/ir.jsonl")
             args+=(-Pkotlin.incremental=false)
           fi
-          ./gradlew --no-daemon --stacktrace "${args[@]}" :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:avatar:testDebugUnitTest :app:assembleDebug "${extra_tasks[@]}"
+          ./gradlew --no-daemon --stacktrace "${args[@]}" :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :app:assembleDebug "${extra_tasks[@]}"
       - name: Validate actual Android compiler IR evidence
         if: steps.forge-ir.outputs.enabled == 'true'
         run: |

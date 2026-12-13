@@ -17,12 +17,31 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.draw.clipToBounds
 import dev.chrisbanes.haze.*
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.engine.voice.VoiceState
-import my.aksara.engine.avatar.VoiceAvatarView
+import my.aksara.nativeapp.feature.chat.SaraMascot
+import my.aksara.nativeapp.feature.chat.SaraMotionState
+
+/** Presentation of measured Live Voice operations, never a second audio owner. */
+internal fun saraVoiceMotion(state:VoiceState,preview:Boolean=false,actionableError:Boolean=false):SaraMotionState = when {
+    preview -> SaraMotionState.IDLE
+    actionableError || state.phase=="error" -> SaraMotionState.ERROR
+    state.phase=="paused" -> SaraMotionState.INTERRUPTED
+    state.phase in setOf("connecting","reconnecting") -> SaraMotionState.WORKING
+    !state.ready -> SaraMotionState.IDLE
+    state.phase=="speaking" && state.speaker && state.volume>0f && state.playbackWriting -> SaraMotionState.SPEAKING
+    state.phase=="thinking" -> SaraMotionState.THINKING
+    state.phase=="listening" && state.mic && (!state.pushToTalk || state.talkHeld) && state.capturingAudio -> SaraMotionState.LISTENING
+    else -> SaraMotionState.IDLE
+}
+internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = when(motion) {
+    SaraMotionState.LISTENING -> state.micLevel.coerceIn(0f,1f)
+    SaraMotionState.SPEAKING -> (state.playbackLevel * state.volume).coerceIn(0f,1f)
+    else -> 0f
+}
 
 @Composable fun VoiceScreen(state:VoiceState,onClose:()->Unit,onMic:()->Unit={},onSpeaker:()->Unit={},
     onVolume:(Float)->Unit={},mode:String="cahaya",onMode:(String)->Unit={},style:String="Default",
@@ -46,8 +65,9 @@ import my.aksara.engine.avatar.VoiceAvatarView
     val captionsVisible = captionsEnabled
     val pickerBack=fluidityBackProgress(enabled=voiceDialog!=null,animated=aksaraMotionAllowed()){voiceDialog=null}
     var captionDraft by remember { mutableStateOf("") }
-    val audioMotion=aksaraMotionAllowed()&&!preview&&state.ready&&state.mic&&state.phase=="listening"
-    val micPulse by animateFloatAsState(if(audioMotion)state.micLevel.toFloat().coerceIn(0f,1f) else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-mic-level")
+    val mascotState=saraVoiceMotion(state,preview,actionableError!=null)
+    val audioMotion=aksaraMotionAllowed()&&!preview
+    val measuredLevel by animateFloatAsState(if(audioMotion)saraVoiceLevel(state,mascotState) else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-measured-level")
     BoxWithConstraints(Modifier.fillMaxSize()){
         ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop),ocean=true)
         CompositionLocalProvider(LocalBackdrop provides voiceBackdrop){
@@ -57,12 +77,14 @@ import my.aksara.engine.avatar.VoiceAvatarView
          Column(Modifier.fillMaxSize().safeDrawingPadding().padding(top=margins.top,bottom=margins.bottom)){
             // The shared Dynamic Island owns the live session status; reserve its space.
             Spacer(Modifier.height(48.dp))
-            Box(Modifier.fillMaxWidth().weight(1f)){
-                // Portrait viewport crops the original T-pose arms, while keeping the real GLB.
-                AndroidView(factory={VoiceAvatarView(it)},
-                    modifier=Modifier.align(Alignment.Center).fillMaxWidth(.84f).fillMaxHeight())
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,AksaraThemeState.background.copy(alpha=.08f),AksaraThemeState.background.copy(alpha=.24f)))).padding(start=12.dp,end=12.dp,bottom=13.dp,top=26.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    AksaraIcon("voice",Modifier.size(width=102.dp,height=15.dp).graphicsLayer { scaleY=1f+.18f*micPulse },AksaraThemeState.foreground.copy(alpha=.72f))
+            Column(Modifier.fillMaxWidth().weight(1f)){
+                // Keep motion in its own bounded viewport, clear of captions and call controls.
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds(),contentAlignment=Alignment.Center){
+                    val mascotWidth=minOf(maxWidth*.52f,maxHeight*.55f*(100f/84f),240.dp)
+                    if(mascotWidth>0.dp)SaraMascot(mascotState,engaged=false,width=mascotWidth,height=mascotWidth*.84f,
+                        motionEnabled=audioMotion,audioLevel=measuredLevel,description="Sara")
+                }
+                Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,AksaraThemeState.background.copy(alpha=.08f),AksaraThemeState.background.copy(alpha=.24f)))).padding(start=12.dp,end=12.dp,bottom=13.dp,top=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
                     if(!preview && (actionableError!=null||state.phase=="error"))AksaraText(actionableError?:state.message,size=11f,color=AksaraSemanticColour.error)
                     if(!preview && captionsVisible && (state.lastHeard.isNotBlank() || state.lastSpoken.isNotBlank())) {
                         Spacer(Modifier.height(8.dp))
@@ -80,7 +102,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                                 }
                                 if(state.lastSpoken.isNotBlank()) {
                                     Spacer(Modifier.height(3.dp))
-                                    AksaraText("Aksara · " + state.lastSpoken.takeLast(125),size=10f,line=14f,color=AksaraColors.muted)
+                                    AksaraText((if(style=="Sara")"Sara" else "Aksara")+" · " + state.lastSpoken.takeLast(125),size=10f,line=14f,color=AksaraColors.muted)
                                 }
                                 if(state.transcriptWarning.isNotBlank()) {
                                     Spacer(Modifier.height(3.dp))
@@ -163,7 +185,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
                 }
             }
             if(state.pushToTalk) {
-                AksaraText(if(state.talkHeld)uiLabel("Listening to you…","Mendengar suara kau…") else
+                AksaraText(if(mascotState==SaraMotionState.LISTENING)uiLabel("Listening to you…",if(style=="Sara")"Mendengar suara awak…" else "Mendengar suara kau…") else
                     uiLabel("PTT active · hold the microphone to speak","PTT aktif · tahan ikon mikrofon untuk bercakap"),
                     Modifier.fillMaxWidth().padding(top=6.dp),size=10.5f,
                     color=AksaraColors.muted)
@@ -177,7 +199,7 @@ import my.aksara.engine.avatar.VoiceAvatarView
             AksaraGlassSurface(Modifier.padding(24.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
                 my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(modePicker || routePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker){
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(
-                        if(modePicker)uiLabel("Thinking Mode","Mod pemikiran") else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Language Style","Gaya bahasa"),
+                        if(modePicker)uiLabel("Thinking Mode","Mod pemikiran") else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Personality","Personaliti"),
                         onBack={voiceDialog=null},size=17f
                     )
                     

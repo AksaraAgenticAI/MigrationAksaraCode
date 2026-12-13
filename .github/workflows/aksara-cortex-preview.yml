@@ -319,7 +319,7 @@ jobs:
           fi
           tasks=(assembleDebug)
           if [[ "$GITHUB_REF_NAME" != fix/main-chat-intelligence-checkpoint && "$GITHUB_REF_NAME" != fix/aksara-ecosystem-v31-v70 ]]; then
-            tasks+=(:app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:avatar:testDebugUnitTest)
+            tasks+=(:app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest)
           else
             echo 'Owner-scoped feature QA: JVM tests and live gateway checks excluded.' >> "$GITHUB_STEP_SUMMARY"
           fi

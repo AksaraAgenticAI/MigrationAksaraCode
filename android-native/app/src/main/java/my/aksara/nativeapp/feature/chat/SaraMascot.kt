@@ -55,7 +55,7 @@ import my.aksara.nativeapp.core.design.aksaraMotionAllowed
 
 /** State is a view of real app/session signals; it never starts or claims work itself. */
 internal enum class SaraMotionState {
-    IDLE, CURIOUS, LISTENING, THINKING, WORKING, SPEAKING, COMPLETED, ERROR, SLEEPING, GREETING
+    IDLE, CURIOUS, LISTENING, THINKING, WORKING, SPEAKING, COMPLETED, ERROR, SLEEPING, GREETING, INTERRUPTED
 }
 
 internal fun saraAnchorMotionState(resumed:Boolean,completed:Boolean,greeting:Boolean):SaraMotionState = when {
@@ -222,6 +222,7 @@ internal fun SaraMascot(
             SaraMotionState.THINKING -> 10f
             SaraMotionState.SPEAKING -> 9f
             SaraMotionState.ERROR -> 8f
+            SaraMotionState.INTERRUPTED -> 7f
             else -> 13f
         }, animationSpec = if (animate) tween(SaraMotionSpec.STATE_TRANSITION_MS) else snap(),
         label = "sara-expression-transition")
@@ -234,7 +235,7 @@ internal fun SaraMascot(
         SaraMotionState.THINKING -> pulse
         SaraMotionState.LISTENING -> .34f + .52f * audioLevel.coerceIn(0f, 1f)
         SaraMotionState.WORKING -> .58f + .3f * breath
-        SaraMotionState.SPEAKING -> .62f + .25f * breath
+        SaraMotionState.SPEAKING -> .48f + .42f * audioLevel.coerceIn(0f, 1f)
         else -> .65f
     }
     val breathScale = if (state == SaraMotionState.SLEEPING) .004f * breath else .012f * breath
@@ -351,7 +352,7 @@ internal fun SaraMascot(
             }
 
             when (state) {
-                SaraMotionState.SPEAKING -> drawOval(mouth, topLeft = p(45f, 47f), size = Size(10f * unit, 8f * unit))
+                SaraMotionState.SPEAKING -> drawOval(mouth, topLeft = p(45f, 47f), size = Size(10f * unit, (2f + 10f * audioLevel.coerceIn(0f, 1f)) * unit))
                 SaraMotionState.LISTENING -> drawOval(mouth.copy(alpha = .9f), topLeft = p(47f, 49f),
                     size = Size((6f + 4f * audioLevel.coerceIn(0f, 1f)) * unit, (3f + 3f * audioLevel.coerceIn(0f, 1f)) * unit))
                 SaraMotionState.THINKING -> {

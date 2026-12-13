@@ -67,7 +67,7 @@ private fun voiceStyleInstruction(style:String):String=if(style=="Sara")
             my.aksara.nativeapp.feature.chat.ContextPolicy.selectMemory(memoryNotes, openingQuestion).take(700)
         else memoryNotes.take(700)
     }
-    val modePrompt=when(mode){"gelap"->"Kritikal, mendalam dan sinis secara beralasan.";"adaptive"->"Sesuaikan strategi pada setiap giliran: jelas dan praktikal bagi soalan mudah, kritikal dan reflektif bagi masalah kompleks; hormati format yang diminta." ;else->"Santai, jelas dan responsif."}
+    val modePrompt=if(style=="Sara") "Use the selected reasoning depth without harshness or sarcasm; stay warm, mature, truthful and natural." else when(mode){"gelap"->"Kritikal, mendalam dan sinis secara beralasan.";"adaptive"->"Sesuaikan strategi pada setiap giliran: jelas dan praktikal bagi soalan mudah, kritikal dan reflektif bagi masalah kompleks; hormati format yang diminta." ;else->"Santai, jelas dan responsif."}
     val lock="Ikut bahasa pengguna pada setiap giliran. Sokong Bahasa Melayu Malaysia dan English; " +
         "jika pengguna code-switch, balas dengan campuran dua bahasa itu secara semula jadi tanpa memaksa satu bahasa. " +
         "Jangan bertukar ke bahasa lain kecuali pengguna memintanya. Jangan tukar loghat tanpa arahan pengguna. " +

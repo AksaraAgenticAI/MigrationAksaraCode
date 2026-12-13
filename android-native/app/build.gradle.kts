@@ -438,7 +438,6 @@ dependencies {
     implementation(project(":engine:speech-local"))
     if (enableLocalGenerative) implementation(project(":engine:local-inference"))
     implementation(project(":engine:voice"))
-    implementation(project(":engine:avatar"))
     val composeBom = platform("androidx.compose:compose-bom:2025.06.01")
     implementation(composeBom); androidTestImplementation(composeBom)
     implementation("androidx.activity:activity-compose:1.10.1")
