@@ -16,7 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -138,7 +138,7 @@ class SaraMascotVisualTest {
         val output = File(compose.activity.getExternalFilesDir(null), "sara-visual-evidence")
         check(output.mkdirs() || output.isDirectory)
         var islandVisible by mutableStateOf(false)
-        var completedRequests by mutableIntStateOf(0)
+        var completedRequests by mutableStateOf(0)
         val started = my.aksara.nativeapp.feature.chat.AksaraMonotonicClock.nowMillis() - 8_000L
         try {
             compose.runOnUiThread { AksaraThemeState.set("light") }
