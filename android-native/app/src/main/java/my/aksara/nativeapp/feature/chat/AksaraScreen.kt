@@ -1152,13 +1152,14 @@ const val WelcomeText = "Good to see you, curious mind."
                                     Spacer(Modifier.height(0.dp))
                                 }
                                 if(state.messages.isEmpty() && saraMode) item(key="sara-home") {
+                                    val openSaraActivity = LocalWorkspaceIslandOpen.current
                                     SaraHomeSurface(
                                         state = saraMotionState,
                                         audioLevel = if(speech.owner != null) speech.level else 0f,
                                         onResearch = { draft = "Deep Research about " },
                                         onTasks = { currentSend("/agent queue status") },
                                         onSchedule = onOpenToday,
-                                        onActivity = { LocalWorkspaceIslandOpen.current?.invoke() },
+                                        onActivity = { openSaraActivity?.invoke() },
                                         activityAvailable = LocalWorkspaceActivity.current.isNotEmpty()
                                     )
                                 }
