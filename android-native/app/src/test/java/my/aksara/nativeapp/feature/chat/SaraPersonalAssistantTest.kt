@@ -20,4 +20,10 @@ class SaraPersonalAssistantTest {
         val plan=ChatGptPlanRouting.input("Sara: Plan my week",emptyList(),"",false,"adaptive").toString()
         assertTrue(plan.contains(SaraPersonalAssistant.instruction))
     }
+
+    @Test fun saraResearchShortcutReusesTheExistingDeepResearchPlanner() {
+        val request = SaraPersonalAssistant.request("Sara: Deep Research about renewable grid storage")
+        assertEquals(NativeToolRouter.Tool.RESEARCH,
+            NativeRuntimePlanner.autonomousObservation(request)?.requests?.singleOrNull()?.tool)
+    }
 }

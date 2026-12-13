@@ -1057,7 +1057,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val automaticAgent=if(!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin)LiveExecutionIntent.agentObjective(question)else null
                 val nativeAgent=explicitAgent || automaticAgent!=null
                 val nativeEligible=!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin
-                val autonomousObservation=if(nativeEligible)NativeRuntimePlanner.autonomousObservation(question)else null
+                val routeQuestion=if(saraTurn)SaraPersonalAssistant.request(question)else question
+                val autonomousObservation=if(nativeEligible)NativeRuntimePlanner.autonomousObservation(routeQuestion)else null
                 if(!publicOnly && autonomousObservation==null && (AutonomousCore.isRequest(question)||AutonomousCore.isLegacy(question))){
                     observedAutonomousId=assistant.id
                     val ctx=getApplication<Application>()
