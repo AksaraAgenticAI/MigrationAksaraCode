@@ -91,3 +91,8 @@ The app has no dedicated explicit goal engine in the inspected owner inventory; 
 - The encrypted canonical user message now retains its admitted Sara/Aksara identity through unchanged retries, retained attachments and explicit archive round trips. Older messages have unknown identity and use current admission unless explicitly Sara; changed edits constitute new admission. Imported metadata accepts only user-row booleans and grants no permission.
 - Chat catalogue selection distinguishes a real pending approval from queued/running tool work, preserves unknown-state fallback and refreshes when admission, timer or approval changes. Camera/recording operations do not pretend to listen to speech; paused Voice reports interruption.
 - Regression cases added to JVM and Android encrypted-reopen suites; execution not established here. The preceding APK guard's Python synthetic fixture suite passed 2/2 against exact committed source hashes; no assembled APK has been inspected. No domain is certified complete by these changes.
+
+
+### Consolidated host regression repair
+
+Cortex Hermes preflight at `e6c8d9b` executed 187 tests: 184 passed, one failed, two skipped (job 151255644509). The failure was the historical regex `elapsed-it>=300_000L`; actual existing early-return guard prevents refresh when elapsed time is less than 300000 ms. The source contract now asserts that guard precedes timestamp advancement and bounded refresh, and the caller invokes it. The persisted user-row contract also asserts the newly admitted identity. This retains the original cadence/privacy assertions and adds coverage; a new host run is required. Isolated exact-source Kotlin admission smoke: 9/9 passed (blob `4c603470aefd27bfda6783734b26441efaf59959`).

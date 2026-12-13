@@ -261,7 +261,9 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(ambient,/markIslandDisplayed\(epoch\)/);
   assert.match(screen,/LaunchedEffect\(ambientPresentation\)/);
   assert.match(ambient,/now\+AmbientReadingDuration\.millis\(text\)/);
-  assert.match(ambient,/elapsed-it>=300_000L/);
+  assert.match(ambient,/if\(lastDashboardAttempt\?\.let\{elapsed-it<300_000L\}==true\)return\s+lastDashboardAttempt=elapsed\s+try\{withTimeoutOrNull\(25_000L\)\{AmbientContextReader\.refresh\(app\)\}\}/);
+  assert.match(effect,/vm\.ambient\.refreshDashboardIfDue\(\)/);
+  assert.match(ambient,/private val launchSelection=AmbientLaunchSelection\(\)/);
   assert.match(ambient,/seconds in 1\.\.1800/);
   assert.match(ambient,/rainNext3Hours/);
   assert.match(screen,/LocalWorkspaceAmbient provides ambientIsland/);
@@ -269,7 +271,7 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(island,/aksaraBouncyClick\(enabled=interactive\|\|display.label=="Recovery"&&allowInteraction&&recovery!=null\)/);
   assert.match(island,/if\(display.label=="Recovery"&&recovery!=null&&allowInteraction\)/);
   assert.match(vm,/val routeQuestion = SaraPersonalAssistant\.request\(question\)/);
-  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", \(displayQuestion\?\.takeIf\{it\.isNotBlank\(\)\}\?:question\)\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel,\s*researchStatus=if\(explicitMcp&&McpChatTools\.explicitPrivateRequest\(routeQuestion\)\)"mcp_private_request" else null\)/);
+  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", \(displayQuestion\?\.takeIf\{it\.isNotBlank\(\)\}\?:question\)\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel,\s*researchStatus=if\(explicitMcp&&McpChatTools\.explicitPrivateRequest\(routeQuestion\)\)"mcp_private_request" else null,\s*saraExperience=saraTurn\)/);
   assert.match(vm,/val acceptedAmbient=if\(!localOnly&&!publicOnly/);
   const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
   assert.match(vm,/inferencePayload\.build\([\s\S]*?isolatedContext, acceptedAmbient, inferenceHistory/);
