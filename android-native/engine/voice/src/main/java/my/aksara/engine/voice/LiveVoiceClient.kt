@@ -82,7 +82,7 @@ class LiveVoiceClient(
     private val running = AtomicBoolean(false)
     private val epoch = AtomicInteger(0)
     private val playbackGeneration = AtomicInteger(0)
-    private val queuedPackets = AtomicInteger(0)
+    @Volatile private var queuedPackets = AtomicInteger(0)
     private var attempts = 0
     private var connectedAt = 0L
     private var lastServerEventAt = 0L
@@ -440,9 +440,13 @@ class LiveVoiceClient(
             }
             val turn = content.optJSONObject("modelTurn")
             if (turn != null) {
+                completedTurn = false
                 if (thinkingSince == 0L) thinkingSince = System.currentTimeMillis()
-                if (state.value.phase != "speaking") mutable.value = mutable.value.copy(
-                    phase = "thinking", message = "Aksara sedang memproses jawapan…")
+                mutable.update { current ->
+                    if (!focusSuspended && current.phase != "speaking")
+                        current.copy(phase = "thinking", message = "Aksara sedang memproses jawapan…")
+                    else current
+                }
                 val parts = turn.optJSONArray("parts") ?: JSONArray()
                 for (i in 0 until parts.length()) {
                     val item = parts.optJSONObject(i)?.optJSONObject("inlineData") ?: continue
@@ -454,7 +458,9 @@ class LiveVoiceClient(
                         recover(id, "Barisan audio Gemini Live sesak.", true)
                         return
                     }
-                    mutable.value = mutable.value.copy(phase = "speaking", message = "Aksara tengah jawab…")
+                    mutable.update { current ->
+                        if (!focusSuspended) current.copy(phase = "speaking", message = "Aksara tengah jawab…") else current
+                    }
                 }
             }
             if (content.optBoolean("turnComplete")) {
@@ -494,17 +500,24 @@ class LiveVoiceClient(
         mutable.update { it.copy(playbackWriting=false,playbackLevel=0f) }
     }
 
-    private fun finishPlaybackIfReady(id: Int) {
+    @Synchronized private fun finishPlaybackIfReady(id: Int) {
         if (active(id) && completedTurn && queuedPackets.get() == 0) {
-            mutable.value = mutable.value.copy(phase = "listening", message = "Aku dengar.")
+            completedTurn = false
+            mutable.update { current ->
+                if (!focusSuspended && current.phase != "paused")
+                    current.copy(phase = "listening", message = "Aku dengar.")
+                else current
+            }
         }
     }
 
     @Suppress("MissingPermission")
     @Synchronized private fun prepareAudio(id: Int) {
         if (!active(id) || recorder != null) return
-        packetQueue = Channel(128)
-        queuedPackets.set(0)
+        val transportQueue = Channel<Pair<Int, ByteArray>>(128)
+        val transportQueuedPackets = AtomicInteger(0)
+        packetQueue = transportQueue
+        queuedPackets = transportQueuedPackets
         completedTurn = false
         invalidatePlayback()
         val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
@@ -568,12 +581,12 @@ class LiveVoiceClient(
         playback.setVolume(if (state.value.speaker) state.value.volume else 0f)
         playback.play()
         playbackJob = scope.launch {
-            for ((packetGeneration, bytes) in packetQueue) {
+            for ((packetGeneration, bytes) in transportQueue) {
                 if (!active(id)) break
                 try {
-                    if (packetGeneration == playbackGeneration.get() && state.value.speaker) {
+                    if (packetGeneration == playbackGeneration.get() && state.value.speaker && !focusSuspended) {
                         var offset = 0
-                        while (offset < bytes.size && active(id) && packetGeneration == playbackGeneration.get()) {
+                        while (offset < bytes.size && active(id) && packetGeneration == playbackGeneration.get() && state.value.speaker && !focusSuspended) {
                             mutable.update { current ->
                                 if(active(id) && packetGeneration==playbackGeneration.get() && current.speaker && !focusSuspended)
                                     current.copy(playbackWriting=true)
@@ -597,9 +610,12 @@ class LiveVoiceClient(
                     if (active(id)) recover(id, "Main balik audio terhenti.", true)
                     break
                 } finally {
-                    if(active(id) && packetGeneration==playbackGeneration.get())
-                        mutable.update { it.copy(playbackWriting=false,playbackLevel=0f) }
-                    queuedPackets.updateAndGet { current -> (current - 1).coerceAtLeast(0) }
+                    mutable.update { current ->
+                        if(active(id) && packetGeneration==playbackGeneration.get())
+                            current.copy(playbackWriting=false,playbackLevel=0f)
+                        else current
+                    }
+                    transportQueuedPackets.updateAndGet { current -> (current - 1).coerceAtLeast(0) }
                     finishPlaybackIfReady(id)
                 }
             }
@@ -642,22 +658,36 @@ class LiveVoiceClient(
                     val now = System.currentTimeMillis()
                     if(now-levelAt>=160){
                         levelAt=now
-                        mutable.value = mutable.value.copy(micLevel=VoiceAudioPolicy.rms(frame,n), captureFrameMs=frameBytes/32)
+                        val level=VoiceAudioPolicy.rms(frame,n)
+                        mutable.update { current ->
+                            if(active(id) && VoiceAudioPolicy.captureAllowed(current.mic,current.pushToTalk,current.talkHeld) &&
+                                !focusSuspended && !correctionPending)
+                                current.copy(micLevel=level,captureFrameMs=frameBytes/32)
+                            else current
+                        }
                     }
                     val packet = JSONObject().put("realtimeInput", JSONObject()
                         .put("audio", JSONObject().put("mimeType", "audio/pcm;rate=16000")
                             .put("data", Base64.encodeToString(frame, 0, n, Base64.NO_WRAP)))).toString()
-                    val sent = socket?.send(packet) == true
-                    if(active(id))mutable.update { current ->
+                    // The mute/PTT setters and transport replacement use this same lock.
+                    // Recheck admission after the blocking read; never send an old frame to a new socket.
+                    val sent = synchronized(this@LiveVoiceClient) {
+                        val current=state.value
+                        if(!active(id)||!VoiceAudioPolicy.captureAllowed(current.mic,current.pushToTalk,current.talkHeld)||
+                            focusSuspended||correctionPending) null
+                        else socket?.send(packet)==true
+                    }
+                    if(sent==null)continue
+                    mutable.update { current ->
                         val capturing=sent && VoiceAudioPolicy.captureAllowed(current.mic,current.pushToTalk,current.talkHeld) && !focusSuspended && !correctionPending
-                        if(current.capturingAudio==capturing)current else current.copy(capturingAudio=capturing)
+                        if(!active(id)||current.capturingAudio==capturing)current else current.copy(capturingAudio=capturing)
                     }
                     if (sent) rejected = 0 else if (++rejected >= 3) {
                         recover(id, "Gemini Live tidak menerima audio mikrofon.", true)
                         break
                     }
                 } else if(active(id) && state.value.capturingAudio) {
-                    mutable.update { it.copy(capturingAudio=false,micLevel=0f) }
+                    mutable.update { if(active(id))it.copy(capturingAudio=false,micLevel=0f) else it }
                 }
             }
         }
@@ -921,7 +951,7 @@ class LiveVoiceClient(
     @Synchronized fun setTalkHeld(pressed: Boolean) {
         if(!state.value.pushToTalk)return
         val was=state.value.talkHeld
-        mutable.value=state.value.copy(talkHeld=pressed,micLevel=if(pressed)state.value.micLevel else 0f,capturingAudio=pressed&&state.value.capturingAudio)
+        mutable.update { it.copy(talkHeld=pressed,micLevel=if(pressed)it.micLevel else 0f,capturingAudio=pressed&&it.capturingAudio) }
         if(was && !pressed)socket?.send("{\"realtimeInput\":{\"audioStreamEnd\":true}}")
         if(!was && pressed && state.value.mic && state.value.phase=="speaking"){
             invalidatePlayback()
@@ -931,11 +961,11 @@ class LiveVoiceClient(
     }
 
     @Synchronized fun setMic(enabled: Boolean) {
-        mutable.value = mutable.value.copy(mic = enabled,micLevel=if(enabled)state.value.micLevel else 0f,capturingAudio=enabled&&state.value.capturingAudio)
+        mutable.update { it.copy(mic=enabled,micLevel=if(enabled)it.micLevel else 0f,capturingAudio=enabled&&it.capturingAudio) }
         if (!enabled) socket?.send("{\"realtimeInput\":{\"audioStreamEnd\":true}}")
     }
     @Synchronized fun setSpeaker(enabled: Boolean) {
-        mutable.value = mutable.value.copy(speaker = enabled)
+        mutable.update { it.copy(speaker=enabled,playbackWriting=enabled&&it.playbackWriting,playbackLevel=if(enabled)it.playbackLevel else 0f) }
         if (!enabled) {
             invalidatePlayback()
             runCatching { outputTrack?.pause(); outputTrack?.flush(); outputTrack?.play() }
@@ -943,7 +973,7 @@ class LiveVoiceClient(
         runCatching { outputTrack?.setVolume(if (enabled) state.value.volume else 0f) }
     }
     @Synchronized fun setVolume(volume: Float) {
-        mutable.value = mutable.value.copy(volume = volume.coerceIn(0f, 1f))
+        mutable.update { it.copy(volume=volume.coerceIn(0f,1f)) }
         runCatching { outputTrack?.setVolume(if (state.value.speaker) state.value.volume else 0f) }
     }
 

@@ -268,6 +268,23 @@ internal object AmbientReadingDuration {
 internal data class AmbientIslandPresentation(val text:String,val epoch:Long,val expiresAt:Long) {
     fun remaining(now:Long):Long=(expiresAt-now).coerceAtLeast(0L)
 }
+/** One selection per fresh-launch epoch, even when eligibility changes before publication. */
+internal class AmbientLaunchSelection {
+    private var selectedEpoch=0L
+    private var selectedText:String?=null
+    @Synchronized fun select(epoch:Long,choose:()->String):String? {
+        if(epoch<=0L||epoch<selectedEpoch)return null
+        if(epoch==selectedEpoch)return selectedText
+        val text=choose()
+        selectedEpoch=epoch
+        selectedText=text
+        return text
+    }
+    @Synchronized fun discardThrough(epoch:Long) {
+        selectedEpoch=maxOf(selectedEpoch,epoch)
+        selectedText=null
+    }
+}
 internal class AmbientController(private val app:Application) {
     private val islandMutable=MutableStateFlow<AmbientIslandPresentation?>(null)
     val islandState=islandMutable.asStateFlow()
@@ -289,6 +306,7 @@ internal class AmbientController(private val app:Application) {
     private val libraries=mutableMapOf<String,List<AmbientSentence>>()
     private var latestEpoch=0L
     private var lastIslandEpoch=0L
+    private val launchSelection=AmbientLaunchSelection()
     private var lastIslandAt:Long?=null
     private var lastDashboardAttempt:Long?=null
     suspend fun refreshDashboardIfDue(){
@@ -326,9 +344,9 @@ internal class AmbientController(private val app:Application) {
         }else null
         if(generation!=invalidation)return null
         val text=when {
-            epoch>lastIslandEpoch->{
+            epoch>lastIslandEpoch->launchSelection.select(epoch){
                 val recent=prefs.getString("recent",null).orEmpty().split(",").filter{it.isNotBlank()}
-                val greeting=SaraContentCatalog.freshGreeting(launchGreeting,snapshot.now,en,recent,lastIslandEpoch>0)
+                val greeting=SaraContentCatalog.freshGreeting(launchGreeting,snapshot.now,en,recent,recent.isNotEmpty()||lastIslandEpoch>0)
                 if(greeting!=null){
                     prefs.edit().putString("recent",(recent.filterNot{it==greeting.first}+greeting.first).takeLast(180).joinToString(",")).apply()
                     greeting.second
@@ -352,7 +370,7 @@ internal class AmbientController(private val app:Application) {
         if(text!=null)lastIslandAt=elapsed
         return text
     }
-    /** A launch greeting is eligible again if the presentation was interrupted before its hold. */
+    /** Publication consumes the epoch; interrupted pre-publication selection reuses the same text. */
     fun markIslandDisplayed(epoch:Long){lastIslandEpoch=maxOf(lastIslandEpoch,epoch)}
     private var invalidation=0L
     // Only in-memory, bounded by size and lifetime. Never stored in preferences or transcript.
@@ -425,6 +443,7 @@ internal class AmbientController(private val app:Application) {
         islandMutable.value=null
         replyContexts.clear()
         lastIslandEpoch=AmbientAppEntry.epoch.value
+        launchSelection.discardThrough(lastIslandEpoch)
         lastIslandAt=android.os.SystemClock.elapsedRealtime()
         prefs.edit().clear().apply()
     }
