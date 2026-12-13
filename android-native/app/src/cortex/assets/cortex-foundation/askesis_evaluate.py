@@ -6,13 +6,14 @@ import json
 import time
 import hashlib
 import tempfile
+import gc
 from pathlib import Path
 import numpy as np
 import askesis_train as train
 
 import argparse
-from askesis_profile import PROFILE, HIDDEN, name as model_name, shapes as model_shapes
-OUT = Path('exports')/PROFILE
+from askesis_profile import PROFILE, ARTIFACT_PROFILE, HIDDEN, layers, name as model_name, shapes as model_shapes
+OUT = Path('exports')/ARTIFACT_PROFILE
 # Newly authored challenge set, deliberately outside the generator's ten domains.
 # Synthetic only. Labels fixed before any checkpoint is evaluated.
 CHALLENGE = [
@@ -96,16 +97,22 @@ def export_onnx(p,path):
     # Explicit approximate GELU matches askesis_train.forward (not exact erf GELU).
     nodes=[]; weights=[nh.from_array(np.asarray(v,dtype=np.float32),name=k) for k,v in p.items()]
     def op(kind,inputs,out): nodes.append(h.make_node(kind,inputs,[out]))
-    if 'W' in p:
-        op('MatMul',['embedding','W'],'linear'); op('Add',['linear','b'],'logits')
-    else:
+    depth=len(p)//2
+    if depth>1:
         for k,v in [('half',.5),('one',1.),('a',np.sqrt(2/np.pi)),('c',.044715)]:
             weights.append(nh.from_array(np.array(v,dtype=np.float32),name=k))
-        op('MatMul',['embedding','W1'],'pre'); op('Add',['pre','b1'],'z')
-        op('Mul',['z','z'],'z2'); op('Mul',['z2','z'],'z3'); op('Mul',['c','z3'],'cz3')
-        op('Add',['z','cz3'],'sum'); op('Mul',['a','sum'],'scaled'); op('Tanh',['scaled'],'t')
-        op('Add',['one','t'],'plus'); op('Mul',['half','z'],'halfz'); op('Mul',['halfz','plus'],'hidden')
-        op('MatMul',['hidden','W2'],'out'); op('Add',['out','b2'],'logits')
+    previous='embedding'
+    for i in range(1,depth+1):
+        prefix=f'L{i}_'
+        op('MatMul',[previous,f'W{i}'],prefix+'pre')
+        z=prefix+'z'
+        op('Add',[prefix+'pre',f'b{i}'],'logits' if i==depth else z)
+        if i==depth:break
+        op('Mul',[z,z],prefix+'z2'); op('Mul',[prefix+'z2',z],prefix+'z3')
+        op('Mul',['c',prefix+'z3'],prefix+'cz3'); op('Add',[z,prefix+'cz3'],prefix+'sum')
+        op('Mul',['a',prefix+'sum'],prefix+'scaled'); op('Tanh',[prefix+'scaled'],prefix+'t')
+        op('Add',['one',prefix+'t'],prefix+'plus'); op('Mul',['half',z],prefix+'halfz')
+        previous=prefix+'hidden'; op('Mul',[prefix+'halfz',prefix+'plus'],previous)
     g=h.make_graph(nodes,'Askesis memory classifier',[h.make_tensor_value_info('embedding',T.FLOAT,['batch',384])],[h.make_tensor_value_info('logits',T.FLOAT,['batch',1])],initializer=weights)
     model=h.make_model(g,producer_name='Aksara Askesis',opset_imports=[h.make_opsetid('',17)])
     model.ir_version=8
@@ -129,9 +136,9 @@ def load_frozen(name, provenance):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--model',choices=['all','both','linear','256','512','1024','2056'],default='all')
+    ap.add_argument('--model',choices=['all'],default='all')
     args=ap.parse_args()
-    hidden=HIDDEN if args.model=='all' else [0,256] if args.model=='both' else [0] if args.model=='linear' else [int(args.model)]
+    hidden=HIDDEN
     import onnxruntime as ort
     ort.disable_telemetry_events()
     OUT.mkdir(parents=True,exist_ok=True)
@@ -140,47 +147,46 @@ def main():
         assert all(np.array_equal(split[k],f[k]) for k in split), 'Split mismatch'
     idx=split['test']; test=x[idx]; labels=y[idx]
     print('Held-out records:',len(idx),'| no threshold tuning',flush=True)
-    # Evaluate frozen models on reserved template families before any export.
-    models={}
-    for name in map(model_name,hidden):
-        p,r=load_frozen(name,prov)
-        score=train.metrics(x,y,idx,p)
-        print(name,'HELD-OUT:',json.dumps(score),flush=True)
-        models[name]=(p,r,score)
-    # Preserve immutable exports; a failed export never changes the research pointer.
+    # No concurrent resident model weights. Hash all candidates before sequential export.
     import askesis_registry as registry
-    fingerprint=hashlib.sha256(''.join(train.sha(train.OUT/name/'best.npz') for name in models).encode()).hexdigest()[:12]
+    names=list(map(model_name,hidden))
+    fingerprint=hashlib.sha256(''.join(train.sha(train.OUT/name/'best.npz') for name in names).encode()).hexdigest()[:12]
     version=f'{time.time_ns():019d}-{fingerprint}'
     versions=OUT/'versions'; versions.mkdir(parents=True,exist_ok=True)
     staging=Path(tempfile.mkdtemp(prefix='.pending-',dir=versions))
     print('Embedding newly authored challenge:',len(CHALLENGE),flush=True)
     cx,cy=embed_challenge(ort)
     report={'schema':1,'provenance':prov,'held_out_samples':len(idx),'challenge_samples':len(cx),'threshold':0.5,'models':{},'limitations':['Held-out template families share domains and value vocabulary with training.','Challenge is newly authored synthetic data, small and not blinded.','Binary SAVE/SKIP classifier only; not extraction or actual memory persistence.','No production quality certification or activation.']}
-    for name,(p,r,score) in models.items():
-        cl=train.forward(cx,p)[0]; cm=metrics(cl,cy)
+    for width,name in zip(hidden,names):
+        batch=train.batch_for(width)
+        p,r=load_frozen(name,prov)
+        score=train.metrics(x,y,idx,p,batch=batch)
+        print(name,'HELD-OUT:',json.dumps(score),flush=True)
+        cl=np.concatenate([train.forward(cx[i:i+batch],p)[0] for i in range(0,len(cx),batch)]); cm=metrics(cl,cy)
         print(name,'CHALLENGE:',json.dumps(cm),flush=True)
         path=staging/(name+'.onnx'); export_onnx(p,path)
         sess=ort.InferenceSession(str(path),sess_options=session_opts(ort),providers=['CPUExecutionProvider'])
         err=0.; disagreements=0; begin=time.monotonic()
         for data in (test,cx):
-            for start in range(0,len(data),256):
-                a=np.ascontiguousarray(data[start:start+256],dtype=np.float32)
+            for start in range(0,len(data),batch):
+                a=np.ascontiguousarray(data[start:start+batch],dtype=np.float32)
                 ref=train.forward(a,p)[0]; got=sess.run(['logits'],{'embedding':a})[0].ravel()
                 assert got.shape==ref.shape and np.isfinite(got).all()
                 err=max(err,float(np.max(np.abs(ref-got))))
                 disagreements+=int(((ref>=0)!=(got>=0)).sum())
                 assert np.allclose(ref,got,atol=1e-4,rtol=1e-4),'ONNX numeric mismatch'
         assert disagreements==0,'ONNX classification mismatch'
-        result={'parameters':r['parameters'],'best_epoch':r['best_epoch'],'validation':r['validation'],'held_out':score,'challenge':cm,'onnx':{'file':path.name,'bytes':path.stat().st_size,'sha256':train.sha(path),'max_abs_logit_error':err,'decision_disagreements':disagreements,'verification_seconds':time.monotonic()-begin},'challenge_rows':[{'language':lang,'text':text,'label':label,'predicted':int(z>=0),'score':float(train.sigmoid(z))} for (lang,label,text),z in zip(CHALLENGE,cl)]}
+        result={'layers':list(layers(width)),'parameters':r['parameters'],'best_epoch':r['best_epoch'],'validation':r['validation'],'held_out':score,'challenge':cm,'onnx':{'file':path.name,'bytes':path.stat().st_size,'sha256':train.sha(path),'max_abs_logit_error':err,'decision_disagreements':disagreements,'verification_seconds':time.monotonic()-begin},'challenge_rows':[{'language':lang,'text':text,'label':label,'predicted':int(z>=0),'score':float(train.sigmoid(z))} for (lang,label,text),z in zip(CHALLENGE,cl)]}
         if 'adversarial' in split:
-            result['synthetic_adversarial']=train.metrics(x,y,split['adversarial'],p)
+            result['synthetic_adversarial']=train.metrics(x,y,split['adversarial'],p,batch=batch)
         report['models'][name]=result
         print(name,'ONNX PARITY PASS:',json.dumps(result['onnx']),flush=True)
+        del sess,p,r; gc.collect()
     # Publish a complete research-only manifest after all requested exports pass parity.
     report['status']='research-only'
     report['production_activation']=False
     train.atomic_json(staging/'evaluation.json',report)
-    train.atomic_json(staging/'manifest.json',{'schema':2,'profile':PROFILE,'version':version,'status':'research-only','production_activation':False,'models':{k:v['onnx'] for k,v in report['models'].items()},'evaluation_sha256':train.sha(staging/'evaluation.json')})
+    train.atomic_json(staging/'manifest.json',{'schema':2,'profile':ARTIFACT_PROFILE,'version':version,'status':'research-only','production_activation':False,'models':{k:v['onnx'] for k,v in report['models'].items()},'evaluation_sha256':train.sha(staging/'evaluation.json')})
     final=versions/version
     staging.rename(final)
     registry.publish(version)

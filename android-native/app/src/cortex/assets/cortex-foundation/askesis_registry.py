@@ -2,7 +2,7 @@
 """Versioned research artifacts only; never activate an Android memory model."""
 import json, os, re, sys
 from pathlib import Path
-from askesis_profile import PROFILE
+from askesis_profile import ARTIFACT_PROFILE as PROFILE, HIDDEN, name as model_name
 from askesis_train import atomic_json,sha
 ROOT=Path('exports')/PROFILE
 VERSION=re.compile(r'[0-9]{19}-[0-9a-f]{12}')
@@ -15,9 +15,9 @@ def verify(version):
     if manifest.get('status')!='research-only' or manifest.get('production_activation') is not False or manifest.get('profile')!=PROFILE or manifest.get('version')!=version: raise ValueError('Invalid registry manifest')
     report=root/'evaluation.json'
     if report.is_symlink() or sha(report)!=manifest['evaluation_sha256']: raise ValueError('Report integrity mismatch')
-    if not manifest['models']: raise ValueError('No exported models')
+    if set(manifest['models'])!=set(map(model_name,HIDDEN)): raise ValueError('Incomplete Maximum Scale export')
     for name, item in manifest['models'].items():
-        if not re.fullmatch(r'linear385|mlp(?:98817|197633|395265|793617)',name) or item['file']!=name+'.onnx': raise ValueError('Unexpected model')
+        if name not in set(map(model_name,HIDDEN)) or item['file']!=name+'.onnx': raise ValueError('Unexpected model')
         file=root/item['file']
         if file.is_symlink() or file.stat().st_size!=item['bytes'] or sha(file)!=item['sha256'] or item['decision_disagreements']!=0: raise ValueError('Model integrity mismatch')
     return manifest

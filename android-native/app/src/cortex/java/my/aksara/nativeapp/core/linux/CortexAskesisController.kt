@@ -20,15 +20,14 @@ internal class CortexAskesisController(
     private val changed:()->Unit
 ) {
     var active by mutableStateOf(false); private set
-    var profile by mutableStateOf("train_v1"); private set
+    private val profile="train_v1"
     var status by mutableStateOf("Idle"); private set
     var lines by mutableStateOf(emptyList<String>()); private set
     private var job:Job?=null
-    private val actions=mapOf("status" to "Checking","prepare" to "Preparing","prepare-offline" to "Preparing","dataset" to "Dataset","embed-smoke" to "Embedding","embed" to "Embedding","train" to "Training","train-quick" to "Training","evaluate" to "Evaluating","registry" to "Checking","rollback" to "Checking")
+    private val actions=mapOf("status" to "Checking","prepare" to "Preparing","prepare-offline" to "Preparing","dataset" to "Dataset","embed-smoke" to "Embedding","embed" to "Embedding","train" to "Training","evaluate" to "Evaluating","registry" to "Checking","rollback" to "Checking")
     private val embeddingProgress=Regex("""(?:Embedded|Committed rows:)\s+(\d+)/(\d+)""")
     private val epochProgress=Regex("""epoch\s+(\d+)/(\d+)""")
 
-    fun selectProfile() { if(!active)profile=if(profile=="train_20k")"train_v1" else "train_20k" }
     fun pause() { if(active) { status="Pausing"; job?.cancel() } }
 
     fun start(action:String) {
@@ -36,7 +35,8 @@ internal class CortexAskesisController(
         if(active || !CortexPreviewRuntime.installed(app))return
         val expensive=action !in setOf("status","registry","rollback")
         fun permitted()=when(action) {
-            "embed","embed-smoke","evaluate","prepare","prepare-offline"->NativeResourceGovernor.allowEmbeddingWork(app)
+            "train","evaluate"->NativeResourceGovernor.allowModelWork(app,1024L*1024*1024)
+            "embed","embed-smoke","prepare","prepare-offline"->NativeResourceGovernor.allowEmbeddingWork(app)
             else->NativeResourceGovernor.allowExtraWork(app)
         }
         active=true; status=label; lines=emptyList()
@@ -84,7 +84,7 @@ internal class CortexAskesisController(
                         val total=match?.groupValues?.get(2)?.toLongOrNull()
                         if(n!=null && total!=null && total>0 && n in 0..total)
                             NativeRuntimeBus.publish("cortex.askesis.progress",(n*100/total).toString())
-                    } else if(action in setOf("train","train-quick")) {
+                    } else if(action=="train") {
                         val last=tail.asReversed().firstOrNull{epochProgress.containsMatchIn(it)}
                         if(last!=null)status=last.substringBefore(" | train loss").take(100)
                     }

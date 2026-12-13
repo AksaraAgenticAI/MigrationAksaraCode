@@ -5,8 +5,8 @@ const os=require('node:os');
 const path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const dir=path.resolve(__dirname,'../android-native/app/src/cortex/assets/cortex-foundation');
-test('Askesis profiles preserve POC and expose five architectures',()=>{
- const p=spawnSync('python3',['-B','-c','from askesis_profile import HIDDEN,name,shapes; import math; assert [name(h) for h in HIDDEN]==["linear385","mlp98817","mlp197633","mlp395265","mlp793617"]; assert [sum(math.prod(s) for s in shapes(h).values()) for h in HIDDEN]==[385,98817,197633,395265,793617]'],{cwd:dir,encoding:'utf8'});
+test('Askesis Maximum Scale locks exact five architectures and counts',()=>{
+ const p=spawnSync('python3',['-B','-c','from askesis_profile import HIDDEN,name,shapes; import math; assert HIDDEN==(0,1024,4096,8096,10256); assert [sum(math.prod(s) for s in shapes(h).values()) for h in HIDDEN]==[385,2503697,10002449,28224833,37726585]'],{cwd:dir,encoding:'utf8'});
  assert.equal(p.status,0,p.stderr);
 });
 test('Askesis 125K generator is deterministic, balanced, group-separated',()=>{

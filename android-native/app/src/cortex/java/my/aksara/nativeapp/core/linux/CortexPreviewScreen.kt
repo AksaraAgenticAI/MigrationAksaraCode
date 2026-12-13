@@ -1315,9 +1315,9 @@ private fun CortexAskesisPanel(runtime:String,locked:Boolean,owner:CortexAskesis
             Text(owner.status,color=uiTextColor(muted),fontSize=12.sp)
         }
         AksaraSettingsCluster {
-            AksaraSettingsRow("Dataset Profile","package",{owner.selectProfile()},value=if(owner.profile=="train_v1")"125K" else "20K",iconColor=AksaraUnifiedGlass.primary)
+            AksaraSettingsRow("Dataset","package",{},value="125K",iconColor=AksaraUnifiedGlass.primary)
         }
-        Text("385 · 98,817 · 197,633 · 395,265 · 793,617 parameters",color=uiTextColor(muted),fontSize=11.sp)
+        Text("Maximum Scale · Linear / 1024 / 4096 / 8096 / 10256",color=uiTextColor(muted),fontSize=11.sp)
         Text("Research only",color=uiTextColor(muted),fontSize=11.sp)
         if(owner.active) {
             CortexModalAction("Pause","activity"){owner.pause()}
@@ -1331,7 +1331,6 @@ private fun CortexAskesisPanel(runtime:String,locked:Boolean,owner:CortexAskesis
             CortexModalAction("Embedding Smoke Test","activity"){owner.start("embed-smoke")}
             CortexModalAction("Generate Embeddings","activity"){owner.start("embed")}
             CortexModalAction("Train / Resume","terminal"){owner.start("train")}
-            if(owner.profile=="train_v1") CortexModalAction("Quick Training (10 Epochs)","activity"){owner.start("train-quick")}
             CortexModalAction("Evaluate & Export","save"){owner.start("evaluate")}
             CortexModalAction("Model Registry","package"){owner.start("registry")}
             CortexModalAction("Rollback Research Version","history"){owner.start("rollback")}
