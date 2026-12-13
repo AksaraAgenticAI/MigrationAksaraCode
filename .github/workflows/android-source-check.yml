@@ -209,6 +209,7 @@ jobs:
         working-directory: android-native
         env:
           FORGE_IR_ENABLED: ${{ steps.forge-ir.outputs.enabled }}
+          SARA_VISUAL: ${{ github.head_ref == 'sara' }}
         run: |
           set -euo pipefail
           args=()
@@ -219,6 +220,9 @@ jobs:
             args+=("-PforgeIrPlugin=$RUNNER_TEMP/forge-ir-build/forge-ir.jar")
             args+=("-PforgeIrOutput=$RUNNER_TEMP/forge-ir-evidence/ir.jsonl")
             args+=(-Pkotlin.incremental=false)
+          fi
+          if [[ "$SARA_VISUAL" == "true" && "$FORGE_IR_ENABLED" != "true" ]]; then
+            extra_tasks+=(:app:assembleDebugAndroidTest)
           fi
           ./gradlew --no-daemon --stacktrace "${args[@]}" :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :app:assembleDebug "${extra_tasks[@]}"
       - name: Verify retired Voice renderer is absent from assembled APK
@@ -308,7 +312,7 @@ jobs:
         working-directory: android-native
         run: ./gradlew --no-daemon :engine:knowledge-graph:testDebugUnitTest
       - name: Prepare disposable Forge API 35 x86_64 emulator
-        if: steps.forge-ir.outputs.enabled == 'true'
+        if: steps.forge-ir.outputs.enabled == 'true' || github.head_ref == 'sara'
         timeout-minutes: 10
         run: |
           set -euo pipefail
@@ -331,7 +335,7 @@ jobs:
           echo no | avdmanager create avd --force --name forge-api35 --package "system-images;android-35;google_apis;x86_64"
       - name: Run isolated Forge visual and device verification
         id: forge-visual
-        if: steps.forge-ir.outputs.enabled == 'true'
+        if: steps.forge-ir.outputs.enabled == 'true' || github.head_ref == 'sara'
         timeout-minutes: 18
         run: |
           set -euo pipefail
