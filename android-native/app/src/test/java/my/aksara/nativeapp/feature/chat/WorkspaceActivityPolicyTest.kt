@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.storage.Message
 import org.junit.Assert.*
 import org.junit.Test
 
