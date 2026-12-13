@@ -655,7 +655,7 @@ const val WelcomeText = "Good to see you, curious mind."
             Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else headerTop)
                 .onSizeChanged{islandHeight=it.height}) {
                 WorkspaceLiveActivity(page==linuxPage,workspaceChatState,vm::stop,forceVisible=true,allowInteraction=!modalActive,showSaraAnchor=true,
-                    onResearch={openSaraChatLaunch(my.aksara.nativeapp.feature.chat.saraResearchLaunch())},
+                    onTalk={openSaraChatLaunch(NativeLaunch(target="chat",focusComposer=true))},
                     onTasks={openSaraChatLaunch(my.aksara.nativeapp.feature.chat.saraTasksLaunch())},
                     onSchedule={
                         val intent=my.aksara.nativeapp.feature.chat.saraScheduleIntent()

@@ -20,8 +20,8 @@ internal object AksaraThemeState {
     var textDensity by mutableStateOf(1f)
     var theme by mutableStateOf("default")
         private set
-    var experience by mutableStateOf(AksaraExperience.AKSARA)
-        private set
+    private var currentExperience by mutableStateOf(AksaraExperience.AKSARA)
+    val experience:AksaraExperience get()=currentExperience
     val saraPalette:SaraExperiencePalette? get()=if(experience==AksaraExperience.SARA)SaraExperiencePalette.forTheme(theme) else null
     val isLight:Boolean get()=theme=="light"
     val isDefault:Boolean get()=theme=="default"
@@ -34,7 +34,7 @@ internal object AksaraThemeState {
     val muted:Color get()=saraPalette?.let{Color(it.muted)} ?: when(theme){"default"->Color(0xFFAEB9C7);"light"->AksaraVisualPolicy.lightMuted;"dark"->foreground;else->foreground}
     val edge:Color get()=saraPalette?.let{Color(it.accent).copy(alpha=.18f)} ?: when(theme){"default"->Color.White.copy(alpha=.17f);"light"->Color.Black.copy(alpha=.14f);else->Color.White.copy(alpha=.18f)}
     fun set(value:String){theme=value.takeIf{it in setOf("default","light","dark")}?:"default"}
-    fun setExperience(value:AksaraExperience){experience=value}
+    fun setExperience(value:AksaraExperience){currentExperience=value}
 }
 
 /** Presentation-only state. No provider, prompt, runtime or conversation preferences. */
@@ -155,7 +155,7 @@ internal class AksaraAppearanceController(context:Context) {
         state=value
     }
     fun theme(value:String){if(value in setOf("default","light","dark"))apply(state.copy(theme=value))}
-    /** Only called by the explicit experience entry point after request-route parity. */
+    /** User-selected local presentation mode, independent of provider and session. */
     fun experience(value:AksaraExperience){if(state.experience!=value)apply(state.copy(experience=value))}
     fun language(value:String){if(value in setOf("en","ms"))apply(state.copy(language=value))}
     fun colors(icon:String,accent:String):Boolean {

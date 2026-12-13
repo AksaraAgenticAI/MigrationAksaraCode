@@ -34,7 +34,9 @@ test("Sara reuses the current Live Voice session with Malay-English code-switchi
  assert.match(voice,/SaraPersonalAssistant\.instruction/);
  assert.match(voice,/Sokong Bahasa Melayu Malaysia dan English/);
  assert.match(voice,/pengguna code-switch/);
- assert.match(voice,/val policy=identity\+"\\n"\+my\.aksara\.nativeapp\.feature\.chat\.SaraPersonalAssistant\.instruction/);
+ assert.match(voice,/val policy=identity\+"\\n"\+voiceStyleInstruction\(style\)/);
+ assert.match(voice,/VoicePersonalities=listOf\("Default","Sara"\)/);
+ assert.match(voice,/if\(style=="Sara"\)/);
  assert.match(voice,/val lock="Ikut bahasa pengguna pada setiap giliran/);
  assert.match(voice,/LaunchedEffect\(client,policy\)\{client\.updateIdentity\(policy\)\}/);
  assert.match(voice,/context\.checkSelfPermission\(Manifest\.permission\.RECORD_AUDIO\)/);

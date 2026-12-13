@@ -267,7 +267,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 }
 
 /** Presentation only: existing execution state and cancellation stay authoritative. */
-@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,showSaraAnchor:Boolean=false,onResearch:()->Unit={},onTasks:()->Unit={},onSchedule:()->Unit={},onActivity:()->Unit={},onShortcutsVisibilityChange:(Boolean)->Unit={},clockNow:()->Long={AksaraMonotonicClock.nowMillis()}) {
+@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,showSaraAnchor:Boolean=false,onTalk:()->Unit={},onTasks:()->Unit={},onSchedule:()->Unit={},onActivity:()->Unit={},onShortcutsVisibilityChange:(Boolean)->Unit={},clockNow:()->Long={AksaraMonotonicClock.nowMillis()}) {
     if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
@@ -330,7 +330,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         }else observedCompletionCount=completed
     }
     Box(Modifier.fillMaxWidth().then(if(showSaraAnchor)Modifier.height(84.dp) else Modifier),contentAlignment=Alignment.Center) {
-        if(showSaraAnchor&&!activityVisibility.currentState&&!activityVisibility.targetState) {
+        if(showSaraAnchor&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState) {
             Box(Modifier.fillMaxWidth().height(84.dp).clickable { saraShortcutsOpen=true }.semantics{contentDescription="Sara shortcuts";role=Role.Button;testTag="sara-shortcuts-anchor"},contentAlignment=Alignment.Center) {
                 SaraMascot(saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),completedPulse,greetingPulse),engaged=false,width=68.dp,height=54.dp,
                     motionEnabled=motion,description="Sara")
@@ -433,32 +433,10 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     }
     }
-    if(saraShortcutsOpen)SaraShortcutsDialog(onClose={saraShortcutsOpen=false},onResearch={saraShortcutsOpen=false;onResearch()},onTasks={saraShortcutsOpen=false;onTasks()},onSchedule={saraShortcutsOpen=false;onSchedule()},onActivity={saraShortcutsOpen=false;onActivity()})
-}
-
-@Composable private fun SaraShortcutsDialog(onClose:()->Unit,onResearch:()->Unit,onTasks:()->Unit,onSchedule:()->Unit,onActivity:()->Unit){
-    BackHandler(onBack=onClose)
-    val appearance=LocalAksaraAppearance.current
-    val sara=appearance?.state?.experience==AksaraExperience.SARA
-    AksaraGlassModal(onClose=onClose,preferredHeight=360.dp){
-        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            if(appearance!=null) {
-                AksaraText(uiLabel("I'm here for you.","Saya ada di sini untuk awak."),Modifier.fillMaxWidth(),size=19f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-                AksaraButton(if(sara)uiLabel("Back to Aksara","Kembali ke Aksara") else uiLabel("Chat with me","Bual dengan saya"),{
-                    appearance.experience(if(sara)AksaraExperience.AKSARA else AksaraExperience.SARA)
-                    onClose()
-                },Modifier.fillMaxWidth().semantics{testTag="sara-experience-switch"},height=42.dp)
-            }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                SaraShortcut("research",uiLabel("Research","Penyelidikan"),onResearch,Modifier.weight(1f))
-                SaraShortcut("file-text",uiLabel("Tasks","Tugasan"),onTasks,Modifier.weight(1f))
-            }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                SaraShortcut("clock",uiLabel("Schedule","Jadual"),onSchedule,Modifier.weight(1f))
-                SaraShortcut("activity",uiLabel("Activity","Aktiviti"),onActivity,Modifier.weight(1f))
-            }
-        }
-    }
+    if(saraShortcutsOpen)SaraHomeDialog(current,!activityVisibility.currentState&&!activityVisibility.targetState,
+        onClose={saraShortcutsOpen=false},onTalk={saraShortcutsOpen=false;onTalk()},
+        onTasks={saraShortcutsOpen=false;onTasks()},onSchedule={saraShortcutsOpen=false;onSchedule()},
+        onActivity={saraShortcutsOpen=false;onActivity()})
 }
 
 /** Phase-only voice feedback; the island does not receive microphone/playback amplitude. */

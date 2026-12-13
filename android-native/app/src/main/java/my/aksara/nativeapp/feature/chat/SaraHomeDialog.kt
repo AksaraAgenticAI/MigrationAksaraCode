@@ -1,0 +1,174 @@
+package my.aksara.nativeapp.feature.chat
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.core.design.*
+import java.time.ZonedDateTime
+import java.time.Duration
+
+/** The existing shared modal host, not a second chat, memory store or task engine. */
+@Composable internal fun SaraHomeDialog(chat:ChatState?,showMascot:Boolean,onClose:()->Unit,
+    onTalk:()->Unit,onTasks:()->Unit,onSchedule:()->Unit,onActivity:()->Unit) {
+    val context=LocalContext.current.applicationContext
+    val appearance=LocalAksaraAppearance.current
+    val english=uiLabel("en","ms")=="en"
+    val sara=appearance?.state?.experience==AksaraExperience.SARA
+    var page by remember{mutableStateOf("home")}
+    var topic by remember{mutableStateOf<String?>(null)}
+    val contents by produceState<Map<String,org.json.JSONObject?>>(emptyMap(),context) {
+        value=withContext(Dispatchers.IO){
+            listOf("02_fixed_identity","05_tell_me","06_my_story","07_your_day","08_dear_you")
+                .associateWith{SaraContentCatalog.read(context,it)}
+        }
+    }
+    val fixed=contents["02_fixed_identity"]
+    fun fixedText(id:String)=SaraContentCatalog.entry(fixed,"sara.fixed."+id,english)
+    val time by produceState(ZonedDateTime.now(),page) {
+        if(page!="dear_you")return@produceState
+        while(true) {
+            val now=ZonedDateTime.now()
+            value=now
+            val boundary=when(now.hour){in 0..4->5;in 5..11->12;in 12..14->15;in 15..18->19;else->24}
+            val next=if(boundary==24)now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+                else now.toLocalDate().atTime(boundary,0).atZone(now.zone)
+            delay(Duration.between(now,next).toMillis().coerceIn(1L,60_000L))
+        }
+    }
+    val weather by produceState<AmbientSnapshot?>(null,page,english) {
+        if(page!="your_day")return@produceState
+        while(true) {
+            value=withContext(Dispatchers.IO){
+                runCatching{AmbientContextReader.read(context,false,false,AmbientProfile(language=if(english)"en" else "ms"))}.getOrNull()
+            }
+            delay(60_000L)
+        }
+    }
+    fun back() { if(page=="home")onClose() else if(page=="story")page="tell_me" else {page="home";topic=null} }
+    fun talk() { appearance?.experience(AksaraExperience.SARA);onTalk() }
+    BackHandler(onBack=::back)
+    AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            if(fixed==null) {
+                AksaraText(if(contents.isEmpty())uiLabel("Loading Sara…","Memuatkan Sara…")
+                    else uiLabel("Sara's content is unavailable.","Kandungan Sara belum tersedia."),Modifier.fillMaxWidth())
+            } else when(page) {
+                "home"->{
+                    if(showMascot)SaraMascot(SaraMotionState.IDLE,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),
+                        width=120.dp,height=108.dp,description="Sara")
+                    AksaraText(fixedText("home.greeting"),Modifier.fillMaxWidth(),size=19f,weight=600,textAlign=TextAlign.Center)
+                    val items=listOf("persona" to "flower-2","tell_me" to "message-circle-heart","your_day" to "coffee","dear_you" to "heart")
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        items.forEach{(key,icon)->
+                            val label=fixedText("column."+key)
+                            AksaraGlassSurface(Modifier.weight(1f).height(66.dp).aksaraMotionClick(onClick={page=key})
+                                .semantics{contentDescription=label;testTag="sara-home-"+key},radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
+                                Column(Modifier.align(Alignment.Center).padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                                    verticalArrangement=Arrangement.spacedBy(5.dp)){
+                                    AksaraIcon(icon,Modifier.size(19.dp),saraIdentityInk())
+                                    AksaraText(label,size=10f,line=13f,weight=550,textAlign=TextAlign.Center,maxLines=2)
+                                }
+                            }
+                        }
+                    }
+                    if(appearance!=null)AksaraButton(if(sara)uiLabel("Back to Aksara","Kembali ke Aksara") else uiLabel("Chat with me","Bual dengan saya"),{
+                        if(sara){appearance.experience(AksaraExperience.AKSARA);onClose()}else talk()
+                    },Modifier.fillMaxWidth().semantics{testTag="sara-experience-switch"},height=42.dp)
+                }
+                "persona"->{
+                    AksaraDialogHeader(fixedText("column.persona"),::back,closeModal=false)
+                    AksaraText(fixedText("persona.intro"),Modifier.fillMaxWidth(),size=16f,weight=600,textAlign=TextAlign.Center)
+                    AksaraText(fixedText("persona.body"),Modifier.fillMaxWidth(),size=14f,line=22f,textAlign=TextAlign.Center)
+                    BasicText(fixedText("persona.closing"),Modifier.fillMaxWidth(),
+                        style=aksaraResolvedTextStyle(13f,19f,500,saraIdentityInk(),textAlign=TextAlign.Center).copy(fontStyle=FontStyle.Italic))
+                }
+                "tell_me"->{
+                    AksaraDialogHeader(fixedText("column.tell_me"),::back,closeModal=false)
+                    AksaraText(fixedText("tell_me.intro"),size=16f,weight=600)
+                    val tell=contents["05_tell_me"]
+                    SaraContentCatalog.rows(tell,"topics").chunked(2).forEach{pair->
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            pair.forEach{item->
+                                val id=item.optString("id")
+                                AksaraButton(SaraContentCatalog.localized(item.optJSONObject("label"),english),{topic=id},
+                                    Modifier.weight(1f).semantics{testTag="sara-topic-"+id},height=44.dp,size=10f)
+                            }
+                            if(pair.size==1)Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    topic?.let{id->
+                        val invitation=SaraContentCatalog.rows(tell,"entries").firstOrNull{it.optString("topic")==id&&it.optString("stage")=="invitation"}
+                        AksaraText(SaraContentCatalog.localized(invitation?.optJSONObject("text"),english),size=14f,line=21f)
+                        AksaraButton(uiLabel("Chat with me","Bual dengan saya"),::talk,Modifier.fillMaxWidth(),enabled=appearance!=null)
+                    }
+                    val story=contents["06_my_story"]
+                    AksaraButton(SaraContentCatalog.localized(story?.optJSONObject("title"),english),{page="story"},
+                        Modifier.fillMaxWidth().semantics{testTag="sara-my-story"},height=40.dp,enabled=story!=null)
+                }
+                "story"->{
+                    val story=contents["06_my_story"]
+                    AksaraDialogHeader(SaraContentCatalog.localized(story?.optJSONObject("title"),english),::back,closeModal=false)
+                    // Match the canonical Memory Summary projection; never expose memory while disabled.
+                    val sections=remember(chat?.loaded,chat?.memoryEnabled,chat?.memoryNotes){
+                        if(chat?.loaded==true&&chat.memoryEnabled)AksaraMemoryProfile.sections(chat.memoryNotes) else emptyList()
+                    }
+                    if(chat?.loaded!=true||!chat.memoryEnabled)AksaraText(SaraContentCatalog.entry(story,"sara.story.unavailable",english,"states"))
+                    else if(sections.isEmpty())AksaraText(SaraContentCatalog.entry(story,"sara.story.empty",english,"states"))
+                    else sections.forEach{section->
+                        AksaraText(section.title,size=14f,weight=600)
+                        section.entries.forEach{AksaraText(it,size=12f,line=18f)}
+                    }
+                    AksaraText(uiLabel("Manage saved details in Memory Summary.","Urus butiran tersimpan dalam Ringkasan Memori."),size=11f,color=AksaraUnifiedGlass.secondary)
+                }
+                "your_day"->{
+                    AksaraDialogHeader(fixedText("column.your_day"),::back,closeModal=false)
+                    val snapshot=weather
+                    snapshot?.weather?.let{AksaraText(it,size=14f,weight=550)}
+                    val id=when {
+                        snapshot?.rainNow==true->"sara.day.weather.rain_now"
+                        (snapshot?.rainChance?:0)>=70->"sara.day.weather.rain_forecast"
+                        else->null
+                    }
+                    if(id!=null){
+                        val item=SaraContentCatalog.rows(contents["07_your_day"],"entries").firstOrNull{it.optString("id")==id}
+                        val advice=SaraContentCatalog.localized(item?.optJSONObject("surfaces")?.optJSONObject("your_day"),english)
+                        if(advice.isNotBlank())AksaraText(advice,size=13f,line=20f)
+                    }
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        SaraShortcut("file-text",uiLabel("Tasks","Tugasan"),onTasks,Modifier.weight(1f))
+                        SaraShortcut("clock",uiLabel("Schedule","Jadual"),onSchedule,Modifier.weight(1f))
+                    }
+                    SaraShortcut("activity",uiLabel("Activity","Aktiviti"),onActivity,Modifier.fillMaxWidth())
+                }
+                "dear_you"->{
+                    val letter=SaraContentCatalog.dearLetter(contents["08_dear_you"],time)
+                    AksaraDialogHeader(fixedText("column.dear_you"),::back,closeModal=false)
+                    if(letter!=null){
+                        AksaraText(fixedText("dear_you.opening"),size=16f,weight=600)
+                        BasicText(SaraContentCatalog.localized(letter.optJSONObject("body"),english),Modifier.fillMaxWidth(),
+                            style=aksaraResolvedTextStyle(14f,23f,400,AksaraUnifiedGlass.primary).copy(fontStyle=FontStyle.Italic))
+                        AksaraText(fixedText("dear_you.signature"),Modifier.fillMaxWidth(),size=13f,weight=550,color=saraIdentityInk(),textAlign=TextAlign.End)
+                    }else AksaraText(uiLabel("A letter is unavailable right now.","Surat belum tersedia buat masa ini."))
+                }
+            }
+        }
+    }
+}

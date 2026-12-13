@@ -1,0 +1,67 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.content.Context
+import my.aksara.nativeapp.core.design.SaraDayPhase
+import org.json.JSONObject
+import java.time.ZonedDateTime
+import kotlin.random.Random
+
+/** Read-only packaged catalogue. Never owns memory, execution, permissions or a network client. */
+internal object SaraContentCatalog {
+    fun read(context:Context, file:String):JSONObject? = runCatching {
+        context.assets.open("sara/"+file+".json").bufferedReader(Charsets.UTF_8).use {
+            JSONObject(it.readText()).getJSONObject("content")
+        }
+    }.getOrNull()
+
+    fun rows(content:JSONObject?, key:String):List<JSONObject> {
+        val array=content?.optJSONArray(key) ?: return emptyList()
+        return (0 until array.length()).mapNotNull{array.optJSONObject(it)}
+    }
+    fun strings(row:JSONObject,key:String):List<String> {
+        val array=row.optJSONArray(key) ?: return emptyList()
+        return (0 until array.length()).map{array.optString(it)}
+    }
+    fun localized(text:JSONObject?,english:Boolean):String =
+        text?.optString(if(english)"en" else "ms-MY").orEmpty().ifBlank{text?.optString("en").orEmpty()}
+    fun entry(content:JSONObject?, id:String, english:Boolean, array:String="entries"):String =
+        localized(rows(content,array).firstOrNull{it.optString("id")==id}?.optJSONObject("text"),english)
+
+    /** Unknown context predicates are excluded, rather than inferred from a greeting. */
+    fun freshGreeting(content:JSONObject?,now:ZonedDateTime,english:Boolean,recent:List<String>,
+                      priorLaunch:Boolean,random:Random=Random.Default):Pair<String,String>? {
+        val facts=buildSet {
+            add("fresh_launch_confirmed");add("valid_local_time")
+            if(priorLaunch)add("prior_launch_confirmed")
+        }
+        val phase=SaraDayPhase.atHour(now.hour).id
+        val eligible=rows(content,"entries").filter {
+            val requirements=strings(it,"eligibility_all")
+            val phases=strings(it,"time_phases")
+            val label=localized(it.optJSONObject("text"),english)
+            "fresh_launch_confirmed" in requirements && requirements.all{fact->fact in facts} &&
+                ("any" in phases||phase in phases)&&label.isNotBlank()&&label.length<=32
+        }
+        val fresh=eligible.filter{it.optString("id") !in recent}.ifEmpty{eligible}
+        val selected=fresh.randomOrNull(random)?:return null
+        return selected.optString("id") to localized(selected.optJSONObject("text"),english)
+    }
+
+    /** The same letter ID survives recomposition and locale changes throughout the local phase. */
+    fun dearLetter(content:JSONObject?,now:ZonedDateTime):JSONObject? {
+        val phase=SaraDayPhase.atHour(now.hour)
+        val all=rows(content,"fallback_letters")
+        val pool=all.filter{it.optString("phase")==phase.id}.ifEmpty{all.filter{it.optString("phase")=="any"}}
+        if(pool.isEmpty())return null
+        val index=Math.floorMod(now.toLocalDate().toEpochDay()+phase.ordinal.toLong(),pool.size.toLong()).toInt()
+        return pool[index]
+    }
+
+    /** Only stages whose existing owners establish the exact predicate are translated. */
+    fun chatStatusId(phase:String,approvalPending:Boolean):String? = when {
+        approvalPending->"sara.di.permission.approval"
+        phase=="recall"->"sara.di.memory_retrieval.search"
+        phase=="semantic_intent"->"sara.di.intent.interpret"
+        else->null
+    }
+}

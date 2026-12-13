@@ -84,13 +84,15 @@ class WorkspaceTouchRegressionTest {
         compose.setContent {
             GlassTestHost {
                 WorkspaceLiveActivity(false,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,
-                    onResearch={calls+="research"},onTasks={calls+="tasks"},onSchedule={calls+="schedule"},onActivity={calls+="activity"})
+                    onTasks={calls+="tasks"},onSchedule={calls+="schedule"},onActivity={calls+="activity"})
             }
         }
         val anchor=compose.onNodeWithTag("sara-shortcuts-anchor")
-        val expected=listOf("research" to "research","file-text" to "tasks","clock" to "schedule","activity" to "activity")
+        val expected=listOf("file-text" to "tasks","clock" to "schedule","activity" to "activity")
         expected.forEach{(icon,route)->
             anchor.performTouchInput{click()}
+            compose.waitForIdle()
+            compose.onNodeWithTag("sara-home-your_day",useUnmergedTree=true).performTouchInput{click()}
             compose.waitForIdle()
             compose.onNodeWithTag("sara-shortcut-$icon",useUnmergedTree=true).performTouchInput{click()}
             compose.waitForIdle()

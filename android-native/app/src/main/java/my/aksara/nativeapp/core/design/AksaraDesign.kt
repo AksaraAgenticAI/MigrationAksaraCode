@@ -329,6 +329,10 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     Box(modifier.background(AksaraThemeState.background))
 }
 private val iconPaths = mapOf(
+    "flower-2" to listOf("M12 12c-4.5-1-6-4-4-6 1.5-1.5 3-1 4 1.5C13 5 14.5 4.5 16 6c2 2 .5 5-4 6Z","M12 12c-2-4-5-4-7-2-2 2 .5 5 4.5 5.5C7 18 9 21 11 20c1.5-.5 2-3 1-8Z","M12 12c2-4 5-4 7-2 2 2-.5 5-4.5 5.5C17 18 15 21 13 20c-1.5-.5-2-3-1-8Z","M12 10v4"),
+    "message-circle-heart" to listOf("M21 11.5a9 9 0 0 1-9.5 9 10 10 0 0 1-4-.9L3 21l1.4-4.5A9 9 0 1 1 21 11.5Z","M12 15.5 8.5 12a2.1 2.1 0 0 1 3.5-2.3 2.1 2.1 0 0 1 3.5 2.3Z"),
+    "coffee" to listOf("M3 9h14v5a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z","M17 10h2a2 2 0 0 1 0 4h-2","M2 21h17","M7 3v3M11 3v3M15 3v3"),
+    "heart" to listOf("M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"),
     "server" to listOf("M3 4h18v6H3z","M3 14h18v6H3z","M7 7h.01M7 17h.01"),
     "track-lock" to listOf("M5 10h14v11H5Z","M8 10V6a4 4 0 0 1 8 0v4","M12 14v3"),
     "track-unlock" to listOf("M5 10h14v11H5Z","M8 10V6a4 4 0 0 1 8 0","M12 14v3"),

@@ -20,3 +20,12 @@ Foundation only: typed persisted experience identity, fixed palette, local phase
 
 ## Acceptance
 Complete → Consolidate → Verify → Report. All remaining scopes require actual source integration, source/JVM tests, emulator visual/motion and accessibility evidence, physical Android and live-provider verification, security/privacy audit and resource measurements. No claim of pass from a draft or a green source check alone. No automatic merge.
+
+## Takeover consolidated implementation checkpoint
+
+- All 11 original v1.1 runtime JSON assets are attached to the branch by their verified Git blob IDs. No regeneration or substitution. Editorial QA is separate from runtime evidence.
+- Resolve the Kotlin delegated setter JVM signature clash by exposing a read-only experience property and retaining its explicit setter method. Update exact legacy source contracts to assert the unchanged Aksara fallback plus the new Sara branch.
+- Replace the top-level legacy shortcut menu with the four approved columns and explicit chat-mode entry/exit. Persona, Tell Me topic selection, My Story read-only existing Memory Summary projection, authorized cached rain context and existing task/calendar/activity owners, and stable local Dear You fallback are wired into the shared modal. No extra memory store, task engine or network client.
+- Select the original 300-pair launch catalogue through the existing AmbientController, excluding unknown predicates and eliminating periodic greeting replay. Other owner-backed reminders remain distinct. Follow-up memory consent mapping, complete personalized Your Day coverage, all operation-status mappings, contextual Dear You generation and full UI/voice/motion parity remain open.
+- Voice Default/Sara selection and explicit legacy migration use the existing Live Voice client and audio lifecycle. Retain legacy avatar renderer/assets until the shared mascot, Dynamic Island ownership and live-device capability parity have been verified. No unmeasured APK/performance claim.
+- This checkpoint is source implementation, not a release certificate. Android compile, instrumentation, full visual coverage, live-provider parity and all 35 domain gates remain evidence-dependent. Keep PR draft.

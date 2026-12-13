@@ -23,7 +23,7 @@ test("optical shader scoped with IME performance fallback",()=>{
   assert.match(d,/ime -> 2.dp/);
   assert.match(d,/optical && AksaraThemeState\.isDefault -> AksaraGlassTokens\.wallpaperOpticalBlur[\s\S]*?ime -> 2\.dp[\s\S]*?optical -> 6\.dp/);
   assert.match(d,/val wallpaperOpticalBlur = 1\.dp/);
-  assert.match(d,/val wallpaperOpticalTint = Color\(0x350A1722\)/);
+  assert.match(d,/val wallpaperOpticalTint get\(\) = AksaraThemeState\.saraPalette\?\.let\{Color\(it\.optical\)\} \?: Color\(0x350A1722\)/);
   assert.doesNotMatch(d,/!useShader && optical|if\(useShader\).*Tint/);
   assert.match(read(main+"feature/chat/AksaraScreen.kt"),/LocalAksaraMotionLocked provides false/);
   assert.match(read(main+"feature/chat/AksaraOverlay.kt"),/Sebarang akses pengubahsuaian oleh Agentic A.I. adalah DISEKAT SEPENUHNYA/);

@@ -59,7 +59,7 @@ test("Main chat uses a contextual menu and retains provider provenance", () => {
   assert.match(overlay,/answer\?\.provider/);
   for (const label of ["Copy","Reuse","Edit","Listen","Regenerate","Details","Delete"]) assert.ok(bubble.includes('"' + label + '"'),label);
   assert.doesNotMatch(bubble,/MessageContextAction\("Branch"/);
-  assert.match(bubble, /bubbleTint=AksaraUnifiedGlass.chatBubble/);
+  assert.match(bubble, /bubbleTint=if\(ai\)AksaraUnifiedGlass\.assistantBubble else AksaraUnifiedGlass\.userBubble/);
   assert.match(bubble, /val messageLongPress:\(\(\)->Unit\)\?=if\(onMenu!=null&&actions\.isNotEmpty\(\)\)\(\{onMenu\(actions\)\}\) else null/);
   assert.match(bubble, /onLongClick=messageLongPress/);
   assert.match(bubble, /NativeMarkdown\(displayText,Modifier\.fillMaxWidth\(\),onMessageLongPress=messageLongPress\)/);
@@ -85,7 +85,7 @@ test("Search and New Chat foregrounds follow the selected theme", () => {
 test("Theme switching restores original Liquid Glass materials and refreshes theme-bound surfaces", () => {
   const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
   const voice = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
-  assert.match(design, /remember\(icon,AksaraThemeState\.theme\)/);
+  assert.match(design, /remember\(icon,AksaraThemeState\.theme,AksaraThemeState\.experience\)/);
   assert.match(design, /LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint/);
   assert.match(voice, /ChatWallpaper\(Modifier\.fillMaxSize\(\)\.hazeSource\(voiceBackdrop\),ocean=true\)/);
   assert.match(voice, /val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);

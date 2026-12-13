@@ -321,16 +321,19 @@ internal class AmbientController(private val app:Application) {
         val sentPrayer=prefs.getString("island-prayers","").orEmpty().split(",").filter{it.isNotBlank()}
         val rainAt=prefs.getLong("island-rain-at",0L)
         val batteryAt=prefs.getLong("island-battery-at",0L)
-        fun randomMessage():String {
-            val recent=prefs.getString("recent",null).orEmpty().split(",").filter{it.isNotBlank()}
-            val chosen=AmbientSelection.islandSentence(rows,snapshot,recent)
-            return if(chosen!=null){
-                prefs.edit().putString("recent",(recent.filterNot{it==chosen.id}+chosen.id).takeLast(180).joinToString(",")).apply()
-                AmbientSelection.render(chosen,snapshot)
-            }else if(en)"Welcome back." else "Selamat datang kembali."
-        }
+        val launchGreeting=if(epoch>lastIslandEpoch)withContext(Dispatchers.IO){
+            SaraContentCatalog.read(app,"03_ambient")
+        }else null
+        if(generation!=invalidation)return null
         val text=when {
-            epoch>lastIslandEpoch->randomMessage()
+            epoch>lastIslandEpoch->{
+                val recent=prefs.getString("recent",null).orEmpty().split(",").filter{it.isNotBlank()}
+                val greeting=SaraContentCatalog.freshGreeting(launchGreeting,snapshot.now,en,recent,lastIslandEpoch>0)
+                if(greeting!=null){
+                    prefs.edit().putString("recent",(recent.filterNot{it==greeting.first}+greeting.first).takeLast(180).joinToString(",")).apply()
+                    greeting.second
+                }else if(en)"I'm here for you." else "Saya ada di sini untuk awak."
+            }
             prayerKey!=null&&prayerMinutes!=null&&prayer!=null&&prayerKey !in sentPrayer->{
                 prefs.edit().putString("island-prayers",(sentPrayer+prayerKey).takeLast(24).joinToString(",")).apply()
                 if(en)"$prayer prayer in $prayerMinutes min." else "Waktu $prayer dalam $prayerMinutes minit."
@@ -344,7 +347,6 @@ internal class AmbientController(private val app:Application) {
                 prefs.edit().putLong("island-battery-at",wall).apply()
                 if(en)"Battery low · ${snapshot.battery}%" else "Bateri rendah · ${snapshot.battery}%"
             }
-            lastIslandAt?.let{elapsed-it>=300_000L}==true||lastIslandAt==null->randomMessage()
             else->null
         }
         if(text!=null)lastIslandAt=elapsed

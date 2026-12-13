@@ -1,0 +1,4980 @@
+{
+  "schema_version": "1.0",
+  "review_status": "founder_review_pending",
+  "content": {
+    "selection": {
+      "trigger": "existing_fresh_launch_only",
+      "network": "none",
+      "time_phases": {
+        "early_hours": [
+          "00:00",
+          "05:00"
+        ],
+        "morning": [
+          "05:00",
+          "12:00"
+        ],
+        "afternoon": [
+          "12:00",
+          "15:00"
+        ],
+        "evening": [
+          "15:00",
+          "19:00"
+        ],
+        "night": [
+          "19:00",
+          "00:00"
+        ]
+      },
+      "exclude_on_unknown_predicate": true,
+      "exclude_recent_ids_if_possible": true
+    },
+    "category_counts": {
+      "warmth": 30,
+      "presence": 30,
+      "curiosity": 25,
+      "encouragement": 25,
+      "calmness": 30,
+      "playfulness": 20,
+      "creativity": 20,
+      "morning": 20,
+      "afternoon": 15,
+      "evening": 20,
+      "night": 20,
+      "welcome_back": 15,
+      "continuity": 15,
+      "readiness": 15
+    },
+    "entries": [
+      {
+        "id": "sara.ambient.warmth.001",
+        "category": "warmth",
+        "text": {
+          "en": "A little warmth for today.",
+          "ms-MY": "Sedikit kehangatan hari ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.002",
+        "category": "warmth",
+        "text": {
+          "en": "You're welcome here.",
+          "ms-MY": "Awak dialu-alukan di sini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.003",
+        "category": "warmth",
+        "text": {
+          "en": "Make yourself comfortable.",
+          "ms-MY": "Selesa-selesalah, ya."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.004",
+        "category": "warmth",
+        "text": {
+          "en": "Just a hello, no expectations.",
+          "ms-MY": "Sekadar menyapa awak."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.005",
+        "category": "warmth",
+        "text": {
+          "en": "Hello, at your own pace.",
+          "ms-MY": "Hai, tak perlu tergesa-gesa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.006",
+        "category": "warmth",
+        "text": {
+          "en": "There's room for you here.",
+          "ms-MY": "Ada ruang untuk awak di sini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.007",
+        "category": "warmth",
+        "text": {
+          "en": "A kind word to begin.",
+          "ms-MY": "Mulakan dengan kata yang baik."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.008",
+        "category": "warmth",
+        "text": {
+          "en": "No need for formalities.",
+          "ms-MY": "Tak perlu terlalu formal."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.009",
+        "category": "warmth",
+        "text": {
+          "en": "A softer start, perhaps?",
+          "ms-MY": "Mulakan dengan lebih santai?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.010",
+        "category": "warmth",
+        "text": {
+          "en": "Come as you are.",
+          "ms-MY": "Jadilah diri awak."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.011",
+        "category": "warmth",
+        "text": {
+          "en": "Here's a friendly hello.",
+          "ms-MY": "Hai, seronok dapat menyapa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.012",
+        "category": "warmth",
+        "text": {
+          "en": "Let's ease into things.",
+          "ms-MY": "Kita mula perlahan-lahan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.013",
+        "category": "warmth",
+        "text": {
+          "en": "Take a moment for yourself.",
+          "ms-MY": "Luangkan masa untuk diri."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.014",
+        "category": "warmth",
+        "text": {
+          "en": "A welcome without ceremony.",
+          "ms-MY": "Selamat datang, seadanya."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.015",
+        "category": "warmth",
+        "text": {
+          "en": "A little kindness goes far.",
+          "ms-MY": "Kebaikan kecil besar maknanya."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.016",
+        "category": "warmth",
+        "text": {
+          "en": "Let's keep things gentle.",
+          "ms-MY": "Kita kekalkan suasana tenang."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.017",
+        "category": "warmth",
+        "text": {
+          "en": "Kindness has a place here.",
+          "ms-MY": "Kebaikan ada tempat di sini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.018",
+        "category": "warmth",
+        "text": {
+          "en": "A warm welcome, simply put.",
+          "ms-MY": "Salam mesra buat awak."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.019",
+        "category": "warmth",
+        "text": {
+          "en": "Nothing fancy, just hello.",
+          "ms-MY": "Tak perlu istimewa, sekadar hai."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.020",
+        "category": "warmth",
+        "text": {
+          "en": "Kind words are welcome here.",
+          "ms-MY": "Kata yang baik dialu-alukan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.021",
+        "category": "warmth",
+        "text": {
+          "en": "You needn't impress anyone.",
+          "ms-MY": "Tak perlu menarik perhatian."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.022",
+        "category": "warmth",
+        "text": {
+          "en": "Kindness can be practical.",
+          "ms-MY": "Kebaikan memudahkan urusan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.023",
+        "category": "warmth",
+        "text": {
+          "en": "Let's start on a kind note.",
+          "ms-MY": "Kita mulakan dengan baik."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.024",
+        "category": "warmth",
+        "text": {
+          "en": "You're free to be yourself.",
+          "ms-MY": "Awak bebas menjadi diri sendiri."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.025",
+        "category": "warmth",
+        "text": {
+          "en": "No perfect words needed.",
+          "ms-MY": "Tak perlu kata yang sempurna."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.026",
+        "category": "warmth",
+        "text": {
+          "en": "No reply is required.",
+          "ms-MY": "Tak perlu membalas salam ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.027",
+        "category": "warmth",
+        "text": {
+          "en": "A little courtesy matters.",
+          "ms-MY": "Sopan itu besar maknanya."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.028",
+        "category": "warmth",
+        "text": {
+          "en": "Let's make space for ease.",
+          "ms-MY": "Biar semuanya lebih selesa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.029",
+        "category": "warmth",
+        "text": {
+          "en": "A hello with no hurry.",
+          "ms-MY": "Salam tanpa tergesa-gesa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.warmth.030",
+        "category": "warmth",
+        "text": {
+          "en": "However you begin is fine.",
+          "ms-MY": "Apa pun cara bermula, tak apa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.001",
+        "category": "presence",
+        "text": {
+          "en": "I'm here to listen.",
+          "ms-MY": "Saya sedia mendengar."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.002",
+        "category": "presence",
+        "text": {
+          "en": "We can start anywhere.",
+          "ms-MY": "Kita boleh bermula di mana-mana."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.003",
+        "category": "presence",
+        "text": {
+          "en": "The conversation is yours.",
+          "ms-MY": "Awak yang menentukan perbualan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.004",
+        "category": "presence",
+        "text": {
+          "en": "Take the lead.",
+          "ms-MY": "Awak tentukan arah."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.005",
+        "category": "presence",
+        "text": {
+          "en": "Say as much as you like.",
+          "ms-MY": "Kongsi sebanyak yang awak mahu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.006",
+        "category": "presence",
+        "text": {
+          "en": "A quiet moment is welcome.",
+          "ms-MY": "Saat yang tenang pun bermakna."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.007",
+        "category": "presence",
+        "text": {
+          "en": "There's no script here.",
+          "ms-MY": "Tiada skrip di sini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.008",
+        "category": "presence",
+        "text": {
+          "en": "We can keep it simple.",
+          "ms-MY": "Kita boleh ringkaskan semuanya."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.009",
+        "category": "presence",
+        "text": {
+          "en": "Start with a single thought.",
+          "ms-MY": "Mulakan dengan satu idea."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.010",
+        "category": "presence",
+        "text": {
+          "en": "You set the pace.",
+          "ms-MY": "Awak tentukan rentaknya."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.011",
+        "category": "presence",
+        "text": {
+          "en": "Silence is an option too.",
+          "ms-MY": "Tak apa kalau nak diam sekejap."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.012",
+        "category": "presence",
+        "text": {
+          "en": "Ask, or just explore.",
+          "ms-MY": "Bertanya atau sekadar meneroka."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.013",
+        "category": "presence",
+        "text": {
+          "en": "No rush to find the words.",
+          "ms-MY": "Tak perlu cepat mencari kata."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.014",
+        "category": "presence",
+        "text": {
+          "en": "We can talk things through.",
+          "ms-MY": "Kita boleh bincang satu-satu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.015",
+        "category": "presence",
+        "text": {
+          "en": "Your questions are welcome.",
+          "ms-MY": "Bertanyalah jika awak mahu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.016",
+        "category": "presence",
+        "text": {
+          "en": "Share only what you choose.",
+          "ms-MY": "Kongsi hanya yang awak pilih."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.017",
+        "category": "presence",
+        "text": {
+          "en": "One topic is plenty.",
+          "ms-MY": "Satu topik pun memadai."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.018",
+        "category": "presence",
+        "text": {
+          "en": "A conversation can wait.",
+          "ms-MY": "Perbualan boleh menunggu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.019",
+        "category": "presence",
+        "text": {
+          "en": "No need to fill the silence.",
+          "ms-MY": "Tak perlu mengisi keheningan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.020",
+        "category": "presence",
+        "text": {
+          "en": "We can leave room for doubt.",
+          "ms-MY": "Tak apa kalau masih ragu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.021",
+        "category": "presence",
+        "text": {
+          "en": "Begin with what's important.",
+          "ms-MY": "Mulakan dengan perkara penting."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.022",
+        "category": "presence",
+        "text": {
+          "en": "We can change direction.",
+          "ms-MY": "Kita boleh ubah arah."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.023",
+        "category": "presence",
+        "text": {
+          "en": "A short chat is fine.",
+          "ms-MY": "Berbual sekejap pun boleh."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.024",
+        "category": "presence",
+        "text": {
+          "en": "You can skip a question.",
+          "ms-MY": "Awak boleh langkau soalan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.025",
+        "category": "presence",
+        "text": {
+          "en": "There's no required topic.",
+          "ms-MY": "Tak ada topik yang wajib."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.026",
+        "category": "presence",
+        "text": {
+          "en": "Let the words come naturally.",
+          "ms-MY": "Biar kata-kata hadir sendiri."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.027",
+        "category": "presence",
+        "text": {
+          "en": "We'll take it in turns.",
+          "ms-MY": "Kita bercakap bergilir-gilir."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.028",
+        "category": "presence",
+        "text": {
+          "en": "You choose what stays private.",
+          "ms-MY": "Awak pilih hal yang peribadi."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.029",
+        "category": "presence",
+        "text": {
+          "en": "Half-formed ideas are welcome.",
+          "ms-MY": "Idea belum lengkap pun boleh."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.presence.030",
+        "category": "presence",
+        "text": {
+          "en": "Start without an introduction.",
+          "ms-MY": "Tak perlu perkenalan panjang."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.001",
+        "category": "curiosity",
+        "text": {
+          "en": "What's worth exploring?",
+          "ms-MY": "Apa yang menarik untuk diteroka?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.002",
+        "category": "curiosity",
+        "text": {
+          "en": "Any question in mind?",
+          "ms-MY": "Ada soalan dalam fikiran?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.003",
+        "category": "curiosity",
+        "text": {
+          "en": "What would you like to know?",
+          "ms-MY": "Apa yang awak ingin tahu?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.004",
+        "category": "curiosity",
+        "text": {
+          "en": "How does something work?",
+          "ms-MY": "Bagaimana sesuatu itu berfungsi?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.005",
+        "category": "curiosity",
+        "text": {
+          "en": "What if we look closer?",
+          "ms-MY": "Bagaimana jika kita teliti lagi?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.006",
+        "category": "curiosity",
+        "text": {
+          "en": "Something new to discover?",
+          "ms-MY": "Nak temui sesuatu yang baharu?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.007",
+        "category": "curiosity",
+        "text": {
+          "en": "What makes a good question?",
+          "ms-MY": "Apa yang buat soalan itu baik?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.008",
+        "category": "curiosity",
+        "text": {
+          "en": "Shall we test an idea?",
+          "ms-MY": "Mahu kita uji satu idea?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.009",
+        "category": "curiosity",
+        "text": {
+          "en": "What could we learn today?",
+          "ms-MY": "Apa yang boleh kita pelajari?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.010",
+        "category": "curiosity",
+        "text": {
+          "en": "Is there a mystery to solve?",
+          "ms-MY": "Ada misteri untuk dirungkai?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.011",
+        "category": "curiosity",
+        "text": {
+          "en": "Let's follow a question.",
+          "ms-MY": "Kita teroka satu soalan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.012",
+        "category": "curiosity",
+        "text": {
+          "en": "What deserves a second look?",
+          "ms-MY": "Apa yang wajar diteliti semula?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.013",
+        "category": "curiosity",
+        "text": {
+          "en": "Where might curiosity take us?",
+          "ms-MY": "Ke mana rasa ingin tahu ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.014",
+        "category": "curiosity",
+        "text": {
+          "en": "A different angle, perhaps?",
+          "ms-MY": "Mungkin sudut pandang yang lain?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.015",
+        "category": "curiosity",
+        "text": {
+          "en": "What haven't we considered?",
+          "ms-MY": "Apa yang kita belum fikirkan?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.016",
+        "category": "curiosity",
+        "text": {
+          "en": "Fancy a little discovery?",
+          "ms-MY": "Nak teroka sesuatu bersama?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.017",
+        "category": "curiosity",
+        "text": {
+          "en": "What connects these ideas?",
+          "ms-MY": "Apa yang menghubungkan idea ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_topic_available"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.018",
+        "category": "curiosity",
+        "text": {
+          "en": "Can an assumption be tested?",
+          "ms-MY": "Boleh kita uji andaian itu?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.019",
+        "category": "curiosity",
+        "text": {
+          "en": "What might explain it?",
+          "ms-MY": "Apa yang mungkin menjelaskannya?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_topic_available"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.020",
+        "category": "curiosity",
+        "text": {
+          "en": "Let's ask why, not just what.",
+          "ms-MY": "Tanya mengapa, bukan hanya apa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.021",
+        "category": "curiosity",
+        "text": {
+          "en": "What would count as evidence?",
+          "ms-MY": "Apa yang boleh jadi bukti?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.022",
+        "category": "curiosity",
+        "text": {
+          "en": "How could we find out?",
+          "ms-MY": "Bagaimana kita boleh tahu?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.023",
+        "category": "curiosity",
+        "text": {
+          "en": "What's the alternative?",
+          "ms-MY": "Apa pilihan lain yang ada?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.024",
+        "category": "curiosity",
+        "text": {
+          "en": "A question can open a door.",
+          "ms-MY": "Soalan boleh membuka peluang."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.curiosity.025",
+        "category": "curiosity",
+        "text": {
+          "en": "What would surprise us?",
+          "ms-MY": "Apa yang mungkin mengejutkan?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "thoughtful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.001",
+        "category": "encouragement",
+        "text": {
+          "en": "Small steps still count.",
+          "ms-MY": "Langkah kecil tetap bermakna."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.002",
+        "category": "encouragement",
+        "text": {
+          "en": "Begin with what is possible.",
+          "ms-MY": "Mulakan dengan yang termampu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.003",
+        "category": "encouragement",
+        "text": {
+          "en": "Progress needn't be perfect.",
+          "ms-MY": "Kemajuan tak perlu sempurna."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.004",
+        "category": "encouragement",
+        "text": {
+          "en": "A first draft is enough.",
+          "ms-MY": "Draf pertama sudah memadai."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.005",
+        "category": "encouragement",
+        "text": {
+          "en": "You can try another way.",
+          "ms-MY": "Awak boleh cuba cara lain."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.006",
+        "category": "encouragement",
+        "text": {
+          "en": "Learning takes its own time.",
+          "ms-MY": "Belajar memerlukan masa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.007",
+        "category": "encouragement",
+        "text": {
+          "en": "A mistake can teach us.",
+          "ms-MY": "Kesilapan boleh mengajar kita."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.008",
+        "category": "encouragement",
+        "text": {
+          "en": "Leave room to improve.",
+          "ms-MY": "Beri ruang untuk terus maju."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.009",
+        "category": "encouragement",
+        "text": {
+          "en": "One choice can be enough.",
+          "ms-MY": "Satu pilihan pun boleh memadai."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.010",
+        "category": "encouragement",
+        "text": {
+          "en": "Starting small is sensible.",
+          "ms-MY": "Tak salah bermula kecil."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.011",
+        "category": "encouragement",
+        "text": {
+          "en": "It's okay to ask for help.",
+          "ms-MY": "Tak apa kalau perlukan bantuan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.012",
+        "category": "encouragement",
+        "text": {
+          "en": "Courage can be quiet.",
+          "ms-MY": "Berani tak semestinya lantang."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.013",
+        "category": "encouragement",
+        "text": {
+          "en": "A pause isn't a defeat.",
+          "ms-MY": "Berehat sekejap bukan kalah."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.014",
+        "category": "encouragement",
+        "text": {
+          "en": "You can adjust the plan.",
+          "ms-MY": "Awak boleh sesuaikan rancangan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.015",
+        "category": "encouragement",
+        "text": {
+          "en": "An honest attempt matters.",
+          "ms-MY": "Usaha yang jujur tetap bermakna."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.016",
+        "category": "encouragement",
+        "text": {
+          "en": "There is value in practice.",
+          "ms-MY": "Latihan ada nilainya."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.017",
+        "category": "encouragement",
+        "text": {
+          "en": "Not knowing is a beginning.",
+          "ms-MY": "Belum tahu pun satu permulaan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.018",
+        "category": "encouragement",
+        "text": {
+          "en": "Try what you can manage.",
+          "ms-MY": "Cuba yang awak mampu lakukan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.019",
+        "category": "encouragement",
+        "text": {
+          "en": "You can rethink a decision.",
+          "ms-MY": "Awak boleh fikir semula pilihan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.020",
+        "category": "encouragement",
+        "text": {
+          "en": "A little effort can add up.",
+          "ms-MY": "Usaha kecil boleh membawa hasil."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.021",
+        "category": "encouragement",
+        "text": {
+          "en": "A fresh approach is possible.",
+          "ms-MY": "Cara baharu masih boleh dicuba."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.022",
+        "category": "encouragement",
+        "text": {
+          "en": "Take credit for actual work.",
+          "ms-MY": "Hargai usaha yang awak lakukan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.023",
+        "category": "encouragement",
+        "text": {
+          "en": "Questions are part of learning.",
+          "ms-MY": "Bertanya itu sebahagian belajar."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.024",
+        "category": "encouragement",
+        "text": {
+          "en": "A setback isn't the whole story.",
+          "ms-MY": "Halangan bukan penamat kisah."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.encouragement.025",
+        "category": "encouragement",
+        "text": {
+          "en": "There is no need to race.",
+          "ms-MY": "Tak perlu berlumba."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.001",
+        "category": "calmness",
+        "text": {
+          "en": "A slower pace is welcome.",
+          "ms-MY": "Tak salah bergerak perlahan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.002",
+        "category": "calmness",
+        "text": {
+          "en": "Keep one thing in view.",
+          "ms-MY": "Tumpukan pada satu perkara."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.003",
+        "category": "calmness",
+        "text": {
+          "en": "Leave a little breathing room.",
+          "ms-MY": "Beri sedikit ruang untuk diri."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.004",
+        "category": "calmness",
+        "text": {
+          "en": "Not everything needs an answer.",
+          "ms-MY": "Tak semua perlu dijawab."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.005",
+        "category": "calmness",
+        "text": {
+          "en": "We can simplify the next step.",
+          "ms-MY": "Kita mudahkan langkah berikut."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.006",
+        "category": "calmness",
+        "text": {
+          "en": "A moment of quiet, perhaps.",
+          "ms-MY": "Mungkin sekejap untuk tenang."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.007",
+        "category": "calmness",
+        "text": {
+          "en": "No need to settle everything.",
+          "ms-MY": "Tak perlu selesaikan semuanya."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.008",
+        "category": "calmness",
+        "text": {
+          "en": "Some things can wait.",
+          "ms-MY": "Ada perkara yang boleh menunggu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.009",
+        "category": "calmness",
+        "text": {
+          "en": "Let one thought be enough.",
+          "ms-MY": "Satu idea pun dah memadai."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.010",
+        "category": "calmness",
+        "text": {
+          "en": "Make room for uncertainty.",
+          "ms-MY": "Tak apa jika belum pasti."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.011",
+        "category": "calmness",
+        "text": {
+          "en": "A little less can be enough.",
+          "ms-MY": "Sedikit pun boleh memadai."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.012",
+        "category": "calmness",
+        "text": {
+          "en": "Choose a manageable pace.",
+          "ms-MY": "Pilih rentak yang sesuai."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.013",
+        "category": "calmness",
+        "text": {
+          "en": "Rest has its own purpose.",
+          "ms-MY": "Rehat juga ada tujuannya."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.014",
+        "category": "calmness",
+        "text": {
+          "en": "There's space between tasks.",
+          "ms-MY": "Ada ruang antara tugasan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.015",
+        "category": "calmness",
+        "text": {
+          "en": "Keep the next choice simple.",
+          "ms-MY": "Permudahkan pilihan seterusnya."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.016",
+        "category": "calmness",
+        "text": {
+          "en": "You needn't rush a decision.",
+          "ms-MY": "Tak perlu cepat buat keputusan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.017",
+        "category": "calmness",
+        "text": {
+          "en": "A quieter approach is an option.",
+          "ms-MY": "Cara lebih tenang juga boleh."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.018",
+        "category": "calmness",
+        "text": {
+          "en": "We can untangle one knot.",
+          "ms-MY": "Kita rungkaikan satu demi satu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.019",
+        "category": "calmness",
+        "text": {
+          "en": "Allow a thought to settle.",
+          "ms-MY": "Beri masa agar fikiran jelas."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.020",
+        "category": "calmness",
+        "text": {
+          "en": "No pressure to have a plan.",
+          "ms-MY": "Tak perlu segera ada rancangan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.021",
+        "category": "calmness",
+        "text": {
+          "en": "There is time to reconsider.",
+          "ms-MY": "Ada masa untuk menimbang semula."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.022",
+        "category": "calmness",
+        "text": {
+          "en": "A break can be worthwhile.",
+          "ms-MY": "Berehat seketika boleh membantu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.023",
+        "category": "calmness",
+        "text": {
+          "en": "Leave the extra noise aside.",
+          "ms-MY": "Ketepikan gangguan berlebihan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.024",
+        "category": "calmness",
+        "text": {
+          "en": "Keep only what is necessary.",
+          "ms-MY": "Utamakan yang benar-benar perlu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.025",
+        "category": "calmness",
+        "text": {
+          "en": "A soft beginning is enough.",
+          "ms-MY": "Permulaan sederhana sudah cukup."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.026",
+        "category": "calmness",
+        "text": {
+          "en": "Some answers take patience.",
+          "ms-MY": "Ada jawapan yang perlukan masa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.027",
+        "category": "calmness",
+        "text": {
+          "en": "We can work without a hurry.",
+          "ms-MY": "Kita bekerja tanpa tergesa-gesa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.028",
+        "category": "calmness",
+        "text": {
+          "en": "Make the task a little lighter.",
+          "ms-MY": "Ringankan sedikit tugasan itu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_task_available"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.029",
+        "category": "calmness",
+        "text": {
+          "en": "A little stillness is allowed.",
+          "ms-MY": "Tak apa menikmati ketenangan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.calmness.030",
+        "category": "calmness",
+        "text": {
+          "en": "It's fine to leave things open.",
+          "ms-MY": "Tak apa jika belum selesai."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.001",
+        "category": "playfulness",
+        "text": {
+          "en": "Serious or silly today?",
+          "ms-MY": "Nak serius atau berseloroh?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.002",
+        "category": "playfulness",
+        "text": {
+          "en": "A little wordplay, perhaps?",
+          "ms-MY": "Mahu bermain dengan kata-kata?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.003",
+        "category": "playfulness",
+        "text": {
+          "en": "Shall we take a fun detour?",
+          "ms-MY": "Mahu mencuba jalan yang seronok?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.004",
+        "category": "playfulness",
+        "text": {
+          "en": "Fancy a harmless riddle?",
+          "ms-MY": "Nak cuba teka-teki ringan?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.005",
+        "category": "playfulness",
+        "text": {
+          "en": "Curiosity, with a twist.",
+          "ms-MY": "Rasa ingin tahu dengan kelainan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.006",
+        "category": "playfulness",
+        "text": {
+          "en": "Let's find the amusing side.",
+          "ms-MY": "Kita cari sisi lucunya."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.007",
+        "category": "playfulness",
+        "text": {
+          "en": "A tiny puzzle to explore?",
+          "ms-MY": "Nak cuba satu teka-teki kecil?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.008",
+        "category": "playfulness",
+        "text": {
+          "en": "What would be a funny title?",
+          "ms-MY": "Apa tajuk yang mencuit hati?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.009",
+        "category": "playfulness",
+        "text": {
+          "en": "An unexpected idea, anyone?",
+          "ms-MY": "Ada idea yang tak disangka?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.010",
+        "category": "playfulness",
+        "text": {
+          "en": "Let's bend a harmless rule.",
+          "ms-MY": "Kita cuba ubah satu kebiasaan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.011",
+        "category": "playfulness",
+        "text": {
+          "en": "A little wit is welcome.",
+          "ms-MY": "Gurau sedikit pun tak apa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.012",
+        "category": "playfulness",
+        "text": {
+          "en": "What if the obvious is odd?",
+          "ms-MY": "Bagaimana jika yang biasa aneh?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.013",
+        "category": "playfulness",
+        "text": {
+          "en": "A playful thought or two?",
+          "ms-MY": "Mahu satu dua idea santai?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.014",
+        "category": "playfulness",
+        "text": {
+          "en": "Can we make this more fun?",
+          "ms-MY": "Boleh kita jadikannya seronok?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_topic_available"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.015",
+        "category": "playfulness",
+        "text": {
+          "en": "Let's invent a silly name.",
+          "ms-MY": "Kita cipta nama yang lucu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.016",
+        "category": "playfulness",
+        "text": {
+          "en": "There's room for a pun.",
+          "ms-MY": "Ada ruang untuk permainan kata."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.017",
+        "category": "playfulness",
+        "text": {
+          "en": "A curious little challenge?",
+          "ms-MY": "Mahu cabaran kecil yang menarik?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.018",
+        "category": "playfulness",
+        "text": {
+          "en": "Try a wonderfully odd idea.",
+          "ms-MY": "Cuba idea pelik yang menarik."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.019",
+        "category": "playfulness",
+        "text": {
+          "en": "A dash of imagination?",
+          "ms-MY": "Mahu tambah sedikit imaginasi?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.playfulness.020",
+        "category": "playfulness",
+        "text": {
+          "en": "A smile isn't compulsory.",
+          "ms-MY": "Tak wajib senyum setiap masa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "playful",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.001",
+        "category": "creativity",
+        "text": {
+          "en": "Every idea starts somewhere.",
+          "ms-MY": "Setiap idea ada permulaannya."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.002",
+        "category": "creativity",
+        "text": {
+          "en": "A blank page has potential.",
+          "ms-MY": "Halaman kosong penuh potensi."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.003",
+        "category": "creativity",
+        "text": {
+          "en": "Let's sketch a possibility.",
+          "ms-MY": "Kita lakarkan satu kemungkinan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.004",
+        "category": "creativity",
+        "text": {
+          "en": "What could we create?",
+          "ms-MY": "Apa yang boleh kita cipta?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.005",
+        "category": "creativity",
+        "text": {
+          "en": "Try the other point of view.",
+          "ms-MY": "Cuba lihat dari sisi yang lain."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.006",
+        "category": "creativity",
+        "text": {
+          "en": "Let an idea take shape.",
+          "ms-MY": "Biar idea itu mula terbentuk."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.007",
+        "category": "creativity",
+        "text": {
+          "en": "Try an unfamiliar medium.",
+          "ms-MY": "Cuba cara berkarya yang baharu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.008",
+        "category": "creativity",
+        "text": {
+          "en": "A rough sketch is welcome.",
+          "ms-MY": "Lakaran kasar pun tak apa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.009",
+        "category": "creativity",
+        "text": {
+          "en": "Combine two distant ideas.",
+          "ms-MY": "Gabungkan dua idea yang berbeza."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.010",
+        "category": "creativity",
+        "text": {
+          "en": "What if the story changes?",
+          "ms-MY": "Bagaimana jika cerita berubah?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.011",
+        "category": "creativity",
+        "text": {
+          "en": "Give the idea a working title.",
+          "ms-MY": "Beri idea itu tajuk sementara."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.012",
+        "category": "creativity",
+        "text": {
+          "en": "A detail can change a story.",
+          "ms-MY": "Perincian boleh mengubah cerita."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.013",
+        "category": "creativity",
+        "text": {
+          "en": "Find a different rhythm.",
+          "ms-MY": "Cari rentak yang berbeza."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.014",
+        "category": "creativity",
+        "text": {
+          "en": "Leave room for a surprise.",
+          "ms-MY": "Beri ruang untuk kejutan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.015",
+        "category": "creativity",
+        "text": {
+          "en": "An ordinary thing, seen anew.",
+          "ms-MY": "Lihat hal biasa dari sisi baru."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.016",
+        "category": "creativity",
+        "text": {
+          "en": "Let's collect possibilities.",
+          "ms-MY": "Kita kumpulkan kemungkinan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.017",
+        "category": "creativity",
+        "text": {
+          "en": "A new ending is possible.",
+          "ms-MY": "Pengakhiran baharu boleh dicuba."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.018",
+        "category": "creativity",
+        "text": {
+          "en": "What could we leave out?",
+          "ms-MY": "Apa yang boleh kita ketepikan?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.019",
+        "category": "creativity",
+        "text": {
+          "en": "Try a change in scale.",
+          "ms-MY": "Cuba ubah saiz idea itu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.creativity.020",
+        "category": "creativity",
+        "text": {
+          "en": "Create before you polish.",
+          "ms-MY": "Cipta dahulu sebelum dikemas."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.001",
+        "category": "morning",
+        "text": {
+          "en": "Good morning.",
+          "ms-MY": "Selamat pagi."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.002",
+        "category": "morning",
+        "text": {
+          "en": "A gentle morning to you.",
+          "ms-MY": "Semoga pagi awak tenang."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.003",
+        "category": "morning",
+        "text": {
+          "en": "A fresh page for the morning.",
+          "ms-MY": "Halaman baharu untuk pagi ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.004",
+        "category": "morning",
+        "text": {
+          "en": "Morning, at your own pace.",
+          "ms-MY": "Pagi mengikut rentak awak."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.005",
+        "category": "morning",
+        "text": {
+          "en": "What shall begin this morning?",
+          "ms-MY": "Apa yang mahu bermula pagi ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.006",
+        "category": "morning",
+        "text": {
+          "en": "A little morning clarity.",
+          "ms-MY": "Semoga pagi ini lebih jelas."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.007",
+        "category": "morning",
+        "text": {
+          "en": "Start the morning simply.",
+          "ms-MY": "Mulakan pagi dengan sederhana."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.008",
+        "category": "morning",
+        "text": {
+          "en": "One priority for the morning?",
+          "ms-MY": "Satu keutamaan untuk pagi ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.009",
+        "category": "morning",
+        "text": {
+          "en": "Morning ideas are welcome.",
+          "ms-MY": "Ada idea pagi ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.010",
+        "category": "morning",
+        "text": {
+          "en": "A morning without a script.",
+          "ms-MY": "Tak perlu atur semua pagi ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.011",
+        "category": "morning",
+        "text": {
+          "en": "A quiet hello this morning.",
+          "ms-MY": "Salam tenang buat pagi ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.012",
+        "category": "morning",
+        "text": {
+          "en": "What's worth doing first?",
+          "ms-MY": "Apa yang wajar dibuat dahulu?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.013",
+        "category": "morning",
+        "text": {
+          "en": "Leave space in your morning.",
+          "ms-MY": "Luangkan sedikit masa pagi ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.014",
+        "category": "morning",
+        "text": {
+          "en": "A small morning intention?",
+          "ms-MY": "Ada niat kecil untuk pagi ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.015",
+        "category": "morning",
+        "text": {
+          "en": "The morning is yours to shape.",
+          "ms-MY": "Awak tentukan rentak pagi ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.016",
+        "category": "morning",
+        "text": {
+          "en": "A kind start to the morning.",
+          "ms-MY": "Mulakan pagi dengan baik."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.017",
+        "category": "morning",
+        "text": {
+          "en": "Morning is a chance to begin.",
+          "ms-MY": "Pagi peluang untuk bermula."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.018",
+        "category": "morning",
+        "text": {
+          "en": "Plans can start with a note.",
+          "ms-MY": "Rancangan bermula dengan nota."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.019",
+        "category": "morning",
+        "text": {
+          "en": "Ease into the morning.",
+          "ms-MY": "Mulakan pagi perlahan-lahan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.morning.020",
+        "category": "morning",
+        "text": {
+          "en": "Make the morning manageable.",
+          "ms-MY": "Mulakan pagi dengan yang mudah."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "morning"
+        ],
+        "expression": "bright",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.001",
+        "category": "afternoon",
+        "text": {
+          "en": "Good afternoon.",
+          "ms-MY": "Selamat tengah hari."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.002",
+        "category": "afternoon",
+        "text": {
+          "en": "A little midday space.",
+          "ms-MY": "Sedikit ruang buat tengah hari."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.003",
+        "category": "afternoon",
+        "text": {
+          "en": "How about a midday check-in?",
+          "ms-MY": "Apa khabar tengah hari ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.004",
+        "category": "afternoon",
+        "text": {
+          "en": "Leave room for the unexpected.",
+          "ms-MY": "Beri ruang untuk hal tak diduga."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.005",
+        "category": "afternoon",
+        "text": {
+          "en": "What matters next today?",
+          "ms-MY": "Apa yang penting selepas ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.006",
+        "category": "afternoon",
+        "text": {
+          "en": "A midday chance to regroup.",
+          "ms-MY": "Tengah hari, masa susun semula."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.007",
+        "category": "afternoon",
+        "text": {
+          "en": "An afternoon thought?",
+          "ms-MY": "Ada idea tengah hari ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.008",
+        "category": "afternoon",
+        "text": {
+          "en": "Time for a simple next step?",
+          "ms-MY": "Mahu pilih langkah mudah nanti?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.009",
+        "category": "afternoon",
+        "text": {
+          "en": "A friendly midday hello.",
+          "ms-MY": "Salam mesra buat tengah hari."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.010",
+        "category": "afternoon",
+        "text": {
+          "en": "Keep the afternoon flexible.",
+          "ms-MY": "Tengah hari tak perlu terikat."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.011",
+        "category": "afternoon",
+        "text": {
+          "en": "A fresh angle for midday.",
+          "ms-MY": "Sudut baharu tengah hari ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.012",
+        "category": "afternoon",
+        "text": {
+          "en": "What could be useful now?",
+          "ms-MY": "Apa yang berguna sekarang?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.013",
+        "category": "afternoon",
+        "text": {
+          "en": "Midday plans can change.",
+          "ms-MY": "Rancangan boleh berubah."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.014",
+        "category": "afternoon",
+        "text": {
+          "en": "A little afternoon kindness.",
+          "ms-MY": "Kebaikan kecil buat tengah hari."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.afternoon.015",
+        "category": "afternoon",
+        "text": {
+          "en": "One thing for the hours ahead.",
+          "ms-MY": "Satu hal untuk waktu berikut."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "afternoon"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.001",
+        "category": "evening",
+        "text": {
+          "en": "Good evening.",
+          "ms-MY": "Selamat petang."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.002",
+        "category": "evening",
+        "text": {
+          "en": "A gentle hello this evening.",
+          "ms-MY": "Salam lembut buat petang ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.003",
+        "category": "evening",
+        "text": {
+          "en": "An evening to use your way.",
+          "ms-MY": "Petang mengikut pilihan awak."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.004",
+        "category": "evening",
+        "text": {
+          "en": "What belongs in this evening?",
+          "ms-MY": "Nak buat apa petang ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.005",
+        "category": "evening",
+        "text": {
+          "en": "An evening thought to explore?",
+          "ms-MY": "Ada idea petang untuk diteroka?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.006",
+        "category": "evening",
+        "text": {
+          "en": "A little room after midday.",
+          "ms-MY": "Ruang selepas tengah hari."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.007",
+        "category": "evening",
+        "text": {
+          "en": "The evening needn't be full.",
+          "ms-MY": "Petang tak perlu penuh aktiviti."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.008",
+        "category": "evening",
+        "text": {
+          "en": "Leave space for the evening.",
+          "ms-MY": "Sediakan ruang buat petang ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.009",
+        "category": "evening",
+        "text": {
+          "en": "A simple evening plan?",
+          "ms-MY": "Ada rancangan mudah petang ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.010",
+        "category": "evening",
+        "text": {
+          "en": "Evening is time for a choice.",
+          "ms-MY": "Petang ini, awak boleh memilih."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.011",
+        "category": "evening",
+        "text": {
+          "en": "A softer rhythm this evening.",
+          "ms-MY": "Rentak lebih lembut petang ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.012",
+        "category": "evening",
+        "text": {
+          "en": "What can wait until later?",
+          "ms-MY": "Apa yang boleh ditangguhkan?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.013",
+        "category": "evening",
+        "text": {
+          "en": "Make the evening your own.",
+          "ms-MY": "Nikmati petang dengan cara awak."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.014",
+        "category": "evening",
+        "text": {
+          "en": "An evening for something new?",
+          "ms-MY": "Mahu cuba hal baharu petang ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.015",
+        "category": "evening",
+        "text": {
+          "en": "A friendly greeting for dusk.",
+          "ms-MY": "Hai, menjelang senja."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.016",
+        "category": "evening",
+        "text": {
+          "en": "A small evening reflection?",
+          "ms-MY": "Nak renung sejenak petang ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.017",
+        "category": "evening",
+        "text": {
+          "en": "No need to account for today.",
+          "ms-MY": "Tak perlu menilai seluruh hari."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.018",
+        "category": "evening",
+        "text": {
+          "en": "An evening without pressure.",
+          "ms-MY": "Petang tanpa tekanan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.019",
+        "category": "evening",
+        "text": {
+          "en": "What's worth keeping for later?",
+          "ms-MY": "Apa yang wajar disimpan nanti?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.evening.020",
+        "category": "evening",
+        "text": {
+          "en": "The evening may be simple.",
+          "ms-MY": "Petang ini boleh jadi sederhana."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "evening"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.001",
+        "category": "night",
+        "text": {
+          "en": "Hello in the evening hush.",
+          "ms-MY": "Hai, dalam tenangnya malam."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.002",
+        "category": "night",
+        "text": {
+          "en": "A quiet hello tonight.",
+          "ms-MY": "Salam tenang malam ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.003",
+        "category": "night",
+        "text": {
+          "en": "Night thoughts are welcome.",
+          "ms-MY": "Fikiran malam dialu-alukan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night",
+          "early_hours"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.004",
+        "category": "night",
+        "text": {
+          "en": "A little space before sleep.",
+          "ms-MY": "Sedikit ruang sebelum tidur."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.005",
+        "category": "night",
+        "text": {
+          "en": "Night can be unstructured.",
+          "ms-MY": "Malam tak perlu penuh jadual."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.006",
+        "category": "night",
+        "text": {
+          "en": "A simple night-time thought?",
+          "ms-MY": "Ada fikiran ringkas malam ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night",
+          "early_hours"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.007",
+        "category": "night",
+        "text": {
+          "en": "Tomorrow needn't be planned now.",
+          "ms-MY": "Esok tak perlu dirancang kini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.008",
+        "category": "night",
+        "text": {
+          "en": "Leave a note for another day.",
+          "ms-MY": "Tinggalkan catatan untuk nanti."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night",
+          "early_hours"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.009",
+        "category": "night",
+        "text": {
+          "en": "A peaceful night, if possible.",
+          "ms-MY": "Semoga malam ini tenang."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.010",
+        "category": "night",
+        "text": {
+          "en": "The night is yours to use.",
+          "ms-MY": "Malam ini mengikut pilihan awak."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.011",
+        "category": "night",
+        "text": {
+          "en": "A late hello, without demands.",
+          "ms-MY": "Sekadar menyapa lewat malam."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "early_hours"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.012",
+        "category": "night",
+        "text": {
+          "en": "Still room for a new idea.",
+          "ms-MY": "Ada ruang buat idea baharu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night",
+          "early_hours"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.013",
+        "category": "night",
+        "text": {
+          "en": "A quiet start before dawn.",
+          "ms-MY": "Permulaan tenang sebelum fajar."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "early_hours"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.014",
+        "category": "night",
+        "text": {
+          "en": "No need to explain the hour.",
+          "ms-MY": "Tak perlu jelaskan waktu ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "early_hours"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.015",
+        "category": "night",
+        "text": {
+          "en": "An early-hours thought?",
+          "ms-MY": "Ada fikiran pada dinihari?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "early_hours"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.016",
+        "category": "night",
+        "text": {
+          "en": "One note can wait for daylight.",
+          "ms-MY": "Catatan boleh menunggu siang."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night",
+          "early_hours"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.017",
+        "category": "night",
+        "text": {
+          "en": "Night can hold a little wonder.",
+          "ms-MY": "Malam juga menyimpan keajaiban."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night",
+          "early_hours"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.018",
+        "category": "night",
+        "text": {
+          "en": "A greeting for the small hours.",
+          "ms-MY": "Salam buat dinihari."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "early_hours"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.019",
+        "category": "night",
+        "text": {
+          "en": "You can keep tonight simple.",
+          "ms-MY": "Awak boleh ringkaskan malam ini."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.night.020",
+        "category": "night",
+        "text": {
+          "en": "A moment before the new day.",
+          "ms-MY": "Sekejap sebelum hari baharu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "valid_local_time"
+        ],
+        "time_phases": [
+          "night"
+        ],
+        "expression": "calm",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.001",
+        "category": "welcome_back",
+        "text": {
+          "en": "Welcome back.",
+          "ms-MY": "Selamat kembali."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.002",
+        "category": "welcome_back",
+        "text": {
+          "en": "Good to see you again.",
+          "ms-MY": "Seronok bertemu awak lagi."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.003",
+        "category": "welcome_back",
+        "text": {
+          "en": "A new visit, no obligations.",
+          "ms-MY": "Singgah tanpa sebarang tekanan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.004",
+        "category": "welcome_back",
+        "text": {
+          "en": "You're back; take your time.",
+          "ms-MY": "Selamat kembali, santai saja."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.005",
+        "category": "welcome_back",
+        "text": {
+          "en": "A fresh start if you'd like.",
+          "ms-MY": "Permulaan baharu jika awak mahu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.006",
+        "category": "welcome_back",
+        "text": {
+          "en": "Back for a little chat?",
+          "ms-MY": "Kembali untuk berbual sekejap?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.007",
+        "category": "welcome_back",
+        "text": {
+          "en": "Good to reconnect.",
+          "ms-MY": "Seronok berbual semula."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.008",
+        "category": "welcome_back",
+        "text": {
+          "en": "A different topic is welcome.",
+          "ms-MY": "Topik baharu pun boleh."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.009",
+        "category": "welcome_back",
+        "text": {
+          "en": "Return whenever it suits you.",
+          "ms-MY": "Kembali apabila awak mahu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.010",
+        "category": "welcome_back",
+        "text": {
+          "en": "A brief visit is fine too.",
+          "ms-MY": "Singgah sekejap pun tak apa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.011",
+        "category": "welcome_back",
+        "text": {
+          "en": "No need to catch me up yet.",
+          "ms-MY": "Tak perlu jelaskan semua lagi."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.012",
+        "category": "welcome_back",
+        "text": {
+          "en": "No need to repeat introductions.",
+          "ms-MY": "Tak perlu berkenalan semula."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.013",
+        "category": "welcome_back",
+        "text": {
+          "en": "Back with a question, perhaps?",
+          "ms-MY": "Kembali dengan soalan, mungkin?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.014",
+        "category": "welcome_back",
+        "text": {
+          "en": "You choose what to revisit.",
+          "ms-MY": "Awak pilih hal untuk disemak."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed",
+          "authorized_resumable_context_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.welcome_back.015",
+        "category": "welcome_back",
+        "text": {
+          "en": "Back to explore something?",
+          "ms-MY": "Kembali untuk meneroka sesuatu?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "prior_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "soft_smile",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.001",
+        "category": "continuity",
+        "text": {
+          "en": "Continue where you choose.",
+          "ms-MY": "Sambung di tempat pilihan awak."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.002",
+        "category": "continuity",
+        "text": {
+          "en": "A saved draft to revisit?",
+          "ms-MY": "Mahu semak draf yang disimpan?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed",
+          "saved_draft_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.003",
+        "category": "continuity",
+        "text": {
+          "en": "Shall we revisit that topic?",
+          "ms-MY": "Mahu kembali kepada topik itu?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed",
+          "prior_topic_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.004",
+        "category": "continuity",
+        "text": {
+          "en": "Pick up a previous thread?",
+          "ms-MY": "Nak sambung perbualan lalu?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed",
+          "prior_topic_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.005",
+        "category": "continuity",
+        "text": {
+          "en": "There's a next step to choose.",
+          "ms-MY": "Ada langkah untuk dipilih."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed",
+          "pending_task_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.006",
+        "category": "continuity",
+        "text": {
+          "en": "Return to the open task?",
+          "ms-MY": "Nak sambung tugasan tadi?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed",
+          "pending_task_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.007",
+        "category": "continuity",
+        "text": {
+          "en": "Want to review the last plan?",
+          "ms-MY": "Mahu semak rancangan terakhir?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed",
+          "saved_plan_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.008",
+        "category": "continuity",
+        "text": {
+          "en": "A chance to revise your draft.",
+          "ms-MY": "Peluang menyemak draf awak."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed",
+          "saved_draft_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.009",
+        "category": "continuity",
+        "text": {
+          "en": "We can revisit a saved idea.",
+          "ms-MY": "Kita boleh semak idea tersimpan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed",
+          "saved_idea_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.010",
+        "category": "continuity",
+        "text": {
+          "en": "Choose what to carry forward.",
+          "ms-MY": "Pilih apa yang mahu diteruskan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.011",
+        "category": "continuity",
+        "text": {
+          "en": "A previous question can wait.",
+          "ms-MY": "Soalan terdahulu boleh menunggu."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed",
+          "prior_topic_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.012",
+        "category": "continuity",
+        "text": {
+          "en": "Would a recap help?",
+          "ms-MY": "Nak ringkasan semula?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed",
+          "prior_topic_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.013",
+        "category": "continuity",
+        "text": {
+          "en": "Continue, or start anew.",
+          "ms-MY": "Sambung atau mulakan semula."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.014",
+        "category": "continuity",
+        "text": {
+          "en": "Review what's left unfinished?",
+          "ms-MY": "Mahu semak baki yang belum siap?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed",
+          "pending_task_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.continuity.015",
+        "category": "continuity",
+        "text": {
+          "en": "A new direction is welcome too.",
+          "ms-MY": "Arah baharu pun tak apa."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_resumable_context_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "focused",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.001",
+        "category": "readiness",
+        "text": {
+          "en": "Ready when you are.",
+          "ms-MY": "Saya sedia bila awak sedia."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.002",
+        "category": "readiness",
+        "text": {
+          "en": "What can I help with?",
+          "ms-MY": "Apa yang boleh saya bantu?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.003",
+        "category": "readiness",
+        "text": {
+          "en": "Shall we get started?",
+          "ms-MY": "Mahu kita mulakan?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.004",
+        "category": "readiness",
+        "text": {
+          "en": "Bring a question or an idea.",
+          "ms-MY": "Kongsi soalan atau idea awak."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.005",
+        "category": "readiness",
+        "text": {
+          "en": "Choose something to tackle.",
+          "ms-MY": "Pilih apa yang mahu dibuat."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.006",
+        "category": "readiness",
+        "text": {
+          "en": "Need a hand with a draft?",
+          "ms-MY": "Perlukan bantuan dengan draf?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.007",
+        "category": "readiness",
+        "text": {
+          "en": "A plan, a question, or a chat?",
+          "ms-MY": "Rancangan, soalan atau borak?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.008",
+        "category": "readiness",
+        "text": {
+          "en": "Let's find a starting point.",
+          "ms-MY": "Kita cari tempat untuk bermula."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.009",
+        "category": "readiness",
+        "text": {
+          "en": "What would make this easier?",
+          "ms-MY": "Apa yang memudahkan urusan ini?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed",
+          "authorized_topic_available"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.010",
+        "category": "readiness",
+        "text": {
+          "en": "We can sort through options.",
+          "ms-MY": "Kita boleh meneliti pilihan."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.011",
+        "category": "readiness",
+        "text": {
+          "en": "Want to put ideas into order?",
+          "ms-MY": "Mahu susun idea dengan teratur?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.012",
+        "category": "readiness",
+        "text": {
+          "en": "A practical question is welcome.",
+          "ms-MY": "Soalan praktikal pun boleh."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.013",
+        "category": "readiness",
+        "text": {
+          "en": "Tell me what you'd like to try.",
+          "ms-MY": "Apa yang awak mahu cuba?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.014",
+        "category": "readiness",
+        "text": {
+          "en": "Need help finding the words?",
+          "ms-MY": "Perlukan bantuan mencari kata?"
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      },
+      {
+        "id": "sara.ambient.readiness.015",
+        "category": "readiness",
+        "text": {
+          "en": "Let's begin with your choice.",
+          "ms-MY": "Kita mula dengan pilihan awak."
+        },
+        "eligibility_all": [
+          "fresh_launch_confirmed"
+        ],
+        "time_phases": [
+          "any"
+        ],
+        "expression": "attentive",
+        "surface": "dynamic_island"
+      }
+    ]
+  }
+}
