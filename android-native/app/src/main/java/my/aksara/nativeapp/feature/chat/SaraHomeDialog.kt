@@ -227,6 +227,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                             if(advice.isNotBlank())AksaraText(advice,size=13f,line=20f)
                         }
                     }
+                    SaraTaskSection(contents["07_your_day"],english)
                     if(onGoalSave!=null&&onGoalDelete!=null)SaraGoalSection(chat,onGoalSave,onGoalDelete)
                     SaraDayReminderSection()
                 }

@@ -8,10 +8,10 @@ import java.util.UUID
 /** Explicit owner-entered goals in the existing encrypted conversation context.
  * Completion evidence is a user-confirmed note, not proof of external task execution. */
 data class PersonalGoal(val id:String,val title:String,val progress:Int,
-    val evidence:String,val reviewDate:String,val updatedAt:Long,val completedAt:Long?=null)
+    val evidence:String,val reviewDate:String,val updatedAt:Long,val completedAt:Long?=null,val milestoneAt:Long?=null)
 
 internal data class PersonalGoalDraft(val id:String?,val title:String,val progress:Int,
-    val evidence:String,val reviewDate:String)
+    val evidence:String,val reviewDate:String,val milestoneConfirmed:Boolean=false)
 
 internal object PersonalGoals {
     const val MAX_GOALS=32
@@ -24,15 +24,17 @@ internal object PersonalGoals {
         require(goals.size<=MAX_GOALS&&goals.map{it.id}.distinct().size==goals.size)
         require(goals.all{g->validId(g.id)&&g.title.isNotBlank()&&g.title.length<=160&&
             g.progress in 0..100&&g.evidence.length<=500&&validDate(g.reviewDate)&&g.updatedAt>0&&
-            if(g.progress==100)g.evidence.isNotBlank()&&g.completedAt!=null&&g.completedAt in 1..g.updatedAt
-            else g.completedAt==null})
+            (if(g.progress==100)g.evidence.isNotBlank()&&g.completedAt!=null&&g.completedAt in 1..g.updatedAt
+            else g.completedAt==null)&&
+            (g.milestoneAt==null||g.progress in 1..99&&g.evidence.isNotBlank()&&g.milestoneAt in 1..g.updatedAt)})
         return goals
     }
 
     fun validDraft(draft:PersonalGoalDraft):Boolean =
         (draft.id==null||validId(draft.id))&&draft.title.trim().let{it.isNotEmpty()&&it.length<=160}&&
         draft.progress in 0..100&&draft.evidence.trim().length<=500&&validDate(draft.reviewDate.trim())&&
-        (draft.progress!=100||draft.evidence.isNotBlank())
+        (draft.progress!=100||draft.evidence.isNotBlank())&&
+        (!draft.milestoneConfirmed||draft.progress in 1..99&&draft.evidence.isNotBlank())
 
     fun save(goals:List<PersonalGoal>,draft:PersonalGoalDraft,now:Long,
              newId:String=UUID.randomUUID().toString()):List<PersonalGoal> {
@@ -41,8 +43,15 @@ internal object PersonalGoals {
         val id=previous?.id?:newId
         require(validId(id)&&(previous!=null||goals.none{it.id==id}))
         val updated=maxOf(now,previous?.updatedAt?:now)
+        val sameMilestone=previous?.progress==draft.progress&&previous?.evidence==draft.evidence.trim()&&previous?.title==draft.title.trim()
+        val milestone=when{
+            draft.progress !in 1..99->null
+            sameMilestone&&previous?.milestoneAt!=null->previous.milestoneAt
+            draft.milestoneConfirmed->updated
+            else->null
+        }
         val goal=PersonalGoal(id,draft.title.trim(),draft.progress,draft.evidence.trim(),
-            draft.reviewDate.trim(),updated,if(draft.progress==100)previous?.completedAt?:updated else null)
+            draft.reviewDate.trim(),updated,if(draft.progress==100)previous?.completedAt?:updated else null,milestone)
         return validate(if(previous==null)goals+goal else goals.map{if(it.id==id)goal else it})
     }
 
@@ -58,5 +67,8 @@ internal object PersonalGoals {
         if(goals.any{it.progress==100&&it.evidence.isNotBlank()&&it.completedAt?.let{at->
                 Instant.ofEpochMilli(at).atZone(zone).toLocalDate()==today}==true})
             add("sara.day.achievements.completed")
+        if(goals.any{it.progress in 1..99&&it.evidence.isNotBlank()&&it.milestoneAt?.let{at->
+                Instant.ofEpochMilli(at).atZone(zone).toLocalDate()==today}==true})
+            add("sara.day.achievements.milestone")
     }
 }

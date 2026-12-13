@@ -78,7 +78,8 @@ class SessionContextStore(context:Context) {
             val row=goalRows.getJSONObject(index)
             PersonalGoal(row.getString("id"),row.getString("title"),row.getInt("progress"),
                 row.getString("evidence"),row.getString("reviewDate"),row.getLong("updatedAt"),
-                if(row.isNull("completedAt"))null else row.getLong("completedAt"))
+                if(row.isNull("completedAt"))null else row.getLong("completedAt"),
+                if(row.isNull("milestoneAt"))null else row.getLong("milestoneAt"))
         })
         SavedConversationContext(
             personalGoals=goals,
@@ -113,7 +114,7 @@ class SessionContextStore(context:Context) {
             .put("personalGoals",JSONArray().apply { PersonalGoals.validate(data.personalGoals).forEach { goal ->
                 put(JSONObject().put("id",goal.id).put("title",goal.title).put("progress",goal.progress)
                     .put("evidence",goal.evidence).put("reviewDate",goal.reviewDate).put("updatedAt",goal.updatedAt)
-                    .put("completedAt",goal.completedAt?:JSONObject.NULL))
+                    .put("completedAt",goal.completedAt?:JSONObject.NULL).put("milestoneAt",goal.milestoneAt?:JSONObject.NULL))
             } })
             .put("thoughtLedger",JSONArray().apply { data.thoughtLedger.takeLast(12).forEach {
                 put(JSONObject().put("idea",it.idea.take(170)).put("status",it.status.take(35)))

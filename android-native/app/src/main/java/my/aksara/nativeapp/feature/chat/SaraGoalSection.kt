@@ -28,10 +28,11 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
     var progress by remember{mutableStateOf("0")}
     var evidence by remember{mutableStateOf("")}
     var reviewDate by remember{mutableStateOf("")}
+    var milestoneConfirmed by remember{mutableStateOf(false)}
     var confirmDelete by remember{mutableStateOf<String?>(null)}
     fun begin(goal:PersonalGoal?){
         id=goal?.id;title=goal?.title.orEmpty();progress=(goal?.progress?:0).toString()
-        evidence=goal?.evidence.orEmpty();reviewDate=goal?.reviewDate.orEmpty();editing=true;confirmDelete=null
+        evidence=goal?.evidence.orEmpty();reviewDate=goal?.reviewDate.orEmpty();milestoneConfirmed=false;editing=true;confirmDelete=null
     }
     LaunchedEffect(chat.goalStatus){
         if(chat.goalStatus=="saved"||chat.goalStatus=="deleted"){editing=false;confirmDelete=null}
@@ -62,7 +63,11 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
         GoalInput(uiLabel("Progress (0–100%)","Kemajuan (0–100%)"),progress,{progress=it.filter{c->c in '0'..'9'}.take(3)},enabled,"goal-progress")
         GoalInput(uiLabel("Evidence (required at 100%)","Bukti (wajib pada 100%)"),evidence,{evidence=it.take(500)},enabled,"goal-evidence")
         GoalInput(uiLabel("Review date (YYYY-MM-DD, optional)","Tarikh semakan (YYYY-MM-DD, pilihan)"),reviewDate,{reviewDate=it.take(10)},enabled,"goal-review")
-        val draft=PersonalGoalDraft(id,title,progress.toIntOrNull()?:-1,evidence,reviewDate)
+        val canMark=(progress.toIntOrNull()?:-1) in 1..99&&evidence.isNotBlank()
+        if(canMark)AksaraButton(
+            if(milestoneConfirmed)uiLabel("Milestone confirmed · Undo","Pencapaian disahkan · Batal")else uiLabel("Confirm this milestone","Sahkan pencapaian ini"),
+            {milestoneConfirmed=!milestoneConfirmed},Modifier.fillMaxWidth(),height=36.dp,enabled=enabled)
+        val draft=PersonalGoalDraft(id,title,progress.toIntOrNull()?:-1,evidence,reviewDate,canMark&&milestoneConfirmed)
         AksaraText(uiLabel("Save explicitly to your encrypted local memory. Completion is based on your confirmation.","Simpan secara jelas ke memori setempat tersulit. Penyiapan berdasarkan pengesahan awak."),size=11f)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraButton(uiLabel("Cancel","Batal"),{editing=false},Modifier.weight(1f),height=36.dp,enabled=!saving)
