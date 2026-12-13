@@ -37,15 +37,17 @@ fetch_model() {
     rm -f "$tmp"; return 1
   fi
 }
-test "$#" -eq 1 || { echo 'Usage: aksara-askesis status|prepare|dataset|embed-smoke|embed|train|evaluate'; exit 2; }
+test "$#" -ge 1 && test "$#" -le 2 || { echo 'Usage: aksara-askesis operation [train_20k|train_v1]'; exit 2; }
+export ASKESIS_PROFILE="${2:-train_20k}"
+case "$ASKESIS_PROFILE" in train_20k) rows=20000 ;; train_v1) rows=125000 ;; *) exit 2 ;; esac
 case "$1" in
  status)
-   echo 'Askesis POC 20K (not production memory)'
+   echo "Askesis $ASKESIS_PROFILE (research only)"
    if ready; then echo 'Environment: verified'; else echo 'Environment: setup required'; exit 1; fi
-   if test -f embeddings/train_20k/state.json; then
-     "$py" -c 'import json; s=json.load(open("embeddings/train_20k/state.json")); print("Embedding:",s["completed"],"/",s["rows"])'
+   if test -f "embeddings/$ASKESIS_PROFILE/state.json"; then
+     "$py" -c 'import json,os; s=json.load(open("embeddings/"+os.environ["ASKESIS_PROFILE"]+"/state.json")); print("Embedding:",s["completed"],"/",s["rows"])'
    fi
-   if test -f exports/train_20k/evaluation.json; then echo 'Evaluation report available; not certified'; fi
+   if test -f "exports/$ASKESIS_PROFILE/evaluation.json"; then echo 'Evaluation report available; not certified'; fi
    ;;
  prepare)
    # Explicit network operation, not an implicit action from opening UI.
@@ -60,14 +62,14 @@ case "$1" in
    ;;
  dataset)
    ready
-   if test -e datasets/train_20k.jsonl; then
+   if test -e "datasets/$ASKESIS_PROFILE.jsonl"; then
      echo 'Existing dataset preserved; embedding/training will validate provenance'; exit 0
    fi
-   "$py" "$scripts/askesis_dataset.py"
+   if test "$ASKESIS_PROFILE" = train_v1; then exec "$py" "$scripts/askesis_dataset_v1.py"; else exec "$py" "$scripts/askesis_dataset.py"; fi
    ;;
- embed-smoke) ready; "$py" "$scripts/askesis_embed.py" --limit 32 --batch-size 8 ;;
- embed) ready; "$py" "$scripts/askesis_embed.py" --limit 20000 --batch-size 8 ;;
- train) ready; "$py" "$scripts/askesis_train.py" --epochs 10 ;;
- evaluate) ready; "$py" "$scripts/askesis_evaluate.py" ;;
+ embed-smoke) ready; exec "$py" "$scripts/askesis_embed.py" --limit 32 --batch-size 8 ;;
+ embed) ready; exec "$py" "$scripts/askesis_embed.py" --limit "$rows" --batch-size 8 ;;
+ train) ready; exec "$py" "$scripts/askesis_train.py" --epochs 10 --model all ;;
+ evaluate) ready; exec "$py" "$scripts/askesis_evaluate.py" --model all ;;
  *) echo 'Unknown Askesis operation'; exit 2 ;;
 esac

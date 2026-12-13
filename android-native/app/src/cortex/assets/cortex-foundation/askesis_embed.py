@@ -8,10 +8,11 @@ from pathlib import Path
 import time
 import numpy as np
 
-DATA = Path('datasets/train_20k.jsonl')
+from askesis_profile import PROFILE, ROWS
+DATA = Path('datasets')/(PROFILE+'.jsonl')
 MODEL = Path('models/e5-small/model_O4.onnx')
 TOKENIZER = Path('models/e5-small/tokenizer.json')
-OUT = Path('embeddings/train_20k')
+OUT = Path('embeddings')/PROFILE
 MODEL_SHA = '4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0'
 TOKENIZER_SHA = '0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39'
 
@@ -52,16 +53,16 @@ def pool(raw, mask):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--limit', type=int, default=20000, help='Absolute row target, not additional rows')
+    p.add_argument('--limit', type=int, default=ROWS, help='Absolute row target, not additional rows')
     p.add_argument('--batch-size', type=int, default=8, choices=[1,2,4,8,16])
     p.add_argument('--threads', type=int, default=2, choices=[1,2])
     args = p.parse_args()
-    if not 1 <= args.limit <= 20000:
-        p.error('--limit must be 1..20000')
+    if not 1 <= args.limit <= ROWS:
+        p.error(f'--limit must be 1..{ROWS}')
     rows = [json.loads(line) for line in DATA.read_text(encoding='utf-8').splitlines() if line.strip()]
     labels = np.array([r['label'] for r in rows], dtype=np.int8)
-    if len(rows)!=20000 or set(labels.tolist())!={0,1} or int(labels.sum())!=10000:
-        raise ValueError('Expected balanced 20K dataset')
+    if len(rows)!=ROWS or set(labels.tolist())!={0,1} or int(labels.sum())!=ROWS//2:
+        raise ValueError('Expected balanced profile dataset')
     if len({r['text'].casefold() for r in rows})!=len(rows):
         raise ValueError('Duplicate dataset texts')
     if sha(MODEL)!=MODEL_SHA or sha(TOKENIZER)!=TOKENIZER_SHA:
@@ -81,8 +82,10 @@ def main():
         done=state['completed']
         if x.shape!=(len(rows),384) or x.dtype!=np.float32 or not np.array_equal(y,labels) or not isinstance(done,int) or not 0<=done<=len(rows):
             raise ValueError('Invalid cache or checkpoint')
-        if done and (not np.isfinite(x[:done]).all() or not np.allclose(np.linalg.norm(x[:done],axis=1),1,atol=1e-4)):
-            raise ValueError('Previously committed vectors failed validation')
+        for start in range(0,done,1024):
+            block=x[start:min(start+1024,done)]
+            if not np.isfinite(block).all() or not np.allclose(np.linalg.norm(block,axis=1),1,atol=1e-4):
+                raise ValueError('Previously committed vectors failed validation')
     else:
         if xp.exists() or yp.exists():
             raise ValueError('Uncommitted cache files exist; inspect before recreating')

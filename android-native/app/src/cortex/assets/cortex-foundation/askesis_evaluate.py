@@ -8,7 +8,9 @@ from pathlib import Path
 import numpy as np
 import askesis_train as train
 
-OUT = Path('exports/train_20k')
+import argparse
+from askesis_profile import PROFILE, HIDDEN, name as model_name, shapes as model_shapes
+OUT = Path('exports')/PROFILE
 # Newly authored challenge set, deliberately outside the generator's ten domains.
 # Synthetic only. Labels fixed before any checkpoint is evaluated.
 CHALLENGE = [
@@ -118,11 +120,16 @@ def load_frozen(name, provenance):
         meta=json.loads(str(f['meta'].item()))
         assert meta['config']==r['config'] and meta['best_epoch']==r['best_epoch']
         assert all(np.array_equal(f['best_'+k],v) for k,v in p.items()), 'Best checkpoint mismatch'
-    shapes={'W':(384,1),'b':(1,)} if name=='linear385' else {'W1':(384,256),'b1':(256,),'W2':(256,1),'b2':(1,)}
+    shapes=model_shapes(int(r['config']['hidden']))
+    assert name==model_name(int(r['config']['hidden']))
     assert set(p)==set(shapes) and all(p[k].shape==s and p[k].dtype==np.float32 and np.isfinite(p[k]).all() for k,s in shapes.items())
     return p,r
 
 def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--model',choices=['all','both','linear','256','512','1024','2056'],default='all')
+    args=ap.parse_args()
+    hidden=HIDDEN if args.model=='all' else [0,256] if args.model=='both' else [0] if args.model=='linear' else [int(args.model)]
     import onnxruntime as ort
     ort.disable_telemetry_events()
     OUT.mkdir(parents=True,exist_ok=True)
@@ -133,7 +140,7 @@ def main():
     print('Held-out records:',len(idx),'| no threshold tuning',flush=True)
     # Evaluate frozen models on reserved template families before any export.
     models={}
-    for name in ('linear385','mlp98817'):
+    for name in map(model_name,hidden):
         p,r=load_frozen(name,prov)
         score=train.metrics(x,y,idx,p)
         print(name,'HELD-OUT:',json.dumps(score),flush=True)
@@ -157,9 +164,15 @@ def main():
                 assert np.allclose(ref,got,atol=1e-4,rtol=1e-4),'ONNX numeric mismatch'
         assert disagreements==0,'ONNX classification mismatch'
         result={'parameters':r['parameters'],'best_epoch':r['best_epoch'],'validation':r['validation'],'held_out':score,'challenge':cm,'onnx':{'file':str(path),'bytes':path.stat().st_size,'sha256':train.sha(path),'max_abs_logit_error':err,'decision_disagreements':disagreements,'verification_seconds':time.monotonic()-begin},'challenge_rows':[{'language':lang,'text':text,'label':label,'predicted':int(z>=0),'score':float(train.sigmoid(z))} for (lang,label,text),z in zip(CHALLENGE,cl)]}
+        if 'adversarial' in split:
+            result['synthetic_adversarial']=train.metrics(x,y,split['adversarial'],p)
         report['models'][name]=result
         print(name,'ONNX PARITY PASS:',json.dumps(result['onnx']),flush=True)
-        train.atomic_json(OUT/'evaluation.json',report)
+    # Publish a complete research-only manifest after all requested exports pass parity.
+    report['status']='research-only'
+    report['production_activation']=False
+    train.atomic_json(OUT/'evaluation.json',report)
+    train.atomic_json(OUT/'registry.json',{'schema':1,'profile':PROFILE,'status':'research-only','production_activation':False,'models':{k:v['onnx'] for k,v in report['models'].items()},'evaluation_sha256':train.sha(OUT/'evaluation.json')})
     print('Report:',OUT/'evaluation.json',flush=True)
     print('ASKESIS EVALUATION & EXPORT PASS (execution only; quality not certified)',flush=True)
 

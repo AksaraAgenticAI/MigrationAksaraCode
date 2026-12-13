@@ -6,9 +6,10 @@ import argparse, hashlib, json, os, time
 from pathlib import Path
 import numpy as np
 
-DATA=Path('datasets/train_20k.jsonl')
-CACHE=Path('embeddings/train_20k')
-OUT=Path('checkpoints/train_20k')
+from askesis_profile import PROFILE, ROWS, HIDDEN, SPLIT_COUNTS, name as model_name
+DATA=Path('datasets')/(PROFILE+'.jsonl')
+CACHE=Path('embeddings')/PROFILE
+OUT=Path('checkpoints')/PROFILE
 MODEL_SHA='4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0'
 TOK_SHA='0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39'
 
@@ -30,26 +31,33 @@ def atomic_json(path, value):
 def load_data():
     rows=[json.loads(s) for s in DATA.read_text(encoding='utf-8').splitlines() if s.strip()]
     state=json.loads((CACHE/'state.json').read_text())
-    expected={'schema':1,'dataset_sha256':sha(DATA),'model_sha256':MODEL_SHA,'tokenizer_sha256':TOK_SHA,'rows':20000,'dimensions':384,'max_tokens':256,'prefix':'query: ','dtype':'float32','completed':20000}
+    expected={'schema':1,'dataset_sha256':sha(DATA),'model_sha256':MODEL_SHA,'tokenizer_sha256':TOK_SHA,'rows':ROWS,'dimensions':384,'max_tokens':256,'prefix':'query: ','dtype':'float32','completed':ROWS}
     if any(state.get(k)!=v for k,v in expected.items()): raise ValueError('Cache incomplete or provenance mismatch; do not regenerate blindly')
     x=np.load(CACHE/'X.npy',mmap_mode='r',allow_pickle=False)
     y=np.load(CACHE/'y.npy',allow_pickle=False)
-    if len(rows)!=20000 or x.shape!=(20000,384) or x.dtype!=np.float32 or y.shape!=(20000,) or not np.array_equal(y,[r['label'] for r in rows]) or set(y.tolist())!={0,1} or y.sum()!=10000: raise ValueError('Cache shape or label mismatch')
-    if len({r['text'].casefold() for r in rows})!=20000: raise ValueError('Duplicate text')
+    if len(rows)!=ROWS or x.shape!=(ROWS,384) or x.dtype!=np.float32 or y.shape!=(ROWS,) or not np.array_equal(y,[r['label'] for r in rows]) or set(y.tolist())!={0,1} or y.sum()!=ROWS//2: raise ValueError('Cache shape or label mismatch')
+    if len({r['text'].casefold() for r in rows})!=ROWS: raise ValueError('Duplicate text')
     for start in range(0,len(x),1024):
         a=x[start:start+1024]
         if not np.isfinite(a).all() or not np.allclose(np.linalg.norm(a,axis=1),1,atol=1e-4): raise ValueError('Invalid cached vectors')
     # Entire template families held out; same domain/value vocabulary may recur.
     # This is not an independently authored evaluation.
-    split={'train':[],'validation':[],'test':[]}
+    split={'train':[],'validation':[],'test':[]} if PROFILE=='train_20k' else {k:[] for k in SPLIT_COUNTS}
+    owners={}
     for i,r in enumerate(rows):
-        lang,idx=r['family'].rsplit('-',1); idx=int(idx)
-        if lang!=r['language'] or lang not in ('ms','en','mixed') or not 0<=idx<=7: raise ValueError('Unexpected family')
-        split['validation' if idx==3 else 'test' if idx==7 else 'train'].append(i)
+        if PROFILE=='train_20k':
+            lang,idx=r['family'].rsplit('-',1); idx=int(idx)
+            if lang!=r['language'] or lang not in ('ms','en','mixed') or not 0<=idx<=7: raise ValueError('Unexpected family')
+            key='validation' if idx==3 else 'test' if idx==7 else 'train'
+        else:
+            key=r['split']
+            if key not in split or owners.setdefault(r['family'],key)!=key: raise ValueError('Family leakage')
+        split[key].append(i)
+    if PROFILE=='train_v1' and {k:len(v) for k,v in split.items()}!=SPLIT_COUNTS: raise ValueError('V1 split size mismatch')
     split={k:np.asarray(v,dtype=np.int64) for k,v in split.items()}
     for k,v in split.items():
         if not len(v) or set(y[v].tolist())!={0,1}: raise ValueError('Bad split '+k)
-    provenance={'dataset_sha256':expected['dataset_sha256'],'x_sha256':sha(CACHE/'X.npy'),'y_sha256':sha(CACHE/'y.npy'),'model_sha256':MODEL_SHA,'tokenizer_sha256':TOK_SHA,'split':'family-v1:validation=3,test=7,train=others'}
+    provenance={'dataset_sha256':expected['dataset_sha256'],'x_sha256':sha(CACHE/'X.npy'),'y_sha256':sha(CACHE/'y.npy'),'model_sha256':MODEL_SHA,'tokenizer_sha256':TOK_SHA,'split':'family-v1:validation=3,test=7,train=others' if PROFILE=='train_20k' else 'v1-explicit-family-split'}
     return x,y.astype(np.float32),split,provenance
 
 def init(hidden,rng):
@@ -79,7 +87,7 @@ def metrics(x,y,idx,p,batch=256):
     return {'loss':loss,'accuracy':(tp+tn)/len(idx),'precision':tp/max(1,tp+fp),'recall':tp/max(1,tp+fn),'false_positive_rate':fp/max(1,fp+tn),'tp':tp,'tn':tn,'fp':fp,'fn':fn}
 
 def train(x,y,split,provenance,args,hidden):
-    name='linear385' if hidden==0 else 'mlp98817'
+    name=model_name(hidden)
     path=OUT/name; path.mkdir(parents=True,exist_ok=True)
     ck=path/'resume.npz'; rng=np.random.default_rng(args.seed)
     p=init(hidden,rng); m={k:np.zeros_like(v) for k,v in p.items()}; v={k:np.zeros_like(a) for k,a in p.items()}
@@ -97,7 +105,7 @@ def train(x,y,split,provenance,args,hidden):
             epoch,step,best_loss,best_epoch,stale,history=[meta[k] for k in ('epoch','step','best_loss','best_epoch','stale','history')]
             rng.bit_generator.state=meta['rng']
         print(f'{name}: resume epoch {epoch}',flush=True)
-    count=sum(a.size for a in p.values()); assert count==(385 if hidden==0 else 98817)
+    count=sum(a.size for a in p.values()); assert count==(385 if hidden==0 else 386*hidden+1)
     print(f'{name}: {count} trainable parameters',flush=True)
     start=time.monotonic()
     if args.epochs<epoch: raise ValueError('Requested epoch target below committed epoch')
@@ -130,14 +138,14 @@ def train(x,y,split,provenance,args,hidden):
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--epochs',type=int,default=10); ap.add_argument('--batch-size',type=int,default=256); ap.add_argument('--lr',type=float,default=.001); ap.add_argument('--patience',type=int,default=10); ap.add_argument('--seed',type=int,default=20261213)
-    ap.add_argument('--model',choices=['both','linear','mlp'],default='both'); args=ap.parse_args()
+    ap.add_argument('--model',choices=['all','both','linear','mlp','256','512','1024','2056'],default='all'); args=ap.parse_args()
     if not 1<=args.epochs<=100 or not 1<=args.batch_size<=1024 or not 0<args.lr<=.1 or args.patience<1: ap.error('invalid configuration')
     x,y,split,provenance=load_data(); OUT.mkdir(parents=True,exist_ok=True)
     atomic_npz(OUT/'split.npz',**split)
     print('Cache verified:',x.shape,x.dtype,flush=True)
     print('Split:',{k:len(a) for k,a in split.items()},flush=True)
     print('Held-out test reserved for evaluation; no test inference during training.',flush=True)
-    for hidden in ([0,256] if args.model=='both' else [0] if args.model=='linear' else [256]):
+    for hidden in (HIDDEN if args.model=='all' else [0,256] if args.model=='both' else [0] if args.model=='linear' else [256] if args.model=='mlp' else [int(args.model)]):
         r=train(x,y,split,provenance,args,hidden)
         print('Best validation:',r['architecture'],r['validation'],flush=True)
     print('ASKESIS TRAINING PASS (execution only; quality not certified)',flush=True)
