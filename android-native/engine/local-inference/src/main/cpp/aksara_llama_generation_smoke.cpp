@@ -9,7 +9,9 @@ using aksara::local::Status;
 int main(int argc, char** argv) {
     // Synthetic memory quality evaluation only. No application or JNI changes.
     // Model bytes are verified by the calling evaluator before this mode runs.
-    if (argc == 3 && std::string(argv[1]) == "--memory-eval") {
+    if (argc == 3 && (std::string(argv[1]) == "--memory-eval" ||
+                      std::string(argv[1]) == "--memory-eval-qwen-nonthinking")) {
+        const bool nonthinking = std::string(argv[1]) == "--memory-eval-qwen-nonthinking";
         Engine model;
         std::atomic_bool stop{false};
         using Clock = std::chrono::steady_clock;
@@ -21,7 +23,13 @@ int main(int argc, char** argv) {
         std::string prompt;
         while (std::getline(std::cin, prompt)) {
             const auto begin = Clock::now();
-            const auto out = model.generate(prompt, 128, 0.f, stop, 2, {}, true);
+            // Evaluation only, for the pinned Qwen3.5 control. Reproduce the
+            // single-user non-thinking form of its upstream Jinja template.
+            // No arbitrary user input or production routing uses this mode.
+            const auto formatted = nonthinking
+                ? "<|im_start|>user\n" + prompt + "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+                : prompt;
+            const auto out = model.generate(formatted, 128, 0.f, stop, 2, {}, !nonthinking);
             const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-begin).count();
             std::cout << "MEMORY_CASE\t" << static_cast<int>(out.status) << '\t'
                       << out.prompt_tokens << '\t' << out.generated_tokens << '\t' << elapsed << '\t';

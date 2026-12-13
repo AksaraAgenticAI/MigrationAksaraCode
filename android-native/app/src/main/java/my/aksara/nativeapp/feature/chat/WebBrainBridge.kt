@@ -30,7 +30,7 @@ internal object WebBrainBridge {
 
     fun summaryPayload(completed: List<Message>, summary: String): JSONObject =
         JSONObject().put("summarize", true)
-            .put("summary", if(memoryEnabled)summary.take(4000) else "")
+            .put("summary", summary.take(4000))
             // Private conversation must never be sent to backup providers without consent.
             .put("contextFallback", false)
             .put("history", safeHistory(completed.filter { !it.incomplete &&
@@ -76,7 +76,7 @@ internal object WebBrainBridge {
             .put("thoughtMode", my.aksara.nativeapp.core.network.NativeCognitivePlan.resolveMode(thoughtMode,question,safeHistory(recent)))
             .put("contextFallback", false)
             .put("mediaFallback", false)
-            .put("summary", summary.take(4000))
+            .put("summary", if(memoryEnabled)summary.take(4000) else "")
             .put("memoryNotes", notes)
             .put("thoughtLedger", JSONArray().apply {
                 if(memoryEnabled)thoughtLedger.takeLast(8).forEach { entry ->
