@@ -20,6 +20,9 @@ internal object AksaraThemeState {
     var textDensity by mutableStateOf(1f)
     var theme by mutableStateOf("default")
         private set
+    var experience by mutableStateOf(AksaraExperience.AKSARA)
+        private set
+    val saraPalette:SaraExperiencePalette? get()=if(experience==AksaraExperience.SARA)SaraExperiencePalette.forTheme(theme) else null
     val isLight:Boolean get()=theme=="light"
     val isDefault:Boolean get()=theme=="default"
     val background:Color get()=when(theme){"light"->AksaraVisualPolicy.lightBackground;"dark"->Color.Black;else->Color(0xFF080C17)}
@@ -31,6 +34,7 @@ internal object AksaraThemeState {
     val muted:Color get()=when(theme){"default"->Color(0xFFAEB9C7);"light"->AksaraVisualPolicy.lightMuted;"dark"->foreground;else->foreground}
     val edge:Color get()=when(theme){"default"->Color.White.copy(alpha=.17f);"light"->Color.Black.copy(alpha=.14f);else->Color.White.copy(alpha=.18f)}
     fun set(value:String){theme=value.takeIf{it in setOf("default","light","dark")}?:"default"}
+    fun setExperience(value:AksaraExperience){experience=value}
 }
 
 /** Presentation-only state. No provider, prompt, runtime or conversation preferences. */
@@ -40,7 +44,8 @@ internal data class AksaraAppearance(
     val iconHex:String="F4F7FB",
     val accentHex:String="F4F7FB",
     val wallpaper:String="behind_the_rose_wall",
-    val revision:Long=0L
+    val revision:Long=0L,
+    val experience:AksaraExperience=AksaraExperience.AKSARA
 )
 internal val LocalAksaraAppearance=staticCompositionLocalOf<AksaraAppearanceController?>{null}
 
@@ -137,17 +142,21 @@ internal class AksaraAppearanceController(context:Context) {
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=persistedColor("icon"),
         accentHex=persistedColor("accent"),
-        wallpaper=prefs.getString("wallpaper","behind_the_rose_wall")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"behind_the_rose_wall"
+        wallpaper=prefs.getString("wallpaper","behind_the_rose_wall")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"behind_the_rose_wall",
+        experience=AksaraExperience.restore(prefs.getString("experience_mode",null))
     ))
         private set
-    init { AksaraThemeState.set(state.theme) }
+    init { AksaraThemeState.set(state.theme); AksaraThemeState.setExperience(state.experience) }
     private fun apply(value:AksaraAppearance) {
         prefs.edit().putBoolean("color_tokens_v2",true).putString("theme",value.theme).putString("language",value.language).putString("icon",value.iconHex)
-            .putString("accent",value.accentHex).putString("wallpaper",value.wallpaper).apply()
+            .putString("accent",value.accentHex).putString("wallpaper",value.wallpaper).putString("experience_mode",value.experience.persistedValue).apply()
         AksaraThemeState.set(value.theme)
+        AksaraThemeState.setExperience(value.experience)
         state=value
     }
     fun theme(value:String){if(value in setOf("default","light","dark"))apply(state.copy(theme=value))}
+    /** Only called by the explicit experience entry point after request-route parity. */
+    fun experience(value:AksaraExperience){if(state.experience!=value)apply(state.copy(experience=value))}
     fun language(value:String){if(value in setOf("en","ms"))apply(state.copy(language=value))}
     fun colors(icon:String,accent:String):Boolean {
         if(appearanceColor(icon)==null||appearanceColor(accent)==null)return false
