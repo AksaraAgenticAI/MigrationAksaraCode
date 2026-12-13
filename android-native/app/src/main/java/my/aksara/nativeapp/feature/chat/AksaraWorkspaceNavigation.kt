@@ -201,6 +201,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             add(WorkspaceActivity(label,if(id=="ubuntu"&&status=="installing")workspaceProgressLabel(text,runtime.latest["cortex.ubuntu.progress"]?.status) else text))
         }
     }
+    runtime.latest["cortex.askesis.operation"]?.status?.takeIf{it in setOf("Checking","Preparing","Dataset","Embedding","Training","Evaluating")}?.let{operation->
+        add(WorkspaceActivity("Askesis",workspaceProgressLabel(operation,runtime.latest["cortex.askesis.progress"]?.status)))
+    }
     // Main Chat already owns its headless work; do not add a duplicate agent card.
     if(!chat.busy&&media?.state !in setOf("queued","running")){
         for((id,label) in listOf("opencode" to "OpenCode","hermes" to "Hermes","python" to "Python")){
