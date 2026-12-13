@@ -118,11 +118,13 @@ private fun voiceStyleInstruction(style:String):String=if(style=="Sara")
             client.start();true
         }catch(e:Exception){closeLive();permissionError="Could not start voice session";false}
     }
-    LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready); my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",state.phase) }
+    LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready) }
+    val islandPhase=saraVoiceWorkspacePhase(state)
+    LaunchedEffect(islandPhase) { my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",islandPhase) }
     var ended by remember(client){mutableStateOf(false)}
     val latestClose by rememberUpdatedState(onClose)
     val endSession:()->Unit={if(!ended){ended=true;closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle");latestClose()}}
-    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Voice",!ended&&state.phase in setOf("connecting","reconnecting","listening","thinking","speaking"),endSession)
+    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Voice",!ended&&state.phase in setOf("connecting","reconnecting","listening","thinking","speaking","paused"),endSession)
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         if (!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) {
             if(!startVoice())return@rememberLauncherForActivityResult

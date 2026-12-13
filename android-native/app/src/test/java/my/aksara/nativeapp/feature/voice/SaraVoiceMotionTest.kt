@@ -26,6 +26,17 @@ class SaraVoiceMotionTest {
         assertEquals(SaraMotionState.IDLE,saraVoiceMotion(writing.copy(volume=0f)))
         assertEquals(SaraMotionState.IDLE,saraVoiceMotion(writing.copy(ready=false)))
     }
+    @Test fun islandDoesNotClaimInactiveCaptureOrPlayback() {
+        val listening=VoiceState(phase="listening",ready=true)
+        assertEquals("active",saraVoiceWorkspacePhase(listening))
+        assertEquals("listening",saraVoiceWorkspacePhase(listening.copy(capturingAudio=true)))
+        assertEquals("active",saraVoiceWorkspacePhase(listening.copy(capturingAudio=true,mic=false)))
+        val speaking=listening.copy(phase="speaking",playbackWriting=true)
+        assertEquals("speaking",saraVoiceWorkspacePhase(speaking))
+        assertEquals("active",saraVoiceWorkspacePhase(speaking.copy(speaker=false)))
+        assertEquals("paused",saraVoiceWorkspacePhase(speaking.copy(phase="paused")))
+        assertEquals("idle",saraVoiceWorkspacePhase(VoiceState()))
+    }
     @Test fun interruptionErrorAndPreviewHavePriority() {
         val state=VoiceState(phase="paused",ready=true,capturingAudio=true,playbackWriting=true)
         assertEquals(SaraMotionState.INTERRUPTED,saraVoiceMotion(state))

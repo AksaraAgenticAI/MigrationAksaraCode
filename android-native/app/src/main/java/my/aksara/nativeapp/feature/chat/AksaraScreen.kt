@@ -665,7 +665,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         if(intent.resolveActivity(context.packageManager)!=null)context.startActivity(intent)
                         else NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.CALENDAR_UNAVAILABLE)
                     },
-                    onActivity={islandOpen=true},onShortcutsVisibilityChange={saraShortcutsVisible=it},showCharacter=!voicePresentation)
+                    onActivity={islandOpen=true},onShortcutsVisibilityChange={saraShortcutsVisible=it},showCharacter=!voicePresentation,allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null)
             }
         }
     } else SideEffect{islandHeight=0}

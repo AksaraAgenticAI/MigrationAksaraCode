@@ -236,11 +236,17 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         val status=if(operation=="waiting-network")"Waiting for Network" else if(operation=="downloading"&&percent!=null)if(percent==100)"Verifying Model" else "Downloading Model · $percent%" else operation.replaceFirstChar{it.uppercase()}+" Model"
         add(WorkspaceActivity("Model",status,progress=percent?.takeIf{operation=="downloading"&&it<100}?.let{UnifiedNotificationEngine.Progress(it,100)}))
     }
-    when(runtime.latest["voice.live"]?.status){
-        "connecting","reconnecting"->add(WorkspaceActivity("Voice","Connecting Voice Chat"))
-        "listening"->add(WorkspaceActivity("Voice","Listening"))
-        "thinking"->add(WorkspaceActivity("Voice","Processing Voice"))
-        "speaking"->add(WorkspaceActivity("Voice","Speaking"))
+    runtime.latest["voice.live"]?.let { voice ->
+        val status=when(voice.status){
+            "connecting","reconnecting"->"Connecting Voice Chat"
+            "listening"->"Listening"
+            "thinking"->"Processing Voice"
+            "speaking"->"Speaking"
+            "active"->if(english)"Voice session active" else "Sesi suara aktif"
+            "paused"->if(english)"Voice paused" else "Suara dijeda"
+            else->null
+        }
+        if(status!=null)add(WorkspaceActivity("Voice",status,startedAtElapsedMs=voice.startedAtElapsedMs.takeIf{it>0}))
     }
     for((id,label) in listOf("ubuntu" to "Ubuntu","opencode" to "OpenCode","hermes" to "Hermes")) {
         val status=runtime.latest["cortex.agent."+id]?.status?.takeIf{it in setOf("checking","installing","running","cancelling")} ?: runtime.latest["cortex.queue."+id]?.status
@@ -262,7 +268,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 }
 
 /** Presentation only: existing execution state and cancellation stay authoritative. */
-@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,showSaraAnchor:Boolean=false,onTalk:()->Unit={},onTasks:()->Unit={},onSchedule:()->Unit={},onActivity:()->Unit={},onShortcutsVisibilityChange:(Boolean)->Unit={},clockNow:()->Long={AksaraMonotonicClock.nowMillis()},showCharacter:Boolean=true) {
+@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,showSaraAnchor:Boolean=false,onTalk:()->Unit={},onTasks:()->Unit={},onSchedule:()->Unit={},onActivity:()->Unit={},onShortcutsVisibilityChange:(Boolean)->Unit={},clockNow:()->Long={AksaraMonotonicClock.nowMillis()},showCharacter:Boolean=true,allowVoiceStop:Boolean=false) {
     if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
@@ -374,7 +380,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         if(retryId!=null&&retry!=null)WorkspaceHeaderIcon("refresh",uiLabel("Retry","Cuba semula"),{retry(retryId)})
                         if(dismiss!=null)WorkspaceHeaderIcon("close",uiLabel("Dismiss","Tutup"),dismiss)
                     }
-                    if(display.label!="Recovery"&&interactive&&active&&!expanded&&operations.size==1){
+                    if(display.label!="Recovery"&&(interactive||allowVoiceStop&&display.label=="Voice")&&active&&!expanded&&operations.size==1){
                         val stopAction=when{
                             display.label=="Chat"&&current?.busy==true&&stop!=null->stop
                             cancellations.available(display.label)->{{cancellations.stop(display.label)}}

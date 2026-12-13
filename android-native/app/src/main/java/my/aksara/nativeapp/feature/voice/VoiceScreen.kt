@@ -37,6 +37,11 @@ internal fun saraVoiceMotion(state:VoiceState,preview:Boolean=false,actionableEr
     state.phase=="listening" && state.mic && (!state.pushToTalk || state.talkHeld) && state.capturingAudio -> SaraMotionState.LISTENING
     else -> SaraMotionState.IDLE
 }
+internal fun saraVoiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
+    "listening" -> if(saraVoiceMotion(state)==SaraMotionState.LISTENING) "listening" else "active"
+    "speaking" -> if(saraVoiceMotion(state)==SaraMotionState.SPEAKING) "speaking" else "active"
+    else -> state.phase
+}
 internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = when(motion) {
     SaraMotionState.LISTENING -> state.micLevel.coerceIn(0f,1f)
     SaraMotionState.SPEAKING -> (state.playbackLevel * state.volume).coerceIn(0f,1f)
