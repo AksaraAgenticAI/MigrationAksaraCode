@@ -92,14 +92,14 @@ class WorkspaceTouchRegressionTest {
         expected.forEach{(icon,route)->
             anchor.performTouchInput{click()}
             compose.waitForIdle()
-            compose.onNodeWithTag("sara-shortcut-$icon").performTouchInput{click()}
+            compose.onNodeWithTag("sara-shortcut-$icon",useUnmergedTree=true).performTouchInput{click()}
             compose.waitForIdle()
             assertEquals(route,calls.last())
         }
         assertEquals(expected.map{it.second},calls)
     }
     @Test fun dynamicIslandStatusTimerAndStopKeepSingleLineGeometry(){
-        val now=android.os.SystemClock.elapsedRealtime()
+        val now=AksaraMonotonicClock.nowMillis()
         compose.setContent {
             GlassTestHost {
             androidx.compose.foundation.layout.Box(Modifier.width(280.dp)){
