@@ -1,10 +1,37 @@
 #include "aksara_local_engine.h"
 #include <cstdio>
 #include <string>
+#include <iostream>
+#include <chrono>
 using aksara::local::Engine;
 using aksara::local::Status;
 
 int main(int argc, char** argv) {
+    // Synthetic memory quality evaluation only. No application or JNI changes.
+    // Model bytes are verified by the calling evaluator before this mode runs.
+    if (argc == 3 && std::string(argv[1]) == "--memory-eval") {
+        Engine model;
+        std::atomic_bool stop{false};
+        using Clock = std::chrono::steady_clock;
+        const auto start = Clock::now();
+        const auto status = model.load(argv[2], 2048, 2, stop);
+        const auto load_ms = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-start).count();
+        std::cout << "MEMORY_LOAD\t" << static_cast<int>(status) << '\t' << load_ms << std::endl;
+        if (status != Status::ok) return 17;
+        std::string prompt;
+        while (std::getline(std::cin, prompt)) {
+            const auto begin = Clock::now();
+            const auto out = model.generate(prompt, 128, 0.f, stop, 2, {}, true);
+            const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-begin).count();
+            std::cout << "MEMORY_CASE\t" << static_cast<int>(out.status) << '\t'
+                      << out.prompt_tokens << '\t' << out.generated_tokens << '\t' << elapsed << '\t';
+            static const char hex[] = "0123456789abcdef";
+            for (unsigned char c : out.text) std::cout << hex[c >> 4] << hex[c & 15];
+            std::cout << std::endl;
+        }
+        model.unload();
+        return 0;
+    }
     Engine engine;
     std::atomic_bool stop{false};
     if (engine.generate("hello", 16, 0.f, stop).status != Status::model_not_loaded) return 1;
