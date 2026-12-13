@@ -455,7 +455,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 /** Phase-only voice feedback; the island does not receive microphone/playback amplitude. */
 @Composable private fun SaraVoicePhaseWave(motion:Boolean){
     val transition=rememberInfiniteTransition(label="sara-voice-phase")
-    val phase by transition.animateFloat(0f,1f,animationSpec=if(motion)infiniteRepeatable(tween(820),RepeatMode.Restart) else androidx.compose.animation.core.snap<Float>(),label="sara-voice-phase")
+    val phase=if(motion)transition.animateFloat(0f,1f,animationSpec=infiniteRepeatable(tween(820),RepeatMode.Restart),label="sara-voice-phase").value else 0f
     Canvas(Modifier.size(22.dp,18.dp).semantics{contentDescription="Voice activity indicator"}){
         val center=size.height/2f
         val barWidth=size.width/8f

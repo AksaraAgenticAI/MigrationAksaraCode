@@ -753,6 +753,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val rootScene=LocalWorkspaceSceneBackdrop.current
     val localScene=remember { HazeState() }
     val scene = if(flatTheme) rootScene ?: localScene else backdrop
+    val saraTaskStatusLabel=uiLabel("Show my active tasks","Tunjukkan tugasan aktif saya")
     // Modal visibility is transient; restoring it across workspaces can leave stale input shields.
     var overlay by remember(initialOverlay) { mutableStateOf(initialOverlay) }
     var messageActions by remember { mutableStateOf<List<MessageContextAction>>(emptyList()) }
