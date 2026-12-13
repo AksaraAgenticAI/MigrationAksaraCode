@@ -226,13 +226,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             try { withContext(NonCancellable) { persistArchive() } }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { mutable.update { it.copy(error = "Transkrip suara belum berjaya disimpan. Teks kekal di skrin.") };return@launch }
-            // Only explicit owner statements, never assistant output or raw recording.
+            // Natural owner statements only; never assistant output or raw recording.
             if(epoch==eraseEpoch&&!archiveMutation&&contextReadable&&savedContext.memoryEnabled&&!state.value.busy){
                 val old=savedContext
-                val learned=messages.filter{it.role=="user"&&AksaraMemoryProfile.isExplicitSave(it.text)&&!NativeSemanticRetrieval.isPrivate(it.text)}
-                    .fold(old.memoryNotes){notes,message->AksaraMemoryProfile.learn(notes,message.text)}
-                if(learned!=old.memoryNotes){
-                    savedContext=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old, learned),"owner")
+                val captured=messages.filter{it.role=="user"&&!it.incomplete&&!NativeSemanticRetrieval.isPrivate(it.text)&&!it.text.trimStart().startsWith("/")}
+                    .fold(old){context,message->
+                        val learned=AksaraMemoryProfile.learn(context.memoryNotes,message.text)
+                        if(learned==context.memoryNotes)context
+                        else AksaraContinuousLearning.stampFactChanges(context,learned,message.at)
+                    }
+                if(captured.memoryNotes!=old.memoryNotes){
+                    savedContext=AksaraContinuousLearning.sync(captured,"owner")
                     try{persistContext();derivedContext.scheduleClear();mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext),summaryStatus=if(old.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus)}}
                     catch(e:CancellationException){savedContext=old;throw e}
                     catch(_:Exception){savedContext=old;mutable.update{it.copy(error="Gagal menyimpan memori suara.")}}
@@ -521,6 +525,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             var renderer: Job? = null
             var checkpoint: Job? = null
             var inferenceStarted = android.os.SystemClock.elapsedRealtime()
+            var pendingOwnerSynthesis: String? = null
             try {
                 // Persist the user's prompt before any summarization or inference.
                 // Cancellation, process death or upstream failure must not erase this turn.
@@ -610,10 +615,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 var memoryWriteFailed=false
                 suspend fun captureOwnerMemory(){
                 if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin && !NativeSemanticRetrieval.isPrivate(memoryQuestion) && !memoryQuestion.trimStart().startsWith("/") && attachmentNames.isEmpty() && (media?.length()?:0)==0 && (uploadedFiles?.length()?:0)==0) {
-                    val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,memoryQuestion)
+                    val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,memoryQuestion,allowNatural=!localOnly)
+                    if(learned==savedContext.memoryNotes&&!localOnly&&!explicitMemorySave&&!nativeDeterministic&&
+                        AksaraMemoryProfile.synthesisPrompt(memoryQuestion)!=null)pendingOwnerSynthesis=memoryQuestion
                     if(learned!=savedContext.memoryNotes){
                         val old=savedContext
-                        savedContext=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old, learned),"owner")
+                        savedContext=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old, learned,user.at),"owner")
                         try{persistContext();derivedContext.scheduleClear();mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext),summaryStatus=if(old.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus)}}
                         catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old;memoryWriteFailed=true;mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")}}
                     }
@@ -656,6 +663,32 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     return derivedContext.recallArchive(snapshot.archive, snapshot.sessionStarts,
                         (previous.map { it.id } + user.id + assistant.id).toSet(), request,
                         savedContext.learning.factStamps).also { archiveHits = it }
+                }
+                // Ordinary questions can recover relevant local evidence even
+                // without E5. Prefer current-session context and canonical facts.
+                if(archiveRequest==null&&archiveEnabled&&!publicOnly&&!nativeDeterministic&&
+                    effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&
+                    (media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0){
+                    val implicit=NativeEpisodicMemory.implicitRequest(memoryQuestion)
+                    if(implicit!=null){
+                        val selected=ContextPolicy.selectMemory(savedContext.memoryNotes,memoryQuestion,savedContext.learning)
+                        val target=NativeEpisodicMemory.implicitTokens(memoryQuestion)
+                        val activeRelevant=previous.any{it.role=="user"&&ContextPolicy.conceptTokens(it.text).any{token->token in target}}
+                        if(selected.lines().none{it.startsWith("[Pengetahuan pengguna] ")}&&!activeRelevant){
+                            val hits=withContext(Dispatchers.Default){
+                                NativeEpisodicMemory.retrieve(state.value.archive,state.value.sessionStarts,
+                                    (previous.map{it.id}+user.id+assistant.id).toSet(),implicit.topic,
+                                    cloud=false,limit=3,checkCancelled={ensureActive()},factStamps=savedContext.learning.factStamps)
+                            }.filter{ContextPolicy.conceptTokens(it.user).any{token->token in target}}
+                            if(hits.isNotEmpty()){
+                                val reply=NativeEpisodicMemory.render(hits)
+                                mutable.update{v->v.copy(messages=v.messages.map{
+                                    if(it.id==assistant.id)it.copy(text=reply,incomplete=false,provider="aksara_local",model="native-episodic-v1")else it
+                                },lastProvider="aksara_local",lastModel="native-episodic-v1",completedRequests=v.completedRequests+1,responsePhase="finalizing")}
+                                return@launch
+                            }
+                        }
+                    }
                 }
                 if (archiveRequest != null && (localOnly || !archiveRequest.cloud)) {
                     val reply = when {
@@ -1506,6 +1539,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 renderer?.cancel()
                 checkpoint?.cancel()
                 pending.flush() // Stop/error must never discard the last streamed token.
+                // Optional synthesis runs after the visible answer, never on a
+                // cloud provider or from assistant output. Cancellation must not
+                // bypass the canonical archive cleanup below.
+                val synthesisInput=pendingOwnerSynthesis
+                if(synthesisInput!=null&&activeRequestId==requestId&&isActive&&
+                    contextReadable&&savedContext.memoryEnabled&&finishedAnswer(state.value.messages,assistant.id)){
+                    try{
+                        if(contextMaintenance.synthesizeOwnerFact(synthesisInput,user.at){activeRequestId==requestId&&contextReadable}){
+                            derivedContext.scheduleClear()
+                        }
+                    }catch(_:CancellationException){ /* final persistence below still owns cleanup */ }
+                }
                 if (activeRequestId == requestId) {
                     mutable.update { value ->
                         val failureClass = when (value.nativeTrace?.outcome) {

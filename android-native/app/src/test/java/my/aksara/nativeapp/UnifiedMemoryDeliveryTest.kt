@@ -7,6 +7,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class UnifiedMemoryDeliveryTest {
+    @Test fun physicalBaselineNaturalCaptureAndCorrectionAcrossPayloads(){
+        val notes=AksaraMemoryProfile.learn("","nama projek aku jennacyclone")
+        val question="apa nama projek aku"
+        val payload=WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",true,notes,emptyList())
+        val selected=payload.getString("memoryNotes")
+        assertTrue(selected.contains("jennacyclone"))
+        assertTrue(ChatGptPlanRouting.input(question,emptyList(),selected,true,"adaptive").toString().contains("jennacyclone"))
+        assertTrue(LocalChatRoute.prompt(question,emptyList(),selected,true).contains("jennacyclone"))
+        assertFalse(WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",false,notes,emptyList()).toString().contains("jennacyclone"))
+        val rows=listOf(Message("u","user","nama projek aku jennacyclone",at=10),Message("a","assistant","jennacyclone",at=11))
+        val corrected=my.aksara.nativeapp.core.storage.FactStamp("Projek utama",2,20,true)
+        assertTrue(ContextPolicy.withoutSupersededPairs(rows,listOf(corrected)).isEmpty())
+        assertNotNull(NativeEpisodicMemory.implicitRequest(question))
+        assertNull(NativeEpisodicMemory.implicitRequest("apa itu relativiti"))
+    }
+
     @Test fun lateNotesSurviveSelectionAndCorrection() {
         val original = (1..250).joinToString("\n") { "An unrelated ordinary entry number $it" }
         assertTrue(original.length > 8000)

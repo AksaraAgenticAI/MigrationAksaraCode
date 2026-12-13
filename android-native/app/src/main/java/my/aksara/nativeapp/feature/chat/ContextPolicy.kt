@@ -18,12 +18,14 @@ object ContextPolicy {
                 "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
         }
         val matching = rows.filter { row -> rules.any { (stamp, pattern) ->
-            stamp.at > row.at && pattern.containsMatchIn(row.text)
+            stamp.at > row.at && (pattern.containsMatchIn(row.text) ||
+                row.role=="user" && AksaraMemoryProfile.matchesFactTopic(row.text,stamp.topic))
         } }.map { it.id }.toSet()
         val paired = rows.zipWithNext().filter { (user, answer) ->
             user.role == "user" && answer.role == "assistant" && rules.any { (stamp, pattern) ->
                 stamp.at > user.at &&
-                (pattern.containsMatchIn(user.text) || pattern.containsMatchIn(answer.text))
+                (pattern.containsMatchIn(user.text) || pattern.containsMatchIn(answer.text) ||
+                    AksaraMemoryProfile.matchesFactTopic(user.text,stamp.topic))
             }
         }.flatMap { listOf(it.first.id, it.second.id) }.toSet()
         return rows.filterNot { it.id in matching || it.id in paired }
@@ -216,8 +218,15 @@ object ContextPolicy {
             else line to (exact*20+related*4+(if(semantic>=0)12-semantic*3 else 0)+(record?.let{(it.positive-it.negative).coerceIn(-4,4)-(if(it.updatedAt>0&&System.currentTimeMillis()-it.updatedAt>90L*86400000L)2 else 0)}?:0))
         }.sortedByDescending{it.second}.distinctBy{it.first.substringBefore(" => ").trim().lowercase(Locale.ROOT)}.take(2).map{it.first}
         val profileRecall=AksaraMemoryProfile.isProfileRecall(question)
-        val facts=lines.filter{it.startsWith(factMarker)&&(profileRecall||
-            conceptTokens(it.removePrefix(factMarker)).any{it in target})}.takeLast(if(profileRecall)12 else 3)
+        val facts=lines.filter{it.startsWith(factMarker)&&!NativeSemanticRetrieval.isPrivate(it)}
+            .mapIndexed{index,line->
+                val body=line.removePrefix(factMarker)
+                val topic=conceptTokens(body.substringBefore(" => "))
+                val value=conceptTokens(body.substringAfter(" => ",""))
+                Triple(index,line,topic.count{it in target}*4+value.count{it in target})
+            }.filter{profileRecall||it.third>0}
+            .sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenByDescending{it.first})
+            .take(if(profileRecall)12 else 3).map{it.second}
         val preferences=lines.filter{it.startsWith("[Pilihan pengguna] ")}.takeLast(if(profileRecall)12 else 5)
         val ordinary=lines.filterNot{it.startsWith(skillMarker)||it.startsWith(factMarker)||it.startsWith("[Pilihan pengguna] ")}
         val raw=ordinary.joinToString("\n")

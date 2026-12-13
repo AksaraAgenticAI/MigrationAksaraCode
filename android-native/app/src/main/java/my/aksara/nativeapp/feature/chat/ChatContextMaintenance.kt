@@ -55,6 +55,31 @@ internal class ChatContextMaintenance(
         }
     }
 
+    /** Reuse the optional local runtime and canonical memory transaction.
+     * No additional provider request, model download, or separate store. */
+    suspend fun synthesizeOwnerFact(question:String,sourceAt:Long,isCurrentRequest:()->Boolean):Boolean {
+        val before=savedContext
+        if(!before.memoryEnabled||!isCurrentRequest()||!NativeResourceGovernor.allowExtraWork(app))return false
+        val prompt=AksaraMemoryProfile.synthesisPrompt(question)?:return false
+        val proposal=try{withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}}
+            catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null}
+        if(proposal.isNullOrBlank()||savedContext!=before||!isCurrentRequest())return false
+        val learned=AksaraMemoryProfile.mergeSynthesis(before.memoryNotes,question,proposal)
+        if(learned==before.memoryNotes)return false
+        // Never resurrect a forgotten topic through a model suggestion.
+        val added=NativeMemoryIntegrity.factKeys(learned)-NativeMemoryIntegrity.factKeys(before.memoryNotes)
+        if(before.learning.factStamps.any{it.forgotten&&it.topic.trim().lowercase(java.util.Locale.ROOT) in added})return false
+        val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(before,learned,sourceAt),"owner")
+        savedContext=next
+        try{
+            persistContext()
+            mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext),
+                summaryStatus=if(before.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus)}
+            return true
+        }catch(e:CancellationException){if(savedContext===next)savedContext=before;throw e}
+        catch(_:Exception){if(savedContext===next)savedContext=before;return false}
+    }
+
     suspend fun recordUsage(delivered: String) {
         val old = savedContext
         val next = AksaraContinuousLearning.recordUsage(old, delivered)

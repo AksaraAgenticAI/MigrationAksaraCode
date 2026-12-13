@@ -46,6 +46,11 @@ internal object LocalChatRuntime {
         outcome(manager(app).remove(modelId))
     }
 
+    suspend fun memoryProposal(app:Application,prompt:String):String? {
+        if(models(app).none{it.installed&&it.selected&&it.available})return null
+        return my.aksara.nativeapp.core.network.NativeInferenceScheduler.run { generate(app,prompt){}.answer }
+    }
+
     suspend fun generate(app: Application, prompt: String, onDelta: (String) -> Unit): LocalChatRoute.Result =
         GlobalModelExecution.run { owner.withLock {
             val model = manager(app).selectedDescriptor() ?: return@withLock LocalChatRoute.Result(error = "Belum ada model setempat yang dipilih. Tiada fallback cloud.")
