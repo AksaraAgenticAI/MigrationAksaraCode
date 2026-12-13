@@ -73,7 +73,7 @@ a shell kill -INT "$recording_pid" >/dev/null 2>&1 || true
 sleep 2
 a pull "$recording" "$out/sara-ui-motion.mp4"
 test -s "$out/sara-ui-motion.mp4"
-for name in sara-light.png sara-dark.png sara-home-light.png sara-home-dark.png sara-island-light.png sara-island-dark.png sara-motion-0.png sara-motion-1.png sara-motion-2.png sara-motion-3.png sara-motion-4.png sara-motion-5.png; do
+for name in sara-light.png sara-dark.png sara-home-light.png sara-home-dark.png sara-island-light.png sara-island-dark.png sara-completion-light.png sara-completion-dark.png sara-return-light.png sara-return-dark.png sara-motion-0.png sara-motion-1.png sara-motion-2.png sara-motion-3.png sara-motion-4.png sara-motion-5.png; do
   remote="/sdcard/Android/data/my.aksara.nativeapp/files/sara-visual-evidence/$name"
   if adb -s emulator-5554 shell test -f "$remote"; then a pull "$remote" "$out/sara/$name"; fi
 done
@@ -96,7 +96,8 @@ result = {"schema": 1, "commit": report["commit"], "status": "capture-and-device
           "networkIsolation": "Linux network namespace with loopback only",
           "abi": (root/"abi.txt").read_text().strip(), "suites": suites,
           "saraMascotThemeCaptures": {}, "saraHomeThemeCaptures": {},
-          "saraIslandThemeCaptures": {}, "saraMotionFrames": {}, "saraMotionRecordingSha256": "",
+          "saraIslandThemeCaptures": {}, "saraCompletionCaptures": {}, "saraAnchorReturnCaptures": {},
+          "saraMotionFrames": {}, "saraMotionRecordingSha256": "",
           "goldenComparison": "not-run-no-approved-matching-baseline",
           "limitations": ["Debug x86_64 emulator, not physical ARM64 Cortex or real sensors.",
                           "Capture evidence is a candidate baseline, not approved visual equivalence."]}
@@ -106,11 +107,15 @@ def hashes(names):
 result["saraMascotThemeCaptures"] = hashes(("sara-light.png", "sara-dark.png"))
 result["saraHomeThemeCaptures"] = hashes(("sara-home-light.png", "sara-home-dark.png"))
 result["saraIslandThemeCaptures"] = hashes(("sara-island-light.png", "sara-island-dark.png"))
+result["saraCompletionCaptures"] = hashes(("sara-completion-light.png", "sara-completion-dark.png"))
+result["saraAnchorReturnCaptures"] = hashes(("sara-return-light.png", "sara-return-dark.png"))
 result["saraMotionFrames"] = hashes(tuple("sara-motion-"+str(index)+".png" for index in range(6)))
 result["saraMotionRecordingSha256"] = hashlib.sha256((root/"sara-ui-motion.mp4").read_bytes()).hexdigest()
 assert len(result["saraMascotThemeCaptures"]) == 2, "Missing Sara mascot Light/Dark Android screenshots"
 assert len(result["saraHomeThemeCaptures"]) == 2, "Missing Sara home Light/Dark Android screenshots"
 assert len(result["saraIslandThemeCaptures"]) == 2, "Missing Dynamic Island Light/Dark Android screenshots"
+assert len(result["saraCompletionCaptures"]) == 2, "Missing Sara completion Light/Dark Android screenshots"
+assert len(result["saraAnchorReturnCaptures"]) == 2, "Missing Sara anchor return Light/Dark Android screenshots"
 assert len(result["saraMotionFrames"]) == 6, "Missing Sara native motion sequence frames"
 (root/"device-summary.json").write_text(json.dumps(result, indent=2)+"\n")
 PY

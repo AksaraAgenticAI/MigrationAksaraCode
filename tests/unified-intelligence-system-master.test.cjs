@@ -16,6 +16,8 @@ test('the consolidated Master branch opts into the full Forge and offline instru
   assert.match(emulator, /settings put global animator_duration_scale 1/);
   assert.match(emulator, /screenrecord --time-limit 180 --bit-rate 4000000/);
   assert.match(emulator, /sara-motion-5\.png/);
+  assert.match(emulator, /sara-completion-light\.png/);
+  assert.match(emulator, /sara-return-dark\.png/);
   assert.match(emulator, /sara-light\.png/);
   assert.match(emulator, /sara-dark\.png/);
 });

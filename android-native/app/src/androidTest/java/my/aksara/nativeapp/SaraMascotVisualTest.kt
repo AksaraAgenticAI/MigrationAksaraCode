@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -137,6 +138,7 @@ class SaraMascotVisualTest {
         val output = File(compose.activity.getExternalFilesDir(null), "sara-visual-evidence")
         check(output.mkdirs() || output.isDirectory)
         var islandVisible by mutableStateOf(false)
+        var completedRequests by mutableIntStateOf(0)
         val started = my.aksara.nativeapp.feature.chat.AksaraMonotonicClock.nowMillis() - 8_000L
         try {
             compose.runOnUiThread { AksaraThemeState.set("light") }
@@ -148,7 +150,7 @@ class SaraMascotVisualTest {
                     ) else emptyList()) {
                         Box(Modifier.fillMaxSize().testTag("sara-home-sheet"),contentAlignment=Alignment.TopCenter) {
                             WorkspaceLiveActivity(false,
-                                if(islandVisible)ChatState(busy = true, responsePhase = "streaming") else ChatState(),
+                                ChatState(busy=islandVisible,responsePhase=if(islandVisible)"streaming" else "idle",completedRequests=completedRequests),
                                 onStop = {}, forceVisible = true, showSaraAnchor = true)
                         }
                     }
@@ -164,12 +166,23 @@ class SaraMascotVisualTest {
                 compose.runOnIdle { islandVisible = true }
                 compose.onNodeWithContentDescription("Aksara Dynamic Island").assertIsDisplayed()
                 compose.onNodeWithContentDescription("Sara activity").assertIsDisplayed()
+                compose.onNodeWithTag("sara-mascot-idle").assertDoesNotExist()
                 val island = compose.onNodeWithContentDescription("Aksara Dynamic Island").captureToImage().asAndroidBitmap()
                 File(output, "sara-island-$theme.png").outputStream().use { check(island.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 island.recycle()
-                compose.runOnIdle { islandVisible = false }
+                compose.runOnIdle { islandVisible = false; completedRequests += 1 }
+                compose.mainClock.advanceTimeBy(220L)
+                compose.waitForIdle()
+                val completion = compose.onNodeWithTag("sara-mascot-completed").captureToImage().asAndroidBitmap()
+                File(output, "sara-completion-$theme.png").outputStream().use { check(completion.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                completion.recycle()
+                compose.mainClock.advanceTimeBy(800L)
                 compose.waitForIdle()
                 compose.onNodeWithTag("sara-mascot-idle").assertIsDisplayed()
+                compose.onNodeWithContentDescription("Sara activity").assertDoesNotExist()
+                val returned = compose.onNodeWithTag("sara-mascot-idle").captureToImage().asAndroidBitmap()
+                File(output, "sara-return-$theme.png").outputStream().use { check(returned.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                returned.recycle()
             }
         } finally { compose.runOnUiThread { AksaraThemeState.set("default") } }
     }
