@@ -42,6 +42,69 @@ class NativeSessionPersistenceTest {
             assertFalse(String(bytes,Charsets.ISO_8859_1).contains(token))
         } finally { store.save(original) }
     }
+
+    @Test fun naturalVoiceFactPersistsEncryptedAndRecallsAfterNewChatWithoutNetwork()=runBlocking {
+        val archive=SessionStore(context)
+        val contexts=SessionContextStore(context)
+        val originalArchive=archive.loadSnapshot()
+        val originalContext=contexts.load()
+        val marker=UUID.randomUUID().toString().replace("-","").map { ch ->
+            ('a'.code + ch.digitToInt(16)).toChar()
+        }.joinToString("")
+        try {
+            val capture=ChatViewModel(context.applicationContext as Application)
+            withTimeout(10_000) { capture.state.first { it.loaded } }
+            if (!capture.state.value.memoryEnabled) {
+                capture.setMemory(true,capture.state.value.memoryNotes)
+                withTimeout(10_000) { capture.state.first { it.memoryEnabled } }
+            }
+            capture.acceptVoiceTurns(listOf(VoiceContextTurn("user","nama projek aku $marker")))
+            val captured=withTimeout(10_000) {
+                capture.state.first { it.memoryNotes.contains(marker) && it.archive.any { row -> row.text.contains(marker) } }
+            }
+            assertTrue(captured.memoryNotes.contains(marker))
+
+            val reopened=SessionContextStore(context).load()
+            assertTrue(reopened.memoryEnabled)
+            assertTrue(reopened.memoryNotes.contains(marker))
+            assertTrue(AksaraMemoryProfile.sections(reopened.memoryNotes)
+                .flatMap { it.entries }.any { it.contains(marker) })
+            val question="apa nama projek aku"
+            val selected=ContextPolicy.selectMemory(reopened.memoryNotes,question)
+            assertTrue(selected.contains(marker))
+            val adaptive=WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",true,
+                reopened.memoryNotes,emptyList())
+            val byok=WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",true,
+                reopened.memoryNotes,emptyList(),personalContextLimits=PersonalContextBudget.Limits(60_000,24))
+            assertEquals(adaptive.getString("memoryNotes"),byok.getString("memoryNotes"))
+            val plan=ChatGptPlanRouting.input(question,emptyList(),adaptive.getString("memoryNotes"),true,"adaptive")
+            assertTrue(plan.toString().contains(marker))
+            assertTrue(LocalChatRoute.prompt(question,emptyList(),selected,true).contains(marker))
+            assertTrue(NativeMemoryIntegrity.voiceNotes(reopened.memoryNotes,reopened.learning).contains(marker))
+            val disabled=WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",false,
+                reopened.memoryNotes,emptyList())
+            assertFalse(disabled.toString().contains(marker))
+            val encrypted=File(context.noBackupFilesDir,"context-v1.enc").readBytes()
+            assertFalse(String(encrypted,Charsets.ISO_8859_1).contains(marker))
+
+            val nextChat=ChatViewModel(context.applicationContext as Application)
+            withTimeout(10_000) { nextChat.state.first { it.loaded && it.memoryNotes.contains(marker) } }
+            assertTrue(nextChat.clearScreen())
+            assertTrue(nextChat.send(question))
+            val answer=withTimeout(10_000) {
+                nextChat.state.first { state ->
+                    state.messages.lastOrNull { it.role=="assistant" }?.let {
+                        !state.busy && it.model=="native-profile-recall-v1" && it.text.contains(marker)
+                    }==true
+                }
+            }
+            assertTrue(answer.messages.last { it.role=="assistant" }.text.contains(marker))
+            assertEquals("aksara_local",answer.lastProvider)
+        } finally {
+            archive.save(originalArchive.messages,originalArchive.sessionStarts)
+            contexts.save(originalContext)
+        }
+    }
     @Test fun longArchiveAndFullMessageSurviveEncryptedReopen()=runBlocking {
         val store=SessionStore(context)
         val original=store.load()
