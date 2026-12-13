@@ -25,6 +25,18 @@ class WorkspaceActivityPolicyTest {
         latest=entries.associate{(id,status)->id to NativeRuntimeBus.Signal(id,status,0)}
     )
 
+    @Test fun toolCatalogueUsesActualOwnerStateAndApproval(){
+        val request=ChatState(busy=true,responsePhase="native_tool",saraTurn=true)
+        fun status(tools:Map<String,String>,approval:Boolean=false)=activeWorkspaceOperations(request.copy(executionTools=tools),snapshot(),approvalPending=approval).single().saraStatusId
+        assertNull(status(emptyMap()))
+        assertEquals("sara.di.tool_execution.queued",status(mapOf("mcp.lookup" to "queued")))
+        assertEquals("sara.di.tool_execution.running",status(mapOf("mcp.lookup" to "running")))
+        assertNull(status(mapOf("mcp.disclosure" to "queued")))
+        assertEquals("sara.di.permission.approval",status(emptyMap(),true))
+        assertEquals(SaraMotionState.INTERRUPTED,saraIslandMotionState("Voice paused"))
+        assertEquals(SaraMotionState.INTERRUPTED,saraIslandMotionState("Suara dijeda"))
+    }
+
     @Test fun idleAndCompletedSignalsDoNotCreateIsland(){
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot(
             "cortex.agent.ubuntu" to "idle","model.operation" to "idle",

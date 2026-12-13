@@ -29,7 +29,7 @@ internal object SessionTransferCodec {
                             .put("researchStatus",m.researchStatus ?: JSONObject.NULL)
                             .put("toolsUsed",JSONArray(m.toolsUsed.take(12)))
                             .put("evidenceLevel",m.evidenceLevel ?: JSONObject.NULL)
-                            .put("reviewApplied",m.reviewApplied ?: JSONObject.NULL))
+                            .put("reviewApplied",m.reviewApplied ?: JSONObject.NULL).put("saraExperience",if(m.role=="user")m.saraExperience?:JSONObject.NULL else JSONObject.NULL))
                     } })
                 }
             }).toString()
@@ -75,7 +75,7 @@ internal object SessionTransferCodec {
                 val evidence=row.optString("evidenceLevel").takeIf { it.isNotBlank() && it!="null" }?.take(50)
                 val reviewed=row.opt("reviewApplied") as? Boolean
                 messages.add(Message(id,role,content,time,row.optBoolean("incomplete",false),
-                    provider,model,research,tools,evidence,reviewed))
+                    provider,model,research,tools,evidence,reviewed,saraExperience=if(role=="user")row.opt("saraExperience") as? Boolean else null))
             }
             starts.add(firstId)
         }

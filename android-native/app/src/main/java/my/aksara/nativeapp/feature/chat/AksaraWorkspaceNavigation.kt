@@ -108,7 +108,8 @@ internal data class WorkspaceActivity(
 internal fun saraIdentityInk()=if(AksaraThemeState.isLight)Color(0xFFAD1457) else Color(0xFFF48FB1)
 internal fun saraIslandMotionState(status:String):SaraMotionState = when {
     status.contains("fail",true)||status.contains("error",true)||status.contains("timed out",true)||
-        status.contains("attention",true)||status.contains("interrupted",true) -> SaraMotionState.ERROR
+        status.contains("attention",true) -> SaraMotionState.ERROR
+        status.contains("interrupted",true)||status=="Voice paused"||status=="Suara dijeda" -> SaraMotionState.INTERRUPTED
     status.contains("discover",true)||status.contains("explor",true) -> SaraMotionState.CURIOUS
     status.contains("listen",true)||status.contains("record",true) -> SaraMotionState.LISTENING
     status.contains("speak",true)||status.contains("play",true) -> SaraMotionState.SPEAKING
@@ -188,8 +189,8 @@ internal fun mcpWorkspaceStatus(tools:Map<String,String>,english:Boolean):String
     return null
 }
 
-internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null,english:Boolean=false):List<WorkspaceActivity> = buildList {
-    if(chat.busy) add(WorkspaceActivity("Chat",mcpWorkspaceStatus(chat.executionTools,english) ?: ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Active" else "Aktif"},if(chat.saraTurn)UnifiedNotificationEngine.Identity.SARA else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,startedAtElapsedMs=chat.operationStartedElapsedMs,saraStatusId=if(chat.saraTurn)SaraContentCatalog.chatStatusId(chat.responsePhase,chat.executionTools.any{(key,value)->key.startsWith("mcp.")&&key!="mcp.discovery"&&value=="queued"}) else null))
+internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null,english:Boolean=false,approvalPending:Boolean=false):List<WorkspaceActivity> = buildList {
+    if(chat.busy) add(WorkspaceActivity("Chat",mcpWorkspaceStatus(chat.executionTools,english) ?: ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Active" else "Aktif"},if(chat.saraTurn)UnifiedNotificationEngine.Identity.SARA else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,startedAtElapsedMs=chat.operationStartedElapsedMs,saraStatusId=if(chat.saraTurn)SaraContentCatalog.chatStatusId(chat.responsePhase,approvalPending,chat.executionTools) else null))
     if(runtime.latest["today.navigation"]?.status=="active"){
         val percent=runtime.latest["today.navigation.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val guidance=runtime.latest["today.navigation.guidance"]?.status?.takeUnless{it=="idle"}.orEmpty()
@@ -377,7 +378,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         val identityInk=saraIdentityInk()
-                        val saraState=saraIslandMotionState(display.status)
+                        val saraState=when(display.label){"Camera","Voice Notes","Live Translation"->SaraMotionState.WORKING;else->saraIslandMotionState(display.status)}
                         if(showCharacter)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
                             motionEnabled=motion,description="Sara activity")
                         AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else gentleStatus?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else identityInk)

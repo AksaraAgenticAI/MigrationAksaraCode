@@ -32,6 +32,15 @@ import java.util.UUID
 
 class NativeSessionPersistenceTest {
     private val context=InstrumentationRegistry.getInstrumentation().targetContext
+    @Test fun admittedExperienceSurvivesEncryptedReopen()=runBlocking {
+        val store=SessionStore(context)
+        val original=store.loadSnapshot()
+        try {
+            val accepted=listOf(Message(UUID.randomUUID().toString(),"user","Sara request",saraExperience=true),Message(UUID.randomUUID().toString(),"assistant","Reply"),Message(UUID.randomUUID().toString(),"user","Aksara request",saraExperience=false),Message(UUID.randomUUID().toString(),"user","Legacy request"))
+            store.save(accepted,listOf(accepted.first().id))
+            assertEquals(listOf(true,null,false,null),SessionStore(context).load().map{it.saraExperience})
+        } finally {store.save(original.messages,original.sessionStarts)}
+    }
     @Test fun completedVoiceTurnsReachChatContextAndEncryptedArchive()=runBlocking {
         val store=SessionStore(context)
         val original=store.load()

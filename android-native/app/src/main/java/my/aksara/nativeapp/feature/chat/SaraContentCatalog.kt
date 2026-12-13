@@ -58,11 +58,12 @@ internal object SaraContentCatalog {
     }
 
     /** Only stages whose existing owners establish the exact predicate are translated. */
-    fun chatStatusId(phase:String,approvalPending:Boolean):String? = when {
+    fun chatStatusId(phase:String,approvalPending:Boolean,tools:Map<String,String> = emptyMap()):String? = when {
         approvalPending->"sara.di.permission.approval"
         phase=="recall"->"sara.di.memory_retrieval.search"
         phase=="semantic_intent"->"sara.di.intent.interpret"
-        phase=="native_tool"->"sara.di.tool_execution.running"
+        phase=="native_tool" && tools.any{(key,state)->key!="mcp.disclosure"&&state=="running"}->"sara.di.tool_execution.running"
+        phase=="native_tool" && tools.any{(key,state)->key!="mcp.disclosure"&&state=="queued"}->"sara.di.tool_execution.queued"
         else->null
     }
 

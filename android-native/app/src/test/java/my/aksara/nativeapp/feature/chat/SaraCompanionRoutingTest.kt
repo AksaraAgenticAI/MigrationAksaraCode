@@ -13,6 +13,13 @@ class SaraCompanionRoutingTest {
         assertEquals("Sara: Hello",SaraPersonalAssistant.forInference("Sara: Hello",true))
         assertEquals("Hello",SaraPersonalAssistant.request("Sara: Hello"))
     }
+    @Test fun retryKeepsAdmittedIdentityAcrossModeSwitch(){
+        assertTrue(SaraPersonalAssistant.admittedIdentity("Hello",false,true))
+        assertFalse(SaraPersonalAssistant.admittedIdentity("Hello",true,false))
+        assertTrue(SaraPersonalAssistant.admittedIdentity("Sara: Hello",false,false))
+        assertTrue(SaraPersonalAssistant.admittedIdentity("Hello",true,null))
+        assertFalse(SaraPersonalAssistant.admittedIdentity("Hello",false,null))
+    }
     @Test fun localPromptUsesAcceptedIdentity() {
         val standard=LocalChatRoute.prompt("Hello",emptyList(),"",false)
         val sara=LocalChatRoute.prompt("Sara: Hello",emptyList(),"",false)

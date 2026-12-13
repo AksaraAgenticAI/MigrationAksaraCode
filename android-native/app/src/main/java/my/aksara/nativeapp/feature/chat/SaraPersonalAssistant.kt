@@ -15,6 +15,9 @@ internal object SaraPersonalAssistant {
         return "Sara: $request"
     }
 
+    /** A replay retains its admitted experience; older rows have no recorded identity. */
+    fun admittedIdentity(question:String,selectedSara:Boolean,replaySara:Boolean?=null):Boolean = isSara(question) || (replaySara ?: selectedSara)
+
     fun requested(text: String) = command.containsMatchIn(text.trimStart())
 
     fun isSara(text: String) = marker.containsMatchIn(text.trimStart())
