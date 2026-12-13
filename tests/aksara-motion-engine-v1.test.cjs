@@ -152,10 +152,10 @@ const checks=[
     "Cortex engine selector and runtime navigation",
     "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt",
     [
-      "CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,onAutomatic={if(!vm.ssh.taskLocked){vm.chooseSsh(null);vm.selectAutomaticEngineering()}},onSelect=vm::selectSlot)",
-      "val selected=!automatic&&slot==selectedSlot",
-      "aksaraBouncyClick{expanded=false;onAutomatic()}",
-      "aksaraBouncyClick(onClick={expanded=false;onSelect(slot)})",
+      'CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,onAutomatic={if(!vm.ssh.taskLocked){vm.chooseSsh(null);vm.selectAutomaticEngineering()}},onAskesis={dialogOrigin="";dialog="Aksara Askesis"},onSelect=vm::selectSlot)',
+      'CortexSelectorItem("Cortex Ubuntu",!automatic&&selectedSlot==CortexSlot.MAIN',
+      'CortexSelectorItem("Aksara Local",automatic,{expanded=false;onAutomatic()})',
+      "aksaraBouncyClick(onClick=open)",
       "AksaraSettingsRow(\"System Monitor\",\"gauge\",{dialog=\"Settings:Runtime\"}"
     ]
   ],

@@ -131,6 +131,7 @@ def load_frozen(name, provenance):
         assert all(np.array_equal(f['best_'+k],v) for k,v in p.items()), 'Best checkpoint mismatch'
     shapes=model_shapes(int(r['config']['hidden']))
     assert name==model_name(int(r['config']['hidden']))
+    assert r['config']['schema']==2 and r['config']['layers']==list(layers(int(r['config']['hidden'])))
     assert set(p)==set(shapes) and all(p[k].shape==s and p[k].dtype==np.float32 and np.isfinite(p[k]).all() for k,s in shapes.items())
     return p,r
 

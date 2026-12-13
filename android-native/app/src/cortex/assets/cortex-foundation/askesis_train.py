@@ -191,7 +191,7 @@ def train(x,y,split,provenance,args,hidden):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--epochs',type=int,default=10); ap.add_argument('--batch-size',type=int,default=0); ap.add_argument('--lr',type=float,default=.001); ap.add_argument('--patience',type=int,default=10); ap.add_argument('--seed',type=int,default=20261213)
+    ap.add_argument('--epochs',type=int,default=100); ap.add_argument('--batch-size',type=int,default=0); ap.add_argument('--lr',type=float,default=.001); ap.add_argument('--patience',type=int,default=10); ap.add_argument('--seed',type=int,default=20261213)
     ap.add_argument('--model',choices=['all','linear','1024','4096','8096','10256'],default='all'); args=ap.parse_args()
     if not 1<=args.epochs<=100 or not 0<=args.batch_size<=256 or not 0<args.lr<=.1 or args.patience<1: ap.error('invalid configuration')
     x,y,split,provenance=load_data(); OUT.mkdir(parents=True,exist_ok=True)

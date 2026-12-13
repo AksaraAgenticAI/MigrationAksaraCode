@@ -31,7 +31,8 @@ test('Basic-only is the default and Full remains explicitly opt-in',()=>{
   assert.ok(wf.includes('if [[ "$mode" == dual ]]; then'));
 });
 test('fresh initialization checks actual local execution before a durable receipt',()=>{
-  assert.match(runtime,/if \(!installed\(context\)\)/);
+  assert.match(runtime,/val fresh=!installed\(context\)\s+if \(fresh\)/);
+  assert.match(runtime,/val ready=verifyShell\(context\)[\s\S]*if\(fresh && hasWorkstation\(context\)\)[\s\S]*prepareAskesisOffline\(context\)/);
   assert.match(runtime,/verifyWorkstationIfNeeded/);
   assert.match(runtime,/verifyWorkstation\(context\)[\s\S]*AtomicFile/);
   assert.match(smoke,/hermes tools list/);

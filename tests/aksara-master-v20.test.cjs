@@ -101,7 +101,8 @@ test("Cortex engine selector uses floating glass and no tab semantics",()=>{
  const motion=read("main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt");
  assert.ok(motion.includes("pressLayer.clickable("));
  assert.ok(s.includes('R.drawable.ubuntu_cortex_mark'));
- assert.ok(selector.includes('if(slot==CortexSlot.MAIN) "Cortex Ubuntu" else slot.navigationLabel'));
+ assert.ok(selector.includes('CortexSelectorItem("Cortex Ubuntu",!automatic&&selectedSlot==CortexSlot.MAIN'));
+ assert.ok(selector.includes('CortexSelectorItem("Aksara Askesis",false'));
  assert.ok(s.includes('R.drawable.opencode_official_mark'));
  assert.ok(s.includes('R.drawable.nous_research_mark'));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));

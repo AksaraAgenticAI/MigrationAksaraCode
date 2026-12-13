@@ -384,10 +384,11 @@ sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/tmp PATH=/usr/local/b
   /tmp/askesis-build-probe/bin/python -m pip --disable-pip-version-check install --no-index --find-links /opt/aksara/askesis/wheels --require-hashes --only-binary=:all: --no-compile -r /opt/aksara/askesis/wheels/requirements.lock
   /tmp/askesis-build-probe/bin/python -c "import numpy,onnxruntime,onnx,tokenizers; assert \"CPUExecutionProvider\" in onnxruntime.get_available_providers(); print(\"ASKESIS WHEELHOUSE PASS\")"
 '
-sudo rm -rf "$root/tmp/askesis-build-probe"
-for tool in aksara-askesis askesis_profile.py askesis_dataset.py askesis_dataset_v1.py askesis_embed.py askesis_train.py askesis_evaluate.py askesis_smoke.py askesis_registry.py; do
+for tool in aksara-askesis askesis_profile.py askesis_dataset_v1.py askesis_embed.py askesis_train.py askesis_evaluate.py askesis_smoke.py askesis_registry.py askesis_math_smoke.py; do
   sudo install -m 555 "app/src/cortex/assets/cortex-foundation/$tool" "$root/usr/local/bin/$tool"
 done
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/tmp PATH=/usr/local/bin:/usr/bin:/bin OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 PYTHONDONTWRITEBYTECODE=1 /tmp/askesis-build-probe/bin/python /usr/local/bin/askesis_math_smoke.py | tee "$delivery/askesis-math-smoke.txt"
+sudo rm -rf "$root/tmp/askesis-build-probe"
 printf '%s\n' "$pin" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/null
 # Validate the relocated bundle inside the prepared Ubuntu root with no network or provider.
 if sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt" 2>&1; then

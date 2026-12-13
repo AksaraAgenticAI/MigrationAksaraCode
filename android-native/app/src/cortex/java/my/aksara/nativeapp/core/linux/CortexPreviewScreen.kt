@@ -1314,9 +1314,7 @@ private fun CortexAskesisPanel(runtime:String,locked:Boolean,owner:CortexAskesis
             Spacer(Modifier.weight(1f))
             Text(owner.status,color=uiTextColor(muted),fontSize=12.sp)
         }
-        AksaraSettingsCluster {
-            AksaraSettingsRow("Dataset","package",{},value="125K",iconColor=AksaraUnifiedGlass.primary)
-        }
+        Text("Dataset · 125K",color=uiTextColor(muted),fontSize=12.sp)
         Text("Maximum Scale · Linear / 1024 / 4096 / 8096 / 10256",color=uiTextColor(muted),fontSize=11.sp)
         Text("Research only",color=uiTextColor(muted),fontSize=11.sp)
         if(owner.active) {

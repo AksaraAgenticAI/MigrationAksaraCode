@@ -49,7 +49,7 @@ case "$1" in
      "$py" -c 'import json,os; s=json.load(open("embeddings/"+os.environ["ASKESIS_PROFILE"]+"/state.json")); print("Embedding:",s["completed"],"/",s["rows"])'
    fi
    if test -f "exports/maximum_v1/registry.json"; then "$py" "$scripts/askesis_registry.py" status
-   elif test -f "exports/$ASKESIS_PROFILE/evaluation.json"; then echo 'Legacy evaluation report available; not certified'; fi
+   fi
    ;;
  prepare|prepare-offline)
    # Fresh full-workstation uses a hash-checked wheelhouse and APK-staged E5 assets.
