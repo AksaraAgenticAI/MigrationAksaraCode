@@ -331,7 +331,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     Box(Modifier.fillMaxWidth().then(if(showSaraAnchor)Modifier.height(84.dp) else Modifier),contentAlignment=Alignment.Center) {
         if(showSaraAnchor&&!activityVisibility.currentState&&!activityVisibility.targetState) {
-            Box(Modifier.fillMaxWidth().height(84.dp).clickable { saraShortcutsOpen=true }.semantics{contentDescription="Sara shortcuts";role=Role.Button},contentAlignment=Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(84.dp).clickable { saraShortcutsOpen=true }.semantics{contentDescription="Sara shortcuts";role=Role.Button;testTag="sara-shortcuts-anchor"},contentAlignment=Alignment.Center) {
                 SaraMascot(saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),completedPulse,greetingPulse),engaged=false,width=68.dp,height=54.dp,
                     motionEnabled=motion,description="Sara")
             }

@@ -92,7 +92,7 @@ internal object SaraPalette {
 @Composable
 internal fun SaraShortcut(icon: String, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     AksaraGlassSurface(modifier.heightIn(min = 64.dp).clip(RoundedCornerShape(18.dp))
-        .aksaraMotionClick(onClick = onClick).semantics { contentDescription = label },
+        .aksaraMotionClick(onClick = onClick).semantics { contentDescription = label; testTag = "sara-shortcut-$icon" },
         radius = 18.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
