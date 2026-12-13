@@ -79,6 +79,31 @@ class UnifiedMemoryDeliveryTest {
             .toString().contains("Orchid"))
     }
 
+    @Test fun disabledMemoryNeverSerializesPersistedSummaryOrThoughts(){
+        val notes="[Pengetahuan pengguna] Projek utama => Orchid"
+        val ledger=listOf(my.aksara.nativeapp.core.storage.ThoughtEntry("old private idea","confirmed"))
+        val payload=WebBrainBridge.chatPayload("Project?",emptyList(),"adaptive","old summary",false,notes,ledger)
+        assertEquals("",payload.getString("summary"))
+        assertEquals("",payload.getString("memoryNotes"))
+        assertEquals(0,payload.getJSONArray("thoughtLedger").length())
+        val enabled=WebBrainBridge.chatPayload("Project?",emptyList(),"adaptive","old summary",true,notes,ledger)
+        assertEquals("old summary",enabled.getString("summary"))
+        assertEquals(1,enabled.getJSONArray("thoughtLedger").length())
+    }
+
+    @Test fun revisionMetadataDoesNotSilentlyExpireAndSourceSurvivesReload(){
+        val stamps=(1..300).map{my.aksara.nativeapp.core.storage.FactStamp("topic $it",2,it.toLong(),forgotten=true)}
+        val before=my.aksara.nativeapp.core.storage.SavedConversationContext(
+            learning=my.aksara.nativeapp.core.storage.LearningLedger(factStamps=stamps))
+        val notes=AksaraMemoryProfile.learn("","nama projek aku Orchid")
+        val captured=AksaraContinuousLearning.stampFactChanges(before,notes,301,"owner-message")
+        val decoded=my.aksara.nativeapp.core.storage.LearningLedger.decode(captured.learning.encode())
+        assertEquals(301,decoded.factStamps.size)
+        assertEquals(stamps.first(),decoded.factStamps.first())
+        assertEquals("owner-message",decoded.factStamps.last().sourceMessageId)
+        assertEquals(301,AksaraContinuousLearning.snapshot(captured).factStamps.size)
+    }
+
     @Test fun answerOnlyEvidenceStaysLocal() {
         val rows = listOf(Message("u", "user", "Which tree?"), Message("a", "assistant", "Cedar"))
         assertEquals("Cedar", NativeEpisodicMemory.retrieve(rows, listOf("u"), emptySet(), "Cedar").single().answer)

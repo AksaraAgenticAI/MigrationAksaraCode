@@ -233,7 +233,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     .fold(old){context,message->
                         val learned=AksaraMemoryProfile.learn(context.memoryNotes,message.text)
                         if(learned==context.memoryNotes)context
-                        else AksaraContinuousLearning.stampFactChanges(context,learned,message.at)
+                        else AksaraContinuousLearning.stampFactChanges(context,learned,message.at,message.id)
                     }
                 if(captured.memoryNotes!=old.memoryNotes){
                     savedContext=AksaraContinuousLearning.sync(captured,"owner")
@@ -621,7 +621,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         AksaraMemoryProfile.synthesisPrompt(memoryQuestion)!=null)pendingOwnerSynthesis=memoryQuestion
                     if(learned!=savedContext.memoryNotes){
                         val old=savedContext
-                        savedContext=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old, learned,user.at),"owner")
+                        savedContext=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old, learned,user.at,user.id),"owner")
                         try{persistContext();derivedContext.scheduleClear();mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext),summaryStatus=if(old.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus)}}
                         catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old;memoryWriteFailed=true;mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")}}
                     }
@@ -1374,9 +1374,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val standaloneGreeting = previous.isEmpty() && BuildConfig.NATIVE_CORE_ENABLED && effective==null && documentText.isBlank() && !hasPlugin && Regex("^(?:hello|hi|hai|helo|hey)[?.! ]*$",RegexOption.IGNORE_CASE).matches(question.trim())
                 val isolatedContext = publicOnly || standaloneGreeting || functionExpression!=null
-                val completed = if(isolatedContext) emptyList() else (if(BuildConfig.NATIVE_CORE_ENABLED)NativeEpisodicMemory.cloudHistory(previous)else LocalChatRoute.cloudSafeHistory(previous)).filterNot { it.incomplete }
-                val window = ContextPolicy.summaryWindow(completed.size, savedContext.summarizedThrough)
-                if (!BuildConfig.NATIVE_CORE_ENABLED && !publicOnly && window != null && NativeResourceGovernor.allowExtraWork(getApplication<Application>())) {
+                val completed = if(isolatedContext) emptyList() else ContextPolicy.withoutSupersededPairs(
+                    (if(BuildConfig.NATIVE_CORE_ENABLED)NativeEpisodicMemory.cloudHistory(previous)else LocalChatRoute.cloudSafeHistory(previous)).filterNot { it.incomplete },
+                    savedContext.learning.factStamps)
+                val window = if(savedContext.memoryEnabled&&contextReadable)ContextPolicy.summaryWindow(completed.size, savedContext.summarizedThrough) else null
+                if (!BuildConfig.NATIVE_CORE_ENABLED && !isolatedContext && savedContext.memoryEnabled && window != null && NativeResourceGovernor.allowExtraWork(getApplication<Application>())) {
                     contextMaintenance.summarizeLegacy(api, completed, window)
                 }
                 derivedContext.awaitPendingClear()
@@ -1511,7 +1513,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 // Native summary is maintenance, never a prerequisite for the visible answer.
-                if(personalSession==null && BuildConfig.NATIVE_CORE_ENABLED && !isolatedContext && finished!=null && window!=null && contextReadable && NativeResourceGovernor.allowExtraWork(getApplication<Application>())) {
+                if(personalSession==null && BuildConfig.NATIVE_CORE_ENABLED && savedContext.memoryEnabled && !isolatedContext && finished!=null && window!=null && contextReadable && NativeResourceGovernor.allowExtraWork(getApplication<Application>())) {
                     ChatPerformanceTrace.section("aksara.chat.summary") { contextMaintenance.summarizeNative(api, completed, window) { activeRequestId == requestId } }
                 }
                 if(!isolatedContext && finished!=null && episode==null && savedContext.memoryEnabled && contextReadable && effective==null && documentText.isBlank() && !hasPlugin && !transportOutcome.usedNewsFallback && activeRequestId==requestId){
@@ -1554,7 +1556,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(synthesisInput!=null&&activeRequestId==requestId&&isActive&&
                     contextReadable&&savedContext.memoryEnabled&&finishedAnswer(state.value.messages,assistant.id)){
                     try{
-                        if(contextMaintenance.synthesizeOwnerFact(synthesisInput,user.at){activeRequestId==requestId&&contextReadable}){
+                        if(contextMaintenance.synthesizeOwnerFact(synthesisInput,user.at,user.id){activeRequestId==requestId&&contextReadable}){
                             derivedContext.scheduleClear()
                         }
                     }catch(_:CancellationException){ /* final persistence below still owns cleanup */ }

@@ -30,7 +30,7 @@ internal object WebBrainBridge {
 
     fun summaryPayload(completed: List<Message>, summary: String): JSONObject =
         JSONObject().put("summarize", true)
-            .put("summary", summary.take(4000))
+            .put("summary", if(memoryEnabled)summary.take(4000) else "")
             // Private conversation must never be sent to backup providers without consent.
             .put("contextFallback", false)
             .put("history", safeHistory(completed.filter { !it.incomplete &&
@@ -79,7 +79,7 @@ internal object WebBrainBridge {
             .put("summary", summary.take(4000))
             .put("memoryNotes", notes)
             .put("thoughtLedger", JSONArray().apply {
-                thoughtLedger.takeLast(8).forEach { entry ->
+                if(memoryEnabled)thoughtLedger.takeLast(8).forEach { entry ->
                     val idea = entry.idea.trim().take(170)
                     if (idea.isNotBlank()) put(JSONObject()
                         .put("idea", idea).put("status", entry.status.take(35)))
