@@ -89,6 +89,20 @@ class ChatInferenceReducerTest {
         assertEquals("Not reported",second.nativeTrace!!.rows().toMap()["Input tokens"])
     }
 
+    @Test fun emptyAndUnmatchedDeltasPreserveStateIdentity() {
+        assertSame(initial, ChatInferenceReducer.apply(initial,"a",ChatEvent.Delta(""),true,{error("unused")},{error("unused")}))
+        assertSame(initial, ChatInferenceReducer.apply(initial,"missing",ChatEvent.Delta("token"),true,{error("unused")},{error("unused")}))
+    }
+
+    @Test fun deltaPreservesUntouchedMessagesAndHandlesEveryMatchingId() {
+        val duplicate = initial.messages.last().copy(text="other")
+        val input = initial.copy(messages=initial.messages+duplicate)
+        val result = ChatInferenceReducer.apply(input,"a",ChatEvent.Delta("!"),true,{error("unused")},{error("unused")})
+        assertSame(input.messages.first(),result.messages.first())
+        assertEquals(listOf("question","partial!","other!"),result.messages.map { it.text })
+        assertEquals(input.copy(messages=result.messages),result)
+    }
+
     @Test fun deltaDoesNotChangeProviderEvidenceOrCompletionCount() {
         val result=ChatInferenceReducer.apply(initial,"a",ChatEvent.Delta(" token"),true,{42L},{100L})
         assertEquals("partial token",result.messages.last().text)

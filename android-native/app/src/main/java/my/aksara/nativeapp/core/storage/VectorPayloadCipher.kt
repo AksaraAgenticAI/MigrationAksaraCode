@@ -16,8 +16,8 @@ internal class VectorPayloadCipher(private val keyProvider: () -> SecretKey) {
     fun decrypt(payload: ByteArray): ByteArray {
         require(payload.size in MIN_CIPHERTEXT_BYTES..MAX_CIPHERTEXT_BYTES)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, keyProvider(), GCMParameterSpec(128, payload.copyOfRange(0, IV_BYTES)))
-        return cipher.doFinal(payload.copyOfRange(IV_BYTES, payload.size))
+        cipher.init(Cipher.DECRYPT_MODE, keyProvider(), GCMParameterSpec(128, payload, 0, IV_BYTES))
+        return cipher.doFinal(payload, IV_BYTES, payload.size - IV_BYTES)
             .also { require(it.size in 1..MAX_PLAINTEXT_BYTES) }
     }
 

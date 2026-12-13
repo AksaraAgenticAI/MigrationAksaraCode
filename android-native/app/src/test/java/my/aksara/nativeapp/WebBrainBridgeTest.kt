@@ -86,6 +86,19 @@ class WebBrainBridgeTest {
         for (n in 1..24) assertEquals("Distinct recall $n", payload.getJSONArray("history").getJSONObject(n - 1).getString("content"))
     }
 
+    @Test fun adaptiveModeUsesPreGreetingHistoryAndKeepsTransportBytes() {
+        val rows = listOf(row("1","user","Question"),row("2","assistant","Answer"))
+        val plain = WebBrainBridge.chatPayload("sambung",rows,"adaptive","",false,"",emptyList(),historyAlreadySelected=true)
+        val withGreeting = WebBrainBridge.chatPayload("sambung",rows,"adaptive","",false,"",emptyList(),
+            historyAlreadySelected=true,ambientReply="Hello")
+        assertEquals(plain.getString("thoughtMode"),withGreeting.getString("thoughtMode"))
+        assertEquals("Answer",plain.getJSONArray("history").getJSONObject(1).getString("content"))
+        assertTrue(withGreeting.getJSONArray("history").getJSONObject(1).getString("content").contains("Hello"))
+        val fixed = WebBrainBridge.chatPayload("sambung",rows,"cahaya","",false,"",emptyList(),historyAlreadySelected=true)
+        assertEquals("cahaya",fixed.getString("thoughtMode"))
+        assertEquals(plain.getJSONArray("history").toString(),fixed.getJSONArray("history").toString())
+    }
+
     @Test fun transportWindowRespectsBackend24MessageCapWithoutLosingRecentTurns() {
         val rows = (1..55).map { n -> row(n.toString(),
             if (n % 2 == 0) "assistant" else "user", "Giliran teks $n") }

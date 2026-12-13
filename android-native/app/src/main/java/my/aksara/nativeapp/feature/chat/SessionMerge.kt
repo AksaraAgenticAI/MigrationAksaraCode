@@ -29,6 +29,11 @@ internal fun mergeActiveSessionArchive(archive:List<Message>,current:List<Messag
     val insertAt=positions.getValue(owner.messages.last().id)+1
     val updates=current.associateBy{it.id}
     val additions=current.filterNot{it.id in positions}.distinctBy{it.id}
-    val updated=archive.map{updates[it.id]?:it}
-    return updated.take(insertAt)+additions+updated.drop(insertAt)
+    return buildList(archive.size + additions.size) {
+        archive.forEachIndexed { index, row ->
+            if (index == insertAt) addAll(additions)
+            add(updates[row.id] ?: row)
+        }
+        if (insertAt == archive.size) addAll(additions)
+    }
 }

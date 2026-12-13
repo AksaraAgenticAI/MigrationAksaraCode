@@ -11,7 +11,12 @@ test("Resumed Main Chat remains one indexed session",()=>{
  assert.ok(vm.includes("persistence.persistArchive()"));
  assert.ok(persistence.includes("mergeActiveSessionArchive(snapshot.archive"));
  assert.ok(!vm.includes("|| it.resumedFromHistory"));
- assert.ok(merge.includes("return updated.take(insertAt)+additions+updated.drop(insertAt)"));
+ assert.ok(merge.includes("return buildList(archive.size + additions.size)"));
+ assert.ok(merge.includes("if (index == insertAt) addAll(additions)"));
+ assert.ok(merge.includes("if (insertAt == archive.size) addAll(additions)"));
+ assert.ok(persistence.includes("withContext(Dispatchers.Default)"));
+ assert.ok(persistence.includes("if (current.archive === snapshot.archive) current.copy(archive = published)"));
+ assert.ok(persistence.includes("current.archive.filter { prior[it.id] != it }"));
 });
 test("Context compaction retains capacity for recent turns",()=>{
  const c=read("feature/chat/ContextPolicy.kt");
