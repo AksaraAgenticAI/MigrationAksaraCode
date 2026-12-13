@@ -17,6 +17,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
@@ -343,12 +346,15 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             completedPulse=false
         }else observedCompletionCount=completed
     }
-    Box(Modifier.fillMaxWidth().then(if(showSaraAnchor)Modifier.height(84.dp) else Modifier),contentAlignment=Alignment.Center) {
+    // Stable character owner: the Island reserves a destination, but does not instantiate the anchor.
+    var anchorCenter by remember{mutableStateOf<Offset?>(null)}
+    var islandCenter by remember{mutableStateOf<Offset?>(null)}
+    LaunchedEffect(active){if(!active)islandCenter=null}
+    Box(Modifier.fillMaxWidth().then(if(showSaraAnchor)Modifier.height(84.dp).onGloballyPositioned{coordinates->
+        anchorCenter=coordinates.positionInRoot()+Offset(coordinates.size.width/2f,coordinates.size.height/2f)
+    } else Modifier),contentAlignment=Alignment.Center) {
         if(showCharacter&&showSaraAnchor&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState) {
-            Box(Modifier.fillMaxWidth().height(84.dp).clickable { saraShortcutsOpen=true }.semantics{contentDescription="Sara shortcuts";role=Role.Button;testTag="sara-shortcuts-anchor"},contentAlignment=Alignment.Center) {
-                SaraMascot(saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),completedPulse,greetingPulse),engaged=false,width=68.dp,height=54.dp,
-                    motionEnabled=motion,description="Sara")
-            }
+            Box(Modifier.fillMaxWidth().height(84.dp).clickable { saraShortcutsOpen=true }.semantics{contentDescription="Sara shortcuts";role=Role.Button;testTag="sara-shortcuts-anchor"})
         }
     // Last label is retained only for the exit animation; no stale operation can be clicked.
     AnimatedVisibility(visibleState=activityVisibility,modifier=Modifier.align(Alignment.Center),
@@ -383,7 +389,10 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         val identityInk=saraIdentityInk()
                         val saraState=when(display.label){"Camera","Voice Notes","Live Translation"->SaraMotionState.WORKING;else->saraIslandMotionState(display.status)}
-                        if(showCharacter)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
+                        if(showCharacter&&showSaraAnchor)Spacer(Modifier.size(32.dp,28.dp).onGloballyPositioned{coordinates->
+                            if(active)islandCenter=coordinates.positionInRoot()+Offset(coordinates.size.width/2f,coordinates.size.height/2f)
+                        })
+                        if(showCharacter&&!showSaraAnchor)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
                             motionEnabled=motion,description="Sara activity")
                         AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else gentleStatus?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else identityInk)
                         if(display.label!="Recovery")Box(Modifier.width(68.dp),contentAlignment=Alignment.CenterStart){
@@ -448,6 +457,21 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             }
         }
     }
+    }
+    if(showCharacter&&showSaraAnchor&&(!saraShortcutsOpen||active)){
+        val destination=if(active) islandCenter?.let{target->anchorCenter?.let{target-it}} else null
+        val shift=destination?:Offset.Zero
+        val motionSpec=if(motion)spring<Float>(dampingRatio=.9f,stiffness=450f) else androidx.compose.animation.core.snap()
+        val x by animateFloatAsState(shift.x,motionSpec,label="sara-anchor-x")
+        val y by animateFloatAsState(shift.y,motionSpec,label="sara-anchor-y")
+        val scale by animateFloatAsState(if(destination!=null)32f/68f else 1f,motionSpec,label="sara-anchor-scale")
+        val state=if(active&&primary!=null)when(primary.label){
+            "Camera","Voice Notes","Live Translation"->SaraMotionState.WORKING
+            else->saraIslandMotionState(primary.status)
+        }else saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),completedPulse,greetingPulse)
+        SaraMascot(state,engaged=false,modifier=Modifier.align(Alignment.Center).graphicsLayer{
+            translationX=x;translationY=y;scaleX=scale;scaleY=scale
+        },width=68.dp,height=54.dp,motionEnabled=motion,description=if(active)"Sara activity" else "Sara")
     }
     }
     LaunchedEffect(showCharacter){if(!showCharacter)saraShortcutsOpen=false}

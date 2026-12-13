@@ -167,7 +167,9 @@ class SaraMascotVisualTest {
                 compose.onNodeWithContentDescription("Aksara Dynamic Island").assertIsDisplayed()
                 compose.onNodeWithContentDescription("Sara activity").assertIsDisplayed()
                 compose.onNodeWithTag("sara-mascot-idle",useUnmergedTree=true).assertDoesNotExist()
-                val island = compose.onNodeWithContentDescription("Aksara Dynamic Island").captureToImage().asAndroidBitmap()
+                compose.onAllNodesWithContentDescription("Sara activity",useUnmergedTree=true).assertCountEquals(1)
+                compose.onAllNodesWithContentDescription("Sara",useUnmergedTree=true).assertCountEquals(0)
+                val island = compose.onNodeWithTag("sara-home-sheet").captureToImage().asAndroidBitmap()
                 File(output, "sara-island-$theme.png").outputStream().use { check(island.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 island.recycle()
                 compose.runOnIdle { islandVisible = false; completedRequests += 1 }

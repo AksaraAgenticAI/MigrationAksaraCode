@@ -51,7 +51,10 @@ test("native Sara replaces the renderer without removing the voice owner",()=>{
  assert.doesNotMatch(voice,/VoiceAvatarView|engine\.avatar|AndroidView\(/);
  assert.match(screen,/sharedOverlay=workspaceChatOverlay/);
  assert.match(screen,/showCharacter=!voicePresentation/);
- assert.match(island,/if\(showCharacter\)SaraMascot/);
+ assert.match(island,/if\(showCharacter&&!showSaraAnchor\)SaraMascot/);
+ assert.match(island,/if\(showCharacter&&showSaraAnchor\)Spacer\(Modifier\.size\(32\.dp,28\.dp\)/);
+ assert.match(island,/if\(showCharacter&&showSaraAnchor&&\(!saraShortcutsOpen\|\|active\)\)/);
+ assert.match(island,/translationX=x;translationY=y;scaleX=scale;scaleY=scale/);
  assert.doesNotMatch(island,/SaraVoicePhaseWave/);
  const android=path.join(root,"../../../../../../");
  for(const p of ["settings.gradle.kts","app/build.gradle.kts"]){
