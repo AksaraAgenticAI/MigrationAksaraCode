@@ -72,7 +72,7 @@ class SaraMascotVisualTest {
                 )
             }
         }
-        compose.onNodeWithTag("sara-mascot-idle").assertIsDisplayed()
+        compose.onNodeWithTag("sara-mascot-idle",useUnmergedTree=true).assertIsDisplayed()
         compose.onNodeWithContentDescription("Sara").assertIsDisplayed()
     }
 
@@ -166,21 +166,21 @@ class SaraMascotVisualTest {
                 compose.runOnIdle { islandVisible = true }
                 compose.onNodeWithContentDescription("Aksara Dynamic Island").assertIsDisplayed()
                 compose.onNodeWithContentDescription("Sara activity").assertIsDisplayed()
-                compose.onNodeWithTag("sara-mascot-idle").assertDoesNotExist()
+                compose.onNodeWithTag("sara-mascot-idle",useUnmergedTree=true).assertDoesNotExist()
                 val island = compose.onNodeWithContentDescription("Aksara Dynamic Island").captureToImage().asAndroidBitmap()
                 File(output, "sara-island-$theme.png").outputStream().use { check(island.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 island.recycle()
                 compose.runOnIdle { islandVisible = false; completedRequests += 1 }
                 compose.mainClock.advanceTimeBy(220L)
                 compose.waitForIdle()
-                val completion = compose.onNodeWithTag("sara-mascot-completed").captureToImage().asAndroidBitmap()
+                val completion = compose.onNodeWithTag("sara-mascot-completed",useUnmergedTree=true).captureToImage().asAndroidBitmap()
                 File(output, "sara-completion-$theme.png").outputStream().use { check(completion.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 completion.recycle()
                 compose.mainClock.advanceTimeBy(800L)
                 compose.waitForIdle()
-                compose.onNodeWithTag("sara-mascot-idle").assertIsDisplayed()
+                compose.onNodeWithTag("sara-mascot-idle",useUnmergedTree=true).assertIsDisplayed()
                 compose.onNodeWithContentDescription("Sara activity").assertDoesNotExist()
-                val returned = compose.onNodeWithTag("sara-mascot-idle").captureToImage().asAndroidBitmap()
+                val returned = compose.onNodeWithTag("sara-mascot-idle",useUnmergedTree=true).captureToImage().asAndroidBitmap()
                 File(output, "sara-return-$theme.png").outputStream().use { check(returned.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 returned.recycle()
             }
