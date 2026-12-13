@@ -1061,7 +1061,7 @@ const val WelcomeText = "Good to see you, curious mind."
             "voice"->open("voice-permission")
             "settings"->open("settings")
             "task-status"->{if(!onTaskStatus()){
-                draft=uiLabel("Show my active tasks","Tunjukkan tugasan aktif saya");editingId=null
+                draft=saraTaskStatusLabel;editingId=null
                 androidx.compose.runtime.withFrameNanos { }
                 composerFocusRequester.requestFocus();keyboard?.show()
             }}
