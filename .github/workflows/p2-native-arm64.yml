@@ -9,6 +9,7 @@ on:
       - 'android-native/ci/audit_native_sources.sh'
       - 'android-native/ci/evaluate_local_model_candidates.py'
       - 'android-native/ci/evaluate_tiny_memory.py'
+      - 'android-native/ci/memory_stage_fixtures.py'
       - 'android-native/app/src/main/assets/local-model-candidates.json'
       - 'android-native/ci/audit_sherpa_build_deps.sh'
       - 'android-native/settings.gradle.kts'
@@ -87,7 +88,7 @@ jobs:
         if: github.head_ref == 'forge/natural-memory-intelligence'
         timeout-minutes: 45
         run: |
-          python3 android-native/ci/evaluate_tiny_memory.py \
+          python3 android-native/ci/evaluate_tiny_memory.py --stages \
             --engine "$RUNNER_TEMP/llama-host/aksara_llama_generation_smoke" \
             --output "$RUNNER_TEMP/aksara-tiny-memory-evidence"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

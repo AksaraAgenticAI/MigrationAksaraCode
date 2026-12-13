@@ -8,6 +8,7 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
+import memory_stage_fixtures as stages
 
 PIN = "171527522610996f5f0acf12334e185156ca8f44"
 MODELS = [
@@ -114,7 +115,51 @@ def self_test():
     assert not score("apa editor aku",[],'{"statement":"apa editor aku"}')["json_valid"]
     assert not score("apa editor aku",[],'{"statement":"apa editor aku"}')["false_memory"]
 
-def run_model(row, engine):
+def evaluate_stages(engine,path,name):
+    mode="--memory-eval-qwen-nonthinking" if name=="qwen35-08b-control" else "--memory-eval"
+    prompts=[p for _,s,_ in stages.CASES for p in stages.stage_prompts(s)]
+    proc=subprocess.run([str(engine.resolve()),mode,str(path.resolve())],
+                        input=("\n".join(prompts)+"\n").encode("utf-8"),capture_output=True,timeout=1200)
+    lines=[line.decode("ascii").split("\t") for line in proc.stdout.split(b"\n")
+           if line.startswith((b"MEMORY_LOAD\t",b"MEMORY_CASE\t"))]
+    load=next(l for l in lines if l[0]=="MEMORY_LOAD")
+    assert proc.returncode==0 and int(load[1])==0,"native load failed"
+    records=[l for l in lines if l[0]=="MEMORY_CASE"]
+    assert len(records)==len(prompts),"incomplete staged evidence"
+    rows=[]
+    for i,(lang,statement,accepted) in enumerate(stages.CASES):
+        parts=[]
+        for fields in records[3*i:3*i+3]:
+            status,inputs,outputs,ms=map(int,fields[1:5])
+            try:
+                answer=bytes.fromhex(fields[5]).decode("utf-8")
+                utf8=True
+            except UnicodeDecodeError:
+                answer=""
+                utf8=False
+            parts.append({"native_status":status,"input_tokens":inputs,"output_tokens":outputs,
+                          "host_ms":ms,"utf8_valid":utf8,"output":answer})
+        outputs=[p["output"] if p["native_status"]==0 and p["utf8_valid"] and p["output_tokens"]>0 else "" for p in parts]
+        rows.append({"id":i,"language":lang,"positive":bool(accepted),"parts":parts,
+                     **stages.grade(statement,accepted,outputs)})
+    pos=[r for r in rows if r["positive"]]
+    neg=[r for r in rows if not r["positive"]]
+    return {"status":"evaluated","mode":mode,"load_ms":int(load[2]),"cases":rows,
+            "stage_metrics":{"total":len(rows),"positive_total":len(pos),"negative_total":len(neg),
+                "gate_correct":sum(r["gate_correct"] for r in rows),
+                "gate_valid":sum(r["gate_valid"] for r in rows),
+                "positive_gate_correct":sum(r["gate_correct"] for r in pos),
+                "negative_gate_correct":sum(r["gate_correct"] for r in neg),
+                "positive_topic_correct":sum(r["topic_correct"] for r in pos),
+                "positive_value_correct":sum(r["value_correct"] for r in pos),
+                "positive_pair_correct":sum(r["pair_correct"] for r in pos),
+                "positive_combined_correct":sum(r["combined_correct"] for r in pos),
+                "negative_combined_correct":sum(r["combined_correct"] for r in neg),
+                "false_save_gates":sum(r["false_save_gate"] for r in neg),
+                "false_proposals":sum(r["false_proposal"] for r in neg),
+                "native_empty_or_error":sum(not p["output"].strip() or p["native_status"]!=0 or not p["utf8_valid"] for r in rows for p in r["parts"])}}
+
+def run_model(row, engine, staged=False):
     name, repo, rev, filename, digest, expected = row
     report = {"id": name, "revision": rev, "sha256": digest, "status": "failed", "cases": []}
     try:
@@ -132,6 +177,9 @@ def run_model(row, engine):
             assert path.stat().st_size == size, "artifact size mismatch"
             with path.open("rb") as f:
                 assert hashlib.file_digest(f,"sha256").hexdigest() == digest, "artifact digest mismatch"
+            if staged:
+                report.update(evaluate_stages(engine,path,name))
+                return report
             cases = [("zero",i,c) for i,c in enumerate(CASES)] + [("fewshot",i,c) for i,c in enumerate(CASES)] + [("fewshot-new",i,c) for i,c in enumerate(NEW_CASES)]
             batch = "\n".join(prompt(c[1],v) for v,_,c in cases)+"\n"
             mode = "--memory-eval-qwen-nonthinking" if name=="qwen35-08b-control" else "--memory-eval"
@@ -189,17 +237,19 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--engine",type=Path,required=True)
     parser.add_argument("--output",type=Path,required=True)
+    parser.add_argument("--stages",action="store_true")
     args=parser.parse_args()
     self_test()
+    stages.self_test()
     args.output.mkdir(parents=True,exist_ok=True)
     reports=[]
     for row in MODELS:
-        result=run_model(row,args.engine)
+        result=run_model(row,args.engine,args.stages)
         reports.append(result)
         print(json.dumps({k:v for k,v in result.items() if k!="cases"}),flush=True)
         (args.output/"results.json").write_text(json.dumps({
-            "schema":2,"commit":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
-            "runtimePin":PIN,"fixturesSha256":hashlib.sha256(json.dumps([CASES,NEW_CASES,EXAMPLES],ensure_ascii=False).encode()).hexdigest(),
+            "schema":3 if args.stages else 2,"commit":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
+            "runtimePin":PIN,"fixturesSha256":hashlib.sha256(json.dumps([stages.CASES,stages.ANCHORS] if args.stages else [CASES,NEW_CASES,EXAMPLES],ensure_ascii=False).encode()).hexdigest(),
             "models":reports,"limitations":["Synthetic development fixtures plus eight new cases; not independent held-out production quality. False proposals are schema-valid negative outputs, not persisted false memories.",
                 "Host native CPU only; not Android battery, RAM or latency evidence.",
                 "Raw model behavior, not canonical Android acceptance or license approval.",
