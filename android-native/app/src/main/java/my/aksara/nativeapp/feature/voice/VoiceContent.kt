@@ -38,7 +38,7 @@ private fun voiceStyleInstruction(style:String):String=when(style){
     "Loghat Johor"->"Bercakap menggunakan gaya pertuturan Johor yang santai dan tidak dipaksa."
     "Loghat Sabah"->"Bercakap menggunakan loghat Sabah yang santai, semula jadi dan hormat kepada kepelbagaian setempat."
     "Loghat Sarawak"->"Bercakap menggunakan loghat Melayu Sarawak yang santai dan semula jadi."
-    else->"Gunakan Bahasa Melayu Malaysia santai, tidak perlu loghat negeri tertentu."
+    else->"Gunakan gaya santai dan semula jadi mengikut bahasa pengguna; benarkan code-switch Melayu-English yang natural."
 }
 @Composable fun VoiceContent(onClose:()->Unit,mode:String="cahaya",onMode:(String)->Unit={},
     chatHistory:List<Message> = emptyList(), memoryEnabled:Boolean=false, memoryNotes:String="",
@@ -76,10 +76,9 @@ private fun voiceStyleInstruction(style:String):String=when(style){
         else memoryNotes.take(700)
     }
     val modePrompt=when(mode){"gelap"->"Kritikal, mendalam dan sinis secara beralasan.";"adaptive"->"Sesuaikan strategi pada setiap giliran: jelas dan praktikal bagi soalan mudah, kritikal dan reflektif bagi masalah kompleks; hormati format yang diminta." ;else->"Santai, jelas dan responsif."}
-    val lock="UTAMAKAN Bahasa Melayu Malaysia (ms-MY) sepanjang perbualan. " +
-        "Jangan tiba-tiba bertukar ke bahasa Sepanyol, Inggeris atau bahasa lain. " +
-        "Permintaan terjemahan atau petikan asing hanya untuk giliran yang diminta; " +
-        "kembali ke bahasa pilihan selepas itu. Jangan tukar loghat tanpa arahan pengguna. " +
+    val lock="Ikut bahasa pengguna pada setiap giliran. Sokong Bahasa Melayu Malaysia dan English; " +
+        "jika pengguna code-switch, balas dengan campuran dua bahasa itu secara semula jadi tanpa memaksa satu bahasa. " +
+        "Jangan bertukar ke bahasa lain kecuali pengguna memintanya. Jangan tukar loghat tanpa arahan pengguna. " +
         "Jika tidak pasti sebutan negeri, gunakan Bahasa Melayu santai, jangan reka loghat."
     val projectFacts=remember(context){
         runCatching{
@@ -91,7 +90,7 @@ private fun voiceStyleInstruction(style:String):String=when(style){
     }
     val sessionClock=remember(context){my.aksara.nativeapp.feature.chat.AksaraIntelligenceV8.clock()}
     val nativeToolPolicy=if(BuildConfig.NATIVE_CORE_ENABLED)"\nUntuk harga kripto atau commit terkini, panggil aksara_public_lookup bagi permintaan pengguna. Jangan reka status runtime. Jika alat tidak tersedia, nyatakan batasan. Jangan panggil alat untuk maklumat peribadi." else ""
-    val policy=identity+nativeToolPolicy+"\nREGISTRI PROJEK ANDROID (fakta reka bentuk, bukan status runtime):\n"+projectFacts+
+    val policy=identity+"\n"+my.aksara.nativeapp.feature.chat.SaraPersonalAssistant.instruction+nativeToolPolicy+"\nREGISTRI PROJEK ANDROID (fakta reka bentuk, bukan status runtime):\n"+projectFacts+
         "\nMasa ketika sesi dibuka: "+sessionClock+". Jangan dakwa masa ini sentiasa terkini."+
         "\n"+lock+"\nMod aktif: "+mode+". "+modePrompt+
         "\nGaya bahasa suara yang dipilih: "+style+". "+voiceStyleInstruction(style)+
