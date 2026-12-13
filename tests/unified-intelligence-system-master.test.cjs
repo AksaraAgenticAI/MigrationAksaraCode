@@ -11,7 +11,7 @@ test('the consolidated Master branch opts into the full Forge and offline instru
   for (const report of ['audit', 'graph', 'history', 'observatory', 'model-check']) {
     assert.match(workflow, new RegExp(`node forge/forge\\.cjs ${report}`));
   }
-  assert.match(emulator, /for suite in VisualHostLifecycleTest NativeSessionPersistenceTest/);
+  assert.match(emulator, /for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest/);
 });
 
 test('the Master evidence ledger contains each of the 35 locked domains exactly once', () => {

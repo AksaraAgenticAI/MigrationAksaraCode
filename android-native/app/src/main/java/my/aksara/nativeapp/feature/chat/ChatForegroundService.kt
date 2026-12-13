@@ -45,15 +45,16 @@ class ChatForegroundService:Service(){
         }
         if(id==null||id!=active){if(active==null)stopSelf(startId);return START_NOT_STICKY}
         try{
-            val manager=getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL,"Aksara AI · Chat",NotificationManager.IMPORTANCE_LOW).apply{lockscreenVisibility=Notification.VISIBILITY_PRIVATE})
+            UnifiedNotificationEngine.ensureChannel(this,CHANNEL,"Aksara AI · Chat",NotificationManager.IMPORTANCE_LOW)
             val open=PendingIntent.getActivity(this,ID,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val stop=PendingIntent.getService(this,id.hashCode(),Intent(this,ChatForegroundService::class.java).setAction(STOP).putExtra("id",id),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            startForeground(ID,Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download)
-                .setContentTitle("Aksara A.I.").setContentText("Chat / native tool sedang berjalan").setProgress(0,0,true)
-                .setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open)
-                .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-                .addAction(Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Stop",stop).build()).build(),ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            val sara=ChatRuntimeOwner.model(application).state.value.messages.lastOrNull{it.role=="user"}?.text?.let(SaraPersonalAssistant::isSara)==true
+            val notification=UnifiedNotificationEngine.build(this,CHANNEL,android.R.drawable.stat_sys_download,
+                if(sara)"Sara Personal Assistant" else "Aksara A.I.",if(sara)"Sara is working on your request" else "Chat / native tool sedang berjalan",
+                identity=if(sara)UnifiedNotificationEngine.Identity.SARA else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
+                kind=UnifiedNotificationEngine.Kind.PROGRESS,ongoing=true,open=open,indeterminate=true,
+                actions=listOf(UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_close_clear_cancel,"Stop",stop)),immediate=true)
+            startForeground(ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             lease=id
             if(wake?.isHeld==true)wake?.release()
             wake=(getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"Aksara:Chat").apply{setReferenceCounted(false);acquire(300_000L)}

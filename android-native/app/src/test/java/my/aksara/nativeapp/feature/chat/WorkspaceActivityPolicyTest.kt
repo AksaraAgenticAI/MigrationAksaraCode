@@ -25,6 +25,36 @@ class WorkspaceActivityPolicyTest {
         assertEquals("Downloading Model",activity.single{it.label=="Model"}.status)
     }
 
+    @Test fun saraAndCortexKeepTheirActivityIdentityOnTheSharedLifecycle(){
+        val sara=ChatState(busy=true,responsePhase="streaming",messages=listOf(Message("u","user","Sara: plan tomorrow")))
+        val activity=activeWorkspaceOperations(sara,snapshot("voice.live" to "listening"))
+        assertEquals(UnifiedNotificationEngine.Identity.SARA,activity.first().identity)
+        assertEquals("Chat",activity.first().label)
+        val cortex=activeWorkspaceOperations(ChatState(busy=true,responsePhase="streaming"),snapshot())
+        assertEquals(UnifiedNotificationEngine.Identity.CORTEX,cortex.first().identity)
+    }
+
+    @Test fun navigationAndDownloadExposeOnlyMeasuredProgress(){
+        val active=activeWorkspaceOperations(ChatState(),snapshot(
+            "today.navigation" to "active","today.navigation.guidance" to "Turn left",
+            "today.navigation.progress" to "35","model.operation" to "downloading","model.progress" to "64"))
+        assertEquals(35,active.single{it.label=="Navigation"}.progress?.percent)
+        assertEquals(64,active.single{it.label=="Model"}.progress?.percent)
+        assertNull(activeWorkspaceOperations(ChatState(),snapshot("today.navigation" to "idle","today.navigation.progress" to "35")).firstOrNull())
+    }
+
+    @Test fun researchProgressUsesTheKnownEvidenceAngleCount(){
+        val research=activeWorkspaceOperations(ChatState(),snapshot("research.workspace" to "running","research.workspace.progress" to "2"))
+            .single{it.label=="Research"}
+        assertEquals(2*100/DeepResearchEngine.angles.size,research.progress?.percent)
+        assertNull(activeWorkspaceOperations(ChatState(),snapshot("research.workspace" to "running","research.workspace.progress" to "idle"))
+            .single{it.label=="Research"}.progress)
+        val synthesis=activeWorkspaceOperations(ChatState(),snapshot("research.workspace" to "running","research.workspace.progress" to "3","research.workspace.phase" to "synthesizing"))
+            .single{it.label=="Research"}
+        assertEquals("Synthesizing Evidence",synthesis.status)
+        assertNull(synthesis.progress)
+    }
+
     @Test fun realProgressAndCameraStateHaveNoIdleResidue(){
         val active=activeWorkspaceOperations(ChatState(),snapshot(
             "model.operation" to "downloading","model.progress" to "64",

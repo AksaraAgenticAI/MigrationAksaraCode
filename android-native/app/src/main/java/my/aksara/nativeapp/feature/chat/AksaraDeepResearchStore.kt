@@ -91,16 +91,15 @@ internal object ResearchNotifications {
         val manager=context.getSystemService(NotificationManager::class.java)?:return false
         return manager.areNotificationsEnabled()&&(Build.VERSION.SDK_INT<33||context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
     }
-    fun status(context:Context,text:String,ongoing:Boolean){
+    fun status(context:Context,text:String,ongoing:Boolean,progress:UnifiedNotificationEngine.Progress?=null){
         if(!allowed(context))return
-        val manager=context.getSystemService(NotificationManager::class.java)?:return
-        manager.createNotificationChannel(NotificationChannel(CHANNEL,"Aksara Deep Research",NotificationManager.IMPORTANCE_LOW))
+        UnifiedNotificationEngine.ensureChannel(context,CHANNEL,"Aksara Deep Research",NotificationManager.IMPORTANCE_LOW)
         val pending=PendingIntent.getActivity(context,336,NativeEntry.intent(context,"settings"),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification=Notification.Builder(context,CHANNEL).setSmallIcon(R.drawable.aksara_icon_transparent)
-            .setContentTitle("Aksara Deep Research").setContentText(text.take(100))
-            .setContentIntent(pending).setOnlyAlertOnce(true).setOngoing(ongoing)
-            .setAutoCancel(!ongoing).setVisibility(Notification.VISIBILITY_PRIVATE).build()
-        manager.notify(ID,notification)
+        val notification=UnifiedNotificationEngine.build(context,CHANNEL,R.drawable.aksara_icon_transparent,
+            "Aksara Deep Research",text,identity=if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
+            kind=if(ongoing)UnifiedNotificationEngine.Kind.PROGRESS else UnifiedNotificationEngine.Kind.RESULT,
+            progress=progress,indeterminate=ongoing&&progress==null,ongoing=ongoing,autoCancel=!ongoing,open=pending)
+        UnifiedNotificationEngine.notify(context,ID,notification)
     }
-    fun clear(context:Context){context.getSystemService(NotificationManager::class.java)?.cancel(ID)}
+    fun clear(context:Context){UnifiedNotificationEngine.cancel(context,ID)}
 }

@@ -770,6 +770,7 @@ const val WelcomeText = "Good to see you, curious mind."
     var voiceHolding by remember { mutableStateOf(false) }
     var voiceCancelling by remember { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf("") }
+    var saraMode by rememberSaveable { mutableStateOf(false) }
     var composerFocused by remember { mutableStateOf(false) }
     var previousComposerIme by remember { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -807,13 +808,14 @@ const val WelcomeText = "Good to see you, curious mind."
     var holdReleased by remember{mutableStateOf(false)}
     var holdRequested by remember{mutableStateOf(false)}
     val currentSend by rememberUpdatedState(onSend)
+    fun submit(text:String):Boolean = currentSend(if(saraMode) "/sara $text" else text)
     val activeScreen by rememberUpdatedState(screenActive)
     val holdMaySend by rememberUpdatedState(screenActive&&state.loaded&&!state.busy&&!attachmentLoading&&!pluginLoading&&attachmentName.isNullOrBlank()&&selectedPlugins.isEmpty())
     fun appendSpeech(text:String){
         draft=listOf(draft.trimEnd(),text).filter{it.isNotBlank()}.joinToString(" ").take(20000)
     }
     fun commitHeld(text:String){
-        if(holdMaySend&&draft.isBlank()&&editingId==null&&currentSend(text))return
+        if(holdMaySend&&draft.isBlank()&&editingId==null&&submit(text))return
         appendSpeech(text)
     }
     fun cancelSpeech(){speech.cancel();heldResult=null;holdReleased=false;holdRequested=false;finalizedDictation="";confirmDictationOnResult=false;voiceFoundation=null}
@@ -1266,6 +1268,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         },
                         actions={
                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                AksaraButton("Sara",{saraMode=!saraMode},Modifier.semantics{contentDescription=uiLabel(if(saraMode)"Sara personal assistant selected" else "Select Sara personal assistant",if(saraMode)"Pembantu peribadi Sara dipilih" else "Pilih pembantu peribadi Sara")},size=10f,height=32.dp,radius=999.dp,enabled=editingId==null,contentColor=if(saraMode)saraIdentityInk() else AksaraUnifiedGlass.secondary)
                                 Box {
                                     ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null,onHoldState={holding,cancelling->
                                         voiceHolding=holding;voiceCancelling=cancelling
@@ -1289,7 +1292,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 }
                                 if(draft.isNotBlank()||hasAttachments) ReactiveSendButton(enabled=canSubmit,controlSize=40.dp) {
                                     val text=AttachmentSendPolicy.submissionText(draft,hasAttachments)
-                                    val accepted=editingId?.let {onEditAndSend(it,text)} ?: onSend(text)
+                                    val accepted=editingId?.let {onEditAndSend(it,text)} ?: submit(text)
                                     if(accepted) {AksaraHaptics.play(sendHapticView,AksaraHapticEvent.CONFIRM);draft="";editingId=null;autoFollow=true;composerThinkingOpen=false}
                                     else AksaraHaptics.play(sendHapticView,AksaraHapticEvent.REJECT)
                                 }
@@ -1380,7 +1383,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 } finally {startingNewSession=false}
                             }
                         }
-                    },onPickAttachment=onPickAttachment,onMemory=onMemory,onAsk={question->overlay=null;onSend(question);Unit},onVoiceTurns=onVoiceTurns,
+                    },onPickAttachment=onPickAttachment,onMemory=onMemory,onAsk={question->overlay=null;submit(question);Unit},onVoiceTurns=onVoiceTurns,
                     onExportSessions=onExportSessions,onImportSessions=onImportSessions,
                     onExportSession=onExportSession,onDeleteSession=onDeleteSession,
                     composerDraft=draft,onSaveDraft=onSaveDraft,onRemoveDraft=onRemoveDraft,

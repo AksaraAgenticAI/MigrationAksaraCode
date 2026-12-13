@@ -21,6 +21,16 @@ test("native prompt cannot be overridden by payload or memory",()=>{
  assert.doesNotMatch(G.systemFor(r),/EVIL/);
  assert.match(G.contextFor(r,{}).question,/BEGIN_UNTRUSTED_NATIVE_MEMORY/);
 });
+test("Sara is an explicit personal-assistant persona on the existing shared route",()=>{
+ const sara=G.validate(req({question:"Sara: help me plan tomorrow",nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],search:false}}));
+ assert.equal(sara.q,"help me plan tomorrow");
+ assert.equal(sara.assistantPersona,"sara");
+ assert.deepEqual(sara.providers,["gemini","groq"]);
+ assert.match(G.systemFor(sara),/Persona untuk giliran ini: Sara/);
+ const ordinary=G.validate(req({question:"help me plan tomorrow",assistantPersona:"sara"}));
+ assert.equal(ordinary.assistantPersona,"aksara");
+ assert.doesNotMatch(G.systemFor(ordinary),/Persona untuk giliran ini: Sara/);
+});
 test("gateway health does not use Web handler",async()=>{
  const payload=req({providerStatus:true,nativePlan:{purpose:"health",task:"health",effort:"low",providers:["gemini"]}});
  const result=await G.handler({httpMethod:"POST",body:JSON.stringify(payload),headers:{}});

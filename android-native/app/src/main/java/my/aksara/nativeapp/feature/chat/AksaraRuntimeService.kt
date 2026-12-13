@@ -42,12 +42,7 @@ class AksaraRuntimeService : Service() {
             return START_NOT_STICKY
         }
         try {
-            val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Aksara AI · Runtime", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Visible background session for Aksara Linux"
-                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-                setShowBadge(false)
-            })
+            UnifiedNotificationEngine.ensureChannel(this,CHANNEL,"Aksara AI · Runtime",NotificationManager.IMPORTANCE_LOW,"Visible background session for Aksara Linux")
             if (Build.VERSION.SDK_INT >= 34) startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             else startForeground(ID, notification())
             instance = this
@@ -62,20 +57,14 @@ class AksaraRuntimeService : Service() {
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, ID + 1, Intent(this, AksaraRuntimeService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val state = if (terminalCount > 0) "Cortex Engine · $terminalCount sesi aktif" else "Adaptive AI · Cortex standby"
-        return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.aksara_runtime_status)
-            .setColor(0xFFD9B579.toInt())
-            .setContentTitle("Aksara A.I. · Runtime")
-            .setContentText(state)
-            .setSubText("Background session")
-            .setStyle(Notification.BigTextStyle().bigText("$state\nRuntime tersedia. Android boleh menghentikan proses jika sumber terhad."))
-            .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
-            .setShowWhen(false).setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, "Stop runtime", stop).build()).build()
+        return UnifiedNotificationEngine.build(this,CHANNEL,R.drawable.aksara_runtime_status,
+            "Aksara A.I. · Runtime","$state\nRuntime tersedia. Android boleh menghentikan proses jika sumber terhad.",
+            identity=UnifiedNotificationEngine.Identity.CORTEX,kind=UnifiedNotificationEngine.Kind.STATUS,
+            ongoing=true,autoCancel=false,open=open,subText="Background session",
+            actions=listOf(UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_close_clear_cancel,"Stop runtime",stop)),immediate=true)
     }
     private fun refresh() {
-        if (instance === this) runCatching { getSystemService(NotificationManager::class.java).notify(ID, notification()) }
+        if (instance === this) runCatching { UnifiedNotificationEngine.notify(this,ID,notification()) }
     }
     override fun onDestroy() {
         if (instance === this) instance = null
