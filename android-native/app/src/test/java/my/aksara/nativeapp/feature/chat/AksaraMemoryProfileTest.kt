@@ -4,6 +4,48 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraMemoryProfileTest{
+    @Test fun ordinaryProjectAndOpenAttributeCapture(){
+        for(q in listOf("nama projek aku jennacyclone","nama projek aku ialah jennacyclone","projek aku ialah jennacyclone","my project is jennacyclone")){
+            val notes=AksaraMemoryProfile.learn("",q)
+            assertTrue(q,notes.contains("Projek utama => jennacyclone"))
+            assertTrue(ContextPolicy.selectMemory(notes,"apa nama projek aku").contains("jennacyclone"))
+        }
+        val first=AksaraMemoryProfile.learn("","Nama projek aku Cedar")
+        val corrected=AksaraMemoryProfile.learn(first,"sebenarnya nama projek aku Orchid")
+        assertFalse(corrected.contains("Cedar"))
+        assertTrue(corrected.contains("Orchid"))
+        assertTrue(AksaraMemoryProfile.learn("","my favourite instrument is piano").contains("favourite instrument => piano"))
+        assertTrue(AksaraMemoryProfile.learn("","warna kegemaran aku ialah biru").contains("warna kegemaran => biru"))
+        assertTrue(AksaraMemoryProfile.learn("","warna kegemaran aku biru").contains("warna kegemaran => biru"))
+        assertTrue(AksaraMemoryProfile.learn("","instrumen kegemaran aku piano").contains("instrumen kegemaran => piano"))
+        assertEquals("",AksaraMemoryProfile.learn("","nama projek aku apa"))
+        assertEquals("",AksaraMemoryProfile.learn("","tolong semak projek aku Cedar"))
+        assertEquals("",AksaraMemoryProfile.learn("","aku ada soalan"))
+        assertEquals("",AksaraMemoryProfile.learn("","aku ada masalah hari ni"))
+        for(q in listOf("apa nama projek aku","kalau nama projek aku Cedar","nama projek aku bukan Cedar","nama projek aku mungkin Cedar","nama projek aku password secret"))
+            assertEquals(q,"",AksaraMemoryProfile.learn("",q))
+    }
+    @Test fun independentStatementsAndNonFactValues(){
+        val notes=AksaraMemoryProfile.learn("","Aku minat sains. Nama projek aku Cedar. Warna kegemaran aku biru.")
+        assertTrue(notes.contains("Minat => sains"))
+        assertTrue(notes.contains("Projek utama => Cedar"))
+        assertTrue(notes.contains("warna kegemaran => biru"))
+        assertEquals("",AksaraMemoryProfile.learn("","projek aku nak buat kemudian"))
+        assertEquals("",AksaraMemoryProfile.learn("","kawan aku kata Cedar"))
+        assertEquals("",AksaraMemoryProfile.learn("","Contoh: nama projek aku Cedar. Warna kegemaran aku biru."))
+        assertEquals("",AksaraMemoryProfile.learn("","Contohnya nama projek aku Cedar. Warna kegemaran aku biru."))
+        assertTrue(AksaraMemoryProfile.factTopics("Contoh: nama projek aku Cedar. Warna kegemaran aku biru.").isEmpty())
+        assertNull(AksaraMemoryProfile.synthesisPrompt("Contoh: nama projek aku Cedar"))
+    }
+    @Test fun modelProposalRequiresOwnerEvidenceAndCannotOverwrite(){
+        val q="Aku guna editor Helix"
+        val json="""{"topic":"editor","value":"Helix"}"""
+        val learned=AksaraMemoryProfile.mergeSynthesis("",q,json)
+        assertTrue(learned.contains("editor => Helix"))
+        assertEquals("",AksaraMemoryProfile.mergeSynthesis("",q,"""{"topic":"editor","value":"Vim"}"""))
+        assertEquals(learned,AksaraMemoryProfile.mergeSynthesis(learned,"Aku guna editor Vim","""{"topic":"editor","value":"Vim"}"""))
+        assertEquals("",AksaraMemoryProfile.mergeSynthesis("","Kalau aku guna editor Helix",json))
+    }
     @Test fun namedPersonAgeIsNotOwnerIdentity(){
         val learned=AksaraMemoryProfile.learn("","Nama dia Mira, umur dia 25 tahun")
         assertTrue(learned.contains("Individu Mira => Umur 25 tahun"))

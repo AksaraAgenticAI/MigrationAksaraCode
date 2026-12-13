@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -25,9 +26,9 @@ def sha256(path: Path) -> str:
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
-        raise SystemExit("Usage: verify_e5_onnx_runtime.py MODEL.onnx TOKENIZER.json")
-    model_path, tokenizer_path = map(Path, sys.argv[1:])
+    if len(sys.argv) not in (3,4):
+        raise SystemExit("Usage: verify_e5_onnx_runtime.py MODEL.onnx TOKENIZER.json [MEMORY_EVIDENCE.json]")
+    model_path, tokenizer_path = map(Path, sys.argv[1:3])
     if sha256(model_path) != MODEL_SHA256:
         raise SystemExit("Pinned E5 ONNX SHA-256 mismatch.")
     if sha256(tokenizer_path) != TOKENIZER_SHA256:
@@ -89,6 +90,37 @@ def main() -> int:
         f"onnxruntime={ort.__version__}, dimensions={DIMENSIONS}, "
         f"fixtures={len(vectors)}, max_tokens={MAX_TOKENS}"
     )
+    if len(sys.argv)==4:
+        # A deliberately simple baseline, not a trained or calibrated classifier.
+        # Reuses the exact bundled model and same normalized query embedding path.
+        import memory_stage_fixtures as stages
+        stages.self_test()
+        centroids={}
+        for label,texts in stages.ANCHORS.items():
+            center=np.mean([embed(text,"query") for text in texts],axis=0)
+            centroids[label]=center/np.linalg.norm(center)
+        rows=[]
+        for i,(lang,text,accepted) in enumerate(stages.CASES):
+            vector=embed(text,"query")
+            sims={key:float(np.dot(vector,center)) for key,center in centroids.items()}
+            margin=sims["SAVE"]-sims["SKIP"]
+            decision="SAVE" if margin>0 else "SKIP"
+            expected="SAVE" if accepted else "SKIP"
+            rows.append({"id":i,"language":lang,"expected":expected,"decision":decision,
+                         "margin":margin,"correct":decision==expected})
+        positive=[r for r in rows if r["expected"]=="SAVE"]
+        negative=[r for r in rows if r["expected"]=="SKIP"]
+        result={"schema":1,"model_sha256":MODEL_SHA256,"tokenizer_sha256":TOKENIZER_SHA256,
+                "fixtures_sha256":hashlib.sha256(json.dumps([stages.CASES,stages.ANCHORS],ensure_ascii=False).encode()).hexdigest(),
+                "method":"normalized nearest centroid, fixed zero margin, 8 anchors per class",
+                "positive_correct":sum(r["correct"] for r in positive),"positive_total":len(positive),
+                "negative_correct":sum(r["correct"] for r in negative),"negative_total":len(negative),
+                "false_save_gates":sum(r["decision"]=="SAVE" for r in negative),"cases":rows,
+                "limitations":["Synthetic development data, not calibrated or independently held-out.",
+                               "Host CPU; no actual Android storage or dispatch.","Classification only, no generation."]}
+        output=Path(sys.argv[3]);output.parent.mkdir(parents=True,exist_ok=True)
+        output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n")
+        print("E5 staged classification:",json.dumps({k:v for k,v in result.items() if k!="cases"}))
     return 0
 
 

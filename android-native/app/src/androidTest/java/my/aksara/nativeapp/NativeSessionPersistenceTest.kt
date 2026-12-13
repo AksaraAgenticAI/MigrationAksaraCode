@@ -16,6 +16,7 @@ import my.aksara.nativeapp.core.storage.ThoughtEntry
 import my.aksara.nativeapp.feature.chat.mergeSessionArchive
 import my.aksara.nativeapp.feature.chat.ChatViewModel
 import my.aksara.nativeapp.feature.chat.ContextPolicy
+import my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval
 import my.aksara.nativeapp.feature.chat.WebBrainBridge
 import my.aksara.nativeapp.core.network.PersonalContextBudget
 import org.junit.Assert.*
@@ -136,27 +137,41 @@ class NativeSessionPersistenceTest {
         val contexts=SessionContextStore(context)
         val original=archive.loadSnapshot()
         val originalContext=contexts.load()
-        val marker="CEDAR-"+UUID.randomUUID()
+        // A random numeric UUID can match the existing sensitive-number detector.
+        // Use a unique alphabetic reference for the non-sensitive fixture.
+        val marker="CEDAR-"+UUID.randomUUID().toString().filter{it!='-'}.map{ ('a'.code+it.digitToInt(16)).toChar() }.joinToString("")
+        val protectedNote="Project cedar reference 1234567890123456"
+        val ordinaryNote="Project cedar reference $marker"
+        assertFalse(NativeSemanticRetrieval.isPrivate(ordinaryNote))
+        assertTrue(NativeSemanticRetrieval.isPrivate(protectedNote))
         try {
             val first=Message("cedar-"+UUID.randomUUID(),"user","Project cedar reference $marker")
             val reply=Message(first.id+"-reply","assistant","Reference accepted",provider="groq")
             val next=Message("other-"+UUID.randomUUID(),"user","Unrelated session")
             archive.save(listOf(first,reply,next),listOf(first.id,next.id))
-            contexts.save(SavedConversationContext(memoryEnabled=true,memoryNotes="Project cedar reference $marker"))
+            contexts.save(SavedConversationContext(memoryEnabled=true,memoryNotes="$ordinaryNote\n$protectedNote",
+                summary="Cedar project summary",thoughtLedger=listOf(ThoughtEntry("Cedar project idea","premis"))))
             val restored=SessionStore(context).loadSnapshot()
             val saved=SessionContextStore(context).load()
             assertEquals(listOf(first.id,next.id),restored.sessionStarts)
             assertTrue(saved.memoryEnabled)
+            assertEquals("$ordinaryNote\n$protectedNote",saved.memoryNotes)
             val active=restored.messages.take(2)
             fun payload(enabled:Boolean,limits:PersonalContextBudget.Limits?)=
-                WebBrainBridge.chatPayload("Recall project cedar",active,"cahaya","",enabled,saved.memoryNotes,emptyList(),personalContextLimits=limits)
+                WebBrainBridge.chatPayload("Recall project cedar",active,"cahaya",saved.summary,enabled,saved.memoryNotes,saved.thoughtLedger,personalContextLimits=limits)
             val adaptive=payload(true,null)
             val byok=payload(true,PersonalContextBudget.Limits(60000,24))
             assertTrue(adaptive.getString("memoryNotes").contains(marker))
+            assertFalse(adaptive.getString("memoryNotes").contains(protectedNote))
+            assertEquals(saved.summary,adaptive.getString("summary"))
+            assertEquals(1,adaptive.getJSONArray("thoughtLedger").length())
             assertEquals(adaptive.getString("memoryNotes"),byok.getString("memoryNotes"))
             assertEquals(adaptive.getJSONArray("history").toString(),byok.getJSONArray("history").toString())
-            assertEquals("",payload(false,null).getString("memoryNotes"))
-            assertEquals(adaptive.getJSONArray("history").toString(),payload(false,null).getJSONArray("history").toString())
+            val disabled=payload(false,null)
+            assertEquals("",disabled.getString("memoryNotes"))
+            assertEquals("",disabled.getString("summary"))
+            assertEquals(0,disabled.getJSONArray("thoughtLedger").length())
+            assertEquals(adaptive.getJSONArray("history").toString(),disabled.getJSONArray("history").toString())
             contexts.save(saved.copy(memoryEnabled=false))
             assertFalse(SessionContextStore(context).load().memoryEnabled)
             assertFalse(String(File(context.noBackupFilesDir,"context-v1.enc").readBytes(),Charsets.ISO_8859_1).contains(marker))

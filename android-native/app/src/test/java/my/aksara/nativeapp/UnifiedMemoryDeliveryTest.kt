@@ -7,6 +7,43 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class UnifiedMemoryDeliveryTest {
+    @Test fun physicalBaselineNaturalCaptureAndCorrectionAcrossPayloads(){
+        val notes=AksaraMemoryProfile.learn("","nama projek aku jennacyclone")
+        val question="apa nama projek aku"
+        val payload=WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",true,notes,emptyList())
+        val selected=payload.getString("memoryNotes")
+        assertTrue(selected.contains("jennacyclone"))
+        assertTrue(ChatGptPlanRouting.input(question,emptyList(),selected,true,"adaptive").toString().contains("jennacyclone"))
+        assertTrue(LocalChatRoute.prompt(question,emptyList(),selected,true).contains("jennacyclone"))
+        assertFalse(WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",false,notes,emptyList()).toString().contains("jennacyclone"))
+        val rows=listOf(Message("u","user","nama projek aku jennacyclone",at=10),Message("a","assistant","jennacyclone",at=11))
+        val corrected=my.aksara.nativeapp.core.storage.FactStamp("Projek utama",2,20,true)
+        assertTrue(ContextPolicy.withoutSupersededPairs(rows,listOf(corrected)).isEmpty())
+        val multi=listOf(Message("m","user","Hai.\nNama projek aku jennacyclone. Apa khabar?",at=10),
+            Message("n","assistant","Acknowledged",at=11))
+        assertTrue(ContextPolicy.withoutSupersededPairs(multi,listOf(corrected)).isEmpty())
+        val current=listOf(Message("c","user","Nama projek aku Orchid",at=20),Message("d","assistant","Orchid",at=21))
+        assertEquals(current,ContextPolicy.withoutSupersededPairs(current,listOf(corrected.copy(forgotten=false))))
+        assertNotNull(NativeEpisodicMemory.implicitRequest(question))
+        assertNull(NativeEpisodicMemory.implicitRequest("apa itu relativiti"))
+    }
+
+    @Test fun semanticHintsSelectCanonicalFactsWithoutExposingArchivedReply(){
+        val notes=AksaraMemoryProfile.learn("","nama projek aku Orchid")
+        val rows=listOf(Message("u","user","nama projek aku Orchid"),Message("a","assistant","Invented other project"))
+        val hints=ContextPolicy.semanticFactTopics(notes,rows)
+        assertEquals(listOf("projek utama"),hints)
+        val q="What am I developing?"
+        val selected=ContextPolicy.selectMemory(notes,q,semanticFactTopics=hints)
+        assertTrue(selected.contains("Orchid"))
+        assertFalse(selected.contains("Invented"))
+        assertTrue(ContextPolicy.selectMemory(notes,q,enabled=false,semanticFactTopics=hints).isEmpty())
+        assertTrue(ContextPolicy.semanticFactTopics(notes,rows.filter{it.role=="assistant"}).isEmpty())
+        val wire=WebBrainBridge.chatPayload(q,emptyList(),"adaptive","",true,notes,emptyList(),semanticFactTopics=hints)
+        assertTrue(wire.getString("memoryNotes").contains("Orchid"))
+        assertFalse(wire.toString().contains("Invented"))
+    }
+
     @Test fun lateNotesSurviveSelectionAndCorrection() {
         val original = (1..250).joinToString("\n") { "An unrelated ordinary entry number $it" }
         assertTrue(original.length > 8000)
@@ -40,6 +77,31 @@ class UnifiedMemoryDeliveryTest {
         assertTrue(plan.getJSONObject(1).getString("content").contains(selected))
         assertFalse(ChatGptPlanRouting.input(question, emptyList(), selected, false, "adaptive")
             .toString().contains("Orchid"))
+    }
+
+    @Test fun disabledMemoryNeverSerializesPersistedSummaryOrThoughts(){
+        val notes="[Pengetahuan pengguna] Projek utama => Orchid"
+        val ledger=listOf(my.aksara.nativeapp.core.storage.ThoughtEntry("old private idea","confirmed"))
+        val payload=WebBrainBridge.chatPayload("Project?",emptyList(),"adaptive","old summary",false,notes,ledger)
+        assertEquals("",payload.getString("summary"))
+        assertEquals("",payload.getString("memoryNotes"))
+        assertEquals(0,payload.getJSONArray("thoughtLedger").length())
+        val enabled=WebBrainBridge.chatPayload("Project?",emptyList(),"adaptive","old summary",true,notes,ledger)
+        assertEquals("old summary",enabled.getString("summary"))
+        assertEquals(1,enabled.getJSONArray("thoughtLedger").length())
+    }
+
+    @Test fun revisionMetadataDoesNotSilentlyExpireAndSourceSurvivesReload(){
+        val stamps=(1..300).map{my.aksara.nativeapp.core.storage.FactStamp("topic $it",2,it.toLong(),forgotten=true)}
+        val before=my.aksara.nativeapp.core.storage.SavedConversationContext(
+            learning=my.aksara.nativeapp.core.storage.LearningLedger(factStamps=stamps))
+        val notes=AksaraMemoryProfile.learn("","nama projek aku Orchid")
+        val captured=AksaraContinuousLearning.stampFactChanges(before,notes,301,"owner-message")
+        val decoded=my.aksara.nativeapp.core.storage.LearningLedger.decode(captured.learning.encode())
+        assertEquals(301,decoded.factStamps.size)
+        assertEquals(stamps.first(),decoded.factStamps.first())
+        assertEquals("owner-message",decoded.factStamps.last().sourceMessageId)
+        assertEquals(301,AksaraContinuousLearning.snapshot(captured).factStamps.size)
     }
 
     @Test fun answerOnlyEvidenceStaysLocal() {

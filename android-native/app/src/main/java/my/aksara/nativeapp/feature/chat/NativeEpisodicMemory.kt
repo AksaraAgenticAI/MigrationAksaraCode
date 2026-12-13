@@ -32,6 +32,22 @@ internal object NativeEpisodicMemory {
         return Request(q.substringAfter(':').trim().take(300),prefix.startsWith("rujuk"))
     }
 
+    /** Opportunistic local-only recall when a normal owner question has no
+     * relevant saved fact or active turn. Never changes explicit route parsing. */
+    fun implicitRequest(question:String):Request? {
+        val q=question.trim()
+        if(q.length !in 6..400||q.startsWith("/")||NativeSemanticRetrieval.isPrivate(q))return null
+        val owner=Regex("""\b(?:aku|saya|my|mine|i|kita|we|our)\b""",RegexOption.IGNORE_CASE)
+        val asking=Regex("""^(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|mana|bila|what|who|where|when|which|how many|ingat|remember)\b""",RegexOption.IGNORE_CASE)
+        if(!owner.containsMatchIn(q)||(!asking.containsMatchIn(q)&&!q.endsWith("?")))return null
+        val target=implicitTokens(q)
+        return if(target.isEmpty())null else Request(target.joinToString(" "),false)
+    }
+
+    fun implicitTokens(question:String):Set<String> = ContextPolicy.conceptTokens(question).filterNot{
+        it in setOf("apakah","berapa","siapa","what","which","where","when","mine","ingat","remember","kita","our","nama","name","many","was","were","the","does","did","tadi","dulu","sebelum","last","earlier","tell","told","about","sebut","beritahu","know","sesi","session","chat")
+    }.toSet()
+
     enum class ArchiveBoundary { FIRST, LAST }
 
     private val archiveBoundaryMs = Regex("""^(?:apa|apakah|ingat semula)\s+(?:mesej|soalan|pesanan)\s+(pertama|terawal|terakhir|terkini)(?:\s+(?:aku|saya|ku))?\s+(?:dalam\s+(?:semua sesi|semua chat|seluruh arkib|seluruh sejarah)|(?:di|dalam|sejak mula guna) (?:aplikasi aksara|aksara app|app aksara)|merentas sesi|sejak mula)$""", RegexOption.IGNORE_CASE)

@@ -53,7 +53,8 @@ internal object WebBrainBridge {
         historyAlreadySelected:Boolean = false,
         skillContext:String = "",
         personalContextLimits:my.aksara.nativeapp.core.network.PersonalContextBudget.Limits? = null,
-        ambientReply:String=""
+        ambientReply:String="",
+        semanticFactTopics:List<String> = emptyList()
     ): JSONObject {
         require(skillContext.toByteArray(Charsets.UTF_8).size <= OfficialSkillLibrary.MAX_CONTEXT_BYTES)
         // UnifiedContextEngine has already applied relevance, ordering and the
@@ -67,7 +68,7 @@ internal object WebBrainBridge {
         // Attach only the visible greeting as request-local assistant context, never to ChatState.
         val transportHistory = ambientHistory(recent,ambientReply,
             personalContextLimits?.chars ?: 60_000,personalContextLimits?.turns ?: 24)
-        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled)
+        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled,semanticFactTopics=semanticFactTopics)
         val serializedHistory = safeHistory(transportHistory)
         // Fixed modes ignore history. Adaptive mode uses the pre-greeting history;
         // reuse its already filtered JSON only when the same list is transported.
@@ -80,10 +81,10 @@ internal object WebBrainBridge {
             .put("thoughtMode", my.aksara.nativeapp.core.network.NativeCognitivePlan.resolveMode(thoughtMode,question,modeHistory))
             .put("contextFallback", false)
             .put("mediaFallback", false)
-            .put("summary", summary.take(4000))
+            .put("summary", if(memoryEnabled)summary.take(4000) else "")
             .put("memoryNotes", notes)
             .put("thoughtLedger", JSONArray().apply {
-                thoughtLedger.takeLast(8).forEach { entry ->
+                if(memoryEnabled)thoughtLedger.takeLast(8).forEach { entry ->
                     val idea = entry.idea.trim().take(170)
                     if (idea.isNotBlank()) put(JSONObject()
                         .put("idea", idea).put("status", entry.status.take(35)))
