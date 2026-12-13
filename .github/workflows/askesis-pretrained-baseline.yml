@@ -1,0 +1,67 @@
+name: Askesis Pretrained Baseline
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'forge/askesis_pretrained.py'
+      - '.github/workflows/askesis-pretrained-baseline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: askesis-pretrained-baseline-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  baseline:
+    if: >-
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.head_ref == 'forge/aksara-askesis') ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == 'refs/heads/forge/aksara-askesis')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_XET: '1'
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      TOKENIZERS_PARALLELISM: 'false'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      HF_HOME: ${{ runner.temp }}/askesis-hf-cache
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Isolated CPU environment
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/askesis-venv"
+          PY="$RUNNER_TEMP/askesis-venv/bin/python"
+          "$PY" -m pip install --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu torch==2.10.0
+          "$PY" -m pip install --only-binary=:all: --index-url https://pypi.org/simple transformers==4.57.3 huggingface-hub==0.36.0 safetensors==0.7.0
+          mkdir -p "$RUNNER_TEMP/askesis-evidence"
+          "$PY" -m pip check
+          "$PY" -m pip freeze > "$RUNNER_TEMP/askesis-evidence/packages.txt"
+          "$PY" --version > "$RUNNER_TEMP/askesis-evidence/python.txt"
+      - name: Import pinned public weights
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/askesis-venv/bin/python" forge/askesis_pretrained.py prepare "$RUNNER_TEMP/askesis-model" | tee "$RUNNER_TEMP/askesis-evidence/import.json"
+      - name: Run offline CPU generation
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/askesis-venv/bin/python" forge/askesis_pretrained.py baseline "$RUNNER_TEMP/askesis-model" | tee "$RUNNER_TEMP/askesis-evidence/baseline.json"
+          "$RUNNER_TEMP/askesis-venv/bin/python" -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["status"]=="generation-observed" and r["production_activation"] is False and len(r["results"])==4 and all(x["generated_tokens"]>0 and x["output"].strip() for x in r["results"])' "$RUNNER_TEMP/askesis-evidence/baseline.json"
+      - name: Upload research evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: askesis-pretrained-baseline
+          path: ${{ runner.temp }}/askesis-evidence/
+          retention-days: 7
+          if-no-files-found: warn
