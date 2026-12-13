@@ -16,6 +16,11 @@ import my.aksara.nativeapp.core.storage.ThoughtEntry
 import my.aksara.nativeapp.feature.chat.mergeSessionArchive
 import my.aksara.nativeapp.feature.chat.ChatViewModel
 import my.aksara.nativeapp.feature.chat.ContextPolicy
+import my.aksara.nativeapp.feature.chat.AksaraMemoryProfile
+import my.aksara.nativeapp.feature.chat.AksaraContinuousLearning
+import my.aksara.nativeapp.feature.chat.ChatGptPlanRouting
+import my.aksara.nativeapp.feature.chat.LocalChatRoute
+import my.aksara.nativeapp.feature.chat.NativeMemoryIntegrity
 import my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval
 import my.aksara.nativeapp.feature.chat.WebBrainBridge
 import my.aksara.nativeapp.core.network.PersonalContextBudget
@@ -80,7 +85,7 @@ class NativeSessionPersistenceTest {
             val plan=ChatGptPlanRouting.input(question,emptyList(),adaptive.getString("memoryNotes"),true,"adaptive")
             assertTrue(plan.toString().contains(marker))
             assertTrue(LocalChatRoute.prompt(question,emptyList(),selected,true).contains(marker))
-            assertTrue(NativeMemoryIntegrity.voiceNotes(reopened.memoryNotes,reopened.learning).contains(marker))
+            assertTrue(NativeMemoryIntegrity.voiceNotes(reopened.memoryNotes,AksaraContinuousLearning.snapshot(reopened)).contains(marker))
             val disabled=WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",false,
                 reopened.memoryNotes,emptyList())
             assertFalse(disabled.toString().contains(marker))

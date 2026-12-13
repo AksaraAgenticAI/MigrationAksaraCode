@@ -49,7 +49,10 @@ class WorkspaceActivityPolicyTest {
         assertEquals(UnifiedNotificationEngine.Identity.SARA,activity.first().identity)
         assertEquals("Chat",activity.first().label)
         val cortex=activeWorkspaceOperations(ChatState(busy=true,responsePhase="streaming"),snapshot())
-        assertEquals(UnifiedNotificationEngine.Identity.CORTEX,cortex.first().identity)
+        val expectedCortexIdentity=if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)
+            UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA
+        assertEquals(expectedCortexIdentity,cortex.first().identity)
+        assertNotEquals(UnifiedNotificationEngine.Identity.SARA,cortex.first().identity)
     }
 
     @Test fun navigationAndDownloadExposeOnlyMeasuredProgress(){

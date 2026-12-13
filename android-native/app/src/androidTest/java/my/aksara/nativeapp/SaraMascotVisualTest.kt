@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import my.aksara.nativeapp.core.design.AksaraText
 import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.aksaraMotionAllowed
@@ -41,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertEquals
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Captures the real production mascot composable on both native theme surfaces. */
 class SaraMascotVisualTest {
@@ -175,7 +178,13 @@ class SaraMascotVisualTest {
     }
 
     @Test fun capturesTwoNativeIdleMotionFramesWhenMotionIsAllowed() {
-        org.junit.Assume.assumeTrue("Device accessibility or system policy disabled motion", aksaraMotionAllowed())
+        val motionAllowed = AtomicBoolean(false)
+        compose.setContent {
+            val allowed = aksaraMotionAllowed()
+            SideEffect { motionAllowed.set(allowed) }
+        }
+        compose.waitForIdle()
+        org.junit.Assume.assumeTrue("Device accessibility or system policy disabled motion", motionAllowed.get())
         val output = File(compose.activity.getExternalFilesDir(null), "sara-visual-evidence")
         check(output.mkdirs() || output.isDirectory)
         compose.mainClock.autoAdvance = false
