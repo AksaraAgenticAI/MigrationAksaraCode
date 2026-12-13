@@ -23,7 +23,13 @@ class UnifiedNotificationEngineTest {
         assertEquals("Sara Personal Assistant",sara.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertEquals(64,sara.extras.getInt(Notification.EXTRA_PROGRESS))
         assertEquals(100,sara.extras.getInt(Notification.EXTRA_PROGRESS_MAX))
-        assertEquals(0xFFC2185B.toInt(),sara.color)
+        assertEquals(0xFFBB7099.toInt(),sara.color)
+
+        val timed=UnifiedNotificationEngine.build(context,channel,R.drawable.aksara_icon_transparent,
+            "Sara","Thinking",identity=UnifiedNotificationEngine.Identity.SARA,ongoing=true,
+            startedAtWallTimeMillis=System.currentTimeMillis()-8_000L)
+        assertTrue(timed.extras.getBoolean(Notification.EXTRA_SHOW_WHEN))
+        assertTrue(timed.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
 
         val cortex=UnifiedNotificationEngine.build(context,channel,R.drawable.aksara_runtime_status,
             "Cortex Runtime","Session active",identity=UnifiedNotificationEngine.Identity.CORTEX,

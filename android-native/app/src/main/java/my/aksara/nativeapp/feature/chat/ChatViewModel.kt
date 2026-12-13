@@ -517,7 +517,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if (newAttachment) activeAttachment=effective?.copy(retryUserId=user.id.takeUnless{hasPlugin})
         mutable.update { clearAnswerDiagnostics(it.copy(messages = previous + user + assistant,
             sessionStarts = if (previous.isEmpty()) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
-            resumedFromHistory = false, busy = true, responsePhase = "saving", executionTools=emptyMap(),
+            resumedFromHistory = false, busy = true, responsePhase = "saving", operationStartedElapsedMs=AksaraMonotonicClock.nowMillis(), executionTools=emptyMap(),
             error = null, nextJourney = null)) }
         sentUndoMutable.value=if(!nativeDeterministic&&!localOnly&&!publicOnly&&!hasPlugin&&effective==null&&
             !question.trimStart().startsWith("/")&&!AutonomousCore.isRequest(question)&&!AutonomousCore.isLegacy(question))

@@ -198,7 +198,7 @@ class AutonomousMediaService:Service(){
     private var lastNotify=0L
     private data class Work(val id:String,val media:Boolean,val timeoutMs:Long,
         val result:CompletableDeferred<File>,val execute:suspend ((String,String)->Unit)->File,val resumeProjectId:String?=null)
-    internal data class Snapshot(val id:String,val state:String,val steps:Map<String,String> = emptyMap())
+    internal data class Snapshot(val id:String,val state:String,val steps:Map<String,String> = emptyMap(),val startedAtElapsedMs:Long?=null)
     companion object{
         private const val CHANNEL="aksara_autonomous_media"
         private const val RESULTS="aksara_autonomous_results"
@@ -312,10 +312,14 @@ class AutonomousMediaService:Service(){
         val steps=mutable.value?.takeIf{it.id==work.id}?.steps.orEmpty().filterKeys{it.startsWith("autonomous.project.step.")}
         val done=steps.values.count{it=="returned"}
         val subText=if(!terminal&&steps.isNotEmpty())done.toString()+" langkah disahkan" else null
+        val startedAtWall=mutable.value?.takeIf{it.id==work.id}?.startedAtElapsedMs?.let{started->
+            System.currentTimeMillis()-(AksaraMonotonicClock.nowMillis()-started).coerceAtLeast(0L)
+        }
         return UnifiedNotificationEngine.build(this,if(terminal)RESULTS else CHANNEL,android.R.drawable.stat_sys_download,
             "Aksara Autonomous",text,identity=if(BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
             kind=if(terminal)UnifiedNotificationEngine.Kind.RESULT else UnifiedNotificationEngine.Kind.PROGRESS,
-            indeterminate=indeterminate,ongoing=!terminal,autoCancel=terminal,open=open,actions=actions,subText=subText,immediate=!terminal)
+            indeterminate=indeterminate,ongoing=!terminal,autoCancel=terminal,open=open,actions=actions,subText=subText,
+            immediate=!terminal,startedAtWallTimeMillis=startedAtWall)
     }
     private fun label(step:String)=when(step){
         "autonomous.queue.network"->"Menunggu Internet"
@@ -418,7 +422,7 @@ class AutonomousMediaService:Service(){
             var outcome="failed"
             try{
                 record(this@AutonomousMediaService,work.id,"running")
-                mutable.value=Snapshot(work.id,"running")
+                mutable.value=Snapshot(work.id,"running",startedAtElapsedMs=AksaraMonotonicClock.nowMillis())
                 val file=withTimeout(work.timeoutMs){work.execute{step,state->
                     val snapshot=mutable.value
                     if(snapshot?.id==work.id){
@@ -445,7 +449,7 @@ class AutonomousMediaService:Service(){
         runCatching{AutonomousRecoveryWorker.cancel(this,work.id)}
         AutonomousProcessSupervisor.stopAll()
         val prior=mutable.value
-        mutable.value=Snapshot(work.id,state,prior?.takeIf{it.id==work.id}?.steps.orEmpty())
+        mutable.value=Snapshot(work.id,state,prior?.takeIf{it.id==work.id}?.steps.orEmpty(),prior?.takeIf{it.id==work.id}?.startedAtElapsedMs)
         pending.compareAndSet(work,null)
         if(wake?.isHeld==true)wake?.release()
         wake=null

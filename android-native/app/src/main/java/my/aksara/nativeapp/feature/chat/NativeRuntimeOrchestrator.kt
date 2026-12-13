@@ -19,7 +19,7 @@ import java.util.Locale
 internal object NativeRuntimeBus {
     // Owner-scoped UI stop callbacks; never persisted or used to execute new work.
     internal val cancellations=WorkspaceCancellationRegistry()
-    data class Signal(val module:String,val status:String,val at:Long,val elapsedMs:Long=0)
+    data class Signal(val module:String,val status:String,val at:Long,val elapsedMs:Long=0,val startedAtElapsedMs:Long=0)
     data class Metric(val calls:Int=0,val success:Int=0,val lastMs:Long=0)
     data class Snapshot(val latest:Map<String,Signal> = emptyMap(),val metrics:Map<String,Metric> = emptyMap(),val recent:List<Signal> = emptyList())
     private const val MAX_MODULES=256
@@ -35,8 +35,12 @@ internal object NativeRuntimeBus {
         noticeMutable.update{current->if(current==expected&&expected.remaining(now)==0L)null else current}
     }
     fun publish(module:String,status:String,elapsedMs:Long=0,count:Boolean=false){
-        val signal=Signal(module,status,System.currentTimeMillis(),elapsedMs.coerceAtLeast(0))
+        val nowElapsed=AksaraMonotonicClock.nowMillis()
+        val nowWall=System.currentTimeMillis()
         mutable.update{old->
+            val previous=old.latest[module]
+            val signal=Signal(module,status,nowWall,elapsedMs.coerceAtLeast(0),
+                if(isActiveStatus(status)) previous?.takeIf{isActiveStatus(it.status)}?.startedAtElapsedMs?.takeIf{it>0}?:nowElapsed else 0)
             val metric=old.metrics[module]?:Metric()
             // Dynamic task/step IDs must not grow process-lifetime maps without bound.
             val latest=(old.latest-module)+(module to signal)
@@ -46,6 +50,11 @@ internal object NativeRuntimeBus {
                 metrics=metrics.filterKeys{it in bounded})
         }
     }
+    private fun isActiveStatus(status:String)=status.lowercase(Locale.ROOT) in setOf(
+        "running","active","queued","starting","connecting","reconnecting","listening","thinking","speaking",
+        "recording","capturing","processing","installing","downloading","waiting-network","authorizing","verifying",
+        "generating","synthesizing","playing","finalizing","saving","checking","cancelling"
+    )
     /** Shared metadata only: agents retain independent lifecycle and credentials. */
     fun publishAgentState(agent:String,status:String,elapsedMs:Long=0){
         if(agent !in setOf("opencode","hermes"))return
@@ -69,6 +78,11 @@ internal object NativeRuntimeBus {
     }
     fun clearSkillMetrics(){mutable.update{old->old.copy(latest=old.latest.filterKeys{!it.startsWith("skill.v9.")},metrics=old.metrics.filterKeys{!it.startsWith("skill.v9.")},recent=old.recent.filterNot{it.module.startsWith("skill.v9.")})}}
     fun reset(){mutable.value=Snapshot();noticeMutable.value=null}
+}
+
+/** Monotonic process clock shared by runtime owners and their UI elapsed labels. */
+internal object AksaraMonotonicClock {
+    fun nowMillis()=System.nanoTime()/1_000_000L
 }
 
 internal object NativeRuntimePlanner {

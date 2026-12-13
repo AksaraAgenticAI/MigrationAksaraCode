@@ -35,7 +35,7 @@ internal object UnifiedNotificationEngine {
               identity: Identity = Identity.AKSARA, kind: Kind = Kind.STATUS,
               progress: Progress? = null, indeterminate: Boolean = false, ongoing: Boolean = false, autoCancel: Boolean = !ongoing,
               open: PendingIntent? = null, actions: List<Action> = emptyList(), subText: String? = null,
-              immediate: Boolean = false): Notification {
+              immediate: Boolean = false, startedAtWallTimeMillis: Long? = null): Notification {
         val category = when (kind) {
             Kind.PROGRESS -> Notification.CATEGORY_PROGRESS
             Kind.NAVIGATION -> Notification.CATEGORY_NAVIGATION
@@ -53,8 +53,9 @@ internal object UnifiedNotificationEngine {
             .setOngoing(ongoing)
             .setAutoCancel(autoCancel)
             .setCategory(category)
-            .setShowWhen(false)
+            .setShowWhen(startedAtWallTimeMillis != null)
         open?.let(builder::setContentIntent)
+        startedAtWallTimeMillis?.takeIf{it>0L}?.let{builder.setWhen(it).setUsesChronometer(true)}
         subText?.takeIf(String::isNotBlank)?.let(builder::setSubText)
         progress?.let { builder.setProgress(it.boundedTotal, it.boundedCurrent, false) }
         if (indeterminate) builder.setProgress(0, 0, true)
@@ -65,7 +66,7 @@ internal object UnifiedNotificationEngine {
             // Let Android derive its neutral notification treatment from the selected theme.
             Identity.AKSARA, Identity.CORTEX -> Unit
             // Sara's product identity is the approved pink accent.
-            Identity.SARA -> builder.setColor(0xFFC2185B.toInt())
+            Identity.SARA -> builder.setColor(0xFFBB7099.toInt())
         }
         if (immediate && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)

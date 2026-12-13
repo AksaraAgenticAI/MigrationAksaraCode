@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkspaceActivityPolicyTest {
+    @Test fun saraIslandMotionOnlyReflectsActualRuntimeStatus(){
+        assertEquals(SaraMotionState.LISTENING,saraIslandMotionState("Listening"))
+        assertEquals(SaraMotionState.THINKING,saraIslandMotionState("Preparing context"))
+        assertEquals(SaraMotionState.WORKING,saraIslandMotionState("Researching Sources"))
+        assertEquals(SaraMotionState.SPEAKING,saraIslandMotionState("Speaking"))
+        assertEquals(SaraMotionState.IDLE,saraIslandMotionState("unknown"))
+    }
+
     private fun snapshot(vararg entries:Pair<String,String>)=NativeRuntimeBus.Snapshot(
         latest=entries.associate{(id,status)->id to NativeRuntimeBus.Signal(id,status,0)}
     )
@@ -23,6 +31,15 @@ class WorkspaceActivityPolicyTest {
         assertEquals(setOf("Chat","Ubuntu","Model","Research","Media","Studio"),activity.map{it.label}.toSet())
         assertEquals("Installing",activity.single{it.label=="Ubuntu"}.status)
         assertEquals("Downloading Model",activity.single{it.label=="Model"}.status)
+    }
+
+    @Test fun saraWorkspaceActivityCarriesOwnerElapsedStart(){
+        val started = 1234L
+        val operation=activeWorkspaceOperations(ChatState(busy=true,responsePhase="streaming",
+            operationStartedElapsedMs=started, messages=listOf(my.aksara.nativeapp.core.storage.Message("u","user","Sara: hello"))),snapshot())
+            .single()
+        assertEquals(UnifiedNotificationEngine.Identity.SARA,operation.identity)
+        assertEquals(started,operation.startedAtElapsedMs)
     }
 
     @Test fun saraAndCortexKeepTheirActivityIdentityOnTheSharedLifecycle(){

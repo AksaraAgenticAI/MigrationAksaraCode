@@ -29,8 +29,10 @@ import my.aksara.nativeapp.core.design.AksaraText
 import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.feature.chat.SaraMascot
 import my.aksara.nativeapp.feature.chat.SaraMotionState
+import my.aksara.nativeapp.feature.chat.SaraHomeSurface
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertEquals
 import java.io.File
 
 /** Captures the real production mascot composable on both native theme surfaces. */
@@ -47,6 +49,25 @@ class SaraMascotVisualTest {
         }
         compose.onNodeWithTag("sara-assistant-toggle").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Sara personal assistant selected").assertExists()
+    }
+
+    @Test fun saraHomeShortcutsCallExistingOwners() {
+        val calls = mutableListOf<String>()
+        compose.setContent {
+            SaraHomeSurface(
+                state = SaraMotionState.IDLE,
+                audioLevel = 0f,
+                onResearch = { calls += "research" },
+                onTasks = { calls += "tasks" },
+                onSchedule = { calls += "schedule" },
+                onActivity = { calls += "activity" },
+                activityAvailable = true
+            )
+        }
+        listOf("Research", "Tasks", "Schedule", "Activity").forEach { label ->
+            compose.onNodeWithContentDescription(label).assertIsDisplayed().performClick()
+        }
+        assertEquals(listOf("research", "tasks", "schedule", "activity"),calls)
     }
 
     @Test fun capturesAllSaraExpressionsInLightAndDark() {
@@ -93,6 +114,7 @@ class SaraMascotVisualTest {
                         }
                     }
                 }
+                states.forEach { state -> compose.onNodeWithTag("sara-mascot-${state.name.lowercase()}").assertIsDisplayed() }
                 compose.waitForIdle()
                 val image = compose.onNodeWithTag("sara-visual-sheet").captureToImage().asAndroidBitmap()
                 File(output, "sara-$theme.png").outputStream().use { stream ->

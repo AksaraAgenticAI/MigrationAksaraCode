@@ -48,12 +48,20 @@ class ChatForegroundService:Service(){
             UnifiedNotificationEngine.ensureChannel(this,CHANNEL,"Aksara AI · Chat",NotificationManager.IMPORTANCE_LOW)
             val open=PendingIntent.getActivity(this,ID,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val stop=PendingIntent.getService(this,id.hashCode(),Intent(this,ChatForegroundService::class.java).setAction(STOP).putExtra("id",id),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val sara=ChatRuntimeOwner.model(application).state.value.messages.lastOrNull{it.role=="user"}?.text?.let(SaraPersonalAssistant::isSara)==true
+            val chatState=ChatRuntimeOwner.model(application).state.value
+            val sara=chatState.messages.lastOrNull{it.role=="user"}?.text?.let(SaraPersonalAssistant::isSara)==true
+            val startedAtWall=chatState.operationStartedElapsedMs?.let{started->
+                System.currentTimeMillis()-(AksaraMonotonicClock.nowMillis()-started).coerceAtLeast(0L)
+            }
+            val cortex=my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW
+            val activityStatus=ChatResponseLifecycle.label(chatState.responsePhase,english=true).ifBlank{"Working"}
             val notification=UnifiedNotificationEngine.build(this,CHANNEL,android.R.drawable.stat_sys_download,
-                if(sara)"Sara Personal Assistant" else "Aksara A.I.",if(sara)"Sara is working on your request" else "Chat / native tool sedang berjalan",
-                identity=if(sara)UnifiedNotificationEngine.Identity.SARA else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
+                if(sara)"Sara" else if(cortex)"Cortex" else "Aksara A.I.",activityStatus,
+                identity=if(sara)UnifiedNotificationEngine.Identity.SARA else if(cortex)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
                 kind=UnifiedNotificationEngine.Kind.PROGRESS,ongoing=true,open=open,indeterminate=true,
-                actions=listOf(UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_close_clear_cancel,"Stop",stop)),immediate=true)
+                actions=listOf(UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_view,"View Activity",open),
+                    UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_close_clear_cancel,"Stop",stop)),immediate=true,
+                startedAtWallTimeMillis=startedAtWall)
             startForeground(ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             lease=id
             if(wake?.isHeld==true)wake?.release()

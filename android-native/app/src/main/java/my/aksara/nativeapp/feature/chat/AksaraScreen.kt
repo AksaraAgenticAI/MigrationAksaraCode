@@ -1151,6 +1151,17 @@ const val WelcomeText = "Good to see you, curious mind."
                                 item(key="welcome-slot") {
                                     Spacer(Modifier.height(0.dp))
                                 }
+                                if(state.messages.isEmpty() && saraMode) item(key="sara-home") {
+                                    SaraHomeSurface(
+                                        state = saraMotionState,
+                                        audioLevel = if(speech.owner != null) speech.level else 0f,
+                                        onResearch = { draft = "Deep Research about " },
+                                        onTasks = { currentSend("/agent queue status") },
+                                        onSchedule = onOpenToday,
+                                        onActivity = { LocalWorkspaceIslandOpen.current?.invoke() },
+                                        activityAvailable = liveActivity.isNotEmpty()
+                                    )
+                                }
                                 items(state.messages,key={it.id},contentType={it.role}) { message ->
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
@@ -1189,7 +1200,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 }
                             }
                             }
-                            if(state.messages.isEmpty()) FlowRow(
+                            if(state.messages.isEmpty() && !saraMode) FlowRow(
                                 Modifier.fillMaxWidth().testTagCompat("thinking-suggestion-row").padding(horizontal=12.dp,vertical=4.dp),
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),
                                 verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -1301,7 +1312,8 @@ const val WelcomeText = "Good to see you, curious mind."
                                 textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
                                 cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box(Modifier.fillMaxWidth(),contentAlignment=if(composerExpanded)Alignment.CenterStart else Alignment.Center) {
                                     Box(Modifier.fillMaxWidth().alpha(if(voiceHolding)0f else 1f),contentAlignment=if(composerExpanded)Alignment.CenterStart else Alignment.Center) {
-                                        if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),fontSize=11f)
+                                        if(draft.isEmpty()) AksaraComposerPlaceholder(
+                                            if(saraMode)uiLabel("Ask Sara anything","Tanya Sara apa sahaja") else uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),fontSize=11f)
                                         inner()
                                     }
                                     if(voiceHolding) AksaraText(if(voiceCancelling)uiLabel("Cancel","Batal") else speech.partial.ifBlank{speech.error?.let{uiStatusLabel(it)}?:uiLabel("Slide to cancel","Leret untuk batal")},size=11f,color=AksaraUnifiedGlass.secondary)
