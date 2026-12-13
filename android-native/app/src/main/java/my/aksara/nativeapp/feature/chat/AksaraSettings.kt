@@ -43,7 +43,7 @@ internal fun AksaraSettings(
     onUseDraft:(String)->Unit,
     onErase:suspend()->Boolean,
     onVoice:()->Unit,
-    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={},onSessions:()->Unit={},onConnectors:()->Unit={}
+    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={},onSessions:()->Unit={},onConnectors:()->Unit={},onClearMemory:()->Unit={onMemory(false,"")}
 ) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -141,10 +141,10 @@ internal fun AksaraSettings(
                                             MemoryNavigationRow(uiLabel("Session","Sesi"),onSessions,enabled=canEdit)
                                             MemoryNavigationRow(uiLabel("Clear Memory","Kosongkan Memori"),{confirmClearMemory=true},enabled=canEdit,destructive=true)
                                             if(confirmClearMemory){
-                                                AksaraText(uiLabel("Turn memory off and clear saved notes and learned skills? Chat history is retained.","Matikan memori dan kosongkan nota serta kemahiran tersimpan? Sejarah chat dikekalkan."),size=11f)
+                                                AksaraText(uiLabel("Turn memory off and clear saved notes, goals and learned skills? Chat history is retained.","Matikan memori dan kosongkan nota, matlamat serta kemahiran tersimpan? Sejarah chat dikekalkan."),size=11f)
                                                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                                     AksaraButton(uiLabel("Cancel","Batal"),{confirmClearMemory=false},Modifier.weight(1f),height=36.dp)
-                                                    AksaraButton(uiLabel("Clear","Kosongkan"),{onMemory(false,"");confirmClearMemory=false},Modifier.weight(1f),height=36.dp,enabled=canEdit)
+                                                    AksaraButton(uiLabel("Clear","Kosongkan"),{onClearMemory();confirmClearMemory=false},Modifier.weight(1f),height=36.dp,enabled=canEdit)
                                                 }
                                             }
                                     }

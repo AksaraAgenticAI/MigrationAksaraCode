@@ -34,7 +34,8 @@ data class SavedConversationContext(
     val lastReflection:String = "",
     val learning:LearningLedger = LearningLedger(),
     // 0 = legacy editable notes; 1 = structured ledger is authoritative on load.
-    val skillLedgerRevision:Int = 0
+    val skillLedgerRevision:Int = 0,
+    val personalGoals:List<PersonalGoal> = emptyList()
 ) {
     /** Only remove session-owned derived state, never the owner's learning or notes. */
     internal fun withoutRemovedSession(removedIds:Set<String>):SavedConversationContext =
@@ -71,7 +72,16 @@ class SessionContextStore(context:Context) {
                 "Ledger kemahiran tidak lengkap; fail asal dikekalkan."
             }
         }
+        val goalRows=if(obj.has("personalGoals"))obj.getJSONArray("personalGoals") else JSONArray()
+        require(goalRows.length()<=PersonalGoals.MAX_GOALS)
+        val goals=PersonalGoals.validate(List(goalRows.length()){index->
+            val row=goalRows.getJSONObject(index)
+            PersonalGoal(row.getString("id"),row.getString("title"),row.getInt("progress"),
+                row.getString("evidence"),row.getString("reviewDate"),row.getLong("updatedAt"),
+                if(row.isNull("completedAt"))null else row.getLong("completedAt"))
+        })
         SavedConversationContext(
+            personalGoals=goals,
             sessionFirstId=obj.optString("sessionFirstId").take(120),
             summary=obj.optString("summary").take(4000),
             summarizedThrough=obj.optInt("summarizedThrough",0).coerceAtLeast(0),
@@ -100,6 +110,11 @@ class SessionContextStore(context:Context) {
             .put("lastReflection",data.lastReflection.take(400))
             .put("learning",data.learning.encode())
             .put("skillLedgerRevision",data.skillLedgerRevision)
+            .put("personalGoals",JSONArray().apply { PersonalGoals.validate(data.personalGoals).forEach { goal ->
+                put(JSONObject().put("id",goal.id).put("title",goal.title).put("progress",goal.progress)
+                    .put("evidence",goal.evidence).put("reviewDate",goal.reviewDate).put("updatedAt",goal.updatedAt)
+                    .put("completedAt",goal.completedAt?:JSONObject.NULL))
+            } })
             .put("thoughtLedger",JSONArray().apply { data.thoughtLedger.takeLast(12).forEach {
                 put(JSONObject().put("idea",it.idea.take(170)).put("status",it.status.take(35)))
             } })

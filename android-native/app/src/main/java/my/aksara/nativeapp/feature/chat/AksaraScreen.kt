@@ -569,7 +569,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 else beginAttachmentRead(listOf(uri))
             }else attachmentError="Finish pending attachments first"
         },
-        onMemory = vm::setMemory, onVoiceTurns = vm::acceptVoiceTurns, onClearAttachment = {
+        onMemory = vm::setMemory, onClearMemory=vm::clearMemory, onVoiceTurns = vm::acceptVoiceTurns, onClearAttachment = {
             val selected=attachments
             attachments=emptyList()
             selected.mapNotNull { it.receipt }.forEach { receipt ->
@@ -667,7 +667,8 @@ const val WelcomeText = "Good to see you, curious mind."
                     },
                     onActivity={islandOpen=true},onShortcutsVisibilityChange={saraShortcutsVisible=it},showCharacter=!voicePresentation,allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,
                     onTopicTalk={draft->openSaraChatLaunch(NativeLaunch(target="chat",text=draft,focusComposer=true))},
-                    onMemoryReview={openSaraChatLaunch(NativeLaunch(target="memory-summary"))})
+                    onMemoryReview={openSaraChatLaunch(NativeLaunch(target="memory-summary"))},
+                    onGoalSave=vm::savePersonalGoal,onGoalDelete=vm::deletePersonalGoal)
             }
         }
     } else SideEffect{islandHeight=0}
@@ -750,7 +751,7 @@ const val WelcomeText = "Good to see you, curious mind."
     selectedPlugins:List<OfficialSkill> = emptyList(), pluginLoading:Boolean=false,
     onSelectPlugin:(OfficialSkill)->Unit={},onRemovePlugin:(String)->Unit={},onNewSession:()->Boolean={onClear();true},
      ambientEnabled:Boolean=false,ambientOpening:AmbientOpening?=null,onAmbientReplyVisible:(Boolean)->Unit={},
-     attachmentPreviews:List<Attachment> = emptyList(),onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false,undoDraft:String?=null,onUndoDraftConsumed:()->Unit={},sharedOverlay:MutableState<String?>?=null) {
+     attachmentPreviews:List<Attachment> = emptyList(),onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false,undoDraft:String?=null,onUndoDraftConsumed:()->Unit={},sharedOverlay:MutableState<String?>?=null,onClearMemory:()->Unit={onMemory(false,"")}) {
     val sendHapticView=androidx.compose.ui.platform.LocalView.current
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
@@ -1422,7 +1423,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 } finally {startingNewSession=false}
                             }
                         }
-                    },onPickAttachment=onPickAttachment,onMemory=onMemory,onAsk={question->overlay=null;submit(question);Unit},onVoiceTurns=onVoiceTurns,
+                    },onPickAttachment=onPickAttachment,onMemory=onMemory,onClearMemory=onClearMemory,onAsk={question->overlay=null;submit(question);Unit},onVoiceTurns=onVoiceTurns,
                     onExportSessions=onExportSessions,onImportSessions=onImportSessions,
                     onExportSession=onExportSession,onDeleteSession=onDeleteSession,
                     composerDraft=draft,onSaveDraft=onSaveDraft,onRemoveDraft=onRemoveDraft,

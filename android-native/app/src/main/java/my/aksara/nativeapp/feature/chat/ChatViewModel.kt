@@ -159,6 +159,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     messages=restored,restoredWorkspace=acceptedWorkspace,
                     memoryEnabled = savedContext.memoryEnabled && contextReadable, memoryNotes = if(contextReadable)savedContext.memoryNotes else "",
                     learning=AksaraContinuousLearning.snapshot(savedContext),
+                    personalGoals=if(contextReadable&&savedContext.memoryEnabled)savedContext.personalGoals else emptyList(),
                     pendingDrafts = drafts) }
                 if(archive!=snapshot.messages)persistArchive()
                 if(acceptedWorkspace!=null&&(restored.isNotEmpty()||acceptedWorkspace.draft.isNotBlank())){
@@ -262,7 +263,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-    fun setMemory(enabled: Boolean, notes: String) {
+    fun setMemory(enabled: Boolean, notes: String) = setMemoryInternal(enabled,notes,false)
+    internal fun clearMemory() = setMemoryInternal(false,"",true)
+    private fun setMemoryInternal(enabled:Boolean,notes:String,clearGoals:Boolean) {
         if (!state.value.loaded || !contextReadable || state.value.busy || archiveMutation) {
             mutable.update { it.copy(error = "Tetapan memori belum boleh disimpan. Fail asal dikekalkan.") }
             return
@@ -281,6 +284,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val beforeMemoryEdit = savedContext
         val beforeSummaryStatus = state.value.summaryStatus
         savedContext = savedContext.copy(memoryEnabled = enabled, memoryNotes = notes.take(NativeMemoryDefaults.MAX_NOTE_CHARS),
+            personalGoals=if(clearGoals)emptyList() else savedContext.personalGoals,
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
             lastReflection=if(!enabled&&notes.isBlank())"" else savedContext.lastReflection,
             learning=if(!enabled&&notes.isBlank())LearningLedger() else savedContext.learning,
@@ -300,6 +304,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         savedContext=AksaraContinuousLearning.sync(savedContext)
         val pendingMemoryEdit = savedContext
         mutable.update { it.copy(memoryEnabled = enabled, memoryNotes = savedContext.memoryNotes,
+            personalGoals=if(enabled)savedContext.personalGoals else emptyList(),goalStatus="",
             learning=AksaraContinuousLearning.snapshot(savedContext),
             summaryStatus=if(beforeMemoryEdit.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus) }
         viewModelScope.launch {
@@ -316,11 +321,42 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     savedContext = beforeMemoryEdit
                     mutable.update { it.copy(memoryEnabled = beforeMemoryEdit.memoryEnabled,
                         memoryNotes = beforeMemoryEdit.memoryNotes,
+                        personalGoals=if(beforeMemoryEdit.memoryEnabled)beforeMemoryEdit.personalGoals else emptyList(),goalStatus="",
                         learning = AksaraContinuousLearning.snapshot(beforeMemoryEdit),
                         summaryStatus = beforeSummaryStatus,
                         error = "Gagal menyimpan nota memori. Cuba lagi.") }
                 }
             }
+        }
+    }
+    internal fun savePersonalGoal(draft:PersonalGoalDraft) = mutatePersonalGoals("saved") { goals ->
+        PersonalGoals.save(goals,draft,System.currentTimeMillis())
+    }
+    internal fun deletePersonalGoal(id:String) = mutatePersonalGoals("deleted") { goals -> PersonalGoals.delete(goals,id) }
+    private fun mutatePersonalGoals(success:String,change:(List<PersonalGoal>)->List<PersonalGoal>) {
+        if(!state.value.loaded||state.value.busy||requestJob?.isActive==true||archiveMutation||!contextReadable||!storageReadable||!savedContext.memoryEnabled){
+            mutable.update{it.copy(goalStatus="unavailable")};return
+        }
+        archiveMutation=true
+        mutable.update{it.copy(goalStatus="saving")}
+        viewModelScope.launch {
+            try {
+                withContext(NonCancellable) {
+                    contextMutex.withLock {
+                        val before=savedContext
+                        check(contextReadable&&before.memoryEnabled)
+                        val goals=change(before.personalGoals)
+                        val next=before.copy(personalGoals=goals)
+                        contextStore.save(next)
+                        // Publish only after AtomicFile has committed the encrypted record.
+                        savedContext=next
+                        mutable.update{it.copy(personalGoals=goals,goalStatus=success)}
+                    }
+                }
+            } catch(e:CancellationException){throw e}
+            catch(_:IllegalArgumentException){mutable.update{it.copy(goalStatus="invalid")}}
+            catch(_:Exception){mutable.update{it.copy(goalStatus="failed")}}
+            finally{archiveMutation=false}
         }
     }
     private fun clearAnswerDiagnostics(value: ChatState) = value.copy(

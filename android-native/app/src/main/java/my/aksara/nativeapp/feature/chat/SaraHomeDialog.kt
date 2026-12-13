@@ -23,11 +23,13 @@ import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
 import java.time.ZonedDateTime
 import java.time.Duration
+import my.aksara.nativeapp.core.storage.PersonalGoalDraft
+import my.aksara.nativeapp.core.storage.PersonalGoals
 
 /** The existing shared modal host, not a second chat, memory store or task engine. */
 @Composable internal fun SaraHomeDialog(chat:ChatState?,showMascot:Boolean,onClose:()->Unit,
     onTalk:()->Unit,onTasks:()->Unit,onSchedule:()->Unit,onActivity:()->Unit,
-    onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null) {
+    onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null,onGoalSave:((PersonalGoalDraft)->Unit)?=null,onGoalDelete:((String)->Unit)?=null) {
     val context=LocalContext.current.applicationContext
     val appearance=LocalAksaraAppearance.current
     val english=uiLabel("en","ms")=="en"
@@ -139,10 +141,15 @@ import java.time.Duration
                         if(chat?.loaded==true&&chat.memoryEnabled)AksaraMemoryProfile.sections(chat.memoryNotes) else emptyList()
                     }
                     if(chat?.loaded!=true||!chat.memoryEnabled)AksaraText(SaraContentCatalog.entry(story,"sara.story.unavailable",english,"states"))
-                    else if(sections.isEmpty())AksaraText(SaraContentCatalog.entry(story,"sara.story.empty",english,"states"))
+                    else if(sections.isEmpty()&&chat.personalGoals.isEmpty())AksaraText(SaraContentCatalog.entry(story,"sara.story.empty",english,"states"))
                     else sections.forEach{section->
                         AksaraText(section.title,size=14f,weight=600)
                         section.entries.forEach{AksaraText(it,size=12f,line=18f)}
+                    }
+                    if(chat?.loaded==true&&chat.memoryEnabled&&chat.personalGoals.isNotEmpty()){
+                        val heading=SaraContentCatalog.rows(story,"sections").firstOrNull{it.optString("id")=="sara.story.hopes"}
+                        AksaraText(SaraContentCatalog.localized(heading?.optJSONObject("label"),english),size=14f,weight=600)
+                        chat.personalGoals.forEach{goal->AksaraText(goal.title+" · "+goal.progress+"%",size=12f,line=18f)}
                     }
                     if(onMemoryReview!=null&&chat?.loaded==true&&chat.memoryEnabled)
                         AksaraButton(uiLabel("Manage Memory","Urus Memori"),onMemoryReview,Modifier.fillMaxWidth().semantics{testTag="sara-review-memory"},height=40.dp)
@@ -167,6 +174,15 @@ import java.time.Duration
                         SaraShortcut("clock",uiLabel("Schedule","Jadual"),onSchedule,Modifier.weight(1f))
                     }
                     SaraShortcut("activity",uiLabel("Activity","Aktiviti"),onActivity,Modifier.fillMaxWidth())
+                    if(chat?.loaded==true&&chat.memoryEnabled){
+                        val now=ZonedDateTime.now()
+                        PersonalGoals.dayIds(chat.personalGoals,now.toLocalDate(),now.zone).forEach{goalEvent->
+                            val item=SaraContentCatalog.rows(contents["07_your_day"],"entries").firstOrNull{it.optString("id")==goalEvent}
+                            val advice=SaraContentCatalog.localized(item?.optJSONObject("surfaces")?.optJSONObject("your_day"),english)
+                            if(advice.isNotBlank())AksaraText(advice,size=13f,line=20f)
+                        }
+                    }
+                    if(onGoalSave!=null&&onGoalDelete!=null)SaraGoalSection(chat,onGoalSave,onGoalDelete)
                 }
                 "dear_you"->{
                     val letter=SaraContentCatalog.dearLetter(contents["08_dear_you"],time)
