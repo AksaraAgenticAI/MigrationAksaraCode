@@ -22,7 +22,6 @@ class SaraScheduleIntentTest {
     }
     @Test fun tasksShortcutUsesExistingReadOnlyQueueStatusRoute(){
         val launch=saraTasksLaunch()
-        assertEquals("chat",launch.target)
         assertEquals("task-status",launch.target)
         assertEquals("",launch.text)
         org.junit.Assert.assertTrue(AutonomousTaskQueue.isControl(SARA_TASK_STATUS_COMMAND))
