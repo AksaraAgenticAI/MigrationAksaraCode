@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Fixed, local POC operations. No arbitrary script, model or remote command input.
+set -euo pipefail
+umask 077
+export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 TOKENIZERS_PARALLELISM=false PYTHONDONTWRITEBYTECODE=1
+work="$HOME/askesis"
+test ! -L "$work"
+mkdir -p "$work"
+cd "$work"
+# Exclusive across HUB, selector and CLI; OS releases lock on exit.
+exec 9>.askesis.lock
+flock -n 9 || { echo 'Askesis job already active'; exit 75; }
+py="$work/.venv/bin/python"
+scripts=/usr/local/bin
+revision=ccc66d3bcd826f577e26b9a4072cc5fe3a7ad6a3
+model_sha=4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0
+tok_sha=0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39
+verify_file() { printf '%s  %s\n' "$1" "$2" | sha256sum -c -; }
+ready() {
+  test -x "$py" && "$py" -c 'import numpy,onnxruntime,onnx,tokenizers; assert "CPUExecutionProvider" in onnxruntime.get_available_providers()' &&
+    verify_file "$model_sha" models/e5-small/model_O4.onnx &&
+    verify_file "$tok_sha" models/e5-small/tokenizer.json
+}
+fetch_model() {
+  local file="$1" digest="$2" tmp
+  if test -e "models/e5-small/$file"; then
+    verify_file "$digest" "models/e5-small/$file"; return
+  fi
+  tmp="$(mktemp "models/e5-small/.$file.XXXXXX")"
+  if curl -fL --retry 2 --connect-timeout 30 --max-time 900 --max-filesize 300000000 \
+      "https://huggingface.co/intfloat/multilingual-e5-small/resolve/$revision/onnx/$file" -o "$tmp" &&
+      verify_file "$digest" "$tmp"; then
+    mv -n "$tmp" "models/e5-small/$file"
+    rm -f "$tmp"
+    verify_file "$digest" "models/e5-small/$file"
+  else
+    rm -f "$tmp"; return 1
+  fi
+}
+test "$#" -eq 1 || { echo 'Usage: aksara-askesis status|prepare|dataset|embed-smoke|embed|train|evaluate'; exit 2; }
+case "$1" in
+ status)
+   echo 'Askesis POC 20K (not production memory)'
+   if ready; then echo 'Environment: verified'; else echo 'Environment: setup required'; exit 1; fi
+   if test -f embeddings/train_20k/state.json; then
+     "$py" -c 'import json; s=json.load(open("embeddings/train_20k/state.json")); print("Embedding:",s["completed"],"/",s["rows"])'
+   fi
+   if test -f exports/train_20k/evaluation.json; then echo 'Evaluation report available; not certified'; fi
+   ;;
+ prepare)
+   # Explicit network operation, not an implicit action from opening UI.
+   # Exact versions used in physical test; full transitive wheel hash lock pending.
+   if ! test -x "$py"; then python3 -m venv .venv; fi
+   "$py" -m pip install --only-binary=:all: numpy==2.5.5 onnxruntime==1.32.0 onnx==1.23.2 tokenizers==0.23.3
+   mkdir -p models/e5-small
+   fetch_model model_O4.onnx "$model_sha"
+   fetch_model tokenizer.json "$tok_sha"
+   ready
+   echo 'ASKESIS ENVIRONMENT VERIFIED'
+   ;;
+ dataset)
+   ready
+   if test -e datasets/train_20k.jsonl; then
+     echo 'Existing dataset preserved; embedding/training will validate provenance'; exit 0
+   fi
+   "$py" "$scripts/askesis_dataset.py"
+   ;;
+ embed-smoke) ready; "$py" "$scripts/askesis_embed.py" --limit 32 --batch-size 8 ;;
+ embed) ready; "$py" "$scripts/askesis_embed.py" --limit 20000 --batch-size 8 ;;
+ train) ready; "$py" "$scripts/askesis_train.py" --epochs 10 ;;
+ evaluate) ready; "$py" "$scripts/askesis_evaluate.py" ;;
+ *) echo 'Unknown Askesis operation'; exit 2 ;;
+esac

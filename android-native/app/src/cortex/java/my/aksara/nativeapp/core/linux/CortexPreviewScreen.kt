@@ -723,7 +723,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         dialog=when {
             dialog in setOf("Runtime Event Journal","Self-Diagnostic") ->
                 if(dialogOrigin=="Cortex HUB") "Doctor" else "Settings:Doctor"
-            dialogOrigin=="Cortex HUB" && dialog in setOf("SSH","GitHub","Packages","Doctor","Storage") -> {
+            dialogOrigin=="Cortex HUB" && dialog in setOf("SSH","GitHub","Packages","Doctor","Storage","Aksara Askesis") -> {
                 dialogOrigin=""
                 "Cortex HUB"
             }
@@ -805,7 +805,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,onAutomatic={if(!vm.ssh.taskLocked){vm.chooseSsh(null);vm.selectAutomaticEngineering()}},onSelect=vm::selectSlot)
+                CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,onAutomatic={if(!vm.ssh.taskLocked){vm.chooseSsh(null);vm.selectAutomaticEngineering()}},onAskesis={dialogOrigin="";dialog="Aksara Askesis"},onSelect=vm::selectSlot)
                 Spacer(Modifier.weight(1f))
                 if(remote==null && !mainSelected && vm.raw(selectedSlot)) {
                     Text(uiLabel("Native UI","UI Native"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
@@ -929,6 +929,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     CortexSshHubRow(vm.ssh){dialogOrigin="Cortex HUB";dialog="SSH"}
                     AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex HUB";dialog="GitHub"},value=githubStatus,iconColor=AksaraUnifiedGlass.primary)
 
+                    AksaraSettingsRow("Aksara Askesis","activity",{dialogOrigin="Cortex HUB";dialog="Aksara Askesis"},iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Packages","package",{dialogOrigin="Cortex HUB";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex HUB";dialog="Doctor"},value=if(runtimeMetrics!=null)uiLabel("Monitoring","Memantau") else uiLabel("Checking","Menyemak"),iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex HUB";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
@@ -1073,6 +1074,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         if(transcriptNotice.isNotBlank())Text(transcriptNotice,color=uiTextColor(muted),fontSize=11.sp)
                     }
                 }
+                "Aksara Askesis" -> CortexAskesisPanel(vm.status,vm.ssh.taskLocked,::command)
                 "Doctor" -> {
                     CortexDoctorPanel(vm.status,command={command(it)},recheck={dialog=if(dialogOrigin=="Cortex HUB")"Cortex HUB" else "";dialogOrigin="";vm.selectSlot(CortexSlot.MAIN);vm.checkRuntime()})
                     CortexModalAction("Self-Diagnostic","activity"){dialog="Self-Diagnostic"}
@@ -1210,7 +1212,7 @@ private fun CortexEngineLogo(slot:CortexSlot,modifier:Modifier=Modifier) {
 private fun CortexEngineSelector(
     selectedSlot:CortexSlot,
     modifier:Modifier=Modifier,
-    automatic:Boolean=false,onAutomatic:()->Unit={},
+    automatic:Boolean=false,onAutomatic:()->Unit={},onAskesis:()->Unit={},
     onSelect:(CortexSlot)->Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -1228,7 +1230,7 @@ private fun CortexEngineSelector(
             ) {
                 if(automatic) AksaraIcon("terminal",Modifier.size(20.dp),AksaraUnifiedGlass.primary) else CortexEngineLogo(selectedSlot,Modifier.size(20.dp))
                 Text(
-                    if(automatic) "Aksara Local" else if(selectedSlot==CortexSlot.MAIN) "Cortex Ubuntu" else selectedSlot.navigationLabel,
+                    if(automatic) "Aksara Local" else if(selectedSlot==CortexSlot.MAIN) "Cortex Ubuntu" else if(selectedSlot==CortexSlot.OPENCODE) "OpenCode-ZEN" else selectedSlot.navigationLabel,
                     color=uiTextColor(pale),
                     fontSize=12.sp,
                     fontFamily=FluidityTypography.heading,
@@ -1256,35 +1258,54 @@ private fun CortexEngineSelector(
                     Modifier.fillMaxWidth().padding(6.dp),
                     verticalArrangement=Arrangement.spacedBy(3.dp)
                 ) {
-                    CortexSlot.entries.forEach { slot ->
-                        val selected=!automatic&&slot==selectedSlot
-                        Row(
-                            Modifier.fillMaxWidth().height(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if(selected) AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent)
-                                .aksaraBouncyClick(onClick={expanded=false;onSelect(slot)})
-                                .padding(horizontal=10.dp),
-                            verticalAlignment=Alignment.CenterVertically,
-                            horizontalArrangement=Arrangement.spacedBy(9.dp)
-                        ) {
-                            CortexEngineLogo(slot,Modifier.size(20.dp))
-                            Text(
-                                if(slot==CortexSlot.MAIN) "Cortex Ubuntu" else slot.navigationLabel,
-                                color=uiTextColor(pale),
-                                fontSize=12.sp,
-                                fontFamily=FluidityTypography.body,
-                                fontWeight=if(selected) FontWeight(AksaraVisualPolicy.opticalWeight(600)) else FontWeight(AksaraVisualPolicy.opticalWeight(500)),
-                                maxLines=1,
-                                overflow=TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if(automatic)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent).aksaraBouncyClick{expanded=false;onAutomatic()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                        AksaraIcon("terminal",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
-                        Text("Aksara Local",color=uiTextColor(pale),fontSize=12.sp,fontFamily=FluidityTypography.body,fontWeight=if(automatic)FontWeight(AksaraVisualPolicy.opticalWeight(600)) else FontWeight(AksaraVisualPolicy.opticalWeight(500)))
-                    }
+                    CortexSelectorItem("Cortex Ubuntu",!automatic&&selectedSlot==CortexSlot.MAIN,{expanded=false;onSelect(CortexSlot.MAIN)}) { CortexEngineLogo(CortexSlot.MAIN,Modifier.size(20.dp)) }
+                    CortexSelectorItem("Aksara Local",automatic,{expanded=false;onAutomatic()}) { AksaraIcon("terminal",Modifier.size(20.dp),AksaraUnifiedGlass.primary) }
+                    CortexSelectorItem("Aksara Askesis",false,{expanded=false;onAskesis()}) { CortexAskesisMark() }
+                    CortexSelectorItem("Hermes Agent",!automatic&&selectedSlot==CortexSlot.HERMES,{expanded=false;onSelect(CortexSlot.HERMES)}) { CortexEngineLogo(CortexSlot.HERMES,Modifier.size(20.dp)) }
+                    CortexSelectorItem("OpenCode-ZEN",!automatic&&selectedSlot==CortexSlot.OPENCODE,{expanded=false;onSelect(CortexSlot.OPENCODE)}) { CortexEngineLogo(CortexSlot.OPENCODE,Modifier.size(20.dp)) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CortexSelectorItem(label:String,selected:Boolean,open:()->Unit,mark:@Composable ()->Unit) {
+    Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp))
+        .background(if(selected)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent)
+        .aksaraBouncyClick(onClick=open).padding(horizontal=10.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+        mark()
+        Text(label,color=uiTextColor(pale),fontSize=12.sp,fontFamily=FluidityTypography.body,
+            fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(if(selected)600 else 500)),
+            maxLines=1,overflow=TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun CortexAskesisMark() {
+    Image(painterResource(R.drawable.aksara_askesis_mark),contentDescription=null,
+        modifier=Modifier.size(20.dp),colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(AksaraUnifiedGlass.primary))
+}
+
+@Composable
+private fun CortexAskesisPanel(runtime:String,locked:Boolean,command:(String)->Unit) {
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            CortexAskesisMark()
+            Text("Memory Intelligence · 20K POC",color=uiTextColor(pale),fontSize=13.sp)
+        }
+        Text("Experimental models only. Commands open in the local Cortex terminal; press Enter to run.",color=uiTextColor(muted),fontSize=12.sp)
+        if(runtime!="Ready" || locked) {
+            Text("Local Cortex must be ready and SSH tasks unlocked.",color=uiTextColor(muted),fontSize=12.sp)
+        } else {
+            CortexModalAction("Environment Status","activity"){command("aksara-askesis status")}
+            CortexModalAction("Prepare Environment (Internet)","package"){command("aksara-askesis prepare")}
+            CortexModalAction("Dataset","package"){command("aksara-askesis dataset")}
+            CortexModalAction("Embedding Smoke Test","activity"){command("aksara-askesis embed-smoke")}
+            CortexModalAction("Generate Embeddings","activity"){command("aksara-askesis embed")}
+            CortexModalAction("Train Classifiers","terminal"){command("aksara-askesis train")}
+            CortexModalAction("Evaluate & Export","save"){command("aksara-askesis evaluate")}
         }
     }
 }
