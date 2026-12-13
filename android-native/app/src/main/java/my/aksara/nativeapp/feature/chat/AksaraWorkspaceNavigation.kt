@@ -159,6 +159,14 @@ internal val LocalWorkspaceInlineActivity=staticCompositionLocalOf{true}
     }
 }
 
+internal fun saraCameraActivity(activity:WorkspaceActivity,phase:String?,sara:Boolean):WorkspaceActivity {
+    val id=if(sara)when(phase){
+        "ocr"->"sara.di.image.text"
+        "inspecting"->"sara.di.image.inspect"
+        else->null
+    }else null
+    return if(id!=null)activity.copy(identity=UnifiedNotificationEngine.Identity.SARA,saraStatusId=id) else activity
+}
 internal fun cameraActivity(phase:String?):WorkspaceActivity? = when(phase){
     "connecting"->WorkspaceActivity("Camera","Preparing Camera")
     "capturing"->WorkspaceActivity("Camera","Capturing Image")
@@ -167,6 +175,7 @@ internal fun cameraActivity(phase:String?):WorkspaceActivity? = when(phase){
     "video"->WorkspaceActivity("Camera","Processing Video")
     "photo"->WorkspaceActivity("Camera","Processing Image")
     "reference"->WorkspaceActivity("Camera","Processing References")
+    "ocr"->WorkspaceActivity("Camera","Extracting image text")
     "inspecting"->WorkspaceActivity("Camera","Analyzing Image")
     "saving"->WorkspaceActivity("Camera","Saving Media")
     else->null
@@ -224,11 +233,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(runtime.latest["message.listen"]?.status in setOf("running","playing")&&runtime.latest["reading.mode"]?.status!="active")add(WorkspaceActivity("Listen","Playing Response"))
     if(runtime.latest["reading.mode"]?.status=="active")add(WorkspaceActivity("Reading Mode",when(runtime.latest["message.listen"]?.status){"running"->"Preparing audio...";"playing"->"Reading aloud";else->"I’ll read my next response aloud."}))
     if(runtime.latest["microphone.capture"]?.status=="running")add(WorkspaceActivity("Microphone","Listening"))
-    if(runtime.latest["voice.notes"]?.status in setOf("running","transcribing")){
-        val transcribing=runtime.latest["voice.notes"]?.status=="transcribing"
-        add(WorkspaceActivity("Voice Notes",if(transcribing)"Transcribing audio" else "Recording",
+    if(runtime.latest["voice.notes"]?.status in setOf("running","transcribing","preparing")){
+        val phase=runtime.latest["voice.notes"]?.status
+        add(WorkspaceActivity("Voice Notes",when(phase){"preparing"->"Preparing audio";"transcribing"->"Transcribing audio";else->"Recording"},
             identity=if(saraExperience)UnifiedNotificationEngine.Identity.SARA else UnifiedNotificationEngine.Identity.AKSARA,
-            saraStatusId=if(saraExperience&&transcribing)"sara.di.audio.transcribe" else null))
+            saraStatusId=if(saraExperience)when(phase){"preparing"->"sara.di.audio.prepare";"transcribing"->"sara.di.audio.transcribe";else->null}else null))
     }
     if(runtime.latest["voice.translation"]?.status=="running")add(WorkspaceActivity("Live Translation","Live Translation"))
     when(runtime.latest["chatgpt.plan"]?.status){
@@ -239,7 +248,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         "disconnecting"->add(WorkspaceActivity("ChatGPT Plus","Disconnecting"))
     }
     cameraActivity(runtime.latest["camera.operation"]?.status)?.let{
-        add(if(saraExperience&&runtime.latest["camera.operation"]?.status=="inspecting")it.copy(identity=UnifiedNotificationEngine.Identity.SARA,saraStatusId="sara.di.image.inspect") else it)
+        add(saraCameraActivity(it,runtime.latest["camera.operation"]?.status,saraExperience))
     }
     if(runtime.latest["linux.install"]?.status=="installing") {
         val percent=runtime.latest["linux.install.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
@@ -334,8 +343,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }==true
     val selectedPrimary=recoveryLabel?.let{WorkspaceActivity("Recovery",it,identity=if(recoverySara)UnifiedNotificationEngine.Identity.SARA else UnifiedNotificationEngine.Identity.AKSARA,saraStatusId=if(recoverySara)SaraContentCatalog.recoveryStatusId(failure) else null)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: receipt?.let{WorkspaceActivity("Sara Receipt",uiLabel("Sara update","Kemas kini Sara"),identity=UnifiedNotificationEngine.Identity.SARA,saraStatusId=it)} ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
     val primary=when{
-        selectedPrimary?.label=="Chat"&&current?.saraTurn==true&&receipt in setOf("sara.di.cancellation.requested","sara.di.retry.active","sara.di.memory_retrieval.none","sara.di.continuity.resume","sara.di.continuity.checkpoint","sara.di.completion.partial","sara.di.completion.success")->selectedPrimary.copy(saraStatusId=receipt)
-        selectedPrimary?.label=="Recovery"&&recoverySara&&receipt in setOf("sara.di.cancellation.confirmed","sara.di.cancellation.unconfirmed")->selectedPrimary.copy(saraStatusId=receipt)
+        selectedPrimary?.label=="Chat"&&current?.saraTurn==true&&receipt in setOf("sara.di.cancellation.requested","sara.di.retry.active","sara.di.memory_retrieval.none","sara.di.continuity.resume","sara.di.continuity.checkpoint","sara.di.completion.partial","sara.di.completion.success","sara.di.permission.granted","sara.di.permission.denied","sara.di.memory_write.save_pending","sara.di.memory_write.save_confirmed","sara.di.memory_write.save_failed")->selectedPrimary.copy(saraStatusId=receipt)
+        selectedPrimary?.label=="Recovery"&&receipt=="sara.di.document.unreadable"->selectedPrimary.copy(identity=UnifiedNotificationEngine.Identity.SARA,saraStatusId=receipt)
+        selectedPrimary?.label=="Recovery"&&recoverySara&&receipt in setOf("sara.di.cancellation.confirmed","sara.di.cancellation.unconfirmed","sara.di.memory_write.save_failed")->selectedPrimary.copy(saraStatusId=receipt)
         else->selectedPrimary
     }
     SideEffect{if(primary!=null)lastPrimary=primary;if(!interactive)expanded=false}

@@ -377,7 +377,7 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         if(synthesis==null)failures.add("Sintesis: tidak tersedia; dapatan asal dikekalkan")
         progress("research.synthesis",if(synthesis==null)"unavailable" else "returned")
         val sources=findings.flatMap{it.answer.sources}.distinctBy{it.second}.take(12)
-        ChatEvent.Done(DeepResearchEngine.report(r.argument,findings,synthesis,failures),"aksara_local",sources,
+        ChatEvent.Done(DeepResearchEngine.report(r.argument,findings,synthesis,failures,progress),"aksara_local",sources,
             model="native-system-bridge-v6",researchStatus=if(failures.isEmpty())"research_findings" else "research_partial",
             toolsUsed=(listOf(r.tool.id)+findings.flatMap{it.answer.toolsUsed}).distinct().take(12),evidenceLevel="search_excerpt")
     }

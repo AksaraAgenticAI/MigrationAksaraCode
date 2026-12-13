@@ -170,7 +170,11 @@ const val WelcomeText = "Good to see you, curious mind."
         if(dashboardRefreshing)add(WorkspaceActivity("Dashboard","Refreshing Dashboard Data"))
         if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments",
             identity=if(saraActivityMode)UnifiedNotificationEngine.Identity.SARA else UnifiedNotificationEngine.Identity.AKSARA,
-            saraStatusId=if(saraActivityMode&&uploadStatus=="Processing PDF locally")"sara.di.document.read" else null))
+            saraStatusId=if(saraActivityMode)when(uploadStatus){
+                "Processing PDF locally"->"sara.di.document.read"
+                "Extracting document text"->"sara.di.document.extract"
+                else->null
+            }else null))
         if(pluginLoading)add(WorkspaceActivity("Skill Plugins","Loading skill"))
         if(state.providerRefreshing)add(WorkspaceActivity("Providers","Refreshing providers"))
     }}
@@ -255,6 +259,8 @@ const val WelcomeText = "Good to see you, curious mind."
                 attachmentError=null
                 val fresh=mutableListOf<Attachment>()
                 var committed=false
+                var parsingDocument=false
+                val admittedSara=saraActivityMode
                 try {
                     require(uris.size<=4 && attachments.size+uris.size<=4) {
                         "Maksimum 4 lampiran bagi satu mesej."
@@ -271,13 +277,16 @@ const val WelcomeText = "Good to see you, curious mind."
                         } else if(details.mimeType=="application/pdf") {
                             Attachment(details.name,sizeBytes=details.sizeBytes.coerceAtLeast(0))
                         } else {
-                            uploadStatus="Reading attachment"
-                            AttachmentReader.read(context,uri)
+                            parsingDocument=details.mimeType=="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||details.name.endsWith(".docx",true)||details.mimeType.startsWith("text/")
+                            uploadStatus=if(parsingDocument)"Extracting document text" else "Reading attachment"
+                            AttachmentReader.read(context,uri).also{parsingDocument=false}
                         }
                         fresh+=my.aksara.nativeapp.core.platform.AttachmentPreviewReader.enrich(context,uri,details.mimeType,file)
                         if(details.mimeType=="application/pdf") {
+                            parsingDocument=true
                             uploadStatus="Processing PDF locally"
                             val localDocument=AttachmentReader.readPdfLocally(context,uri)
+                            parsingDocument=false
                             fresh[fresh.lastIndex]=fresh.last().copy(text=localDocument,media=null)
                         }
                     }
@@ -295,6 +304,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     attachmentError="Muat naik dibatalkan."
                 }catch(e:Exception){
                     attachmentError=e.message?:"Lampiran gagal dimuat naik."
+                    if(admittedSara&&parsingDocument)vm.publishSaraDocumentFailure()
                 }finally{
                     if(!committed) {
                         // Only discard receipts acquired in this failed batch; never prior selections.

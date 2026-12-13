@@ -201,13 +201,16 @@ internal object ChatGptPlanTrial {
         return turn.text
     }
     suspend fun respondTurn(session:Session,model:String,input:JSONArray,tools:JSONArray?=null,effort:String?=null,
-                            onDelta:(String)->Unit={}):ChatGptPlanProtocol.Turn {
+                            onDelta:(String)->Unit={}):ChatGptPlanProtocol.Turn =
+        respondTurnObserved(session,model,input,tools,effort,onDelta)
+    suspend fun respondTurnObserved(session:Session,model:String,input:JSONArray,tools:JSONArray?=null,effort:String?=null,
+                            onDelta:(String)->Unit={},onActivity:(String,String)->Unit={_,_->}):ChatGptPlanProtocol.Turn {
         require(session.models.any{it.slug==model})
         val payload=ChatGptPlanProtocol.request(model,input,tools,effort)
         return call(Request.Builder().url(ChatGptPlanProtocol.RESOURCE+"/responses")
             .header("Authorization","Bearer "+session.bearer()).post(payload.toString().toRequestBody("application/json".toMediaType())).build()){response->
             val source=requireNotNull(response.body).source()
-            ChatGptPlanProtocol.completedTurn(generateSequence{if(source.exhausted())null else source.readUtf8LineStrict(262144L)},onDelta)
+            ChatGptPlanProtocol.completedTurnObserved(generateSequence{if(source.exhausted())null else source.readUtf8LineStrict(262144L)},onDelta,onActivity)
         }
     }
 }

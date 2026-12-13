@@ -63,7 +63,7 @@ internal object DeepResearchEngine {
         val accepted=final?.takeIf{it.nativeAction==null&&it.reply.isNotBlank()&&it.provider.startsWith("byok_")}
         progress("research.synthesis",if(accepted==null)"unavailable" else "returned")
         val failures=if(accepted==null)listOf("Sintesis personal tidak tersedia; dapatan asal dikekalkan.")else emptyList()
-        val result=report(question,listOf(Finding("Bukti awam Adaptive",finding)),accepted,failures)
+        val result=report(question,listOf(Finding("Bukti awam Adaptive",finding)),accepted,failures,progress)
         val audit=mapOf("Evidence provider" to finding.provider,"Evidence model" to finding.model,
             "Synthesis provider" to (accepted?.provider.orEmpty()),"Synthesis model" to (accepted?.model.orEmpty()),
             "Collaboration" to if(accepted==null)"partial" else "evidence_then_personal_synthesis")
@@ -76,16 +76,19 @@ internal object DeepResearchEngine {
     fun prompt(topic:String,angle:String)=
         "Cari web dan buat penyelidikan bagi topik berikut: "+topic.take(1800)+". Fokus: "+angle+
             ". Gunakan alat carian dan sumber primer sebenar; semak tarikh, bandingkan bukti bebas, bezakan inferens dan fakta. Jika alat atau bukti tiada, nyatakan dengan jelas. Jangan cipta pautan atau petikan."
-    fun report(topic:String,findings:List<Finding>,synthesis:ChatEvent.Done?,failures:List<String>):String=buildString {
+    fun report(topic:String,findings:List<Finding>,synthesis:ChatEvent.Done?,failures:List<String>,progress:(String,String)->Unit={_,_->}):String=buildString {
         append("# AKSARA DEEP RESEARCH\n\n").append(topic).append("\n\n")
         if(synthesis!=null){
+            progress("research.verify","running")
             val allowed=findings.flatMap{it.answer.sources}.map{it.second}.toSet()
             val cited=Regex("https://[^\\s<>\\]\\)]+").findAll(synthesis.reply).map{it.value.trimEnd('.',',',';')}.toSet()
             val unsupported=cited.filterNot{it in allowed}
+            progress("research.verify","returned")
             append("## Sintesis (perlu semakan terhadap bukti di bawah)\n").append(synthesis.reply).append("\n\n")
             append("Provider sintesis: ").append(synthesis.provider.ifBlank{"Tidak dilaporkan"}).append(" | Model: ").append(synthesis.model.ifBlank{"Tidak dilaporkan"}).append("\n\n")
             if(unsupported.isNotEmpty())append("AMARAN: ").append(unsupported.size).append(" URL dalam sintesis tidak sepadan dengan metadata sumber kajian. Jangan anggapnya sitasi disahkan.\n\n")
         }
+        if(findings.size>1)progress("research.compare","running")
         val hosts=findings.flatMap{it.answer.sources}.mapNotNull{(_,url)->runCatching{java.net.URI(url).host?.lowercase()?.removePrefix("www.")}.getOrNull()}.distinct()
         val distinctSources=findings.flatMap{it.answer.sources}.distinctBy{it.second}
         append("Pautan unik daripada metadata: ").append(distinctSources.size).append("\n\n")
@@ -94,6 +97,7 @@ internal object DeepResearchEngine {
             val angles=findings.filter{f->f.answer.sources.any{it.second==url}}.map{it.angle}.distinct()
             append("- ").append(title).append(" → ").append(angles.joinToString(" / ")).append("\n")
         }
+        if(findings.size>1)progress("research.compare","returned")
         append("Hubungan ini berdasarkan metadata pautan, bukan pengesahan bahawa sumber menyokong setiap dakwaan.\n\n")
         append("Domain sumber berbeza: ").append(hosts.size).append(" (bukan bukti kebebasan editorial atau kebenaran).\n\n")
         findings.forEach { f ->

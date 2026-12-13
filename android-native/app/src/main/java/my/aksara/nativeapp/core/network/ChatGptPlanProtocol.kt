@@ -161,7 +161,10 @@ internal object ChatGptPlanProtocol {
         return ToolCall(id,namespace,name,type,value)
     }
 
-    fun completedTurn(lines:Sequence<String>,onDelta:(String)->Unit={}):Turn {
+    fun completedTurn(lines:Sequence<String>,onDelta:(String)->Unit={}):Turn =
+        completedTurnObserved(lines,onDelta)
+    /** Only typed, provider-reported live web events; no prompt-derived progress. */
+    fun completedTurnObserved(lines:Sequence<String>,onDelta:(String)->Unit={},onActivity:(String,String)->Unit={_,_->}):Turn {
         val output=StringBuilder()
         var completed=false
         var items=JSONArray()
@@ -174,8 +177,16 @@ internal object ChatGptPlanProtocol {
             require(++events<=100000&&data.length<=262144)
             val event=JSONObject(data)
             when(event.optString("type")){
+                "response.web_search_call.searching"->onActivity("web.search","running")
+                "response.web_search_call.completed"->{onActivity("web.search","returned");onActivity("web.page.open","returned")}
+                "response.output_item.added"->{
+                    val item=event.optJSONObject("item")
+                    if(item?.optString("type")=="web_search_call"&&item.optString("status")=="in_progress"&&item.optJSONObject("action")?.optString("type")=="open_page")
+                        onActivity("web.page.open","running")
+                }
                 "response.output_text.delta"->{val delta=event.optString("delta");output.append(delta);require(output.length<=40000);if(delta.isNotEmpty())onDelta(delta)}
                 "response.completed"->{
+                    onActivity("web.search","returned");onActivity("web.page.open","returned")
                     val response=event.optJSONObject("response")
                     require(response==null||response.optString("status","completed")=="completed")
                     items=response?.optJSONArray("output")?:JSONArray()

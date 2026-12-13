@@ -77,8 +77,13 @@ internal object SaraContentCatalog {
     /** Only stages whose existing owners establish the exact predicate are translated. */
     fun chatStatusId(phase:String,approvalPending:Boolean,tools:Map<String,String> = emptyMap()):String? = when {
         approvalPending->"sara.di.permission.approval"
+        phase=="recall_validate"->"sara.di.memory_retrieval.match"
         phase=="recall"->"sara.di.memory_retrieval.search"
         phase=="semantic_intent"->"sara.di.intent.interpret"
+        phase=="native_tool" && tools["web.page.open"]=="running"->"sara.di.web_search.open"
+        phase=="native_tool" && tools["web.search"]=="running"->"sara.di.web_search.search"
+        phase=="native_tool" && tools["research.verify"]=="running"->"sara.di.research.verify"
+        phase=="native_tool" && tools["research.compare"]=="running"->"sara.di.research.compare"
         phase=="native_tool" && tools["autonomous.project.restore"]=="running"->"sara.di.continuity.restore"
         phase=="native_tool" && tools["autonomous.project.dependencies"]=="running"->"sara.di.planning.order"
         phase=="native_tool" && tools["autonomous.queue.network"]=="running"->"sara.di.autonomous.blocked"

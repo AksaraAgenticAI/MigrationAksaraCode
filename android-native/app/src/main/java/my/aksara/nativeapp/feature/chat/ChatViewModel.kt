@@ -25,7 +25,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val nativeBridge = AksaraNativeSystemBridge(app, api)
     private val mcpApprovals = ChatMcpApprovalCoordinator()
     internal val mcpApproval = mcpApprovals.approval
-    internal fun resolveMcpApproval(id: String, approved: Boolean) = mcpApprovals.resolve(id, approved)
+    internal fun resolveMcpApproval(id: String, approved: Boolean) {
+        val matches=mcpApproval.value?.id==id
+        mcpApprovals.resolve(id, approved)
+        if(matches&&state.value.busy&&state.value.saraTurn)
+            showSaraReceipt(if(approved)"sara.di.permission.granted" else "sara.di.permission.denied",2_000L)
+    }
     private suspend fun awaitMcpApproval(approval: McpChatTools.Approval): Boolean = mcpApprovals.await(approval)
     private val store = SessionStore(app)
     private val contextStore = SessionContextStore(app)
@@ -277,6 +282,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             tools["autonomous.project.bundle"]=="returned"->showSaraReceipt("sara.di.completion.success")
         }
     }
+    internal fun publishSaraDocumentFailure(){
+        showSaraReceipt("sara.di.document.unreadable")
+    }
     private fun showSaraReceipt(id:String,duration:Long=5_000L){
         mutable.update{it.copy(saraReceiptId=id,saraReceiptUntilElapsedMs=AksaraMonotonicClock.nowMillis()+duration)}
     }
@@ -416,7 +424,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         lastToolsUsed = emptyList(), lastEvidenceLevel = "not_checked",
         lastReviewApplied = null, lastRequestMs=null,lastFirstTokenMs=null,lastRetrievalMs=null,lastSemanticMatches=0,lastGraphMatches=0,lastDocumentRetrievalMs=null,lastDocumentChunks=0,lastDocumentSelectedChunks=0,nativeTrace=null
     )
-    fun dismissError() { mutable.update { it.copy(error = null) } }
+    fun dismissError() { mutable.update { it.copy(error = null,saraReceiptId=null,saraReceiptUntilElapsedMs=0L) } }
     fun restore() { if (!state.value.busy&&!archiveMutation) {
         ambient.state.value?.let{ambient.hide(it.epoch)}
         journeyGeneration++
@@ -443,7 +451,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         journeyGeneration++
         savedContext = savedContext.copy(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList())
         mutable.update { clearAnswerDiagnostics(it.copy(messages = emptyList(),
-            summaryStatus = "not_requested", resumedFromHistory = false, nextJourney=null,error=null)) }
+            summaryStatus = "not_requested", resumedFromHistory = false, nextJourney=null,error=null,saraReceiptId=null,saraReceiptUntilElapsedMs=0L)) }
         viewModelScope.launch { runCatching { persistContext() } }
         return true
     }
@@ -780,7 +788,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val snapshot = state.value
                     return derivedContext.recallArchive(snapshot.archive, snapshot.sessionStarts,
                         (previous.map { it.id } + user.id + assistant.id).toSet(), request,
-                        savedContext.learning.factStamps).also { hits->
+                        savedContext.learning.factStamps,onValidation={active->
+                            if(activeRequestId==requestId)mutable.update{it.copy(responsePhase=if(active)"recall_validate" else "recall")}
+                        }).also { hits->
                          archiveHits=hits
                          if(saraTurn&&hits.isEmpty())showSaraReceipt("sara.di.memory_retrieval.none")
                      }
@@ -1119,9 +1129,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                         ChatGptTrialOwner.respondPublicNative(input,planNative.requests.single(),nativeBridge,progress).second
                                     }else NativeInferenceScheduler.run {
                                         val response=if(planSkill&&!planWeb)ChatGptTrialOwner.respondSkill(input)
-                                        else ChatGptTrialOwner.respondTurn(input,
+                                        else ChatGptTrialOwner.respondTurnObserved(input,
                                             tools=if(planWeb)JSONArray().put(JSONObject().put("type","web_search")) else null,
-                                            effort=effort,onDelta={delta->if(delta.isNotEmpty()){emitted.set(true);if(!planWeb)deltas.trySend(delta)}})
+                                            effort=effort,onDelta={delta->if(delta.isNotEmpty()){emitted.set(true);if(!planWeb)deltas.trySend(delta)}},
+                                            onActivity={key,status->
+                                                if(planWeb&&activeRequestId==requestId)mutable.update{v->
+                                                    if(status=="running"||key in v.executionTools)v.copy(responsePhase=if(status=="running")"native_tool" else v.responsePhase,executionTools=v.executionTools+(key to status))else v
+                                                }
+                                            })
                                         val turn=response.second
                                         check(turn.calls.isEmpty()){"Unexpected unfinished tool exchange"}
                                         val webVerified=planWeb&&turn.webCompleted&&turn.sources.isNotEmpty()
@@ -1694,14 +1709,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             return OwnerCapture(synthesis)
         }
         val old=savedContext
+        val saraWrite=user.saraExperience==true&&explicitMemorySave
+        if(saraWrite)showSaraReceipt("sara.di.memory_write.save_pending",60_000L)
         savedContext=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id),"owner")
         try{
             persistContext()
+            if(saraWrite)showSaraReceipt("sara.di.memory_write.save_confirmed")
             derivedContext.scheduleClear()
             mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext),
                 summaryStatus=if(old.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus)}
         }catch(e:CancellationException){savedContext=old;throw e}
-        catch(_:Exception){savedContext=old;mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")};return OwnerCapture(failed=true)}
+        catch(_:Exception){savedContext=old;if(saraWrite)showSaraReceipt("sara.di.memory_write.save_failed");mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")};return OwnerCapture(failed=true)}
         return OwnerCapture()
     }
 
