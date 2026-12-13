@@ -54,11 +54,17 @@ import my.aksara.nativeapp.core.design.AksaraUnifiedGlass
 import my.aksara.nativeapp.core.design.LiquidGlassRole
 import my.aksara.nativeapp.core.design.aksaraMotionClick
 import my.aksara.nativeapp.core.design.aksaraMotionAllowed
-import my.aksara.nativeapp.core.design.uiLabel
 
 /** State is a view of real app/session signals; it never starts or claims work itself. */
 internal enum class SaraMotionState {
     IDLE, CURIOUS, LISTENING, THINKING, WORKING, SPEAKING, COMPLETED, ERROR, SLEEPING, GREETING
+}
+
+internal fun saraAnchorMotionState(resumed:Boolean,completed:Boolean,greeting:Boolean):SaraMotionState = when {
+    !resumed->SaraMotionState.SLEEPING
+    completed->SaraMotionState.COMPLETED
+    greeting->SaraMotionState.GREETING
+    else->SaraMotionState.IDLE
 }
 
 internal object SaraMotionSpec {
@@ -80,55 +86,6 @@ internal object SaraPalette {
     const val ORCHID = 0xFFBB7099
     const val VISOR = 0xFF241F29
     const val EYE_HIGHLIGHT = 0xFFFFE3F2
-}
-
-internal fun resolveSaraMotionState(
-    selected: Boolean,
-    screenResumed: Boolean,
-    saraTurn: Boolean,
-    busy: Boolean,
-    error: Boolean,
-    microphoneActive: Boolean,
-    audioOutputActive: Boolean,
-    taskActive: Boolean,
-    completionPulse: Boolean,
-    greeting: Boolean
-): SaraMotionState = when {
-    (error && (selected || saraTurn)) -> SaraMotionState.ERROR
-    audioOutputActive && (selected || saraTurn) -> SaraMotionState.SPEAKING
-    microphoneActive && selected -> SaraMotionState.LISTENING
-    busy && saraTurn && taskActive -> SaraMotionState.WORKING
-    busy && saraTurn -> SaraMotionState.THINKING
-    completionPulse && saraTurn -> SaraMotionState.COMPLETED
-    greeting && selected -> SaraMotionState.GREETING
-    !screenResumed -> SaraMotionState.SLEEPING
-    else -> SaraMotionState.IDLE
-}
-
-/** Optional home content; the shared app anchor owns the visible idle mascot. */
-@Composable
-internal fun SaraHomeSurface(
-    state: SaraMotionState,
-    audioLevel: Float,
-    onResearch: () -> Unit,
-    onTasks: () -> Unit,
-    onSchedule: () -> Unit,
-    onActivity: () -> Unit,
-    activityAvailable: Boolean
-) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SaraMascot(state, engaged = false, width = 120.dp, height = 108.dp,
-            motionEnabled = true, audioLevel = audioLevel, description = "Sara Personal Assistant")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SaraShortcut("research", uiLabel("Research", "Penyelidikan"), onResearch, Modifier.weight(1f))
-            SaraShortcut("file-text", uiLabel("Tasks", "Tugasan"), onTasks, Modifier.weight(1f))
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SaraShortcut("clock", uiLabel("Schedule", "Jadual"), onSchedule, Modifier.weight(1f))
-            if (activityAvailable) SaraShortcut("activity", uiLabel("Activity", "Aktiviti"), onActivity, Modifier.weight(1f))
-        }
-    }
 }
 
 @Composable

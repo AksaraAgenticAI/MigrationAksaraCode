@@ -26,6 +26,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -268,6 +270,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 @Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,showSaraAnchor:Boolean=false,onResearch:()->Unit={},onTasks:()->Unit={},onSchedule:()->Unit={},onActivity:()->Unit={},onShortcutsVisibilityChange:(Boolean)->Unit={}) {
     if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
+    val lifecycle=LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val stop=onStop?:LocalWorkspaceStop.current
     val cancellations=LocalWorkspaceCancellation.current ?: NativeRuntimeBus.cancellations
     val operations=(extra+LocalWorkspaceActivity.current).distinctBy{it.label}.let { entries ->
@@ -328,11 +332,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     Box(Modifier.fillMaxWidth().then(if(showSaraAnchor)Modifier.height(84.dp) else Modifier),contentAlignment=Alignment.Center) {
         if(showSaraAnchor&&!activityVisibility.currentState&&!activityVisibility.targetState) {
             Box(Modifier.fillMaxWidth().height(84.dp).clickable { saraShortcutsOpen=true }.semantics{contentDescription="Sara shortcuts";role=Role.Button},contentAlignment=Alignment.Center) {
-                SaraMascot(when {
-                    completedPulse -> SaraMotionState.COMPLETED
-                    greetingPulse -> SaraMotionState.GREETING
-                    else -> SaraMotionState.IDLE
-                },engaged=false,width=68.dp,height=54.dp,
+                SaraMascot(saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),completedPulse,greetingPulse),engaged=false,width=68.dp,height=54.dp,
                     motionEnabled=motion,description="Sara")
             }
         }

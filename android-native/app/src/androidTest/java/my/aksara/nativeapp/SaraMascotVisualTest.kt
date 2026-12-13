@@ -20,7 +20,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +37,6 @@ import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.aksaraMotionAllowed
 import my.aksara.nativeapp.feature.chat.SaraMascot
 import my.aksara.nativeapp.feature.chat.SaraMotionState
-import my.aksara.nativeapp.feature.chat.SaraHomeSurface
 import my.aksara.nativeapp.feature.chat.ChatState
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceActivity
 import my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine
@@ -46,7 +44,6 @@ import my.aksara.nativeapp.feature.chat.WorkspaceActivity
 import my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity
 import org.junit.Rule
 import org.junit.Test
-import org.junit.Assert.assertEquals
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -76,27 +73,6 @@ class SaraMascotVisualTest {
         }
         compose.onNodeWithTag("sara-mascot-idle").assertIsDisplayed()
         compose.onNodeWithContentDescription("Sara").assertIsDisplayed()
-    }
-
-    @Test fun saraHomeShortcutsCallExistingOwners() {
-        val calls = mutableListOf<String>()
-        compose.setContent {
-            SaraVisualHost {
-                SaraHomeSurface(
-                    state = SaraMotionState.IDLE,
-                    audioLevel = 0f,
-                    onResearch = { calls += "research" },
-                    onTasks = { calls += "tasks" },
-                    onSchedule = { calls += "schedule" },
-                    onActivity = { calls += "activity" },
-                    activityAvailable = true
-                )
-            }
-        }
-        listOf("Research", "Tasks", "Schedule", "Activity").forEach { label ->
-            compose.onNodeWithContentDescription(label).assertIsDisplayed().performClick()
-        }
-        assertEquals(listOf("research", "tasks", "schedule", "activity"),calls)
     }
 
     @Test fun capturesAllSaraExpressionsInLightAndDark() {
