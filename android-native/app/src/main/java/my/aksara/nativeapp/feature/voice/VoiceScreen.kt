@@ -22,7 +22,8 @@ import dev.chrisbanes.haze.*
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.engine.voice.VoiceState
-import my.aksara.nativeapp.feature.chat.SaraMascot
+import my.aksara.nativeapp.feature.chat.SaraCharacterSlot
+import my.aksara.nativeapp.feature.chat.SaraCharacterSurface
 import my.aksara.nativeapp.feature.chat.SaraMotionState
 import my.aksara.nativeapp.feature.chat.SaraContentCatalog
 import androidx.compose.ui.platform.LocalContext
@@ -107,7 +108,7 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
                 // Keep motion in its own bounded viewport, clear of captions and call controls.
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds(),contentAlignment=Alignment.Center){
                     val mascotWidth=minOf(maxWidth*.52f,maxHeight*.55f*(100f/84f),240.dp)
-                    if(mascotWidth>0.dp)SaraMascot(mascotState,engaged=false,width=mascotWidth,height=mascotWidth*.84f,
+                    if(mascotWidth>0.dp)SaraCharacterSlot(SaraCharacterSurface.VOICE,mascotState,engaged=false,width=mascotWidth,height=mascotWidth*.84f,
                         motionEnabled=audioMotion,audioLevel=measuredLevel,description="Sara")
                 }
                 Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,AksaraThemeState.background.copy(alpha=.08f),AksaraThemeState.background.copy(alpha=.24f)))).padding(start=12.dp,end=12.dp,bottom=13.dp,top=8.dp),horizontalAlignment=Alignment.CenterHorizontally){

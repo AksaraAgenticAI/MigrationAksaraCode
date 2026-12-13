@@ -412,6 +412,7 @@ const val WelcomeText = "Good to see you, curious mind."
     var overlayVisible by remember { mutableStateOf(false) }
     // Shared transient route: the root and VoiceScreen select one character in the same composition.
     val workspaceChatOverlay=remember { mutableStateOf<String?>(null) }
+    val saraCharacterOwner=remember { SaraCharacterOwner() }
     var todayDialogVisible by remember { mutableStateOf(false) }
     var linuxDialogVisible by remember { mutableStateOf(false) }
     val ambientLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -494,7 +495,7 @@ const val WelcomeText = "Good to see you, curious mind."
     workspaceModal()
     CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
     val page=currentPage
-    CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene) {
+    CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalSaraCharacterOwner provides saraCharacterOwner) {
     Box(Modifier.fillMaxSize()) {
         // The one wallpaper renderer is outside the destination's saveable-state scope.
         // Flat themes use the original scene sources; wallpaper mode remains wallpaper-only.
@@ -672,6 +673,7 @@ const val WelcomeText = "Good to see you, curious mind."
             }
         }
     } else SideEffect{islandHeight=0}
+    SaraCharacterLayer(saraCharacterOwner,Modifier.matchParentSize(),visible=!cameraVisionOpen&&!islandOpen)
     }
 
     }

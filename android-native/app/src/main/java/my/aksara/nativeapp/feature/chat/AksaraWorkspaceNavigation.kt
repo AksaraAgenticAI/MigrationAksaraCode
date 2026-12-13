@@ -346,6 +346,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             completedPulse=false
         }else observedCompletionCount=completed
     }
+    val sharedCharacter=LocalSaraCharacterOwner.current!=null
+    val characterContext=LocalContext.current.applicationContext
+    val characterCatalogue by produceState<org.json.JSONObject?>(null,characterContext){
+        value=withContext(Dispatchers.IO){SaraContentCatalog.read(characterContext,"04_dynamic_island")}
+    }
     // Stable character owner: the Island reserves a destination, but does not instantiate the anchor.
     var anchorCenter by remember{mutableStateOf<Offset?>(null)}
     var islandCenter by remember{mutableStateOf<Offset?>(null)}
@@ -389,10 +394,13 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         val identityInk=saraIdentityInk()
                         val saraState=when(display.label){"Camera","Voice Notes","Live Translation"->SaraMotionState.WORKING;else->saraIslandMotionState(display.status)}
-                        if(showCharacter&&showSaraAnchor)Spacer(Modifier.size(32.dp,28.dp).onGloballyPositioned{coordinates->
+                        if(showCharacter&&sharedCharacter&&active)SaraCharacterSlot(SaraCharacterSurface.ISLAND,
+                            SaraContentCatalog.motionForStatus(characterCatalogue,display.saraStatusId,saraState),false,32.dp,28.dp,
+                            motionEnabled=motion,description="Sara activity")
+                        else if(showCharacter&&showSaraAnchor)Spacer(Modifier.size(32.dp,28.dp).onGloballyPositioned{coordinates->
                             if(active)islandCenter=coordinates.positionInRoot()+Offset(coordinates.size.width/2f,coordinates.size.height/2f)
                         })
-                        if(showCharacter&&!showSaraAnchor)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
+                        else if(showCharacter&&!showSaraAnchor)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
                             motionEnabled=motion,description="Sara activity")
                         AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else gentleStatus?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else identityInk)
                         if(display.label!="Recovery")Box(Modifier.width(68.dp),contentAlignment=Alignment.CenterStart){
@@ -458,7 +466,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         }
     }
     }
-    if(showCharacter&&showSaraAnchor&&(!saraShortcutsOpen||active)){
+    if(sharedCharacter&&showCharacter&&showSaraAnchor&&(!saraShortcutsOpen||active)){
+        SaraCharacterSlot(SaraCharacterSurface.ANCHOR,
+            saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),completedPulse,greetingPulse),
+            false,68.dp,54.dp,modifier=Modifier.align(Alignment.Center),motionEnabled=motion,description="Sara")
+    }else if(!sharedCharacter&&showCharacter&&showSaraAnchor&&(!saraShortcutsOpen||active)){
         val destination=if(active) islandCenter?.let{target->anchorCenter?.let{target-it}} else null
         val shift=destination?:Offset.Zero
         val motionSpec=if(motion)spring<Float>(dampingRatio=.9f,stiffness=450f) else androidx.compose.animation.core.snap()

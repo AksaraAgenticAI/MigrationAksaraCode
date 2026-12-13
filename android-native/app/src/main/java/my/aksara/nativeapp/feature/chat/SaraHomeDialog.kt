@@ -75,7 +75,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                     else uiLabel("Sara's content is unavailable.","Kandungan Sara belum tersedia."),Modifier.fillMaxWidth())
             } else when(page) {
                 "home"->{
-                    if(showMascot)SaraMascot(SaraMotionState.IDLE,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),
+                    if(showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,SaraMotionState.IDLE,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),
                         width=120.dp,height=108.dp,description="Sara")
                     AksaraText(fixedText("home.greeting"),Modifier.fillMaxWidth(),size=19f,weight=600,textAlign=TextAlign.Center)
                     val items=listOf("persona" to "flower-2","tell_me" to "message-circle-heart","your_day" to "coffee","dear_you" to "heart")

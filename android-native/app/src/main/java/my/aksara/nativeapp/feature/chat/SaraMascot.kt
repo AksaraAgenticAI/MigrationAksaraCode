@@ -55,7 +55,8 @@ import my.aksara.nativeapp.core.design.aksaraMotionAllowed
 
 /** State is a view of real app/session signals; it never starts or claims work itself. */
 internal enum class SaraMotionState {
-    IDLE, CURIOUS, LISTENING, THINKING, WORKING, SPEAKING, COMPLETED, ERROR, SLEEPING, GREETING, INTERRUPTED
+    IDLE, CURIOUS, LISTENING, THINKING, WORKING, SPEAKING, COMPLETED, ERROR, SLEEPING, GREETING, INTERRUPTED,
+    ATTENTIVE, FOCUSED, CALM, CONCERNED, RELIEVED, PLAYFUL
 }
 
 internal fun saraAnchorMotionState(resumed:Boolean,completed:Boolean,greeting:Boolean):SaraMotionState = when {
@@ -223,6 +224,12 @@ internal fun SaraMascot(
             SaraMotionState.SPEAKING -> 9f
             SaraMotionState.ERROR -> 8f
             SaraMotionState.INTERRUPTED -> 7f
+            SaraMotionState.ATTENTIVE -> 16f
+            SaraMotionState.FOCUSED -> 9f
+            SaraMotionState.CALM -> 10f
+            SaraMotionState.CONCERNED -> 8f
+            SaraMotionState.RELIEVED -> 11f
+            SaraMotionState.PLAYFUL -> 14f
             else -> 13f
         }, animationSpec = if (animate) tween(SaraMotionSpec.STATE_TRANSITION_MS) else snap(),
         label = "sara-expression-transition")
@@ -343,7 +350,7 @@ internal fun SaraMascot(
                 }
                 drawPath(happyEyes, eye, style = Stroke(2.6f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }
-            if (state == SaraMotionState.ERROR) {
+            if (state == SaraMotionState.ERROR || state == SaraMotionState.CONCERNED) {
                 val concernedBrows = Path().apply {
                     moveTo(p(32f, 31f).x, p(32f, 31f).y); lineTo(p(42f, 34f).x, p(42f, 34f).y)
                     moveTo(p(58f, 34f).x, p(58f, 34f).y); lineTo(p(68f, 31f).x, p(68f, 31f).y)
@@ -355,11 +362,11 @@ internal fun SaraMascot(
                 SaraMotionState.SPEAKING -> drawOval(mouth, topLeft = p(45f, 47f), size = Size(10f * unit, (2f + 10f * audioLevel.coerceIn(0f, 1f)) * unit))
                 SaraMotionState.LISTENING -> drawOval(mouth.copy(alpha = .9f), topLeft = p(47f, 49f),
                     size = Size((6f + 4f * audioLevel.coerceIn(0f, 1f)) * unit, (3f + 3f * audioLevel.coerceIn(0f, 1f)) * unit))
-                SaraMotionState.THINKING -> {
+                SaraMotionState.THINKING, SaraMotionState.FOCUSED, SaraMotionState.CALM -> {
                     val thoughtful = Path().apply { moveTo(p(46f, 51f).x, p(46f, 51f).y); quadraticTo(p(50f, 53f).x, p(50f, 53f).y, p(54f, 51f).x, p(54f, 51f).y) }
                     drawPath(thoughtful, mouth.copy(alpha = .88f), style = Stroke(2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                 }
-                SaraMotionState.ERROR -> {
+                SaraMotionState.ERROR, SaraMotionState.CONCERNED -> {
                     val concerned = Path().apply {
                         moveTo(p(42f, 53f).x, p(42f, 53f).y)
                         cubicTo(p(46f, 47f).x, p(46f, 47f).y, p(54f, 47f).x, p(54f, 47f).y, p(58f, 53f).x, p(58f, 53f).y)
@@ -370,7 +377,7 @@ internal fun SaraMascot(
                     val rest = Path().apply { moveTo(p(45f, 52f).x, p(45f, 52f).y); quadraticTo(p(50f, 56f).x, p(50f, 56f).y, p(55f, 52f).x, p(55f, 52f).y) }
                     drawPath(rest, mouth.copy(alpha = .72f), style = Stroke(2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                 }
-                SaraMotionState.COMPLETED, SaraMotionState.GREETING -> {
+                SaraMotionState.COMPLETED, SaraMotionState.GREETING, SaraMotionState.RELIEVED, SaraMotionState.PLAYFUL -> {
                     val smile = Path().apply {
                         moveTo(p(38f, 43f).x, p(38f, 43f).y)
                         quadraticTo(p(50f, if (state == SaraMotionState.GREETING) 59f else 57f).x,

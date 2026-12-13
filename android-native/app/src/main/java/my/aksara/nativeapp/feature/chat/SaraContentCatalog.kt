@@ -57,6 +57,23 @@ internal object SaraContentCatalog {
         return pool[index]
     }
 
+    /** The frozen expression describes communication, never an inferred user emotion. */
+    fun motionForStatus(content:JSONObject?,id:String?,fallback:SaraMotionState):SaraMotionState {
+        if(id==null||fallback in setOf(SaraMotionState.LISTENING,SaraMotionState.SPEAKING,SaraMotionState.INTERRUPTED))return fallback
+        return when(rows(content,"entries").firstOrNull{it.optString("id")==id}?.optString("expression")){
+            "attentive"->SaraMotionState.ATTENTIVE
+            "focused"->SaraMotionState.FOCUSED
+            "calm"->SaraMotionState.CALM
+            "concerned"->SaraMotionState.CONCERNED
+            "relieved"->SaraMotionState.RELIEVED
+            "playful"->SaraMotionState.PLAYFUL
+            "soft_smile"->SaraMotionState.COMPLETED
+            "thoughtful"->SaraMotionState.THINKING
+            "bright"->SaraMotionState.GREETING
+            else->fallback
+        }
+    }
+
     /** Only stages whose existing owners establish the exact predicate are translated. */
     fun chatStatusId(phase:String,approvalPending:Boolean,tools:Map<String,String> = emptyMap()):String? = when {
         approvalPending->"sara.di.permission.approval"
@@ -77,6 +94,7 @@ internal object SaraContentCatalog {
         "timeout"->"sara.di.errors.timeout"
         "backend","transport"->"sara.di.errors.generic"
         "provider_unavailable"->"sara.di.errors.unavailable"
+        "cancelled"->"sara.di.cancellation.confirmed"
         else->null
     }
 
@@ -86,6 +104,7 @@ internal object SaraContentCatalog {
         "speaking"->"sara.di.voice.respond"
         "paused"->"sara.di.voice.pause"
         "reconnecting"->"sara.di.recovery.active"
+        "thinking"->"sara.di.thinking.active"
         else->null
     }
 }
