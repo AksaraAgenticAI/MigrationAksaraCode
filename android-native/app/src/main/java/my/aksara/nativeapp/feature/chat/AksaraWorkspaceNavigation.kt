@@ -37,6 +37,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.platform.LocalContext
 
 internal class WorkspaceNavigation(val navigate:(Int)->Unit) {
     var requestedSlot by mutableStateOf<String?>(null)
@@ -99,7 +102,8 @@ internal data class WorkspaceActivity(
     val status:String,
     val identity:UnifiedNotificationEngine.Identity=if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
     val progress:UnifiedNotificationEngine.Progress?=null,
-    val startedAtElapsedMs:Long?=null
+    val startedAtElapsedMs:Long?=null,
+    val saraStatusId:String?=null
 )
 internal fun saraIdentityInk()=if(AksaraThemeState.isLight)Color(0xFFAD1457) else Color(0xFFF48FB1)
 internal fun saraIslandMotionState(status:String):SaraMotionState = when {
@@ -185,7 +189,7 @@ internal fun mcpWorkspaceStatus(tools:Map<String,String>,english:Boolean):String
 }
 
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null,english:Boolean=false):List<WorkspaceActivity> = buildList {
-    if(chat.busy) add(WorkspaceActivity("Chat",mcpWorkspaceStatus(chat.executionTools,english) ?: ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Active" else "Aktif"},if(chat.saraTurn)UnifiedNotificationEngine.Identity.SARA else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,startedAtElapsedMs=chat.operationStartedElapsedMs))
+    if(chat.busy) add(WorkspaceActivity("Chat",mcpWorkspaceStatus(chat.executionTools,english) ?: ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Active" else "Aktif"},if(chat.saraTurn)UnifiedNotificationEngine.Identity.SARA else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,startedAtElapsedMs=chat.operationStartedElapsedMs,saraStatusId=if(chat.saraTurn)SaraContentCatalog.chatStatusId(chat.responsePhase,chat.executionTools.any{(key,value)->key.startsWith("mcp.")&&key!="mcp.discovery"&&value=="queued"}) else null))
     if(runtime.latest["today.navigation"]?.status=="active"){
         val percent=runtime.latest["today.navigation.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val guidance=runtime.latest["today.navigation.guidance"]?.status?.takeUnless{it=="idle"}.orEmpty()
@@ -246,7 +250,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             "paused"->if(english)"Voice paused" else "Suara dijeda"
             else->null
         }
-        if(status!=null)add(WorkspaceActivity("Voice",status,startedAtElapsedMs=voice.startedAtElapsedMs.takeIf{it>0}))
+        if(status!=null){
+            val sara=runtime.latest["voice.live.personality"]?.status=="sara"
+            add(WorkspaceActivity("Voice",status,identity=if(sara)UnifiedNotificationEngine.Identity.SARA else UnifiedNotificationEngine.Identity.AKSARA,
+                startedAtElapsedMs=voice.startedAtElapsedMs.takeIf{it>0},saraStatusId=if(sara)SaraContentCatalog.voiceStatusId(voice.status) else null))
+        }
     }
     for((id,label) in listOf("ubuntu" to "Ubuntu","opencode" to "OpenCode","hermes" to "Hermes")) {
         val status=runtime.latest["cortex.agent."+id]?.status?.takeIf{it in setOf("checking","installing","running","cancelling")} ?: runtime.latest["cortex.queue."+id]?.status
@@ -268,7 +276,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 }
 
 /** Presentation only: existing execution state and cancellation stay authoritative. */
-@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,showSaraAnchor:Boolean=false,onTalk:()->Unit={},onTasks:()->Unit={},onSchedule:()->Unit={},onActivity:()->Unit={},onShortcutsVisibilityChange:(Boolean)->Unit={},clockNow:()->Long={AksaraMonotonicClock.nowMillis()},showCharacter:Boolean=true,allowVoiceStop:Boolean=false) {
+@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,showSaraAnchor:Boolean=false,onTalk:()->Unit={},onTasks:()->Unit={},onSchedule:()->Unit={},onActivity:()->Unit={},onShortcutsVisibilityChange:(Boolean)->Unit={},clockNow:()->Long={AksaraMonotonicClock.nowMillis()},showCharacter:Boolean=true,allowVoiceStop:Boolean=false,onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null) {
     if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
@@ -343,6 +351,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         exit=if(motion) shrinkOut(shrinkTowards=Alignment.TopCenter,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None
     ){
     val display=primary?:lastPrimary?:return@AnimatedVisibility
+    val context=LocalContext.current.applicationContext
+    val catalogue by produceState<org.json.JSONObject?>(null,context,display.saraStatusId!=null){
+        value=if(display.saraStatusId!=null)withContext(Dispatchers.IO){SaraContentCatalog.read(context,"04_dynamic_island")}else null
+    }
+    val gentleStatus=display.saraStatusId?.let{SaraContentCatalog.entry(catalogue,it,uiLabel("en","ms")=="en")}?.takeIf{it.isNotBlank()}
     var elapsedNow by remember { mutableLongStateOf(clockNow()) }
     LaunchedEffect(active,display.label,display.startedAtElapsedMs) {
         val began=display.startedAtElapsedMs?.takeIf{it>0} ?: return@LaunchedEffect
@@ -367,7 +380,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         val saraState=saraIslandMotionState(display.status)
                         if(showCharacter)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
                             motionEnabled=motion,description="Sara activity")
-                        AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else identityInk)
+                        AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else gentleStatus?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else identityInk)
                         if(display.label!="Recovery")Box(Modifier.width(68.dp),contentAlignment=Alignment.CenterStart){
                             elapsedText?.let { AksaraText(it,Modifier.semantics{testTag="dynamic-island-timer"},size=14f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Clip,color=AksaraUnifiedGlass.secondary,tabularNums=true) }
                         }
@@ -436,7 +449,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(showCharacter&&saraShortcutsOpen)SaraHomeDialog(current,!activityVisibility.currentState&&!activityVisibility.targetState,
         onClose={saraShortcutsOpen=false},onTalk={saraShortcutsOpen=false;onTalk()},
         onTasks={saraShortcutsOpen=false;onTasks()},onSchedule={saraShortcutsOpen=false;onSchedule()},
-        onActivity={saraShortcutsOpen=false;onActivity()})
+        onActivity={saraShortcutsOpen=false;onActivity()},onTopicTalk={draft->saraShortcutsOpen=false;onTopicTalk(draft)},
+        onMemoryReview=onMemoryReview?.let{review->{saraShortcutsOpen=false;review()}})
 }
 
 

@@ -71,3 +71,8 @@ The app has no dedicated explicit goal engine in the inspected owner inventory; 
 
 ### Voice activity ownership follow-up
 - Voice publishes presentation status separately from raw provider phase. The shared Dynamic Island uses neutral active status when microphone capture or output writing is not actually active, and a paused status on interruption. The existing runtime bus retains monotonic session timing across these transitions; the existing Voice cancellation owner remains available during pause, and the full-screen route permits the Voice Stop action without reopening general modal interaction. Added source-level JVM assertions for the phase mapping. Android runtime verification remains pending.
+
+### Content and owner navigation follow-up
+- Sara Home keeps the full-width Chat with me entry in both experiences, with a separate Back to Aksara action in Sara mode. Tell Me now transfers the selected topic to the ordinary editable composer draft without submitting or writing memory. My Story links to the canonical Memory Summary editor only while loaded and enabled; no new persistence or optimistic save confirmation.
+- The shared compact Island resolves approved catalogue IDs for actual admitted Sara chat recall/intent/native-tool/approval phases and measured Sara Voice listen/respond/pause phases. Raw operation status remains unchanged for expanded details. Voice ready, pause and reconnect copy uses the packaged catalogue as text only, never unsolicited speech. All unsupported predicates remain unmapped. Fixed assets unchanged.
+- A CI packaging guard now rejects the retired model, module notice, Filament/glTF native libraries and retired renderer class in the assembled APK. This guard has not yet run against a built APK.

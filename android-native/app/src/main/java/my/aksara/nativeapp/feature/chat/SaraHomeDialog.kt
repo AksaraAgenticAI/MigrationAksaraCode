@@ -26,7 +26,8 @@ import java.time.Duration
 
 /** The existing shared modal host, not a second chat, memory store or task engine. */
 @Composable internal fun SaraHomeDialog(chat:ChatState?,showMascot:Boolean,onClose:()->Unit,
-    onTalk:()->Unit,onTasks:()->Unit,onSchedule:()->Unit,onActivity:()->Unit) {
+    onTalk:()->Unit,onTasks:()->Unit,onSchedule:()->Unit,onActivity:()->Unit,
+    onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null) {
     val context=LocalContext.current.applicationContext
     val appearance=LocalAksaraAppearance.current
     val english=uiLabel("en","ms")=="en"
@@ -89,9 +90,12 @@ import java.time.Duration
                             }
                         }
                     }
-                    if(appearance!=null)AksaraButton(if(sara)uiLabel("Back to Aksara","Kembali ke Aksara") else uiLabel("Chat with me","Bual dengan saya"),{
-                        if(sara){appearance.experience(AksaraExperience.AKSARA);onClose()}else talk()
-                    },Modifier.fillMaxWidth().semantics{testTag="sara-experience-switch"},height=42.dp)
+                    if(appearance!=null){
+                        AksaraButton(uiLabel("Chat with me","Bual dengan saya"),::talk,Modifier.fillMaxWidth().semantics{testTag="sara-experience-switch"},height=42.dp)
+                        if(sara)AksaraButton(uiLabel("Back to Aksara","Kembali ke Aksara"),{
+                            appearance.experience(AksaraExperience.AKSARA);onClose()
+                        },Modifier.fillMaxWidth().semantics{testTag="sara-back-to-aksara"},height=36.dp)
+                    }
                 }
                 "persona"->{
                     AksaraDialogHeader(fixedText("column.persona"),::back,closeModal=false)
@@ -117,7 +121,11 @@ import java.time.Duration
                     topic?.let{id->
                         val invitation=SaraContentCatalog.rows(tell,"entries").firstOrNull{it.optString("topic")==id&&it.optString("stage")=="invitation"}
                         AksaraText(SaraContentCatalog.localized(invitation?.optJSONObject("text"),english),size=14f,line=21f)
-                        AksaraButton(uiLabel("Chat with me","Bual dengan saya"),::talk,Modifier.fillMaxWidth(),enabled=appearance!=null)
+                        val label=SaraContentCatalog.localized(SaraContentCatalog.rows(tell,"topics").firstOrNull{it.optString("id")==id}?.optJSONObject("label"),english)
+                        AksaraButton(uiLabel("Chat with me","Bual dengan saya"),{
+                            appearance?.experience(AksaraExperience.SARA)
+                            if(label.isNotBlank())onTopicTalk(saraTopicDraft(label,english)) else onTalk()
+                        },Modifier.fillMaxWidth(),enabled=appearance!=null)
                     }
                     val story=contents["06_my_story"]
                     AksaraButton(SaraContentCatalog.localized(story?.optJSONObject("title"),english),{page="story"},
@@ -136,7 +144,9 @@ import java.time.Duration
                         AksaraText(section.title,size=14f,weight=600)
                         section.entries.forEach{AksaraText(it,size=12f,line=18f)}
                     }
-                    AksaraText(uiLabel("Manage saved details in Memory Summary.","Urus butiran tersimpan dalam Ringkasan Memori."),size=11f,color=AksaraUnifiedGlass.secondary)
+                    if(onMemoryReview!=null&&chat?.loaded==true&&chat.memoryEnabled)
+                        AksaraButton(uiLabel("Manage Memory","Urus Memori"),onMemoryReview,Modifier.fillMaxWidth().semantics{testTag="sara-review-memory"},height=40.dp)
+                    else AksaraText(uiLabel("Manage saved details in Memory Summary.","Urus butiran tersimpan dalam Ringkasan Memori."),size=11f,color=AksaraUnifiedGlass.secondary)
                 }
                 "your_day"->{
                     AksaraDialogHeader(fixedText("column.your_day"),::back,closeModal=false)

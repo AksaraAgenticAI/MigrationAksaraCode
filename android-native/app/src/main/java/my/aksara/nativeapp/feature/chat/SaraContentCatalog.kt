@@ -62,6 +62,15 @@ internal object SaraContentCatalog {
         approvalPending->"sara.di.permission.approval"
         phase=="recall"->"sara.di.memory_retrieval.search"
         phase=="semantic_intent"->"sara.di.intent.interpret"
+        phase=="native_tool"->"sara.di.tool_execution.running"
+        else->null
+    }
+
+    /** These statuses are emitted only by the measured Live Voice presentation owner. */
+    fun voiceStatusId(phase:String):String?=when(phase){
+        "listening"->"sara.di.voice.listen"
+        "speaking"->"sara.di.voice.respond"
+        "paused"->"sara.di.voice.pause"
         else->null
     }
 }

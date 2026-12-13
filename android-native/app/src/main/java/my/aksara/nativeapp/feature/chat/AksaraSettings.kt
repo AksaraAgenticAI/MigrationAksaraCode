@@ -49,13 +49,13 @@ internal fun AksaraSettings(
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
-    var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"engineering","privacy","Privacy"->"";"Memori & Privasi"->"Chat & Lampiran";else->initialSection}) }
+    var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"engineering","privacy","Privacy"->"";"Memori & Privasi","memory-summary"->"Chat & Lampiran";else->initialSection}) }
     var customizePage by rememberSaveable { mutableStateOf("") }
     var advancedPage by rememberSaveable(initialSection) { mutableStateOf(initialSection=="engineering") }
     var advancedTitle by remember { mutableStateOf<String?>(null) }
     var advancedBack by remember { mutableStateOf<(() -> Unit)?>(null) }
     var privacyPage by rememberSaveable(initialSection) { mutableStateOf(initialSection in setOf("privacy","Privacy")) }
-    var memoryPage by rememberSaveable { mutableStateOf("") }
+    var memoryPage by rememberSaveable(initialSection) { mutableStateOf(if(initialSection=="memory-summary")"summary" else "") }
     var confirmClearMemory by remember { mutableStateOf(false) }
     var evaluationPage by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }

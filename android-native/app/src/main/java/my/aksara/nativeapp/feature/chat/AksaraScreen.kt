@@ -665,7 +665,9 @@ const val WelcomeText = "Good to see you, curious mind."
                         if(intent.resolveActivity(context.packageManager)!=null)context.startActivity(intent)
                         else NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.CALENDAR_UNAVAILABLE)
                     },
-                    onActivity={islandOpen=true},onShortcutsVisibilityChange={saraShortcutsVisible=it},showCharacter=!voicePresentation,allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null)
+                    onActivity={islandOpen=true},onShortcutsVisibilityChange={saraShortcutsVisible=it},showCharacter=!voicePresentation,allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,
+                    onTopicTalk={draft->openSaraChatLaunch(NativeLaunch(target="chat",text=draft,focusComposer=true))},
+                    onMemoryReview={openSaraChatLaunch(NativeLaunch(target="memory-summary"))})
             }
         }
     } else SideEffect{islandHeight=0}
@@ -1065,6 +1067,7 @@ const val WelcomeText = "Good to see you, curious mind."
         when(request.target){
             "voice"->open("voice-permission")
             "settings"->open("settings")
+            "memory-summary"->open("settings:memory-summary")
             "task-status"->{if(!onTaskStatus()){
                 draft=saraTaskStatusLabel;editingId=null
                 androidx.compose.runtime.withFrameNanos { }

@@ -24,6 +24,10 @@ import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.engine.voice.VoiceState
 import my.aksara.nativeapp.feature.chat.SaraMascot
 import my.aksara.nativeapp.feature.chat.SaraMotionState
+import my.aksara.nativeapp.feature.chat.SaraContentCatalog
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Presentation of measured Live Voice operations, never a second audio owner. */
 internal fun saraVoiceMotion(state:VoiceState,preview:Boolean=false,actionableError:Boolean=false):SaraMotionState = when {
@@ -71,6 +75,17 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
     val pickerBack=fluidityBackProgress(enabled=voiceDialog!=null,animated=aksaraMotionAllowed()){voiceDialog=null}
     var captionDraft by remember { mutableStateOf("") }
     val mascotState=saraVoiceMotion(state,preview,actionableError!=null)
+    val context=LocalContext.current.applicationContext
+    val voiceCatalogue by produceState<org.json.JSONObject?>(null,context,style){
+        value=if(style=="Sara")withContext(Dispatchers.IO){SaraContentCatalog.read(context,"09_voice")}else null
+    }
+    val voiceCopyId=if(preview||actionableError!=null||style!="Sara")null else when {
+        state.phase=="paused"->"sara.voice.silence.pause"
+        state.phase=="reconnecting"->"sara.voice.recovery.active"
+        state.ready&&state.phase=="listening"&&state.mic&&!state.pushToTalk&&!state.capturingAudio->"sara.voice.listening.ready"
+        else->null
+    }
+    val voiceCopy=voiceCopyId?.let{SaraContentCatalog.entry(voiceCatalogue,it,uiLabel("en","ms")=="en")}?.takeIf{it.isNotBlank()}
     val audioMotion=aksaraMotionAllowed()&&!preview
     val measuredLevel by animateFloatAsState(if(audioMotion)saraVoiceLevel(state,mascotState) else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-measured-level")
     BoxWithConstraints(Modifier.fillMaxSize()){
@@ -91,6 +106,7 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
                 }
                 Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,AksaraThemeState.background.copy(alpha=.08f),AksaraThemeState.background.copy(alpha=.24f)))).padding(start=12.dp,end=12.dp,bottom=13.dp,top=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
                     if(!preview && (actionableError!=null||state.phase=="error"))AksaraText(actionableError?:state.message,size=11f,color=AksaraSemanticColour.error)
+                    else if(voiceCopy!=null)AksaraText(voiceCopy,size=12f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
                     if(!preview && captionsVisible && (state.lastHeard.isNotBlank() || state.lastSpoken.isNotBlank())) {
                         Spacer(Modifier.height(8.dp))
                         AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=38.dp),radius=AksaraGlassTokens.controlRadius,blur=12.dp) {

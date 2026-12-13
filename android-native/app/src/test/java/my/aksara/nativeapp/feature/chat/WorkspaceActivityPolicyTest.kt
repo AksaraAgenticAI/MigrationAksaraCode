@@ -45,14 +45,14 @@ class WorkspaceActivityPolicyTest {
     @Test fun saraWorkspaceActivityCarriesOwnerElapsedStart(){
         val started = 1234L
         val operation=activeWorkspaceOperations(ChatState(busy=true,responsePhase="streaming",
-            operationStartedElapsedMs=started, messages=listOf(my.aksara.nativeapp.core.storage.Message("u","user","Sara: hello"))),snapshot())
+            operationStartedElapsedMs=started,saraTurn=true,messages=listOf(my.aksara.nativeapp.core.storage.Message("u","user","hello"))),snapshot())
             .single()
         assertEquals(UnifiedNotificationEngine.Identity.SARA,operation.identity)
         assertEquals(started,operation.startedAtElapsedMs)
     }
 
     @Test fun saraAndCortexKeepTheirActivityIdentityOnTheSharedLifecycle(){
-        val sara=ChatState(busy=true,responsePhase="streaming",messages=listOf(Message("u","user","Sara: plan tomorrow")))
+        val sara=ChatState(busy=true,responsePhase="streaming",saraTurn=true,messages=listOf(Message("u","user","plan tomorrow")))
         val activity=activeWorkspaceOperations(sara,snapshot("voice.live" to "listening"))
         assertEquals(UnifiedNotificationEngine.Identity.SARA,activity.first().identity)
         assertEquals("Chat",activity.first().label)
@@ -63,6 +63,18 @@ class WorkspaceActivityPolicyTest {
         assertNotEquals(UnifiedNotificationEngine.Identity.SARA,cortex.first().identity)
     }
 
+    @Test fun gentleStatusRequiresAdmittedSaraIdentityAndMatchingOwnerState(){
+        val request=ChatState(busy=true,responsePhase="recall",saraTurn=true)
+        assertEquals("sara.di.memory_retrieval.search",activeWorkspaceOperations(request,snapshot()).single().saraStatusId)
+        assertNull(activeWorkspaceOperations(request.copy(saraTurn=false),snapshot()).single().saraStatusId)
+        assertNull(activeWorkspaceOperations(request.copy(responsePhase="streaming"),snapshot()).single().saraStatusId)
+        val voice=activeWorkspaceOperations(ChatState(),snapshot("voice.live" to "listening","voice.live.personality" to "sara")).single()
+        assertEquals("sara.di.voice.listen",voice.saraStatusId)
+        assertEquals("Listening",voice.status)
+        assertNull(activeWorkspaceOperations(ChatState(),snapshot("voice.live" to "active","voice.live.personality" to "sara")).single().saraStatusId)
+        assertNull(activeWorkspaceOperations(ChatState(),snapshot("voice.live" to "listening","voice.live.personality" to "default")).single().saraStatusId)
+        assertEquals("Saya mahu bercerita tentang: Minat.",saraTopicDraft("Minat",false))
+    }
     @Test fun navigationAndDownloadExposeOnlyMeasuredProgress(){
         val active=activeWorkspaceOperations(ChatState(),snapshot(
             "today.navigation" to "active","today.navigation.guidance" to "Turn left",

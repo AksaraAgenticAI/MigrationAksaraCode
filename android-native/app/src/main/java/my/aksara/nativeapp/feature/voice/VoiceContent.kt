@@ -120,7 +120,10 @@ private fun voiceStyleInstruction(style:String):String=if(style=="Sara")
     }
     LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready) }
     val islandPhase=saraVoiceWorkspacePhase(state)
-    LaunchedEffect(islandPhase) { my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",islandPhase) }
+    LaunchedEffect(islandPhase,style) {
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live.personality",if(style=="Sara")"sara" else "default")
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",islandPhase)
+    }
     var ended by remember(client){mutableStateOf(false)}
     val latestClose by rememberUpdatedState(onClose)
     val endSession:()->Unit={if(!ended){ended=true;closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle");latestClose()}}
@@ -146,7 +149,7 @@ private fun voiceStyleInstruction(style:String):String=if(style=="Sara")
             }
         }
         owner.lifecycle.addObserver(observer)
-        onDispose{owner.lifecycle.removeObserver(observer);closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
+        onDispose{owner.lifecycle.removeObserver(observer);closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle");my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live.personality","idle")}
     }
     LaunchedEffect(client){
         val required=buildList {

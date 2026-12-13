@@ -220,6 +220,8 @@ jobs:
             args+=(-Pkotlin.incremental=false)
           fi
           ./gradlew --no-daemon --stacktrace "${args[@]}" :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :app:assembleDebug "${extra_tasks[@]}"
+      - name: Verify retired Voice renderer is absent from assembled APK
+        run: python3 android-native/ci/verify_sara_retirement_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk
       - name: Validate actual Android compiler IR evidence
         if: steps.forge-ir.outputs.enabled == 'true'
         run: |
