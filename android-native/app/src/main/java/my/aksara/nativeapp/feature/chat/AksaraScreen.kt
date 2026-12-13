@@ -771,6 +771,30 @@ const val WelcomeText = "Good to see you, curious mind."
     var voiceCancelling by remember { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf("") }
     var saraMode by rememberSaveable { mutableStateOf(false) }
+    var saraGreeting by remember { mutableStateOf(false) }
+    var saraCompletionPulse by remember { mutableStateOf(false) }
+    val saraTurn = SaraPersonalAssistant.isSara(state.messages.lastOrNull { it.role == "user" }?.text.orEmpty())
+    val observedSaraCompletions = remember { mutableIntStateOf(-1) }
+    LaunchedEffect(state.loaded, state.completedRequests, saraTurn) {
+        if (!state.loaded) return@LaunchedEffect
+        val previous = observedSaraCompletions.intValue
+        if (previous < 0) {
+            observedSaraCompletions.intValue = state.completedRequests
+            return@LaunchedEffect
+        }
+        if (state.completedRequests > previous && saraTurn) {
+            saraCompletionPulse = true
+            kotlinx.coroutines.delay(1050L)
+            saraCompletionPulse = false
+        }
+        observedSaraCompletions.intValue = state.completedRequests
+    }
+    LaunchedEffect(saraGreeting) {
+        if (saraGreeting) {
+            kotlinx.coroutines.delay(900L)
+            saraGreeting = false
+        }
+    }
     var composerFocused by remember { mutableStateOf(false) }
     var previousComposerIme by remember { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -803,6 +827,23 @@ const val WelcomeText = "Good to see you, curious mind."
     val listen=remember(context,listenScope){MessageListenEngine(context,listenScope)}
     val speech=remember(context){my.aksara.nativeapp.feature.voice.AksaraSpeechInput(context)}
     var listeningMode by remember{mutableStateOf(false)}
+    val saraRuntime by NativeRuntimeBus.state.collectAsStateWithLifecycle()
+    val saraLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val saraLifecycleState by saraLifecycle.currentStateFlow.collectAsStateWithLifecycle()
+    val saraVoicePhase = saraRuntime.latest["voice.live"]?.status
+    val saraTaskActive = state.executionTools.values.any { it in setOf("queued", "running") } || state.responsePhase == "native_tool"
+    val saraMotionState = resolveSaraMotionState(
+        selected = saraMode,
+        screenResumed = screenActive && saraLifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),
+        saraTurn = saraTurn,
+        busy = state.busy,
+        error = (state.error != null && saraTurn) || (saraMode && saraVoicePhase == "error"),
+        microphoneActive = voiceHolding || speech.owner == "dictation" || saraVoicePhase == "listening",
+        audioOutputActive = (listeningMode && listen.activeId != null) || saraVoicePhase == "speaking",
+        taskActive = saraTaskActive,
+        completionPulse = saraCompletionPulse,
+        greeting = saraGreeting
+    )
     var lastSpokenMessage by remember{mutableStateOf<String?>(null)}
     var heldResult by remember{mutableStateOf<String?>(null)}
     var holdReleased by remember{mutableStateOf(false)}
@@ -1268,7 +1309,14 @@ const val WelcomeText = "Good to see you, curious mind."
                         },
                         actions={
                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
-                                AksaraButton("Sara",{saraMode=!saraMode},Modifier.semantics{contentDescription=uiLabel(if(saraMode)"Sara personal assistant selected" else "Select Sara personal assistant",if(saraMode)"Pembantu peribadi Sara dipilih" else "Pilih pembantu peribadi Sara")},size=10f,height=32.dp,radius=999.dp,enabled=editingId==null,contentColor=if(saraMode)saraIdentityInk() else AksaraUnifiedGlass.secondary)
+                                SaraAssistantToggle(saraMode,saraMotionState,attention=composerFocused||draft.isNotBlank(),
+                                    audioLevel=if(speech.owner!=null)speech.level else 0f,
+                                    motionVisible=screenActive&&overlay==null){
+                                    if(editingId==null){
+                                        if(!saraMode)saraGreeting=true
+                                        saraMode=!saraMode
+                                    }
+                                }
                                 Box {
                                     ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null,onHoldState={holding,cancelling->
                                         voiceHolding=holding;voiceCancelling=cancelling

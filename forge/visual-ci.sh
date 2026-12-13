@@ -52,11 +52,14 @@ a shell getprop ro.product.cpu.abi > "$out/abi.txt"
 a shell getprop persist.sys.locale > "$out/locale.txt"
 a shell getprop ro.build.fingerprint > "$out/fingerprint.txt"
 FORGE_DISPOSABLE_OFFLINE_EMULATOR=yes bash forge/visual-offline.sh emulator-5554 "$app" "$test" "$capture"
-for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest; do
+for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest SaraMascotVisualTest; do
   timeout 240 adb -s emulator-5554 shell am instrument -w -r \
     -e class "my.aksara.nativeapp.$suite" my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/$suite.txt"
   grep -Eq '^OK \([1-9][0-9]* tests?\)' "$out/$suite.txt"
 done
+mkdir -p "$out/sara"
+a pull /sdcard/Android/data/my.aksara.nativeapp/files/sara-visual-evidence/sara-light.png "$out/sara/sara-light.png"
+a pull /sdcard/Android/data/my.aksara.nativeapp/files/sara-visual-evidence/sara-dark.png "$out/sara/sara-dark.png"
 python3 - "$out" <<'PY'
 import hashlib, json, pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
@@ -64,7 +67,7 @@ manifest = root / "capture/visual-manifest.json"
 report = json.loads(manifest.read_text())
 assert len(report["captures"]) == 44
 suites = []
-for name in ("VisualHostLifecycleTest", "NativeSessionPersistenceTest", "UnifiedNotificationEngineTest"):
+for name in ("VisualHostLifecycleTest", "NativeSessionPersistenceTest", "UnifiedNotificationEngineTest", "SaraMascotVisualTest"):
     log = root / (name + ".txt")
     raw = log.read_bytes()
     match = re.search(rb"^OK \(([1-9][0-9]*) tests?\)", raw, re.M)
@@ -75,6 +78,8 @@ result = {"schema": 1, "commit": report["commit"], "status": "capture-and-device
           "captures": len(report["captures"]), "manifestSha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
           "networkIsolation": "Linux network namespace with loopback only",
           "abi": (root/"abi.txt").read_text().strip(), "suites": suites,
+          "saraThemeCaptures": {name: hashlib.sha256((root/"sara"/name).read_bytes()).hexdigest()
+                                for name in ("sara-light.png", "sara-dark.png")},
           "goldenComparison": "not-run-no-approved-matching-baseline",
           "limitations": ["Debug x86_64 emulator, not physical ARM64 Cortex or real sensors.",
                           "Capture evidence is a candidate baseline, not approved visual equivalence."]}
