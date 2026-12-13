@@ -385,7 +385,7 @@ sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/tmp PATH=/usr/local/b
   /tmp/askesis-build-probe/bin/python -c "import numpy,onnxruntime,onnx,tokenizers; assert \"CPUExecutionProvider\" in onnxruntime.get_available_providers(); print(\"ASKESIS WHEELHOUSE PASS\")"
 '
 sudo rm -rf "$root/tmp/askesis-build-probe"
-for tool in aksara-askesis askesis_profile.py askesis_dataset.py askesis_dataset_v1.py askesis_embed.py askesis_train.py askesis_evaluate.py askesis_smoke.py; do
+for tool in aksara-askesis askesis_profile.py askesis_dataset.py askesis_dataset_v1.py askesis_embed.py askesis_train.py askesis_evaluate.py askesis_smoke.py askesis_registry.py; do
   sudo install -m 555 "app/src/cortex/assets/cortex-foundation/$tool" "$root/usr/local/bin/$tool"
 done
 printf '%s\n' "$pin" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/null

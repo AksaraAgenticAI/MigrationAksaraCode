@@ -35,13 +35,14 @@ test('quick doctor avoids network and build tasks, marks presence-only checks',(
 });
 test('compact Cortex header uses the floating engine selector instead of tabs',()=>{
   assert.doesNotMatch(screen,/CortexTriNode\(slot,health/);
-  assert.match(screen,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=\{if\(!vm\.ssh\.taskLocked\)\{vm\.chooseSsh\(null\);vm\.selectAutomaticEngineering\(\)\}\},onSelect=vm::selectSlot\)/);
+  assert.match(screen,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=\{if\(!vm\.ssh\.taskLocked\)\{vm\.chooseSsh\(null\);vm\.selectAutomaticEngineering\(\)\}\},onAskesis=\{dialogOrigin="";dialog="Aksara Askesis"\},onSelect=vm::selectSlot\)/);
   assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
   assert.doesNotMatch(screen,/SessionChip|selectableGroup\(\)/);
   const selector=section(screen,'private fun CortexEngineSelector','private fun CortexAgentSlotPreview');
   assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
   assert.match(selector,/height\(42\.dp\)/);
-  assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu" else slot\.navigationLabel/);
+  assert.match(selector,/CortexSelectorItem\("Cortex Ubuntu"[\s\S]*?onSelect\(CortexSlot\.MAIN\)/);
+  assert.match(selector,/CortexSelectorItem\("Aksara Askesis"[\s\S]*?onAskesis\(\)/);
   assert.doesNotMatch(selector,/Text\(status/);
   assert.match(screen,/AksaraSettingsRow\("GitHub","repo-branch"/);
   assert.match(screen,/AksaraIcon\(icon,Modifier\.size\(16\.dp\)/);

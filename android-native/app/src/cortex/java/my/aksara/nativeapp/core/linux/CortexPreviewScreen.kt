@@ -73,6 +73,7 @@ import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraModalStyle
 import my.aksara.nativeapp.feature.chat.AksaraSettingsCluster
 import my.aksara.nativeapp.feature.chat.AksaraSettingsRow
+import my.aksara.nativeapp.feature.chat.AksaraSettingsAlignedRow
 import my.aksara.nativeapp.feature.chat.AksaraReportIssuePage
 import my.aksara.nativeapp.feature.chat.LocalAccountSettings
 import my.aksara.nativeapp.feature.chat.AksaraRuntimeJournal
@@ -932,7 +933,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     CortexSshHubRow(vm.ssh){dialogOrigin="Cortex HUB";dialog="SSH"}
                     AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex HUB";dialog="GitHub"},value=githubStatus,iconColor=AksaraUnifiedGlass.primary)
 
-                    AksaraSettingsRow("Aksara Askesis","activity",{dialogOrigin="Cortex HUB";dialog="Aksara Askesis"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsAlignedRow("Aksara Askesis",{dialogOrigin="Cortex HUB";dialog="Aksara Askesis"},value=vm.askesis.status){CortexAskesisMark()}
                     AksaraSettingsRow("Packages","package",{dialogOrigin="Cortex HUB";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex HUB";dialog="Doctor"},value=if(runtimeMetrics!=null)uiLabel("Monitoring","Memantau") else uiLabel("Checking","Menyemak"),iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex HUB";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
@@ -1292,6 +1293,19 @@ private fun CortexAskesisMark() {
 }
 
 @Composable
+private fun CortexAgentSlotPreview(slot:CortexSlot,status:String,message:String,modifier:Modifier=Modifier,onLaunch:()->Unit) {
+    Box(modifier,contentAlignment=Alignment.Center) {
+        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            AksaraIcon(slot.icon,Modifier.size(42.dp),gold)
+            Text(slot.label,color=uiAccent(),fontSize=18.sp,fontFamily=FluidityTypography.heading)
+            Text(status,color=uiTextColor(muted),fontSize=12.sp)
+            Text(message,color=uiTextColor(muted),fontSize=11.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            CortexModalAction("Launch "+slot.label,slot.icon,onLaunch)
+        }
+    }
+}
+
+@Composable
 private fun CortexAskesisPanel(runtime:String,locked:Boolean,owner:CortexAskesisController) {
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1319,25 +1333,14 @@ private fun CortexAskesisPanel(runtime:String,locked:Boolean,owner:CortexAskesis
             CortexModalAction("Train / Resume","terminal"){owner.start("train")}
             if(owner.profile=="train_v1") CortexModalAction("Quick Training (10 Epochs)","activity"){owner.start("train-quick")}
             CortexModalAction("Evaluate & Export","save"){owner.start("evaluate")}
+            CortexModalAction("Model Registry","package"){owner.start("registry")}
+            CortexModalAction("Rollback Research Version","history"){owner.start("rollback")}
         }
         if(owner.lines.isNotEmpty()) {
             Text("Training Logs",color=uiTextColor(pale),fontSize=12.sp)
             androidx.compose.foundation.text.selection.SelectionContainer {
                 Text(owner.lines.joinToString("\n"),color=uiTextColor(muted),fontSize=11.sp)
             }
-        }
-    }
-}
-
-@Composable
-private fun CortexAgentSlotPreview(slot:CortexSlot,status:String,message:String,modifier:Modifier=Modifier,onLaunch:()->Unit) {
-    Box(modifier,contentAlignment=Alignment.Center) {
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-            AksaraIcon(slot.icon,Modifier.size(42.dp),gold)
-            Text(slot.label,color=uiAccent(),fontSize=18.sp,fontFamily=FluidityTypography.heading)
-            Text(status,color=uiTextColor(muted),fontSize=12.sp)
-            Text(message,color=uiTextColor(muted),fontSize=11.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-            CortexModalAction("Launch "+slot.label,slot.icon,onLaunch)
         }
     }
 }
@@ -2009,6 +2012,7 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
         if(checks.any{it.contains("Degraded")||it.contains("Interrupted")}) CortexModalAction("Recover Stale Readiness","refresh"){command("aksara-doctor --recover")}
         if(checks.any{it.startsWith("[FAIL")||it.startsWith("[MISSING]")})CortexModalAction("Repair Workstation (Offline)","toolchain"){command("aksara-doctor --repair-workstation")}
         CortexModalAction("Dependency Inventory","grid"){command("aksara-doctor --dependencies")}
+        CortexModalAction("Askesis Environment","activity"){command("aksara-doctor --askesis")}
     }
 }
 

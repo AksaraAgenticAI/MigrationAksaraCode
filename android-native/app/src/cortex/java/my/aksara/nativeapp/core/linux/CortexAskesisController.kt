@@ -24,7 +24,7 @@ internal class CortexAskesisController(
     var status by mutableStateOf("Idle"); private set
     var lines by mutableStateOf(emptyList<String>()); private set
     private var job:Job?=null
-    private val actions=mapOf("status" to "Checking","prepare" to "Preparing","prepare-offline" to "Preparing","dataset" to "Dataset","embed-smoke" to "Embedding","embed" to "Embedding","train" to "Training","train-quick" to "Training","evaluate" to "Evaluating")
+    private val actions=mapOf("status" to "Checking","prepare" to "Preparing","prepare-offline" to "Preparing","dataset" to "Dataset","embed-smoke" to "Embedding","embed" to "Embedding","train" to "Training","train-quick" to "Training","evaluate" to "Evaluating","registry" to "Checking","rollback" to "Checking")
     private val embeddingProgress=Regex("""(?:Embedded|Committed rows:)\s+(\d+)/(\d+)""")
     private val epochProgress=Regex("""epoch\s+(\d+)/(\d+)""")
 
@@ -34,7 +34,7 @@ internal class CortexAskesisController(
     fun start(action:String) {
         val label=actions[action]?:return
         if(active || !CortexPreviewRuntime.installed(app))return
-        val expensive=action!="status"
+        val expensive=action !in setOf("status","registry","rollback")
         fun permitted()=when(action) {
             "embed","embed-smoke","evaluate","prepare","prepare-offline"->NativeResourceGovernor.allowEmbeddingWork(app)
             else->NativeResourceGovernor.allowExtraWork(app)

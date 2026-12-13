@@ -19,3 +19,16 @@ test('Askesis scripts parse without loading native models',()=>{
  assert.equal(p.status,0,p.stderr);
  const b=spawnSync('bash',['-n','aksara-askesis'],{cwd:dir,encoding:'utf8'});assert.equal(b.status,0,b.stderr);
 });
+
+test('Askesis UI owns fixed local argv and one shared resource-aware job',()=>{
+ const root=path.resolve(dir,'../../java/my/aksara/nativeapp/core/linux');
+ const s=fs.readFileSync(path.join(root,'CortexPreviewScreen.kt'),'utf8');
+ const c=fs.readFileSync(path.join(root,'CortexAskesisController.kt'),'utf8');
+ assert.match(s,/CortexAskesisController\(app,viewModelScope\)/);
+ assert.match(s,/CortexAskesisPanel\(vm.status,vm.ssh.taskLocked,vm.askesis\)/);
+ assert.match(s,/AksaraSettingsAlignedRow\("Aksara Askesis"/);
+ assert.match(c,/listOf\("bash","\/usr\/local\/bin\/aksara-askesis",action,selected\)/);
+ assert.match(c,/NativeResourceGovernor.allowEmbeddingWork/);
+ assert.match(c,/cortex.askesis.operation","idle"/);
+ assert.match(s,/askesis.pause\(\)/);
+});

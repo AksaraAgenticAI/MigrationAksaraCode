@@ -48,7 +48,8 @@ case "$1" in
    if test -f "embeddings/$ASKESIS_PROFILE/state.json"; then
      "$py" -c 'import json,os; s=json.load(open("embeddings/"+os.environ["ASKESIS_PROFILE"]+"/state.json")); print("Embedding:",s["completed"],"/",s["rows"])'
    fi
-   if test -f "exports/$ASKESIS_PROFILE/evaluation.json"; then echo 'Evaluation report available; not certified'; fi
+   if test -f "exports/$ASKESIS_PROFILE/registry.json"; then "$py" "$scripts/askesis_registry.py" status
+   elif test -f "exports/$ASKESIS_PROFILE/evaluation.json"; then echo 'Legacy evaluation report available; not certified'; fi
    ;;
  prepare|prepare-offline)
    # Fresh full-workstation uses a hash-checked wheelhouse and APK-staged E5 assets.
@@ -80,5 +81,7 @@ case "$1" in
  embed) ready; exec "$py" "$scripts/askesis_embed.py" --limit "$rows" --batch-size 8 ;;
  train|train-quick) ready; epochs=10; if test "$ASKESIS_PROFILE" = train_v1 && test "$1" = train; then epochs=100; fi; exec "$py" "$scripts/askesis_train.py" --epochs "$epochs" --model all ;;
  evaluate) ready; exec "$py" "$scripts/askesis_evaluate.py" --model all ;;
+ registry) ready; exec "$py" "$scripts/askesis_registry.py" status ;;
+ rollback) ready; exec "$py" "$scripts/askesis_registry.py" rollback ;;
  *) echo 'Unknown Askesis operation'; exit 2 ;;
 esac

@@ -4,6 +4,8 @@ Frozen checkpoints, threshold 0.5, no retraining, no network, no deployment.
 """
 import json
 import time
+import hashlib
+import tempfile
 from pathlib import Path
 import numpy as np
 import askesis_train as train
@@ -145,13 +147,19 @@ def main():
         score=train.metrics(x,y,idx,p)
         print(name,'HELD-OUT:',json.dumps(score),flush=True)
         models[name]=(p,r,score)
+    # Preserve immutable exports; a failed export never changes the research pointer.
+    import askesis_registry as registry
+    fingerprint=hashlib.sha256(''.join(train.sha(train.OUT/name/'best.npz') for name in models).encode()).hexdigest()[:12]
+    version=f'{time.time_ns():019d}-{fingerprint}'
+    versions=OUT/'versions'; versions.mkdir(parents=True,exist_ok=True)
+    staging=Path(tempfile.mkdtemp(prefix='.pending-',dir=versions))
     print('Embedding newly authored challenge:',len(CHALLENGE),flush=True)
     cx,cy=embed_challenge(ort)
     report={'schema':1,'provenance':prov,'held_out_samples':len(idx),'challenge_samples':len(cx),'threshold':0.5,'models':{},'limitations':['Held-out template families share domains and value vocabulary with training.','Challenge is newly authored synthetic data, small and not blinded.','Binary SAVE/SKIP classifier only; not extraction or actual memory persistence.','No production quality certification or activation.']}
     for name,(p,r,score) in models.items():
         cl=train.forward(cx,p)[0]; cm=metrics(cl,cy)
         print(name,'CHALLENGE:',json.dumps(cm),flush=True)
-        path=OUT/(name+'.onnx'); export_onnx(p,path)
+        path=staging/(name+'.onnx'); export_onnx(p,path)
         sess=ort.InferenceSession(str(path),sess_options=session_opts(ort),providers=['CPUExecutionProvider'])
         err=0.; disagreements=0; begin=time.monotonic()
         for data in (test,cx):
@@ -163,7 +171,7 @@ def main():
                 disagreements+=int(((ref>=0)!=(got>=0)).sum())
                 assert np.allclose(ref,got,atol=1e-4,rtol=1e-4),'ONNX numeric mismatch'
         assert disagreements==0,'ONNX classification mismatch'
-        result={'parameters':r['parameters'],'best_epoch':r['best_epoch'],'validation':r['validation'],'held_out':score,'challenge':cm,'onnx':{'file':str(path),'bytes':path.stat().st_size,'sha256':train.sha(path),'max_abs_logit_error':err,'decision_disagreements':disagreements,'verification_seconds':time.monotonic()-begin},'challenge_rows':[{'language':lang,'text':text,'label':label,'predicted':int(z>=0),'score':float(train.sigmoid(z))} for (lang,label,text),z in zip(CHALLENGE,cl)]}
+        result={'parameters':r['parameters'],'best_epoch':r['best_epoch'],'validation':r['validation'],'held_out':score,'challenge':cm,'onnx':{'file':path.name,'bytes':path.stat().st_size,'sha256':train.sha(path),'max_abs_logit_error':err,'decision_disagreements':disagreements,'verification_seconds':time.monotonic()-begin},'challenge_rows':[{'language':lang,'text':text,'label':label,'predicted':int(z>=0),'score':float(train.sigmoid(z))} for (lang,label,text),z in zip(CHALLENGE,cl)]}
         if 'adversarial' in split:
             result['synthetic_adversarial']=train.metrics(x,y,split['adversarial'],p)
         report['models'][name]=result
@@ -171,9 +179,12 @@ def main():
     # Publish a complete research-only manifest after all requested exports pass parity.
     report['status']='research-only'
     report['production_activation']=False
-    train.atomic_json(OUT/'evaluation.json',report)
-    train.atomic_json(OUT/'registry.json',{'schema':1,'profile':PROFILE,'status':'research-only','production_activation':False,'models':{k:v['onnx'] for k,v in report['models'].items()},'evaluation_sha256':train.sha(OUT/'evaluation.json')})
-    print('Report:',OUT/'evaluation.json',flush=True)
+    train.atomic_json(staging/'evaluation.json',report)
+    train.atomic_json(staging/'manifest.json',{'schema':2,'profile':PROFILE,'version':version,'status':'research-only','production_activation':False,'models':{k:v['onnx'] for k,v in report['models'].items()},'evaluation_sha256':train.sha(staging/'evaluation.json')})
+    final=versions/version
+    staging.rename(final)
+    registry.publish(version)
+    print('Report:',final/'evaluation.json',flush=True)
     print('ASKESIS EVALUATION & EXPORT PASS (execution only; quality not certified)',flush=True)
 
 if __name__=='__main__': main()

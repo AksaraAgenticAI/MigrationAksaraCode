@@ -23,13 +23,14 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/vm\.exportDocument\(exportPath,it\)/);
 });
 
-test('Cortex engine selector keeps all three engines without tab semantics',()=>{
+test('Cortex engine selector keeps three terminal identities and the locked five entries without tab semantics',()=>{
  assert.doesNotMatch(s,/CortexModalAction\("Close","close",onClose\)/);
  assert.doesNotMatch(s,/fun (newTab|closeTab)\(/);
  assert.match(s,/private fun CortexEngineSelector\(/);
  assert.match(s,/DropdownMenu\(\s*expanded=expanded/);
  assert.match(s,/aksaraBouncyClick\(onClick=\{expanded=true\}\)/);
- assert.match(s,/CortexSlot\.entries\.forEach/);
+ const picker=s.slice(s.indexOf('private fun CortexEngineSelector('),s.indexOf('private fun CortexSelectorItem('));
+ assert.deepEqual([...picker.matchAll(/CortexSelectorItem\("([^"]+)"/g)].map(m=>m[1]),['Cortex Ubuntu','Aksara Local','Aksara Askesis','Hermes Agent','OpenCode-ZEN']);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)|Role\.Tab/);
 });
 test('Cortex runtime metrics are compact, accurate and open full telemetry',()=>{
@@ -47,7 +48,9 @@ test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/OPENCODE\("OpenCode","code"/);
  assert.match(s,/HERMES\("Hermes Agent","brain"/);
- assert.match(s,/CortexSlot.entries.forEach/);
+ assert.match(s,/CortexSelectorItem\("Cortex Ubuntu"[\s\S]*?onSelect\(CortexSlot\.MAIN\)/);
+ assert.match(s,/CortexSelectorItem\("Hermes Agent"[\s\S]*?onSelect\(CortexSlot\.HERMES\)/);
+ assert.match(s,/CortexSelectorItem\("OpenCode-ZEN"[\s\S]*?onSelect\(CortexSlot\.OPENCODE\)/);
  assert.match(s,/slot!=CortexSlot.MAIN && agentUsable\(slot\) && nativeAgents.isOnline\(slot\) -> "Online"/);
  assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\]\?\.let\{if\(it=="Verified"\) "Installed" else it\} \?: "Checking"/);
  assert.match(s,/CortexAgentRuntime.health\(app,agentId\(it\)\)/);
@@ -187,7 +190,7 @@ test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to s
  const selector=s.slice(s.indexOf('private fun CortexEngineSelector('),s.indexOf('private fun CortexAgentSlotPreview('));
  assert.match(logo,/R\.drawable\.ubuntu_cortex_mark/);
  assert.match(selector,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
- assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
+ assert.match(selector,/CortexSelectorItem\("Cortex Ubuntu"[\s\S]*?CortexEngineLogo\(CortexSlot\.MAIN/);
  assert.match(selector,/widthIn\(min=112\.dp,max=138\.dp\)/);
  assert.match(s,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
  const thinking=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt","utf8");
@@ -268,8 +271,8 @@ test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
 test('Engine selector replaces the three tabs while preserving Ubuntu terminal identity',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
- assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=\{if\(!vm\.ssh\.taskLocked\)\{vm\.chooseSsh\(null\);vm\.selectAutomaticEngineering\(\)\}\},onSelect=vm::selectSlot\)/);
- assert.match(s,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel/);
+ assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=\{if\(!vm\.ssh\.taskLocked\)\{vm\.chooseSsh\(null\);vm\.selectAutomaticEngineering\(\)\}\},onAskesis=\{dialogOrigin="";dialog="Aksara Askesis"\},onSelect=vm::selectSlot\)/);
+ assert.match(s,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else if\(selectedSlot==CortexSlot\.OPENCODE\) "OpenCode-ZEN" else selectedSlot\.navigationLabel/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });
 test('Floating engine dropdown uses official logos, neutral active material and Customize text color',()=>{
