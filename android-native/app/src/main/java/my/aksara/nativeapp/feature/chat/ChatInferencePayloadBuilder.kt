@@ -32,7 +32,7 @@ internal class ChatInferencePayloadBuilder(
         personalRoute: Pair<PersonalProviderVault.Access, PersonalProviderVault.Credential>?,
         nativeEligible: Boolean, semanticResolved: Boolean, hasEpisode: Boolean,
         cloudEpisode: Boolean, recalled: List<NativeEpisodicMemory.Hit>, requestId: String,
-        semanticFactTopics: List<String> = emptyList()
+        semanticFactTopics: List<String> = emptyList(), sara:Boolean = SaraPersonalAssistant.isSara(question)
     ): JSONObject {
         // Only a user-initiated reply can carry a visible, ephemeral ambient opening.
         // Do not add it to persisted history, recall, summary or derived indexes.
@@ -41,7 +41,7 @@ internal class ChatInferencePayloadBuilder(
                 val facts = withContext(Dispatchers.IO) { LinuxMigrationContext.runtimeInstruction(app) }
                 question + "\n\n[Konteks runtime aplikasi, bukan permintaan tambahan: " + facts + "]"
             } else question
-        val saraPromptQuestion = SaraPersonalAssistant.forInference(promptQuestion)
+        val saraPromptQuestion = SaraPersonalAssistant.forInference(promptQuestion,sara)
         val payload = WebBrainBridge.chatPayload(
             question = saraPromptQuestion, completed = ContextPolicy.withoutSupersededPairs(
                 inferenceHistory, savedContext.learning.factStamps).map { row ->

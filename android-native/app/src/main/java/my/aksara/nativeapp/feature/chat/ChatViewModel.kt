@@ -425,7 +425,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update { it.copy(error = "Gunakan /sara diikuti permintaan untuk memulakan giliran Sara.") }
             return false
         }
-        val saraTurn = SaraPersonalAssistant.isSara(question)
+        val saraTurn = SaraPersonalAssistant.isSara(question) || my.aksara.nativeapp.core.design.AksaraThemeState.experience == my.aksara.nativeapp.core.design.AksaraExperience.SARA
         val routeQuestion = SaraPersonalAssistant.request(question)
         if(routeQuestion.trim().startsWith("CAMERA_VISION_SEARCH:", ignoreCase = true) && !BuildConfig.NATIVE_CORE_ENABLED){
             mutable.update { it.copy(error="Vision Search memerlukan Native Gateway aktif. Analisis imej biasa masih boleh digunakan.") }
@@ -520,7 +520,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if (newAttachment) activeAttachment=effective?.copy(retryUserId=user.id.takeUnless{hasPlugin})
         mutable.update { clearAnswerDiagnostics(it.copy(messages = previous + user + assistant,
             sessionStarts = if (previous.isEmpty()) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
-            resumedFromHistory = false, busy = true, responsePhase = "saving", operationStartedElapsedMs=AksaraMonotonicClock.nowMillis(), executionTools=emptyMap(),
+            resumedFromHistory = false, busy = true, saraTurn = saraTurn, responsePhase = "saving", operationStartedElapsedMs=AksaraMonotonicClock.nowMillis(), executionTools=emptyMap(),
             error = null, nextJourney = null)) }
         sentUndoMutable.value=if(!nativeDeterministic&&!localOnly&&!publicOnly&&!hasPlugin&&effective==null&&
             !routeQuestion.trimStart().startsWith("/")&&!AutonomousCore.isRequest(routeQuestion)&&!AutonomousCore.isLegacy(routeQuestion))
@@ -710,7 +710,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // cloud summary, MCP, reflection, public search or device-link processing.
                 if(localOnly){
                     val localQuestion=LocalChatRoute.question(routeQuestion)
-                    val localPromptQuestion=if(SaraPersonalAssistant.isSara(localQuestion))localQuestion else "Sara: $localQuestion"
+                    val localPromptQuestion=SaraPersonalAssistant.forInference(localQuestion,saraTurn)
                     var notes=ContextPolicy.selectMemory(savedContext.memoryNotes, localQuestion,
                         savedContext.learning, enabled = savedContext.memoryEnabled && contextReadable)
                     var localHistory = previous
@@ -967,7 +967,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         notes,useMemory,state.value.mode,
                         web=planWeb,attachments=planAttachment,model=planModel,skill=planSkill,native=planNative!=null,
                         capabilityFacts=if(ChatGptPlanRouting.capabilityQuestion(question))ChatGptPlanRouting.capabilityFacts(planModel,BuildConfig.NATIVE_CORE_ENABLED)else "",
-                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive)
+                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,sara=saraTurn)
                     val effort=ChatGptPlanRouting.effort(planModel,state.value.mode,question)
                     // No fallback for attachments, tool actions, a partially streamed answer, or
                     // unconsented private context. Existing Adaptive transport owns fallback.
@@ -1466,7 +1466,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     completed, inferenceMemoryNotes, documentTextForInference, documentText, documentName,
                     effective, pluginContext, hasPlugin, semanticTopics, semanticContextEngine != null,
                     personalContextLimits, personalRoute, nativeEligible, semanticResolved, episode != null,
-                    episode?.cloud == true, recalled, requestId,localSemanticFactTopics)
+                    episode?.cloud == true, recalled, requestId,localSemanticFactTopics,sara=saraTurn)
                 if(planFallback)mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT Plus"))})}
                 renderer = pending.startRenderer(this)
                 if (activeRequestId == requestId)
@@ -1483,7 +1483,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         { observation ->
                             val handoff=if(observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.all{it=="consented_image_fallback"}&&
                                 observation.researchStatus !in setOf("native_unavailable","native_partial","research_partial")&&observation.sources.isEmpty())
-                                ChatGptPlanRouting.delegatedAttachment(question,observation.reply,observation.provider,ChatGptTrialOwner.chosen)else null
+                                ChatGptPlanRouting.delegatedAttachment(question,observation.reply,observation.provider,ChatGptTrialOwner.chosen,sara=saraTurn)else null
                             if(handoff==null)observation else try{
                                 mutable.update{it.copy(responsePhase="connecting")}
                                 val (model,turn)=withTimeoutOrNull(35_000L){ChatGptTrialOwner.respondTurn(handoff)}?:throw java.io.IOException("Synthesis timed out")

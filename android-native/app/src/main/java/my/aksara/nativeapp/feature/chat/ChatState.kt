@@ -18,7 +18,7 @@ data class ChatState(val messages: List<Message> = emptyList(), val archive: Lis
     val restoredWorkspace:my.aksara.nativeapp.core.storage.WorkspaceCheckpoint?=null,
     val lastRetrievalMs:Long?=null, val lastSemanticMatches:Int=0, val lastGraphMatches:Int=0,
     val lastDocumentRetrievalMs:Long?=null, val lastDocumentChunks:Int=0, val lastDocumentSelectedChunks:Int=0,
-    val operationStartedElapsedMs:Long?=null)
+    val operationStartedElapsedMs:Long?=null, val saraTurn:Boolean=false)
 
 /** Real request stages only; no simulated provider connection or fake progress %. */
 internal object ChatResponseLifecycle {

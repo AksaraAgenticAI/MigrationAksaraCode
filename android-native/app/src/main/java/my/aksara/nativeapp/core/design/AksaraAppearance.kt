@@ -25,14 +25,14 @@ internal object AksaraThemeState {
     val saraPalette:SaraExperiencePalette? get()=if(experience==AksaraExperience.SARA)SaraExperiencePalette.forTheme(theme) else null
     val isLight:Boolean get()=theme=="light"
     val isDefault:Boolean get()=theme=="default"
-    val background:Color get()=when(theme){"light"->AksaraVisualPolicy.lightBackground;"dark"->Color.Black;else->Color(0xFF080C17)}
-    val surface:Color get()=if(isLight)AksaraVisualPolicy.lightSurface else background
-    val secondarySurface:Color get()=if(isLight)AksaraVisualPolicy.lightSecondarySurface else if(isDefault)Color(0x0DFFFFFF) else Color(0xFF101010)
-    val selectedSurface:Color get()=if(isLight)AksaraVisualPolicy.lightSelectedSurface else foreground.copy(alpha=.15f)
-    val foreground:Color get()=when(theme){"light"->AksaraVisualPolicy.lightPrimary;"dark"->Color.White;else->Color(0xFFF4F7FB)}
-    val secondary:Color get()=when(theme){"default"->Color(0xFFD6DEE8);"light"->AksaraVisualPolicy.lightSecondary;"dark"->foreground;else->foreground}
-    val muted:Color get()=when(theme){"default"->Color(0xFFAEB9C7);"light"->AksaraVisualPolicy.lightMuted;"dark"->foreground;else->foreground}
-    val edge:Color get()=when(theme){"default"->Color.White.copy(alpha=.17f);"light"->Color.Black.copy(alpha=.14f);else->Color.White.copy(alpha=.18f)}
+    val background:Color get()=saraPalette?.let{Color(it.background)} ?: when(theme){"light"->AksaraVisualPolicy.lightBackground;"dark"->Color.Black;else->Color(0xFF080C17)}
+    val surface:Color get()=saraPalette?.let{Color(it.surface)} ?: if(isLight)AksaraVisualPolicy.lightSurface else background
+    val secondarySurface:Color get()=saraPalette?.let{Color(it.row)} ?: if(isLight)AksaraVisualPolicy.lightSecondarySurface else if(isDefault)Color(0x0DFFFFFF) else Color(0xFF101010)
+    val selectedSurface:Color get()=saraPalette?.let{Color(it.selected)} ?: if(isLight)AksaraVisualPolicy.lightSelectedSurface else foreground.copy(alpha=.15f)
+    val foreground:Color get()=saraPalette?.let{Color(it.foreground)} ?: when(theme){"light"->AksaraVisualPolicy.lightPrimary;"dark"->Color.White;else->Color(0xFFF4F7FB)}
+    val secondary:Color get()=saraPalette?.let{Color(it.secondary)} ?: when(theme){"default"->Color(0xFFD6DEE8);"light"->AksaraVisualPolicy.lightSecondary;"dark"->foreground;else->foreground}
+    val muted:Color get()=saraPalette?.let{Color(it.muted)} ?: when(theme){"default"->Color(0xFFAEB9C7);"light"->AksaraVisualPolicy.lightMuted;"dark"->foreground;else->foreground}
+    val edge:Color get()=saraPalette?.let{Color(it.accent).copy(alpha=.18f)} ?: when(theme){"default"->Color.White.copy(alpha=.17f);"light"->Color.Black.copy(alpha=.14f);else->Color.White.copy(alpha=.18f)}
     fun set(value:String){theme=value.takeIf{it in setOf("default","light","dark")}?:"default"}
     fun setExperience(value:AksaraExperience){experience=value}
 }
@@ -395,11 +395,13 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
 }
 
 @Composable internal fun uiAccent():Color {
+    if(!LocalAksaraMotionLocked.current) AksaraThemeState.saraPalette?.let{return Color(it.primary)}
     if(LocalAksaraMotionLocked.current)return AksaraThemeState.foreground
     val hex=LocalAksaraAppearance.current?.state?.accentHex
     return if(hex.isNullOrBlank()||hex=="F4F7FB")AksaraThemeState.foreground else appearanceColor(hex)?:AksaraThemeState.foreground
 }
 @Composable internal fun uiIconAccent():Color {
+    if(!LocalAksaraMotionLocked.current) AksaraThemeState.saraPalette?.let{return Color(it.primary)}
     if(LocalAksaraMotionLocked.current)return AksaraThemeState.foreground
     val hex=LocalAksaraAppearance.current?.state?.iconHex
     return if(hex.isNullOrBlank()||hex=="F4F7FB")AksaraThemeState.foreground else appearanceColor(hex)?:AksaraThemeState.foreground
@@ -407,6 +409,10 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
 
 /** Preserve brand/status colors while keeping the normal icon system monochrome. */
 @Composable internal fun uiCustomIcon(default:Color):Color {
+    if(AksaraThemeState.saraPalette!=null){
+        val neutral=default in listOf(AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk,AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted)
+        return if(neutral&&!LocalAksaraMotionLocked.current)uiIconAccent() else default
+    }
     val hex=LocalAksaraAppearance.current?.state?.iconHex
     return if(!LocalAksaraMotionLocked.current && hex!=null && hex!="F4F7FB") appearanceColor(hex)?:default
         else if(default==AksaraColors.foregroundInk||default==AksaraUnifiedGlass.highlightInk||default==AksaraUnifiedGlass.primary||default==AksaraUnifiedGlass.secondary||default==AksaraUnifiedGlass.muted) AksaraThemeState.foreground

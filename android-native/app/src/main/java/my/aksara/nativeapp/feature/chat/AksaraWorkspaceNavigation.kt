@@ -190,7 +190,7 @@ internal fun mcpWorkspaceStatus(tools:Map<String,String>,english:Boolean):String
 }
 
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null,english:Boolean=false):List<WorkspaceActivity> = buildList {
-    if(chat.busy) add(WorkspaceActivity("Chat",mcpWorkspaceStatus(chat.executionTools,english) ?: ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Active" else "Aktif"},if(SaraPersonalAssistant.isSara(chat.messages.lastOrNull{it.role=="user"}?.text.orEmpty()))UnifiedNotificationEngine.Identity.SARA else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,startedAtElapsedMs=chat.operationStartedElapsedMs))
+    if(chat.busy) add(WorkspaceActivity("Chat",mcpWorkspaceStatus(chat.executionTools,english) ?: ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Active" else "Aktif"},if(chat.saraTurn)UnifiedNotificationEngine.Identity.SARA else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,startedAtElapsedMs=chat.operationStartedElapsedMs))
     if(runtime.latest["today.navigation"]?.status=="active"){
         val percent=runtime.latest["today.navigation.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val guidance=runtime.latest["today.navigation.guidance"]?.status?.takeUnless{it=="idle"}.orEmpty()
@@ -438,8 +438,17 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 
 @Composable private fun SaraShortcutsDialog(onClose:()->Unit,onResearch:()->Unit,onTasks:()->Unit,onSchedule:()->Unit,onActivity:()->Unit){
     BackHandler(onBack=onClose)
-    AksaraGlassModal(onClose=onClose,preferredHeight=280.dp){
+    val appearance=LocalAksaraAppearance.current
+    val sara=appearance?.state?.experience==AksaraExperience.SARA
+    AksaraGlassModal(onClose=onClose,preferredHeight=360.dp){
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            if(appearance!=null) {
+                AksaraText(uiLabel("I'm here for you.","Saya ada di sini untuk awak."),Modifier.fillMaxWidth(),size=19f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                AksaraButton(if(sara)uiLabel("Back to Aksara","Kembali ke Aksara") else uiLabel("Chat with me","Bual dengan saya"),{
+                    appearance.experience(if(sara)AksaraExperience.AKSARA else AksaraExperience.SARA)
+                    onClose()
+                },Modifier.fillMaxWidth().semantics{testTag="sara-experience-switch"},height=42.dp)
+            }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 SaraShortcut("research",uiLabel("Research","Penyelidikan"),onResearch,Modifier.weight(1f))
                 SaraShortcut("file-text",uiLabel("Tasks","Tugasan"),onTasks,Modifier.weight(1f))

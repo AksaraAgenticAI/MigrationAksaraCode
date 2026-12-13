@@ -68,7 +68,7 @@ object AksaraGlassTokens {
     val modalWallpaperFocusBlur = 20.dp
     // Restore pre-175 wallpaper material; flat Light/Dark keep their current tokens.
     // Preserve the approved shader material even on the lightweight Haze path.
-    val wallpaperOpticalTint = Color(0x350A1722)
+    val wallpaperOpticalTint get() = AksaraThemeState.saraPalette?.let{Color(it.optical)} ?: Color(0x350A1722)
     val wallpaperOpticalBlur = 1.dp
     const val modalFlatOpacity = .97f
     val capsuleRadius = 999.dp
@@ -77,22 +77,22 @@ object AksaraGlassTokens {
     val panelRadius = 20.dp
 }
 object AksaraColors {
-    val text get()=if(AksaraThemeState.isDefault)Color(0xFFFFF4E4) else AksaraThemeState.foreground
+    val text get()=AksaraThemeState.saraPalette?.let{Color(it.foreground)} ?: if(AksaraThemeState.isDefault)Color(0xFFFFF4E4) else AksaraThemeState.foreground
     // Neutral foreground for controls; keep the original theme-resolved value.
     val foregroundInk get()=AksaraThemeState.foreground
-    val muted get()=if(AksaraThemeState.isDefault)Color(0xFFB9C1CD) else if(AksaraThemeState.isLight)AksaraThemeState.muted else AksaraThemeState.secondary
+    val muted get()=AksaraThemeState.saraPalette?.let{Color(it.muted)} ?: if(AksaraThemeState.isDefault)Color(0xFFB9C1CD) else if(AksaraThemeState.isLight)AksaraThemeState.muted else AksaraThemeState.secondary
     val border get()=if(AksaraThemeState.isDefault)Color(190,201,214,55) else AksaraThemeState.edge.copy(alpha=.42f)
 }
 /** Default restores the original Liquid Glass palette; Light and Dark are monochrome alternatives. */
 object AksaraUnifiedGlass {
-    val primary get()=if(AksaraThemeState.isDefault)Color(0xFFF4F7FB) else AksaraThemeState.foreground
-    val secondary get()=if(AksaraThemeState.isDefault)Color(0xFFD6DEE8) else AksaraThemeState.secondary
-    val muted get()=if(AksaraThemeState.isDefault)Color(0xFFAEB9C7) else AksaraThemeState.muted
-    val highlightInk get()=if(AksaraThemeState.isDefault)Color.White else AksaraThemeState.foreground
+    val primary get()=AksaraThemeState.saraPalette?.let{Color(it.foreground)} ?: if(AksaraThemeState.isDefault)Color(0xFFF4F7FB) else AksaraThemeState.foreground
+    val secondary get()=AksaraThemeState.saraPalette?.let{Color(it.secondary)} ?: if(AksaraThemeState.isDefault)Color(0xFFD6DEE8) else AksaraThemeState.secondary
+    val muted get()=AksaraThemeState.saraPalette?.let{Color(it.muted)} ?: if(AksaraThemeState.isDefault)Color(0xFFAEB9C7) else AksaraThemeState.muted
+    val highlightInk get()=AksaraThemeState.saraPalette?.let{Color(it.foreground)} ?: if(AksaraThemeState.isDefault)Color.White else AksaraThemeState.foreground
     val ready get()=if(AksaraThemeState.isLight)Color(0xFF176B43) else Color(0xFF9ED8B5)
-    val edge get()=if(AksaraThemeState.isDefault)Color.White.copy(alpha=.17f) else AksaraThemeState.edge
-    val chatBubble get()=when {AksaraThemeState.isDefault->Color(0x66262626);AksaraThemeState.isLight->AksaraThemeState.secondarySurface;else->Color(0x66111111)}
-    val assistantBubble get()=chatBubble
+    val edge get()=AksaraThemeState.saraPalette?.let{AksaraThemeState.edge} ?: if(AksaraThemeState.isDefault)Color.White.copy(alpha=.17f) else AksaraThemeState.edge
+    val chatBubble get()=AksaraThemeState.saraPalette?.let{Color(it.bubble)} ?: when {AksaraThemeState.isDefault->Color(0x66262626);AksaraThemeState.isLight->AksaraThemeState.secondarySurface;else->Color(0x66111111)}
+    val assistantBubble get()=AksaraThemeState.saraPalette?.let{Color(it.surface)} ?: chatBubble
     val userBubble get()=chatBubble
 }
 @OptIn(ExperimentalTextApi::class)
@@ -262,10 +262,10 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val effectStyle = remember(effectiveBlur) { HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=effectiveBlur,noiseFactor=0f) }
     val parentSurface=LocalAksaraSurfaceColor.current ?: AksaraThemeState.background
     val tone = (if(material==LiquidGlassRole.Modal)null else surfaceTint) ?: when(material) {
-        LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x63081521) else AksaraThemeState.surface
+        LiquidGlassRole.Content -> AksaraThemeState.saraPalette?.let{Color(it.content)} ?: if(AksaraThemeState.isDefault)Color(0x63081521) else AksaraThemeState.surface
         LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)AksaraGlassTokens.wallpaperOpticalTint else AksaraThemeState.surface.copy(alpha=AksaraGlassTokens.modalFlatOpacity)
         LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)AksaraGlassTokens.wallpaperOpticalTint else AksaraThemeState.surface.copy(alpha=.94f)
-        LiquidGlassRole.Row -> if(AksaraThemeState.isDefault)Color(0x0DFFFFFF) else AksaraThemeState.secondarySurface
+        LiquidGlassRole.Row -> AksaraThemeState.saraPalette?.let{Color(it.row)} ?: if(AksaraThemeState.isDefault)Color(0x0DFFFFFF) else AksaraThemeState.secondarySurface
         LiquidGlassRole.Bubble -> bubbleTint ?: AksaraUnifiedGlass.chatBubble
         else -> Color.Transparent
     }
@@ -311,7 +311,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val engine=icon=="code"||icon=="terminal"
     val controlRadius=if((icon!=null && label.isEmpty()) || label in setOf("×","‹")) 999.dp else maxOf(radius,17.dp)
     val controlShape=RoundedCornerShape(controlRadius)
-    val material=remember(icon,AksaraThemeState.theme) {
+    val material=remember(icon,AksaraThemeState.theme,AksaraThemeState.experience) {
         val base=if(AksaraThemeState.isLight)AksaraThemeState.surface else Color.Black
         val raised=if(AksaraThemeState.isLight)AksaraThemeState.secondarySurface else Color(0xFF111111)
         if(engine)cssGradient(180f,listOf(base.copy(alpha=.96f),raised.copy(alpha=.92f))) else GlassGradient
