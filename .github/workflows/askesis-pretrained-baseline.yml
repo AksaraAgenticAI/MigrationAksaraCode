@@ -24,7 +24,6 @@ jobs:
       OPENBLAS_NUM_THREADS: '2'
       TOKENIZERS_PARALLELISM: 'false'
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
-      HF_HOME: ${{ runner.temp }}/askesis-hf-cache
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
@@ -32,6 +31,7 @@ jobs:
       - name: Isolated CPU environment
         run: |
           set -euo pipefail
+          echo "HF_HOME=$RUNNER_TEMP/askesis-hf-cache" >> "$GITHUB_ENV"
           python3 -m venv "$RUNNER_TEMP/askesis-venv"
           PY="$RUNNER_TEMP/askesis-venv/bin/python"
           "$PY" -m pip install --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu torch==2.10.0
