@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import android.app.Application
 import my.aksara.engine.voice.VoiceContextTurn
 import my.aksara.nativeapp.core.storage.Message
@@ -49,6 +50,11 @@ class NativeSessionPersistenceTest {
     }
 
     @Test fun naturalVoiceFactPersistsEncryptedAndRecallsAfterNewChatWithoutNetwork()=runBlocking {
+        suspend fun <T> stage(name:String, block:suspend ()->T):T = try {
+            withTimeout(10_000) { block() }
+        } catch(e:TimeoutCancellationException) {
+            throw AssertionError("Memory integration stage timed out: "+name,e)
+        }
         val archive=SessionStore(context)
         val contexts=SessionContextStore(context)
         val originalArchive=archive.loadSnapshot()
@@ -58,13 +64,13 @@ class NativeSessionPersistenceTest {
         }.joinToString("")
         try {
             val capture=ChatViewModel(context.applicationContext as Application)
-            withTimeout(10_000) { capture.state.first { it.loaded } }
+            stage("initial load") { capture.state.first { it.loaded } }
             if (!capture.state.value.memoryEnabled) {
                 capture.setMemory(true,capture.state.value.memoryNotes)
-                withTimeout(10_000) { capture.state.first { it.memoryEnabled } }
+                stage("memory enabled") { capture.state.first { it.memoryEnabled } }
             }
             capture.acceptVoiceTurns(listOf(VoiceContextTurn("user","nama projek aku $marker")))
-            val captured=withTimeout(10_000) {
+            val captured=stage("voice capture persisted") {
                 capture.state.first { it.memoryNotes.contains(marker) && it.archive.any { row -> row.text.contains(marker) } }
             }
             assertTrue(captured.memoryNotes.contains(marker))
@@ -92,11 +98,12 @@ class NativeSessionPersistenceTest {
             val encrypted=File(context.noBackupFilesDir,"context-v1.enc").readBytes()
             assertFalse(String(encrypted,Charsets.ISO_8859_1).contains(marker))
 
+            assertTrue("Direct canonical project recall",AksaraMemoryProfile.recall(question,reopened.memoryNotes,true)?.contains(marker)==true)
             val nextChat=ChatViewModel(context.applicationContext as Application)
-            withTimeout(10_000) { nextChat.state.first { it.loaded && it.memoryNotes.contains(marker) } }
-            assertTrue(nextChat.clearScreen())
-            assertTrue(nextChat.send(question))
-            val answer=withTimeout(10_000) {
+            stage("reopened memory") { nextChat.state.first { it.loaded && it.memoryNotes.contains(marker) } }
+            assertTrue(withContext(Dispatchers.Main.immediate){nextChat.clearScreen()})
+            assertTrue(withContext(Dispatchers.Main.immediate){nextChat.send(question)})
+            val answer=stage("offline local profile reply") {
                 nextChat.state.first { state ->
                     state.messages.lastOrNull { it.role=="assistant" }?.let {
                         !state.busy && it.model=="native-profile-recall-v1" && it.text.contains(marker)
