@@ -112,9 +112,10 @@ internal object AksaraMemoryProfile {
         val q=text.trim().trimEnd('.','!')
         val clean=if(isExplicitSave(q))q.replace(explicitSavePrefix,"").replace(explicitNamedSave,"").trim()
             else correctionPrefix.replaceFirst(q,"")
-        if(!safeNatural(clean))return emptyList()
+        if(clean.length !in 6..2000||NativeSemanticRetrieval.isPrivate(clean)||unsafeAssertion.containsMatchIn(clean)||
+            clean.any{it in charArrayOf('"','“','”','‘','’','[',']',96.toChar())})return emptyList()
         val parts=clean.split(Regex("""(?<=[.!?])\s+|[\r\n]+"""))
-        return parts.mapNotNull{part->
+        return parts.take(16).mapNotNull{part->
             val s=part.trim().trimEnd('.','!')
             if(!safeNatural(s))null else rules.firstNotNullOfOrNull{r->
                 r.pattern.matchEntire(s)?.let{if(r.prefix==fact&&!unsafeAssertion.containsMatchIn(it.groupValues[1]))r.topic else null}

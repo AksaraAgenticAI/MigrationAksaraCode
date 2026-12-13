@@ -17,15 +17,20 @@ object ContextPolicy {
             stamp to Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(stamp.topic) +
                 "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
         }
+        // Compute natural fact topics at most once per source row in this scan.
+        // Do not retain a second persistent cache of owner statements.
+        val topicCache=mutableMapOf<String,Set<String>>()
+        fun match(row:Message,stamp:FactStamp,pattern:Regex):Boolean =
+            pattern.containsMatchIn(row.text) || row.role=="user" &&
+                stamp.topic.trim().lowercase(Locale.ROOT) in topicCache.getOrPut(row.id){
+                    AksaraMemoryProfile.factTopics(row.text).map{it.lowercase(Locale.ROOT)}.toSet()
+                }
         val matching = rows.filter { row -> rules.any { (stamp, pattern) ->
-            stamp.at > row.at && (pattern.containsMatchIn(row.text) ||
-                row.role=="user" && AksaraMemoryProfile.matchesFactTopic(row.text,stamp.topic))
+            stamp.at > row.at && match(row,stamp,pattern)
         } }.map { it.id }.toSet()
         val paired = rows.zipWithNext().filter { (user, answer) ->
             user.role == "user" && answer.role == "assistant" && rules.any { (stamp, pattern) ->
-                stamp.at > user.at &&
-                (pattern.containsMatchIn(user.text) || pattern.containsMatchIn(answer.text) ||
-                    AksaraMemoryProfile.matchesFactTopic(user.text,stamp.topic))
+                stamp.at > user.at && (match(user,stamp,pattern)||pattern.containsMatchIn(answer.text))
             }
         }.flatMap { listOf(it.first.id, it.second.id) }.toSet()
         return rows.filterNot { it.id in matching || it.id in paired }

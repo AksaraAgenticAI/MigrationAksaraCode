@@ -617,6 +617,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(!publicOnly && contextReadable && savedContext.memoryEnabled && effective==null && documentText.isBlank() && !hasPlugin && !NativeSemanticRetrieval.isPrivate(memoryQuestion) && !memoryQuestion.trimStart().startsWith("/") && attachmentNames.isEmpty() && (media?.length()?:0)==0 && (uploadedFiles?.length()?:0)==0) {
                     val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,memoryQuestion,allowNatural=!localOnly)
                     if(learned==savedContext.memoryNotes&&!localOnly&&!explicitMemorySave&&!nativeDeterministic&&
+                        AksaraMemoryProfile.factTopics(memoryQuestion).isEmpty()&&
                         AksaraMemoryProfile.synthesisPrompt(memoryQuestion)!=null)pendingOwnerSynthesis=memoryQuestion
                     if(learned!=savedContext.memoryNotes){
                         val old=savedContext

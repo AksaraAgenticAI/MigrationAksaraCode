@@ -42,3 +42,6 @@ AksaraMemoryProfile.learn uses a small set of anchored regex rules and returns u
 ## Implementation batch 2
 - Reuse already retrieved local E5 archive matches as relevance hints for canonical saved facts across ChatGPT plan, ordinary Adaptive/BYOK and local text paths. Never use archived assistant claims as fact values or send additional raw private archive data to ChatGPT plan. Separate local fact hints from existing remote skill-topic ranking. No extra embedding inference per fact.
 - Capture several independent statements in a message; avoid promoting reported speech, request values and examples. Added regression cases for natural multi-statement capture, exact canonical semantic hints and Memory OFF. Model-assisted extraction is still optional/local-only; general semantic extraction in the standard APK and comprehensive physical/provider verification remain outstanding.
+
+## Final source-hardening pass
+- Reuse per-row parsed topic results within revision filtering, recognize individual factual sentences in multiline evidence, and avoid optional model work for already recognized unchanged facts. Preserve current source timestamp when filtering superseded history. Additional regression fixtures added; full JVM/Android execution remains pending.

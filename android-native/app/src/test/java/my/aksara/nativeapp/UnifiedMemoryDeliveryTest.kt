@@ -19,6 +19,11 @@ class UnifiedMemoryDeliveryTest {
         val rows=listOf(Message("u","user","nama projek aku jennacyclone",at=10),Message("a","assistant","jennacyclone",at=11))
         val corrected=my.aksara.nativeapp.core.storage.FactStamp("Projek utama",2,20,true)
         assertTrue(ContextPolicy.withoutSupersededPairs(rows,listOf(corrected)).isEmpty())
+        val multi=listOf(Message("m","user","Hai.\nNama projek aku jennacyclone. Apa khabar?",at=10),
+            Message("n","assistant","Acknowledged",at=11))
+        assertTrue(ContextPolicy.withoutSupersededPairs(multi,listOf(corrected)).isEmpty())
+        val current=listOf(Message("c","user","Nama projek aku Orchid",at=20),Message("d","assistant","Orchid",at=21))
+        assertEquals(current,ContextPolicy.withoutSupersededPairs(current,listOf(corrected.copy(forgotten=false))))
         assertNotNull(NativeEpisodicMemory.implicitRequest(question))
         assertNull(NativeEpisodicMemory.implicitRequest("apa itu relativiti"))
     }
