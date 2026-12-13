@@ -310,7 +310,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val active=operations.isNotEmpty()||notice!=null||ambient!=null||recoveryLabel!=null
     val interactive=allowInteraction&&operations.isNotEmpty()
     var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }
-    val primary=recoveryLabel?.let{WorkspaceActivity("Recovery",it)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
+    val recoverySara=recovery?.messages?.let{messages->
+        val last=messages.lastOrNull()
+        last?.role=="assistant"&&last.incomplete&&messages.dropLast(1).lastOrNull{it.role=="user"}?.saraExperience==true
+    }==true
+    val primary=recoveryLabel?.let{WorkspaceActivity("Recovery",it,identity=if(recoverySara)UnifiedNotificationEngine.Identity.SARA else UnifiedNotificationEngine.Identity.AKSARA,saraStatusId=if(recoverySara)SaraContentCatalog.recoveryStatusId(failure) else null)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
     SideEffect{if(primary!=null)lastPrimary=primary;if(!interactive)expanded=false}
     val activityVisibility=remember{MutableTransitionState(false)}
     activityVisibility.targetState=active

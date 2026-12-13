@@ -62,8 +62,21 @@ internal object SaraContentCatalog {
         approvalPending->"sara.di.permission.approval"
         phase=="recall"->"sara.di.memory_retrieval.search"
         phase=="semantic_intent"->"sara.di.intent.interpret"
+        phase=="native_tool" && tools["autonomous.queue.network"]=="running"->"sara.di.autonomous.blocked"
+        phase=="native_tool" && tools.any{(key,state)->key.startsWith("autonomous.project.step.")&&state=="running"}->"sara.di.autonomous.step"
+        phase=="native_tool" && tools["autonomous.project.plan"]=="running"->"sara.di.planning.outline"
+        phase=="native_tool" && tools["autonomous.research"]=="running"->"sara.di.research.review"
+        phase=="native_tool" && tools.any{(key,state)->key.startsWith("autonomous.project.step.")&&state=="queued"} && tools.values.none{it=="running"}->"sara.di.autonomous.queued"
         phase=="native_tool" && tools.any{(key,state)->key!="mcp.disclosure"&&state=="running"}->"sara.di.tool_execution.running"
         phase=="native_tool" && tools.any{(key,state)->key!="mcp.disclosure"&&state=="queued"}->"sara.di.tool_execution.queued"
+        else->null
+    }
+
+    /** A failure receipt is not a cancellation or retry receipt. */
+    fun recoveryStatusId(failureClass:String?):String?=when(failureClass){
+        "timeout"->"sara.di.errors.timeout"
+        "backend","transport"->"sara.di.errors.generic"
+        "provider_unavailable"->"sara.di.errors.unavailable"
         else->null
     }
 
@@ -72,6 +85,7 @@ internal object SaraContentCatalog {
         "listening"->"sara.di.voice.listen"
         "speaking"->"sara.di.voice.respond"
         "paused"->"sara.di.voice.pause"
+        "reconnecting"->"sara.di.recovery.active"
         else->null
     }
 }

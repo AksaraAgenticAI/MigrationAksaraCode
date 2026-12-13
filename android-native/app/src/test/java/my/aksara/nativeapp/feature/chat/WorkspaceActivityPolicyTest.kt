@@ -37,6 +37,27 @@ class WorkspaceActivityPolicyTest {
         assertEquals(SaraMotionState.INTERRUPTED,saraIslandMotionState("Suara dijeda"))
     }
 
+    @Test fun semanticAutonomousStagesRequireActualCurrentOwnerReceipts(){
+        fun status(vararg tools:Pair<String,String>)=SaraContentCatalog.chatStatusId("native_tool",false,mapOf(*tools))
+        assertEquals("sara.di.autonomous.blocked",status("autonomous.queue.network" to "running"))
+        assertEquals("sara.di.autonomous.step",status("autonomous.project.step.a" to "running"))
+        assertEquals("sara.di.autonomous.queued",status("autonomous.project.step.a" to "queued"))
+        assertEquals("sara.di.planning.outline",status("autonomous.project.plan" to "running"))
+        assertEquals("sara.di.research.review",status("autonomous.research" to "running"))
+        assertEquals("sara.di.tool_execution.queued",status("autonomous.plan" to "queued"))
+        assertNull(status("autonomous.project.step.a" to "returned"))
+        assertNull(SaraContentCatalog.chatStatusId("streaming",false,mapOf("autonomous.research" to "running")))
+        assertEquals("sara.di.permission.approval",SaraContentCatalog.chatStatusId("native_tool",true,mapOf("autonomous.research" to "running")))
+    }
+    @Test fun recoveryCopyDoesNotClaimCancellationOrSuccessfulRecovery(){
+        assertEquals("sara.di.errors.timeout",SaraContentCatalog.recoveryStatusId("timeout"))
+        assertEquals("sara.di.errors.generic",SaraContentCatalog.recoveryStatusId("backend"))
+        assertEquals("sara.di.errors.unavailable",SaraContentCatalog.recoveryStatusId("provider_unavailable"))
+        assertNull(SaraContentCatalog.recoveryStatusId("cancelled"))
+        assertNull(SaraContentCatalog.recoveryStatusId(null))
+        assertEquals("sara.di.recovery.active",SaraContentCatalog.voiceStatusId("reconnecting"))
+        assertNull(SaraContentCatalog.voiceStatusId("connecting"))
+    }
     @Test fun idleAndCompletedSignalsDoNotCreateIsland(){
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot(
             "cortex.agent.ubuntu" to "idle","model.operation" to "idle",
