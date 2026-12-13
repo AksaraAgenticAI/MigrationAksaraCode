@@ -538,6 +538,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         refreshAgents()
         publishSessions()
         detail = if(CortexPreviewRuntime.hasWorkstation(app)) "Full Workstation · Ubuntu, OpenCode dan Hermes tersedia; setup provider jika diperlukan." else if (developerReady) "Ubuntu siap digunakan. OpenCode dan Hermes memasang tool yang belum ada secara automatik." else "Ubuntu lulus; glibc development overlay belum lengkap. Tutup sesi dan cuba Doctor semula."
+        CortexPreviewRuntime.askesisWarning?.let { warning -> detail += " · Askesis: "+warning }
         CortexPreviewRuntime.workstationWarning?.let { warning ->
             detail = "Ubuntu sedia · Full Workstation Degraded. " + warning
         }
@@ -1310,11 +1311,13 @@ private fun CortexAskesisPanel(runtime:String,locked:Boolean,owner:CortexAskesis
             Text("Local Cortex must be ready and SSH tasks unlocked.",color=uiTextColor(muted),fontSize=12.sp)
         } else {
             CortexModalAction("Environment Status","activity"){owner.start("status")}
-            CortexModalAction("Prepare Environment","package"){owner.start("prepare")}
+            CortexModalAction("Prepare Offline","package"){owner.start("prepare-offline")}
+            CortexModalAction("Repair Environment (Internet if needed)","package"){owner.start("prepare")}
             CortexModalAction("Dataset","package"){owner.start("dataset")}
             CortexModalAction("Embedding Smoke Test","activity"){owner.start("embed-smoke")}
             CortexModalAction("Generate Embeddings","activity"){owner.start("embed")}
             CortexModalAction("Train / Resume","terminal"){owner.start("train")}
+            if(owner.profile=="train_v1") CortexModalAction("Quick Training (10 Epochs)","activity"){owner.start("train-quick")}
             CortexModalAction("Evaluate & Export","save"){owner.start("evaluate")}
         }
         if(owner.lines.isNotEmpty()) {

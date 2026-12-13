@@ -24,7 +24,7 @@ internal class CortexAskesisController(
     var status by mutableStateOf("Idle"); private set
     var lines by mutableStateOf(emptyList<String>()); private set
     private var job:Job?=null
-    private val actions=mapOf("status" to "Checking","prepare" to "Preparing","prepare-offline" to "Preparing","dataset" to "Dataset","embed-smoke" to "Embedding","embed" to "Embedding","train" to "Training","evaluate" to "Evaluating")
+    private val actions=mapOf("status" to "Checking","prepare" to "Preparing","prepare-offline" to "Preparing","dataset" to "Dataset","embed-smoke" to "Embedding","embed" to "Embedding","train" to "Training","train-quick" to "Training","evaluate" to "Evaluating")
     private val embeddingProgress=Regex("""(?:Embedded|Committed rows:)\s+(\d+)/(\d+)""")
     private val epochProgress=Regex("""epoch\s+(\d+)/(\d+)""")
 
@@ -56,6 +56,7 @@ internal class CortexAskesisController(
                 // Creation is non-cancellable until the owned handle is assigned.
                 // Cancellation always passes through the cleanup below.
                 withContext(NonCancellable+Dispatchers.IO) {
+                    if(action in setOf("prepare","prepare-offline")) CortexPreviewRuntime.stageAskesisAssets(app)
                     val f=File.createTempFile("askesis-", ".log", app.cacheDir)
                     log=f
                     process=CortexAgentRuntime.builder(app,CortexPreviewRuntime.home(app),
@@ -83,7 +84,7 @@ internal class CortexAskesisController(
                         val total=match?.groupValues?.get(2)?.toLongOrNull()
                         if(n!=null && total!=null && total>0 && n in 0..total)
                             NativeRuntimeBus.publish("cortex.askesis.progress",(n*100/total).toString())
-                    } else if(action=="train") {
+                    } else if(action in setOf("train","train-quick")) {
                         val last=tail.asReversed().firstOrNull{epochProgress.containsMatchIn(it)}
                         if(last!=null)status=last.substringBefore(" | train loss").take(100)
                     }

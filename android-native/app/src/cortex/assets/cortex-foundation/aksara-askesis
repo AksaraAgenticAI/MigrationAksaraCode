@@ -11,13 +11,14 @@ cd "$work"
 exec 9>.askesis.lock
 flock -n 9 || { echo 'Askesis job already active'; exit 75; }
 py="$work/.venv/bin/python"
+wheelhouse=/opt/aksara/askesis/wheels
 scripts=/usr/local/bin
 revision=ccc66d3bcd826f577e26b9a4072cc5fe3a7ad6a3
 model_sha=4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0
 tok_sha=0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39
 verify_file() { printf '%s  %s\n' "$1" "$2" | sha256sum -c -; }
 ready() {
-  test -x "$py" && "$py" -c 'import numpy,onnxruntime,onnx,tokenizers; assert "CPUExecutionProvider" in onnxruntime.get_available_providers()' &&
+  test -x "$py" && "$py" -c 'import numpy,onnxruntime,onnx,tokenizers; assert (numpy.__version__,onnxruntime.__version__,onnx.__version__,tokenizers.__version__)==("2.5.5","1.32.0","1.23.2","0.23.3"); assert "CPUExecutionProvider" in onnxruntime.get_available_providers()' &&
     verify_file "$model_sha" models/e5-small/model_O4.onnx &&
     verify_file "$tok_sha" models/e5-small/tokenizer.json
 }
@@ -49,16 +50,24 @@ case "$1" in
    fi
    if test -f "exports/$ASKESIS_PROFILE/evaluation.json"; then echo 'Evaluation report available; not certified'; fi
    ;;
- prepare)
-   # Explicit network operation, not an implicit action from opening UI.
-   # Exact versions used in physical test; full transitive wheel hash lock pending.
+ prepare|prepare-offline)
+   # Fresh full-workstation uses a hash-checked wheelhouse and APK-staged E5 assets.
+   # Network is never used by prepare-offline; explicit prepare supports old installs.
    if ! test -x "$py"; then python3 -m venv .venv; fi
-   "$py" -m pip install --only-binary=:all: numpy==2.5.5 onnxruntime==1.32.0 onnx==1.23.2 tokenizers==0.23.3
+   if test -s "$wheelhouse/requirements.lock"; then
+     "$py" -m pip --disable-pip-version-check install --no-index --find-links "$wheelhouse" --require-hashes --only-binary=:all: --no-compile -r "$wheelhouse/requirements.lock"
+   elif test "$1" = prepare-offline; then
+     echo 'Bundled Askesis wheelhouse missing'; exit 1
+   else
+     "$py" -m pip --disable-pip-version-check install --only-binary=:all: numpy==2.5.5 onnxruntime==1.32.0 onnx==1.23.2 tokenizers==0.23.3
+   fi
    mkdir -p models/e5-small
-   fetch_model model_O4.onnx "$model_sha"
-   fetch_model tokenizer.json "$tok_sha"
+   if test "$1" = prepare; then
+     fetch_model model_O4.onnx "$model_sha"
+     fetch_model tokenizer.json "$tok_sha"
+   fi
    ready
-   echo 'ASKESIS ENVIRONMENT VERIFIED'
+   exec "$py" "$scripts/askesis_smoke.py"
    ;;
  dataset)
    ready
@@ -69,7 +78,7 @@ case "$1" in
    ;;
  embed-smoke) ready; exec "$py" "$scripts/askesis_embed.py" --limit 32 --batch-size 8 ;;
  embed) ready; exec "$py" "$scripts/askesis_embed.py" --limit "$rows" --batch-size 8 ;;
- train) ready; exec "$py" "$scripts/askesis_train.py" --epochs 10 --model all ;;
+ train|train-quick) ready; epochs=10; if test "$ASKESIS_PROFILE" = train_v1 && test "$1" = train; then epochs=100; fi; exec "$py" "$scripts/askesis_train.py" --epochs "$epochs" --model all ;;
  evaluate) ready; exec "$py" "$scripts/askesis_evaluate.py" --model all ;;
  *) echo 'Unknown Askesis operation'; exit 2 ;;
 esac
