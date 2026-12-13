@@ -16,11 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +37,10 @@ import my.aksara.nativeapp.core.design.AksaraText
 import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.aksaraMotionAllowed
 import my.aksara.nativeapp.feature.chat.SaraMascot
+import my.aksara.nativeapp.feature.chat.LocalSaraCharacterOwner
+import my.aksara.nativeapp.feature.chat.SaraCharacterOwner
+import my.aksara.nativeapp.feature.chat.SaraCharacterLayer
 import my.aksara.nativeapp.feature.chat.SaraMotionState
-import my.aksara.nativeapp.feature.chat.SaraHomeSurface
 import my.aksara.nativeapp.feature.chat.ChatState
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceActivity
 import my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine
@@ -46,7 +48,6 @@ import my.aksara.nativeapp.feature.chat.WorkspaceActivity
 import my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity
 import org.junit.Rule
 import org.junit.Test
-import org.junit.Assert.assertEquals
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -58,53 +59,31 @@ class SaraMascotVisualTest {
     @Composable
     private fun SaraVisualHost(content: @Composable () -> Unit) {
         val haze = remember { HazeState() }
-        Box(Modifier.fillMaxSize()) {
+        val owner=remember { SaraCharacterOwner() }
+        Box(Modifier.fillMaxSize().testTag("sara-production-host")) {
             Box(Modifier.matchParentSize().background(AksaraThemeState.background).hazeSource(haze))
-            CompositionLocalProvider(LocalBackdrop provides haze, LocalFluidityEnabled provides true) {
+            CompositionLocalProvider(LocalBackdrop provides haze, LocalFluidityEnabled provides true, LocalSaraCharacterOwner provides owner) {
                 content()
+                SaraCharacterLayer(owner,Modifier.matchParentSize())
             }
         }
     }
 
-    @Test fun composerEntryTogglesSaraWithoutReplacingTheSharedChatSurface() {
-        compose.setContent {
-            var selected by remember { mutableStateOf(false) }
-            SaraVisualHost {
-                my.aksara.nativeapp.feature.chat.SaraAssistantToggle(selected,
-                    SaraMotionState.IDLE, attention = false, audioLevel = 0f) { selected = !selected }
-            }
-        }
-        compose.onNodeWithTag("sara-assistant-toggle").assertIsDisplayed().performClick()
-        compose.onNodeWithContentDescription("Sara personal assistant selected").assertExists()
-    }
-
-    @Test fun saraHomeShortcutsCallExistingOwners() {
-        val calls = mutableListOf<String>()
+    @Test fun sharedWorkspaceHostKeepsSaraAtTheCenteredIdleAnchor() {
         compose.setContent {
             SaraVisualHost {
-                SaraHomeSurface(
-                    state = SaraMotionState.IDLE,
-                    audioLevel = 0f,
-                    onResearch = { calls += "research" },
-                    onTasks = { calls += "tasks" },
-                    onSchedule = { calls += "schedule" },
-                    onActivity = { calls += "activity" },
-                    activityAvailable = true
+                my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(
+                    linux = false, forceVisible = true, showSaraAnchor = true
                 )
             }
         }
-        listOf("Research", "Tasks", "Schedule", "Activity").forEach { label ->
-            compose.onNodeWithContentDescription(label).assertIsDisplayed().performClick()
-        }
-        assertEquals(listOf("research", "tasks", "schedule", "activity"),calls)
+        compose.onNodeWithTag("sara-mascot-idle",useUnmergedTree=true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Sara").assertIsDisplayed()
     }
 
     @Test fun capturesAllSaraExpressionsInLightAndDark() {
-        val states = listOf(
-            SaraMotionState.IDLE, SaraMotionState.LISTENING, SaraMotionState.THINKING,
-            SaraMotionState.WORKING, SaraMotionState.SPEAKING, SaraMotionState.COMPLETED,
-            SaraMotionState.ERROR, SaraMotionState.SLEEPING, SaraMotionState.GREETING
-        )
+        val states = SaraMotionState.values().toList()
+        check(states.size==17)
         val output = File(compose.activity.getExternalFilesDir(null), "sara-visual-evidence")
         check(output.mkdirs() || output.isDirectory)
 
@@ -125,7 +104,7 @@ class SaraMascotVisualTest {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 rowStates.forEach { state ->
                                     Column(
-                                        Modifier.weight(1f).height(108.dp)
+                                        Modifier.weight(1f).height(96.dp)
                                             .background(AksaraThemeState.secondarySurface, RoundedCornerShape(17.dp))
                                             .padding(vertical = 6.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -160,30 +139,20 @@ class SaraMascotVisualTest {
         val output = File(compose.activity.getExternalFilesDir(null), "sara-visual-evidence")
         check(output.mkdirs() || output.isDirectory)
         var islandVisible by mutableStateOf(false)
+        var completedRequests by mutableStateOf(0)
         val started = my.aksara.nativeapp.feature.chat.AksaraMonotonicClock.nowMillis() - 8_000L
         try {
             compose.runOnUiThread { AksaraThemeState.set("light") }
             compose.setContent {
                 SaraVisualHost {
-                    if (!islandVisible) {
-                        Column(Modifier.fillMaxSize()
-                            .padding(horizontal = 16.dp, vertical = 12.dp).testTag("sara-home-sheet"),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            AksaraText("Sara", Modifier.fillMaxWidth(), size = 18f, weight = 600,
-                                color = AksaraThemeState.foreground)
-                            SaraHomeSurface(state = SaraMotionState.IDLE, audioLevel = 0f,
-                                onResearch = {}, onTasks = {}, onSchedule = {}, onActivity = {},
-                                activityAvailable = false)
-                        }
-                    } else {
-                        CompositionLocalProvider(LocalWorkspaceActivity provides listOf(
-                            WorkspaceActivity("Chat", "Generating response", UnifiedNotificationEngine.Identity.SARA,
-                                startedAtElapsedMs = started)
-                        )) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                                WorkspaceLiveActivity(false, ChatState(busy = true, responsePhase = "streaming"),
-                                    onStop = {}, forceVisible = true)
-                            }
+                    CompositionLocalProvider(LocalWorkspaceActivity provides if(islandVisible) listOf(
+                        WorkspaceActivity("Chat", "Generating response", UnifiedNotificationEngine.Identity.AKSARA,
+                            startedAtElapsedMs = started)
+                    ) else emptyList()) {
+                        Box(Modifier.fillMaxSize().testTag("sara-home-sheet"),contentAlignment=Alignment.TopCenter) {
+                            WorkspaceLiveActivity(false,
+                                ChatState(busy=islandVisible,responsePhase=if(islandVisible)"streaming" else "idle",completedRequests=completedRequests),
+                                onStop = {}, forceVisible = true, showSaraAnchor = true)
                         }
                     }
                 }
@@ -191,20 +160,37 @@ class SaraMascotVisualTest {
             for (theme in listOf("light", "dark")) {
                 compose.runOnIdle { AksaraThemeState.set(theme); islandVisible = false }
                 compose.onNodeWithTag("sara-home-sheet").assertIsDisplayed()
-                val home = compose.onNodeWithTag("sara-home-sheet").captureToImage().asAndroidBitmap()
+                val home = compose.onNodeWithTag("sara-production-host").captureToImage().asAndroidBitmap()
                 File(output, "sara-home-$theme.png").outputStream().use { check(home.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 home.recycle()
 
                 compose.runOnIdle { islandVisible = true }
                 compose.onNodeWithContentDescription("Aksara Dynamic Island").assertIsDisplayed()
-                val island = compose.onNodeWithContentDescription("Aksara Dynamic Island").captureToImage().asAndroidBitmap()
+                compose.onNodeWithContentDescription("Sara activity").assertIsDisplayed()
+                compose.onNodeWithTag("sara-mascot-idle",useUnmergedTree=true).assertDoesNotExist()
+                compose.onAllNodesWithContentDescription("Sara activity",useUnmergedTree=true).assertCountEquals(1)
+                compose.onAllNodesWithContentDescription("Sara",useUnmergedTree=true).assertCountEquals(0)
+                val island = compose.onNodeWithTag("sara-production-host").captureToImage().asAndroidBitmap()
                 File(output, "sara-island-$theme.png").outputStream().use { check(island.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 island.recycle()
+                compose.runOnIdle { islandVisible = false; completedRequests += 1 }
+                compose.mainClock.advanceTimeBy(220L)
+                compose.waitForIdle()
+                val completion = compose.onNodeWithTag("sara-mascot-completed",useUnmergedTree=true).captureToImage().asAndroidBitmap()
+                File(output, "sara-completion-$theme.png").outputStream().use { check(completion.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                completion.recycle()
+                compose.mainClock.advanceTimeBy(800L)
+                compose.waitForIdle()
+                compose.onNodeWithTag("sara-mascot-idle",useUnmergedTree=true).assertIsDisplayed()
+                compose.onNodeWithContentDescription("Sara activity").assertDoesNotExist()
+                val returned = compose.onNodeWithTag("sara-mascot-idle",useUnmergedTree=true).captureToImage().asAndroidBitmap()
+                File(output, "sara-return-$theme.png").outputStream().use { check(returned.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                returned.recycle()
             }
         } finally { compose.runOnUiThread { AksaraThemeState.set("default") } }
     }
 
-    @Test fun capturesTwoNativeIdleMotionFramesWhenMotionIsAllowed() {
+    @Test fun capturesSaraIdleSpatialMotionSequenceWhenMotionIsAllowed() {
         val motionAllowed = AtomicBoolean(false)
         var showMascot by mutableStateOf(false)
         compose.setContent {
@@ -227,13 +213,18 @@ class SaraMascotVisualTest {
             compose.mainClock.advanceTimeByFrame()
             compose.mainClock.advanceTimeByFrame()
             compose.waitForIdle()
-            val first = compose.onNodeWithContentDescription("Sara idle motion").captureToImage().asAndroidBitmap()
-            compose.mainClock.advanceTimeBy(700L)
-            val second = compose.onNodeWithContentDescription("Sara idle motion").captureToImage().asAndroidBitmap()
-            check(!first.sameAs(second)) { "Idle breathing produced identical Android frames" }
-            File(output, "sara-motion-start.png").outputStream().use { check(first.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-            File(output, "sara-motion-after-700ms.png").outputStream().use { check(second.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-            first.recycle(); second.recycle()
+            val frames = mutableListOf<Bitmap>()
+            frames += compose.onNodeWithContentDescription("Sara idle motion").captureToImage().asAndroidBitmap()
+            listOf(900L, 1100L, 1400L, 1800L, 2200L).forEach { interval ->
+                compose.mainClock.advanceTimeBy(interval)
+                compose.waitForIdle()
+                frames += compose.onNodeWithContentDescription("Sara idle motion").captureToImage().asAndroidBitmap()
+            }
+            check(frames.drop(1).any { !frames.first().sameAs(it) }) { "Sara's native idle sequence produced identical Android frames" }
+            frames.forEachIndexed { index, frame ->
+                File(output, "sara-motion-$index.png").outputStream().use { check(frame.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            }
+            frames.forEach(Bitmap::recycle)
         } finally { compose.mainClock.autoAdvance = true }
     }
 }

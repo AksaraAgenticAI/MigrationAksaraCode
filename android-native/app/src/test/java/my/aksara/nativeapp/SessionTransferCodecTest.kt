@@ -23,6 +23,16 @@ class SessionTransferCodecTest {
         assertFalse(json.contains("fileUploads"))
     }
 
+    @Test fun experienceRoundTripsOnlyAsUserBoolean(){
+        val accepted=rows.mapIndexed{i,m->m.copy(saraExperience=i==0)}
+        val json=JSONObject(SessionTransferCodec.encode(accepted,listOf("a")))
+        assertEquals(listOf(true,null,false),SessionTransferCodec.decode(json.toString()).messages.map{it.saraExperience})
+        val entries=json.getJSONArray("conversations").getJSONArray(0)
+        entries.getJSONObject(0).put("saraExperience","true")
+        entries.getJSONObject(1).put("saraExperience",true)
+        assertEquals(listOf(null,null,false),SessionTransferCodec.decode(json.toString()).messages.map{it.saraExperience})
+    }
+
     @Test fun rejectsUnknownFormatAndInvalidRolesWithoutImportSideEffects() {
         assertThrows(IllegalArgumentException::class.java) { SessionTransferCodec.decode("{\"format\":\"unknown\",\"conversations\":[]}") }
         val json=JSONObject(SessionTransferCodec.encode(rows,listOf("a")))

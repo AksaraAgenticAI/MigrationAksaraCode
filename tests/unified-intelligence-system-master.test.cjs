@@ -12,6 +12,12 @@ test('the consolidated Master branch opts into the full Forge and offline instru
     assert.match(workflow, new RegExp(`node forge/forge\\.cjs ${report}`));
   }
   assert.match(emulator, /for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest SaraMascotVisualTest/);
+  assert.match(emulator, /WorkspaceTouchRegressionTest SaraScheduleIntentTest/);
+  assert.match(emulator, /settings put global animator_duration_scale 1/);
+  assert.match(emulator, /screenrecord --time-limit 180 --bit-rate 4000000/);
+  assert.match(emulator, /sara-motion-5\.png/);
+  assert.match(emulator, /sara-completion-light\.png/);
+  assert.match(emulator, /sara-return-dark\.png/);
   assert.match(emulator, /sara-light\.png/);
   assert.match(emulator, /sara-dark\.png/);
 });
@@ -35,6 +41,8 @@ test('Sara normalizes intent through shared execution, memory and connector owne
   assert.match(chat, /memoryQuestion=if\(localOnly\)LocalChatRoute\.question\(routeQuestion\) else routeQuestion/);
   assert.match(chat, /NativeRuntimePlanner\.autonomousObservation\(routeQuestion\)/);
   const screen = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt', 'utf8');
-  assert.match(screen, /if\(saraMode\)\s*"\/sara \$text" else text/);
+  assert.match(screen, /fun submit\(text:String\):Boolean = currentSend\(text\)/);
+  assert.doesNotMatch(screen, /SaraAssistantToggle|saraMode|Ask Sara anything/);
+  assert.match(screen, /uiLabel\("Ask Aksara Anything\.\.\.","Tanya Aksara Apa Sahaja\.\.\."\)/);
   assert.match(screen, /vm\.send\(q,[\s\S]*pluginContext=guide/);
 });

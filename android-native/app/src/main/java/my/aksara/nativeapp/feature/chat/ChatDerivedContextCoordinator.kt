@@ -77,14 +77,17 @@ internal class ChatDerivedContextCoordinator(
 
     suspend fun recallArchive(
         archive: List<Message>, starts: List<String>, exclude: Set<String>,
-        request: NativeEpisodicMemory.Request, factStamps: List<FactStamp> = emptyList()
+        request: NativeEpisodicMemory.Request, factStamps: List<FactStamp> = emptyList(),onValidation:(Boolean)->Unit={}
     ) = withContext(Dispatchers.Default) {
         NativeEpisodicMemory.ranked(archive, starts, exclude, request, { ensureActive() }, factStamps) { topic, hits ->
             if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@ranked null
             awaitPendingClear()
             withTimeoutOrNull(1500L) {
                 val engine = ensureUnifiedContextEngine() ?: return@withTimeoutOrNull null
-                derivedIndexMutex.withLock { engine.rankArchive(topic, hits) }
+                derivedIndexMutex.withLock {
+                    onValidation(true)
+                    try{engine.rankArchive(topic,hits)}finally{onValidation(false)}
+                }
             }
         }
     }

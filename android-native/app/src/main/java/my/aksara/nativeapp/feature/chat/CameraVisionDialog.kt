@@ -1065,15 +1065,23 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         cameraGlassFrame.value?.let{CameraGlassBudget.tint(it.lightBand)} ?: Color.Black.copy(alpha=.44f)
     } }
     // Publish only the real operation, never preview frames, filenames or capture content.
+    var unclear by remember(displayUri){mutableStateOf(false)}
+    LaunchedEffect(inspector,displayUri){
+        val measured=inspector
+        unclear=measured!=null&&measured.detail==0&&measured.contrast==0&&measured.clippedPercent==100
+        if(unclear){kotlinx.coroutines.delay(4000);unclear=false}
+    }
     val cameraPhase=when {
         saving -> "saving"
         stopping -> "finalizing"
         recording!=null -> "recording"
         processing -> if(selectedVideo)"video" else "photo"
         referenceBusy -> "reference"
+        ocrLoading -> "ocr"
         inspecting -> "inspecting"
         busy -> "capturing"
         permitted&&!streaming&&selected==null&&error==null -> "connecting"
+        unclear -> "unclear"
         else -> "idle"
     }
     LaunchedEffect(cameraPhase){NativeRuntimeBus.publish("camera.operation",cameraPhase)}
@@ -1182,8 +1190,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 else Spacer(Modifier.size(44.dp))
             }
             // This is a separate Android window; its local island must not open behind it.
-            CompositionLocalProvider(LocalWorkspaceIslandOpen provides null) {
-                val currentActivity=cameraActivity(cameraPhase)?.let{entry->
+            CompositionLocalProvider(LocalWorkspaceIslandOpen provides null,LocalSaraCharacterOwner provides null) {
+                val currentActivity=cameraActivity(cameraPhase)?.let{entry->saraCameraActivity(entry,cameraPhase,AksaraThemeState.experience==AksaraExperience.SARA)}?.let{entry->
                     if(cameraPhase=="recording")entry.copy(status=entry.status+" · "+"%02d:%02d".format(seconds/60,seconds%60)) else entry
                 }
                 WorkspaceLiveActivity(false,extra=listOfNotNull(currentActivity),forceVisible=true)

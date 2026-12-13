@@ -107,8 +107,13 @@ internal object AutonomousTaskQueue {
         fun connected()=cm?.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true
         if(connected())return
         emit("autonomous.queue.network","running")
-        withTimeout(300_000){while(!connected()){currentCoroutineContext().ensureActive();delay(2000)}}
-        emit("autonomous.queue.network","returned")
+        if(cm!=null&&cm.activeNetwork==null)emit("autonomous.queue.offline","running")
+        try {
+            withTimeout(300_000){while(!connected()){currentCoroutineContext().ensureActive();delay(2000)}}
+            emit("autonomous.queue.network","returned")
+        } finally {
+            emit("autonomous.queue.offline","idle")
+        }
     }
     suspend fun run(c:Context,api:ChatApi,outputId:String,task:AutonomousCore.Task,emit:(String,String)->Unit):File{
         val resume=task.agent==AutonomousCore.Agent.QUEUE_RESUME

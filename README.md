@@ -58,7 +58,6 @@ Full does not make cloud AI or other network services available offline. Both di
 | `android-native/engine/local-inference/` | Local inference integration boundary |
 | `android-native/engine/speech-local/` | Local speech integration boundary |
 | `android-native/engine/knowledge-graph/` | Knowledge graph storage and retrieval module |
-| `android-native/engine/avatar/` | Avatar engine |
 | `gateway/` | Standalone gateway runtime and regression tests |
 | `.github/workflows/` | Source validation, workstation builds, APK QA and gateway workflows |
 | `docs/` | Architecture, audit, delivery and testing documentation |
@@ -73,8 +72,7 @@ Requirements: JDK 17, Android SDK 36 (compile SDK), and Android 12 (API 31) or n
 cd android-native
 ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest \
   :engine:runtime:testDebugUnitTest \
-  :engine:voice:testDebugUnitTest \
-  :engine:avatar:testDebugUnitTest
+  :engine:voice:testDebugUnitTest
 ```
 
 The command above is the standard Android debug build, not the complete Cortex Workstation packaging pipeline. See [Android build and device testing](docs/android-rebuild/TESTING.md) and [Cortex Workstation delivery notes](docs/android-rebuild/cortex-full-workstation.md) for installation and acceptance steps.

@@ -267,6 +267,8 @@ internal object ChatGptTrialOwner {
         usePlan{active,model->model to ChatGptPlanTrial.respond(active,model,input,onDelta)}
     suspend fun respondTurn(input:JSONArray,tools:JSONArray?=null,effort:String?=null,onDelta:(String)->Unit={}):Pair<String,ChatGptPlanProtocol.Turn> =
         usePlan{active,model->model to ChatGptPlanTrial.respondTurn(active,model,input,tools,effort,onDelta)}
+    suspend fun respondTurnObserved(input:JSONArray,tools:JSONArray?=null,effort:String?=null,onDelta:(String)->Unit={},onActivity:(String,String)->Unit={_,_->}):Pair<String,ChatGptPlanProtocol.Turn> =
+        usePlan{active,model->model to ChatGptPlanTrial.respondTurnObserved(active,model,input,tools,effort,onDelta,onActivity)}
 
     /** Per-request MCP adapter. Actual execution, schema checks and approval remain in McpChatTools. */
     fun mcpSelector():suspend (String,JSONObject)->JSONObject{

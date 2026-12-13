@@ -18,7 +18,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-internal data class NativeLaunch(val target:String="chat",val text:String="",val uris:List<Uri> = emptyList(),val id:String=UUID.randomUUID().toString())
+internal data class NativeLaunch(val target:String="chat",val text:String="",val uris:List<Uri> = emptyList(),val id:String=UUID.randomUUID().toString(),val focusComposer:Boolean=false)
 
 internal object NativeEntry {
     private const val TARGET="aksara_destination"

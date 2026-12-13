@@ -32,6 +32,28 @@ import java.util.UUID
 
 class NativeSessionPersistenceTest {
     private val context=InstrumentationRegistry.getInstrumentation().targetContext
+    @Test fun admittedExperienceSurvivesEncryptedReopen()=runBlocking {
+        val store=SessionStore(context)
+        val original=store.loadSnapshot()
+        try {
+            val accepted=listOf(Message(UUID.randomUUID().toString(),"user","Sara request",saraExperience=true),Message(UUID.randomUUID().toString(),"assistant","Reply"),Message(UUID.randomUUID().toString(),"user","Aksara request",saraExperience=false),Message(UUID.randomUUID().toString(),"user","Legacy request"))
+            store.save(accepted,listOf(accepted.first().id))
+            assertEquals(listOf(true,null,false,null),SessionStore(context).load().map{it.saraExperience})
+        } finally {store.save(original.messages,original.sessionStarts)}
+    }
+    @Test fun personalGoalsSurviveEncryptedReopenAndExplicitDelete()=runBlocking {
+        val store=SessionContextStore(context)
+        val original=store.load()
+        val marker="GOAL_TEST_"+UUID.randomUUID()
+        try {
+            val goal=my.aksara.nativeapp.core.storage.PersonalGoal(UUID.randomUUID().toString(),marker,100,"User confirmed", "",1234L,1234L)
+            store.save(original.copy(personalGoals=listOf(goal)))
+            assertEquals(listOf(goal),SessionContextStore(context).load().personalGoals)
+            assertFalse(String(File(context.noBackupFilesDir,"context-v1.enc").readBytes(),Charsets.ISO_8859_1).contains(marker))
+            store.save(store.load().copy(personalGoals=emptyList()))
+            assertTrue(SessionContextStore(context).load().personalGoals.isEmpty())
+        }finally{store.save(original)}
+    }
     @Test fun completedVoiceTurnsReachChatContextAndEncryptedArchive()=runBlocking {
         val store=SessionStore(context)
         val original=store.load()

@@ -71,7 +71,7 @@ internal object AmbientAppEntry : Application.ActivityLifecycleCallbacks {
 internal data class AmbientSentence(val id:String,val category:String,val gate:String,val topic:String,val question:Boolean,val text:String)
 internal data class AmbientSnapshot(val now:ZonedDateTime,val weather:String?,val prayer:String?,val battery:Int?,
     val memoryAllowed:Boolean,val hasHistory:Boolean,val profile:AmbientProfile=AmbientProfile(),
-    val prayerMinutes:Long?=null,val prayerKey:String?=null,val rainChance:Int?=null,val rainNow:Boolean=false) {
+    val prayerMinutes:Long?=null,val prayerKey:String?=null,val rainChance:Int?=null,val rainNow:Boolean=false,val heatForecast:Double?=null) {
     val dayPart:String get()=when(now.hour){in 0..4->"late";in 5..11->"morning";in 12..13->"noon";in 14..18->"afternoon";in 19..21->"evening";else->"night"}
     val timeLabel:String get()=if(profile.language=="en") now.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a",Locale.US)) else
         "pukul "+now.format(java.time.format.DateTimeFormatter.ofPattern("h:mm",Locale.US))+" "+when(dayPart){"late","morning"->"pagi";"noon"->"tengah hari";"afternoon"->"petang";else->"malam"}
@@ -256,7 +256,7 @@ internal object AmbientContextReader {
         }
         val battery=NativeResourceGovernor.batteryPercent(context)
         return AmbientSnapshot(now,weather,prayer?.first,battery,memory,hasHistory,profile,prayer?.second,prayer?.third,
-            weatherFeed?.rainNext3Hours?.takeIf{it in 0..100},rainNow)
+            weatherFeed?.rainNext3Hours?.takeIf{it in 0..100},rainNow,weatherFeed?.maxTemperatureNext3Hours)
     }
 }
 
@@ -268,7 +268,27 @@ internal object AmbientReadingDuration {
 internal data class AmbientIslandPresentation(val text:String,val epoch:Long,val expiresAt:Long) {
     fun remaining(now:Long):Long=(expiresAt-now).coerceAtLeast(0L)
 }
+/** One selection per fresh-launch epoch, even when eligibility changes before publication. */
+internal class AmbientLaunchSelection {
+    private var selectedEpoch=0L
+    private var selectedText:String?=null
+    @Synchronized fun select(epoch:Long,choose:()->String):String? {
+        if(epoch<=0L||epoch<selectedEpoch)return null
+        if(epoch==selectedEpoch)return selectedText
+        val text=choose()
+        selectedEpoch=epoch
+        selectedText=text
+        return text
+    }
+    @Synchronized fun discardThrough(epoch:Long) {
+        selectedEpoch=maxOf(selectedEpoch,epoch)
+        selectedText=null
+    }
+}
 internal class AmbientController(private val app:Application) {
+    private val dayReminders=SaraDayReminders(app)
+    private var pendingDayReminder:Triple<String,SaraDayReminder,String>?=null
+    private var pendingCalendarReminder:Pair<String,SaraCalendarProjection.Candidate>?=null
     private val islandMutable=MutableStateFlow<AmbientIslandPresentation?>(null)
     val islandState=islandMutable.asStateFlow()
     fun currentIsland(now:Long=android.os.SystemClock.elapsedRealtime()):AmbientIslandPresentation? {
@@ -276,9 +296,17 @@ internal class AmbientController(private val app:Application) {
         if(current.remaining(now)==0L){islandMutable.value=null;return null}
         return current
     }
-    fun publishIsland(text:String,epoch:Long,now:Long=android.os.SystemClock.elapsedRealtime()) {
-        if(currentIsland(now)!=null)return
+    fun publishIsland(text:String,epoch:Long,now:Long=android.os.SystemClock.elapsedRealtime(),allowSaraReminders:Boolean=true) {
+        if(epoch<latestEpoch||epoch<lastIslandEpoch||currentIsland(now)!=null)return
+        val day=pendingDayReminder?.takeIf{it.first==text}
+        val calendar=pendingCalendarReminder?.takeIf{it.first==text}
+        if(day!=null&&(!allowSaraReminders||day.second !in dayReminders.due(ZonedDateTime.now())))return
+        if(calendar!=null&&(!allowSaraReminders||!SaraCalendarProjection.undelivered(app,calendar.second)||SaraDayReminderPolicy.quiet(ZonedDateTime.now().hour)))return
         islandMutable.value=AmbientIslandPresentation(text,epoch,now+AmbientReadingDuration.millis(text))
+        day?.let{dayReminders.publish(it.second,it.third);dayReminders.markDelivered(it.second)}
+        pendingDayReminder=null
+        calendar?.let{SaraCalendarProjection.markDelivered(app,it.second)}
+        pendingCalendarReminder=null
         markIslandDisplayed(epoch)
     }
     fun expireIsland(expected:AmbientIslandPresentation,now:Long=android.os.SystemClock.elapsedRealtime()) {
@@ -289,6 +317,7 @@ internal class AmbientController(private val app:Application) {
     private val libraries=mutableMapOf<String,List<AmbientSentence>>()
     private var latestEpoch=0L
     private var lastIslandEpoch=0L
+    private val launchSelection=AmbientLaunchSelection()
     private var lastIslandAt:Long?=null
     private var lastDashboardAttempt:Long?=null
     suspend fun refreshDashboardIfDue(){
@@ -300,7 +329,9 @@ internal class AmbientController(private val app:Application) {
         catch(_:Exception){/* Fresh cache or no reminder; never substitute a guess. */}
     }
     /** Read fresh authorized Dashboard cache only. No chat, memory writes, cloud inference or new GPS request. */
-    suspend fun nextIsland(epoch:Long,profile:AmbientProfile):String? {
+    suspend fun nextIsland(epoch:Long,profile:AmbientProfile,allowSaraReminders:Boolean=false):String? {
+        pendingDayReminder=null
+        pendingCalendarReminder=null
         if(epoch<=0)return null
         val generation=invalidation
         val language=if(profile.language=="en")"en" else "ms"
@@ -321,16 +352,31 @@ internal class AmbientController(private val app:Application) {
         val sentPrayer=prefs.getString("island-prayers","").orEmpty().split(",").filter{it.isNotBlank()}
         val rainAt=prefs.getLong("island-rain-at",0L)
         val batteryAt=prefs.getLong("island-battery-at",0L)
-        fun randomMessage():String {
-            val recent=prefs.getString("recent",null).orEmpty().split(",").filter{it.isNotBlank()}
-            val chosen=AmbientSelection.islandSentence(rows,snapshot,recent)
-            return if(chosen!=null){
-                prefs.edit().putString("recent",(recent.filterNot{it==chosen.id}+chosen.id).takeLast(180).joinToString(",")).apply()
-                AmbientSelection.render(chosen,snapshot)
-            }else if(en)"Welcome back." else "Selamat datang kembali."
+        val launchGreeting=if(epoch>lastIslandEpoch)withContext(Dispatchers.IO){
+            SaraContentCatalog.read(app,"03_ambient")
+        }else null
+        if(generation!=invalidation)return null
+        val due=if(allowSaraReminders&&epoch<=lastIslandEpoch)dayReminders.due(snapshot.now).firstOrNull() else null
+        val calendar=if(allowSaraReminders&&epoch<=lastIslandEpoch)withContext(Dispatchers.IO){SaraCalendarProjection.read(app,snapshot.now).firstOrNull{SaraCalendarProjection.undelivered(app,it)}} else null
+        val dayCatalogue=if(due!=null||calendar!=null)withContext(Dispatchers.IO){SaraContentCatalog.read(app,"07_your_day")} else null
+        if(generation!=invalidation)return null
+        val dayText=due?.takeIf{dayReminders.enabled(it)}?.let{kind->
+            SaraContentCatalog.rows(dayCatalogue,"entries").firstOrNull{it.optString("id")==kind.id}
+                ?.optJSONObject("surfaces")?.optJSONObject("dynamic_island")?.let{SaraContentCatalog.localized(it,en)}?.takeIf{it.isNotBlank()}
         }
+        val calendarText=calendar?.let{candidate->SaraContentCatalog.rows(dayCatalogue,"entries").firstOrNull{it.optString("id")==candidate.id}
+            ?.optJSONObject("surfaces")?.optJSONObject("dynamic_island")?.let{SaraContentCatalog.localized(it,en)}?.takeIf{it.isNotBlank()}}
+        pendingCalendarReminder=null
+        pendingDayReminder=null
         val text=when {
-            epoch>lastIslandEpoch->randomMessage()
+            epoch>lastIslandEpoch->launchSelection.select(epoch){
+                val recent=prefs.getString("recent",null).orEmpty().split(",").filter{it.isNotBlank()}
+                val greeting=SaraContentCatalog.freshGreeting(launchGreeting,snapshot.now,en,recent,recent.isNotEmpty()||lastIslandEpoch>0)
+                if(greeting!=null){
+                    prefs.edit().putString("recent",(recent.filterNot{it==greeting.first}+greeting.first).takeLast(180).joinToString(",")).apply()
+                    greeting.second
+                }else if(en)"I'm here for you." else "Saya ada di sini untuk awak."
+            }
             prayerKey!=null&&prayerMinutes!=null&&prayer!=null&&prayerKey !in sentPrayer->{
                 prefs.edit().putString("island-prayers",(sentPrayer+prayerKey).takeLast(24).joinToString(",")).apply()
                 if(en)"$prayer prayer in $prayerMinutes min." else "Waktu $prayer dalam $prayerMinutes minit."
@@ -344,13 +390,19 @@ internal class AmbientController(private val app:Application) {
                 prefs.edit().putLong("island-battery-at",wall).apply()
                 if(en)"Battery low · ${snapshot.battery}%" else "Bateri rendah · ${snapshot.battery}%"
             }
-            lastIslandAt?.let{elapsed-it>=300_000L}==true||lastIslandAt==null->randomMessage()
+            calendarText!=null&&calendar!=null->{pendingCalendarReminder=calendarText to calendar;calendarText}
+            dayText!=null&&due!=null->{
+                val copy=SaraContentCatalog.rows(dayCatalogue,"entries").firstOrNull{it.optString("id")==due.id}
+                    ?.optJSONObject("surfaces")?.optJSONObject("notification")
+                pendingDayReminder=Triple(dayText,due,SaraContentCatalog.localized(copy,en))
+                dayText
+            }
             else->null
         }
         if(text!=null)lastIslandAt=elapsed
         return text
     }
-    /** A launch greeting is eligible again if the presentation was interrupted before its hold. */
+    /** Publication consumes the epoch; interrupted pre-publication selection reuses the same text. */
     fun markIslandDisplayed(epoch:Long){lastIslandEpoch=maxOf(lastIslandEpoch,epoch)}
     private var invalidation=0L
     // Only in-memory, bounded by size and lifetime. Never stored in preferences or transcript.
@@ -422,7 +474,12 @@ internal class AmbientController(private val app:Application) {
         mutable.value=null
         islandMutable.value=null
         replyContexts.clear()
+        pendingDayReminder=null
+        pendingCalendarReminder=null
+        SaraDayReminder.values().forEach{dayReminders.setNotify(it,false)}
+        SaraCalendarProjection.setEnabled(app,false)
         lastIslandEpoch=AmbientAppEntry.epoch.value
+        launchSelection.discardThrough(lastIslandEpoch)
         lastIslandAt=android.os.SystemClock.elapsedRealtime()
         prefs.edit().clear().apply()
     }

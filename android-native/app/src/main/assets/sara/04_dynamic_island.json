@@ -1,0 +1,1029 @@
+{
+  "schema_version": "1.0",
+  "review_status": "founder_review_pending",
+  "content": {
+    "entries": [
+      {
+        "id": "sara.di.thinking.active",
+        "operation": "thinking",
+        "state": "active",
+        "requires": "reasoning_active",
+        "text": {
+          "en": "Let me think...",
+          "ms-MY": "Biar saya fikirkan..."
+        },
+        "expression": "thoughtful",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.thinking.compare",
+        "operation": "thinking",
+        "state": "compare",
+        "requires": "reasoning_comparing",
+        "text": {
+          "en": "Let me weigh the options...",
+          "ms-MY": "Biar saya timbang pilihan..."
+        },
+        "expression": "thoughtful",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.thinking.check",
+        "operation": "thinking",
+        "state": "check",
+        "requires": "reasoning_check_active",
+        "text": {
+          "en": "Let me think this through...",
+          "ms-MY": "Biar saya fikir semula..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.intent.interpret",
+        "operation": "intent",
+        "state": "interpret",
+        "requires": "intent_analysis_active",
+        "text": {
+          "en": "Let me understand...",
+          "ms-MY": "Biar saya fahami maksud awak..."
+        },
+        "expression": "attentive",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.intent.ambiguity",
+        "operation": "intent",
+        "state": "ambiguity",
+        "requires": "clarification_required",
+        "text": {
+          "en": "I need one more detail.",
+          "ms-MY": "Saya perlukan satu butiran lagi."
+        },
+        "expression": "attentive",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.intent.scope",
+        "operation": "intent",
+        "state": "scope",
+        "requires": "intent_scope_check_active",
+        "text": {
+          "en": "Let me check what's needed...",
+          "ms-MY": "Biar saya semak keperluannya..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.planning.outline",
+        "operation": "planning",
+        "state": "outline",
+        "requires": "planning_active",
+        "text": {
+          "en": "Let me plan the steps...",
+          "ms-MY": "Biar saya rancang langkahnya..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.planning.order",
+        "operation": "planning",
+        "state": "order",
+        "requires": "planning_dependencies_active",
+        "text": {
+          "en": "Let me put things in order...",
+          "ms-MY": "Biar saya susun langkahnya..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.planning.revise",
+        "operation": "planning",
+        "state": "revise",
+        "requires": "planning_revision_active",
+        "text": {
+          "en": "Let me adjust the plan...",
+          "ms-MY": "Biar saya ubah rancangannya..."
+        },
+        "expression": "thoughtful",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.memory_retrieval.search",
+        "operation": "memory_retrieval",
+        "state": "search",
+        "requires": "authorized_memory_lookup_active",
+        "text": {
+          "en": "Let me remember...",
+          "ms-MY": "Biar saya ingat semula..."
+        },
+        "expression": "thoughtful",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.memory_retrieval.match",
+        "operation": "memory_retrieval",
+        "state": "match",
+        "requires": "memory_match_validation_active",
+        "text": {
+          "en": "Let me check what I recall...",
+          "ms-MY": "Biar saya semak ingatan saya..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.memory_retrieval.none",
+        "operation": "memory_retrieval",
+        "state": "none",
+        "requires": "memory_lookup_finished_no_match",
+        "text": {
+          "en": "I couldn't find that memory.",
+          "ms-MY": "Saya tak jumpa ingatan itu."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.memory_write.save_pending",
+        "operation": "memory_write",
+        "state": "save_pending",
+        "requires": "authorized_memory_write_active",
+        "text": {
+          "en": "I'm saving this...",
+          "ms-MY": "Saya sedang menyimpannya..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.memory_write.save_confirmed",
+        "operation": "memory_write",
+        "state": "save_confirmed",
+        "requires": "memory_persistence_confirmed",
+        "text": {
+          "en": "I've saved that.",
+          "ms-MY": "Saya dah simpannya."
+        },
+        "expression": "soft_smile",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.memory_write.correct_pending",
+        "operation": "memory_write",
+        "state": "correct_pending",
+        "requires": "authorized_memory_correction_active",
+        "text": {
+          "en": "I'm updating that memory...",
+          "ms-MY": "Saya sedang betulkan ingatan..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.memory_write.correct_confirmed",
+        "operation": "memory_write",
+        "state": "correct_confirmed",
+        "requires": "memory_correction_confirmed",
+        "text": {
+          "en": "I've corrected that.",
+          "ms-MY": "Saya dah betulkannya."
+        },
+        "expression": "soft_smile",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.memory_write.delete_pending",
+        "operation": "memory_write",
+        "state": "delete_pending",
+        "requires": "authorized_memory_delete_active",
+        "text": {
+          "en": "I'm removing that memory...",
+          "ms-MY": "Saya sedang padam ingatan itu..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.memory_write.delete_confirmed",
+        "operation": "memory_write",
+        "state": "delete_confirmed",
+        "requires": "memory_delete_scope_confirmed",
+        "text": {
+          "en": "I've removed that memory.",
+          "ms-MY": "Saya dah padam ingatan itu."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.memory_write.save_failed",
+        "operation": "memory_write",
+        "state": "save_failed",
+        "requires": "memory_write_failed",
+        "text": {
+          "en": "I couldn't save that.",
+          "ms-MY": "Saya tak dapat simpannya."
+        },
+        "expression": "concerned",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.research.review",
+        "operation": "research",
+        "state": "review",
+        "requires": "research_active",
+        "text": {
+          "en": "Let me look deeper...",
+          "ms-MY": "Biar saya teliti lebih lanjut..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.research.compare",
+        "operation": "research",
+        "state": "compare",
+        "requires": "source_comparison_active",
+        "text": {
+          "en": "Let me compare the sources...",
+          "ms-MY": "Biar saya bandingkan sumber..."
+        },
+        "expression": "thoughtful",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.research.verify",
+        "operation": "research",
+        "state": "verify",
+        "requires": "source_verification_active",
+        "text": {
+          "en": "Let me check the evidence...",
+          "ms-MY": "Biar saya semak buktinya..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.web_search.search",
+        "operation": "web_search",
+        "state": "search",
+        "requires": "web_query_dispatched",
+        "text": {
+          "en": "Let me look that up...",
+          "ms-MY": "Biar saya carikan..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.web_search.open",
+        "operation": "web_search",
+        "state": "open",
+        "requires": "web_page_fetch_active",
+        "text": {
+          "en": "Let me read this source...",
+          "ms-MY": "Biar saya buka sumber ini..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.web_search.check",
+        "operation": "web_search",
+        "state": "check",
+        "requires": "web_source_date_check_active",
+        "text": {
+          "en": "Let me check the dates...",
+          "ms-MY": "Biar saya semak tarikhnya..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.tool_execution.queued",
+        "operation": "tool_execution",
+        "state": "queued",
+        "requires": "tool_queued_not_started",
+        "text": {
+          "en": "Waiting for its turn...",
+          "ms-MY": "Sedang menunggu giliran..."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.tool_execution.running",
+        "operation": "tool_execution",
+        "state": "running",
+        "requires": "tool_execution_active",
+        "text": {
+          "en": "I'm working on it...",
+          "ms-MY": "Saya sedang uruskannya..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.tool_execution.result",
+        "operation": "tool_execution",
+        "state": "result",
+        "requires": "tool_result_validation_active",
+        "text": {
+          "en": "Let me check the result...",
+          "ms-MY": "Biar saya semak hasilnya..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.autonomous.queued",
+        "operation": "autonomous",
+        "state": "queued",
+        "requires": "autonomous_task_queued",
+        "text": {
+          "en": "Your task is queued.",
+          "ms-MY": "Tugasan awak menunggu giliran."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.autonomous.step",
+        "operation": "autonomous",
+        "state": "step",
+        "requires": "autonomous_step_active",
+        "text": {
+          "en": "Taking it step by step...",
+          "ms-MY": "Saya urus satu demi satu..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.autonomous.blocked",
+        "operation": "autonomous",
+        "state": "blocked",
+        "requires": "autonomous_dependency_blocked",
+        "text": {
+          "en": "I need your input here.",
+          "ms-MY": "Saya perlukan maklumat awak."
+        },
+        "expression": "attentive",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.document.read",
+        "operation": "document",
+        "state": "read",
+        "requires": "document_parse_active",
+        "text": {
+          "en": "Let me read through this...",
+          "ms-MY": "Biar saya baca dahulu..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.document.extract",
+        "operation": "document",
+        "state": "extract",
+        "requires": "document_extraction_active",
+        "text": {
+          "en": "Finding the key details...",
+          "ms-MY": "Saya cari butiran penting..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.document.unreadable",
+        "operation": "document",
+        "state": "unreadable",
+        "requires": "document_parse_failed",
+        "text": {
+          "en": "I couldn't read this file.",
+          "ms-MY": "Saya tak dapat baca fail ini."
+        },
+        "expression": "concerned",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.image.inspect",
+        "operation": "image",
+        "state": "inspect",
+        "requires": "image_analysis_active",
+        "text": {
+          "en": "Let me take a look...",
+          "ms-MY": "Biar saya lihat dahulu..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.image.text",
+        "operation": "image",
+        "state": "text",
+        "requires": "image_text_extraction_active",
+        "text": {
+          "en": "Let me read the image text...",
+          "ms-MY": "Biar saya baca teks gambar..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.image.unclear",
+        "operation": "image",
+        "state": "unclear",
+        "requires": "image_quality_insufficient",
+        "text": {
+          "en": "The image isn't quite clear.",
+          "ms-MY": "Gambar ini kurang jelas."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.voice.listen",
+        "operation": "voice",
+        "state": "listen",
+        "requires": "microphone_capture_active",
+        "text": {
+          "en": "I'm listening...",
+          "ms-MY": "Saya sedang mendengar..."
+        },
+        "expression": "attentive",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.voice.respond",
+        "operation": "voice",
+        "state": "respond",
+        "requires": "voice_playback_active",
+        "text": {
+          "en": "I'm speaking...",
+          "ms-MY": "Saya sedang bercakap..."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.voice.pause",
+        "operation": "voice",
+        "state": "pause",
+        "requires": "voice_session_pause_confirmed",
+        "text": {
+          "en": "We're paused for now.",
+          "ms-MY": "Kita berhenti sekejap."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.audio.transcribe",
+        "operation": "audio",
+        "state": "transcribe",
+        "requires": "audio_transcription_active",
+        "text": {
+          "en": "Turning speech into text...",
+          "ms-MY": "Saya tukar suara kepada teks..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.audio.prepare",
+        "operation": "audio",
+        "state": "prepare",
+        "requires": "audio_preprocessing_active",
+        "text": {
+          "en": "Getting the audio ready...",
+          "ms-MY": "Saya sediakan audio..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.audio.export",
+        "operation": "audio",
+        "state": "export",
+        "requires": "audio_export_active",
+        "text": {
+          "en": "Getting your audio file ready...",
+          "ms-MY": "Saya sediakan fail audio..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.continuity.restore",
+        "operation": "continuity",
+        "state": "restore",
+        "requires": "authorized_task_restore_active",
+        "text": {
+          "en": "Let me restore the task...",
+          "ms-MY": "Biar saya pulihkan tugasan..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.continuity.resume",
+        "operation": "continuity",
+        "state": "resume",
+        "requires": "task_execution_resumed",
+        "text": {
+          "en": "Picking up where we left off...",
+          "ms-MY": "Saya sambung tugasan tadi..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.continuity.checkpoint",
+        "operation": "continuity",
+        "state": "checkpoint",
+        "requires": "checkpoint_persisted",
+        "text": {
+          "en": "I've saved the progress.",
+          "ms-MY": "Kemajuan kerja dah disimpan."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.completion.success",
+        "operation": "completion",
+        "state": "success",
+        "requires": "requested_scope_success_confirmed",
+        "text": {
+          "en": "All done for you.",
+          "ms-MY": "Dah siap untuk awak."
+        },
+        "expression": "soft_smile",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.completion.partial",
+        "operation": "completion",
+        "state": "partial",
+        "requires": "partial_result_confirmed",
+        "text": {
+          "en": "Part of it is done.",
+          "ms-MY": "Sebahagiannya dah siap."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.completion.draft",
+        "operation": "completion",
+        "state": "draft",
+        "requires": "draft_created_not_sent",
+        "text": {
+          "en": "Your draft is ready.",
+          "ms-MY": "Draf awak dah siap."
+        },
+        "expression": "soft_smile",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.cancellation.requested",
+        "operation": "cancellation",
+        "state": "requested",
+        "requires": "stop_requested_not_confirmed",
+        "text": {
+          "en": "I've asked it to stop...",
+          "ms-MY": "Saya dah minta ia berhenti..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.cancellation.confirmed",
+        "operation": "cancellation",
+        "state": "confirmed",
+        "requires": "execution_cancelled_confirmed",
+        "text": {
+          "en": "I've stopped the task.",
+          "ms-MY": "Saya dah hentikan tugasan."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.cancellation.unconfirmed",
+        "operation": "cancellation",
+        "state": "unconfirmed",
+        "requires": "stop_confirmation_unavailable",
+        "text": {
+          "en": "I can't confirm it's stopped.",
+          "ms-MY": "Saya belum pasti ia berhenti."
+        },
+        "expression": "concerned",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.errors.generic",
+        "operation": "errors",
+        "state": "generic",
+        "requires": "operation_failed",
+        "text": {
+          "en": "I couldn't finish that.",
+          "ms-MY": "Saya tak dapat selesaikannya."
+        },
+        "expression": "concerned",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.errors.timeout",
+        "operation": "errors",
+        "state": "timeout",
+        "requires": "operation_timed_out",
+        "text": {
+          "en": "That took too long.",
+          "ms-MY": "Terlalu lama menunggu."
+        },
+        "expression": "concerned",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.errors.unavailable",
+        "operation": "errors",
+        "state": "unavailable",
+        "requires": "required_capability_unavailable",
+        "text": {
+          "en": "This isn't available right now.",
+          "ms-MY": "Ciri ini tak tersedia sekarang."
+        },
+        "expression": "concerned",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.recovery.available",
+        "operation": "recovery",
+        "state": "available",
+        "requires": "recovery_option_available",
+        "text": {
+          "en": "There's a way to try again.",
+          "ms-MY": "Ada cara untuk cuba lagi."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.recovery.active",
+        "operation": "recovery",
+        "state": "active",
+        "requires": "recovery_execution_active",
+        "text": {
+          "en": "Let me try to fix this...",
+          "ms-MY": "Biar saya cuba pulihkannya..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.recovery.confirmed",
+        "operation": "recovery",
+        "state": "confirmed",
+        "requires": "connection_recovery_confirmed",
+        "text": {
+          "en": "We're connected again.",
+          "ms-MY": "Sambungan dah pulih."
+        },
+        "expression": "relieved",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.retry.offered",
+        "operation": "retry",
+        "state": "offered",
+        "requires": "retry_available_not_started",
+        "text": {
+          "en": "We can try again.",
+          "ms-MY": "Kita boleh cuba lagi."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.retry.queued",
+        "operation": "retry",
+        "state": "queued",
+        "requires": "retry_scheduled_confirmed",
+        "text": {
+          "en": "Another try is lined up.",
+          "ms-MY": "Cubaan semula menunggu giliran."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.retry.active",
+        "operation": "retry",
+        "state": "active",
+        "requires": "retry_execution_active",
+        "text": {
+          "en": "Let me try again...",
+          "ms-MY": "Biar saya cuba lagi..."
+        },
+        "expression": "focused",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.offline.confirmed",
+        "operation": "offline",
+        "state": "confirmed",
+        "requires": "network_offline_confirmed",
+        "text": {
+          "en": "You're offline.",
+          "ms-MY": "Awak tiada sambungan internet."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.offline.local",
+        "operation": "offline",
+        "state": "local",
+        "requires": "offline_and_local_action_available",
+        "text": {
+          "en": "I can help on this device.",
+          "ms-MY": "Saya boleh bantu di peranti ini."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.offline.needed",
+        "operation": "offline",
+        "state": "needed",
+        "requires": "network_required_unavailable",
+        "text": {
+          "en": "This needs a connection.",
+          "ms-MY": "Ini perlukan sambungan."
+        },
+        "expression": "concerned",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.permission.request",
+        "operation": "permission",
+        "state": "request",
+        "requires": "permission_required_not_granted",
+        "text": {
+          "en": "I need your permission.",
+          "ms-MY": "Saya perlukan kebenaran awak."
+        },
+        "expression": "attentive",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.permission.approval",
+        "operation": "permission",
+        "state": "approval",
+        "requires": "action_approval_pending",
+        "text": {
+          "en": "May I go ahead?",
+          "ms-MY": "Boleh saya teruskan?"
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.permission.denied",
+        "operation": "permission",
+        "state": "denied",
+        "requires": "permission_denied_confirmed",
+        "text": {
+          "en": "Permission wasn't granted.",
+          "ms-MY": "Kebenaran tidak diberikan."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      },
+      {
+        "id": "sara.di.permission.granted",
+        "operation": "permission",
+        "state": "granted",
+        "requires": "permission_granted_confirmed",
+        "text": {
+          "en": "Permission granted.",
+          "ms-MY": "Kebenaran dah diberikan."
+        },
+        "expression": "neutral",
+        "surface": "dynamic_island",
+        "time_phases": [
+          "any"
+        ]
+      }
+    ],
+    "selection_rule": "Only on matching verified lifecycle event; no optimistic success; active status ends on real transition; keep technical details in Inspector/Diagnostics; no idle status."
+  }
+}

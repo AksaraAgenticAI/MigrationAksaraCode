@@ -1,44 +1,60 @@
 package my.aksara.nativeapp
 
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.runtime.Composable
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import my.aksara.nativeapp.core.design.AksaraThemeState
+import my.aksara.nativeapp.core.design.LocalBackdrop
 import my.aksara.nativeapp.feature.chat.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 class WorkspaceTouchRegressionTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
-    @Test fun actualWorkspaceHostCanRoundTripThroughTodayAndLinux() {
+    @Composable private fun GlassTestHost(content: @Composable () -> Unit) {
+        val haze=remember{HazeState()}
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(AksaraThemeState.background).hazeSource(haze)){
+            androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides haze) { content() }
+        }
+    }
+    @Test fun dashboardMenuReopensTwentyTimesWithoutResettingChatSession(){
         compose.setContent { AksaraApp() }
         val device=androidx.test.uiautomator.UiDevice.getInstance(
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
-        repeat(2) {
-            compose.onNodeWithContentDescription("Dashboard").performTouchInput { click() }
-            compose.onNodeWithContentDescription("Aksara AI Tutorial").assertIsDisplayed()
+        repeat(20){
+            compose.onNodeWithContentDescription("Dashboard").performTouchInput{click()}
             compose.onNodeWithText("Dashboard").assertIsDisplayed()
+            compose.waitForIdle()
             device.pressBack()
-            compose.onNodeWithText("Code").assertIsDisplayed()
-            compose.onNodeWithText("Code").performTouchInput { click() }
-            compose.onNodeWithText("Chat").assertIsDisplayed()
-            compose.onNodeWithText("Chat").performTouchInput { click() }
-            compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").assertIsDisplayed()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Dashboard").assertIsDisplayed()
+            compose.onNodeWithTag("input").assertIsDisplayed()
         }
+        compose.onNodeWithContentDescription("Search").performTouchInput{click()}
+        compose.onNodeWithText("New Chat").performTouchInput{click()}
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Dashboard").performTouchInput{click()}
+        compose.onNodeWithText("Dashboard").assertIsDisplayed()
     }
-    @Test fun rootWallpaperSurvivesOneHundredWorkspaceTransitions() {
+    @Test fun dashboardBackdropDismissalDoesNotLeaveAGestureShield(){
         compose.setContent { AksaraApp() }
-        val wallpaper=compose.onNodeWithTag("workspace-wallpaper",useUnmergedTree=true)
-        val original=wallpaper.fetchSemanticsNode().id
-        repeat(50) {
-            compose.onNodeWithText("Code").performTouchInput { click() }
-            compose.waitForIdle()
-            assertEquals(original,wallpaper.fetchSemanticsNode().id)
-            compose.onNodeWithText("Chat").performTouchInput { click() }
-            compose.waitForIdle()
-            assertEquals(original,wallpaper.fetchSemanticsNode().id)
-        }
-        compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Dashboard").performTouchInput{click()}
+        compose.onNodeWithText("Dashboard").assertIsDisplayed()
+        compose.onRoot().performTouchInput{click(androidx.compose.ui.geometry.Offset(2f,2f))}
+        compose.waitForIdle()
+        compose.onNodeWithTag("input").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Dashboard").performTouchInput{click()}
+        compose.onNodeWithText("Dashboard").assertIsDisplayed()
     }
     @Test fun sharedIslandPresentationSurvivesRouteAndModalChanges(){
         var code by mutableStateOf(false)
@@ -63,6 +79,47 @@ class WorkspaceTouchRegressionTest {
         node.assertIsDisplayed()
         assertEquals(id,node.fetchSemanticsNode().id)
     }
+    @Test fun saraShortcutRoutesRemainDistinctAndReachTheirOwners(){
+        val calls=mutableListOf<String>()
+        compose.setContent {
+            GlassTestHost {
+                WorkspaceLiveActivity(false,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,
+                    onTasks={calls+="tasks"},onSchedule={calls+="schedule"},onActivity={calls+="activity"})
+            }
+        }
+        val anchor=compose.onNodeWithTag("sara-shortcuts-anchor")
+        val expected=listOf("file-text" to "tasks","clock" to "schedule","activity" to "activity")
+        expected.forEach{(icon,route)->
+            anchor.performTouchInput{click()}
+            compose.waitForIdle()
+            compose.onNodeWithTag("sara-home-your_day",useUnmergedTree=true).performTouchInput{click()}
+            compose.waitForIdle()
+            compose.onNodeWithTag("sara-shortcut-$icon",useUnmergedTree=true).performTouchInput{click()}
+            compose.waitForIdle()
+            assertEquals(route,calls.last())
+        }
+        assertEquals(expected.map{it.second},calls)
+    }
+    @Test fun dynamicIslandStatusTimerAndStopKeepSingleLineGeometry(){
+        val now=36_000_001L
+        compose.setContent {
+            GlassTestHost {
+            androidx.compose.foundation.layout.Box(Modifier.width(280.dp)){
+                WorkspaceLiveActivity(false,chat=ChatState(loaded=true,busy=true),onStop={},
+                    extra=listOf(WorkspaceActivity("Chat","Sara Personal Assistant · Running native tools",UnifiedNotificationEngine.Identity.SARA,startedAtElapsedMs=1L)),
+                    forceVisible=true,clockNow={now})
+            }
+            }
+        }
+        val status=compose.onNodeWithText("Running native tools",useUnmergedTree=true)
+        status.assertIsDisplayed()
+        assertTrue("Status must stay on one line",status.fetchSemanticsNode().size.height<with(compose.density){30.dp.roundToPx()})
+        val timer=compose.onNodeWithTag("dynamic-island-timer",useUnmergedTree=true)
+        timer.assertIsDisplayed()
+        timer.assertTextEquals("10:00:00")
+        assertTrue("Timer must stay on one line",timer.fetchSemanticsNode().size.height<with(compose.density){30.dp.roundToPx()})
+        compose.onNodeWithContentDescription("Stop operation").assertIsDisplayed()
+    }
     @Test fun composerGrowsWithTypingAndShrinksWhenCleared() {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
         val form=compose.onNodeWithTag("composer-form")
@@ -77,24 +134,5 @@ class WorkspaceTouchRegressionTest {
         input.performTextClearance()
         compose.waitForIdle()
         org.junit.Assert.assertTrue("Composer must shrink after clearing",form.getUnclippedBoundsInRoot().let { it.bottom - it.top }<expanded)
-    }
-    @Test fun workspaceHeaderAndComposerReceivePhysicalTaps() {
-        var page by mutableIntStateOf(1)
-        var journeys=0
-        var today=0
-        compose.setContent {
-            val nav=remember { WorkspaceNavigation { page=it } }
-            CompositionLocalProvider(LocalWorkspaceNavigation provides nav) {
-                AksaraScreen(ChatState(loaded=true),onJourney={journeys++},onOpenToday={today++})
-            }
-        }
-        compose.onNodeWithText("Code").performTouchInput { click() }
-        compose.runOnIdle { assertEquals(2,page) }
-        compose.onNodeWithContentDescription("Dashboard").performTouchInput { click() }
-        compose.runOnIdle { assertEquals(1,today) }
-        compose.onNodeWithText("Who am i").performTouchInput { click() }
-        compose.runOnIdle { assertEquals(1,journeys) }
-        compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").performTouchInput { click() }
-        compose.onNodeWithContentDescription("Tulis mesej untuk Aksara A.I.").assertIsFocused()
     }
 }

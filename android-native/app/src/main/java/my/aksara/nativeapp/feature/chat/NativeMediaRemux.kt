@@ -33,6 +33,7 @@ internal object NativeMediaRemux {
         var complete=false
         try{
             emit("autonomous.native.media","running")
+            if(!video)emit("autonomous.native.audio","running")
             input.stage(dir)
             val files=File(dir,"aksara-input").listFiles().orEmpty()
             require(files.size==1&&files[0].extension.lowercase(java.util.Locale.ROOT) in setOf("mp4","m4a")){"Attach one local MP4 or M4A; other containers are not supported."}
@@ -97,6 +98,7 @@ internal object NativeMediaRemux {
             emit("autonomous.native.media","returned")
             output
         }finally{
+            if(!video)emit("autonomous.native.audio",if(complete)"returned" else "unavailable")
             runCatching{extractor.release()}
             muxer?.let{runCatching{it.release()}}
             AutonomousInlineInput.clean(dir)

@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
-import my.aksara.nativeapp.feature.voice.VoiceLanguageStyles
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
@@ -44,18 +43,18 @@ internal fun AksaraSettings(
     onUseDraft:(String)->Unit,
     onErase:suspend()->Boolean,
     onVoice:()->Unit,
-    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={},onSessions:()->Unit={},onConnectors:()->Unit={}
+    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={},onSessions:()->Unit={},onConnectors:()->Unit={},onClearMemory:()->Unit={onMemory(false,"")}
 ) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
-    var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"engineering","privacy","Privacy"->"";"Memori & Privasi"->"Chat & Lampiran";else->initialSection}) }
+    var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"engineering","privacy","Privacy"->"";"Memori & Privasi","memory-summary"->"Chat & Lampiran";else->initialSection}) }
     var customizePage by rememberSaveable { mutableStateOf("") }
     var advancedPage by rememberSaveable(initialSection) { mutableStateOf(initialSection=="engineering") }
     var advancedTitle by remember { mutableStateOf<String?>(null) }
     var advancedBack by remember { mutableStateOf<(() -> Unit)?>(null) }
     var privacyPage by rememberSaveable(initialSection) { mutableStateOf(initialSection in setOf("privacy","Privacy")) }
-    var memoryPage by rememberSaveable { mutableStateOf("") }
+    var memoryPage by rememberSaveable(initialSection) { mutableStateOf(if(initialSection=="memory-summary")"summary" else "") }
     var confirmClearMemory by remember { mutableStateOf(false) }
     var evaluationPage by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
@@ -142,10 +141,10 @@ internal fun AksaraSettings(
                                             MemoryNavigationRow(uiLabel("Session","Sesi"),onSessions,enabled=canEdit)
                                             MemoryNavigationRow(uiLabel("Clear Memory","Kosongkan Memori"),{confirmClearMemory=true},enabled=canEdit,destructive=true)
                                             if(confirmClearMemory){
-                                                AksaraText(uiLabel("Turn memory off and clear saved notes and learned skills? Chat history is retained.","Matikan memori dan kosongkan nota serta kemahiran tersimpan? Sejarah chat dikekalkan."),size=11f)
+                                                AksaraText(uiLabel("Turn memory off and clear saved notes, goals and learned skills? Chat history is retained.","Matikan memori dan kosongkan nota, matlamat serta kemahiran tersimpan? Sejarah chat dikekalkan."),size=11f)
                                                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                                     AksaraButton(uiLabel("Cancel","Batal"),{confirmClearMemory=false},Modifier.weight(1f),height=36.dp)
-                                                    AksaraButton(uiLabel("Clear","Kosongkan"),{onMemory(false,"");confirmClearMemory=false},Modifier.weight(1f),height=36.dp,enabled=canEdit)
+                                                    AksaraButton(uiLabel("Clear","Kosongkan"),{onClearMemory();confirmClearMemory=false},Modifier.weight(1f),height=36.dp,enabled=canEdit)
                                                 }
                                             }
                                     }

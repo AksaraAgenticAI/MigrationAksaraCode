@@ -5,26 +5,33 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Request-scoped MCP approval owner; the existing chat scope controls cancellation. */
+/** The UI and a worker can finish or cancel an approval concurrently. */
 internal class ChatMcpApprovalCoordinator(private val timeoutMs: Long = 120_000L) {
     private val mcpApprovalState = MutableStateFlow<McpChatTools.Approval?>(null)
     val approval = mcpApprovalState.asStateFlow()
-    private var mcpApprovalDecision: CompletableDeferred<Boolean>? = null
-    fun resolve(id: String, approved: Boolean) {
-        if (mcpApprovalState.value?.id != id) return
-        mcpApprovalDecision?.complete(approved)
-        mcpApprovalState.value = null
+    private var pending: CompletableDeferred<Boolean>? = null
+
+    @Synchronized fun resolve(id:String,approved:Boolean):Boolean {
+        if(mcpApprovalState.value?.id!=id)return false
+        val decision=pending?:return false
+        mcpApprovalState.value=null
+        return decision.complete(approved)
     }
+
     suspend fun await(approval: McpChatTools.Approval): Boolean {
-        if(mcpApprovalDecision!=null)return false
         val decision = CompletableDeferred<Boolean>()
-        mcpApprovalDecision = decision
-        mcpApprovalState.value = approval
+        synchronized(this){
+            if(pending!=null)return false
+            pending=decision
+            mcpApprovalState.value=approval
+        }
         return try { withTimeoutOrNull(timeoutMs) { decision.await() } ?: false }
         finally {
-            if (mcpApprovalDecision === decision) {
-                mcpApprovalDecision = null
-                mcpApprovalState.value = null
+            synchronized(this){
+                if(pending===decision){
+                    pending=null
+                    mcpApprovalState.value=null
+                }
             }
         }
     }

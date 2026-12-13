@@ -307,8 +307,8 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.match(diag,/it.module in modules&&it.status in statuses/);
   assert.match(diag,/rows.count\{it.group=="poetry"\}==33/);
   assert.match(screen,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
-  assert.match(design,/val primary get\(\)=if\(AksaraThemeState\.isDefault\)Color\(0xFFF4F7FB\) else AksaraThemeState\.foreground/);
-  assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
+  assert.match(design,/val primary get\(\)=AksaraThemeState\.saraPalette\?\.let\{Color\(it\.foreground\)\} \?: if\(AksaraThemeState\.isDefault\)Color\(0xFFF4F7FB\) else AksaraThemeState\.foreground/);
+  assert.match(design,/val highlightInk get\(\)=AksaraThemeState\.saraPalette\?\.let\{Color\(it\.foreground\)\} \?: if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
 });
 
 test("Composer preserves one editor, focus-driven Main Chat and Cortex measured geometry",()=>{
@@ -369,7 +369,8 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(layout,/val draft=currentDraft.value/);
  assert.match(layout,/fontSize:Float=11f/);
  assert.match(layout,/AksaraTypography.style\(refinedSize,AksaraVisualPolicy.precisionLine\(fontSize,18f,refinedSize\)/);
- assert.match(chat,/if\(saraMode\)uiLabel\("Ask Sara anything","Tanya Sara apa sahaja"\) else uiLabel\("Ask Aksara Anything\.\.\.","Tanya Aksara Apa Sahaja\.\.\."\),fontSize=11f\)/);
+ assert.match(chat,/AksaraComposerPlaceholder\(\s*if\(AksaraThemeState\.experience==AksaraExperience\.SARA\)uiLabel\("Talk to me\.\.\.","Ceritakan pada saya\.\.\."\) else uiLabel\("Ask Aksara Anything\.\.\.","Tanya Aksara Apa Sahaja\.\.\."\),fontSize=11f\)/);
+ assert.doesNotMatch(chat,/SaraAssistantToggle|saraMode|Ask Sara anything/);
  const composer=chat.slice(chat.indexOf('testTagCompat("composer-form")'),chat.indexOf("AksaraModalFocusLayer(scene,modalFocus"));
  assert.ok(composer.indexOf("attachment={")<composer.indexOf("editor={"));
  assert.ok(composer.indexOf("ComposerThinkingLabel(")<composer.indexOf("editor={"));
@@ -409,7 +410,7 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.match(chat,/microphoneGranted && requested=="voice-permission" -> "voice"/);
  assert.match(voice,/onClose=endSession/);
  assert.match(voice,/if\(!ended\)\{ended=true;closeLive\(\);my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish\("voice.live","idle"\);latestClose\(\)\}/);
- assert.match(voice,/RegisterWorkspaceCancellation\("Voice",!ended&&state.phase in setOf\("connecting","reconnecting","listening","thinking","speaking"\),endSession\)/);
+ assert.match(voice,/RegisterWorkspaceCancellation\("Voice",!ended&&state.phase in setOf\("connecting","reconnecting","listening","thinking","speaking","paused"\),endSession\)/);
  assert.match(screen,/val runtimeMetrics=rememberCortexMetrics\(vm.readySince\)/);
  assert.match(screen,/CortexCompactMetrics\(runtimeMetrics\)/);
  assert.match(screen,/App CPU excludes Linux child processes/);
@@ -498,7 +499,8 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
 
 // The app exposes the speech contract; the native Whisper library remains opt-in.
 test("local inference remains gated and native speech binaries require an explicit source pin",()=>{
-  const modules=["runtime","voice","knowledge-graph","avatar"];
+  const modules=["runtime","voice","knowledge-graph"];
+  assert.ok(!fs.existsSync(path.join(__dirname,"../android-native/engine/avatar")),"retired avatar module must not remain");
   const gradle=read("android-native/app/build.gradle.kts");
   for(const m of modules)assert.ok(gradle.includes('project(":engine:'+m+'")'),m);
   assert.match(gradle,/val enableLocalGenerative = providers\.gradleProperty\("aksaraLocalGenerative"\)\.orNull != "false"/);

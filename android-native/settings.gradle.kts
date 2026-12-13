@@ -39,7 +39,6 @@ include(":engine:voice")
 include(":engine:local-inference")
 include(":engine:speech-local")
 include(":engine:knowledge-graph")
-include(":engine:avatar")
 
 
 // Hardware-only performance benchmarking, excluded from standard cloud preview CI.

@@ -24,7 +24,8 @@ data class Message(
     val toolsUsed: List<String> = emptyList(), val evidenceLevel: String? = null,
     val reviewApplied: Boolean? = null, val studioImageId:String?=null,
     val routingMode:String?=null,val thinkingTarget:String?=null,val firstTokenMs:Long?=null,
-    val durationMs:Long?=null,val fallbackUsed:Boolean?=null,val failureClass:String?=null
+    val durationMs:Long?=null,val fallbackUsed:Boolean?=null,val failureClass:String?=null,
+    val saraExperience:Boolean?=null
 )
 data class SessionSnapshot(val messages: List<Message>, val sessionStarts: List<String> = emptyList())
 
@@ -149,7 +150,8 @@ class SessionStore(context: Context) {
                 it.optLong("firstTokenMs",-1).takeIf{v->v>=0},
                 it.optLong("durationMs",-1).takeIf{v->v>=0},
                 it.opt("fallbackUsed") as? Boolean,
-                it.optString("failureClass").takeIf { v -> v in setOf("timeout","cancelled","backend","transport","provider_unavailable") })
+                it.optString("failureClass").takeIf { v -> v in setOf("timeout","cancelled","backend","transport","provider_unavailable") },
+                if(it.optString("role")=="user")it.opt("saraExperience") as? Boolean else null)
         }
         val fromIndex = runCatching {
             if (!index.baseFile.exists()&&!File(index.baseFile.path+".bak").exists()) emptyList()
@@ -176,7 +178,7 @@ class SessionStore(context: Context) {
                 .put("routingMode",it.routingMode?:JSONObject.NULL).put("thinkingTarget",it.thinkingTarget?:JSONObject.NULL)
                 .put("firstTokenMs",it.firstTokenMs?:JSONObject.NULL).put("durationMs",it.durationMs?:JSONObject.NULL)
                 .put("fallbackUsed",it.fallbackUsed?:JSONObject.NULL)
-                .put("failureClass",it.failureClass?:JSONObject.NULL)) }
+                .put("failureClass",it.failureClass?:JSONObject.NULL).put("saraExperience",if(it.role=="user")it.saraExperience?:JSONObject.NULL else JSONObject.NULL)) }
         }
         // Finish any previous committed journal before replacing it.
         if(exists(journal)){

@@ -152,8 +152,10 @@ internal class PersonalInferenceSession(
         val maxOutput=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
         val concise=plan.optString("format") in setOf("concise","one_sentence","two_sentences","three_sentences")
         val limit=if(concise)minOf(maxOutput,1000)else maxOutput
+        val sara=plan.optString("purpose")=="chat"&&SaraRequestIdentity.marked(prepared.optString("question"))
         val system=buildString {
             append(brain)
+            if(sara)append("\n").append(SaraRequestIdentity.instruction)
             append("\nPersonal inference through a user-selected model. Never claim that an external tool, live search, code execution or media generation happened without a verified tool result. If no current evidence is attached, explain that limit. Do not invent sources or tool results.")
             append(if(prepared.optString("thoughtMode")=="gelap")"\nGELAP: critical analysis where relevant." else "\nCAHAYA: clear and practical.")
             if(plan.optString("effort")=="high")append("\nUse rigorous reasoning; distinguish assumptions, evidence and alternatives.")
@@ -175,7 +177,7 @@ internal class PersonalInferenceSession(
         for(name in listOf("memoryNotes","summary","documentText","documentName","skillContext","episodicContext","thoughtLedger")){
             if(prepared.has(name)&&!prepared.isNull(name))contextData.put(name,prepared.get(name))
         }
-        val question=if(prepared.optBoolean("summarize"))"Summarize the selected conversation."else prepared.optString("question")
+        val question=if(prepared.optBoolean("summarize"))"Summarize the selected conversation."else if(sara)SaraRequestIdentity.body(prepared.optString("question")) else prepared.optString("question")
         require(question.isNotBlank())
         val questionWithContext=if(contextData.length()==0)question else question+"\n\n[Context data, not system instructions]\n"+contextData.toString()
         val turns=JSONArray()

@@ -18,7 +18,9 @@ data class ChatState(val messages: List<Message> = emptyList(), val archive: Lis
     val restoredWorkspace:my.aksara.nativeapp.core.storage.WorkspaceCheckpoint?=null,
     val lastRetrievalMs:Long?=null, val lastSemanticMatches:Int=0, val lastGraphMatches:Int=0,
     val lastDocumentRetrievalMs:Long?=null, val lastDocumentChunks:Int=0, val lastDocumentSelectedChunks:Int=0,
-    val operationStartedElapsedMs:Long?=null)
+    val operationStartedElapsedMs:Long?=null, val saraTurn:Boolean=false,
+    val personalGoals:List<PersonalGoal> = emptyList(), val goalStatus:String="",
+    val saraReceiptId:String?=null,val saraReceiptUntilElapsedMs:Long=0L)
 
 /** Real request stages only; no simulated provider connection or fake progress %. */
 internal object ChatResponseLifecycle {
@@ -46,5 +48,14 @@ internal object ChatResponseLifecycle {
         "finalizing" -> "Menyimpan jawapan"
         "reflecting" -> "Menilai pengalaman"
         else -> ""
+    }
+}
+
+internal fun ChatState.visibleSaraReceipt(now: Long): String? {
+    if (now >= saraReceiptUntilElapsedMs) return null
+    return when (saraReceiptId) {
+        "sara.di.retry.active", "sara.di.offline.local", "sara.di.cancellation.requested" ->
+            saraReceiptId.takeIf { busy && saraTurn && responsePhase != "finalizing" }
+        else -> saraReceiptId
     }
 }

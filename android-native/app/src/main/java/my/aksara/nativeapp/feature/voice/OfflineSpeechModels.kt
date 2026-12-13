@@ -75,7 +75,7 @@ internal object OfflineSpeechModels {
     }
     fun selectionRequested(app:Application):Boolean=prefs(app).getString("selected_speech","").orEmpty().isNotBlank()
     suspend fun hasSelected(app:Application):Boolean=rows(app).any{it.selected}
-    suspend fun transcribe(app:Application,file:File,language:String="ms",onProgress:(Int,Int)->Unit={_,_->}):String=mutex.withLock{
+    suspend fun transcribe(app:Application,file:File,language:String="ms",onPreparing:(Boolean)->Unit={},onProgress:(Int,Int)->Unit={_,_->}):String=mutex.withLock{
         val catalog=catalog(app)
         val id=prefs(app).getString("selected_speech","")
         val candidate=catalog.candidates.firstOrNull{it.id==id}?:error("Select an offline speech model")
@@ -86,7 +86,8 @@ internal object OfflineSpeechModels {
         GlobalModelExecution.run{
             check(NativeResourceGovernor.allowModelWork(app,artifact.bytes*4+512L*1024*1024)){"Device resources restricted"}
             check(PinnedModelStore.verify(model,artifact)){"Model verification failed"}
-            val chunks=VoicePcmDecoder.decode(file)
+            onPreparing(true)
+            val chunks=try{VoicePcmDecoder.decode(file)}finally{onPreparing(false)}
             val output=StringBuilder()
             chunks.forEachIndexed{index,chunk->
                 currentCoroutineContext().ensureActive()

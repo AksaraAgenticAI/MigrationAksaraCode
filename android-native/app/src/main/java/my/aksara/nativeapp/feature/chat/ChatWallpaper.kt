@@ -27,7 +27,12 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
 /** Restore the original cinematic Chat background, retaining full-bleed feathering and text contrast. */
 @Composable internal fun ChatWallpaper(modifier: Modifier = Modifier, ocean: Boolean = false) {
     // Keep the source modifier on one layout node when the inner wallpaper changes kind.
-    Box(modifier){ChatWallpaperContent(Modifier.fillMaxSize(),ocean)}
+    Box(modifier){
+        ChatWallpaperContent(Modifier.fillMaxSize(),ocean)
+        if(AksaraThemeState.isDefault) AksaraThemeState.saraPalette?.let {
+            Box(Modifier.matchParentSize().background(Color(it.optical)))
+        }
+    }
 }
 
 @Composable private fun ChatWallpaperContent(modifier:Modifier,ocean:Boolean){
@@ -37,7 +42,7 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
     if(requestedWallpaper!="custom")SideEffect{lastBuiltIn=requestedWallpaper}
     val selectedTheme=LocalAksaraAppearance.current?.state?.theme ?: AksaraThemeState.theme
     if(selectedTheme=="light"||selectedTheme=="dark") {
-        Box(modifier.background(if(selectedTheme=="light")AksaraVisualPolicy.lightBackground else Color.Black))
+        Box(modifier.background(AksaraThemeState.saraPalette?.let{Color(it.background)} ?: if(selectedTheme=="light")AksaraVisualPolicy.lightBackground else Color.Black))
         return
     }
     if(ocean && !LocalAksaraMotionLocked.current) {

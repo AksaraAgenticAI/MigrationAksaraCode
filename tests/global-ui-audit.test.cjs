@@ -150,7 +150,14 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Summary","Ringkasan Memori"\)/);
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Settings","Tetapan Memori"\)/);
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Clear Memory","Kosongkan Memori"\),\{confirmClearMemory=true\},enabled=canEdit,destructive=true\)/);
-  assert.match(settings,/if\(confirmClearMemory\)\{[\s\S]*?onMemory\(false,""\)/);
+  assert.match(settings,/if\(confirmClearMemory\)\{[\s\S]*?onClearMemory\(\);confirmClearMemory=false/);
+  const screen=read(main+"feature/chat/AksaraScreen.kt");
+  const overlay=read(main+"feature/chat/AksaraOverlay.kt");
+  const memoryOwner=read(main+"feature/chat/ChatViewModel.kt");
+  assert.match(screen,/onClearMemory=vm::clearMemory/);
+  assert.match(overlay,/onClearMemory=onClearMemory/);
+  assert.match(memoryOwner,/fun clearMemory\(\) = setMemoryInternal\(false,"",true\)/);
+  assert.match(memoryOwner,/personalGoals=if\(clearGoals\)emptyList\(\) else savedContext\.personalGoals/);
   assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)on else off,enabled=canEdit\)/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
   assert.ok(hub.includes('Arrangement.spacedBy(6.dp),enabled=false'));
@@ -277,7 +284,7 @@ test("Full tracked Android UI passes every existing pattern gate, including unch
 test("Neutral ink accessors retain the previous values and do not restore gold aliases",()=>{
  const design=read(main+"core/design/AksaraDesign.kt");
  assert.match(design,/val foregroundInk get\(\)=AksaraThemeState\.foreground/);
- assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
+ assert.match(design,/val highlightInk get\(\)=AksaraThemeState\.saraPalette\?\.let\{Color\(it\.foreground\)\} \?: if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
  assert.doesNotMatch(design,/\bval gold get\(|\bval accent get\(/);
  assert.match(design,/color==AksaraColors\.foregroundInk \|\| color==AksaraUnifiedGlass\.highlightInk/);
 });
@@ -321,7 +328,7 @@ test("post-176 refinement reuses the global selector and retains privacy control
   assert.ok(privacy.includes("SpeechFallbackConsent.set(context,choice==on)"));
   assert.ok(privacy.includes("activity.setVaultEnabled(choice==on)"));
   assert.ok(privacy.includes("activity::lockVault"));
-  assert.ok(design.includes("val wallpaperOpticalTint = Color(0x350A1722)"));
+  assert.ok(design.includes("val wallpaperOpticalTint get() = AksaraThemeState.saraPalette?.let{Color(it.optical)} ?: Color(0x350A1722)"));
   assert.ok(design.includes("val wallpaperOpticalBlur = 1.dp"));
   assert.ok(!design.includes("Color(0x550A1722)"));
   assert.ok(design.includes("const val modalFlatOpacity = .97f"));
