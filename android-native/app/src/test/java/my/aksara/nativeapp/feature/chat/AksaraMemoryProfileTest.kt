@@ -33,6 +33,9 @@ class AksaraMemoryProfileTest{
         assertEquals("",AksaraMemoryProfile.learn("","projek aku nak buat kemudian"))
         assertEquals("",AksaraMemoryProfile.learn("","kawan aku kata Cedar"))
         assertEquals("",AksaraMemoryProfile.learn("","Contoh: nama projek aku Cedar. Warna kegemaran aku biru."))
+        assertEquals("",AksaraMemoryProfile.learn("","Contohnya nama projek aku Cedar. Warna kegemaran aku biru."))
+        assertTrue(AksaraMemoryProfile.factTopics("Contoh: nama projek aku Cedar. Warna kegemaran aku biru.").isEmpty())
+        assertNull(AksaraMemoryProfile.synthesisPrompt("Contoh: nama projek aku Cedar"))
     }
     @Test fun modelProposalRequiresOwnerEvidenceAndCannotOverwrite(){
         val q="Aku guna editor Helix"

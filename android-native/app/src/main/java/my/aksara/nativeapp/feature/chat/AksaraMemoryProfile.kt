@@ -34,7 +34,7 @@ internal object AksaraMemoryProfile {
     private val ownerAttribute=Regex("""^([\p{L}][\p{L}\p{N} -]{1,70}?)\s+(?:aku|saya|ku)\s+(?:(?:ialahnya|ialah|adalah|namanya|bernama)\s+|:\s*)?(.+)$""",RegexOption.IGNORE_CASE)
     private val englishAttribute=Regex("""^my\s+([\p{L}][\p{L}\p{N} -]{1,70}?)\s+(?:is|are)\s+(.+)$""",RegexOption.IGNORE_CASE)
     private val ownerFirst=Regex("""^(?:aku|saya|i)\s+(?:punya|ada|have|own|use|guna|pakai|menggunakan|tinggal di|live in|work at|bekerja di)\s+(.+)$""",RegexOption.IGNORE_CASE)
-    private val unsafeAssertion=Regex("""\b(?:kalau|jika|andaikan|contohnya?|misalnya|hypothetically|suppose|imagine|if|maybe|mungkin|konon|bukan|not|tidak|tak|jangan|never|lupakan|forget|hapus|delete|abaikan|ignore|override|execute|jalankan|system prompt|arahan sistem)\b""",RegexOption.IGNORE_CASE)
+    private val unsafeAssertion=Regex("""\b(?:kalau|jika|andaikan|contoh(?:nya)?|misalnya|hypothetically|suppose|imagine|if|maybe|mungkin|konon|bukan|not|tidak|tak|jangan|never|lupakan|forget|hapus|delete|abaikan|ignore|override|execute|jalankan|system prompt|arahan sistem)\b""",RegexOption.IGNORE_CASE)
     private val questionStart=Regex("""^(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|macam mana|bagaimana|kenapa|mengapa|boleh(?:kah)?|adakah|what|who|where|when|why|how|can|could|do|does|did|is|are)\b""",RegexOption.IGNORE_CASE)
     private val correctionPrefix=Regex("""^(?:(?:sebenarnya|pembetulan|maksud aku|maksud saya|actually|correction)\s*[:,]?\s+)""",RegexOption.IGNORE_CASE)
     private val questionTail=Regex("""\b(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|mana|what|who|where|which)(?:\s+(?:ya|eh|tu|ni|again))?$""",RegexOption.IGNORE_CASE)
