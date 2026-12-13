@@ -27,14 +27,37 @@ internal object SaraDayReminderPolicy {
     fun heatForecast(celsius:Double?)=celsius!=null&&celsius.isFinite()&&celsius in 35.0..65.0
 }
 
-internal class SaraDayReminders(context:Context){
+internal class SaraDayReminders(private val context:Context){
     private val prefs=context.getSharedPreferences("aksara_ambient_ids",Context.MODE_PRIVATE)
     private fun enabledKey(kind:SaraDayReminder)="sara-day-enabled-"+kind.name
     private fun deliveredKey(kind:SaraDayReminder)="sara-day-delivered-"+kind.name
     fun enabled(kind:SaraDayReminder)=prefs.getLong(enabledKey(kind),0L)>0L
+    private fun notificationKey(kind:SaraDayReminder)="sara-notify-"+kind.name
+    private fun notificationId(kind:SaraDayReminder)=notificationKey(kind).hashCode()
+    fun notifyEnabled(kind:SaraDayReminder)=enabled(kind)&&prefs.getBoolean(notificationKey(kind),false)
+    fun setNotify(kind:SaraDayReminder,on:Boolean){
+        if(!on)UnifiedNotificationEngine.cancel(context,notificationId(kind))
+        prefs.edit().putBoolean(notificationKey(kind),on&&enabled(kind)).apply()
+    }
+    fun publish(kind:SaraDayReminder,copy:String){
+        if(copy.isBlank()||!notifyEnabled(kind)||kind !in due(ZonedDateTime.now()))return
+        if(android.os.Build.VERSION.SDK_INT>=33&&context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return
+        val manager=context.getSystemService(android.app.NotificationManager::class.java)?:return
+        if(!manager.areNotificationsEnabled())return
+        val channel="sara_day"
+        try{
+            UnifiedNotificationEngine.ensureChannel(context,channel,"Sara",android.app.NotificationManager.IMPORTANCE_DEFAULT)
+            val notification=UnifiedNotificationEngine.build(context,channel,my.aksara.nativeapp.R.drawable.aksara_runtime_status,
+                "Sara",copy,UnifiedNotificationEngine.Identity.SARA,UnifiedNotificationEngine.Kind.RESULT,timeoutMs=60_000L)
+            UnifiedNotificationEngine.notify(context,notificationId(kind),notification)
+        }catch(_:SecurityException){ /* Permission may be revoked between check and publication. */ }
+    }
     fun setEnabled(kind:SaraDayReminder,value:Boolean,wall:Long=System.currentTimeMillis()):Boolean =
         prefs.edit().remove(deliveredKey(kind)).apply{
-            if(value)putLong(enabledKey(kind),wall) else remove(enabledKey(kind))
+            if(value)putLong(enabledKey(kind),wall) else {
+                remove(enabledKey(kind));remove(notificationKey(kind))
+                UnifiedNotificationEngine.cancel(context,notificationId(kind))
+            }
         }.commit()
     fun due(now:ZonedDateTime)=SaraDayReminder.values().filter{kind->
         SaraDayReminderPolicy.due(kind,prefs.getLong(enabledKey(kind),0L),prefs.getLong(deliveredKey(kind),0L),now)

@@ -39,7 +39,16 @@ class WorkspaceActivityPolicyTest {
 
     @Test fun semanticAutonomousStagesRequireActualCurrentOwnerReceipts(){
         fun status(vararg tools:Pair<String,String>)=SaraContentCatalog.chatStatusId("native_tool",false,mapOf(*tools))
-        assertEquals("sara.di.autonomous.blocked",status("autonomous.queue.network" to "running"))
+        assertEquals("sara.di.offline.needed",status("autonomous.queue.network" to "running"))
+        assertNull(status("autonomous.queue.network" to "returned"))
+        for((key,id) in mapOf(
+            "autonomous.project.compare" to "thinking.compare","autonomous.project.validate" to "thinking.check",
+            "autonomous.project.revise" to "planning.revise","mcp.scope" to "intent.scope",
+            "research.dates" to "web_search.check","autonomous.native.audio" to "audio.export"
+        )){
+            assertEquals("sara.di."+id,status(key to "running"))
+            for(terminal in listOf("idle","returned","unavailable","cancelled"))assertNull(status(key to terminal))
+        }
         assertEquals("sara.di.autonomous.step",status("autonomous.project.step.a" to "running"))
         assertEquals("sara.di.autonomous.queued",status("autonomous.project.step.a" to "queued"))
         assertEquals("sara.di.planning.outline",status("autonomous.project.plan" to "running"))

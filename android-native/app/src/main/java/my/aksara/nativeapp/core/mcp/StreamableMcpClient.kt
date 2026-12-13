@@ -35,7 +35,7 @@ internal class StreamableMcpClient(
     private val discoveryOnly: Boolean = false
 ) : Closeable {
     data class Tool(val name: String, val description: String, val inputSchema: JSONObject)
-    data class ToolResult(val content: JSONArray, val isError: Boolean)
+    data class ToolResult(val content: JSONArray, val isError: Boolean, val structuredContent:JSONObject?=null)
 
     private val googleStateless = McpConnectorCatalog.googleEntries.any { it.endpoint == endpoint }
     private val uri = McpEndpointPolicy.validate(endpoint, allowLocalDevelopment)
@@ -152,7 +152,7 @@ internal class StreamableMcpClient(
                 result.optJSONObject("structuredContent")?.let { structured ->
                     if (content.length() == 0) content.put(JSONObject().put("type", "text").put("text", structured.toString()))
                 }
-                ToolResult(content, result.optBoolean("isError"))
+                ToolResult(content, result.optBoolean("isError"), result.optJSONObject("structuredContent"))
             }
         }
 

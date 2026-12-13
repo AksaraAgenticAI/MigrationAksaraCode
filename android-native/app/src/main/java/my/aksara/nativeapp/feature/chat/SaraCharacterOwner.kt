@@ -30,7 +30,7 @@ internal class SaraCharacterOwner {
     fun register(token:Any,surface:SaraCharacterSurface){slots[token]=Slot(surface)}
     fun unregister(token:Any){slots.remove(token)}
     fun presentation(token:Any,value:SaraCharacterPresentation){slots[token]?.let{if(it.presentation!=value)slots[token]=it.copy(presentation=value)}}
-    fun geometry(token:Any,value:SaraCharacterGeometry){slots[token]?.let{if(it.geometry!=value)slots[token]=it.copy(geometry=value)}}
+    fun geometry(token:Any,value:SaraCharacterGeometry?){slots[token]?.let{if(it.geometry!=value)slots[token]=it.copy(geometry=value)}}
     fun target():Pair<SaraCharacterPresentation,SaraCharacterGeometry>? =
         slots.values.filter{it.presentation!=null&&it.geometry!=null}.maxByOrNull{it.surface.ordinal}
             ?.let{it.presentation!! to it.geometry!!}
@@ -51,7 +51,7 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
         if(c.isAttached&&c.size.width>0&&c.size.height>0){
             val size=Size(c.size.width.toFloat(),c.size.height.toFloat())
             owner.geometry(token,SaraCharacterGeometry(c.positionInRoot()+Offset(size.width/2f,size.height/2f),size))
-        }
+        }else owner.geometry(token,null)
     })
 }
 
@@ -65,14 +65,17 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
     SideEffect{if(target!=null)previousTarget=target}
     val geometry=(target?:previousTarget)?.second
     val presentation=(target?:previousTarget)?.first
-    val motion=aksaraMotionAllowed()&&presentation?.motion==true
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateFlow.collectAsState()
+    val shown=visible&&target!=null
+    val motion=shown&&lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&
+        aksaraMotionAllowed()&&presentation?.motion==true
     val spec=if(motion)spring<Float>(dampingRatio=.9f,stiffness=450f) else snap()
     val shift=geometry?.center?.minus(center)?:Offset.Zero
     val x by animateFloatAsState(shift.x,spec,label="sara-root-x")
     val y by animateFloatAsState(shift.y,spec,label="sara-root-y")
     val widthScale by animateFloatAsState((geometry?.size?.width?:baseWidth)/baseWidth,spec,label="sara-root-width")
     val heightScale by animateFloatAsState((geometry?.size?.height?:baseHeight)/baseHeight,spec,label="sara-root-height")
-    val shown=visible&&target!=null
     Box(modifier.onGloballyPositioned{c->
         center=c.positionInRoot()+Offset(c.size.width/2f,c.size.height/2f)
     }.then(if(shown)Modifier else Modifier.clearAndSetSemantics{}),contentAlignment=Alignment.Center){
@@ -80,6 +83,7 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
         SaraMascot(presentation?.state?:SaraMotionState.IDLE,presentation?.engaged==true,
             modifier=Modifier.graphicsLayer{translationX=x;translationY=y;scaleX=widthScale;scaleY=heightScale;alpha=if(shown)1f else 0f},
             width=68.dp,height=54.dp,motionEnabled=shown&&motion,
-            audioLevel=if(shown)presentation?.audio?:0f else 0f,description=if(shown)presentation?.description.orEmpty() else "")
+            compact=(geometry?.size?.width?:baseWidth)<with(density){48.dp.toPx()},
+            audioLevel=if(motion)presentation?.audio?.takeIf{it.isFinite()}?.coerceIn(0f,1f)?:0f else 0f,description=if(shown)presentation?.description.orEmpty() else "")
     }
 }

@@ -26,6 +26,11 @@ import my.aksara.nativeapp.core.design.*
     val calendarPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
         failed=!granted||!SaraCalendarProjection.setEnabled(context,true);revision++
     }
+    var pending by remember{mutableStateOf<SaraDayReminder?>(null)}
+    val notificationPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        pending?.let{settings.setNotify(it,granted)}
+        pending=null
+    }
     AksaraText(uiLabel("Reminders","Peringatan"),size=14f,weight=600)
     AksaraText(uiLabel("Only while Aksara is open and idle. Quiet hours: 11 PM–7 AM.","Hanya ketika Aksara terbuka dan tidak sibuk. Waktu senyap: 11 malam–7 pagi."),size=11f,line=16f)
     SaraDayReminder.values().forEach{kind->
@@ -42,6 +47,15 @@ import my.aksara.nativeapp.core.design.*
             AksaraButton(if(on)uiLabel("On","Aktif")else uiLabel("Off","Tidak aktif"),{
                 failed=!settings.setEnabled(kind,!on);revision++
             },height=34.dp,size=11f)
+        }
+        if(enabled[kind]==true){
+            val notify=settings.notifyEnabled(kind)
+            AksaraButton(if(notify)uiLabel("Turn off notification","Matikan pemberitahuan") else uiLabel("Also notify on Android","Maklumkan juga pada Android"),{
+                if(!notify&&android.os.Build.VERSION.SDK_INT>=33&&context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                    pending=kind
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }else settings.setNotify(kind,!notify)
+            },Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=pending==null)
         }
     }
     Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){

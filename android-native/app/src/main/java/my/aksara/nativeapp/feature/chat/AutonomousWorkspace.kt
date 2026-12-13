@@ -186,11 +186,13 @@ internal object AutonomousWorkspace {
         }.getOrNull()}
         return if(rows.isEmpty())"Tiada projek tersimpan." else rows.joinToString("\n")
     }
-    private suspend fun plan(context:Context,api:ChatApi,objective:String):Plan {
+    private suspend fun plan(context:Context,api:ChatApi,objective:String,emit:(String,String)->Unit):Plan {
         if(directWebReport(objective))return Plan("Web research",listOf(Step("research",Operation.RESEARCH,objective)))
         val prompt="Plan the requested local project as a dependency DAG. Return only JSON {\"title\":\"...\",\"steps\":[{\"id\":\"s1\",\"operation\":\"RESEARCH|VIDEO|PDF|DOCX|REPORT|CODE|TEXT|CSV|JSON|HTML|XLSX|PPTX|IMAGE\",\"objective\":\"specific deliverable request\",\"dependsOn\":[]}]}."+
             " 1–32 steps. Include each explicitly requested deliverable exactly once; use RESEARCH for evidence collection and make derived reports depend on it. VIDEO is a silent procedural animation. CODE is Python source, not execution. CSV/XLSX need tabular JSON data; PPTX is editable slides; HTML is static report. IMAGE generates a Studio image only when user asks for an image or image-based video; make the video depend on the image if the user requests it as background. For software requiring build/tests or unsupported external action, don't pretend it ran; user can use explicit /agent run project: instead. Do not request shell, arbitrary paths, agents or credentials. Preserve requested durations, dimensions, language and data. Runtime inventory (detection only):\n"+AutonomousRuntimeCatalog.inventory(context)+"\nObserved operation metrics:\n"+AutonomousRuntimeCatalog.metrics()+"\nTask: "+objective
-        val result=withTimeout(150_000){decode(AutonomousRuntimeCatalog.query(api,prompt).reply)}
+        val proposal=withTimeout(150_000){AutonomousRuntimeCatalog.query(api,prompt).reply}
+        emit("autonomous.project.validate","running")
+        val result=try{decode(proposal)}finally{emit("autonomous.project.validate","idle")}
         require(result.steps.none{it.operation==Operation.IMAGE}||Regex("""\b(?:imej|gambar|image|ilustrasi|studio)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective)){"Studio memerlukan permintaan imej daripada pengguna."}
         return result
     }
@@ -212,7 +214,7 @@ internal object AutonomousWorkspace {
         val summary=try{withTimeout(150_000){AutonomousRuntimeCatalog.query(api,"Sintesis bukti berikut; jangan cipta sumber. "+evidence,synthesis=true)}}catch(e:TimeoutCancellationException){failures+="Sintesis timeout";null}catch(e:CancellationException){throw e}catch(_:Exception){failures+="Sintesis gagal";null}
         val sourcedUrls=findings.flatMap{it.answer.sources}.map{it.second.trimEnd('/')}.toSet()
         if(requestedUrls.any{it.trimEnd('/') !in sourcedUrls})failures+="URL yang diminta belum disahkan dalam metadata sumber."
-        val report=DeepResearchEngine.report(topic,findings,summary,failures)
+        val report=DeepResearchEngine.report(topic,findings,summary,failures,emit)
         emit("autonomous.research",if(failures.isEmpty())"returned" else "partial")
         return withContext(Dispatchers.IO){AutonomousArtifacts.create(context,id,AutonomousCore.Kind.REPORT,report.take(100000))} to failures.isEmpty()
     }
@@ -273,7 +275,7 @@ internal object AutonomousWorkspace {
         }else{
             emit("autonomous.project.plan","running")
             input=task.objective
-            plan=plan(context,api,input)
+            plan=plan(context,api,input,emit)
             receipts=JSONObject()
             withContext(Dispatchers.IO){require(folder.mkdir());save(folder,plan,receipts,"planned",input)}
             emit("autonomous.project.plan","returned")
@@ -284,8 +286,11 @@ internal object AutonomousWorkspace {
                 if(found!=null&&row.optBoolean("fullEvidence",true))completed[step.id]=found else receipts.remove(step.id)}
             // Invalidate dependents if a prerequisite disappeared or was changed.
             emit("autonomous.project.dependencies","running")
+            val revise=plan.steps.any{it.id in completed&&!completed.keys.containsAll(it.dependsOn)}
+            if(revise)emit("autonomous.project.revise","running")
             var changed=true
             while(changed){changed=false;for(step in plan.steps)if(step.id in completed&&!completed.keys.containsAll(step.dependsOn)){completed.remove(step.id);receipts.remove(step.id);changed=true}}
+            if(revise)emit("autonomous.project.revise","returned")
             emit("autonomous.project.dependencies","returned")
             withContext(Dispatchers.IO){save(folder,plan,receipts,"running",input)}
             if(resume)emit("autonomous.project.resume","returned")
@@ -295,10 +300,16 @@ internal object AutonomousWorkspace {
             while(completed.size+failed.size<plan.steps.size){
                 currentCoroutineContext().ensureActive()
                 val next=ready(plan.steps,completed.keys).filter{it.id !in failed}
-                if(next.isEmpty())break
+                if(next.isEmpty()){
+                    if(plan.steps.any{it.id !in completed&&it.id !in failed&&it.dependsOn.any(failed::contains)})
+                        emit("autonomous.project.dependency","blocked")
+                    break
+                }
+                if(next.size>1)emit("autonomous.project.compare","running")
                 val heavy=next.firstOrNull{it.operation in setOf(Operation.VIDEO,Operation.RESEARCH,Operation.IMAGE)}
                 val degraded=next.any{step->NativeRuntimeBus.state.value.metrics["autonomous.operation."+step.operation.name.lowercase()]?.let{it.calls>=2&&it.success*2<it.calls}==true}
                 val batch=if(heavy!=null)listOf(heavy)else next.take(if(degraded)1 else NativeResourceGovernor.parallelism(context).coerceIn(1,2))
+                if(next.size>1)emit("autonomous.project.compare","returned")
                 val outcome=supervisorScope{
                     batch.map{step->
                         val prerequisites=step.dependsOn.map{completed.getValue(it)}

@@ -37,6 +37,9 @@ import my.aksara.nativeapp.core.design.AksaraText
 import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.aksaraMotionAllowed
 import my.aksara.nativeapp.feature.chat.SaraMascot
+import my.aksara.nativeapp.feature.chat.LocalSaraCharacterOwner
+import my.aksara.nativeapp.feature.chat.SaraCharacterOwner
+import my.aksara.nativeapp.feature.chat.SaraCharacterLayer
 import my.aksara.nativeapp.feature.chat.SaraMotionState
 import my.aksara.nativeapp.feature.chat.ChatState
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceActivity
@@ -56,10 +59,12 @@ class SaraMascotVisualTest {
     @Composable
     private fun SaraVisualHost(content: @Composable () -> Unit) {
         val haze = remember { HazeState() }
-        Box(Modifier.fillMaxSize()) {
+        val owner=remember { SaraCharacterOwner() }
+        Box(Modifier.fillMaxSize().testTag("sara-production-host")) {
             Box(Modifier.matchParentSize().background(AksaraThemeState.background).hazeSource(haze))
-            CompositionLocalProvider(LocalBackdrop provides haze, LocalFluidityEnabled provides true) {
+            CompositionLocalProvider(LocalBackdrop provides haze, LocalFluidityEnabled provides true, LocalSaraCharacterOwner provides owner) {
                 content()
+                SaraCharacterLayer(owner,Modifier.matchParentSize())
             }
         }
     }
@@ -77,12 +82,8 @@ class SaraMascotVisualTest {
     }
 
     @Test fun capturesAllSaraExpressionsInLightAndDark() {
-        val states = listOf(
-            SaraMotionState.IDLE, SaraMotionState.CURIOUS, SaraMotionState.LISTENING,
-            SaraMotionState.THINKING,
-            SaraMotionState.WORKING, SaraMotionState.SPEAKING, SaraMotionState.COMPLETED,
-            SaraMotionState.ERROR, SaraMotionState.SLEEPING, SaraMotionState.GREETING
-        )
+        val states = SaraMotionState.values().toList()
+        check(states.size==17)
         val output = File(compose.activity.getExternalFilesDir(null), "sara-visual-evidence")
         check(output.mkdirs() || output.isDirectory)
 
@@ -103,7 +104,7 @@ class SaraMascotVisualTest {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 rowStates.forEach { state ->
                                     Column(
-                                        Modifier.weight(1f).height(108.dp)
+                                        Modifier.weight(1f).height(96.dp)
                                             .background(AksaraThemeState.secondarySurface, RoundedCornerShape(17.dp))
                                             .padding(vertical = 6.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -159,7 +160,7 @@ class SaraMascotVisualTest {
             for (theme in listOf("light", "dark")) {
                 compose.runOnIdle { AksaraThemeState.set(theme); islandVisible = false }
                 compose.onNodeWithTag("sara-home-sheet").assertIsDisplayed()
-                val home = compose.onNodeWithTag("sara-home-sheet").captureToImage().asAndroidBitmap()
+                val home = compose.onNodeWithTag("sara-production-host").captureToImage().asAndroidBitmap()
                 File(output, "sara-home-$theme.png").outputStream().use { check(home.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 home.recycle()
 
@@ -169,7 +170,7 @@ class SaraMascotVisualTest {
                 compose.onNodeWithTag("sara-mascot-idle",useUnmergedTree=true).assertDoesNotExist()
                 compose.onAllNodesWithContentDescription("Sara activity",useUnmergedTree=true).assertCountEquals(1)
                 compose.onAllNodesWithContentDescription("Sara",useUnmergedTree=true).assertCountEquals(0)
-                val island = compose.onNodeWithTag("sara-home-sheet").captureToImage().asAndroidBitmap()
+                val island = compose.onNodeWithTag("sara-production-host").captureToImage().asAndroidBitmap()
                 File(output, "sara-island-$theme.png").outputStream().use { check(island.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 island.recycle()
                 compose.runOnIdle { islandVisible = false; completedRequests += 1 }

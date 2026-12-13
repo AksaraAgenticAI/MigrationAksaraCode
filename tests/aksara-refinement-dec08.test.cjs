@@ -65,7 +65,7 @@ test('Ambient greeting remains route-independent and never writes session or mem
  assert.ok(a.includes('if(islandMutable.value==expected&&expected.remaining(now)==0L)islandMutable.value=null'));
  assert.ok(s.includes('LaunchedEffect(ambientPresentation)'));
  assert.ok(s.includes('vm.ambient.expireIsland(event)'));
- assert.ok(s.includes('if(message!=null&&ambientEligible)vm.ambient.publishIsland(message,ambientEpoch)'));
+ assert.ok(s.includes('if(message!=null&&ambientEligible)vm.ambient.publishIsland(message,ambientEpoch,allowSaraReminders=latestSaraAmbientMode)'));
  assert.ok(!s.includes('vm.ambient.freezeVisible(ambientEpoch)'));
  assert.ok(!s.includes('opening?.let{vm.ambient.consume(it.epoch)}'));
  assert.ok(!a.includes('SessionStore'));

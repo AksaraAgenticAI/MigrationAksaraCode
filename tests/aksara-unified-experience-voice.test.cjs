@@ -44,7 +44,7 @@ test("Sara reuses the current Live Voice session with Malay-English code-switchi
 
 test("native Sara replaces the renderer without removing the voice owner",()=>{
  const voice=read("feature/voice/VoiceScreen.kt"),screen=read("feature/chat/AksaraScreen.kt"),island=read("feature/chat/AksaraWorkspaceNavigation.kt");
- assert.match(voice,/SaraMascot\(mascotState,engaged=false/);
+ assert.match(voice,/SaraCharacterSlot\(SaraCharacterSurface\.VOICE,mascotState,engaged=false/);
  assert.match(voice,/state\.capturingAudio/);
  assert.match(voice,/state\.playbackWriting/);
  assert.match(voice,/state\.playbackLevel/);
@@ -53,8 +53,13 @@ test("native Sara replaces the renderer without removing the voice owner",()=>{
  assert.match(screen,/showCharacter=!voicePresentation/);
  assert.match(island,/if\(showCharacter&&!showSaraAnchor\)SaraMascot/);
  assert.match(island,/if\(showCharacter&&showSaraAnchor\)Spacer\(Modifier\.size\(32\.dp,28\.dp\)/);
- assert.match(island,/if\(showCharacter&&showSaraAnchor&&\(!saraShortcutsOpen\|\|active\)\)/);
+ assert.match(island,/if\(sharedCharacter&&showCharacter&&showSaraAnchor&&\(!saraShortcutsOpen\|\|active\)\)/);
  assert.match(island,/translationX=x;translationY=y;scaleX=scale;scaleY=scale/);
+ const owner=read("feature/chat/SaraCharacterOwner.kt");
+ assert.match(owner,/onDispose\{owner\.unregister\(token\)\}/);
+ assert.match(owner,/SaraMascot\(presentation\?\.state/);
+ assert.match(owner,/translationX=x;translationY=y;scaleX=widthScale;scaleY=heightScale/);
+ assert.match(island,/SaraCharacterSlot\(SaraCharacterSurface\.ISLAND/);
  assert.doesNotMatch(island,/SaraVoicePhaseWave/);
  const android=path.join(root,"../../../../../../");
  for(const p of ["settings.gradle.kts","app/build.gradle.kts"]){

@@ -10,4 +10,16 @@ class SaraTaskProjectionTest {
         val summary=SaraTaskProjection.summarize(listOf(page),LocalDate.parse("2026-12-14"))
         assertEquals(1,summary.due);assertEquals(1,summary.overdue);assertFalse(summary.complete)
     }
+    @Test fun structuredResponseTakesPrecedenceOverHumanSummary(){
+        val structured=JSONObject("""{"tasks":[{"id":"a","deadlineDate":"2026-12-14"}]}""")
+        val result=my.aksara.nativeapp.core.mcp.StreamableMcpClient.ToolResult(org.json.JSONArray(),false,structured)
+        assertSame(structured,SaraTaskProjection.page(result))
+        assertTrue(runCatching{SaraTaskProjection.page(result.copy(isError=true))}.isFailure)
+    }
+    @Test fun malformedStateCannotProduceFalseDeadline(){
+        for(raw in listOf("""{"tasks":[{"id":"a","deadlineDate":"2026-12-14","completed":"no"}]}""",
+            """{"tasks":{} }""","""{"nextPageToken":12}""","""{"items":[]}""")){
+            assertTrue(runCatching{SaraTaskProjection.summarize(listOf(JSONObject(raw)),LocalDate.parse("2026-12-14"))}.isFailure)
+        }
+    }
 }

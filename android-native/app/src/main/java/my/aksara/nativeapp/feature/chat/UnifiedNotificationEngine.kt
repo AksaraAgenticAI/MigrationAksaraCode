@@ -35,7 +35,7 @@ internal object UnifiedNotificationEngine {
               identity: Identity = Identity.AKSARA, kind: Kind = Kind.STATUS,
               progress: Progress? = null, indeterminate: Boolean = false, ongoing: Boolean = false, autoCancel: Boolean = !ongoing,
               open: PendingIntent? = null, actions: List<Action> = emptyList(), subText: String? = null,
-              immediate: Boolean = false, startedAtWallTimeMillis: Long? = null): Notification {
+              immediate: Boolean = false, startedAtWallTimeMillis: Long? = null, timeoutMs:Long?=null): Notification {
         val category = when (kind) {
             Kind.PROGRESS -> Notification.CATEGORY_PROGRESS
             Kind.NAVIGATION -> Notification.CATEGORY_NAVIGATION
@@ -54,6 +54,7 @@ internal object UnifiedNotificationEngine {
             .setAutoCancel(autoCancel)
             .setCategory(category)
             .setShowWhen(startedAtWallTimeMillis != null)
+        timeoutMs?.takeIf{it>0L}?.let{builder.setTimeoutAfter(it)}
         open?.let(builder::setContentIntent)
         startedAtWallTimeMillis?.takeIf{it>0L}?.let{builder.setWhen(it).setUsesChronometer(true)}
         subText?.takeIf(String::isNotBlank)?.let(builder::setSubText)

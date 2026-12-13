@@ -55,28 +55,31 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
             delay(Duration.between(now,next).toMillis().coerceIn(1L,60_000L))
         }
     }
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val homeState by lifecycle.currentStateFlow.collectAsState()
+    val dayVisible=page=="your_day"&&homeState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     val dayReminders=remember(context){SaraDayReminders(context)}
     var requestedDayAdvice by remember(page){mutableStateOf<String?>(null)}
     var outdoorPlan by remember(page){mutableStateOf(false)}
-    val recoverableProgress by produceState(false,page){
+    val recoverableProgress by produceState(false,dayVisible){
         value=false
-        if(page!="your_day")return@produceState
+        if(!dayVisible)return@produceState
         while(true){
             value=withContext(Dispatchers.IO){runCatching{AutonomousWorkspace.hasRecoverableProgress(context)}.getOrDefault(false)}
             delay(60_000L)
         }
     }
-    val calendarEvents by produceState<List<SaraCalendarProjection.Candidate>>(emptyList(),page){
+    val calendarEvents by produceState<List<SaraCalendarProjection.Candidate>>(emptyList(),dayVisible){
         value=emptyList()
-        if(page!="your_day")return@produceState
+        if(!dayVisible)return@produceState
         while(true){
             value=withContext(Dispatchers.IO){SaraCalendarProjection.read(context,ZonedDateTime.now())}
             delay(15_000L)
         }
     }
-    val weather by produceState<AmbientSnapshot?>(null,page,english) {
+    val weather by produceState<AmbientSnapshot?>(null,dayVisible,english) {
         value=null
-        if(page!="your_day")return@produceState
+        if(!dayVisible)return@produceState
         while(true) {
             value=withContext(Dispatchers.IO){
                 runCatching{AmbientContextReader.read(context,false,false,AmbientProfile(language=if(english)"en" else "ms"))}.getOrNull()
@@ -176,7 +179,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                 }
                 "your_day"->{
                     AksaraDialogHeader(fixedText("column.your_day"),::back,closeModal=false)
-                    val snapshot=weather
+                    val snapshot=weather?.takeIf{dayVisible&&my.aksara.nativeapp.feature.today.hasTodayLocationPermission(context)}
                     snapshot?.weather?.let{AksaraText(it,size=14f,weight=550)}
                     val id=when {
                         snapshot?.rainNow==true->"sara.day.weather.rain_now"
@@ -187,14 +190,15 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                         val item=SaraContentCatalog.rows(contents["07_your_day"],"entries").firstOrNull{it.optString("id")==event}
                         return SaraContentCatalog.localized(item?.optJSONObject("surfaces")?.optJSONObject("your_day"),english)
                     }
+                    SaraWarningSection(::dayCopy)
                     val dayEvents=buildList{
                         if(outdoorPlan&&snapshot?.rainNow!=true&&(snapshot?.rainChance?:0)>=70)add("sara.day.umbrella.forecast_outing") else id?.let{add(it)}
-                        if(SaraCalendarProjection.enabled(context))calendarEvents.forEach{add(it.id)}
+                        if(dayVisible&&SaraCalendarProjection.enabled(context))calendarEvents.forEach{add(it.id)}
                         if(SaraDayReminderPolicy.heatForecast(snapshot?.heatForecast)){
                             add("sara.day.hot_weather.forecast")
                             if(dayReminders.enabled(SaraDayReminder.HYDRATION))add("sara.day.hydration.heat")
                         }
-                        snapshot?.let{dayReminders.due(it.now).forEach{kind->add(kind.id)}}
+                        if(dayVisible)dayReminders.due(ZonedDateTime.now()).forEach{kind->add(kind.id)}
                         if(recoverableProgress)add("sara.day.continuity.checkpoint")
                         requestedDayAdvice?.let{add(it)}
                     }.distinct()
@@ -243,5 +247,51 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                 }
             }
         }
+    }
+}
+
+/** One explicit foreground read. Never retain the fix or alert text across visits. */
+@Composable private fun SaraWarningSection(dayCopy:(String)->String){
+    val context=LocalContext.current.applicationContext
+    var request by remember{mutableIntStateOf(0)}
+    var loading by remember{mutableStateOf(false)}
+    var warnings by remember{mutableStateOf<List<my.aksara.nativeapp.feature.today.OfficialWeatherWarning>>(emptyList())}
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle){
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_PAUSE){request=0;warnings=emptyList();loading=false}
+        }
+        lifecycle.addObserver(observer)
+        onDispose{lifecycle.removeObserver(observer)}
+    }
+    LaunchedEffect(request){
+        if(request==0)return@LaunchedEffect
+        warnings=emptyList()
+        loading=true
+        try{
+            val results=kotlinx.coroutines.withTimeoutOrNull(25_000L){
+                my.aksara.nativeapp.feature.today.TodayRepository(context).officialWarnings(context)
+            }.orEmpty()
+            val checked=android.os.SystemClock.elapsedRealtime()
+            loading=false
+            while(android.os.SystemClock.elapsedRealtime()-checked in 0L..120_000L&&
+                my.aksara.nativeapp.feature.today.hasTodayLocationPermission(context)){
+                warnings=results.filter{java.time.Instant.now()<it.until}
+                if(warnings.isEmpty())break
+                delay(1000L)
+            }
+        }catch(e:kotlinx.coroutines.CancellationException){throw e}
+        catch(_:Exception){ /* No speculative safety status on network or location failure. */ }
+        finally{warnings=emptyList();loading=false}
+    }
+    AksaraText(uiLabel("US warnings only. A check shares your approximate location with the National Weather Service once. Coverage is limited.",
+        "Amaran AS sahaja. Semakan berkongsi anggaran lokasi awak sekali dengan National Weather Service. Liputan terhad."),size=12f,line=17f)
+    AksaraButton(uiLabel("Check US warnings","Semak amaran AS"),{request++},Modifier.fillMaxWidth(),height=40.dp,enabled=!loading)
+    if(request>0&&!loading&&warnings.isEmpty())AksaraText(uiLabel("No current warning verified here. Check local authorities.",
+        "Tiada amaran semasa disahkan di sini. Semak dengan pihak berkuasa tempatan."),size=12f,line=17f)
+    warnings.forEach{warning->
+        val id=if(warning.flood)"sara.day.severe_weather.flood" else "sara.day.severe_weather.active_alert"
+        AksaraText(dayCopy(id),size=14f,line=20f,weight=600)
+        AksaraText(warning.instructions,size=13f,line=20f)
     }
 }

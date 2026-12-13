@@ -23,7 +23,7 @@ internal object NativeRequestPolicy {
         val hasDocument=out.optString("documentText").isNotBlank()||(out.optJSONArray("fileUploads")?.length()?:0)>0
         val hasMedia=(out.optJSONArray("media")?.length()?:0)>0
         val cameraVisionSearchRequested = original.trim().startsWith("CAMERA_VISION_SEARCH:", ignoreCase = true)
-        val q=NativeCognitivePlan.normalizeIntent(if(cameraVisionSearchRequested) original.trim().substringAfter(":").trim() else original)
+        val q=NativeCognitivePlan.normalizeIntent(SaraRequestIdentity.body(if(cameraVisionSearchRequested) original.trim().substringAfter(":").trim() else original))
         val directUrl=Regex("""https://[^\s<>]+""").containsMatchIn(q)
         val webFollow=Regex("""\b(buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check|crawl|crawler|rayap|merayap|teroka)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)
         val pastUrl=out.optJSONArray("history")?.let{ h -> (0 until h.length()).reversed().any{ i -> h.optJSONObject(i)?.let{ it.optString("role")=="user"&&Regex("""https://[^\s<>]+""").containsMatchIn(it.optString("content")) }==true } }?:false

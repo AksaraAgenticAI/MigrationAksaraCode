@@ -10,7 +10,7 @@ internal object LocalChatRoute {
     fun requested(text: String): Boolean = prefix.containsMatchIn(text.trimStart())
     fun question(text: String): String = prefix.replaceFirst(text.trimStart(), "").trim()
     private fun privateModel(model:String?)=model==MODEL||model==NativeExecutionIntent.MODEL||model==SaraGoalQuery.MODEL
-    fun localUser(row: Message): Boolean = requested(row.text) || privateModel(row.model)
+    fun localUser(row: Message): Boolean = requested(SaraPersonalAssistant.request(row.text)) || privateModel(row.model)
 
     /** Editing or regenerating a private exchange cannot silently become a cloud request. */
     fun privateReplay(original: Message, rows: List<Message>): Boolean {

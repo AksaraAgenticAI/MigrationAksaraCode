@@ -161,6 +161,7 @@ internal val LocalWorkspaceInlineActivity=staticCompositionLocalOf{true}
 
 internal fun saraCameraActivity(activity:WorkspaceActivity,phase:String?,sara:Boolean):WorkspaceActivity {
     val id=if(sara)when(phase){
+        "unclear"->"sara.di.image.unclear"
         "ocr"->"sara.di.image.text"
         "inspecting"->"sara.di.image.inspect"
         else->null
@@ -175,6 +176,7 @@ internal fun cameraActivity(phase:String?):WorkspaceActivity? = when(phase){
     "video"->WorkspaceActivity("Camera","Processing Video")
     "photo"->WorkspaceActivity("Camera","Processing Image")
     "reference"->WorkspaceActivity("Camera","Processing References")
+    "unclear"->WorkspaceActivity("Camera","Insufficient image detail")
     "ocr"->WorkspaceActivity("Camera","Extracting image text")
     "inspecting"->WorkspaceActivity("Camera","Analyzing Image")
     "saving"->WorkspaceActivity("Camera","Saving Media")
@@ -318,7 +320,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val recovery=current?.takeIf{!it.busy&&it.error!=null}
     val retryId=recovery?.messages?.lastOrNull()?.takeIf{it.role=="assistant"&&it.incomplete}?.id
     val failure=recovery?.messages?.lastOrNull()?.takeIf{it.incomplete}?.failureClass
-    var recoveryDetails by remember(recovery?.error){mutableStateOf(false)}
+    var recoveryDetails by remember(recovery?.error,retryId){mutableStateOf(false)}
     val recoveryLabel=if(recovery==null)null else when(failure){
         "cancelled"->uiLabel("Response stopped","Respons dihentikan")
         "timeout"->uiLabel("Response timed out","Masa respons tamat")
@@ -326,14 +328,14 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         "backend","provider_unavailable"->uiLabel("Response failed","Respons gagal")
         else->uiLabel("Action needs attention","Tindakan memerlukan perhatian")
     }
-    var receiptClock by remember{mutableLongStateOf(clockNow())}
+    var receiptClock by remember(current?.saraReceiptId,current?.saraReceiptUntilElapsedMs){mutableLongStateOf(clockNow())}
     LaunchedEffect(current?.saraReceiptId,current?.saraReceiptUntilElapsedMs){
         receiptClock=clockNow()
         val expiry=current?.saraReceiptUntilElapsedMs?:0L
         val wait=expiry-receiptClock
         if(wait>0){delay(wait);receiptClock=clockNow()}
     }
-    val receipt=current?.saraReceiptId?.takeIf{(current?.saraReceiptUntilElapsedMs?:0L)>receiptClock}
+    val receipt=current?.saraReceiptId?.takeIf{(current.saraReceiptUntilElapsedMs)>maxOf(receiptClock,clockNow())}
     val active=operations.isNotEmpty()||notice!=null||ambient!=null||recoveryLabel!=null||receipt!=null
     val interactive=allowInteraction&&operations.isNotEmpty()
     var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }
@@ -341,11 +343,15 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         val last=messages.lastOrNull()
         last?.role=="assistant"&&last.incomplete&&messages.dropLast(1).lastOrNull{it.role=="user"}?.saraExperience==true
     }==true
+    val canRetry=allowInteraction&&retry!=null&&retryId!=null&&recovery!=null&&
+        ChatBranching.questionForRegeneration(recovery.messages,retryId)!=null
     val selectedPrimary=recoveryLabel?.let{WorkspaceActivity("Recovery",it,identity=if(recoverySara)UnifiedNotificationEngine.Identity.SARA else UnifiedNotificationEngine.Identity.AKSARA,saraStatusId=if(recoverySara)SaraContentCatalog.recoveryStatusId(failure) else null)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: receipt?.let{WorkspaceActivity("Sara Receipt",uiLabel("Sara update","Kemas kini Sara"),identity=UnifiedNotificationEngine.Identity.SARA,saraStatusId=it)} ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
     val primary=when{
-        selectedPrimary?.label=="Chat"&&current?.saraTurn==true&&receipt in setOf("sara.di.cancellation.requested","sara.di.retry.active","sara.di.offline.confirmed","sara.di.recovery.confirmed","sara.di.memory_retrieval.none","sara.di.continuity.resume","sara.di.continuity.checkpoint","sara.di.completion.partial","sara.di.completion.success","sara.di.permission.granted","sara.di.permission.denied","sara.di.memory_write.save_pending","sara.di.memory_write.save_confirmed","sara.di.memory_write.save_failed")->selectedPrimary.copy(saraStatusId=receipt)
-        selectedPrimary?.label=="Recovery"&&receipt=="sara.di.document.unreadable"->selectedPrimary.copy(identity=UnifiedNotificationEngine.Identity.SARA,saraStatusId=receipt)
+        selectedPrimary?.label=="Chat"&&current?.saraTurn==true&&receipt in setOf("sara.di.offline.local","sara.di.autonomous.blocked","sara.di.cancellation.requested","sara.di.retry.active","sara.di.offline.confirmed","sara.di.recovery.confirmed","sara.di.memory_retrieval.none","sara.di.continuity.resume","sara.di.continuity.checkpoint","sara.di.completion.partial","sara.di.completion.success","sara.di.permission.granted","sara.di.permission.denied","sara.di.memory_write.save_pending","sara.di.memory_write.save_confirmed","sara.di.memory_write.save_failed")->selectedPrimary.copy(saraStatusId=receipt)
+        selectedPrimary?.label=="Recovery"&&receipt in setOf("sara.di.intent.ambiguity","sara.di.document.unreadable")->selectedPrimary.copy(identity=UnifiedNotificationEngine.Identity.SARA,saraStatusId=receipt)
         selectedPrimary?.label=="Recovery"&&recoverySara&&receipt in setOf("sara.di.cancellation.confirmed","sara.di.cancellation.unconfirmed","sara.di.memory_write.save_failed")->selectedPrimary.copy(saraStatusId=receipt)
+        selectedPrimary?.label=="Recovery"&&recoverySara&&canRetry&&recoveryDetails->selectedPrimary.copy(saraStatusId="sara.di.retry.offered")
+        selectedPrimary?.label=="Recovery"&&recoverySara&&canRetry&&selectedPrimary.saraStatusId==null->selectedPrimary.copy(saraStatusId="sara.di.recovery.available")
         else->selectedPrimary
     }
     SideEffect{if(primary!=null)lastPrimary=primary;if(!interactive)expanded=false}

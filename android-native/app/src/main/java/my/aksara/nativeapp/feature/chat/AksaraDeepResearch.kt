@@ -91,6 +91,18 @@ internal object DeepResearchEngine {
         if(findings.size>1)progress("research.compare","running")
         val hosts=findings.flatMap{it.answer.sources}.mapNotNull{(_,url)->runCatching{java.net.URI(url).host?.lowercase()?.removePrefix("www.")}.getOrNull()}.distinct()
         val distinctSources=findings.flatMap{it.answer.sources}.distinctBy{it.second}
+        // A date in a title is not a verified publication timestamp.
+        val dated=distinctSources.take(20).mapNotNull{(title,_)->
+            Regex("""\b\d{4}-\d{2}-\d{2}\b""").find(title.take(512))?.value
+        }
+        if(dated.isNotEmpty()){
+            progress("research.dates","running")
+            try{
+                val today=java.time.LocalDate.now()
+                val suspect=dated.count{runCatching{java.time.LocalDate.parse(it).isAfter(today)}.getOrDefault(true)}
+                if(suspect>0)append("Semak tarikh dalam tajuk sumber (tidak sah atau pada masa hadapan): ").append(suspect).append("\n")
+            }finally{progress("research.dates","idle")}
+        }
         append("Pautan unik daripada metadata: ").append(distinctSources.size).append("\n\n")
         append("## Peta hubungan sumber dan sudut kajian\n")
         distinctSources.take(20).forEach { (title,url)->

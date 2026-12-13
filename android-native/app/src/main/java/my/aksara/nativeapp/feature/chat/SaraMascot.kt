@@ -109,7 +109,8 @@ internal fun SaraMascot(
     height: Dp = 23.dp,
     motionEnabled: Boolean = true,
     audioLevel: Float = 0f,
-    description: String = "Sara Personal Assistant · ${state.name.lowercase()}"
+    description: String = "Sara Personal Assistant · ${state.name.lowercase()}",
+    compact:Boolean = width < 48.dp
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
@@ -121,11 +122,11 @@ internal fun SaraMascot(
     val hop = remember { Animatable(0f) }
     val gazeX = remember { Animatable(0f) }
     val gazeY = remember { Animatable(0f) }
-    LaunchedEffect(animate, state, width, height) {
+    LaunchedEffect(animate, state, width, height, compact) {
         bodyX.snapTo(0f); bodyY.snapTo(0f); bodyTilt.snapTo(0f); hop.snapTo(0f)
         gazeX.snapTo(0f); gazeY.snapTo(0f)
         if (!animate || state == SaraMotionState.SLEEPING) return@LaunchedEffect
-        val standalone = width >= 48.dp
+        val standalone = !compact
         val travelX = if (standalone) width.value * .2f else 1.5f
         val travelY = if (standalone) height.value * .16f else 1f
         while (true) {
@@ -264,7 +265,7 @@ internal fun SaraMascot(
                 SaraMotionState.COMPLETED -> celebration
                 else -> 0f
             }
-            translationY = bodyY.value.dp.toPx() - maxOf(hop.value,lifecycleHop) * height.toPx() * .17f
+            translationY = bodyY.value.dp.toPx() - maxOf(hop.value,lifecycleHop) * height.toPx() * (if(compact).03f else .17f)
             rotationZ = bodyTilt.value + if (state == SaraMotionState.COMPLETED) celebration * 5f else 0f
             scaleX = bodyScale
             scaleY = bodyScale
@@ -300,11 +301,8 @@ internal fun SaraMascot(
                 Color(0xFF593B4D).copy(alpha = if (AksaraThemeState.isLight) .13f else .25f),
                 topLeft = p(22f, 73f), size = Size(56f * unit, 5f * unit)
             )
-            withTransform({
-                translate(center.x, center.y)
-                scale(bodyScale, bodyScale, Offset.Zero)
-                translate(-center.x, -center.y)
-            }) {
+            // The outer graphics layer already scales the complete character.
+            run {
                 val (bodyTop, bodySize) = rect(8f, 11f, 84f, 61f)
                 drawRoundRect(casing, bodyTop, bodySize, androidx.compose.ui.geometry.CornerRadius(29f * unit, 29f * unit))
                 val (highlightTop, highlightSize) = rect(19f, 17f, 29f, 3f)

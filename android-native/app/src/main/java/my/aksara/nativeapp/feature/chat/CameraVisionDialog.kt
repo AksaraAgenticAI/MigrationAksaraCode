@@ -1065,6 +1065,12 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         cameraGlassFrame.value?.let{CameraGlassBudget.tint(it.lightBand)} ?: Color.Black.copy(alpha=.44f)
     } }
     // Publish only the real operation, never preview frames, filenames or capture content.
+    var unclear by remember(displayUri){mutableStateOf(false)}
+    LaunchedEffect(inspector,displayUri){
+        val measured=inspector
+        unclear=measured!=null&&measured.detail==0&&measured.contrast==0&&measured.clippedPercent==100
+        if(unclear){kotlinx.coroutines.delay(4000);unclear=false}
+    }
     val cameraPhase=when {
         saving -> "saving"
         stopping -> "finalizing"
@@ -1075,6 +1081,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         inspecting -> "inspecting"
         busy -> "capturing"
         permitted&&!streaming&&selected==null&&error==null -> "connecting"
+        unclear -> "unclear"
         else -> "idle"
     }
     LaunchedEffect(cameraPhase){NativeRuntimeBus.publish("camera.operation",cameraPhase)}

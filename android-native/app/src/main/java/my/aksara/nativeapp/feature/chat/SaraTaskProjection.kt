@@ -26,21 +26,28 @@ internal object SaraTaskProjection {
         val seen=mutableSetOf<String>()
         var due=0;var overdue=0
         for(page in pages){
+            require(!page.has("nextPageToken")||page.opt("nextPageToken") is String)
+            require(page.has("tasks")||page.has("nextPageToken")||page.length()==0)
             val tasks=page.optJSONArray("tasks")?:if(!page.has("tasks"))org.json.JSONArray()else error("Invalid task list")
             require(tasks.length()<=100)
             for(i in 0 until tasks.length()){
                 val row=tasks.getJSONObject(i)
-                val id=row.opt("id") as? String?:continue
-                if(id.isBlank()||!seen.add(id)||row.optBoolean("completed",false)||row.optBoolean("deleted",false))continue
+                val id=row.get("id") as? String?:error("Invalid task ID")
+                require(id.isNotBlank())
+                for(field in listOf("completed","deleted"))require(!row.has(field)||row.opt(field) is Boolean)
+                if(!seen.add(id)||row.optBoolean("completed",false)||row.optBoolean("deleted",false))continue
                 // Deadline is distinct from the scheduled work date. Never infer one from the other.
-                val date=(row.opt("deadlineDate") as? String)?.let{runCatching{LocalDate.parse(it)}.getOrNull()}?:continue
+                if(!row.has("deadlineDate"))continue
+                val date=LocalDate.parse(row.getString("deadlineDate"))
                 if(date==today)due++ else if(date<today)overdue++
             }
         }
         return Summary(due,overdue,pages.last().optString("nextPageToken").isBlank())
     }
-    private fun page(result:StreamableMcpClient.ToolResult):JSONObject{
-        require(!result.isError&&result.content.length() in 1..8)
+    internal fun page(result:StreamableMcpClient.ToolResult):JSONObject{
+        require(!result.isError)
+        result.structuredContent?.let{require(it.toString().length<=500_000);return it}
+        require(result.content.length() in 1..8)
         val candidates=(0 until result.content.length()).mapNotNull{i->
             val item=result.content.optJSONObject(i)?:return@mapNotNull null
             if(item.optString("type")!="text")return@mapNotNull null
@@ -69,6 +76,7 @@ internal object SaraTaskProjection {
                 if(next.isNotBlank())args.put("pageToken",next)
                 val result=service.callTool(SERVER,TOOL,args,userApproved=true,expectedServer=registration,expectedTool=tool)
                 val row=page(result)
+                require(!row.has("nextPageToken")||row.opt("nextPageToken") is String)
                 pages+=row
                 next=row.optString("nextPageToken")
                 require(next.length<=4096&&(next.isBlank()||tokens.add(next))){"Invalid task pagination"}

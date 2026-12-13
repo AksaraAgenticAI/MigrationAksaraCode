@@ -287,7 +287,7 @@ internal class AmbientLaunchSelection {
 }
 internal class AmbientController(private val app:Application) {
     private val dayReminders=SaraDayReminders(app)
-    private var pendingDayReminder:Pair<String,SaraDayReminder>?=null
+    private var pendingDayReminder:Triple<String,SaraDayReminder,String>?=null
     private var pendingCalendarReminder:Pair<String,SaraCalendarProjection.Candidate>?=null
     private val islandMutable=MutableStateFlow<AmbientIslandPresentation?>(null)
     val islandState=islandMutable.asStateFlow()
@@ -296,14 +296,14 @@ internal class AmbientController(private val app:Application) {
         if(current.remaining(now)==0L){islandMutable.value=null;return null}
         return current
     }
-    fun publishIsland(text:String,epoch:Long,now:Long=android.os.SystemClock.elapsedRealtime(),saraMode:Boolean=true) {
-        if(currentIsland(now)!=null)return
+    fun publishIsland(text:String,epoch:Long,now:Long=android.os.SystemClock.elapsedRealtime(),allowSaraReminders:Boolean=true) {
+        if(epoch<latestEpoch||epoch<lastIslandEpoch||currentIsland(now)!=null)return
         val day=pendingDayReminder?.takeIf{it.first==text}
         val calendar=pendingCalendarReminder?.takeIf{it.first==text}
-        if(day!=null&&(!saraMode||day.second !in dayReminders.due(ZonedDateTime.now())))return
-        if(calendar!=null&&(!saraMode||!SaraCalendarProjection.undelivered(app,calendar.second)||SaraDayReminderPolicy.quiet(ZonedDateTime.now().hour)))return
+        if(day!=null&&(!allowSaraReminders||day.second !in dayReminders.due(ZonedDateTime.now())))return
+        if(calendar!=null&&(!allowSaraReminders||!SaraCalendarProjection.undelivered(app,calendar.second)||SaraDayReminderPolicy.quiet(ZonedDateTime.now().hour)))return
         islandMutable.value=AmbientIslandPresentation(text,epoch,now+AmbientReadingDuration.millis(text))
-        pendingDayReminder?.takeIf{it.first==text}?.let{dayReminders.markDelivered(it.second)}
+        day?.let{dayReminders.publish(it.second,it.third);dayReminders.markDelivered(it.second)}
         pendingDayReminder=null
         calendar?.let{SaraCalendarProjection.markDelivered(app,it.second)}
         pendingCalendarReminder=null
@@ -329,7 +329,7 @@ internal class AmbientController(private val app:Application) {
         catch(_:Exception){/* Fresh cache or no reminder; never substitute a guess. */}
     }
     /** Read fresh authorized Dashboard cache only. No chat, memory writes, cloud inference or new GPS request. */
-    suspend fun nextIsland(epoch:Long,profile:AmbientProfile,saraMode:Boolean=false):String? {
+    suspend fun nextIsland(epoch:Long,profile:AmbientProfile,allowSaraReminders:Boolean=false):String? {
         pendingDayReminder=null
         pendingCalendarReminder=null
         if(epoch<=0)return null
@@ -356,8 +356,8 @@ internal class AmbientController(private val app:Application) {
             SaraContentCatalog.read(app,"03_ambient")
         }else null
         if(generation!=invalidation)return null
-        val due=if(saraMode&&epoch<=lastIslandEpoch)dayReminders.due(snapshot.now).firstOrNull() else null
-        val calendar=if(saraMode&&epoch<=lastIslandEpoch)withContext(Dispatchers.IO){SaraCalendarProjection.read(app,snapshot.now).firstOrNull{SaraCalendarProjection.undelivered(app,it)}} else null
+        val due=if(allowSaraReminders&&epoch<=lastIslandEpoch)dayReminders.due(snapshot.now).firstOrNull() else null
+        val calendar=if(allowSaraReminders&&epoch<=lastIslandEpoch)withContext(Dispatchers.IO){SaraCalendarProjection.read(app,snapshot.now).firstOrNull{SaraCalendarProjection.undelivered(app,it)}} else null
         val dayCatalogue=if(due!=null||calendar!=null)withContext(Dispatchers.IO){SaraContentCatalog.read(app,"07_your_day")} else null
         if(generation!=invalidation)return null
         val dayText=due?.takeIf{dayReminders.enabled(it)}?.let{kind->
@@ -366,6 +366,8 @@ internal class AmbientController(private val app:Application) {
         }
         val calendarText=calendar?.let{candidate->SaraContentCatalog.rows(dayCatalogue,"entries").firstOrNull{it.optString("id")==candidate.id}
             ?.optJSONObject("surfaces")?.optJSONObject("dynamic_island")?.let{SaraContentCatalog.localized(it,en)}?.takeIf{it.isNotBlank()}}
+        pendingCalendarReminder=null
+        pendingDayReminder=null
         val text=when {
             epoch>lastIslandEpoch->launchSelection.select(epoch){
                 val recent=prefs.getString("recent",null).orEmpty().split(",").filter{it.isNotBlank()}
@@ -389,7 +391,12 @@ internal class AmbientController(private val app:Application) {
                 if(en)"Battery low · ${snapshot.battery}%" else "Bateri rendah · ${snapshot.battery}%"
             }
             calendarText!=null&&calendar!=null->{pendingCalendarReminder=calendarText to calendar;calendarText}
-            dayText!=null&&due!=null->{pendingDayReminder=dayText to due;dayText}
+            dayText!=null&&due!=null->{
+                val copy=SaraContentCatalog.rows(dayCatalogue,"entries").firstOrNull{it.optString("id")==due.id}
+                    ?.optJSONObject("surfaces")?.optJSONObject("notification")
+                pendingDayReminder=Triple(dayText,due,SaraContentCatalog.localized(copy,en))
+                dayText
+            }
             else->null
         }
         if(text!=null)lastIslandAt=elapsed
@@ -469,6 +476,7 @@ internal class AmbientController(private val app:Application) {
         replyContexts.clear()
         pendingDayReminder=null
         pendingCalendarReminder=null
+        SaraDayReminder.values().forEach{dayReminders.setNotify(it,false)}
         SaraCalendarProjection.setEnabled(app,false)
         lastIslandEpoch=AmbientAppEntry.epoch.value
         launchSelection.discardThrough(lastIslandEpoch)
