@@ -39,3 +39,25 @@ See [evaluation](EVALUATION.md): `compare` compares audit candidates between com
 Use [CLOSURE.md](CLOSURE.md) as the current acceptance ledger; older sections of CAPABILITIES.md are historical snapshots. The existing Android Source Checks workflow now captures compiler-resolved IR call/constructor symbols, JVM invocation and type graphs, actual product JVM conformance, selected provider mutations and the durable finite-state model. The bytecode summary validates the type graph's commit, class count, edge counts and scanned-target membership before publishing. The compiler plugin is developer-only and opt-in for Forge changes; no app dependency or new release workflow.
 
 For live model tests and device capture, follow the exact commands and prerequisites in CLOSURE.md. Synthetic evaluation fixtures and header/semantics parser fixtures are not evidence of real model intelligence or device behavior. Provider spending, physical-device tests and the separate full product root audit are not automatic. Do not expand the scope or merge on the strength of historical green checks alone.
+
+## Adaptive planning and handoff
+
+Use a complete Git checkout. Registry v2 and compatibility choices are in [DECISIONS.md](DECISIONS.md). Existing commands remain valid. For structured input, pipe JSON on stdin from a trusted local source.
+
+```sh
+echo '{"paths":["docs/AMBIENT_INTELLIGENCE.md"],"intent":"docs","budgetBytes":4096}' | node forge/forge.cjs plan --task
+```
+
+- Intent is edit (default), docs, mechanical, fix, architecture or ui. Risk is ordinary (default), privacy, concurrency, security, high or ui. Set audit to true only for explicit authorization. Optional ownerEffort records a constraint. Supply a public approval ID as reference for UI review. A reference never proves approval or visual quality.
+- Optional reports is an object with graph, index and map containing the existing graph, symbol-index and test-map JSON at clean HEAD. Inspect up to 30 candidate references per list and unresolved counts before requesting source. Verify the report archive using verify-evidence first. Pass previous as the earlier fingerprint for an unchanged-context check. plannedBytes is the uncompressed size of unique references. Optional metrics contain measured reads, contextBytes, inputTokens, outputTokens, repeatedChecks, interventions, calls and commits. Missing values stay null.
+- Use `node forge/forge.cjs validate --checkpoint [report-directory]` with an object containing task and optional saved (previous current), peers (other task checkpoints) and checks. Store current in the task PR or a private file outside the tree. A blocked resume exits nonzero. Reconcile conflicts manually. Use slash-separated repository paths without trailing slashes, a full base SHA and public record IDs for findings, decisions, pending, blocked, deferred and next. Never include prompts, credentials or logs.
+
+```json
+{"task":{"id":"187","owner":"codex","branch":"forge/adaptive-engineering-intelligence","base":"cd510179142826a44fafe1060b5c56108340be49","scope":["forge"],"allowed":["forge"],"dependencies":[],"findings":["audit-routing"],"decisions":["registry-v2"],"pending":["CI"],"blocked":[],"deferred":["approval"],"next":"review-CI"}}
+```
+
+Each optional check contains expected and record. Expected declares impact (known only after dependency review), command ID, version, environment ID, type (source, compile, integration, render, device or runtime), level (E0–E7), origin (branch or merge-ref), artifact name and nonempty inputs, config and tools path arrays. Record includes those fields plus head, status, digests (path to SHA-256 of bytes) and manifestDigest (SHA-256 of JSON.stringify of the verified reports array). Use only trusted records. The current source and model archive supports only source E2/E3 reuse. Other classes and levels require separate evidence. The archive verifier checks consistency, not authorship. Unknown impact, missing inputs and revision differences prevent reuse. Required checks always run.
+
+### Offline engineering comparison
+
+From a clean candidate branch, create a separate trusted worktree with `git worktree add --detach /tmp/forge-A cd510179142826a44fafe1060b5c56108340be49`. Run `node forge/forge.cjs evaluate --engineering /tmp/forge-A > /tmp/paired.json`. This runs the two checked-out Forge implementations locally, so review both first. The same driver alternates order for three samples within a 60-second batch budget. Two route cases are reserved as regression holdouts, not blind independent data. EL-001–005 are development source and mutation fixtures. Timing includes host noise and the additional validation work. The learning checks share a batch timing. Unavailable baseline features count as missing. The candidate must pass every case, retain protected files and required checks and reduce unnecessary recommendations in every pair. Inspect the actual diff, all tests and CI before owner review. No token or model performance inference follows from this experiment.

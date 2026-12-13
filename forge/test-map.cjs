@@ -87,10 +87,13 @@ function mapTests(ast,tests){
   for(const t of all)byKind[t.kind]=(byKind[t.kind]||0)+1;
   return {commit:ast.header.commit,counts:{testFiles:all.length,byKind,withCandidates:all.filter(t=>t.candidates.length).length,sourceFilesWithCandidates:mapped.size,sourceFilesWithoutCandidates:byPath.size-mapped.size},tests:all,review,limitations:["Unresolved literal references can intentionally assert removal, reference an excluded source set, or be stale. Review intent and history before changes.","The reverse index includes unique basename matches as candidates, not resolved call graphs.","Candidate links based on names, imports (including wildcard names) and literal paths, not test execution or line coverage.","Python, gateway and Forge suites without Kotlin candidates are separately identified; this Kotlin map does not measure their native test coverage.","Comments, indirect calls, generated tests, parameterization and dynamic references can be missed or overcounted.","Never skip mandatory checks or claim a source file untested solely from this report. Instrumentation tests require a device/emulator."]};
 }
-function select(report,paths){
+function candidates(report,paths){
   if(!paths.length||paths.some(p=>!safePath(p)))throw Error("valid changed paths required");
   const set=new Set(paths);
-  return {commit:report.commit,paths,skillPlan:plan(paths),candidateTests:report.tests.filter(t=>t.candidates.some(c=>set.has(c.source))).map(t=>({path:t.path,kind:t.kind,sources:t.candidates.filter(c=>set.has(c.source))})),limitations:["Advisory only. Required checks remain mandatory. Include indirect and cross-system tests as indicated by audit."]};
+  return report.tests.filter(t=>t.candidates.some(c=>set.has(c.source))).map(t=>({path:t.path,kind:t.kind,sources:t.candidates.filter(c=>set.has(c.source))}));
+}
+function select(report,paths){
+  return {commit:report.commit,paths,skillPlan:plan(paths),candidateTests:candidates(report,paths),limitations:["Advisory only. Required checks remain mandatory. Include indirect and cross-system tests as indicated by audit."]};
 }
 function run(command,args){
   if(command==="test-map"&&args.length===1){
@@ -103,4 +106,4 @@ function run(command,args){
   if(command==="test-impact"&&args.length>=2)return select(JSON.parse(fs.readFileSync(args[0],"utf8")),args.slice(1));
   throw Error("test-map <ast.jsonl> | test-impact <test-map.json> <path...>");
 }
-module.exports={testKind,mapTests,select,run};
+module.exports={candidates,testKind,mapTests,select,run};
