@@ -329,6 +329,28 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+    /** Explicit local Tell Me consent; the canonical notes and fact stamps remain authoritative. */
+    internal suspend fun saveSaraDiscovery(detail:String):Boolean = withContext(Dispatchers.Main.immediate) {
+        if(!state.value.loaded||state.value.busy||requestJob?.isActive==true||archiveMutation||!contextReadable||!storageReadable||!savedContext.memoryEnabled||!SaraDiscoveryPolicy.canOfferSave(detail))return@withContext false
+        archiveMutation=true
+        try {
+            withContext(NonCancellable) {
+                contextMutex.withLock {
+                    val before=savedContext
+                    if(!contextReadable||!before.memoryEnabled)return@withLock false
+                    val learned=AksaraMemoryProfile.learn(before.memoryNotes,"remember: "+detail.trim(),allowNatural=false)
+                    if(learned==before.memoryNotes||!AksaraContinuousLearning.canRepresentNotes(learned))return@withLock false
+                    val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(before,learned),"owner")
+                    contextStore.save(next)
+                    savedContext=next
+                    mutable.update{it.copy(memoryNotes=next.memoryNotes,learning=AksaraContinuousLearning.snapshot(next),summaryStatus=if(before.summary.isNotBlank()&&next.summary.isBlank())"not_requested" else it.summaryStatus)}
+                    derivedContext.scheduleClear()
+                    true
+                }
+            }
+        }catch(e:CancellationException){throw e}catch(_:Exception){false}
+        finally{archiveMutation=false}
+    }
     internal fun savePersonalGoal(draft:PersonalGoalDraft) = mutatePersonalGoals("saved") { goals ->
         PersonalGoals.save(goals,draft,System.currentTimeMillis())
     }

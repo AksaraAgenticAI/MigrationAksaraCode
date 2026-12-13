@@ -668,7 +668,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     onActivity={islandOpen=true},onShortcutsVisibilityChange={saraShortcutsVisible=it},showCharacter=!voicePresentation,allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,
                     onTopicTalk={draft->openSaraChatLaunch(NativeLaunch(target="chat",text=draft,focusComposer=true))},
                     onMemoryReview={openSaraChatLaunch(NativeLaunch(target="memory-summary"))},
-                    onGoalSave=vm::savePersonalGoal,onGoalDelete=vm::deletePersonalGoal)
+                    onGoalSave=vm::savePersonalGoal,onGoalDelete=vm::deletePersonalGoal,onDiscoverySave=vm::saveSaraDiscovery)
             }
         }
     } else SideEffect{islandHeight=0}

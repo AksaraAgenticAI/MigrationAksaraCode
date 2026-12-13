@@ -277,7 +277,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 }
 
 /** Presentation only: existing execution state and cancellation stay authoritative. */
-@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,showSaraAnchor:Boolean=false,onTalk:()->Unit={},onTasks:()->Unit={},onSchedule:()->Unit={},onActivity:()->Unit={},onShortcutsVisibilityChange:(Boolean)->Unit={},clockNow:()->Long={AksaraMonotonicClock.nowMillis()},showCharacter:Boolean=true,allowVoiceStop:Boolean=false,onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null,onGoalSave:((my.aksara.nativeapp.core.storage.PersonalGoalDraft)->Unit)?=null,onGoalDelete:((String)->Unit)?=null) {
+@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,showSaraAnchor:Boolean=false,onTalk:()->Unit={},onTasks:()->Unit={},onSchedule:()->Unit={},onActivity:()->Unit={},onShortcutsVisibilityChange:(Boolean)->Unit={},clockNow:()->Long={AksaraMonotonicClock.nowMillis()},showCharacter:Boolean=true,allowVoiceStop:Boolean=false,onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null,onGoalSave:((my.aksara.nativeapp.core.storage.PersonalGoalDraft)->Unit)?=null,onGoalDelete:((String)->Unit)?=null,onDiscoverySave:(suspend(String)->Boolean)?=null) {
     if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
@@ -455,7 +455,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         onClose={saraShortcutsOpen=false},onTalk={saraShortcutsOpen=false;onTalk()},
         onTasks={saraShortcutsOpen=false;onTasks()},onSchedule={saraShortcutsOpen=false;onSchedule()},
         onActivity={saraShortcutsOpen=false;onActivity()},onTopicTalk={draft->saraShortcutsOpen=false;onTopicTalk(draft)},
-        onMemoryReview=onMemoryReview?.let{review->{saraShortcutsOpen=false;review()}},onGoalSave=onGoalSave,onGoalDelete=onGoalDelete)
+        onMemoryReview=onMemoryReview?.let{review->{saraShortcutsOpen=false;review()}},onGoalSave=onGoalSave,onGoalDelete=onGoalDelete,onDiscoverySave=onDiscoverySave)
 }
 
 

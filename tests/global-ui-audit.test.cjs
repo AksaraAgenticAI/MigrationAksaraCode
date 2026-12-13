@@ -150,7 +150,14 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Summary","Ringkasan Memori"\)/);
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Settings","Tetapan Memori"\)/);
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Clear Memory","Kosongkan Memori"\),\{confirmClearMemory=true\},enabled=canEdit,destructive=true\)/);
-  assert.match(settings,/if\(confirmClearMemory\)\{[\s\S]*?onMemory\(false,""\)/);
+  assert.match(settings,/if\(confirmClearMemory\)\{[\s\S]*?onClearMemory\(\);confirmClearMemory=false/);
+  const screen=read(main+"feature/chat/AksaraScreen.kt");
+  const overlay=read(main+"feature/chat/AksaraOverlay.kt");
+  const memoryOwner=read(main+"feature/chat/ChatViewModel.kt");
+  assert.match(screen,/onClearMemory=vm::clearMemory/);
+  assert.match(overlay,/onClearMemory=onClearMemory/);
+  assert.match(memoryOwner,/fun clearMemory\(\) = setMemoryInternal\(false,"",true\)/);
+  assert.match(memoryOwner,/personalGoals=if\(clearGoals\)emptyList\(\) else savedContext\.personalGoals/);
   assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)on else off,enabled=canEdit\)/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
   assert.ok(hub.includes('Arrangement.spacedBy(6.dp),enabled=false'));

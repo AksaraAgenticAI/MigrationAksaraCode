@@ -29,7 +29,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
 /** The existing shared modal host, not a second chat, memory store or task engine. */
 @Composable internal fun SaraHomeDialog(chat:ChatState?,showMascot:Boolean,onClose:()->Unit,
     onTalk:()->Unit,onTasks:()->Unit,onSchedule:()->Unit,onActivity:()->Unit,
-    onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null,onGoalSave:((PersonalGoalDraft)->Unit)?=null,onGoalDelete:((String)->Unit)?=null) {
+    onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null,onGoalSave:((PersonalGoalDraft)->Unit)?=null,onGoalDelete:((String)->Unit)?=null,onDiscoverySave:(suspend(String)->Boolean)?=null) {
     val context=LocalContext.current.applicationContext
     val appearance=LocalAksaraAppearance.current
     val english=uiLabel("en","ms")=="en"
@@ -121,8 +121,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                         }
                     }
                     topic?.let{id->
-                        val invitation=SaraContentCatalog.rows(tell,"entries").firstOrNull{it.optString("topic")==id&&it.optString("stage")=="invitation"}
-                        AksaraText(SaraContentCatalog.localized(invitation?.optJSONObject("text"),english),size=14f,line=21f)
+                        key(id){SaraDiscoverySection(tell,id,english,chat?.loaded==true&&chat.memoryEnabled&&!chat.busy,onDiscoverySave)}
                         val label=SaraContentCatalog.localized(SaraContentCatalog.rows(tell,"topics").firstOrNull{it.optString("id")==id}?.optJSONObject("label"),english)
                         AksaraButton(uiLabel("Chat with me","Bual dengan saya"),{
                             appearance?.experience(AksaraExperience.SARA)
