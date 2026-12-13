@@ -483,7 +483,6 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     fun navigateDashboard(page:Int) = navigation.navigate(page)
     val saraTaskStatusLabel=uiLabel("Show my active tasks","Tunjukkan tugasan aktif saya")
-    val saraCalendarUnavailableLabel=uiLabel("No calendar app is available.","Tiada aplikasi kalendar tersedia.")
     // Resource pressure may reduce animation/refresh work, not the glass material.
     val renderBudget=!keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=motionBudget && renderBudget)
@@ -661,7 +660,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     onSchedule={
                         val intent=my.aksara.nativeapp.feature.chat.saraScheduleIntent()
                         if(intent.resolveActivity(context.packageManager)!=null)context.startActivity(intent)
-                        else android.widget.Toast.makeText(context,saraCalendarUnavailableLabel,android.widget.Toast.LENGTH_LONG).show()
+                        else NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.CALENDAR_UNAVAILABLE)
                     },
                     onActivity={islandOpen=true},onShortcutsVisibilityChange={saraShortcutsVisible=it})
             }

@@ -36,10 +36,11 @@ function fixtures(read){
     .filter(x=>/^\|\s*\d+\s*\|/.test(x)).map(x=>x.split("|").slice(1,-1).map(v=>v.trim()));
   const guarded=s=>s.includes("!localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(routeQuestion)")&&
     /if\(!eligible\).*else McpChatTools.run.*routeQuestion/.test(s)&&s.includes("!NativeSemanticRetrieval.isPrivate(routeQuestion))ambientContext");
-  const captured=s=>/val openSaraActivity = LocalWorkspaceIslandOpen.current[\s\S]*onActivity = \{ openSaraActivity\?\.invoke\(\) \}/.test(s);
+  const captured=s=>/onActivity=\{islandOpen=true\}/.test(s)&&
+    !/onActivity=\{[^}]*LocalWorkspaceIslandOpen\.current/.test(s);
   const persona=read(chat+"SaraPersonalAssistant.kt");
   const dispatch=s=>persona.includes('if (isSara(text)) marker.replaceFirst(text.trimStart(), "").trim() else text')&&
-    s.includes("NativeRuntimePlanner.autonomousObservation(routeQuestion)")&&s.includes("SaraPersonalAssistant.request(question)")&&s.includes('"user", question+note')&&
+    s.includes("NativeRuntimePlanner.autonomousObservation(routeQuestion)")&&s.includes("SaraPersonalAssistant.request(question)")&&s.includes('"user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note')&&
     ["AutonomousCore.isRequest","McpChatTools.explicitRequest","LocalChatRoute.requested"].every(owner=>s.includes(owner+"(routeQuestion)"))&&
     s.includes("memoryQuestion=if(localOnly)LocalChatRoute.question(routeQuestion) else routeQuestion")&&
     s.includes("publicQuestion, publicOnly, isolatedContext, acceptedAmbient, inferenceHistory")&&guarded(s);
@@ -51,9 +52,9 @@ function fixtures(read){
       !guarded(vm.replaceAll("!localOnly && !nativeDeterministic","true"))&&!guarded(vm.replaceAll("if(!eligible)","if(false)")),
     "EL-003":/test-cortex-bootstrap.py.*timeout:60000/.test(read("tests/cortex-workstation.test.cjs"))&&
       timing([slow,slow],29400).review&&timing([slow],29400).passed&&!timing([{...slow,assertions:false}],29400).passed,
-    "EL-004":captured(screen)&&!captured(screen.replaceAll("openSaraActivity?.invoke()","LocalWorkspaceIslandOpen.current?.invoke()")),
+    "EL-004":captured(screen)&&!captured(screen.replaceAll("onActivity={islandOpen=true}","onActivity={LocalWorkspaceIslandOpen.current?.invoke()}")),
     "EL-005":dispatch(vm)&&!dispatch(vm.replaceAll("SaraPersonalAssistant.request(question)","question"))&&
-      !dispatch(vm.replaceAll("question+note","routeQuestion+note"))&&!dispatch(vm.replaceAll("!publicOnly","true"))
+      !dispatch(vm.replaceAll("(displayQuestion?.takeIf{it.isNotBlank()}?:question)+note","routeQuestion+note"))&&!dispatch(vm.replaceAll("!publicOnly","true"))
   };
 }
 module.exports={ledger,consolidate,fixtures,timing,classified};
