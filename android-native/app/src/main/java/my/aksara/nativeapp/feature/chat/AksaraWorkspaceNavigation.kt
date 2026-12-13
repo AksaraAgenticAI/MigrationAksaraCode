@@ -233,11 +233,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(runtime.latest["message.listen"]?.status in setOf("running","playing")&&runtime.latest["reading.mode"]?.status!="active")add(WorkspaceActivity("Listen","Playing Response"))
     if(runtime.latest["reading.mode"]?.status=="active")add(WorkspaceActivity("Reading Mode",when(runtime.latest["message.listen"]?.status){"running"->"Preparing audio...";"playing"->"Reading aloud";else->"I’ll read my next response aloud."}))
     if(runtime.latest["microphone.capture"]?.status=="running")add(WorkspaceActivity("Microphone","Listening"))
-    if(runtime.latest["voice.notes"]?.status in setOf("running","transcribing","preparing")){
+    if(runtime.latest["voice.notes"]?.status in setOf("running","transcribing","preparing","permission")){
         val phase=runtime.latest["voice.notes"]?.status
-        add(WorkspaceActivity("Voice Notes",when(phase){"preparing"->"Preparing audio";"transcribing"->"Transcribing audio";else->"Recording"},
+        add(WorkspaceActivity("Voice Notes",when(phase){"permission"->"Waiting for microphone permission";"preparing"->"Preparing audio";"transcribing"->"Transcribing audio";else->"Recording"},
             identity=if(saraExperience)UnifiedNotificationEngine.Identity.SARA else UnifiedNotificationEngine.Identity.AKSARA,
-            saraStatusId=if(saraExperience)when(phase){"preparing"->"sara.di.audio.prepare";"transcribing"->"sara.di.audio.transcribe";else->null}else null))
+            saraStatusId=if(saraExperience)when(phase){"permission"->"sara.di.permission.request";"preparing"->"sara.di.audio.prepare";"transcribing"->"sara.di.audio.transcribe";else->null}else null))
     }
     if(runtime.latest["voice.translation"]?.status=="running")add(WorkspaceActivity("Live Translation","Live Translation"))
     when(runtime.latest["chatgpt.plan"]?.status){
@@ -343,7 +343,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }==true
     val selectedPrimary=recoveryLabel?.let{WorkspaceActivity("Recovery",it,identity=if(recoverySara)UnifiedNotificationEngine.Identity.SARA else UnifiedNotificationEngine.Identity.AKSARA,saraStatusId=if(recoverySara)SaraContentCatalog.recoveryStatusId(failure) else null)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","OpenCode","Hermes")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: receipt?.let{WorkspaceActivity("Sara Receipt",uiLabel("Sara update","Kemas kini Sara"),identity=UnifiedNotificationEngine.Identity.SARA,saraStatusId=it)} ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
     val primary=when{
-        selectedPrimary?.label=="Chat"&&current?.saraTurn==true&&receipt in setOf("sara.di.cancellation.requested","sara.di.retry.active","sara.di.memory_retrieval.none","sara.di.continuity.resume","sara.di.continuity.checkpoint","sara.di.completion.partial","sara.di.completion.success","sara.di.permission.granted","sara.di.permission.denied","sara.di.memory_write.save_pending","sara.di.memory_write.save_confirmed","sara.di.memory_write.save_failed")->selectedPrimary.copy(saraStatusId=receipt)
+        selectedPrimary?.label=="Chat"&&current?.saraTurn==true&&receipt in setOf("sara.di.cancellation.requested","sara.di.retry.active","sara.di.offline.confirmed","sara.di.recovery.confirmed","sara.di.memory_retrieval.none","sara.di.continuity.resume","sara.di.continuity.checkpoint","sara.di.completion.partial","sara.di.completion.success","sara.di.permission.granted","sara.di.permission.denied","sara.di.memory_write.save_pending","sara.di.memory_write.save_confirmed","sara.di.memory_write.save_failed")->selectedPrimary.copy(saraStatusId=receipt)
         selectedPrimary?.label=="Recovery"&&receipt=="sara.di.document.unreadable"->selectedPrimary.copy(identity=UnifiedNotificationEngine.Identity.SARA,saraStatusId=receipt)
         selectedPrimary?.label=="Recovery"&&recoverySara&&receipt in setOf("sara.di.cancellation.confirmed","sara.di.cancellation.unconfirmed","sara.di.memory_write.save_failed")->selectedPrimary.copy(saraStatusId=receipt)
         else->selectedPrimary

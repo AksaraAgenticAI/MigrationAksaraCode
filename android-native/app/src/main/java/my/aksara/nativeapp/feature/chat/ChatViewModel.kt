@@ -269,8 +269,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     private fun saraProjectReceipt(step:String,status:String){
+        if(step=="autonomous.queue.offline"&&status=="running")showSaraReceipt("sara.di.offline.confirmed",2_000L)
         if(status!="returned")return
         when(step){
+            "autonomous.queue.network"->showSaraReceipt("sara.di.recovery.confirmed")
             "autonomous.project.resume"->showSaraReceipt("sara.di.continuity.resume")
             "autonomous.project.checkpoint"->showSaraReceipt("sara.di.continuity.checkpoint",2_000L)
         }

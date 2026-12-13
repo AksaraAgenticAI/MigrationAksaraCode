@@ -131,11 +131,17 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
         val results=initial.mapIndexed{index,result->
             val request=plan.requests[index]
             if(allowReadRetry&&result.researchStatus=="native_unavailable"&&NativeRuntimePlanner.retrySafe(request.tool)&&NativeResourceGovernor.allowExtraWork(context)){
-                delay(250)
-                execute(request,progress)
+                progress("native.read.retry","queued")
+                try {
+                    delay(250)
+                    progress("native.read.retry","running")
+                    execute(request,progress)
+                } finally { progress("native.read.retry","idle") }
             }else result
         }
-        combineObservations(plan,results)
+        progress("native.result.validate","running")
+        try { combineObservations(plan,results) }
+        finally { progress("native.result.validate","idle") }
     }
     /** Shared projection for local execution and model-selected read-only observations. */
     suspend fun combineObservations(plan:NativeRuntimePlanner.Plan,results:List<ChatEvent.Done>):ChatEvent.Done {

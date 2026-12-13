@@ -59,9 +59,9 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
         }
     }
     if(editing){
-        GoalInput(uiLabel("Goal","Matlamat"),title,{title=it.take(160)},enabled,"goal-title")
-        GoalInput(uiLabel("Progress (0–100%)","Kemajuan (0–100%)"),progress,{progress=it.filter{c->c in '0'..'9'}.take(3)},enabled,"goal-progress")
-        GoalInput(uiLabel("Evidence (required at 100%)","Bukti (wajib pada 100%)"),evidence,{evidence=it.take(500)},enabled,"goal-evidence")
+        GoalInput(uiLabel("Goal","Matlamat"),title,{title=it.take(160);milestoneConfirmed=false},enabled,"goal-title")
+        GoalInput(uiLabel("Progress (0–100%)","Kemajuan (0–100%)"),progress,{progress=it.filter{c->c in '0'..'9'}.take(3);milestoneConfirmed=false},enabled,"goal-progress")
+        GoalInput(uiLabel("Evidence (required at 100%)","Bukti (wajib pada 100%)"),evidence,{evidence=it.take(500);milestoneConfirmed=false},enabled,"goal-evidence")
         GoalInput(uiLabel("Review date (YYYY-MM-DD, optional)","Tarikh semakan (YYYY-MM-DD, pilihan)"),reviewDate,{reviewDate=it.take(10)},enabled,"goal-review")
         val canMark=(progress.toIntOrNull()?:-1) in 1..99&&evidence.isNotBlank()
         if(canMark)AksaraButton(
