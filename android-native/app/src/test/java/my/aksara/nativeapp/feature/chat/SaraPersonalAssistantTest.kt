@@ -21,10 +21,17 @@ class SaraPersonalAssistantTest {
         assertTrue(plan.contains(SaraPersonalAssistant.instruction))
     }
 
-    @Test fun saraResearchShortcutReusesTheExistingDeepResearchPlanner() {
-        val request = SaraPersonalAssistant.request("Sara: Deep Research about renewable grid storage")
+    @Test fun saraResearchUsesExistingAuthorizedWebAndNativeResearchRoutes() {
+        val visibleRequest = "Sara: Deep Research about renewable grid storage"
+        val request = SaraPersonalAssistant.request(visibleRequest)
+        val model = "gpt-6.2-sol"
+        assertTrue(ChatGptPlanRouting.publicWeb(request, model))
+        val plan = ChatGptPlanRouting.input(visibleRequest, emptyList(), "", false, "adaptive", web = true, model = model).toString()
+        assertTrue(plan.contains(SaraPersonalAssistant.instruction))
+
+        val explicitNativeRequest = SaraPersonalAssistant.request("Sara: /agent deep research about renewable grid storage")
         assertEquals(NativeToolRouter.Tool.RESEARCH,
-            NativeRuntimePlanner.autonomousObservation(request)?.requests?.singleOrNull()?.tool)
+            NativeRuntimePlanner.autonomousObservation(explicitNativeRequest)?.requests?.singleOrNull()?.tool)
     }
 
     @Test fun saraCommandContentIsRecognizedByExistingTaskAndConnectorOwners() {
