@@ -42,6 +42,87 @@ Legend: **Reuse** means an existing owner exists and Sara should integrate throu
 | 34 | Proactive Activity Intelligence | `UnifiedNotificationEngine.kt`, `AutonomousRecoveryWorker.kt`, `NativeRuntimeBus`; notification and recovery tests | Only actual task owners may publish status; suggestions remain distinct from execution. | Background restrictions, notification permission, stop and process recovery on device. |
 | 35 | Unified Interaction Architecture | `AksaraScreen.kt`, `AksaraWorkspaceNavigation.kt`, existing screen/modal hosts; UI audit and visual test | Branch work consolidates idle/active mascot presentation in one root host and keeps execution status in the existing island. | Light/Dark/default, wallpaper, accessibility, keyboard, dialogs, compact/large and physical-device review. |
 
+## Consolidated engineering evidence
+
+This section supersedes older checkpoint counts below. PR [#188](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/188) remains draft. Work continued from `602b5d00575089b510db49c58219165c0c3d8dd6`. See `c26e1308` for owner changes, `be72b83e` for the instrumentation trigger and the commit containing this section for short-turn receipt lifetime and web admission regressions. The PR description records the resulting SHA and check snapshot.
+
+### Execution boundaries
+
+- The 11 original catalogues match their frozen blob IDs. Source coverage includes 300 greeting pairs, five Dear You phases, 17 expressions, 68 Island IDs and 23 Your Day IDs. These counts describe reachable predicates or content inventory. Delivery, timing and quality still need observation.
+- The shared route captures identity for the admitted turn. Foreground status, ChatGPT routing, personal-provider system instructions, camera protocol, MCP arguments and private local history have separate assertions or source checks. Adaptive selection and tool authorization stay with the existing owners. No paid-provider conversation, OAuth grant, credential migration or model generation was used to infer parity.
+- A date in a title does not prove publication time. A network wait conveys no successful local work. UI receipts expire by monotonic time. Retry, offline work and cancellation requests also require a busy Sara turn outside finalization. Confirmation can survive the turn. Approval resolution rejects duplicate and stale decisions.
+- Your Day uses the existing Today and ambient owners. Forecast advice requires authorized cached weather. Only an explicit check sends approximate coordinates to [NWS](https://www.weather.gov/documentation/services-web-api) for US warnings. The parser checks Actual Alert/Update, Warning event, Severe/Extreme, certainty, urgency, sent/effective/onset, expiry/end and a polygon containing the location uncertainty disk outside any holes. Zone-only, unsupported geometry and uncertain boundaries are excluded. The display clears on pause, permission loss or timeout. This is a foreground lookup with incomplete geographic coverage.
+- A host harness passed public point responses from api.weather.gov through the compiled Kotlin parser on 2026-12-13 at 23:21 UTC. It found an NWS Houston/Galveston severe thunderstorm warning near 30.85, −95.3 and rejected a distant point, a simulated expired time and watch-only data. Flood positives used fixtures. No phone location was sent.
+- Calendar reads use the existing opt-in projection. Google [list_tasks](https://developers.google.com/workspace/tasks/reference/mcp/tools_list/list_tasks) uses the reviewed schema, bounded paging and structured responses. Scheduled dates alone cannot establish deadlines. Goal and milestone changes remain with the local session store. Five timed reminder types reuse ambient due checks, quiet hours and delivery records. Android publication requires a separate opt-in, enabled notifications and OS permission. UnifiedNotificationEngine owns the private, time-limited notification. Background delivery, provider mutations and revocation still require live testing.
+- Home, Chat, Code, Island and Voice use the shared character layer. Its motion uses measured slots, a single scale, finite active audio and lifecycle/reduced-motion controls. The instrumentation sheet exercises all 17 expressions. Legacy Voice rendering stays retired. Screen-reader order, real microphone and playback, clipping, return transitions, wallpaper contrast and sustained power, thermal and frame behavior remain physical gates.
+
+### Added Island bindings
+
+IDs below omit the common `sara.di.` prefix. These are source predicates. Transitions can complete between display frames and are never delayed to force an animation.
+
+| ID | Execution evidence |
+|---|---|
+| `thinking.compare` | AutonomousWorkspace chooses among multiple ready steps. |
+| `thinking.check` | Project graph validation runs against an actual provider plan. |
+| `intent.ambiguity` | ChatViewModel receives an empty explicit Sara command. |
+| `intent.scope` | McpChatTools is resolving the available tool scope. |
+| `planning.revise` | Project resume must invalidate dependent steps. |
+| `web_search.check` | AksaraDeepResearch checks dates in returned source titles. |
+| `autonomous.blocked` | The project reports blocked dependencies after prerequisite failure. |
+| `image.unclear` | Camera analysis measures a fully clipped frame without detail or contrast. |
+| `audio.export` | NativeMediaRemux is producing audio without a video stream. |
+| `recovery.available` | The interrupted Sara answer has an actionable retry and no more specific recovery status. |
+| `retry.offered` | Recovery details expose retry for a regenerable question. |
+| `offline.local` | Native work is running without connectivity in an admitted Sara turn. |
+
+### Domain verification matrix
+
+All 35 rows have partial evidence. **0/35 fully certified.** Each row identifies the shared behavior inspected and its nearest executed suite. Counts are whole passing suites and overlap. A suite may test only the underlying owner. Each row still requires applicable Sara admission and identity, Adaptive/ChatGPT/BYOK/local execution, permission and memory isolation, returned evidence, cancellation, failure and recovery trials in addition to the listed gap. No claim of complete implementation across all combinations follows from this table.
+
+| # | Domain | Owner behavior reviewed | JVM suites and passing cases | Remaining verification |
+|---:|---|---|---|---|
+| 1 | Personal Intelligence | Tell Me saves through the canonical context mutex. Disabled memory is now omitted at payload assembly too. | `AksaraMemoryProfileTest` (13), `UnifiedMemoryDeliveryTest` (8), `SaraDiscoveryPolicyTest` (2) | Encrypted restart and erase with an existing profile |
+| 2 | Context Awareness | Shared context selection and the same admission flag feed the provider payload. Marked local turns stay private. | `UnifiedContextEngineTest` (17), `ContextContinuityRegressionTest` (12) | Stale index repair and multi-session recall |
+| 3 | Temporal Intelligence | Ambient evaluates local time, quiet hours and delivery slots. Your Day stops polling when paused. | `SaraDayReminderPolicyTest` (3), `SaraCalendarProjectionTest` (2) | Device timezone changes and provider revocation |
+| 4 | Intent Intelligence | The request body drives intent. An empty Sara command requests clarification. Camera remains the outer protocol. | `LiveExecutionIntentTest` (10), `NativeToolRouterTest` (8), `SaraCompanionRoutingTest` (7) | Live ambiguous and mixed-language requests |
+| 5 | Adaptive Reasoning | Policy strips the identity marker before effort selection. BYOK adds the shared persona in the system role. | `ChatGptPlanRoutingTest` (11), `HybridFallbackPolicyTest` (2), `PersonalProviderContractTest` (18) | Paid provider and Adaptive fallback parity |
+| 6 | Autonomous Planning | Project validation, choice of ready steps, invalidation of dependent checkpoints and blocked dependencies publish from the scheduler. | `AutonomousWorkspaceTest` (7), `AutonomousQueueRecoveryTest` (6) | Multi-step cancellation and process death |
+| 7 | Tool Intelligence | Existing discovery and argument validation precede tool dispatch. Persona stays separate from the tool request. | `McpChatToolsTest` (17), `McpArgumentSchemaTest` (8), `SharedCalculatorReceiptTest` (2) | Real server observations with revoked credentials |
+| 8 | Proactive Intelligence | Per-category Android notification choice uses the same due event as the Island. | `AmbientIntelligenceTest` (12), `SaraDayReminderPolicyTest` (3) | Actual channel and OS denial |
+| 9 | Episodic Intelligence | Native and non-native history filters exclude marked private turns and local goal responses. | `SessionIndexJournalTest` (2), `SessionTransferCodecTest` (6), `SaraCompanionRoutingTest` (7) | Recovery of an interrupted encrypted archive |
+| 10 | Self-Reflection | Reflection retains the shared evidence and proposal review path. Sara does not grant permission to learn. | `AksaraReflectionTest` (4) | Approve and reject a draft on device |
+| 11 | Skill Learning | The shared enabled-memory path owns learning and fact stamps. | `AksaraContinuousLearningTest` (7), `AksaraLearningRetrievalTest` (4) | Restart after correction or deletion |
+| 12 | Multi-Agent Intelligence | Existing project execution returns step receipts. Replaying a media snapshot no longer renews unchanged receipts. | `AutonomousOpenCodeProgressTest` (13), `AutonomousWorkspaceTest` (7) | Real agent handoff and partial result |
+| 13 | Voice Intelligence | Voice slots use measured capture and playback. The shared layer stops motion when paused. | `SaraVoiceMotionTest` (6), `VoiceAudioPolicyTest` (3), `VoiceRecoveryPolicyTest` (6), `VoiceCaptureLeaseTest` (1) | Microphone, audio drain, reconnect and stop on hardware |
+| 14 | Goal Intelligence | Goal reads stay local and progress uses SessionContextStore. Goal evidence stays out of subsequent provider history. | `PersonalGoalsTest` (2), `SaraGoalQueryTest` (4), `SaraMilestoneTest` (1) | Encrypted migration, milestone deletion and erase |
+| 15 | Decision Intelligence | A decision must match the active approval and complete it once. Concurrent prompts fail closed. | `ChatMcpApprovalCoordinatorTest` (2), `ConnectorSharingPolicyTest` (2) | Live approval UI during cancellation |
+| 16 | Metacognition | Observatory diagnostics and reflection keep their existing receipts and uncertainty boundaries. | `ObservatoryPolicyTest` (3), `AksaraReflectionTest` (4) | Failure reporting against live provider traces |
+| 17 | Predictive Intelligence | Only authorized forecast cache entries drive weather advice. Official warnings use a separate authority check. | `TodayParsersTest` (16), `SaraDayReminderPolicyTest` (3), `OfficialWeatherWarningTest` (3) | Device location changes and live flood warning |
+| 18 | Continuous Adaptation | Adaptation continues through the same saved learning state and permission policy. | `AksaraAdaptiveLearningTest` (3), `NativeLearningQualityTest` (5) | Longitudinal behavior after memory changes |
+| 19 | Knowledge Synthesis | Sara can reach local registry facts. Research flags invalid or future ISO dates in source titles without assuming publication dates. | `LocalKnowledgeEngineTest` (3), `PublicModelCollaborationTest` (3) | Research quality with real returned citations |
+| 20 | Visual Intelligence | Only measured fully clipped, zero-contrast, zero-detail frames trigger the unclear signal. | `CameraImageMathTest` (3), `CameraQualityBenchmarkTest` (1) | Camera capture, URI changes and low-light cases |
+| 21 | Screen Awareness | The existing capture protections remain in place. There is no new passive screen reader. | `VaultCapturePolicyTest` (3), `AksaraEntryPermissionsTest` (6) | Device screen-capture permission and protected surfaces |
+| 22 | Document Intelligence | Existing picker, bounded extraction and attachment retry remain the evidence boundary. | `DocxExtractionSafetyTest` (3), `AttachmentContinuityTest` (3) | Corrupt PDFs and revoked content URIs |
+| 23 | Environmental Awareness | TodayRepository performs an explicit NWS read. Actual warnings require valid times, severity and a matching polygon with uncertainty margin. | `OfficialWeatherWarningTest` (3), `TodayParsersTest` (16) | Zone-only alerts, non-US authorities and physical permissions |
+| 24 | Multimodal Fusion | Vision uses the gateway-required marker order. Attachment eligibility remains with existing owners. | `AttachmentSendPolicyTest` (3), `ChatGptPlanRoutingTest` (11), `SaraCompanionRoutingTest` (7) | Camera, voice and document combinations on supported providers |
+| 25 | Task Continuity | Session changes reset receipt identity. Project resume uses stored evidence and invalidates broken dependencies. | `WorkspaceCheckpointTest` (3), `AutonomousQueueRecoveryTest` (6) | Process recreation and stale checkpoint recovery |
+| 26 | Workflow Intelligence | Workflow and agent command parsing use the shared request. Native audio remux emits its export state. | `WritingWorkflowTest` (3), `AutonomousCoreTest` (11) | Physical export and interrupted jobs |
+| 27 | Digital Workspace Intelligence | Chat and Code use one root owner with measured target slots and disposal. | `LockedWorkspaceTest` (5), `SaraCharacterOwnerTest` (1) | Code, keyboard and modal transitions on device |
+| 28 | Communication Intelligence | Reviewed list_tasks uses structured content when present, bounded pages and explicit deadlines. Malformed state cannot report an open task. | `GoogleReadToolPolicyTest` (1), `GoogleMcpProtocolTest` (2), `SaraTaskProjectionTest` (3) | Live OAuth, server elicitation and revocation |
+| 29 | Personal Observatory | Live execution and foreground activity now read the admitted identity. Existing metrics remain diagnostic only. | `EngineeringMaturityRuntimeTest` (3), `ObservatoryPolicyTest` (3) | Measured CPU, memory and thermal behavior |
+| 30 | Trust & Autonomy Governance | No new permission bypass. Timed-out, stale and duplicate approval decisions are rejected. | `McpSecurityProtocolTest` (15), `ChatMcpApprovalCoordinatorTest` (2), `WorkspaceCancellationRegistryTest` (2) | Concurrent stop, reconnect and changed registration |
+| 31 | Ambient Personal Intelligence | Fresh-launch selection remains separate from opt-in reminders. Publication rechecks eligibility. | `AmbientIslandPresentationTest` (2), `AmbientIntelligenceTest` (12) | Resume, route changes and local erase |
+| 32 | Dynamic Island Intelligence | Status selection checks actual stages and terminal states. A network wait is distinct from a failed dependency. | `WorkspaceActivityPolicyTest` (21), `SaraOwnerSemanticTest` (3) | All transient states rendered with timing and TalkBack |
+| 33 | Conversational Activity | Admitted mode survives retry. Local-only history filters normalize explicit Sara commands. | `ChatInferenceReducerTest` (8), `ChatBranchingTest` (3), `SaraCompanionRoutingTest` (7) | Interrupted live streams across mode changes |
+| 34 | Proactive Activity Intelligence | Ambient dispatches authorized reminder text through UnifiedNotificationEngine. No second scheduler. | `SaraDayReminderPolicyTest` (3), `AutonomousQueueRecoveryTest` (6) | Android delivery, denial, cancellation and background recovery |
+| 35 | Unified Interaction Architecture | The root layer handles all slots. Compact motion follows measured size. The visual sheet includes every expression. | `SaraCharacterOwnerTest` (1), `SaraMotionStateTest` (2), `SaraExperiencePolicyTest` (3) | Visual approval, physical clipping, reduced motion and accessibility |
+
+### Verification record
+
+The matrix counts reflect the first successful consolidated JVM results (871 app, 54 engine). Android and instrumentation Kotlin compiled. A further short-turn receipt test is included in this commit. See the PR for final rerun totals, package checksums and CI results. Local Node checks passed across 359 host, 102 gateway and 54 Forge cases. Forge registry validation, workflow lint and two synthetic APK inspector cases passed. The original failures included obsolete source assertions and a conflated network-wait and dependency-failure expectation. The revised tests distinguish both paths. No emulator or physical device was available locally. Device checks and live-provider outcomes remain open.
+
+## Historical implementation notes
+
 ## Sara implementation changes on this branch
 
 - Removed the composer Sara switch and visible composer label. The composer keeps its existing attachment, free-text and microphone controls and the standard Aksara placeholder.

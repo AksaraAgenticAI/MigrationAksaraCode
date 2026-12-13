@@ -50,3 +50,12 @@ internal object ChatResponseLifecycle {
         else -> ""
     }
 }
+
+internal fun ChatState.visibleSaraReceipt(now: Long): String? {
+    if (now >= saraReceiptUntilElapsedMs) return null
+    return when (saraReceiptId) {
+        "sara.di.retry.active", "sara.di.offline.local", "sara.di.cancellation.requested" ->
+            saraReceiptId.takeIf { busy && saraTurn && responsePhase != "finalizing" }
+        else -> saraReceiptId
+    }
+}

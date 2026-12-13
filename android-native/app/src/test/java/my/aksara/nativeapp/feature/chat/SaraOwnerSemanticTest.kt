@@ -24,4 +24,18 @@ class SaraOwnerSemanticTest {
         assertEquals("sara.di.offline.needed",SaraContentCatalog.chatStatusId("native_tool",false,mapOf("autonomous.queue.network" to "running")))
         assertNull(SaraContentCatalog.chatStatusId("native_tool",false,mapOf("native.read.retry" to "idle")))
     }
+    @Test fun shortTurnsCannotLeaveActiveReceiptsBehind() {
+        val running = ChatState(busy = true, saraTurn = true, responsePhase = "connecting", saraReceiptUntilElapsedMs = 500)
+        for (id in listOf("sara.di.retry.active", "sara.di.offline.local", "sara.di.cancellation.requested")) {
+            val turn = running.copy(saraReceiptId = id)
+            assertEquals(id, turn.visibleSaraReceipt(499))
+            assertNull(turn.visibleSaraReceipt(500))
+            assertNull(turn.copy(busy = false).visibleSaraReceipt(100))
+            assertNull(turn.copy(saraTurn = false).visibleSaraReceipt(100))
+            assertNull(turn.copy(responsePhase = "finalizing").visibleSaraReceipt(100))
+        }
+        val done = running.copy(busy = false, saraReceiptId = "sara.di.cancellation.confirmed")
+        assertEquals(done.saraReceiptId, done.visibleSaraReceipt(499))
+        assertNull(done.visibleSaraReceipt(500))
+    }
 }
