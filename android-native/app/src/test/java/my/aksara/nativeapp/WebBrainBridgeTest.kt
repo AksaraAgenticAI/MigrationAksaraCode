@@ -24,7 +24,7 @@ class WebBrainBridgeTest {
         assertFalse(payload.getBoolean("contextFallback"))
         assertFalse(payload.getBoolean("mediaFallback"))
         assertEquals("", payload.getString("memoryNotes"))
-        assertEquals(1, payload.getJSONArray("thoughtLedger").length())
+        assertEquals(0, payload.getJSONArray("thoughtLedger").length())
         // Never create a competing system prompt, tool catalog, provider or model.
         for (forbidden in listOf("systemInstruction", "system", "tools", "model", "provider", "routing"))
             assertFalse("Client must defer $forbidden to Web Brain", payload.has(forbidden))
@@ -35,12 +35,20 @@ class WebBrainBridgeTest {
         val rows = listOf(row("1", "user", "Asal"),
             row("2", "assistant", "Respons lengkap"),
             row("3", "assistant", "Separuh", incomplete = true))
-        val disabled = WebBrainBridge.chatPayload("Lagi", rows, "cahaya", "",
-            false, "Nota peribadi", emptyList())
-        val enabled = WebBrainBridge.chatPayload("Lagi", rows, "cahaya", "",
-            true, "Nota peribadi", emptyList())
+        val thoughts = listOf(ThoughtEntry("Kesimpulan terdahulu", "premis"))
+        val disabled = WebBrainBridge.chatPayload("Lagi", rows, "cahaya", "Ringkasan terdahulu",
+            false, "Nota projek Kotlin", thoughts)
+        val enabled = WebBrainBridge.chatPayload("Lagi", rows, "cahaya", "Ringkasan terdahulu",
+            true, "Nota projek Kotlin", thoughts)
         assertEquals("", disabled.getString("memoryNotes"))
-        assertEquals("Nota peribadi", enabled.getString("memoryNotes"))
+        assertEquals("", disabled.getString("summary"))
+        assertEquals(0, disabled.getJSONArray("thoughtLedger").length())
+        assertEquals("Nota projek Kotlin", enabled.getString("memoryNotes"))
+        assertEquals("Ringkasan terdahulu", enabled.getString("summary"))
+        assertEquals(1, enabled.getJSONArray("thoughtLedger").length())
+        val protected = WebBrainBridge.chatPayload("Lagi", rows, "cahaya", "",
+            true, "Nota peribadi", emptyList())
+        assertEquals("", protected.getString("memoryNotes"))
         assertEquals(2, enabled.getJSONArray("history").length())
         assertFalse(enabled.toString().contains("Separuh"))
     }

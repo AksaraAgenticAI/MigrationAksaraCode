@@ -8,6 +8,8 @@ on:
       - 'android-native/ci/build_sherpa_onnx_android.sh'
       - 'android-native/ci/audit_native_sources.sh'
       - 'android-native/ci/evaluate_local_model_candidates.py'
+      - 'android-native/ci/evaluate_tiny_memory.py'
+      - 'android-native/ci/memory_stage_fixtures.py'
       - 'android-native/app/src/main/assets/local-model-candidates.json'
       - 'android-native/ci/audit_sherpa_build_deps.sh'
       - 'android-native/settings.gradle.kts'
@@ -20,7 +22,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   llama-cpp-arm64:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline' || github.head_ref == 'engineering/aksara-local-generative-intelligence' || github.head_ref == 'engineering/aksara-performance-engineering'
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'p2/native-runtime-knowledge-graph' || github.head_ref == 'feature/p2-5-knowledge-graph-mainline' || github.head_ref == 'engineering/aksara-local-generative-intelligence' || github.head_ref == 'engineering/aksara-performance-engineering' || github.head_ref == 'forge/natural-memory-intelligence'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -82,6 +84,20 @@ jobs:
           path: ${{ runner.temp }}/aksara-candidate-evidence/
           if-no-files-found: warn
           retention-days: 30
+      - name: Evaluate dedicated tiny memory candidates (experimental)
+        if: github.head_ref == 'forge/natural-memory-intelligence'
+        timeout-minutes: 45
+        run: |
+          python3 android-native/ci/evaluate_tiny_memory.py --stages \
+            --engine "$RUNNER_TEMP/llama-host/aksara_llama_generation_smoke" \
+            --output "$RUNNER_TEMP/aksara-tiny-memory-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() && github.head_ref == 'forge/natural-memory-intelligence' }}
+        with:
+          name: aksara-tiny-memory-evidence
+          path: ${{ runner.temp }}/aksara-tiny-memory-evidence/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Cross-compile JNI library and native smoke executable for ARM64
         working-directory: android-native
         env:

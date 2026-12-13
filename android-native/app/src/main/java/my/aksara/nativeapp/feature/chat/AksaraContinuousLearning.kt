@@ -19,7 +19,7 @@ internal object AksaraContinuousLearning {
 
     /** Stamp owner fact edits, including profile capture, before ledger sync. */
     fun stampFactChanges(previous: SavedConversationContext, notes: String,
-                         now: Long = System.currentTimeMillis()): SavedConversationContext {
+                         now: Long = System.currentTimeMillis(), sourceMessageId:String=""): SavedConversationContext {
         val marker = "[Pengetahuan pengguna] "
         fun facts(text: String) = NativeMemoryIntegrity.consolidate(text).lines()
             .filter { it.startsWith(marker) && it.contains(" => ") }
@@ -32,7 +32,7 @@ internal object AksaraContinuousLearning {
                 val prior = stamps.lastOrNull { key(it.topic) == topic }
                 stamps.removeAll { key(it.topic) == topic }
                 stamps += FactStamp(line.removePrefix(marker).substringBefore(" => ").trim(),
-                    (prior?.revision ?: 0) + 1, now)
+                    (prior?.revision ?: 0) + 1, now, sourceMessageId=sourceMessageId)
             }
         }
         before.forEach { (topic, line) ->
@@ -50,7 +50,7 @@ internal object AksaraContinuousLearning {
             thoughtLedger = if (changed) emptyList() else previous.thoughtLedger,
             adaptiveDrafts = if (changed) emptyList() else previous.adaptiveDrafts,
             lastReflection = if (changed) "" else previous.lastReflection,
-            learning = previous.learning.copy(factStamps = stamps.takeLast(256)))
+            learning = previous.learning.copy(factStamps = stamps))
     }
 
     /** Restore persisted data; only a legacy record or an explicit notes edit
@@ -100,7 +100,7 @@ internal object AksaraContinuousLearning {
             l.evolutions,l.rollbacks,l.skills.sumOf{it.uses},l.skills.sumOf{it.positive},l.skills.sumOf{it.negative},
             l.skills.count{it.updatedAt>0&&now-it.updatedAt>staleMs},s.memoryNotes.length,l.events.takeLast(8).reversed(),
             l.skills.map{SkillMetric(it.topic,it.revision,it.uses,it.positive,it.negative,it.updatedAt>0&&now-it.updatedAt>staleMs,it.retired)},
-            l.samples.filter{it.at in (now-86_400_000L)..now},l.skillChecks,l.skillPasses,if(l.reviewDay==now/86_400_000L)l.dailyReviews else 0, evidenceLinks=l.evidenceLinks.takeLast(48), factStamps=l.factStamps.takeLast(256))
+            l.samples.filter{it.at in (now-86_400_000L)..now},l.skillChecks,l.skillPasses,if(l.reviewDay==now/86_400_000L)l.dailyReviews else 0, evidenceLinks=l.evidenceLinks.takeLast(48), factStamps=l.factStamps)
     }
     fun canReview(s:SavedConversationContext,now:Long=System.currentTimeMillis()):Boolean =
         s.memoryEnabled && s.adaptiveDrafts.size<12 && (s.learning.lastAttemptAt==0L||now-s.learning.lastAttemptAt>=60_000L) &&

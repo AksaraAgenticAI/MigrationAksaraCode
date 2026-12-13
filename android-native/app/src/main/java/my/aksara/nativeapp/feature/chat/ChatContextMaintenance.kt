@@ -22,13 +22,15 @@ internal class ChatContextMaintenance(
         set(value) = writeContext(value)
 
     suspend fun summarizeLegacy(api: ChatApi, completed: List<Message>, window: IntRange) {
+        if(!savedContext.memoryEnabled)return
+        val original=savedContext
         val segment = completed.slice(window)
         if (segment.size >= 4) {
             try {
                 val body = WebBrainBridge.summaryPayload(segment, savedContext.summary)
                 val response = withTimeout(28_000) { api.post(BackendRoutes.CHAT, body) }
                 val next = response.optString("summary").trim().take(4000)
-                if (next.isNotBlank()) {
+                if (next.isNotBlank()&&savedContext==original&&savedContext.memoryEnabled) {
                     val beforeSummary=savedContext
                     savedContext = savedContext.copy(summary = next, summarizedThrough = window.last + 1)
                     try { persistContext() } catch(e:Exception) { savedContext=beforeSummary;throw e }
@@ -42,17 +44,44 @@ internal class ChatContextMaintenance(
     }
 
     suspend fun summarizeNative(api: ChatApi, completed: List<Message>, window: IntRange, isCurrentRequest: () -> Boolean) {
+        if(!savedContext.memoryEnabled||!isCurrentRequest())return
+        val original=savedContext
         val segment=completed.slice(window)
         if(segment.size>=4) {
             try {
                 val next=withTimeoutOrNull(4_000L){api.post(BackendRoutes.CHAT,WebBrainBridge.summaryPayload(segment,savedContext.summary)).optString("summary").trim().take(4000)}
-                if(!next.isNullOrBlank() && isCurrentRequest()){
+                if(!next.isNullOrBlank() && isCurrentRequest()&&savedContext==original&&savedContext.memoryEnabled){
                     val before=savedContext
                     savedContext=savedContext.copy(summary=next,summarizedThrough=window.last+1)
                     try{persistContext();mutable.update{it.copy(summaryStatus="saved")}}catch(e:Exception){savedContext=before;throw e}
                 }else mutable.update{it.copy(summaryStatus="unavailable")}
             }catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(summaryStatus="unavailable")}}
         }
+    }
+
+    /** Reuse the optional local runtime and canonical memory transaction.
+     * No additional provider request, model download, or separate store. */
+    suspend fun synthesizeOwnerFact(question:String,sourceAt:Long,sourceMessageId:String,isCurrentRequest:()->Boolean):Boolean {
+        val before=savedContext
+        if(!before.memoryEnabled||!isCurrentRequest()||!NativeResourceGovernor.allowExtraWork(app))return false
+        val prompt=AksaraMemoryProfile.synthesisPrompt(question)?:return false
+        val proposal=try{withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}}
+            catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null}
+        if(proposal.isNullOrBlank()||savedContext!=before||!isCurrentRequest())return false
+        val learned=AksaraMemoryProfile.mergeSynthesis(before.memoryNotes,question,proposal)
+        if(learned==before.memoryNotes)return false
+        // Never resurrect a forgotten topic through a model suggestion.
+        val added=NativeMemoryIntegrity.factKeys(learned)-NativeMemoryIntegrity.factKeys(before.memoryNotes)
+        if(before.learning.factStamps.any{it.forgotten&&it.topic.trim().lowercase(java.util.Locale.ROOT) in added})return false
+        val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(before,learned,sourceAt,sourceMessageId),"owner")
+        savedContext=next
+        try{
+            persistContext()
+            mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext),
+                summaryStatus=if(before.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus)}
+            return true
+        }catch(e:CancellationException){if(savedContext===next)savedContext=before;throw e}
+        catch(_:Exception){if(savedContext===next)savedContext=before;return false}
     }
 
     suspend fun recordUsage(delivered: String) {

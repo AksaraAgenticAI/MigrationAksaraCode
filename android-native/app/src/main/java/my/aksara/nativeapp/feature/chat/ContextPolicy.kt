@@ -17,13 +17,20 @@ object ContextPolicy {
             stamp to Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(stamp.topic) +
                 "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
         }
+        // Compute natural fact topics at most once per source row in this scan.
+        // Do not retain a second persistent cache of owner statements.
+        val topicCache=mutableMapOf<String,Set<String>>()
+        fun match(row:Message,stamp:FactStamp,pattern:Regex):Boolean =
+            pattern.containsMatchIn(row.text) || row.role=="user" &&
+                stamp.topic.trim().lowercase(Locale.ROOT) in topicCache.getOrPut(row.id){
+                    AksaraMemoryProfile.factTopics(row.text).map{it.lowercase(Locale.ROOT)}.toSet()
+                }
         val matching = rows.filter { row -> rules.any { (stamp, pattern) ->
-            stamp.at > row.at && pattern.containsMatchIn(row.text)
+            stamp.at > row.at && match(row,stamp,pattern)
         } }.map { it.id }.toSet()
         val paired = rows.zipWithNext().filter { (user, answer) ->
             user.role == "user" && answer.role == "assistant" && rules.any { (stamp, pattern) ->
-                stamp.at > user.at &&
-                (pattern.containsMatchIn(user.text) || pattern.containsMatchIn(answer.text))
+                stamp.at > user.at && (match(user,stamp,pattern)||pattern.containsMatchIn(answer.text))
             }
         }.flatMap { listOf(it.first.id, it.second.id) }.toSet()
         return rows.filterNot { it.id in matching || it.id in paired }
@@ -192,11 +199,21 @@ object ContextPolicy {
     internal fun canRankHistory(question: String, rows: Int) =
         rows >= 2 && question.length in 3..400 && !NativeSemanticRetrieval.isPrivate(question)
 
-    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true):String {
+    /** Semantic archive matches are only evidence of relevance. The actual
+     * value always comes from canonical owner facts, not archived model replies. */
+    internal fun semanticFactTopics(notes:String,matches:List<Message>):List<String> {
+        val known=NativeMemoryIntegrity.factKeys(notes)
+        if(known.isEmpty())return emptyList()
+        return matches.asSequence().filter{it.role=="user"&&!it.incomplete&&!NativeSemanticRetrieval.isPrivate(it.text)}
+            .flatMap{AksaraMemoryProfile.factTopics(it.text).asSequence()}
+            .map{it.trim().lowercase(Locale.ROOT)}.filter{it in known}.distinct().take(8).toList()
+    }
+
+    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList()):String {
         if(!enabled||NativeSemanticRetrieval.isPrivate(question))return ""
         val questionTokens=tokens(question)
         val target=expandConceptTokens(questionTokens)
-        val lines=NativeMemoryIntegrity.consolidate(notes).trim().lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&!LinuxMigrationContext.obsoleteNote(it)}
+        val lines=NativeMemoryIntegrity.consolidate(notes).trim().lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)&&!LinuxMigrationContext.obsoleteNote(it)}
         val active=ledger?.skills?.associateBy{it.topic.trim().lowercase(Locale.ROOT)}.orEmpty()
         // When a structured ledger is supplied it is authoritative for inference.
         // Notes remain the editable compatibility projection; never resurrect a
@@ -216,8 +233,18 @@ object ContextPolicy {
             else line to (exact*20+related*4+(if(semantic>=0)12-semantic*3 else 0)+(record?.let{(it.positive-it.negative).coerceIn(-4,4)-(if(it.updatedAt>0&&System.currentTimeMillis()-it.updatedAt>90L*86400000L)2 else 0)}?:0))
         }.sortedByDescending{it.second}.distinctBy{it.first.substringBefore(" => ").trim().lowercase(Locale.ROOT)}.take(2).map{it.first}
         val profileRecall=AksaraMemoryProfile.isProfileRecall(question)
-        val facts=lines.filter{it.startsWith(factMarker)&&(profileRecall||
-            conceptTokens(it.removePrefix(factMarker)).any{it in target})}.takeLast(if(profileRecall)12 else 3)
+        val localFactHints=semanticFactTopics.map{it.trim().lowercase(Locale.ROOT)}.toSet()
+        val facts=lines.filter{it.startsWith(factMarker)&&!NativeSemanticRetrieval.isPrivate(it)}
+            .mapIndexed{index,line->
+                val body=line.removePrefix(factMarker)
+                val key=body.substringBefore(" => ").trim()
+                val topic=conceptTokens(key)
+                val value=conceptTokens(body.substringAfter(" => ",""))
+                val semantic=if(key.lowercase(Locale.ROOT) in localFactHints)3 else 0
+                Triple(index,line,topic.count{it in target}*4+value.count{it in target}+semantic)
+            }.filter{profileRecall||it.third>0}
+            .sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenByDescending{it.first})
+            .take(if(profileRecall)12 else 3).map{it.second}
         val preferences=lines.filter{it.startsWith("[Pilihan pengguna] ")}.takeLast(if(profileRecall)12 else 5)
         val ordinary=lines.filterNot{it.startsWith(skillMarker)||it.startsWith(factMarker)||it.startsWith("[Pilihan pengguna] ")}
         val raw=ordinary.joinToString("\n")
