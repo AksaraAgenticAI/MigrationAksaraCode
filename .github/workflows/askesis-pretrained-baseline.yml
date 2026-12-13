@@ -1,7 +1,7 @@
 name: Askesis Pretrained Baseline
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
+  push:
+    branches: [forge/aksara-askesis]
     paths:
       - 'forge/askesis_pretrained.py'
       - '.github/workflows/askesis-pretrained-baseline.yml'
@@ -9,16 +9,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: askesis-pretrained-baseline-${{ github.event.pull_request.number || github.ref }}
+  group: askesis-pretrained-baseline-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   baseline:
-    if: >-
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       github.head_ref == 'forge/aksara-askesis') ||
-      (github.event_name == 'workflow_dispatch' &&
-       github.ref == 'refs/heads/forge/aksara-askesis')
+    if: github.ref == 'refs/heads/forge/aksara-askesis'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
