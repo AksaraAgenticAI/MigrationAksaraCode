@@ -416,8 +416,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             if(storageReadable)try{persistArchive()}catch(_:Exception){mutable.update{it.copy(error="Sesi belum berjaya disimpan.")}}
         }
     }
+    fun showTaskQueueStatus(displayQuestion:String):Boolean = send(SARA_TASK_STATUS_COMMAND,displayQuestion=displayQuestion)
+
     fun send(rawQuestion: String, documentText: String = "", documentName: String = "", media: JSONArray? = null,
-             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false): Boolean {
+             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false, displayQuestion:String?=null): Boolean {
         val question = SaraPersonalAssistant.route(rawQuestion) ?: rawQuestion
         if (SaraPersonalAssistant.requested(rawQuestion) && !SaraPersonalAssistant.isSara(question)) {
             mutable.update { it.copy(error = "Gunakan /sara diikuti permintaan untuk memulakan giliran Sara.") }
@@ -504,7 +506,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val note = if(newAttachment) "\n\n[Lampiran: "+AttachmentContinuity.manifest(attachmentNames)+"]" else ""
         val privateModel=if(nativeDeterministic)NativeExecutionIntent.MODEL else if(localOnly)LocalChatRoute.MODEL else null
         val explicitMcp = !localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(routeQuestion)
-        val user = Message(UUID.randomUUID().toString(), "user", question+note,
+        val user = Message(UUID.randomUUID().toString(), "user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note,
             provider=if(privateModel!=null)"aksara_local" else null,model=privateModel,
             researchStatus=if(explicitMcp&&McpChatTools.explicitPrivateRequest(routeQuestion))"mcp_private_request" else null)
         val assistant = Message(UUID.randomUUID().toString(), "assistant", "", incomplete = true,
@@ -708,7 +710,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // cloud summary, MCP, reflection, public search or device-link processing.
                 if(localOnly){
                     val localQuestion=LocalChatRoute.question(routeQuestion)
-                    val localPromptQuestion=if(saraTurn)"Sara: $localQuestion" else localQuestion
+                    val localPromptQuestion=if(SaraPersonalAssistant.isSara(localQuestion))localQuestion else "Sara: $localQuestion"
                     var notes=ContextPolicy.selectMemory(savedContext.memoryNotes, localQuestion,
                         savedContext.learning, enabled = savedContext.memoryEnabled && contextReadable)
                     var localHistory = previous

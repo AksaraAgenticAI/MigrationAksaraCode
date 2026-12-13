@@ -5,7 +5,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkspaceActivityPolicyTest {
+    @Test fun compactActivityRemovesOnlyRedundantSaraIdentityProse(){
+        assertEquals("Running native tools",workspaceActivityStatus("Sara Personal Assistant · Running native tools"))
+        assertEquals("Speaking",workspaceActivityStatus("Sara: Speaking"))
+        assertEquals("Researching Sources",workspaceActivityStatus("Researching Sources"))
+        val sara=WorkspaceActivity("Chat","Running native tools",UnifiedNotificationEngine.Identity.SARA)
+        assertEquals("Sara",workspaceActivityTitle(sara))
+    }
     @Test fun saraIslandMotionOnlyReflectsActualRuntimeStatus(){
+        assertEquals(SaraMotionState.CURIOUS,saraIslandMotionState("Discovering Tools"))
         assertEquals(SaraMotionState.LISTENING,saraIslandMotionState("Listening"))
         assertEquals(SaraMotionState.THINKING,saraIslandMotionState("Preparing context"))
         assertEquals(SaraMotionState.WORKING,saraIslandMotionState("Researching Sources"))

@@ -19,4 +19,5 @@ internal object SaraPersonalAssistant {
 
     fun isSara(text: String) = marker.containsMatchIn(text.trimStart())
     fun request(text: String) = if (isSara(text)) marker.replaceFirst(text.trimStart(), "").trim() else text
+    fun forInference(text:String) = if(isSara(text)) text else "Sara: $text"
 }

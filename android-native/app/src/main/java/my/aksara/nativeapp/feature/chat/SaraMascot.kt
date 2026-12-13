@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,17 +34,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 import androidx.lifecycle.Lifecycle
@@ -61,7 +58,7 @@ import my.aksara.nativeapp.core.design.uiLabel
 
 /** State is a view of real app/session signals; it never starts or claims work itself. */
 internal enum class SaraMotionState {
-    IDLE, LISTENING, THINKING, WORKING, SPEAKING, COMPLETED, ERROR, SLEEPING, GREETING
+    IDLE, CURIOUS, LISTENING, THINKING, WORKING, SPEAKING, COMPLETED, ERROR, SLEEPING, GREETING
 }
 
 internal object SaraMotionSpec {
@@ -108,47 +105,7 @@ internal fun resolveSaraMotionState(
     else -> SaraMotionState.IDLE
 }
 
-@Composable
-internal fun SaraAssistantToggle(selected: Boolean, state: SaraMotionState, attention: Boolean,
-    audioLevel: Float, motionVisible: Boolean = true, onClick: () -> Unit) {
-    val label = if (selected) uiLabel("Sara personal assistant selected", "Pembantu peribadi Sara dipilih") else uiLabel("Select Sara personal assistant", "Pilih pembantu peribadi Sara")
-    val stateLabel = when (state) {
-        SaraMotionState.IDLE -> uiLabel("Idle", "Sedia")
-        SaraMotionState.LISTENING -> uiLabel("Listening", "Mendengar")
-        SaraMotionState.THINKING -> uiLabel("Thinking", "Berfikir")
-        SaraMotionState.WORKING -> uiLabel("Working", "Sedang bekerja")
-        SaraMotionState.SPEAKING -> uiLabel("Speaking", "Bercakap")
-        SaraMotionState.COMPLETED -> uiLabel("Completed", "Selesai")
-        SaraMotionState.ERROR -> uiLabel("Needs attention", "Perlu perhatian")
-        SaraMotionState.SLEEPING -> uiLabel("Resting", "Berehat")
-        SaraMotionState.GREETING -> uiLabel("Hello", "Helo")
-    }
-    AksaraGlassSurface(
-        Modifier.size(width = 66.dp, height = 48.dp)
-            .aksaraMotionClick(selected = selected, onClick = onClick)
-            .semantics {
-                contentDescription = label
-                stateDescription = stateLabel
-                role = Role.Switch
-                toggleableState = if (selected) ToggleableState.On else ToggleableState.Off
-                testTag = "sara-assistant-toggle"
-            },
-        radius = 999.dp,
-        blur = 2.dp,
-        role = LiquidGlassRole.Floating,
-        border = Color.Transparent
-    ) {
-        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-            SaraMascot(state, engaged = attention, width = 28.dp, height = 28.dp,
-                motionEnabled = motionVisible && (selected || state !in setOf(SaraMotionState.IDLE, SaraMotionState.SLEEPING)),
-                audioLevel = audioLevel, description = label)
-            AksaraText("Sara", size = 9.5f, weight = 550,
-                color = if (selected) saraIdentityInk() else AksaraUnifiedGlass.secondary)
-        }
-    }
-}
-
-/** Sara's home state inside the existing conversation surface; every action has an existing owner. */
+/** Optional home content; the shared app anchor owns the visible idle mascot. */
 @Composable
 internal fun SaraHomeSurface(
     state: SaraMotionState,
@@ -159,17 +116,10 @@ internal fun SaraHomeSurface(
     onActivity: () -> Unit,
     activityAvailable: Boolean
 ) {
-    val account = LocalAksaraAccount.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SaraMascot(state, engaged = false, width = 120.dp, height = 108.dp,
             motionEnabled = true, audioLevel = audioLevel, description = "Sara Personal Assistant")
-        AksaraText(uiLabel("Hello, ${account?.name?.takeUnless { it == "Guest" } ?: "there"}.",
-            "Helo, ${account?.name?.takeUnless { it == "Guest" } ?: "sana"}."),
-            size = 19f, weight = 650, color = AksaraUnifiedGlass.primary)
-        AksaraText(uiLabel("Your personal intelligence.", "Kecerdasan peribadi anda."),
-            size = 12f, color = AksaraUnifiedGlass.secondary)
-        Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SaraShortcut("research", uiLabel("Research", "Penyelidikan"), onResearch, Modifier.weight(1f))
             SaraShortcut("file-text", uiLabel("Tasks", "Tugasan"), onTasks, Modifier.weight(1f))
@@ -182,7 +132,7 @@ internal fun SaraHomeSurface(
 }
 
 @Composable
-private fun SaraShortcut(icon: String, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SaraShortcut(icon: String, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     AksaraGlassSurface(modifier.heightIn(min = 64.dp).clip(RoundedCornerShape(18.dp))
         .aksaraMotionClick(onClick = onClick).semantics { contentDescription = label },
         radius = 18.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
@@ -213,6 +163,47 @@ internal fun SaraMascot(
     val touchPulse = remember { Animatable(0f) }
     val blinkMotion = remember { Animatable(1f) }
     var eyeTrack by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var eyeTrackY by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val bodyX = remember { Animatable(0f) }
+    val bodyY = remember { Animatable(0f) }
+    val bodyTilt = remember { Animatable(0f) }
+    val hop = remember { Animatable(0f) }
+    val gazeX = remember { Animatable(0f) }
+    val gazeY = remember { Animatable(0f) }
+    LaunchedEffect(animate, state, width, height) {
+        bodyX.snapTo(0f); bodyY.snapTo(0f); bodyTilt.snapTo(0f); hop.snapTo(0f)
+        gazeX.snapTo(0f); gazeY.snapTo(0f)
+        if (!animate || state == SaraMotionState.SLEEPING) return@LaunchedEffect
+        val standalone = width >= 48.dp
+        val travelX = if (standalone) width.value * .2f else 1.5f
+        val travelY = if (standalone) height.value * .16f else 1f
+        while (true) {
+            delay(Random.nextLong(850L, if (standalone) 3200L else 2400L))
+            val lookX = Random.nextFloat() * 2f - 1f
+            val lookY = Random.nextFloat() * 2f - 1f
+            val curiousTilt = (Random.nextFloat() * 2f - 1f) * if (standalone) 8f else 3f
+            val moveX = (Random.nextFloat() * 2f - 1f) * travelX
+            val moveY = (Random.nextFloat() * 2f - 1f) * travelY
+            coroutineScope {
+                launch { gazeX.animateTo(lookX, spring(dampingRatio=.58f, stiffness=260f)) }
+                launch { gazeY.animateTo(lookY, spring(dampingRatio=.62f, stiffness=280f)) }
+                launch { bodyX.animateTo(moveX, spring(dampingRatio=.68f, stiffness=190f)) }
+                launch { bodyY.animateTo(moveY, spring(dampingRatio=.62f, stiffness=220f)) }
+                launch { bodyTilt.animateTo(curiousTilt, spring(dampingRatio=.56f, stiffness=230f)) }
+                if (standalone && Random.nextFloat() < .48f) {
+                    launch {
+                        hop.animateTo(1f, spring(dampingRatio=.48f, stiffness=430f))
+                        hop.animateTo(0f, spring(dampingRatio=.38f, stiffness=320f))
+                    }
+                }
+            }
+            coroutineScope {
+                launch { bodyX.animateTo(0f, spring(dampingRatio=.72f, stiffness=170f)) }
+                launch { bodyY.animateTo(0f, spring(dampingRatio=.7f, stiffness=180f)) }
+                launch { bodyTilt.animateTo(0f, spring(dampingRatio=.68f, stiffness=190f)) }
+            }
+        }
+    }
     LaunchedEffect(animate, state) {
         if (!animate || state == SaraMotionState.SLEEPING) {
             blinkMotion.snapTo(1f)
@@ -276,6 +267,7 @@ internal fun SaraMascot(
         label = "sara-greeting-spring")
     val expressionEyeHeight by animateFloatAsState(
         targetValue = when (state) {
+            SaraMotionState.CURIOUS -> 11f
             SaraMotionState.LISTENING -> 15f
             SaraMotionState.THINKING -> 10f
             SaraMotionState.SPEAKING -> 9f
@@ -304,6 +296,7 @@ internal fun SaraMascot(
             .then(if (width >= 48.dp && animate) Modifier.pointerInput(state) {
                 detectTapGestures { position ->
                     eyeTrack = ((position.x / size.width) - .5f).coerceIn(-.5f, .5f)
+                    eyeTrackY = ((position.y / size.height) - .5f).coerceIn(-.5f, .5f)
                     scope.launch { touchPulse.snapTo(.045f); touchPulse.animateTo(0f, tween(SaraMotionSpec.TOUCH_FEEDBACK_MS)) }
                 }
             } else Modifier)
@@ -313,7 +306,19 @@ internal fun SaraMascot(
             testTag = "sara-mascot-${state.name.lowercase()}"
         }, contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(width, height)) {
+        Canvas(Modifier.size(width, height).graphicsLayer {
+            translationX = bodyX.value.dp.toPx()
+            val lifecycleHop=when(state){
+                SaraMotionState.GREETING -> greeting
+                SaraMotionState.COMPLETED -> celebration
+                else -> 0f
+            }
+            translationY = bodyY.value.dp.toPx() - maxOf(hop.value,lifecycleHop) * height.toPx() * .17f
+            rotationZ = bodyTilt.value + if (state == SaraMotionState.COMPLETED) celebration * 5f else 0f
+            scaleX = bodyScale
+            scaleY = bodyScale
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin.Center
+        }) {
             val unit = minOf(size.width / 100f, size.height / 84f)
             val left = (size.width - 100f * unit) / 2f
             val top = (size.height - 84f * unit) / 2f
@@ -361,8 +366,9 @@ internal fun SaraMascot(
                 SaraMotionState.SLEEPING, SaraMotionState.COMPLETED, SaraMotionState.WORKING -> false
                 else -> blink > .35f
             }
-            val eyeShift = eyeTrack * 4f + when (state) {
+            val eyeShift = (eyeTrack + gazeX.value) * 4f + when (state) {
                 SaraMotionState.THINKING -> -2f
+                SaraMotionState.CURIOUS -> 1f
                 SaraMotionState.LISTENING -> .8f
                 else -> if (engaged) 1.5f else 0f
             }
@@ -371,8 +377,9 @@ internal fun SaraMascot(
                     SaraMotionState.SPEAKING -> expressionEyeHeight * unit
                     else -> maxOf(1.4f * unit, expressionEyeHeight * unit * blink)
                 }
-                drawOval(eye, topLeft = p(34f + eyeShift, 34f + (13f - eyeHeight / unit) / 2f), size = Size(8f * unit, eyeHeight))
-                drawOval(eye, topLeft = p(58f + eyeShift, 34f + (13f - eyeHeight / unit) / 2f), size = Size(8f * unit, eyeHeight))
+                val eyeShiftY = (eyeTrackY + gazeY.value) * 2.8f
+                drawOval(eye, topLeft = p(34f + eyeShift, 34f + (13f - eyeHeight / unit) / 2f + eyeShiftY), size = Size(8f * unit, eyeHeight))
+                drawOval(eye, topLeft = p(58f + eyeShift, 34f + (13f - eyeHeight / unit) / 2f + eyeShiftY), size = Size(8f * unit, eyeHeight))
             } else if (state == SaraMotionState.WORKING) {
                 val workingEyes = Path().apply {
                     moveTo(p(33f, 40f).x, p(33f, 40f).y); lineTo(p(43f, 40f).x, p(43f, 40f).y)

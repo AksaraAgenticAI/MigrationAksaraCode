@@ -37,11 +37,13 @@ internal class ChatInferencePayloadBuilder(
         // Only a user-initiated reply can carry a visible, ephemeral ambient opening.
         // Do not add it to persisted history, recall, summary or derived indexes.
         val ambientReply=if(!isolatedContext)acceptedAmbient else ""
-        val payload = WebBrainBridge.chatPayload(
-            question = if(publicOnly) publicQuestion else if (LinuxMigrationContext.concernsLinux(question)) {
+        val promptQuestion = if(publicOnly) publicQuestion else if (LinuxMigrationContext.concernsLinux(question)) {
                 val facts = withContext(Dispatchers.IO) { LinuxMigrationContext.runtimeInstruction(app) }
                 question + "\n\n[Konteks runtime aplikasi, bukan permintaan tambahan: " + facts + "]"
-            } else question, completed = ContextPolicy.withoutSupersededPairs(
+            } else question
+        val saraPromptQuestion = SaraPersonalAssistant.forInference(promptQuestion)
+        val payload = WebBrainBridge.chatPayload(
+            question = saraPromptQuestion, completed = ContextPolicy.withoutSupersededPairs(
                 inferenceHistory, savedContext.learning.factStamps).map { row ->
                 row.copy(text=LinuxMigrationContext.historyForInference(row.text))
             }, thoughtMode = mutable.value.mode,

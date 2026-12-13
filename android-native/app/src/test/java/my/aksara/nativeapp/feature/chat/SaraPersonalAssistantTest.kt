@@ -10,9 +10,14 @@ class SaraPersonalAssistantTest {
         assertNull(SaraPersonalAssistant.route("ordinary chat"))
         assertTrue(SaraPersonalAssistant.isSara("Sara: Plan my week"))
         assertFalse(SaraPersonalAssistant.isSara("Aksara: Plan my week"))
+        assertEquals("Sara: ordinary chat",SaraPersonalAssistant.forInference("ordinary chat"))
+        assertEquals("Sara: Plan my week",SaraPersonalAssistant.forInference("Sara: Plan my week"))
     }
 
     @Test fun localAndChatGptRoutesShareSaraInstructionWithoutClaimingNewExecution() {
+        assertTrue(LocalChatRoute.prompt("ordinary chat",emptyList(),"",false).contains(SaraPersonalAssistant.instruction))
+        assertTrue(ChatGptPlanRouting.input("ordinary chat",emptyList(),"",false,"adaptive").toString()
+            .contains(SaraPersonalAssistant.instruction))
         val prompt=LocalChatRoute.prompt("Sara: Plan my week",emptyList(),"",false)
         assertTrue(prompt.contains(SaraPersonalAssistant.instruction))
         assertTrue(prompt.endsWith("Soalan terakhir:\nPlan my week"))
