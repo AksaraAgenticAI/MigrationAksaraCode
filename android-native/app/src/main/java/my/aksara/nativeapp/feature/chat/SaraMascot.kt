@@ -22,6 +22,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -48,6 +50,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.aksara.nativeapp.core.design.AksaraGlassSurface
+import my.aksara.nativeapp.core.design.AksaraIcon
 import my.aksara.nativeapp.core.design.AksaraText
 import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.AksaraUnifiedGlass

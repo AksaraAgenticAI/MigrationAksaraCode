@@ -369,7 +369,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(layout,/val draft=currentDraft.value/);
  assert.match(layout,/fontSize:Float=11f/);
  assert.match(layout,/AksaraTypography.style\(refinedSize,AksaraVisualPolicy.precisionLine\(fontSize,18f,refinedSize\)/);
- assert.match(chat,/AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything\.\.\.","Tanya Aksara Apa Sahaja\.\.\."\),fontSize=11f\)/);
+ assert.match(chat,/if\(saraMode\)uiLabel\("Ask Sara anything","Tanya Sara apa sahaja"\) else uiLabel\("Ask Aksara Anything\.\.\.","Tanya Aksara Apa Sahaja\.\.\."\),fontSize=11f\)/);
  const composer=chat.slice(chat.indexOf('testTagCompat("composer-form")'),chat.indexOf("AksaraModalFocusLayer(scene,modalFocus"));
  assert.ok(composer.indexOf("attachment={")<composer.indexOf("editor={"));
  assert.ok(composer.indexOf("ComposerThinkingLabel(")<composer.indexOf("editor={"));

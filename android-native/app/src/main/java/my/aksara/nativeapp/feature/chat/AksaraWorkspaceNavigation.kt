@@ -330,9 +330,10 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                 val displayProgress=display.progress
                 if(displayProgress!=null) {
                     val progress=displayProgress
+                    val progressDescription=uiLabel("${progress.percent}% complete","${progress.percent}% selesai")
                     val fraction=progress.percent/100f
                     val animated by animateFloatAsState(fraction,if(motion)spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),label="live activity progress")
-                    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(AksaraUnifiedGlass.secondary.copy(alpha=.20f)).semantics{contentDescription=uiLabel("${progress.percent}% complete","${progress.percent}% selesai")}) {
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(AksaraUnifiedGlass.secondary.copy(alpha=.20f)).semantics{contentDescription=progressDescription}) {
                         Box(Modifier.fillMaxWidth(animated.coerceIn(0f,1f)).fillMaxHeight().clip(CircleShape).background(if(display.identity==UnifiedNotificationEngine.Identity.SARA)saraIdentityInk() else AksaraUnifiedGlass.primary))
                     }
                 }
@@ -354,7 +355,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         val operationProgress=operation.progress
                         if(operationProgress!=null){
                             val progress=operationProgress
-                            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(AksaraUnifiedGlass.secondary.copy(alpha=.2f)).semantics{contentDescription=uiLabel("${progress.percent}% complete","${progress.percent}% selesai")}){
+                            val progressDescription=uiLabel("${progress.percent}% complete","${progress.percent}% selesai")
+                            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(AksaraUnifiedGlass.secondary.copy(alpha=.2f)).semantics{contentDescription=progressDescription}){
                                 Box(Modifier.fillMaxWidth(progress.percent/100f).fillMaxHeight().clip(CircleShape).background(if(operation.identity==UnifiedNotificationEngine.Identity.SARA)saraIdentityInk() else AksaraUnifiedGlass.primary))
                             }
                         }

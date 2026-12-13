@@ -1159,7 +1159,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                         onTasks = { currentSend("/agent queue status") },
                                         onSchedule = onOpenToday,
                                         onActivity = { LocalWorkspaceIslandOpen.current?.invoke() },
-                                        activityAvailable = liveActivity.isNotEmpty()
+                                        activityAvailable = LocalWorkspaceActivity.current.isNotEmpty()
                                     )
                                 }
                                 items(state.messages,key={it.id},contentType={it.role}) { message ->
