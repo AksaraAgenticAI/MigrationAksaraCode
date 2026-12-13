@@ -3,7 +3,6 @@ package my.aksara.nativeapp
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -22,11 +21,10 @@ import org.junit.Test
 
 class WorkspaceTouchRegressionTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
-    @Composable private fun GlassTestHost(content:@Composable()->Unit){
+    @Composable private fun GlassTestHost(content: @Composable () -> Unit) {
         val haze=remember{HazeState()}
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()){
-            androidx.compose.foundation.layout.Box(Modifier.matchParentSize().background(AksaraThemeState.background).hazeSource(haze))
-            androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides haze){content()}
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(AksaraThemeState.background).hazeSource(haze)){
+            androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides haze) { content() }
         }
     }
     @Test fun dashboardMenuReopensTwentyTimesWithoutResettingChatSession(){
