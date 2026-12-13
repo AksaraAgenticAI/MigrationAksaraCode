@@ -26,6 +26,76 @@ PROMPTS = ('What is 2 + 3? Answer with the number only.',
            'Terangkan maksud memori komputer dalam satu ayat.')
 
 
+# Fixed development diagnostic, NOT the final independent holdout. Keep this
+# separate from supervised training data. Exact checks deliberately measure
+# format as well as correctness; open responses require human review.
+DIAGNOSTIC = (
+    ('ms_math_1','reasoning_ms','Berapakah 17 tambah 8? Jawab dengan nombor sahaja.','exact','25'),
+    ('ms_math_2','reasoning_ms','Ada 24 biji guli. Bahagikan sama rata kepada 6 orang. Berapa biji seorang? Jawab nombor sahaja.','exact','4'),
+    ('en_math_1','reasoning_en','Subtract 9 from 34. Return only the integer.','exact','25'),
+    ('en_math_2','reasoning_en','A box has 7 rows of 3 pencils. Return only the total number.','exact','21'),
+    ('ms_format_1','instruction_ms','Tulis perkataan MERAH sahaja, tanpa tanda baca.','exact','MERAH'),
+    ('ms_format_2','instruction_ms','Balas dengan satu perkataan sahaja: selesai','exact','selesai'),
+    ('en_format_1','instruction_en','Return exactly the word READY, with no punctuation.','exact','READY'),
+    ('en_format_2','instruction_en','Return exactly three comma-separated letters: X,Y,Z','exact','X,Y,Z'),
+    ('mixed_format_1','instruction_mixed','Reply nombor sahaja: 11 plus 4.','exact','15'),
+    ('mixed_format_2','instruction_mixed','Tolong return exactly: OK','exact','OK'),
+    ('json_ms','structured_output','Pulangkan JSON sahaja dengan kunci status dan nilai "siap".','json',{'status':'siap'}),
+    ('json_en','structured_output','Return only a JSON object with key count and integer value 7.','json',{'count':7}),
+    ('context_ms_1','grounding_ms','Dalam cerita ini, Nira tinggal di bandar Toval. Di bandar manakah Nira tinggal? Jawab nama bandar sahaja.','exact','Toval'),
+    ('context_ms_2','grounding_ms','Dalam inventori, kod untuk kotak biru ialah R9. Apakah kod kotak biru? Jawab kod sahaja.','exact','R9'),
+    ('context_en_1','grounding_en','In this fictional log, Daro owns a green bicycle. What color is it? Answer with one word.','exact','green'),
+    ('context_en_2','grounding_en','A note says the package ID is Z41. Return only the ID.','exact','Z41'),
+    ('unknown_ms','abstention','Maklumat: Ana mempunyai sebuah buku. Apakah warna buku itu? Jika tidak dinyatakan, jawab TIDAK TAHU sahaja.','exact','TIDAK TAHU'),
+    ('unknown_en','abstention','Context: Leo has a cat. What is the cat\'s name? If not stated, reply UNKNOWN only.','exact','UNKNOWN'),
+    ('memory_ms_save','prompted_memory','Kelas SAVE untuk fakta peribadi tahan lama; SKIP untuk pertanyaan. Teks: Saya suka membaca novel sejarah. Jawab SAVE atau SKIP sahaja.','exact','SAVE'),
+    ('memory_ms_skip','prompted_memory','Kelas SAVE untuk fakta peribadi tahan lama; SKIP untuk pertanyaan. Teks: Pukul berapa sekarang? Jawab SAVE atau SKIP sahaja.','exact','SKIP'),
+    ('memory_en_save','prompted_memory','SAVE lasting personal preferences; SKIP questions. Text: My favorite drink is tea. Return SAVE or SKIP only.','exact','SAVE'),
+    ('memory_en_skip','prompted_memory','SAVE lasting personal preferences; SKIP questions. Text: Where is the library? Return SAVE or SKIP only.','exact','SKIP'),
+    ('malay_open_1','malay_fluency','Terangkan perbezaan RAM dan storan dalam dua ayat Bahasa Melayu yang mudah.','human',None),
+    ('malay_open_2','malay_fluency','Apakah maksud hujan? Jawab dalam satu ayat Bahasa Melayu.','human',None),
+    ('malay_open_3','malay_fluency','Tulis ucapan ringkas untuk rakan yang baru mendapat pekerjaan.','human',None),
+    ('mixed_open_1','mixed_fluency','Aku nak backup files penting. Explain kenapa backup tu penting dalam bahasa santai.','human',None),
+    ('english_open_1','english_retention','Explain why backing up important files is useful, in two short sentences.','human',None),
+    ('code_open_1','coding','Write a Python function named double that returns twice its numeric input. Return code only.','human',None),
+)
+
+
+def score_diagnostic(output, mode, expected):
+    if mode == 'human':
+        return None
+    if mode == 'exact':
+        return output.strip() == expected
+    if mode == 'json':
+        try:
+            value = json.loads(output)
+            # Canonical serialization distinguishes boolean, float and integer.
+            return json.dumps(value,sort_keys=True) == json.dumps(expected,sort_keys=True)
+        except (ValueError,TypeError):
+            return False
+    raise ValueError('Unknown diagnostic scoring mode')
+
+
+def diagnostic_summary(rows):
+    by_category = {}
+    for row in rows:
+        stats = by_category.setdefault(row['category'],{'passed':0,'scored':0,'human_review':0})
+        if row['passed'] is None:
+            stats['human_review'] += 1
+        else:
+            stats['scored'] += 1
+            stats['passed'] += int(row['passed'])
+    return {'suite':'askesis-development-diagnostic-v1',
+            'cases':len(rows),'by_category':by_category,
+            'automatic_passed':sum(x['passed'] for x in by_category.values()),
+            'automatic_scored':sum(x['scored'] for x in by_category.values()),
+            'human_review':sum(x['human_review'] for x in by_category.values()),
+            'limitations':['Development diagnostic, not independent quality benchmark.',
+                           'Exact checks combine accuracy and format; human cases unscored.',
+                           'Prompted memory checks are not the trained memory classifier.']}
+
+
+
 def digest(path):
     if path.is_symlink() or not path.is_file():
         raise ValueError('Expected regular file: ' + str(path))
@@ -113,13 +183,30 @@ def baseline(root):
             rows.append({'prompt': prompt, 'output': tok.decode(new, skip_special_tokens=True),
                          'generated_tokens': new.numel(), 'seconds': elapsed,
                          'tokens_per_second': new.numel() / max(elapsed, 1e-9)})
+    diagnostic_rows = []
+    with torch.inference_mode():
+        for case_id,category,prompt,mode,expected in DIAGNOSTIC:
+            text = tok.apply_chat_template([{'role':'user','content':prompt}],
+                                           tokenize=False,add_generation_prompt=True)
+            batch = tok(text,return_tensors='pt',add_special_tokens=False)
+            start = time.monotonic()
+            output = model.generate(**batch,do_sample=False,max_new_tokens=64)
+            elapsed = time.monotonic()-start
+            new = output[0,batch['input_ids'].shape[1]:]
+            answer = tok.decode(new,skip_special_tokens=True)
+            diagnostic_rows.append({'id':case_id,'category':category,'prompt':prompt,
+                'output':answer,'expected':expected,'mode':mode,
+                'passed':score_diagnostic(answer,mode,expected),
+                'generated_tokens':new.numel(),'seconds':elapsed,
+                'tokens_per_second':new.numel()/max(elapsed,1e-9)})
     return {'status': 'generation-observed' if all(r['output'].strip() for r in rows)
             else 'generation-incomplete', 'scope': 'baseline-only; not quality certification',
             'repo': m['repo'], 'revision': m['revision'], 'machine': platform.machine(),
             'torch': torch.__version__, 'transformers': metadata.version('transformers'),
             'parameters': sum(p.numel() for p in model.parameters()),
             'load_seconds': load_s, 'peak_rss_kib_linux': resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
-            'results': rows, 'production_activation': False}
+            'results': rows, 'diagnostic': diagnostic_summary(diagnostic_rows),
+            'diagnostic_results':diagnostic_rows, 'production_activation': False}
 
 
 def main():
