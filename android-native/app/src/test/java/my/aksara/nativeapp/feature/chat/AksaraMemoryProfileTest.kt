@@ -25,6 +25,15 @@ class AksaraMemoryProfileTest{
         for(q in listOf("apa nama projek aku","kalau nama projek aku Cedar","nama projek aku bukan Cedar","nama projek aku mungkin Cedar","nama projek aku password secret"))
             assertEquals(q,"",AksaraMemoryProfile.learn("",q))
     }
+    @Test fun independentStatementsAndNonFactValues(){
+        val notes=AksaraMemoryProfile.learn("","Aku minat sains. Nama projek aku Cedar. Warna kegemaran aku biru.")
+        assertTrue(notes.contains("Minat => sains"))
+        assertTrue(notes.contains("Projek utama => Cedar"))
+        assertTrue(notes.contains("warna kegemaran => biru"))
+        assertEquals("",AksaraMemoryProfile.learn("","projek aku nak buat kemudian"))
+        assertEquals("",AksaraMemoryProfile.learn("","kawan aku kata Cedar"))
+        assertEquals("",AksaraMemoryProfile.learn("","Contoh: nama projek aku Cedar. Warna kegemaran aku biru."))
+    }
     @Test fun modelProposalRequiresOwnerEvidenceAndCannotOverwrite(){
         val q="Aku guna editor Helix"
         val json="""{"topic":"editor","value":"Helix"}"""

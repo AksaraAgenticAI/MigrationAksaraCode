@@ -23,6 +23,22 @@ class UnifiedMemoryDeliveryTest {
         assertNull(NativeEpisodicMemory.implicitRequest("apa itu relativiti"))
     }
 
+    @Test fun semanticHintsSelectCanonicalFactsWithoutExposingArchivedReply(){
+        val notes=AksaraMemoryProfile.learn("","nama projek aku Orchid")
+        val rows=listOf(Message("u","user","nama projek aku Orchid"),Message("a","assistant","Invented other project"))
+        val hints=ContextPolicy.semanticFactTopics(notes,rows)
+        assertEquals(listOf("projek utama"),hints)
+        val q="What am I developing?"
+        val selected=ContextPolicy.selectMemory(notes,q,semanticFactTopics=hints)
+        assertTrue(selected.contains("Orchid"))
+        assertFalse(selected.contains("Invented"))
+        assertTrue(ContextPolicy.selectMemory(notes,q,enabled=false,semanticFactTopics=hints).isEmpty())
+        assertTrue(ContextPolicy.semanticFactTopics(notes,rows.filter{it.role=="assistant"}).isEmpty())
+        val wire=WebBrainBridge.chatPayload(q,emptyList(),"adaptive","",true,notes,emptyList(),semanticFactTopics=hints)
+        assertTrue(wire.getString("memoryNotes").contains("Orchid"))
+        assertFalse(wire.toString().contains("Invented"))
+    }
+
     @Test fun lateNotesSurviveSelectionAndCorrection() {
         val original = (1..250).joinToString("\n") { "An unrelated ordinary entry number $it" }
         assertTrue(original.length > 8000)

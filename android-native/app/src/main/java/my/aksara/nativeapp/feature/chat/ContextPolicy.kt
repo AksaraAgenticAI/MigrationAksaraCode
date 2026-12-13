@@ -194,7 +194,17 @@ object ContextPolicy {
     internal fun canRankHistory(question: String, rows: Int) =
         rows >= 2 && question.length in 3..400 && !NativeSemanticRetrieval.isPrivate(question)
 
-    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true):String {
+    /** Semantic archive matches are only evidence of relevance. The actual
+     * value always comes from canonical owner facts, not archived model replies. */
+    internal fun semanticFactTopics(notes:String,matches:List<Message>):List<String> {
+        val known=NativeMemoryIntegrity.factKeys(notes)
+        if(known.isEmpty())return emptyList()
+        return matches.asSequence().filter{it.role=="user"&&!it.incomplete&&!NativeSemanticRetrieval.isPrivate(it.text)}
+            .flatMap{AksaraMemoryProfile.factTopics(it.text).asSequence()}
+            .map{it.trim().lowercase(Locale.ROOT)}.filter{it in known}.distinct().take(8).toList()
+    }
+
+    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList()):String {
         if(!enabled||NativeSemanticRetrieval.isPrivate(question))return ""
         val questionTokens=tokens(question)
         val target=expandConceptTokens(questionTokens)
@@ -218,12 +228,15 @@ object ContextPolicy {
             else line to (exact*20+related*4+(if(semantic>=0)12-semantic*3 else 0)+(record?.let{(it.positive-it.negative).coerceIn(-4,4)-(if(it.updatedAt>0&&System.currentTimeMillis()-it.updatedAt>90L*86400000L)2 else 0)}?:0))
         }.sortedByDescending{it.second}.distinctBy{it.first.substringBefore(" => ").trim().lowercase(Locale.ROOT)}.take(2).map{it.first}
         val profileRecall=AksaraMemoryProfile.isProfileRecall(question)
+        val localFactHints=semanticFactTopics.map{it.trim().lowercase(Locale.ROOT)}.toSet()
         val facts=lines.filter{it.startsWith(factMarker)&&!NativeSemanticRetrieval.isPrivate(it)}
             .mapIndexed{index,line->
                 val body=line.removePrefix(factMarker)
-                val topic=conceptTokens(body.substringBefore(" => "))
+                val key=body.substringBefore(" => ").trim()
+                val topic=conceptTokens(key)
                 val value=conceptTokens(body.substringAfter(" => ",""))
-                Triple(index,line,topic.count{it in target}*4+value.count{it in target})
+                val semantic=if(key.lowercase(Locale.ROOT) in localFactHints)3 else 0
+                Triple(index,line,topic.count{it in target}*4+value.count{it in target}+semantic)
             }.filter{profileRecall||it.third>0}
             .sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenByDescending{it.first})
             .take(if(profileRecall)12 else 3).map{it.second}

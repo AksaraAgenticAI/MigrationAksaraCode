@@ -53,7 +53,8 @@ internal object WebBrainBridge {
         historyAlreadySelected:Boolean = false,
         skillContext:String = "",
         personalContextLimits:my.aksara.nativeapp.core.network.PersonalContextBudget.Limits? = null,
-        ambientReply:String=""
+        ambientReply:String="",
+        semanticFactTopics:List<String> = emptyList()
     ): JSONObject {
         require(skillContext.toByteArray(Charsets.UTF_8).size <= OfficialSkillLibrary.MAX_CONTEXT_BYTES)
         // UnifiedContextEngine has already applied relevance, ordering and the
@@ -67,7 +68,7 @@ internal object WebBrainBridge {
         // Attach only the visible greeting as request-local assistant context, never to ChatState.
         val transportHistory = ambientHistory(recent,ambientReply,
             personalContextLimits?.chars ?: 60_000,personalContextLimits?.turns ?: 24)
-        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled)
+        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled,semanticFactTopics=semanticFactTopics)
         val result = JSONObject()
             // Preserve the on-screen user turn; opt-in writing stages affect only inference.
             .put("question", WritingWorkflow.forInference(question))

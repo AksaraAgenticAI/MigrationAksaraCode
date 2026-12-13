@@ -708,7 +708,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // cloud summary, MCP, reflection, public search or device-link processing.
                 if(localOnly){
                     val localQuestion=LocalChatRoute.question(question)
-                    val notes=ContextPolicy.selectMemory(savedContext.memoryNotes, localQuestion,
+                    var notes=ContextPolicy.selectMemory(savedContext.memoryNotes, localQuestion,
                         savedContext.learning, enabled = savedContext.memoryEnabled && contextReadable)
                     var localHistory = previous
                     if (savedContext.memoryEnabled && contextReadable && storageReadable &&
@@ -721,6 +721,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 val retrieval = derivedContext.retrieve(engine, previous, corpus, localQuestion,
                                     contextFingerprint(corpus), 16_000, 24, savedContext.learning.factStamps)
                                 localHistory = retrieval.history
+                                notes=ContextPolicy.selectMemory(savedContext.memoryNotes,localQuestion,savedContext.learning,
+                                    enabled=savedContext.memoryEnabled&&contextReadable,
+                                    semanticFactTopics=ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches))
                             }
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { derivedContext.resetEngine() }
@@ -931,7 +934,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 var planFallback=false
                 if(planAdmitted){
                     val useMemory=savedContext.memoryEnabled&&contextReadable
-                    val notes=ContextPolicy.selectMemory(savedContext.memoryNotes, question, savedContext.learning, enabled = useMemory)
+                    var notes=ContextPolicy.selectMemory(savedContext.memoryNotes, question, savedContext.learning, enabled = useMemory)
                     var preferredPlanIds=emptySet<String>()
                     // The existing encrypted archive/index remains authoritative. Local optional E5
                     // and graph ranking is used for the current session, never remote embedding.
@@ -947,6 +950,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 val retrieval=derivedContext.retrieve(engine,previous,semanticCorpus,question,contextFingerprint(semanticCorpus),16000,24,savedContext.learning.factStamps)
                                 val ids=retrieval.history.map{it.id}.toSet()
                                 preferredPlanIds=ids
+                                notes=ContextPolicy.selectMemory(savedContext.memoryNotes,question,savedContext.learning,
+                                    enabled=useMemory,semanticFactTopics=ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches))
                                 mutable.update{it.copy(lastRetrievalMs=android.os.SystemClock.elapsedRealtime()-began,
                                     lastSemanticMatches=retrieval.semanticMatches.size,lastGraphMatches=retrieval.graphMatches.size)}
                             }
@@ -1381,6 +1386,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val inferenceMemoryNotes = savedContext.memoryNotes
                 var semanticContextEngine: UnifiedContextEngine? = null
                 var indexedSemanticCorpus: List<Message> = emptyList()
+                var localSemanticFactTopics: List<String> = emptyList()
                 if (!isolatedContext && !publicOnly && ContextPolicy.canRankHistory(question, state.value.archive.size) &&
                     savedContext.memoryEnabled && contextReadable && episode == null &&
                     effective == null && documentText.isBlank() && !hasPlugin &&
@@ -1403,6 +1409,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 lastGraphMatches = retrieval.graphMatches.size
                             ) }
                             inferenceHistory = retrieval.history
+                            localSemanticFactTopics=ContextPolicy.semanticFactTopics(inferenceMemoryNotes,retrieval.semanticMatches)
                             semanticContextEngine = engine
                         }
                     } catch (e: CancellationException) {
@@ -1454,7 +1461,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     completed, inferenceMemoryNotes, documentTextForInference, documentText, documentName,
                     effective, pluginContext, hasPlugin, semanticTopics, semanticContextEngine != null,
                     personalContextLimits, personalRoute, nativeEligible, semanticResolved, episode != null,
-                    episode?.cloud == true, recalled, requestId)
+                    episode?.cloud == true, recalled, requestId,localSemanticFactTopics)
                 if(planFallback)mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT Plus"))})}
                 renderer = pending.startRenderer(this)
                 if (activeRequestId == requestId)

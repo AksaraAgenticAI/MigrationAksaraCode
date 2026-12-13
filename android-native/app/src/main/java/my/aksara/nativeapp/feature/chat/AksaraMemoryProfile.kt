@@ -40,6 +40,7 @@ internal object AksaraMemoryProfile {
     private val questionTail=Regex("""\b(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|mana|what|who|where|which)(?:\s+(?:ya|eh|tu|ni|again))?$""",RegexOption.IGNORE_CASE)
     private val nonFactTopic=Regex("""\b(?:tolong|sila|please|buat|carikan|cuba|boleh|kenapa|apa|siapa|berapa|mana|what|who|where|when|how|buatkan|semak|tunjuk|cerita|explain|tell|show|find)\b""",RegexOption.IGNORE_CASE)
     private val transient=Regex("""\b(?:hari ini|hari ni|sekarang ini|sekarang ni|pagi ini|pagi ni|malam ni|baru tadi|tengah hari|right now|today|tonight|tomorrow|esok|nanti|sebentar|sekejap|lapar|mengantuk|gantuk|penat|soalan|pertanyaan|masalah|error|problem|question)\b""",RegexOption.IGNORE_CASE)
+    private val requestValue=Regex("""^(?:nak|mahu|hendak|akan|perlu|boleh|kata|cakap|berkata|menyebut|said|says|told|want|need|will|would|should|can|must)\b""",RegexOption.IGNORE_CASE)
     private val ownerMention=Regex("""\b(?:aku|saya|my|i|mine)\b""",RegexOption.IGNORE_CASE)
     private val projectAttribute=Regex("""^(?:(?:nama|name of)\s+)?(?:projek|project)(?:\s+(?:utama|main|name))?$""",RegexOption.IGNORE_CASE)
     private fun canonicalTopic(raw:String):String {
@@ -66,7 +67,7 @@ internal object AksaraMemoryProfile {
             val value=m.groupValues[2].trim()
             // Open attribute vocabulary; do not promote a request, transient
             // observation or a question into a durable owner fact.
-            if(nonFactTopic.containsMatchIn(m.groupValues[1])||transient.containsMatchIn(q))return null
+            if(nonFactTopic.containsMatchIn(m.groupValues[1])||transient.containsMatchIn(q)||requestValue.containsMatchIn(value))return null
             if(topic.length in 2..80&&value.length in 2..500)return Candidate(topic,value)
         }
         // Open-ended first-person assertions retain the source wording rather
@@ -107,15 +108,30 @@ internal object AksaraMemoryProfile {
         // owner statements/corrections use the ordinary capture path.
         return mergeCandidate(notes,Candidate(canonicalTopic(topic),value),replace=false)
     }
-    internal fun matchesFactTopic(text:String,topic:String):Boolean {
+    internal fun factTopics(text:String):List<String> {
         val q=text.trim().trimEnd('.','!')
-        val clean=correctionPrefix.replaceFirst(q,"")
-        val match=naturalCandidate(clean)?.topic?:rules.firstNotNullOfOrNull{r->r.pattern.matchEntire(clean)?.let{r.topic}}
-        return match?.equals(topic,true)==true
+        val clean=if(isExplicitSave(q))q.replace(explicitSavePrefix,"").replace(explicitNamedSave,"").trim()
+            else correctionPrefix.replaceFirst(q,"")
+        if(!safeNatural(clean))return emptyList()
+        val parts=clean.split(Regex("""(?<=[.!?])\s+|[\r\n]+"""))
+        return parts.mapNotNull{part->
+            val s=part.trim().trimEnd('.','!')
+            if(!safeNatural(s))null else rules.firstNotNullOfOrNull{r->
+                r.pattern.matchEntire(s)?.let{if(r.prefix==fact&&!unsafeAssertion.containsMatchIn(it.groupValues[1]))r.topic else null}
+            }?:naturalCandidate(s)?.takeIf{it.marker==fact}?.topic
+        }.distinct()
     }
+    internal fun matchesFactTopic(text:String,topic:String):Boolean = factTopics(text).any{it.equals(topic,true)}
     fun learn(notes:String,question:String,allowNatural:Boolean=true):String {
         val raw=question.trim().trimEnd('.','!')
         val explicit=isExplicitSave(raw)
+        // Separate independent owner statements without interpreting quotations,
+        // examples, code or private material as assertions.
+        if(allowNatural&&!explicit&&raw.length in 8..2000&&!unsafeAssertion.containsMatchIn(raw)&&
+            !NativeSemanticRetrieval.isPrivate(raw)&&!raw.any{it in charArrayOf('"','“','”','[',']',96.toChar())}){
+            val parts=raw.split(Regex("""(?<=[.!?])\s+|[\r\n]+""")).map{it.trim()}.filter{it.isNotEmpty()}
+            if(parts.size>1)return parts.take(16).fold(notes){acc,part->learn(acc,part,allowNatural=true)}
+        }
         val q=if(explicit)raw.replace(explicitSavePrefix,"").replace(explicitNamedSave,"").trim() else correctionPrefix.replaceFirst(raw,"").trim()
         if(q.length !in 8..420||q.contains('?')||q.contains('\n')||q.contains('\r')||q.contains('"')||q.contains(96.toChar())||q.contains("=>")||
             NativeSemanticRetrieval.isPrivate(q)||!NativeMemoryIntegrity.eligibleNote(q))return notes
