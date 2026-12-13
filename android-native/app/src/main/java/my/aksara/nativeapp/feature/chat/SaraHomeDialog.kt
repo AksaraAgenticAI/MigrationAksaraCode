@@ -55,6 +55,15 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
             delay(Duration.between(now,next).toMillis().coerceIn(1L,60_000L))
         }
     }
+    var requestedDayAdvice by remember(page){mutableStateOf<String?>(null)}
+    var outdoorPlan by remember(page){mutableStateOf(false)}
+    val recoverableProgress by produceState(false,page){
+        if(page!="your_day")return@produceState
+        while(true){
+            value=withContext(Dispatchers.IO){runCatching{AutonomousWorkspace.hasRecoverableProgress(context)}.getOrDefault(false)}
+            delay(60_000L)
+        }
+    }
     val weather by produceState<AmbientSnapshot?>(null,page,english) {
         if(page!="your_day")return@produceState
         while(true) {
@@ -163,11 +172,32 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                         (snapshot?.rainChance?:0)>=70->"sara.day.weather.rain_forecast"
                         else->null
                     }
-                    if(id!=null){
-                        val item=SaraContentCatalog.rows(contents["07_your_day"],"entries").firstOrNull{it.optString("id")==id}
-                        val advice=SaraContentCatalog.localized(item?.optJSONObject("surfaces")?.optJSONObject("your_day"),english)
-                        if(advice.isNotBlank())AksaraText(advice,size=13f,line=20f)
+                    fun dayCopy(event:String):String {
+                        val item=SaraContentCatalog.rows(contents["07_your_day"],"entries").firstOrNull{it.optString("id")==event}
+                        return SaraContentCatalog.localized(item?.optJSONObject("surfaces")?.optJSONObject("your_day"),english)
                     }
+                    val dayEvents=buildList{
+                        id?.let{add(it)}
+                        if(outdoorPlan&&(snapshot?.rainChance?:0)>=70)add("sara.day.umbrella.forecast_outing")
+                        if(recoverableProgress)add("sara.day.continuity.checkpoint")
+                        requestedDayAdvice?.let{add(it)}
+                    }.distinct()
+                    dayEvents.forEach{event->dayCopy(event).takeIf{it.isNotBlank()}?.let{AksaraText(it,size=13f,line=20f)}}
+                    if((snapshot?.rainChance?:0)>=70)AksaraButton(
+                        if(outdoorPlan)uiLabel("Clear outdoor plan","Kosongkan rancangan keluar") else uiLabel("I'm going outside","Saya nak keluar"),
+                        {outdoorPlan=!outdoorPlan},Modifier.fillMaxWidth(),height=36.dp)
+                    if(recoverableProgress)AksaraButton(uiLabel("Review saved work","Semak kerja tersimpan"),{
+                        appearance?.experience(AksaraExperience.SARA);onTopicTalk("/agent projects")
+                    },Modifier.fillMaxWidth(),height=36.dp)
+                    AksaraText(uiLabel("What would help today?","Apa yang boleh membantu hari ini?"),size=13f,weight=550)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                        AksaraButton(uiLabel("Rest advice","Nasihat rehat"),{requestedDayAdvice="sara.day.rest.suggestion"},Modifier.weight(1f),height=40.dp,size=10f)
+                        AksaraButton(uiLabel("Creative prompt","Idea kreatif"),{requestedDayAdvice="sara.day.creativity.prompt"},Modifier.weight(1f),height=40.dp,size=10f)
+                    }
+                    AksaraButton(uiLabel("I feel stressed; support please","Saya tertekan; bantu saya"),{
+                        requestedDayAdvice="sara.day.wellbeing.expressed_stress"
+                    },Modifier.fillMaxWidth(),height=40.dp,size=11f)
+                    if(requestedDayAdvice!=null)AksaraButton(uiLabel("Dismiss advice","Tutup nasihat"),{requestedDayAdvice=null},Modifier.fillMaxWidth(),height=36.dp)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                         SaraShortcut("file-text",uiLabel("Tasks","Tugasan"),onTasks,Modifier.weight(1f))
                         SaraShortcut("clock",uiLabel("Schedule","Jadual"),onSchedule,Modifier.weight(1f))

@@ -94,8 +94,7 @@ internal object SaraContentCatalog {
         "timeout"->"sara.di.errors.timeout"
         "backend","transport"->"sara.di.errors.generic"
         "provider_unavailable"->"sara.di.errors.unavailable"
-        "cancelled"->"sara.di.cancellation.confirmed"
-        else->null
+         else->null
     }
 
     /** These statuses are emitted only by the measured Live Voice presentation owner. */

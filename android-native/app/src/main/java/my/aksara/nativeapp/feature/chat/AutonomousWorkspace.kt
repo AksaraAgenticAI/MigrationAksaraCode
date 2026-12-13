@@ -158,6 +158,17 @@ internal object AutonomousWorkspace {
         val plan=decode(saved.getJSONObject("plan").toString())
         restartSafe(plan,saved.optString("state"))
     }.getOrDefault(false)
+    /** Read-only local checkpoint evidence for Your Day; no task is admitted or restarted. */
+    fun hasRecoverableProgress(context:Context):Boolean {
+        if(AutonomousMediaService.activeId()!=null)return false
+        return root(context).listFiles().orEmpty().filter{it.isDirectory&&!Files.isSymbolicLink(it.toPath())}
+            .sortedByDescending{it.lastModified()}.take(20).any{folder->runCatching{
+                val saved=read(File(folder,"project.json"))
+                val plan=decode(saved.getJSONObject("plan").toString())
+                val receipts=saved.getJSONObject("receipts").length()
+                restartSafe(plan,saved.optString("state"))&&receipts in 1 until plan.steps.size
+            }.getOrDefault(false)}
+    }
     fun knowledge(context:Context):String {
         val projects=root(context).listFiles().orEmpty().filter{it.isDirectory&&!Files.isSymbolicLink(it.toPath())}.sortedByDescending{it.lastModified()}.take(20)
         val rows=projects.mapNotNull{f->runCatching{

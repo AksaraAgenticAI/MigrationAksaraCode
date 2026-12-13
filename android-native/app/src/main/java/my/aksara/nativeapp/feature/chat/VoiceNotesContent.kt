@@ -113,7 +113,8 @@ import java.util.Date
     }
     RegisterWorkspaceCancellation("Voice Notes",recorder.phase!="idle"||speech.owner=="notes"||transcriptionJob!=null,::stopAll)
     val islandActive=recorder.phase!="idle"||speech.owner=="notes"||transcriptionJob!=null
-    LaunchedEffect(islandActive){NativeRuntimeBus.publish("voice.notes",if(islandActive)"running" else "idle")}
+    val islandPhase=when{transcriptionJob!=null->"transcribing";islandActive->"running";else->"idle"}
+    LaunchedEffect(islandPhase){NativeRuntimeBus.publish("voice.notes",islandPhase)}
     DisposableEffect(Unit){onDispose{NativeRuntimeBus.publish("voice.notes","idle")}}
     DisposableEffect(lifecycle){
         val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP)stopAll()}

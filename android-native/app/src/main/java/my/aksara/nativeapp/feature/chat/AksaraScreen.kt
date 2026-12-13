@@ -165,9 +165,12 @@ const val WelcomeText = "Good to see you, curious mind."
         onDispose{if(job!=null)cancellations.unregister("Attachments",job)}
     }
     val activityEnglish=uiLabel("en","ms")=="en"
-    val liveActivity=remember(activityEnglish,state.busy,state.responsePhase,state.executionTools,state.saraTurn,state.operationStartedElapsedMs,pendingMcp!=null,runtimeSnapshot.latest,mediaActivity?.state,mediaActivity?.startedAtElapsedMs,dashboardRefreshing,attachmentLoading,uploadStatus,pluginLoading,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish,approvalPending=pendingMcp!=null) + buildList {
+    val saraActivityMode=AksaraThemeState.experience==AksaraExperience.SARA
+    val liveActivity=remember(activityEnglish,saraActivityMode,state.busy,state.responsePhase,state.executionTools,state.saraTurn,state.operationStartedElapsedMs,pendingMcp!=null,runtimeSnapshot.latest,mediaActivity?.state,mediaActivity?.startedAtElapsedMs,dashboardRefreshing,attachmentLoading,uploadStatus,pluginLoading,state.providerRefreshing){activeWorkspaceOperations(state,runtimeSnapshot,mediaActivity,activityEnglish,approvalPending=pendingMcp!=null,saraExperience=saraActivityMode) + buildList {
         if(dashboardRefreshing)add(WorkspaceActivity("Dashboard","Refreshing Dashboard Data"))
-        if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments"))
+        if(attachmentLoading)add(WorkspaceActivity("Attachments",uploadStatus ?: "Processing attachments",
+            identity=if(saraActivityMode)UnifiedNotificationEngine.Identity.SARA else UnifiedNotificationEngine.Identity.AKSARA,
+            saraStatusId=if(saraActivityMode&&uploadStatus=="Processing PDF locally")"sara.di.document.read" else null))
         if(pluginLoading)add(WorkspaceActivity("Skill Plugins","Loading skill"))
         if(state.providerRefreshing)add(WorkspaceActivity("Providers","Refreshing providers"))
     }}

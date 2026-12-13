@@ -263,6 +263,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+    private fun showSaraReceipt(id:String,duration:Long=5_000L){
+        mutable.update{it.copy(saraReceiptId=id,saraReceiptUntilElapsedMs=AksaraMonotonicClock.nowMillis()+duration)}
+    }
+    private fun saraExperienceSelected()=my.aksara.nativeapp.core.design.AksaraThemeState.experience==my.aksara.nativeapp.core.design.AksaraExperience.SARA
     fun setMemory(enabled: Boolean, notes: String) = setMemoryInternal(enabled,notes,false)
     internal fun clearMemory() = setMemoryInternal(false,"",true)
     private fun setMemoryInternal(enabled:Boolean,notes:String,clearGoals:Boolean) {
@@ -303,6 +307,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         savedContext=AksaraContinuousLearning.sync(savedContext)
         val pendingMemoryEdit = savedContext
+        val receiptKind=if(!saraExperienceSelected())null else when{
+            clearGoals&&(beforeMemoryEdit.personalGoals.isNotEmpty()||beforeMemoryEdit.memoryNotes.isNotBlank())->"delete"
+            beforeMemoryEdit.memoryNotes==pendingMemoryEdit.memoryNotes->null
+            pendingMemoryEdit.memoryNotes.isBlank()->"delete"
+            beforeMemoryEdit.memoryNotes.isBlank()->"save"
+            else->"correct"
+        }
+        receiptKind?.let{showSaraReceipt("sara.di.memory_write."+it+"_pending",60_000L)}
         mutable.update { it.copy(memoryEnabled = enabled, memoryNotes = savedContext.memoryNotes,
             personalGoals=if(enabled)savedContext.personalGoals else emptyList(),goalStatus="",
             learning=AksaraContinuousLearning.snapshot(savedContext),
@@ -311,6 +323,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 persistContext()
                 if (beforeMemoryEdit.memoryNotes != pendingMemoryEdit.memoryNotes) derivedContext.scheduleClear()
+                if(savedContext==pendingMemoryEdit)receiptKind?.let{showSaraReceipt("sara.di.memory_write."+it+"_confirmed")}
             }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) {
@@ -325,6 +338,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         learning = AksaraContinuousLearning.snapshot(beforeMemoryEdit),
                         summaryStatus = beforeSummaryStatus,
                         error = "Gagal menyimpan nota memori. Cuba lagi.") }
+                    if(receiptKind!=null)showSaraReceipt(if(receiptKind=="save")"sara.di.memory_write.save_failed" else "sara.di.errors.generic")
                 }
             }
         }
@@ -341,14 +355,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val learned=AksaraMemoryProfile.learn(before.memoryNotes,"remember: "+detail.trim(),allowNatural=false)
                     if(learned==before.memoryNotes||!AksaraContinuousLearning.canRepresentNotes(learned))return@withLock false
                     val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(before,learned),"owner")
+                    showSaraReceipt("sara.di.memory_write.save_pending",60_000L)
                     contextStore.save(next)
                     savedContext=next
+                    showSaraReceipt("sara.di.memory_write.save_confirmed")
                     mutable.update{it.copy(memoryNotes=next.memoryNotes,learning=AksaraContinuousLearning.snapshot(next),summaryStatus=if(before.summary.isNotBlank()&&next.summary.isBlank())"not_requested" else it.summaryStatus)}
                     derivedContext.scheduleClear()
                     true
                 }
             }
-        }catch(e:CancellationException){throw e}catch(_:Exception){false}
+        }catch(e:CancellationException){throw e}catch(_:Exception){showSaraReceipt("sara.di.memory_write.save_failed");false}
         finally{archiveMutation=false}
     }
     internal fun savePersonalGoal(draft:PersonalGoalDraft) = mutatePersonalGoals("saved") { goals ->
@@ -579,7 +595,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         mutable.update { clearAnswerDiagnostics(it.copy(messages = previous + user + assistant,
             sessionStarts = if (previous.isEmpty()) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
             resumedFromHistory = false, busy = true, saraTurn = saraTurn, responsePhase = "saving", operationStartedElapsedMs=AksaraMonotonicClock.nowMillis(), executionTools=emptyMap(),
-            error = null, nextJourney = null)) }
+            error = null, nextJourney = null,saraReceiptId=null,saraReceiptUntilElapsedMs=0L)) }
         sentUndoMutable.value=if(!nativeDeterministic&&!localOnly&&!publicOnly&&!hasPlugin&&effective==null&&
             !routeQuestion.trimStart().startsWith("/")&&!AutonomousCore.isRequest(routeQuestion)&&!AutonomousCore.isLegacy(routeQuestion))
             SentTurnUndo(requestId,user.id,assistant.id,android.os.SystemClock.elapsedRealtime()+6_000L) else null
@@ -722,7 +738,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val snapshot = state.value
                     return derivedContext.recallArchive(snapshot.archive, snapshot.sessionStarts,
                         (previous.map { it.id } + user.id + assistant.id).toSet(), request,
-                        savedContext.learning.factStamps).also { archiveHits = it }
+                        savedContext.learning.factStamps).also { hits->
+                         archiveHits=hits
+                         if(saraTurn&&hits.isEmpty())showSaraReceipt("sara.di.memory_retrieval.none")
+                     }
                 }
                 // Ordinary questions can recover relevant local evidence even
                 // without E5. Prefer current-session context and canonical facts.
@@ -1588,7 +1607,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 mutable.update { it.copy(nativeTrace=it.nativeTrace?.copy(outcome="timeout"),failedRequests=it.failedRequests+1,learning=AksaraContinuousLearning.snapshot(savedContext),error="Had masa respons dicapai. Teks separa dikekalkan; guna Retry jika perlu.") }
                 NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_INTERRUPTED)
             } catch (e: CancellationException) {
-                if(!finishedAnswer(state.value.messages,assistant.id))NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_STOPPED)
+                if(!finishedAnswer(state.value.messages,assistant.id)){
+                    NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_STOPPED)
+                    if(saraTurn&&state.value.saraReceiptId=="sara.di.cancellation.requested"){
+                        showSaraReceipt(if(localOnly&&!backgroundChat&&state.value.executionTools.isEmpty())"sara.di.cancellation.confirmed" else "sara.di.cancellation.unconfirmed")
+                    }
+                }
                 mutable.update { it.copy(nativeTrace=if(finishedAnswer(it.messages,assistant.id))it.nativeTrace else it.nativeTrace?.copy(outcome="cancelled"),error = if(finishedAnswer(it.messages,assistant.id)) null else "Penjanaan dihentikan. Teks separa dikekalkan.") }
             } catch (e: Exception) {
                 if(finishedAnswer(state.value.messages,assistant.id))return@launch
@@ -1743,14 +1767,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val prefix=ChatBranching.prefix(snapshot.messages,original.id,includeSelected=false)?:return false
             if(prompt.isBlank())return false
             openBranch(prefix)
-            return send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names,attachmentSharing=retained.sharingAuthorized,replaySara=original.saraExperience)
+            return send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names,attachmentSharing=retained.sharingAuthorized,replaySara=original.saraExperience).also{if(it&&state.value.busy&&state.value.saraTurn)showSaraReceipt("sara.di.retry.active")}
         }
         val question = ChatBranching.questionForRegeneration(state.value.messages, answerId)
         if(question==null) {
             mutable.update { it.copy(error = "Jawapan ini tidak boleh dijana semula tanpa lampiran asal. Muat naik lampiran sekali lagi.") }
             return false
         }
-        return forkAndSendFrom(question.id, question.text)
+        return forkAndSendFrom(question.id, question.text).also{if(it&&state.value.busy&&state.value.saraTurn)showSaraReceipt("sara.di.retry.active")}
     }
 
     fun forkFrom(messageId: String): Boolean {
@@ -1801,6 +1825,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 pendingStore.save(next)
                 mutable.update{it.copy(pendingDrafts=next,error=null)}
             }
+            if(saraExperienceSelected())showSaraReceipt("sara.di.completion.draft")
             true
         } catch(e:Exception) {
             if(e is CancellationException)throw e
@@ -1834,6 +1859,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private fun handleLinkCommand(question: String): Boolean = deviceLink.handleLinkCommand(question)
     private fun finishedAnswer(messages:List<Message>,id:String)=messages.any{it.id==id&&!it.incomplete&&it.text.isNotBlank()}
     fun stop() {
+        if(state.value.saraTurn&&state.value.busy&&requestJob?.isActive==true)
+            showSaraReceipt("sara.di.cancellation.requested",60_000L)
         observedAutonomousId?.takeIf{it==AutonomousMediaService.activeId()}?.let{AutonomousMediaService.stop(getApplication<Application>(),it)}
         requestJob?.cancel()
     }
