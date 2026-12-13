@@ -55,6 +55,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
             delay(Duration.between(now,next).toMillis().coerceIn(1L,60_000L))
         }
     }
+    val dayReminders=remember(context){SaraDayReminders(context)}
     var requestedDayAdvice by remember(page){mutableStateOf<String?>(null)}
     var outdoorPlan by remember(page){mutableStateOf(false)}
     val recoverableProgress by produceState(false,page){
@@ -181,6 +182,11 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                     val dayEvents=buildList{
                         id?.let{add(it)}
                         if(outdoorPlan&&(snapshot?.rainChance?:0)>=70)add("sara.day.umbrella.forecast_outing")
+                        if(SaraDayReminderPolicy.heatForecast(snapshot?.heatForecast)){
+                            add("sara.day.hot_weather.forecast")
+                            if(dayReminders.enabled(SaraDayReminder.HYDRATION))add("sara.day.hydration.heat")
+                        }
+                        snapshot?.let{dayReminders.due(it.now).forEach{kind->add(kind.id)}}
                         if(recoverableProgress)add("sara.day.continuity.checkpoint")
                         requestedDayAdvice?.let{add(it)}
                     }.distinct()
@@ -214,6 +220,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                         }
                     }
                     if(onGoalSave!=null&&onGoalDelete!=null)SaraGoalSection(chat,onGoalSave,onGoalDelete)
+                    SaraDayReminderSection()
                 }
                 "dear_you"->{
                     val letter=SaraContentCatalog.dearLetter(contents["08_dear_you"],time)

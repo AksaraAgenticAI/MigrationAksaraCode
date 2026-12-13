@@ -459,6 +459,7 @@ const val WelcomeText = "Good to see you, curious mind."
         kotlinx.coroutines.delay(event.remaining(android.os.SystemClock.elapsedRealtime()))
         vm.ambient.expireIsland(event)
     }
+    val latestSaraAmbientMode by rememberUpdatedState(saraActivityMode)
     LaunchedEffect(ambientEpoch,state.loaded,ambientLifecycle) {
         if(ambientEpoch<=0L||!state.loaded)return@LaunchedEffect
         ambientLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
@@ -470,7 +471,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     continue
                 }
                 if(!ambientEligible){snapshotFlow { ambientEligible }.first { it };continue}
-                val message=vm.ambient.nextIsland(ambientEpoch,latestAmbientProfile)
+                val message=vm.ambient.nextIsland(ambientEpoch,latestAmbientProfile,latestSaraAmbientMode)
                 if(message!=null&&ambientEligible)vm.ambient.publishIsland(message,ambientEpoch)
                 else {
                     vm.ambient.refreshDashboardIfDue()

@@ -1,0 +1,41 @@
+package my.aksara.nativeapp.feature.chat
+
+import android.content.SharedPreferences
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import my.aksara.nativeapp.core.design.*
+
+@Composable internal fun SaraDayReminderSection(){
+    val context=LocalContext.current.applicationContext
+    val settings=remember(context){SaraDayReminders(context)}
+    var revision by remember{mutableIntStateOf(0)}
+    var failed by remember{mutableStateOf(false)}
+    DisposableEffect(settings){
+        val listener=SharedPreferences.OnSharedPreferenceChangeListener{_,_->revision++}
+        settings.observe(listener)
+        onDispose{settings.unobserve(listener)}
+    }
+    val enabled=remember(revision){SaraDayReminder.values().associateWith{settings.enabled(it)}}
+    AksaraText(uiLabel("Reminders","Peringatan"),size=14f,weight=600)
+    AksaraText(uiLabel("Only while Aksara is open and idle. Quiet hours: 11 PM–7 AM.","Hanya ketika Aksara terbuka dan tidak sibuk. Waktu senyap: 11 malam–7 pagi."),size=11f,line=16f)
+    SaraDayReminder.values().forEach{kind->
+        val label=when(kind){
+            SaraDayReminder.HYDRATION->uiLabel("Water · every 2 hours","Air · setiap 2 jam")
+            SaraDayReminder.BREAK->uiLabel("Break · every 50 min","Rehat · setiap 50 min")
+            SaraDayReminder.WORK_STOP->uiLabel("Finish work · 6 PM","Tamat kerja · 6 petang")
+            SaraDayReminder.CHECKIN->uiLabel("Check-in · 7 PM","Semakan diri · 7 malam")
+            SaraDayReminder.BEDTIME->uiLabel("Wind down · 10 PM","Bersedia tidur · 10 malam")
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraText(label,Modifier.weight(1f),size=12f)
+            val on=enabled[kind]==true
+            AksaraButton(if(on)uiLabel("On","Aktif")else uiLabel("Off","Tidak aktif"),{
+                failed=!settings.setEnabled(kind,!on);revision++
+            },height=34.dp,size=11f)
+        }
+    }
+    if(failed)AksaraText(uiLabel("Could not save reminder settings.","Tetapan peringatan gagal disimpan."),size=11f,color=AksaraSemanticColour.error)
+}
