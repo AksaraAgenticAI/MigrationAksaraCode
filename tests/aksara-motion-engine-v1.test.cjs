@@ -37,7 +37,7 @@ const checks=[
     "App resource budget and literary typography protection",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt",
     [
-      "NativeResourceGovernor.allowExtraWork(context)",
+      "NativeResourceGovernor.observeExtraWork(context)",
       "Lifecycle.State.RESUMED",
       "LocalAksaraMotionBudget provides motionBudget",
       "LocalAksaraMotionBudget provides (destinationReady && motionBudget)",
@@ -51,7 +51,7 @@ const checks=[
       "remember(message.id)",
       "seenMotionMessages.add(message.id)",
       "aksaraMotionEntrance(message.id,enabled=animateMessage)",
-      "LocalWorkspaceChatState provides state.copy(error=attachmentError?:state.error)",
+      "LocalWorkspaceChatState provides workspaceChatState",
       "LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()}",
       "ReactiveSendButton(enabled=canSubmit,controlSize=40.dp)"
     ]
@@ -194,5 +194,15 @@ test("derived context identity cannot survive a cleared, failed or incomplete in
  const clear=code.slice(code.indexOf("suspend fun clearDerivedContext()"),code.indexOf("suspend fun ensureUnifiedContextEngine()"));
  assert.match(clear,/derivedIndexMutex\.withLock\s*\{[\s\S]*?indexedContextFingerprint = null[\s\S]*?semanticVectorIndex\.clear\(\)/);
  assert.match(code,/indexedContextFingerprint = null\s*engine\.rebuildIndex\(semanticCorpus, memoryEnabled = true, factStamps = factStamps\)\s*indexedContextFingerprint = fingerprint/);
- assert.match(code,/val baseMatches = indexedContextFingerprint == ChatContextFingerprint\.compute\(indexedCorpus\)[\s\S]*?indexedContextFingerprint = null[\s\S]*?if \(indexed && baseMatches\)[\s\S]*?ChatContextFingerprint\.compute\(/);
+ assert.match(code,/val priorFingerprint = indexedContextFingerprint[\s\S]*?val baseMatches = engine != null && priorFingerprint != null[\s\S]*?ChatContextFingerprint\.compute\(indexedCorpus\)[\s\S]*?indexedContextFingerprint == priorFingerprint[\s\S]*?indexedContextFingerprint = null[\s\S]*?if \(indexed && baseMatches\)[\s\S]*?ChatContextFingerprint\.compute\(/);
+});
+
+test("performance work preserves canonical fingerprint and avoids idle ambient polling",()=>{
+ const base="android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/";
+ const source=p=>fs.readFileSync(path.join(__dirname,"..",base+p),"utf8");
+ const vm=source("ChatViewModel.kt"),screen=source("AksaraScreen.kt"),fp=source("ChatContextFingerprint.kt");
+ assert.match(vm,/private suspend fun contextFingerprint[\s\S]*?withContext\(Dispatchers.Default\)[\s\S]*?ChatContextFingerprint.compute\(messages\) \{ ensureActive\(\) \}/);
+ assert.match(fp,/messages.forEach \{ row ->\s*checkActive\(\)/);
+ assert.match(screen,/if\(!ambientEligible\)\{snapshotFlow \{ ambientEligible \}.first \{ it \};continue\}/);
+ assert.doesNotMatch(screen,/if\(!ambientEligible\)\{kotlinx.coroutines.delay\(1000L\)/);
 });

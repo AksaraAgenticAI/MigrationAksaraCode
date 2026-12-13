@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -24,13 +26,22 @@ internal class ChatSessionPersistence(
     suspend fun persistArchive() = archiveMutex.withLock {
         check(storageReadable()) { "Fail sesi asal belum dapat dibaca." }
         val snapshot = mutable.value
-        val combined = mergeActiveSessionArchive(snapshot.archive, snapshot.messages, snapshot.sessionStarts)
-        val prior = snapshot.archive.associateBy { it.id }
+        val (combined, published) = withContext(Dispatchers.Default) {
+            val combined = mergeActiveSessionArchive(snapshot.archive, snapshot.messages, snapshot.sessionStarts)
+            combined to mergeSessionArchive(combined, emptyList())
+        }
+        // Only build the reconciliation map if another owner actually published
+        // archive changes while the encrypted write was suspended.
+        val prior by lazy(LazyThreadSafetyMode.NONE) { snapshot.archive.associateBy { it.id } }
         ChatPerformanceTrace.section("aksara.chat.archive_save") { store.save(combined, snapshot.sessionStarts) }
         mutable.update { current ->
-            // Preserve any autonomous receipt that arrived while disk IO was suspended.
-            val newer = current.archive.filter { prior[it.id] != it }
-            current.copy(archive = mergeSessionArchive(combined, newer))
+            // The normal path publishes the worker-prepared list without rescanning
+            // the archive on the UI thread. A concurrent receipt still wins by ID.
+            if (current.archive === snapshot.archive) current.copy(archive = published)
+            else {
+                val newer = current.archive.filter { prior[it.id] != it }
+                current.copy(archive = if (newer.isEmpty()) published else mergeSessionArchive(combined, newer))
+            }
         }
     }
 }

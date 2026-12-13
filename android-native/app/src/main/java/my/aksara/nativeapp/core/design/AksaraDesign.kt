@@ -67,8 +67,9 @@ object AksaraGlassTokens {
     val modalBlur = 8.dp
     val modalWallpaperFocusBlur = 20.dp
     // Restore pre-175 wallpaper material; flat Light/Dark keep their current tokens.
-    val modalWallpaperTint = Color(0x550A1722)
-    val modalWallpaperShaderTint = Color(0x350A1722)
+    // Preserve the approved shader material even on the lightweight Haze path.
+    val wallpaperOpticalTint = Color(0x350A1722)
+    val wallpaperOpticalBlur = 1.dp
     const val modalFlatOpacity = .97f
     val capsuleRadius = 999.dp
     val controlHeight = 42.dp
@@ -253,16 +254,17 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         // Fixed role priority: Bubble is always 3.dp, including IME and shader states.
         material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur
         material == LiquidGlassRole.Modal && !AksaraThemeState.isDefault -> AksaraGlassTokens.modalBlur
+        optical && AksaraThemeState.isDefault -> AksaraGlassTokens.wallpaperOpticalBlur
         ime -> 2.dp
-        !useShader && optical -> 6.dp
+        optical -> 6.dp
         else -> 1.dp
     }
     val effectStyle = remember(effectiveBlur) { HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=effectiveBlur,noiseFactor=0f) }
     val parentSurface=LocalAksaraSurfaceColor.current ?: AksaraThemeState.background
     val tone = (if(material==LiquidGlassRole.Modal)null else surfaceTint) ?: when(material) {
         LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x63081521) else AksaraThemeState.surface
-        LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)(if(useShader)AksaraGlassTokens.modalWallpaperShaderTint else AksaraGlassTokens.modalWallpaperTint) else AksaraThemeState.surface.copy(alpha=AksaraGlassTokens.modalFlatOpacity)
-        LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)if(useShader)Color(0x350A1722) else Color(0x550A1722) else AksaraThemeState.surface.copy(alpha=.94f)
+        LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)AksaraGlassTokens.wallpaperOpticalTint else AksaraThemeState.surface.copy(alpha=AksaraGlassTokens.modalFlatOpacity)
+        LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)AksaraGlassTokens.wallpaperOpticalTint else AksaraThemeState.surface.copy(alpha=.94f)
         LiquidGlassRole.Row -> if(AksaraThemeState.isDefault)Color(0x0DFFFFFF) else AksaraThemeState.secondarySurface
         LiquidGlassRole.Bubble -> bubbleTint ?: AksaraUnifiedGlass.chatBubble
         else -> Color.Transparent

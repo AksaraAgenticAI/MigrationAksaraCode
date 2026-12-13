@@ -29,7 +29,7 @@ test("Global UI rejects new gold, hard white rims, symbol/emoji icons, remote ic
 });
 test("Attachment and modal surfaces share optical material and borderless policy",()=>{
   const d=read(main+"core/design/AksaraDesign.kt");
-  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)\(if\(useShader\)AksaraGlassTokens\.modalWallpaperShaderTint else AksaraGlassTokens\.modalWallpaperTint\) else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating ->/);
+  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating ->/);
   assert.match(d,/else if\(optical && accent == null\) null/);
   assert.match(read(main+"feature/chat/AttachmentsPopover.kt"),/AksaraGlassModal\([^\n]*border=Color\.Transparent,bottomAligned=true/);
   const modal=read(main+"feature/chat/AksaraGlassModal.kt");
@@ -321,8 +321,9 @@ test("post-176 refinement reuses the global selector and retains privacy control
   assert.ok(privacy.includes("SpeechFallbackConsent.set(context,choice==on)"));
   assert.ok(privacy.includes("activity.setVaultEnabled(choice==on)"));
   assert.ok(privacy.includes("activity::lockVault"));
-  assert.ok(design.includes("Color(0x550A1722)"));
-  assert.ok(design.includes("Color(0x350A1722)"));
+  assert.ok(design.includes("val wallpaperOpticalTint = Color(0x350A1722)"));
+  assert.ok(design.includes("val wallpaperOpticalBlur = 1.dp"));
+  assert.ok(!design.includes("Color(0x550A1722)"));
   assert.ok(design.includes("const val modalFlatOpacity = .97f"));
   assert.ok(read(main+"feature/chat/PersonalProviderContent.kt").includes('AdaptiveQualifier(uiLabel("Routing","Laluan"))'));
   assert.ok(!read(main+"feature/chat/AksaraHub.kt").includes('HubDestination("Connectors"'));

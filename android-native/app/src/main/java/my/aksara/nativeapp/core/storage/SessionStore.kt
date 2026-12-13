@@ -99,8 +99,8 @@ class SessionStore(context: Context) {
         val bytes = target.readFully()
         require(bytes.size > 29 && bytes[0].toInt() == 1) { "Format sesi tidak dikenali." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes.copyOfRange(1, 13)))
-        return String(cipher.doFinal(bytes.copyOfRange(13, bytes.size)), Charsets.UTF_8)
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 1, 12))
+        return String(cipher.doFinal(bytes, 13, bytes.size - 13), Charsets.UTF_8)
     }
     private fun writeEncrypted(target: AtomicFile, plaintext: String) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }

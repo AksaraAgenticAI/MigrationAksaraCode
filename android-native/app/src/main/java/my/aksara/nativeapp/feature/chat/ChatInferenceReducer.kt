@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import my.aksara.nativeapp.core.network.*
+import my.aksara.nativeapp.core.storage.Message
 
 /** Pure response projection apart from injected clocks. Persistence and request ownership remain outside. */
 internal object ChatInferenceReducer {
@@ -8,6 +9,19 @@ internal object ChatInferenceReducer {
         value: ChatState, assistantId: String, event: ChatEvent,
         nativeCoreEnabled: Boolean, elapsedMs: () -> Long, wallMs: () -> Long
     ): ChatState {
+        // Streaming deltas do not update completion evidence or timestamps.
+        // Copy the list only when a matching message actually changes; keep
+        // every other Message instance and all non-message state unchanged.
+        if (event is ChatEvent.Delta) {
+            if (event.text.isEmpty()) return value
+            var updated: MutableList<Message>? = null
+            for ((index, message) in value.messages.withIndex()) {
+                if (message.id != assistantId) continue
+                val target = updated ?: value.messages.toMutableList().also { updated = it }
+                target[index] = message.copy(text = message.text + event.text)
+            }
+            return updated?.let { value.copy(messages = it) } ?: value
+        }
         val completed=event as? ChatEvent.Done
         val observed=completed?.takeIf{it.provider in ProviderConnectionStatus.expected&&
             it.model.isNotBlank()&&it.reply.isNotBlank()&&it.nativeAction==null&&

@@ -55,14 +55,13 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
             while (cursor.moveToNext()) {
                 val dimensions = cursor.getInt(1)
                 if (dimensions != normalizedQuery.size || dimensions !in 1..MAX_DIMENSIONS) continue
-                val stored = runCatching { decode(decrypt(cursor.getBlob(2)), dimensions) }.getOrNull()
+                val stored = runCatching { VectorMath.decodeStored(decrypt(cursor.getBlob(2)), dimensions) }.getOrNull()
                     ?: continue
                 val score = VectorMath.cosineNormalized(normalizedQuery, stored)
                 if (score.isFinite()) {
-                    val candidate = VectorMatch(cursor.getString(0), score)
                     val position = matches.indexOfFirst { it.similarity < score }
-                    if (position >= 0) matches.add(position, candidate)
-                    else if (matches.size < boundedLimit) matches.add(candidate)
+                    if (position >= 0) matches.add(position, VectorMatch(cursor.getString(0), score))
+                    else if (matches.size < boundedLimit) matches.add(VectorMatch(cursor.getString(0), score))
                     if (matches.size > boundedLimit) matches.removeAt(matches.lastIndex)
                 }
             }
@@ -100,12 +99,6 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
     private fun encode(vector: FloatArray): ByteArray =
         ByteBuffer.allocate(vector.size * 4).apply { vector.forEach(::putFloat) }.array()
 
-    private fun decode(bytes: ByteArray, dimensions: Int): FloatArray {
-        require(bytes.size == dimensions * 4)
-        return FloatArray(dimensions) { ByteBuffer.wrap(bytes, it * 4, 4).getFloat() }
-            .also { values -> require(values.all { value -> value.isFinite() }) }
-    }
-
     private fun digest(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
@@ -138,6 +131,15 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
 
 /** Pure deterministic vector operations, shared by ONNX output and index search. */
 internal object VectorMath {
+    /** Existing big-endian storage format; one buffer per vector, not per component. */
+    fun decodeStored(bytes: ByteArray, dimensions: Int): FloatArray {
+        require(dimensions in 1..4096 && bytes.size == dimensions * 4)
+        val buffer = ByteBuffer.wrap(bytes)
+        return FloatArray(dimensions) {
+            buffer.getFloat().also { value -> require(value.isFinite()) }
+        }
+    }
+
     fun normalized(input: FloatArray): FloatArray {
         require(input.isNotEmpty() && input.size <= 4096)
         require(input.all(Float::isFinite))

@@ -120,12 +120,18 @@ internal class ChatDerivedContextCoordinator(
         assistant: Message
     ) {
         derivedIndexMutex.withLock {
-            val baseMatches = indexedContextFingerprint == ChatContextFingerprint.compute(indexedCorpus)
+            val priorFingerprint = indexedContextFingerprint
+            val baseMatches = engine != null && priorFingerprint != null &&
+                withContext(Dispatchers.Default) { ChatContextFingerprint.compute(indexedCorpus) { ensureActive() } } == priorFingerprint &&
+                indexedContextFingerprint == priorFingerprint
             indexedContextFingerprint = null
             val indexed = engine?.indexCompletedTurn(user, assistant, memoryEnabled = true) == true
             // A single successful upsert cannot prove all preceding turns are indexed.
-            if (indexed && baseMatches) indexedContextFingerprint = ChatContextFingerprint.compute(
-                indexedCorpus.filterNot { it.id == user.id || it.id == assistant.id } + user + assistant)
+            if (indexed && baseMatches) indexedContextFingerprint = withContext(Dispatchers.Default) {
+                ChatContextFingerprint.compute(
+                    indexedCorpus.filterNot { it.id == user.id || it.id == assistant.id } + user + assistant
+                ) { ensureActive() }
+            }
         }
     }
 

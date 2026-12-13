@@ -67,6 +67,15 @@ class ForgeProductConformanceTest {
         assertEquals(actual, mergeActiveSessionArchive(actual, current, listOf("a", "c")))
     }
 
+    @Test fun resumedArchiveAtEndRetainsUpdatesAndFirstNewVersion() {
+        fun message(id: String, text: String = id) = Message(id, "user", text, 1L)
+        val archive = listOf(message("a"), message("b"), message("c"))
+        val current = listOf(message("c","updated"),message("d","first"),message("d","later"))
+        val actual = mergeActiveSessionArchive(archive,current,listOf("a","c"))
+        assertEquals(listOf(message("a"),message("b"),message("c","updated"),message("d","first")),actual)
+        assertEquals(archive,mergeActiveSessionArchive(archive,listOf(message("c")),listOf("a","c")))
+    }
+
     @Test(timeout = 20000) fun concurrentRefreshOwnershipRejectsAllStaleIds() {
         val workers = 8
         val perWorker = 128

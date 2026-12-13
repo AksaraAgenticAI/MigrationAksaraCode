@@ -35,8 +35,10 @@ internal object NativeCognitivePlan {
         val q=normalizeIntent(question)
         val domain=domain(q)
         val task=when{deep.containsMatchIn(q)->"critical";domain in setOf("coding","math","science","philosophy")->"technical";else->"general"}
-        val effort=adaptiveEffort(q,task,depth(q,history),format(q),mode)
-        return if(effort=="high" || (effort=="medium" && format(q)=="default" && (task!="general" || deep.containsMatchIn(q) || depth(q,history)=="deep"))) "gelap" else "cahaya"
+        val resolvedDepth=depth(q,history)
+        val resolvedFormat=format(q)
+        val effort=adaptiveEffort(q,task,resolvedDepth,resolvedFormat,mode)
+        return if(effort=="high" || (effort=="medium" && resolvedFormat=="default" && (task!="general" || deep.containsMatchIn(q) || resolvedDepth=="deep"))) "gelap" else "cahaya"
     }
     fun adaptiveEffort(question:String,task:String,depth:String,format:String,mode:String):String {
         val q=normalizeIntent(question)

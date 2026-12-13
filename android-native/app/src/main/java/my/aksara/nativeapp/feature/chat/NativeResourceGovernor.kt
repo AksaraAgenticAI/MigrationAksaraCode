@@ -2,7 +2,26 @@ package my.aksara.nativeapp.feature.chat
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks2
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
+import android.os.Build
 import android.os.PowerManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /** Do not block normal chat. Only skip optional learning work under resource pressure. */
 internal object NativeResourceGovernor{
@@ -24,6 +43,56 @@ internal object NativeResourceGovernor{
     // The shared admission check already includes the low-battery predicate.
     fun parallelism(context:Context):Int=if(allowExtraWork(context))2 else 1
     fun allowExtraWork(context:Context):Boolean=allowWork(context,384L*1024*1024)
+
+    private val observerScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+    private var sharedExtraWork:SharedFlow<Boolean>? = null
+
+    /** One application-context observer for all active UI collectors. Stop and
+     * discard the last sample when nobody is subscribed; resume samples afresh. */
+    @Synchronized fun observeExtraWork(context:Context):Flow<Boolean> {
+        sharedExtraWork?.let { return it }
+        val app=context.applicationContext
+        return extraWorkEvents(app).shareIn(observerScope,
+            SharingStarted.WhileSubscribed(stopTimeoutMillis=0,replayExpirationMillis=0),
+            replay=1).also { sharedExtraWork=it }
+    }
+
+    /** Optional UI motion samples on resume and resource changes, not a short polling loop. */
+    private fun extraWorkEvents(app:Context):Flow<Boolean> =
+        callbackFlow<Unit> {
+            val receiver=object:BroadcastReceiver(){
+                override fun onReceive(context:Context?,intent:Intent?){trySend(Unit)}
+            }
+            val filter=IntentFilter().apply {
+                addAction(Intent.ACTION_BATTERY_CHANGED)
+                addAction(Intent.ACTION_POWER_CONNECTED)
+                addAction(Intent.ACTION_POWER_DISCONNECTED)
+                addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+            }
+            val power=app.getSystemService(PowerManager::class.java)
+            val thermal=PowerManager.OnThermalStatusChangedListener { trySend(Unit) }
+            val memory=object:ComponentCallbacks2 {
+                override fun onConfigurationChanged(newConfig:Configuration){trySend(Unit)}
+                override fun onLowMemory(){trySend(Unit)}
+                override fun onTrimMemory(level:Int){trySend(Unit)}
+            }
+            val receiverRegistered=runCatching {
+                if(Build.VERSION.SDK_INT>=33) app.registerReceiver(receiver,filter,Context.RECEIVER_NOT_EXPORTED)
+                else app.registerReceiver(receiver,filter)
+            }.isSuccess
+            val thermalRegistered=runCatching {
+                power?.addThermalStatusListener(app.mainExecutor,thermal)
+                power!=null
+            }.getOrDefault(false)
+            val memoryRegistered=runCatching { app.registerComponentCallbacks(memory) }.isSuccess
+            trySend(Unit)
+            awaitClose {
+                if(receiverRegistered)runCatching { app.unregisterReceiver(receiver) }
+                if(thermalRegistered)runCatching { power?.removeThermalStatusListener(thermal) }
+                if(memoryRegistered)runCatching { app.unregisterComponentCallbacks(memory) }
+            }
+        }.conflate().map { withContext(Dispatchers.IO){allowExtraWork(app)} }.distinctUntilChanged()
+
     fun allowModelWork(context:Context,requiredAvailableBytes:Long):Boolean=requiredAvailableBytes>0&&allowWork(context,requiredAvailableBytes)
     private fun allowWork(context:Context, minimumAvailableBytes:Long):Boolean=runCatching{
         val am=context.getSystemService(ActivityManager::class.java)

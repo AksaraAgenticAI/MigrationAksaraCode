@@ -181,7 +181,7 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
  const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt"),"utf8");
  assert.match(design,/val samplesBackdrop = optical \|\| material == LiquidGlassRole\.Bubble/);
  assert.match(design,/val bubbleBlur = 3\.dp/);
- assert.match(design,/material == LiquidGlassRole\.Bubble -> AksaraGlassTokens\.bubbleBlur[\s\S]*?ime -> 2\.dp[\s\S]*?!useShader && optical -> 6\.dp/);
+ assert.match(design,/material == LiquidGlassRole\.Bubble -> AksaraGlassTokens\.bubbleBlur[\s\S]*?optical && AksaraThemeState\.isDefault -> AksaraGlassTokens\.wallpaperOpticalBlur[\s\S]*?ime -> 2\.dp[\s\S]*?optical -> 6\.dp/);
  assert.doesNotMatch(design,/material == LiquidGlassRole\.Bubble -> 3\.dp/);
  assert.doesNotMatch(cortex,/blur=3\.dp/);
  assert.match(design,/if\(samplesBackdrop\)[\s\S]*?hazeEffect\(haze,effectStyle\)/);
@@ -244,7 +244,8 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(ambient,/"ambient\/sentences-ms\.tsv"/);
   assert.match(ambient,/"ambient\/sentences-en\.tsv"/);
   assert.match(ambient,/app\.assets\.open\(path\)/);
-  assert.match(screen,/AmbientProfile\.derive\(state\)/);
+  assert.match(screen,/AmbientProfile\.derive\(state,ambientUsers\)/);
+  assert.match(screen,/val ambientUsers=remember\(state.messages\)\{AmbientProfile.activeUsers\(state.messages\)\}/);
   const island=fs.readFileSync(path.join(src,"AksaraWorkspaceNavigation.kt"),"utf8");
   assert.doesNotMatch(ambient,/ChatApi|api\.post|SessionStore|indexCompletedTurn|rebuildIndex/);
   assert.doesNotMatch(screen,/ambientEnabled=true,ambientOpening=/);
@@ -277,7 +278,8 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(vm,/ambient\.replyForRetry\(userId\)/);
   const bridge=fs.readFileSync(path.join(src,"WebBrainBridge.kt"),"utf8");
   assert.match(bridge,/ambientHistory\(recent,ambientReply,/);
-  assert.match(bridge,/\.put\("history", safeHistory\(transportHistory\)\)/);
+  assert.match(bridge,/val serializedHistory = safeHistory\(transportHistory\)/);
+  assert.match(bridge,/\.put\("history", serializedHistory\)/);
   assert.match(bridge,/\.put\("question", WritingWorkflow\.forInference\(question\)\)/);
   assert.match(vm,/ambient\.clearLocal\(\)/);
 });
@@ -301,7 +303,7 @@ test("wallpaper modal restores optical material while flat themes retain current
  const overlay=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt"),"utf8");
  assert.match(design,/val modalBlur = 8\.dp/);
  assert.match(design,/material == LiquidGlassRole\.Modal && !AksaraThemeState\.isDefault -> AksaraGlassTokens\.modalBlur[\s\S]*?ime -> 2\.dp/);
- assert.match(design,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)\(if\(useShader\)AksaraGlassTokens\.modalWallpaperShaderTint else AksaraGlassTokens\.modalWallpaperTint\)/);
+ assert.match(design,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint/);
  assert.match(modal,/val blur get\(\) = AksaraGlassTokens\.modalBlur/);
  assert.doesNotMatch(modal,/blur = if\(bottomAligned\)|surfaceTint = if\(bottomAligned/);
  assert.doesNotMatch(overlay,/blur=if\(kind=="voice-permission"\)/);
