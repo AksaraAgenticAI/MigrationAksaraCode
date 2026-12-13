@@ -26,4 +26,25 @@ class SaraPersonalAssistantTest {
         assertEquals(NativeToolRouter.Tool.RESEARCH,
             NativeRuntimePlanner.autonomousObservation(request)?.requests?.singleOrNull()?.tool)
     }
+
+    @Test fun saraCommandContentIsRecognizedByExistingTaskAndConnectorOwners() {
+        val queue=SaraPersonalAssistant.request(SaraPersonalAssistant.route("/sara /agent queue status")!!)
+        assertTrue(AutonomousCore.isRequest(queue))
+        assertTrue(AutonomousTaskQueue.isControl(queue))
+
+        val native=SaraPersonalAssistant.request(SaraPersonalAssistant.route("/sara export attached text as pdf")!!)
+        assertTrue(NativeExecutionIntent.matches(native))
+
+        val connector=SaraPersonalAssistant.request(SaraPersonalAssistant.route("/sara use Google Calendar to list today's events")!!)
+        assertTrue(McpChatTools.explicitRequest(connector))
+    }
+
+    @Test fun saraLocalRouteUsesOnlySuppliedSharedMemoryWhenEnabled() {
+        val enabled=LocalChatRoute.prompt("Sara: What language did I choose?",emptyList(),"Preferred language: English",true)
+        assertTrue(enabled.contains(SaraPersonalAssistant.instruction))
+        assertTrue(enabled.contains("Preferred language: English"))
+        val disabled=LocalChatRoute.prompt("Sara: What language did I choose?",emptyList(),"Preferred language: English",false)
+        assertTrue(disabled.contains(SaraPersonalAssistant.instruction))
+        assertFalse(disabled.contains("Preferred language: English"))
+    }
 }

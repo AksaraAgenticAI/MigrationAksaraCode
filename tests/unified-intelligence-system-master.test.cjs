@@ -17,9 +17,24 @@ test('the consolidated Master branch opts into the full Forge and offline instru
 });
 
 test('the Master evidence ledger contains each of the 35 locked domains exactly once', () => {
-  const rows = [...ledger.matchAll(/^\|\s*(\d{1,2})\s*\|\s*([^|]+)\|/gm)]
-    .map(([, number, domain]) => [Number(number), domain.trim()])
+  const rows = [...ledger.matchAll(/^\|\s*(\d{1,2})\s*\|\s*([^|]+)\|\s*([^|]+)\|/gm)]
+    .map(([, number, domain, classification]) => [Number(number), domain.trim(), classification.trim()])
     .filter(([number]) => number >= 1 && number <= 35);
   assert.deepEqual(rows.map(([number]) => number), Array.from({ length: 35 }, (_, index) => index + 1));
   assert.equal(new Set(rows.map(([, domain]) => domain)).size, 35);
+  const classifications = new Set(['Implemented and verified', 'Implemented but partially verified', 'Confirmed implementation gap', 'Environment-blocked', 'Explicitly owner-deferred', 'Not applicable']);
+  assert.equal(rows.filter(([, , classification]) => classifications.has(classification)).length, 35);
+});
+
+test('Sara normalizes intent through shared execution, memory and connector owners', () => {
+  const chat = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt', 'utf8');
+  assert.match(chat, /val routeQuestion = SaraPersonalAssistant\.request\(question\)/);
+  assert.match(chat, /AutonomousCore\.isRequest\(routeQuestion\)/);
+  assert.match(chat, /AutonomousTaskQueue\.isControl\(routeQuestion\)/);
+  assert.match(chat, /McpChatTools\.explicitRequest\(routeQuestion\)/);
+  assert.match(chat, /memoryQuestion=if\(localOnly\)LocalChatRoute\.question\(routeQuestion\) else routeQuestion/);
+  assert.match(chat, /NativeRuntimePlanner\.autonomousObservation\(routeQuestion\)/);
+  const screen = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt', 'utf8');
+  assert.match(screen, /if\(saraMode\)\s*"\/sara \$text" else text/);
+  assert.match(screen, /vm\.send\(q,[\s\S]*pluginContext=guide/);
 });
