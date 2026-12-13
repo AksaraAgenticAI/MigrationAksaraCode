@@ -1,6 +1,9 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.content.SharedPreferences
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -19,6 +22,10 @@ import my.aksara.nativeapp.core.design.*
         onDispose{settings.unobserve(listener)}
     }
     val enabled=remember(revision){SaraDayReminder.values().associateWith{settings.enabled(it)}}
+    val calendarEnabled=remember(revision){SaraCalendarProjection.enabled(context)}
+    val calendarPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        failed=!granted||!SaraCalendarProjection.setEnabled(context,true);revision++
+    }
     AksaraText(uiLabel("Reminders","Peringatan"),size=14f,weight=600)
     AksaraText(uiLabel("Only while Aksara is open and idle. Quiet hours: 11 PM–7 AM.","Hanya ketika Aksara terbuka dan tidak sibuk. Waktu senyap: 11 malam–7 pagi."),size=11f,line=16f)
     SaraDayReminder.values().forEach{kind->
@@ -37,5 +44,14 @@ import my.aksara.nativeapp.core.design.*
             },height=34.dp,size=11f)
         }
     }
+    Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        AksaraText(uiLabel("Calendar · 30 min before events","Kalendar · 30 min sebelum acara"),Modifier.weight(1f),size=12f)
+        AksaraButton(if(calendarEnabled)uiLabel("On","Aktif")else uiLabel("Off","Tidak aktif"),{
+            if(calendarEnabled){failed=!SaraCalendarProjection.setEnabled(context,false);revision++}
+            else if(SaraCalendarProjection.permitted(context)){failed=!SaraCalendarProjection.setEnabled(context,true);revision++}
+            else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+        },height=34.dp,size=11f)
+    }
+    if(calendarEnabled)AksaraButton(uiLabel("View calendar","Lihat kalendar"),{failed=!SaraCalendarProjection.openSchedule(context)},Modifier.fillMaxWidth(),height=36.dp)
     if(failed)AksaraText(uiLabel("Could not save reminder settings.","Tetapan peringatan gagal disimpan."),size=11f,color=AksaraSemanticColour.error)
 }

@@ -472,7 +472,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 }
                 if(!ambientEligible){snapshotFlow { ambientEligible }.first { it };continue}
                 val message=vm.ambient.nextIsland(ambientEpoch,latestAmbientProfile,latestSaraAmbientMode)
-                if(message!=null&&ambientEligible)vm.ambient.publishIsland(message,ambientEpoch)
+                if(message!=null&&ambientEligible)vm.ambient.publishIsland(message,ambientEpoch,saraMode=latestSaraAmbientMode)
                 else {
                     vm.ambient.refreshDashboardIfDue()
                     kotlinx.coroutines.delay(15_000L)

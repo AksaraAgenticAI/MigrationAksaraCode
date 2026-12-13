@@ -66,6 +66,14 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
             delay(60_000L)
         }
     }
+    val calendarEvents by produceState<List<SaraCalendarProjection.Candidate>>(emptyList(),page){
+        value=emptyList()
+        if(page!="your_day")return@produceState
+        while(true){
+            value=withContext(Dispatchers.IO){SaraCalendarProjection.read(context,ZonedDateTime.now())}
+            delay(15_000L)
+        }
+    }
     val weather by produceState<AmbientSnapshot?>(null,page,english) {
         value=null
         if(page!="your_day")return@produceState
@@ -180,8 +188,8 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                         return SaraContentCatalog.localized(item?.optJSONObject("surfaces")?.optJSONObject("your_day"),english)
                     }
                     val dayEvents=buildList{
-                        id?.let{add(it)}
-                        if(outdoorPlan&&(snapshot?.rainChance?:0)>=70)add("sara.day.umbrella.forecast_outing")
+                        if(outdoorPlan&&snapshot?.rainNow!=true&&(snapshot?.rainChance?:0)>=70)add("sara.day.umbrella.forecast_outing") else id?.let{add(it)}
+                        if(SaraCalendarProjection.enabled(context))calendarEvents.forEach{add(it.id)}
                         if(SaraDayReminderPolicy.heatForecast(snapshot?.heatForecast)){
                             add("sara.day.hot_weather.forecast")
                             if(dayReminders.enabled(SaraDayReminder.HYDRATION))add("sara.day.hydration.heat")
