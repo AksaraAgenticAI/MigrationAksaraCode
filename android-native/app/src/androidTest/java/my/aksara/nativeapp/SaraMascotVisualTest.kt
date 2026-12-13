@@ -174,7 +174,7 @@ class SaraMascotVisualTest {
         } finally { compose.runOnUiThread { AksaraThemeState.set("default") } }
     }
 
-    @Test fun capturesTwoNativeIdleMotionFramesWhenMotionIsAllowed() {
+    @Test fun capturesSaraIdleSpatialMotionSequenceWhenMotionIsAllowed() {
         val motionAllowed = AtomicBoolean(false)
         var showMascot by mutableStateOf(false)
         compose.setContent {
@@ -197,13 +197,18 @@ class SaraMascotVisualTest {
             compose.mainClock.advanceTimeByFrame()
             compose.mainClock.advanceTimeByFrame()
             compose.waitForIdle()
-            val first = compose.onNodeWithContentDescription("Sara idle motion").captureToImage().asAndroidBitmap()
-            compose.mainClock.advanceTimeBy(700L)
-            val second = compose.onNodeWithContentDescription("Sara idle motion").captureToImage().asAndroidBitmap()
-            check(!first.sameAs(second)) { "Idle breathing produced identical Android frames" }
-            File(output, "sara-motion-start.png").outputStream().use { check(first.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-            File(output, "sara-motion-after-700ms.png").outputStream().use { check(second.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-            first.recycle(); second.recycle()
+            val frames = mutableListOf<Bitmap>()
+            frames += compose.onNodeWithContentDescription("Sara idle motion").captureToImage().asAndroidBitmap()
+            listOf(900L, 1100L, 1400L, 1800L, 2200L).forEach { interval ->
+                compose.mainClock.advanceTimeBy(interval)
+                compose.waitForIdle()
+                frames += compose.onNodeWithContentDescription("Sara idle motion").captureToImage().asAndroidBitmap()
+            }
+            check(frames.drop(1).any { !frames.first().sameAs(it) }) { "Sara's native idle sequence produced identical Android frames" }
+            frames.forEachIndexed { index, frame ->
+                File(output, "sara-motion-$index.png").outputStream().use { check(frame.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            }
+            frames.forEach(Bitmap::recycle)
         } finally { compose.mainClock.autoAdvance = true }
     }
 }
