@@ -58,6 +58,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
     var requestedDayAdvice by remember(page){mutableStateOf<String?>(null)}
     var outdoorPlan by remember(page){mutableStateOf(false)}
     val recoverableProgress by produceState(false,page){
+        value=false
         if(page!="your_day")return@produceState
         while(true){
             value=withContext(Dispatchers.IO){runCatching{AutonomousWorkspace.hasRecoverableProgress(context)}.getOrDefault(false)}
@@ -65,6 +66,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
         }
     }
     val weather by produceState<AmbientSnapshot?>(null,page,english) {
+        value=null
         if(page!="your_day")return@produceState
         while(true) {
             value=withContext(Dispatchers.IO){

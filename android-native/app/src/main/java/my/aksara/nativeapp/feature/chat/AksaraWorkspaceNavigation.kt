@@ -324,7 +324,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         val wait=expiry-receiptClock
         if(wait>0){delay(wait);receiptClock=clockNow()}
     }
-    val receipt=current?.saraReceiptId?.takeIf{(current.saraReceiptUntilElapsedMs)>receiptClock}
+    val receipt=current?.saraReceiptId?.takeIf{(current?.saraReceiptUntilElapsedMs?:0L)>receiptClock}
     val active=operations.isNotEmpty()||notice!=null||ambient!=null||recoveryLabel!=null||receipt!=null
     val interactive=allowInteraction&&operations.isNotEmpty()
     var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }

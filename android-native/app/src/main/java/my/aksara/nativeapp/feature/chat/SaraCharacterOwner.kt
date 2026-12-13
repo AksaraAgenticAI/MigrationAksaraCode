@@ -56,14 +56,15 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
 }
 
 @Composable internal fun SaraCharacterLayer(owner:SaraCharacterOwner,modifier:Modifier=Modifier,visible:Boolean=true){
-    var origin by remember{mutableStateOf(Offset.Zero)}
     var center by remember{mutableStateOf(Offset.Zero)}
     val target=owner.target()
     val density=LocalDensity.current
     val baseWidth=with(density){68.dp.toPx()}
     val baseHeight=with(density){54.dp.toPx()}
-    val geometry=target?.second
-    val presentation=target?.first
+    var previousTarget by remember{mutableStateOf<Pair<SaraCharacterPresentation,SaraCharacterGeometry>?>(null)}
+    SideEffect{if(target!=null)previousTarget=target}
+    val geometry=(target?:previousTarget)?.second
+    val presentation=(target?:previousTarget)?.first
     val motion=aksaraMotionAllowed()&&presentation?.motion==true
     val spec=if(motion)spring<Float>(dampingRatio=.9f,stiffness=450f) else snap()
     val shift=geometry?.center?.minus(center)?:Offset.Zero
@@ -71,10 +72,9 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
     val y by animateFloatAsState(shift.y,spec,label="sara-root-y")
     val widthScale by animateFloatAsState((geometry?.size?.width?:baseWidth)/baseWidth,spec,label="sara-root-width")
     val heightScale by animateFloatAsState((geometry?.size?.height?:baseHeight)/baseHeight,spec,label="sara-root-height")
-    val shown=visible&&presentation!=null&&geometry!=null
+    val shown=visible&&target!=null
     Box(modifier.onGloballyPositioned{c->
-        origin=c.positionInRoot()
-        center=origin+Offset(c.size.width/2f,c.size.height/2f)
+        center=c.positionInRoot()+Offset(c.size.width/2f,c.size.height/2f)
     }.then(if(shown)Modifier else Modifier.clearAndSetSemantics{}),contentAlignment=Alignment.Center){
         // Keep the composition and its animation state alive even during transient slot removal.
         SaraMascot(presentation?.state?:SaraMotionState.IDLE,presentation?.engaged==true,

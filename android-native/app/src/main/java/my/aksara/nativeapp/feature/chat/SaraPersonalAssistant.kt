@@ -18,6 +18,9 @@ internal object SaraPersonalAssistant {
     /** A replay retains its admitted experience; older rows have no recorded identity. */
     fun admittedIdentity(question:String,selectedSara:Boolean,replaySara:Boolean?=null):Boolean = isSara(question) || (replaySara ?: selectedSara)
 
+    private fun normalized(text:String)=text.trim().trimEnd('?','!','.').trim().lowercase(java.util.Locale.ROOT)
+    fun identityQuestion(text:String)=normalized(text) in setOf("who are you","what is your name","introduce yourself","siapa awak","siapa kau","siapa anda","siapa sara","nama awak","apa nama awak","perkenalkan diri")
+    fun englishIdentity(text:String)=normalized(text) in setOf("who are you","what is your name","introduce yourself")
     fun requested(text: String) = command.containsMatchIn(text.trimStart())
 
     fun isSara(text: String) = marker.containsMatchIn(text.trimStart())
