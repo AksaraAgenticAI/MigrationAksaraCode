@@ -25,6 +25,24 @@ class AksaraMemoryProfileTest{
         for(q in listOf("apa nama projek aku","kalau nama projek aku Cedar","nama projek aku bukan Cedar","nama projek aku mungkin Cedar","nama projek aku password secret"))
             assertEquals(q,"",AksaraMemoryProfile.learn("",q))
     }
+    @Test fun ordinaryProjectRecallUsesLatestCanonicalFactWithoutNetwork(){
+        val old=AksaraMemoryProfile.learn("","nama projek aku Cedar")
+        val notes=AksaraMemoryProfile.learn(old,"sebenarnya nama projek aku Orchid")
+        for(q in listOf("apa nama projek aku","Apakah nama projek utama saya?","What is my project name?")){
+            assertTrue(q,AksaraMemoryProfile.isSavedFactRecall(q))
+            val reply=AksaraMemoryProfile.recall(q,notes,true)
+            assertTrue(q,reply?.contains("Orchid")==true)
+            assertFalse(reply!!.contains("Cedar"))
+            assertNull(AksaraMemoryProfile.recall(q,notes,false))
+            assertNull(AksaraMemoryProfile.recall(q,"",true))
+            assertNull(AksaraMemoryProfile.recall(q,"[Pengetahuan pengguna] Projek utama => password rahsia",true))
+            assertNull(AksaraMemoryProfile.recall(q,"[Pengetahuan pengguna] Projek utama => Cedar\n[Pengetahuan pengguna] Projek utama => https://example.com",true))
+            val user=my.aksara.nativeapp.core.storage.Message("u","user",q)
+            assertTrue(NativeEpisodicMemory.cloudHistory(listOf(user)).isEmpty())
+        }
+        assertNull(AksaraMemoryProfile.recall("apa nama projek orang lain",notes,true))
+        assertFalse(AksaraMemoryProfile.isSavedFactRecall("apa itu projek utama"))
+    }
     @Test fun independentStatementsAndNonFactValues(){
         val notes=AksaraMemoryProfile.learn("","Aku minat sains. Nama projek aku Cedar. Warna kegemaran aku biru.")
         assertTrue(notes.contains("Minat => sains"))

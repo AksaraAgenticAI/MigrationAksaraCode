@@ -770,6 +770,31 @@ const val WelcomeText = "Good to see you, curious mind."
     var voiceHolding by remember { mutableStateOf(false) }
     var voiceCancelling by remember { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf("") }
+    var saraMode by rememberSaveable { mutableStateOf(false) }
+    var saraGreeting by remember { mutableStateOf(false) }
+    var saraCompletionPulse by remember { mutableStateOf(false) }
+    val saraTurn = SaraPersonalAssistant.isSara(state.messages.lastOrNull { it.role == "user" }?.text.orEmpty())
+    val observedSaraCompletions = remember { mutableIntStateOf(-1) }
+    LaunchedEffect(state.loaded, state.completedRequests, saraTurn) {
+        if (!state.loaded) return@LaunchedEffect
+        val previous = observedSaraCompletions.intValue
+        if (previous < 0) {
+            observedSaraCompletions.intValue = state.completedRequests
+            return@LaunchedEffect
+        }
+        if (state.completedRequests > previous && saraTurn) {
+            saraCompletionPulse = true
+            kotlinx.coroutines.delay(1050L)
+            saraCompletionPulse = false
+        }
+        observedSaraCompletions.intValue = state.completedRequests
+    }
+    LaunchedEffect(saraGreeting) {
+        if (saraGreeting) {
+            kotlinx.coroutines.delay(900L)
+            saraGreeting = false
+        }
+    }
     var composerFocused by remember { mutableStateOf(false) }
     var previousComposerIme by remember { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -802,18 +827,36 @@ const val WelcomeText = "Good to see you, curious mind."
     val listen=remember(context,listenScope){MessageListenEngine(context,listenScope)}
     val speech=remember(context){my.aksara.nativeapp.feature.voice.AksaraSpeechInput(context)}
     var listeningMode by remember{mutableStateOf(false)}
+    val saraRuntime by NativeRuntimeBus.state.collectAsStateWithLifecycle()
+    val saraLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val saraLifecycleState by saraLifecycle.currentStateFlow.collectAsStateWithLifecycle()
+    val saraVoicePhase = saraRuntime.latest["voice.live"]?.status
+    val saraTaskActive = state.executionTools.values.any { it in setOf("queued", "running") } || state.responsePhase == "native_tool"
+    val saraMotionState = resolveSaraMotionState(
+        selected = saraMode,
+        screenResumed = screenActive && saraLifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),
+        saraTurn = saraTurn,
+        busy = state.busy,
+        error = (state.error != null && saraTurn) || (saraMode && saraVoicePhase == "error"),
+        microphoneActive = voiceHolding || speech.owner == "dictation" || saraVoicePhase == "listening",
+        audioOutputActive = (listeningMode && listen.activeId != null) || saraVoicePhase == "speaking",
+        taskActive = saraTaskActive,
+        completionPulse = saraCompletionPulse,
+        greeting = saraGreeting
+    )
     var lastSpokenMessage by remember{mutableStateOf<String?>(null)}
     var heldResult by remember{mutableStateOf<String?>(null)}
     var holdReleased by remember{mutableStateOf(false)}
     var holdRequested by remember{mutableStateOf(false)}
     val currentSend by rememberUpdatedState(onSend)
+    fun submit(text:String):Boolean = currentSend(if(saraMode) "/sara $text" else text)
     val activeScreen by rememberUpdatedState(screenActive)
     val holdMaySend by rememberUpdatedState(screenActive&&state.loaded&&!state.busy&&!attachmentLoading&&!pluginLoading&&attachmentName.isNullOrBlank()&&selectedPlugins.isEmpty())
     fun appendSpeech(text:String){
         draft=listOf(draft.trimEnd(),text).filter{it.isNotBlank()}.joinToString(" ").take(20000)
     }
     fun commitHeld(text:String){
-        if(holdMaySend&&draft.isBlank()&&editingId==null&&currentSend(text))return
+        if(holdMaySend&&draft.isBlank()&&editingId==null&&submit(text))return
         appendSpeech(text)
     }
     fun cancelSpeech(){speech.cancel();heldResult=null;holdReleased=false;holdRequested=false;finalizedDictation="";confirmDictationOnResult=false;voiceFoundation=null}
@@ -1108,6 +1151,18 @@ const val WelcomeText = "Good to see you, curious mind."
                                 item(key="welcome-slot") {
                                     Spacer(Modifier.height(0.dp))
                                 }
+                                if(state.messages.isEmpty() && saraMode) item(key="sara-home") {
+                                    val openSaraActivity = LocalWorkspaceIslandOpen.current
+                                    SaraHomeSurface(
+                                        state = saraMotionState,
+                                        audioLevel = if(speech.owner != null) speech.level else 0f,
+                                        onResearch = { draft = "Deep Research about " },
+                                        onTasks = { currentSend("/agent queue status") },
+                                        onSchedule = onOpenToday,
+                                        onActivity = { openSaraActivity?.invoke() },
+                                        activityAvailable = LocalWorkspaceActivity.current.isNotEmpty()
+                                    )
+                                }
                                 items(state.messages,key={it.id},contentType={it.role}) { message ->
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
@@ -1146,7 +1201,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 }
                             }
                             }
-                            if(state.messages.isEmpty()) FlowRow(
+                            if(state.messages.isEmpty() && !saraMode) FlowRow(
                                 Modifier.fillMaxWidth().testTagCompat("thinking-suggestion-row").padding(horizontal=12.dp,vertical=4.dp),
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),
                                 verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -1258,7 +1313,8 @@ const val WelcomeText = "Good to see you, curious mind."
                                 textStyle=composerStyle,singleLine=false,minLines=1,maxLines=Int.MAX_VALUE,
                                 cursorBrush=SolidColor(uiAccent()),decorationBox={inner -> Box(Modifier.fillMaxWidth(),contentAlignment=if(composerExpanded)Alignment.CenterStart else Alignment.Center) {
                                     Box(Modifier.fillMaxWidth().alpha(if(voiceHolding)0f else 1f),contentAlignment=if(composerExpanded)Alignment.CenterStart else Alignment.Center) {
-                                        if(draft.isEmpty()) AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),fontSize=11f)
+                                        if(draft.isEmpty()) AksaraComposerPlaceholder(
+                                            if(saraMode)uiLabel("Ask Sara anything","Tanya Sara apa sahaja") else uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),fontSize=11f)
                                         inner()
                                     }
                                     if(voiceHolding) AksaraText(if(voiceCancelling)uiLabel("Cancel","Batal") else speech.partial.ifBlank{speech.error?.let{uiStatusLabel(it)}?:uiLabel("Slide to cancel","Leret untuk batal")},size=11f,color=AksaraUnifiedGlass.secondary)
@@ -1266,6 +1322,14 @@ const val WelcomeText = "Good to see you, curious mind."
                         },
                         actions={
                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                SaraAssistantToggle(saraMode,saraMotionState,attention=composerFocused||draft.isNotBlank(),
+                                    audioLevel=if(speech.owner!=null)speech.level else 0f,
+                                    motionVisible=screenActive&&overlay==null){
+                                    if(editingId==null){
+                                        if(!saraMode)saraGreeting=true
+                                        saraMode=!saraMode
+                                    }
+                                }
                                 Box {
                                     ComposerVoiceButton(voiceIndicator,motionVisible=overlay==null,onHoldState={holding,cancelling->
                                         voiceHolding=holding;voiceCancelling=cancelling
@@ -1289,7 +1353,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 }
                                 if(draft.isNotBlank()||hasAttachments) ReactiveSendButton(enabled=canSubmit,controlSize=40.dp) {
                                     val text=AttachmentSendPolicy.submissionText(draft,hasAttachments)
-                                    val accepted=editingId?.let {onEditAndSend(it,text)} ?: onSend(text)
+                                    val accepted=editingId?.let {onEditAndSend(it,text)} ?: submit(text)
                                     if(accepted) {AksaraHaptics.play(sendHapticView,AksaraHapticEvent.CONFIRM);draft="";editingId=null;autoFollow=true;composerThinkingOpen=false}
                                     else AksaraHaptics.play(sendHapticView,AksaraHapticEvent.REJECT)
                                 }
@@ -1380,7 +1444,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 } finally {startingNewSession=false}
                             }
                         }
-                    },onPickAttachment=onPickAttachment,onMemory=onMemory,onAsk={question->overlay=null;onSend(question);Unit},onVoiceTurns=onVoiceTurns,
+                    },onPickAttachment=onPickAttachment,onMemory=onMemory,onAsk={question->overlay=null;submit(question);Unit},onVoiceTurns=onVoiceTurns,
                     onExportSessions=onExportSessions,onImportSessions=onImportSessions,
                     onExportSession=onExportSession,onDeleteSession=onDeleteSession,
                     composerDraft=draft,onSaveDraft=onSaveDraft,onRemoveDraft=onRemoveDraft,

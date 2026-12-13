@@ -1,0 +1,22 @@
+package my.aksara.nativeapp.feature.chat
+
+/** Sara is a named assistant experience on the shared Adaptive/local chat path. */
+internal object SaraPersonalAssistant {
+    private val command = Regex("^/sara(?:\\s+|$)", RegexOption.IGNORE_CASE)
+    private val marker = Regex("^sara:\\s*", RegexOption.IGNORE_CASE)
+
+    const val instruction = "You are Sara, Aksara's personal assistant experience. Use the Android-owned conversation context and memory only when they are enabled and supplied. Be practical, warm and concise; help organize plans and explain next steps. Do not claim to create reminders, change files, contact people, access accounts or run background work unless an existing permissioned tool actually completed that action. Preserve Aksara's provider, privacy, consent and execution boundaries. Follow the user's language and style."
+
+    /** Explicit opt-in prefix. The message remains visible in the local transcript. */
+    fun route(text: String): String? {
+        if (!command.containsMatchIn(text.trimStart())) return null
+        val request = command.replaceFirst(text.trimStart(), "").trim()
+        if (request.isBlank() || request.length > 20_000) return null
+        return "Sara: $request"
+    }
+
+    fun requested(text: String) = command.containsMatchIn(text.trimStart())
+
+    fun isSara(text: String) = marker.containsMatchIn(text.trimStart())
+    fun request(text: String) = if (isSara(text)) marker.replaceFirst(text.trimStart(), "").trim() else text
+}

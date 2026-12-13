@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import android.app.Application
 import my.aksara.engine.voice.VoiceContextTurn
 import my.aksara.nativeapp.core.storage.Message
@@ -16,6 +17,11 @@ import my.aksara.nativeapp.core.storage.ThoughtEntry
 import my.aksara.nativeapp.feature.chat.mergeSessionArchive
 import my.aksara.nativeapp.feature.chat.ChatViewModel
 import my.aksara.nativeapp.feature.chat.ContextPolicy
+import my.aksara.nativeapp.feature.chat.AksaraMemoryProfile
+import my.aksara.nativeapp.feature.chat.AksaraContinuousLearning
+import my.aksara.nativeapp.feature.chat.ChatGptPlanRouting
+import my.aksara.nativeapp.feature.chat.LocalChatRoute
+import my.aksara.nativeapp.feature.chat.NativeMemoryIntegrity
 import my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval
 import my.aksara.nativeapp.feature.chat.WebBrainBridge
 import my.aksara.nativeapp.core.network.PersonalContextBudget
@@ -41,6 +47,75 @@ class NativeSessionPersistenceTest {
             val bytes=File(context.noBackupFilesDir,"conversation.enc").readBytes()
             assertFalse(String(bytes,Charsets.ISO_8859_1).contains(token))
         } finally { store.save(original) }
+    }
+
+    @Test fun naturalVoiceFactPersistsEncryptedAndRecallsAfterNewChatWithoutNetwork()=runBlocking {
+        suspend fun <T> stage(name:String, block:suspend ()->T):T = try {
+            withTimeout(10_000) { block() }
+        } catch(e:TimeoutCancellationException) {
+            throw AssertionError("Memory integration stage timed out: "+name,e)
+        }
+        val archive=SessionStore(context)
+        val contexts=SessionContextStore(context)
+        val originalArchive=archive.loadSnapshot()
+        val originalContext=contexts.load()
+        val marker=UUID.randomUUID().toString().replace("-","").map { ch ->
+            ('a'.code + ch.digitToInt(16)).toChar()
+        }.joinToString("")
+        try {
+            val capture=ChatViewModel(context.applicationContext as Application)
+            stage("initial load") { capture.state.first { it.loaded } }
+            if (!capture.state.value.memoryEnabled) {
+                capture.setMemory(true,capture.state.value.memoryNotes)
+                stage("memory enabled") { capture.state.first { it.memoryEnabled } }
+            }
+            capture.acceptVoiceTurns(listOf(VoiceContextTurn("user","nama projek aku $marker")))
+            val captured=stage("voice capture persisted") {
+                capture.state.first { it.memoryNotes.contains(marker) && it.archive.any { row -> row.text.contains(marker) } }
+            }
+            assertTrue(captured.memoryNotes.contains(marker))
+
+            val reopened=SessionContextStore(context).load()
+            assertTrue(reopened.memoryEnabled)
+            assertTrue(reopened.memoryNotes.contains(marker))
+            assertTrue(AksaraMemoryProfile.sections(reopened.memoryNotes)
+                .flatMap { it.entries }.any { it.contains(marker) })
+            val question="apa nama projek aku"
+            val selected=ContextPolicy.selectMemory(reopened.memoryNotes,question)
+            assertTrue(selected.contains(marker))
+            val adaptive=WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",true,
+                reopened.memoryNotes,emptyList())
+            val byok=WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",true,
+                reopened.memoryNotes,emptyList(),personalContextLimits=PersonalContextBudget.Limits(60_000,24))
+            assertEquals(adaptive.getString("memoryNotes"),byok.getString("memoryNotes"))
+            val plan=ChatGptPlanRouting.input(question,emptyList(),adaptive.getString("memoryNotes"),true,"adaptive")
+            assertTrue(plan.toString().contains(marker))
+            assertTrue(LocalChatRoute.prompt(question,emptyList(),selected,true).contains(marker))
+            assertTrue(NativeMemoryIntegrity.voiceNotes(reopened.memoryNotes,AksaraContinuousLearning.snapshot(reopened)).contains(marker))
+            val disabled=WebBrainBridge.chatPayload(question,emptyList(),"adaptive","",false,
+                reopened.memoryNotes,emptyList())
+            assertFalse(disabled.toString().contains(marker))
+            val encrypted=File(context.noBackupFilesDir,"context-v1.enc").readBytes()
+            assertFalse(String(encrypted,Charsets.ISO_8859_1).contains(marker))
+
+            assertTrue("Direct canonical project recall",AksaraMemoryProfile.recall(question,reopened.memoryNotes,true)?.contains(marker)==true)
+            val nextChat=ChatViewModel(context.applicationContext as Application)
+            stage("reopened memory") { nextChat.state.first { it.loaded && it.memoryNotes.contains(marker) } }
+            assertTrue(withContext(Dispatchers.Main.immediate){nextChat.clearScreen()})
+            assertTrue(withContext(Dispatchers.Main.immediate){nextChat.send(question)})
+            val answer=stage("offline local profile reply") {
+                nextChat.state.first { state ->
+                    state.messages.lastOrNull { it.role=="assistant" }?.let {
+                        !state.busy && it.model=="native-profile-recall-v1" && it.text.contains(marker)
+                    }==true
+                }
+            }
+            assertTrue(answer.messages.last { it.role=="assistant" }.text.contains(marker))
+            assertEquals("aksara_local",answer.lastProvider)
+        } finally {
+            archive.save(originalArchive.messages,originalArchive.sessionStarts)
+            contexts.save(originalContext)
+        }
     }
     @Test fun longArchiveAndFullMessageSurviveEncryptedReopen()=runBlocking {
         val store=SessionStore(context)

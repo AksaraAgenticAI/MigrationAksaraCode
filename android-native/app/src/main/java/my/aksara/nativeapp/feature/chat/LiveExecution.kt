@@ -44,7 +44,8 @@ internal object LiveExecutionIntent {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 AksaraIcon("activity",Modifier.size(18.dp),AksaraUnifiedGlass.primary)
                 Column(Modifier.weight(1f)){
-                    AksaraText("AKSARA · LIVE EXECUTION",size=11f,weight=650,color=AksaraUnifiedGlass.primary)
+                    val sara=SaraPersonalAssistant.isSara(state.messages.lastOrNull{it.role=="user"}?.text.orEmpty())
+                    AksaraText(if(sara)"SARA · PERSONAL ASSISTANT" else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)"CORTEX · LIVE EXECUTION" else "AKSARA · LIVE EXECUTION",size=11f,weight=650,color=if(sara)saraIdentityInk() else AksaraUnifiedGlass.primary)
                     AksaraText(ChatResponseLifecycle.label(state.responsePhase,uiLabel("en","ms")=="en").ifBlank{uiLabel("Processing request","Memproses permintaan")},size=11f,line=16f)
                 }
             }

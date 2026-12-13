@@ -171,9 +171,12 @@ internal fun AksaraDeepResearch() {
         job=scope.launch {
             val started=android.os.SystemClock.elapsedRealtime()
             NativeRuntimeBus.publish("research.workspace","running")
+            NativeRuntimeBus.publish("research.workspace.phase","collecting")
+            val progress=UnifiedNotificationEngine.Progress(findings.size.coerceAtMost(DeepResearchEngine.angles.size),DeepResearchEngine.angles.size)
+            NativeRuntimeBus.publish("research.workspace.progress",progress.current.toString())
             try {
                 status="Mengumpul sumber · maksimum dua permintaan serentak"
-                if(notify)runCatching{ResearchNotifications.status(context,"Kajian sedang berjalan",true)}
+                if(notify)runCatching{ResearchNotifications.status(context,"Kajian sedang berjalan",true,progress)}
                 saveProgress()
                 val pending=DeepResearchEngine.angles.filter{angle->findings.none{it.angle==angle&&it.answer.sources.isNotEmpty()&&it.answer.evidenceLevel !in setOf("no_external_evidence","links_only")}}
                 if(retry)findings=findings.filterNot{it.angle in pending}
@@ -190,9 +193,13 @@ internal fun AksaraDeepResearch() {
                         }}.awaitAll()
                     }
                     saveProgress()
-                    if(notify)runCatching{ResearchNotifications.status(context,"${findings.size}/3 sudut diterima",true)}
+                    val currentProgress=UnifiedNotificationEngine.Progress(findings.size.coerceAtMost(DeepResearchEngine.angles.size),DeepResearchEngine.angles.size)
+                    NativeRuntimeBus.publish("research.workspace.progress",currentProgress.current.toString())
+                    if(notify)runCatching{ResearchNotifications.status(context,"${findings.size}/${DeepResearchEngine.angles.size} sudut diterima",true,currentProgress)}
                 }
                 if(findings.isNotEmpty()){
+                    NativeRuntimeBus.publish("research.workspace.phase","synthesizing")
+                    if(notify)runCatching{ResearchNotifications.status(context,"Menyusun sintesis bukti",true)}
                     status="Menyusun sintesis daripada hasil yang diterima"
                     try {
                         val evidence=findings.joinToString("\n\n"){f->f.angle+"\n"+f.answer.reply.take(6500)+"\n"+f.answer.sources.joinToString("\n"){it.second}}.take(24000)
@@ -208,6 +215,8 @@ internal fun AksaraDeepResearch() {
             catch(_:Exception){status="Kajian gagal · hasil tersedia dikekalkan";NativeRuntimeBus.publish("research.workspace","unavailable",android.os.SystemClock.elapsedRealtime()-started,true)}
             finally{
                 withContext(NonCancellable){saveProgress()}
+                NativeRuntimeBus.publish("research.workspace.progress","idle")
+                NativeRuntimeBus.publish("research.workspace.phase","idle")
                 if(notify)runCatching{ResearchNotifications.status(context,status,false)}
                 job=null
             }

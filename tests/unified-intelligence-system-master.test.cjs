@@ -1,0 +1,40 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const workflow = fs.readFileSync('.github/workflows/android-source-check.yml', 'utf8');
+const emulator = fs.readFileSync('forge/visual-ci.sh', 'utf8');
+const ledger = fs.readFileSync('docs/android-rebuild/UNIFIED-INTELLIGENCE-SYSTEM-MASTER.md', 'utf8');
+
+test('the consolidated Master branch opts into the full Forge and offline instrumentation gates', () => {
+  assert.match(workflow, /github\.head_ref == 'forge\/unified-intelligence-system-master'/);
+  for (const report of ['audit', 'graph', 'history', 'observatory', 'model-check']) {
+    assert.match(workflow, new RegExp(`node forge/forge\\.cjs ${report}`));
+  }
+  assert.match(emulator, /for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest SaraMascotVisualTest/);
+  assert.match(emulator, /sara-light\.png/);
+  assert.match(emulator, /sara-dark\.png/);
+});
+
+test('the Master evidence ledger contains each of the 35 locked domains exactly once', () => {
+  const rows = [...ledger.matchAll(/^\|\s*(\d{1,2})\s*\|\s*([^|]+)\|\s*([^|]+)\|/gm)]
+    .map(([, number, domain, classification]) => [Number(number), domain.trim(), classification.trim()])
+    .filter(([number]) => number >= 1 && number <= 35);
+  assert.deepEqual(rows.map(([number]) => number), Array.from({ length: 35 }, (_, index) => index + 1));
+  assert.equal(new Set(rows.map(([, domain]) => domain)).size, 35);
+  const classifications = new Set(['Implemented and verified', 'Implemented but partially verified', 'Confirmed implementation gap', 'Environment-blocked', 'Explicitly owner-deferred', 'Not applicable']);
+  assert.equal(rows.filter(([, , classification]) => classifications.has(classification)).length, 35);
+});
+
+test('Sara normalizes intent through shared execution, memory and connector owners', () => {
+  const chat = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt', 'utf8');
+  assert.match(chat, /val routeQuestion = SaraPersonalAssistant\.request\(question\)/);
+  assert.match(chat, /AutonomousCore\.isRequest\(routeQuestion\)/);
+  assert.match(chat, /AutonomousTaskQueue\.isControl\(routeQuestion\)/);
+  assert.match(chat, /McpChatTools\.explicitRequest\(routeQuestion\)/);
+  assert.match(chat, /memoryQuestion=if\(localOnly\)LocalChatRoute\.question\(routeQuestion\) else routeQuestion/);
+  assert.match(chat, /NativeRuntimePlanner\.autonomousObservation\(routeQuestion\)/);
+  const screen = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt', 'utf8');
+  assert.match(screen, /if\(saraMode\)\s*"\/sara \$text" else text/);
+  assert.match(screen, /vm\.send\(q,[\s\S]*pluginContext=guide/);
+});

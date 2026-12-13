@@ -178,9 +178,22 @@ internal object AksaraMemoryProfile {
     private fun savedFactQuery(question:String):String? =
         Regex("""^(?:apa|apakah)\s+(.{3,120}?)\s+yang\s+(?:aku|saya)\s+(?:minta\s+kau\s+ingat|beritahu|berikan|sebut)\s+(?:tadi|sebelum ini|sebelum ni|dulu)[?.! ]*$""",RegexOption.IGNORE_CASE)
             .matchEntire(question.trim())?.groupValues?.get(1)
-    fun isSavedFactRecall(question:String):Boolean=savedFactQuery(question)!=null
+    private val ownerProjectRecall=Regex("""^(?:apa(?:kah)?\s+nama\s+projek(?:\s+utama)?\s+(?:aku|saya)|what\s+is\s+my\s+(?:main\s+)?project\s+name)[?.! ]*$""",RegexOption.IGNORE_CASE)
+    fun isSavedFactRecall(question:String):Boolean=savedFactQuery(question)!=null||ownerProjectRecall.matches(question.trim())
 
     fun recall(question:String,notes:String,enabled:Boolean):String? {
+        // An ordinary question about the owner's named project has one canonical fact.
+        // Do not require a historical phrase or a network model to retrieve it.
+        if(ownerProjectRecall.matches(question.trim())){
+            if(!enabled||NativeSemanticRetrieval.isPrivate(question))return null
+            val key=fact+"Projek utama => "
+            val saved=NativeMemoryIntegrity.consolidate(notes).lines().lastOrNull{
+                it.startsWith(key,true)
+            }?.takeIf{NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)&&!LinuxMigrationContext.obsoleteNote(it)}
+            if(saved!=null&&saved.substringAfter(" => ").isNotBlank())
+                return "Daripada nota memori tersimpan:\n\n"+saved.removePrefix(fact).replace(" => ",": ")
+            return null
+        }
         val personAge=Regex("""^(?:berapa(?:kah)? umur |umur )([\p{L}][\p{L} '-]{1,48})(?:\s+berapa(?:kah)?)?[?.! ]*$""",RegexOption.IGNORE_CASE).matchEntire(question.trim())
         if(personAge!=null&&!NativeSemanticRetrieval.isPrivate(question)){
             val name=personAge.groupValues[1].trim().removeSuffix(" sekarang").trim()

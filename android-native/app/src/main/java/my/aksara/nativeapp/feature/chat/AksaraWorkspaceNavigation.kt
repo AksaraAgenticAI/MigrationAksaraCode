@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
+import kotlinx.coroutines.delay
 
 internal class WorkspaceNavigation(val navigate:(Int)->Unit) {
     var requestedSlot by mutableStateOf<String?>(null)
@@ -85,7 +86,22 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
 }
 
 /** Status-only bridge. An open but idle terminal is not a running task. */
-internal data class WorkspaceActivity(val label:String,val status:String)
+internal data class WorkspaceActivity(
+    val label:String,
+    val status:String,
+    val identity:UnifiedNotificationEngine.Identity=if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
+    val progress:UnifiedNotificationEngine.Progress?=null,
+    val startedAtElapsedMs:Long?=null
+)
+internal fun saraIdentityInk()=if(AksaraThemeState.isLight)Color(0xFFAD1457) else Color(0xFFF48FB1)
+internal fun saraIslandMotionState(status:String):SaraMotionState = when {
+    status.contains("listen",true)||status.contains("record",true) -> SaraMotionState.LISTENING
+    status.contains("speak",true)||status.contains("play",true) -> SaraMotionState.SPEAKING
+    status.contains("research",true)||status.contains("download",true)||status.contains("generat",true)||
+        status.contains("running",true)||status.contains("processing",true)||status.contains("install",true) -> SaraMotionState.WORKING
+    status.contains("think",true)||status.contains("prepar",true)||status.contains("connect",true) -> SaraMotionState.THINKING
+    else -> SaraMotionState.IDLE
+}
 internal val LocalWorkspaceActivity=compositionLocalOf<List<WorkspaceActivity>>{emptyList()}
 internal val LocalWorkspaceAmbient=compositionLocalOf<String?>{null}
 internal val LocalWorkspaceNotice=compositionLocalOf<WorkspaceNotice?>{null}
@@ -151,15 +167,26 @@ internal fun mcpWorkspaceStatus(tools:Map<String,String>,english:Boolean):String
 }
 
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null,english:Boolean=false):List<WorkspaceActivity> = buildList {
-    if(chat.busy) add(WorkspaceActivity("Chat",mcpWorkspaceStatus(chat.executionTools,english) ?: ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Active" else "Aktif"}))
-    if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()}))
+    if(chat.busy) add(WorkspaceActivity("Chat",mcpWorkspaceStatus(chat.executionTools,english) ?: ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Active" else "Aktif"},if(SaraPersonalAssistant.isSara(chat.messages.lastOrNull{it.role=="user"}?.text.orEmpty()))UnifiedNotificationEngine.Identity.SARA else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,startedAtElapsedMs=chat.operationStartedElapsedMs))
+    if(runtime.latest["today.navigation"]?.status=="active"){
+        val percent=runtime.latest["today.navigation.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
+        val guidance=runtime.latest["today.navigation.guidance"]?.status?.takeUnless{it=="idle"}.orEmpty()
+        add(WorkspaceActivity("Navigation",guidance.ifBlank{if(english)"Guiding route" else "Mengikuti laluan"},progress=percent?.let{UnifiedNotificationEngine.Progress(it,100)}))
+    }
+    if(media?.state in setOf("queued","running")) add(WorkspaceActivity("Autonomous",media!!.state.replaceFirstChar{it.uppercase()},startedAtElapsedMs=media.startedAtElapsedMs))
     if(runtime.latest["studio.generate"]?.status=="running")add(WorkspaceActivity("Studio","Generating Image"))
     if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt"))
     when(runtime.latest["studio.speech"]?.status){
         "generating"->add(WorkspaceActivity("Studio Audio","Generating Audio"))
         "playing"->add(WorkspaceActivity("Studio Audio","Playing Audio"))
     }
-    if(runtime.latest["research.workspace"]?.status=="running")add(WorkspaceActivity("Research","Researching Sources"))
+    if(runtime.latest["research.workspace"]?.status=="running"){
+        val phase=runtime.latest["research.workspace.phase"]?.status
+        val current=runtime.latest["research.workspace.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..DeepResearchEngine.angles.size}
+        add(WorkspaceActivity("Research",if(phase=="synthesizing")"Synthesizing Evidence" else "Researching Sources",
+            progress=if(phase=="synthesizing")null else current?.let{UnifiedNotificationEngine.Progress(it,DeepResearchEngine.angles.size)},
+            startedAtElapsedMs=runtime.latest["research.workspace"]?.startedAtElapsedMs?.takeIf{it>0}))
+    }
     if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
     // Long-lived playback is service-owned and remains visible across workspace navigation.
     MediaPlaybackActivity.activity(runtime.latest[MediaPlaybackActivity.MODULE]?.status)?.let{add(it)}
@@ -181,12 +208,15 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         "disconnecting"->add(WorkspaceActivity("ChatGPT Plus","Disconnecting"))
     }
     cameraActivity(runtime.latest["camera.operation"]?.status)?.let{add(it)}
-    if(runtime.latest["linux.install"]?.status=="installing")add(WorkspaceActivity("Linux",workspaceProgressLabel("Installing Runtime",runtime.latest["linux.install.progress"]?.status)))
+    if(runtime.latest["linux.install"]?.status=="installing") {
+        val percent=runtime.latest["linux.install.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
+        add(WorkspaceActivity("Linux",workspaceProgressLabel("Installing Runtime",percent?.toString()),progress=percent?.takeIf{it<100}?.let{UnifiedNotificationEngine.Progress(it,100)}))
+    }
     if(runtime.latest["linux.storage"]?.status=="running")add(WorkspaceActivity("Linux Storage","Processing Linux Storage"))
     runtime.latest["model.operation"]?.status?.takeIf{it in setOf("downloading","waiting-network","activating","deactivating","removing")}?.let{operation->
         val percent=runtime.latest["model.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val status=if(operation=="waiting-network")"Waiting for Network" else if(operation=="downloading"&&percent!=null)if(percent==100)"Verifying Model" else "Downloading Model · $percent%" else operation.replaceFirstChar{it.uppercase()}+" Model"
-        add(WorkspaceActivity("Model",status))
+        add(WorkspaceActivity("Model",status,progress=percent?.takeIf{operation=="downloading"&&it<100}?.let{UnifiedNotificationEngine.Progress(it,100)}))
     }
     when(runtime.latest["voice.live"]?.status){
         "connecting","reconnecting"->add(WorkspaceActivity("Voice","Connecting Voice Chat"))
@@ -198,7 +228,10 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         val status=runtime.latest["cortex.agent."+id]?.status?.takeIf{it in setOf("checking","installing","running","cancelling")} ?: runtime.latest["cortex.queue."+id]?.status
         if(status in setOf("checking","installing","running","cancelling","queued")) {
             val text=status!!.replaceFirstChar{it.uppercase()}
-            add(WorkspaceActivity(label,if(id=="ubuntu"&&status=="installing")workspaceProgressLabel(text,runtime.latest["cortex.ubuntu.progress"]?.status) else text))
+            val percent=if(id=="ubuntu"&&status=="installing")runtime.latest["cortex.ubuntu.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100} else null
+            add(WorkspaceActivity(label,if(id=="ubuntu"&&status=="installing")workspaceProgressLabel(text,percent?.toString()) else text,
+                progress=percent?.takeIf{it<100}?.let{UnifiedNotificationEngine.Progress(it,100)},
+                startedAtElapsedMs=runtime.latest["cortex.agent."+id]?.startedAtElapsedMs?.takeIf{it>0} ?: runtime.latest["cortex.queue."+id]?.startedAtElapsedMs?.takeIf{it>0}))
         }
     }
     // Main Chat already owns its headless work; do not add a duplicate agent card.
@@ -250,14 +283,33 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         exit=if(motion) shrinkOut(shrinkTowards=Alignment.TopCenter,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None
     ){
     val display=primary?:lastPrimary?:return@AnimatedVisibility
+    var elapsedNow by remember { mutableLongStateOf(AksaraMonotonicClock.nowMillis()) }
+    LaunchedEffect(active,display.label,display.startedAtElapsedMs) {
+        val began=display.startedAtElapsedMs?.takeIf{it>0} ?: return@LaunchedEffect
+        while(active) {
+            elapsedNow=AksaraMonotonicClock.nowMillis()
+            delay(1000)
+        }
+    }
+    val elapsedText=display.startedAtElapsedMs?.takeIf{it>0}?.let{started->
+        val seconds=((elapsedNow-started).coerceAtLeast(0L)/1000L)
+        val hours=seconds/3600
+        if(hours>0) "%d:%02d:%02d".format(hours,seconds/60%60,seconds%60)
+        else "%02d:%02d".format(seconds/60,seconds%60)
+    }
     Box(Modifier.fillMaxWidth().padding(vertical=3.dp),contentAlignment=Alignment.Center) {
         AksaraGlassSurface(Modifier.then(if(expanded)Modifier.fillMaxWidth() else if(display.label in setOf("Ambient","Recovery"))Modifier.widthIn(max=360.dp) else Modifier.widthIn(max=300.dp))
             .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f)) else Modifier),radius=if(expanded||display.label=="Ambient"||recoveryDetails&&display.label=="Recovery"||notice!=null&&display.label!="Notice")18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f,fill=false).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        AksaraIcon(if(display.label=="Reading Mode")"headphones" else if(display.label in setOf(MediaPlaybackActivity.MUSIC,MediaPlaybackActivity.RADIO))"audio" else "activity",Modifier.size(16.dp),AksaraUnifiedGlass.primary)
-                        AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else uiStatusLabel(display.status),Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=13f,weight=550,maxLines=3,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else AksaraUnifiedGlass.primary)
+                        val identityInk=if(display.identity==UnifiedNotificationEngine.Identity.SARA)saraIdentityInk() else AksaraUnifiedGlass.primary
+                        if(display.identity==UnifiedNotificationEngine.Identity.SARA) SaraMascot(
+                            saraIslandMotionState(display.status), engaged = false, width = 28.dp, height = 25.dp,
+                            motionEnabled = motion, description = "Sara activity")
+                        else AksaraIcon(if(display.label=="Reading Mode")"headphones" else if(display.label in setOf(MediaPlaybackActivity.MUSIC,MediaPlaybackActivity.RADIO))"audio" else "activity",Modifier.size(16.dp),identityInk)
+                        AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else if(display.identity==UnifiedNotificationEngine.Identity.SARA)uiLabel("Sara Personal Assistant · ${uiStatusLabel(display.status)}","Pembantu Peribadi Sara · ${uiStatusLabel(display.status)}") else uiStatusLabel(display.status),Modifier.aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,maxLines=3,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else identityInk)
+                        elapsedText?.let { AksaraText(it,size=14f,color=AksaraUnifiedGlass.secondary) }
                         if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=AksaraUnifiedGlass.secondary)
                     }
                     if(display.label=="Chat"&&undo!=null&&undoAction!=null&&allowInteraction){
@@ -275,6 +327,16 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                 if(notice!=null&&display.label!="Notice"){
                     AksaraText(workspaceNoticeLabel(notice),Modifier.fillMaxWidth(),size=11f,color=AksaraUnifiedGlass.secondary)
                 }
+                val displayProgress=display.progress
+                if(displayProgress!=null) {
+                    val progress=displayProgress
+                    val progressDescription=uiLabel("${progress.percent}% complete","${progress.percent}% selesai")
+                    val fraction=progress.percent/100f
+                    val animated by animateFloatAsState(fraction,if(motion)spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),label="live activity progress")
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(AksaraUnifiedGlass.secondary.copy(alpha=.20f)).semantics{contentDescription=progressDescription}) {
+                        Box(Modifier.fillMaxWidth(animated.coerceIn(0f,1f)).fillMaxHeight().clip(CircleShape).background(if(display.identity==UnifiedNotificationEngine.Identity.SARA)saraIdentityInk() else AksaraUnifiedGlass.primary))
+                    }
+                }
                 if(display.label=="Recovery"&&recoveryDetails&&recovery!=null){
                     AksaraText(recovery.error.orEmpty(),Modifier.fillMaxWidth(),size=12f,maxLines=6,color=AksaraUnifiedGlass.secondary)
                     if(interactive&&openIsland!=null)AksaraButton(uiLabel("Live Execution","Pelaksanaan Langsung"),openIsland,Modifier.fillMaxWidth(),height=36.dp)
@@ -286,9 +348,17 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                     }
                     operations.filterNot{it.label=="Chat"&&current?.busy==true}.forEach { operation ->
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                            AksaraText(operation.label,Modifier.weight(1f),size=11f,weight=500)
+                            AksaraText(if(operation.identity==UnifiedNotificationEngine.Identity.SARA)uiLabel("Sara Personal Assistant","Pembantu Peribadi Sara") else operation.label,Modifier.weight(1f),size=11f,weight=500,color=if(operation.identity==UnifiedNotificationEngine.Identity.SARA)saraIdentityInk() else AksaraUnifiedGlass.primary)
                             AksaraText(uiStatusLabel(operation.status),Modifier.weight(1f),size=11f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.End)
                             if(cancellations.available(operation.label))WorkspaceStopControl{cancellations.stop(operation.label)}
+                        }
+                        val operationProgress=operation.progress
+                        if(operationProgress!=null){
+                            val progress=operationProgress
+                            val progressDescription=uiLabel("${progress.percent}% complete","${progress.percent}% selesai")
+                            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(AksaraUnifiedGlass.secondary.copy(alpha=.2f)).semantics{contentDescription=progressDescription}){
+                                Box(Modifier.fillMaxWidth(progress.percent/100f).fillMaxHeight().clip(CircleShape).background(if(operation.identity==UnifiedNotificationEngine.Identity.SARA)saraIdentityInk() else AksaraUnifiedGlass.primary))
+                            }
                         }
                     }
                 }

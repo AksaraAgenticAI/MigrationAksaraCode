@@ -1,9 +1,18 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.storage.Message
 import org.junit.Assert.*
 import org.junit.Test
 
 class WorkspaceActivityPolicyTest {
+    @Test fun saraIslandMotionOnlyReflectsActualRuntimeStatus(){
+        assertEquals(SaraMotionState.LISTENING,saraIslandMotionState("Listening"))
+        assertEquals(SaraMotionState.THINKING,saraIslandMotionState("Preparing context"))
+        assertEquals(SaraMotionState.WORKING,saraIslandMotionState("Researching Sources"))
+        assertEquals(SaraMotionState.SPEAKING,saraIslandMotionState("Speaking"))
+        assertEquals(SaraMotionState.IDLE,saraIslandMotionState("unknown"))
+    }
+
     private fun snapshot(vararg entries:Pair<String,String>)=NativeRuntimeBus.Snapshot(
         latest=entries.associate{(id,status)->id to NativeRuntimeBus.Signal(id,status,0)}
     )
@@ -23,6 +32,48 @@ class WorkspaceActivityPolicyTest {
         assertEquals(setOf("Chat","Ubuntu","Model","Research","Media","Studio"),activity.map{it.label}.toSet())
         assertEquals("Installing",activity.single{it.label=="Ubuntu"}.status)
         assertEquals("Downloading Model",activity.single{it.label=="Model"}.status)
+    }
+
+    @Test fun saraWorkspaceActivityCarriesOwnerElapsedStart(){
+        val started = 1234L
+        val operation=activeWorkspaceOperations(ChatState(busy=true,responsePhase="streaming",
+            operationStartedElapsedMs=started, messages=listOf(my.aksara.nativeapp.core.storage.Message("u","user","Sara: hello"))),snapshot())
+            .single()
+        assertEquals(UnifiedNotificationEngine.Identity.SARA,operation.identity)
+        assertEquals(started,operation.startedAtElapsedMs)
+    }
+
+    @Test fun saraAndCortexKeepTheirActivityIdentityOnTheSharedLifecycle(){
+        val sara=ChatState(busy=true,responsePhase="streaming",messages=listOf(Message("u","user","Sara: plan tomorrow")))
+        val activity=activeWorkspaceOperations(sara,snapshot("voice.live" to "listening"))
+        assertEquals(UnifiedNotificationEngine.Identity.SARA,activity.first().identity)
+        assertEquals("Chat",activity.first().label)
+        val cortex=activeWorkspaceOperations(ChatState(busy=true,responsePhase="streaming"),snapshot())
+        val expectedCortexIdentity=if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)
+            UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA
+        assertEquals(expectedCortexIdentity,cortex.first().identity)
+        assertNotEquals(UnifiedNotificationEngine.Identity.SARA,cortex.first().identity)
+    }
+
+    @Test fun navigationAndDownloadExposeOnlyMeasuredProgress(){
+        val active=activeWorkspaceOperations(ChatState(),snapshot(
+            "today.navigation" to "active","today.navigation.guidance" to "Turn left",
+            "today.navigation.progress" to "35","model.operation" to "downloading","model.progress" to "64"))
+        assertEquals(35,active.single{it.label=="Navigation"}.progress?.percent)
+        assertEquals(64,active.single{it.label=="Model"}.progress?.percent)
+        assertNull(activeWorkspaceOperations(ChatState(),snapshot("today.navigation" to "idle","today.navigation.progress" to "35")).firstOrNull())
+    }
+
+    @Test fun researchProgressUsesTheKnownEvidenceAngleCount(){
+        val research=activeWorkspaceOperations(ChatState(),snapshot("research.workspace" to "running","research.workspace.progress" to "2"))
+            .single{it.label=="Research"}
+        assertEquals(2*100/DeepResearchEngine.angles.size,research.progress?.percent)
+        assertNull(activeWorkspaceOperations(ChatState(),snapshot("research.workspace" to "running","research.workspace.progress" to "idle"))
+            .single{it.label=="Research"}.progress)
+        val synthesis=activeWorkspaceOperations(ChatState(),snapshot("research.workspace" to "running","research.workspace.progress" to "3","research.workspace.phase" to "synthesizing"))
+            .single{it.label=="Research"}
+        assertEquals("Synthesizing Evidence",synthesis.status)
+        assertNull(synthesis.progress)
     }
 
     @Test fun realProgressAndCameraStateHaveNoIdleResidue(){

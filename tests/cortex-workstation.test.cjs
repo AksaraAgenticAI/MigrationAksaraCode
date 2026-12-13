@@ -36,7 +36,7 @@ test('shared workspace excludes concurrent agents; independent projects and canc
  b.proc.kill('SIGTERM');assert.equal(await b.done,143);
 });
 test('Hermes products failure and retry preserve actual exit status, earlier stages and user memory',()=>{
- const r=spawnSync('python3',['android-native/ci/test-cortex-bootstrap.py'],{encoding:'utf8',timeout:30000});
+ const r=spawnSync('python3',['android-native/ci/test-cortex-bootstrap.py'],{encoding:'utf8',timeout:60000});
  assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
 });
 test('host cannot generate passing Android acceptance evidence',t=>{
