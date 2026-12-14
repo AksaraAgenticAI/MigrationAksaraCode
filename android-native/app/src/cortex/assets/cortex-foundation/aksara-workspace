@@ -13,6 +13,7 @@ import re
 import secrets
 import shlex
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -29,8 +30,17 @@ test -x run
 code=0
 EXPECTED=42 bash -c 'exec ./run "two words"' || code=$?
 test "$code" = 42
-sleep 60 &
+bash -c 'trap "exit 143" TERM; : > signal-ready; while :; do sleep 0.1; done' &
 child=$!
+for ((attempt=0; attempt<100; attempt++)); do
+    test ! -e signal-ready || break
+    sleep 0.02
+done
+if test ! -e signal-ready; then
+    kill -KILL "$child" 2>/dev/null || :
+    wait "$child" 2>/dev/null || :
+    exit 1
+fi
 kill -TERM "$child"
 status=0
 wait "$child" || status=$?
@@ -243,20 +253,41 @@ def describe(name, p, revision):
 
 def checkpoint(args):
     # No messages, tool arguments, model settings or credentials on disk.
-    return STORE / ("session-" + args.revision + "-" + args.backend)
+    profile = getattr(args, "vault_profile", None)
+    suffix = "-vault-" + profile if profile else ""
+    return STORE / ("session-" + args.revision + "-" + args.backend + suffix)
 
 
-def remember(args, session):
-    dest = checkpoint(args)
+def write_checkpoint(dest, value):
     with tempfile.NamedTemporaryFile(dir=STORE, delete=False) as tmp:
         temp = Path(tmp.name)
         try:
-            tmp.write(session.encode("ascii"))
+            tmp.write(value.encode("ascii"))
             tmp.flush()
             os.fsync(tmp.fileno())
             os.replace(temp, dest)
         finally:
             temp.unlink(missing_ok=True)
+
+
+def remember(args, session):
+    write_checkpoint(checkpoint(args), session)
+
+
+def outcome_checkpoint(args):
+    return checkpoint(args).with_name(checkpoint(args).name.replace("session-", "outcome-", 1))
+
+
+def saved_checkpoint(path, allowed, limit):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return ""
+    with os.fdopen(fd) as source:
+        require(stat.S_ISREG(os.fstat(source.fileno()).st_mode), "Invalid checkpoint")
+        value = source.read(limit + 1)
+    require(re.fullmatch(allowed, value), "Invalid checkpoint")
+    return value
 
 
 def local_directory(path):
@@ -270,12 +301,13 @@ def local_directory(path):
 
 
 def turn(args, project):
-    # Only explicitly submitted stdin goes to the selected agent. Do not copy
-    # Android provider settings, prompts from history, or raw tool payloads.
+    # Only an explicitly selected local Vault route can use Android provider settings.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from aksara_agent_protocol import VerificationStream
     if args.backend == "opencode":
         command = ["opencode", "run", "--format", "json", "--agent", args.mode]
+        if getattr(args, "vault_model", None):
+            command += ["--model", args.vault_model]
     else:
         require(args.mode == "build", "Hermes does not expose OpenCode plan mode")
         command = ["hermes", "chat", "--oneshot", "--format", "stream-json", "--query-file", "-"]
@@ -299,6 +331,19 @@ def turn(args, project):
     evidence = VerificationStream(args.backend)
     total = 0
     recorded = ""
+    secrets_to_redact = tuple(
+        os.environ[name] for name in ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "AKSARA_BYOK_KEY")
+        if getattr(args, "vault_profile", None) and os.environ.get(name)
+    )
+
+    def emit(row):
+        line = json.dumps(row, ensure_ascii=False)
+        for secret in secrets_to_redact:
+            line = line.replace(secret, "<redacted>")
+        print(line, flush=True)
+
+    # Record uncertainty before starting work. A saved session alone does not prove completion.
+    write_checkpoint(outcome_checkpoint(args), "unknown:" + args.mode)
     with subprocess.Popen(child, cwd=directory, stdout=subprocess.PIPE) as proc:
         try:
             while True:
@@ -322,12 +367,12 @@ def turn(args, project):
                 if args.approval_job and row.get("job_id")==args.approval_job:
                     subtype=row.get("subtype")
                     if subtype in ("cortex_approval","cortex_approval_closed") and recorded:
-                        print(json.dumps(row),flush=True)
+                        emit(row)
                     elif subtype=="cortex_opencode_terminal" and type(row.get("exit_code")) is int:
                         evidence.failed |= row["exit_code"]!=0
                         if row["exit_code"]==0:evidence.step="stop"
                 if row.get("type") in ("tool_use", "tool_result", "step_finish", "error"):
-                    print(json.dumps(dict(type=row["type"], count=len(evidence.tools))), flush=True)
+                    emit(dict(type=row["type"], count=len(evidence.tools)))
             code = proc.wait()
         finally:
             if proc.poll() is None:
@@ -340,8 +385,9 @@ def turn(args, project):
         if isinstance(item["tool"], str) and re.fullmatch(r"[A-Za-z0-9_.:/-]{1,100}", item["tool"])
         and item["status"] in ("started", "completed", "returned", "error")
     ]
-    print(json.dumps(dict(type="result", session=evidence.session, answer=evidence.answer,
-                          tools=len(evidence.tools), tool_receipts=receipts), ensure_ascii=False))
+    write_checkpoint(outcome_checkpoint(args), "complete:" + args.mode)
+    emit(dict(type="result", session=evidence.session, answer=evidence.answer,
+              tools=len(evidence.tools), tool_receipts=receipts))
 
 
 def execute(args, p):
@@ -442,7 +488,7 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("list")
     actions.add_parser("profiles")
-    for action in ("dispatch", "managed", "decision", "turn", "last", "connect", "transport", "local", "ssh", "show", "agent", "verify", "remove", "shell", "run", "sftp", "forward", "reverse"):
+    for action in ("dispatch", "managed", "decision", "turn", "last", "recover", "connect", "transport", "local", "ssh", "show", "agent", "verify", "remove", "shell", "run", "sftp", "forward", "reverse"):
         sub = actions.add_parser(action)
         sub.add_argument("name")
         if action in ("agent", "shell", "sftp", "connect", "remove", "verify"):
@@ -459,14 +505,16 @@ def main():
             sub.add_argument("backend", choices=("hermes", "opencode"))
         if action == "verify":
             sub.add_argument("tool", choices=PROBES)
-        if action in ("dispatch", "managed", "decision", "turn", "last", "transport"):
+        if action in ("dispatch", "managed", "decision", "turn", "last", "recover", "transport"):
             sub.add_argument("revision")
-        if action in ("turn", "last"):
+        if action in ("turn", "last", "recover"):
             sub.add_argument("backend", choices=("opencode", "hermes"))
+            sub.add_argument("--vault-profile")
         if action == "turn":
             sub.add_argument("--mode", choices=("build", "plan"), default="build")
             sub.add_argument("--session")
             sub.add_argument("--approval-job")
+            sub.add_argument("--vault-model")
         if action in ("run", "dispatch", "managed"):
             sub.add_argument("command", nargs=argparse.REMAINDER)
         if action in ("forward", "reverse"):
@@ -494,8 +542,12 @@ def main():
             if args.revision is not None:
                 require(args.revision == revision, "Project changed. Select it again.")
             project.unlink()
-            for backend in ("opencode", "hermes"):
-                (STORE / ("session-" + revision + "-" + backend)).unlink(missing_ok=True)
+            for kind in ("session", "outcome"):
+                for backend in ("opencode", "hermes"):
+                    prefix = kind + "-" + revision + "-" + backend
+                    (STORE / prefix).unlink(missing_ok=True)
+                    for saved in STORE.glob(prefix + "-vault-*"):
+                        saved.unlink(missing_ok=True)
         return
     if args.action in ("local", "ssh"):
         p = dict(kind=args.action, path=args.path)
@@ -531,7 +583,7 @@ def main():
             raise ValueError("Profile storage unavailable") from None
         args.action = "show"
     p, revision = profile(project)
-    if args.action in ("dispatch", "managed", "decision", "turn", "last", "transport") or getattr(args, "revision", None) is not None:
+    if args.action in ("dispatch", "managed", "decision", "turn", "last", "recover", "transport") or getattr(args, "revision", None) is not None:
         require(args.revision == revision, "Project changed. Select it again.")
     if args.action == "connect":
         args.revision = revision
@@ -540,11 +592,27 @@ def main():
         result = ssh_transport(p)
         print(result)
         sys.exit(0 if result == "banner-received" else 1)
-    if args.action == "last":
-        saved = checkpoint(args)
-        if saved.is_file() and not saved.is_symlink():
-            session = saved.read_text()
-            require(re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", session), "Invalid checkpoint")
+    if args.action in ("turn", "last", "recover") and args.vault_profile:
+        require(p["kind"] == "local", "Android Vault is available only in local projects")
+        require(re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", args.vault_profile),
+                "Invalid Vault profile")
+    if args.action == "turn":
+        if args.vault_profile:
+            require(args.approval_job, "Managed approval is required for Android Vault")
+            if args.backend == "opencode":
+                require(args.vault_model and re.fullmatch(r"[A-Za-z0-9._:/@+-]{1,160}", args.vault_model)
+                        and os.environ.get("AKSARA_NATIVE_PROVIDER_ENV") == "1", "OpenCode Vault route unavailable")
+            else:
+                require(not args.vault_model and os.environ.get("AKSARA_BYOK_KEY"), "Hermes Vault route unavailable")
+        else:
+            require(not args.vault_model, "Select a Vault profile before supplying a Vault model")
+    if args.action in ("last", "recover"):
+        session = saved_checkpoint(checkpoint(args), r"[A-Za-z0-9_.:-]{1,160}", 160)
+        if args.action == "recover":
+            marker = saved_checkpoint(outcome_checkpoint(args), r"(unknown|complete)(:(build|plan))?", 14)
+            outcome, _, mode = marker.partition(":")
+            print(json.dumps(dict(session=session, outcome=outcome, mode=mode)))
+        elif session:
             print(session)
     elif args.action == "turn":
         # Serialize journal updates even if a second client races a reconnect.

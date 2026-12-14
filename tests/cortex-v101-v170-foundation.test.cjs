@@ -29,6 +29,7 @@ test('quick doctor avoids network and build tasks, marks presence-only checks',(
   const quick=section(probe,'private val QUICK_LOCAL','private val GITHUB_LOCAL');
   assert.doesNotMatch(quick,/curl |apt-get update|gcc -c|--network|--repair/);
   assert.match(quick,/present \(not execution tested\)/);
+  assert.match(quick,/\[FOUND\]/);
   assert.doesNotMatch(quick,/\$(?:CORTEX_ROOT|label|tool|failed)/);
   assert.ok(quick.length<1500);
   assert.match(doctor,/\[MISSING\].*failed=1/);

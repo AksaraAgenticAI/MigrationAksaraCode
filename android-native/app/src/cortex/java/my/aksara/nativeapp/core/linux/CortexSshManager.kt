@@ -21,7 +21,8 @@ import android.util.Base64
 
 internal data class CortexSshTurn(val prompt:String,val answer:String="",val status:String="Running",val tools:List<String> = emptyList())
 internal data class CortexSshReview(
-    val target:CortexProject,val slot:CortexSlot,val prompt:String,val session:String,val automatic:Boolean,val mode:String
+    val target:CortexProject,val slot:CortexSlot,val prompt:String,val session:String,val automatic:Boolean,val mode:String,
+    val vaultProfile:CortexProfileInfo?
 )
 
 /** Named workspace navigation. The workspace launcher owns destination, execution and host pins. */
@@ -47,7 +48,9 @@ internal class CortexSshManager(
     val taskLocked get()=running||pending!=null
     private val drafts=mutableStateMapOf<Pair<String,CortexSlot?>,String>()
     private val turns=mutableStateMapOf<Pair<String,CortexSlot?>,List<CortexSshTurn>>()
-    private val sessions=mutableStateMapOf<Pair<String,CortexSlot>,String>()
+    private data class SessionKey(val revision:String,val slot:CortexSlot,val vaultProfileId:String?)
+    private val sessions=mutableStateMapOf<SessionKey,String>()
+    private val projectVaultProfiles=mutableStateMapOf<Pair<String,CortexSlot>,CortexProfileInfo>()
     private val launcher="/usr/local/bin/aksara-workspace"
     private fun owner(slot:CortexSlot)=if(slot==CortexSlot.MAIN)CortexSlot.OPENCODE else slot
     private val automaticSlots=mutableStateMapOf<String,CortexSlot>()
@@ -59,7 +62,19 @@ internal class CortexSshManager(
         key(slot,automatic)?.let{drafts[it]=value.take(16000)}
     }
     fun history(slot:CortexSlot,automatic:Boolean)=key(slot,automatic)?.let{turns[it]}.orEmpty()
-    fun session(slot:CortexSlot)=selected?.let{sessions[it.revision to slot]}.orEmpty()
+    fun vaultProfile(slot:CortexSlot)=selected?.let{projectVaultProfiles[it.revision to slot]}
+    fun session(slot:CortexSlot)=selected?.let{sessions[SessionKey(it.revision,slot,vaultProfile(slot)?.id)]}.orEmpty()
+    fun selectVaultProfile(slot:CortexSlot){
+        val target=selected?:return
+        if(target.remote||slot==CortexSlot.MAIN||checking||taskLocked)return
+        val key=target.revision to slot
+        if(projectVaultProfiles.remove(key)!=null)return
+        operation("Vault profile lookup"){
+            val profile=withContext(Dispatchers.IO){CortexProfileVault.selected(app,slot)?.info}
+                ?:throw OperationFailure("Activate an Android Vault profile in the capability settings first.")
+            if(selected==target)projectVaultProfiles[key]=profile
+        }
+    }
     fun automaticSlot()=selected?.let{automaticSlots[it.revision]}
     fun planMode()=selected?.let{projectPlans[it.revision]}==true
     fun togglePlanMode(){
@@ -69,24 +84,38 @@ internal class CortexSshManager(
     fun newSession(slot:CortexSlot,automatic:Boolean){
         val target=selected?:return
         if(checking||taskLocked)return
-        sessions.remove(target.revision to slot)
+        sessions.remove(SessionKey(target.revision,slot,vaultProfile(slot)?.id))
         if(automatic)automaticSlots.remove(target.revision)
     }
-    fun restoreSession(slot:CortexSlot){
+    fun restoreSession(slot:CortexSlot,automatic:Boolean){
         if(slot==CortexSlot.MAIN)return
         val target=selected?:return
+        val profile=vaultProfile(slot)
         operation("Project session lookup") {
             checkCurrent(target)
             val backend=if(slot==CortexSlot.OPENCODE)"opencode" else "hermes"
-            val result=command(listOf("last",target.name,target.revision,backend))
+            val result=command(listOf("recover",target.name,target.revision,backend)+
+                (profile?.let{listOf("--vault-profile",it.id)}?:emptyList()))
             checkResult("Project session lookup",result)
             if(selected!=target)return@operation
-            val saved=result.second.trim()
+            val checkpoint=runCatching{JSONObject(result.second.trim())}.getOrNull()
+                ?:throw OperationFailure("Saved session metadata was invalid.")
+            val saved=checkpoint.optString("session")
+            val unknown=checkpoint.optString("outcome")=="unknown"
             if(saved.isEmpty()){
-                notice="No saved session for this profile and capability."
+                notice=if(unknown)"Previous outcome is unknown. Inspect the workspace before sending another task."
+                    else "No saved session for this profile and capability."
             }else if(saved.matches(Regex("[A-Za-z0-9_.:-]{1,160}"))){
-                sessions[target.revision to slot]=saved
-                notice="Saved session selected. Review and send a new task to resume."
+                sessions[SessionKey(target.revision,slot,profile?.id)]=saved
+                if(automatic)automaticSlots[target.revision]=slot
+                if(slot==CortexSlot.OPENCODE){
+                    when(checkpoint.optString("mode")){
+                        "plan"->projectPlans[target.revision]=true
+                        "build"->projectPlans[target.revision]=false
+                    }
+                }
+                notice=if(unknown)"Last known session selected. Inspect the workspace before resuming an uncertain task."
+                    else "Saved session selected. Review and send a new task to resume."
             }else{
                 throw OperationFailure("Saved session metadata was invalid.")
             }
@@ -106,23 +135,30 @@ internal class CortexSshManager(
         return !checking&&!taskLocked&&target in profiles&&(!target.remote||isVerified(target))&&
             !controller.isBusy(backend)&&!controller.queueRunning(backend)&&controller.state(backend).pending==null
     }
+    fun proposedSlot(slot:CortexSlot,prompt:String,automatic:Boolean):CortexSlot =
+        if(automatic)automaticSlot()?:CortexSlot.valueOf(EngineeringRoutePolicy.preferred(prompt).name) else slot
+
     fun canReview(slot:CortexSlot,prompt:String,automatic:Boolean,ready:(CortexSlot)->Boolean):Boolean{
-        val route=if(automatic)automaticSlot()?:CortexSlot.valueOf(EngineeringRoutePolicy.preferred(prompt).name) else slot
+        val route=proposedSlot(slot,prompt,automatic)
         return ready(route)&&canSubmit(route)
     }
     fun review(slot:CortexSlot,prompt:String,automatic:Boolean,ready:(CortexSlot)->Boolean){
         val target=selected?:return
-        val route=if(automatic)automaticSlot()?:CortexSlot.valueOf(EngineeringRoutePolicy.preferred(prompt).name) else slot
+        val route=proposedSlot(slot,prompt,automatic)
         if(ready(route)&&canSubmit(route)&&prompt.isNotBlank()&&prompt.length<=16000){
             val mode=if(route==CortexSlot.OPENCODE&&planMode())"plan" else "build"
-            pending=CortexSshReview(target,route,prompt,session(route),automatic,mode)
+            pending=CortexSshReview(target,route,prompt,session(route),automatic,mode,vaultProfile(route))
         }
     }
     fun dismiss(){pending=null}
     fun confirm(ready:(CortexSlot)->Boolean){
         val request=pending?:return
         pending=null
-        if(selected!=request.target||!ready(request.slot)||!canSubmit(request.slot)||session(request.slot)!=request.session)return
+        if(selected!=request.target||!ready(request.slot)||!canSubmit(request.slot)||
+            session(request.slot)!=request.session||vaultProfile(request.slot)!=request.vaultProfile){
+            notice="Project readiness, capability or provider changed. Review the task again."
+            return
+        }
         val key=request.target.revision to request.slot.takeUnless{request.automatic}
         val backend=owner(request.slot)
         val shell=request.slot==CortexSlot.MAIN
@@ -130,13 +166,13 @@ internal class CortexSshManager(
         runningSlot=backend
         turns[key]=(previous+CortexSshTurn(request.prompt)).takeLast(30)
         val ok=controller.inspect(backend,if(shell)"project-shell" else "project-turn",
-            project=CortexProjectRequest(request.target,prompt=request.prompt,session=request.session,mode=request.mode,
+            project=CortexProjectRequest(request.target,prompt=request.prompt,session=request.session,mode=request.mode,vaultProfile=request.vaultProfile,
                 progress={event,n->
                     val list=turns[key].orEmpty()
                     if(list.isNotEmpty())turns[key]=list.dropLast(1)+list.last().copy(status=event+" · "+n)
                 })){rows->
             val result=if(shell)null else CortexNativeAgentEngine.projectResult(rows,request.session)
-            if(result!=null)sessions[request.target.revision to request.slot]=result.optString("session")
+            if(result!=null)sessions[SessionKey(request.target.revision,request.slot,request.vaultProfile?.id)]=result.optString("session")
             val status=CortexNativeAgentEngine.projectStatus(shell,rows,result)
             if(request.target.remote&&rows.firstOrNull() in setOf("Exit 255","Project exit 255 · outcome unverified")){
                 invalidate(request.target.revision)
@@ -165,6 +201,11 @@ internal class CortexSshManager(
         val result=command(listOf("dispatch",target.name,target.revision,"/bin/true"))
         if(result.first==0){verified=verified+target.revision;notice="SSH verified"}
         else if(result.first==255){
+            val diagnostic=sshDiagnostic(result.second)
+            if(diagnostic!=null){
+                notice="SSH verification exited 255. $diagnostic"
+                return@operation
+            }
             val stage=try {
                 val transport=command(listOf("transport",target.name,target.revision))
                 transport.second.lineSequence().lastOrNull { it.isNotBlank() }?.let(transportStages::get)
@@ -180,6 +221,12 @@ internal class CortexSshManager(
         val result=command(listOf("remove",target.name,"--revision",target.revision))
         checkResult("Profile removal",result)
         verified=verified-target.revision
+        drafts.keys.removeAll{it.first==target.revision}
+        turns.keys.removeAll{it.first==target.revision}
+        sessions.keys.removeAll{it.revision==target.revision}
+        projectVaultProfiles.keys.removeAll{it.first==target.revision}
+        automaticSlots.remove(target.revision)
+        projectPlans.remove(target.revision)
         reload()
         notice="Profile removed"
     }}
@@ -287,6 +334,18 @@ internal class CortexSshManager(
         }finally{process?.let{if(it.isAlive)it.destroyForcibly()};input?.delete();output.delete()}
     }
     companion object{
+        private fun sshDiagnostic(output:String):String?=output.lineSequence().firstNotNullOfOrNull{line->
+            when {
+                line=="Host key verification failed." -> "OpenSSH rejected the host key. Verify the server fingerprint independently."
+                Regex(".+: Permission denied \\([a-z,-]+\\)\\.").matches(line) ->
+                    "OpenSSH rejected authentication. Check the account or authenticate in the terminal."
+                line.startsWith("ssh: connect to host ")&&line.endsWith(": Connection refused") ->
+                    "The TCP connection was refused. Check the address, port and server listener."
+                line=="Connection timed out during banner exchange" ->
+                    "TCP connected and OpenSSH timed out waiting for identification."
+                else -> null
+            }
+        }
         private val transportStages=mapOf(
             "dns-failed" to "The follow-up probe could not resolve the host.",
             "tcp-failed" to "The follow-up probe could not establish TCP.",
@@ -431,7 +490,7 @@ internal class CortexSshManager(
 
 @Composable internal fun CortexSshConversation(
     manager:CortexSshManager,slot:CortexSlot,automatic:Boolean,modifier:Modifier=Modifier,
-    onProjectFiles:()->Unit,onTerminal:()->Unit,onInteractiveAgent:()->Unit,ready:(CortexSlot)->Boolean
+    onProjectFiles:()->Unit,onTerminal:()->Unit,onInteractiveAgent:()->Unit,onMcp:()->Unit,ready:(CortexSlot)->Boolean
 ){
     val target=manager.selected?:return
     val scroll=rememberScrollState()
@@ -444,15 +503,29 @@ internal class CortexSshManager(
         if(target.remote&&!manager.isVerified(target))Text("Verify this SSH connection in Cortex HUB before sending tasks.",color=uiAccent(),fontSize=12.sp)
         AgentButton(uiLabel("Project Files","Fail Projek"),available,onProjectFiles)
         AgentButton("Project Terminal",!manager.taskLocked,onTerminal)
-        if(!automatic&&slot!=CortexSlot.MAIN)AgentButton("Interactive "+slot.label,!manager.taskLocked,onInteractiveAgent)
+        AgentButton(uiLabel("MCP Plugins","Plugin MCP"),!manager.taskLocked,onMcp)
+        if(!automatic&&slot!=CortexSlot.MAIN)AgentButton(uiLabel("Interactive CLI","CLI Interaktif")+" · "+slot.label,!manager.taskLocked,onInteractiveAgent)
         if(if(automatic)manager.automaticSlot()==CortexSlot.OPENCODE else slot==CortexSlot.OPENCODE){
             AgentButton(if(manager.planMode())"Mode · Plan" else "Mode · Build",!manager.taskLocked){manager.togglePlanMode()}
         }
         val sessionSlot=if(automatic)manager.automaticSlot() else slot.takeUnless{it==CortexSlot.MAIN}
+        val providerSlot=manager.proposedSlot(slot,manager.draft(slot,automatic),automatic)
+        if(!target.remote&&providerSlot!=CortexSlot.MAIN){
+            val profile=manager.vaultProfile(providerSlot)
+            val enabled=ready(providerSlot)&&!manager.checking&&!manager.taskLocked
+            AgentButton(if(profile==null)uiLabel("Use Android Vault","Guna Vault Android")+" · "+providerSlot.label
+                else uiLabel("Use project CLI configuration","Guna konfigurasi CLI projek"),enabled){
+                manager.selectVaultProfile(providerSlot)
+            }
+            if(profile!=null)Text(profile.name+" · "+profile.model,color=uiAccent(),fontSize=11.sp)
+        }
         if(sessionSlot!=null){
             val enabled=ready(sessionSlot)&&!manager.checking&&!manager.taskLocked
-            if(manager.session(sessionSlot).isEmpty()&&!automatic)AgentButton("Select Last Project Session",enabled){manager.restoreSession(sessionSlot)}
+            if(manager.session(sessionSlot).isEmpty()&&!automatic)AgentButton("Select Last Project Session",enabled){manager.restoreSession(sessionSlot,false)}
             else AgentButton("Start New Project Session",enabled){manager.newSession(sessionSlot,automatic)}
+        }else if(automatic){
+            AgentButton(uiLabel("Select Last Session","Pilih Sesi Terakhir")+" · "+providerSlot.label,
+                ready(providerSlot)&&!manager.checking&&!manager.taskLocked){manager.restoreSession(providerSlot,true)}
         }
         history.forEach{turn->
             CortexAgentBubble(slot,turn.prompt,true)
@@ -470,7 +543,13 @@ internal class CortexSshManager(
                 if(request.slot==CortexSlot.OPENCODE)Text("Mode · "+request.mode,fontSize=11.sp)
                 if(request.session.isNotEmpty())Text("Resume selected project session",fontSize=11.sp)
                 SelectionContainer{Text(request.prompt,fontSize=12.sp)}
-                if(request.slot!=CortexSlot.MAIN)Text("Uses the selected project's CLI configuration and permissions.",fontSize=11.sp)
+                if(request.slot!=CortexSlot.MAIN){
+                    val profile=request.vaultProfile
+                    Text(if(profile==null)uiLabel("Uses the project's CLI configuration and permissions.","Menggunakan konfigurasi CLI dan keizinan projek.")
+                        else uiLabel("Android Vault on this device","Vault Android pada peranti ini")+" · "+profile.name+" · "+profile.model,fontSize=11.sp)
+                    if(profile!=null)Text(uiLabel("Use Vault credentials only with local project configuration you trust.",
+                        "Guna kelayakan Vault hanya dengan konfigurasi projek tempatan yang dipercayai."),fontSize=11.sp)
+                }
             }},
             confirmButton={TextButton(onClick={manager.confirm(ready)}){Text("Send and Run")}},
             dismissButton={TextButton(onClick=manager::dismiss){Text("Cancel")}})

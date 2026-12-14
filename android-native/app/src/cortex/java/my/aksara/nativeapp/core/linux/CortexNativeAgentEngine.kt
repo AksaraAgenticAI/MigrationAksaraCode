@@ -19,7 +19,7 @@ internal data class CortexProject(val name:String,val revision:String,val label:
         require(revision.matches(Regex("[a-f0-9]{64}")))
     }
 }
-internal data class CortexProjectRequest(val target:CortexProject,val path:String="",val prompt:String="",val session:String="",val progress:((String,Int)->Unit)?=null,val approval:((CortexAgentEvent)->Unit)?=null,val mode:String="build")
+internal data class CortexProjectRequest(val target:CortexProject,val path:String="",val prompt:String="",val session:String="",val progress:((String,Int)->Unit)?=null,val approval:((CortexAgentEvent)->Unit)?=null,val mode:String="build",val vaultProfile:CortexProfileInfo?=null)
 internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean=false,val agent:String="hermes",val session:String="")
 internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="",val approval:CortexNativeApproval?=null)
 internal data class CortexAgentResult(val exit:Int,val events:Int,val terminal:Boolean,val session:String,val answer:String,val diagnostic:String="")
@@ -418,10 +418,11 @@ internal object CortexNativeAgentEngine {
         val process=CortexAgentRuntime.builder(context,CortexAgentRuntime.home(context),cmd)
             .redirectError(File("/dev/null")).redirectOutput(File("/dev/null")).start()
         try{
+            ensureActive()
             process.outputStream.use{it.write(JSONObject().put("agent",a.agent).put("job",a.job)
                 .put("nonce",a.nonce).put("session",a.session).put("choice",choice)
                 .toString().toByteArray(Charsets.UTF_8))}
-            process.waitFor(20,TimeUnit.SECONDS)&&process.exitValue()==0
+            runInterruptible{process.waitFor(20,TimeUnit.SECONDS)&&process.exitValue()==0}
         }finally{if(process.isAlive)process.destroyForcibly()}
     }
 
@@ -492,6 +493,12 @@ internal object CortexNativeAgentEngine {
             relative
         }
         val approvalJob=if(kind=="project-turn")UUID.randomUUID().toString().replace("-","") else null
+        val vault=project?.vaultProfile?.let{expected->
+            require(kind=="project-turn"&&project?.target?.remote==false)
+            val slot=if(id=="opencode")CortexSlot.OPENCODE else CortexSlot.HERMES
+            CortexProfileVault.selected(context,slot)?.takeIf{it.info==expected}
+                ?:return@withContext listOf("Vault profile changed. Select the current profile and review again.")
+        }
         val command=if(kind=="debugger-source"&&sourceSnapshot?.first==".py"){
             require(interaction!=null&&cursorQuery?.first=="breakpoint")
             val adapter=context.assets.open("cortex-foundation/aksara_python_debug.py").bufferedReader().use{it.readText()}
@@ -510,7 +517,9 @@ internal object CortexNativeAgentEngine {
                 require(request.mode=="build"||id=="opencode"&&request.mode=="plan")
                 listOf(launcher,"turn",request.target.name,request.target.revision,id,"--mode",request.mode)+
                     (if(request.session.isEmpty())emptyList() else listOf("--session",request.session))+
-                    (if(approvalJob==null)emptyList() else listOf("--approval-job",approvalJob))
+                    (if(approvalJob==null)emptyList() else listOf("--approval-job",approvalJob))+
+                    (vault?.let{listOf("--vault-profile",it.info.id)+(if(id=="opencode")listOf("--vault-model",it.info.model) else emptyList())}
+                        ?:emptyList())
             }
             "workspace-skills","project-skills"->listOf("python3","-I","-c","""
                 import os, pathlib
@@ -1263,6 +1272,11 @@ internal object CortexNativeAgentEngine {
                 if(project==null&&kind!="project-list")redirectErrorStream(true)
                 else redirectError(File("/dev/null"))
                 promptInput?.let{redirectInput(it)}
+                if(vault!=null){
+                    val credential=vault.credential()
+                    if(id=="opencode")credential.applyTo(environment())
+                    else credential.applyHermes(environment(),vault.info.provider,vault.info.model)
+                }
             }.redirectOutput(out).start()
             p=running
             promptInput?.delete()

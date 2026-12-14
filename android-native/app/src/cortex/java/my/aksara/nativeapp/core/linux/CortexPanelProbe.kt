@@ -34,7 +34,7 @@ internal object CortexPanelProbe {
         probe 'RootFS directory' test -d "${'$'}CORTEX_ROOT/usr"
         probe 'ARM64' bash -c 'test "${'$'}(uname -m)" = aarch64'
         for tool in apt-get git python3 gcc node npm pnpm ffmpeg opencode hermes; do
-          if command -v "${'$'}tool" >/dev/null 2>&1; then printf '[PASS] %s present (not execution tested)\n' "${'$'}tool"
+          if command -v "${'$'}tool" >/dev/null 2>&1; then printf '[FOUND] %s present (not execution tested)\n' "${'$'}tool"
           else printf '[MISSING] %s\n' "${'$'}tool"; failed=1; fi
         done
         if test -r /storage/emulated/0/Download && test -w /storage/emulated/0/Download; then

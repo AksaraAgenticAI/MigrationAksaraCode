@@ -219,6 +219,7 @@ test('named dispatch preserves literal stdin, locks the selected project and rej
   assert.equal(invoke([...route,'cat'],'$(false) / λ').stdout,'$(false) / λ');
   assert.equal(invoke([...route,'sh','-c','exit 37']).status,37);
  assert.equal(invoke(['verify','project','network','--revision',revision]).stdout.trim(),'VERIFIED-network');
+ assert.equal(invoke(['verify','project','runtime','--revision',revision]).stdout.trim(),'VERIFIED-runtime');
  assert.equal(invoke(['verify','project','network','--revision','0'.repeat(64)]).status,1);
   const owner=spawn('python3',argv([...route,'python3','-c',
     'from pathlib import Path; import time; Path("ready").touch(); time.sleep(15)']),{env});
@@ -268,7 +269,7 @@ test('shared workspace skill discovery returns only scoped, regular files',t=>{
  assert.equal(result.stdout.trim().split('\n').slice(1).join('\n'),'.agents/skills/fixture/SKILL.md');
 });
 
-test('named local managed turns keep backend approval and tool receipts on the selected project',async t=>{
+test('named local turns bind approvals, Vault routes, tool receipts and recovery to the project',async t=>{
  const home=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-local-agent-'));
  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
  const foundation=path.resolve('android-native/app/src/cortex/assets/cortex-foundation');
@@ -286,6 +287,15 @@ assert pathlib.Path.cwd().name=="project" and sys.stdin.read()=="a literal objec
 job=os.environ["AKSARA_NATIVE_JOB_ID"]
 nonce="c"*32
 session="fixture-"+agent
+secret=os.environ.get("OPENROUTER_API_KEY") if agent=="opencode" else os.environ.get("AKSARA_BYOK_KEY")
+if secret:
+    assert secret=="cortex-fixture-vault-key"
+    assert (agent=="opencode" and sys.argv[sys.argv.index("--model")+1]=="openrouter/fixture"
+            or agent=="hermes" and os.environ.get("AKSARA_BYOK_MODEL")=="fixture")
+    session="vault-"+session
+if os.environ.get("CORTEX_FIXTURE_INTERRUPTED")=="1":
+    print(json.dumps(dict(session_id=session,type="started")),flush=True)
+    sys.exit(71)
 store=pathlib.Path.home()/".local/state/aksara-agents/jobs"
 store.mkdir(parents=True, exist_ok=True)
 stem=agent+"-"+job
@@ -301,20 +311,29 @@ for i in range(250):
 assert json.loads(decision.read_text())["choice"]=="once"
 if agent=="opencode":
     emit(type="tool_use",part=dict(tool="mcp_fixture",id="call",state=dict(status="completed",input=dict(command="sensitive fixture argument"),metadata=dict(exitCode=0))))
-    emit(type="text",part=dict(text="fixture response"))
+    emit(type="text",part=dict(text="fixture response"+(" "+secret if secret else "")))
     emit(type="step_finish",part=dict(reason="stop"))
 else:
     emit(type="tool_use",name="mcp_fixture",tool_call_id="call",input=dict(command="sensitive fixture argument"))
     emit(type="tool_result",tool_call_id="call",output='{"exit_code":0}')
-    emit(type="result",exit_code=0,text="fixture response")
+    emit(type="result",exit_code=0,text="fixture response"+(" "+secret if secret else ""))
 `,{mode:0o700});
  const project=path.join(home,'project');
  fs.mkdirSync(project);
  assert.equal(invoke(['local','named',project]).status,0);
  const {revision}=JSON.parse(invoke(['profiles']).stdout);
- for(const [i,backend] of ['opencode','hermes'].entries()){
+ const profile="11111111-2222-3333-4444-555555555555";
+ const secret="cortex-fixture-vault-key";
+ const routeArgs=['--vault-profile',profile];
+ const cases=[
+  {backend:'opencode',vault:false,args:[],extra:{}},
+  {backend:'hermes',vault:false,args:[],extra:{}},
+  {backend:'opencode',vault:true,args:[...routeArgs,'--vault-model','openrouter/fixture','--mode','plan'],extra:{OPENROUTER_API_KEY:secret,AKSARA_NATIVE_PROVIDER_ENV:'1'}},
+  {backend:'hermes',vault:true,args:routeArgs,extra:{AKSARA_BYOK_KEY:secret,AKSARA_BYOK_MODEL:'fixture'}},
+ ];
+ for(const [i,{backend,vault,args,extra}] of cases.entries()){
   const job=String(i+1).repeat(32);
-  const worker=spawn('python3',['-I',entry,'turn','named',revision,backend,'--approval-job',job],{env});
+  const worker=spawn('python3',['-I',entry,'turn','named',revision,backend,'--approval-job',job,...args],{env:{...env,...extra}});
   t.after(()=>worker.kill());
   let output='',errors='';
   worker.stdout.on('data',chunk=>output+=chunk);
@@ -322,18 +341,42 @@ else:
   const done=new Promise(resolve=>worker.on('close',resolve));
   worker.stdin.end('a literal objective');
   await until(()=>output.includes('cortex_approval'));
-  const decision={agent:backend,job,nonce:'c'.repeat(32),session:'fixture-'+backend,choice:'once'};
+  const decision={agent:backend,job,nonce:'c'.repeat(32),session:(vault?'vault-':'')+'fixture-'+backend,choice:'once'};
   const command=['decision','named',revision];
   assert.notEqual(invoke(command,JSON.stringify({...decision,session:'wrong'})).status,0);
   assert.equal(invoke(command,JSON.stringify(decision)).status,0);
   assert.equal(await done,0,errors);
   const receipt=JSON.parse(output.trim().split('\n').at(-1));
   assert.equal(receipt.session,decision.session);
-  assert.equal(receipt.answer,'fixture response');
+  assert.equal(receipt.answer,'fixture response'+(vault?' <redacted>':''));
   assert.deepEqual(receipt.tool_receipts,[{tool:'mcp_fixture',status:backend==='opencode'?'completed':'returned',exit_code:0}]);
   assert.doesNotMatch(output,/sensitive fixture argument/);
-  assert.equal(invoke(['last','named',revision,backend]).stdout.trim(),decision.session);
+  assert.ok(!output.includes(secret));
+  assert.deepEqual(JSON.parse(invoke(['recover','named',revision,backend,...(vault?routeArgs:[])]).stdout),
+    {session:decision.session,outcome:'complete',mode:vault&&backend==='opencode'?'plan':'build'});
  }
+ assert.equal(invoke(['last','named',revision,'opencode']).stdout.trim(),'fixture-opencode');
+ assert.equal(invoke(['last','named',revision,'opencode',...routeArgs]).stdout.trim(),'vault-fixture-opencode');
+ const interrupted=spawnSync('python3',['-I',entry,'turn','named',revision,'opencode','--approval-job','5'.repeat(32)],{
+  env:{...env,CORTEX_FIXTURE_INTERRUPTED:'1'},input:'a literal objective',encoding:'utf8',timeout:10000,
+ });
+ assert.equal(interrupted.status,71,interrupted.stderr);
+ assert.deepEqual(JSON.parse(invoke(['recover','named',revision,'opencode']).stdout),
+  {session:'fixture-opencode',outcome:'unknown',mode:'build'});
+ const hostKey=path.join(home,'unused-host-key');
+ assert.equal(spawnSync('ssh-keygen',['-q','-t','ed25519','-N','','-f',hostKey]).status,0);
+ assert.equal(invoke(['ssh','remote','/project','developer','127.0.0.1',hostKey+'.pub','--port','1']).status,0);
+ const remote=invoke(['profiles']).stdout.trim().split('\n').map(line=>JSON.parse(line)).find(item=>item.name==='remote');
+ const forbidden=invoke(['turn','remote',remote.revision,'opencode','--approval-job','6'.repeat(32),
+  ...routeArgs,'--vault-model','openrouter/fixture'],'a literal objective');
+ assert.equal(forbidden.status,1);
+ assert.match(forbidden.stderr,/Android Vault is available only in local projects/);
+ const saved=path.join(home,'.local/state/aksara-workspaces','session-'+revision+'-opencode');
+ fs.unlinkSync(saved);
+ fs.symlinkSync(hostKey,saved);
+ const rejected=invoke(['recover','named',revision,'opencode']);
+ assert.equal(rejected.status,1);
+ assert.equal(rejected.stdout,'');
 });
 
 test('project reader used by Android preserves UTF-8 and refuses escapes, links and oversized buffers',t=>{

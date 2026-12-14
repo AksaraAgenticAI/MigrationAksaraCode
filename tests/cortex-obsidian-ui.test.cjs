@@ -50,7 +50,7 @@ test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/CortexSlot.entries.forEach/);
  assert.match(s,/slot!=CortexSlot.MAIN && agentUsable\(slot\) && nativeAgents.isOnline\(slot\) -> "Online"/);
  assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\]\?\.let\{if\(it=="Verified"\) "Installed" else it\} \?: "Checking"/);
- assert.match(s,/CortexAgentRuntime.health\(app,agentId\(it\)\)/);
+ assert.match(s,/runInterruptible\(Dispatchers.IO\)\{CortexAgentRuntime.healthSnapshot\(app\)\}/);
  assert.match(s,/if\(selectedSlot!=CortexSlot.MAIN && session\?\.isRunning!=true\) return/);
  assert.match(s,/fun command\(value: String\) \{\s*if\(vm\.ssh\.taskLocked\)return\s*if\(vm\.ssh\.selected!=null\)\{\s*vm\.ssh\.report\("Switch to Local to use this Ubuntu command\."\)/);
  assert.match(s,/CortexAgentSlotPreview\(selectedSlot/);

@@ -10,7 +10,7 @@ test('Named workspace dispatch binds destination, capability and session before 
  assert.match(screen,/onEnter=\{val value=input;if\(project!=null\)\{vm\.ssh\.review\(selectedSlot,value,vm\.automaticEngineering,vm::sshReady\)\}else if\(nativeSelected\)/);
  assert.match(manager,/val key=request\.target\.revision to request\.slot/);
  assert.match(manager,/CortexProjectRequest\(request\.target,prompt=request\.prompt,session=request\.session/);
- assert.match(manager,/selected!=request\.target\|\|!ready\(request\.slot\)\|\|!canSubmit\(request\.slot\)\|\|session\(request\.slot\)!=request\.session/);
+ assert.match(manager,/selected!=request\.target\|\|!ready\(request\.slot\)\|\|!canSubmit\(request\.slot\)\|\|\s+session\(request\.slot\)!=request\.session\|\|vaultProfile\(request\.slot\)!=request\.vaultProfile/);
  assert.doesNotMatch(manager,/requestNative\(|vm\.submit\(/);
 });
 test('SSH profile verification and removal preserve pinned host identity',()=>{
@@ -30,10 +30,21 @@ test('SSH UI reuses the existing approval and terminal owners',()=>{
  assert.match(screen,/project!=null&&vm\.hasProjectTerminal\(selectedSlot,project\)/);
  assert.match(screen,/if\(sshAuthentication\)Text/);
  assert.match(screen,/else if\(!projectTerminalVisible\) CortexCommandBar/);
+ assert.match(screen,/vm\.toggleProjectTerminal\(selectedSlot\)/);
  assert.match(manager,/onTerminal\(target,"connect"\)/);
  assert.match(manager,/onTerminal\(target,"shell"\)/);
  assert.match(manager,/onTerminal\(target,"sftp"\)/);
  assert.match(manager,/onTerminal\(target,"agent"\)/);
+});
+
+test('project Vault selection is local-only and manual MCP reuses the existing consent surface',()=>{
+ const engine=fs.readFileSync(root+'CortexNativeAgentEngine.kt','utf8');
+ assert.match(manager,/if\(target\.remote\|\|slot==CortexSlot\.MAIN\|\|checking\|\|taskLocked\)return/);
+ assert.match(engine,/require\(kind=="project-turn"&&project\?\.target\?\.remote==false\)/);
+ assert.match(engine,/CortexProfileVault\.selected\(context,slot\)\?\.takeIf\{it\.info==expected\}/);
+ assert.match(engine,/credential\.applyTo\(environment\(\)\)/);
+ assert.match(screen,/McpPluginsDialog\(onClose=\{closeDialog\(\)\}\)/);
+ assert.doesNotMatch(manager,/McpIntegrationService|callTool\(/);
 });
 
 test('SSH and legacy project views share the revision-bound file and Git controls',()=>{

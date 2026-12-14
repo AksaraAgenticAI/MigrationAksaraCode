@@ -160,7 +160,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         private set
     val session: TerminalSession? get() = sessions[selectedSlot]?.takeIf {
         val project=projectTerminals[selectedSlot]
-        ssh.selected?.let { target->project?.target==target } ?: (project?.sshScoped!=true)
+        ssh.selected?.let { target->project?.target==target&&!projectTerminalHidden(selectedSlot) } ?: (project?.sshScoped!=true)
     }
     var activeCount by mutableIntStateOf(0)
         private set
@@ -173,6 +173,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     private val rawOperations=mutableMapOf<CortexSlot,String>()
     private data class ProjectTerminal(val target:CortexProject,val sshScoped:Boolean)
     private val projectTerminals=mutableStateMapOf<CortexSlot,ProjectTerminal>()
+    private val hiddenProjectTerminals=mutableStateMapOf<CortexSlot,Boolean>()
     private val sshMasters=mutableStateMapOf<CortexSlot,String>()
     internal fun sshMasterActive(target:CortexProject)=sshMasters.any{(slot,revision)->revision==target.revision&&rawActive(slot)}
     internal fun sshAuthenticating(slot:CortexSlot)=sshMasters[slot]!=null&&rawActive(slot)
@@ -183,6 +184,13 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
     internal fun projectTerminal(slot:CortexSlot)=projectTerminals[slot]?.target?.label
     internal fun hasProjectTerminal(slot:CortexSlot,target:CortexProject)=projectTerminals[slot]?.target==target&&sessions[slot]!=null
+    internal fun projectTerminalHidden(slot:CortexSlot)=hiddenProjectTerminals[slot]==true
+    internal fun toggleProjectTerminal(slot:CortexSlot){
+        if(projectTerminals[slot]?.target!=ssh.selected||ssh.taskLocked)return
+        dismissTerminalKeyboard()
+        if(projectTerminalHidden(slot))hiddenProjectTerminals.remove(slot)
+        else hiddenProjectTerminals[slot]=true
+    }
     internal fun raw(slot:CortexSlot)=rawSlots[slot]==true
     internal fun rawActive(slot:CortexSlot)=sessions[slot]?.isRunning==true
     internal fun showRaw(slot:CortexSlot,operation:String="run") {
@@ -235,7 +243,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         if (agentRefreshJob?.isActive == true) { refreshPending = true; return }
         agentRefreshJob = viewModelScope.launch {
             val app=getApplication<Application>()
-            val found=withContext(Dispatchers.IO){CortexSlot.entries.filter{it!=CortexSlot.MAIN}.associateWith{CortexAgentRuntime.health(app,agentId(it))}}
+            val snapshot=kotlinx.coroutines.runInterruptible(Dispatchers.IO){CortexAgentRuntime.healthSnapshot(app)}
+            val found=CortexSlot.entries.filter{it!=CortexSlot.MAIN}.associateWith{snapshot.getValue(agentId(it))}
             installedAgents.putAll(found)
             agentRefreshJob = null
             if (refreshPending) { refreshPending = false; refreshAgents() }
@@ -326,6 +335,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             rawOperations.remove(it)
         }
         projectTerminals.clear()
+        hiddenProjectTerminals.clear()
         runtimeJob?.cancel()
         agentLaunchJob?.cancel()
         agentRefreshJob?.cancel()
@@ -466,6 +476,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 if(resourceWarning==null) agentErrors.remove(slot) else agentErrors[slot]=resourceWarning
                 if(project!=null){
                     projectTerminals[slot]=ProjectTerminal(project,sshScoped=environment!=null)
+                    hiddenProjectTerminals.remove(slot)
                     if(operation=="connect")sshMasters[slot]=project.revision
                     rawSlots[slot]=true
                 }
@@ -660,9 +671,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             sshMasters.remove(entry.key)?.let(ssh::invalidate)
             if(finishedOperation=="provider"&&code==0)rawSlots[entry.key]=false
             val project=projectTerminals.remove(entry.key)?.target
+            hiddenProjectTerminals.remove(entry.key)
             if(project!=null){
                 rawSlots[entry.key]=false
-                if(ssh.selected==project)ssh.report("SSH terminal exited with status $code.")
+                if(ssh.selected==project)ssh.report("Project terminal exited with status $code.")
             }
             if(session===finishedSession) terminal?.onScreenUpdated()
             if(project?.remote!=true)refreshAgents()
@@ -738,7 +750,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val nativeState=vm.nativeAgents.state(selectedSlot)
     val project=vm.ssh.selected
     val nativeSelected=!mainSelected && (!vm.raw(selectedSlot)||project==null&&vm.session==null&&vm.rawActive(selectedSlot))
-    val projectTerminalVisible=project!=null&&vm.hasProjectTerminal(selectedSlot,project)
+    val hasProjectTerminal=project!=null&&vm.hasProjectTerminal(selectedSlot,project)
+    val projectTerminalVisible=hasProjectTerminal&&!vm.projectTerminalHidden(selectedSlot)
     val sshAuthentication=(project==null||projectTerminalVisible)&&vm.sshAuthenticating(selectedSlot)
     val input=if(project!=null)vm.ssh.draft(selectedSlot,vm.automaticEngineering) else if(vm.automaticEngineering)vm.automaticDraft else when(selectedSlot){CortexSlot.MAIN->vm.mainDraft;CortexSlot.OPENCODE->vm.openDraft;CortexSlot.HERMES->vm.hermesDraft}
     fun setInput(value:String){if(project!=null)vm.ssh.setDraft(selectedSlot,value,vm.automaticEngineering) else if(vm.automaticEngineering)vm.automaticDraft=value else when(selectedSlot){CortexSlot.MAIN->vm.mainDraft=value;CortexSlot.OPENCODE->vm.openDraft=value;CortexSlot.HERMES->vm.hermesDraft=value}}
@@ -856,13 +869,21 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
                 Text(project?.name?:uiLabel("Workspaces","Ruang Kerja"),color=uiTextColor(pale),fontSize=11.sp,maxLines=1,
                     overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).aksaraBouncyClick{if(!vm.ssh.taskLocked)dialog="Execution Environment"})
+                if(hasProjectTerminal)AgentButton(
+                    if(projectTerminalVisible)uiLabel("Tasks","Tugasan") else uiLabel("Terminal","Terminal"),
+                    !vm.ssh.taskLocked
+                ){vm.toggleProjectTerminal(selectedSlot)}
                 if(project==null&&mainSelected) CortexCompactMetrics(runtimeMetrics){dialog="Runtime"}
             }
             if(project!=null&&!projectTerminalVisible){
                 CortexSshConversation(vm.ssh,selectedSlot,vm.automaticEngineering,Modifier.weight(1f).fillMaxWidth(),
                     onProjectFiles={dialog="Project Files"},
-                    onTerminal={if(!vm.openSshTerminal(project,"shell"))vm.ssh.report("No project terminal slot available.")},
+                    onTerminal={
+                        if(hasProjectTerminal)vm.toggleProjectTerminal(selectedSlot)
+                        else if(!vm.openSshTerminal(project,"shell"))vm.ssh.report("No project terminal slot available.")
+                    },
                     onInteractiveAgent={if(!vm.openSshTerminal(project,"agent"))vm.ssh.report("No interactive agent slot available.")},
+                    onMcp={dialog="MCP Plugins"},
                     ready=vm::sshReady)
             } else if (!projectTerminalVisible && nativeSelected) {
                 CortexNativeAgentPanel(selectedSlot,vm,Modifier.weight(1f).fillMaxWidth(),onArtifacts={storageFolder="aksara-agent-workspace/"+nativeState.workspace;dialog="Storage"},onMessageMenu={selectedMessage=it;dialog="Message Actions"})
@@ -934,7 +955,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
         }
     }
-    if(dialog=="Message Actions" && browserRequest==null) selectedMessage?.let{message->
+    if(dialog=="MCP Plugins" && browserRequest==null){
+        my.aksara.nativeapp.feature.chat.McpPluginsDialog(onClose={closeDialog()})
+    }
+    else if(dialog=="Message Actions" && browserRequest==null) selectedMessage?.let{message->
         val actions=buildList {
             add(my.aksara.nativeapp.feature.chat.MessageContextAction("Copy","copy"){
                 val clipboard=context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -1706,6 +1730,12 @@ internal fun cortexAppCpuFraction(cpuDelta:Long,elapsed:Long,cores:Int):Float? =
 @Composable
 private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,overlayReady:Boolean?,metrics:CortexMetrics?) {
     val context=LocalContext.current
+    val appPss by produceState<Long?>(initialValue=null){
+        value=withContext(Dispatchers.IO){
+            android.os.Debug.MemoryInfo().also{android.os.Debug.getMemoryInfo(it)}.totalPss.toLong()
+                .takeIf{it>0}?.times(1024L)
+        }
+    }
     val m=metrics
     if(m==null) Text(uiLabel("Waiting for runtime readings…","Menunggu bacaan runtime…"),color=uiTextColor(muted),fontSize=12.sp)
     else {
@@ -1719,6 +1749,8 @@ private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,ove
         CortexStatusLine("Resource Governor",if(m.governor) "Normal" else "Restricted",if(m.governor) green else gold)
         CortexStatusLine("Runtime Uptime",if(readySince>0) android.text.format.DateUtils.formatElapsedTime(m.uptime/1000) else "—")
     }
+    CortexStatusLine(uiLabel("App PSS snapshot","Bacaan PSS aplikasi"),
+        appPss?.let{android.text.format.Formatter.formatFileSize(context,it)}?:uiLabel("Unavailable","Tidak tersedia"))
     HorizontalDivider(color=glassEdge)
     CortexStatusLine("Active Sessions",active.toString(),gold)
     CortexStatusLine("Native ELF Loader",if(status=="Ready") "Verified" else status,if(status=="Ready") green else gold)
@@ -1979,7 +2011,7 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
     }
     Text(uiLabel("Runtime Health Diagnostics","Diagnostik Kesihatan Runtime"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
     if(runtime!="Ready"){Text(uiLabel("Runtime is not ready.","Runtime belum Ready."),color=uiTextColor(muted),fontSize=12.sp);CortexModalAction("Recheck Runtime","refresh",recheck);return}
-    val checks=lines.filter{it.startsWith("[PASS]")||it.startsWith("[FAIL")||it.startsWith("[MISSING]")||it.startsWith("[AGENT]")||it.startsWith("[LIMITED]")||it.startsWith("HTTP ")}
+    val checks=lines.filter{it.startsWith("[PASS]")||it.startsWith("[FOUND]")||it.startsWith("[FAIL")||it.startsWith("[MISSING]")||it.startsWith("[AGENT]")||it.startsWith("[LIMITED]")||it.startsWith("HTTP ")}
     if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent())
     if(checks.isEmpty()) {
         for(label in listOf("Runtime","Developer Tools","Python Environment","Node Environment","Agent Dependencies")) CortexStatusLine(label,if(running) "Running" else "Not Tested",muted)
@@ -2000,9 +2032,9 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
             items(grouped.entries.sortedBy{order.indexOf(it.key).let{index->if(index<0)Int.MAX_VALUE else index}},key={it.key}){(label,entries)->
                 var expanded by remember(label){mutableStateOf(false)}
                 val failed=entries.any{it.startsWith("[FAIL")||it.startsWith("[MISSING]")}
-                val limited=entries.any{it.startsWith("[LIMITED]")||it.startsWith("[AGENT]")||it.contains("not execution tested",true)||it.startsWith("HTTP ")}
+                val limited=entries.any{it.startsWith("[LIMITED]")||it.startsWith("[AGENT]")||it.startsWith("[FOUND]")||it.startsWith("HTTP ")}
                 val allPassed=entries.all{it.startsWith("[PASS]")} && !limited
-                val presenceOnly=entries.all{it.startsWith("[PASS]")&&it.contains("not execution tested",true)}
+                val presenceOnly=entries.all{it.startsWith("[FOUND]")}
                 val summary=when{failed->"Failed";running->"Running";presenceOnly->"Present";allPassed->"Passed";else->"Limited / observed"}
                 Column {
                     Row(Modifier.fillMaxWidth().clickable{expanded=!expanded}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
