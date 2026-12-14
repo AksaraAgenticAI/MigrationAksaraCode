@@ -53,7 +53,7 @@ inside(){ sudo chroot "$root" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/u
 # shipped Cortex sources remain unchanged for normal runtime package management.
 apt_snapshot=20261207T000000Z
 sudo tee "$root/tmp/aksara-snapshot.sources" >/dev/null <<EOF
-Types: deb
+Types: deb deb-src
 URIs: https://snapshot.ubuntu.com/ubuntu/$apt_snapshot/
 Suites: resolute resolute-updates resolute-backports resolute-security
 Components: main restricted universe multiverse
@@ -85,7 +85,7 @@ sudo python3 scripts/install-cortex-dev-overlay.py "$root" "$overlay"
 inside dpkg-query -W libc6-dev libc-dev-bin libcrypt-dev linux-libc-dev rpcsvc-proto
 inside apt-get update
 # Developer, data/document, media, network and terminal tooling. No recommends/GUI/browser download.
-packages=(git git-lfs gh openssh-client python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-lxml python3-xlsxwriter python3-typing-extensions python3-reportlab python3-pytest python3-requests python3-yaml nodejs npm gcc g++ clang rustc cargo golang-go perl ruby php-cli lua5.4 dpkg-dev cmake make ninja-build meson autoconf automake libtool pkg-config ffmpeg imagemagick sqlite3 curl wget aria2 dnsutils iproute2 iputils-ping net-tools netcat-openbsd socat traceroute whois mtr-tiny rsync procps psmisc lsof screen bash-completion zsh fish coreutils findutils grep sed gawk less man-db file tree ncdu zip unzip tar gzip bzip2 xz-utils jq yq shellcheck shfmt neovim micro tmux htop ripgrep gnupg openssl ca-certificates zstd)
+packages=(git git-lfs gh openssh-client binutils gdb patch diffutils nano default-jdk-headless python3-dev python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-lxml python3-xlsxwriter python3-typing-extensions python3-reportlab python3-pytest python3-requests python3-yaml nodejs npm gcc g++ clang rustc cargo golang-go perl ruby php-cli lua5.4 dpkg-dev cmake make ninja-build meson autoconf automake libtool pkg-config ffmpeg imagemagick sqlite3 curl wget aria2 dnsutils iproute2 iputils-ping net-tools netcat-openbsd socat traceroute whois mtr-tiny rsync procps psmisc lsof strace screen bash-completion zsh fish coreutils findutils grep sed gawk less man-db file tree ncdu zip unzip tar gzip bzip2 xz-utils jq yq shellcheck shfmt neovim micro tmux htop ripgrep gnupg openssl ca-certificates zstd)
 # Retry the same signed snapshot once on transient transport failure. Never advance to a live index.
 if ! inside apt-get -s install --no-remove --no-install-recommends "${packages[@]}" > "$delivery/apt-plan.txt"; then
   inside apt-get update
@@ -96,6 +96,32 @@ if ! inside apt-get install --no-remove --no-install-recommends -y "${packages[@
   inside apt-get update
   inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
 fi
+# Rebuild only the exact security-patched Ubuntu tar source from the signed
+# snapshot. Do not downgrade or globally emulate openat2. Fail closed on
+# a new source version until its compatibility and security are reviewed.
+tar_version="$(inside dpkg-query -W -f='${Version}' tar)"
+test "$tar_version" = 1.35+dfsg-4ubuntu0.4
+inside apt-get --no-remove --no-install-recommends -y build-dep "tar=$tar_version"
+inside apt-get --no-remove --no-install-recommends -y install libseccomp2
+sudo mkdir -p "$root/tmp/aksara-tar-build"
+sudo install -m 644 scripts/patch-cortex-tar-source.py "$root/tmp/aksara-tar-build/patch-cortex-tar-source.py"
+sudo install -m 644 scripts/test-cortex-tar.py "$root/tmp/aksara-tar-build/test-cortex-tar.py"
+inside bash -c 'cd /tmp/aksara-tar-build && apt-get source "tar=$1"' _ "$tar_version"
+tar_source="$(sudo find "$root/tmp/aksara-tar-build" -maxdepth 1 -type d -name 'tar-1.35*' -print)"
+test -d "$tar_source"
+sudo python3 scripts/patch-cortex-tar-source.py "$tar_source" "$tar_version"
+# Preserve corresponding patched source before build. Include the adaptation
+# and test recipe; distribute separately from the APK and rootfs.
+sudo tar -C "$root/tmp/aksara-tar-build" -czf "$delivery/tar-cortex-source.tar.gz" "$(basename "$tar_source")" patch-cortex-tar-source.py test-cortex-tar.py
+sudo chown "$(id -u):$(id -g)" "$delivery/tar-cortex-source.tar.gz"
+inside bash -c 'cd "/tmp/aksara-tar-build/$1" && export ac_cv_func_openat2=no && dpkg-buildpackage -b -us -uc -j2' _ "$(basename "$tar_source")"
+tar_deb="$(sudo find "$root/tmp/aksara-tar-build" -maxdepth 1 -type f -name 'tar_*+aksara1_arm64.deb' -print)"
+test -f "$tar_deb"
+inside dpkg -i "/tmp/aksara-tar-build/$(basename "$tar_deb")"
+test "$(inside dpkg-query -W -f='${Version}' tar)" = "$tar_version+aksara1"
+inside python3 /tmp/aksara-tar-build/test-cortex-tar.py > "$delivery/tar-compatibility-smoke.txt"
+grep -qx CORTEX_TAR_COMPAT_OK "$delivery/tar-compatibility-smoke.txt"
+sudo rm -rf "$root/tmp/aksara-tar-build"
 # Evidence must name the requested immutable archive, not a silently retained
 # live mirror or stale list. The release files are authenticated by APT above.
 inside apt-get indextargets --format '$(URI)' > "$delivery/apt-index-uris.txt"
@@ -480,7 +506,9 @@ grep -qx 'PPTX ROUNDTRIP PASS' "$delivery/offline-repair-smoke.txt"
 grep -q 'PNPM repair: attempting bundled package' "$delivery/offline-repair-smoke.txt"
 grep -qx WORKSTATION_LOCAL_OK "$delivery/offline-repair-smoke.txt"
 bytes="$(stat -c %s "$delivery/bootstrap-arm64.tar.zst")"
-test "$bytes" -lt 1800000000 || { echo "Workstation payload too large for single APK budget: $bytes"; exit 1; }
+# Online payload is independent of APK size. Keep 47,483,648 bytes below the
+# GitHub release asset ceiling (2 GiB); larger payloads require segmented delivery.
+test "$bytes" -lt 2100000000 || { echo "Workstation exceeds online single-asset budget: $bytes; segmented delivery required"; exit 1; }
 python3 - "$delivery" "$bytes" "$pin" "$apt_snapshot" "$gh_commit" "$pnpm_expected" "$base" "$overlay" "$out/cortex-licenses/upstream-apk.sha256" "$work/opencode" <<'PY'
 import json, pathlib, sys, hashlib
 d=pathlib.Path(sys.argv[1])

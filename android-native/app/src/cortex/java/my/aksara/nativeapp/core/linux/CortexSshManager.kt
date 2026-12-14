@@ -399,10 +399,10 @@ internal class CortexSshManager(
     var verifiedKey by remember{mutableStateOf(false)}
     val enabled=!manager.checking&&!manager.taskLocked&&vm.status=="Ready"
     LaunchedEffect(Unit){manager.refresh()}
-    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
         val fingerprint=if(add)CortexSshManager.fingerprint(publicKey) else null
         key(add){
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)) {
     if(vm.status!="Ready")Text("Initialize Ubuntu first.",color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
     if(manager.notice.isNotBlank())Text(manager.notice,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
     if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -432,21 +432,21 @@ internal class CortexSshManager(
         AgentButton("Switch to Local",enabled){vm.chooseSsh(null)}
     }
                 } else {
-        AgentField("Connection Name",name,64){name=it}
-        AgentField("Host",host,255){host=it;verifiedKey=false}
-        AgentField("Port",port,5){port=it;verifiedKey=false}
-        AgentField("Username",user,80){user=it}
-        AgentField("Project Directory",directory,1024){directory=it}
+        AgentField("Connection Name",name,64,placeholder="cortex-dev"){name=it}
+        AgentField("Host",host,255,placeholder="server.example.com"){host=it;verifiedKey=false}
+        AgentField("Port",port,5,placeholder="22"){port=it;verifiedKey=false}
+        AgentField("Username",user,80,placeholder="cortex"){user=it}
+        AgentField("Project Directory",directory,1024,placeholder="/home/user/project"){directory=it}
         Row(verticalAlignment=Alignment.CenterVertically){
-            RadioButton(selected=keyAuth,onClick={keyAuth=true});Text("SSH Key",fontSize=12.sp,color=uiTextColor(AksaraUnifiedGlass.primary))
-            RadioButton(selected=!keyAuth,onClick={keyAuth=false});Text("Password",fontSize=12.sp,color=uiTextColor(AksaraUnifiedGlass.primary))
+            RadioButton(selected=keyAuth,onClick={keyAuth=true},colors=RadioButtonDefaults.colors(selectedColor=uiAccent(),unselectedColor=uiTextColor(AksaraUnifiedGlass.secondary)));Text("SSH Key",fontSize=12.sp,color=uiTextColor(AksaraUnifiedGlass.primary))
+            RadioButton(selected=!keyAuth,onClick={keyAuth=false},colors=RadioButtonDefaults.colors(selectedColor=uiAccent(),unselectedColor=uiTextColor(AksaraUnifiedGlass.secondary)));Text("Password",fontSize=12.sp,color=uiTextColor(AksaraUnifiedGlass.primary))
         }
-        if(keyAuth)AgentField("Private key path on Ubuntu",identity,1024){identity=it}
+        if(keyAuth)AgentField("Private key path on Ubuntu",identity,1024,placeholder="/home/cortex/.ssh/id_ed25519"){identity=it}
         else Text("Enter passwords only in the SSH terminal. They are not stored here.",color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
-        AgentField("Trusted server public host key",publicKey,16384){publicKey=it;verifiedKey=false}
+        AgentField("Trusted server public host key",publicKey,16384,placeholder="ssh-ed25519 ..."){publicKey=it;verifiedKey=false}
         fingerprint?.let{SelectionContainer{Text(it,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)}}
         Row(verticalAlignment=Alignment.CenterVertically){
-            Checkbox(checked=verifiedKey,onCheckedChange={verifiedKey=it},enabled=fingerprint!=null)
+            Checkbox(checked=verifiedKey,onCheckedChange={verifiedKey=it},enabled=fingerprint!=null,colors=CheckboxDefaults.colors(checkedColor=uiAccent(),uncheckedColor=uiTextColor(AksaraUnifiedGlass.secondary)))
             Text("I verified this fingerprint independently with the server administrator.",color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
         }
                 }
@@ -491,8 +491,8 @@ internal class CortexSshManager(
     if(manager.notice.isNotBlank())Text(manager.notice,color=uiAccent(),fontSize=12.sp)
     AgentButton("Add Local Project",enabled){addLocal=!addLocal}
     if(addLocal){
-        AgentField("Project Name",name,64){name=it}
-        AgentField("Ubuntu Project Directory",path,1024){path=it}
+        AgentField("Project Name",name,64,placeholder="my-project"){name=it}
+        AgentField("Ubuntu Project Directory",path,1024,placeholder="/home/cortex/project"){path=it}
         AgentButton("Register Project",enabled){manager.registerLocal(name,path){addLocal=false}}
     }
     removeLocal?.let{target->

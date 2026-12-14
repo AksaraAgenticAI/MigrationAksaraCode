@@ -112,6 +112,58 @@ case "${1:-}" in
     printf '[LIMITED] OpenCode and Hermes inference/tool execution require separate authorized agent tests.\n'
     exit "$failed"
     ;;
+  --filesystem)
+    # Run real nested archive workloads in a disposable private directory.
+    # ENOSYS is a platform limitation, not a failure if safe extraction works.
+    work=$(mktemp -d "$HOME/.cortex-fs-probe.XXXXXX") || exit 1
+    trap 'rm -rf -- "$work"' EXIT
+    timeout 15 python3 - <<'PY'
+import ctypes, errno, os, platform
+if platform.machine() != "aarch64":
+    print("[LIMITED] openat2 probe is ARM64-specific")
+    raise SystemExit(0)
+class OpenHow(ctypes.Structure):
+    _fields_ = [(x, ctypes.c_uint64) for x in ("flags", "mode", "resolve")]
+libc = ctypes.CDLL(None, use_errno=True)
+how = OpenHow(os.O_RDONLY | os.O_DIRECTORY, 0, 8)
+fd = libc.syscall(437, -100, ctypes.c_char_p(b"."), ctypes.byref(how), ctypes.sizeof(how))
+if fd < 0:
+    error = ctypes.get_errno()
+    print(f"[LIMITED] openat2 errno={error}: {os.strerror(error)}")
+else:
+    os.close(fd)
+    print("[PASS] openat2")
+PY
+    probe_rc=$?
+    [ "$probe_rc" -eq 0 ] || printf '[LIMITED] openat2 probe exit %s\n' "$probe_rc"
+    mkdir -p "$work/source/a/b" "$work/target" "$work/deb/DEBIAN" "$work/deb/usr/share/cortex-probe" "$work/unpack" || exit 1
+    printf 'CORTEX_FS_OK\n' > "$work/source/a/b/file" || exit 1
+    ln -s b/file "$work/source/a/link" || exit 1
+    if timeout 20 tar -cf "$work/archive.tar" -C "$work/source" . &&
+       timeout 20 tar -xf "$work/archive.tar" -C "$work/target" &&
+       grep -qx CORTEX_FS_OK "$work/target/a/b/file" &&
+       test -L "$work/target/a/link" &&
+       test "$(readlink "$work/target/a/link")" = b/file; then
+      printf '[PASS] GNU Tar nested extraction and symlink\n'
+    else
+      printf '[FAIL] GNU Tar nested extraction and symlink\n'; failed=1
+    fi
+    printf 'Package: cortex-fs-probe\nVersion: 1\nArchitecture: all\nMaintainer: Cortex\nDescription: Disposable filesystem fixture\n' > "$work/deb/DEBIAN/control" || exit 1
+    printf 'CORTEX_DEB_OK\n' > "$work/deb/usr/share/cortex-probe/file" || exit 1
+    if timeout 20 dpkg-deb --build "$work/deb" "$work/probe.deb" >/dev/null &&
+       timeout 20 dpkg-deb -x "$work/probe.deb" "$work/unpack" &&
+       grep -qx CORTEX_DEB_OK "$work/unpack/usr/share/cortex-probe/file"; then
+      printf '[PASS] DPKG package roundtrip (no installation)\n'
+    else
+      printf '[FAIL] DPKG package roundtrip\n'; failed=1
+    fi
+    if [ -x /usr/bin/strace ] && timeout 10 /usr/bin/strace --version >/dev/null 2>&1; then
+      printf '[FOUND] Ubuntu strace executable; ptrace not tested\n'
+    else
+      printf '[LIMITED] Ubuntu strace unavailable; Android strace is not a guest substitute\n'
+    fi
+    exit "$failed"
+    ;;
   --skill-audit)
     # Local functional tests; no provider requests, downloads or third-party skill execution.
     check_skill() {
@@ -168,7 +220,7 @@ PY
     exec /usr/local/bin/aksara-workspace verify "$2" "$4" --revision "$3"
     ;;
   "") ;;
-  *) printf '%s\n' 'Usage: aksara-doctor [--network|--ssh PROJECT REVISION|--project PROJECT REVISION TOOL|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
+  *) printf '%s\n' 'Usage: aksara-doctor [--network|--ssh PROJECT REVISION|--project PROJECT REVISION TOOL|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--filesystem|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
 esac
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m
