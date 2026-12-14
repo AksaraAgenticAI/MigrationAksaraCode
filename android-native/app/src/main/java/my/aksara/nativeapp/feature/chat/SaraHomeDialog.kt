@@ -29,7 +29,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
 /** The existing shared modal host, not a second chat, memory store or task engine. */
 @Composable internal fun SaraHomeDialog(chat:ChatState?,showMascot:Boolean,onClose:()->Unit,
     onTalk:()->Unit,onTasks:()->Unit,onSchedule:()->Unit,onActivity:()->Unit,
-    onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null,onGoalSave:((PersonalGoalDraft)->Unit)?=null,onGoalDelete:((String)->Unit)?=null,onDiscoverySave:(suspend(String)->Boolean)?=null,preloadedContents:Map<String,org.json.JSONObject?> = emptyMap()) {
+    onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null,onGoalSave:((PersonalGoalDraft)->Unit)?=null,onGoalDelete:((String)->Unit)?=null,onDiscoverySave:(suspend(List<SaraDiscoveryAnswer>)->Boolean)?=null,preloadedContents:Map<String,org.json.JSONObject?> = emptyMap()) {
     val context=LocalContext.current.applicationContext
     val appearance=LocalAksaraAppearance.current
     val english=uiLabel("en","ms")=="en"
