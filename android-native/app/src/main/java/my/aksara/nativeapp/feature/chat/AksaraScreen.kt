@@ -826,8 +826,7 @@ const val WelcomeText = "Good to see you, curious mind."
     LaunchedEffect(undoDraft,screenActive){
         val restored=undoDraft?:return@LaunchedEffect
         if(!screenActive)return@LaunchedEffect
-        if(draft.isBlank()&&editingId==null){draft=restored;overlay=null}
-        else if(draft==restored&&editingId==null){overlay=null}
+        if(!undoDraftNeedsConfirmation(draft,editingId!=null,restored)){draft=restored;overlay=null}
         else{pendingTutorialDraft=restored;overlay="undo-draft"}
         onUndoDraftConsumed()
     }
@@ -1124,7 +1123,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val backProgress=fluidityBackProgress(enabled=screenActive && overlay!=null,animated=fluidity&&aksaraMotionAllowed(),onBack={dismissOverlay()})
     val imeOpen by remember(chatImeInsets,imeDensity){derivedStateOf{chatImeInsets.getBottom(imeDensity)>0}}
     val saraIdleOwner=LocalSaraCharacterOwner.current
-    SideEffect{saraIdleOwner?.idleBlocked=!screenActive||imeOpen||draft.isNotEmpty()||list.isScrollInProgress||overlay!=null}
+    SideEffect{saraIdleOwner?.idleBlocked=!screenActive||imeOpen||draft.isNotEmpty()||list.isScrollInProgress||overlay!=null||attachmentLoading||pluginLoading||voiceHolding}
     DisposableEffect(saraIdleOwner){onDispose{saraIdleOwner?.idleBlocked=false}}
     val composerExpanded=screenActive&&(composerFocused||imeOpen||draft.isNotEmpty()||!attachmentName.isNullOrBlank()||attachmentLoading||selectedPlugins.isNotEmpty()||voiceHolding||composerThinkingOpen||composerThinkingPending)
     LaunchedEffect(imeOpen,screenActive){

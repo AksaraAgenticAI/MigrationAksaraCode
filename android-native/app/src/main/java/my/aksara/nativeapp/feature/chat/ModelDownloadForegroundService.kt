@@ -36,7 +36,11 @@ class ModelDownloadForegroundService:Service(){
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
         val lease=intent?.getLongExtra("lease",0L)?:0L
-        if(intent?.action==CANCEL){if(lease!=0L&&LocalModelOperationOwner.downloadLease==lease)LocalModelOperationOwner.cancel();return START_NOT_STICKY}
+        if(intent?.action==CANCEL){
+            if(lease!=0L&&LocalModelOperationOwner.downloadLease==lease)LocalModelOperationOwner.cancel()
+            if(LocalModelOperationOwner.downloadLease==0L)stopSelf()
+            return START_NOT_STICKY
+        }
         currentLease=lease
         try{
             UnifiedNotificationEngine.ensureChannel(this,CHANNEL,"Sara · Model downloads",NotificationManager.IMPORTANCE_LOW)
@@ -49,7 +53,7 @@ class ModelDownloadForegroundService:Service(){
                     if(state!=previous){UnifiedNotificationEngine.notify(this@ModelDownloadForegroundService,ID,notification(lease));previous=state}
                     delay(1000L)
                 }
-                stopSelf(startId)
+                if(LocalModelOperationOwner.downloadLease==0L||LocalModelOperationOwner.downloadLease==lease)stopSelf()
             }
         }catch(e:Exception){android.util.Log.w("AksaraModelDownload","Foreground lease failed",e);stopSelf(startId)}
         return START_NOT_STICKY

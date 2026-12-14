@@ -747,9 +747,11 @@ async function handler(event){
  }
  // All ordinary eligible unresolved native chats can be reasoned about by the model before inference.
  // Native clients explicitly opt in to typed handoffs; legacy clients still get normal replies.
- const intentEligible=p.nativeIntentRouting===true&&!p.nativeSynthesis&&flags.toolExecutionEnabled&&r.purpose==="chat"&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&Intent.eligible(r.q)&&!PRIVATE.test(r.q);
+ const greetingFastPath=Intent.simpleGreeting(r.q)&&!r.search&&!r.url&&!r.verify&&r.format==="default"&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&!r.priorImagePrompt;
+ const intentEligible=!greetingFastPath&&p.nativeIntentRouting===true&&!p.nativeSynthesis&&flags.toolExecutionEnabled&&r.purpose==="chat"&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&Intent.eligible(r.q)&&!PRIVATE.test(r.q);
  const recoveryEligible=intentEligible&&Intent.recoveryHint(r.q)&&!Intent.explicitVeto(r.q);
  let intentDecision=null;
+ const intentStarted=Date.now();
  if(intentEligible&&p.nativeIntentResolved!==true){
   const decision=await resolveIntent(r,ai,control.signal,Math.min(deadline-13000,Date.now()+8500)).catch(()=>null);
   intentDecision=decision;
@@ -763,6 +765,7 @@ async function handler(event){
    // URL reading uses existing SSRF-checked target extraction. Never use a model-invented URL.
   }
  }
+ const intentElapsedMs=Date.now()-intentStarted;
  const emit=!recoveryEligible&&typeof event.onDelta==="function"&&!r.search&&!r.url&&r.format!=="json"&&!Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!r.imageFallback&&r.purpose==="chat"?text=>{emitted=true;event.onDelta(text);}:null;
  try{
   if(r.purpose==="chat"&&!r.url&&!r.episode&&flags.researchEnabled&&!r.media.length&&!r.files.length&&!r.doc&&!r.skillContext&&Intent.publicWebAllowed(r,r.q,p)&&Facts.classify(r.q)&&(!r.search||/^(?:(?:bagaimana|macam mana|apa|berapa) (?:keadaan )?)?(?:cuaca|suhu|waktu solat|weather)\b/i.test(r.q.trim())&&!/\b(?:dan|and|serta|kemudian|berita|news|github|search|cari|kod|code)\b/i.test(r.q))){
@@ -900,7 +903,7 @@ async function handler(event){
    cross=await Router.crossReview({question:r.q,reply:answer.reply,originalProvider:answer.provider,authorized:r.providers,task:r.task==="critical"?"critique":r.task,timeoutMs:Math.min(3000,deadline-Date.now()),signal:control.signal}).catch(()=>null);
   }
   if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
-  const output={reply:answer.reply,provider:answer.provider,model:answer.model,providerUsage:answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,routing:{order,attempts:attempted,contextMode:r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":r.safeContextFallback&&answer.provider!=="gemini"?"reduced_private":"full",elapsedMs:Date.now()-routeStarted,skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:"cooldown",status:Runtime.get(id).status||0}))},acceptedCoreSkills:r.coreSkills,sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),reviewApplied:cross?.checked===true,...(cross?.checked?{crossReview:{reviewer:cross.reviewer,flagged:!!cross.flag,scope:"internal_consistency_not_fact_verification"}}:{}),...(trace?{urlTrace:trace}:{})};
+  const output={reply:answer.reply,provider:answer.provider,model:answer.model,providerUsage:answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,routing:{order,attempts:attempted,intentElapsedMs,greetingFastPath,contextMode:r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":r.safeContextFallback&&answer.provider!=="gemini"?"reduced_private":"full",elapsedMs:Date.now()-routeStarted,skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:"cooldown",status:Runtime.get(id).status||0}))},acceptedCoreSkills:r.coreSkills,sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),reviewApplied:cross?.checked===true,...(cross?.checked?{crossReview:{reviewer:cross.reviewer,flagged:!!cross.flag,scope:"internal_consistency_not_fact_verification"}}:{}),...(trace?{urlTrace:trace}:{})};
   if(r.url&&research.status!=="page-read"&&trace?.status!=="success")output.reply="Aku cuba membaca "+r.url+" tetapi kandungan belum berjaya disahkan ("+research.status+"). Aku tidak akan mereka hasil audit halaman.";
   else if(r.search&&!sources.length)output.reply="Carian belum memberikan sumber yang boleh disahkan. Maklumat semasa belum dapat dipastikan.";
   if(research.webReadReport&&(r.crawl||research.webReadReport.failed>0||research.webReadReport.pages.some(p=>p.redirects>0)))output.reply+="\n\n"+WebReader.reportText(research.webReadReport);

@@ -399,7 +399,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     var anchorCenter by remember{mutableStateOf<Offset?>(null)}
     var islandCenter by remember{mutableStateOf<Offset?>(null)}
     LaunchedEffect(active){if(!active)islandCenter=null}
-    val idleEnabled=allowPlayfulIdle&&showCharacter&&showSaraAnchor&&allowInteraction&&!linux&&!active&&!saraShortcutsOpen&&current?.loaded==true&&characterOwner?.idleBlocked!=true&&lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    val idleEnabled=SaraPlayfulIdleCatalogue.eligible(allowPlayfulIdle,showCharacter&&showSaraAnchor,allowInteraction,!linux,active||saraShortcutsOpen||current?.busy==true,characterOwner?.idleBlocked==true,current?.loaded==true,lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
     var idlePhrase by remember{mutableStateOf<String?>(null)}
     var roamFraction by remember{mutableFloatStateOf(0f)}
     var roamState by remember{mutableStateOf(SaraMotionState.IDLE)}
@@ -421,8 +421,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             delay(kotlin.random.Random.nextLong(3000L,8001L))
             roamState=listOf(SaraMotionState.IDLE,SaraMotionState.IDLE,SaraMotionState.CURIOUS,SaraMotionState.PLAYFUL,SaraMotionState.CALM,SaraMotionState.SLEEPING).random()
             if(roamState!=SaraMotionState.SLEEPING){
-                val next=if(roamFraction>=0f)-kotlin.random.Random.nextFloat()*.55f-.35f else kotlin.random.Random.nextFloat()*.55f+.35f
-                roamFraction=next
+                roamFraction=SaraPlayfulIdleCatalogue.nextRoam(roamFraction)
             }
         }
     }
@@ -563,7 +562,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(idleEnabled)AnimatedVisibility(visible=visibleIdle!=null,modifier=Modifier.align(Alignment.BottomCenter).offset(x=roamOffset),
         enter=if(motion)fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
         exit=if(motion)fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None){
-        AksaraGlassSurface(Modifier.widthIn(max=132.dp),radius=999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
+        AksaraGlassSurface(Modifier.widthIn(max=132.dp).semantics{testTag="sara-playful-idle"},radius=999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
             AksaraText(visibleIdle?:lastIdlePhrase,Modifier.padding(horizontal=10.dp,vertical=3.dp),size=12f,maxLines=1,softWrap=false,color=saraIdentityInk())
         }
     }

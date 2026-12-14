@@ -548,7 +548,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         val nativeDeterministic=NativeExecutionIntent.matches(routeQuestion)
         // Experience only selects persona; never silently switch a private local request to cloud.
-        val localOnly=LocalChatRoute.requiresLocal(forceLocal,routeQuestion,LocalModelUiCatalog.adaptiveSelected(getApplication<Application>()))
+        val localOnly=LocalChatRoute.requiresLocal(forceLocal,LocalChatRoute.requested(routeQuestion),LocalModelUiCatalog.adaptiveSelected(getApplication<Application>()))
         if(nativeDeterministic&&(hasPlugin||(uploadedFiles?.length()?:0)>0)){
             mutable.update{it.copy(error="Native execution requires local attachments, without plugins or cloud receipts.")};return false
         }
