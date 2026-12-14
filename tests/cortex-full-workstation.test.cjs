@@ -301,3 +301,17 @@ test('Final Cortex APK verifies the approved native inference payload before pub
   assert.ok(wf.includes('python3 ci/verify_local_generative_apk.py "$apk" --enabled > ../delivery/basic-local-generative-apk.json'));
   assert.ok(wf.includes('SOURCE-COMMIT.txt local-generative-apk.json basic-local-generative-apk.json'));
 });
+
+test('Cortex rebuilds the pinned security-patched tar source and requires ENOSYS workload evidence',()=>{
+  assert.match(build,/Types: deb deb-src/);
+  assert.match(build,/1\.35\+dfsg-4ubuntu0\.4/);
+  assert.match(build,/ac_cv_func_openat2=no/);
+  assert.match(build,/dpkg-buildpackage -b -us -uc/);
+  assert.match(build,/CORTEX_TAR_COMPAT_OK/);
+  assert.match(wf,/tar-cortex-source\.tar\.gz tar-compatibility-smoke\.txt/);
+  const probe=read('android-native/scripts/test-cortex-tar.py');
+  assert.match(probe,/seccomp_rule_add/);
+  assert.match(probe,/errno\.ENOSYS/);
+  assert.match(probe,/\/usr\/bin\/dpkg-deb/);
+  assert.match(probe,/sentinel\.read_text\(\) == "UNCHANGED"/);
+});

@@ -88,7 +88,7 @@ jobs:
         run: |
           bash android-native/scripts/build-cortex-workstation.sh "$RUNNER_TEMP/workstation"
           cd "$RUNNER_TEMP/workstation"
-          sha256sum bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv offline-smoke.txt final-archive-smoke.txt offline-repair-smoke.txt dpkg-audit.txt hermes-toolsets.txt python_pptx-1.0.2-py3-none-any.whl pnpm-10.34.7.tgz gh-linux-arm64 > WORKSTATION-SHA256SUMS
+          sha256sum bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv offline-smoke.txt final-archive-smoke.txt offline-repair-smoke.txt dpkg-audit.txt hermes-toolsets.txt python_pptx-1.0.2-py3-none-any.whl pnpm-10.34.7.tgz gh-linux-arm64 tar-cortex-source.tar.gz tar-compatibility-smoke.txt > WORKSTATION-SHA256SUMS
       - name: Save verified workstation immediately
         if: steps.workstation-verify.outputs.source != 'cache'
         continue-on-error: true
@@ -454,10 +454,10 @@ jobs:
           apks=(Aksara-Basic-arm64.apk)
           title="Aksara AI Beta ARM64 + Online Workstation (QA)"
           distribution="One APK installs the complete verified Cortex workstation online after SETUJU."
-          cp workstation-payload/bootstrap-arm64.tar.zst delivery/
-          (cd delivery && sha256sum -- "${apks[@]}" bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv ubuntu-package-verification.json > SHA256SUMS.txt)
+          cp workstation-payload/{bootstrap-arm64.tar.zst,tar-cortex-source.tar.gz,tar-compatibility-smoke.txt} delivery/
+          (cd delivery && sha256sum -- "${apks[@]}" bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv ubuntu-package-verification.json tar-cortex-source.tar.gz tar-compatibility-smoke.txt > SHA256SUMS.txt)
           publish=()
-          for file in "${apks[@]}" bootstrap-arm64.tar.zst workstation-manifest.json SHA256SUMS.txt ubuntu-packages.tsv ubuntu-package-verification.json; do
+          for file in "${apks[@]}" bootstrap-arm64.tar.zst workstation-manifest.json SHA256SUMS.txt ubuntu-packages.tsv ubuntu-package-verification.json tar-cortex-source.tar.gz tar-compatibility-smoke.txt; do
             test -s "delivery/$file" && test "$(stat -c %s "delivery/$file")" -lt 2147483648 || { echo "::error::Invalid GitHub release asset: $file"; exit 1; }
             publish+=("delivery/$file")
           done

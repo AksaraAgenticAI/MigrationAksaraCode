@@ -53,7 +53,7 @@ inside(){ sudo chroot "$root" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/u
 # shipped Cortex sources remain unchanged for normal runtime package management.
 apt_snapshot=20261207T000000Z
 sudo tee "$root/tmp/aksara-snapshot.sources" >/dev/null <<EOF
-Types: deb
+Types: deb deb-src
 URIs: https://snapshot.ubuntu.com/ubuntu/$apt_snapshot/
 Suites: resolute resolute-updates resolute-backports resolute-security
 Components: main restricted universe multiverse
@@ -96,6 +96,32 @@ if ! inside apt-get install --no-remove --no-install-recommends -y "${packages[@
   inside apt-get update
   inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
 fi
+# Rebuild only the exact security-patched Ubuntu tar source from the signed
+# snapshot. Do not downgrade or globally emulate openat2. Fail closed on
+# a new source version until its compatibility and security are reviewed.
+tar_version="$(inside dpkg-query -W -f='${Version}' tar)"
+test "$tar_version" = 1.35+dfsg-4ubuntu0.4
+inside apt-get --no-remove --no-install-recommends -y build-dep "tar=$tar_version"
+inside apt-get --no-remove --no-install-recommends -y install libseccomp2
+sudo mkdir -p "$root/tmp/aksara-tar-build"
+sudo install -m 644 scripts/patch-cortex-tar-source.py "$root/tmp/aksara-tar-build/patch-cortex-tar-source.py"
+sudo install -m 644 scripts/test-cortex-tar.py "$root/tmp/aksara-tar-build/test-cortex-tar.py"
+inside bash -c 'cd /tmp/aksara-tar-build && apt-get source "tar=$1"' _ "$tar_version"
+tar_source="$(sudo find "$root/tmp/aksara-tar-build" -maxdepth 1 -type d -name 'tar-1.35*' -print)"
+test -d "$tar_source"
+sudo python3 scripts/patch-cortex-tar-source.py "$tar_source" "$tar_version"
+# Preserve corresponding patched source before build. Include the adaptation
+# and test recipe; distribute separately from the APK and rootfs.
+sudo tar -C "$root/tmp/aksara-tar-build" -czf "$delivery/tar-cortex-source.tar.gz" "$(basename "$tar_source")" patch-cortex-tar-source.py test-cortex-tar.py
+sudo chown "$(id -u):$(id -g)" "$delivery/tar-cortex-source.tar.gz"
+inside bash -c 'cd "/tmp/aksara-tar-build/$1" && export ac_cv_func_openat2=no && dpkg-buildpackage -b -us -uc -j2' _ "$(basename "$tar_source")"
+tar_deb="$(sudo find "$root/tmp/aksara-tar-build" -maxdepth 1 -type f -name 'tar_*+aksara1_arm64.deb' -print)"
+test -f "$tar_deb"
+inside dpkg -i "/tmp/aksara-tar-build/$(basename "$tar_deb")"
+test "$(inside dpkg-query -W -f='${Version}' tar)" = "$tar_version+aksara1"
+inside python3 /tmp/aksara-tar-build/test-cortex-tar.py > "$delivery/tar-compatibility-smoke.txt"
+grep -qx CORTEX_TAR_COMPAT_OK "$delivery/tar-compatibility-smoke.txt"
+sudo rm -rf "$root/tmp/aksara-tar-build"
 # Evidence must name the requested immutable archive, not a silently retained
 # live mirror or stale list. The release files are authenticated by APT above.
 inside apt-get indextargets --format '$(URI)' > "$delivery/apt-index-uris.txt"
