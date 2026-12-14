@@ -26,5 +26,11 @@ class ProviderIdentityTest {
         assertNull(ProviderIdentity.of("netlify"))
         assertNull(ProviderIdentity.of("local")) // never assume a fallback is genuinely local
         assertNull(ProviderIdentity.of("some_future_provider"))
+        assertEquals("NaraRouter",ProviderIdentity.displayName("nararouter"))
+        assertEquals("Aksara Local",ProviderIdentity.displayName("aksara_local"))
+        assertEquals("ChatGPT Plus",ProviderIdentity.displayName("chatgpt_plan"))
+        assertEquals("Groq (BYOK)",ProviderIdentity.displayName("byok_groq"))
+        assertNull(ProviderIdentity.displayName("gemini-3.5-flash-lite"))
+        assertNull(ProviderIdentity.displayName("some_future_provider"))
     }
 }

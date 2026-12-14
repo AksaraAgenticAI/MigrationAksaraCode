@@ -8,12 +8,13 @@ import my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval
 internal object BillingFallbackPolicy{
     fun payload(original:JSONObject):JSONObject?{
         val q=original.optString("question")
-        if(q.isBlank()||q.length>32000||q.trimStart().startsWith("/")||NativeSemanticRetrieval.isPrivate(q))return null
+        val intent=SaraRequestIdentity.body(q).trimStart()
+        if(intent.isBlank()||q.length>32000||intent.startsWith("/")||intent.startsWith("CAMERA_VISION_SEARCH:",true)||NativeSemanticRetrieval.isPrivate(q))return null
         if(listOf("documentText","skillContext","episodicContext","nativeIntentImageContext").any{original.optString(it).isNotBlank()})return null
         if(listOf("media","fileUploads").any{(original.optJSONArray(it)?.length()?:0)>0}||original.has("coarseLocation"))return null
         if(listOf("nativeSynthesis","nativeIntentOnly","summarize","nativeBenchmark","cameraVisionSearch","calculatorOnly","providerStatus","probe").any{original.optBoolean(it)})return null
         if(original.has("nativeMcpProtocol")||original.has("nativeAction"))return null
-        val raw=original.optJSONArray("history")?:JSONArray()
+        val raw=original.optJSONArray("history")?:if(original.has("history"))return null else JSONArray()
         // Inspect every input row before any disclosure. Do not construct orphaned
         // assistant/user pairs or skip oversized middle turns to fabricate continuity.
         val validated=mutableListOf<JSONObject>()
@@ -32,6 +33,7 @@ internal object BillingFallbackPolicy{
             if(pairs.size>=12||lengths.any{it>30000}||chars+lengths.sum()>60000)break
             pairs.add(pair);chars+=lengths.sum()
         }
+        if(validated.isNotEmpty()&&pairs.isEmpty())return null
         val history=JSONArray()
         pairs.asReversed().flatten().forEach{history.put(it)}
         return JSONObject().put("question",q).put("history",history).put("thoughtMode",original.optString("thoughtMode"))
