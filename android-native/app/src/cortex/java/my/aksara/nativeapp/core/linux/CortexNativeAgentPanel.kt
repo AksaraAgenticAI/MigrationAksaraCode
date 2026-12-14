@@ -1,5 +1,9 @@
 package my.aksara.nativeapp.core.linux
 
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -134,10 +138,14 @@ private fun CortexArtifactCard(entry:CortexPreviewRuntime.StorageEntry,onOpen:()
 
 @Composable
 internal fun AgentField(label:String,value:String,limit:Int=160,onValue:(String)->Unit) {
+    val requester=remember{BringIntoViewRequester()}
+    var focused by remember{mutableStateOf(false)}
+    val keyboardInset=WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(focused,keyboardInset){if(focused)requester.bringIntoView()}
     Text(label,color=uiTextColor(agentMuted),fontSize=11.sp)
     BasicTextField(value=value,onValueChange={onValue(it.take(limit))},singleLine=true,
         textStyle=AksaraTypography.style(size=12f,color=uiTextColor(agentText)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(uiAccent()),
-        modifier=Modifier.fillMaxWidth().border(1.dp,agentEdge,RoundedCornerShape(10.dp)).padding(9.dp),
+        modifier=Modifier.fillMaxWidth().bringIntoViewRequester(requester).onFocusChanged{focused=it.isFocused}.border(1.dp,agentEdge,RoundedCornerShape(10.dp)).padding(9.dp),
         decorationBox={inner->Box{if(value.isEmpty())Text(uiLabel("Default / Empty","Lalai / Kosong"),color=uiTextColor(agentMuted),fontSize=12.sp);inner()}})
 }
 

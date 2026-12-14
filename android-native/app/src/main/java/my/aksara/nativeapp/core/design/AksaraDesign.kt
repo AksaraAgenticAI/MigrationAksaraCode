@@ -301,7 +301,8 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         val protected=LocalAksaraMotionLocked.current
         val inheritedWeight=inheritedStyle.fontWeight?.weight
         val opticalStyle=if(!protected&&(inheritedWeight==null||inheritedWeight==400)) inheritedStyle.copy(fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(400))) else inheritedStyle
-        val contentInk=if(protected||!LocalAksaraColorCustomization.current)androidx.compose.material3.LocalContentColor.current else uiTextColor(AksaraUnifiedGlass.primary)
+        val inheritedInk=androidx.compose.material3.LocalContentColor.current
+        val contentInk=if(protected||!LocalAksaraColorCustomization.current)inheritedInk else uiTextColor(if(inheritedInk==Color.Unspecified)AksaraUnifiedGlass.primary else inheritedInk)
         CompositionLocalProvider(LocalGlassDepth provides depth+1,LocalAksaraSurfaceColor provides textSurface,
             androidx.compose.material3.LocalTextStyle provides opticalStyle,androidx.compose.material3.LocalContentColor provides contentInk) { content() }
     }

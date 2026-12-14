@@ -455,8 +455,8 @@ internal fun resolveAppearanceTextColor(default:Color,hex:String?,surface:Color=
 @Composable internal fun uiTextColor(default:Color):Color {
     val surface=LocalAksaraSurfaceColor.current?:AksaraThemeState.background
     val hex=LocalAksaraAppearance.current?.state?.accentHex
-    val target=if(LocalAksaraMotionLocked.current||!LocalAksaraColorCustomization.current)default else
-        resolveAppearanceTextColor(default,if(AksaraThemeState.saraPalette==null)hex else null,surface).let { ink ->
+    val target=if(LocalAksaraMotionLocked.current)default else
+        resolveAppearanceTextColor(default,if(LocalAksaraColorCustomization.current&&AksaraThemeState.saraPalette==null)hex else null,surface).let { ink ->
             if(AksaraThemeState.isLight)AksaraVisualPolicy.readableNeutralInk(ink,surface) else ink
         }
     return saraExperienceAnimatedColor(target)

@@ -97,7 +97,7 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
     val measuredLevel by animateFloatAsState(if(audioMotion)saraVoiceLevel(state,mascotState) else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-measured-level")
     BoxWithConstraints(Modifier.fillMaxSize()){
         ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop),ocean=true)
-        CompositionLocalProvider(LocalBackdrop provides voiceBackdrop){
+        CompositionLocalProvider(LocalBackdrop provides voiceBackdrop,LocalAksaraColorCustomization provides (style!="Sara"&&LocalAksaraColorCustomization.current)){
         val compact=maxWidth<=360.dp
         val side=maxOf(if(compact)8.dp else 11.dp,margins.horizontal)
         Box(Modifier.fillMaxSize().then(if(flatTheme && (voiceDialog!=null || voiceFocus>.001f)) Modifier.hazeSource(voiceScene) else Modifier).aksaraModalForeground(!flatTheme && (voiceDialog!=null || voiceFocus>.001f))) {

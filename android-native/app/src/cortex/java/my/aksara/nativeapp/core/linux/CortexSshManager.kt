@@ -399,10 +399,14 @@ internal class CortexSshManager(
     var verifiedKey by remember{mutableStateOf(false)}
     val enabled=!manager.checking&&!manager.taskLocked&&vm.status=="Ready"
     LaunchedEffect(Unit){manager.refresh()}
+    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+        val fingerprint=if(add)CortexSshManager.fingerprint(publicKey) else null
+        key(add){
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)) {
     if(vm.status!="Ready")Text("Initialize Ubuntu first.",color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
     if(manager.notice.isNotBlank())Text(manager.notice,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
     if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth())
-    if(!add){
+                if(!add){
     manager.profiles.filter{it.remote}.forEach{target->
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
             Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -427,9 +431,7 @@ internal class CortexSshManager(
     if(manager.selected?.remote==true){
         AgentButton("Switch to Local",enabled){vm.chooseSsh(null)}
     }
-    AgentButton("Refresh",enabled){manager.refresh()}
-    AgentButton("Add Connection",enabled){add=true}
-    } else {
+                } else {
         AgentField("Connection Name",name,64){name=it}
         AgentField("Host",host,255){host=it;verifiedKey=false}
         AgentField("Port",port,5){port=it;verifiedKey=false}
@@ -442,18 +444,29 @@ internal class CortexSshManager(
         if(keyAuth)AgentField("Private key path on Ubuntu",identity,1024){identity=it}
         else Text("Enter passwords only in the SSH terminal. They are not stored here.",color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
         AgentField("Trusted server public host key",publicKey,16384){publicKey=it;verifiedKey=false}
-        val fingerprint=CortexSshManager.fingerprint(publicKey)
         fingerprint?.let{SelectionContainer{Text(it,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)}}
         Row(verticalAlignment=Alignment.CenterVertically){
             Checkbox(checked=verifiedKey,onCheckedChange={verifiedKey=it},enabled=fingerprint!=null)
             Text("I verified this fingerprint independently with the server administrator.",color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
         }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            if(!add){
+                Box(Modifier.weight(1f)){AgentButton("Refresh",enabled){manager.refresh()}}
+                Box(Modifier.weight(1f)){AgentButton("Add Connection",enabled){add=true}}
+            } else {
+                Box(Modifier.weight(1f)){
         AgentButton("Register",enabled&&verifiedKey&&fingerprint!=null&&(!keyAuth||identity.isNotBlank())){
             manager.register(name,host,port,user,directory,publicKey,if(keyAuth)identity else ""){
                 verifiedKey=false;publicKey="";add=false
             }
         }
-        AgentButton("Cancel",!manager.checking){add=false;verifiedKey=false}
+                }
+                Box(Modifier.weight(1f)){AgentButton("Cancel",!manager.checking){add=false;verifiedKey=false}}
+            }
+        }
     }
     remove?.let{target->
         AksaraGlassAlertDialog(onDismissRequest={remove=null},title={Text("Remove SSH profile?")},text={Text(target.label)},
