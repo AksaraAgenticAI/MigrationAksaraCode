@@ -12,6 +12,9 @@ import my.aksara.nativeapp.core.mcp.McpConnectorCatalog
 import my.aksara.nativeapp.core.mcp.StreamableMcpClient
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.ChatEvent
+import my.aksara.nativeapp.core.network.ChatGptPlanFailure
+import my.aksara.nativeapp.core.network.ChatGptStreamFailure
+import my.aksara.nativeapp.core.network.ProviderUsage
 import my.aksara.nativeapp.core.mcp.ConnectorSharingPolicy
 import my.aksara.nativeapp.core.network.NativeSensitiveInput
 import my.aksara.nativeapp.core.storage.Message
@@ -44,6 +47,24 @@ internal object McpChatTools {
             observationChars < MAX_OBSERVATION_CHARS - 12000 && elapsedMs < MAX_EXECUTION_MS
     internal fun remainingExecutionMs(elapsedMs:Long):Long = (MAX_EXECUTION_MS-elapsedMs.coerceIn(0L,MAX_EXECUTION_MS)).coerceAtLeast(0L)
     private const val MAX_CATALOG_CHARS = 18000
+    /** Sum observed completed ChatGPT exchanges only. Missing fields never become zero.
+     * Failed/ambiguous inference exchanges invalidate an end-to-end usage total. */
+    internal class PlanUsage {
+        private val rows=mutableListOf<ProviderUsage?>()
+        private var uncertain=false
+        fun record(row:ProviderUsage?){rows.add(row)}
+        fun incomplete(){uncertain=true}
+        fun receipt():ProviderUsage? {
+            if(rows.isEmpty()||uncertain)return null
+            fun sum(field:(ProviderUsage)->Long?):Long?{
+                val values=rows.map{it?.let(field)?:return null}
+                return values.sum().takeIf{it in 0L..1_000_000_000L}
+            }
+            return ProviderUsage(sum{it.input},sum{it.output},sum{it.total},
+                reasoning=sum{it.reasoning},cachedInput=sum{it.cachedInput},
+                calls=rows.size,reportedCalls=rows.count{it!=null&&(it.reportedCalls?:0)>0})
+        }
+    }
     private fun googleContactRequest(question:String):Boolean=explicitSyntax(question)&&
         (McpConnectorCatalog.googleEntries.map{it.name}+"Google Workspace").any{name->
             Regex("""\b"""+Regex.escape(name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
@@ -229,6 +250,7 @@ internal object McpChatTools {
         val used = mutableListOf<String>()
         val submitted=mutableSetOf<String>()
         var truncated=false
+        val planUsage=PlanUsage()
         var selectionProvider = ""
         var selectionModel = ""
         var failure = ""
@@ -316,9 +338,16 @@ internal object McpChatTools {
                         } }, requirePersonal = privateDialogue, nativeMcp = nativePersonalSelection,beforeDispatch=beforeDispatch)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
+            catch (e: ChatGptPlanFailure) { failure=e.pause.ifBlank{"ChatGPT inference rejected; no automatic fallback."}; null }
+            catch (_: ChatGptStreamFailure) { failure="ChatGPT response incomplete; no automatic fallback."; null }
             catch (_: Exception) { null }
             if (privateDialogue) progress("mcp.disclosure", if (response == null) "unavailable" else "returned")
-            if (response == null) { failure = "Provider tidak dapat menyediakan langkah MCP seterusnya."; break }
+            if (response == null) {
+                if(selectWithPlan)planUsage.incomplete()
+                if(failure.isBlank())failure = "Provider tidak dapat menyediakan langkah MCP seterusnya."
+                break
+            }
+            if(selectWithPlan)planUsage.record(ProviderUsage.parse(response.optJSONObject("providerUsage")))
             selectionProvider = response.optString("provider")
             selectionModel = response.optString("model")
             val parsed = parse(response.optString("reply"))
@@ -329,7 +358,7 @@ internal object McpChatTools {
                 val reply=if(partial)"Connector result is partial: some content exceeded the response limit.\n\n"+answer.take(16000) else answer
                 return ChatEvent.Done(reply, selectionProvider.ifBlank { "aksara_local" }, emptyList(),
                     model = selectionModel, researchStatus = if(privateDialogue) (if(partial)"mcp_private_partial" else "mcp_private_result") else (if(partial)"mcp_partial" else "mcp_result"), toolsUsed = used.toList(),
-                    evidenceLevel = "no_external_evidence")
+                    evidenceLevel = "no_external_evidence", usage=if(selectWithPlan)planUsage.receipt() else null)
             }
             if (!toolsAllowed) {
                 failure = "Execution budget reached before final synthesis."
@@ -400,7 +429,8 @@ internal object McpChatTools {
                 if (result.content.length() == 0) {
                     progress(toolId, "unavailable"); failure = "Server MCP tidak memulangkan kandungan."; break
                 }
-                val observation=boundedObservation(candidate.server.name,candidate.tool.name,result.content)
+                val observation=boundedObservation(candidate.server.name,candidate.tool.name,result.content,
+                    engineering=candidate.server.id=="connector-github")
                 truncated=truncated||observation.optBoolean("truncated")
                 observations.put(observation)
                 used.add(toolId)
@@ -409,10 +439,11 @@ internal object McpChatTools {
             catch (_: Exception) { progress(toolId, "unavailable"); failure = "Panggilan MCP gagal. Tiada percubaan automatik."; break }
         }
         if (used.isEmpty()) return unavailable(failure.ifBlank { "Tiada hasil MCP diterima." })
+            .copy(usage=if(selectWithPlan)planUsage.receipt() else null)
         // A model failure cannot erase successful observations or imply a completed synthesis.
         return ChatEvent.Done((failure.ifBlank { "Ringkasan model tidak tersedia." }) + "\n\n" + observations.toString(2).take(14000),
             "aksara_local", emptyList(), model = "mcp-native", researchStatus = if(privateDialogue) "mcp_private_partial" else "mcp_partial", toolsUsed = used,
-            evidenceLevel = "no_external_evidence")
+            evidenceLevel = "no_external_evidence", usage=if(selectWithPlan)planUsage.receipt() else null)
     }
 
     /** A request-local deduplication identity, independent of JSON object key order.
@@ -428,10 +459,22 @@ internal object McpChatTools {
         return JSONObject.quote(server)+":"+JSONObject.quote(tool)+":"+canonical(args)
     }
 
-    internal fun boundedObservation(server:String,tool:String,content:JSONArray):JSONObject {
+    internal fun boundedObservation(server:String,tool:String,content:JSONArray,engineering:Boolean=false):JSONObject {
         val text=content.toString()
-        return JSONObject().put("server",server).put("tool",tool).put("data",text.take(4000))
-            .put("truncated",text.length>4000).put("originalChars",text.length)
+        fun row(length:Int):JSONObject{
+            val end=if(length in 1 until text.length&&Character.isHighSurrogate(text[length-1]))length-1 else length
+            return JSONObject().put("server",server).put("tool",tool).put("data",text.take(end))
+                .put("truncated",text.length>end).put("originalChars",text.length)
+        }
+        // GitHub source and CI logs deserve more room, but JSON escaping must not
+        // crowd the latest receipt out of the existing 10k inference window.
+        var low=0
+        var high=minOf(text.length,if(engineering)8000 else 4000)
+        while(low<high){
+            val mid=low+(high-low+1)/2
+            if(row(mid).toString().length<=9500)low=mid else high=mid-1
+        }
+        return row(low)
     }
 
     internal fun parse(raw: String): JSONObject? = runCatching {

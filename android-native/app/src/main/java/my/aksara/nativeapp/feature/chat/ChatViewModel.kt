@@ -726,7 +726,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             else if (it.id == assistant.id) it.copy(text = mcpResult.reply, incomplete = false,
                                 provider = mcpResult.provider, model = mcpResult.model,
                                 researchStatus = mcpResult.researchStatus, toolsUsed = mcpResult.toolsUsed,
-                                evidenceLevel = mcpResult.evidenceLevel) else it
+                                evidenceLevel = mcpResult.evidenceLevel, providerUsage=mcpResult.usage) else it
                         }, lastProvider = mcpResult.provider, lastModel = mcpResult.model,
                             lastResearchStatus = mcpResult.researchStatus, lastToolsUsed = mcpResult.toolsUsed,
                             lastEvidenceLevel = mcpResult.evidenceLevel,

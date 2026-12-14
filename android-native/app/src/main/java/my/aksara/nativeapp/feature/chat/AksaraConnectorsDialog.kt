@@ -152,6 +152,12 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                     if (selected.authorization == McpConnectorCatalog.Authorization.REGISTERED_GITHUB_APP) {
                         if (my.aksara.nativeapp.BuildConfig.GITHUB_MCP_CLIENT_ID.isBlank()) {
                             AksaraText(uiLabel("Official GitHub App configuration required","Konfigurasi GitHub App rasmi diperlukan"), size = 12f)
+                            AksaraText(uiLabel("Register an Aksara-owned GitHub App, enable Device Flow and configure its public Client ID for the release build. Do not enter a password or private key.",
+                                "Daftar GitHub App milik Aksara, aktifkan Device Flow dan konfigurasi Client ID awam untuk binaan release. Jangan masukkan kata laluan atau kunci peribadi."), size = 11f)
+                            AksaraButton(uiLabel("GitHub App settings","Tetapan GitHub App"), {
+                                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://github.com/settings/apps"))) }
+                            }, Modifier.fillMaxWidth(), enabled = !busy)
                         } else {
                             val flow = githubFlow
                             if (flow == null) {

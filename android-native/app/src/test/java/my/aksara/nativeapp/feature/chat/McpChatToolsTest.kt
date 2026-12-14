@@ -174,6 +174,35 @@ class McpChatToolsTest {
         assertFalse(small.getBoolean("truncated"))
     }
 
+    @Test fun engineeringObservationFitsReplayWindowAndMarksTruncation(){
+        val content=org.json.JSONArray().put(JSONObject().put("type","text").put("text","line with quotes \"x\" and slash \\".repeat(1000)))
+        val result=McpChatTools.boundedObservation("GitHub","get_file_contents",content,engineering=true)
+        assertTrue(result.getBoolean("truncated"))
+        assertTrue(result.toString().length<=9500)
+        assertEquals(content.toString().length,result.getInt("originalChars"))
+        val simple=org.json.JSONArray().put("a".repeat(6000))
+        assertFalse(McpChatTools.boundedObservation("GitHub","get_file_contents",simple,engineering=true).getBoolean("truncated"))
+        assertTrue(McpChatTools.boundedObservation("GitHub","get_file_contents",simple).getBoolean("truncated"))
+    }
+
+    @Test fun chatGptConnectorUsageDoesNotInventMissingFields(){
+        val usage=McpChatTools.PlanUsage()
+        usage.record(my.aksara.nativeapp.core.network.ProviderUsage(10,4,14,calls=1,reportedCalls=1))
+        usage.record(my.aksara.nativeapp.core.network.ProviderUsage(12,5,null,calls=1,reportedCalls=1))
+        val receipt=requireNotNull(usage.receipt())
+        assertEquals(22L,receipt.input)
+        assertEquals(9L,receipt.output)
+        assertNull(receipt.total)
+        assertEquals(2,receipt.calls)
+        assertEquals(2,receipt.reportedCalls)
+        usage.record(null)
+        assertNull(usage.receipt()?.input)
+        assertEquals(3,usage.receipt()?.calls)
+        assertEquals(2,usage.receipt()?.reportedCalls)
+        usage.incomplete()
+        assertNull(usage.receipt())
+    }
+
     @Test fun requestDeadlineIncludesDiscoveryAndNeverBecomesNegative(){
         assertEquals(420000L,McpChatTools.remainingExecutionMs(0L))
         assertEquals(1L,McpChatTools.remainingExecutionMs(419999L))
