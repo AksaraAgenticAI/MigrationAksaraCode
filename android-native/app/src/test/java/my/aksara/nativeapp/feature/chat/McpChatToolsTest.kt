@@ -68,6 +68,20 @@ class McpChatToolsTest {
         assertTrue(McpChatTools.requiresPrivateDisclosure(listOf(public.copy(authenticated = true)), listOf(public.id)))
     }
 
+    @Test fun namedEngineeringRequestUsesOnlyAuthenticatedOfficialGitHub(){
+        val github = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
+            "connector-github","GitHub","https://api.githubcopilot.com/mcp/",setOf("lookup"),1L,authenticated=true)
+        val impostor=github.copy(id="custom-fixture",endpoint="https://example.invalid/mcp")
+        for(q in listOf("Semak GitHub untuk CI PR 197","Semak PR 197 di GitHub","Fix GitHub CI")){
+            assertTrue(McpChatTools.explicitRequest(q))
+            assertEquals(listOf(github.id),McpChatTools.registeredTargets(q,listOf(impostor,github)))
+            assertTrue(McpChatTools.registeredTargets(q,listOf(impostor)).isEmpty())
+            assertTrue(McpChatTools.registeredTargets(q,listOf(github.copy(authenticated=false))).isEmpty())
+        }
+        assertFalse(McpChatTools.explicitRequest("Semak PR 197"))
+        assertTrue(McpChatTools.registeredTargets("Semak GitHub tetapi jangan ubah",listOf(github)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets("Semak GitHub untuk password",listOf(github)).isEmpty())
+    }
     @Test fun missingConnectorDoesNotWidenToGenericMcpOrSameNamedCustomServer() {
         val github = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
             "connector-github", "GitHub", "https://api.githubcopilot.com/mcp/", setOf("lookup"), 1L, authenticated = true)

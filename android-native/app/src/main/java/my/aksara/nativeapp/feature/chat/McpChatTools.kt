@@ -28,6 +28,9 @@ internal object McpChatTools {
     private data class Candidate(val server: McpIntegrationService.ServerSummary,
                                  val tool: StreamableMcpClient.Tool)
     private val explicit = Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:guna|gunakan|use|pakai|cari melalui|semak melalui|rujuk)\s+""", RegexOption.IGNORE_CASE)
+    // Explicitly named GitHub engineering requests can use the same existing connector loop.
+    // Never infer a repository or expand to other connectors from an unnamed PR number.
+    private val githubEngineering = Regex("""^\s*(?:(?:tolong|please)\s+)?(?:semak|check|inspect|audit|baca|read|senaraikan|list|baiki|fix)\s+(?:github\b|[^\r\n]{1,160}\b(?:di|dalam|on|in|via|melalui)\s+github\b)""", RegexOption.IGNORE_CASE)
     private val veto = Regex("""\b(?:jangan|tanpa|tak nak|do not|don't|without|never)\b""", RegexOption.IGNORE_CASE)
     private val docs = Regex("""\b(?:dokumentasi|documentation|official docs|docs rasmi|rujukan API)\b""", RegexOption.IGNORE_CASE)
     private val read = Regex("""^\s*(?:(?:tolong|please)\s+)?(?:cari|semak|rujuk|search|find|check|compare|bandingkan)\b""", RegexOption.IGNORE_CASE)
@@ -64,6 +67,10 @@ internal object McpChatTools {
         } else emptyList()
         if (requested.any { entry -> registrations.none { it.id == entry.id && it.endpoint == entry.endpoint } })
             return emptyList()
+        if(githubEngineering.containsMatchIn(question)&&!explicit.containsMatchIn(question)){
+            val github=requested.singleOrNull{it.id=="connector-github"}?:return emptyList()
+            return registrations.filter{it.id==github.id&&it.endpoint==github.endpoint&&it.authenticated}.map{it.id}
+        }
         val named = if (explicitRequest) registrations.filter { row ->
             if (requested.any { it.name.equals(row.name, true) && it.id != row.id }) return@filter false
             Regex("""\b""" + Regex.escape(row.name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)
@@ -103,11 +110,11 @@ internal object McpChatTools {
         return emptyList()
     }
 
-    fun explicitRequest(question: String): Boolean = explicit.containsMatchIn(question) &&
+    fun explicitRequest(question: String): Boolean = explicitSyntax(question) &&
         (Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) ||
             (McpPublicCatalog.entries.map { it.name } + McpConnectorCatalog.entries.map { it.name } + "Google Workspace").any { name -> Regex("""\b""" + Regex.escape(name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) })
 
-    internal fun explicitSyntax(question:String):Boolean=explicit.containsMatchIn(question)
+    internal fun explicitSyntax(question:String):Boolean=explicit.containsMatchIn(question)||githubEngineering.containsMatchIn(question)
 
     internal fun explicitPrivateRequest(question:String):Boolean = explicitSyntax(question) &&
         (Regex("""\bMCP\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) ||

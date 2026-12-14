@@ -157,9 +157,9 @@ internal object ChatGptTrialOwner {
             if(next.permitted){
                 NativeRuntimeBus.publish("chatgpt.plan","models")
                 val ready=ChatGptPlanTrial.refreshModels(next)
-                val model=oldModel.takeIf{slug->ready.models.any{it.slug==slug}}?:ready.models.firstOrNull()?.slug.orEmpty()
-                save(if(stageOnly)snapshot.stage(ready) else snapshot.replace(ready,model,false,if(priorRoute)"Model not verified" else ""))
-                if(model.isNotBlank())validateAndActivate(ready,model)
+                val model=oldModel.takeIf{slug->ready.models.any{it.slug==slug}}.orEmpty()
+                // A new authorization is not an inference receipt. Never auto-probe the first catalog entry.
+                save(snapshot.replace(ready,model,false,if(priorRoute||model.isNotBlank())"Model not verified" else ""))
             }
         }
     }
@@ -167,17 +167,7 @@ internal object ChatGptTrialOwner {
         run("models"){
             val active=current()
             val ready=ChatGptPlanTrial.refreshModels(active)
-            val model=chosen.takeIf{slug->ready.models.any{it.slug==slug}}?:ready.models.firstOrNull()?.slug.orEmpty()
-            val previousModel=chosen
-            val retain=enabled&&model==previousModel&&model.isNotBlank()
-            // Do not silently change the active model if it disappears from the catalog.
-            if(enabled&&!retain){
-                save(snapshot.replace(ready,model,false,"Selected model unavailable"))
-            }else {
-                save(snapshot.replace(ready,model,retain,blocked))
-                if(blocked.isNotBlank()&&model.isNotBlank()&&model==previousModel&&ready.permitted)
-                    validateAndActivate(ready,model)
-            }
+            save(ChatGptPlanTransition.refresh(snapshot,ready))
         }
     }
     fun switch(account:ChatGptPlanTrial.Session,context:Context){
@@ -189,9 +179,8 @@ internal object ChatGptTrialOwner {
                 else save(snapshot.stage(it))
             }}
             val ready=ChatGptPlanTrial.refreshModels(next)
-            val model=chosen.takeIf{slug->ready.models.any{it.slug==slug}}?:ready.models.firstOrNull()?.slug.orEmpty()
-            if(ready.clientId!=snapshot.selected)save(snapshot.stage(ready))
-            if(model.isNotBlank())validateAndActivate(ready,model)
+            val model=chosen.takeIf{slug->ready.models.any{it.slug==slug}}.orEmpty()
+            save(snapshot.replace(ready,model,false,"Model not verified"))
         }
     }
     private suspend fun current():ChatGptPlanTrial.Session{
@@ -212,15 +201,15 @@ internal object ChatGptTrialOwner {
         }
     }
     fun select(model:String){
-        if(session?.models?.none{it.slug==model}!=false||model==chosen&&enabled)return
-        run("testing"){
-            val active=current()
-            validateAndActivate(active,model)
+        if(session?.models?.none{it.slug==model}!=false||model==chosen)return
+        run(""){
+            val active=requireNotNull(session)
+            save(ChatGptPlanTransition.select(snapshot,active,model))
         }
     }
     fun test(){
         val model=chosen
-        if(model.isBlank())return
+        if(model.isBlank()||session?.models?.none{it.slug==model}!=false)return
         run("testing"){
             validateAndActivate(current(),model)
         }
@@ -416,7 +405,7 @@ internal object ChatGptTrialOwner {
         model to result.copy(localTools=if(read)listOf("aksara_public.skill_reference") else emptyList())
     }
     private suspend fun recordFailure(e:ChatGptPlanFailure){
-        if(e.pause.isNotBlank()&&routeSelected&&blocked.isBlank()){
+        if(e.pause.isNotBlank()&&(routeSelected||chosen.isNotBlank())&&(enabled||blocked!=e.pause)){
             save(ChatGptPlanVault.Snapshot(accounts,snapshot.selected,chosen,false,e.pause))
         }
         status=if(blocked.isNotBlank())blocked else if(e.pause.isNotBlank())e.pause else e.message.orEmpty()
@@ -459,7 +448,7 @@ internal object ChatGptTrialOwner {
             if(trial.diagnostic.isNotBlank())AksaraText(uiStatusLabel(trial.diagnostic),size=11f,color=AksaraUnifiedGlass.secondary)
             if(active?.hasCredentials()==true){
                 AksaraButton(uiLabel("Refresh Models","Segarkan model"),{trial.refreshCatalog()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&active.permitted)
-                AksaraButton(uiLabel("Test Connection","Uji sambungan"),{trial.test()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&active.permitted&&trial.chosen.isNotBlank())
+                AksaraButton(uiLabel("Test Connection","Uji sambungan"),{trial.test()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&active.permitted&&active.models.any{it.slug==trial.chosen})
                 AksaraButton(uiLabel("Reconnect","Sambung semula"),{trial.signIn(context,active)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
                 if(trial.routeSelected)AksaraButton(uiLabel("Deactivate","Nyahaktifkan"),{trial.deactivate()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
             }
@@ -476,9 +465,11 @@ internal object ChatGptTrialOwner {
                     Row(Modifier.fillMaxWidth().heightIn(min=38.dp).aksaraBouncyClick(enabled=idle){trial.select(model.slug)},
                         verticalAlignment=Alignment.CenterVertically){
                         AksaraText(model.name,Modifier.weight(1f),size=13f)
-                        if(trial.chosen==model.slug)AksaraText(uiLabel("Default","Lalai"),size=10f,color=AksaraUnifiedGlass.secondary)
+                        if(trial.chosen==model.slug)AksaraText(if(trial.enabled)uiLabel("Active","Aktif") else uiLabel("Selected","Dipilih"),size=10f,color=AksaraUnifiedGlass.secondary)
                     }
                 }
+                if(!trial.enabled&&active.models.any{it.slug==trial.chosen})
+                    AksaraButton(uiLabel("Test Connection","Uji sambungan"),{trial.test()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
             }
             AksaraButton(uiLabel("Refresh","Segarkan"),{trial.refreshConnection()},Modifier.fillMaxWidth(),height=32.dp,enabled=!chatBusy&&!trial.inFlight&&(idle||trial.awaitingBrowser))
             AksaraButton(uiLabel("Manage Accounts","Urus akaun"),{onPage(AdaptiveMenuRoutes.CHATGPT_ACCOUNTS)},Modifier.fillMaxWidth(),height=38.dp)

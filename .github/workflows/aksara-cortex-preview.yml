@@ -294,6 +294,9 @@ jobs:
       - name: Build target SDK 35 Cortex APK and unit tests
         working-directory: android-native
         env:
+          # Public client identifiers only; no OAuth secrets or tokens in the APK.
+          AKSARA_GITHUB_MCP_CLIENT_ID: ${{ vars.AKSARA_GITHUB_MCP_CLIENT_ID }}
+          AKSARA_GOOGLE_MCP_ANDROID_CLIENT_ID: ${{ vars.AKSARA_GOOGLE_MCP_ANDROID_CLIENT_ID }}
           CORTEX_KEYSTORE_B64: ${{ secrets.CORTEX_KEYSTORE_B64 }}
           CORTEX_KEYSTORE_PASSWORD: ${{ secrets.CORTEX_KEYSTORE_PASSWORD }}
           CORTEX_KEY_ALIAS: ${{ secrets.CORTEX_KEY_ALIAS }}
