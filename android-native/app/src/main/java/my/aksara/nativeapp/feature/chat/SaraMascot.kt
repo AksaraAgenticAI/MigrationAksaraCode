@@ -66,6 +66,28 @@ internal fun saraAnchorMotionState(resumed:Boolean,completed:Boolean,greeting:Bo
     else->SaraMotionState.IDLE
 }
 
+/** Distinct native motion signatures for all 17 established expressions. */
+internal data class SaraGestureProfile(val travel:Float,val lift:Float,val tilt:Float,val hopChance:Float,val pauseMin:Long,val pauseMax:Long)
+internal fun saraGestureProfile(state:SaraMotionState):SaraGestureProfile=when(state){
+    SaraMotionState.IDLE->SaraGestureProfile(1f,1f,1f,.48f,850,3200)
+    SaraMotionState.CURIOUS->SaraGestureProfile(.85f,.65f,1.35f,.20f,700,2000)
+    SaraMotionState.LISTENING->SaraGestureProfile(.16f,.20f,.32f,0f,1300,2700)
+    SaraMotionState.THINKING->SaraGestureProfile(.27f,.40f,.78f,.08f,900,2200)
+    SaraMotionState.WORKING->SaraGestureProfile(.18f,.25f,.22f,0f,1100,2600)
+    SaraMotionState.SPEAKING->SaraGestureProfile(.10f,.28f,.26f,0f,1000,2400)
+    SaraMotionState.COMPLETED->SaraGestureProfile(.45f,.80f,.72f,.75f,1100,2500)
+    SaraMotionState.ERROR->SaraGestureProfile(.14f,.10f,.42f,0f,1800,3400)
+    SaraMotionState.SLEEPING->SaraGestureProfile(0f,0f,0f,0f,2500,5000)
+    SaraMotionState.GREETING->SaraGestureProfile(.50f,.90f,.65f,.55f,1100,2400)
+    SaraMotionState.INTERRUPTED->SaraGestureProfile(.20f,.12f,.55f,0f,1600,3300)
+    SaraMotionState.ATTENTIVE->SaraGestureProfile(.25f,.28f,.43f,.04f,1000,2600)
+    SaraMotionState.FOCUSED->SaraGestureProfile(.12f,.15f,.18f,0f,1700,3500)
+    SaraMotionState.CALM->SaraGestureProfile(.35f,.42f,.24f,0f,2300,4300)
+    SaraMotionState.CONCERNED->SaraGestureProfile(.18f,.18f,.38f,0f,1900,3600)
+    SaraMotionState.RELIEVED->SaraGestureProfile(.40f,.60f,.45f,.22f,1600,3200)
+    SaraMotionState.PLAYFUL->SaraGestureProfile(1f,1f,1.2f,.80f,650,1800)
+}
+
 internal object SaraMotionSpec {
     const val IDLE_BREATH_MS = 3600
     const val SLEEP_BREATH_MS = 5000
@@ -124,27 +146,33 @@ internal fun SaraMascot(
     val gazeX = remember { Animatable(0f) }
     val gazeY = remember { Animatable(0f) }
     LaunchedEffect(animate, state, width, height, compact) {
-        if (!animate || state == SaraMotionState.SLEEPING) {
+        if (!animate) {
             bodyX.snapTo(0f);bodyY.snapTo(0f);bodyTilt.snapTo(0f);hop.snapTo(0f);gazeX.snapTo(0f);gazeY.snapTo(0f)
             return@LaunchedEffect
         }
+        if(state==SaraMotionState.SLEEPING){
+            coroutineScope{listOf(bodyX,bodyY,bodyTilt,hop,gazeX,gazeY).forEach{axis->launch{axis.animateTo(0f,spring(dampingRatio=.9f,stiffness=180f))}}}
+            return@LaunchedEffect
+        }
+        val profile=saraGestureProfile(state)
         val standalone = !compact
-        val travelX = if (standalone) width.value * .2f else 1.5f
-        val travelY = if (standalone) height.value * .16f else 1f
+        val travelX = (if (standalone) width.value * .2f else 1.5f)*profile.travel
+        val travelY = (if (standalone) height.value * .16f else 1f)*profile.lift
+        if(standalone&&state==SaraMotionState.PLAYFUL){hop.animateTo(1f,spring(dampingRatio=.55f,stiffness=460f));hop.animateTo(0f,spring(dampingRatio=.58f,stiffness=330f))}
         while (true) {
-            delay(Random.nextLong(850L, if (standalone) 3200L else 2400L))
+            delay(Random.nextLong(profile.pauseMin,profile.pauseMax+1L))
             val lookX = Random.nextFloat() * 2f - 1f
             val lookY = Random.nextFloat() * 2f - 1f
-            val curiousTilt = (Random.nextFloat() * 2f - 1f) * if (standalone) 8f else 3f
-            val moveX = (Random.nextFloat() * 2f - 1f) * travelX
+            val curiousTilt = (Random.nextFloat() * 2f - 1f) * (if (standalone) 8f else 3f)*profile.tilt
+            val moveX = lookX * travelX
             val moveY = (Random.nextFloat() * 2f - 1f) * travelY
             coroutineScope {
                 launch { gazeX.animateTo(lookX, spring(dampingRatio=.58f, stiffness=260f)) }
                 launch { gazeY.animateTo(lookY, spring(dampingRatio=.62f, stiffness=280f)) }
-                launch { bodyX.animateTo(moveX, spring(dampingRatio=.68f, stiffness=190f)) }
+                launch { if(standalone)delay(100L);bodyX.animateTo(moveX, spring(dampingRatio=.68f, stiffness=190f)) }
                 launch { bodyY.animateTo(moveY, spring(dampingRatio=.62f, stiffness=220f)) }
                 launch { bodyTilt.animateTo(curiousTilt, spring(dampingRatio=.56f, stiffness=230f)) }
-                if (standalone && Random.nextFloat() < .48f) {
+                if (standalone && Random.nextFloat() < profile.hopChance) {
                     launch {
                         hop.animateTo(1f, spring(dampingRatio=.48f, stiffness=430f))
                         hop.animateTo(0f, spring(dampingRatio=.38f, stiffness=320f))

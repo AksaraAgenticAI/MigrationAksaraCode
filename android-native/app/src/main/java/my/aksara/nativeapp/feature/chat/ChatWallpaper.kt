@@ -29,8 +29,9 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
     // Keep the source modifier on one layout node when the inner wallpaper changes kind.
     Box(modifier){
         ChatWallpaperContent(Modifier.fillMaxSize(),ocean)
-        if(AksaraThemeState.isDefault) AksaraThemeState.saraPalette?.let {
-            Box(Modifier.matchParentSize().background(Color(it.optical)))
+        if(AksaraThemeState.isDefault) {
+            val optical=saraExperienceAnimatedColor(AksaraThemeState.saraPalette?.let{Color(it.optical)}?:Color.Transparent)
+            Box(Modifier.matchParentSize().background(optical))
         }
     }
 }
@@ -42,7 +43,8 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
     if(requestedWallpaper!="custom")SideEffect{lastBuiltIn=requestedWallpaper}
     val selectedTheme=LocalAksaraAppearance.current?.state?.theme ?: AksaraThemeState.theme
     if(selectedTheme=="light"||selectedTheme=="dark") {
-        Box(modifier.background(AksaraThemeState.saraPalette?.let{Color(it.background)} ?: if(selectedTheme=="light")AksaraVisualPolicy.lightBackground else Color.Black))
+        val background=saraExperienceAnimatedColor(AksaraThemeState.saraPalette?.let{Color(it.background)} ?: if(selectedTheme=="light")AksaraVisualPolicy.lightBackground else Color.Black)
+        Box(modifier.background(background))
         return
     }
     if(ocean && !LocalAksaraMotionLocked.current) {

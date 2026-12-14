@@ -68,6 +68,7 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
     val presentation=(target?:previousTarget)?.first
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val lifecycleState by lifecycle.currentStateFlow.collectAsState()
+    // A measured anchor remains registered across Home/Island transitions. No duplicate renderer.
     val shown=visible&&target!=null
     val motion=shown&&lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&
         aksaraMotionAllowed()&&presentation?.motion==true

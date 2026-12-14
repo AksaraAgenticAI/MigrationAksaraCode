@@ -430,7 +430,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         val roamOffset by androidx.compose.animation.core.animateDpAsState(if(idleEnabled&&motion)roamLimit*roamFraction else 0.dp,if(motion)spring(dampingRatio=.9f,stiffness=90f) else androidx.compose.animation.core.snap(),label="sara-roaming")
         val visibleIdle=idlePhrase.takeIf{idleEnabled}
         if(showCharacter&&showSaraAnchor&&allowInteraction&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState) {
-            Box(Modifier.fillMaxWidth().height(84.dp).aksaraMotionClick(onClick={if(!saraShortcutsOpen&&clockNow()>=nextSaraOpenAt){touchPulse=true;saraShortcutsOpen=true}}).semantics{contentDescription="Sara shortcuts";role=Role.Button;testTag="sara-shortcuts-anchor"})
+            Box(Modifier.align(Alignment.Center).offset(x=roamOffset).size(width=92.dp,height=84.dp).aksaraMotionClick(onClick={if(!saraShortcutsOpen&&clockNow()>=nextSaraOpenAt){touchPulse=true;saraShortcutsOpen=true}}).semantics{contentDescription="Sara shortcuts";role=Role.Button;testTag="sara-shortcuts-anchor"})
         }
     // Last label is retained only for the exit animation; no stale operation can be clicked.
     AnimatedVisibility(visibleState=activityVisibility,modifier=Modifier.align(Alignment.Center),

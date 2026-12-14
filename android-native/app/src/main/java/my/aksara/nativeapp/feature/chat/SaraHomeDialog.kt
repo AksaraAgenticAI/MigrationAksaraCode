@@ -66,20 +66,18 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
     }
     var homePulse by remember{mutableStateOf(true)}
     var switchTarget by remember{mutableStateOf<AksaraExperience?>(null)}
-    var switchTopic by remember{mutableStateOf<String?>(null)}
-    val motion=aksaraMotionAllowed()
     LaunchedEffect(page){if(page=="home"){homePulse=true;delay(SaraMotionSpec.GREETING_SPRING_MS.toLong());homePulse=false}}
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified) {
         val dismiss=LocalModalDismiss.current
         fun finish(action:()->Unit){if(dismiss!=null)dismiss(action)else action()}
         fun back(){if(switchTarget==null){if(page=="home")finish(onClose) else if(page=="story")page="tell_me" else {page="home";topic=null}}}
-        fun talk(target:AksaraExperience,draft:String?=null){if(switchTarget==null){switchTopic=draft;switchTarget=target;homePulse=true}}
-        BackHandler(onBack=::back)
-        LaunchedEffect(switchTarget){
-            val target=switchTarget?:return@LaunchedEffect
-            if(motion)delay(140L)
-            finish{appearance?.experience(target);if(target==AksaraExperience.SARA){switchTopic?.let(onTopicTalk)?:onTalk()}else onClose()}
+        fun talk(target:AksaraExperience,draft:String?=null){
+            if(switchTarget!=null)return
+            switchTarget=target;homePulse=true
+            // Claim shared modal dismissal synchronously so repeated taps or backdrop taps cannot replace the action.
+            finish{appearance?.experience(target);if(target==AksaraExperience.SARA){draft?.let(onTopicTalk)?:onTalk()}else onClose()}
         }
+        BackHandler(onBack=::back)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             if(page=="home"&&showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,if(homePulse||switchTarget!=null)SaraMotionState.GREETING else SaraMotionState.IDLE,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),

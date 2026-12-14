@@ -37,6 +37,17 @@ internal object AksaraThemeState {
     fun setExperience(value:AksaraExperience){currentExperience=value}
 }
 
+/** One workspace-owned transition gate; endpoint palette tokens stay unchanged.
+ * Interpolate only the painted roles, never provider identity or whole Haze scenes. */
+internal val LocalSaraExperienceCrossfade=compositionLocalOf{false}
+@Composable internal fun saraExperienceAnimatedColor(target:Color):Color {
+    val animate=LocalSaraExperienceCrossfade.current&&aksaraMotionAllowed()
+    val color by androidx.compose.animation.animateColorAsState(target,
+        animationSpec=if(animate)androidx.compose.animation.core.tween(260) else androidx.compose.animation.core.snap(),
+        label="sara-experience-color")
+    return if(animate)color else target
+}
+
 /** Presentation-only state. No provider, prompt, runtime or conversation preferences. */
 internal data class AksaraAppearance(
     val theme:String="default",
@@ -425,10 +436,12 @@ internal fun resolveAppearanceTextColor(default:Color,hex:String?):Color = if(Ak
     AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.muted -> AksaraThemeState.secondary
     else -> default
 }
-@Composable internal fun uiTextColor(default:Color):Color =
-    if(LocalAksaraMotionLocked.current)default else resolveAppearanceTextColor(default,null).let { ink ->
+@Composable internal fun uiTextColor(default:Color):Color {
+    val target=if(LocalAksaraMotionLocked.current)default else resolveAppearanceTextColor(default,null).let { ink ->
         if(AksaraThemeState.isLight)AksaraVisualPolicy.readableNeutralInk(ink,LocalAksaraSurfaceColor.current ?: AksaraThemeState.background) else ink
     }
+    return saraExperienceAnimatedColor(target)
+}
 
 /** Optical shaders are deferred during the initial frames of a workspace transition. */
 internal val LocalWorkspaceOpticsReady=staticCompositionLocalOf { true }
