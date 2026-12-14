@@ -186,7 +186,7 @@ import my.aksara.nativeapp.feature.tools.*
                             val entries=listOfNotNull(
                                 answer?.let{uiLabel("Role","Peranan") to if(it.role=="user")uiLabel("Sent","Dihantar") else uiLabel("Received","Diterima")},
                                 answer?.let{uiLabel("Timestamp","Masa") to java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm",java.util.Locale.ENGLISH).withZone(java.time.ZoneId.of("Asia/Kuala_Lumpur")).format(java.time.Instant.ofEpochMilli(it.at))},
-                                uiLabel("Provider","Penyedia") to (answer?.provider?.takeIf { it.isNotBlank() }?.let{if(it.equals("gemini",true))"Gemini" else it} ?: notReported),
+                                uiLabel("Provider","Penyedia") to (answer?.provider?.let{ProviderIdentity.displayName(it) ?: it.takeIf{raw->raw.isNotBlank()}} ?: notReported),
                                 uiLabel("Model","Model") to (answer?.model?.takeIf { it.isNotBlank() } ?: notReported),
                                 uiLabel("Research Status","Status kajian") to (answer?.researchStatus?.takeIf { it.isNotBlank() }?.let{if(it=="not_requested")uiLabel("Not Requested","Tidak diminta") else it.replace('_',' ')} ?: notReported),
                                 uiLabel("Source Level","Tahap sumber") to when(answer?.evidenceLevel) {

@@ -39,8 +39,8 @@ const chapterQuestions = [
   "Apa guna Deep Research dan dokumen?"
 ];
 // Owner-approved Default Journey renewal: pin editorial answers for both catalogs.
-const chapterFingerprint = "8de09174";
-const cortexChapterFingerprint = "8a7c341c";
+const chapterFingerprint = "3cbfe507";
+const cortexChapterFingerprint = "5933ff4b";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -209,7 +209,7 @@ test("Gemini Live voice assets inherit Shared Brain V14 without inheriting chat 
  assert.match(script,/aksara-shared-brain/);
  for(const mode of ["cahaya","gelap"]){
   const voice=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/assets/voice-web-brain-"+mode+".txt"),"utf8");
-  assert.match(voice,/AKSARA SHARED BRAIN V14/);
+  assert.match(voice,/AKSARA SHARED BRAIN V15/);
   assert.match(voice,/BATAS VOICE GEMINI LIVE/);
   assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);
  }

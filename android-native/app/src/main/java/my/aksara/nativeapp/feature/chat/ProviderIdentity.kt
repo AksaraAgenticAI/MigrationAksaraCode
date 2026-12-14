@@ -29,4 +29,6 @@ object ProviderIdentity {
         return id?.takeIf { it in providers }
     }
     fun of(value: String?): ProviderVisual? = providers[normalize(value)]
+    /** Only map a recorded identifier. Unknown or missing provenance must remain unverified. */
+    fun displayName(value: String?): String? = of(value)?.name
 }

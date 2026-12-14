@@ -84,7 +84,7 @@ private fun voiceStyleInstruction(style:String):String=if(style=="Sara")
         runCatching{
             val raw=context.assets.open(if(BuildConfig.CORTEX_PREVIEW)"cortex-local-knowledge.json" else "aksara_local_knowledge_v2.json").bufferedReader().use{it.readText()}
             my.aksara.nativeapp.feature.chat.AksaraIntelligenceV8.entries(raw)
-                .filter{it.id in setOf("linux","explorer","monitor","research","media","today","brain","providers","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents")}
+                .filter{it.id in setOf("linux","explorer","monitor","research","media","today","brain","providers","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents","sara","connectors","fallback","memory-profile")}
                 .joinToString("\n"){it.title+": "+it.facts.joinToString(" ")}
         }.getOrDefault("")
     }

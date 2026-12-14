@@ -11,19 +11,29 @@ internal object BillingFallbackPolicy{
         if(q.isBlank()||q.length>32000||q.trimStart().startsWith("/")||NativeSemanticRetrieval.isPrivate(q))return null
         if(listOf("documentText","skillContext","episodicContext","nativeIntentImageContext").any{original.optString(it).isNotBlank()})return null
         if(listOf("media","fileUploads").any{(original.optJSONArray(it)?.length()?:0)>0}||original.has("coarseLocation"))return null
-        if(listOf("nativeSynthesis","nativeIntentOnly","summarize","nativeBenchmark","cameraVisionSearch").any{original.optBoolean(it)})return null
+        if(listOf("nativeSynthesis","nativeIntentOnly","summarize","nativeBenchmark","cameraVisionSearch","calculatorOnly","providerStatus","probe").any{original.optBoolean(it)})return null
+        if(original.has("nativeMcpProtocol")||original.has("nativeAction"))return null
         val raw=original.optJSONArray("history")?:JSONArray()
-        val history=JSONArray();var chars=0
-        val rows=mutableListOf<JSONObject>()
-        for(i in raw.length()-1 downTo 0){
+        // Inspect every input row before any disclosure. Do not construct orphaned
+        // assistant/user pairs or skip oversized middle turns to fabricate continuity.
+        val validated=mutableListOf<JSONObject>()
+        for(i in 0 until raw.length()){
             val row=raw.optJSONObject(i)?:return null
             val text=row.optString("content")
-            if(NativeSemanticRetrieval.isPrivate(text))return null
-            val role=row.optString("role")
-            if(role !in setOf("user","assistant"))return null
-            if(rows.size<24&&text.length<=30000&&chars+text.length<=60000){rows.add(JSONObject().put("role",role).put("content",text));chars+=text.length}
+            val expected=if(i%2==0)"user" else "assistant"
+            if(row.optString("role")!=expected||text.isBlank()||NativeSemanticRetrieval.isPrivate(text))return null
+            validated.add(JSONObject().put("role",expected).put("content",text))
         }
-        rows.asReversed().forEach{history.put(it)}
+        if(validated.size%2!=0)return null
+        val pairs=mutableListOf<List<JSONObject>>();var chars=0
+        for(i in validated.size-2 downTo 0 step 2){
+            val pair=listOf(validated[i],validated[i+1])
+            val lengths=pair.map{it.optString("content").length}
+            if(pairs.size>=12||lengths.any{it>30000}||chars+lengths.sum()>60000)break
+            pairs.add(pair);chars+=lengths.sum()
+        }
+        val history=JSONArray()
+        pairs.asReversed().flatten().forEach{history.put(it)}
         return JSONObject().put("question",q).put("history",history).put("thoughtMode",original.optString("thoughtMode"))
             .put("contextFallback",true).put("nativeIntentResolved",true)
     }

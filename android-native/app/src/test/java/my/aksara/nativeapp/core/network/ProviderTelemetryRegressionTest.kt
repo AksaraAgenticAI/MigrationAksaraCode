@@ -35,12 +35,22 @@ class ProviderTelemetryRegressionTest{
     }
     @Test fun billingFallbackDropsProtectedContextAndNeverReplaysMedia(){
         val input=JSONObject().put("question","Terangkan Kotlin").put("memoryNotes","secret note")
-            .put("history",JSONArray().put(JSONObject().put("role","user").put("content","Hello")))
+            .put("history",JSONArray().put(JSONObject().put("role","user").put("content","Hello")).put(JSONObject().put("role","assistant").put("content","Hi")))
         val out=BillingFallbackPolicy.payload(input)!!
         assertFalse(out.has("memoryNotes"))
-        assertEquals(1,out.getJSONArray("history").length())
+        assertEquals(2,out.getJSONArray("history").length())
         assertNull(BillingFallbackPolicy.payload(input.put("media",JSONArray().put(JSONObject()))))
         assertFalse(PersonalProviderVault.Access("BYOK","deepseek").billingFallback)
+    }
+    @Test fun fallbackCannotReplayToolRequestsOrIncompleteHistory(){
+        val input=JSONObject().put("question","Explain Kotlin")
+        assertNotNull(BillingFallbackPolicy.payload(input))
+        assertNull(BillingFallbackPolicy.payload(JSONObject(input.toString()).put("nativeMcpProtocol",2)))
+        assertNull(BillingFallbackPolicy.payload(JSONObject(input.toString()).put("calculatorOnly",true)))
+        val one=JSONArray().put(JSONObject().put("role","user").put("content","Earlier"))
+        assertNull(BillingFallbackPolicy.payload(JSONObject(input.toString()).put("history",one)))
+        val reversed=JSONArray().put(JSONObject().put("role","assistant").put("content","Earlier")).put(JSONObject().put("role","user").put("content","Later"))
+        assertNull(BillingFallbackPolicy.payload(JSONObject(input.toString()).put("history",reversed)))
     }
     @Test fun streamedUsageCanArriveInSeparateFrame(){
         val d=PersonalSseDecoder("openai")
