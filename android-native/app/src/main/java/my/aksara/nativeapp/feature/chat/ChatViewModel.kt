@@ -617,10 +617,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         val note = if(newAttachment) "\n\n[Lampiran: "+AttachmentContinuity.manifest(attachmentNames)+"]" else ""
         val privateModel=if(goalQuery)SaraGoalQuery.MODEL else if(nativeDeterministic)NativeExecutionIntent.MODEL else if(localOnly)LocalChatRoute.MODEL else null
-        val explicitMcp = !localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(routeQuestion)
+        val inheritedMcpQuestion=if(!saraTurn&&!localOnly&&!nativeDeterministic&&!publicOnly&&effective==null&&!hasPlugin)
+            McpChatTools.scopedFollowup(routeQuestion,previous) else null
+        val mcpQuestion=inheritedMcpQuestion?:routeQuestion
+        val explicitMcp = !localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(mcpQuestion)
         val user = Message(UUID.randomUUID().toString(), "user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note,
             provider=if(privateModel!=null)"aksara_local" else null,model=privateModel,
-            researchStatus=if(explicitMcp&&McpChatTools.explicitPrivateRequest(routeQuestion))"mcp_private_request" else null, saraExperience=saraTurn)
+            researchStatus=if(explicitMcp&&McpChatTools.explicitPrivateRequest(mcpQuestion))"mcp_private_request" else null, saraExperience=saraTurn)
         val assistant = Message(UUID.randomUUID().toString(), "assistant", "", incomplete = true,
             provider = if(privateModel!=null) "aksara_local" else null, model = privateModel)
         val acceptedAmbient=if(!goalQuery&&!saraIdentity&&!localOnly&&!publicOnly&&effective==null&&!hasPlugin&&documentText.isBlank()&&
@@ -707,7 +710,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 suspend fun runMcp(api:ChatApi,personalSession:PersonalInferenceSession?,personalRoutePresent:Boolean,eligible:Boolean,explicit:Boolean):Boolean {
                     val planMcp=planSelected&&ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&personalSession==null&&explicit&&
                         !personalRoutePresent
-                    val mcpResult = if(!eligible) ChatEvent.Done("Connector requires Native Core and a standalone request. No data sent.","aksara_local",emptyList(),model="mcp-native",researchStatus="mcp_unavailable") else McpChatTools.run(getApplication<Application>(), api, routeQuestion,
+                    val mcpResult = if(!eligible) ChatEvent.Done("Connector requires Native Core and a standalone request. No data sent.","aksara_local",emptyList(),model="mcp-native",researchStatus="mcp_unavailable") else McpChatTools.run(getApplication<Application>(), api, mcpQuestion,
+                        inheritedRepository=inheritedMcpQuestion!=null,
                         approve = { proposal -> if(activeRequestId==requestId)awaitMcpApproval(proposal) else false },
                         sara = saraTurn,
                         planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector() else null,
@@ -726,7 +730,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             else if (it.id == assistant.id) it.copy(text = mcpResult.reply, incomplete = false,
                                 provider = mcpResult.provider, model = mcpResult.model,
                                 researchStatus = mcpResult.researchStatus, toolsUsed = mcpResult.toolsUsed,
-                                evidenceLevel = mcpResult.evidenceLevel, providerUsage=mcpResult.usage) else it
+                                evidenceLevel = mcpResult.evidenceLevel, providerUsage=mcpResult.usage,
+                                connectorRepository=McpChatTools.githubReceipt(mcpResult,mcpQuestion)) else it
                         }, lastProvider = mcpResult.provider, lastModel = mcpResult.model,
                             lastResearchStatus = mcpResult.researchStatus, lastToolsUsed = mcpResult.toolsUsed,
                             lastEvidenceLevel = mcpResult.evidenceLevel,

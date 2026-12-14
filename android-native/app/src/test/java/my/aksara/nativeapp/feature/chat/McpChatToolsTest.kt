@@ -119,6 +119,48 @@ class McpChatToolsTest {
         assertNull(McpChatTools.repositoryScope("Fix repo owner/project and repo owner/other"))
     }
 
+    @Test fun explicitEngineeringAndPublicDocsStayScoped(){
+        val github=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
+            "connector-github","GitHub","https://api.githubcopilot.com/mcp/",setOf("get_file_contents"),1L,authenticated=true)
+        val docs=requireNotNull(McpPublicCatalog.find("public-context7"))
+        val context7=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(docs.id,docs.name,docs.endpoint,docs.allowedTools,1L)
+        val q="Semak repo owner/project dan Context7 untuk Kotlin"
+        assertEquals(listOf(github.id,context7.id),McpChatTools.registeredTargets(q,listOf(github,context7)))
+        assertTrue(McpChatTools.registeredTargets(q,listOf(github)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets(q,listOf(github,context7.copy(endpoint="https://example.invalid/mcp"))).isEmpty())
+        assertTrue(McpChatTools.registeredTargets("Semak repo owner/project dan Netlify",listOf(github,context7)).isEmpty())
+        assertTrue(McpChatTools.requiresPrivateDisclosure(listOf(github,context7),listOf(github.id,context7.id)))
+    }
+
+    @Test fun catalogueRoundRobinPreservesStableIndexes(){
+        val rows=(0 until 7).map{"github" to JSONObject().put("index",it).put("schema","x".repeat(400))}+
+            listOf("docs" to JSONObject().put("index",7).put("schema","y".repeat(400)))
+        val result=McpChatTools.fairCatalogue(rows,1000)
+        assertEquals(2,result.length())
+        assertEquals(0,result.getJSONObject(0).getInt("index"))
+        assertEquals(7,result.getJSONObject(1).getInt("index"))
+        assertTrue(result.toString().length<=1000)
+    }
+
+    @Test fun repositoryFollowupUsesOnlyLatestObservedSameSessionScope(){
+        val result=my.aksara.nativeapp.core.network.ChatEvent.Done("Observed","chatgpt_plan",emptyList(),
+            researchStatus="mcp_private_result",toolsUsed=listOf("mcp.connector-github.get_file_contents"))
+        val scope=McpChatTools.githubReceipt(result,"Semak repo owner/project")
+        assertEquals("owner/project",scope)
+        assertNull(McpChatTools.githubReceipt(result.copy(toolsUsed=emptyList()),"Semak repo owner/project"))
+        val prior=my.aksara.nativeapp.core.storage.Message("a","assistant","Observed",
+            researchStatus=result.researchStatus,toolsUsed=result.toolsUsed,connectorRepository=scope)
+        assertEquals("Semak CI PR #197 repo owner/project",McpChatTools.scopedFollowup("Semak CI PR #197",listOf(prior)))
+        assertNull(McpChatTools.scopedFollowup("Baiki PR #197",listOf(prior)))
+        assertNull(McpChatTools.scopedFollowup("Semak PR #197 dan merge",listOf(prior)))
+        assertNull(McpChatTools.scopedFollowup("Semak PR #197",listOf(prior.copy(incomplete=true))))
+        assertNull(McpChatTools.scopedFollowup("Semak PR #197",emptyList()))
+        assertNull(McpChatTools.scopedFollowup("Semak PR #197",listOf(prior,prior.copy(connectorRepository=null))))
+        assertTrue(McpChatTools.inheritedReadTool("pull_request_read"))
+        assertFalse(McpChatTools.inheritedReadTool("merge_pull_request"))
+        assertFalse(McpChatTools.inheritedReadTool("push_files"))
+    }
+
     @Test fun missingConnectorDoesNotWidenToGenericMcpOrSameNamedCustomServer() {
         val github = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
             "connector-github", "GitHub", "https://api.githubcopilot.com/mcp/", setOf("lookup"), 1L, authenticated = true)

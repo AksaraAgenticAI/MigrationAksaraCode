@@ -53,6 +53,33 @@ internal object McpChatTools {
             .distinctBy{it.owner.lowercase(java.util.Locale.ROOT)+"/"+it.repo.lowercase(java.util.Locale.ROOT)}.toList()
     internal fun repositoryScope(question:String):RepositoryScope?=repositoryReferences(question).singleOrNull()
     private fun repositoryEngineering(question:String):Boolean=engineeringVerb.containsMatchIn(question)&&repositoryReference.containsMatchIn(question)
+    // Scope continuity uses a confirmed receipt from the current encrypted chat only.
+    // It never replays old arguments or converts a follow-up into write authorization.
+    private val followupRead=Regex("""^\s*(?:(?:tolong|please)\s+)?(?:semak|check|inspect|audit|baca|read|senaraikan|list)\s+(?:semula\s+)?(?:ci|pr\b|pull requests?\b|build\b|workflow\b|branch\b|commit\b|log\b|logs\b|status\b|kod\b|code\b)""",RegexOption.IGNORE_CASE)
+    private val mutationWords=Regex("""\b(?:baiki|fix|ubah|edit|modify|delete|buang|create|cipta|push|merge|deploy|rerun|restart|write|tulis|install|jalankan)\b""",RegexOption.IGNORE_CASE)
+    internal fun githubReceipt(result:ChatEvent.Done,question:String):String? =
+        repositoryScope(question)?.let{scope->
+            if(result.researchStatus in setOf("mcp_private_result","mcp_private_partial")&&
+                result.toolsUsed.any{it.startsWith("mcp.connector-github.")})scope.owner+"/"+scope.repo else null
+        }
+    internal fun scopedFollowup(question:String,previous:List<Message>):String? {
+        if(!safeRequest(question)||explicitRequest(question)||repositoryReferences(question).isNotEmpty()||
+            !followupRead.containsMatchIn(question)||mutationWords.containsMatchIn(question))return null
+        val last=previous.lastOrNull()?:return null
+        if(last.role!="assistant"||last.incomplete||last.researchStatus !in setOf("mcp_private_result","mcp_private_partial")||
+            last.toolsUsed.none{it.startsWith("mcp.connector-github.")})return null
+        val stored=last.connectorRepository?:return null
+        if(!stored.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")))return null
+        val scoped=question.trim()+" repo "+stored
+        return scoped.takeIf{safeRequest(it)&&repositoryScope(it)!=null}
+    }
+    // Reviewed read operations only for inherited repository context. New writes
+    // require a new explicit repository request and existing action approval.
+    private val githubReadTools=setOf("get_file_contents","get_commit","list_commits","list_branches",
+        "list_pull_requests","pull_request_read","list_issues","issue_read","actions_list","actions_get",
+        "get_job_logs","list_workflow_runs","list_workflow_jobs","get_workflow_run","get_workflow_run_logs",
+        "get_pull_request","get_pull_request_files","get_pull_request_status","get_pull_request_diff")
+    internal fun inheritedReadTool(name:String):Boolean=name in githubReadTools
     internal fun admittedRequestSyntax(question:String):Boolean=explicitSyntax(question)||read.containsMatchIn(question)
     private val veto = Regex("""\b(?:jangan|tanpa|tak nak|do not|don't|without|never)\b""", RegexOption.IGNORE_CASE)
     private val docs = Regex("""\b(?:dokumentasi|documentation|official docs|docs rasmi|rujukan API)\b""", RegexOption.IGNORE_CASE)
@@ -67,6 +94,19 @@ internal object McpChatTools {
             observationChars < MAX_OBSERVATION_CHARS - 12000 && elapsedMs < MAX_EXECUTION_MS
     internal fun remainingExecutionMs(elapsedMs:Long):Long = (MAX_EXECUTION_MS-elapsedMs.coerceIn(0L,MAX_EXECUTION_MS)).coerceAtLeast(0L)
     private const val MAX_CATALOG_CHARS = 18000
+    /** Stable original indexes, fair allocation across the approved servers.
+     * No server can consume the entire window before another has a turn. */
+    internal fun fairCatalogue(rows:List<Pair<String,JSONObject>>,budget:Int=MAX_CATALOG_CHARS):JSONArray {
+        val groups=rows.groupBy({it.first},{it.second}).values.map{it.iterator()}
+        val result=JSONArray()
+        while(groups.any{it.hasNext()}){
+            for(group in groups)if(group.hasNext()){
+                val row=group.next()
+                if(result.toString().length+row.toString().length+1<=budget)result.put(row)
+            }
+        }
+        return result
+    }
     /** Sum observed completed ChatGPT exchanges only. Missing fields never become zero.
      * Failed/ambiguous inference exchanges invalidate an end-to-end usage total. */
     internal class PlanUsage {
@@ -100,9 +140,19 @@ internal object McpChatTools {
 
     internal fun registeredTargets(question: String, registrations: List<McpIntegrationService.ServerSummary>): List<String> {
         if (!safeRequest(question)||repositoryReferences(question).size>1) return emptyList()
-        if(repositoryEngineering(question)&&!explicit.containsMatchIn(question)){
+        if((repositoryEngineering(question)||githubEngineering.containsMatchIn(question))&&!explicit.containsMatchIn(question)){
             val github=requireNotNull(McpConnectorCatalog.find("connector-github"))
-            return registrations.filter{it.id==github.id&&it.endpoint==github.endpoint&&it.authenticated}.map{it.id}
+            val official=registrations.firstOrNull{it.id==github.id&&it.endpoint==github.endpoint&&it.authenticated}?:return emptyList()
+            // Only explicitly named pinned public documentation/search services
+            // may join this engineering request; never silently add another private connector.
+            if(McpConnectorCatalog.entries.any{it.id!=github.id&&
+                    Regex("""\b"""+Regex.escape(it.name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)})return emptyList()
+            val requestedPublic=McpPublicCatalog.entries.filter{entry->
+                Regex("""\b"""+Regex.escape(entry.name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)}
+            val public=requestedPublic.map{entry->
+                registrations.firstOrNull{it.id==entry.id&&McpPublicCatalog.matchesEndpoint(entry,it.endpoint,it.authenticated)&&
+                    it.allowedTools.isNotEmpty()&&entry.allowedTools.containsAll(it.allowedTools)}?:return emptyList()}
+            return listOf(official.id)+public.map{it.id}
         }
         // A custom registration must never impersonate an official connector. A missing
         // named service must not widen a request containing "MCP" to every registration.
@@ -112,10 +162,6 @@ internal object McpChatTools {
         } else emptyList()
         if (requested.any { entry -> registrations.none { it.id == entry.id && it.endpoint == entry.endpoint } })
             return emptyList()
-        if(githubEngineering.containsMatchIn(question)&&!explicit.containsMatchIn(question)){
-            val github=requested.singleOrNull{it.id=="connector-github"}?:return emptyList()
-            return registrations.filter{it.id==github.id&&it.endpoint==github.endpoint&&it.authenticated}.map{it.id}
-        }
         val named = if (explicitRequest) registrations.filter { row ->
             if (requested.any { it.name.equals(row.name, true) && it.id != row.id }) return@filter false
             Regex("""\b""" + Regex.escape(row.name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)
@@ -198,11 +244,12 @@ internal object McpChatTools {
                     progress: (String, String) -> Unit,
                     planSelection: (suspend (String, JSONObject) -> JSONObject)? = null,
                     planRequired: Boolean = false,
-                    planRecipient: String? = null, sara:Boolean=false): ChatEvent.Done? {
+                    planRecipient: String? = null, sara:Boolean=false, inheritedRepository:Boolean=false): ChatEvent.Done? {
         if (!safeRequest(question)) return if (explicitSyntax(question)) unavailable("MCP tidak digunakan untuk permintaan sensitif atau ditolak.") else null
         if (!admittedRequestSyntax(question)) return null
         if(repositoryReferences(question).size>1)return unavailable("Specify one GitHub repository per engineering request.")
         val repoScope=repositoryScope(question)
+        if(inheritedRepository&&repoScope==null)return unavailable("Repository context unavailable. No connector action submitted.")
         val started = System.nanoTime()
         fun elapsedMs() = (System.nanoTime() - started) / 1_000_000L
         val service = McpIntegrationService.get(context)
@@ -215,6 +262,7 @@ internal object McpChatTools {
         if (ids.isEmpty()) {
             return if (explicitRequest(question)) unavailable("MCP tidak aktif atau permintaan tidak sesuai untuk carian awam.") else null
         }
+        if(inheritedRepository&&ids!=listOf("connector-github"))return unavailable("Follow-up requires the same official GitHub connector.")
         val privateDialogue = requiresPrivateDisclosure(registrations, ids)
         val sharing=ConnectorSharingPolicy.read(context)
         if(privateDialogue&&sharing.mode==ConnectorSharingPolicy.Mode.LOCAL)return unavailable("Private connector cloud sharing is disabled in Privacy. No data was sent.")
@@ -259,7 +307,8 @@ internal object McpChatTools {
             try {
                 val tools = withTimeoutOrNull(minOf(22_000L,remainingExecutionMs(elapsedMs()))) { service.ensureConnected(id) }.orEmpty()
                 tools.forEach { tool ->
-                    if(repoScope==null||entry.id!="connector-github"||repoScope.supports(tool.inputSchema))
+                    if((!inheritedRepository||entry.id=="connector-github"&&inheritedReadTool(tool.name))&&
+                        (repoScope==null||entry.id!="connector-github"||repoScope.supports(tool.inputSchema)))
                         candidates.add(Candidate(entry,tool))
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -267,14 +316,14 @@ internal object McpChatTools {
         }
         if (candidates.isEmpty()) return unavailable("Tiada tool MCP yang serasi tersedia.")
         progress("mcp.discovery", "returned")
-        val catalogue = JSONArray()
-        candidates.forEachIndexed { index, c ->
-            val descriptor = JSONObject().put("index", index).put("server", c.server.name)
+        val catalogue = fairCatalogue(candidates.mapIndexed { index, c ->
+            c.server.id to JSONObject().put("index", index).put("server", c.server.name)
                 .put("tool", c.tool.name).put("description", c.tool.description.take(300)).put("schema", c.tool.inputSchema)
-            if (catalogue.toString().length + descriptor.toString().length <= MAX_CATALOG_CHARS) catalogue.put(descriptor)
-        }
+        })
         val visible = (0 until catalogue.length()).map { catalogue.getJSONObject(it).getInt("index") }.toSet()
         if (visible.isEmpty()) return unavailable("Skema MCP melebihi had konteks.")
+        if(explicitRequest(question)&&!ids.all{id->visible.any{candidates[it].server.id==id}})
+            return unavailable("A requested connector has no compatible tool in the approved catalogue. No action submitted.")
         val observations = JSONArray()
         val used = mutableListOf<String>()
         val submitted=mutableSetOf<String>()
@@ -424,6 +473,9 @@ internal object McpChatTools {
             if(candidate.server.id=="connector-github"&&repoScope!=null&&!repoScope.admits(args)){
                 failure="GitHub action is outside the explicitly named repository. No action submitted.";break
             }
+            if(inheritedRepository&&(candidate.server.id!="connector-github"||!inheritedReadTool(candidate.tool.name))){
+                failure="Inherited repository context permits read-only tools. No action submitted.";break
+            }
             val toolId = "mcp." + candidate.server.id + "." + candidate.tool.name
             val key=actionKey(candidate.server.id,candidate.tool.name,args)
             if(key in submitted){failure="Identical connector action already submitted. No automatic replay.";break}
@@ -431,7 +483,11 @@ internal object McpChatTools {
                 service.eligibleScopedRead(candidate.server,candidate.tool.name)
             if(!scopedRead){
                 progress(toolId, "queued")
-                val approval = Approval(java.util.UUID.randomUUID().toString(), candidate.server.name, candidate.server.endpoint, candidate.tool.name, frozen)
+                // A different destination after private results is a separate disclosure.
+                // Present the exact proposed arguments to the user; no automatic cross-connector forwarding.
+                val crossConnector=privateDialogue&&used.any{!it.startsWith("mcp."+candidate.server.id+".")}
+                val approval = Approval(java.util.UUID.randomUUID().toString(), candidate.server.name, candidate.server.endpoint,
+                    if(crossConnector)"Cross-connector action: "+candidate.tool.name else candidate.tool.name, frozen)
                 if (!awaitApproval(approval)) {
                     progress(toolId, "unavailable")
                     failure = "Panggilan MCP tidak diluluskan."; break

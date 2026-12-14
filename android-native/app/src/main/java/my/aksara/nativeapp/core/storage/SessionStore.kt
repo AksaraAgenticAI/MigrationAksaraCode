@@ -30,7 +30,8 @@ data class Message(
     val providerUsage:ProviderUsage?=null,
     val routingAdmission:String?=null,
     val intentPreflightMs:Long?=null,
-    val gatewayRoutingMs:Long?=null
+    val gatewayRoutingMs:Long?=null,
+    val connectorRepository:String?=null
 )
 data class SessionSnapshot(val messages: List<Message>, val sessionStarts: List<String> = emptyList())
 
@@ -160,7 +161,9 @@ class SessionStore(context: Context) {
                 ProviderUsage.parse(it.optJSONObject("providerUsage")),
                 it.optString("routingAdmission").takeIf{v->v in setOf("protected_context","consented_context","standalone","consented_image","consented_document","reduced_context")},
                 it.optLong("intentPreflightMs",-1).takeIf{v->v in 0L..200_000L},
-                it.optLong("gatewayRoutingMs",-1).takeIf{v->v in 0L..200_000L})
+                it.optLong("gatewayRoutingMs",-1).takeIf{v->v in 0L..200_000L},
+                it.optString("connectorRepository").takeIf{v->it.optString("role")=="assistant"&&
+                    v.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}"))})
         }
         val fromIndex = runCatching {
             if (!index.baseFile.exists()&&!File(index.baseFile.path+".bak").exists()) emptyList()
@@ -189,6 +192,7 @@ class SessionStore(context: Context) {
                 .put("fallbackUsed",it.fallbackUsed?:JSONObject.NULL)
                 .put("providerUsage",it.providerUsage?.toJson()?:JSONObject.NULL)
                 .put("routingAdmission",it.routingAdmission?:JSONObject.NULL)
+                .put("connectorRepository",if(it.role=="assistant")it.connectorRepository?:JSONObject.NULL else JSONObject.NULL)
                 .put("intentPreflightMs",it.intentPreflightMs?:JSONObject.NULL).put("gatewayRoutingMs",it.gatewayRoutingMs?:JSONObject.NULL)
                 .put("failureClass",it.failureClass?:JSONObject.NULL).put("saraExperience",if(it.role=="user")it.saraExperience?:JSONObject.NULL else JSONObject.NULL)) }
         }
