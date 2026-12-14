@@ -279,13 +279,15 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         }
     }
     for((id,label) in listOf("ubuntu" to "Ubuntu","opencode" to "OpenCode","hermes" to "Hermes")) {
-        val status=runtime.latest["cortex.agent."+id]?.status?.takeIf{it in setOf("checking","installing","running","cancelling")} ?: runtime.latest["cortex.queue."+id]?.status
+        val signal=runtime.latest["cortex.agent."+id]?.takeIf{it.status in setOf("checking","installing","running","cancelling")}
+            ?: runtime.latest["cortex.project."+id]?.takeIf{it.status in setOf("running","cancelling")}
+        val status=signal?.status ?: runtime.latest["cortex.queue."+id]?.status
         if(status in setOf("checking","installing","running","cancelling","queued")) {
             val text=status!!.replaceFirstChar{it.uppercase()}
             val percent=if(id=="ubuntu"&&status=="installing")runtime.latest["cortex.ubuntu.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100} else null
             add(WorkspaceActivity(label,if(id=="ubuntu"&&status=="installing")workspaceProgressLabel(text,percent?.toString()) else text,
                 progress=percent?.takeIf{it<100}?.let{UnifiedNotificationEngine.Progress(it,100)},
-                startedAtElapsedMs=runtime.latest["cortex.agent."+id]?.startedAtElapsedMs?.takeIf{it>0} ?: runtime.latest["cortex.queue."+id]?.startedAtElapsedMs?.takeIf{it>0}))
+                startedAtElapsedMs=signal?.startedAtElapsedMs?.takeIf{it>0} ?: runtime.latest["cortex.queue."+id]?.startedAtElapsedMs?.takeIf{it>0}))
         }
     }
     // Main Chat already owns its headless work; do not add a duplicate agent card.

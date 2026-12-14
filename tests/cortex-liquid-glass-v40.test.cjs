@@ -36,7 +36,8 @@ test('diagnostics and runtime are grounded in measured values',()=>{
  assert.match(s,/CortexPanelProbe.doctor\(context,network\)/);
  assert.doesNotMatch(s,/Device Test Required/);
  assert.match(s,/val grouped=checks.groupBy/);
- assert.match(s,/not execution tested/);
+ assert.match(s,/val presenceOnly=entries\.all\{it\.startsWith\("\[FOUND\]"\)\}/);
+ assert.match(s,/android\.os\.Debug\.getMemoryInfo\(it\)/);
  assert.match(s,/Limited \/ observed/);
  assert.match(s,/CortexPanelProbe.quickDoctor\(context\)/);
  assert.doesNotMatch(s,/CortexStatusLine\("Linux Child CPU"/);

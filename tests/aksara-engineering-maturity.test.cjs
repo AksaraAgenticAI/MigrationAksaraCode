@@ -380,7 +380,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.doesNotMatch(composer,/ReactiveThinkingButton\(/);
  assert.equal((c.match(/AksaraComposerPlaceholder\(placeholder,fontSize=12f\)/g)||[]).length,2);
  assert.match(layout,/minHeight=measuredHeight,maxHeight=editorH/);
- assert.match(c,/adaptive=remote!=null\|\|nativeSelected/);
+ assert.match(c,/adaptive=project!=null\|\|nativeSelected/);
  assert.equal((c.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,1);
  assert.match(c,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
  assert.match(c,/enabled=enabled,singleLine=true/);
@@ -391,7 +391,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(md,/SoftBreakAddsNewLinePlugin.create\(\)/);
  assert.match(search,/plainMessagePreview\(session.messages.lastOrNull/);
  assert.doesNotMatch(chat,/Message\("welcome-expanded","assistant",WelcomeText/);
- assert.match(c,/onInterrupt=\{if\(remote!=null\)vm\.ssh\.cancel\(\) else vm\.interrupt\(\)\}/);
+ assert.match(c,/onInterrupt=\{if\(project!=null\)vm\.ssh\.cancel\(\) else vm\.interrupt\(\)\}/);
 });
 
 test("Phase III keeps verified prayer dates and shared runtime samples; voice bypasses redundant disclosure",()=>{
