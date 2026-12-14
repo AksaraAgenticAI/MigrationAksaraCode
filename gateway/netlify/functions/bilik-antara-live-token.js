@@ -4,7 +4,7 @@
  * Real GEMINI_API_KEY never leaves Netlify; browsers only receive one-use
  * ephemeral tokens with a short TTL. No audio or transcript passes this handler.
  */
-const DEFAULT_ORIGIN="https://shaifulridhwan-penulispuisigayabebas.netlify.app";
+const DEFAULT_ORIGIN="https://aksara-native-gateway.netlify.app";
 // Prefer reasoning-capable Live; fall back automatically to standard Live when
 // the project's API access does not support the extended-thinking model.
 const DEFAULT_MODEL="gemini-3.8-live-extended-thinking";

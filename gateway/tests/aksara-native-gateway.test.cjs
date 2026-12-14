@@ -458,11 +458,11 @@ test("MAX web: public URL survives history and provider switching",()=>{
  assert.equal(r.url,url);assert.notEqual(r.effort,"high");assert.deepEqual(r.history,history);assert.deepEqual(r.providers,["gemini","groq"]);
  const c=G.validate(req({question:"crawl pun tak boleh ke?",history,nativePlan:plan,contextFallback:true}));
  assert.equal(c.url,url);assert.equal(c.crawl,true);
- const official=G.validate(req({question:"masuk web tu",history:[{role:"assistant",content:"Laman rasmi "+url}],nativePlan:plan}));
- assert.equal(official.url,url);
+ const unrequested=G.validate(req({question:"masuk web tu",history:[{role:"assistant",content:"Laman rasmi "+url}],nativePlan:plan}));
+ assert.equal(unrequested.url,null);
  assert.equal(G.validate(req({question:"jangan buka web tu",history,nativePlan:plan})).url,null);
  assert.equal(G.validate(req({question:"buka web tu",history,nativePlan:plan,documentText:"private"})).url,null);
- assert.match(G.systemFor(r),/shaifulridhwan-penulispuisigayabebas\.netlify\.app/);
+ assert.doesNotMatch(G.systemFor(r),/shaifulridhwan-penulispuisigayabebas\.netlify\.app/);
 });
 test("MAX web: same origin bounded crawl and private address rejection",async()=>{
  const W=require("../netlify/functions/aksara-native-web-reader");

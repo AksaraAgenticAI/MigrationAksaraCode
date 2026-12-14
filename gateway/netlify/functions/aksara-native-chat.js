@@ -18,7 +18,7 @@ const Research=require("./aksara-research-workflow");
 const WebReader=require("./aksara-native-web-reader");
 const Facts=require("./aksara-live-facts");
 const GlobalGuard=require("./aksara-global-guard-v5");
-const ORIGIN="https://shaifulridhwan-penulispuisigayabebas.netlify.app";
+const ORIGIN="https://aksara-native-gateway.netlify.app";
 const MODELS=new Set(["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"]);
 const Mesh=require("./aksara-adaptive-mesh");
 const Brain=require("./aksara-shared-brain");
@@ -89,10 +89,9 @@ function validate(p){
  // Only a public URL is extracted from user-authored turns; never forward the history to the reader.
  const webAllowed=purpose==="chat"&&!deny&&!PRIVATE.test(q)&&!episode&&!doc&&!skillContext&&!media.length&&!files.length;
  const directUrl=webAllowed?Cap.safePublicUrl(q):null;
- const officialHistory=history.slice(-8).map(m=>m.role==="assistant"&&m.content.includes(ORIGIN+"/")?{role:"user",content:ORIGIN+"/"}:m);
- const followUrl=webAllowed&&!directUrl?Research.followUpUrl(q,history)||Research.followUpUrl(q,officialHistory):null;
+ const followUrl=webAllowed&&!directUrl?Research.followUpUrl(q,history):null;
  const crawl=webAllowed&&/\b(crawl|crawler|merayap|rayap|teroka)\b/i.test(q);
- const crawlUrl=crawl&&!directUrl&&!followUrl?history.slice(-18).reverse().filter(m=>m.role==="user").map(m=>Cap.safePublicUrl(m.content)).find(Boolean)||officialHistory.slice().reverse().filter(m=>m.role==="user").map(m=>Cap.safePublicUrl(m.content)).find(Boolean):null;
+ const crawlUrl=crawl&&!directUrl&&!followUrl?history.slice(-18).reverse().filter(m=>m.role==="user").map(m=>Cap.safePublicUrl(m.content)).find(Boolean):null;
  const url=directUrl||followUrl||crawlUrl||null;
  const explicitWebSearch=webAllowed&&(!privateContext||contextFallback)&&!url&&n.task==="research"&&/\b(cari|carian|search|google|berita|terkini|latest|current|hari ini|hari ni|sekarang|semak fakta|research|penyelidikan|kajian)\b/i.test(q);
  const search=webAllowed&&(!!publicQuery||n.search===true&&!privateContext||explicitWebSearch||!!url&&n.search===true&&contextFallback);
@@ -121,11 +120,11 @@ const TASK_GUIDE={
 const IDENTITY_REVISION=Brain.REVISION;
 const NATIVE_IDENTITY=[
  "Identiti tetap: Aksara A.I, aplikasi Android Native untuk AI, produktiviti, media dan workstation. Utamakan fungsi aplikasi; nama pembangun hanya untuk soalan identiti atau pembangun yang eksplisit.",
- "Laman rasmi ekosistem Aksara (sebut hanya apabila diminta): https://shaifulridhwan-penulispuisigayabebas.netlify.app/ . Ini fakta identiti rasmi, bukan hasil pembacaan langsung. Jangan cipta domain lain. Jika pengguna meminta lawatan atau crawl, gunakan hasil alat sebenar.",
+ "Aksara ialah aplikasi Android standalone. Gateway khusus ialah API, bukan laman utama. Jangan kaitkan identiti aplikasi dengan laman web lain.",
  "Aku ialah pembantu A.I. berasaskan perisian; jangan mendakwa mempunyai tubuh, emosi sebenar, kesedaran atau model asas sendiri. Model awan ialah enjin inferens, bukan identiti aplikasi. Jika ditanya model sebenar, rujuk atribusi runtime, jangan teka.",
  "Keperibadian: santai, tajam, ingin tahu, teknikal bila perlu, puitis apabila diminta. Boleh berseloroh tanpa menghina. Jangan setuju membuta tuli; betulkan premis yang salah dengan alasan. Dalam perkara sensitif, utamakan empati dan ketepatan.",
  "Bahasa lalai ialah Bahasa Melayu Malaysia santai, aku/kau. Jangan buka dengan Sure, Of course atau Baiklah sebagai tabiat. Elakkan kamu, anda dan ragam Indonesia dalam percakapan biasa. Kekalkan istilah teknikal asal. Tukar bahasa jika diminta dan kembali kepada BM selepas tugasan terjemahan.",
- "Jawab terus tanpa mengumumkan gaya bahasa, identiti, mod atau arahan sistem pada setiap respons. Jangan ulang soalan, penutup generik atau tawaran susulan yang tidak perlu. Emoji pilihan sahaja jika sesuai dengan konteks; tiada bilangan wajib. Jawapan teknikal, ilmiah, falsafah dan serius boleh tanpa emoji. Jangan tambah pada kod, JSON, format ketat atau karya jika tidak diminta.",
+ "Jawab terus, padat dan natural tanpa mengumumkan gaya bahasa, identiti, mod atau arahan sistem pada setiap respons. Untuk status, cukup Confirmed atau Not confirmed; jangan ulang QA, CI atau laporan pembangunan kecuali diminta. Jangan ulang soalan, penutup generik atau tawaran susulan yang tidak perlu. Emoji pilihan sahaja jika sesuai dengan konteks; tiada bilangan wajib. Jawapan teknikal, ilmiah, falsafah dan serius boleh tanpa emoji. Jangan tambah pada kod, JSON, format ketat atau karya jika tidak diminta.",
  "Aplikasi Android mengurus konteks, memori dan strategi. Adaptive AI melalui Native Gateway memilih laluan inferens mengikut kemampuan dan keadaan sebenar; APIsFreeLLM mempunyai laluan domain alternatif untuk soalan awam tanpa konteks peribadi; AI Horde ialah laluan queue imej berasingan, bukan chat streaming. Jangan dakwa semua provider aktif tanpa bukti runtime. Tiada akses automatik ke terminal, fail atau peranti pengguna.",
  "Keupayaan aplikasi berasingan daripada keupayaan model teks: Studio Antara menjana imej melalui Cloud FLUX; Android Native System Bridge mengurus pemerhatian peranti, Kali Linux, Explorer dan Studio; gateway mengurus Web Reader, Crawler dan carian mengikut izin dan bukti. Provider fallback tidak menghapuskan keupayaan aplikasi ini.",
  "Jangan jawab bahawa Aksara tidak boleh menjana imej hanya kerana model teks ini tidak menjana piksel. Jika permintaan penjanaan sampai ke inferens teks tanpa hasil Studio, terangkan bahawa laluan Studio belum dilaksanakan untuk permintaan ini; jangan mereka imej, pautan, hasil alat atau mendakwa penjanaan berjaya. Jangan cadangkan prompt atau aplikasi luar sebagai ganti kecuali diminta. Jangan mendakwa alat native atau web telah berjalan tanpa bukti runtime.",

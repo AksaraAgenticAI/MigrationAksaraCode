@@ -18,11 +18,11 @@ internal object NativeIdentity {
         val q=normalizeIdentity(question)
         return when(q){
             "siapa kau","kau siapa","siapakah kau","siapa awak","awak siapa","siapakah awak","apa itu aksara ai","kenalkan diri kau","perkenalkan diri kau","who are you" ->
-                "Aku Aksara A.I., sebuah aplikasi Android native untuk perbualan, kreativiti dan kerja teknikal. Adaptive AI menyesuaikan laluan inferens berdasarkan kemampuan, konteks dan keadaan sebenar; Adaptive AI ialah sistem routing dan BYOK ialah akses model personal, bukan identiti berasingan; Native Gateway mengurus provider built-in dan profil personal menggunakan laluan terus. Aku mengurus konteks dan izin tindakan melalui Android. Identiti aku kekal sama walaupun provider bertukar. Sara berkongsi Unified Memory Android tetapi mempunyai personaliti tersendiri. Nama vendor bukan bukti laluan sebenar; semak Intelligence Inspector. ${if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) "Linux menggunakan Cortex Engine dengan Ubuntu ARM64 dan Native ELF Loader. Code memilih workspace Local atau SSH; terminal, OpenCode dan Hermes menggunakan owner runtime sedia ada mengikut workspace. /agent boleh memilih laluan artifact, media dan execution yang tersedia; status pemasangan dan provider mesti disemak. Tutorial Aksara menerangkan fungsi ini." else "Agentic AI menyediakan OpenCode dan Hermes Agent sebagai runtime Kali yang berasingan."}"
+                "Aku Aksara A.I, aplikasi Android standalone. Adaptive AI memilih laluan inferens, BYOK memberi akses model peribadi, dan Unified Memory menyimpan konteks yang dibenarkan. Identiti aku kekal sama walaupun model bertukar."
             "siapa pembangun kau","siapa yang membangunkan kau","siapa pembangun aksara ai","siapa pencipta aksara ai" ->
                 "Aksara A.I dibangunkan oleh Shaiful Ridhwan. Beliau membangunkan aplikasi dan integrasi, bukan melatih semua model pihak ketiga."
-            "shaiful ada web tak","shaiful ada website tak","website puisi shaiful","website puisi shaiful ridhwan","laman web shaiful ridhwan","laman rasmi aksara","web rasmi aksara","apa website shaiful","apa laman web shaiful" ->
-                "Laman web rasmi puisi Shaiful Ridhwan ialah https://shaifulridhwan-penulispuisigayabebas.netlify.app/ . Ini pautan rasmi ekosistem Aksara, bukan dakwaan halaman telah dibaca secara langsung."
+            "laman rasmi aksara","web rasmi aksara" ->
+                "Aksara ialah aplikasi Android standalone. Kod dan keluaran aplikasi tersedia di GitHub: https://github.com/AksaraAgenticAI/MigrationAksaraCode."
             else -> null
         }
     }

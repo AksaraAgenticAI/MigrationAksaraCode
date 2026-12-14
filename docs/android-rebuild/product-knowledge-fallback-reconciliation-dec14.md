@@ -16,3 +16,5 @@ Follow-up: product questions about Sara/Connectors/Askesis retain full product c
 
 ## Owner correction: one identity
 Retired four Android mode-specific voice Brain assets; Voice reads the same canonical shared-brain.txt as BYOK plus transport-only guidance. Gateway and BYOK no longer inject legacy mode/personality directives. Thinking Mode selects depth only; internal persisted/wire IDs remain for backward compatibility. Benchmark labels use the current three modes. Sara's existing approved persona is unchanged. Web Bilik Antara's separate public contract and protected literary titles remain untouched. CI and live voice verification remain required.
+
+Standalone follow-up: see [Android boundary](standalone-android-boundary-dec14.md). README and canonical Brain shortened; build-time website rollback removed. Dedicated backend defaults corrected. No claim of live deployment.
