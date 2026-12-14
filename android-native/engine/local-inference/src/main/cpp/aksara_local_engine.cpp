@@ -38,8 +38,8 @@ Status Engine::load(const std::string& path, int context_tokens, int threads, st
         std::call_once(backend_once, [] { llama_backend_init(); });
         auto params = llama_model_default_params();
         params.n_gpu_layers = 0;
-        params.use_mmap = true;
-        params.use_mlock = false;
+        // Keep the pinned backend's allocation policy; its public model parameters
+        // do not expose mmap/mlock switches. Explicit unload remains authoritative.
         params.progress_callback = loading;
         params.progress_callback_user_data = &stop;
         Model next(llama_model_load_from_file(path.c_str(), params), llama_model_free);
