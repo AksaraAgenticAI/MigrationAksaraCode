@@ -24,6 +24,21 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 
+/** Formatting-only HTML compatibility; no executable HTML, attributes or remote resources. */
+internal fun normalizeSafeInlineMarkdown(source:String):String {
+    val codeOrTag=Regex("""(?ms)^(\x60{3,}|~{3,})[^\n]*\n.*?(?:^\1[ \t]*(?:\n|$)|\z)|(\x60+).*?\2|(?<!\\)<(i|em|b|strong)>([^<>\n]+)</\3>""",RegexOption.IGNORE_CASE)
+    return codeOrTag.replace(source){match->
+        val tag=match.groups[3]?.value?.lowercase()
+        if(tag==null)match.value else {
+            val marker=if(tag=="i"||tag=="em")"*" else "**"
+            marker+match.groups[4]!!.value+marker
+        }
+    }
+}
+internal fun markdownPresentationNeeded(value:String):Boolean =
+    value.any{it in "*_#`|["}||normalizeSafeInlineMarkdown(value)!=value||
+        Regex("""(?m)^\s*(?:[-+>]\s|\d+[.)]\s)""").containsMatchIn(value)
+
 private data class MarkdownSegment(val text:String,val language:String?=null)
 
 /** Only extract closed top-level fenced blocks. Incomplete, indented or
@@ -88,7 +103,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     var parsed by remember(renderer){mutableStateOf<Spanned?>(null)}
     LaunchedEffect(renderer){
         snapshotFlow{latest.value}.conflate().collect { source ->
-            parsed=withContext(Dispatchers.Default){runCatching{renderer.toMarkdown(source)}.getOrNull()}
+            parsed=withContext(Dispatchers.Default){runCatching{renderer.toMarkdown(normalizeSafeInlineMarkdown(source))}.getOrNull()}
         }
     }
     AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{

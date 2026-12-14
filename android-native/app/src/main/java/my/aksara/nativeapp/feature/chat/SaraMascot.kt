@@ -110,7 +110,8 @@ internal fun SaraMascot(
     motionEnabled: Boolean = true,
     audioLevel: Float = 0f,
     description: String = "Sara Personal Assistant · ${state.name.lowercase()}",
-    compact:Boolean = width < 48.dp
+    compact:Boolean = width < 48.dp,
+    showStatusRing:Boolean=true
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
@@ -123,9 +124,10 @@ internal fun SaraMascot(
     val gazeX = remember { Animatable(0f) }
     val gazeY = remember { Animatable(0f) }
     LaunchedEffect(animate, state, width, height, compact) {
-        bodyX.snapTo(0f); bodyY.snapTo(0f); bodyTilt.snapTo(0f); hop.snapTo(0f)
-        gazeX.snapTo(0f); gazeY.snapTo(0f)
-        if (!animate || state == SaraMotionState.SLEEPING) return@LaunchedEffect
+        if (!animate || state == SaraMotionState.SLEEPING) {
+            bodyX.snapTo(0f);bodyY.snapTo(0f);bodyTilt.snapTo(0f);hop.snapTo(0f);gazeX.snapTo(0f);gazeY.snapTo(0f)
+            return@LaunchedEffect
+        }
         val standalone = !compact
         val travelX = if (standalone) width.value * .2f else 1.5f
         val travelY = if (standalone) height.value * .16f else 1f
@@ -246,7 +248,7 @@ internal fun SaraMascot(
         SaraMotionState.SPEAKING -> .48f + .42f * audioLevel.coerceIn(0f, 1f)
         else -> .65f
     }
-    val breathScale = if (state == SaraMotionState.SLEEPING) .004f * breath else .012f * breath
+    val breathScale = if (state == SaraMotionState.SLEEPING) .006f * breath else if(compact).012f*breath else .035f*breath
     val inputScale = if (state == SaraMotionState.LISTENING) .018f * audioLevel.coerceIn(0f, 1f) else 0f
     val bodyScale = 1f + .035f * celebration + .055f * greeting + breathScale + inputScale
 
@@ -267,8 +269,9 @@ internal fun SaraMascot(
             }
             translationY = bodyY.value.dp.toPx() - maxOf(hop.value,lifecycleHop) * height.toPx() * (if(compact).03f else .17f)
             rotationZ = bodyTilt.value + if (state == SaraMotionState.COMPLETED) celebration * 5f else 0f
-            scaleX = bodyScale
-            scaleY = bodyScale
+            val squash=if(compact)0f else maxOf(hop.value,greeting*.7f,celebration*.5f)*.085f
+            scaleX = bodyScale-squash
+            scaleY = bodyScale+squash
             transformOrigin = androidx.compose.ui.graphics.TransformOrigin.Center
         }) {
             val unit = minOf(size.width / 100f, size.height / 84f)
@@ -278,7 +281,7 @@ internal fun SaraMascot(
             fun rect(x: Float, y: Float, w: Float, h: Float) = androidx.compose.ui.geometry.Offset(left + x * unit, top + y * unit) to Size(w * unit, h * unit)
             val center = p(50f, 42f)
             val ringState = state in setOf(SaraMotionState.LISTENING, SaraMotionState.THINKING, SaraMotionState.WORKING, SaraMotionState.ERROR)
-            if (ringState) {
+            if (ringState&&showStatusRing) {
                 val ringColor = when (state) {
                     SaraMotionState.THINKING, SaraMotionState.WORKING -> Color(SaraPalette.ORCHID)
                     else -> casing

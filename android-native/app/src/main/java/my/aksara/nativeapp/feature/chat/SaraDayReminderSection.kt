@@ -66,6 +66,10 @@ import my.aksara.nativeapp.core.design.*
             else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
         },height=34.dp,size=11f)
     }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+        AksaraText(uiLabel("Quiet Hours","Waktu Senyap"),size=12f)
+        AksaraText(uiLabel("11 PM–7 AM","11 malam–7 pagi"),size=12f,color=AksaraUnifiedGlass.secondary)
+    }
     if(calendarEnabled)AksaraButton(uiLabel("View calendar","Lihat kalendar"),{failed=!SaraCalendarProjection.openSchedule(context)},Modifier.fillMaxWidth(),height=36.dp)
     if(failed)AksaraText(uiLabel("Could not save reminder settings.","Tetapan peringatan gagal disimpan."),size=11f,color=AksaraSemanticColour.error)
 }
