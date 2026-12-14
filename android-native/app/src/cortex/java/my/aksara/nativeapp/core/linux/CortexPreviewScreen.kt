@@ -158,7 +158,10 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal val mainHistory=mutableStateListOf<String>()
     internal var selectedSlot by mutableStateOf(CortexSlot.MAIN)
         private set
-    val session: TerminalSession? get() = sessions[selectedSlot]
+    val session: TerminalSession? get() = sessions[selectedSlot]?.takeIf {
+        val project=projectTerminals[selectedSlot]
+        ssh.selected?.let { target->project?.target==target } ?: (project?.sshScoped!=true)
+    }
     var activeCount by mutableIntStateOf(0)
         private set
     private val installedAgents=mutableStateMapOf<CortexSlot,String>()
@@ -168,7 +171,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     internal val ssh=CortexSshManager(app,viewModelScope,nativeAgents)
     private val rawSlots=mutableStateMapOf<CortexSlot,Boolean>()
     private val rawOperations=mutableMapOf<CortexSlot,String>()
-    private val projectTerminals=mutableStateMapOf<CortexSlot,String>()
+    private data class ProjectTerminal(val target:CortexProject,val sshScoped:Boolean)
+    private val projectTerminals=mutableStateMapOf<CortexSlot,ProjectTerminal>()
     private val sshMasters=mutableStateMapOf<CortexSlot,String>()
     internal fun sshMasterActive(target:CortexProject)=sshMasters.any{(slot,revision)->revision==target.revision&&rawActive(slot)}
     internal fun sshAuthenticating(slot:CortexSlot)=sshMasters[slot]!=null&&rawActive(slot)
@@ -177,7 +181,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         ssh.invalidate(target.revision)
         sshMasters.filterValues{it==target.revision}.keys.toList().forEach{stopRaw(it)}
     }
-    internal fun projectTerminal(slot:CortexSlot)=projectTerminals[slot]
+    internal fun projectTerminal(slot:CortexSlot)=projectTerminals[slot]?.target?.label
+    internal fun hasProjectTerminal(slot:CortexSlot,target:CortexProject)=projectTerminals[slot]?.target==target&&sessions[slot]!=null
     internal fun raw(slot:CortexSlot)=rawSlots[slot]==true
     internal fun rawActive(slot:CortexSlot)=sessions[slot]?.isRunning==true
     internal fun showRaw(slot:CortexSlot,operation:String="run") {
@@ -316,6 +321,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         ssh.dismiss()
         ssh.invalidateAll()
         sshMasters.clear()
+        projectTerminals.keys.forEach {
+            rawSlots.remove(it)
+            rawOperations.remove(it)
+        }
+        projectTerminals.clear()
         runtimeJob?.cancel()
         agentLaunchJob?.cancel()
         agentRefreshJob?.cancel()
@@ -336,10 +346,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 
     internal fun selectSlot(slot:CortexSlot) {
         if(ssh.taskLocked)return
+        if(selectedSlot!=slot)dismissTerminalKeyboard()
         automaticEngineering=false
         selectedSlot = slot
-        if(slot!=CortexSlot.MAIN) refreshAgents()
-        sessions[slot]?.let { next ->
+        if(slot!=CortexSlot.MAIN&&ssh.selected==null) refreshAgents()
+        session?.let { next ->
             terminal?.let { if(it.currentSession !== next) it.attachSession(next) }
         }
         publishSessions()
@@ -398,19 +409,28 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
     internal fun chooseSsh(target:CortexProject?){
         if(ssh.taskLocked)return
+        val previous=ssh.selected
+        if(previous!=target)dismissTerminalKeyboard()
         if(target!=null)automaticEngineering=false
         ssh.select(target)
+        if(previous!=null&&ssh.selected==null&&selectedSlot!=CortexSlot.MAIN)refreshAgents()
     }
-    internal fun authenticateSsh(target:CortexProject):Boolean {
-        if(ssh.taskLocked||ssh.selected!=null||status!="Ready"||busy||agentLaunchJob?.isActive==true)return false
-        val slot=listOf(CortexSlot.OPENCODE,CortexSlot.HERMES).firstOrNull{!rawActive(it)&&!nativeAgents.isBusy(it)&&!nativeAgents.queueRunning(it)&&nativeAgents.state(it).pending==null}?:return false
+    internal fun openSshTerminal(target:CortexProject,operation:String):Boolean {
+        val environment=ssh.selected
+        if(ssh.checking||ssh.taskLocked||target !in ssh.profiles||status!="Ready"||busy||agentLaunchJob?.isActive==true)return false
+        if(operation !in setOf("connect","shell","sftp","agent")||
+            (environment!=target&&(operation!="connect"||environment!=null)))return false
+        val slots=CortexSlot.entries.filter { it!=CortexSlot.MAIN&&(operation!="agent"||it==selectedSlot) }
+            .sortedBy { it!=selectedSlot }
+        val slot=slots.firstOrNull{!rawActive(it)&&!nativeAgents.isBusy(it)&&!nativeAgents.queueRunning(it)&&nativeAgents.state(it).pending==null}?:return false
         selectSlot(slot)
-        launchAgent(slot,"connect",project=target)
+        launchAgent(slot,operation,project=target)
         return true
     }
     internal fun launchAgent(slot:CortexSlot,operation:String="run",resumeId:String="",project:CortexProject?=null) {
         if(project!=null&&(operation !in setOf("shell","agent","sftp","connect")||nativeAgents.queueRunning(slot)||status!="Ready"))return
         if((project==null&&operation !in setOf("run","provider","execution-policy","resume-approval")) || (operation in setOf("execution-policy","resume-approval")&&slot!=CortexSlot.HERMES) || (operation=="resume-approval"&&!Regex("[A-Za-z0-9_.:-]{1,160}").matches(resumeId)) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
+        val environment=ssh.selected
         val app=getApplication<Application>()
         val info = android.app.ActivityManager.MemoryInfo()
         app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
@@ -430,19 +450,19 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                             CortexPreviewRuntime.agentArgv(app,"-c","exec /usr/local/bin/aksara-workspace \"\$@\"","aksara",*args.toTypedArray())
                         }else CortexPreviewRuntime.agentArgv(app,"-c","exec bash /usr/local/bin/aksara-agents "+operation+" "+agentId(slot)+if(operation=="resume-approval")" "+resumeId else ""))
                 }
-                if(project!=null&&(selectedSlot!=slot||nativeAgents.isBusy(slot)||nativeAgents.queueRunning(slot)))return@launch
+                if(project!=null&&(selectedSlot!=slot||ssh.selected!=environment||nativeAgents.isBusy(slot)||nativeAgents.queueRunning(slot)))return@launch
                 sessions.remove(slot)?.finishIfRunning()
                 val next=TerminalSession(prepared.first,prepared.second,prepared.third,CortexPreviewRuntime.agentEnv(app,slot==CortexSlot.HERMES),3000,this@CortexPreviewViewModel)
                 agentExit.remove(slot)
                 if(resourceWarning==null) agentErrors.remove(slot) else agentErrors[slot]=resourceWarning
                 if(project!=null){
-                    projectTerminals[slot]=project.label
+                    projectTerminals[slot]=ProjectTerminal(project,sshScoped=environment!=null)
                     if(operation=="connect")sshMasters[slot]=project.revision
                     rawSlots[slot]=true
                 }
                 rawOperations[slot]=operation
                 sessions[slot]=next
-                if(selectedSlot==slot) terminal?.let{if(it.currentSession!==next)it.attachSession(next)}
+                if(session===next)terminal?.let{if(it.currentSession!==next)it.attachSession(next)}
                 publishSessions()
             } catch(e:CancellationException){throw e}
             catch(e:Exception){agentErrors[slot]="Agent launch gagal: "+e.message.orEmpty().take(200);agentExit[slot]=-1}
@@ -630,11 +650,13 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             val finishedOperation=rawOperations.remove(entry.key)
             sshMasters.remove(entry.key)?.let(ssh::invalidate)
             if(finishedOperation=="provider"&&code==0)rawSlots[entry.key]=false
-            if(projectTerminals.remove(entry.key)!=null){
+            val project=projectTerminals.remove(entry.key)?.target
+            if(project!=null){
                 rawSlots[entry.key]=false
+                if(ssh.selected==project)ssh.report("SSH terminal exited with status $code.")
             }
             if(session===finishedSession) terminal?.onScreenUpdated()
-            refreshAgents()
+            if(project?.remote!=true)refreshAgents()
         }
         publishSessions()
     }
@@ -704,10 +726,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     }
     val selectedSlot=vm.selectedSlot
     val mainSelected=selectedSlot==CortexSlot.MAIN
-    val nativeSelected=!mainSelected && !vm.raw(selectedSlot)
     val nativeState=vm.nativeAgents.state(selectedSlot)
     val remote=vm.ssh.selected
-    val sshAuthentication=remote==null&&vm.sshAuthenticating(selectedSlot)
+    val nativeSelected=!mainSelected && (!vm.raw(selectedSlot)||remote==null&&vm.session==null&&vm.rawActive(selectedSlot))
+    val remoteTerminalVisible=remote!=null&&vm.hasProjectTerminal(selectedSlot,remote)
+    val sshAuthentication=(remote==null||remoteTerminalVisible)&&vm.sshAuthenticating(selectedSlot)
     val input=if(remote!=null)vm.ssh.draft(selectedSlot) else if(vm.automaticEngineering)vm.automaticDraft else when(selectedSlot){CortexSlot.MAIN->vm.mainDraft;CortexSlot.OPENCODE->vm.openDraft;CortexSlot.HERMES->vm.hermesDraft}
     fun setInput(value:String){if(remote!=null)vm.ssh.setDraft(selectedSlot,value) else if(vm.automaticEngineering)vm.automaticDraft=value else when(selectedSlot){CortexSlot.MAIN->vm.mainDraft=value;CortexSlot.OPENCODE->vm.openDraft=value;CortexSlot.HERMES->vm.hermesDraft=value}}
     var dialog by remember { mutableStateOf("") }
@@ -774,7 +797,16 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()) { if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) closeDialog() else onBack() }
-    fun command(value: String) { if(!vm.ssh.taskLocked){vm.chooseSsh(null);vm.selectSlot(CortexSlot.MAIN);vm.mainDraft=value;dialog=""} }
+    fun command(value: String) {
+        if(vm.ssh.taskLocked)return
+        if(vm.ssh.selected!=null){
+            vm.ssh.report("Switch to Local to use this Ubuntu command.")
+        }else{
+            vm.selectSlot(CortexSlot.MAIN)
+            vm.mainDraft=value
+        }
+        dialog=""
+    }
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
     val flatTheme=aksaraFlatTheme()
@@ -816,9 +848,10 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 if(remote!=null) Text("SSH · "+remote.name,color=uiTextColor(pale),fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).aksaraBouncyClick{if(!vm.ssh.taskLocked)dialog="Execution Environment"})
                 if(remote==null&&mainSelected) CortexCompactMetrics(runtimeMetrics){dialog="Runtime"}
             }
-            if(remote!=null){
-                CortexSshConversation(vm.ssh,selectedSlot,Modifier.weight(1f).fillMaxWidth()){vm.sshReady(selectedSlot)}
-            } else if (nativeSelected) {
+            if(remote!=null&&!remoteTerminalVisible){
+                CortexSshConversation(vm.ssh,selectedSlot,Modifier.weight(1f).fillMaxWidth(),
+                    onProjectFiles={dialog="Project Files"}){vm.sshReady(selectedSlot)}
+            } else if (!remoteTerminalVisible && nativeSelected) {
                 CortexNativeAgentPanel(selectedSlot,vm,Modifier.weight(1f).fillMaxWidth(),onArtifacts={storageFolder="aksara-agent-workspace/"+nativeState.workspace;dialog="Storage"},onMessageMenu={selectedMessage=it;dialog="Message Actions"})
             } else if (!mainSelected && vm.session==null) {
                 CortexAgentSlotPreview(selectedSlot,vm.slotStatus(selectedSlot),vm.agentMessage(selectedSlot),Modifier.weight(1f).fillMaxWidth()){vm.launchAgent(selectedSlot)}
@@ -847,7 +880,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
         }
         }
-        if(remote==null && extraKeys && !nativeSelected && vm.session?.isRunning==true) {
+        if((remote==null||remoteTerminalVisible) && extraKeys && !nativeSelected && vm.session?.isRunning==true) {
             listOf(listOf("Esc","Tab","Ctrl","Alt","Home","↑","End"),listOf("Ins","Del","PgUp","←","↓","→","PgDn","Keyboard")).forEach { keys ->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                     keys.forEach { key ->
@@ -862,7 +895,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
         }
         if(sshAuthentication)Text(uiLabel("Authenticate directly in the terminal. Then verify your connection in Cortex HUB.","Sahkan log masuk terus dalam terminal. Kemudian semak sambungan di Cortex HUB."),color=uiAccent(),fontSize=11.sp)
-        else CortexCommandBar(
+        else if(!remoteTerminalVisible) CortexCommandBar(
             value=input,
             enabled=if(remote!=null)vm.ssh.canSubmit(selectedSlot)&&vm.sshReady(selectedSlot) else (!vm.busy && (mainSelected || if(nativeSelected) vm.canRequestEngineering(input) else vm.session?.isRunning==true)),
             placeholder=if(remote!=null) "SSH · "+remote.name else if(mainSelected) "Type a Command…" else if(nativeSelected&&vm.automaticEngineering) "Describe Your Task…" else if(nativeSelected) if(selectedSlot==CortexSlot.OPENCODE) "Describe Your Coding Task…" else "Give Hermes an Objective…" else "Agent Command…",
@@ -934,8 +967,16 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex HUB";dialog="Doctor"},value=if(runtimeMetrics!=null)uiLabel("Monitoring","Memantau") else uiLabel("Checking","Menyemak"),iconColor=AksaraUnifiedGlass.primary)
                     AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex HUB";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
                 }
-                "SSH" -> CortexSshManagerPanel(vm,onAuthenticate={target->if(vm.authenticateSsh(target)){dialog="";dialogOrigin=""}else vm.ssh.report("No terminal slot available for authentication.")})
+                "SSH" -> CortexSshManagerPanel(vm,onTerminal={target,operation->
+                    if(vm.openSshTerminal(target,operation)){dialog="";dialogOrigin=""}
+                    else vm.ssh.report("No terminal slot available for this SSH operation.")
+                })
                 "Execution Environment" -> CortexSshEnvironmentPanel(vm){dialog=""}
+                "Project Files" -> remote?.let { target->
+                    Text(target.label,color=uiAccent(),fontSize=12.sp)
+                    val inspector=if(mainSelected)CortexSlot.OPENCODE else selectedSlot
+                    CortexProjectFiles(inspector,vm,target)
+                }
                 "Tutorial Library" -> CortexTutorialLibrary()
                 "Settings" -> {
                     AksaraSettingsCluster {

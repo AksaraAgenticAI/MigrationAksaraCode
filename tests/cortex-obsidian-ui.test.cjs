@@ -52,7 +52,7 @@ test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\]\?\.let\{if\(it=="Verified"\) "Installed" else it\} \?: "Checking"/);
  assert.match(s,/CortexAgentRuntime.health\(app,agentId\(it\)\)/);
  assert.match(s,/if\(selectedSlot!=CortexSlot.MAIN && session\?\.isRunning!=true\) return/);
- assert.match(s,/fun command\(value: String\) \{ if\(!vm\.ssh\.taskLocked\)\{vm\.chooseSsh\(null\);vm\.selectSlot\(CortexSlot\.MAIN\)/);
+ assert.match(s,/fun command\(value: String\) \{\s*if\(vm\.ssh\.taskLocked\)return\s*if\(vm\.ssh\.selected!=null\)\{\s*vm\.ssh\.report\("Switch to Local to use this Ubuntu command\."\)/);
  assert.match(s,/CortexAgentSlotPreview\(selectedSlot/);
  assert.match(s,/CortexNativeAgentPanel\(selectedSlot/);
  const slotPicker=s.slice(s.indexOf('Row(Modifier.fillMaxWidth().selectableGroup()'),s.indexOf('AksaraGlassSurface(Modifier.weight(1f)'));
@@ -268,7 +268,7 @@ test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
 test('Engine selector replaces the three tabs while preserving Ubuntu terminal identity',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
- assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=\{if\(!vm\.ssh\.taskLocked\)\{vm\.chooseSsh\(null\);vm\.selectAutomaticEngineering\(\)\}\},onSelect=vm::selectSlot\)/);
+ assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,\s+onAutomatic=if\(remote==null\)vm::selectAutomaticEngineering else null,onSelect=vm::selectSlot\)/);
  assert.match(s,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });

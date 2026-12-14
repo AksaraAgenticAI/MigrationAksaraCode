@@ -177,7 +177,7 @@ internal class CortexSshManager(
             if(!path.startsWith("/")||".." in path.split('/')||path.any{it.isISOControl()})throw OperationFailure("Enter an absolute project directory without parent segments.")
             if(port.toIntOrNull()?.let{it in 1..65535}!=true)throw OperationFailure("Enter a TCP port from 1 to 65535.")
             if(fingerprint(publicKey)==null)throw OperationFailure("Enter the trusted server public host key.")
-            if(identity.isNotBlank()&&(!identity.startsWith("/")||identity.any{it.isISOControl()||it in "%$"}))throw OperationFailure("Enter an absolute private key path.")
+            if(identity.isNotBlank()&&(!identity.startsWith("/")||identity.any{it.isISOControl()||it=='%'||it=='$'}))throw OperationFailure("Enter an absolute private key path.")
             val key=publicKey.trim().split(Regex("\\s+")).take(2).joinToString(" ")+"\n"
             val args=listOf("ssh",name,path,user,host,"-","--port",port)+
                 if(identity.isBlank())emptyList() else listOf("--identity="+identity)
@@ -300,7 +300,7 @@ internal class CortexSshManager(
     my.aksara.nativeapp.feature.chat.AksaraSettingsRow("SSH","server",open,value=uiStatusLabel(status),iconColor=AksaraUnifiedGlass.primary)
 }
 
-@Composable internal fun CortexSshManagerPanel(vm:CortexPreviewViewModel,onAuthenticate:(CortexProject)->Unit){
+@Composable internal fun CortexSshManagerPanel(vm:CortexPreviewViewModel,onTerminal:(CortexProject,String)->Unit){
     val manager=vm.ssh
     var add by remember{mutableStateOf(false)}
     var remove by remember{mutableStateOf<CortexProject?>(null)}
@@ -324,7 +324,15 @@ internal class CortexSshManager(
                 Text(target.label,color=uiAccent(),fontSize=13.sp)
                 Text(if(manager.isVerified(target))"Last connection verified" else "Connection not verified",color=uiAccent(),fontSize=11.sp)
                 AgentButton("Verify Connection",enabled){manager.probe(target)}
-                AgentButton("Authenticate in Terminal",enabled&&manager.selected==null&&!vm.sshMasterActive(target)){onAuthenticate(target)}
+                val selected=manager.selected==target
+                AgentButton("Authenticate in Terminal",enabled&&(manager.selected==null||selected)&&!vm.sshMasterActive(target)){onTerminal(target,"connect")}
+                if(selected){
+                    AgentButton("Project Terminal",enabled){onTerminal(target,"shell")}
+                    AgentButton("SFTP",enabled){onTerminal(target,"sftp")}
+                    if(vm.selectedSlot!=CortexSlot.MAIN){
+                        AgentButton("Interactive "+vm.selectedSlot.label,enabled){onTerminal(target,"agent")}
+                    }
+                }
                 if(vm.sshMasterActive(target)||manager.isVerified(target))AgentButton("Disconnect",enabled){vm.disconnectSsh(target)}
                 AgentButton("Use SSH in Code",enabled){vm.chooseSsh(target)}
                 AgentButton("Remove",enabled&&!vm.sshMasterActive(target)){remove=target}
@@ -378,7 +386,7 @@ internal class CortexSshManager(
     if(manager.profiles.isEmpty())Text("Register a host in Cortex HUB → SSH.",color=uiAccent(),fontSize=12.sp)
 }
 
-@Composable internal fun CortexSshConversation(manager:CortexSshManager,slot:CortexSlot,modifier:Modifier=Modifier,ready:()->Boolean){
+@Composable internal fun CortexSshConversation(manager:CortexSshManager,slot:CortexSlot,modifier:Modifier=Modifier,onProjectFiles:()->Unit,ready:()->Boolean){
     val target=manager.selected?:return
     val scroll=rememberScrollState()
     val history=manager.history(slot)
@@ -387,6 +395,7 @@ internal class CortexSshManager(
         Text(target.label,color=uiAccent(),fontSize=12.sp)
         if(manager.notice.isNotBlank())Text(manager.notice,color=uiAccent(),fontSize=11.sp)
         if(!manager.isVerified(target))Text("Verify this SSH connection in Cortex HUB before sending tasks.",color=uiAccent(),fontSize=12.sp)
+        AgentButton(uiLabel("Project Files","Fail Projek"),manager.canSubmit(slot)&&ready(),onProjectFiles)
         if(slot!=CortexSlot.MAIN){
             val session=manager.session(slot)
             val enabled=ready()&&!manager.checking&&!manager.taskLocked

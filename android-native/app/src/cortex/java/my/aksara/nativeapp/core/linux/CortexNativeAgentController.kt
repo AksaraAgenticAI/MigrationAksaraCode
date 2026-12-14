@@ -332,7 +332,10 @@ internal class CortexNativeAgentController(private val app:Application,private v
         update(slot){it.copy(inspection=kind,results=listOf("Checking…"))}
         val job=scope.launch(start=CoroutineStart.LAZY) {
             try{
-                val folder=withContext(Dispatchers.IO){CortexNativeAgentEngine.workspace(app,old.workspace)}
+                val folder=withContext(Dispatchers.IO){
+                    if(project!=null||kind=="project-list")CortexAgentRuntime.home(app)
+                    else CortexNativeAgentEngine.workspace(app,old.workspace)
+                }
                 val list=if(project==null)CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery,interaction,writeTarget)
                     else CortexNativeAgentEngine.inspect(app,id(slot),folder,kind,sourceSnapshot,cursorQuery,interaction,writeTarget,
                         project.copy(approval={event->
