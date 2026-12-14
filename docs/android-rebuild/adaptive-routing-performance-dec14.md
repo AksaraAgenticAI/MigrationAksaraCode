@@ -5,3 +5,4 @@ Baseline cb827cd8a620576e8e358b8d49429583a6466195; separate from memory PR #193.
 - Report actual fallback, admission, intent and gateway timing; persist per-message provider-reported token usage in encrypted storage. Unknown stays unknown.
 - Existing Android ModelCapabilityProfiler remains read-only; gateway evidence and capability gates remain authoritative. No full task/model-specific quality ranking claimed.
 - Regression tests authored; local Gradle/Forge and production/device results not verified. No latency reduction claimed without measurements. No Sara or Askesis changes.
+- Nara model-specific capability choices remain separate from vendor ranking. Pinned tool exchanges validate the exact admitted model without re-selection; updated cooldown fixture accounts for ordinary-request exploration.

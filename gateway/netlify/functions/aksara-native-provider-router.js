@@ -165,7 +165,9 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   (!Array.isArray(only)||only.includes(p.id)));
  // Only explicitly consented images reach allowlisted vision providers.
  for(const provider of ordered){
-  const naraModel=provider.id==="nararouter"?Registry.selectNaraModel(reasoningLevel,!!onDelta,!!functionTask||!!pinnedMcp,images.length>0):null;
+  const naraModel=provider.id==="nararouter"?(pinnedMcp?
+   (Registry.naraEligible(pinnedMcp.model,true,false)?pinnedMcp.model:null):
+   Registry.selectNaraModel(reasoningLevel,!!onDelta,!!functionTask,images.length>0)):null;
   if(provider.id==="nararouter"&&!naraModel)continue;
   if(skip.includes(provider.id)||Date.now()<(cooldown.get(provider.id)||0)||!CircuitV7.canAttempt(provider.id))continue;
   if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");
@@ -546,7 +548,7 @@ async function eligibleMcpModel(provider,model,signal){
  switch(provider.id){
   case "groq":case "workers_ai":return model===provider.model;
   case "sealion":return model===Mesh.SEA_INSTRUCT&&model===provider.model;
-  case "nararouter":return model===Registry.selectNaraModel("low",false,true);
+  case "nararouter":return Registry.naraEligible(model,true,false);
   case "crowllm":return model===Mesh.CROW_TOOL_MODEL&&await Mesh.crowFree(model,{signal});
   case "openrouter":{
    const catalog=await freeCatalog();

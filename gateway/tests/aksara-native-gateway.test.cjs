@@ -372,7 +372,9 @@ test("Master reliability: first provider leaves a bounded recovery window",()=>{
 test("Gemini becomes eligible after cooldown without overriding measured fast routing",()=>{
  const runtime=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
  for(let i=0;i<4;i++){runtime.observe("gemini",false,12000,504,1000+i*20000);runtime.observe("groq",true,300,200,1001+i*20000);}
- assert.deepEqual(runtime.order(["gemini","groq","workers_ai"],"low",61001,"groq","technical"),["groq","workers_ai"]);
+ // The eighth observation permits a cold eligible route to be explored;
+ // cooldown still excludes the failed provider.
+ assert.deepEqual(runtime.order(["gemini","groq","workers_ai"],"low",61001,"groq","technical"),["workers_ai","groq"]);
  assert.ok(runtime.order(["gemini","groq","workers_ai"],"low",76001,"groq","technical").includes("gemini"));
  runtime.observe("gemini",false,100,429,80000,300);
  assert.equal(runtime.order(["gemini","groq"],"low",100000,"groq")[0],"groq");
@@ -910,6 +912,10 @@ test("Nara exact-model evidence remains independent of provider-level last reply
  assert.equal(P.evidence("nararouter","functionCalling",true,now+1800000,g).verified,false);
  P.observe("nararouter","multimodal",now,m);
  assert.equal(R.selectNaraModel("low",false,false,true,now+2),m);
+ assert.equal(R.naraEligible(m,true,false,now+2),true);
+ assert.equal(R.naraEligible(g,true,false,now+2),true);
+ assert.equal(R.naraEligible("unknown-model",true,false,now+2),false);
+ assert.equal(R.naraEligible(g,true,false,now+1800000),false);
  assert.equal(R.selectNaraModel("low",false,false,true,now+1800000),g);
 });
 

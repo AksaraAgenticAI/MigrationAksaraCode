@@ -14,12 +14,13 @@ function createRuntime(){
  // Rank only admitted routes; no vendor-name prior or session affinity.
  // Unknown performance is neutral, not a measured zero. Periodically give
  // unmeasured routes a chance on ordinary requests, not extra inference.
- function order(ids,_effort,now=Date.now(),_preferred="",_task="general"){
-  const candidates=[...new Set(ids)].filter(id=>get(id,now).until<=now).sort();
+ function order(ids,_effort,now=Date.now(),_preferred="",_task="general",{modelSelection=false}={}){
+  const candidates=[...new Set(ids)].filter(id=>get(id,now).until<=now);
+  if(!modelSelection)candidates.sort();
   if(!candidates.length)return [];
-  const offset=((Math.floor(now)%candidates.length)+candidates.length)%candidates.length;
+  const offset=modelSelection?0:((Math.floor(now)%candidates.length)+candidates.length)%candidates.length;
   const tie=new Map(candidates.map((_,i)=>[candidates[(i+offset)%candidates.length],i]));
-  const explore=observations>0&&observations%8===0;
+  const explore=!modelSelection&&observations>0&&observations%8===0;
   const ranked=candidates.map(id=>({id,x:get(id,now)}));
   const score=({x})=>{
    const count=x.ok+x.fail;
