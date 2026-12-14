@@ -34,6 +34,26 @@ internal object McpChatTools {
     // Explicitly named GitHub engineering requests can use the same existing connector loop.
     // Never infer a repository or expand to other connectors from an unnamed PR number.
     private val githubEngineering = Regex("""^\s*(?:(?:tolong|please)\s+)?(?:semak|check|inspect|audit|baca|read|senaraikan|list|baiki|fix)\s+(?:github\b|[^\r\n]{1,160}\b(?:di|dalam|on|in|via|melalui)\s+github\b)""", RegexOption.IGNORE_CASE)
+    // A fully named repository is an explicit GitHub engineering target even
+    // when the user does not repeat the connector's name.
+    private val repositoryReference = Regex("""\b(?:repo|repository|repositori)\s+([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9_.-]{1,100})(?![A-Za-z0-9_./-])""",RegexOption.IGNORE_CASE)
+    private val engineeringVerb = Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:semak|check|inspect|audit|baca|read|senaraikan|list|baiki|fix)\b""",RegexOption.IGNORE_CASE)
+    internal data class RepositoryScope(val owner:String,val repo:String){
+        fun admits(args:JSONObject):Boolean =
+            (args.opt("owner") as? String)?.equals(owner,true)==true &&
+            (args.opt("repo") as? String)?.equals(repo,true)==true
+        fun supports(schema:JSONObject):Boolean {
+            val properties=schema.optJSONObject("properties")?:return false
+            return properties.optJSONObject("owner")?.optString("type")=="string" &&
+                properties.optJSONObject("repo")?.optString("type")=="string"
+        }
+    }
+    private fun repositoryReferences(question:String):List<RepositoryScope> =
+        repositoryReference.findAll(question).map{RepositoryScope(it.groupValues[1],it.groupValues[2])}
+            .distinctBy{it.owner.lowercase(java.util.Locale.ROOT)+"/"+it.repo.lowercase(java.util.Locale.ROOT)}.toList()
+    internal fun repositoryScope(question:String):RepositoryScope?=repositoryReferences(question).singleOrNull()
+    private fun repositoryEngineering(question:String):Boolean=engineeringVerb.containsMatchIn(question)&&repositoryReference.containsMatchIn(question)
+    internal fun admittedRequestSyntax(question:String):Boolean=explicitSyntax(question)||read.containsMatchIn(question)
     private val veto = Regex("""\b(?:jangan|tanpa|tak nak|do not|don't|without|never)\b""", RegexOption.IGNORE_CASE)
     private val docs = Regex("""\b(?:dokumentasi|documentation|official docs|docs rasmi|rujukan API)\b""", RegexOption.IGNORE_CASE)
     private val read = Regex("""^\s*(?:(?:tolong|please)\s+)?(?:cari|semak|rujuk|search|find|check|compare|bandingkan)\b""", RegexOption.IGNORE_CASE)
@@ -79,7 +99,11 @@ internal object McpChatTools {
         if(NativeSemanticRetrieval.isPrivate(question)&&!contactEligible(rows,ids))emptyList() else ids
 
     internal fun registeredTargets(question: String, registrations: List<McpIntegrationService.ServerSummary>): List<String> {
-        if (!safeRequest(question)) return emptyList()
+        if (!safeRequest(question)||repositoryReferences(question).size>1) return emptyList()
+        if(repositoryEngineering(question)&&!explicit.containsMatchIn(question)){
+            val github=requireNotNull(McpConnectorCatalog.find("connector-github"))
+            return registrations.filter{it.id==github.id&&it.endpoint==github.endpoint&&it.authenticated}.map{it.id}
+        }
         // A custom registration must never impersonate an official connector. A missing
         // named service must not widen a request containing "MCP" to every registration.
         val explicitRequest = explicitSyntax(question)
@@ -131,13 +155,13 @@ internal object McpChatTools {
         return emptyList()
     }
 
-    fun explicitRequest(question: String): Boolean = explicitSyntax(question) &&
+    fun explicitRequest(question: String): Boolean = repositoryEngineering(question) || explicitSyntax(question) &&
         (Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) ||
             (McpPublicCatalog.entries.map { it.name } + McpConnectorCatalog.entries.map { it.name } + "Google Workspace").any { name -> Regex("""\b""" + Regex.escape(name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) })
 
-    internal fun explicitSyntax(question:String):Boolean=explicit.containsMatchIn(question)||githubEngineering.containsMatchIn(question)
+    internal fun explicitSyntax(question:String):Boolean=explicit.containsMatchIn(question)||githubEngineering.containsMatchIn(question)||repositoryEngineering(question)
 
-    internal fun explicitPrivateRequest(question:String):Boolean = explicitSyntax(question) &&
+    internal fun explicitPrivateRequest(question:String):Boolean = repositoryEngineering(question) || explicitSyntax(question) &&
         (Regex("""\bMCP\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) ||
             (McpConnectorCatalog.entries.map{it.name}+"Google Workspace").any { name ->
                 Regex("""\b"""+Regex.escape(name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) })
@@ -176,7 +200,9 @@ internal object McpChatTools {
                     planRequired: Boolean = false,
                     planRecipient: String? = null, sara:Boolean=false): ChatEvent.Done? {
         if (!safeRequest(question)) return if (explicitSyntax(question)) unavailable("MCP tidak digunakan untuk permintaan sensitif atau ditolak.") else null
-        if (!explicit.containsMatchIn(question) && !read.containsMatchIn(question)) return null
+        if (!admittedRequestSyntax(question)) return null
+        if(repositoryReferences(question).size>1)return unavailable("Specify one GitHub repository per engineering request.")
+        val repoScope=repositoryScope(question)
         val started = System.nanoTime()
         fun elapsedMs() = (System.nanoTime() - started) / 1_000_000L
         val service = McpIntegrationService.get(context)
@@ -232,7 +258,10 @@ internal object McpChatTools {
             progress("mcp.discovery", "running")
             try {
                 val tools = withTimeoutOrNull(minOf(22_000L,remainingExecutionMs(elapsedMs()))) { service.ensureConnected(id) }.orEmpty()
-                tools.forEach { candidates.add(Candidate(entry, it)) }
+                tools.forEach { tool ->
+                    if(repoScope==null||entry.id!="connector-github"||repoScope.supports(tool.inputSchema))
+                        candidates.add(Candidate(entry,tool))
+                }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { progress("mcp.discovery", "unavailable") }
         }
@@ -391,6 +420,9 @@ internal object McpChatTools {
             if (frozen.length > 12000 || (if(allowContact)protectedData(frozen)||Regex("https?://",RegexOption.IGNORE_CASE).containsMatchIn(frozen) else NativeSemanticRetrieval.isPrivate(frozen)) ||
                 runCatching { McpArgumentSchema.validate(args, candidate.tool.inputSchema) }.isFailure) {
                 failure = "Parameter MCP tidak sah atau mengandungi data yang dilindungi."; break
+            }
+            if(candidate.server.id=="connector-github"&&repoScope!=null&&!repoScope.admits(args)){
+                failure="GitHub action is outside the explicitly named repository. No action submitted.";break
             }
             val toolId = "mcp." + candidate.server.id + "." + candidate.tool.name
             val key=actionKey(candidate.server.id,candidate.tool.name,args)

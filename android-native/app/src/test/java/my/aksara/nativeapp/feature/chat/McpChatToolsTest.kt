@@ -82,6 +82,43 @@ class McpChatToolsTest {
         assertTrue(McpChatTools.registeredTargets("Semak GitHub tetapi jangan ubah",listOf(github)).isEmpty())
         assertTrue(McpChatTools.registeredTargets("Semak GitHub untuk password",listOf(github)).isEmpty())
     }
+    @Test fun directEngineeringRequestsReachTheSameExecutor(){
+        for(q in listOf("Fix GitHub CI","Audit GitHub","Baiki CI di GitHub","Baca GitHub")){
+            assertTrue(McpChatTools.explicitRequest(q))
+            assertTrue(McpChatTools.admittedRequestSyntax(q))
+        }
+        assertFalse(McpChatTools.admittedRequestSyntax("Apa itu GitHub?"))
+    }
+
+    @Test fun namedRepositorySelectsOnlyOfficialGithubAndDoesNotWiden(){
+        val github=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
+            "connector-github","GitHub","https://api.githubcopilot.com/mcp/",setOf("lookup"),1L,authenticated=true)
+        val impostor=github.copy(id="custom-github")
+        val q="Semak CI PR #197 repo AksaraAgenticAI/MigrationAksaraCode"
+        assertTrue(McpChatTools.explicitRequest(q))
+        assertTrue(McpChatTools.explicitPrivateRequest(q))
+        assertTrue(McpChatTools.admittedRequestSyntax(q))
+        assertEquals(listOf(github.id),McpChatTools.registeredTargets(q,listOf(impostor,github)))
+        assertTrue(McpChatTools.registeredTargets(q,listOf(impostor)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets(q+" dan repo owner/other",listOf(github)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets(q,listOf(github.copy(authenticated=false))).isEmpty())
+        assertFalse(McpChatTools.explicitRequest("Apa itu repo owner/name?"))
+        assertFalse(McpChatTools.explicitRequest("Semak PR #197"))
+        assertNull(McpChatTools.repositoryScope("Semak repo owner/name/file.kt"))
+    }
+
+    @Test fun exactRepositoryScopeRejectsMissingForeignAndMalformedArguments(){
+        val scope=requireNotNull(McpChatTools.repositoryScope("Fix repo owner/project"))
+        assertTrue(scope.admits(JSONObject("""{"owner":"OWNER","repo":"project","path":"file.kt"}""")))
+        assertFalse(scope.admits(JSONObject("""{"owner":"owner","repo":"other"}""")))
+        assertFalse(scope.admits(JSONObject("""{"owner":"other","repo":"project"}""")))
+        assertFalse(scope.admits(JSONObject("""{"repo":"project"}""")))
+        assertFalse(scope.admits(JSONObject("""{"owner":true,"repo":"project"}""")))
+        assertTrue(scope.supports(JSONObject("""{"type":"object","properties":{"owner":{"type":"string"},"repo":{"type":"string"}}}""")))
+        assertFalse(scope.supports(JSONObject("""{"type":"object","properties":{"query":{"type":"string"}}}""")))
+        assertNull(McpChatTools.repositoryScope("Fix repo owner/project and repo owner/other"))
+    }
+
     @Test fun missingConnectorDoesNotWidenToGenericMcpOrSameNamedCustomServer() {
         val github = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
             "connector-github", "GitHub", "https://api.githubcopilot.com/mcp/", setOf("lookup"), 1L, authenticated = true)
