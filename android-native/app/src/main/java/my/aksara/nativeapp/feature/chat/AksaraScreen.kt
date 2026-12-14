@@ -542,7 +542,7 @@ const val WelcomeText = "Good to see you, curious mind."
       Box(Modifier.fillMaxSize().aksaraModalForeground(dashboardFocusVisible && !flatTheme)) {
       if (page == linuxPage) {
         if (my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
-            my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it })
+            my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it },onEraseLocal=vm::eraseLocalData,privacyEnabled=state.loaded&&!state.busy)
         } else AksaraLinuxScreen(onBack={ navigation.chat() },onDialogVisibilityChange={ linuxDialogVisible=it })
       } else {
         AksaraScreen(workspaceChatState, onSend = { q ->

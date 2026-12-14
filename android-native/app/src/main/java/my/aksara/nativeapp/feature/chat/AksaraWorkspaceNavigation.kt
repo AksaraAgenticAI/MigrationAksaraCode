@@ -467,7 +467,6 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        val identityInk=saraIdentityInk()
                         val saraState=when(display.label){"Camera","Voice Notes","Live Translation"->SaraMotionState.WORKING;else->saraIslandMotionState(display.status)}
                         if(showCharacter&&sharedCharacter&&active)SaraCharacterSlot(SaraCharacterSurface.ISLAND,
                             SaraContentCatalog.motionForStatus(characterCatalogue,display.saraStatusId,saraState),false,32.dp,28.dp,
@@ -477,11 +476,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         })
                         else if(showCharacter&&!showSaraAnchor)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
                             motionEnabled=motion,description="Sara activity")
-                        AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else gentleStatus?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else identityInk)
+                        AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else gentleStatus?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
                         if(display.label!="Recovery"&&elapsedText!=null)Box(Modifier.widthIn(min=48.dp),contentAlignment=Alignment.CenterStart){
-                            elapsedText?.let { AksaraText(it,Modifier.semantics{testTag="dynamic-island-timer"},size=14f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Clip,color=AksaraUnifiedGlass.secondary,tabularNums=true) }
+                            elapsedText?.let { AksaraText(it,Modifier.semantics{testTag="dynamic-island-timer"},size=14f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Clip,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),tabularNums=true) }
                         }
-                        if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=AksaraUnifiedGlass.secondary)
+                        if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
                     }
                     if(display.label=="Chat"&&undo!=null&&undoAction!=null&&allowInteraction){
                         WorkspaceHeaderIcon("trash",uiLabel("Undo sent message","Buat asal mesej dihantar"),{undoAction(undo)})
@@ -523,8 +522,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                     }
                     operations.filterNot{it.label=="Chat"&&current?.busy==true}.forEach { operation ->
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                            AksaraText(workspaceActivityTitle(operation),Modifier.weight(1f),size=11f,weight=500,color=if(operation.identity==UnifiedNotificationEngine.Identity.SARA)saraIdentityInk() else AksaraUnifiedGlass.primary)
-                            AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),Modifier.weight(1f),size=11f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+                            AksaraText(workspaceActivityTitle(operation),Modifier.weight(1f),size=11f,weight=500,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
+                            AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),Modifier.weight(1f),size=11f,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),textAlign=androidx.compose.ui.text.style.TextAlign.End)
                             if(cancellations.available(operation.label))WorkspaceStopControl{cancellations.stop(operation.label)}
                         }
                         val operationProgress=operation.progress
@@ -565,7 +564,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         enter=if(motion)fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
         exit=if(motion)fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None){
         AksaraGlassSurface(Modifier.widthIn(max=132.dp).semantics{testTag="sara-playful-idle"},radius=999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
-            AksaraText(visibleIdle?:lastIdlePhrase,Modifier.padding(horizontal=10.dp,vertical=3.dp),size=12f,maxLines=1,softWrap=false,color=saraIdentityInk())
+            AksaraText(visibleIdle?:lastIdlePhrase,Modifier.padding(horizontal=10.dp,vertical=3.dp),size=12f,maxLines=1,softWrap=false,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
         }
     }
     }

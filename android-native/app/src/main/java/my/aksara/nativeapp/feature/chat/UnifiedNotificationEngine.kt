@@ -76,7 +76,10 @@ internal object UnifiedNotificationEngine {
     }
 
     fun notify(context: Context, id: Int, notification: Notification) {
-        context.getSystemService(NotificationManager::class.java)?.notify(id, notification)
+        val manager=context.getSystemService(NotificationManager::class.java)?:return
+        if(!manager.areNotificationsEnabled())return
+        if(Build.VERSION.SDK_INT>=33&&context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return
+        manager.notify(id, notification)
     }
 
     fun cancel(context: Context,id:Int) {
