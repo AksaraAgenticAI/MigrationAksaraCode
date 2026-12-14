@@ -55,7 +55,7 @@ internal object McpChatTools {
     private fun repositoryEngineering(question:String):Boolean=engineeringVerb.containsMatchIn(question)&&repositoryReference.containsMatchIn(question)
     // Scope continuity uses a confirmed receipt from the current encrypted chat only.
     // It never replays old arguments or converts a follow-up into write authorization.
-    private val followupRead=Regex("""^\s*(?:(?:tolong|please)\s+)?(?:semak|check|inspect|audit|baca|read|senaraikan|list)\s+(?:semula\s+)?(?:ci|pr\b|pull requests?\b|build\b|workflow\b|branch\b|commit\b|log\b|logs\b|status\b|kod\b|code\b)""",RegexOption.IGNORE_CASE)
+    private val followupRead=Regex("""^\s*(?:(?:tolong|please)\s+)?(?:semak|check|inspect|audit|baca|read|senaraikan|list)\s+(?:semula\s+)?(?:ci\b|pr\b|pull requests?\b|build\b|workflow\b|branch\b|commit\b|log\b|logs\b|status\b|kod\b|code\b)""",RegexOption.IGNORE_CASE)
     private val mutationWords=Regex("""\b(?:baiki|fix|ubah|edit|modify|delete|buang|create|cipta|push|merge|deploy|rerun|restart|write|tulis|install|jalankan)\b""",RegexOption.IGNORE_CASE)
     internal fun githubReceipt(result:ChatEvent.Done,question:String):String? =
         repositoryScope(question)?.let{scope->
@@ -80,6 +80,39 @@ internal object McpChatTools {
         "get_job_logs","list_workflow_runs","list_workflow_jobs","get_workflow_run","get_workflow_run_logs",
         "get_pull_request","get_pull_request_files","get_pull_request_status","get_pull_request_diff")
     internal fun inheritedReadTool(name:String):Boolean=name in githubReadTools
+    // Reviewed GitHub MCP operations only; unknown or newly advertised writes
+    // must not become executable merely because a model selected their index.
+    private val githubDiscoveryRead=setOf("get_me","search_repositories","search_code","search_issues","search_pull_requests",
+        "search_users","list_repository_contributors","list_tags","get_tag","get_latest_release","list_releases","get_release_by_tag")
+    private val githubBranchWrite=setOf("push_files","create_or_update_file","create_branch")
+    private val githubPrWrite=setOf("create_pull_request","pull_request_create","update_pull_request","pull_request_update")
+    private val writeIntent=Regex("""\b(?:baiki|fix|ubah|edit|modify|create|cipta|buat|buka|bukak|open|push|patch|apply|tulis|write|tambah|add|update|kemas kini|merge|delete|buang|rerun|restart|jalankan)\b""",RegexOption.IGNORE_CASE)
+    private val mergeIntent=Regex("""\b(?:merge|gabung|gabungkan)\b""",RegexOption.IGNORE_CASE)
+    private val deleteIntent=Regex("""\b(?:delete|buang|padam|remove)\b""",RegexOption.IGNORE_CASE)
+    private val issueIntent=Regex("""\b(?:issue|issues|isu|comment|komen)\b""",RegexOption.IGNORE_CASE)
+    private fun protectedBranch(value:String):Boolean =
+        value.removePrefix("refs/heads/").lowercase(java.util.Locale.ROOT) in setOf("main","master","production","release")
+    internal fun githubActionAllowed(question:String,scope:RepositoryScope?,tool:String,args:JSONObject,inherited:Boolean):Boolean {
+        if(inherited)return scope!=null&&scope.admits(args)&&inheritedReadTool(tool)
+        if(tool in githubReadTools||tool in githubDiscoveryRead)return scope==null||scope.admits(args)
+        if(scope==null||!scope.admits(args)||!writeIntent.containsMatchIn(question))return false
+        fun branch():Boolean {
+            val name=args.opt("branch") as? String?:return false
+            return name.isNotBlank()&&!protectedBranch(name)
+        }
+        return when {
+            tool in githubBranchWrite -> branch()
+            tool=="delete_file" -> deleteIntent.containsMatchIn(question)&&branch()
+            tool in setOf("merge_pull_request","pull_request_merge") -> mergeIntent.containsMatchIn(question)
+            tool in githubPrWrite -> {
+                val head=args.opt("head")
+                // Reject cross-repository PR heads, including owner:branch notation.
+                (head==null||head is String&&head.isNotBlank()&&':' !in head)
+            }
+            tool in setOf("add_issue_comment","issue_write") -> issueIntent.containsMatchIn(question)
+            else -> false
+        }
+    }
     internal fun admittedRequestSyntax(question:String):Boolean=explicitSyntax(question)||read.containsMatchIn(question)
     private val veto = Regex("""\b(?:jangan|tanpa|tak nak|do not|don't|without|never)\b""", RegexOption.IGNORE_CASE)
     private val docs = Regex("""\b(?:dokumentasi|documentation|official docs|docs rasmi|rujukan API)\b""", RegexOption.IGNORE_CASE)
@@ -316,9 +349,12 @@ internal object McpChatTools {
         }
         if (candidates.isEmpty()) return unavailable("Tiada tool MCP yang serasi tersedia.")
         progress("mcp.discovery", "returned")
-        val catalogue = fairCatalogue(candidates.mapIndexed { index, c ->
-            c.server.id to JSONObject().put("index", index).put("server", c.server.name)
+        val catalogue = fairCatalogue(candidates.mapIndexedNotNull { index, c ->
+            val descriptor=JSONObject().put("index", index).put("server", c.server.name)
                 .put("tool", c.tool.name).put("description", c.tool.description.take(300)).put("schema", c.tool.inputSchema)
+            // A sensitive descriptor must not make unrelated approved tools unusable.
+            // Keep the original strict detector on the final request and actual observations.
+            if(privateDialogue&&protectedData(descriptor.toString()))null else c.server.id to descriptor
         })
         val visible = (0 until catalogue.length()).map { catalogue.getJSONObject(it).getInt("index") }.toSet()
         if (visible.isEmpty()) return unavailable("Skema MCP melebihi had konteks.")
@@ -473,8 +509,15 @@ internal object McpChatTools {
             if(candidate.server.id=="connector-github"&&repoScope!=null&&!repoScope.admits(args)){
                 failure="GitHub action is outside the explicitly named repository. No action submitted.";break
             }
-            if(inheritedRepository&&(candidate.server.id!="connector-github"||!inheritedReadTool(candidate.tool.name))){
-                failure="Inherited repository context permits read-only tools. No action submitted.";break
+            if(candidate.server.id=="connector-github"&&!githubActionAllowed(question,repoScope,candidate.tool.name,args,inheritedRepository)){
+                failure="GitHub action not admitted. Name the repository and request the specific write; protected branches and unreviewed operations are unavailable. No action submitted.";break
+            }
+            if(inheritedRepository&&candidate.server.id!="connector-github"){
+                failure="Inherited repository context permits read-only GitHub tools. No action submitted.";break
+            }
+            if(repoScope!=null&&McpPublicCatalog.find(candidate.server.id)!=null&&
+                (frozen.contains(repoScope.owner+"/"+repoScope.repo,true)||frozen.contains(repoScope.repo,true))){
+                failure="Private repository identifiers are not sent to public documentation connectors.";break
             }
             val toolId = "mcp." + candidate.server.id + "." + candidate.tool.name
             val key=actionKey(candidate.server.id,candidate.tool.name,args)

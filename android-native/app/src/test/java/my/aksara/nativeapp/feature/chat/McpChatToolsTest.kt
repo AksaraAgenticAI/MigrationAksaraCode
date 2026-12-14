@@ -161,6 +161,23 @@ class McpChatToolsTest {
         assertFalse(McpChatTools.inheritedReadTool("push_files"))
     }
 
+    @Test fun githubWritesRequireExactRepositoryIntentAndUnprotectedBranch(){
+        val scope=requireNotNull(McpChatTools.repositoryScope("Fix repo owner/project"))
+        fun args(branch:String)=JSONObject().put("owner","owner").put("repo","project").put("branch",branch)
+        assertTrue(McpChatTools.githubActionAllowed("Fix repo owner/project",scope,"push_files",args("fix/ci"),false))
+        assertFalse(McpChatTools.githubActionAllowed("Semak repo owner/project",scope,"push_files",args("fix/ci"),false))
+        assertFalse(McpChatTools.githubActionAllowed("Fix repo owner/project",scope,"push_files",args("main"),false))
+        assertFalse(McpChatTools.githubActionAllowed("Fix repo owner/project",scope,"push_files",args("refs/heads/master"),false))
+        assertFalse(McpChatTools.githubActionAllowed("Fix repo owner/project",null,"push_files",args("fix/ci"),false))
+        assertFalse(McpChatTools.githubActionAllowed("Fix repo owner/project",scope,"push_files",args("fix/ci").put("repo","other"),false))
+        assertFalse(McpChatTools.githubActionAllowed("Fix repo owner/project",scope,"push_files",args("fix/ci"),true))
+        assertFalse(McpChatTools.githubActionAllowed("Fix repo owner/project",scope,"fork_repository",args("fix/ci"),false))
+        assertTrue(McpChatTools.githubActionAllowed("Semak repo owner/project",scope,"get_file_contents",args("main"),true))
+        assertFalse(McpChatTools.githubActionAllowed("Fix repo owner/project",scope,"merge_pull_request",args("fix/ci"),false))
+        assertTrue(McpChatTools.githubActionAllowed("Merge PR 197 repo owner/project",scope,"merge_pull_request",args("fix/ci"),false))
+        assertFalse(McpChatTools.githubActionAllowed("Buka PR repo owner/project",scope,"create_pull_request",args("fix/ci").put("head","other:branch"),false))
+    }
+
     @Test fun missingConnectorDoesNotWidenToGenericMcpOrSameNamedCustomServer() {
         val github = my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
             "connector-github", "GitHub", "https://api.githubcopilot.com/mcp/", setOf("lookup"), 1L, authenticated = true)
