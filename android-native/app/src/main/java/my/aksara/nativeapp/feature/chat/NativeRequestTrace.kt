@@ -14,7 +14,7 @@ data class NativeRequestTrace(val task:String,val effort:String,val domain:Strin
         val none=label("None","Tiada")
         fun number(n:Long?)=n?.toString()?:unknown
         fun bool(v:Boolean)=if(v)label("Yes","Ya") else label("No","Tidak")
-        val displayMode=when(mode){"cahaya"->label("Autonomous","Autonomi");"gelap"->label("Deep Reasoning","Penaakulan Mendalam");else->mode}
+        val displayMode=when(mode){"cahaya"->label("Quick Thinking","Pemikiran Pantas");"adaptive"->label("Autonomous","Autonomi");"gelap"->label("Deep Reasoning","Penaakulan Mendalam");else->mode}
         return listOf(
             label("Request mode","Mod permintaan") to displayMode,
             label("Target output budget","Bajet output sasaran") to (outputBudget.takeIf{it>0}?.toString()?:unknown),

@@ -204,15 +204,24 @@ test("Shared Brain V14 matches the live Adaptive AI roster and merged P2.5 capab
  assert.match(brain,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
 });
 
-test("Gemini Live voice assets inherit Shared Brain V14 without inheriting chat tool permissions",()=>{
+test("Gemini Live uses one canonical Android Brain and transport-only voice policy",()=>{
+ const assets=path.join(__dirname,"../android-native/app/src/main/assets");
  const script=fs.readFileSync(path.join(__dirname,"../scripts/sync-android-voice-brain.cjs"),"utf8");
+ const brain=fs.readFileSync(path.join(assets,"shared-brain.txt"),"utf8");
+ const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
+ const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
  assert.match(script,/aksara-shared-brain/);
- for(const mode of ["cahaya","gelap"]){
-  const voice=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/assets/voice-web-brain-"+mode+".txt"),"utf8");
-  assert.match(voice,/AKSARA SHARED BRAIN V15/);
-  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
-  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);
- }
+ assert.match(brain,/AKSARA SHARED BRAIN V15/);
+ assert.match(brain,/Identiti tunggal aplikasi/);
+ assert.match(voice,/BATAS VOICE GEMINI LIVE/);
+ assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);
+ assert.doesNotMatch(voice,/MOD CAHAYA|MOD GELAP|AKSARA SHARED BRAIN/);
+ assert.match(content,/assets.open\("shared-brain.txt"\)/);
+ assert.match(content,/assets.open\("voice-adaptive-policy.txt"\)/);
+ assert.doesNotMatch(content,/voice-native-brain-|voice-web-brain-|Mod aktif:/);
+ for(const prefix of ["voice-native-brain-","voice-web-brain-"])
+  for(const mode of ["cahaya","gelap"])assert.equal(fs.existsSync(path.join(assets,prefix+mode+".txt")),false);
+
 });
 
 test("Ambient library is local, exactly 3000 unique utterances in the locked categories",()=>{
