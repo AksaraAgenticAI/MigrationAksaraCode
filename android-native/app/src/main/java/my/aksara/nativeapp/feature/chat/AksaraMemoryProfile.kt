@@ -45,7 +45,7 @@ internal object AksaraMemoryProfile {
     }
     internal fun applyManagement(notes:String,question:String,proposal:String):String? {
         if(managementPrompt(notes,question)==null||proposal.length>1800)return null
-        val obj=runCatching{JSONObject(proposal.trim().removePrefix("\`\`\`json").removePrefix("\`\`\`").removeSuffix("\`\`\`").trim())}.getOrNull()?:return null
+        val obj=runCatching{JSONObject(proposal.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim())}.getOrNull()?:return null
         val keys=obj.keys().asSequence().toSet()
         val rows=editableRows(notes).toMutableList()
         fun sourceSpan(value:String):Boolean=value.isNotBlank()&&question.contains(value,true)

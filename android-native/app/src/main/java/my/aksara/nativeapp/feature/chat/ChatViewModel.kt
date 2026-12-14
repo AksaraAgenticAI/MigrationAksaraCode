@@ -86,7 +86,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val workspaceCheckpoint = ChatWorkspaceCheckpointCoordinator(store, viewModelScope) {
         mutable.update{it.copy(error="Workspace checkpoint could not be saved")}
     }
-    private val contextMaintenance = ChatContextMaintenance(app, mutable, { savedContext }, { savedContext = it }, ::persistContext, { expected -> persistence.persistVerifiedMemory(expected) })
+    private val contextMaintenance = ChatContextMaintenance(app, mutable, { savedContext }, { savedContext = it }, ::persistContext, ::persistVerifiedMemory)
     private val persistence = ChatSessionPersistence(store, contextStore, archiveMutex, contextMutex, mutable,
         storageReadable = { storageReadable }, contextReadable = { contextReadable }, savedContext = { savedContext })
     private val derivedContext = ChatDerivedContextCoordinator(
@@ -211,6 +211,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun persistContext() = persistence.persistContext()
+    private suspend fun persistVerifiedMemory(expected:SavedConversationContext) = persistence.persistVerifiedMemory(expected)
     private suspend fun persistArchive() = persistence.persistArchive()
     fun acceptVoiceTurns(turns: List<VoiceContextTurn>) {
         // Gemini callbacks arrive off the main thread. Never store raw audio or
