@@ -64,13 +64,25 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
             delay(60_000L)
         }
     }
-    fun back() { if(page=="home")onClose() else if(page=="story")page="tell_me" else {page="home";topic=null} }
-    fun talk() { appearance?.experience(AksaraExperience.SARA);onTalk() }
-    BackHandler(onBack=::back)
+    var homePulse by remember{mutableStateOf(true)}
+    var switchTarget by remember{mutableStateOf<AksaraExperience?>(null)}
+    var switchTopic by remember{mutableStateOf<String?>(null)}
+    val motion=aksaraMotionAllowed()
+    LaunchedEffect(page){if(page=="home"){homePulse=true;delay(SaraMotionSpec.GREETING_SPRING_MS.toLong());homePulse=false}}
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified) {
+        val dismiss=LocalModalDismiss.current
+        fun finish(action:()->Unit){if(dismiss!=null)dismiss(action)else action()}
+        fun back(){if(switchTarget==null){if(page=="home")finish(onClose) else if(page=="story")page="tell_me" else {page="home";topic=null}}}
+        fun talk(target:AksaraExperience,draft:String?=null){if(switchTarget==null){switchTopic=draft;switchTarget=target;homePulse=true}}
+        BackHandler(onBack=::back)
+        LaunchedEffect(switchTarget){
+            val target=switchTarget?:return@LaunchedEffect
+            if(motion)delay(140L)
+            finish{appearance?.experience(target);if(target==AksaraExperience.SARA){switchTopic?.let(onTopicTalk)?:onTalk()}else onClose()}
+        }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            if(page=="home"&&showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,SaraMotionState.GREETING,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),
+            if(page=="home"&&showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,if(homePulse||switchTarget!=null)SaraMotionState.GREETING else SaraMotionState.IDLE,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),
                 width=120.dp,height=108.dp,description="Sara")
             if(fixed==null) {
                 AksaraText(if(contents.isEmpty())uiLabel("Loading Sara…","Memuatkan Sara…")
@@ -93,10 +105,10 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                         }
                     }
                     if(appearance!=null){
-                        AksaraButton(uiLabel("Chat with me","Bual dengan saya"),::talk,Modifier.fillMaxWidth().semantics{testTag="sara-experience-switch"},height=42.dp)
+                        AksaraButton(uiLabel("Chat with me","Bual dengan saya"),{talk(AksaraExperience.SARA)},Modifier.fillMaxWidth().semantics{testTag="sara-experience-switch"},height=42.dp,enabled=switchTarget==null)
                         if(sara)AksaraButton(uiLabel("Back to Aksara","Kembali ke Aksara"),{
-                            appearance.experience(AksaraExperience.AKSARA);onClose()
-                        },Modifier.fillMaxWidth().semantics{testTag="sara-back-to-aksara"},height=36.dp)
+                            talk(AksaraExperience.AKSARA)
+                        },Modifier.fillMaxWidth().semantics{testTag="sara-back-to-aksara"},height=36.dp,enabled=switchTarget==null)
                     }
                 }
                 "persona"->{
@@ -124,9 +136,8 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                         key(id){SaraDiscoverySection(tell,id,english,chat?.loaded==true&&chat.memoryEnabled&&!chat.busy,onDiscoverySave)}
                         val label=SaraContentCatalog.localized(SaraContentCatalog.rows(tell,"topics").firstOrNull{it.optString("id")==id}?.optJSONObject("label"),english)
                         AksaraButton(uiLabel("Chat with me","Bual dengan saya"),{
-                            appearance?.experience(AksaraExperience.SARA)
-                            if(label.isNotBlank())onTopicTalk(saraTopicDraft(label,english)) else onTalk()
-                        },Modifier.fillMaxWidth(),enabled=appearance!=null)
+                            talk(AksaraExperience.SARA,label.takeIf{it.isNotBlank()}?.let{saraTopicDraft(it,english)})
+                        },Modifier.fillMaxWidth(),enabled=appearance!=null&&switchTarget==null)
                     }
                     val story=contents["06_my_story"]
                     AksaraButton(SaraContentCatalog.localized(story?.optJSONObject("title"),english),{page="story"},

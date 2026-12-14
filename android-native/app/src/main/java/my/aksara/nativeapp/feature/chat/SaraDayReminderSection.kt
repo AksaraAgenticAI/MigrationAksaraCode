@@ -32,7 +32,7 @@ import my.aksara.nativeapp.core.design.*
         pending=null
     }
     AksaraText(uiLabel("Reminders","Peringatan"),size=14f,weight=600)
-    AksaraText(uiLabel("Only while Aksara is open and idle. Quiet hours: 11 PM–7 AM.","Hanya ketika Aksara terbuka dan tidak sibuk. Waktu senyap: 11 malam–7 pagi."),size=11f,line=16f)
+    AksaraText(uiLabel("Only while Aksara is open and idle.","Hanya ketika Aksara terbuka dan tidak sibuk."),size=11f,line=16f)
     SaraDayReminder.values().forEach{kind->
         val label=when(kind){
             SaraDayReminder.HYDRATION->uiLabel("Water · every 2 hours","Air · setiap 2 jam")

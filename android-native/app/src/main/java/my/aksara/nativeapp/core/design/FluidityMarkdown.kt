@@ -25,8 +25,9 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 
 /** Formatting-only HTML compatibility; no executable HTML, attributes or remote resources. */
+private val codeOrTag=Regex("""(?ms)^(\x60{3,}|~{3,})[^\n]*\n.*?(?:^\1[ \t]*(?:\n|$)|\z)|(\x60+).*?\2|(?<!\\)<(i|em|b|strong)>([^<>\n]+)</\3>""",RegexOption.IGNORE_CASE)
 internal fun normalizeSafeInlineMarkdown(source:String):String {
-    val codeOrTag=Regex("""(?ms)^(\x60{3,}|~{3,})[^\n]*\n.*?(?:^\1[ \t]*(?:\n|$)|\z)|(\x60+).*?\2|(?<!\\)<(i|em|b|strong)>([^<>\n]+)</\3>""",RegexOption.IGNORE_CASE)
+    if(!source.contains('<'))return source
     return codeOrTag.replace(source){match->
         val tag=match.groups[3]?.value?.lowercase()
         if(tag==null)match.value else {

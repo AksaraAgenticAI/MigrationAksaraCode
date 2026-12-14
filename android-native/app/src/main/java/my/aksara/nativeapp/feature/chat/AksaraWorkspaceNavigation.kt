@@ -358,6 +358,10 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val activityVisibility=remember{MutableTransitionState(false)}
     activityVisibility.targetState=active
     var saraShortcutsOpen by remember { mutableStateOf(false) }
+    var nextSaraOpenAt by remember { mutableLongStateOf(0L) }
+    var touchPulse by remember{mutableStateOf(false)}
+    LaunchedEffect(touchPulse){if(touchPulse){delay(SaraMotionSpec.GREETING_SPRING_MS.toLong());touchPulse=false}}
+    fun closeSara(){saraShortcutsOpen=false;nextSaraOpenAt=clockNow()+250L}
     val shortcutsVisibility by rememberUpdatedState(onShortcutsVisibilityChange)
     LaunchedEffect(saraShortcutsOpen){shortcutsVisibility(saraShortcutsOpen)}
     DisposableEffect(Unit){onDispose{shortcutsVisibility(false)}}
@@ -398,6 +402,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val idleEnabled=allowPlayfulIdle&&AksaraThemeState.experience==AksaraExperience.SARA&&showCharacter&&showSaraAnchor&&allowInteraction&&!linux&&!active&&!saraShortcutsOpen&&current?.loaded==true&&characterOwner?.idleBlocked!=true&&lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     var idlePhrase by remember{mutableStateOf<String?>(null)}
     var roamFraction by remember{mutableFloatStateOf(0f)}
+    var roamState by remember{mutableStateOf(SaraMotionState.IDLE)}
+    var lastIdlePhrase by remember{mutableStateOf("")}
+    SideEffect{idlePhrase?.let{lastIdlePhrase=it}}
     val idleCatalogue=remember{SaraPlayfulIdleCatalogue()}
     LaunchedEffect(idleEnabled){
         idlePhrase=null
@@ -409,10 +416,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         }
     }
     LaunchedEffect(idleEnabled,motion){
-        if(!idleEnabled||!motion){roamFraction=0f;return@LaunchedEffect}
+        if(!idleEnabled||!motion){roamFraction=0f;roamState=SaraMotionState.IDLE;return@LaunchedEffect}
         while(true){
-            delay(kotlin.random.Random.nextLong(2200L,6201L))
-            roamFraction=kotlin.random.Random.nextFloat()*2f-1f
+            delay(kotlin.random.Random.nextLong(3000L,8001L))
+            roamState=listOf(SaraMotionState.IDLE,SaraMotionState.IDLE,SaraMotionState.CURIOUS,SaraMotionState.PLAYFUL,SaraMotionState.CALM,SaraMotionState.SLEEPING).random()
+            if(roamState!=SaraMotionState.SLEEPING&&kotlin.random.Random.nextFloat()<.78f)roamFraction=kotlin.random.Random.nextFloat()*2f-1f
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().then(if(showSaraAnchor)Modifier.height(84.dp).onGloballyPositioned{coordinates->
@@ -421,8 +429,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         val roamLimit=(maxWidth/2-72.dp).coerceAtLeast(0.dp)
         val roamOffset by androidx.compose.animation.core.animateDpAsState(if(idleEnabled&&motion)roamLimit*roamFraction else 0.dp,if(motion)spring(dampingRatio=.9f,stiffness=90f) else androidx.compose.animation.core.snap(),label="sara-roaming")
         val visibleIdle=idlePhrase.takeIf{idleEnabled}
-        if(showCharacter&&showSaraAnchor&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState) {
-            Box(Modifier.fillMaxWidth().height(84.dp).aksaraMotionClick(onClick={if(!saraShortcutsOpen)saraShortcutsOpen=true}).semantics{contentDescription="Sara shortcuts";role=Role.Button;testTag="sara-shortcuts-anchor"})
+        if(showCharacter&&showSaraAnchor&&allowInteraction&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState) {
+            Box(Modifier.fillMaxWidth().height(84.dp).aksaraMotionClick(onClick={if(!saraShortcutsOpen&&clockNow()>=nextSaraOpenAt){touchPulse=true;saraShortcutsOpen=true}}).semantics{contentDescription="Sara shortcuts";role=Role.Button;testTag="sara-shortcuts-anchor"})
         }
     // Last label is retained only for the exit animation; no stale operation can be clicked.
     AnimatedVisibility(visibleState=activityVisibility,modifier=Modifier.align(Alignment.Center),
@@ -449,7 +457,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         if(hours>0) "%d:%02d:%02d".format(hours,seconds/60%60,seconds%60)
         else "%02d:%02d".format(seconds/60,seconds%60)
     }
-    Box(Modifier.fillMaxWidth().padding(vertical=3.dp),contentAlignment=Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),contentAlignment=Alignment.Center) {
         AksaraGlassSurface(Modifier.fillMaxWidth()
             .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f)) else Modifier),radius=if(expanded||display.label=="Ambient"||recoveryDetails&&display.label=="Recovery"||notice!=null&&display.label!="Notice")18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
             Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -531,7 +539,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     if(sharedCharacter&&showCharacter&&showSaraAnchor){
         SaraCharacterSlot(SaraCharacterSurface.ANCHOR,
-            if(visibleIdle!=null)SaraMotionState.PLAYFUL else saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),completedPulse,greetingPulse),
+            if(touchPulse||greetingPulse||completedPulse)saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),completedPulse,greetingPulse||touchPulse)
+            else if(visibleIdle!=null)SaraMotionState.PLAYFUL else if(idleEnabled&&motion)roamState else saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),false,false),
             false,68.dp,54.dp,modifier=Modifier.align(Alignment.Center).offset(x=roamOffset,y=if(visibleIdle!=null)(-8).dp else 0.dp),motionEnabled=motion,description="Sara")
     }else if(!sharedCharacter&&showCharacter&&showSaraAnchor&&(!saraShortcutsOpen||active)){
         val destination=if(active) islandCenter?.let{target->anchorCenter?.let{target-it}} else null
@@ -548,16 +557,20 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             translationX=x;translationY=y;scaleX=scale;scaleY=scale
         },width=68.dp,height=54.dp,motionEnabled=motion,description=if(active)"Sara activity" else "Sara")
     }
-    if(visibleIdle!=null)AksaraGlassSurface(Modifier.align(Alignment.BottomCenter).offset(x=roamOffset).widthIn(max=132.dp),radius=999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
-        AksaraText(visibleIdle,Modifier.padding(horizontal=10.dp,vertical=3.dp),size=12f,maxLines=1,softWrap=false,color=saraIdentityInk())
+    if(idleEnabled)AnimatedVisibility(visible=visibleIdle!=null,modifier=Modifier.align(Alignment.BottomCenter).offset(x=roamOffset),
+        enter=if(motion)fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
+        exit=if(motion)fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None){
+        AksaraGlassSurface(Modifier.widthIn(max=132.dp),radius=999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
+            AksaraText(visibleIdle?:lastIdlePhrase,Modifier.padding(horizontal=10.dp,vertical=3.dp),size=12f,maxLines=1,softWrap=false,color=saraIdentityInk())
+        }
     }
     }
     LaunchedEffect(showCharacter){if(!showCharacter)saraShortcutsOpen=false}
     if(showCharacter&&saraShortcutsOpen)SaraHomeDialog(current,!activityVisibility.currentState&&!activityVisibility.targetState,
-        onClose={saraShortcutsOpen=false},onTalk={saraShortcutsOpen=false;onTalk()},
-        onTasks={saraShortcutsOpen=false;onTasks()},onSchedule={saraShortcutsOpen=false;onSchedule()},
-        onActivity={saraShortcutsOpen=false;onActivity()},onTopicTalk={draft->saraShortcutsOpen=false;onTopicTalk(draft)},
-        onMemoryReview=onMemoryReview?.let{review->{saraShortcutsOpen=false;review()}},onGoalSave=onGoalSave,onGoalDelete=onGoalDelete,onDiscoverySave=onDiscoverySave,preloadedContents=homeContents)
+        onClose={closeSara()},onTalk={closeSara();touchPulse=true;onTalk()},
+        onTasks={closeSara();onTasks()},onSchedule={closeSara();onSchedule()},
+        onActivity={closeSara();onActivity()},onTopicTalk={draft->closeSara();touchPulse=true;onTopicTalk(draft)},
+        onMemoryReview=onMemoryReview?.let{review->{closeSara();review()}},onGoalSave=onGoalSave,onGoalDelete=onGoalDelete,onDiscoverySave=onDiscoverySave,preloadedContents=homeContents)
 }
 
 
