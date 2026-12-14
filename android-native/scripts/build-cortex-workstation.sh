@@ -132,6 +132,7 @@ inside apt-get update
 inside apt-get -s --no-install-recommends build-dep "tar=$tar_version" > "$delivery/tar-build-dep-plan.txt"
 awk '$1=="Remv" && $2!="coreutils-from-gnu" {bad=1} END {exit bad}' "$delivery/tar-build-dep-plan.txt"
 inside apt-get --no-install-recommends -y build-dep "tar=$tar_version"
+inside apt-get --no-remove --no-install-recommends -y install fakeroot
 test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
 sudo mkdir -p "$root/tmp/aksara-tar-build"
 sudo install -m 644 scripts/patch-cortex-tar-source.py "$root/tmp/aksara-tar-build/patch-cortex-tar-source.py"
@@ -142,7 +143,12 @@ test -d "$tar_source"
 sudo python3 scripts/patch-cortex-tar-source.py "$tar_source" "$tar_version"
 sudo tar -C "$root/tmp/aksara-tar-build" -czf "$delivery/tar-cortex-source.tar.gz" "$(basename "$tar_source")" patch-cortex-tar-source.py test-cortex-tar.py
 sudo chown "$(id -u):$(id -g)" "$delivery/tar-cortex-source.tar.gz"
-inside bash -c 'cd "/tmp/aksara-tar-build/$1" && export ac_cv_func_openat2=no && dpkg-buildpackage -b -us -uc -j2' _ "$(basename "$tar_source")"
+# GNU tar configure explicitly refuses root. Compile as an unprivileged
+# numeric UID in the isolated builder; fakeroot is build-only.
+sudo chown -R 1000:1000 "$root/tmp/aksara-tar-build"
+sudo chroot --userspec=1000:1000 --groups=1000 "$root" /usr/bin/env -i \
+  HOME=/tmp/aksara-tar-build PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+  bash -c 'test "$(id -u)" = 1000 && cd "/tmp/aksara-tar-build/$1" && export ac_cv_func_openat2=no && dpkg-buildpackage -b -us -uc -j2' _ "$(basename "$tar_source")"
 tar_deb="$(sudo find "$root/tmp/aksara-tar-build" -maxdepth 1 -type f -name 'tar_*+aksara1_arm64.deb' -print)"
 test -f "$tar_deb"
 test "$(inside dpkg-deb -f "/tmp/aksara-tar-build/$(basename "$tar_deb")" Package)" = tar

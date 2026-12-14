@@ -336,3 +336,10 @@ test('tar builder hotfix runs cold QA without release publication and verifies t
   assert.match(build,/final-tar-compatibility-smoke\.txt/);
   assert.match(wf,/final-tar-compatibility-smoke\.txt > WORKSTATION-SHA256SUMS/);
 });
+
+test('GNU tar package configure runs without root in the disposable builder',()=>{
+  assert.match(build,/install fakeroot/);
+  assert.match(build,/chroot --userspec=1000:1000 --groups=1000/);
+  assert.match(build,/test "\$\(id -u\)" = 1000/);
+  assert.doesNotMatch(build,/FORCE_UNSAFE_CONFIGURE=1/);
+});
