@@ -38,6 +38,7 @@ internal fun AksaraGlassModal(
     preferredHeight: Dp,
     border: Color = AksaraModalStyle.border,
     bottomAligned: Boolean = false,
+    imeAware: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val margins = aksaraDeviceMargins()
@@ -50,7 +51,7 @@ internal fun AksaraGlassModal(
     val requestClose:()->Unit={dismiss{latestClose()}}
     LaunchedEffect(closing,motion){if(closing){if(motion)kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong());val action=pending;pending=null;closing=false;action?.invoke()}}
     // The modal samples the scene directly, not a blurred scrim.
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(if(imeAware)Modifier.imePadding() else Modifier)) {
         val availableHeight = maxHeight
         val usableHeight=(availableHeight-maxOf(28.dp,margins.top+margins.bottom+16.dp)).coerceAtLeast(0.dp)
         Box(

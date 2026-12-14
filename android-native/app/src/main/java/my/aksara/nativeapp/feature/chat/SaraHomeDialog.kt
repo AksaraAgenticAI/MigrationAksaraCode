@@ -67,6 +67,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
     var homePulse by remember{mutableStateOf(true)}
     var switchTarget by remember{mutableStateOf<AksaraExperience?>(null)}
     LaunchedEffect(page){if(page=="home"){homePulse=true;delay(SaraMotionSpec.GREETING_SPRING_MS.toLong());homePulse=false}}
+    CompositionLocalProvider(LocalAksaraColorCustomization provides false, androidx.compose.material3.LocalContentColor provides AksaraUnifiedGlass.primary){
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified) {
         val dismiss=LocalModalDismiss.current
         fun finish(action:()->Unit){if(dismiss!=null)dismiss(action)else action()}
@@ -199,6 +200,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                 }
             }
         }
+    }
     }
 }
 

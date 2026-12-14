@@ -399,14 +399,15 @@ internal class CortexSshManager(
     var verifiedKey by remember{mutableStateOf(false)}
     val enabled=!manager.checking&&!manager.taskLocked&&vm.status=="Ready"
     LaunchedEffect(Unit){manager.refresh()}
-    if(vm.status!="Ready")Text("Initialize Ubuntu first.",color=uiAccent(),fontSize=12.sp)
-    if(manager.notice.isNotBlank())Text(manager.notice,color=uiAccent(),fontSize=12.sp)
+    if(vm.status!="Ready")Text("Initialize Ubuntu first.",color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
+    if(manager.notice.isNotBlank())Text(manager.notice,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
     if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth())
+    if(!add){
     manager.profiles.filter{it.remote}.forEach{target->
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
             Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                Text(target.label,color=uiAccent(),fontSize=13.sp)
-                Text(if(manager.isVerified(target))"Last connection verified" else "Connection not verified",color=uiAccent(),fontSize=11.sp)
+                Text(target.label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp)
+                Text(if(manager.isVerified(target))"Last connection verified" else "Connection not verified",color=AksaraSemanticColour.status(if(manager.isVerified(target))"Verified" else "Unverified"),fontSize=11.sp)
                 AgentButton("Verify Connection",enabled){manager.probe(target)}
                 val selected=manager.selected==target
                 AgentButton("Authenticate in Terminal",enabled&&(manager.selected==null||selected)&&!vm.sshMasterActive(target)){onTerminal(target,"connect")}
@@ -427,31 +428,32 @@ internal class CortexSshManager(
         AgentButton("Switch to Local",enabled){vm.chooseSsh(null)}
     }
     AgentButton("Refresh",enabled){manager.refresh()}
-    AgentButton("Add Connection",enabled){add=!add}
-    if(add){
+    AgentButton("Add Connection",enabled){add=true}
+    } else {
         AgentField("Connection Name",name,64){name=it}
         AgentField("Host",host,255){host=it;verifiedKey=false}
         AgentField("Port",port,5){port=it;verifiedKey=false}
         AgentField("Username",user,80){user=it}
         AgentField("Project Directory",directory,1024){directory=it}
         Row(verticalAlignment=Alignment.CenterVertically){
-            RadioButton(selected=keyAuth,onClick={keyAuth=true});Text("SSH Key",fontSize=12.sp,color=uiAccent())
-            RadioButton(selected=!keyAuth,onClick={keyAuth=false});Text("Password",fontSize=12.sp,color=uiAccent())
+            RadioButton(selected=keyAuth,onClick={keyAuth=true});Text("SSH Key",fontSize=12.sp,color=uiTextColor(AksaraUnifiedGlass.primary))
+            RadioButton(selected=!keyAuth,onClick={keyAuth=false});Text("Password",fontSize=12.sp,color=uiTextColor(AksaraUnifiedGlass.primary))
         }
         if(keyAuth)AgentField("Private key path on Ubuntu",identity,1024){identity=it}
-        else Text("Enter passwords only in the SSH terminal. They are not stored here.",color=uiAccent(),fontSize=11.sp)
+        else Text("Enter passwords only in the SSH terminal. They are not stored here.",color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
         AgentField("Trusted server public host key",publicKey,16384){publicKey=it;verifiedKey=false}
         val fingerprint=CortexSshManager.fingerprint(publicKey)
-        fingerprint?.let{SelectionContainer{Text(it,color=uiAccent(),fontSize=11.sp)}}
+        fingerprint?.let{SelectionContainer{Text(it,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)}}
         Row(verticalAlignment=Alignment.CenterVertically){
             Checkbox(checked=verifiedKey,onCheckedChange={verifiedKey=it},enabled=fingerprint!=null)
-            Text("I verified this fingerprint independently with the server administrator.",color=uiAccent(),fontSize=11.sp)
+            Text("I verified this fingerprint independently with the server administrator.",color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
         }
         AgentButton("Register",enabled&&verifiedKey&&fingerprint!=null&&(!keyAuth||identity.isNotBlank())){
             manager.register(name,host,port,user,directory,publicKey,if(keyAuth)identity else ""){
                 verifiedKey=false;publicKey="";add=false
             }
         }
+        AgentButton("Cancel",!manager.checking){add=false;verifiedKey=false}
     }
     remove?.let{target->
         AksaraGlassAlertDialog(onDismissRequest={remove=null},title={Text("Remove SSH profile?")},text={Text(target.label)},

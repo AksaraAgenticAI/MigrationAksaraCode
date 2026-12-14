@@ -188,7 +188,6 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
         if(locked)FluidityTypography.literaryHeading else FluidityTypography.body
     } else family
     val ink=when {
-        !locked && (fluid || LocalAksaraAppearance.current!=null) && (color==AksaraColors.foregroundInk || color==AksaraUnifiedGlass.highlightInk) -> uiAccent()
         fluid && color==AksaraColors.text -> AksaraUnifiedGlass.primary
         fluid && !locked && color==AksaraColors.muted -> AksaraUnifiedGlass.secondary
         else -> color
@@ -302,7 +301,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
         val protected=LocalAksaraMotionLocked.current
         val inheritedWeight=inheritedStyle.fontWeight?.weight
         val opticalStyle=if(!protected&&(inheritedWeight==null||inheritedWeight==400)) inheritedStyle.copy(fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(400))) else inheritedStyle
-        val contentInk=if(!protected&&textSurface?.luminance()?.let{it>=.5f}==true)AksaraThemeState.foreground else androidx.compose.material3.LocalContentColor.current
+        val contentInk=if(protected||!LocalAksaraColorCustomization.current)androidx.compose.material3.LocalContentColor.current else uiTextColor(AksaraUnifiedGlass.primary)
         CompositionLocalProvider(LocalGlassDepth provides depth+1,LocalAksaraSurfaceColor provides textSurface,
             androidx.compose.material3.LocalTextStyle provides opticalStyle,androidx.compose.material3.LocalContentColor provides contentInk) { content() }
     }
@@ -478,7 +477,7 @@ internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = name=="voice-note
         return
     }
     val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }
-    val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current
+    val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current && LocalAksaraColorCustomization.current
     val brand=name in setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde")
     val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted)
     val targetInk=when {

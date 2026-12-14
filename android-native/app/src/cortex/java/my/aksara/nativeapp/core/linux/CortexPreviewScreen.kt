@@ -591,11 +591,12 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         val colors=emulator.mColors.mCurrentColors
         val light=theme=="light"
         val palette=if(light)intArrayOf(0xFF211E1B.toInt(),0xFF972D35.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF514A43.toInt(),0xFF5C554D.toInt(),0xFFAD303A.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF211E1B.toInt())
-            else intArrayOf(0xFF16191D.toInt(),0xFFF1A5A1.toInt(),0xFF87D6AD.toInt(),0xFFFFC5A8.toInt(),0xFFA9C7F0.toInt(),0xFFD6B2DB.toInt(),0xFF80CFC0.toInt(),0xFFD6DEE8.toInt(),0xFFAEB9C7.toInt(),0xFFF1A5A1.toInt(),0xFF9ED8B5.toInt(),0xFFFFC5A8.toInt(),0xFFA9C7F0.toInt(),0xFFD6B2DB.toInt(),0xFF80CFC0.toInt(),0xFFF4F7FB.toInt())
+            else intArrayOf(0xFF969FA9.toInt(),0xFFF1A5A1.toInt(),0xFF87D6AD.toInt(),0xFFFFC5A8.toInt(),0xFFA9C7F0.toInt(),0xFFD6B2DB.toInt(),0xFF80CFC0.toInt(),0xFFD6DEE8.toInt(),0xFFAEB9C7.toInt(),0xFFF1A5A1.toInt(),0xFF9ED8B5.toInt(),0xFFFFC5A8.toInt(),0xFFA9C7F0.toInt(),0xFFD6B2DB.toInt(),0xFF80CFC0.toInt(),0xFFF4F7FB.toInt())
         palette.copyInto(colors)
         colors[256]=if(light)0xFF211E1B.toInt() else 0xFFF4F7FB.toInt() // default foreground
-        colors[258]=if(light)0xFF514A43.toInt() else 0xFFD6DEE8.toInt() // cursor
-        // Keep emulator background as configured by the existing transparent terminal host.
+        colors[257]=if(light)0xFFF5F1EB.toInt() else 0xFF101010.toInt() // inverse-video/default background
+        colors[258]=colors[256] // cursor follows the readable terminal foreground
+        // Keep the existing transparent terminal host and PTY unchanged.
         paletteEmulator=emulator;paletteTheme=theme
         terminal?.invalidate()
     }
@@ -718,7 +719,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     override fun readShiftKey() = false
     override fun readFnKey() = false
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession) = false
-    override fun onEmulatorSet() { terminal?.onScreenUpdated(); publishSessions() }
+    override fun onEmulatorSet() { applyTerminalPalette(); terminal?.onScreenUpdated(); publishSessions() }
     override fun logError(tag: String, message: String) { android.util.Log.e(tag,message) }
     override fun logWarn(tag: String, message: String) { android.util.Log.w(tag,message) }
     override fun logInfo(tag: String, message: String) { android.util.Log.i(tag,message) }
@@ -729,7 +730,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 }
 
 @Composable
-fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) -> Unit) {
+fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) -> Unit, onEraseLocal:suspend()->Boolean={false}, privacyEnabled:Boolean=false) {
     val context = LocalContext.current
     val vm = remember { CortexSessionOwner.model(context.applicationContext as Application) }
     // Drafts may contain secrets: retain across tabs, not saved-instance-state/process death.
@@ -1030,6 +1031,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     }
                     AksaraSettingsCluster {
                         AksaraSettingsRow("Report a Problem","report-issue",{dialog="Settings:Report a Problem"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow(uiLabel("Privacy","Privasi"),"shield",{dialog="Settings:Privacy"},iconColor=AksaraUnifiedGlass.primary)
                         AksaraSettingsRow("About Cortex","info",{dialog="Settings:About Cortex"},iconColor=AksaraUnifiedGlass.primary)
                     }
                 }
@@ -1049,6 +1051,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         vm.selectSlot(slot);dialog="";vm.requestNative(slot,"test","")
                     }
                 }
+                "Privacy" -> my.aksara.nativeapp.feature.chat.AksaraPrivacyDataControl(onErase=onEraseLocal,enabled=privacyEnabled)
                 "Report a Problem" -> AksaraReportIssuePage()
                 "About Cortex" -> {
                     AksaraGlassSurface(modifier=Modifier.fillMaxWidth(),radius=16.dp,border=Color.Transparent){
@@ -1520,12 +1523,13 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
         "Cortex HUB" -> 310.dp
         "SSH","Execution Environment" -> 530.dp
         "Account","Keyboard","Ubuntu","OpenCode","Hermes","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
+        "Privacy" -> 530.dp
         "Storage" -> 515.dp
         "Packages","Doctor" -> 530.dp
         "Runtime","GitHub","Saved Output" -> 445.dp
         else -> 260.dp
     }
-    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent) {
+    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,imeAware=title=="SSH") {
         val compact=title in setOf("Settings","System Monitor","About Cortex")
         Column((if(compact)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)

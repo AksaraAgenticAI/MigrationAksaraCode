@@ -17,12 +17,12 @@ class PhaseOneFoundationContractTest {
         icons.forEach { assertTrue("Unknown icon: $it",isKnownAksaraIcon(it)) }
     }
 
-    @Test fun normalTextUsesMonochromeThemeWithoutChangingSemanticColors() {
+    @Test fun normalTextUsesSelectedFontInkWithoutChangingSemanticColors() {
         AksaraThemeState.set("dark")
         assertTrue(appearanceColor("79B9EF")!=null)
-        assertEquals(AksaraThemeState.foreground,resolveAppearanceTextColor(AksaraUnifiedGlass.primary,"79B9EF"))
-        assertEquals(AksaraThemeState.foreground,resolveAppearanceTextColor(AksaraUnifiedGlass.secondary,"79B9EF"))
-        assertEquals(AksaraThemeState.foreground,resolveAppearanceTextColor(AksaraUnifiedGlass.primary,"000000"))
+        assertEquals(appearanceColor("79B9EF"),resolveAppearanceTextColor(AksaraUnifiedGlass.primary,"79B9EF"))
+        assertEquals(appearanceColor("79B9EF"),resolveAppearanceTextColor(AksaraUnifiedGlass.secondary,"79B9EF"))
+        assertTrue(my.aksara.nativeapp.core.design.AksaraVisualPolicy.contrastRatio(resolveAppearanceTextColor(AksaraUnifiedGlass.primary,"000000"),AksaraThemeState.background)>=4.5f)
         assertEquals(AksaraThemeState.secondary,resolveAppearanceTextColor(AksaraUnifiedGlass.secondary,"F4F7FB"))
         assertEquals(AksaraUnifiedGlass.ready,resolveAppearanceTextColor(AksaraUnifiedGlass.ready,"79B9EF"))
         val warning=Color(0xffffb1a8)

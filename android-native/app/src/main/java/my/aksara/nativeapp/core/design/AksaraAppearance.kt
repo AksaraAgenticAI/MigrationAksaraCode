@@ -405,43 +405,66 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
     return if(parts.size==2)localized+" · "+parts[1] else localized+if(parts[0].endsWith("…"))"…" else ""
 }
 
+/** Explicitly protected content (Sara home, literary surfaces) keeps its own identity. */
+internal val LocalAksaraColorCustomization=staticCompositionLocalOf{true}
+private fun ordinaryAppearanceInk(color:Color):Boolean = color in listOf(
+    AksaraColors.text,AksaraColors.foregroundInk,AksaraColors.muted,
+    AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraUnifiedGlass.highlightInk
+)
+
+/** Preserve hue when possible, while keeping foreground ink readable on the active theme. */
+internal fun readableAppearanceInk(selected:Color,surface:Color,minimum:Float=4.5f):Color {
+    if(AksaraVisualPolicy.contrastRatio(selected,surface)>=minimum)return selected
+    val target=if(AksaraVisualPolicy.contrastRatio(Color.Black,surface)>=AksaraVisualPolicy.contrastRatio(Color.White,surface))Color.Black else Color.White
+    for(step in 1..20){
+        val candidate=androidx.compose.ui.graphics.lerp(selected,target,step/20f)
+        if(AksaraVisualPolicy.contrastRatio(candidate,surface)>=minimum)return candidate
+    }
+    return target
+}
 @Composable internal fun uiAccent():Color {
     if(!LocalAksaraMotionLocked.current) AksaraThemeState.saraPalette?.let{return Color(it.primary)}
-    if(LocalAksaraMotionLocked.current)return AksaraThemeState.foreground
-    val hex=LocalAksaraAppearance.current?.state?.accentHex
-    return if(hex.isNullOrBlank()||hex=="F4F7FB")AksaraThemeState.foreground else appearanceColor(hex)?:AksaraThemeState.foreground
+    // Decorative chrome is independent of the font swatch.
+    return AksaraThemeState.foreground
 }
 @Composable internal fun uiIconAccent():Color {
     if(!LocalAksaraMotionLocked.current) AksaraThemeState.saraPalette?.let{return Color(it.primary)}
-    if(LocalAksaraMotionLocked.current)return AksaraThemeState.foreground
+    if(LocalAksaraMotionLocked.current||!LocalAksaraColorCustomization.current)return AksaraThemeState.foreground
     val hex=LocalAksaraAppearance.current?.state?.iconHex
-    return if(hex.isNullOrBlank()||hex=="F4F7FB")AksaraThemeState.foreground else appearanceColor(hex)?:AksaraThemeState.foreground
+    val selected=if(hex.isNullOrBlank()||hex=="F4F7FB")null else appearanceColor(hex)
+    return selected?.let{readableAppearanceInk(it,LocalAksaraSurfaceColor.current?:AksaraThemeState.background,3f)}?:AksaraThemeState.foreground
 }
 
-/** Preserve brand/status colors while keeping the normal icon system monochrome. */
+/** Preserve brand/status colors while keeping ordinary icons on the selected ink. */
 @Composable internal fun uiCustomIcon(default:Color):Color {
-    if(AksaraThemeState.saraPalette!=null){
-        val neutral=default in listOf(AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk,AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted)
-        return if(neutral&&!LocalAksaraMotionLocked.current)uiIconAccent() else default
-    }
-    val hex=LocalAksaraAppearance.current?.state?.iconHex
-    return if(!LocalAksaraMotionLocked.current && hex!=null && hex!="F4F7FB") appearanceColor(hex)?:default
-        else if(default==AksaraColors.foregroundInk||default==AksaraUnifiedGlass.highlightInk||default==AksaraUnifiedGlass.primary||default==AksaraUnifiedGlass.secondary||default==AksaraUnifiedGlass.muted) AksaraThemeState.foreground
-        else default
+    if(!ordinaryAppearanceInk(default)||LocalAksaraMotionLocked.current||!LocalAksaraColorCustomization.current)return default
+    return uiIconAccent()
 }
 
-/** Resolve text roles to the selected black/white theme; semantic status text remains intact. */
-internal fun resolveAppearanceTextColor(default:Color,hex:String?):Color = if(AksaraThemeState.isLight) default else when(default) {
-    AksaraUnifiedGlass.primary,AksaraColors.text,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk -> AksaraThemeState.foreground
-    AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.muted -> AksaraThemeState.secondary
-    else -> default
+/** Resolve only ordinary text roles. Keep semantic and intentionally colored ink intact. */
+internal fun resolveAppearanceTextColor(default:Color,hex:String?,surface:Color=AksaraThemeState.background):Color {
+    if(!ordinaryAppearanceInk(default))return default
+    val selected=if(hex.isNullOrBlank()||hex=="F4F7FB")null else appearanceColor(hex)
+    if(selected!=null)return readableAppearanceInk(selected,surface)
+    if(AksaraThemeState.isLight)return default
+    return when(default) {
+        AksaraUnifiedGlass.primary,AksaraColors.text,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk -> AksaraThemeState.foreground
+        else -> AksaraThemeState.secondary
+    }
 }
 @Composable internal fun uiTextColor(default:Color):Color {
-    val target=if(LocalAksaraMotionLocked.current)default else resolveAppearanceTextColor(default,null).let { ink ->
-        if(AksaraThemeState.isLight)AksaraVisualPolicy.readableNeutralInk(ink,LocalAksaraSurfaceColor.current ?: AksaraThemeState.background) else ink
-    }
+    val surface=LocalAksaraSurfaceColor.current?:AksaraThemeState.background
+    val hex=LocalAksaraAppearance.current?.state?.accentHex
+    val target=if(LocalAksaraMotionLocked.current||!LocalAksaraColorCustomization.current)default else
+        resolveAppearanceTextColor(default,if(AksaraThemeState.saraPalette==null)hex else null,surface).let { ink ->
+            if(AksaraThemeState.isLight)AksaraVisualPolicy.readableNeutralInk(ink,surface) else ink
+        }
     return saraExperienceAnimatedColor(target)
 }
+/** External status belongs to the workspace, not Sara's internal character palette. */
+@Composable internal fun uiExternalStatusTextColor(default:Color):Color =
+    resolveAppearanceTextColor(default,LocalAksaraAppearance.current?.state?.accentHex,
+        LocalAksaraSurfaceColor.current?:AksaraThemeState.background)
 
 /** Optical shaders are deferred during the initial frames of a workspace transition. */
 internal val LocalWorkspaceOpticsReady=staticCompositionLocalOf { true }

@@ -336,7 +336,7 @@ internal fun SaraMascot(
             run {
                 val (bodyTop, bodySize) = rect(8f, 11f, 84f, 61f)
                 drawRoundRect(casing, bodyTop, bodySize, androidx.compose.ui.geometry.CornerRadius(29f * unit, 29f * unit))
-                val (highlightTop, highlightSize) = rect(19f, 17f, 29f, 3f)
+                val (highlightTop, highlightSize) = rect(27f, 17f, 21f, 3f)
                 drawRoundRect(casingHighlight.copy(alpha = .82f), highlightTop, highlightSize, androidx.compose.ui.geometry.CornerRadius(2f * unit, 2f * unit))
                 val (faceTop, faceSize) = rect(18f, 25f, 64f, 36f)
                 drawRoundRect(face, faceTop, faceSize, androidx.compose.ui.geometry.CornerRadius(18f * unit, 18f * unit))
