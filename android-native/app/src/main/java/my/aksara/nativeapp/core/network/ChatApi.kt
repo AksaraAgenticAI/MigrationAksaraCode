@@ -109,6 +109,15 @@ internal object ChatTransportBudget {
     const val CALL_TIMEOUT_SECONDS = 170L
     const val COLLECTION_TIMEOUT_MS = (CALL_TIMEOUT_SECONDS + 20L) * 1000L
 }
+/** Diagnostics are best-effort and must never change HTTP or inference results.
+ * The Android logger may be unavailable in a host JVM or fail independently of transport. */
+internal fun emitChatTiming(message:String, sink:(String)->Unit={ value ->
+    android.util.Log.d("AksaraChatTiming",value)
+}) {
+    try { sink(message) } catch (_:RuntimeException) {
+        // Preserve the request, including status, redirect policy and cancellation.
+    }
+}
 private class ChatConnectionTiming:EventListener(){
     private val start=System.nanoTime()
     private var dnsStart=0L;private var dnsMs=0L
@@ -124,7 +133,7 @@ private class ChatConnectionTiming:EventListener(){
     override fun connectEnd(call:Call,inetSocketAddress:java.net.InetSocketAddress,proxy:java.net.Proxy,protocol:Protocol?){connectMs+=elapsed(connectStart)}
     override fun requestBodyEnd(call:Call,byteCount:Long){requestEnd=System.nanoTime()}
     override fun responseHeadersEnd(call:Call,response:Response){
-        android.util.Log.d("AksaraChatTiming","headersMs="+elapsed(start)+" dnsMs="+dnsMs+" connectMs="+connectMs+" tlsMs="+tlsMs+" afterRequestMs="+elapsed(requestEnd)+" newConnection="+(connectStart!=0L))
+        emitChatTiming("headersMs="+elapsed(start)+" dnsMs="+dnsMs+" connectMs="+connectMs+" tlsMs="+tlsMs+" afterRequestMs="+elapsed(requestEnd)+" newConnection="+(connectStart!=0L))
     }
 }
 private val sharedChatClient = OkHttpClient.Builder()
@@ -388,7 +397,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         }
                         val event = Ndjson.parse(line)
                         if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > 40_000) throw IOException("Jawapan melebihi had.") }
-                        if(event is ChatEvent.Delta&&event.text.isNotEmpty()&&!firstFrame){firstFrame=true;android.util.Log.d("AksaraChatTiming","firstDeltaTransportMs="+(System.nanoTime()-transportStarted)/1_000_000L)}
+                        if(event is ChatEvent.Delta&&event.text.isNotEmpty()&&!firstFrame){firstFrame=true;emitChatTiming("firstDeltaTransportMs="+(System.nanoTime()-transportStarted)/1_000_000L)}
                         if (event != null) send(event)
                         if (event is ChatEvent.Done) { done = true; break }
                     }

@@ -11,6 +11,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ChatApiTest {
+    @Test fun timingDiagnosticsCannotAbortTransport(){
+        val captured=mutableListOf<String>()
+        emitChatTiming("headersMs=12"){captured.add(it)}
+        assertEquals(listOf("headersMs=12"),captured)
+        emitChatTiming("firstDeltaTransportMs=15"){throw IllegalStateException("logger unavailable")}
+        emitChatTiming("headersMs=12") // Android Log is unmocked on the host JVM.
+    }
+
     private suspend fun awaitNetworkCleanup(client: OkHttpClient) {
         // The socket dispatcher can finish just after the cancelled collector.
         // Require cleanup within a strict deadline rather than on the same tick.

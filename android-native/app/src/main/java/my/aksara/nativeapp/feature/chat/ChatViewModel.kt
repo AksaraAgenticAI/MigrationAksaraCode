@@ -1624,7 +1624,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update { it.copy(responsePhase = "connecting") }
                 inferenceStarted = android.os.SystemClock.elapsedRealtime()
                 val admissionStarted=state.value.operationStartedElapsedMs
-                android.util.Log.d("AksaraChatTiming","preTransportMs="+(admissionStarted?.let{(inferenceStarted-it).coerceAtLeast(0L)}?:-1L))
+                emitChatTiming("preTransportMs="+(admissionStarted?.let{(inferenceStarted-it).coerceAtLeast(0L)}?:-1L))
                 checkpoint = pending.startCheckpoint(this)
                 val transportOutcome = inferenceTransport.collect(api, nativeBridge, payload, question, publicQuestion,
                     publicOnly, personalSession != null, effective, documentText, hasPlugin, nativeEligible,

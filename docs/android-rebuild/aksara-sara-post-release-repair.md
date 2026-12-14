@@ -19,3 +19,6 @@ Verification: source-only batch; full Forge checkout/Gradle/native device unavai
 
 ## Compile repair
 Android compile job 151430466415 failed on the two unsupported llama_model_params fields use_mmap/use_mlock. Removed those assignments, retaining the pinned backend defaults, scratch reuse, context admission, explicit unload and cleanup diagnostics. No dependency upgrade, workflow modification or test relaxation. The follow-on missing Forge product evidence was a consequence of the failed compile. Exact-head build and physical memory evidence remain required.
+
+## Transport diagnostics isolation
+HEAD ee0a9c5 compiled native and Kotlin sources and reached 880 app JVM tests; 10 failed (9 ChatApiTest and 1 NativeGatewayContractTest). The new Android Log calls in the OkHttp listener and first-delta path were not safe on the host JVM; failures included RuntimeException at Log.java and secondary HTTP status/redirect assertions. Added best-effort timing emission shared by transport and VM, and a regression for throwing and unavailable logger sinks. Existing HTTP, cancellation, rate-limit and redirect assertions remain unchanged. Latest-head test rerun is required; no CI changes.
