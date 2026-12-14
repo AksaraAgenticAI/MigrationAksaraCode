@@ -306,8 +306,8 @@
         "topic": "important_moments",
         "stage": "followup_2",
         "text": {
-          "en": "Would you like to keep that moment in My Memory, or leave it in this conversation?",
-          "ms-MY": "Awak mahu simpan detik itu dalam My Memory, atau biarkan dalam perbualan ini sahaja?"
+          "en": "Would you like to keep that moment in My Story, or leave it in this conversation?",
+          "ms-MY": "Awak mahu simpan detik itu dalam My Story, atau biarkan dalam perbualan ini sahaja?"
         },
         "requires": "user_volunteered_relevant_detail",
         "expression": "attentive",

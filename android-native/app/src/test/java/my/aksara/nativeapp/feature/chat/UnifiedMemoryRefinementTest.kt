@@ -25,6 +25,20 @@ class UnifiedMemoryRefinementTest {
         assertTrue(updated.contains("Suka makan ayam"))
         assertEquals(notes,AksaraMemoryProfile.learn(notes,"kalau aku suka ikan"))
     }
+    @Test fun preferenceRevisionAndForgetExcludeSupersededTurns(){
+        val old=AksaraMemoryProfile.learn("","aku suka memancing")
+        val before=my.aksara.nativeapp.core.storage.SavedConversationContext(memoryNotes=old)
+        val changed=AksaraMemoryProfile.learn(old,"aku tak suka memancing")
+        val after=AksaraContinuousLearning.stampFactChanges(before,changed,20,"new")
+        val oldPair=listOf(my.aksara.nativeapp.core.storage.Message("u","user","aku suka memancing",at=10),
+            my.aksara.nativeapp.core.storage.Message("a","assistant","Noted",at=11))
+        assertTrue(ContextPolicy.withoutSupersededPairs(oldPair,after.learning.factStamps).isEmpty())
+        val forgotten=AksaraContinuousLearning.stampFactChanges(after,"",30)
+        assertTrue(forgotten.learning.factStamps.single().forgotten)
+        assertTrue(ContextPolicy.withoutSupersededPairs(oldPair,forgotten.learning.factStamps).isEmpty())
+        assertEquals("My Memory",SaraContentCatalog.memoryLabel("My Story"))
+        assertEquals("Memori Saya",SaraContentCatalog.memoryLabel("Kisah Saya"))
+    }
     @Test fun discoverySavesShortAnswersAtomicallyAndPreservesQuestionContext(){
         val topic="my_favourite_things"
         val answers=listOf(SaraDiscoveryAnswer(topic,"invitation","Apa sesuatu yang awak suka?","tulis puisi"),

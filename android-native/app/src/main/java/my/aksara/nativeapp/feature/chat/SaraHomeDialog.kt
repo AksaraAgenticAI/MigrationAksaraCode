@@ -139,12 +139,12 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                         },Modifier.fillMaxWidth(),enabled=appearance!=null&&switchTarget==null)
                     }
                     val story=contents["06_my_story"]
-                    AksaraButton(SaraContentCatalog.localized(story?.optJSONObject("title"),english),{page="story"},
+                    AksaraButton(SaraContentCatalog.memoryLabel(SaraContentCatalog.localized(story?.optJSONObject("title"),english)),{page="story"},
                         Modifier.fillMaxWidth().semantics{testTag="sara-my-story"},height=40.dp,enabled=story!=null)
                 }
                 "story"->{
                     val story=contents["06_my_story"]
-                    AksaraDialogHeader(SaraContentCatalog.localized(story?.optJSONObject("title"),english),::back,closeModal=false)
+                    AksaraDialogHeader(SaraContentCatalog.memoryLabel(SaraContentCatalog.localized(story?.optJSONObject("title"),english)),::back,closeModal=false)
                     // Match the canonical Memory Summary projection; never expose memory while disabled.
                     val sections=remember(chat?.loaded,chat?.memoryEnabled,chat?.memoryNotes){
                         if(chat?.loaded==true&&chat.memoryEnabled)AksaraMemoryProfile.sections(chat.memoryNotes) else emptyList()

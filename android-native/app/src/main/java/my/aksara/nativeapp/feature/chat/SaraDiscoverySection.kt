@@ -22,7 +22,7 @@ import org.json.JSONObject
     var receipt by remember{mutableStateOf("")}
     var saving by remember{mutableStateOf(false)}
     val scope=rememberCoroutineScope()
-    fun copy(id:String)=SaraContentCatalog.entry(catalogue,id,english)
+    fun copy(id:String)=SaraContentCatalog.memoryLabel(SaraContentCatalog.entry(catalogue,id,english))
     fun reset(){stage="invitation";detail="";shared=emptyList();approved=emptyList();consent=false;receipt=""}
     LaunchedEffect(memoryAvailable){if(!memoryAvailable&&!saving){consent=false;shared=emptyList();approved=emptyList()}}
     val prompt=copy("sara.tell."+topic+"."+stage)

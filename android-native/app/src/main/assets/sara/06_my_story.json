@@ -3,8 +3,8 @@
   "review_status": "founder_review_pending",
   "content": {
     "title": {
-      "en": "My Memory",
-      "ms-MY": "Memori Saya"
+      "en": "My Story",
+      "ms-MY": "Kisah Saya"
     },
     "location": "tell_me",
     "source": "existing_unified_memory_summary",
@@ -107,7 +107,7 @@
       "Preserve uncertainty and chronology. Do not treat temporary preferences as permanent.",
       "Conflicting records need clarification, not editorial reconciliation.",
       "Narrative summaries must be grounded in record IDs; deletion and correction use existing Unified Memory controls.",
-      "Do not persist a separate profile or summary store for My Memory.",
+      "Do not persist a separate profile or summary store for My Story.",
       "Sensitive details require appropriate access and must not leak into ambient, notifications or letters."
     ]
   }

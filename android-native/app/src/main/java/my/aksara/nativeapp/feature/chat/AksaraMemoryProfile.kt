@@ -85,7 +85,10 @@ internal object AksaraMemoryProfile {
         val entry=key+c.value
         val previous=notes.lines().lastOrNull{it.startsWith(key,true)}
         if(previous==entry||(!replace&&previous!=null))return notes
-        val next=(notes.lines().filterNot{it.isBlank()||it.startsWith(key,true)}+entry).joinToString("\n")
+        // A legacy generic Minat row can be safely replaced only if it names
+        // the exact same subject. Never discard unrelated older preferences.
+        val legacy=if(c.marker==preference&&c.topic.startsWith("Minat: "))preference+"Minat => "+c.topic.removePrefix("Minat: ") else null
+        val next=(notes.lines().filterNot{it.isBlank()||it.startsWith(key,true)||legacy!=null&&it.trim().equals(legacy,true)}+entry).joinToString("\n")
         return if(next.length<=NativeMemoryDefaults.MAX_NOTE_CHARS)NativeMemoryIntegrity.consolidate(next) else notes
     }
     /** The optional already-selected on-device model proposes extractive facts.
@@ -128,7 +131,8 @@ internal object AksaraMemoryProfile {
         val m=preferenceStatement.matchEntire(q)?:return null
         val polarity=m.groupValues[1].lowercase(Locale.ROOT)
         val subject=m.groupValues[2].trim()
-        if(subject.length !in 2..66||!safeNatural("aku suka "+subject)||transient.containsMatchIn(subject)||requestValue.containsMatchIn(subject))return null
+        if(subject.length !in 2..66||subject.contains(',')||subject.contains(';')||Regex("""[.!?]\s+""").containsMatchIn(subject)||
+            !safeNatural("aku suka "+subject)||transient.containsMatchIn(subject)||requestValue.containsMatchIn(subject))return null
         val negative=polarity in setOf("kurang gemar","kurang suka","tak suka","tidak suka","tak gemar","tidak gemar","dislike","don't like","do not like")
         val key="Minat: "+subject.lowercase(Locale.ROOT).replace(Regex("""\s+""")," ")
         val label=if(negative) "Kurang gemar " else "Suka "
@@ -156,13 +160,15 @@ internal object AksaraMemoryProfile {
         val q=text.trim().trimEnd('.','!')
         val clean=if(isExplicitSave(q))q.replace(explicitSavePrefix,"").replace(explicitNamedSave,"").trim()
             else correctionPrefix.replaceFirst(q,"")
-        if(clean.length !in 6..2000||NativeSemanticRetrieval.isPrivate(clean)||unsafeAssertion.containsMatchIn(clean)||
+        if(clean.length !in 6..2000||NativeSemanticRetrieval.isPrivate(clean))return emptyList()
+        preferenceCandidate(clean)?.let{return listOf(it.topic)}
+        if(unsafeAssertion.containsMatchIn(clean)||
             clean.any{it in charArrayOf('"','“','”','‘','’','[',']',96.toChar())})return emptyList()
         identityCandidates(clean).takeIf{it.isNotEmpty()}?.let{return it.map{c->c.topic}}
         val parts=clean.split(Regex("""(?<=[.!?])\s+|[\r\n]+"""))
         return parts.take(16).mapNotNull{part->
             val s=part.trim().trimEnd('.','!')
-            if(!safeNatural(s))null else rules.firstNotNullOfOrNull{r->
+            preferenceCandidate(s)?.topic?:if(!safeNatural(s))null else rules.firstNotNullOfOrNull{r->
                 r.pattern.matchEntire(s)?.let{if(r.prefix==fact&&!unsafeAssertion.containsMatchIn(it.groupValues[1]))r.topic else null}
             }?:naturalCandidate(s)?.takeIf{it.marker==fact}?.topic
         }.distinct()
@@ -210,7 +216,7 @@ internal object AksaraMemoryProfile {
             return if(next.length<=NativeMemoryDefaults.MAX_NOTE_CHARS)NativeMemoryIntegrity.consolidate(next) else notes
         }
         val (r,value)=match
-        if(r.topic=="Minat")preferenceCandidate(q)?.let{return mergeCandidate(notes,it)}
+        if(r.topic=="Minat")return preferenceCandidate(q)?.let{mergeCandidate(notes,it)}?:notes
         if(!explicit&&(unsafeAssertion.containsMatchIn(value)||questionTail.containsMatchIn(value)))return notes
         if(value.length !in 3..280||value.contains('[')||value.contains(']'))return notes
         val entry=r.prefix+r.topic+" => "+value

@@ -26,6 +26,8 @@ internal object SaraContentCatalog {
     }
     fun localized(text:JSONObject?,english:Boolean):String =
         text?.optString(if(english)"en" else "ms-MY").orEmpty().ifBlank{text?.optString("en").orEmpty()}
+    // Owner-approved My Memory label; leave the frozen source catalogue byte-for-byte intact.
+    fun memoryLabel(text:String):String=text.replace("My Story","My Memory").replace("Kisah Saya","Memori Saya")
     fun entry(content:JSONObject?, id:String, english:Boolean, array:String="entries"):String =
         localized(rows(content,array).firstOrNull{it.optString("id")==id}?.optJSONObject("text"),english)
 

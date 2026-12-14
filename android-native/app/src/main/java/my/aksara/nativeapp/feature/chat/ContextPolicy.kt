@@ -247,7 +247,8 @@ object ContextPolicy {
             .take(if(profileRecall)12 else 3).map{it.second}
         val preferenceRecall=Regex("""\b(?:suka|gemar|minat|kegemaran|pilihan|favourite|favorite|preferences|interests|like|enjoy)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
         val preferences=lines.filter{it.startsWith("[Pilihan pengguna] ")}
-            .mapIndexed{index,line->Triple(index,line,conceptTokens(line).count{it in target})}
+            .mapIndexed{index,line->Triple(index,line,conceptTokens(line).count{it in target}+
+                if(NativeMemoryIntegrity.revisionTopic(line)?.lowercase(Locale.ROOT) in localFactHints)3 else 0)}
             .sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenByDescending{it.first})
             .take(if(profileRecall||preferenceRecall)12 else 5).map{it.second}
         val ordinary=lines.filterNot{it.startsWith(skillMarker)||it.startsWith(factMarker)||it.startsWith("[Pilihan pengguna] ")}
