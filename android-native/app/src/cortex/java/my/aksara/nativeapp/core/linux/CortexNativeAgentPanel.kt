@@ -629,8 +629,8 @@ private fun ProjectTools(slot:CortexSlot,vm:CortexPreviewViewModel){
                 if(shellMode){
                     if(!controller.inspect(slot,"project-shell",project=request.copy(prompt=prompt)){status=result(it)})status=unavailable
                 }else if(!controller.inspect(slot,"project-turn",project=request.copy(prompt=prompt,session=session,progress={event,n->status=event+" · "+tools+" "+n})){rows->
-                    val event=runCatching{org.json.JSONObject(rows.last())}.getOrNull()
-                    if(event!=null&&event.optString("type")=="result"){
+                    val event=CortexNativeAgentEngine.projectResult(rows,session)
+                    if(event!=null){
                         session=event.optString("session")
                         status=done+" · "+tools+" "+event.optInt("tools")+"\n"+event.optString("answer")
                     }else status=unavailable
@@ -651,6 +651,7 @@ internal fun CortexProjectFiles(slot:CortexSlot,vm:CortexPreviewViewModel,target
     var files by remember(slot,target.revision){mutableStateOf(emptyList<String>())}
     var path by remember(slot,target.revision){mutableStateOf("")}
     var status by remember(slot,target.revision){mutableStateOf("")}
+    var showWorkloads by remember(slot,target.revision){mutableStateOf(false)}
     val unavailable=uiLabel("Operation unverified. Check the profile and connection before retrying.","Operasi belum disahkan. Semak profil dan sambungan sebelum mencuba lagi.")
     val empty=uiLabel("No entries","Tiada entri")
     fun result(rows:List<String>)=if(rows.isEmpty())empty else rows.joinToString("\n").take(12000)
@@ -679,6 +680,18 @@ internal fun CortexProjectFiles(slot:CortexSlot,vm:CortexPreviewViewModel,target
     }
     listOf("changes" to uiLabel("Git Status","Status Git"),"diff" to uiLabel("Git Diff","Perbezaan Git")).forEach{(kind,label)->
         AgentButton(label,!busy){if(!controller.inspect(slot,kind,project=request){status=result(it)})status=unavailable}
+    }
+    AgentButton(uiLabel("Workspace Skills","Skill Ruang Kerja"),!busy){
+        if(!controller.inspect(slot,"project-skills",project=request){status=result(it)})status=unavailable
+    }
+    AgentButton("Verify Toolchain",!busy){showWorkloads=!showWorkloads}
+    if(showWorkloads){
+        CortexNativeAgentEngine.projectWorkloads.forEach{tool->
+            AgentButton(tool,!busy){
+                status=""
+                if(!controller.inspect(slot,"project-verify",project=request.copy(path=tool)){status=result(it)})status=unavailable
+            }
+        }
     }
     buffer?.let{open->
         key(open){

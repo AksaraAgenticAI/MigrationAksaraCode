@@ -10,7 +10,7 @@ const screen=fs.readFileSync(root+'CortexPreviewScreen.kt','utf8');
 const panel=fs.readFileSync(root+'CortexNativeAgentPanel.kt','utf8');
 const shell=fs.readFileSync(assets+'aksara-agents','utf8');
 test('native UI default, existing raw PTY remains explicit',()=>{
- assert.match(screen,/val nativeSelected=!mainSelected && \(!vm\.raw\(selectedSlot\)\|\|remote==null&&vm\.session==null&&vm\.rawActive\(selectedSlot\)\)/);
+ assert.match(screen,/val nativeSelected=!mainSelected && \(!vm\.raw\(selectedSlot\)\|\|project==null&&vm\.session==null&&vm\.rawActive\(selectedSlot\)\)/);
  assert.match(screen,/ssh\.selected\?\.let \{ target->project\?\.target==target \} \?: \(project\?\.sshScoped!=true\)/);
  assert.match(screen,/CortexNativeAgentPanel\(selectedSlot/);
  assert.match(screen,/TerminalView\(ctx,null\)/);

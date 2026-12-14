@@ -19,7 +19,7 @@ internal data class CortexProject(val name:String,val revision:String,val label:
         require(revision.matches(Regex("[a-f0-9]{64}")))
     }
 }
-internal data class CortexProjectRequest(val target:CortexProject,val path:String="",val prompt:String="",val session:String="",val progress:((String,Int)->Unit)?=null,val approval:((CortexAgentEvent)->Unit)?=null)
+internal data class CortexProjectRequest(val target:CortexProject,val path:String="",val prompt:String="",val session:String="",val progress:((String,Int)->Unit)?=null,val approval:((CortexAgentEvent)->Unit)?=null,val mode:String="build")
 internal data class CortexNativeApproval(val job:String,val nonce:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean=false,val agent:String="hermes",val session:String="")
 internal data class CortexAgentEvent(val type:String,val label:String="",val text:String="",val session:String="",val code:Int?=null,val detail:String="",val approval:CortexNativeApproval?=null)
 internal data class CortexAgentResult(val exit:Int,val events:Int,val terminal:Boolean,val session:String,val answer:String,val diagnostic:String="")
@@ -105,6 +105,34 @@ internal object CortexNativeAgentEngine {
         exit==0&&answer.isNotBlank()&&(if(id=="hermes")terminal&&my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy.completedHermesResult(finalCode) else (terminal&&finalCode==0)||(step&&finalCode==null))
     internal fun completedOpenCodeStep(reason:String):Boolean = my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy.completedOpenCodeStep(reason)
     internal fun verifiedReply(answer:String):Boolean = answer.trim()=="AKSARA_OK"
+    internal val projectWorkloads=listOf("runtime","git","gh","python","node","c","cpp","go","rust","java","cmake","ffmpeg","dpkg","network")
+    internal fun projectResult(rows:List<String>,expectedSession:String):JSONObject? {
+        val row=rows.lastOrNull()?.let{runCatching{JSONObject(it)}.getOrNull()}?:return null
+        val session=safeSession(row.optString("session"))
+        return row.takeIf{
+            it.optString("type")=="result"&&session.isNotEmpty()&&
+                (expectedSession.isEmpty()||session==expectedSession)&&it.optString("answer").isNotBlank()
+        }
+    }
+    internal fun projectTools(receipt:JSONObject):List<String> {
+        val items=receipt.optJSONArray("tool_receipts")?:return emptyList()
+        val valid=Regex("[A-Za-z0-9_.:/-]{1,100}")
+        return (0 until minOf(items.length(),40)).mapNotNull{index->
+            val item=items.optJSONObject(index)?:return@mapNotNull null
+            val tool=item.optString("tool")
+            val status=item.optString("status")
+            if(!valid.matches(tool)||status !in setOf("started","completed","returned","error"))return@mapNotNull null
+            val exit=item.opt("exit_code") as? Int
+            "$tool · $status"+(exit?.let{" · exit $it"}?:"")
+        }
+    }
+    internal fun projectStatus(shell:Boolean,rows:List<String>,receipt:JSONObject?):String =
+        when {
+            receipt!=null||shell&&rows.firstOrNull()=="Exit 0" -> "Completed"
+            shell&&(rows.firstOrNull()?.removePrefix("Exit ")?.toIntOrNull() in setOf(1,2,69,75,126,127)) -> "Failed"
+            rows.firstOrNull() in setOf("Project exit 69 · outcome unverified","Project exit 75 · outcome unverified") -> "Failed"
+            else -> "Outcome Unknown"
+        }
     fun workspace(context:Context,name:String):File {
         require(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,47}").matches(name)){"Workspace name: letters, numbers, underscore or hyphen."}
         val base=CortexAgentRuntime.workspace(context).canonicalFile
@@ -411,7 +439,7 @@ internal object CortexNativeAgentEngine {
         val launcher="/usr/local/bin/aksara-workspace"
         if(project!=null||kind=="project-list"){
             CortexPreviewRuntime.prepareAgentScripts(context)
-            require(kind in setOf("project-list","project-files","project-read","project-turn","project-last","project-shell","changes","diff","workspace-symbols","workspace-diagnostics","workspace-save","debugger-source"))
+            require(kind in setOf("project-list","project-files","project-read","project-turn","project-last","project-shell","project-verify","project-skills","changes","diff","workspace-symbols","workspace-diagnostics","workspace-save","debugger-source"))
             require((kind=="project-list")==(project==null))
             require(writeTarget==null||writeTarget.relative==project?.path)
         }
@@ -432,25 +460,6 @@ internal object CortexNativeAgentEngine {
                 }
             }
             return@withContext result.sorted()
-        }
-        if(kind=="workspace-skills"){
-            val entries=mutableListOf<String>()
-            var scanned=0
-            for(relative in listOf(".agents/skills",".opencode/skills",".claude/skills","skills")){
-                val root=File(folder,relative)
-                if(!root.isDirectory||root.canonicalFile!=root.absoluteFile||!root.toPath().startsWith(folder.toPath()))continue
-                Files.walk(root.toPath(),4).use{stream->
-                    val it=stream.iterator()
-                    while(it.hasNext()&&entries.size<100&&scanned++<5000){
-                        val path=it.next()
-                        if(path.fileName.toString()=="SKILL.md"&&Files.isRegularFile(path,java.nio.file.LinkOption.NOFOLLOW_LINKS)&&path.toFile().canonicalFile==path.toFile().absoluteFile)
-                            entries+=folder.toPath().relativize(path).toString()
-                    }
-                }
-                if(scanned>=5000||entries.size>=100)break
-            }
-            return@withContext listOf("Workspace skill files only; discovery does not prove loading or execution.")+
-                entries.distinct().sorted().ifEmpty{listOf("No workspace SKILL.md files discovered within limits.")}
         }
         if(kind=="memory"||kind=="skills") {
             require(id=="hermes")
@@ -482,7 +491,7 @@ internal object CortexNativeAgentEngine {
             require(source.toPath().startsWith(folder.toPath())&&source.isFile)
             relative
         }
-        val approvalJob=if(kind=="project-turn"&&project?.target?.remote==true)UUID.randomUUID().toString().replace("-","") else null
+        val approvalJob=if(kind=="project-turn")UUID.randomUUID().toString().replace("-","") else null
         val command=if(kind=="debugger-source"&&sourceSnapshot?.first==".py"){
             require(interaction!=null&&cursorQuery?.first=="breakpoint")
             val adapter=context.assets.open("cortex-foundation/aksara_python_debug.py").bufferedReader().use{it.readText()}
@@ -490,14 +499,49 @@ internal object CortexNativeAgentEngine {
         }else when(kind) {
             "project-list"->listOf(launcher,"profiles")
             "project-last"->requireNotNull(project).let{listOf(launcher,"last",it.target.name,it.target.revision,id)}
+            "project-verify"->requireNotNull(project).let{
+                require(it.path in projectWorkloads)
+                listOf(launcher,"verify",it.target.name,it.path,"--revision",it.target.revision)
+            }
             "project-shell"->listOf("/bin/bash","--noprofile","--norc","-s")
             "project-turn"->{
                 val request=requireNotNull(project)
                 require(request.prompt.isNotBlank()&&request.prompt.length<=16000)
-                listOf(launcher,"turn",request.target.name,request.target.revision,id)+
+                require(request.mode=="build"||id=="opencode"&&request.mode=="plan")
+                listOf(launcher,"turn",request.target.name,request.target.revision,id,"--mode",request.mode)+
                     (if(request.session.isEmpty())emptyList() else listOf("--session",request.session))+
                     (if(approvalJob==null)emptyList() else listOf("--approval-job",approvalJob))
             }
+            "workspace-skills","project-skills"->listOf("python3","-I","-c","""
+                import os, pathlib
+                root = pathlib.Path.cwd().resolve()
+                entries = []
+                remaining = 5000
+
+                def visit(directory, depth):
+                    global remaining
+                    with os.scandir(directory) as children:
+                        for child in children:
+                            if remaining <= 0 or len(entries) >= 100:
+                                return
+                            remaining -= 1
+                            if child.name == "SKILL.md" and child.is_file(follow_symlinks=False):
+                                relative = pathlib.Path(child.path).relative_to(root).as_posix()
+                                if relative.isprintable():
+                                    entries.append(relative)
+                            elif depth < 4 and child.is_dir(follow_symlinks=False):
+                                visit(child.path, depth + 1)
+
+                print("Workspace skill files. Discovery does not establish loading or execution.")
+                for relative in (".agents/skills", ".opencode/skills", ".claude/skills", "skills"):
+                    directory = root / relative
+                    if directory.is_dir() and directory.resolve() == directory:
+                        visit(directory, 1)
+                for entry in sorted(set(entries)):
+                    print(entry)
+                if not entries:
+                    print("No workspace SKILL.md files found within limits.")
+            """.trimIndent())
             "project-files","project-read"->listOf("python3","-I","-c","""
                 import base64, os, pathlib, stat, sys
                 allowed={".c",".cpp",".cc",".cxx",".h",".hpp",".py",".pyi",".go",".rs",".kt",".java",".lua",".ts",".tsx",".js",".jsx"}
@@ -1200,24 +1244,29 @@ internal object CortexNativeAgentEngine {
         }
         val out=File.createTempFile("cortex-inspect-",".txt",context.cacheDir)
         var p:Process?=null
+        var promptInput:File?=null
         try {
             val supervisor=listOf("python3","-I","/usr/local/bin/aksara-supervisor.py")
             val supervised=if(kind=="engineering")listOf("python3","/usr/local/bin/aksara-supervisor.py")+command
-                else if(kind=="project-list"||kind=="project-turn"||kind=="project-last")supervisor+command
+                else if(kind in setOf("project-list","project-turn","project-last","project-verify"))supervisor+command
                 else if(project!=null)supervisor+listOf(launcher,"dispatch",project.target.name,project.target.revision)+command
                 else if(kind=="workspace-save")listOf("python3","/usr/local/bin/aksara-supervisor.py","--workspace",folder.absolutePath,"--")+command
                 else if(kind in setOf("workspace-diagnostics","workspace-symbols","debugger-target","debugger-source"))listOf("python3","/usr/local/bin/aksara-supervisor.py","--workspace",folder.absolutePath,"--")+command else command
-            val running=CortexAgentRuntime.builder(context,folder,supervised+if(interaction!=null)listOf("session") else emptyList()).apply{
-                if(project==null&&kind!="project-list")redirectErrorStream(true)
-                else redirectError(File("/dev/null"))
-            }.redirectOutput(out).start()
-            p=running
             if(kind=="project-turn"||kind=="project-shell"){
                 val payload=requireNotNull(project).prompt
                 require(payload.isNotBlank()&&payload.length<=16000)
-                running.outputStream.use{it.write(payload.toByteArray(Charsets.UTF_8))}
+                val input=File.createTempFile("cortex-native-project-", ".in",context.cacheDir)
+                promptInput=input
+                input.writeText(payload)
             }
-            else if(sourceSnapshot==null)running.outputStream.close() else {
+            val running=CortexAgentRuntime.builder(context,folder,supervised+if(interaction!=null)listOf("session") else emptyList()).apply{
+                if(project==null&&kind!="project-list")redirectErrorStream(true)
+                else redirectError(File("/dev/null"))
+                promptInput?.let{redirectInput(it)}
+            }.redirectOutput(out).start()
+            p=running
+            promptInput?.delete()
+            if(sourceSnapshot==null)running.outputStream.close() else {
                 val row=JSONObject().put("suffix",sourceSnapshot.first).put("text",sourceSnapshot.second)
                 cursorQuery?.let{row.put("query",it.first).put("position",JSONObject().put("line",it.second).put("character",it.third))}
                 projectFile?.let{row.put("projectFile",it)}
@@ -1272,20 +1321,25 @@ internal object CortexNativeAgentEngine {
             }
             val timeout=when(kind){
                 "project-turn","project-shell"->900000
+                "project-verify"->210000
                 "skill-audit"->360000
                 else->if(kind=="engineering")45000 else if(kind in setOf("workspace-diagnostics","workspace-symbols","debugger-source"))45000 else 30000
             }
+            val outputLimit=if(kind=="project-turn")512*1024 else 128*1024
             var offset=0L
             while(running.isAlive){
                 ensureActive()
-                if(out.length()>128*1024||SystemClock.elapsedRealtime()-start>timeout)error("Inspection timed out or output limit reached.")
+                if(out.length()>outputLimit||SystemClock.elapsedRealtime()-start>timeout)error("Inspection timed out or output limit reached.")
                 if(kind=="project-turn"&&out.length()>offset){
                     RandomAccessFile(out,"r").use{stream->
                         stream.seek(offset)
                         while(stream.filePointer<stream.length()){
                             val line=stream.readLine()?:break
-                            val event=runCatching{JSONObject(line)}.getOrNull()?:break
-                            offset=stream.filePointer
+                            val next=stream.filePointer
+                            stream.seek(next-1)
+                            if(stream.read()!='\n'.code)break
+                            offset=next
+                            val event=runCatching{JSONObject(line)}.getOrNull()?:continue
                             if(approvalJob!=null&&event.optString("job_id")==approvalJob){
                                 parse(id,event.toString())?.let{approval->
                                     withContext(Dispatchers.Main){project?.approval?.invoke(approval)}
@@ -1299,9 +1353,16 @@ internal object CortexNativeAgentEngine {
                 }
                 delay(150)
             }
-            val content=out.inputStream().use{String(it.readNBytes(if(project!=null)128*1024 else 64*1024),Charsets.UTF_8)}
+            if(out.length()>outputLimit)error("Inspection output limit reached.")
+            val content=out.inputStream().use{String(it.readNBytes(if(project!=null)outputLimit else 64*1024),Charsets.UTF_8)}
             if(project!=null||kind=="project-list"){
                 if(kind=="project-shell")return@withContext listOf("Exit "+running.exitValue())+redactLog(content).lines().take(300)
+                if(kind=="project-verify"){
+                    val tool=requireNotNull(project).path
+                    val exit=running.exitValue()
+                    return@withContext if(exit==0&&content.trim()=="VERIFIED-"+tool)listOf("Workload passed · $tool")
+                        else listOf("Workload unverified · $tool · exit $exit")
+                }
                 if(running.exitValue()!=0)return@withContext listOf("Project exit "+running.exitValue()+" · outcome unverified")
                 return@withContext content.lineSequence().filter{it.isNotBlank()}.take(1024).toList()
             }
@@ -1321,7 +1382,7 @@ internal object CortexNativeAgentEngine {
                     if((project!=null||kind in setOf("engineering","workspace-diagnostics","workspace-symbols","debugger-target","debugger-source","workspace-save"))&&!owned.waitFor(6,TimeUnit.SECONDS)){forced=true;owned.destroyForcibly();owned.waitFor(2,TimeUnit.SECONDS)}
                 }
                 if(interaction!=null&&(forced||p?.let{it.isAlive||it.exitValue()==76}==true))error("Owned engineering session cleanup unverified")
-            }finally{out.delete()}
+            }finally{out.delete();promptInput?.delete()}
         }}
     }
 }

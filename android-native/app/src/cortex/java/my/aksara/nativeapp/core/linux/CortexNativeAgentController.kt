@@ -323,14 +323,38 @@ internal class CortexNativeAgentController(private val app:Application,private v
         jobs[slot]=job;changed();job.start()
     }
     private val projectApprovalTargets=mutableMapOf<CortexSlot,CortexProject>()
+    private val projectJobs=mutableMapOf<CortexSlot,Boolean>()
+
+    private fun publishProjectStatus(slot:CortexSlot,shell:Boolean,status:String,elapsed:Long=0L){
+        if(shell){
+            val state=when(status){
+                "Running"->"running"
+                "Cancelling"->"cancelling"
+                "Completed"->"ok"
+                "Failed"->"failed"
+                else->"unknown"
+            }
+            NativeRuntimeBus.publish("cortex.project.ubuntu",state,elapsed,count=state in setOf("ok","failed","unknown"))
+        }else NativeRuntimeBus.publishAgentState(id(slot),status,elapsed)
+    }
 
     fun inspect(slot:CortexSlot,kind:String,sourceSnapshot:Pair<String,String>?=null,cursorQuery:Triple<String,Int,Int>?=null,interaction:CortexInspectorSession?=null,writeTarget:CortexSourceWrite?=null,project:CortexProjectRequest?=null,onResult:((List<String>)->Unit)?=null):Boolean {
         if(isBusy(slot)||queueRunning(slot)||state(slot).pending!=null||slot==CortexSlot.MAIN)return false
         if(interaction!=null&&!my.aksara.nativeapp.feature.chat.NativeResourceGovernor.allowExtraWork(app))return false
         if(writeTarget!=null&&activeSlots().isNotEmpty())return false
+        val shell=kind=="project-shell"
+        val workload=kind=="project-verify"
+        val ubuntu=shell||workload
+        val task=project!=null&&(kind=="project-turn"||ubuntu)
+        if((ubuntu&&projectJobs.containsValue(true))||
+            (task&&activeSlots().isNotEmpty()&&my.aksara.nativeapp.feature.chat.NativeResourceGovernor.parallelism(app)<2))return false
+        val started=android.os.SystemClock.elapsedRealtime()
+        val activityLabel=if(ubuntu)"Ubuntu" else if(slot==CortexSlot.OPENCODE)"OpenCode" else "Hermes"
+        val cancellationOwner=Any()
         val old=state(slot)
         update(slot){it.copy(inspection=kind,results=listOf("Checking…"))}
         val job=scope.launch(start=CoroutineStart.LAZY) {
+            var outcome="Outcome Unknown"
             try{
                 val folder=withContext(Dispatchers.IO){
                     if(project!=null||kind=="project-list")CortexAgentRuntime.home(app)
@@ -347,6 +371,9 @@ internal class CortexNativeAgentController(private val app:Application,private v
                                 update(slot){it.copy(approval=null,approvalSending=false)}
                             }
                         }))
+                if(workload)outcome=if(list.singleOrNull()=="Workload passed · "+project?.path)"Completed" else "Failed"
+                else if(task)outcome=CortexNativeAgentEngine.projectStatus(shell,list,
+                    if(shell)null else CortexNativeAgentEngine.projectResult(list,project?.session.orEmpty()))
                 update(slot){it.copy(results=if(sourceSnapshot==null&&project==null&&kind!="project-list")list else emptyList())}
                 interaction?.finish(list)
                 onResult?.invoke(list)
@@ -354,9 +381,23 @@ internal class CortexNativeAgentController(private val app:Application,private v
             catch(_:Exception){val list=listOf("Inspector unavailable or outcome unverified. Check runtime before retrying.");update(slot){it.copy(results=if(sourceSnapshot==null&&project==null&&kind!="project-list")list else emptyList(),diagnostic=if(interaction!=null)list.first() else it.diagnostic)};interaction?.finish(list);onResult?.invoke(list)}
             finally{
                 if(projectApprovalTargets.remove(slot)!=null)update(slot){it.copy(approval=null,approvalSending=false)}
-                if(sourceSnapshot!=null||project!=null||kind=="project-list")update(slot){it.copy(inspection="",results=emptyList())};jobs.remove(slot);changed()}
+                if(sourceSnapshot!=null||project!=null||kind=="project-list")update(slot){it.copy(inspection="",results=emptyList())}
+                if(task){
+                    projectJobs.remove(slot)
+                    NativeRuntimeBus.cancellations.unregister(activityLabel,cancellationOwner)
+                    publishProjectStatus(slot,ubuntu,outcome,android.os.SystemClock.elapsedRealtime()-started)
+                }
+                jobs.remove(slot)
+                changed()
+            }
         }
-        jobs[slot]=job;AksaraRuntimeService.start(app);changed();job.start()
+        jobs[slot]=job
+        if(task){
+            projectJobs[slot]=ubuntu
+            NativeRuntimeBus.cancellations.register(activityLabel,cancellationOwner){cancel(slot)}
+            publishProjectStatus(slot,ubuntu,"Running")
+        }
+        AksaraRuntimeService.start(app);changed();job.start()
         return true
     }
     fun closeInspection(slot:CortexSlot){if(!isBusy(slot))update(slot){it.copy(inspection="",results=emptyList())}}
@@ -442,7 +483,12 @@ internal class CortexNativeAgentController(private val app:Application,private v
     }
     fun cancel(slot:CortexSlot){
         queueJobs[slot]?.cancel()
-        jobs[slot]?.let{update(slot){s->s.copy(status="Cancelling")};it.cancel()}
+        jobs[slot]?.let{
+            val shell=projectJobs[slot]
+            if(shell!=null)publishProjectStatus(slot,shell,"Cancelling")
+            else update(slot){s->s.copy(status="Cancelling")}
+            it.cancel()
+        }
     }
     fun cancelAll(){queueJobs.values.toList().forEach{it.cancel()};jobs.values.toList().forEach{it.cancel()};states.keys.toList().forEach{dismiss(it)}}
 }

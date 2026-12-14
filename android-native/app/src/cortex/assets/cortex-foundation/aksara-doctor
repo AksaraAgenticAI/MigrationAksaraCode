@@ -160,8 +160,15 @@ PY
     printf '%s\n' 'SSH transport probe. Host key, authentication and workspace execution are unverified.'
     exec timeout --kill-after=2s 15 /usr/local/bin/aksara-workspace transport "$2" "$3"
     ;;
+  --project)
+    if [ "$#" -ne 4 ]; then
+      printf '%s\n' 'Usage: aksara-doctor --project PROJECT REVISION TOOL'
+      exit 2
+    fi
+    exec /usr/local/bin/aksara-workspace verify "$2" "$4" --revision "$3"
+    ;;
   "") ;;
-  *) printf '%s\n' 'Usage: aksara-doctor [--network|--ssh PROJECT REVISION|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
+  *) printf '%s\n' 'Usage: aksara-doctor [--network|--ssh PROJECT REVISION|--project PROJECT REVISION TOOL|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
 esac
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m

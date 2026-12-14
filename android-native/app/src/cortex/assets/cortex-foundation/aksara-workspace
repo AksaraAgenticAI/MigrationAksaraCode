@@ -259,6 +259,16 @@ def remember(args, session):
             temp.unlink(missing_ok=True)
 
 
+def local_directory(path):
+    root = Path(path)
+    require(root.resolve(strict=True) == root and root.is_dir(),
+            "Local project directory changed. Select a current registration.")
+    # A parent Git invocation must not redirect a job into a different checkout.
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
+        os.environ.pop(name, None)
+    return root
+
+
 def turn(args, project):
     # Only explicitly submitted stdin goes to the selected agent. Do not copy
     # Android provider settings, prompts from history, or raw tool payloads.
@@ -280,11 +290,10 @@ def turn(args, project):
                    "AKSARA_NATIVE_JOB_ID=" + args.approval_job,
                    "/usr/local/bin/aksara-agents", "headless", *command]
     directory = None
-    if project["kind"] == "local" and not args.approval_job:
-        # The managed launcher owns the agent and workspace locks and selects
-        # Hermes' configured bridge or the installed OpenCode CLI.
-        directory = project["path"]
-        child = ["/usr/local/bin/aksara-agents", "headless", *command]
+    if project["kind"] == "local":
+        # The managed launcher takes the workspace lock on the execution target.
+        directory = str(local_directory(project["path"]))
+        child = command if args.approval_job else ["/usr/local/bin/aksara-agents", "headless", *command]
     else:
         child = [sys.executable, "-I", __file__, "managed" if args.approval_job else "dispatch", args.name, args.revision, *command]
     evidence = VerificationStream(args.backend)
@@ -325,8 +334,14 @@ def turn(args, project):
                 proc.kill()
     if code or not evidence.completed(code):
         sys.exit(code if code > 0 else 70)
+    receipts = [
+        dict(tool=item["tool"], status=item["status"], exit_code=item["exit_code"])
+        for item in evidence.tools[-40:]
+        if isinstance(item["tool"], str) and re.fullmatch(r"[A-Za-z0-9_.:/-]{1,100}", item["tool"])
+        and item["status"] in ("started", "completed", "returned", "error")
+    ]
     print(json.dumps(dict(type="result", session=evidence.session, answer=evidence.answer,
-                          tools=len(evidence.tools)), ensure_ascii=False))
+                          tools=len(evidence.tools), tool_receipts=receipts), ensure_ascii=False))
 
 
 def execute(args, p):
@@ -347,11 +362,7 @@ def execute(args, p):
         command=args.command
     elif action == "dispatch":
         require(args.command, "Missing project operation")
-        # Run the same packaged supervisor on either end. It binds the lock
-        # to the real working directory and cleans owned process trees.
-        supervisor = Path(__file__).with_name("aksara-supervisor.py")
-        entry = ["-c", supervisor.read_text()] if remote else [str(supervisor)]
-        command = ["python3", "-I", *entry, "--workspace", ".", "--", *args.command]
+        command = args.command
     elif action == "run":
         require(args.command, "Specify an executable and its arguments")
         command = args.command
@@ -365,11 +376,13 @@ def execute(args, p):
         command = ["/bin/bash", "-i"]
     else:
         require(remote, "An SSH project is required")
+    if action == "dispatch" or (action == "verify" and args.revision is not None):
+        # Run the same supervisor on either end, with the destination workspace lock.
+        supervisor = Path(__file__).with_name("aksara-supervisor.py")
+        entry = ["-c", supervisor.read_text()] if remote else [str(supervisor)]
+        command = ["python3", "-I", *entry, "--workspace", ".", "--", *command]
     if not remote:
-        # A parent Git invocation must not redirect a job into a different checkout.
-        for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
-            os.environ.pop(name, None)
-        os.chdir(path)
+        os.chdir(local_directory(path))
         os.execvp(command[0], command)
 
     # Pin the exact supplied host key. Ignore ambient proxy, agent and forwarding settings.
@@ -395,7 +408,7 @@ def execute(args, p):
         options.extend(["-o", "PubkeyAuthentication=no"])
     os.environ.pop("SSH_ASKPASS", None)
     os.environ["SSH_ASKPASS_REQUIRE"] = "never"
-    if action in ("connect", "dispatch", "managed", "decision"):
+    if action in ("connect", "dispatch", "managed", "decision") or (action=="verify" and args.revision is not None):
         # Only reuse a master explicitly opened for this exact registration.
         # Keep the AF_UNIX path short even with a long Android data prefix.
         os.chdir(STORE)
@@ -432,7 +445,7 @@ def main():
     for action in ("dispatch", "managed", "decision", "turn", "last", "connect", "transport", "local", "ssh", "show", "agent", "verify", "remove", "shell", "run", "sftp", "forward", "reverse"):
         sub = actions.add_parser(action)
         sub.add_argument("name")
-        if action in ("agent", "shell", "sftp", "connect", "remove"):
+        if action in ("agent", "shell", "sftp", "connect", "remove", "verify"):
             sub.add_argument("--revision")
         if action in ("local", "ssh"):
             sub.add_argument("path")

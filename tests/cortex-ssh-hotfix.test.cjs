@@ -6,11 +6,11 @@ const manager=fs.readFileSync(root+'CortexSshManager.kt','utf8');
 const screen=fs.readFileSync(root+'CortexPreviewScreen.kt','utf8');
 const panel=fs.readFileSync(root+'CortexNativeAgentPanel.kt','utf8');
 const cli=fs.readFileSync('android-native/app/src/cortex/assets/cortex-foundation/aksara-workspace','utf8');
-test('SSH composer dispatch is explicitly separated from the local branch',()=>{
- assert.match(screen,/onEnter=\{val value=input;if\(remote!=null\)\{if\(vm\.sshReady\(selectedSlot\)\)vm\.ssh\.review\(selectedSlot,value\)\}else if\(nativeSelected\)/);
+test('Named workspace dispatch binds destination, capability and session before confirmation',()=>{
+ assert.match(screen,/onEnter=\{val value=input;if\(project!=null\)\{vm\.ssh\.review\(selectedSlot,value,vm\.automaticEngineering,vm::sshReady\)\}else if\(nativeSelected\)/);
  assert.match(manager,/val key=request\.target\.revision to request\.slot/);
- assert.match(manager,/CortexProjectRequest\(request\.target,prompt=request\.prompt,session=session/);
- assert.match(manager,/if\(!success\)verified=verified-request\.target\.revision/);
+ assert.match(manager,/CortexProjectRequest\(request\.target,prompt=request\.prompt,session=request\.session/);
+ assert.match(manager,/selected!=request\.target\|\|!ready\(request\.slot\)\|\|!canSubmit\(request\.slot\)\|\|session\(request\.slot\)!=request\.session/);
  assert.doesNotMatch(manager,/requestNative\(|vm\.submit\(/);
 });
 test('SSH profile verification and removal preserve pinned host identity',()=>{
@@ -27,9 +27,9 @@ test('SSH UI reuses the existing approval and terminal owners',()=>{
  assert.match(panel,/CortexSharedAgentApproval\(slot,controller\)/);
  assert.match(manager,/CortexSharedAgentApproval\(it,manager\.controllerForApproval\(\)\)/);
  assert.match(screen,/launchAgent\(slot,operation,project=target\)/);
- assert.match(screen,/remote!=null&&vm\.hasProjectTerminal\(selectedSlot,remote\)/);
+ assert.match(screen,/project!=null&&vm\.hasProjectTerminal\(selectedSlot,project\)/);
  assert.match(screen,/if\(sshAuthentication\)Text/);
- assert.match(screen,/else if\(!remoteTerminalVisible\) CortexCommandBar/);
+ assert.match(screen,/else if\(!projectTerminalVisible\) CortexCommandBar/);
  assert.match(manager,/onTerminal\(target,"connect"\)/);
  assert.match(manager,/onTerminal\(target,"shell"\)/);
  assert.match(manager,/onTerminal\(target,"sftp"\)/);
@@ -39,7 +39,7 @@ test('SSH UI reuses the existing approval and terminal owners',()=>{
 test('SSH and legacy project views share the revision-bound file and Git controls',()=>{
  const controller=fs.readFileSync(root+'CortexNativeAgentController.kt','utf8');
  const files=panel.slice(panel.indexOf('internal fun CortexProjectFiles('),panel.indexOf('internal fun CortexSharedAgentApproval('));
- assert.match(screen,/"Project Files" -> remote\?\.let \{ target->/);
+ assert.match(screen,/"Project Files" -> project\?\.let \{ target->/);
  assert.match(screen,/CortexProjectFiles\(inspector,vm,target\)/);
  assert.match(panel,/CortexProjectFiles\(slot,vm,target\)/);
  assert.match(files,/val request=CortexProjectRequest\(target\)/);
@@ -55,13 +55,17 @@ test('Cortex Hub uses aligned shared rows and evidence-backed status',()=>{
  assert.match(screen,/CortexPanelProbe\.github\(context,false\)/);
  assert.match(screen,/value=if\(runtimeMetrics!=null\)uiLabel\("Monitoring","Memantau"\)/);
 });
-test('Aksara Local is offered in the local environment and capability selection preserves SSH',()=>{
+test('Adaptive selection stays in the named local or SSH workspace',()=>{
  const selector=screen.slice(screen.indexOf('private fun CortexEngineSelector('),screen.indexOf('private fun CortexAgentSlotPreview('));
  assert.ok(selector.indexOf('CortexSlot.entries.forEach')<selector.indexOf('Text("Aksara Local"'));
  assert.doesNotMatch(selector,/allowAutomatic|Text\(uiLabel\("Automatic"/);
  assert.doesNotMatch(screen,/uiLabel\("Local","Tempatan"\)/);
- assert.match(screen,/onAutomatic=if\(remote==null\)vm::selectAutomaticEngineering else null/);
+ assert.match(screen,/onAutomatic=vm::selectAutomaticEngineering/);
  assert.match(selector,/if\(onAutomatic!=null\)Row/);
+ assert.match(manager,/automaticSlot\(\)\?:CortexSlot.valueOf\(EngineeringRoutePolicy.preferred\(prompt\).name\)/);
+ assert.match(manager,/automaticSlots\[request.target.revision\]=request.slot/);
+ assert.match(manager,/command\(listOf\("local",name,path\)\)/);
+ assert.match(screen,/CortexSshConversation\(vm.ssh,selectedSlot,vm.automaticEngineering/);
  assert.match(manager,/AgentButton\("Switch to Local",enabled\)\{vm\.chooseSsh\(null\)\}/);
  assert.match(manager,/AgentButton\("Use SSH in Code",enabled\)\{vm\.chooseSsh\(target\)\}/);
 });

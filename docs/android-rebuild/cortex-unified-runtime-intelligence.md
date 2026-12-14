@@ -10,7 +10,7 @@ Base `5add7b7d3087367925d741e85be18f95cd662d30`, the fetched and GitHub-confirme
 - Make the selected local or SSH project and requested capability explicit before admission. Keep project revision, provider, approval policy and upstream session identity bound through execution. A remote failure requires explicit correction or reconnection. Cancellation and uncertain interruption require explicit investigation before replay.
 - Move the existing shell, OpenCode, Hermes and Aksara Local capabilities into the shared workspace without cloning engines, tools, memory, permission flows or session stores. Remove external selectors after proving parity for managed and interactive workflows, skills and MCP, provider settings, approvals, tool output, cancellation and explicit recovery.
 - Keep noninteractive jobs separate from the existing terminal PTY. SSH credentials remain local to the client that uses them. Validate the public server key independently and keep strict checking for OpenSSH operations. Use the registered destination for remote file operations, tools and agent approvals.
-- Reuse Dynamic Island and Android native notification ownership from the shared runtime. Coordinate integration with **Aksara Global Color System & Lifecycle Refinement**. At baseline GitHub listed only Askesis #185 as open. The overlap candidates are Cortex's screen and its shared runtime status calls. Keep global UI components, Sara, Chat | Code, Main Chat, Askesis and release governance under their existing owners. Recheck the other PR's file list before shared lifecycle changes.
+- Reuse Dynamic Island and Android native notification ownership from the shared runtime. The global color and lifecycle PR is on hold during Cortex engineering. Keep global UI components, Sara, Chat | Code, Main Chat, Askesis and release governance under their existing owners.
 - Use existing Forge routing, evidence levels and affected checks. Record before and after measurements for identical workloads where possible. Treat pending, historical and unexecuted tests as distinct from exact-branch execution.
 
 ## Current execution paths
@@ -36,6 +36,18 @@ Base `5add7b7d3087367925d741e85be18f95cd662d30`, the fetched and GitHub-confirme
 | A selected SSH workspace hid its authentication terminal | E2/E4. The SSH panel now opens the existing PTY for authentication, shell and SFTP against the selected revision. The dedicated SSH PTY bypasses the task composer for input. Destination changes hide a scoped terminal without terminating it. The host OpenSSH fixture authenticated an encrypted key through a real PTY and executed through the revision-bound control socket. Android input and lifecycle remain pending. |
 | The SSH composer hid its selected project's file and Git tools | E2/E3. The existing file and Git controls are shared with the selected SSH workspace. Editor state keys include the registration revision. Named-project inspectors start the local transport from Ubuntu home and let the registered destination determine the project directory. A local agent workspace no longer needs to be created for those operations. |
 
+### Workspace consolidation after the SSH milestone
+
+The continuation started at `37bb926f2f76802d929f0b4418612e7d14aa8cfb`. The existing Code header now opens one **Workspaces** picker with Ubuntu Home, named local projects and SSH profiles. Register a local project by its absolute Ubuntu directory. Both named destinations expose the same composer, terminal entry points, source editor, Git and toolchain checks. Managed OpenCode offers Build or Plan mode, and Hermes retains its existing execution mode. Each review shows the exact project, backend, mode where applicable, and whether a session is being resumed.
+
+Aksara Local reuses the existing deterministic routing policy inside a named project. The proposed backend is visible before dispatch and stays pinned until **Start New Project Session**, including when the previous outcome is unknown. A failed route provides no permission to try another destination or backend. Named tasks use the destination's existing CLI configuration. Android Vault profiles still belong to the existing native panels. Those panels, the Ubuntu Home terminal, and the external capability selector remain available during parity verification.
+
+The existing managed approval bridge now also covers local named-project runs. The decision passes through the same revision-bound workspace command used for SSH and checks the admitted job and session. Named tool receipts expose tool identifiers, statuses and reported exit codes. The workspace skill browser reuses one bounded discovery routine in both legacy and named views, including for SSH. A discovered file or vendor tool receipt does not establish a live MCP or skill outcome. The Android-owned MCP catalogue and provider-owned configurations retain their existing authority and consent flows.
+
+Project shell, agent and verification jobs publish through the existing controller, Dynamic Island and Android foreground service. A shell workload uses the existing Ubuntu activity label. The project controller keeps legacy session checkpoints separate and publishes an unknown outcome when cancellation cannot confirm termination. Stopping the runtime cancels pending profile inspection. Prompt input is redirected from an app-private file that is unlinked after launch, avoiding a blocking pipe write ahead of the watchdog.
+
+Revision-bound verification runs fixed, disposable workloads through the selected project's supervisor and existing SSH authentication. **Project Files → Verify Toolchain** is the Android entry point. The terminal equivalent is `aksara-doctor --project PROJECT REVISION TOOL`. This runs a workload and checks the receipt, rather than inferring availability from a binary name.
+
 On a registered profile, **Verify Connection** checks the existing pinned noninteractive workspace route. A follow-up transport diagnosis can accompany exit 255. For deliberate transport-only diagnosis, use `aksara-doctor --ssh PROJECT REVISION` with the revision from `aksara-workspace profiles`. The probe sends a standard SSH identification string, reads bounded banner data and closes before authentication. A later follow-up can see a different network condition than the original connection. Keep strict host verification enabled.
 
 Registration stores addresses, project directories, public pins and optional identity paths in private profiles. Private key material and passwords stay in OpenSSH's existing path. Diagnostics render fixed strings and integers. The profile lock protects cooperating writes. The app-private Ubuntu environment shares the app identity and is not a confinement boundary against arbitrary commands running under that identity. SSH commands inherit the authorized remote account's access. Project-relative source operations and agent approval forwarding retain their existing path and revision checks. No new network service or inbound listener runs in the app.
@@ -44,17 +56,17 @@ Registration stores addresses, project directories, public pins and optional ide
 
 | ID | This branch | Remaining acceptance or engineering |
 | --- | --- | --- |
-| D01 | Mapped existing owners. Removed the implicit SSH-to-local transition from the capability selector. | One project-centered surface and end-to-end parity before selector retirement. |
+| D01 | Added one named workspace picker and composer for local and SSH. Preserved Ubuntu Home and legacy panels. | End-to-end parity before selector retirement. |
 | D02 | Reviewed loader pin, child resolution, hard-link compatibility and socket hooks. Avoided profile hard-link dependence. | Android loader and child workload comparison, including bundled gh, followed by evidence-backed native decision. |
 | D03 | Split registration and network outcomes, removed guest temporary key pathname, verified host OpenSSH with strict pins. | Founder Termux transport, password/encrypted-key prompt, authorized independent remote host, interruption and reconnection on Android. |
 | D04 | Connected the selected SSH workspace to the existing PTY for authentication, shell and SFTP. Host PTY and supervisor tests exercised input, an encrypted-key passphrase, exit and cancellation. | Android IME, resize, ANSI, password, Ctrl+C, concurrent and background terminal sessions. |
-| D05 | Retained native adapters, deterministic Aksara Local eligibility and per-backend checkpoint selection. | Live managed and interactive parity for all three capabilities. |
-| D06 | Reused the source browser, editor and Git in the selected SSH workspace. Preserved registered project routes, interactive agent access and explicit session recovery. | Unify project selection across local composer and build/test controls. Verify stale buffers on Android. |
-| D07 | Exercised existing fixed host workloads, real Pyright and TypeScript symbols, and the existing Python DAP regression. | Current Android compiler, package-manager and LSP workloads for supported targets. |
-| D08 | Traced existing managed tools, Skills discovery, native commands and provider-owned MCP configuration. | Verify end-to-end tool authorization, execution destination, cancellation and results through the existing owners. |
-| D09 | Established paired host profile measurements. Selecting a backend in an SSH workspace no longer invokes unrelated local agent health checks. | Android startup, steady and idle CPU, PSS, disk, orphan and parallel cleanup measurements using comparable builds. |
+| D05 | Added explicit and adaptive capability routing within named projects, Build/Plan mode, and revision-bound approval for both managed destinations. | Live managed and interactive parity for all three capabilities, including native Vault provider parity. |
+| D06 | Shared source browser, editor, Git, disposable workload directories and session recovery across named local and SSH projects. Rejects replacement symlinks in local project paths. | Verify stale buffers and destination changes on Android. |
+| D07 | Wired existing fixed workloads into the selected project's toolchain UI and Doctor. Kept real host language server and debugger evidence. | Current Android compiler, package-manager and LSP workloads for supported targets. |
+| D08 | Shared scoped skill discovery, vendor tool receipts and the established approval inbox across named local and SSH. | Live authorized skill/MCP execution and independent endpoint acceptance. |
+| D09 | Measured supervisor startup latency on paired host workloads. Redirected project prompts without waiting on a stdin pipe. | Android startup, steady and idle CPU, PSS, disk, orphan and parallel cleanup measurements using comparable builds. |
 | D10 | Existing installation continuity retained. Explicit checkpoint selection avoids replay. | Process-death, app switching and network-interruption device acceptance. |
-| D11 | Reused existing review and lifecycle paths. | Shared lifecycle coordination and physical Dynamic Island/notification validation. |
+| D11 | Both project entry points use the existing controller's cancellation registration and lifecycle publisher. Ubuntu shell and verification reuse the same activity and service. | Physical Dynamic Island/notification validation. |
 | D12 | Added bounded transport probe to workspace launcher and Cortex Doctor, with sanitized operation diagnostics. | Android stage evidence for the founder's failure and coverage for remaining agent/tool diagnostics. |
 | D13 | Retained strict pinning, independent fingerprint confirmation and approval binding. Serialized profile writes and blocked implicit environment change. | Wrong-key, stale revision, credential and approval replay checks across Android and an authorized independent target. |
 | D14 | Used Forge plan and existing tests and CI. Recorded exact base, evidence boundaries and checkpoint. | Final candidate gate and physical verification; record exact HEAD and CI snapshot in the draft. |
@@ -121,7 +133,16 @@ Linux x86_64, local registration against the same generated ED25519 public key, 
 | Logical profile-store bytes | 5,544 | 5,544 |
 | Allocated file blocks | 90,112 bytes | 90,112 bytes |
 
-The candidate used one additional empty lock file and had modest host runtime overhead. The group did not measure Android bootstrap, Android idle resource use, or APK startup. No performance improvement is claimed.
+The candidate used one additional empty lock file and had modest host runtime overhead. This comparison covers host profile registration. Android bootstrap, APK startup and Android idle resource use remain unmeasured.
+
+### Paired host process supervision
+
+Linux x86_64, 20 alternating samples per version after two warmups. The prior SSH milestone supervisor is the baseline. Median wall and child CPU cover the supervisor and its `/bin/sleep` workload. The candidate checks for a short child exit within the existing first polling interval, then keeps the previous long-job polling cadence and owned-tree cleanup.
+
+| Workload | Baseline wall / CPU | Candidate wall / CPU |
+| --- | ---: | ---: |
+| 30 ms child | 188.63 / 35.06 ms | 79.69 / 35.92 ms |
+| 400 ms child | 487.06 / 37.50 ms | 486.02 / 35.68 ms |
 
 ### Reproduction and device handoff
 

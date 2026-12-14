@@ -155,7 +155,7 @@ const checks=[
     "Cortex engine selector and runtime navigation",
     "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt",
     [
-      "onAutomatic=if(remote==null)vm::selectAutomaticEngineering else null,onSelect=vm::selectSlot)",
+      "onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot)",
       "val selected=!automatic&&slot==selectedSlot",
       "aksaraBouncyClick{expanded=false;onAutomatic()}",
       "aksaraBouncyClick(onClick={expanded=false;onSelect(slot)})",

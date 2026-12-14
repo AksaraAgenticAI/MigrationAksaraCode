@@ -35,7 +35,7 @@ test('quick doctor avoids network and build tasks, marks presence-only checks',(
 });
 test('compact Cortex header uses the floating engine selector instead of tabs',()=>{
   assert.doesNotMatch(screen,/CortexTriNode\(slot,health/);
-  assert.match(screen,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,\s+onAutomatic=if\(remote==null\)vm::selectAutomaticEngineering else null,onSelect=vm::selectSlot\)/);
+  assert.match(screen,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,\s+onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot\)/);
   assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
   assert.doesNotMatch(screen,/SessionChip|selectableGroup\(\)/);
   const selector=section(screen,'private fun CortexEngineSelector','private fun CortexAgentSlotPreview');
@@ -493,9 +493,12 @@ test('Paid video recovery is bound to a private receipt and read-only GET',()=>{
 });
 test('Both engineering routes expose scoped workspace skills without claiming execution',()=>{
  assert.ok(panel.includes('controller.inspect(slot,"workspace-skills")'));
- assert.ok(engine.includes('root.canonicalFile!=root.absoluteFile'));
- assert.ok(engine.includes('discovery does not prove loading or execution'));
- assert.ok(engine.includes('scanned++<5000'));
+ assert.ok(panel.includes('controller.inspect(slot,"project-skills",project=request)'));
+ const skills=section(engine,'"workspace-skills","project-skills"->','"project-files","project-read"->');
+ assert.ok(skills.includes('directory.resolve() == directory'));
+ assert.ok(skills.includes('Discovery does not establish loading or execution'));
+ assert.ok(skills.includes('remaining = 5000'));
+ assert.ok(skills.includes('child.is_dir(follow_symlinks=False)'));
 });
 
 test('Attach is limited to a verified owned executable and never a user supplied PID',()=>{

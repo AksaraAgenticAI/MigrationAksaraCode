@@ -201,6 +201,10 @@ Subsystem sftp internal-sftp
             def verify_master():
                 result = invoke("dispatch", "encrypted", revision, "pwd", check=True)
                 assert result.stdout.strip() == str(remote)
+                workload = invoke(
+                    "verify", "encrypted", "network", "--revision", revision, check=True
+                )
+                assert workload.stdout.strip() == "VERIFIED-network"
 
             encrypted_key_terminal(
                 command + ["connect", "encrypted", "--revision", revision],
