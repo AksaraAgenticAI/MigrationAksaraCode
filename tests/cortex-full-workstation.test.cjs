@@ -153,11 +153,14 @@ test('Cortex configures requested toolsets once through profile YAML and verifie
   assert.doesNotMatch(build,/for name in video video_gen x_search stt kanban context_engine a2a/);
   assert.doesNotMatch(build,/Hermes toolset not enabled/);
 });
-test('Android excludes only incompatible CUDA accelerator before sealing and retains APK budget',()=>{
+test('Android excludes only incompatible CUDA accelerator before sealing and retains online payload budget',()=>{
   assert.match(build,/name != "llamacpp-cuda"/);
   assert.match(build,/zstd -T2 -19/);
   assert.match(build,/rootfs-size\.txt/);
-  assert.match(build,/1800000000/);
+  assert.match(build,/test "\$bytes" -lt 2100000000/);
+  assert.doesNotMatch(build,/test "\$bytes" -lt 1800000000/);
+  assert.ok(2100000000 < 2 ** 31);
+  assert.match(wf,/manifest\['payloadBytes'\] < 2147483648/);
 });
 
 test('PPTX uses the active apt Python site and a checksum-verified repair asset',()=>{

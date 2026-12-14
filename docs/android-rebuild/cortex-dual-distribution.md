@@ -2,7 +2,7 @@
 
 Owner direction (2026-12-14): publish only Basic APK, using the existing online installer to deliver the complete Ubuntu ARM64 workstation. Basic describes delivery, not capabilities. The Full offline APK is retired for new releases. Existing signed installations and historical release assets are not deleted. The internal full-workstation manifest identifier remains a payload schema, not a second app edition.
 
-CI builds the workstation once, uses the existing verified cache, pins the exact SHA-256 and length in the APK manifest, and publishes the APK only after verifying the corresponding payload and release asset set. Preserve signing identity, user files, installed runtimes, resume and interrupted-install recovery. The GitHub release per-asset limit remains a real constraint; if exceeded, design and verify authenticated segmented delivery before publishing. Do not reduce essential workstation functionality solely to meet APK size.
+CI builds the workstation once, uses the existing verified cache, pins the exact SHA-256 and length in the APK manifest, and publishes the APK only after verifying the corresponding payload and release asset set. Preserve signing identity, user files, installed runtimes, resume and interrupted-install recovery. The compressed workstation build budget is 2,100,000,000 bytes, below the GitHub release per-asset ceiling of 2,147,483,648 bytes. The GitHub release per-asset limit remains a real constraint; if exceeded, design and verify authenticated segmented delivery before publishing. Do not reduce essential workstation functionality solely to meet APK size.
 
 ## Terminal readiness scope
 

@@ -480,7 +480,9 @@ grep -qx 'PPTX ROUNDTRIP PASS' "$delivery/offline-repair-smoke.txt"
 grep -q 'PNPM repair: attempting bundled package' "$delivery/offline-repair-smoke.txt"
 grep -qx WORKSTATION_LOCAL_OK "$delivery/offline-repair-smoke.txt"
 bytes="$(stat -c %s "$delivery/bootstrap-arm64.tar.zst")"
-test "$bytes" -lt 1800000000 || { echo "Workstation payload too large for single APK budget: $bytes"; exit 1; }
+# Online payload is independent of APK size. Keep 47,483,648 bytes below the
+# GitHub release asset ceiling (2 GiB); larger payloads require segmented delivery.
+test "$bytes" -lt 2100000000 || { echo "Workstation exceeds online single-asset budget: $bytes; segmented delivery required"; exit 1; }
 python3 - "$delivery" "$bytes" "$pin" "$apt_snapshot" "$gh_commit" "$pnpm_expected" "$base" "$overlay" "$out/cortex-licenses/upstream-apk.sha256" "$work/opencode" <<'PY'
 import json, pathlib, sys, hashlib
 d=pathlib.Path(sys.argv[1])
