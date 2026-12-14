@@ -1,0 +1,11 @@
+# Aksara & Sara Post-Release Repair
+Baseline 474bccd6b94f38baad46b9d5c3f6279ded2b76fb (owner-tested p700). All eleven scopes approved; no merge or release.
+1–2: owner evidence 96.5s recording in Aksara mode; remove mode gate for idle and roaming; allow focused-but-empty composer; retain operation/modal/lifecycle and typing gates. 100 expressions and 5s/10–20s cadence unchanged.
+3/8: model download lacked a foreground lease. Use existing operation owner and unified notification builder with Sara monochrome icon, bounded dataSync lease, progress and cancellation. Runtime standby notification returned after force stop; exact transient disappearance not proven. Audit remaining notification call sites and physical continuity.
+4: source routing is shared; explicit local choice intentionally fails closed. No silent cloud fallback. Need same-setting Aksara/Sara replay and selection lifecycle evidence before attributing observed errors to persona.
+5/7: evidence PSS 256/793/214 MB; retention not proven leak. Explicit unload on deactivation and log cleanup result/PSS. Background memory inference now requires selected model rather than silently reopening a deactivated model. Native allocator attribution, context budgeting, repeated cycle tests and thermal/resource admission audit remain open. No safety thresholds lowered.
+6: original rounded Aksara bubble, bounded cloud outline only in Sara mode. Existing messages and streaming use same renderer. Preserve theme and app launcher.
+9: separate undo draft copy, avoid identical-draft confirmation, content-fit dialog, no auto send. Tutorial retains own copy.
+10: first nonempty delta measurement; observed 3717ms first token/3793ms duration versus owner-reported ~5000ms earlier. Need stage timing and controlled benchmark; no speed claim.
+11: Sara default for absent voice preference; retain explicitly saved choices, inference already uses shared Sara instruction.
+Verification: source-only batch; full Forge checkout/Gradle/native device unavailable in connector session; CI pending. Add/execute regression cases for mode switching, idle cancellation, notification progress/cancel/relaunch, unload failure and repeated cycles, routing parity, undo race and voice preference. Do not close residual work on green CI alone.

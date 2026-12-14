@@ -399,7 +399,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     var anchorCenter by remember{mutableStateOf<Offset?>(null)}
     var islandCenter by remember{mutableStateOf<Offset?>(null)}
     LaunchedEffect(active){if(!active)islandCenter=null}
-    val idleEnabled=allowPlayfulIdle&&AksaraThemeState.experience==AksaraExperience.SARA&&showCharacter&&showSaraAnchor&&allowInteraction&&!linux&&!active&&!saraShortcutsOpen&&current?.loaded==true&&characterOwner?.idleBlocked!=true&&lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    val idleEnabled=allowPlayfulIdle&&showCharacter&&showSaraAnchor&&allowInteraction&&!linux&&!active&&!saraShortcutsOpen&&current?.loaded==true&&characterOwner?.idleBlocked!=true&&lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     var idlePhrase by remember{mutableStateOf<String?>(null)}
     var roamFraction by remember{mutableFloatStateOf(0f)}
     var roamState by remember{mutableStateOf(SaraMotionState.IDLE)}
@@ -420,7 +420,10 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         while(true){
             delay(kotlin.random.Random.nextLong(3000L,8001L))
             roamState=listOf(SaraMotionState.IDLE,SaraMotionState.IDLE,SaraMotionState.CURIOUS,SaraMotionState.PLAYFUL,SaraMotionState.CALM,SaraMotionState.SLEEPING).random()
-            if(roamState!=SaraMotionState.SLEEPING&&kotlin.random.Random.nextFloat()<.78f)roamFraction=kotlin.random.Random.nextFloat()*2f-1f
+            if(roamState!=SaraMotionState.SLEEPING){
+                val next=if(roamFraction>=0f)-kotlin.random.Random.nextFloat()*.55f-.35f else kotlin.random.Random.nextFloat()*.55f+.35f
+                roamFraction=next
+            }
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().then(if(showSaraAnchor)Modifier.height(84.dp).onGloballyPositioned{coordinates->

@@ -76,7 +76,7 @@ internal class ChatInferenceTransport(
                 }
             }else incoming
             if (event is ChatEvent.Delta) {
-                if (!sawFirstDelta) {
+                if (!sawFirstDelta && event.text.isNotEmpty()) {
                     sawFirstDelta = true
                     mutable.update { it.copy(responsePhase = "streaming",lastFirstTokenMs=elapsedMs()) }
                 }

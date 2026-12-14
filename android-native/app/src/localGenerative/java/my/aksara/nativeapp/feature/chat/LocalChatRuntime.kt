@@ -40,7 +40,8 @@ internal object LocalChatRuntime {
         outcome(manager(app).select(modelId))
     }
     suspend fun deactivate(app:Application):String?=owner.withLock {
-        outcome(manager(app).clearSelection())
+        val cleared=outcome(manager(app).clearSelection())
+        if(cleared!=null)cleared else releaseModel("deactivate")
     }
     suspend fun remove(app:Application,modelId:String):String?=owner.withLock {
         outcome(manager(app).remove(modelId))
@@ -53,7 +54,7 @@ internal object LocalChatRuntime {
         my.aksara.nativeapp.core.network.NativeInferenceScheduler.run {
             GlobalModelExecution.run { owner.withLock {
                 if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
-                val model=manager(app).installedDescriptorForMemory()?:return@withLock null
+                val model=manager(app).selectedDescriptor()?:return@withLock null
                 infer(app,model,prompt,128,0f){}.answer
             } }
         }
@@ -63,6 +64,17 @@ internal object LocalChatRuntime {
             val model = manager(app).selectedDescriptor() ?: return@withLock LocalChatRoute.Result(error = "Belum ada model setempat yang dipilih. Tiada fallback cloud.")
             infer(app,model,prompt,128,0.7f,onDelta)
         } }
+
+    /** Serialize release with every local inference; never report cleanup success on failure. */
+    private suspend fun releaseModel(reason:String):String? {
+        val before=android.os.Debug.getPss()
+        val result=CpuLocalInferenceEngine.unloadModel()
+        val after=android.os.Debug.getPss()
+        val error=outcome(result)
+        android.util.Log.i("AksaraLocalMemory","release=$reason pssBeforeKiB=$before pssAfterKiB=$after result="+(if(error==null)"released" else "failed"))
+        if(error!=null)android.util.Log.w("AksaraLocalMemory","Native unload failed")
+        return error
+    }
 
     /** The existing native lifecycle is shared by both purposes, not duplicated. */
     private suspend fun infer(app:Application,model:LocalModelDescriptor,prompt:String,
@@ -87,7 +99,7 @@ internal object LocalChatRuntime {
         finally {
             // Joining/cleanup is independent of the cancelled request.
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                CpuLocalInferenceEngine.unloadModel()
+                releaseModel("inference-finally")
             }
         }
     }

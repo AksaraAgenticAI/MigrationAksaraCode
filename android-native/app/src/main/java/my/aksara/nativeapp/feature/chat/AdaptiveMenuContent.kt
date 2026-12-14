@@ -178,10 +178,12 @@ internal object LocalModelOperationOwner {
                     NativeRuntimeBus.publish("model.operation","idle")
                     NativeRuntimeBus.publish("model.progress","idle")
                     workingId="";operation="";progress.value=null;networkWaiting=false;job=null
+                    if(action=="Download")ModelDownloadForegroundService.finish(app)
                     refresh(app)
                 }
             }
         }
+        if(action=="Download")ModelDownloadForegroundService.start(app)
         next.start()
         return next
     }
