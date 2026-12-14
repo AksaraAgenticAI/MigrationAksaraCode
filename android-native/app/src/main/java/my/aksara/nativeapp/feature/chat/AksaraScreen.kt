@@ -1504,7 +1504,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             AksaraGlassSurface(
                 Modifier.width(bubbleWidth).testTagCompat("bubble")
                     .then(if(messageLongPress!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick=messageLongPress,onClick={}) else Modifier),
-                radius=22.dp,shape=if(AksaraThemeState.experience==AksaraExperience.SARA)CloudChatBubbleShape else RoundedCornerShape(22.dp),role=LiquidGlassRole.Bubble,
+                radius=22.dp,shape=chatBubbleShape(AksaraThemeState.experience),role=LiquidGlassRole.Bubble,
                 border=if(highlighted)uiAccent().copy(alpha=.92f) else Color.Transparent,
                 bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble
             ) {
@@ -1538,6 +1538,9 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         }
     }
 }
+internal fun chatBubbleShape(experience:AksaraExperience):androidx.compose.ui.graphics.Shape =
+    if(experience==AksaraExperience.SARA)CloudChatBubbleShape else RoundedCornerShape(22.dp)
+
 /** Scalloped bubble outline within the existing content bounds. */
 private val CloudChatBubbleShape=androidx.compose.foundation.shape.GenericShape { size, _ ->
     val w=size.width;val h=size.height

@@ -55,8 +55,10 @@ object CpuLocalInferenceEngine : LocalInferenceEngine {
             LocalModelAdmission.verify(config.root, model) { ensureActive() }
         } ?: return@withLock failure(LocalInferenceError.INVALID_MODEL)
         // Native replacement unloads the previous model before allocating another.
-        val threads = LocalResourceAdmission.admit(verified.bytes, model.contextTokens, config.resources())
-            ?: return@withLock failure(LocalInferenceError.INSUFFICIENT_MEMORY)
+        val resourceSnapshot=config.resources()
+        val threads = LocalResourceAdmission.admit(verified.bytes, model.contextTokens, resourceSnapshot)
+            ?: return@withLock LocalInferenceResult.Failure(LocalInferenceError.INSUFFICIENT_MEMORY,
+                "Available RAM: "+resourceSnapshot.availableBytes/1048576L+" MiB; estimated required: "+(LocalResourceAdmission.requiredBytes(verified.bytes,model.contextTokens)?:0L)/1048576L+" MiB; low memory: "+resourceSnapshot.lowMemory+"; thermal: "+resourceSnapshot.thermalStatus)
         active = null
         try {
             val result = status(nativeCall { LlamaCppNative.load(it,
@@ -65,7 +67,7 @@ object CpuLocalInferenceEngine : LocalInferenceEngine {
             result
         } catch (e: CancellationException) {
             // If native finished load just before cancellation, retire that model too.
-            withContext(NonCancellable) { nativeCall { LlamaCppNative.unload(it) } }
+            withContext(NonCancellable) { runCatching { nativeCall { LlamaCppNative.unload(it) } } }
             throw e
         } catch (e: LinkageError) { failure(LocalInferenceError.RUNTIME_UNAVAILABLE) }
           catch (e: Exception) { failure(LocalInferenceError.INTERNAL) }

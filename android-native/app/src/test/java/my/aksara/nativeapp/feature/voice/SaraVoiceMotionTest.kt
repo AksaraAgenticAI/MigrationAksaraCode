@@ -42,6 +42,8 @@ class SaraVoiceMotionTest {
         assertEquals("auto",restoreVoiceSpokenLanguage("invalid"))
         assertEquals("ms-MY",restoreVoiceSpokenLanguage("ms-MY"))
         assertEquals("en",restoreVoiceSpokenLanguage("en"))
+        assertEquals("Sara",restoreVoicePersonality(null,null))
+        assertEquals("Sara",restoreVoicePersonality("unknown",null))
         assertEquals("Sara",restoreVoicePersonality("Sara",null))
         assertEquals("Default",restoreVoicePersonality("Default",null))
         assertEquals(true,voiceSpokenLanguageInstruction("en").contains("English"))

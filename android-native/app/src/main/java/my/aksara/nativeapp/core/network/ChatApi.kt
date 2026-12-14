@@ -109,7 +109,26 @@ internal object ChatTransportBudget {
     const val CALL_TIMEOUT_SECONDS = 170L
     const val COLLECTION_TIMEOUT_MS = (CALL_TIMEOUT_SECONDS + 20L) * 1000L
 }
+private class ChatConnectionTiming:EventListener(){
+    private val start=System.nanoTime()
+    private var dnsStart=0L;private var dnsMs=0L
+    private var connectStart=0L;private var connectMs=0L
+    private var tlsStart=0L;private var tlsMs=0L
+    private var requestEnd=0L
+    private fun elapsed(since:Long)=if(since==0L)0L else (System.nanoTime()-since)/1_000_000L
+    override fun dnsStart(call:Call,domainName:String){dnsStart=System.nanoTime()}
+    override fun dnsEnd(call:Call,domainName:String,inetAddressList:List<java.net.InetAddress>){dnsMs+=elapsed(dnsStart)}
+    override fun connectStart(call:Call,inetSocketAddress:java.net.InetSocketAddress,proxy:java.net.Proxy){connectStart=System.nanoTime()}
+    override fun secureConnectStart(call:Call){tlsStart=System.nanoTime()}
+    override fun secureConnectEnd(call:Call,handshake:Handshake?){tlsMs+=elapsed(tlsStart)}
+    override fun connectEnd(call:Call,inetSocketAddress:java.net.InetSocketAddress,proxy:java.net.Proxy,protocol:Protocol?){connectMs+=elapsed(connectStart)}
+    override fun requestBodyEnd(call:Call,byteCount:Long){requestEnd=System.nanoTime()}
+    override fun responseHeadersEnd(call:Call,response:Response){
+        android.util.Log.d("AksaraChatTiming","headersMs="+elapsed(start)+" dnsMs="+dnsMs+" connectMs="+connectMs+" tlsMs="+tlsMs+" afterRequestMs="+elapsed(requestEnd)+" newConnection="+(connectStart!=0L))
+    }
+}
 private val sharedChatClient = OkHttpClient.Builder()
+    .eventListenerFactory{ChatConnectionTiming()}
     .connectTimeout(20, TimeUnit.SECONDS).readTimeout(165, TimeUnit.SECONDS).callTimeout(ChatTransportBudget.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
 
@@ -333,6 +352,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val work = launchSafely(
             onError = { close(BackendNetworkErrors.translate(it,targetOrigin(BackendRoutes.STREAM))) },
             block = {
+                val transportStarted=System.nanoTime()
+                var firstFrame=false
                 val response = call.execute()
                 response.use { res ->
                     if (res.code in listOf(404, 405, 501)) {
@@ -367,6 +388,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         }
                         val event = Ndjson.parse(line)
                         if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > 40_000) throw IOException("Jawapan melebihi had.") }
+                        if(event is ChatEvent.Delta&&event.text.isNotEmpty()&&!firstFrame){firstFrame=true;android.util.Log.d("AksaraChatTiming","firstDeltaTransportMs="+(System.nanoTime()-transportStarted)/1_000_000L)}
                         if (event != null) send(event)
                         if (event is ChatEvent.Done) { done = true; break }
                     }

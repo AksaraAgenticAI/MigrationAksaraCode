@@ -11,6 +11,12 @@ import kotlinx.coroutines.sync.withLock
  * fail-closed adapter. Approved installed models only; no implicit downloads. */
 internal object LocalChatRuntime {
     private val owner = Mutex()
+    private var cleanupPending=false
+    private fun releasePreferences(app:Application)=app.getSharedPreferences("aksara_local_release_policy",android.content.Context.MODE_PRIVATE)
+    private fun excludedMemoryModels(app:Application)=releasePreferences(app).getStringSet("deactivated_models",emptySet()).orEmpty().toSet()
+    private suspend fun rememberExcludedModels(app:Application,hashes:Set<String>):Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+        releasePreferences(app).edit().putStringSet("deactivated_models",hashes).commit()
+    }
     private fun approvedCatalog(snapshot:LocalModelCatalogSnapshot)=LocalModelCatalog(
         if(!snapshot.approved)emptyList() else snapshot.candidates.map{
             LocalModelManifest(it.id,it.revision,it.url,it.license,it.sha256,it.bytes,it.contextTokens)
@@ -37,10 +43,18 @@ internal object LocalChatRuntime {
         outcome(manager(app).download(modelId,onProgress))
     }
     suspend fun activate(app:Application,modelId:String):String?=owner.withLock {
-        outcome(manager(app).select(modelId))
+        val models=manager(app)
+        val selected=outcome(models.select(modelId))
+        if(selected!=null)selected else {
+            val hash=models.selectedDescriptor()?.expectedSha256
+            if(hash!=null&&!rememberExcludedModels(app,excludedMemoryModels(app)-hash))"Memory model policy could not be saved" else null
+        }
     }
     suspend fun deactivate(app:Application):String?=owner.withLock {
-        val cleared=outcome(manager(app).clearSelection())
+        val models=manager(app)
+        val hash=models.selectedDescriptor()?.expectedSha256
+        if(hash!=null&&!rememberExcludedModels(app,excludedMemoryModels(app)+hash))return@withLock "Memory model policy could not be saved"
+        val cleared=outcome(models.clearSelection())
         if(cleared!=null)cleared else releaseModel("deactivate")
     }
     suspend fun remove(app:Application,modelId:String):String?=owner.withLock {
@@ -54,7 +68,7 @@ internal object LocalChatRuntime {
         my.aksara.nativeapp.core.network.NativeInferenceScheduler.run {
             GlobalModelExecution.run { owner.withLock {
                 if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
-                val model=manager(app).selectedDescriptor()?:return@withLock null
+                val model=manager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
                 infer(app,model,prompt,128,0f){}.answer
             } }
         }
@@ -71,6 +85,7 @@ internal object LocalChatRuntime {
         val result=CpuLocalInferenceEngine.unloadModel()
         val after=android.os.Debug.getPss()
         val error=outcome(result)
+        cleanupPending=error!=null
         android.util.Log.i("AksaraLocalMemory","release=$reason pssBeforeKiB=$before pssAfterKiB=$after result="+(if(error==null)"released" else "failed"))
         if(error!=null)android.util.Log.w("AksaraLocalMemory","Native unload failed")
         return error
@@ -84,10 +99,14 @@ internal object LocalChatRuntime {
         if (!LlamaCppNative.isAvailable())
             return LocalChatRoute.Result(error = "Runtime setempat tidak tersedia.")
         return try {
+            if(cleanupPending){val failed=releaseModel("retry-before-load");if(failed!=null)return LocalChatRoute.Result(error="Local model cleanup incomplete; try again.")}
             AndroidLocalInference.configure(app)
+            val snapshot=AndroidLocalInference.resources(app)
+            android.util.Log.i("AksaraLocalMemory","load context="+model.contextTokens+" availableBytes="+snapshot.availableBytes+" lowMemory="+snapshot.lowMemory+" thermal="+snapshot.thermalStatus+" pssKiB="+android.os.Debug.getPss())
             val loaded = CpuLocalInferenceEngine.loadModel(model)
             if (loaded is LocalInferenceResult.Failure)
-                return LocalChatRoute.Result(error = "Model setempat gagal dimuat: " + loaded.code.name)
+                return LocalChatRoute.Result(error = "Model setempat gagal dimuat: " + loaded.code.name + (loaded.message?.let{" · "+it}?:""))
+            android.util.Log.i("AksaraLocalMemory","loaded pssKiB="+android.os.Debug.getPss())
             val output = CpuLocalInferenceEngine.generateStreaming(
                 LocalInferenceRequest(prompt,maxOutputTokens,temperature,applyChatTemplate = true),onDelta)
             when (output) {

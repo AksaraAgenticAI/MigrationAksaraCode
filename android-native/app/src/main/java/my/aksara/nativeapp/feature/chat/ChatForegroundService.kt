@@ -56,7 +56,7 @@ class ChatForegroundService:Service(){
             val cortex=my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW
             val activityStatus=ChatResponseLifecycle.label(chatState.responsePhase,english=true).ifBlank{"Working"}
             val notification=UnifiedNotificationEngine.build(this,CHANNEL,android.R.drawable.stat_sys_download,
-                if(sara)"Sara" else if(cortex)"Cortex" else "Aksara A.I.",activityStatus,
+                if(sara)"Sara" else if(cortex)"Sara · Cortex" else "Sara · Aksara",activityStatus,
                 identity=if(sara)UnifiedNotificationEngine.Identity.SARA else if(cortex)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
                 kind=UnifiedNotificationEngine.Kind.PROGRESS,ongoing=true,open=open,indeterminate=true,
                 actions=listOf(UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_view,"View Activity",open),
