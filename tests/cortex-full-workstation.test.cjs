@@ -316,3 +316,15 @@ test('Cortex rebuilds the pinned security-patched tar source and requires ENOSYS
   assert.match(probe,/\/usr\/bin\/dpkg-deb/);
   assert.match(probe,/sentinel\.read_text\(\) == "UNCHANGED"/);
 });
+
+test('tar build dependencies cannot replace GNU coreutils in the delivered root',()=>{
+  assert.match(build,/runtime_root="\$root"/);
+  assert.match(build,/root="\$work\/tar-builder"/);
+  assert.match(build,/apt-get -s --no-install-recommends build-dep/);
+  assert.match(build,/Remv.*coreutils-from-gnu/);
+  assert.ok(build.indexOf('root="$work/tar-builder"') < build.indexOf('apt-get --no-install-recommends -y build-dep'));
+  assert.ok(build.indexOf('root="$runtime_root"') < build.indexOf('inside dpkg -i /tmp/aksara-tar-build/tar.deb'));
+  assert.match(build,/coreutils-from-gnu\)" = "\$gnu_before"/);
+  assert.match(build,/apt-get install --no-remove --no-install-recommends/);
+  assert.match(build,/CORTEX_TAR_COMPAT_OK/);
+});
