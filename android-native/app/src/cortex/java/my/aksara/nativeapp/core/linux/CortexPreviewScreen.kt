@@ -1537,7 +1537,8 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
             val bodyModifier=when(title) {
                 "System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()
                 "Cortex HUB" -> Modifier.weight(1f,fill=false)
-                "Tutorial Library","SSH" -> Modifier.weight(1f).fillMaxWidth()
+                "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()
+                "SSH" -> Modifier.weight(1f).fillMaxWidth()
                 "Smart Clipboard" -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
                 else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
             }
