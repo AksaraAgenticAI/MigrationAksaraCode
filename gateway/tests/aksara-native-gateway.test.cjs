@@ -136,10 +136,32 @@ test("native identity is consistent across routing and cannot be replaced by req
  const s=G.systemFor(r);
  assert.match(s,/Shaiful Ridhwan hanya apabila ditanya/);assert.match(s,/Adaptive dan BYOK/);assert.match(s,/aku\/kau/);assert.doesNotMatch(s,/The Coder Poet|FAKE_IDENTITY/);
 });
-test("session affinity respects adaptive priority and cooldown",()=>{
+test("native routing has no name priority or previous-provider affinity",()=>{
  const r=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
- assert.equal(r.order(["gemini","groq"],"low",1000,"groq")[0],"groq");
- r.observe("gemini",false,5,404,1000);assert.deepEqual(r.order(["gemini","groq"],"low",1001,"groq"),["groq"]);
+ const ids=["gemini","groq","openrouter","nararouter"];
+ const winners=new Set();
+ for(let now=1000;now<1004;now++){
+  const ordered=r.order(ids,"low",now,"gemini");
+  assert.deepEqual(ordered,r.order([...ids].reverse(),"high",now,"groq"));
+  winners.add(ordered[0]);
+ }
+ assert.equal(winners.size,ids.length);
+ r.observe("openrouter",true,250,200,2000);
+ r.observe("gemini",true,2000,200,2001);
+ r.observe("groq",true,1000,200,2002);
+ assert.equal(r.order(ids,"high",2003,"gemini")[0],"openrouter");
+ r.observe("openrouter",false,5,429,2004,60);
+ assert.ok(!r.order(ids,"low",2005,"openrouter").includes("openrouter"));
+ assert.deepEqual(r.order(["gemini"],"low",2005),["gemini"]);
+});
+test("unmeasured eligible providers receive bounded ordinary-request exploration",()=>{
+ const r=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
+ for(let i=0;i<7;i++)r.observe("groq",true,100,200,1000+i);
+ assert.equal(r.order(["groq","nararouter"],"low",1010)[0],"groq");
+ r.observe("groq",true,100,200,1011);
+ assert.equal(r.order(["groq","nararouter"],"low",1012)[0],"nararouter");
+ r.observe("nararouter",true,2000,200,1013);
+ assert.equal(r.order(["groq","nararouter"],"low",1014)[0],"groq");
 });
 
 test("native parity bounds independent playbooks and reports only heuristic issues",()=>{
@@ -350,7 +372,9 @@ test("Master reliability: first provider leaves a bounded recovery window",()=>{
 test("Gemini becomes eligible after cooldown without overriding measured fast routing",()=>{
  const runtime=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
  for(let i=0;i<4;i++){runtime.observe("gemini",false,12000,504,1000+i*20000);runtime.observe("groq",true,300,200,1001+i*20000);}
- assert.deepEqual(runtime.order(["gemini","groq","workers_ai"],"low",61001,"groq","technical"),["groq","workers_ai"]);
+ // The eighth observation permits a cold eligible route to be explored;
+ // cooldown still excludes the failed provider.
+ assert.deepEqual(runtime.order(["gemini","groq","workers_ai"],"low",61001,"groq","technical"),["workers_ai","groq"]);
  assert.ok(runtime.order(["gemini","groq","workers_ai"],"low",76001,"groq","technical").includes("gemini"));
  runtime.observe("gemini",false,100,429,80000,300);
  assert.equal(runtime.order(["gemini","groq"],"low",100000,"groq")[0],"groq");
@@ -888,6 +912,10 @@ test("Nara exact-model evidence remains independent of provider-level last reply
  assert.equal(P.evidence("nararouter","functionCalling",true,now+1800000,g).verified,false);
  P.observe("nararouter","multimodal",now,m);
  assert.equal(R.selectNaraModel("low",false,false,true,now+2),m);
+ assert.equal(R.naraEligible(m,true,false,now+2),true);
+ assert.equal(R.naraEligible(g,true,false,now+2),true);
+ assert.equal(R.naraEligible("unknown-model",true,false,now+2),false);
+ assert.equal(R.naraEligible(g,true,false,now+1800000),false);
  assert.equal(R.selectNaraModel("low",false,false,true,now+1800000),g);
 });
 

@@ -29,10 +29,6 @@ function applyBody(id,body,level){
  if(id==="sealion"&&(!body.model||body.model===SEA_REASONING))body.chat_template_kwargs={thinking_mode:level==="high"?"on":"off"};
  return body;
 }
-function prior(id,level,task){
- const table=level==="high"?["gemini","groq","workers_ai","sealion","apisfreellm","nararouter","crowllm","openrouter"]:level==="medium"?["gemini","groq","sealion","workers_ai","apisfreellm","nararouter","crowllm","openrouter"]:["groq","gemini","workers_ai","apisfreellm","nararouter","sealion","crowllm","openrouter"];
- const i=table.indexOf(id);return (i<0?table.length:i)*4;
-}
 // A :free suffix alone is not evidence of a zero price. Fail closed on unknown
 // metadata, nonzero token ratios, fixed-price models or inaccessible pricing.
 const CROW_TOOL_MODEL="caw/glm-5.3-flash:free";
@@ -56,4 +52,4 @@ async function crowFree(model,{fetchFn=fetch,signal,now=Date.now()}={}){
  }catch(_){}
  priceCache.set(model,{at:now,allowed});return allowed;
 }
-module.exports={NARA_MODELS,CROW_TOOL_MODEL,SEA_REASONING,SEA_INSTRUCT,seaModel,CHAT_PROVIDERS,NEW_PROVIDERS,effort,budget,applyBody,prior,crowZeroPrice,crowFree};
+module.exports={NARA_MODELS,CROW_TOOL_MODEL,SEA_REASONING,SEA_INSTRUCT,seaModel,CHAT_PROVIDERS,NEW_PROVIDERS,effort,budget,applyBody,crowZeroPrice,crowFree};

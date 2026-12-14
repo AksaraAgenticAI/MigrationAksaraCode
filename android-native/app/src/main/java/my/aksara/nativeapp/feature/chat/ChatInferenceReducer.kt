@@ -44,7 +44,11 @@ internal object ChatInferenceReducer {
                                 thinkingTarget=value.nativeTrace?.effort?.takeIf{it.isNotBlank()},
                                 firstTokenMs=value.lastFirstTokenMs,
                                 durationMs=elapsedMs(),
-                                fallbackUsed=event.nativeAudit["Fallback used"]?.toBooleanStrictOrNull())
+                                fallbackUsed=event.nativeAudit["Fallback used"]?.toBooleanStrictOrNull(),
+                                providerUsage=event.usage,
+                                routingAdmission=event.nativeAudit["Routing admission"]?.takeIf{it in setOf("protected_context","consented_context","standalone","consented_image","consented_document","reduced_context")},
+                                intentPreflightMs=event.nativeAudit["Intent preflight ms"]?.toLongOrNull()?.takeIf{it in 0L..200_000L},
+                                gatewayRoutingMs=event.nativeAudit["Gateway routing ms"]?.toLongOrNull()?.takeIf{it in 0L..200_000L})
                         }
                     }, providers = if(observed!=null) value.providers.map { (id,status) -> id to if(id==observed.provider) "online" else status } else value.providers,
                         providerHealth = if(observed!=null) value.providerHealth?.let { snapshot -> snapshot.copy(providers=snapshot.providers.map { row -> if(row.id==observed.provider) row.copy(status="online",http=200,latencyMs=elapsedMs(),model=observed.model,reason="session_inference",lastInference=ProviderCheckEvidence(200,elapsedMs(),now,"session_inference",observed.usage,observed.model)) else row }).withObservedChat(observed.provider,observed.model,now,now) } else value.providerHealth,

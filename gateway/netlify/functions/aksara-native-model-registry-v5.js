@@ -8,6 +8,14 @@ function select(providers,{thinking="low",images=false,task="general",prefer=""}
  const order=R.order(list.map(p=>p.id),thinking,Date.now(),prefer,task);
  return order.map(id=>list.find(p=>p.id===id));
 }
+// A pinned model is validated directly, never re-selected mid-tool exchange.
+function naraEligible(model,tool=false,vision=false,now=Date.now()){
+ const allowed=require("./aksara-adaptive-mesh").NARA_MODELS;
+ if(!allowed.includes(model)||R.get("nararouter:"+model,now).until>now)return false;
+ const feature=vision?"multimodal":tool?"functionCalling":null;
+ return !feature||model===(vision?allowed[1]:allowed[0])||
+  require("./aksara-native-provider-potential").evidence("nararouter",feature,true,now,model).verified;
+}
 function selectNaraModel(level,stream=false,tool=false,vision=false,now=Date.now()){
  const allowed=require("./aksara-adaptive-mesh").NARA_MODELS;
  const feature=vision?"multimodal":tool?"functionCalling":null;
@@ -16,12 +24,12 @@ function selectNaraModel(level,stream=false,tool=false,vision=false,now=Date.now
  const preferred=feature?[...new Set([...observed,vision?allowed[1]:allowed[0]])]:level==="high"?[allowed[1],allowed[0],allowed[2],allowed[3]]:allowed;
  // Reuse the observed runtime, not an independent routing engine. All non-Mistral
  // replies use buffered transport until their SSE capability is independently proven.
- const ids=preferred.map(model=>"nararouter:"+model);
- const ordered=R.order(ids,level,now);
+ const ids=preferred.filter(model=>naraEligible(model,tool,vision,now)).map(model=>"nararouter:"+model);
+ const ordered=R.order(ids,level,now,"","general",{modelSelection:true});
  const verified=ordered.find(id=>observed.includes(id.slice("nararouter:".length)));
  return (verified||ordered[0])?.slice("nararouter:".length)||null;
 }
 function observeNaraModel(model,ok,ms,status,retryAfterSeconds){
  if(require("./aksara-adaptive-mesh").NARA_MODELS.includes(model))R.observe("nararouter:"+model,ok,ms,status,Date.now(),retryAfterSeconds);
 }
-module.exports={CAPS,observe,select,selectNaraModel,observeNaraModel,diagnostics:()=>R.diagnostics()};
+module.exports={CAPS,observe,select,naraEligible,selectNaraModel,observeNaraModel,diagnostics:()=>R.diagnostics()};

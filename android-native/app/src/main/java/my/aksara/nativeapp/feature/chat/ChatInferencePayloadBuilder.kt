@@ -71,7 +71,7 @@ internal class ChatInferencePayloadBuilder(
             val attachmentSharing=!hasPlugin&&!isolatedContext&&effective?.sharingAuthorized==true&&app.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",false)
             payload.put("imageFallbackConsent",attachmentSharing)
             payload.put("documentFallbackConsent",attachmentSharing)
-            if(!isolatedContext)completed.lastOrNull{it.role=="assistant"&&!it.incomplete}?.provider?.let{payload.put("preferredProvider",it)}
+            // No affinity to the previous reply; gateway ranks eligible routes.
             if(!isolatedContext&&savedContext.memoryEnabled&&!NativeSemanticRetrieval.isPrivate(question)&&deviceLink.sharedAndLinked){
                 val shared=try{withTimeoutOrNull(3500){deviceLink.notes()}.orEmpty()}catch(e:CancellationException){throw e}catch(_:Exception){""}
                 if(shared.isNotBlank()){

@@ -110,4 +110,20 @@ class ChatInferenceReducerTest {
         assertEquals(initial.providers,result.providers)
         assertTrue(result.messages.last().incomplete)
     }
+    @Test fun perMessageUsageAndRoutingEvidenceAreNotInherited(){
+        val usage=my.aksara.nativeapp.core.network.ProviderUsage(12,4,19,reasoning=3)
+        val done=ChatEvent.Done("answer","gemini",emptyList(),model="fixture",usage=usage,
+            nativeAudit=mapOf("Routing admission" to "protected_context","Intent preflight ms" to "80","Gateway routing ms" to "1200","Fallback used" to "false"))
+        val first=ChatInferenceReducer.apply(initial,"a",done,true,{42L},{100L})
+        val answer=first.messages.last()
+        assertEquals(usage,answer.providerUsage)
+        assertEquals("protected_context",answer.routingAdmission)
+        assertEquals(80L,answer.intentPreflightMs)
+        assertEquals(1200L,answer.gatewayRoutingMs)
+        val next=ChatInferenceReducer.apply(first,"a",ChatEvent.Done("another","groq",emptyList(),model="fixture"),true,{42L},{100L}).messages.last()
+        assertNull(next.providerUsage)
+        assertNull(next.routingAdmission)
+        assertNull(next.intentPreflightMs)
+        assertNull(next.gatewayRoutingMs)
+    }
 }
