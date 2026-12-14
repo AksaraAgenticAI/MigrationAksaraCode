@@ -34,6 +34,11 @@ for item in 'Git:git' 'GitHub CLI:gh' 'Python:python3' 'Node:node' 'npm:npm' 'pn
   label="${item%%:*}"; cmd="${item#*:}"
   check "$label" "$cmd" || failed=1
 done
+printf '\n[Developer diagnostics]\n'
+for item in 'ELF inspection:readelf' 'Debugger:gdb' 'Patch:patch' 'Diff:diff' 'Editor:nano' 'Java:java' 'Java compiler:javac'; do
+  label="${item%%:*}"; cmd="${item#*:}"
+  check "$label" "$cmd" || failed=1
+done
 printf '\n[Android integration]\n'
 if [ -d /storage/emulated/0 ]; then printf '[INFO] Shared storage path exists: /storage/emulated/0\n'
 else printf '[LIMITED] Shared storage path unavailable or permission not granted\n'; fi

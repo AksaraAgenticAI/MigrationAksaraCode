@@ -16,7 +16,7 @@ test('workstation uses arm64 sealed payload, network-isolated checks, online APK
   assert.match(wf,/ubuntu-24\.04-arm/);
   assert.match(wf,/integration\/cortex-full-workstation/);
   assert.match(wf,/payloadSha256/);
-  assert.match(wf,/os\.path\.getsize\(sys\.argv\[1\]\) < 2147483648/);
+  assert.match(wf,/os\.path\.getsize\(sys\.argv\[1\]\) < 1000000000/);
   assert.match(wf,/APK exceeds distribution budget/);
 });
 test('single online APK delivers the entire verified workstation without a Full build toggle',()=>{

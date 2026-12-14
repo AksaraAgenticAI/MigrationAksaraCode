@@ -368,7 +368,7 @@ jobs:
               assert hashlib.sha256(z.read('assets/python_pptx-1.0.2-py3-none-any.whl')).hexdigest()=='160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba'
               assert m['pnpmVersion']=='10.34.7' and hashlib.sha256(z.read('assets/pnpm-10.34.7.tgz')).hexdigest()==m['pnpmSha256']
               assert m['ghVersion']=='2.46.0' and hashlib.sha256(z.read('assets/gh-linux-arm64')).hexdigest()==m['ghSha256']
-          assert os.path.getsize(sys.argv[1]) < 2147483648, 'APK exceeds distribution budget'
+          assert os.path.getsize(sys.argv[1]) < 1000000000, 'APK exceeds distribution budget (1 GB; workstation must remain online)'
           PY
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           mkdir -p delivery
