@@ -85,10 +85,10 @@ test('Adaptive selection stays in the named local or SSH workspace',()=>{
 test('SSH registration uses bounded IME-aware scroll with independent fixed actions',()=>{
  const modal=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraGlassModal.kt','utf8');
  const ssh=manager.slice(manager.indexOf('fun CortexSshManagerPanel('),manager.indexOf('fun CortexSshEnvironmentPanel('));
- assert.match(screen,/imeAware=title=="SSH"/);
- assert.match(screen,/"SSH" -> Modifier\.weight\(1f\)\.fillMaxWidth\(\)/);
+ assert.match(screen,/imeAware=title in setOf\("SSH","Execution Environment"\)/);
+ assert.match(screen,/"SSH" -> Modifier\.weight\(1f,fill=false\)\.fillMaxWidth\(\)/);
  assert.match(modal,/if\(imeAware\)Modifier\.imePadding\(\) else Modifier/);
- assert.match(ssh,/Column\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\.verticalScroll\(rememberScrollState\(\)\)/);
+ assert.match(ssh,/Column\(Modifier\.weight\(1f,fill=false\)\.fillMaxWidth\(\)\.verticalScroll\(rememberScrollState\(\)\)/);
  assert.match(ssh,/Row\(Modifier\.fillMaxWidth\(\),horizontalArrangement=Arrangement\.spacedBy\(8\.dp\)\)\s*\{\s*if\(!add\)/);
  assert.match(ssh,/AgentButton\("Register",enabled&&verifiedKey&&fingerprint!=null&&\(!keyAuth\|\|identity\.isNotBlank\(\)\)\)/);
  assert.match(panel,/LaunchedEffect\(focused,keyboardInset\)\{if\(focused\)requester\.bringIntoView\(\)\}/);

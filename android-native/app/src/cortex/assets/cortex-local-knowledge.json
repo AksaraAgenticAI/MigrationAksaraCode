@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-12-12",
+  "updated": "2026-12-14",
   "policy": {
     "scope": "bundled-offline-curated",
     "memory_default": true,
@@ -17,8 +17,9 @@
         "identiti aksara"
       ],
       "facts": [
-        "Aksara A.I ialah ekosistem kecerdasan Android native untuk conversation, creativity dan computation. Model menyediakan inferens, aplikasi mengurus konteks, memori, izin dan execution.",
-        "Adaptive dan BYOK berkongsi teras yang sama. Aksara Local menggunakan fakta kurasi, bukan LLM offline."
+        "Aksara A.I ialah aplikasi Android native untuk perbualan, kreativiti dan kerja teknikal. Android mengurus konteks, memori, permission dan execution; model menjalankan inferens.",
+        "Identiti produk tidak berubah apabila provider bertukar. Nama vendor dalam soalan bukan pemilihan provider. Provider/model sebenar mesti daripada metadata respons atau Intelligence Inspector.",
+        "Sara mempunyai personaliti dan pengalaman tersendiri tetapi menggunakan pengetahuan pengguna daripada Unified Memory yang sama."
       ]
     },
     {
@@ -50,10 +51,10 @@
         "kilo gateway"
       ],
       "facts": [
-        "Adaptive menyediakan laluan provider teks built-in yang layak seperti NaraRouter, OpenRouter, Groq, Gemini, SeaLion (SEA-LION), CloudFlare, Crow-LLM (CrowLLM) dan ApisFree-LLM (APIsFreeLLM). NaraRouter memerlukan pengesahan akses percuma dan kuota sebenar; Kilo Gateway kekal dalam Hermes, bukan Main Chat. Gemini Live dan AI Horde bukan provider chat teks.",
-        "Routing ikut kemampuan, akses, kuota, privasi dan bukti runtime. BYOK menggunakan credential personal; Hybrid memilih akses berdasarkan polisi. Ready bukan bukti Online.",
-        "Alibaba Cloud Paid Core digugurkan; Aksara Free Fallback ialah kumpulan provider percuma. ChatGPT Plus ialah sambungan pilihan dengan autentikasi sah; status sebenar perlu disemak daripada runtime. FreeAPILLM ialah endpoint alternatif APIsFreeLLM untuk soalan awam tanpa konteks peribadi; bukan provider atau kuota baharu. Status inferens sebenar mesti berdasarkan bukti runtime.",
-        "AI Models ialah tajuk panel Adaptive dan BYOK; penggunaan personal automatik ialah polisi dalaman Adaptive. Laluan Adaptive vision dan teks dokumen yang layak menggunakan kawalan perkongsian konteks sedia ada serta penerangan sebelum pengguna menghantar lampiran; tiada toggle tambahan. Laluan alternatif tidak menghantar sejarah atau memori. Dokumen sulit, media tidak disokong, resit upload besar, serta sekatan kos dan privasi tidak dibuka secara senyap. ChatGPT Plus dan BYOK menggunakan pengangkutan sendiri apabila layak. Dynamic Island menyatukan status pemulihan chat dan Retry/Dismiss; hasil peranti dan pariti penuh belum disahkan."
+        "Adaptive Free Fallback merangkumi NaraRouter, OpenRouter, Groq, Gemini, SeaLion (SEA-LION), CloudFlare, Crow-LLM (CrowLLM) dan ApisFree-LLM (APIsFreeLLM). Kilo Gateway kekal dalam Hermes; Gemini Live dan AI Horde bukan provider chat teks.",
+        "Gateway menilai laluan layak, kesihatan, kuota, kemampuan dan cooldown. Protected context memerlukan izin perkongsian sebelum provider tambahan boleh menerima konteks. Ready tidak membuktikan Online.",
+        "Change API Key tersedia untuk provider Adaptive yang menyokong credential; ApisFree-LLM anonymous. Credential Adaptive berasingan daripada BYOK dalam vault encrypted; Cloudflare perlu account ID dan Groq perlu pengesahan free-tier.",
+        "ChatGPT Plus ialah akses akaun pilihan; Alibaba Cloud Paid Core digugurkan. FreeAPILLM ialah endpoint alternatif APIsFreeLLM, bukan provider/kuota baharu. Susunan UI bukan bukti provider benar-benar dipilih."
       ]
     },
     {
@@ -125,10 +126,9 @@
         "light mode"
       ],
       "facts": [
-        "Liquid Glass ialah reka bentuk bersama dengan tema Light dan Dark, accent neutral dan panel blur. Gold accent lama bukan tema semasa.",
-        "Readability, prestasi dan aksesibiliti perlu diuji pada peranti.",
-        "Global Optical Typography menggunakan ketebalan dan jarak aksara terpusat serta minimum text shadow pada wallpaper berisiko. Soft Light menggunakan palet neutral dan kontras mengikut permukaan. Font, geometri, tipografi sastera, monospace terminal, Dark Mode dan wallpaper dikekalkan; pengesahan visual fizikal belum selesai.",
-        "Liquid Glass mesti kekal borderless, tanpa artifak shader, flashing atau kehilangan permukaan ketika pertukaran tema dan wallpaper; penerimaan peranti diperlukan."
+        "Liquid Glass menggunakan Light/Dark dan wallpaper focus; tiada outline putih yang tidak diperlukan. Gold accent lama bukan tema semasa.",
+        "Colors menggunakan swatch icon dan font berasingan, tanpa input HEX. Semantic status dan logo rasmi kekal; mascot Sara tidak mengambil warna global biasa.",
+        "Dynamic Island dan notification menggunakan status operasi sebenar; permission dan lifecycle Android mesti dihormati. Pengesahan visual dan aksesibiliti peranti diperlukan."
       ]
     },
     {
@@ -141,9 +141,9 @@
         "padam data"
       ],
       "facts": [
-        "Sejarah sesi, konteks chat dan memory jangka panjang mempunyai fungsi yang berbeza.",
-        "Memory ON secara lalai dan kau boleh mengurus nota serta pilihan privacy melalui aplikasi.",
-        "Delete dan export perlu mengikut fungsi serta kawalan data yang tersedia dalam UI sebenar."
+        "Sejarah sesi, konteks inferens dan Unified Memory ialah perkara berbeza. Memory ON secara lalai; nota dan kawalan data boleh diurus melalui Chat & Attachments.",
+        "Privacy ialah permukaan tetapan tersendiri dengan Access Lock dan kawalan perkongsian yang berkenaan. Connector grant, tool execution dan perkongsian konteks tidak sama.",
+        "Memory OFF, correction dan forget mesti dihormati; delete/export menggunakan kawalan sedia ada. Jangan dakwa data telah dipadam tanpa resit tindakan."
       ]
     },
     {
@@ -176,8 +176,9 @@
         "aksara linux"
       ],
       "facts": [
-        "Aksara Linux menggunakan Cortex Engine, Ubuntu 26.04 ARM64, Native ELF Loader, glibc dan compatibility layer Android; bukan PRoot, bukan VM dan bukan custom kernel. Tiga slot tetap Main Session, OpenCode dan Hermes Agent. Developer Toolkit, APT/DPKG, Storage Bridge, Runtime Wave dan foreground runtime tersedia dalam build Cortex. Status pemasangan, keserasian dan provider mesti disahkan pada peranti.",
-        "Basic Cortex menggunakan pemasangan payload Ubuntu on-demand; edisi lain mungkin membundel payload. Permission shared storage dikawal Android; kernel Android tidak diganti."
+        "Cortex menggunakan Ubuntu 26.04 ARM64, Native ELF Loader, glibc dan compatibility layer Android; bukan PRoot, VM atau kernel baharu.",
+        "Cortex HUB mengurus profil SSH dan Local; SSH menggunakan host-key pinning dan konfigurasi workspace yang sah. Terminal dan Code berkongsi owner runtime sedia ada.",
+        "Developer toolkit, APT/DPKG, LSP dan debugger memerlukan pemasangan dan keserasian sebenar. Host test atau nama model tidak membuktikan pariti peranti."
       ]
     },
     {
@@ -240,8 +241,9 @@
         "aksara memory"
       ],
       "facts": [
-        "Aksara Memory memaparkan nota pengguna mengikut kategori. Kau boleh edit nota dan sistem boleh belajar daripada kenyataan yang jelas.",
-        "Nota disimpan dalam stor Android yang dienkripsi. Ia bukan ringkasan automatik seluruh arkib dan tak memerlukan panggilan API tambahan untuk pembelajaran setempat."
+        "Unified Memory milik Android, local-first, bebas provider dan sesi. Aksara dan Sara berkongsi nota kanonik; Tell Me memerlukan persetujuan menyimpan.",
+        "Memory Summary memaparkan nota yang boleh disunting; sejarah encrypted serta indeks terbitan berbeza daripada nota pengguna. Correction/forget mempunyai revision markers.",
+        "native-episodic-v1 ialah laluan retrieval arkib, bukan model generatif. Jangan dakwa penyimpanan, recall atau pemadaman berjaya tanpa bukti runtime."
       ]
     },
     {
@@ -256,8 +258,8 @@
         "python-deps"
       ],
       "facts": [
-        "OpenCode fokus coding dan kerja repository; Hermes Agent menggunakan tools, memory dan skills tersendiri. Kedua-duanya menggunakan konfigurasi dan lifecycle agent masing-masing dalam Cortex Ubuntu.",
-        "API key dan memory Main Chat tidak dipindah secara automatik. Status launcher tidak membuktikan inferens atau execution berjaya."
+        "OpenCode dan Hermes menyediakan backend kerja coding/agentic dalam workspace yang dibenarkan. Cortex Code menggunakan pilihan Local atau SSH dan sesi/approval yang terikat pada job.",
+        "API key dan memory Main Chat tidak dipindah automatik ke agent. LSP, debugger, SFTP dan port forwarding tertakluk pada laluan disokong serta bukti runtime; launcher bukan bukti execution."
       ]
     },
     {
@@ -296,8 +298,8 @@
         "free dan byok"
       ],
       "facts": [
-        "Hybrid menggunakan provider personal terpilih bagi tugas deep/high-effort dan Adaptive bagi tugas lain. Brain, konteks dan sejarah kekal sama.",
-        "Tiada fallback premium senyap. Multi-model collaboration penuh belum disahkan."
+        "Hybrid ialah polisi dalaman akses personal automatik, bukan permukaan UI utama yang berasingan. Akses yang dibenarkan boleh menggunakan profil personal untuk tugasan deep/high-effort dan Adaptive bagi tugasan lain.",
+        "Fallback personal memerlukan grant yang sah, sebelum output dan pada kegagalan yang layak. Tiada sandaran berbayar senyap, pengulangan tindakan tidak pasti atau penghantaran lampiran/memori terlindung."
       ]
     },
     {
@@ -391,8 +393,9 @@
         "brain intelligence"
       ],
       "facts": [
-        "Sesi encrypted ialah sumber kanonik; E5-Small, SQLite vector dan Knowledge Graph ialah indeks terbitan. Memory OFF membersihkan indeks berkaitan.",
-        "Adaptive dan BYOK berkongsi Context Engine dan native scheduler. Had model diketahui boleh menyesuaikan konteks; status model tidak diteka."
+        "Android memiliki Unified Memory, sesi encrypted dan konteks; E5-Small, SQLite vector dan Knowledge Graph ialah indeks terbitan. Memory OFF membersihkan indeks berkaitan.",
+        "Adaptive, BYOK, ChatGPT Plus, Local dan Sara menggunakan sempadan konteks serta izin sedia ada. Provider menjalankan inferens, bukan memiliki identiti atau memori Aksara.",
+        "Knowledge base ialah fakta kurasi produk, bukan status langsung. Askesis research dan kerja PR terbuka bukan kemampuan production."
       ]
     },
     {
@@ -405,7 +408,7 @@
       ],
       "facts": [
         "Aksara Forge ialah infrastruktur kejuruteraan AI-native development-only untuk repo MigrationAksaraCode: governance, audit, evidence integrity, analisis impak, verifikasi dan evaluation.",
-        "Forge bukan studio multimedia, front-end pengguna, provider model atau runtime tambahan dalam APK."
+        "Forge bukan studio multimedia, front-end pengguna, provider model atau runtime tambahan dalam APK. Merge dan CI tidak membuktikan semua fungsi peranti lulus."
       ]
     },
     {
@@ -421,6 +424,50 @@
         "Aksara On-Device LLM menggunakan katalog GGUF yang disahkan dan LocalModelManager sedia ada. Model dimuat turun atas tindakan pengguna; tiada berat model dibundel.",
         "Nama model, status pemasangan dan ketersediaan runtime sebenar dibaca daripada katalog dan pengurus model. Inferens setempat tidak jatuh balik secara senyap ke cloud.",
         "Global Model Management menggunakan rangkaian tersedia bagi download yang dibenarkan, menghormati Data Saver dan tidak mengada-adakan progress apabila SDK tidak menyediakannya."
+      ]
+    },
+    {
+      "id": "sara",
+      "title": "Sara Personal Assistant",
+      "aliases": [
+        "sara",
+        "sara personal assistant",
+        "tell me",
+        "sara home",
+        "my story"
+      ],
+      "facts": [
+        "Sara ialah pengalaman personal assistant dengan personaliti, Home, Voice dan mascot autonomi. Sara tidak menggantikan identiti Aksara.",
+        "Tell Me ialah discovery sukarela; penyimpanan jawapan memerlukan persetujuan dan resit sebenar. Sara dan Aksara menggunakan Unified Memory Android yang sama.",
+        "Pergerakan bebas mascot ialah reka bentuk, bukan automatik bug. Kejayaan 35 domain tidak boleh didakwa tanpa ujian."
+      ]
+    },
+    {
+      "id": "connectors",
+      "title": "Aksara Connectors",
+      "aliases": [
+        "connectors",
+        "aksara connectors",
+        "google workspace connectors"
+      ],
+      "facts": [
+        "Katalog 13: GitHub, Netlify, Sentry, Notion, Gmail, Google Drive, Calendar, Docs, Sheets, Slides, Chat, Tasks dan Contacts. Connectors berada di Attachments dan Settings/Privacy, bukan Aksara HUB.",
+        "Guna registry MCP dan OAuth sedia ada. Sambungan, scope, tool allowlist, data sharing dan kelulusan tindakan adalah sempadan berbeza.",
+        "Katalog bukan bukti akaun telah connected atau tool berjaya dijalankan."
+      ]
+    },
+    {
+      "id": "fallback",
+      "title": "Aksara Free Fallback",
+      "aliases": [
+        "aksara free fallback",
+        "free fallback",
+        "fallback system"
+      ],
+      "facts": [
+        "Free Fallback menggunakan provider teks yang layak daripada roster Adaptive. Kuota, kemampuan, izin, kesihatan dan cooldown mengehadkan pilihan.",
+        "Protected context tidak dihantar kepada provider tambahan tanpa izin. Sandaran selepas output separa atau tindakan yang statusnya tidak pasti tidak boleh dimainkan semula secara automatik.",
+        "Local LLM tidak jatuh balik secara senyap ke cloud; Kilo dan AI Horde mempunyai skop tersendiri."
       ]
     }
   ]

@@ -16,7 +16,7 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/COMPLEX_UNIT_SP, 10f/);
  assert.match(s,/private fun CortexModal\(/);
  assert.doesNotMatch(s,/AlertDialog\(/);
- assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,imeAware=title=="SSH"\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title in setOf\("SSH","Execution Environment"\)\)/);
  assert.match(s,/getElapsedCpuTime\(\)/);
  assert.match(s,/getMemoryInfo\(it\)/);
  assert.match(s,/android\.os\.StatFs/);
@@ -235,7 +235,7 @@ test('New Cortex UI uses white customizable icon and text tokens without gold ac
  assert.match(history,/ClipData\.newPlainText\(label,text\)/);
  assert.match(history,/putString\("clipboard_history",JSONArray\(items\)\.toString\(\)\)/);
  assert.match(history,/if\(persist&&eligible\(text\)\)/);
- assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,imeAware=title=="SSH"\)/);
+ assert.match(s,/AksaraGlassModal\(onClose=onClose,preferredHeight=preferred,border=Color\.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme\.current,imeAware=title in setOf\("SSH","Execution Environment"\)\)/);
  const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt","utf8");
  assert.match(shared,/iconColor:Color=AksaraColors\.foregroundInk/);
  assert.doesNotMatch(shared,/AksaraColors\.gold|AksaraUnifiedGlass\.accent/);
@@ -268,7 +268,7 @@ test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
 test('Engine selector replaces the three tabs while preserving Ubuntu terminal identity',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
- assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,\s+onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot\)/);
+ assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,\s+onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,\s+environmentLabel=/);
  assert.match(s,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });

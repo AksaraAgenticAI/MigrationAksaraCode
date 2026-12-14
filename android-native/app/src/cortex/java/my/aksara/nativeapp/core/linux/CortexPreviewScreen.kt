@@ -861,15 +861,15 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,
-                    onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot)
+                    onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,
+                    environmentLabel=project?.name?:uiLabel("Ubuntu Home","Ubuntu Home"),
+                    onEnvironment=if(vm.ssh.taskLocked)null else { {dialog="Execution Environment"} })
                 Spacer(Modifier.weight(1f))
                 if(project==null && !mainSelected && vm.raw(selectedSlot)) {
                     Text(uiLabel("Native UI","UI Native"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
                     if(vm.rawActive(selectedSlot)) Text(uiLabel("Stop","Henti"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
                     else Text(uiLabel("Relaunch","Lancarkan Semula"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
                 }
-                Text(project?.name?:uiLabel("Workspaces","Ruang Kerja"),color=uiTextColor(pale),fontSize=11.sp,maxLines=1,
-                    overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).aksaraBouncyClick{if(!vm.ssh.taskLocked)dialog="Execution Environment"})
                 if(hasProjectTerminal)AgentButton(
                     if(projectTerminalVisible)uiLabel("Tasks","Tugasan") else uiLabel("Terminal","Terminal"),
                     !vm.ssh.taskLocked
@@ -1293,7 +1293,8 @@ private fun CortexEngineSelector(
     selectedSlot:CortexSlot,
     modifier:Modifier=Modifier,
     automatic:Boolean=false,onAutomatic:(()->Unit)?=null,
-    onSelect:(CortexSlot)->Unit
+    onSelect:(CortexSlot)->Unit,
+    environmentLabel:String="Ubuntu Home",onEnvironment:(()->Unit)?=null
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -1359,6 +1360,13 @@ private fun CortexEngineSelector(
                                 maxLines=1,
                                 overflow=TextOverflow.Ellipsis
                             )
+                        }
+                    }
+                    if(onEnvironment!=null)Row(Modifier.fillMaxWidth().heightIn(min=42.dp).clip(RoundedCornerShape(12.dp)).aksaraBouncyClick{expanded=false;onEnvironment()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                        AksaraIcon("server",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
+                        Column(Modifier.weight(1f)){
+                            Text(uiLabel("Execution Environment","Persekitaran Pelaksanaan"),color=uiTextColor(pale),fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            Text(environmentLabel,color=uiTextColor(muted),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                         }
                     }
                     if(onAutomatic!=null)Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if(automatic)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent).aksaraBouncyClick{expanded=false;onAutomatic()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
@@ -1519,9 +1527,9 @@ private fun CortexTriNode(slot:CortexSlot,health:String,animate:Boolean) {
 private fun CortexModal(title:String,onClose:()->Unit,content:@Composable ColumnScope.()->Unit) {
     val preferred = when(title) {
         "Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified
+        "SSH","Execution Environment" -> androidx.compose.ui.unit.Dp.Unspecified
         "Tutorial Library" -> 620.dp
         "Cortex HUB" -> 310.dp
-        "SSH","Execution Environment" -> 530.dp
         "Account","Keyboard","Ubuntu","OpenCode","Hermes","Report a Problem","Smart Clipboard","Diagnostic","Monitor Runtime","Self-Diagnostic","Runtime Event Journal" -> 530.dp
         "Privacy" -> 530.dp
         "Storage" -> 515.dp
@@ -1529,8 +1537,8 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
         "Runtime","GitHub","Saved Output" -> 445.dp
         else -> 260.dp
     }
-    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,imeAware=title=="SSH") {
-        val compact=title in setOf("Settings","System Monitor","About Cortex")
+    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title in setOf("SSH","Execution Environment")) {
+        val compact=title in setOf("Settings","System Monitor","About Cortex") || title in setOf("SSH","Execution Environment")
         Column((if(compact)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
             // Tutorial Library owns a bounded LazyColumn; Smart Clipboard keeps its own scroll behavior.
@@ -1538,7 +1546,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
                 "System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()
                 "Cortex HUB" -> Modifier.weight(1f,fill=false)
                 "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()
-                "SSH" -> Modifier.weight(1f).fillMaxWidth()
+                "SSH" -> Modifier.weight(1f,fill=false).fillMaxWidth()
                 "Smart Clipboard" -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
                 else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())
             }

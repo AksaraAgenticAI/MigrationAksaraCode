@@ -137,7 +137,7 @@ private fun CortexArtifactCard(entry:CortexPreviewRuntime.StorageEntry,onOpen:()
 }
 
 @Composable
-internal fun AgentField(label:String,value:String,limit:Int=160,onValue:(String)->Unit) {
+internal fun AgentField(label:String,value:String,limit:Int=160,placeholder:String=uiLabel("Default / Empty","Lalai / Kosong"),onValue:(String)->Unit) {
     val requester=remember{BringIntoViewRequester()}
     var focused by remember{mutableStateOf(false)}
     val keyboardInset=WindowInsets.ime.getBottom(LocalDensity.current)
@@ -145,8 +145,8 @@ internal fun AgentField(label:String,value:String,limit:Int=160,onValue:(String)
     Text(label,color=uiTextColor(agentMuted),fontSize=11.sp)
     BasicTextField(value=value,onValueChange={onValue(it.take(limit))},singleLine=true,
         textStyle=AksaraTypography.style(size=12f,color=uiTextColor(agentText)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(uiAccent()),
-        modifier=Modifier.fillMaxWidth().bringIntoViewRequester(requester).onFocusChanged{focused=it.isFocused}.border(1.dp,agentEdge,RoundedCornerShape(10.dp)).padding(9.dp),
-        decorationBox={inner->Box{if(value.isEmpty())Text(uiLabel("Default / Empty","Lalai / Kosong"),color=uiTextColor(agentMuted),fontSize=12.sp);inner()}})
+        modifier=Modifier.fillMaxWidth().bringIntoViewRequester(requester).onFocusChanged{focused=it.isFocused}.background(AksaraUnifiedGlass.primary.copy(alpha=.06f),RoundedCornerShape(10.dp)).padding(9.dp),
+        decorationBox={inner->Box{if(value.isEmpty())Text(placeholder,color=uiTextColor(agentMuted),fontSize=12.sp);inner()}})
 }
 
 @Composable

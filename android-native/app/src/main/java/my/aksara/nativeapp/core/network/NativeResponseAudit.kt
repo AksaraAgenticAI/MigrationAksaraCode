@@ -9,6 +9,11 @@ internal object NativeResponseAudit {
         val a=item.optJSONObject("nativeAnalysis")
         val prompt=a?.optJSONObject("prompt")
         fun number(label:String,obj:JSONObject?,key:String){if(obj!=null&&obj.has(key)&&!obj.isNull(key)){val n=obj.optInt(key,-1);if(n in 0..200000)put(label,n.toString())}}
+        val routing=item.optJSONObject("routing")
+        if(routing?.optString("policy")=="observed_health_latency")put("Routing policy","observed_health_latency")
+        routing?.optString("admission")?.takeIf{it in setOf("protected_context","consented_context","standalone","consented_image","consented_document","reduced_context")}?.let{put("Routing admission",it)}
+        number("Intent preflight ms",routing,"intentElapsedMs")
+        number("Gateway routing ms",routing,"elapsedMs")
         number("Prompt sections",prompt,"outputSections")
         number("Prompt duplicates",prompt,"duplicates")
         number("Prompt characters",prompt,"characters")

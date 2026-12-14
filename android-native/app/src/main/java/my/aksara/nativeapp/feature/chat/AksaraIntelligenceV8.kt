@@ -10,7 +10,7 @@ import java.util.Locale
  * The same JSON is loaded by the server. Explicit simple module questions can
  * be answered locally, even when production Netlify is on an older release. */
 internal object AksaraIntelligenceV8 {
-    private val moduleIds=setOf("linux","explorer","monitor","research","media","today","voice","studio","chat","providers","privacy","design","chess","brain","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents","forge","local-llm")
+    private val moduleIds=setOf("linux","explorer","monitor","research","media","today","voice","studio","chat","providers","privacy","design","identity","memory-profile","agents","offline","web-intelligence","sara","connectors","fallback","brain","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents","forge","local-llm")
     private val simple=Regex("^(?:apa (?:itu|fungsi|beza|perbezaan|maksud)|apakah (?:fungsi|perbezaan)|bezakan|bandingkan|terangkan|jelaskan|kenalkan|what is|difference between)\\b",RegexOption.IGNORE_CASE)
     private val exclusion=Regex("\\b(?:terkini|sekarang|status|versi|harga|ujian|benchmark|prestasi|kenapa|mengapa|bagaimana|cara|tutorial|kod|skrip|bina|buat|reka|lakonan|puisi|cerita|terjemah|sumber|web|internet|berapa|adakah|bolehkah|kelemahan|risiko|cadang|optimum|install|pasang)\\b",RegexOption.IGNORE_CASE)
     data class Entry(val id:String,val title:String,val facts:List<String>,val aliases:List<String> = emptyList())
@@ -24,10 +24,10 @@ internal object AksaraIntelligenceV8 {
             val title=row.optString("title")
             val facts=row.optJSONArray("facts")?:return@mapNotNull null
             if(id !in moduleIds||title.isBlank())return@mapNotNull null
-            Entry(id,title,(0 until minOf(facts.length(),5)).map{facts.optString(it).take(500)}.filter{it.isNotBlank()},row.optJSONArray("aliases")?.let{a->(0 until minOf(a.length(),24)).map{a.optString(it)}.filter{it.isNotBlank()}}.orEmpty())
+            Entry(id,title,(0 until minOf(facts.length(),8)).map{facts.optString(it).take(500)}.filter{it.isNotBlank()},row.optJSONArray("aliases")?.let{a->(0 until minOf(a.length(),24)).map{a.optString(it)}.filter{it.isNotBlank()}}.orEmpty())
         }.filter{it.facts.isNotEmpty()}
     }
-    private val explicitAliases=setOf("brain","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents","forge","local-llm")
+    private val explicitAliases=setOf("brain","byok","hybrid","camera","browser","media-suite","skills","autonomous","documents","forge","local-llm","sara","connectors","fallback","memory-profile","agents","offline","web-intelligence")
     private fun names(entry:Entry):List<String>{
         val short=when(entry.id){"monitor"->"system monitor";"research"->"deep research";"media"->"media engine";"explorer"->"aksara explorer";"linux"->"aksara linux";else->entry.title}
         return (listOf(entry.title,short)+(if(entry.id in explicitAliases)entry.aliases else emptyList()))
@@ -101,7 +101,7 @@ internal object AksaraIntelligenceV8 {
             else state.capabilities.distinctBy{it.provider to it.name}.forEach{append("- "+it.provider+" · "+it.name+": "+(if(it.configured)"Configured" else "Not enabled")+"\n")}
             append("\nAdaptive AI memilih laluan berdasarkan kemampuan, konteks dan status sebenar, bukan bilangan tetap.\n")
             state.providers.filter{it.first!="backend"}.distinctBy{it.first}.forEach{(id,status)->append("- "+(ProviderIdentity.of(id)?.name?:id)+": "+status+"\n")}
-            append("\nChatGPT Plus: sambungan pilihan yang memerlukan akses sah. Alibaba Cloud: Incoming. Forge: infrastruktur pembangunan, bukan fungsi runtime. Pemasangan, izin, capaian dan keberhasilan sebenar perlu disahkan.")
+            append("\nChatGPT Plus: sambungan pilihan yang memerlukan akses sah. Alibaba Cloud Paid Core: digugurkan. Forge: infrastruktur pembangunan, bukan fungsi runtime. Pemasangan, izin, capaian dan keberhasilan sebenar perlu disahkan.")
         }
     }
     /** Only complete, independent registry questions may bypass provider inference as a batch. */

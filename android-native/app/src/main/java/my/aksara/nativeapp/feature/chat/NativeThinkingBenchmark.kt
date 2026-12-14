@@ -30,7 +30,7 @@ internal class NativeThinkingBenchmark(context:Context){
             Triple("correction-v1","Dalam senarai ini 1=A, 2=B, 3=C. Pembetulan: nombor 2 menjadi D. Balas huruf pilihan nombor 2 sahaja.","D")
         )
         val results=mutableListOf<Row>()
-        for(mode in listOf("cahaya","gelap"))for((id,question,expected) in fixtures){
+        for(mode in thinkingModeIds)for((id,question,expected) in fixtures){
             val key="benchmark."+mode+"."+id
             progress(key,"running")
             val started=android.os.SystemClock.elapsedRealtime()
@@ -45,7 +45,7 @@ internal class NativeThinkingBenchmark(context:Context){
             if(keepHistory)add(row)
             progress(key,if(valid)"returned" else "unavailable")
         }
-        return results.joinToString("\n"){r->r.mode+" · "+r.fixture+" · "+r.status+" · "+r.provider+" / "+r.model+" · "+r.ms+" ms"}+
+        return results.joinToString("\n"){r->thinkingModeLabel(r.mode)+" · "+r.fixture+" · "+r.status+" · "+r.provider+" / "+r.model+" · "+r.ms+" ms"}+
             "\nUjian kecil dengan jawapan tepat; bukan skor IQ atau perbandingan adil jika model berbeza. Sejarah build disimpan hanya apabila memori ON."
     }
 }

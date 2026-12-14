@@ -1,7 +1,7 @@
 import main from "./aksara-native-chat.js";
 // Dedicated native transport; never imports the Web chat handler.
 // NDJSON separates partial text from a committed final answer.
-const ORIGIN="https://shaifulridhwan-penulispuisigayabebas.netlify.app";
+const ORIGIN="https://aksara-native-gateway.netlify.app";
 const MAX_BODY=5400000;
 export async function readNativeBody(request,limit=MAX_BODY){
  if(!request.body)return "";

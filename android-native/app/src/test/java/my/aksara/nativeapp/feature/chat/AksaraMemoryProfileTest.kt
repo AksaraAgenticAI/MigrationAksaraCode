@@ -45,7 +45,7 @@ class AksaraMemoryProfileTest{
     }
     @Test fun independentStatementsAndNonFactValues(){
         val notes=AksaraMemoryProfile.learn("","Aku minat sains. Nama projek aku Cedar. Warna kegemaran aku biru.")
-        assertTrue(notes.contains("Minat => sains"))
+        assertTrue(notes.contains("Minat: sains => Suka sains"))
         assertTrue(notes.contains("Projek utama => Cedar"))
         assertTrue(notes.contains("warna kegemaran => biru"))
         assertEquals("",AksaraMemoryProfile.learn("","projek aku nak buat kemudian"))

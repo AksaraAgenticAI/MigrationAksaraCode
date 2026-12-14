@@ -186,7 +186,7 @@ import my.aksara.nativeapp.feature.tools.*
                             val entries=listOfNotNull(
                                 answer?.let{uiLabel("Role","Peranan") to if(it.role=="user")uiLabel("Sent","Dihantar") else uiLabel("Received","Diterima")},
                                 answer?.let{uiLabel("Timestamp","Masa") to java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm",java.util.Locale.ENGLISH).withZone(java.time.ZoneId.of("Asia/Kuala_Lumpur")).format(java.time.Instant.ofEpochMilli(it.at))},
-                                uiLabel("Provider","Penyedia") to (answer?.provider?.takeIf { it.isNotBlank() }?.let{if(it.equals("gemini",true))"Gemini" else it} ?: notReported),
+                                uiLabel("Provider","Penyedia") to (answer?.provider?.let{ProviderIdentity.displayName(it) ?: it.takeIf{raw->raw.isNotBlank()}} ?: notReported),
                                 uiLabel("Model","Model") to (answer?.model?.takeIf { it.isNotBlank() } ?: notReported),
                                 uiLabel("Research Status","Status kajian") to (answer?.researchStatus?.takeIf { it.isNotBlank() }?.let{if(it=="not_requested")uiLabel("Not Requested","Tidak diminta") else it.replace('_',' ')} ?: notReported),
                                 uiLabel("Source Level","Tahap sumber") to when(answer?.evidenceLevel) {
@@ -202,7 +202,20 @@ import my.aksara.nativeapp.feature.tools.*
                                 uiLabel("Thinking Target","Sasaran pemikiran") to (answer?.thinkingTarget ?: notReported),
                                 uiLabel("First Token","Token pertama") to (answer?.firstTokenMs?.let{"$it ms"} ?: notReported),
                                 uiLabel("Duration","Tempoh") to (answer?.durationMs?.let{"$it ms"} ?: notReported),
-                                uiLabel("Fallback","Laluan alternatif") to (answer?.fallbackUsed?.let{if(it)uiLabel("Yes","Ya") else uiLabel("No","Tidak")} ?: notReported)
+                                uiLabel("Fallback","Laluan alternatif") to (answer?.fallbackUsed?.let{if(it)uiLabel("Yes","Ya") else uiLabel("No","Tidak")} ?: notReported),
+                                answer?.routingAdmission?.let{admission->uiLabel("Routing eligibility","Kelayakan laluan") to when(admission){
+                                    "protected_context"->uiLabel("Protected context · authorized route only","Konteks terlindung · laluan dibenarkan sahaja")
+                                    "consented_context"->uiLabel("Context sharing authorized","Perkongsian konteks dibenarkan")
+                                    "standalone"->uiLabel("Standalone request","Permintaan tersendiri")
+                                    else->admission.replace('_',' ')
+                                }},
+                                answer?.intentPreflightMs?.let{uiLabel("Intent preflight","Semakan niat") to "$it ms"},
+                                answer?.gatewayRoutingMs?.let{uiLabel("Gateway routing","Laluan Gateway") to "$it ms"},
+                                answer?.providerUsage?.input?.let{uiLabel("Input tokens","Token input") to it.toString()},
+                                answer?.providerUsage?.output?.let{uiLabel("Output tokens","Token output") to it.toString()},
+                                answer?.providerUsage?.total?.let{uiLabel("Total tokens","Jumlah token") to it.toString()},
+                                answer?.providerUsage?.reasoning?.let{uiLabel("Reasoning tokens","Token penaakulan") to it.toString()},
+                                answer?.providerUsage?.cachedInput?.let{uiLabel("Cached input tokens","Token input cache") to it.toString()}
                             )
                             (if(answer?.role=="user")entries.take(2) else entries).forEach { (label,value) ->
                                 AksaraText(label,size=10f,color=AksaraColors.muted)

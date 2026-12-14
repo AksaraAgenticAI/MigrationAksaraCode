@@ -20,10 +20,8 @@ internal object AksaraContinuousLearning {
     /** Stamp owner fact edits, including profile capture, before ledger sync. */
     fun stampFactChanges(previous: SavedConversationContext, notes: String,
                          now: Long = System.currentTimeMillis(), sourceMessageId:String=""): SavedConversationContext {
-        val marker = "[Pengetahuan pengguna] "
         fun facts(text: String) = NativeMemoryIntegrity.consolidate(text).lines()
-            .filter { it.startsWith(marker) && it.contains(" => ") }
-            .associate { line -> key(line.removePrefix(marker).substringBefore(" => ")) to line }
+            .mapNotNull { line -> NativeMemoryIntegrity.revisionTopic(line)?.let{key(it) to line} }.toMap()
         val before = facts(previous.memoryNotes)
         val after = facts(notes)
         val stamps = previous.learning.factStamps.toMutableList()
@@ -31,7 +29,7 @@ internal object AksaraContinuousLearning {
             if (before[topic] != line) {
                 val prior = stamps.lastOrNull { key(it.topic) == topic }
                 stamps.removeAll { key(it.topic) == topic }
-                stamps += FactStamp(line.removePrefix(marker).substringBefore(" => ").trim(),
+                stamps += FactStamp(NativeMemoryIntegrity.revisionTopic(line)!!,
                     (prior?.revision ?: 0) + 1, now, sourceMessageId=sourceMessageId)
             }
         }
@@ -39,11 +37,11 @@ internal object AksaraContinuousLearning {
             if (topic !in after) {
                 val prior = stamps.lastOrNull { key(it.topic) == topic }
                 stamps.removeAll { key(it.topic) == topic }
-                stamps += FactStamp(line.removePrefix(marker).substringBefore(" => ").trim(),
+                stamps += FactStamp(NativeMemoryIntegrity.revisionTopic(line)!!,
                     (prior?.revision ?: 0) + 1, now, forgotten = true)
             }
         }
-        val changed = before != after
+        val changed = previous.memoryNotes != notes
         return previous.copy(memoryNotes = notes,
             summary = if (changed) "" else previous.summary,
             summarizedThrough = if (changed) 0 else previous.summarizedThrough,

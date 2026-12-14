@@ -13,8 +13,9 @@ plugins {
 }
 // Studio V3 is Cloud-only.
 // Linux preview is an isolated debug APK. Production remains targetSdk 35.
-// Dedicated gateway accepted by live protocol and auxiliary probes. Legacy is explicit build-time rollback only.
-val aksaraDedicatedGateway = providers.gradleProperty("aksaraDedicatedGateway").orNull?.let { it.toBooleanStrict() } ?: true
+// Standalone Android: reject legacy website rollback explicitly.
+require(providers.gradleProperty("aksaraDedicatedGateway").orNull?.toBooleanStrict() != false) { "Aksara requires its dedicated gateway." }
+require(providers.gradleProperty("aksaraNativeCore").orNull?.toBooleanStrict() != false) { "Aksara requires Native Core." }
 val dedicatedGatewayOrigin = "https://aksara-native-gateway.netlify.app"
 fun quotedBuildConfig(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 val audiusApiKey = providers.gradleProperty("audiusApiKey").orElse(providers.environmentVariable("AUDIUS_API_KEY")).getOrElse("")
@@ -300,10 +301,9 @@ android {
         buildConfigField("String", "GITHUB_MCP_CLIENT_ID", quotedBuildConfig(connectorGitHubClientId))
         buildConfigField("String", "GOOGLE_MCP_ANDROID_CLIENT_ID", quotedBuildConfig(connectorGoogleClientId))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "API_ORIGIN", "\""+(if (aksaraDedicatedGateway) dedicatedGatewayOrigin else "https://shaifulridhwan-penulispuisigayabebas.netlify.app")+"\"")
-        buildConfigField("String", "NATIVE_API_ORIGIN", "\""+(if (aksaraDedicatedGateway) dedicatedGatewayOrigin else "https://native-gateway--shaifulridhwan-penulispuisigayabebas.netlify.app")+"\"")
-        // Activate only the owner QA build after its live gateway preflight passes.
-        buildConfigField("boolean", "NATIVE_CORE_ENABLED", (aksaraDedicatedGateway || providers.gradleProperty("aksaraNativeCore").orNull == "true").toString())
+        buildConfigField("String", "API_ORIGIN", quotedBuildConfig(dedicatedGatewayOrigin))
+        buildConfigField("String", "NATIVE_API_ORIGIN", quotedBuildConfig(dedicatedGatewayOrigin))
+        buildConfigField("boolean", "NATIVE_CORE_ENABLED", "true")
         buildConfigField("String", "WEB_REFERENCE_COMMIT", "\"f482b8ed393fe0eb4277ae3eaf3938f1593489c4\"")
         // Only display a source commit when CI supplies a verified 40-hex PR head.
         // An ordinary local build leaves this unknown; never imply APK matches GitHub.

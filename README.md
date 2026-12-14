@@ -1,116 +1,56 @@
-# Aksara AI
+# Aksara A.I.
 
-**A native Android ecosystem for adaptive intelligence, Linux workstations, research, creativity and everyday tools.**
+Standalone native Android intelligence, creativity and engineering.
 
-Adaptive AI selects eligible inference routes according to task, context, capability and observed health rather than a fixed number of providers. Free Fallback display order is NaraRouter, OpenRouter, Groq, Gemini, SeaLion, CloudFlare, Crow-LLM and ApisFree-LLM. Kilo remains scoped to Hermes; AI Horde remains scoped to Studio and Hermes. NaraRouter is an approved Free Fallback provider: configure NARA_API_KEY on the server with the existing AKSARA_FREE_FALLBACKS policy enabled. No provider-specific enable flag is required. Verify the provider account cannot spend paid credits and that shared-gateway use is permitted before entering the production key; runtime status still depends on observed inference. ChatGPT Plus is optional authenticated access; Aksara Free Fallback is the shared free-provider group; the Alibaba Cloud Paid Core roadmap is withdrawn. Local inference depends on installed models and runtime validation. The existing APIsFreeLLM adapter can use its documented alternate domain for eligible standalone public text only after connection failure, without separate quota or provider identity. Studio retains its existing image engines.
+Developed by **Shaiful Ridhwan**.
 
-Aksara AI brings conversational AI, local intelligence, developer tooling and multimedia into a single Android application, with a dedicated gateway for cloud services. Developed by Shaiful Ridhwan.
+[Releases](https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases) · [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-[QA releases](https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases) · [Build and device testing](docs/android-rebuild/TESTING.md) · [Workstation delivery](docs/android-rebuild/cortex-full-workstation.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+## Intelligence
 
-Global Visual Refinement: [optical typography and Soft Light source contract](docs/android-rebuild/aksara-global-visual-refinement.md). Actual visual acceptance remains subject to verification.
+One identity, one Shared Brain and one local-first Unified Memory.
 
-Human Experience implementation: [source contract and remaining device evidence](docs/android-rebuild/aksara-human-experience.md). Ambient, operation status, recovery and trust share the Dynamic Island; local undo does not recall provider data.
-
-Post-171 [physical refinement and legacy policy audit](docs/android-rebuild/post-171-physical-refinement.md): AI Models, consented adaptive vision and extracted document text, shared recovery and local previews. Source implementation; CI, Forge, and device acceptance are not implied.
-
-PR #173 [Unified Intelligence & Reverse Engineering audit](docs/android-rebuild/reverse-engineering-regression-audit.md) records source-level privacy and model evidence, whole-tree UI pattern checks, restored regression suites and test-map limitations. Candidate links are not executed coverage; exact-head CI and device validation remain separate acceptance gates.
+- **Adaptive AI:** automatic inference routing across eligible models.
+- **BYOK:** personal model access, not a separate identity.
+- **Thinking Mode:** Quick Thinking, Autonomous and Deep Reasoning.
+- **Aksara Free Fallback:** NaraRouter, OpenRouter, Groq, Gemini, SEA-LION, Cloudflare Workers AI, CrowLLM and APIsFreeLLM.
+- **ChatGPT Plus:** optional authenticated access.
+- **Aksara On-Device LLM:** local inference using installed models.
+- **Sara:** personal assistant with its own personality, sharing Unified Memory.
 
 ## Ecosystem
 
-| Area | Source-level capabilities |
+| Area | Features |
 | --- | --- |
-| Aksara Intelligence | Capability-based adaptive chat, streaming, context management, deep research, local knowledge, history and privacy controls. |
-| Local intelligence | Bundled multilingual E5-Small ONNX embeddings, semantic retrieval and separate local inference, speech and knowledge-graph modules. Local generative and speech runtime availability depends on supported integration, models and verification. |
-| Tools and extensions | Skill Plugins, MCP integration and native Android capabilities, subject to permissions and runtime availability. |
-| Voice and vision | On-device dictation and hold-to-send where supported, existing Gemini Live Voice Chat, private Voice Notes recording/history, Listening Mode (Reading Mode status in Dynamic Island), and Malay–English local text translation with turn-taking. Recorded-file transcription uses the existing Groq gateway only after file-specific consent. Camera Vision and all voice hardware/language capabilities require device acceptance. |
-| Cortex Workstation | ARM64 Ubuntu workstation delivery with OpenCode and Hermes; separate in-app Kali Linux runtime. |
-| Aksara HUB | Shared browser, literary content, music player, video editor and cloud image generation. Online media depends on provider capabilities, availability and playback rights. |
-| Aksara Today | Dashboard and system utilities. |
-| Android experience | Native Kotlin and Jetpack Compose interface with shared Liquid Glass, modal backdrop focus, and spring motion; native-window blur depends on Android support. |
+| Chat | Memory, attachments, vision, documents and Deep Research |
+| Code | Cortex Ubuntu ARM64, Native ELF Loader, Local/SSH workspaces, OpenCode, Hermes, terminal, LSP and debugging |
+| Tools | Native System Bridge, Skill Plugins, MCP and 13 Connectors |
+| Voice | Voice Chat, dictation, Voice Notes, Reading Mode and Live Translation |
+| Aksara HUB | Browser, Sastera, Music Player, Video Editor and Image Generation |
+| Interface | Liquid Glass, Dynamic Island, Dashboard and global colors |
+| Forge | Development infrastructure, outside the APK |
 
-### Unified Execution Engine
+## Architecture
 
-Main Chat reuses the existing Autonomous dispatcher, journal, task cancellation and artifact store. A bounded Android-only resize path accepts one local JPEG/PNG/WebP (`/agent resize image: 1024 px`) and returns a verified PNG without requiring Cortex. Rotation of one JPEG/PNG/WebP by 90, 180 or 270 degrees (`/agent rotate image by 90 degrees`) uses the same private PNG path, with both source dimensions limited to 2048 pixels and no silent resize. The same existing dispatcher can export locally extracted attachment text to PDF, DOCX or TXT (`/agent export attached text as pdf`). For a single supported local MP4/M4A attachment (up to 3.6 MB and 10 minutes), `/agent mute video` copies an H.264 video track into a silent MP4 and `/agent extract audio as m4a` copies an AAC track into M4A. These are bounded remux operations, not general transcoding. `/agent trim audio from 5 to 10 seconds` uses the same AAC remux with integer-second bounds within the known source duration, output timestamps rebased to the first included sample, no re-encoding, and sample-boundary rather than waveform precision. These deterministic operations run before provider selection; their turns are excluded from later cloud history. They are not full-fidelity document conversion or proof of full-document OCR. These are source-level implementations, pending runtime/device verification. Cortex remains Ubuntu ARM64 using the native ELF loader; Automatic in Code and Main Chat share an eligibility-aware agent selection policy; current session, workspace, provider and permission boundaries remain intact. The existing Engineering Runtime inspector attempts bounded JSON-RPC initialize probes for clangd, gopls, rust-analyzer, TypeScript and Pyright in empty temporary directories, plus a GDB MI version response without a target or attach. Other servers remain presence-only. The supervised inspector also attempts clangd diagnostics on a fixed synthetic C++ document, not user source. Equivalent initialize and synthetic diagnostic requests passed on a separate Linux host; Android Cortex, other servers, full editor integration, debugger attach and capability parity remain unverified. Cortex writes its recovery checkpoint durably before native agent dispatch; if the write fails, execution does not start. Exceptions after dispatch without a confirmed outcome retain Outcome Unknown for inspection, without automatic replay. GitHub CLI auth status selects a uniquely active account and its protocol, without exposing token output; ambiguous selection is Unverified. Main Chat Cortex OpenCode requires a matching private-bridge terminal receipt; legacy non-Cortex CLI retains step-stop and per-call evidence handling. Hermes Main Chat reuses the existing finite JSON stream bridge and verifies job/session/admission binding plus a successful final receipt, without enabling native auto-approval. Both share completion predicates with Code. Uncertain agent outcomes are not retry authorization: a queue persists the unknown entry and paused state together, and never automatically replays that entry. The shared dispatch identity rejects foreign session events; Code OpenCode terminal receipts are bound to the exact delivered inbox admission and job/session, while Hermes requires the previously bound session/admission. Shared semantic ink distinguishes evidence and reasoning families; migrated provider, model, voice and Cortex labels follow English-default/Malay UI presentation without changing identifiers or conversation language. Global changed-source audit and device review are separate; legacy screen coverage and full runtime parity are not claimed. Cortex Main Chat and Code now select the same private OpenCode bridge, using a finite policy that stops on a permission request for unattended tasks. Explicit foreground Hermes/OpenCode Chat turns can use the existing shared approval dialog and decision inbox for one-time consent. Both now use one terminal evidence reader, with matching interactive approval closure required in Code and eligible foreground Chat, and no approval auto-grant. Malformed structured output invalidates completion. Chat and Code now use the same owned-process registry with isolated cancellation scopes; incomplete Code execution is Outcome Unknown unless a pre-launch refusal is evidenced. `/agent crop image: 0,0,512,512` crops one local decoded JPEG/PNG/WebP source up to 2048 pixels per side without resizing or inference. Workspace Symbols and Workspace Diagnostics route bounded isolated C/C++, Python, Go and JavaScript/TypeScript snapshots to installed clangd, Pyright, gopls and TypeScript language servers. Symbols require advertised documentSymbol capability and a matching response; diagnostics require matching document URI. Missing servers and unanswered requests remain explicitly unavailable/unverified; server requests for edits or command execution are rejected. The existing workspace artifact preview now has a bounded UTF-8 Source Editor with explicit diagnostics and symbols against an unsaved buffer; edits can be copied or saved as a separate revision without overwriting the original. Explicit cursor hover, completion labels and same-buffer definition requests reuse the bounded inspector; local definition locations can select the corresponding UTF-16 offset. Server edits and command requests are refused, external definition locations omitted, and suggestions are not auto-applied. Project LSP is an explicit workspace-trust session using the real file URI and workspace root, document versions and one retained language-server process for up to 32 requests. It supports diagnostics, symbols, hover, completion labels, and validated same-file/cross-file definition navigation; versionless diagnostics after editing are not accepted as fresh evidence. Save Copy never overwrites the original. Debug at Cursor starts an explicitly approved owned C/C++ snapshot in a retained GDB MI session with exact breakpoint evidence, step over/into/out, continue, locals, stack and stop controls. Both use the existing workspace supervisor and controller job, with bounded session lifetime, ordered replies and cleanup. Real clangd on a Linux host passed project include resolution, cross-file definition, symbols, edited-buffer diagnostics, hover, close and symlink rejection on the extracted script; mocked GDB MI passed finite and persistent control, breakpoint relocation rejection, sequence rejection and close. These are host tests, not Android device acceptance, full agent parity, or arbitrary process attach. Attach to Owned Run explicitly compiles and starts the chosen C/C++ buffer, then requests GDB MI attach only to its live unreaped child after validating parent, executable and Linux start token. Matching GDB-reported PID and stopped event are required, and the identity is checked again before subsequent commands. Additional cursor breakpoints are supported in the retained session. No arbitrary PID attach, privilege escalation or ptrace bypass; device restrictions or early exit report Unverified. A real-child/mock-MI regression covers acceptance, foreign PID refusal and cleanup; it is not real ptrace acceptance. Existing explicit paid media calls now checkpoint Outcome Unknown immediately before the single charged POST; cancellation or failure after dispatch preserves uncertainty and never replays the request. Successful artifact publication closes the checkpoint. No new provider or billing entitlement is implied. Chat and Code share the same strict engineering approval event parser and atomic decision inbox. Invalid field types, mismatched session, unsupported engine, invalid identifiers, control/format characters and oversized commands fail closed. Code additionally retains its existing log-cleaning check. Localized remaining inspected provider settings, capability summaries, billing/public research disclosures, agent evidence labels and Dashboard sample accessibility using existing locale selection. Model names, route IDs and protected literary content remain unchanged. Source coverage is not proof of all upstream capabilities or every legacy UI state; retain upstream interfaces until device parity is demonstrated. Explicit foreground single-agent Hermes/OpenCode non-video Chat tasks now share Code's existing job/session/nonce decision inbox and Chat's existing approval modal. Only once/deny are offered, matched to an admitted job, current request lifetime and validated event. Unattended queue/project/automatic work retains finite fail-closed behavior; no approvals are persisted or replayed. Decision delivery and terminal closure must be verified separately. Source regressions and updated protocol fixtures are included; actual interactive device verification and full upstream parity remain outstanding. Additional legacy Settings, HUB, Code and approval labels use the existing locale selector; protected literary text and route IDs are unchanged. Explicit `/agent run premiumanimate: gemini-omni-1.2-flash SECONDS RESOLUTION ASPECT: prompt` accepts one validated local reference image, sends it with text through the documented Gemini Omni Interactions request, and reuses the existing paid dispatch journal, video receipt recovery, scheduler and MP4 artifact publication. Workspace Sessions on both existing engineering routes lists only locally recorded sessions for the selected workspace and selects the same backend without dispatch or replay. Tool configuration and CLI compatibility inspection are exposed to both routes; unsupported upstream commands report unavailable rather than equivalent capability. Additional Cortex screens use locale-aware display labels and neutral design tokens. Source implementation only; full upstream parity, live provider acceptance and whole-app locale acceptance remain unverified. Explicit `/agent run premiumedit: MODEL SIZE QUALITY: prompt` accepts exactly one local PNG/JPEG/WebP attachment up to 3.6 MB, validates its signature, uses the existing OpenAI BYOK/Hybrid scheduler and official multipart Images Edits endpoint, and shares the single-POST uncertainty journal and verified PNG artifact publication. No automatic upload, fallback or retry. Source Editor now also offers explicitly confirmed Save Original under the existing workspace supervisor: bounded UTF-8, SHA-256 conflict check, no symlink or hard-link target, atomic same-directory replacement, preserved ordinary permission bits, and matching output receipt. External writers ignoring the workspace lock are not covered by an atomic compare-and-swap guarantee. New host regression fixtures added; real provider and device acceptance remain unverified. For an existing Gemini video operation whose valid response ID was durably received, the private task checkpoint stores the operation receipt and SHA-256 credential fingerprint (never the raw key). `/agent run recovervideo: LOCAL_TASK_UUID` performs one read-only GET with the original credential, validates operation identity and completion, imports the verified video as a new artifact and marks the original checkpoint recovered. No POST, automatic replay, or recovery of an unknown operation ID. Both engineering routes also expose bounded workspace SKILL.md discovery without claiming installation, loading or execution. Source implementation; actual provider and device acceptance remain unverified. Android runtime acceptance remains pending. Local pure crop logic passed 6/6 assertions and an equivalent Linux host documentSymbol request passed; neither establishes Android execution or full editor parity. This does not establish full interactive approval parity; the foreground Chat once/deny path has source implementation, not device acceptance. Started external queue tasks without a verified artifact are unknown, even if an unrelated recoverable checkpoint exists. Workspace Diagnostics uses up to four isolated UTF-8 source snapshots (64 KiB each, bounded scan, no project build flags or symlinks) with the installed language-specific server and reports diagnostic lines. An explicit Debugger Target Test builds and launches a fixed owned synthetic executable with GDB, requiring a real breakpoint, source step, actual target variable value and normal inferior exit; it never attaches to other processes or runs user binaries. Equivalent host clangd fixture checks passed 4/4; GDB is absent on the separate host, and Android execution remains unverified. These are source-level changes, not runtime parity or independent tool success. Standalone OpenCode/Hermes remain until actual capability parity. Whisper Base Q5 and other candidates remain Evaluating; the Cortex APK build now requests the pinned Whisper JNI and checks the packaged ARM64 ELF, while independent candidate approval and actual on-device inference are still required. Music Player and Video Editor remain available. Main Chat and Code expose approvals only after acceptance by the shared evidence reader. Rejected or duplicate requests cannot activate the Code viewer, and rejected approval records are not emitted as ordinary logs. Hermes rejects foreign-session and post-terminal tool events; omitted tool sessions remain compatible after admission. Inspected Cortex consent, installation, status, accessibility, history and inspection labels use the existing locale. Android runtime parity and whole-app language acceptance still require evidence.
+The Android application owns its identity, memory, context, permissions and execution. Cloud inference uses the dedicated Aksara Native Gateway or an authorized direct provider connection. Local inference runs on the device. No website frontend is required.
 
-This is an inventory of the merged source and documented integration boundaries, not a guarantee that every feature is operational on every device. The master integration and runtime integrity audit is tracked separately in [PR #119](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/119).
-
-## Distribution: Basic and Full
-
-Both Cortex distributions share the same application, codebase, version and UI. The difference is how the workstation payload is delivered.
-
-| | Basic | Full |
-| --- | --- | --- |
-| Workstation payload | Downloaded after explicit installation consent | Bundled in the APK |
-| First-time workstation installation | Requires network access and a published matching payload | Designed for offline payload installation |
-| Payload integrity | APK-pinned SHA-256 and bounded download with verification | Bundled payload verified by the QA pipeline |
-| Application capabilities | Same application and workstation design | Same application and workstation design |
-
-Full does not make cloud AI or other network services available offline. Both distributions remain QA builds until their corresponding artifacts and device acceptance have been verified. See [dual distribution implementation](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/118).
-
-## Repository architecture
-
-| Path | Responsibility |
+| Path | Purpose |
 | --- | --- |
-| `android-native/app/` | Android application, feature UI, native integrations, chat and workstation orchestration |
-| `android-native/engine/runtime/` | Shared runtime module |
-| `android-native/engine/voice/` | Voice engine |
-| `android-native/engine/local-inference/` | Local inference integration boundary |
-| `android-native/engine/speech-local/` | Local speech integration boundary |
-| `android-native/engine/knowledge-graph/` | Knowledge graph storage and retrieval module |
-| `gateway/` | Standalone gateway runtime and regression tests |
-| `.github/workflows/` | Source validation, workstation builds, APK QA and gateway workflows |
-| `docs/` | Architecture, audit, delivery and testing documentation |
+| `android-native/` | Android application and runtime modules |
+| `gateway/` | Dedicated cloud API backend |
+| `forge/` | Development infrastructure |
+| `docs/` | Technical reference |
 
-The dedicated gateway is the default Android gateway in the current Gradle configuration; the legacy origin remains an explicit build-time rollback option. E5-Small is an embedding model, not a bundled generative chatbot. See the [P2 integration contract](docs/P2-LOCAL-INTELLIGENCE-INTEGRATION.md) for the distinction between runtime modules and production-ready capabilities.
+Basic and Full APKs share the same application. Basic downloads the workstation payload; Full includes it.
 
-## Android build
+## Status
 
-Requirements: JDK 17, Android SDK 36 (compile SDK), and Android 12 (API 31) or newer for installation. The ordinary application targets API 35; workstation/legacy Linux build configurations have additional requirements.
+| Item | Status |
+| --- | --- |
+| Native Android application | Confirmed |
+| Dedicated gateway configuration | Confirmed |
+| Current provider, device and runtime availability | Not confirmed |
 
-```bash
-cd android-native
-./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest \
-  :engine:runtime:testDebugUnitTest \
-  :engine:voice:testDebugUnitTest
-```
+Android 12+ · Kotlin · Jetpack Compose · ARM64 Cortex
 
-The command above is the standard Android debug build, not the complete Cortex Workstation packaging pipeline. See [Android build and device testing](docs/android-rebuild/TESTING.md) and [Cortex Workstation delivery notes](docs/android-rebuild/cortex-full-workstation.md) for installation and acceptance steps.
-
-## CI and build ownership
-
-- **Android Source Checks** validates source contracts, gateway regression, workflow syntax, and pull-request Android compilation/JVM tests.
-- **Cortex APK QA** follows **Workstation → Cortex**: build the ARM64 Workstation payload, integrate it into the Android application, verify APK contents and signatures, and publish run-bound QA artifacts. The dual-distribution workflow is designed to publish matching Basic and Full APKs and the exact workstation payload after verification.
-- **Kali Linux** remains an in-app runtime. Its payload workflow is manual maintenance only and does not own the main APK pipeline.
-- **Dedicated Gateway** workflows are migration/preflight utilities. Production-facing acceptance probes are serialized to avoid overlapping provider requests.
-
-## Verification and release status
-
-Aksara AI is under active beta development. A merged source change, successful CI run, verified APK and physical-device acceptance are distinct milestones.
-
-- Root integration and runtime integrity: [Master Repair PR #119](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/119).
-- Physical-device acceptance remains necessary, including browser rendering, camera capture, workstation installation and runtime behaviour.
-- Persistent signing configuration and distribution/license review remain separate release requirements.
-- QA artifacts are not a claim of production readiness or Google Play readiness.
-
-## License and provenance
-
-See [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the [P0 Foundation Audit](docs/P0-FOUNDATION-AUDIT.md). Third-party runtimes, models, media and dependencies retain their respective licenses and usage terms; the repository license does not automatically clear their redistribution.
-
-## Developer
-
-**Shaiful Ridhwan · Aksara AI**
-
-Aksara AI is an independent project combining artificial intelligence, native Android engineering, Linux tooling and creative expression.
-
----
-
-Documentation baseline: merged main-branch source reviewed on 7 December 2026. Pending audit work is identified separately rather than presented as verified functionality.
-
-### Voice and experience reliability
-
-Default Journey uses 30 linked technical introductions and 10 additional local questions, with the original philosophy and free-verse collections unchanged. The shared voice paths preserve Gemini Live; recognition support, model provisioning, network-aware model operations, playback preparation and optical rendering are tracked separately from device verification. Native speech candidates remain evaluation-only. See [the reliability acceptance record](docs/android-rebuild/aksara-unified-voice-reliability-dec11.md).
-
-### Regression and legacy review
-
-Use the existing [Forge reverse engineering audit](docs/android-rebuild/reverse-engineering-regression-audit.md) to inspect source-to-test candidates, legacy UI tokens, obsolete contracts and reachability evidence. Reports are advisory; all required CI and physical QA remain mandatory.
+For build instructions, see [Android development](docs/android-rebuild/TESTING.md).

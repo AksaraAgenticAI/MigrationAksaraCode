@@ -85,7 +85,10 @@ internal object AksaraMemoryProfile {
         val entry=key+c.value
         val previous=notes.lines().lastOrNull{it.startsWith(key,true)}
         if(previous==entry||(!replace&&previous!=null))return notes
-        val next=(notes.lines().filterNot{it.isBlank()||it.startsWith(key,true)}+entry).joinToString("\n")
+        // A legacy generic Minat row can be safely replaced only if it names
+        // the exact same subject. Never discard unrelated older preferences.
+        val legacy=if(c.marker==preference&&c.topic.startsWith("Minat: "))preference+"Minat => "+c.topic.removePrefix("Minat: ") else null
+        val next=(notes.lines().filterNot{it.isBlank()||it.startsWith(key,true)||legacy!=null&&it.trim().equals(legacy,true)}+entry).joinToString("\n")
         return if(next.length<=NativeMemoryDefaults.MAX_NOTE_CHARS)NativeMemoryIntegrity.consolidate(next) else notes
     }
     /** The optional already-selected on-device model proposes extractive facts.
@@ -108,16 +111,64 @@ internal object AksaraMemoryProfile {
         // owner statements/corrections use the ordinary capture path.
         return mergeCandidate(notes,Candidate(canonicalTopic(topic),value),replace=false)
     }
+    // Preference subjects are independent keys. Polarity changes replace only the same subject.
+    private val preferenceStatement=Regex("""^(?:aku|saya|i)\s+(suka|gemar|minat|berminat (?:dalam|dengan)|kurang gemar|kurang suka|tak suka|tidak suka|tak gemar|tidak gemar|love|like|enjoy|dislike|don't like|do not like)\s+(.+)$""",RegexOption.IGNORE_CASE)
+    private val compoundIdentity=Regex("""^nama (?:aku|saya)\s+(?:(?:ialah|adalah)\s+)?([\p{L}][\p{L} '-]{1,48})\s*[,;]?\s+(?:umur|berumur)\s+([0-9]{1,3})(?:\s+tahun)?\s*[,;]\s*(?:duk|duduk|tinggal(?: di)?)\s+([^,;]+)\s*[,;]\s*(?:kerja|bekerja(?: sebagai)?)\s+([^,;]+)$""",RegexOption.IGNORE_CASE)
+    private fun identityCandidates(q:String):List<Candidate>{
+        if(!safeNatural(q))return emptyList()
+        val m=compoundIdentity.matchEntire(q)?:return emptyList()
+        val age=m.groupValues[2].toIntOrNull()?.takeIf{it in 1..120}?:return emptyList()
+        return listOf(Candidate("Identiti",m.groupValues[1].trim()),Candidate("Umur","$age tahun"),
+            Candidate("Lokasi",m.groupValues[3].trim()),Candidate("Peranan",m.groupValues[4].trim()))
+            .takeIf{rows->rows.all{it.value.length in 2..100&&!NativeSemanticRetrieval.isPrivate(it.value)}}.orEmpty()
+    }
+    private fun preferenceCandidate(input:String):Candidate? {
+        // A second, explicitly addressed clause can be a question for the assistant.
+        val q=input.trim().substringBeforeLast(",").let{first->
+            val tail=input.substringAfterLast(",","").trim()
+            if(tail.matches(Regex("""^(?:kau|awak|anda|you)\s+.+""",RegexOption.IGNORE_CASE)))first.trim() else input.trim()
+        }.trimEnd('.','!')
+        val m=preferenceStatement.matchEntire(q)?:return null
+        val polarity=m.groupValues[1].lowercase(Locale.ROOT)
+        val subject=m.groupValues[2].trim()
+        if(subject.length !in 2..66||subject.contains(',')||subject.contains(';')||Regex("""[.!?]\s+""").containsMatchIn(subject)||
+            !safeNatural("aku suka "+subject)||transient.containsMatchIn(subject)||requestValue.containsMatchIn(subject))return null
+        val negative=polarity in setOf("kurang gemar","kurang suka","tak suka","tidak suka","tak gemar","tidak gemar","dislike","don't like","do not like")
+        val key="Minat: "+subject.lowercase(Locale.ROOT).replace(Regex("""\s+""")," ")
+        val label=if(negative) "Kurang gemar " else "Suka "
+        return Candidate(key,label+subject,preference)
+    }
+    /** Save exactly the consented answers with their topic/question, without inferring an unstated fact. */
+    fun learnDiscovery(notes:String,answers:List<SaraDiscoveryAnswer>):String? {
+        if(!SaraDiscoveryPolicy.canSave(answers))return null
+        var next=notes
+        for(answer in answers){
+            val value=answer.detail.trim()
+            val candidate=if(answer.stage=="invitation"&&answer.topic in setOf("my_interests","my_favourite_things"))
+                preferenceCandidate("aku suka "+value) else null
+            val marker=if(answer.topic in setOf("my_interests","my_favourite_things","my_preferences"))preference else fact
+            val key="Tell Me: "+answer.topic+" "+answer.stage+" "+value.take(18)+" "+value.hashCode().toUInt().toString(16).map{c->("abcdefghijklmnop"["0123456789abcdef".indexOf(c)])}.joinToString("")
+            val entry=candidate?:Candidate(key,answer.prompt+" | Jawapan pengguna: "+value,marker)
+            val updated=mergeCandidate(next,entry)
+            val expected=entry.marker+entry.topic+" => "+entry.value
+            if(expected !in updated.lines())return null
+            next=updated
+        }
+        return next
+    }
     internal fun factTopics(text:String):List<String> {
         val q=text.trim().trimEnd('.','!')
         val clean=if(isExplicitSave(q))q.replace(explicitSavePrefix,"").replace(explicitNamedSave,"").trim()
             else correctionPrefix.replaceFirst(q,"")
-        if(clean.length !in 6..2000||NativeSemanticRetrieval.isPrivate(clean)||unsafeAssertion.containsMatchIn(clean)||
+        if(clean.length !in 6..2000||NativeSemanticRetrieval.isPrivate(clean))return emptyList()
+        preferenceCandidate(clean)?.let{return listOf(it.topic)}
+        if(unsafeAssertion.containsMatchIn(clean)||
             clean.any{it in charArrayOf('"','“','”','‘','’','[',']',96.toChar())})return emptyList()
+        identityCandidates(clean).takeIf{it.isNotEmpty()}?.let{return it.map{c->c.topic}}
         val parts=clean.split(Regex("""(?<=[.!?])\s+|[\r\n]+"""))
         return parts.take(16).mapNotNull{part->
             val s=part.trim().trimEnd('.','!')
-            if(!safeNatural(s))null else rules.firstNotNullOfOrNull{r->
+            preferenceCandidate(s)?.topic?:if(!safeNatural(s))null else rules.firstNotNullOfOrNull{r->
                 r.pattern.matchEntire(s)?.let{if(r.prefix==fact&&!unsafeAssertion.containsMatchIn(it.groupValues[1]))r.topic else null}
             }?:naturalCandidate(s)?.takeIf{it.marker==fact}?.topic
         }.distinct()
@@ -126,6 +177,11 @@ internal object AksaraMemoryProfile {
     fun learn(notes:String,question:String,allowNatural:Boolean=true):String {
         val raw=question.trim().trimEnd('.','!')
         val explicit=isExplicitSave(raw)
+        if(allowNatural&&!explicit){
+            val clean=correctionPrefix.replaceFirst(raw,"").trim()
+            identityCandidates(clean).takeIf{it.isNotEmpty()}?.let{rows->return rows.fold(notes){acc,c->mergeCandidate(acc,c)}}
+            preferenceCandidate(clean)?.let{return mergeCandidate(notes,it)}
+        }
         // Separate independent owner statements without interpreting quotations,
         // examples, code or private material as assertions.
         if(allowNatural&&!explicit&&raw.length in 8..2000&&!unsafeAssertion.containsMatchIn(raw)&&
@@ -160,6 +216,7 @@ internal object AksaraMemoryProfile {
             return if(next.length<=NativeMemoryDefaults.MAX_NOTE_CHARS)NativeMemoryIntegrity.consolidate(next) else notes
         }
         val (r,value)=match
+        if(r.topic=="Minat")return preferenceCandidate(q)?.let{mergeCandidate(notes,it)}?:notes
         if(!explicit&&(unsafeAssertion.containsMatchIn(value)||questionTail.containsMatchIn(value)))return notes
         if(value.length !in 3..280||value.contains('[')||value.contains(']'))return notes
         val entry=r.prefix+r.topic+" => "+value
@@ -238,14 +295,20 @@ internal object AksaraMemoryProfile {
             val category=when{
                 prefix==skill->"Kemahiran Aksara"
                 prefix==null->"Nota Pemilik"
-                topic in setOf("identiti","peranan","nama","pekerjaan")->"Gambaran Keseluruhan"
+                topic in setOf("identiti","peranan","nama","pekerjaan","umur","lokasi")->"Gambaran Keseluruhan"
                 topic.contains("bahasa")||topic.contains("gaya jawapan")->"Bahasa dan Gaya"
                 topic.contains("penulisan")||topic.contains("puisi")||topic.contains("karya")->"Puisi dan Penulisan"
                 topic.contains("projek")||topic.contains("teknologi")->"Projek dan Teknologi"
                 prefix==preference->"Minat dan Pilihan"
                 else->"Pengetahuan Pengguna"
             }
-            groups.getValue(category).add(if(value.isBlank())clean else clean.substringBefore(" => ")+": "+value)
+            val display=when {
+                topic.startsWith("minat:")&&prefix==preference->value
+                topic.startsWith("tell me:")->value
+                value.isBlank()->clean
+                else->clean.substringBefore(" => ")+": "+value
+            }
+            groups.getValue(category).add(display)
         }
         return headings.mapNotNull{heading->groups.getValue(heading).takeIf{it.isNotEmpty()}?.let{Section(heading,it.toList())}}
     }

@@ -157,7 +157,7 @@ internal class PersonalInferenceSession(
             append(brain)
             if(sara)append("\n").append(SaraRequestIdentity.instruction)
             append("\nPersonal inference through a user-selected model. Never claim that an external tool, live search, code execution or media generation happened without a verified tool result. If no current evidence is attached, explain that limit. Do not invent sources or tool results.")
-            append(if(prepared.optString("thoughtMode")=="gelap")"\nGELAP: critical analysis where relevant." else "\nCAHAYA: clear and practical.")
+            append("\nReasoning effort controls depth only, never identity or personality.")
             if(plan.optString("effort")=="high")append("\nUse rigorous reasoning; distinguish assumptions, evidence and alternatives.")
             val ids=plan.optJSONArray("coreSkills")
             if(ids!=null)for(i in 0 until ids.length()){
