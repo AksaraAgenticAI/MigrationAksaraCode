@@ -18,7 +18,7 @@ class WorkstationCacheRecoveryTest(unittest.TestCase):
             data = b"payload"
             if name in ("final-archive-smoke.txt", "offline-repair-smoke.txt"):
                 data = b"WORKSTATION_LOCAL_OK\n"
-            elif name == "tar-compatibility-smoke.txt":
+            elif name in ("tar-compatibility-smoke.txt", "final-tar-compatibility-smoke.txt"):
                 data = b"CORTEX_TAR_COMPAT_OK\n"
             elif name == "dpkg-audit.txt":
                 data = b""

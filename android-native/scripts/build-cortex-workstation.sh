@@ -534,6 +534,12 @@ for name in null zero random urandom; do
 done
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/final-archive-smoke.txt"
 grep -qx WORKSTATION_LOCAL_OK "$delivery/final-archive-smoke.txt"
+# Repeat the ENOSYS workload against the actual sealed/re-extracted tar.
+# This fixture lives only in the disposable QA root, not in the shipped archive.
+sudo install -m 644 scripts/test-cortex-tar.py "$root/tmp/test-cortex-tar.py"
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin python3 /tmp/test-cortex-tar.py > "$delivery/final-tar-compatibility-smoke.txt"
+grep -qx CORTEX_TAR_COMPAT_OK "$delivery/final-tar-compatibility-smoke.txt"
+sudo rm -f "$root/tmp/test-cortex-tar.py"
 # Simulate the owner-device missing module on the disposable re-extracted tree.
 # The shipped archive remains immutable. A repair must succeed without networking.
 sudo rm -rf -- "$root$python_site/pptx" "$root$python_site/python_pptx-1.0.2.dist-info"

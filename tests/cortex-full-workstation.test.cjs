@@ -328,3 +328,11 @@ test('tar build dependencies cannot replace GNU coreutils in the delivered root'
   assert.match(build,/apt-get install --no-remove --no-install-recommends/);
   assert.match(build,/CORTEX_TAR_COMPAT_OK/);
 });
+
+test('tar builder hotfix runs cold QA without release publication and verifies the sealed archive',()=>{
+  assert.match(wf,/branches: \[[^\n]*fix\/cortex-tar-builder-isolation\]/);
+  const release=wf.slice(wf.indexOf('  release-apk:'));
+  assert.doesNotMatch(release.split('runs-on:')[0],/fix\/cortex-tar-builder-isolation/);
+  assert.match(build,/final-tar-compatibility-smoke\.txt/);
+  assert.match(wf,/final-tar-compatibility-smoke\.txt > WORKSTATION-SHA256SUMS/);
+});
