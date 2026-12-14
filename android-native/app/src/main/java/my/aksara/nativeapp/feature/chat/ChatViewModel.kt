@@ -769,7 +769,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val memoryWriteFailed:Boolean
                 val capture=captureOwnerMemory(memoryQuestion,user,localOnly,explicitMemorySave,nativeDeterministic,
                     !publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&
-                        (media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0)
+                        (media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0,
+                    providerProposal=if(!localOnly&&explicitMemorySave&&AksaraMemoryProfile.isManagementRequest(memoryQuestion))
+                        { prompt -> interpretMemoryCommand(memoryQuestion,prompt,planSelected) } else null)
                 pendingOwnerSynthesis=capture.synthesis
                 memoryWriteFailed=capture.failed
                 if(explicitMemorySave){
@@ -1697,15 +1699,37 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         return true
     }
+    /** Interpretation is an ordinary bounded inference on the admitted route,
+     * never a cloud memory store or a remote mutation. No history or notes. */
+    private suspend fun interpretMemoryCommand(question:String,prompt:String,planSelected:Boolean):String? {
+        val personal=withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(question)}
+        if(personal==null&&planSelected){
+            if(ChatGptTrialOwner.blocked.isNotBlank())return null
+            val input=JSONArray().put(JSONObject().put("role","developer").put("content",
+                "Interpret the explicit memory command as JSON only. You have no memory write access."))
+                .put(JSONObject().put("role","user").put("content",prompt))
+            val result=NativeInferenceScheduler.run{ChatGptTrialOwner.respondTurn(input)}.second
+            return result.text.takeIf{result.calls.isEmpty()}
+        }
+        val payload=WebBrainBridge.chatPayload(prompt,emptyList(),"cahaya","",false,"",emptyList())
+        // Call the personal session directly: do not switch providers when a
+        // selected personal route fails. Adaptive uses its existing transport.
+        val result=if(personal!=null){
+            val (access,credential)=personal
+            NativeInferenceScheduler.run{PersonalInferenceSession(getApplication<Application>(),access,credential).post(payload)}
+        }else api.post(BackendRoutes.CHAT,payload)
+        return result.optString("reply").takeIf{it.isNotBlank()}
+    }
     private data class OwnerCapture(val synthesis:String?=null,val failed:Boolean=false,val receipt:Boolean=false)
 
     private suspend fun captureOwnerMemory(memoryQuestion:String,user:Message,localOnly:Boolean,
-        explicitMemorySave:Boolean,nativeDeterministic:Boolean,eligible:Boolean):OwnerCapture {
+        explicitMemorySave:Boolean,nativeDeterministic:Boolean,eligible:Boolean,
+        providerProposal:(suspend (String)->String?)?=null):OwnerCapture {
         if(!eligible||!contextReadable||!savedContext.memoryEnabled||
             NativeSemanticRetrieval.isPrivate(memoryQuestion)||memoryQuestion.trimStart().startsWith("/"))return OwnerCapture()
         val old=savedContext
         val management=AksaraMemoryProfile.isManagementRequest(memoryQuestion)
-        val learned=if(management)contextMaintenance.proposeManagement(memoryQuestion,old){
+        val learned=if(management)contextMaintenance.proposeManagement(memoryQuestion,old,providerProposal){
             contextReadable&&savedContext==old&&activeRequestId!=null
         }?:return OwnerCapture(failed=true)
         else AksaraMemoryProfile.learn(old.memoryNotes,memoryQuestion,allowNatural=!localOnly)

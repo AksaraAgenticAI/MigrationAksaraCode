@@ -87,13 +87,23 @@ internal class ChatContextMaintenance(
 
     /** General edit proposal via the already installed local model. The model
      * never writes memory, and unsupported inference never becomes a receipt. */
-    suspend fun proposeManagement(question:String,before:SavedConversationContext,isCurrent:()->Boolean):String? {
-        if(!before.memoryEnabled||!isCurrent()||!NativeResourceGovernor.allowExtraWork(app))return null
+    suspend fun proposeManagement(question:String,before:SavedConversationContext,
+        providerProposal:(suspend (String)->String?)?,isCurrent:()->Boolean):String? {
+        if(!before.memoryEnabled||!isCurrent())return null
         val prompt=AksaraMemoryProfile.managementPrompt(before.memoryNotes,question)?:return null
-        val proposal=try{withTimeoutOrNull(8000L){LocalChatRuntime.memoryProposal(app,prompt)}}
-            catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null}
-        if(proposal.isNullOrBlank()||savedContext!=before||!isCurrent())return null
-        return AksaraMemoryProfile.applyManagement(before.memoryNotes,question,proposal)
+        val proposal=if(NativeResourceGovernor.allowExtraWork(app))try{
+            withTimeoutOrNull(8000L){LocalChatRuntime.memoryProposal(app,prompt)}
+        }catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
+        if(savedContext!=before||!isCurrent())return null
+        val local=proposal?.let{AksaraMemoryProfile.applyManagement(before.memoryNotes,question,it)}
+        if(local!=null)return local
+        // Optional local inference must not be a mandatory dependency. Only
+        // the explicit command is passed to the already selected chat route.
+        val commandPrompt=AksaraMemoryProfile.managementCommandPrompt(question)?:return null
+        val remote=try{withTimeoutOrNull(25_000L){providerProposal?.invoke(commandPrompt)}}
+            catch(e:CancellationException){throw e}catch(_:Exception){null}
+        if(remote.isNullOrBlank()||savedContext!=before||!isCurrent())return null
+        return AksaraMemoryProfile.applyCommandProposal(before.memoryNotes,question,remote)
     }
 
     suspend fun recordUsage(delivered: String) {

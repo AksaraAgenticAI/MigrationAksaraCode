@@ -161,6 +161,26 @@ class AksaraMemoryProfileTest{
         assertNull(AksaraMemoryProfile.applyManagement(notes,"Apa itu memory summary?","""{"action":"delete","index":1}"""))
         assertNull(AksaraMemoryProfile.applyManagement(notes,q,"""{"action":"replace","index":1,"value":"Vim","saved":true}"""))
     }
+    @Test fun providerInterpretsOnlyOwnerCommandAndLocalMemoryResolvesTarget(){
+        val notes="[Pengetahuan pengguna] editor => Helix\n[Pengetahuan pengguna] Projek utama => Cedar"
+        val question="simpan dalam memory summary, ganti editor dengan Vim"
+        val prompt=AksaraMemoryProfile.managementCommandPrompt(question)!!
+        assertFalse(prompt.contains("Helix"))
+        assertFalse(prompt.contains("Cedar"))
+        val replacement="""{"action":"replace","target":"editor","value":"Vim"}"""
+        val changed=AksaraMemoryProfile.applyCommandProposal(notes,question,replacement)!!
+        assertTrue(changed.contains("editor => Vim"))
+        assertTrue(changed.contains("Projek utama => Cedar"))
+        assertNull(AksaraMemoryProfile.applyCommandProposal(notes,question,replacement.replace("Vim","Emacs")))
+        assertNull(AksaraMemoryProfile.applyCommandProposal(notes,question,replacement.replace("editor","Projek utama")))
+        val ambiguous=notes+"\n[Pilihan pengguna] editor => Nano"
+        assertNull(AksaraMemoryProfile.applyCommandProposal(ambiguous,question,replacement))
+        assertEquals("[Pengetahuan pengguna] Projek utama => Cedar",
+            AksaraMemoryProfile.applyCommandProposal(notes,"padam memori editor","""{"action":"delete","target":"editor"}"""))
+        assertTrue(AksaraMemoryProfile.applyCommandProposal(notes,"simpan dalam memori instrumen piano",
+            """{"action":"add","topic":"instrumen","value":"piano","kind":"fact"}""")!!.contains("instrumen => piano"))
+        assertNull(AksaraMemoryProfile.managementCommandPrompt("Apa itu memory summary?"))
+    }
     @Test fun explicitPersonDetailsAndOtherNotesAreBounded(){
         val learned=AksaraMemoryProfile.learn("","ingat details ni Mira umur 24 tahun, suka membaca")
         assertTrue(learned.contains("Individu Mira => Umur 24 tahun; suka membaca"))
