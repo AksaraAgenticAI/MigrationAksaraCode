@@ -86,7 +86,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val workspaceCheckpoint = ChatWorkspaceCheckpointCoordinator(store, viewModelScope) {
         mutable.update{it.copy(error="Workspace checkpoint could not be saved")}
     }
-    private val contextMaintenance = ChatContextMaintenance(app, mutable, { savedContext }, { savedContext = it }, ::persistContext)
+    private val contextMaintenance = ChatContextMaintenance(app, mutable, { savedContext }, { savedContext = it }, ::persistContext, { expected -> persistence.persistVerifiedMemory(expected) })
     private val persistence = ChatSessionPersistence(store, contextStore, archiveMutex, contextMutex, mutable,
         storageReadable = { storageReadable }, contextReadable = { contextReadable }, savedContext = { savedContext })
     private val derivedContext = ChatDerivedContextCoordinator(
@@ -773,15 +773,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 memoryWriteFailed=capture.failed
                 if(explicitMemorySave){
                     val expected=AksaraMemoryProfile.learn("",memoryQuestion)
-                    val saved=expected.isNotBlank()&&expected.lines().all{it in savedContext.memoryNotes.lines()}
+                    val management=AksaraMemoryProfile.isManagementRequest(memoryQuestion)
+                    val saved=capture.receipt&&(management||expected.isNotBlank()&&expected.lines().all{it in savedContext.memoryNotes.lines()})
                     val reply=when {
                         !contextReadable||!savedContext.memoryEnabled->"Memori tidak tersedia atau dimatikan. Tiada maklumat disimpan."
-                        memoryWriteFailed->"Aku tidak dapat menyimpan memori ini. Cuba semula atau semak Memory & Privacy."
+                        memoryWriteFailed->"Aku belum dapat mengesahkan perubahan memori ini. Tiada pengesahan simpanan diberikan. Semak Memory Summary atau cuba semula."
+                        saved&&management->"Perubahan memori disahkan dalam Memory Summary."
                         saved->"Disimpan dalam memori Aksara:\n"+expected.lines().joinToString("\n"){it.substringAfter("] ").replace(" => ",": ")}+"\nHanya butiran yang disahkan oleh penghurai memori disimpan."
                         else->"Maklumat ini belum disimpan. Gunakan arahan ingatan yang jelas dan maklumat bukan sensitif; maklumat yang tidak disokong tidak disimpan secara automatik."
                     }
                     val model="native-profile-capture-v1"
-                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=reply,incomplete=false,provider="aksara_local",model=model)else it},lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
+                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(text=reply,incomplete=false,provider="aksara_local",model=model)else it},lastProvider="aksara_local",lastModel=model,completedRequests=v.completedRequests+(if(saved)1 else 0),
+                        failedRequests=v.failedRequests+(if(saved)0 else 1),responsePhase="finalizing")}
                     return@launch
                 }
                 val profileRecall=if(!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin)
@@ -1693,32 +1696,44 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         return true
     }
-    private data class OwnerCapture(val synthesis:String?=null,val failed:Boolean=false)
+    private data class OwnerCapture(val synthesis:String?=null,val failed:Boolean=false,val receipt:Boolean=false)
 
     private suspend fun captureOwnerMemory(memoryQuestion:String,user:Message,localOnly:Boolean,
         explicitMemorySave:Boolean,nativeDeterministic:Boolean,eligible:Boolean):OwnerCapture {
         if(!eligible||!contextReadable||!savedContext.memoryEnabled||
             NativeSemanticRetrieval.isPrivate(memoryQuestion)||memoryQuestion.trimStart().startsWith("/"))return OwnerCapture()
-        val learned=AksaraMemoryProfile.learn(savedContext.memoryNotes,memoryQuestion,allowNatural=!localOnly)
-        if(learned==savedContext.memoryNotes){
+        val old=savedContext
+        val management=AksaraMemoryProfile.isManagementRequest(memoryQuestion)
+        val learned=if(management)contextMaintenance.proposeManagement(memoryQuestion,old){
+            contextReadable&&savedContext==old&&activeRequestId!=null
+        }?:return OwnerCapture(failed=true)
+        else AksaraMemoryProfile.learn(old.memoryNotes,memoryQuestion,allowNatural=!localOnly)
+        if(savedContext!=old)return OwnerCapture(failed=true)
+        if(learned==old.memoryNotes){
+            if(explicitMemorySave){
+                val expected=AksaraMemoryProfile.learn("",memoryQuestion)
+                if(!management&&(expected.isBlank()||!expected.lines().all{it in old.memoryNotes.lines()}))return OwnerCapture()
+                return try{persistence.persistVerifiedMemory(old);OwnerCapture(receipt=true)}
+                    catch(e:CancellationException){throw e}catch(_:Exception){OwnerCapture(failed=true)}
+            }
             val synthesis=if(!localOnly&&!explicitMemorySave&&!nativeDeterministic&&
                 AksaraMemoryProfile.factTopics(memoryQuestion).isEmpty()&&
                 AksaraMemoryProfile.synthesisPrompt(memoryQuestion)!=null)memoryQuestion else null
             return OwnerCapture(synthesis)
         }
-        val old=savedContext
         val saraWrite=user.saraExperience==true&&explicitMemorySave
         if(saraWrite)showSaraReceipt("sara.di.memory_write.save_pending",60_000L)
-        savedContext=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id),"owner")
+        val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id),"owner")
+        savedContext=next
         try{
-            persistContext()
+            persistence.persistVerifiedMemory(next)
             if(saraWrite)showSaraReceipt("sara.di.memory_write.save_confirmed")
             derivedContext.scheduleClear()
             mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext),
                 summaryStatus=if(old.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus)}
-        }catch(e:CancellationException){savedContext=old;throw e}
-        catch(_:Exception){savedContext=old;if(saraWrite)showSaraReceipt("sara.di.memory_write.save_failed");mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")};return OwnerCapture(failed=true)}
-        return OwnerCapture()
+        }catch(e:CancellationException){if(savedContext===next)savedContext=old;throw e}
+        catch(_:Exception){if(savedContext===next)savedContext=old;if(saraWrite)showSaraReceipt("sara.di.memory_write.save_failed");mutable.update{it.copy(error="Gagal mengesahkan simpanan memori pengguna.")};return OwnerCapture(failed=true)}
+        return OwnerCapture(receipt=true)
     }
 
     // Keep cleanup in a separate suspend method. The send coroutine has many

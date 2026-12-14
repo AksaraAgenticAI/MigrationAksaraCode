@@ -141,6 +141,26 @@ class AksaraMemoryProfileTest{
         assertTrue(AksaraMemoryProfile.learn("","ingat details ni password secret").isBlank())
     }
 
+    @Test fun generalMemoryManagementProposalsUseTheExistingNotesNotAFieldWhitelist(){
+        val notes="[Pengetahuan pengguna] Projek utama => Cedar\n[Pengetahuan pengguna] editor => Helix\n[Pengetahuan pengguna] lokasi => Selangor"
+        val q="simpan dalam memory summary, ganti editor Helix dengan Vim"
+        assertTrue(AksaraMemoryProfile.isExplicitSave(q))
+        assertEquals(notes,AksaraMemoryProfile.learn(notes,q))
+        val changed=AksaraMemoryProfile.applyManagement(notes,q,"""{"action":"replace","index":1,"value":"Vim"}""")!!
+        assertTrue(changed.contains("editor => Vim"))
+        assertFalse(changed.contains("Helix"))
+        assertTrue(changed.contains("Projek utama => Cedar"))
+        assertTrue(changed.contains("lokasi => Selangor"))
+        assertNull(AksaraMemoryProfile.applyManagement(notes,q,"""{"action":"replace","index":0,"value":"Vim"}"""))
+        assertNull(AksaraMemoryProfile.applyManagement(notes,q,"""{"action":"replace","index":1,"value":"Emacs"}"""))
+        val deleted=AksaraMemoryProfile.applyManagement(notes,"padam memori editor","""{"action":"delete","index":1}""")!!
+        assertFalse(deleted.contains("Helix"))
+        assertTrue(deleted.contains("Cedar"))
+        val added=AksaraMemoryProfile.applyManagement(notes,"simpan dalam memori instrumen piano","""{"action":"add","topic":"instrumen","value":"piano","kind":"fact"}""")!!
+        assertTrue(added.contains("instrumen => piano"))
+        assertNull(AksaraMemoryProfile.applyManagement(notes,"Apa itu memory summary?","""{"action":"delete","index":1}"""))
+        assertNull(AksaraMemoryProfile.applyManagement(notes,q,"""{"action":"replace","index":1,"value":"Vim","saved":true}"""))
+    }
     @Test fun explicitPersonDetailsAndOtherNotesAreBounded(){
         val learned=AksaraMemoryProfile.learn("","ingat details ni Mira umur 24 tahun, suka membaca")
         assertTrue(learned.contains("Individu Mira => Umur 24 tahun; suka membaca"))
