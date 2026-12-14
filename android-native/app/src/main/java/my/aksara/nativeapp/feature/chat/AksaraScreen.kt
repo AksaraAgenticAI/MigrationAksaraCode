@@ -826,8 +826,8 @@ const val WelcomeText = "Good to see you, curious mind."
     LaunchedEffect(undoDraft,screenActive){
         val restored=undoDraft?:return@LaunchedEffect
         if(!screenActive)return@LaunchedEffect
-        if(draft.isBlank()&&editingId==null){draft=restored;overlay=null}
-        else{pendingTutorialDraft=restored;overlay="tutorial-draft"}
+        if(!undoDraftNeedsConfirmation(draft,editingId!=null,restored)){draft=restored;overlay=null}
+        else{pendingTutorialDraft=restored;overlay="undo-draft"}
         onUndoDraftConsumed()
     }
     LaunchedEffect(tutorialDraft){
@@ -1108,7 +1108,7 @@ const val WelcomeText = "Good to see you, curious mind."
         if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
         if(overlay=="message-actions"){messageActions=emptyList();messageActionId=null}
         if(overlay=="message-select-text")selectionMessageId=null
-        if(overlay=="tutorial-draft")pendingTutorialDraft=null
+        if(overlay in setOf("tutorial-draft","undo-draft"))pendingTutorialDraft=null
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
             "library","novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
@@ -1123,7 +1123,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val backProgress=fluidityBackProgress(enabled=screenActive && overlay!=null,animated=fluidity&&aksaraMotionAllowed(),onBack={dismissOverlay()})
     val imeOpen by remember(chatImeInsets,imeDensity){derivedStateOf{chatImeInsets.getBottom(imeDensity)>0}}
     val saraIdleOwner=LocalSaraCharacterOwner.current
-    SideEffect{saraIdleOwner?.idleBlocked=!screenActive||composerFocused||imeOpen||draft.isNotEmpty()||list.isScrollInProgress||list.canScrollForward||overlay!=null}
+    SideEffect{saraIdleOwner?.idleBlocked=!screenActive||imeOpen||draft.isNotEmpty()||list.isScrollInProgress||overlay!=null||attachmentLoading||pluginLoading||voiceHolding}
     DisposableEffect(saraIdleOwner){onDispose{saraIdleOwner?.idleBlocked=false}}
     val composerExpanded=screenActive&&(composerFocused||imeOpen||draft.isNotEmpty()||!attachmentName.isNullOrBlank()||attachmentLoading||selectedPlugins.isNotEmpty()||voiceHolding||composerThinkingOpen||composerThinkingPending)
     LaunchedEffect(imeOpen,screenActive){
@@ -1421,11 +1421,11 @@ const val WelcomeText = "Good to see you, curious mind."
                     if(valid)action.run()
                 })
                 else if(overlay in setOf("voice-foundation-notes","voice-foundation-translation")) VoiceDetailFoundation(overlay=="voice-foundation-notes",onClose={dismissOverlay()},speech=speech,listen=listen,onUseTranscript={text->appendSpeech(text);dismissOverlay()})
-                else if(overlay=="tutorial-draft") AksaraGlassModal(onClose={pendingTutorialDraft=null;overlay=null},preferredHeight=240.dp){
-                    Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                        AksaraText(uiLabel("Replace chat draft?","Gantikan draf chat?"),size=16f,weight=700,color=AksaraColors.foregroundInk)
-                        AksaraText(uiLabel("The current draft has not been sent. The tutorial command only fills the composer; it does not execute automatically.","Draf semasa belum dihantar. Arahan tutorial hanya akan mengisi chatbox, bukan terus dijalankan."),size=12f,line=18f)
-                        Spacer(Modifier.weight(1f))
+                else if(overlay in setOf("tutorial-draft","undo-draft")) AksaraGlassModal(onClose={pendingTutorialDraft=null;overlay=null},preferredHeight=Dp.Unspecified){
+                    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                        val undo=overlay=="undo-draft"
+                        AksaraText(if(undo)uiLabel("Replace draft?","Gantikan draf?")else uiLabel("Replace chat draft?","Gantikan draf chat?"),size=16f,weight=700,color=AksaraColors.foregroundInk)
+                        AksaraText(if(undo)uiLabel("Replace your current draft with the recalled message?","Gantikan draf semasa dengan mesej yang ditarik balik?")else uiLabel("The current draft has not been sent. The tutorial command only fills the composer; it does not execute automatically.","Draf semasa belum dihantar. Arahan tutorial hanya akan mengisi chatbox, bukan terus dijalankan."),size=12f,line=18f)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             AksaraButton(uiLabel("Cancel","Batal"),{pendingTutorialDraft=null;overlay=null},Modifier.weight(1f),height=38.dp)
                             AksaraButton(uiLabel("Replace","Gantikan"),{pendingTutorialDraft?.let{draft=it;editingId=null};pendingTutorialDraft=null;overlay=null},Modifier.weight(1f),height=38.dp)
@@ -1503,7 +1503,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             AksaraGlassSurface(
                 Modifier.width(bubbleWidth).testTagCompat("bubble")
                     .then(if(messageLongPress!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick=messageLongPress,onClick={}) else Modifier),
-                radius=22.dp,shape=CloudChatBubbleShape,role=LiquidGlassRole.Bubble,
+                radius=22.dp,shape=chatBubbleShape(AksaraThemeState.experience),role=LiquidGlassRole.Bubble,
                 border=if(highlighted)uiAccent().copy(alpha=.92f) else Color.Transparent,
                 bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble
             ) {
@@ -1537,23 +1537,25 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         }
     }
 }
+internal fun chatBubbleShape(experience:AksaraExperience):androidx.compose.ui.graphics.Shape =
+    if(experience==AksaraExperience.SARA)CloudChatBubbleShape else RoundedCornerShape(22.dp)
+
 /** Scalloped bubble outline within the existing content bounds. */
 private val CloudChatBubbleShape=androidx.compose.foundation.shape.GenericShape { size, _ ->
     val w=size.width;val h=size.height
-    val r=minOf(w*.14f,h*.24f)
-    val wave=minOf(r*.26f,h*.045f)
+    val r=minOf(w*.18f,h*.32f,44f)
+    val wave=minOf(r*.22f,7f)
+    val span=(w-2*r).coerceAtLeast(0f)
+    val count=(span/52f).toInt().coerceIn(1,24)
+    val step=span/count
     moveTo(r,wave)
-    quadraticBezierTo(w*.25f,-wave,w*.36f,wave)
-    quadraticBezierTo(w*.50f,-wave,w*.64f,wave)
-    quadraticBezierTo(w*.75f,-wave,w-r,wave)
-    quadraticBezierTo(w,0f,w,h*.26f)
-    lineTo(w,h*.74f)
+    repeat(count){i->quadraticBezierTo(r+(i+.5f)*step,-wave,r+(i+1)*step,wave)}
+    quadraticBezierTo(w,0f,w,r)
+    lineTo(w,h-r)
     quadraticBezierTo(w,h,w-r,h-wave)
-    quadraticBezierTo(w*.75f,h+wave,w*.64f,h-wave)
-    quadraticBezierTo(w*.50f,h+wave,w*.36f,h-wave)
-    quadraticBezierTo(w*.25f,h+wave,r,h-wave)
-    quadraticBezierTo(0f,h,0f,h*.74f)
-    lineTo(0f,h*.26f)
+    repeat(count){i->quadraticBezierTo(w-r-(i+.5f)*step,h+wave,w-r-(i+1)*step,h-wave)}
+    quadraticBezierTo(0f,h,0f,h-r)
+    lineTo(0f,r)
     quadraticBezierTo(0f,0f,r,wave)
     close()
 }

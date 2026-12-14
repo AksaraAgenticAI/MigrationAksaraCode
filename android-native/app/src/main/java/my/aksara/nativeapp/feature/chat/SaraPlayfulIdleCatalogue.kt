@@ -7,6 +7,12 @@ internal class SaraPlayfulIdleCatalogue(private val random:Random=Random.Default
     fun nextInterval():Long=random.nextLong(10_000L,20_001L)
     fun next():String=EXPRESSIONS.filter{it!=previous}.random(random).also{previous=it}
     companion object {
+        fun eligible(allowed:Boolean,visible:Boolean,interactive:Boolean,chat:Boolean,busy:Boolean,blocked:Boolean,loaded:Boolean,resumed:Boolean):Boolean =
+            allowed&&visible&&interactive&&chat&&!busy&&!blocked&&loaded&&resumed
+        fun nextRoam(previous:Float,random:Random=Random.Default):Float {
+            val magnitude=.35f+random.nextFloat()*.55f
+            return if(previous>=0f)-magnitude else magnitude
+        }
         const val DISPLAY_MS=5_000L
         val EXPRESSIONS=listOf(
             "Hihihi", "Hehehe", "Ehehehe", "Hee~", "Nyenyenye", "Mwehehe", "Hekhek", "Ngehehe", "Hewhew", "Hihi~",

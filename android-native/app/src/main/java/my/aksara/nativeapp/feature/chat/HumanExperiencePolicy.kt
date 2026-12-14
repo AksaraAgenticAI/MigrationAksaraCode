@@ -31,6 +31,8 @@ internal data class WorkspaceNotice(val kind:WorkspaceNoticeKind,val expiresAt:L
     WorkspaceNoticeKind.CALENDAR_UNAVAILABLE->uiLabel("No calendar app is available.","Tiada aplikasi kalendar tersedia.")
 }
 
+internal fun undoDraftNeedsConfirmation(draft:String,editing:Boolean,recalled:String):Boolean = editing || (draft.isNotBlank()&&draft!=recalled)
+
 /** The offer expires independently of rendering. The VM must separately match its active request ID. */
 internal data class SentTurnUndo(val requestId:String,val userId:String,val assistantId:String,val expiresAt:Long){
     fun remaining(now:Long):Long=(expiresAt-now).coerceAtLeast(0L)

@@ -8,6 +8,8 @@ internal object LocalChatRoute {
     private val prefix = Regex("^/local(?:\\s+|$)", RegexOption.IGNORE_CASE)
     const val MODEL = "native-generative-v1"
     fun requested(text: String): Boolean = prefix.containsMatchIn(text.trimStart())
+    /** Persona never participates in transport admission. Existing explicit local privacy remains authoritative. */
+    fun requiresLocal(forceLocal:Boolean,explicitLocal:Boolean,adaptiveLocalSelected:Boolean):Boolean = forceLocal||explicitLocal||adaptiveLocalSelected
     fun question(text: String): String = prefix.replaceFirst(text.trimStart(), "").trim()
     private fun privateModel(model:String?)=model==MODEL||model==NativeExecutionIntent.MODEL||model==SaraGoalQuery.MODEL
     fun localUser(row: Message): Boolean = requested(SaraPersonalAssistant.request(row.text)) || privateModel(row.model)

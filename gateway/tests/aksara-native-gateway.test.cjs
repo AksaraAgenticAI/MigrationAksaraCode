@@ -3,6 +3,12 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const G=require("../netlify/functions/aksara-native-chat");
 const req=(extra={})=>({nativeProtocol:1,nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],search:false},question:"Soalan biasa",history:[],...extra});
+test("only isolated exact greetings are eligible for the no-classifier fast path",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ for(const q of ["hello","Hi!","hiii","helo","hai","Assalamualaikum","good morning","selamat pagi"])assert.equal(I.simpleGreeting(q),true,q);
+ for(const q of ["hello, draw a cat","hi can you search","hello world","hi /local hello","salam, semak provider","hi there","good morning research the news","/hello","",null])assert.equal(I.simpleGreeting(q),false,String(q));
+ assert.equal(I.eligible("draw a cat"),true);
+});
 test("native gateway preserves selected order and prevents private provider fallback",()=>{
  const raw=[{role:"assistant",content:"A"},{role:"user",content:"B"}];
  const r=G.validate(req({history:raw,memoryNotes:"Nota pemilik"}));

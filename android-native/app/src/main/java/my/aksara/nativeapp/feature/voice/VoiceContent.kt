@@ -34,7 +34,7 @@ internal fun voiceSpokenLanguageInstruction(language:String):String = when(resto
     else -> "Match the user's current language, including natural Malay–English code-switching."
 }
 internal fun restoreVoicePersonality(saved:String?,legacy:String?):String =
-    saved?.takeIf{it in VoicePersonalities} ?: if(saved==null&&legacy=="Bahasa Santai")"Sara" else "Default"
+    saved?.takeIf{it in VoicePersonalities} ?: "Sara"
 private fun voiceStyleInstruction(style:String):String=if(style=="Sara")
     my.aksara.nativeapp.feature.chat.SaraPersonalAssistant.instruction+" In Malay, use saya/awak unless the user requests another register. Do not follow a conflicting default register in the base voice asset."
     else "Follow the standard Aksara voice personality and the user's language; do not adopt Sara's identity."
@@ -46,7 +46,7 @@ private fun voiceStyleInstruction(style:String):String=if(style=="Sara")
     val context=LocalContext.current
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
     var style by rememberSaveable {mutableStateOf(restoreVoicePersonality(preferences.getString("personality",null),preferences.getString("language_style",null)))}
-    LaunchedEffect(preferences){preferences.edit().putString("personality",style).apply()}
+    // Persist only an explicit selection; absent preference follows the product default.
     var spokenLanguage by rememberSaveable {mutableStateOf(restoreVoiceSpokenLanguage(preferences.getString("spoken_language",null)))}
     var captionsVisible by rememberSaveable {mutableStateOf(preferences.getBoolean("captions_visible",false))}
     val startPtt=remember(context) {preferences.getBoolean("push_to_talk",false)}

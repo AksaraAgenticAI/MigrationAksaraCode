@@ -547,7 +547,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update{it.copy(error="Semak matlamat setempat tanpa lampiran atau plugin.")};return false
         }
         val nativeDeterministic=NativeExecutionIntent.matches(routeQuestion)
-        val localOnly=forceLocal||LocalChatRoute.requested(routeQuestion)||LocalModelUiCatalog.adaptiveSelected(getApplication<Application>())
+        // Experience only selects persona; never silently switch a private local request to cloud.
+        val localOnly=LocalChatRoute.requiresLocal(forceLocal,LocalChatRoute.requested(routeQuestion),LocalModelUiCatalog.adaptiveSelected(getApplication<Application>()))
         if(nativeDeterministic&&(hasPlugin||(uploadedFiles?.length()?:0)>0)){
             mutable.update{it.copy(error="Native execution requires local attachments, without plugins or cloud receipts.")};return false
         }
@@ -1622,6 +1623,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = "connecting") }
                 inferenceStarted = android.os.SystemClock.elapsedRealtime()
+                val admissionStarted=state.value.operationStartedElapsedMs
+                emitChatTiming("preTransportMs="+(admissionStarted?.let{(inferenceStarted-it).coerceAtLeast(0L)}?:-1L))
                 checkpoint = pending.startCheckpoint(this)
                 val transportOutcome = inferenceTransport.collect(api, nativeBridge, payload, question, publicQuestion,
                     publicOnly, personalSession != null, effective, documentText, hasPlugin, nativeEligible,

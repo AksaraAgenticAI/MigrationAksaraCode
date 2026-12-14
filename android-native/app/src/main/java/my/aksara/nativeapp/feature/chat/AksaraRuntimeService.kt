@@ -56,10 +56,10 @@ class AksaraRuntimeService : Service() {
         val open = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, ID + 1, Intent(this, AksaraRuntimeService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val state = if (terminalCount > 0) "Cortex Engine · $terminalCount sesi aktif" else "Adaptive AI · Cortex standby"
+        val state = if (terminalCount > 0) "Cortex Engine · $terminalCount sesi aktif" else "Cortex standby"
         return UnifiedNotificationEngine.build(this,CHANNEL,R.drawable.aksara_runtime_status,
-            "Aksara A.I. · Runtime","$state\nRuntime tersedia. Android boleh menghentikan proses jika sumber terhad.",
-            identity=UnifiedNotificationEngine.Identity.CORTEX,kind=UnifiedNotificationEngine.Kind.STATUS,
+            "Sara · Runtime",state,
+            identity=UnifiedNotificationEngine.Identity.SARA,kind=UnifiedNotificationEngine.Kind.STATUS,
             ongoing=true,autoCancel=false,open=open,subText="Background session",
             actions=listOf(UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_close_clear_cancel,"Stop runtime",stop)),immediate=true)
     }

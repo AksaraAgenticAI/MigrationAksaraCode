@@ -38,6 +38,8 @@ Status Engine::load(const std::string& path, int context_tokens, int threads, st
         std::call_once(backend_once, [] { llama_backend_init(); });
         auto params = llama_model_default_params();
         params.n_gpu_layers = 0;
+        // Keep the pinned backend's allocation policy; its public model parameters
+        // do not expose mmap/mlock switches. Explicit unload remains authoritative.
         params.progress_callback = loading;
         params.progress_callback_user_data = &stop;
         Model next(llama_model_load_from_file(path.c_str(), params), llama_model_free);
@@ -149,12 +151,12 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
 
         Output out;
         out.prompt_tokens = count;
+        std::vector<char> piece(256);
         for (int i = 0; i < max_output_tokens; ++i) {
             if (aborted(&stop)) return fail(Status::cancelled);
             llama_token token = llama_sampler_sample(sampler.get(), ctx.get(), -1);
             if (token < 0) return fail(Status::runtime_error);
             if (llama_vocab_is_eog(vocab, token)) break;
-            std::vector<char> piece(256);
             int size = llama_token_to_piece(vocab, token, piece.data(), static_cast<int32_t>(piece.size()), 0, false);
             if (size < 0) {
                 if (size < -max_output_bytes) return fail(Status::runtime_error);

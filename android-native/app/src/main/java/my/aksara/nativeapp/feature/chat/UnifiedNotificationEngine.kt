@@ -44,7 +44,7 @@ internal object UnifiedNotificationEngine {
             Kind.STATUS -> Notification.CATEGORY_SERVICE
         }
         val builder = Notification.Builder(context, channelId)
-            .setSmallIcon(smallIcon)
+            .setSmallIcon(my.aksara.nativeapp.R.drawable.sara_notification_status)
             .setContentTitle(title)
             .setContentText(message.take(220))
             .setStyle(Notification.BigTextStyle().bigText(message.take(700)))

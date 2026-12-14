@@ -110,6 +110,7 @@ internal object LocalModelOperationOwner {
     var operation by mutableStateOf("");private set
     var error by mutableStateOf("");private set
     var job by mutableStateOf<Job?>(null);private set
+    var downloadLease by mutableStateOf(0L);private set
     val progress=MutableStateFlow<Pair<Long,Long>?>(null)
     var networkWaiting by mutableStateOf(false);private set
     private fun networkAllowed(app:Application):Boolean=runCatching{
@@ -178,10 +179,12 @@ internal object LocalModelOperationOwner {
                     NativeRuntimeBus.publish("model.operation","idle")
                     NativeRuntimeBus.publish("model.progress","idle")
                     workingId="";operation="";progress.value=null;networkWaiting=false;job=null
+                    if(action=="Download")downloadLease=0L
                     refresh(app)
                 }
             }
         }
+        if(action=="Download"){downloadLease=android.os.SystemClock.elapsedRealtimeNanos();ModelDownloadForegroundService.start(app,downloadLease)}
         next.start()
         return next
     }

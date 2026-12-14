@@ -79,6 +79,12 @@ internal object LocalResourceAdmission {
             snapshot.thermalStatus !in 0..2 || snapshot.processors < 1) null
         else snapshot.processors.coerceIn(1, if (snapshot.thermalStatus == 2) 2 else 4)
 
+    fun admittedContext(modelBytes:Long, requestedContext:Int, snapshot:LocalResourceSnapshot):Int? {
+        if(requiredBytes(modelBytes,requestedContext)==null||threads(snapshot)==null)return null
+        val candidates=(listOf(requestedContext,1536,1024,768,512).filter{it<=requestedContext}).distinct().sortedDescending()
+        return candidates.firstOrNull{admit(modelBytes,it,snapshot)!=null}
+    }
+
     fun admit(modelBytes: Long, contextTokens: Int, snapshot: LocalResourceSnapshot): Int? {
         val required = requiredBytes(modelBytes, contextTokens) ?: return null
         if (snapshot.availableBytes < required) return null

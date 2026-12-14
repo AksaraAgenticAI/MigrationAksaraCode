@@ -48,6 +48,17 @@ class LocalModelAdmissionTest {
         assertNull(LocalResourceAdmission.requiredBytes(bytes,4096))
     }
 
+    @Test fun reducedContextNeverBypassesMemoryOrThermalAdmission() {
+        val bytes=400L*1024*1024
+        val required=LocalResourceAdmission.requiredBytes(bytes,1024)!!
+        val snapshot=LocalResourceSnapshot(required,false,0,8)
+        assertEquals(1024,LocalResourceAdmission.admittedContext(bytes,2048,snapshot))
+        assertEquals(1024,LocalResourceAdmission.admittedContext(bytes,1024,snapshot))
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,snapshot.copy(lowMemory=true)))
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,snapshot.copy(thermalStatus=3)))
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,snapshot.copy(availableBytes=LocalResourceAdmission.requiredBytes(bytes,512)!!-1)))
+    }
+
     @Test fun largeModelBudgetUsesLongAndRetainsHardCeiling() {
         val bytes = 3427875808L
         val required = LocalResourceAdmission.requiredBytes(bytes,2048)!!
