@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import my.aksara.nativeapp.core.network.ProviderUsage
 import java.io.File
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -25,7 +26,11 @@ data class Message(
     val reviewApplied: Boolean? = null, val studioImageId:String?=null,
     val routingMode:String?=null,val thinkingTarget:String?=null,val firstTokenMs:Long?=null,
     val durationMs:Long?=null,val fallbackUsed:Boolean?=null,val failureClass:String?=null,
-    val saraExperience:Boolean?=null
+    val saraExperience:Boolean?=null,
+    val providerUsage:ProviderUsage?=null,
+    val routingAdmission:String?=null,
+    val intentPreflightMs:Long?=null,
+    val gatewayRoutingMs:Long?=null
 )
 data class SessionSnapshot(val messages: List<Message>, val sessionStarts: List<String> = emptyList())
 
@@ -151,7 +156,11 @@ class SessionStore(context: Context) {
                 it.optLong("durationMs",-1).takeIf{v->v>=0},
                 it.opt("fallbackUsed") as? Boolean,
                 it.optString("failureClass").takeIf { v -> v in setOf("timeout","cancelled","backend","transport","provider_unavailable") },
-                if(it.optString("role")=="user")it.opt("saraExperience") as? Boolean else null)
+                if(it.optString("role")=="user")it.opt("saraExperience") as? Boolean else null,
+                ProviderUsage.parse(it.optJSONObject("providerUsage")),
+                it.optString("routingAdmission").takeIf{v->v in setOf("protected_context","consented_context","standalone","consented_image","consented_document","reduced_context")},
+                it.optLong("intentPreflightMs",-1).takeIf{v->v in 0L..200_000L},
+                it.optLong("gatewayRoutingMs",-1).takeIf{v->v in 0L..200_000L})
         }
         val fromIndex = runCatching {
             if (!index.baseFile.exists()&&!File(index.baseFile.path+".bak").exists()) emptyList()
@@ -178,6 +187,9 @@ class SessionStore(context: Context) {
                 .put("routingMode",it.routingMode?:JSONObject.NULL).put("thinkingTarget",it.thinkingTarget?:JSONObject.NULL)
                 .put("firstTokenMs",it.firstTokenMs?:JSONObject.NULL).put("durationMs",it.durationMs?:JSONObject.NULL)
                 .put("fallbackUsed",it.fallbackUsed?:JSONObject.NULL)
+                .put("providerUsage",it.providerUsage?.toJson()?:JSONObject.NULL)
+                .put("routingAdmission",it.routingAdmission?:JSONObject.NULL)
+                .put("intentPreflightMs",it.intentPreflightMs?:JSONObject.NULL).put("gatewayRoutingMs",it.gatewayRoutingMs?:JSONObject.NULL)
                 .put("failureClass",it.failureClass?:JSONObject.NULL).put("saraExperience",if(it.role=="user")it.saraExperience?:JSONObject.NULL else JSONObject.NULL)) }
         }
         // Finish any previous committed journal before replacing it.

@@ -34,10 +34,10 @@ function freeQuality(task,level){
  const high=level==="high"?" Semak konsistensi dan alasan penting sebelum memberi jawapan. Jangan dedahkan penaakulan dalaman.":"";
  return "\nKUALITI PENGHALA PERCUMA: "+taskNote+high;
 }
-function rankProviders(available,task,prefer="",qualityFirst=false){
- const policy={task,thinking:qualityFirst?"high":"low",prefer,last:routingState.preferredProvider};
- // Adaptive AI: provider health and task determine the primary order.
- // Backup preference or an earlier success cannot outrank primaries.
+function rankProviders(available,task,prefer="",qualityFirst=false,nativeTransport=true){
+ const policy={task,thinking:qualityFirst?"high":"low",prefer};
+ // Native chat uses one evidence-ranked pool; legacy Web retains its own backup contract.
+ if(nativeTransport)return Registry.select(available,policy);
  return [...Registry.select(available.filter(p=>p.id!=="openrouter"),policy),
    ...Registry.select(available.filter(p=>p.id==="openrouter"),policy)];
 }
@@ -158,8 +158,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
  ];
  const attempts=[];
  const available=configured(cloudflareAI);
- // Prefer the provider that recently completed a real answer. Preserve default order otherwise.
- const ordered=rankProviders(available,task,prefer,reasoningLevel==="high").filter(p=>
+ // Rank admitted providers by observed performance.
+ const ordered=rankProviders(available,task,prefer,reasoningLevel==="high",nativeTransport).filter(p=>
   (nativeTransport||p.id!=="nararouter")&&
   (!images.length||Potential.imageProvider(p.id))&&
   (!Array.isArray(only)||only.includes(p.id)));
@@ -175,7 +175,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   const attemptBudget=provider.id==="openrouter"?Math.max(!onDelta?bufferedTimeoutMs:timeoutMs,reasoningLevel==="high"?12000:8500):
    (!onDelta?bufferedTimeoutMs:timeoutMs);
   // Reserve a short final window for the free universal backup.
-  const pendingBackup=provider.id!=="openrouter"&&ordered.some(p=>p.id==="openrouter")&&
+  const pendingBackup=!nativeTransport&&provider.id!=="openrouter"&&ordered.some(p=>p.id==="openrouter")&&
     !skip.includes("openrouter")&&Date.now()>=(cooldown.get("openrouter")||0);
   const backupReserve=pendingBackup?Math.min(3500,Math.max(0,remaining-1000)):0;
   const attemptStarted=Date.now();
