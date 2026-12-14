@@ -147,7 +147,7 @@ internal object AksaraMemoryProfile {
             val candidate=if(answer.stage=="invitation"&&answer.topic in setOf("my_interests","my_favourite_things"))
                 preferenceCandidate("aku suka "+value) else null
             val marker=if(answer.topic in setOf("my_interests","my_favourite_things","my_preferences"))preference else fact
-            val key="Tell Me: "+answer.topic+" "+answer.stage+" "+value.take(18)+" "+value.hashCode()
+            val key="Tell Me: "+answer.topic+" "+answer.stage+" "+value.take(18)+" "+value.hashCode().toUInt().toString(16).map{c->("abcdefghijklmnop"["0123456789abcdef".indexOf(c)])}.joinToString("")
             val entry=candidate?:Candidate(key,answer.prompt+" | Jawapan pengguna: "+value,marker)
             val updated=mergeCandidate(next,entry)
             val expected=entry.marker+entry.topic+" => "+entry.value

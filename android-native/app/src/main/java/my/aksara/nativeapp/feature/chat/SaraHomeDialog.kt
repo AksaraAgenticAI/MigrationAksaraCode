@@ -89,7 +89,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
             } else when(page) {
                 "home"->{
                     AksaraText(fixedText("home.greeting"),Modifier.fillMaxWidth(),size=19f,weight=600,textAlign=TextAlign.Center)
-                    val items=listOf("persona" to "flower-2","tell_me" to "message-circle-heart","your_day" to "coffee","dear_you" to "heart")
+                    val items=listOf("dear_you" to "heart","tell_me" to "message-circle-heart","your_day" to "coffee","persona" to "flower-2")
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         items.forEach{(key,icon)->
                             val label=fixedText("column."+key)
