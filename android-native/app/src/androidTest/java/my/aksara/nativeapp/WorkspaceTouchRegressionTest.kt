@@ -81,15 +81,17 @@ class WorkspaceTouchRegressionTest {
     }
     @Test fun saraShortcutRoutesRemainDistinctAndReachTheirOwners(){
         val calls=mutableListOf<String>()
+        var clock=1_000L
         compose.setContent {
             GlassTestHost {
-                WorkspaceLiveActivity(false,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,
+                WorkspaceLiveActivity(false,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,clockNow={clock},
                     onTasks={calls+="tasks"},onSchedule={calls+="schedule"},onActivity={calls+="activity"})
             }
         }
         val anchor=compose.onNodeWithTag("sara-shortcuts-anchor")
         val expected=listOf("file-text" to "tasks","clock" to "schedule","activity" to "activity")
         expected.forEach{(icon,route)->
+            compose.runOnIdle{clock+=1_000L}
             anchor.performTouchInput{click()}
             compose.waitForIdle()
             compose.onNodeWithTag("sara-home-your_day",useUnmergedTree=true).performTouchInput{click()}
@@ -99,6 +101,39 @@ class WorkspaceTouchRegressionTest {
             assertEquals(route,calls.last())
         }
         assertEquals(expected.map{it.second},calls)
+    }
+    @Test fun saraRapidRepeatedActionsAndTwentyHomeCyclesKeepOneMascot(){
+        var clock=1_000L
+        val visibility=mutableListOf<Boolean>()
+        compose.setContent {
+            GlassTestHost {
+                val owner=remember{SaraCharacterOwner()}
+                CompositionLocalProvider(LocalSaraCharacterOwner provides owner){
+                    WorkspaceLiveActivity(false,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,
+                        clockNow={clock},onShortcutsVisibilityChange={visibility.add(it)})
+                    SaraCharacterLayer(owner,Modifier.fillMaxSize())
+                }
+            }
+        }
+        val device=androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
+        val anchor=compose.onNodeWithTag("sara-shortcuts-anchor")
+        val home=compose.onNodeWithTag("sara-home-your_day",useUnmergedTree=true)
+        repeat(20){cycle->
+            compose.runOnIdle{clock+=1_000L}
+            if(cycle==0){
+                val action=anchor.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!
+                // Simulate a burst admitted before recomposition; the same handler must open only once.
+                compose.runOnIdle{repeat(100){action.invoke()}}
+            }else anchor.performTouchInput{click()}
+            compose.waitUntil(5_000L){compose.onAllNodesWithTag("sara-home-your_day",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+            home.assertIsDisplayed()
+            compose.onAllNodesWithContentDescription("Sara",useUnmergedTree=true).assertCountEquals(1)
+            device.pressBack()
+            compose.waitUntil(5_000L){compose.onAllNodesWithTag("sara-shortcuts-anchor").fetchSemanticsNodes().isNotEmpty()}
+            anchor.assertIsDisplayed()
+            compose.onAllNodesWithContentDescription("Sara",useUnmergedTree=true).assertCountEquals(1)
+        }
+        compose.runOnIdle{assertEquals(20,visibility.count{it})}
     }
     @Test fun dynamicIslandStatusTimerAndStopKeepSingleLineGeometry(){
         val now=36_000_001L

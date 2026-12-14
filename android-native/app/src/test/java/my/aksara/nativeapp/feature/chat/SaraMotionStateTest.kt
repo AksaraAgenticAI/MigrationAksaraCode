@@ -26,7 +26,7 @@ class SaraMotionStateTest {
         val profiles=SaraMotionState.entries.map(::saraGestureProfile)
         assertEquals(17,profiles.toSet().size)
         assertTrue(profiles.all{it.pauseMin>0&&it.pauseMax>=it.pauseMin&&it.hopChance in 0f..1f})
-        assertEquals(0f,saraGestureProfile(SaraMotionState.SLEEPING).travel)
+        assertEquals(0f,saraGestureProfile(SaraMotionState.SLEEPING).travel,0f)
         assertTrue(saraGestureProfile(SaraMotionState.PLAYFUL).hopChance>saraGestureProfile(SaraMotionState.IDLE).hopChance)
     }
 
