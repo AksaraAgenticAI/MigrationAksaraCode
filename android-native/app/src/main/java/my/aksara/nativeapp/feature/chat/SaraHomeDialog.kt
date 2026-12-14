@@ -29,7 +29,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
 /** The existing shared modal host, not a second chat, memory store or task engine. */
 @Composable internal fun SaraHomeDialog(chat:ChatState?,showMascot:Boolean,onClose:()->Unit,
     onTalk:()->Unit,onTasks:()->Unit,onSchedule:()->Unit,onActivity:()->Unit,
-    onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null,onGoalSave:((PersonalGoalDraft)->Unit)?=null,onGoalDelete:((String)->Unit)?=null,onDiscoverySave:(suspend(String)->Boolean)?=null,preloadedContents:Map<String,org.json.JSONObject?> = emptyMap()) {
+    onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null,onGoalSave:((PersonalGoalDraft)->Unit)?=null,onGoalDelete:((String)->Unit)?=null,onDiscoverySave:(suspend(List<SaraDiscoveryAnswer>)->Boolean)?=null,preloadedContents:Map<String,org.json.JSONObject?> = emptyMap()) {
     val context=LocalContext.current.applicationContext
     val appearance=LocalAksaraAppearance.current
     val english=uiLabel("en","ms")=="en"
@@ -139,12 +139,12 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                         },Modifier.fillMaxWidth(),enabled=appearance!=null&&switchTarget==null)
                     }
                     val story=contents["06_my_story"]
-                    AksaraButton(SaraContentCatalog.localized(story?.optJSONObject("title"),english),{page="story"},
+                    AksaraButton(SaraContentCatalog.memoryLabel(SaraContentCatalog.localized(story?.optJSONObject("title"),english)),{page="story"},
                         Modifier.fillMaxWidth().semantics{testTag="sara-my-story"},height=40.dp,enabled=story!=null)
                 }
                 "story"->{
                     val story=contents["06_my_story"]
-                    AksaraDialogHeader(SaraContentCatalog.localized(story?.optJSONObject("title"),english),::back,closeModal=false)
+                    AksaraDialogHeader(SaraContentCatalog.memoryLabel(SaraContentCatalog.localized(story?.optJSONObject("title"),english)),::back,closeModal=false)
                     // Match the canonical Memory Summary projection; never expose memory while disabled.
                     val sections=remember(chat?.loaded,chat?.memoryEnabled,chat?.memoryNotes){
                         if(chat?.loaded==true&&chat.memoryEnabled)AksaraMemoryProfile.sections(chat.memoryNotes) else emptyList()

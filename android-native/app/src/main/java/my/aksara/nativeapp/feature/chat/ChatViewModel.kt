@@ -372,16 +372,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     /** Explicit local Tell Me consent; the canonical notes and fact stamps remain authoritative. */
-    internal suspend fun saveSaraDiscovery(detail:String):Boolean = withContext(Dispatchers.Main.immediate) {
-        if(!state.value.loaded||state.value.busy||requestJob?.isActive==true||archiveMutation||!contextReadable||!storageReadable||!savedContext.memoryEnabled||!SaraDiscoveryPolicy.canOfferSave(detail))return@withContext false
+    internal suspend fun saveSaraDiscovery(answers:List<SaraDiscoveryAnswer>):Boolean = withContext(Dispatchers.Main.immediate) {
+        if(!state.value.loaded||state.value.busy||requestJob?.isActive==true||archiveMutation||!contextReadable||!storageReadable||!savedContext.memoryEnabled||!SaraDiscoveryPolicy.canSave(answers))return@withContext false
         archiveMutation=true
         try {
             withContext(NonCancellable) {
                 contextMutex.withLock {
                     val before=savedContext
                     if(!contextReadable||!before.memoryEnabled)return@withLock false
-                    val learned=AksaraMemoryProfile.learn(before.memoryNotes,"remember: "+detail.trim(),allowNatural=false)
-                    if(learned==before.memoryNotes||!AksaraContinuousLearning.canRepresentNotes(learned))return@withLock false
+                    val learned=AksaraMemoryProfile.learnDiscovery(before.memoryNotes,answers)?:return@withLock false
+                    if(!AksaraContinuousLearning.canRepresentNotes(learned))return@withLock false
+                    if(learned==before.memoryNotes)return@withLock true
                     val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(before,learned),"owner")
                     showSaraReceipt("sara.di.memory_write.save_pending",60_000L)
                     contextStore.save(next)
@@ -807,32 +808,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                          if(saraTurn&&hits.isEmpty())showSaraReceipt("sara.di.memory_retrieval.none")
                      }
                 }
-                // Ordinary questions can recover relevant local evidence even
-                // without E5. Prefer current-session context and canonical facts.
-                if(archiveRequest==null&&archiveEnabled&&!publicOnly&&!nativeDeterministic&&
-                    effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&
-                    (media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0){
-                    val implicit=NativeEpisodicMemory.implicitRequest(memoryQuestion)
-                    if(implicit!=null){
-                        val selected=ContextPolicy.selectMemory(savedContext.memoryNotes,memoryQuestion,savedContext.learning)
-                        val target=NativeEpisodicMemory.implicitTokens(memoryQuestion)
-                        val activeRelevant=previous.any{it.role=="user"&&ContextPolicy.conceptTokens(it.text).any{token->token in target}}
-                        if(selected.lines().none{it.startsWith("[Pengetahuan pengguna] ")}&&!activeRelevant){
-                            val hits=withContext(Dispatchers.Default){
-                                NativeEpisodicMemory.retrieve(state.value.archive,state.value.sessionStarts,
-                                    (previous.map{it.id}+user.id+assistant.id).toSet(),implicit.topic,
-                                    cloud=false,limit=3,checkCancelled={ensureActive()},factStamps=savedContext.learning.factStamps)
-                            }.filter{ContextPolicy.conceptTokens(it.user).any{token->token in target}}
-                            if(hits.isNotEmpty()){
-                                val reply=NativeEpisodicMemory.render(hits)
-                                mutable.update{v->v.copy(messages=v.messages.map{
-                                    if(it.id==assistant.id)it.copy(text=reply,incomplete=false,provider="aksara_local",model="native-episodic-v1")else it
-                                },lastProvider="aksara_local",lastModel="native-episodic-v1",completedRequests=v.completedRequests+1,responsePhase="finalizing")}
-                                return@launch
-                            }
-                        }
-                    }
-                }
+                // Ordinary owner questions use the existing inference/context pipeline.
+                // Only explicit archive requests may return verbatim transcript excerpts.
+                // Do not turn an implicit query into permission to export local archive data.
                 if (archiveRequest != null && (localOnly || !archiveRequest.cloud)) {
                     val reply = when {
                         !archiveEnabled -> "Memori tidak tersedia."
