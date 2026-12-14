@@ -152,8 +152,16 @@ PY
     printf 'HTTP %s\n' "$result"
     case "$result" in 2??|3??) exit 0;; *) exit 1;; esac
     ;;
+  --ssh)
+    if [ "$#" -ne 3 ]; then
+      printf '%s\n' 'Usage: aksara-doctor --ssh PROJECT REVISION (see aksara-workspace profiles)'
+      exit 2
+    fi
+    printf '%s\n' 'SSH transport probe. Host key, authentication and workspace execution are unverified.'
+    exec timeout --kill-after=2s 15 /usr/local/bin/aksara-workspace transport "$2" "$3"
+    ;;
   "") ;;
-  *) printf '%s\n' 'Usage: aksara-doctor [--network|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
+  *) printf '%s\n' 'Usage: aksara-doctor [--network|--ssh PROJECT REVISION|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
 esac
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m

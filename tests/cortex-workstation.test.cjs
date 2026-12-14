@@ -3,7 +3,10 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
-const {spawn,spawnSync}=require('node:child_process');
+const net=require('node:net');
+const {execFile,spawn,spawnSync}=require('node:child_process');
+const {promisify}=require('node:util');
+const execFileAsync=promisify(execFile);
 const supervisor=path.resolve('android-native/app/src/cortex/assets/cortex-foundation/aksara-supervisor.py');
 async function until(predicate) {
  for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,30));}
@@ -125,6 +128,79 @@ test('SSH registration validates host and public pin without contacting the dest
   assert.equal(fs.statSync(profile).mode & 0o777, 0o600);
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(profile))).sort(),
     ['host','identity','key','kind','path','port','registration','user']);
+});
+
+test('SSH registration accepts bounded stdin and concurrent writers preserve one profile', async t => {
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-registration-'));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const key=path.join(home,'key');
+  assert.equal(spawnSync('ssh-keygen',['-q','-t','ed25519','-N','','-f',key]).status,0);
+  const env={...process.env,HOME:home};
+  const entry='android-native/app/src/cortex/assets/cortex-foundation/aksara-workspace';
+  const publicKey=fs.readFileSync(key+'.pub','utf8');
+  function register(project,input){
+    return new Promise(resolve=>{
+      const child=spawn('python3',['-I',entry,'ssh','remote',project,'developer','127.0.0.1','-'],{env});
+      let output='';
+      child.stdout.on('data',data=>output+=data);
+      child.stderr.on('data',data=>output+=data);
+      child.stdin.on('error',error=>{if(error.code!=='EPIPE')throw error});
+      child.on('close',code=>resolve({code,output}));
+      child.stdin.end(input);
+    });
+  }
+  const attempts=await Promise.all(['/first','/second'].map(project=>register(project,publicKey)));
+  assert.deepEqual(attempts.map(result=>result.code).sort(),[0,1]);
+  assert.match(attempts.find(result=>result.code===1).output,/Project name already exists/);
+  const profile=path.join(home,'.local/state/aksara-workspaces/remote.json');
+  const saved=fs.readFileSync(profile,'utf8');
+  assert.equal(JSON.parse(saved).path,attempts[0].code===0?'/first':'/second');
+  const invalid=await register('/replacement','ssh-ed25519 '+ 'A'.repeat(16384));
+  assert.equal(invalid.code,1);
+  assert.match(invalid.output,/Invalid public host key/);
+  assert.equal(fs.readFileSync(profile,'utf8'),saved);
+});
+
+test('SSH transport reports banner success, timeout and refusal without authenticating', async t => {
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-transport-'));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const key=path.join(home,'key');
+  assert.equal(spawnSync('ssh-keygen',['-q','-t','ed25519','-N','','-f',key]).status,0);
+  const options={env:{...process.env,HOME:home},timeout:12000};
+  const entry='android-native/app/src/cortex/assets/cortex-foundation/aksara-workspace';
+  const invoke=(...args)=>execFileAsync('python3',['-I',entry,...args],options);
+  const open=async onConnection=>{
+    const sockets=new Set();
+    const server=net.createServer(socket=>{
+      sockets.add(socket);
+      socket.on('close',()=>sockets.delete(socket));
+      socket.on('error',()=>{});
+      onConnection(socket);
+    });
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    async function close(){
+      for(const socket of sockets)socket.destroy();
+      await new Promise(resolve=>server.close(resolve));
+    }
+    t.after(close);
+    return {port:server.address().port,close};
+  };
+  const ready=await open(socket=>socket.once('data',identification=>{
+    assert.match(identification.toString(),/^SSH-2.0-CortexTransportProbe\r\n$/);
+    socket.write('fixture notice\r\nSSH-2.');
+    socket.end('0-Fixture\r\n');
+  }));
+  const silent=await open(socket=>socket.resume());
+  for(const [name,port] of [['ready',ready.port],['silent',silent.port]]){
+    await invoke('ssh',name,'/project','developer','127.0.0.1',key+'.pub','--port',String(port));
+  }
+  const profiles=(await invoke('profiles')).stdout.trim().split('\n').map(JSON.parse);
+  const run=name=>invoke('transport',name,profiles.find(profile=>profile.name===name).revision);
+  const stalled=assert.rejects(run('silent'),error=>error.code===1&&error.stdout==='tcp-connected\nbanner-timeout\n');
+  assert.equal((await run('ready')).stdout,'tcp-connected\nbanner-received\n');
+  await ready.close();
+  await assert.rejects(run('ready'),error=>error.code===1&&error.stdout==='tcp-failed\n');
+  await stalled;
 });
 
 test('named dispatch preserves literal stdin, locks the selected project and rejects replaced registrations', async t => {

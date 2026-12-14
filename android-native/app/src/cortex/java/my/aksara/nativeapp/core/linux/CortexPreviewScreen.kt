@@ -805,7 +805,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,onAutomatic={if(!vm.ssh.taskLocked){vm.chooseSsh(null);vm.selectAutomaticEngineering()}},onSelect=vm::selectSlot)
+                CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,
+                    onAutomatic=if(remote==null)vm::selectAutomaticEngineering else null,onSelect=vm::selectSlot)
                 Spacer(Modifier.weight(1f))
                 if(remote==null && !mainSelected && vm.raw(selectedSlot)) {
                     Text(uiLabel("Native UI","UI Native"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
@@ -1210,7 +1211,7 @@ private fun CortexEngineLogo(slot:CortexSlot,modifier:Modifier=Modifier) {
 private fun CortexEngineSelector(
     selectedSlot:CortexSlot,
     modifier:Modifier=Modifier,
-    automatic:Boolean=false,onAutomatic:()->Unit={},
+    automatic:Boolean=false,onAutomatic:(()->Unit)?=null,
     onSelect:(CortexSlot)->Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -1279,7 +1280,7 @@ private fun CortexEngineSelector(
                             )
                         }
                     }
-                    Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if(automatic)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent).aksaraBouncyClick{expanded=false;onAutomatic()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                    if(onAutomatic!=null)Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if(automatic)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent).aksaraBouncyClick{expanded=false;onAutomatic()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
                         AksaraIcon("terminal",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
                         Text("Aksara Local",color=uiTextColor(pale),fontSize=12.sp,fontFamily=FluidityTypography.body,fontWeight=if(automatic)FontWeight(AksaraVisualPolicy.opticalWeight(600)) else FontWeight(AksaraVisualPolicy.opticalWeight(500)))
                     }

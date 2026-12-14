@@ -45,13 +45,37 @@ internal class CortexSshManager(
     val taskLocked get()=running||pending!=null
     private val drafts=mutableStateMapOf<Pair<String,CortexSlot>,String>()
     private val turns=mutableStateMapOf<Pair<String,CortexSlot>,List<CortexSshTurn>>()
-    private val sessions=mutableMapOf<Pair<String,CortexSlot>,String>()
+    private val sessions=mutableStateMapOf<Pair<String,CortexSlot>,String>()
     private val launcher="/usr/local/bin/aksara-workspace"
     private fun owner(slot:CortexSlot)=if(slot==CortexSlot.MAIN)CortexSlot.OPENCODE else slot
     private fun key(slot:CortexSlot)=selected?.let{it.revision to slot}
     fun draft(slot:CortexSlot)=key(slot)?.let{drafts[it]}.orEmpty()
     fun setDraft(slot:CortexSlot,value:String){key(slot)?.let{drafts[it]=value.take(16000)}}
     fun history(slot:CortexSlot)=key(slot)?.let{turns[it]}.orEmpty()
+    fun session(slot:CortexSlot)=key(slot)?.let{sessions[it]}.orEmpty()
+    fun newSession(slot:CortexSlot){
+        if(!checking&&!taskLocked)key(slot)?.let{sessions.remove(it)}
+    }
+    fun restoreSession(slot:CortexSlot){
+        if(slot==CortexSlot.MAIN)return
+        val target=selected?:return
+        operation("Project session lookup") {
+            checkCurrent(target)
+            val backend=if(slot==CortexSlot.OPENCODE)"opencode" else "hermes"
+            val result=command(listOf("last",target.name,target.revision,backend))
+            checkResult("Project session lookup",result)
+            if(selected!=target)return@operation
+            val saved=result.second.trim()
+            if(saved.isEmpty()){
+                notice="No saved session for this profile and capability."
+            }else if(saved.matches(Regex("[A-Za-z0-9_.:-]{1,160}"))){
+                sessions[target.revision to slot]=saved
+                notice="Saved session selected. Review and send a new task to resume."
+            }else{
+                throw OperationFailure("Saved session metadata was invalid.")
+            }
+        }
+    }
     fun select(target:CortexProject?){
         if(taskLocked)return
         if(target==null||target in profiles)selected=target
@@ -120,54 +144,76 @@ internal class CortexSshManager(
     }
     fun cancel(){runningSlot?.let(controller::cancel)}
     fun controllerForApproval()=controller
-    fun refresh(){operation { reload() }}
-    fun probe(target:CortexProject){operation {
-        require(target in profiles)
+    fun refresh(){operation("Profile list") { reload() }}
+    fun probe(target:CortexProject){operation("Connection verification") {
+        checkCurrent(target)
         verified=verified-target.revision
         val result=command(listOf("dispatch",target.name,target.revision,"/bin/true"))
         if(result.first==0){verified=verified+target.revision;notice="SSH verified"}
-        else notice="SSH unavailable. Authenticate or check host, directory and key."
+        else if(result.first==255){
+            val stage=try {
+                val transport=command(listOf("transport",target.name,target.revision))
+                transport.second.lineSequence().lastOrNull { it.isNotBlank() }?.let(transportStages::get)
+            } catch(e:OperationFailure) { null }
+            notice="SSH verification exited 255. "+(stage ?: "Check the address, trusted host key and authentication.")
+        }else{
+            notice="SSH workspace verification exited ${result.first}. "+
+                workspaceDetail(result.second,"Check the project directory and Python 3 on the selected host.")
+        }
     }}
-    fun remove(target:CortexProject){operation {
-        require(target in profiles)
+    fun remove(target:CortexProject){operation("Profile removal") {
+        checkCurrent(target)
         val result=command(listOf("remove",target.name,"--revision",target.revision))
-        require(result.first==0)
+        checkResult("Profile removal",result)
         verified=verified-target.revision
         reload()
         notice="Profile removed"
     }}
-    fun register(name:String,host:String,port:String,user:String,path:String,publicKey:String,identity:String){
-        operation {
-            require(name.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_-]{0,63}")))
-            require(host.isNotBlank()&&!host.startsWith("-")&&host.none{it.isWhitespace()})
-            require(user.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_.-]*")))
-            require(path.startsWith("/")&&path.none{it.isISOControl()})
-            require(port.toIntOrNull()?.let{it in 1..65535}==true)
-            require(fingerprint(publicKey)!=null)
-            require(identity.isBlank()||identity.startsWith("/")&&identity.none{it.isISOControl()})
-            val home=CortexPreviewRuntime.home(app)
-            val temporary=withContext(Dispatchers.IO){File.createTempFile("ssh-host-public-", ".pub",home).apply{writeText(publicKey.trim().split(Regex("\\s+")).take(2).joinToString(" ")+"\n")}}
-            try{
-                val args=listOf("ssh",name,path,user,host,CortexPreviewRuntime.agentPath(app,temporary.absolutePath),"--port",port)+
-                    if(identity.isBlank())emptyList() else listOf("--identity="+identity)
-                require(command(args).first==0)
+    fun register(name:String,host:String,port:String,user:String,path:String,publicKey:String,identity:String,onRegistered:()->Unit){
+        operation("Profile registration") {
+            if(!name.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_-]{0,63}")))throw OperationFailure("Enter a valid connection name.")
+            if(!host.matches(Regex("[A-Za-z0-9][A-Za-z0-9.-]*|[0-9A-Fa-f:.]+"))||host.length>255)throw OperationFailure("Enter a host name or IP address.")
+            if(!user.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_.-]*")))throw OperationFailure("Enter a valid SSH username.")
+            if(!path.startsWith("/")||".." in path.split('/')||path.any{it.isISOControl()})throw OperationFailure("Enter an absolute project directory without parent segments.")
+            if(port.toIntOrNull()?.let{it in 1..65535}!=true)throw OperationFailure("Enter a TCP port from 1 to 65535.")
+            if(fingerprint(publicKey)==null)throw OperationFailure("Enter the trusted server public host key.")
+            if(identity.isNotBlank()&&(!identity.startsWith("/")||identity.any{it.isISOControl()||it in "%$"}))throw OperationFailure("Enter an absolute private key path.")
+            val key=publicKey.trim().split(Regex("\\s+")).take(2).joinToString(" ")+"\n"
+            val args=listOf("ssh",name,path,user,host,"-","--port",port)+
+                if(identity.isBlank())emptyList() else listOf("--identity="+identity)
+            checkResult("Profile registration",command(args,key))
+            onRegistered()
+            try {
                 reload()
                 notice="Profile registered. Verify the connection before sending a task."
-            }finally{withContext(NonCancellable+Dispatchers.IO){temporary.delete()}}
+            } catch(e:OperationFailure) {
+                notice="Profile registered. Refresh the profile list. "+e.message.orEmpty()
+            }
         }
     }
-    private fun operation(block:suspend ()->Unit){
+    private class OperationFailure(message:String):Exception(message)
+    private fun checkCurrent(target:CortexProject){
+        if(target !in profiles)throw OperationFailure("Profile changed. Refresh and select it again.")
+    }
+    private fun checkResult(operation:String,result:Pair<Int,String>){
+        if(result.first!=0)throw OperationFailure("$operation exited ${result.first}. "+
+            workspaceDetail(result.second,"Check the Ubuntu runtime and profile."))
+    }
+    private fun operation(label:String,block:suspend ()->Unit){
         if(checking||taskLocked)return
         checking=true
         notice=""
         scope.launch{
-            try{block()}catch(e:CancellationException){throw e}catch(_:Exception){notice="SSH operation unavailable. Check the runtime and profile."}
+            try{block()}
+            catch(e:CancellationException){throw e}
+            catch(e:OperationFailure){notice=e.message.orEmpty()}
+            catch(_:Exception){notice="$label could not read local workspace state."}
             finally{checking=false}
         }
     }
     private suspend fun reload(){
         val result=command(listOf("profiles"))
-        require(result.first==0)
+        checkResult("Profile list",result)
         profiles=result.second.lineSequence().mapNotNull{line->runCatching{
             val row=JSONObject(line)
             CortexProject(row.getString("name"),row.getString("revision"),row.getString("label"),row.getString("kind")=="ssh")
@@ -175,13 +221,24 @@ internal class CortexSshManager(
         verified=verified.intersect(profiles.map{it.revision}.toSet())
         // Never silently select Local when the selected registration disappears.
     }
-    private suspend fun command(args:List<String>):Pair<Int,String> = withContext(Dispatchers.IO){
-        CortexPreviewRuntime.prepareAgentScripts(app)
+    private suspend fun command(args:List<String>,publicKey:String?=null):Pair<Int,String> = withContext(Dispatchers.IO){
+        try { CortexPreviewRuntime.prepareAgentScripts(app) }
+        catch(_:Exception){throw OperationFailure("Ubuntu workspace scripts are unavailable. Check runtime initialization.")}
         val output=File.createTempFile("cortex-ssh-", ".out",app.cacheDir)
+        var input:File?=null
         var process:Process?=null
         try{
-            val child=CortexAgentRuntime.builder(app,CortexPreviewRuntime.home(app),listOf(launcher)+args)
-                .redirectErrorStream(true).redirectOutput(output).start()
+            val child=try {
+                val builder=CortexAgentRuntime.builder(app,CortexPreviewRuntime.home(app),listOf(launcher)+args)
+                    .redirectErrorStream(true).redirectOutput(output)
+                if(publicKey!=null){
+                    val file=File.createTempFile("cortex-host-public-", ".pub",app.cacheDir)
+                    input=file
+                    file.writeText(publicKey)
+                    builder.redirectInput(file)
+                }
+                builder.start()
+            } catch(_:Exception){throw OperationFailure("Ubuntu workspace process could not start.")}
             process=child
             child.outputStream.close()
             val deadline=android.os.SystemClock.elapsedRealtime()+25000
@@ -189,7 +246,8 @@ internal class CortexSshManager(
                 ensureActive()
                 delay(100)
             }
-            if(child.isAlive){child.destroyForcibly();throw IllegalStateException("SSH timeout")}
+            if(output.length()>=262144)throw OperationFailure("Ubuntu workspace output exceeded the capture limit.")
+            if(child.isAlive)throw OperationFailure("Ubuntu workspace process timed out.")
             val bytes=output.inputStream().use{stream->
                 val buffer=ByteArray(8192)
                 val data=java.io.ByteArrayOutputStream()
@@ -201,9 +259,31 @@ internal class CortexSshManager(
                 data.toByteArray()
             }
             child.exitValue() to bytes.toString(Charsets.UTF_8)
-        }finally{process?.let{if(it.isAlive)it.destroyForcibly()};output.delete()}
+        }finally{process?.let{if(it.isAlive)it.destroyForcibly()};input?.delete();output.delete()}
     }
     companion object{
+        private val transportStages=mapOf(
+            "dns-failed" to "The follow-up probe could not resolve the host.",
+            "tcp-failed" to "The follow-up probe could not establish TCP.",
+            "identification-send-failed" to "The follow-up probe connected over TCP but could not send SSH identification.",
+            "banner-closed" to "The follow-up probe connected over TCP. The server closed before sending an SSH banner.",
+            "banner-timeout" to "The follow-up probe connected over TCP and timed out waiting for the SSH banner.",
+            "banner-invalid" to "The follow-up probe connected over TCP and received invalid SSH identification.",
+            "banner-read-failed" to "The follow-up probe connected over TCP but could not read the SSH banner.",
+            "banner-received" to "The follow-up probe received an SSH banner. Check the trusted host key, login and terminal authentication."
+        )
+        private fun workspaceDetail(output:String,fallback:String):String=output.lineSequence().firstNotNullOfOrNull{line->
+            when(line){
+                "Workspace error: Invalid host" -> "Enter a valid host name or IP address."
+                "Workspace error: Invalid public host key", "Workspace error: Host key validation failed" -> "OpenSSH rejected the supplied server public key."
+                "Workspace error: Host key validator unavailable" -> "OpenSSH host key validation could not run."
+                "Workspace error: Project name already exists" -> "Choose a different connection name."
+                "Workspace error: Profile storage unavailable" -> "Check available storage and the Ubuntu profile directory."
+                "Workspace error: Project changed. Select it again." -> "Refresh and select the current profile."
+                else -> null
+            }
+        }?:fallback
+
         fun fingerprint(publicKey:String):String?=runCatching{
             val parts=publicKey.trim().split(Regex("\\s+"))
             require(publicKey.length<=16384&&parts.size>=2&&parts[0].matches(Regex("(ssh-(ed25519|rsa)|ecdsa-sha2-nistp(256|384|521))")))
@@ -276,8 +356,9 @@ internal class CortexSshManager(
             Text("I verified this fingerprint independently with the server administrator.",color=uiAccent(),fontSize=11.sp)
         }
         AgentButton("Register",enabled&&verifiedKey&&fingerprint!=null&&(!keyAuth||identity.isNotBlank())){
-            manager.register(name,host,port,user,directory,publicKey,if(keyAuth)identity else "")
-            verifiedKey=false;publicKey="";add=false
+            manager.register(name,host,port,user,directory,publicKey,if(keyAuth)identity else ""){
+                verifiedKey=false;publicKey="";add=false
+            }
         }
     }
     remove?.let{target->
@@ -306,6 +387,12 @@ internal class CortexSshManager(
         Text(target.label,color=uiAccent(),fontSize=12.sp)
         if(manager.notice.isNotBlank())Text(manager.notice,color=uiAccent(),fontSize=11.sp)
         if(!manager.isVerified(target))Text("Verify this SSH connection in Cortex HUB before sending tasks.",color=uiAccent(),fontSize=12.sp)
+        if(slot!=CortexSlot.MAIN){
+            val session=manager.session(slot)
+            val enabled=ready()&&!manager.checking&&!manager.taskLocked
+            if(session.isEmpty())AgentButton("Select Last Project Session",enabled){manager.restoreSession(slot)}
+            else AgentButton("Start New Project Session",enabled){manager.newSession(slot)}
+        }
         history.forEach{turn->
             CortexAgentBubble(slot,turn.prompt,true)
             if(turn.answer.isNotBlank())CortexAgentBubble(slot,turn.answer,false,turn.status)
@@ -318,6 +405,7 @@ internal class CortexSshManager(
             text={Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState())){
                 Text(request.target.label,color=uiAccent(),fontSize=13.sp)
                 Text(if(request.slot==CortexSlot.MAIN)"Bash command" else request.slot.label,color=uiAccent(),fontSize=12.sp)
+                if(manager.session(request.slot).isNotEmpty())Text("Resume selected project session",fontSize=11.sp)
                 SelectionContainer{Text(request.prompt,fontSize=12.sp)}
                 Text("This operation uses the remote account and its permissions. No local fallback.",fontSize=11.sp)
             }},

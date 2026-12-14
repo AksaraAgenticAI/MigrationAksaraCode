@@ -2,6 +2,7 @@
 """Persistent Cortex projects. Every operation names its execution target."""
 import argparse
 import base64
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import ipaddress
@@ -11,9 +12,11 @@ from pathlib import Path
 import re
 import secrets
 import shlex
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 
 STORE = Path.home() / ".local/state/aksara-workspaces"
 # Only these static workloads are sent by an explicit verify request.
@@ -152,13 +155,77 @@ def validate(p):
     return hashlib.sha256(base64.b64decode(key.split()[1], validate=True)).digest()
 
 
+@contextmanager
+def store_lock():
+    fd = os.open(STORE / ".profiles.lock", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def publish(path, data):
-    # Publish a complete file without replacing an existing project.
-    with tempfile.NamedTemporaryFile(dir=STORE) as tmp:
-        tmp.write(data.encode())
-        tmp.flush()
-        os.fsync(tmp.fileno())
-        os.link(tmp.name, path)
+    # The pinned Cortex link hook can replace an existing destination. Serialize
+    # cooperating writers and publish the complete file with a same-directory rename.
+    with store_lock():
+        if os.path.lexists(path):
+            raise FileExistsError()
+        with tempfile.NamedTemporaryFile(dir=STORE, delete=False) as tmp:
+            temp = Path(tmp.name)
+            try:
+                with tmp:
+                    tmp.write(data.encode())
+                    tmp.flush()
+                    os.fsync(tmp.fileno())
+                os.replace(temp, path)
+            finally:
+                temp.unlink(missing_ok=True)
+
+
+def ssh_transport(project):
+    """Locate a transport failure without using credentials or accepting a host key."""
+    host, port_number = project["host"], project["port"]
+    try:
+        addresses = socket.getaddrinfo(host, port_number, type=socket.SOCK_STREAM)
+    except OSError:
+        return "dns-failed"
+    deadline = time.monotonic() + 7
+    for family, kind, protocol, _, address in addresses:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        with socket.socket(family, kind, protocol) as client:
+            client.settimeout(min(2, remaining))
+            try:
+                client.connect(address)
+            except OSError:
+                continue
+            print("tcp-connected", flush=True)
+            try:
+                client.sendall(b"SSH-2.0-CortexTransportProbe\r\n")
+            except OSError:
+                return "identification-send-failed"
+            pending = b""
+            received = 0
+            try:
+                while received < 8192 and (remaining := deadline - time.monotonic()) > 0:
+                    client.settimeout(remaining)
+                    chunk = client.recv(min(1024, 8192 - received))
+                    if not chunk:
+                        return "banner-closed"
+                    received += len(chunk)
+                    pending += chunk
+                    while b"\n" in pending:
+                        line, pending = pending.split(b"\n", 1)
+                        if line.startswith(b"SSH-"):
+                            valid = len(line) < 255 and re.fullmatch(
+                                rb"SSH-(?:2\.0|1\.99)-[!-~]+(?: [ -~]*)?\r?", line)
+                            return "banner-received" if valid else "banner-invalid"
+                return "banner-invalid" if received >= 8192 else "banner-timeout"
+            except TimeoutError:
+                return "banner-timeout"
+            except OSError:
+                return "banner-read-failed"
+    return "tcp-failed"
 
 
 def profile(path):
@@ -362,7 +429,7 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("list")
     actions.add_parser("profiles")
-    for action in ("dispatch", "managed", "decision", "turn", "last", "connect", "local", "ssh", "show", "agent", "verify", "remove", "shell", "run", "sftp", "forward", "reverse"):
+    for action in ("dispatch", "managed", "decision", "turn", "last", "connect", "transport", "local", "ssh", "show", "agent", "verify", "remove", "shell", "run", "sftp", "forward", "reverse"):
         sub = actions.add_parser(action)
         sub.add_argument("name")
         if action in ("agent", "shell", "sftp", "connect", "remove"):
@@ -372,14 +439,14 @@ def main():
         if action == "ssh":
             sub.add_argument("user")
             sub.add_argument("host")
-            sub.add_argument("host_key", help="Trusted server public host key file")
+            sub.add_argument("host_key", help="Trusted server public host key file, or - for stdin")
             sub.add_argument("--port", type=int, default=22)
             sub.add_argument("--identity", help="Encrypted private key path, otherwise prompt for password")
         if action == "agent":
             sub.add_argument("backend", choices=("hermes", "opencode"))
         if action == "verify":
             sub.add_argument("tool", choices=PROBES)
-        if action in ("dispatch", "managed", "decision", "turn", "last"):
+        if action in ("dispatch", "managed", "decision", "turn", "last", "transport"):
             sub.add_argument("revision")
         if action in ("turn", "last"):
             sub.add_argument("backend", choices=("opencode", "hermes"))
@@ -409,12 +476,13 @@ def main():
     require(re.fullmatch("[A-Za-z0-9_-]{1,64}", args.name), "Invalid project name")
     project = STORE / (args.name + ".json")
     if args.action == "remove":
-        _, revision = profile(project)
-        if args.revision is not None:
-            require(args.revision == revision, "Project changed. Select it again.")
-        project.unlink()
-        for backend in ("opencode", "hermes"):
-            (STORE / ("session-" + revision + "-" + backend)).unlink(missing_ok=True)
+        with store_lock():
+            _, revision = profile(project)
+            if args.revision is not None:
+                require(args.revision == revision, "Project changed. Select it again.")
+            project.unlink()
+            for backend in ("opencode", "hermes"):
+                (STORE / ("session-" + revision + "-" + backend)).unlink(missing_ok=True)
         return
     if args.action in ("local", "ssh"):
         p = dict(kind=args.action, path=args.path)
@@ -423,20 +491,42 @@ def main():
             require(root.is_dir(), "Expected a project directory")
             p["path"] = str(root)
         else:
-            key = " ".join(Path(args.host_key).read_text().split()[:2])
-            subprocess.run(["/usr/bin/ssh-keygen", "-lf", "-"], input=key + "\n",
-                           text=True, check=True, stdout=subprocess.DEVNULL)
+            if args.host_key == "-":
+                raw_key = sys.stdin.read(16385)
+            else:
+                with Path(args.host_key).open() as source:
+                    raw_key = source.read(16385)
+            require(len(raw_key) <= 16384, "Invalid public host key")
+            key = " ".join(raw_key.split()[:2])
             p.update(user=args.user, host=args.host, port=args.port, identity=args.identity, key=key)
         validate(p)
+        if args.action == "ssh":
+            try:
+                result = subprocess.run(["/usr/bin/ssh-keygen", "-lf", "-"], input=key + "\n",
+                                        text=True, timeout=5, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL)
+            except (OSError, subprocess.TimeoutExpired):
+                raise ValueError("Host key validator unavailable") from None
+            require(result.returncode == 0, "Host key validation failed")
         # Re-registering the same host and path must invalidate old editor sessions.
         p["registration"] = secrets.token_hex(16)
-        publish(project, json.dumps(p))
+        try:
+            publish(project, json.dumps(p))
+        except FileExistsError:
+            raise ValueError("Project name already exists") from None
+        except OSError:
+            raise ValueError("Profile storage unavailable") from None
         args.action = "show"
     p, revision = profile(project)
-    if args.action in ("dispatch", "managed", "decision", "turn", "last") or getattr(args, "revision", None) is not None:
+    if args.action in ("dispatch", "managed", "decision", "turn", "last", "transport") or getattr(args, "revision", None) is not None:
         require(args.revision == revision, "Project changed. Select it again.")
     if args.action == "connect":
         args.revision = revision
+    if args.action == "transport":
+        require(p["kind"] == "ssh", "An SSH project is required")
+        result = ssh_transport(p)
+        print(result)
+        sys.exit(0 if result == "banner-received" else 1)
     if args.action == "last":
         saved = checkpoint(args)
         if saved.is_file() and not saved.is_symlink():
