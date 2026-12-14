@@ -32,7 +32,7 @@ import my.aksara.nativeapp.core.design.*
         pending=null
     }
     AksaraText(uiLabel("Reminders","Peringatan"),size=14f,weight=600)
-    AksaraText(uiLabel("Only while Aksara is open and idle. Quiet hours: 11 PM–7 AM.","Hanya ketika Aksara terbuka dan tidak sibuk. Waktu senyap: 11 malam–7 pagi."),size=11f,line=16f)
+    AksaraText(uiLabel("Only while Aksara is open and idle.","Hanya ketika Aksara terbuka dan tidak sibuk."),size=11f,line=16f)
     SaraDayReminder.values().forEach{kind->
         val label=when(kind){
             SaraDayReminder.HYDRATION->uiLabel("Water · every 2 hours","Air · setiap 2 jam")
@@ -65,6 +65,10 @@ import my.aksara.nativeapp.core.design.*
             else if(SaraCalendarProjection.permitted(context)){failed=!SaraCalendarProjection.setEnabled(context,true);revision++}
             else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
         },height=34.dp,size=11f)
+    }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+        AksaraText(uiLabel("Quiet Hours","Waktu Senyap"),size=12f)
+        AksaraText(uiLabel("11 PM–7 AM","11 malam–7 pagi"),size=12f,color=AksaraUnifiedGlass.secondary)
     }
     if(calendarEnabled)AksaraButton(uiLabel("View calendar","Lihat kalendar"),{failed=!SaraCalendarProjection.openSchedule(context)},Modifier.fillMaxWidth(),height=36.dp)
     if(failed)AksaraText(uiLabel("Could not save reminder settings.","Tetapan peringatan gagal disimpan."),size=11f,color=AksaraSemanticColour.error)

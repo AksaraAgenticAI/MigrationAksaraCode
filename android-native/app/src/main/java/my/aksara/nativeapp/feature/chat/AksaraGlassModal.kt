@@ -29,7 +29,7 @@ internal object AksaraModalStyle {
     val side = 21.dp
 }
 
-private val LocalModalDismiss=staticCompositionLocalOf<((()->Unit)->Unit)?>{null}
+internal val LocalModalDismiss=staticCompositionLocalOf<((()->Unit)->Unit)?>{null}
 
 /** Shared, centered Liquid Glass shell for Search Hub and Settings. */
 @Composable

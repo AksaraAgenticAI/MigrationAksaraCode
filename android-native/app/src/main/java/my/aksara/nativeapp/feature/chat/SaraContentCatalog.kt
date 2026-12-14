@@ -8,11 +8,13 @@ import kotlin.random.Random
 
 /** Read-only packaged catalogue. Never owns memory, execution, permissions or a network client. */
 internal object SaraContentCatalog {
-    fun read(context:Context, file:String):JSONObject? = runCatching {
+    private val packaged=java.util.concurrent.ConcurrentHashMap<String,JSONObject>()
+    fun homeContents(context:Context):Map<String,JSONObject?> = listOf("02_fixed_identity","05_tell_me","06_my_story","07_your_day","08_dear_you").associateWith{read(context,it)}
+    fun read(context:Context, file:String):JSONObject? = packaged[file] ?: runCatching {
         context.assets.open("sara/"+file+".json").bufferedReader(Charsets.UTF_8).use {
             JSONObject(it.readText()).getJSONObject("content")
         }
-    }.getOrNull()
+    }.getOrNull()?.let{packaged.putIfAbsent(file,it)?:it}
 
     fun rows(content:JSONObject?, key:String):List<JSONObject> {
         val array=content?.optJSONArray(key) ?: return emptyList()

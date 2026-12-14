@@ -293,8 +293,9 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
             Box(Modifier.matchParentSize().clip(shape).then(opticalLayer).hazeEffect(haze,effectStyle))
         }
         // Always draw the shared material even when backdrop sampling is unavailable.
-        Box(Modifier.matchParentSize().background(tone))
-        val textSurface=if(AksaraThemeState.isLight)tone.compositeOver(parentSurface) else null
+        val animatedTone=saraExperienceAnimatedColor(tone)
+        Box(Modifier.matchParentSize().background(animatedTone))
+        val textSurface=if(AksaraThemeState.isLight)animatedTone.compositeOver(parentSurface) else null
         // Material Text in isolated and registered UI surfaces shares the optical body default.
         // Keep intentional type weights, literary typography and dark camera/media ink intact.
         val inheritedStyle=androidx.compose.material3.LocalTextStyle.current
@@ -480,12 +481,14 @@ internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = name=="voice-note
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current
     val brand=name in setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde")
     val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted)
-    val ink=when {
+    val targetInk=when {
         brand->color
         customize && !brand && (color==AksaraColors.foregroundInk || color==AksaraUnifiedGlass.highlightInk)->uiIconAccent()
         customize && !brand && neutralIcon->uiCustomIcon(color)
         else->color
     }
+    val animatedInk=saraExperienceAnimatedColor(targetInk)
+    val ink=if(brand)targetInk else animatedInk
     if(name=="voice-notes-signature") {
         androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.ic_voice_notes_signature),contentDescription=null,modifier=modifier,colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(ink))
         return

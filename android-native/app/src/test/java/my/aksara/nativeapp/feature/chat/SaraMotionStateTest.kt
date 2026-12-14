@@ -22,6 +22,14 @@ class SaraMotionStateTest {
         assertEquals(0xFFFFE3F2.toInt(), SaraPalette.EYE_HIGHLIGHT.toInt())
     }
 
+    @Test fun eachNativeExpressionHasItsOwnMotionSignature(){
+        val profiles=SaraMotionState.entries.map(::saraGestureProfile)
+        assertEquals(17,profiles.toSet().size)
+        assertTrue(profiles.all{it.pauseMin>0&&it.pauseMax>=it.pauseMin&&it.hopChance in 0f..1f})
+        assertEquals(0f,saraGestureProfile(SaraMotionState.SLEEPING).travel,0f)
+        assertTrue(saraGestureProfile(SaraMotionState.PLAYFUL).hopChance>saraGestureProfile(SaraMotionState.IDLE).hopChance)
+    }
+
     @Test fun anchorExpressionsFollowLifecycleAndCompletionPriority(){
         assertEquals(SaraMotionState.SLEEPING,saraAnchorMotionState(false,false,false))
         assertEquals(SaraMotionState.GREETING,saraAnchorMotionState(true,false,true))

@@ -29,18 +29,15 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
 /** The existing shared modal host, not a second chat, memory store or task engine. */
 @Composable internal fun SaraHomeDialog(chat:ChatState?,showMascot:Boolean,onClose:()->Unit,
     onTalk:()->Unit,onTasks:()->Unit,onSchedule:()->Unit,onActivity:()->Unit,
-    onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null,onGoalSave:((PersonalGoalDraft)->Unit)?=null,onGoalDelete:((String)->Unit)?=null,onDiscoverySave:(suspend(String)->Boolean)?=null) {
+    onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null,onGoalSave:((PersonalGoalDraft)->Unit)?=null,onGoalDelete:((String)->Unit)?=null,onDiscoverySave:(suspend(String)->Boolean)?=null,preloadedContents:Map<String,org.json.JSONObject?> = emptyMap()) {
     val context=LocalContext.current.applicationContext
     val appearance=LocalAksaraAppearance.current
     val english=uiLabel("en","ms")=="en"
     val sara=appearance?.state?.experience==AksaraExperience.SARA
     var page by remember{mutableStateOf("home")}
     var topic by remember{mutableStateOf<String?>(null)}
-    val contents by produceState<Map<String,org.json.JSONObject?>>(emptyMap(),context) {
-        value=withContext(Dispatchers.IO){
-            listOf("02_fixed_identity","05_tell_me","06_my_story","07_your_day","08_dear_you")
-                .associateWith{SaraContentCatalog.read(context,it)}
-        }
+    val contents by produceState(preloadedContents,context,preloadedContents) {
+        value=if(preloadedContents.isNotEmpty())preloadedContents else withContext(Dispatchers.IO){SaraContentCatalog.homeContents(context)}
     }
     val fixed=contents["02_fixed_identity"]
     fun fixedText(id:String)=SaraContentCatalog.entry(fixed,"sara.fixed."+id,english)
@@ -58,9 +55,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val homeState by lifecycle.currentStateFlow.collectAsState()
     val dayVisible=page=="your_day"&&homeState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-    val dayReminders=remember(context){SaraDayReminders(context)}
     var requestedDayAdvice by remember(page){mutableStateOf<String?>(null)}
-    var outdoorPlan by remember(page){mutableStateOf(false)}
     val recoverableProgress by produceState(false,dayVisible){
         value=false
         if(!dayVisible)return@produceState
@@ -69,37 +64,29 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
             delay(60_000L)
         }
     }
-    val calendarEvents by produceState<List<SaraCalendarProjection.Candidate>>(emptyList(),dayVisible){
-        value=emptyList()
-        if(!dayVisible)return@produceState
-        while(true){
-            value=withContext(Dispatchers.IO){SaraCalendarProjection.read(context,ZonedDateTime.now())}
-            delay(15_000L)
-        }
-    }
-    val weather by produceState<AmbientSnapshot?>(null,dayVisible,english) {
-        value=null
-        if(!dayVisible)return@produceState
-        while(true) {
-            value=withContext(Dispatchers.IO){
-                runCatching{AmbientContextReader.read(context,false,false,AmbientProfile(language=if(english)"en" else "ms"))}.getOrNull()
-            }
-            delay(60_000L)
-        }
-    }
-    fun back() { if(page=="home")onClose() else if(page=="story")page="tell_me" else {page="home";topic=null} }
-    fun talk() { appearance?.experience(AksaraExperience.SARA);onTalk() }
-    BackHandler(onBack=::back)
+    var homePulse by remember{mutableStateOf(true)}
+    var switchTarget by remember{mutableStateOf<AksaraExperience?>(null)}
+    LaunchedEffect(page){if(page=="home"){homePulse=true;delay(SaraMotionSpec.GREETING_SPRING_MS.toLong());homePulse=false}}
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified) {
+        val dismiss=LocalModalDismiss.current
+        fun finish(action:()->Unit){if(dismiss!=null)dismiss(action)else action()}
+        fun back(){if(switchTarget==null){if(page=="home")finish(onClose) else if(page=="story")page="tell_me" else {page="home";topic=null}}}
+        fun talk(target:AksaraExperience,draft:String?=null){
+            if(switchTarget!=null)return
+            switchTarget=target;homePulse=true
+            // Claim shared modal dismissal synchronously so repeated taps or backdrop taps cannot replace the action.
+            finish{appearance?.experience(target);if(target==AksaraExperience.SARA){draft?.let(onTopicTalk)?:onTalk()}else onClose()}
+        }
+        BackHandler(onBack=::back)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            if(page=="home"&&showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,if(homePulse||switchTarget!=null)SaraMotionState.GREETING else SaraMotionState.IDLE,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),
+                width=120.dp,height=108.dp,description="Sara")
             if(fixed==null) {
                 AksaraText(if(contents.isEmpty())uiLabel("Loading Sara…","Memuatkan Sara…")
                     else uiLabel("Sara's content is unavailable.","Kandungan Sara belum tersedia."),Modifier.fillMaxWidth())
             } else when(page) {
                 "home"->{
-                    if(showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,SaraMotionState.IDLE,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),
-                        width=120.dp,height=108.dp,description="Sara")
                     AksaraText(fixedText("home.greeting"),Modifier.fillMaxWidth(),size=19f,weight=600,textAlign=TextAlign.Center)
                     val items=listOf("persona" to "flower-2","tell_me" to "message-circle-heart","your_day" to "coffee","dear_you" to "heart")
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -116,10 +103,10 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                         }
                     }
                     if(appearance!=null){
-                        AksaraButton(uiLabel("Chat with me","Bual dengan saya"),::talk,Modifier.fillMaxWidth().semantics{testTag="sara-experience-switch"},height=42.dp)
+                        AksaraButton(uiLabel("Chat with me","Bual dengan saya"),{talk(AksaraExperience.SARA)},Modifier.fillMaxWidth().semantics{testTag="sara-experience-switch"},height=42.dp,enabled=switchTarget==null)
                         if(sara)AksaraButton(uiLabel("Back to Aksara","Kembali ke Aksara"),{
-                            appearance.experience(AksaraExperience.AKSARA);onClose()
-                        },Modifier.fillMaxWidth().semantics{testTag="sara-back-to-aksara"},height=36.dp)
+                            talk(AksaraExperience.AKSARA)
+                        },Modifier.fillMaxWidth().semantics{testTag="sara-back-to-aksara"},height=36.dp,enabled=switchTarget==null)
                     }
                 }
                 "persona"->{
@@ -147,9 +134,8 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                         key(id){SaraDiscoverySection(tell,id,english,chat?.loaded==true&&chat.memoryEnabled&&!chat.busy,onDiscoverySave)}
                         val label=SaraContentCatalog.localized(SaraContentCatalog.rows(tell,"topics").firstOrNull{it.optString("id")==id}?.optJSONObject("label"),english)
                         AksaraButton(uiLabel("Chat with me","Bual dengan saya"),{
-                            appearance?.experience(AksaraExperience.SARA)
-                            if(label.isNotBlank())onTopicTalk(saraTopicDraft(label,english)) else onTalk()
-                        },Modifier.fillMaxWidth(),enabled=appearance!=null)
+                            talk(AksaraExperience.SARA,label.takeIf{it.isNotBlank()}?.let{saraTopicDraft(it,english)})
+                        },Modifier.fillMaxWidth(),enabled=appearance!=null&&switchTarget==null)
                     }
                     val story=contents["06_my_story"]
                     AksaraButton(SaraContentCatalog.localized(story?.optJSONObject("title"),english),{page="story"},
@@ -179,61 +165,27 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                 }
                 "your_day"->{
                     AksaraDialogHeader(fixedText("column.your_day"),::back,closeModal=false)
-                    val snapshot=weather?.takeIf{dayVisible&&my.aksara.nativeapp.feature.today.hasTodayLocationPermission(context)}
-                    snapshot?.weather?.let{AksaraText(it,size=14f,weight=550)}
-                    val id=when {
-                        snapshot?.rainNow==true->"sara.day.weather.rain_now"
-                        (snapshot?.rainChance?:0)>=70->"sara.day.weather.rain_forecast"
-                        else->null
-                    }
                     fun dayCopy(event:String):String {
                         val item=SaraContentCatalog.rows(contents["07_your_day"],"entries").firstOrNull{it.optString("id")==event}
                         return SaraContentCatalog.localized(item?.optJSONObject("surfaces")?.optJSONObject("your_day"),english)
                     }
-                    SaraWarningSection(::dayCopy)
-                    val dayEvents=buildList{
-                        if(outdoorPlan&&snapshot?.rainNow!=true&&(snapshot?.rainChance?:0)>=70)add("sara.day.umbrella.forecast_outing") else id?.let{add(it)}
-                        if(dayVisible&&SaraCalendarProjection.enabled(context))calendarEvents.forEach{add(it.id)}
-                        if(SaraDayReminderPolicy.heatForecast(snapshot?.heatForecast)){
-                            add("sara.day.hot_weather.forecast")
-                            if(dayReminders.enabled(SaraDayReminder.HYDRATION))add("sara.day.hydration.heat")
-                        }
-                        if(dayVisible)dayReminders.due(ZonedDateTime.now()).forEach{kind->add(kind.id)}
-                        if(recoverableProgress)add("sara.day.continuity.checkpoint")
-                        requestedDayAdvice?.let{add(it)}
-                    }.distinct()
-                    dayEvents.forEach{event->dayCopy(event).takeIf{it.isNotBlank()}?.let{AksaraText(it,size=13f,line=20f)}}
-                    if((snapshot?.rainChance?:0)>=70)AksaraButton(
-                        if(outdoorPlan)uiLabel("Clear outdoor plan","Kosongkan rancangan keluar") else uiLabel("I'm going outside","Saya nak keluar"),
-                        {outdoorPlan=!outdoorPlan},Modifier.fillMaxWidth(),height=36.dp)
-                    if(recoverableProgress)AksaraButton(uiLabel("Review saved work","Semak kerja tersimpan"),{
-                        appearance?.experience(AksaraExperience.SARA);onTopicTalk("/agent projects")
-                    },Modifier.fillMaxWidth(),height=36.dp)
-                    AksaraText(uiLabel("What would help today?","Apa yang boleh membantu hari ini?"),size=13f,weight=550)
+                    AksaraText(uiLabel("For You","Untuk Awak"),size=14f,weight=600)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        AksaraButton(uiLabel("Rest advice","Nasihat rehat"),{requestedDayAdvice="sara.day.rest.suggestion"},Modifier.weight(1f),height=40.dp,size=10f)
-                        AksaraButton(uiLabel("Creative prompt","Idea kreatif"),{requestedDayAdvice="sara.day.creativity.prompt"},Modifier.weight(1f),height=40.dp,size=10f)
+                        AksaraButton(uiLabel("Rest","Rehat"),{requestedDayAdvice="sara.day.rest.suggestion"},Modifier.weight(1f),height=40.dp,size=10f)
+                        AksaraButton(uiLabel("Inspiration","Inspirasi"),{requestedDayAdvice="sara.day.creativity.prompt"},Modifier.weight(1f),height=40.dp,size=10f)
+                        AksaraButton(uiLabel("Support","Sokongan"),{requestedDayAdvice="sara.day.wellbeing.expressed_stress"},Modifier.weight(1f),height=40.dp,size=10f)
                     }
-                    AksaraButton(uiLabel("I feel stressed; support please","Saya tertekan; bantu saya"),{
-                        requestedDayAdvice="sara.day.wellbeing.expressed_stress"
-                    },Modifier.fillMaxWidth(),height=40.dp,size=11f)
+                    requestedDayAdvice?.let{dayCopy(it).takeIf{copy->copy.isNotBlank()}?.let{copy->AksaraText(copy,size=13f,line=20f)}}
                     if(requestedDayAdvice!=null)AksaraButton(uiLabel("Dismiss advice","Tutup nasihat"),{requestedDayAdvice=null},Modifier.fillMaxWidth(),height=36.dp)
+                    SaraDayReminderSection()
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                         SaraShortcut("file-text",uiLabel("Tasks","Tugasan"),onTasks,Modifier.weight(1f))
                         SaraShortcut("clock",uiLabel("Schedule","Jadual"),onSchedule,Modifier.weight(1f))
+                        SaraShortcut("activity",uiLabel("Activity","Aktiviti"),onActivity,Modifier.weight(1f))
                     }
-                    SaraShortcut("activity",uiLabel("Activity","Aktiviti"),onActivity,Modifier.fillMaxWidth())
-                    if(chat?.loaded==true&&chat.memoryEnabled){
-                        val now=ZonedDateTime.now()
-                        PersonalGoals.dayIds(chat.personalGoals,now.toLocalDate(),now.zone).forEach{goalEvent->
-                            val item=SaraContentCatalog.rows(contents["07_your_day"],"entries").firstOrNull{it.optString("id")==goalEvent}
-                            val advice=SaraContentCatalog.localized(item?.optJSONObject("surfaces")?.optJSONObject("your_day"),english)
-                            if(advice.isNotBlank())AksaraText(advice,size=13f,line=20f)
-                        }
-                    }
-                    SaraTaskSection(contents["07_your_day"],english)
-                    if(onGoalSave!=null&&onGoalDelete!=null)SaraGoalSection(chat,onGoalSave,onGoalDelete)
-                    SaraDayReminderSection()
+                    if(recoverableProgress)AksaraButton(uiLabel("Review saved work","Semak kerja tersimpan"),{
+                        appearance?.experience(AksaraExperience.SARA);onTopicTalk("/agent projects")
+                    },Modifier.fillMaxWidth(),height=36.dp)
                 }
                 "dear_you"->{
                     val letter=SaraContentCatalog.dearLetter(contents["08_dear_you"],time)

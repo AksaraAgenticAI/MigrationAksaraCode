@@ -21,12 +21,13 @@ import my.aksara.nativeapp.core.design.aksaraMotionAllowed
 
 /** One presentation owner per workspace. Slots report geometry and actual state; no execution ownership. */
 internal enum class SaraCharacterSurface { ANCHOR, ISLAND, HOME, VOICE }
-internal data class SaraCharacterPresentation(val state:SaraMotionState,val engaged:Boolean,val motion:Boolean,val audio:Float,val description:String)
+internal data class SaraCharacterPresentation(val state:SaraMotionState,val engaged:Boolean,val motion:Boolean,val audio:Float,val description:String,val showStatusRing:Boolean=true)
 internal data class SaraCharacterGeometry(val center:Offset,val size:Size)
 
 internal class SaraCharacterOwner {
     private data class Slot(val surface:SaraCharacterSurface,val presentation:SaraCharacterPresentation?=null,val geometry:SaraCharacterGeometry?=null)
     private val slots=mutableStateMapOf<Any,Slot>()
+    var idleBlocked by mutableStateOf(false)
     fun register(token:Any,surface:SaraCharacterSurface){slots[token]=Slot(surface)}
     fun unregister(token:Any){slots.remove(token)}
     fun presentation(token:Any,value:SaraCharacterPresentation){slots[token]?.let{if(it.presentation!=value)slots[token]=it.copy(presentation=value)}}
@@ -41,12 +42,12 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
     width:Dp,height:Dp,modifier:Modifier=Modifier,motionEnabled:Boolean=true,audioLevel:Float=0f,description:String="Sara"){
     val owner=LocalSaraCharacterOwner.current
     if(owner==null){
-        SaraMascot(state,engaged,modifier,width,height,motionEnabled,audioLevel,description)
+        SaraMascot(state,engaged,modifier,width,height,motionEnabled,audioLevel,description,showStatusRing=surface!=SaraCharacterSurface.VOICE)
         return
     }
     val token=remember(owner,surface){Any()}
     DisposableEffect(owner,token,surface){owner.register(token,surface);onDispose{owner.unregister(token)}}
-    SideEffect{owner.presentation(token,SaraCharacterPresentation(state,engaged,motionEnabled,audioLevel,description))}
+    SideEffect{owner.presentation(token,SaraCharacterPresentation(state,engaged,motionEnabled,audioLevel,description,surface!=SaraCharacterSurface.VOICE))}
     Box(modifier.size(width,height).onGloballyPositioned{c->
         if(c.isAttached&&c.size.width>0&&c.size.height>0){
             val size=Size(c.size.width.toFloat(),c.size.height.toFloat())
@@ -67,10 +68,11 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
     val presentation=(target?:previousTarget)?.first
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val lifecycleState by lifecycle.currentStateFlow.collectAsState()
+    // A measured anchor remains registered across Home/Island transitions. No duplicate renderer.
     val shown=visible&&target!=null
     val motion=shown&&lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&
         aksaraMotionAllowed()&&presentation?.motion==true
-    val spec=if(motion)spring<Float>(dampingRatio=.9f,stiffness=450f) else snap()
+    val spec=if(motion)spring<Float>(dampingRatio=.78f,stiffness=380f) else snap()
     val shift=geometry?.center?.minus(center)?:Offset.Zero
     val x by animateFloatAsState(shift.x,spec,label="sara-root-x")
     val y by animateFloatAsState(shift.y,spec,label="sara-root-y")
@@ -84,6 +86,6 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
             modifier=Modifier.graphicsLayer{translationX=x;translationY=y;scaleX=widthScale;scaleY=heightScale;alpha=if(shown)1f else 0f},
             width=68.dp,height=54.dp,motionEnabled=shown&&motion,
             compact=(geometry?.size?.width?:baseWidth)<with(density){48.dp.toPx()},
-            audioLevel=if(motion)presentation?.audio?.takeIf{it.isFinite()}?.coerceIn(0f,1f)?:0f else 0f,description=if(shown)presentation?.description.orEmpty() else "")
+            audioLevel=if(motion)presentation?.audio?.takeIf{it.isFinite()}?.coerceIn(0f,1f)?:0f else 0f,description=if(shown)presentation?.description.orEmpty() else "",showStatusRing=presentation?.showStatusRing!=false)
     }
 }

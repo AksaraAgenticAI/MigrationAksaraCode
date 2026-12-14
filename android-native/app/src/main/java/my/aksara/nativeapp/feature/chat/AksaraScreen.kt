@@ -505,9 +505,13 @@ const val WelcomeText = "Good to see you, curious mind."
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=motionBudget && renderBudget)
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
     val workspaceChatState=if(attachmentError==null)state else remember(state,attachmentError){state.copy(error=attachmentError)}
+    val experienceTarget=if(AksaraThemeState.experience==AksaraExperience.SARA)1f else 0f
+    val experienceProgress by androidx.compose.animation.core.animateFloatAsState(experienceTarget,
+        animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.tween(320) else androidx.compose.animation.core.snap(),label="sara-experience-crossfade")
+    val experienceCrossfade=motionBudget&&aksaraAnimationsEnabled()&&kotlin.math.abs(experienceProgress-experienceTarget)>.001f
     CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
     workspaceModal()
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection,LocalSaraExperienceCrossfade provides experienceCrossfade){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalSaraCharacterOwner provides saraCharacterOwner) {
     Box(Modifier.fillMaxSize()) {
@@ -670,7 +674,7 @@ const val WelcomeText = "Good to see you, curious mind."
         val modalActive=voicePresentation||overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||saraShortcutsVisible
         CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
             val headerTop=aksaraDeviceMargins().top+63.dp
-            Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else headerTop)
+            Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive&&!saraShortcutsVisible)4.dp else headerTop)
                 .onSizeChanged{islandHeight=it.height}) {
                 WorkspaceLiveActivity(page==linuxPage,workspaceChatState,vm::stop,forceVisible=true,allowInteraction=!modalActive,showSaraAnchor=true,
                     onTalk={openSaraChatLaunch(NativeLaunch(target="chat",focusComposer=true))},
@@ -683,7 +687,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     onActivity={islandOpen=true},onShortcutsVisibilityChange={saraShortcutsVisible=it},showCharacter=!voicePresentation,allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,
                     onTopicTalk={draft->openSaraChatLaunch(NativeLaunch(target="chat",text=draft,focusComposer=true))},
                     onMemoryReview={openSaraChatLaunch(NativeLaunch(target="memory-summary"))},
-                    onGoalSave=vm::savePersonalGoal,onGoalDelete=vm::deletePersonalGoal,onDiscoverySave=vm::saveSaraDiscovery)
+                    onGoalSave=vm::savePersonalGoal,onGoalDelete=vm::deletePersonalGoal,onDiscoverySave=vm::saveSaraDiscovery,allowPlayfulIdle=page==chatPage&&!modalActive)
             }
         }
     } else SideEffect{islandHeight=0}
@@ -1118,6 +1122,9 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     val backProgress=fluidityBackProgress(enabled=screenActive && overlay!=null,animated=fluidity&&aksaraMotionAllowed(),onBack={dismissOverlay()})
     val imeOpen by remember(chatImeInsets,imeDensity){derivedStateOf{chatImeInsets.getBottom(imeDensity)>0}}
+    val saraIdleOwner=LocalSaraCharacterOwner.current
+    SideEffect{saraIdleOwner?.idleBlocked=!screenActive||composerFocused||imeOpen||draft.isNotEmpty()||list.isScrollInProgress||list.canScrollForward||overlay!=null}
+    DisposableEffect(saraIdleOwner){onDispose{saraIdleOwner?.idleBlocked=false}}
     val composerExpanded=screenActive&&(composerFocused||imeOpen||draft.isNotEmpty()||!attachmentName.isNullOrBlank()||attachmentLoading||selectedPlugins.isNotEmpty()||voiceHolding||composerThinkingOpen||composerThinkingPending)
     LaunchedEffect(imeOpen,screenActive){
         if(!screenActive){composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false;composerFocused=false}
@@ -1496,7 +1503,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             AksaraGlassSurface(
                 Modifier.width(bubbleWidth).testTagCompat("bubble")
                     .then(if(messageLongPress!=null)Modifier.aksaraMotionCombinedClick(onLongClickLabel="Message actions",onLongClick=messageLongPress,onClick={}) else Modifier),
-                radius=22.dp,shape=RoundedCornerShape(22.dp),role=LiquidGlassRole.Bubble,
+                radius=22.dp,shape=CloudChatBubbleShape,role=LiquidGlassRole.Bubble,
                 border=if(highlighted)uiAccent().copy(alpha=.92f) else Color.Transparent,
                 bubbleTint=if(ai)AksaraUnifiedGlass.assistantBubble else AksaraUnifiedGlass.userBubble
             ) {
@@ -1515,7 +1522,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         NativeMarkdown(quoteFooter,Modifier.fillMaxWidth(),alignEnd=true,onMessageLongPress=messageLongPress)
                     } else if(message.text.isEmpty() && !studio && !video) {
                         AksaraText("•••",Modifier.fillMaxWidth(),size=15f,line=23f,color=AksaraUnifiedGlass.primary)
-                    } else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||message.text.none {it in "*#`|["})) {
+                    } else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||!markdownPresentationNeeded(message.text))) {
                         AksaraText(displayText,Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
                     } else {
                         Column(Modifier.fillMaxWidth()) {
@@ -1529,6 +1536,26 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             }
         }
     }
+}
+/** Scalloped bubble outline within the existing content bounds. */
+private val CloudChatBubbleShape=androidx.compose.foundation.shape.GenericShape { size, _ ->
+    val w=size.width;val h=size.height
+    val r=minOf(w*.14f,h*.24f)
+    val wave=minOf(r*.26f,h*.045f)
+    moveTo(r,wave)
+    quadraticBezierTo(w*.25f,-wave,w*.36f,wave)
+    quadraticBezierTo(w*.50f,-wave,w*.64f,wave)
+    quadraticBezierTo(w*.75f,-wave,w-r,wave)
+    quadraticBezierTo(w,0f,w,h*.26f)
+    lineTo(w,h*.74f)
+    quadraticBezierTo(w,h,w-r,h-wave)
+    quadraticBezierTo(w*.75f,h+wave,w*.64f,h-wave)
+    quadraticBezierTo(w*.50f,h+wave,w*.36f,h-wave)
+    quadraticBezierTo(w*.25f,h+wave,r,h-wave)
+    quadraticBezierTo(0f,h,0f,h*.74f)
+    lineTo(0f,h*.26f)
+    quadraticBezierTo(0f,0f,r,wave)
+    close()
 }
 /** Restored Aksara identity: a small circular avatar, independent of provider provenance. */
 @Composable private fun AksaraBrandAvatar() {
@@ -1559,7 +1586,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         if(shadow!=null)view.setShadowLayer(shadow.blurRadius,shadow.offset.x,shadow.offset.y,shadow.color.toArgb()) else view.setShadowLayer(0f,0f,0f,0)
         view.gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
         if (view.tag != value) {
-            renderer.setMarkdown(view,value)
+            renderer.setMarkdown(view,normalizeSafeInlineMarkdown(value))
             view.tag=value
         }
         configureMarkdownMessageGesture(view,onMessageLongPress)
