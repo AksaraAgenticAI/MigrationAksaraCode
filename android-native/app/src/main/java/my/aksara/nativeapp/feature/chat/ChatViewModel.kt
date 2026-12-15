@@ -1726,7 +1726,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 ChatGptPlanRouting.delegatedAttachment(question,observation.reply,observation.provider,ChatGptTrialOwner.chosen,sara=saraTurn,listed=ChatGptTrialOwner.session?.models?.any{it.slug==ChatGptTrialOwner.chosen}==true)else null
                             if(handoff==null)observation else try{
                                 mutable.update{it.copy(responsePhase="connecting")}
-                                val (model,turn)=withTimeoutOrNull(35_000L){ChatGptTrialOwner.respondTurn(handoff)}?:throw java.io.IOException("Synthesis timed out")
+                                val (model,turn)=ChatGptTrialOwner.respondTurn(handoff)
                                 if(turn.calls.isNotEmpty()||turn.text.isBlank())observation else observation.copy(reply=turn.text+
                                     "\n\nBerdasarkan analisis lampiran daripada "+observation.provider+".",
                                     provider="chatgpt_plan",model=model,nativeAudit=observation.nativeAudit+
