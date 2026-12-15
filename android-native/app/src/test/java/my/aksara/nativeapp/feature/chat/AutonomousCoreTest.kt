@@ -56,10 +56,13 @@ class AutonomousCoreTest{
             assertFalse(it,AutonomousCore.isRequest(it))
             assertTrue(it,runCatching{AutonomousCore.parse(it)}.isFailure)
         }
-        listOf("/agent","/agent Apa itu Hermes?","/agent Jangan jalankan Hermes untuk tugas ini","/agent Buat PDF tentang Aksara tanpa guna Hermes").forEach{
+        listOf("/agent","/agent Apa itu Hermes?","/agent Jangan jalankan Hermes untuk tugas ini").forEach{
             assertTrue(it,AutonomousCore.isRequest(it))
             assertTrue(it,runCatching{AutonomousCore.parse(it)}.isFailure)
         }
+        val excluded=AutonomousCore.parse("/agent Buat PDF tentang Aksara tanpa guna Hermes")
+        assertEquals(AutonomousCore.Kind.PDF,excluded.kind)
+        assertEquals(AutonomousCore.Agent.GATEWAY,excluded.agent)
         assertTrue(AutonomousCore.isLegacy("/autonomous status"))
         assertFalse(AutonomousCore.isStatus("status autonomous"))
     }
