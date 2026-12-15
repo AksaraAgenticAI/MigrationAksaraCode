@@ -701,7 +701,9 @@ test("all native provider prompts distinguish app tools from text inference",()=
  const s=G.systemFor(G.validate(req({question:"jana image wanita bergaun ayu"})));
  assert.match(s,/Studio Antara menjana imej melalui Cloud FLUX/);
  assert.match(s,/Provider fallback tidak menghapuskan keupayaan aplikasi/);
- assert.match(s,/laluan Studio belum dilaksanakan/);
+ assert.match(s,/jangan paksa Studio/);
+  assert.match(s,/penjanaan imej atau video provider/);
+  assert.doesNotMatch(s,/laluan Studio belum dilaksanakan|Gunakan Studio hanya/);
  assert.match(s,/tanpa bukti runtime/);
 });
 
