@@ -39,6 +39,12 @@ internal class UnifiedContextEngine(
     // note sources. A namespace prevents note matches crowding archive recall.
     private val canonicalNamespace="mem:"+hash(modelVersion)
     private val canonicalIndexed=mutableSetOf<String>()
+    private val canonicalAssociated=mutableSetOf<String>()
+    private data class Neighbor(val id:String,val score:Float)
+    private val canonicalNeighbors=mutableMapOf<String,List<Neighbor>>()
+    private var idleArchiveFingerprint:String?=null
+    private var idleArchivePairs:List<Pair<Message,Message>> = emptyList()
+    private var idleArchiveCursor=0
     init {
         require(modelVersion.matches(Regex("[A-Za-z0-9._:-]{1,100}")))
     }
@@ -47,7 +53,7 @@ internal class UnifiedContextEngine(
     suspend fun rebuildIndex(messages: List<Message>, memoryEnabled: Boolean,
                              factStamps: List<FactStamp> = emptyList()): Int =
         withContext(Dispatchers.IO) {
-            canonicalIndexed.clear()
+            invalidateCanonicalIndex()
             if (!memoryEnabled) {
                 vectorIndex.clear()
                 graphStore?.clear()
@@ -77,7 +83,9 @@ internal class UnifiedContextEngine(
     /** Index one newly completed, eligible turn without rebuilding the entire archive. */
     suspend fun indexCompletedTurn(user: Message, assistant: Message, memoryEnabled: Boolean): Boolean =
         withContext(Dispatchers.IO) {
+            resetIdleArchive()
             if (!memoryEnabled) {
+                invalidateCanonicalIndex()
                 vectorIndex.clear()
                 graphStore?.clear()
                 return@withContext false
@@ -110,31 +118,153 @@ internal class UnifiedContextEngine(
             }.sortedByDescending { (hit, similarity) -> hit.score + similarity * 4f }.map { it.first }
         }
 
-    private suspend fun canonicalTopics(notes:String,queryVector:FloatArray,budget:Int):List<String>{
-        val entries=NativeMemoryIntegrity.consolidate(notes).lines().mapNotNull{line->
-            val topic=NativeMemoryIntegrity.revisionTopic(line)?:return@mapNotNull null
-            if(!NativeMemoryIntegrity.eligibleNote(line)||NativeSemanticRetrieval.isPrivate(line))return@mapNotNull null
-            Triple("memory:"+hash(line),topic,line)
+    internal data class DreamingProgress(val indexed:Int,val remaining:Int)
+
+    private fun resetIdleArchive(){
+        idleArchiveFingerprint=null
+        idleArchivePairs=emptyList()
+        idleArchiveCursor=0
+    }
+
+    /** Same archive index as foreground recall; never restart an unchanged
+     * archive just because an idle slice exhausted its time budget. */
+    suspend fun prepareArchiveDreaming(messages:List<Message>,stamps:List<FactStamp>,
+        fingerprint:String,allowWork:()->Boolean={true}):DreamingProgress=withContext(Dispatchers.IO){
+        if(!allowWork())return@withContext DreamingProgress(0,1)
+        if(idleArchiveFingerprint!=fingerprint){
+            invalidateCanonicalIndex()
+            vectorIndex.clear()
+            graphStore?.clear()
+            vectorIndex.retainModelVersion(modelVersion)
+            val eligible=ContextPolicy.withoutSupersededPairs(messages,stamps).map{it.id}.toSet()
+            idleArchivePairs=recallPairs(messages).filter{it.first.id in eligible&&it.second.id in eligible}
+            idleArchiveFingerprint=fingerprint
         }
-        val live=entries.map{it.first}.toSet()
-        (canonicalIndexed-live).forEach{id->vectorIndex.deleteSource(id);canonicalIndexed.remove(id)}
         val started=System.nanoTime()
+        var indexed=0
+        while(idleArchiveCursor<idleArchivePairs.size){
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if(!allowWork()||(indexed>0&&System.nanoTime()-started>1_200_000_000L))break
+            val (user,answer)=idleArchivePairs[idleArchiveCursor]
+            val source=(user.text.take(1800)+"\n"+answer.text.take(1800)).take(3600)
+            val vector=embeddingRuntime.embed(source,EmbeddingPurpose.PASSAGE)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            vectorIndex.upsert(user.id,modelVersion,vector)
+            indexGraphTurn(user,answer)
+            idleArchiveCursor++
+            indexed++
+        }
+        val remaining=idleArchivePairs.size-idleArchiveCursor
+        if(remaining==0)resetIdleArchive()
+        DreamingProgress(indexed,remaining)
+    }
+    private fun canonicalEntries(notes:String)=NativeMemoryIntegrity.consolidate(notes).lines().mapNotNull{line->
+        val topic=NativeMemoryIntegrity.revisionTopic(line)?:return@mapNotNull null
+        if(!NativeMemoryIntegrity.eligibleNote(line)||NativeSemanticRetrieval.isPrivate(line))return@mapNotNull null
+        Triple("memory:"+hash(line),topic,line)
+    }
+
+    /** E5-first Dreaming: prepare existing derived memory vectors without
+     * changing any owner fact or requiring a generative model. */
+    suspend fun prepareSemanticDreaming(notes:String,memoryEnabled:Boolean,
+        allowWork:()->Boolean={true}):DreamingProgress=withContext(Dispatchers.IO){
+        if(!memoryEnabled)return@withContext DreamingProgress(0,0)
+        val entries=canonicalEntries(notes)
+        val index=indexCanonicalEntries(entries,allowWork)
+        if(index.remaining>0)return@withContext index
+        val associated=prepareCanonicalAssociations(entries,allowWork)
+        DreamingProgress(index.indexed+associated.indexed,associated.remaining)
+    }
+
+    // Must be called under the same derived-index mutex as a physical clear.
+    internal fun invalidateCanonicalIndex(){
+        canonicalIndexed.clear()
+        canonicalAssociated.clear()
+        canonicalNeighbors.clear()
+        resetIdleArchive()
+    }
+
+    /** E5 neighborhoods are candidates, not equivalence or identity claims.
+     * Keep only opaque live IDs and scores, never a second copy of the facts. */
+    private suspend fun prepareCanonicalAssociations(entries:List<Triple<String,String,String>>,
+        allowWork:()->Boolean):DreamingProgress{
+        val byHash=entries.associate{hash(it.first) to it.first}
+        val started=System.nanoTime()
+        var processed=0
+        fun link(from:String,to:String,score:Float){
+            val previous=canonicalNeighbors[from].orEmpty().filterNot{it.id==to}
+            canonicalNeighbors[from]=(previous+Neighbor(to,score))
+                .sortedWith(compareByDescending<Neighbor>{it.score}.thenBy{it.id}).take(8)
+        }
+        for((id,_,line) in entries){
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if(id in canonicalAssociated)continue
+            if(!allowWork()||(processed>0&&System.nanoTime()-started>1_200_000_000L))break
+            val query=embeddingRuntime.embed(line,EmbeddingPurpose.QUERY)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if(entries.size>1){
+                vectorIndex.search(query,canonicalNamespace,minOf(entries.size,9)).forEach{match->
+                    val other=byHash[match.sourceIdHash]
+                    if(other!=null&&other!=id&&match.similarity.isFinite()&&match.similarity in 0.84f..1f){
+                        link(id,other,match.similarity)
+                        link(other,id,match.similarity)
+                    }
+                }
+            }
+            canonicalAssociated.add(id)
+            processed++
+        }
+        return DreamingProgress(processed,entries.count{it.first !in canonicalAssociated})
+    }
+
+    private suspend fun indexCanonicalEntries(entries:List<Triple<String,String,String>>,
+        allowWork:()->Boolean):DreamingProgress{
+        val live=entries.map{it.first}.toSet()
+        val removed=canonicalIndexed-live
+        if(removed.isNotEmpty()){
+            removed.forEach{id->vectorIndex.deleteSource(id);canonicalIndexed.remove(id)}
+            // Recompute neighborhoods after removal; no stale association survives.
+            canonicalAssociated.clear()
+            canonicalNeighbors.clear()
+        }
+        val started=System.nanoTime()
+        var indexed=0
         for((id,_,line) in entries){
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             if(id in canonicalIndexed)continue
-            // Bound optional foreground indexing latency, not the number of
-            // facts that can be saved. Further requests resume missing rows.
-            if(System.nanoTime()-started>1_200_000_000L)break
-            vectorIndex.upsert(id,canonicalNamespace,embeddingRuntime.embed(line,EmbeddingPurpose.PASSAGE))
+            // Bound work per slice, not storage. Idle slices resume only after progress.
+            if(!allowWork()||System.nanoTime()-started>1_200_000_000L)break
+            val vector=embeddingRuntime.embed(line,EmbeddingPurpose.PASSAGE)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            vectorIndex.upsert(id,canonicalNamespace,vector)
             canonicalIndexed.add(id)
+            indexed++
         }
+        return DreamingProgress(indexed,entries.count{it.first !in canonicalIndexed})
+    }
+
+    private suspend fun canonicalTopics(notes:String,queryVector:FloatArray,budget:Int):List<String>{
+        val entries=canonicalEntries(notes)
+        indexCanonicalEntries(entries){true}
         if(entries.isEmpty()||canonicalIndexed.isEmpty())return emptyList()
-        val byHash=entries.associate{hash(it.first) to it.second}
+        val byHash=entries.associate{hash(it.first) to it}
+        val byId=entries.associateBy{it.first}
         val average=entries.map{it.third.length.coerceAtLeast(1).toLong()}.average().toInt().coerceAtLeast(1)
         val limit=(budget/average).coerceIn(1,entries.size)
-        return vectorIndex.search(queryVector,canonicalNamespace,limit)
+        val seeds=vectorIndex.search(queryVector,canonicalNamespace,limit)
             .filter{it.similarity.isFinite()&&it.similarity>=MIN_SEMANTIC_SIMILARITY&&it.similarity<=1f}
-            .mapNotNull{byHash[it.sourceIdHash]}.distinct()
+            .mapNotNull{byHash[it.sourceIdHash]}.distinctBy{it.first}
+        // Only extend an E5 match when a neighbor has independent subject
+        // overlap. Never treat a similar value alone as the same person/fact.
+        val related=seeds.flatMap{seed->
+            val subject=ContextPolicy.conceptTokens(seed.second)
+            canonicalNeighbors[seed.first].orEmpty().mapNotNull{neighbor->
+                byId[neighbor.id]?.takeIf{other->
+                    subject.intersect(ContextPolicy.conceptTokens(other.second)).isNotEmpty()
+                }
+            }
+        }
+        return (seeds+related).map{it.second}.distinct().take(limit)
     }
 
     suspend fun retrieve(
@@ -145,7 +275,8 @@ internal class UnifiedContextEngine(
         maxHistoryChars: Int = 28_000,
         maxHistoryTurns: Int = 24,
         semanticMessages: List<Message> = messages,
-        factStamps: List<FactStamp> = emptyList()
+        factStamps: List<FactStamp> = emptyList(),
+        semanticSessionStarts:List<String> = emptyList()
     ): RetrievedContext = withContext(Dispatchers.IO) {
         val supersededActiveIds = messages.map { it.id }.toSet() -
             ContextPolicy.withoutSupersededPairs(messages, factStamps).map { it.id }.toSet()
@@ -182,6 +313,14 @@ internal class UnifiedContextEngine(
         val semantic = semanticPairs.flatten().distinctBy { it.id }
         val graphPairs = retrieveGraphPairs(question, pairsBySource)
         val graph = graphPairs.flatten().distinctBy { it.id }
+        // E5 note matches can lead back to their exact, still-eligible owner
+        // sources. This is an association, not an inferred new fact or truth claim.
+        val noteRanks=memoryTopics.mapIndexed{index,topic->topic.trim().lowercase(java.util.Locale.ROOT) to index}.toMap()
+        val associatedPairs=factStamps.asSequence().filter{!it.forgotten&&it.sourceMessageId.isNotBlank()}
+            .mapNotNull{stamp->noteRanks[stamp.topic.trim().lowercase(java.util.Locale.ROOT)]?.let{rank->
+                pairsBySource[hash(stamp.sourceMessageId)]?.let{pair->rank to pair}
+            }}.sortedBy{it.first}.map{listOf(it.second.first,it.second.second)}
+            .distinctBy{it.first().id}.toList()
         val historyIds = history.mapTo(HashSet()) { it.id }
         val turnLimit = maxHistoryTurns.coerceIn(1,300)
         val budget = maxHistoryChars.coerceIn(1000, if(turnLimit>24)500_000 else 60_000)
@@ -217,8 +356,58 @@ internal class UnifiedContextEngine(
                 remaining -= required
             }
         }
-        // Semantic/graph additions have priority over spare chronological history.
-        val combinedRows=(history+attributedSemantic+attributedGraph).distinctBy{it.id}.toMutableList()
+        // Recover directly asserted attributes from eligible complete source
+        // pairs even when a vector/graph index has not caught up. Rank by user
+        // evidence, never by a model's repetition; reuse the existing budget.
+        val queryTerms=ContextPolicy.conceptTokens(question)
+        val lexicalPairs=if(queryTerms.isEmpty())emptyList() else pairsBySource.values.asSequence()
+            .mapNotNull{pair->
+                val overlap=ContextPolicy.conceptTokens(pair.first.text).count{it in queryTerms}
+                if(overlap==0)null else pair to overlap
+            }.sortedWith(compareByDescending<Pair<Pair<Message,Message>,Int>>{it.second}
+                .thenByDescending{it.first.first.at}.thenBy{it.first.first.id})
+            .take(turnLimit).map{listOf(it.first.first,it.first.second)}.toList()
+        val directPairs=(associatedPairs+lexicalPairs).distinctBy{it.first().id}
+        val attributedDirect=mutableListOf<Message>()
+        for(pair in directPairs){
+            val missing=pair.filterNot{row->row.id in historyIds||attributedSemantic.any{it.id==row.id}||
+                attributedGraph.any{it.id==row.id}||attributedDirect.any{it.id==row.id}}
+            if(missing.isEmpty())continue
+            val tagged=missing.map{row->row.copy(text=DIRECT_SOURCE_MARKER+"\n"+row.text)}
+            val required=tagged.sumOf{it.text.length}
+            if(turnLimit<=24&&tagged.any{it.text.length>30_000})continue
+            if(required<=remaining&&history.size+attributedSemantic.size+attributedGraph.size+attributedDirect.size+tagged.size<=turnLimit){
+                attributedDirect+=tagged
+                remaining-=required
+            }
+        }
+        // Resolve associations from ORIGINAL eligible user rows, not the
+        // attributed transport text or assistant-generated claims.
+        val recalledIds=(attributedSemantic+attributedGraph+attributedDirect).map{it.id}.toSet()
+        val sourceRows=pairsBySource.values.map{it.first}.filter{it.id in recalledIds}
+        val directTopics=ContextPolicy.semanticFactTopics(memoryNotes,sourceRows,factStamps)
+        val relatedTopics=(memoryTopics+directTopics).distinct()
+        // A nearby complete exchange can supply the original antecedent for a
+        // pronoun or a later update. Preserve context, never infer an entity or
+        // write a new fact from adjacency. Known session boundaries are mandatory.
+        val combinedRows=(history+attributedSemantic+attributedGraph+attributedDirect).distinctBy{it.id}.toMutableList()
+        if(semanticSessionStarts.isNotEmpty()&&remaining>0&&combinedRows.size<turnLimit){
+            val present=combinedRows.map{it.id}.toMutableSet()
+            val anchors=(semanticPairs+graphPairs+directPairs).filter{it.first().id in present}
+                .map{it.first().id}.distinct()
+            val neighbors=adjacentOwnerPairs(semanticMessages,semanticSessionStarts,pairsBySource.values,anchors)
+            for(pair in neighbors){
+                val missing=listOf(pair.first,pair.second).filterNot{it.id in present}
+                val tagged=missing.map{it.copy(text=ADJACENT_SOURCE_MARKER+"\n"+it.text)}
+                val required=tagged.sumOf{it.text.length}
+                if(turnLimit<=24&&tagged.any{it.text.length>30_000})continue
+                if(required<=remaining&&combinedRows.size+tagged.size<=turnLimit){
+                    combinedRows.addAll(tagged)
+                    present.addAll(tagged.map{it.id})
+                    remaining-=required
+                }
+            }
+        }
         val included=combinedRows.mapTo(HashSet()){it.id}
         val spare=ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns)
         for(row in spare.asReversed()){
@@ -227,14 +416,39 @@ internal class UnifiedContextEngine(
             }
         }
         val chronological = semanticMessages.withIndex().associate { it.value.id to it.index }
-        val combined=combinedRows.sortedBy{row->chronological.getValue(row.id)}
+        val activeOrder=messages.withIndex().associate{it.value.id to it.index}
+        val combined=combinedRows.sortedBy{row->chronological[row.id]?:((semanticMessages.size)+(activeOrder[row.id]?:Int.MAX_VALUE/2))}
         RetrievedContext(
             history = combined,
             semanticMatches = semantic,
-            selectedMemory = ContextPolicy.selectMemory(memoryNotes,question,semanticFactTopics=memoryTopics),
+            selectedMemory = ContextPolicy.selectMemory(memoryNotes,question,semanticFactTopics=relatedTopics),
             graphMatches = graph,
-            memoryTopics=memoryTopics
+            memoryTopics=relatedTopics
         )
+    }
+
+    private fun adjacentOwnerPairs(archive:List<Message>,starts:List<String>,
+        eligible:Collection<Pair<Message,Message>>,anchors:List<String>):List<Pair<Message,Message>>{
+        val boundaries=starts.toHashSet()
+        val position=mutableMapOf<String,Int>()
+        val sessions=mutableMapOf<String,String>()
+        var session:String?=null
+        archive.forEachIndexed{index,row->
+            if(row.id in boundaries)session=row.id
+            position[row.id]=index
+            session?.let{sessions[row.id]=it}
+        }
+        val pairs=eligible.associateBy{it.first.id}
+        return anchors.flatMap{anchor->
+            val index=position[anchor]?:return@flatMap emptyList()
+            val ownerSession=sessions[anchor]?:return@flatMap emptyList()
+            listOf(index-2,index+2).mapNotNull{neighbor->
+                val row=archive.getOrNull(neighbor)?:return@mapNotNull null
+                pairs[row.id]?.takeIf{pair->
+                    sessions[pair.first.id]==ownerSession&&sessions[pair.second.id]==ownerSession
+                }
+            }
+        }.distinctBy{it.first.id}
     }
 
     data class DocumentRecall(
@@ -364,6 +578,8 @@ internal class UnifiedContextEngine(
         private const val MIN_SEMANTIC_SIMILARITY = 0.62f
         private const val SEMANTIC_SOURCE_MARKER = "[Memori semantik setempat · arkib perbualan · bukan fakta runtime semasa]"
         private const val GRAPH_SOURCE_MARKER = "[Konteks graf pengetahuan setempat · konsep berkaitan · arkib perbualan]"
+        private const val DIRECT_SOURCE_MARKER = "[Konteks sumber pengguna setempat · arkib perbualan · bukan fakta runtime semasa]"
+        private const val ADJACENT_SOURCE_MARKER = "[Konteks bersebelahan dalam sesi asal · bukan pengesahan fakta baharu]"
         private const val MAX_GRAPH_CONCEPTS = 8
         private const val MAX_GRAPH_QUERY_CONCEPTS = 6
         private const val MAX_GRAPH_RESULTS = 24

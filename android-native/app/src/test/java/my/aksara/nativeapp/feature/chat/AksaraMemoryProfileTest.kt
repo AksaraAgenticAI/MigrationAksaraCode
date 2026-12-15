@@ -4,6 +4,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraMemoryProfileTest{
+    @Test fun livingMemoryEnrichmentQueueIsIdempotentAndLeavesExplicitManagementAlone(){
+        val q="Aku ada seorang kawan, Daniel. Dia arkitek dan minat fotografi."
+        val queued=AksaraMemoryProfile.deferredEnrichmentSources(emptyList(),"u1",q,false,false)
+        assertEquals(listOf("u1"),queued)
+        assertEquals(queued,AksaraMemoryProfile.deferredEnrichmentSources(queued,"u1",q,false,false))
+        assertEquals(queued,AksaraMemoryProfile.deferredEnrichmentSources(queued,"u2",q,true,false))
+        assertEquals(queued,AksaraMemoryProfile.deferredEnrichmentSources(queued,"u2",q,false,true))
+    }
+
+    @Test fun livingMemoryEnrichmentAddsGroundedAttributesWithoutRewritingExistingNotes(){
+        val old="[Pengetahuan pengguna] daniel => kawan pengguna"
+        val q="Daniel ialah kawan pengguna. Daniel bekerja sebagai arkitek."
+        val proposal="""{"facts":[{"topic":"daniel","value":"arkitek","evidence":"Daniel bekerja sebagai arkitek","operation":"update"},{"topic":"pekerjaan Daniel","value":"arkitek","evidence":"Daniel bekerja sebagai arkitek"}]}"""
+        val result=AksaraMemoryProfile.mergeSynthesis(old,q,proposal,preserveExisting=true)
+        assertTrue(result,result.lines().contains(old))
+        assertTrue(result,result.contains("pekerjaan daniel => arkitek"))
+        assertEquals(result,AksaraMemoryProfile.mergeSynthesis(result,q,proposal,preserveExisting=true))
+        assertEquals(old,AksaraMemoryProfile.mergeSynthesis(old,q,proposal,setOf("pekerjaan daniel"),preserveExisting=true))
+        assertEquals(old,AksaraMemoryProfile.mergeSynthesis(old,q,proposal.replace("arkitek","invented"),preserveExisting=true))
+    }
+
     @Test fun normalizedTopicAndGroundedUpdateKeepUnrelatedFacts(){
         val old="[Pengetahuan pengguna] editor => Helix\n[Pengetahuan pengguna] Projek utama => Cedar"
         val q="Editor sekarang Vim"
