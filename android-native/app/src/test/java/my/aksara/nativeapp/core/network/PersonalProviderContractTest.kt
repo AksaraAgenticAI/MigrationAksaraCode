@@ -257,6 +257,18 @@ class PersonalProviderContractTest {
         assertEquals("https://openrouter.ai/api/v1/audio/speech",PersonalMediaWire.request(task,"synthetic-test-key").url.toString())
         assertNull(PersonalMediaRequest.naturalCommand(profile,"Terangkan audio"))
     }
+    @Test fun mediaSelectionHonorsAdvertisedVideoParametersAndFullSongCapability(){
+        val rows=PersonalProviderCatalog.openRouterVideos(JSONObject("""{"data":[
+            {"id":"vendor/a","input_modalities":[{"type":"text"}],"supported_durations":[5],"supported_resolutions":["720p"],"supported_aspect_ratios":["16:9"]},
+            {"id":"vendor/z","input_modalities":[{"type":"text"}],"supported_durations":[8],"supported_resolutions":["1080p"],"supported_aspect_ratios":["9:16"]}
+        ]}"""))
+        val selected=PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Jana video taman 8 saat 1080p 9:16")!!
+        assertEquals("vendor/z",selected.model)
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Jana video taman 9 saat"))
+        assertEquals("vendor/z",PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Jana video taman kualiti tinggi")!!.model)
+        val clip=PersonalProviderVault.Profile("openrouter","google/lyria-3-clip-preview")
+        assertNull(PersonalMediaRequest.naturalCommand(clip,"Jana lagu penuh piano"))
+    }
     @Test fun dedicatedOpenRouterVideoUsesCatalogAndProviderBoundRecovery(){
         val row=PersonalProviderCatalog.openRouterVideos(JSONObject("""{"data":[{"id":"alibaba/wan-2.7","input_modalities":[{"type":"text"},{"type":"image"}],"required_input_modalities":["text"],"supported_frame_images":["first_frame"]}]}""")).single()
         val profile=PersonalProviderVault.Profile("openrouter",row.id,outputModalities=row.outputModalities,

@@ -49,7 +49,16 @@ internal object PersonalProviderCatalog {
             val textOnly=text&&(0 until required.length()).all{required.optString(it)=="text"}
             val reference=firstFrame&&(0 until required.length()).all{required.optString(it) in setOf("text","image")}
             if(!textOnly&&!reference)return@mapNotNull null
-            Model(id,null,null,if(textOnly)setOf("text_to_video")else emptySet(),outputModalities=setOf("video"),
+            val capabilities=mutableSetOf<String>()
+            if(textOnly)capabilities.add("text_to_video")
+            for((field,prefix) in listOf("supported_durations" to "video_duration:","supported_resolutions" to "video_resolution:","supported_aspect_ratios" to "video_aspect:")){
+                val values=row.optJSONArray(field)?:continue
+                for(j in 0 until minOf(values.length(),64)){
+                    val value=values.optString(j)
+                    if(value.matches(Regex("[A-Za-z0-9:]+")))capabilities.add(prefix+value)
+                }
+            }
+            Model(id,null,null,capabilities,outputModalities=setOf("video"),
                 mediaAdapter="openrouter_video",mediaReference=reference)
         }.distinctBy{it.id}
     }

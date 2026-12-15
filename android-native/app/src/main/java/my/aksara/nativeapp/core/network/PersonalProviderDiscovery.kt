@@ -65,7 +65,7 @@ internal object PersonalProviderDiscovery {
                     .url("https://openrouter.ai/api/v1/models?output_modalities=audio").build()))
                     .filter{it.mediaAdapter=="openrouter_music"&&"audio" in it.outputModalities}}
                 catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
-                if(preserveMediaVariants)return (chat+images+videos+speech+transcription+music).distinctBy{it.id to it.mediaAdapter}
+                if(preserveMediaVariants)return (music+images+videos+speech+transcription+chat).distinctBy{it.id to it.mediaAdapter}
                 return PersonalProviderCatalog.mergeImageCatalogue(PersonalProviderCatalog.mergeImageCatalogue(
                     PersonalProviderCatalog.mergeImageCatalogue(PersonalProviderCatalog.mergeImageCatalogue(chat,images),videos),speech),transcription).let{PersonalProviderCatalog.mergeImageCatalogue(it,music)}
             }

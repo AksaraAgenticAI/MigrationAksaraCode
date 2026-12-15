@@ -62,7 +62,7 @@ internal data class PersonalMediaRequest(
                 PersonalProviderVault.Profile(provider,m.id,m.contextTokens,m.outputTokens,m.reasoning,m.toolCalling,
                     m.outputModalities,m.mediaAdapter,m.mediaReference,m.methods)
             }.filter{it.mediaAdapter!=null&&naturalCommand(it,question,referenceImage,referenceAudio)!=null}
-                .sortedWith(compareBy<PersonalProviderVault.Profile>{musicFit(it,question)}
+                .sortedWith(compareByDescending<PersonalProviderVault.Profile>{qualityEvidence(it,question)}
                     .thenBy{musicCost(it)}.thenBy{it.model}).firstOrNull()
         }
         // Documented Lyria clip/full-length capability, not invented quality scores.
@@ -76,8 +76,28 @@ internal data class PersonalMediaRequest(
                 Regex("""\b[1-9]\d*\s*(?:minit|minutes?|mins?)\b""").containsMatchIn(q)
             return if(full&&clip)1 else 0
         }
+        // Resolution is an observable technical capability, not a subjective quality benchmark.
+        private fun qualityEvidence(profile:PersonalProviderVault.Profile,question:String):Int{
+            val high=Regex("""\b(?:high quality|best quality|kualiti tinggi|kualiti terbaik)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
+            if(!high)return 0
+            if(profile.mediaAdapter!="openrouter_video")return 0
+            return profile.mediaMethods.filter{it.startsWith("video_resolution:")}.maxOfOrNull{
+                when(it.substringAfter(':').lowercase(java.util.Locale.ROOT)){
+                    "4k"->2160
+                    else->it.substringAfter(':').removeSuffix("p").toIntOrNull()?:0
+                }
+            }?:0
+        }
         private fun musicCost(profile:PersonalProviderVault.Profile):Int=
-            if(profile.mediaAdapter in setOf("gemini_music","openrouter_music"))if(profile.model.contains("clip"))0 else 1 else 0
+            if(profile.mediaAdapter=="openrouter_music")if(profile.model.contains("clip"))4 else 8 else 0
+
+        internal fun supportsVideoParameters(profile:PersonalProviderVault.Profile,seconds:Int,resolution:String,aspect:String):Boolean{
+            fun supports(prefix:String,value:String,default:Boolean):Boolean =
+                default||profile.mediaMethods.none{it.startsWith(prefix)}||profile.mediaMethods.any{it.equals(prefix+value,ignoreCase=true)}
+            return supports("video_duration:",seconds.toString(),seconds==0)&&
+                supports("video_resolution:",resolution,resolution=="default")&&
+                supports("video_aspect:",aspect,aspect=="default")
+        }
 
         /** Only the selected compatible media model, with an explicit creation request.
          * The caller presents exact parameters and obtains approval before dispatch. */
@@ -94,7 +114,7 @@ internal data class PersonalMediaRequest(
             }
             if(profile.mediaAdapter in setOf("openai_transcription","openrouter_transcription"))return null
             if(profile.mediaAdapter in setOf("gemini_music","openrouter_music")){
-                if(referenceImage)return null
+                if(referenceImage||musicFit(profile,q)!=0)return null
                 val request=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|cipta|generate|create|compose)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:muzik|music|lagu|song|instrumental|soundtrack)(?:\s*:\s*|\s+)(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matchEntire(q)?:return null
                 if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code)\b""",RegexOption.IGNORE_CASE).containsMatchIn(request.groupValues[1]))return null
                 return "/agent run premiummusic: "+profile.provider+"/"+profile.model+" default mp3: "+request.groupValues[1]
@@ -107,7 +127,7 @@ internal data class PersonalMediaRequest(
                     "openai_audio"->"alloy"
                     else->profile.mediaMethods.filter{it.startsWith("speech_voice:")}.sorted().firstOrNull()?.substringAfter(':').orEmpty()
                 }}
-                if(voice.isBlank()||profile.mediaAdapter=="openrouter_speech"&&"speech_mp3" !in profile.mediaMethods)return null
+                if(voice.isBlank()||profile.mediaAdapter=="openrouter_speech"&&("speech_mp3" !in profile.mediaMethods||(("speech_voice:"+voice) !in profile.mediaMethods&&profile.model!="intent-probe/speech")))return null
                 val format=if(profile.provider=="openrouter")"mp3" else "wav"
                 return "/agent run premiumspeech: "+profile.provider+"/"+profile.model+" "+voice+" "+format+": "+request.groupValues[2]
             }
@@ -145,12 +165,15 @@ internal data class PersonalMediaRequest(
             }
             val seconds=Regex("""\b(\d{1,4})\s*(?:saat|detik|seconds?|secs?|s)\b""",RegexOption.IGNORE_CASE).find(q)?.groupValues?.get(1)?.toIntOrNull()?:if(router)0 else 3
             if(!router&&seconds !in 3..15)return null
-            val resolution=Regex("""\b(?:360p|480p|720p|1080p|4k)\b""",RegexOption.IGNORE_CASE).find(q)?.value?.lowercase(java.util.Locale.ROOT)?.let{if(it=="4k")"4K" else it}?:if(router)"default" else "360p"
+            val resolution=Regex("""\b(?:360p|480p|720p|1080p|4k)\b""",RegexOption.IGNORE_CASE).find(q)?.value?.lowercase(java.util.Locale.ROOT)?.let{if(it=="4k")"4K" else it}?:if(router){
+                when(qualityEvidence(profile,q)){2160->"4K";1080->"1080p";720->"720p";480->"480p";360->"360p";else->"default"}
+            }else "360p"
             val aspect=when{
                 Regex("""\b(?:9:16|portrait|vertical|menegak)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"9:16"
                 Regex("""\b(?:16:9|landscape|horizontal)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"16:9"
                 else->if(router)"default" else "16:9"
             }
+            if(router&&!supportsVideoParameters(profile,seconds,resolution,aspect))return null
             val mode=if(referenceRequested)"premiumanimate" else "premiumvideo"
             val model=if(router)"openrouter/"+profile.model else profile.model
             return "/agent run $mode: $model $seconds $resolution $aspect: $q"

@@ -72,7 +72,7 @@ internal class PersonalProviderVault(context:Context) {
                 require(PersonalProviderCatalog.validModel(model))
                 Credential(Profile(provider,model,item.optInt("contextTokens").takeIf{it>0},item.optInt("outputTokens").takeIf{it>0},item.optJSONArray("reasoning")?.let{a->(0 until minOf(a.length(),16)).map{a.optString(it)}.toSet()}.orEmpty(),item.optBoolean("toolCalling",false),
                     item.optJSONArray("outputModalities")?.let{a->(0 until minOf(a.length(),32)).map{a.optString(it)}.filter{it in setOf("text","image","video","audio","embedding")}.toSet()}.orEmpty(),
-                    item.optString("mediaAdapter").takeIf{it in setOf("openrouter_image","openrouter_video","openrouter_speech","openrouter_transcription")},item.optBoolean("mediaReference",false),
+                    item.optString("mediaAdapter").takeIf{it in setOf("openrouter_image","openrouter_video","openrouter_speech","openrouter_transcription","openrouter_music")},item.optBoolean("mediaReference",false),
                     item.optJSONArray("mediaMethods")?.let{rows->(0 until minOf(rows.length(),256)).map{rows.optString(it)}.toSet()}.orEmpty()),item.getString("secret"))
             }.also{rows->require(rows.map{it.profile.provider}.distinct().size==rows.size)}
             val a=container.optJSONObject("access")
@@ -157,13 +157,12 @@ internal class PersonalProviderVault(context:Context) {
                 ?.let{stored.access to it}
         }?:return ordinary
         val (access,credential)=active
-        if(PersonalMediaRequest.naturalCommand(credential.profile,question,referenceImage,referenceAudio)!=null)return active
+        val compatible=PersonalMediaRequest.naturalCommand(credential.profile,question,referenceImage,referenceAudio)!=null
         if(credential.profile.provider !in setOf("openai","gemini","openrouter"))return ordinary
         return credential.useKey{key->
             val models=try{PersonalProviderDiscovery.models(credential.profile.provider,key,preserveMediaVariants=true)}
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
             val selected=PersonalMediaRequest.selectDiscoveredProfile(credential.profile.provider,models,question,referenceImage,referenceAudio)
-                ?:return@useKey ordinary
             // Discovery can outlive a settings change. Recheck account and
             // access identity before granting this ephemeral route.
             val current=synchronized(lock){
@@ -173,6 +172,7 @@ internal class PersonalProviderVault(context:Context) {
             }?:return@useKey null
             val same=current.useKey{now->java.security.MessageDigest.isEqual(now.toByteArray(Charsets.UTF_8),key.toByteArray(Charsets.UTF_8))}
             if(!same)return@useKey null
+            if(selected==null)return@useKey if(compatible)access to current else null
             access to Credential(selected,key,credential.accountId,credential.revision)
         }
     }
