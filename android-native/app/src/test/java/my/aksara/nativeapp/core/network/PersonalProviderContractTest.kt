@@ -165,6 +165,21 @@ class PersonalProviderContractTest {
         assertEquals(budget.chars+4096*3,PersonalContextBudget.limits(gemini,access.copy(provider="gemini"),28000,2000,10000).chars)
     }
 
+    @Test fun dedicatedOpenRouterVideoUsesCatalogAndProviderBoundRecovery(){
+        val row=PersonalProviderCatalog.openRouterVideos(JSONObject("""{"data":[{"id":"alibaba/wan-2.7","input_modalities":[{"type":"text"},{"type":"image"}],"required_input_modalities":["text"],"supported_frame_images":["first_frame"]}]}""")).single()
+        val profile=PersonalProviderVault.Profile("openrouter",row.id,outputModalities=row.outputModalities,
+            discoveredMediaAdapter=row.mediaAdapter,discoveredMediaReference=row.mediaReference,mediaMethods=row.methods)
+        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Jana video taman 6 saat")!!).personalMedia!!
+        assertTrue(task.video)
+        assertEquals("alibaba/wan-2.7",task.model)
+        assertEquals(6,task.seconds)
+        assertEquals("default",task.size)
+        assertEquals("https://openrouter.ai/api/v1/videos",PersonalMediaWire.request(task,"synthetic-test-key").url.toString())
+        assertEquals("https://openrouter.ai/api/v1/videos/job-abc123/content?index=0",PersonalMediaWire.routerPoll("job-abc123","synthetic-test-key",true).url.toString())
+        assertEquals("gemini",PersonalVideoReceipt("job-abc123","a".repeat(64)).provider)
+        assertEquals("openrouter",PersonalVideoReceipt("job-abc123","a".repeat(64),"openrouter").provider)
+        assertTrue(my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Animasikan gambar ini",true)!!).personalMedia!!.referenceVideo)
+    }
     @Test fun nativeGeminiAndDedicatedOpenRouterImagesReuseExistingMediaExecutor(){
         val gemini=PersonalProviderVault.Profile("gemini","gemini-3.1-flash-image")
         val model=PersonalProviderCatalog.openRouterImages(JSONObject("""{"data":[{"id":"vendor/image","supported_parameters":{"input_references":{"max":2}}}]}""")).single()

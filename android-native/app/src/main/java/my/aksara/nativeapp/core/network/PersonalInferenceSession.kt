@@ -41,14 +41,15 @@ internal class PersonalInferenceSession(
     suspend fun generateMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null):ByteArray {
         require(task.provider==credential.profile.provider){"Activate the matching personal provider first. No media request sent."}
         if(task.provider=="openrouter")require(credential.profile.model==task.model&&
-            credential.profile.mediaAdapter=="openrouter_image"&&(!task.edit||credential.profile.mediaReference)){
-            "Select a discovered compatible OpenRouter image model first. No media request sent."
+            credential.profile.mediaAdapter==(if(task.video)"openrouter_video" else "openrouter_image")&&
+            (!task.requiresImage||credential.profile.mediaReference)&&(!task.video||task.referenceVideo||"text_to_video" in credential.profile.mediaMethods)){
+            "Select a discovered compatible OpenRouter media model first. No media request sent."
         }
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
         return credential.useKey{key->PersonalMediaWire.generate(task,key,beforePost,onReceipt,image)}
     }
     suspend fun recoverMedia(task:PersonalMediaRequest,receipt:PersonalVideoReceipt):ByteArray{
-        require(task.provider=="gemini"&&credential.profile.provider=="gemini"){"Activate the original Gemini provider first."}
+        require(task.video&&credential.profile.provider==receipt.provider){"Activate the original media provider first."}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
         return credential.useKey{key->PersonalMediaWire.recover(task,key,receipt)}
     }

@@ -14,10 +14,11 @@ import java.util.concurrent.TimeUnit
 /** Explicit, single-generation media requests; never constructed by a model plan. */
 internal data class PersonalMediaRequest(
     val provider:String,val model:String,val prompt:String,val size:String,
-    val quality:String="",val seconds:Int=0,val recoveryId:String?=null,val edit:Boolean=false,val referenceVideo:Boolean=false
+    val quality:String="",val seconds:Int=0,val recoveryId:String?=null,val edit:Boolean=false,val referenceVideo:Boolean=false,val routerVideo:Boolean=false
 ){
-    val video get()=provider=="gemini"&&(model=="gemini-omni-1.2-flash"||recoveryId!=null)
+    val video get()=routerVideo||provider=="gemini"&&(model=="gemini-omni-1.2-flash"||recoveryId!=null)
     val endpoint get()=when{
+        provider=="openrouter"&&video->"https://openrouter.ai/api/v1/videos"
         video->"https://generativelanguage.googleapis.com/v1beta/interactions"
         provider=="gemini"->"https://generativelanguage.googleapis.com/v1beta/interactions"
         provider=="openrouter"->"https://openrouter.ai/api/v1/images"
@@ -58,21 +59,28 @@ internal data class PersonalMediaRequest(
                 val parameters=if(profile.provider=="openai")"$size $quality" else "default default"
                 return "/agent run $mode: $model $parameters: $q"
             }
-            if(profile.mediaAdapter!="gemini_video")return null
+            if(profile.mediaAdapter !in setOf("gemini_video","openrouter_video"))return null
+            val router=profile.mediaAdapter=="openrouter_video"
             val animation=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:animasikan|animate)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
             val fromImage=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|render)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:video|klip|clip)\s+(?:daripada|from|using|menggunakan)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
             val referenceRequested=animation||fromImage
-            if(referenceImage!=referenceRequested)return null
+            if(referenceImage!=referenceRequested||referenceRequested&&!profile.mediaReference||
+                router&&!referenceRequested&&"text_to_video" !in profile.mediaMethods)return null
             if(!referenceRequested){
                 val intent=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|render)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:video|klip|clip)(?:\s*:\s*|\s+)(.+)$""",RegexOption.IGNORE_CASE).matchEntire(normalized.trimEnd('?'))?:return null
                 if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code|skrip|script|tadi|itu|from|daripada)\b""",RegexOption.IGNORE_CASE).containsMatchIn(intent.groupValues[1]))return null
             }
-            val seconds=Regex("""\b(\d{1,4})\s*(?:saat|detik|seconds?|secs?|s)\b""",RegexOption.IGNORE_CASE).find(q)?.groupValues?.get(1)?.toIntOrNull()?:3
-            if(seconds !in 3..15)return null
-            val resolution=Regex("""\b(?:360p|720p|1080p)\b""",RegexOption.IGNORE_CASE).find(q)?.value?.lowercase(java.util.Locale.ROOT)?:"360p"
-            val aspect=if(Regex("""\b(?:9:16|portrait|vertical|menegak)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))"9:16" else "16:9"
+            val seconds=Regex("""\b(\d{1,4})\s*(?:saat|detik|seconds?|secs?|s)\b""",RegexOption.IGNORE_CASE).find(q)?.groupValues?.get(1)?.toIntOrNull()?:if(router)0 else 3
+            if(!router&&seconds !in 3..15)return null
+            val resolution=Regex("""\b(?:360p|480p|720p|1080p|4k)\b""",RegexOption.IGNORE_CASE).find(q)?.value?.lowercase(java.util.Locale.ROOT)?.let{if(it=="4k")"4K" else it}?:if(router)"default" else "360p"
+            val aspect=when{
+                Regex("""\b(?:9:16|portrait|vertical|menegak)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"9:16"
+                Regex("""\b(?:16:9|landscape|horizontal)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"16:9"
+                else->if(router)"default" else "16:9"
+            }
             val mode=if(referenceRequested)"premiumanimate" else "premiumvideo"
-            return "/agent run $mode: "+profile.model+" $seconds $resolution $aspect: $q"
+            val model=if(router)"openrouter/"+profile.model else profile.model
+            return "/agent run $mode: $model $seconds $resolution $aspect: $q"
         }
 
         fun parse(mode:String,objective:String):PersonalMediaRequest {
@@ -82,7 +90,7 @@ internal data class PersonalMediaRequest(
                 return PersonalMediaRequest("gemini","gemini-omni-1.2-flash","","",recoveryId=id)
             }
             val separator=if(mode in setOf("premiumvideo","premiumanimate")){
-                val match=Regex("""^\S+\s+\d+\s+\S+\s+(?:16:9|9:16)\s*:""").find(objective)
+                val match=Regex("""^\S+\s+\d+\s+\S+\s+(?:16:9|9:16|default)\s*:""").find(objective)
                     ?:throw IllegalArgumentException("Specify model, seconds, resolution, aspect ratio and prompt.")
                 match.range.last
             }else Regex("""^\S+\s+\S+\s+\S+\s*:""").find(objective)?.range?.last?:-1
@@ -110,6 +118,13 @@ internal data class PersonalMediaRequest(
                 }
                 "premiumvideo","premiumanimate"->{
                     val duration=spec.getOrNull(1)?.toIntOrNull()
+                    if(spec.size==4&&spec[0].startsWith("openrouter/")){
+                        val model=spec[0].removePrefix("openrouter/")
+                        require(PersonalProviderCatalog.validModel(model)&&model.contains('/')&&duration!=null&&duration>=0&&
+                            spec[2] in setOf("default","360p","480p","720p","1080p","4K")&&spec[3] in setOf("default","16:9","9:16"))
+                        return PersonalMediaRequest("openrouter",model,prompt,spec[2],spec[3],requireNotNull(duration),
+                            referenceVideo=mode=="premiumanimate",routerVideo=true)
+                    }
                     require(spec.size==4&&spec[0]=="gemini-omni-1.2-flash"&&duration!=null&&duration in 3..15&&
                         spec[2] in setOf("360p","720p","1080p")&&spec[3] in setOf("16:9","9:16")){
                         "Use /agent run premiumvideo: gemini-omni-1.2-flash SECONDS RESOLUTION ASPECT: prompt"
@@ -122,7 +137,8 @@ internal data class PersonalMediaRequest(
     }
 }
 /** A private receipt binds a known provider operation to the exact credential used at dispatch. */
-internal data class PersonalVideoReceipt(val operation:String,val credentialFingerprint:String){
+internal data class PersonalVideoReceipt(val operation:String,val credentialFingerprint:String,val provider:String="gemini"){
+    init{require(provider in setOf("gemini","openrouter"))}
     init{
         require(operation.matches(Regex("[A-Za-z0-9_-]{1,200}")))
         require(credentialFingerprint.matches(Regex("[a-f0-9]{64}")))
@@ -162,6 +178,17 @@ internal object PersonalMediaWire {
                 .put(JSONObject().put("type","image").put("mime_type",image.mime).put("data",Base64.getEncoder().encodeToString(image.bytes)))
             val body=JSONObject().put("model",task.model).put("input",input)
             return Request.Builder().url(task.endpoint).header("x-goog-api-key",key).header("Accept","application/json")
+                .post(body.toString().toRequestBody(jsonType)).build()
+        }
+        if(task.provider=="openrouter"&&task.video){
+            require(PersonalProviderCatalog.validModel(task.model)&&task.model.contains('/')&&!task.edit)
+            val body=JSONObject().put("model",task.model).put("prompt",task.prompt)
+            if(task.seconds>0)body.put("duration",task.seconds)
+            if(task.size!="default")body.put("resolution",task.size)
+            if(task.quality!="default")body.put("aspect_ratio",task.quality)
+            if(image!=null)body.put("frame_images",org.json.JSONArray().put(JSONObject().put("frame_type","first_frame")
+                .put("image_url",JSONObject().put("url","data:"+image.mime+";base64,"+Base64.getEncoder().encodeToString(image.bytes)))))
+            return Request.Builder().url(task.endpoint).header("Authorization","Bearer "+key).header("Accept","application/json")
                 .post(body.toString().toRequestBody(jsonType)).build()
         }
         if(task.provider=="openrouter"){
@@ -205,6 +232,20 @@ internal object PersonalMediaWire {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         beforePost()
         var data=send(initial)
+        if(task.provider=="openrouter"&&task.video){
+            val id=data.optString("id")
+            val receipt=PersonalVideoReceipt(id,PersonalVideoReceipt.fingerprint(key),"openrouter")
+            onReceipt(receipt)
+            repeat(40){
+                require(data.optString("id")==id){"Media operation identity changed."}
+                when(data.optString("status")){
+                    "completed"->return routerVideoContent(id,key)
+                    "pending","in_progress","processing","running","queued"->{delay(15000);data=send(routerPoll(id,key))}
+                    else->throw IOException("OpenRouter video did not complete. No generation replayed.")
+                }
+            }
+            throw IOException("OpenRouter video still pending. Recover the original job; no generation replayed.")
+        }
         if(task.video){
             val operation=data.optString("id")
             if(operation.matches(Regex("[A-Za-z0-9_-]{1,200}")))onReceipt(PersonalVideoReceipt(operation,PersonalVideoReceipt.fingerprint(key)))
@@ -227,7 +268,12 @@ internal object PersonalMediaWire {
     suspend fun recover(task:PersonalMediaRequest,key:String,receipt:PersonalVideoReceipt):ByteArray{
         require(task.video&&task.recoveryId!=null&&PersonalProviderCatalog.validKey(key))
         require(java.security.MessageDigest.isEqual(receipt.credentialFingerprint.toByteArray(Charsets.US_ASCII),
-            PersonalVideoReceipt.fingerprint(key).toByteArray(Charsets.US_ASCII))){"Activate the original Gemini credential. No request sent."}
+            PersonalVideoReceipt.fingerprint(key).toByteArray(Charsets.US_ASCII))){"Activate the original media credential. No request sent."}
+        if(receipt.provider=="openrouter"){
+            val data=send(routerPoll(receipt.operation,key))
+            require(data.optString("id")==receipt.operation&&data.optString("status")=="completed"){"Video completion not confirmed."}
+            return routerVideoContent(receipt.operation,key)
+        }
         // Exactly one read-only GET, never POST or automatic retry. Provider may still be processing.
         val data=send(poll(receipt.operation,key))
         require(data.optString("id")==receipt.operation){"Media operation identity changed."}
@@ -284,6 +330,34 @@ internal object PersonalMediaWire {
             }
         require(valid){"Media container does not match requested format."}
         return bytes
+    }
+    internal fun routerPoll(id:String,key:String,content:Boolean=false):Request{
+        require(id.matches(Regex("[A-Za-z0-9_-]{1,200}")))
+        return Request.Builder().url("https://openrouter.ai/api/v1/videos/"+id+if(content)"/content?index=0" else "")
+            .header("Authorization","Bearer "+key).get().build()
+    }
+    private suspend fun routerVideoContent(id:String,key:String):ByteArray{
+        val bytes=sendBinary(routerPoll(id,key,true))
+        require(bytes.size>=12&&String(bytes,4,4,Charsets.US_ASCII)=="ftyp"){"Invalid MP4 result."}
+        return bytes
+    }
+    private suspend fun sendBinary(request:Request):ByteArray=suspendCancellableCoroutine{continuation->
+        val call=client.newCall(request)
+        continuation.invokeOnCancellation{call.cancel()}
+        call.enqueue(object:Callback{
+            override fun onFailure(call:Call,e:IOException){
+                if(continuation.isActive)continuation.resumeWith(Result.failure(IOException("Media download unavailable; no generation replayed.")))
+            }
+            override fun onResponse(call:Call,response:Response){
+                val result=runCatching{response.use{r->
+                    if(!r.isSuccessful)throw ApiFailure(r.code,"Media content unavailable (HTTP "+r.code+").")
+                    val source=r.body?.source()?:throw IOException("Empty media")
+                    if(source.request(MAX_MEDIA.toLong()+1))throw IOException("Media exceeds device response budget")
+                    source.readByteArray()
+                }}
+                if(continuation.isActive)continuation.resumeWith(result)
+            }
+        })
     }
     private suspend fun send(request:Request):JSONObject=suspendCancellableCoroutine{continuation->
         val call=client.newCall(request)

@@ -51,7 +51,10 @@ internal object PersonalProviderDiscovery {
                 val images=try{PersonalProviderCatalog.openRouterImages(json(catalogue.newBuilder()
                     .url("https://openrouter.ai/api/v1/images/models").build()))}
                 catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
-                return PersonalProviderCatalog.mergeImageCatalogue(chat,images)
+                val videos=try{PersonalProviderCatalog.openRouterVideos(json(catalogue.newBuilder()
+                    .url("https://openrouter.ai/api/v1/videos/models").build()))}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
+                return PersonalProviderCatalog.mergeImageCatalogue(PersonalProviderCatalog.mergeImageCatalogue(chat,images),videos)
             }
             require(token.length<=2048&&seen.add(token))
             next=catalogue.newBuilder().url(catalogue.url.newBuilder()

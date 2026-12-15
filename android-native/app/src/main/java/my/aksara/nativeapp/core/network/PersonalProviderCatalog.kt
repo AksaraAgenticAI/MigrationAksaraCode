@@ -29,12 +29,31 @@ internal object PersonalProviderCatalog {
             Model(id,null,null,emptySet(),outputModalities=setOf("image"),mediaAdapter="openrouter_image",mediaReference=reference)
         }.distinctBy{it.id}
     }
+    fun openRouterVideos(response:JSONObject):List<Model>{
+        val rows=response.optJSONArray("data")?:error("Invalid video catalogue")
+        require(rows.length()<=10000)
+        return (0 until rows.length()).mapNotNull{i->
+            val row=rows.optJSONObject(i)?:return@mapNotNull null
+            val id=row.optString("id")
+            if(!validModel(id)||!id.contains('/'))return@mapNotNull null
+            val frames=row.optJSONArray("supported_frame_images")?:JSONArray()
+            val firstFrame=(0 until frames.length()).any{frames.optString(it)=="first_frame"}
+            val input=row.optJSONArray("input_modalities")?:JSONArray()
+            val text=(0 until input.length()).any{input.optJSONObject(it)?.optString("type")=="text"}
+            val required=row.optJSONArray("required_input_modalities")?:JSONArray()
+            val textOnly=text&&(0 until required.length()).all{required.optString(it)=="text"}
+            val reference=firstFrame&&(0 until required.length()).all{required.optString(it) in setOf("text","image")}
+            if(!textOnly&&!reference)return@mapNotNull null
+            Model(id,null,null,if(textOnly)setOf("text_to_video")else emptySet(),outputModalities=setOf("video"),
+                mediaAdapter="openrouter_video",mediaReference=reference)
+        }.distinctBy{it.id}
+    }
     fun mergeImageCatalogue(chat:List<Model>,images:List<Model>):List<Model>{
         val byId=chat.associateBy{it.id}.toMutableMap()
         images.forEach{image->
             val old=byId[image.id]
             byId[image.id]=old?.copy(outputModalities=old.outputModalities+image.outputModalities,
-                mediaAdapter=image.mediaAdapter,mediaReference=image.mediaReference)?:image
+                mediaAdapter=image.mediaAdapter,mediaReference=image.mediaReference,methods=old.methods+image.methods)?:image
         }
         return byId.values.sortedBy{it.id}
     }
