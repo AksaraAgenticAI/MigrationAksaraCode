@@ -612,10 +612,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val historicalNames = previous.asReversed().firstOrNull { it.role=="user" && it.text.contains("[Lampiran: ") }
             ?.text?.substringAfter("[Lampiran: ")?.substringBefore("]")?.split(", ") ?: emptyList()
         val available = activeAttachment
+        val immediateAttachment = previous.lastOrNull { it.role=="user" }?.text?.contains("[Lampiran: ")==true
         val usesOld = !localOnly && !nativeDeterministic && !publicOnly && !newAttachment &&
-            (available?.let { AttachmentContinuity.references(routeQuestion,it.names) } == true ||
-                (available==null && historicalNames.isNotEmpty() &&
-                    AttachmentContinuity.references(routeQuestion,historicalNames)))
+            (available?.let { AttachmentContinuity.shouldReuse(routeQuestion,it.names,immediateAttachment) } == true ||
+                (available==null && AttachmentContinuity.explicitReference(routeQuestion,historicalNames)))
         if (usesOld && available==null) {
             mutable.update { it.copy(error="Rujukan lampiran terdahulu tidak lagi tersedia selepas sesi dimuat semula. Muat naik fail asal sekali lagi supaya AI dapat membacanya.") }
             return false
@@ -2071,7 +2071,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     // Reload the exact, bundled skill data for an explicit retry/edit only. A concurrent
     // send, session change or deletion invalidates the pending replay before dispatch.
     private fun replaySelectedSkills(original:Message, onReady:(String)->Boolean):Boolean {
-        val digest=original.selectedSkillDigest?:return onReady("")
+        val digest=original.selectedSkillDigest
+        if(digest==null){
+            if(original.selectedSkillIds.isEmpty())return onReady("")
+            mutable.update{it.copy(error="Reselect the original Skills before retrying.")};return false
+        }
         if(original.selectedSkillIds.isEmpty()){
             mutable.update{it.copy(error="Reselect the original Skills before retrying.")};return false
         }
