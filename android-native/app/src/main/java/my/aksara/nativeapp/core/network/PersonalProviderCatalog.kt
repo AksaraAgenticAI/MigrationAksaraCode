@@ -58,9 +58,13 @@ internal object PersonalProviderCatalog {
             if(!validModel(id)||!id.contains('/'))return@mapNotNull null
             val frames=row.optJSONArray("supported_frame_images")?:JSONArray()
             val firstFrame=(0 until frames.length()).any{frames.optString(it)=="first_frame"}
-            val input=row.optJSONArray("input_modalities")?:JSONArray()
-            val text=(0 until input.length()).any{input.optJSONObject(it)?.optString("type")=="text"}
+            val input=row.optJSONArray("input_modalities")
             val required=row.optJSONArray("required_input_modalities")?:JSONArray()
+            val tasks=row.optJSONArray("supported_tasks")
+            if(tasks!=null&&(0 until tasks.length()).none{tasks.optString(it)=="generate"})return@mapNotNull null
+            // Typed input descriptors are optional on the dedicated video catalogue.
+            // Never admit a model that explicitly requires audio/video/image for text-only generation.
+            val text=input==null||(0 until input.length()).any{input.optJSONObject(it)?.optString("type")=="text"}
             val textOnly=text&&(0 until required.length()).all{required.optString(it)=="text"}
             val reference=firstFrame&&(0 until required.length()).all{required.optString(it) in setOf("text","image")}
             if(!textOnly&&!reference)return@mapNotNull null
