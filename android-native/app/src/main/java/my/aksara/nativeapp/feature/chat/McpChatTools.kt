@@ -271,6 +271,15 @@ internal object McpChatTools {
     private fun contactSafeTargets(question:String,rows:List<McpIntegrationService.ServerSummary>,ids:List<String>):List<String> =
         if(NativeSemanticRetrieval.isPrivate(question)&&!contactEligible(rows,ids))emptyList() else ids
 
+    private val connectorVerb=Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:semak|cek|check|inspect|audit|baca|read|senaraikan|list|cari|search|find|hantar|send|cipta|create|buat|update|kemas kini|ubah|edit|delete|padam|buang)\s+""",RegexOption.IGNORE_CASE)
+    internal fun directConnectorCommand(question:String):Boolean {
+        if(!connectorVerb.containsMatchIn(question))return false
+        val tail=connectorVerb.replaceFirst(question,"")
+        return McpConnectorCatalog.entries.any{entry->
+            val name=Regex.escape(entry.name)
+            Regex("""^(?:$name)\b|\b(?:di|dalam|on|in|via|melalui|from|daripada|ke|to)\s+$name\b""",RegexOption.IGNORE_CASE).containsMatchIn(tail)
+        }
+    }
     internal fun registeredTargets(question: String, registrations: List<McpIntegrationService.ServerSummary>): List<String> {
         if (!safeRequest(question)||repositoryReferences(question).size>1) return emptyList()
         if((repositoryEngineering(question)||githubEngineering.containsMatchIn(question))&&!explicit.containsMatchIn(question)){
@@ -289,6 +298,15 @@ internal object McpChatTools {
         }
         // A custom registration must never impersonate an official connector. A missing
         // named service must not widen a request containing "MCP" to every registration.
+        val eligibleRegistrations=registrations.filter{row->
+            val official=McpConnectorCatalog.find(row.id)
+            val public=McpPublicCatalog.find(row.id)
+            when{
+                McpConnectorCatalog.isReserved(row.id)->official!=null&&row.endpoint==official.endpoint&&row.authenticated
+                McpPublicCatalog.isReserved(row.id)->public!=null&&McpPublicCatalog.matchesEndpoint(public,row.endpoint,row.authenticated)&&row.allowedTools==public.allowedTools
+                else->true
+            }
+        }
         val explicitRequest = explicitSyntax(question)
         val requested = if (explicitRequest) McpConnectorCatalog.entries.filter { entry ->
             (entry.id=="connector-github"&&repositoryScope(question)!=null)||
@@ -302,7 +320,7 @@ internal object McpChatTools {
             return emptyList()
         if (requested.any { entry -> registrations.none { it.id == entry.id && it.endpoint == entry.endpoint && it.authenticated } })
             return emptyList()
-        val named = if (explicitRequest) registrations.filter { row ->
+        val named = if (explicitRequest) eligibleRegistrations.filter { row ->
             if (requested.any { it.name.equals(row.name, true) && it.id != row.id }||
                 requestedPublic.any{it.name.equals(row.name,true)&&it.id!=row.id}) return@filter false
             val official=McpConnectorCatalog.find(row.id)
@@ -313,13 +331,13 @@ internal object McpChatTools {
         if (named.isNotEmpty()) return contactSafeTargets(question,registrations,named.map { it.id })
         if (explicit.containsMatchIn(question) && Regex("""\bGoogle Workspace\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)) {
             val googleIds = McpConnectorCatalog.googleEntries.map { it.id }.toSet()
-            return contactSafeTargets(question,registrations,registrations.filter { it.id in googleIds }.map { it.id })
+            return contactSafeTargets(question,registrations,eligibleRegistrations.filter { it.id in googleIds }.map { it.id })
         }
         if (explicit.containsMatchIn(question) && Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)) {
             // Generic explicit MCP requests may consider every enabled server, including Custom MCP.
-            return contactSafeTargets(question,registrations,registrations.map { it.id })
+            return contactSafeTargets(question,registrations,eligibleRegistrations.map { it.id })
         }
-        return targets(question, registrations.map { it.id }.toSet())
+        return targets(question, eligibleRegistrations.map { it.id }.toSet())
     }
 
     fun targets(question: String, enabledIds: Set<String>): List<String> {
@@ -349,7 +367,7 @@ internal object McpChatTools {
         (Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) ||
             (McpPublicCatalog.entries.map { it.name } + McpConnectorCatalog.entries.map { it.name } + "Google Workspace").any { name -> Regex("""\b""" + Regex.escape(name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) })
 
-    internal fun explicitSyntax(question:String):Boolean=explicit.containsMatchIn(question)||githubEngineering.containsMatchIn(question)||repositoryEngineering(question)
+    internal fun explicitSyntax(question:String):Boolean=explicit.containsMatchIn(question)||githubEngineering.containsMatchIn(question)||repositoryEngineering(question)||directConnectorCommand(question)
 
     internal fun explicitPrivateRequest(question:String):Boolean = explicitProjectReference(question)||repositoryEngineering(question) || (explicitSyntax(question)&&repositoryScope(question)!=null) || explicitSyntax(question) &&
         (Regex("""\bMCP\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) ||
@@ -435,7 +453,9 @@ internal object McpChatTools {
         if ((planRequired || planSelection != null) && !selectWithPlan)
             return unavailable("Selected ChatGPT route cannot handle this MCP connection yet. No provider fallback was attempted.")
         val personalRecipient = api.pinnedPersonalToolRecipient()
-        val adaptiveRoute = if (privateDialogue && !selectWithPlan && !planRequired && personalRecipient == null) {
+        // Both public and private Adaptive exchanges use the same request-pinned
+        // function route; never switch models after a connector action.
+        val adaptiveRoute = if (!selectWithPlan && !planRequired && personalRecipient == null) {
             try {
                 withTimeoutOrNull(minOf(10_000L, remainingExecutionMs(elapsedMs()))) { api.adaptiveMcpRoute() }
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -445,6 +465,8 @@ internal object McpChatTools {
         var continuation: JSONObject? = null
         val callIds = mutableSetOf<String>()
         val privateRecipient = if(privateDialogue) (if(selectWithPlan) planRecipient else personalRecipient ?: adaptiveRecipient) else null
+        if (!selectWithPlan&&personalRecipient==null&&adaptiveRoute==null)
+            return unavailable("No compatible pinned MCP provider is available. No connector action submitted.")
         if (privateDialogue && privateRecipient == null)
             return unavailable("No protected MCP provider is available. No connector data was sent.")
         fun disclosureStillAllowed():Boolean = !privateDialogue || (approvedScope&&policyCurrent()&&
@@ -489,6 +511,8 @@ internal object McpChatTools {
         var selectionProvider = ""
         var selectionModel = ""
         var failure = ""
+        val returnedServers=mutableSetOf<String>()
+        var returnedGithubWrite=false
         while (true) {
             if(remainingExecutionMs(elapsedMs())==0L){failure="Connector request deadline reached.";break}
             val remainingCalls = api.remainingPinnedToolSelections()
@@ -596,8 +620,10 @@ internal object McpChatTools {
             if (parsed == null) { failure = "Cadangan tool daripada provider tidak sah."; break }
             val answer = parsed.opt("answer") as? String
             if (!answer.isNullOrBlank() && used.isNotEmpty() && parsed.length() == 1) {
-                val partial=truncated||answer.length>16000
-                val reply=if(partial)"Connector result is partial: some content exceeded the response limit.\n\n"+answer.take(16000) else answer
+                val gaps=completionGaps(question,repoScope,if(explicitRequest(question))ids else emptyList(),returnedServers,returnedGithubWrite)
+                val partial=truncated||answer.length>16000||gaps.isNotEmpty()
+                val reasons=(if(truncated||answer.length>16000)listOf("some content exceeded the response limit")else emptyList())+gaps
+                val reply=if(partial)"Connector result is partial: "+reasons.joinToString("; ")+".\n\n"+answer.take(16000) else answer
                 return ChatEvent.Done(reply, selectionProvider.ifBlank { "aksara_local" }, emptyList(),
                     model = selectionModel, researchStatus = if(privateDialogue) (if(partial)"mcp_private_partial" else "mcp_private_result") else (if(partial)"mcp_partial" else "mcp_result"), toolsUsed = used.toList(),
                     evidenceLevel = "no_external_evidence", usage=planUsage.receipt())
@@ -675,13 +701,14 @@ internal object McpChatTools {
                 failure = "Execution time budget reached before the approved action started."
                 break
             }
-            val journalWrite=candidate.server.id=="connector-github"&&candidate.tool.name !in githubReadTools&&candidate.tool.name !in githubDiscoveryRead
+            val journalWrite=requiresWriteCheckpoint(candidate.server,candidate.tool.name,
+                service.eligibleScopedRead(candidate.server,candidate.tool.name))
             if(journalWrite){
                 val pending=ConnectorWriteJournal.entry(toolId,key,"pending")
-                if(!checkpointWrite(pending)){failure="Could not durably record GitHub write intent. No action submitted.";break}
+                if(!checkpointWrite(pending)){failure="Could not durably record connector action intent. No action submitted.";break}
                 currentCoroutineContext().ensureActive()
                 if(remainingExecutionMs(elapsedMs())==0L||!disclosureStillAllowed()){
-                    failure="Authorization or deadline changed before the GitHub write. No action submitted.";break
+                    failure="Authorization or deadline changed before the connector action. No action submitted.";break
                 }
             }
             submitted.add(key)
@@ -701,7 +728,7 @@ internal object McpChatTools {
                 if(journalWrite){
                     val returned=ConnectorWriteJournal.entry(toolId,key,"returned")
                     val saved=withContext(NonCancellable){checkpointWrite(returned)}
-                    if(!saved){progress(toolId,"unavailable");failure="GitHub returned a receipt but local checkpoint failed. Verify remotely before retrying.";break}
+                    if(!saved){progress(toolId,"unavailable");failure="Connector returned a receipt but local checkpoint failed. Verify remotely before retrying.";break}
                 }
                 if (result.content.length() == 0) {
                     progress(toolId, "unavailable"); failure = "Server MCP tidak memulangkan kandungan."; break
@@ -713,6 +740,8 @@ internal object McpChatTools {
                 truncated=truncated||observation.optBoolean("truncated")
                 observations.put(observation)
                 used.add(toolId)
+                returnedServers.add(candidate.server.id)
+                if(isGithub&&journalWrite)returnedGithubWrite=true
                 progress(toolId, "returned")
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { progress(toolId, "unavailable"); failure = "Panggilan MCP gagal. Tiada percubaan automatik."; break }
@@ -723,6 +752,23 @@ internal object McpChatTools {
         return ChatEvent.Done((failure.ifBlank { "Ringkasan model tidak tersedia." }) + "\n\n" + observations.toString(2).take(14000),
             "aksara_local", emptyList(), model = "mcp-native", researchStatus = if(privateDialogue) "mcp_private_partial" else "mcp_partial", toolsUsed = used,
             evidenceLevel = "no_external_evidence", usage=planUsage.receipt())
+    }
+
+    /** Unknown side effects are journalled conservatively. Only pinned read-only
+     * catalogues and reviewed GitHub/Google reads bypass the durable checkpoint. */
+    internal fun requiresWriteCheckpoint(server:McpIntegrationService.ServerSummary,tool:String,verifiedGoogleRead:Boolean):Boolean {
+        if(server.id=="connector-github")return tool !in githubReadTools&&tool !in githubDiscoveryRead
+        val public=McpPublicCatalog.find(server.id)
+        if(public!=null&&McpPublicCatalog.matchesEndpoint(public,server.endpoint,server.authenticated)&&tool in public.allowedTools)return false
+        if(verifiedGoogleRead&&McpConnectorCatalog.googleEntries.any{it.id==server.id})return false
+        return true
+    }
+    internal fun completionGaps(question:String,scope:RepositoryScope?,requested:List<String>,returned:Set<String>,githubWrite:Boolean):List<String> {
+        val gaps=mutableListOf<String>()
+        val missing=requested.filter{it !in returned}
+        if(missing.isNotEmpty())gaps.add("no returned observation from "+missing.joinToString(", "))
+        if(scope!=null&&writeIntent.containsMatchIn(question)&&!githubWrite)gaps.add("no GitHub write receipt")
+        return gaps
     }
 
     /** A request-local deduplication identity, independent of JSON object key order.

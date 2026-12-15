@@ -715,7 +715,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 suspend fun runMcp(api:ChatApi,personalSession:PersonalInferenceSession?,personalRoutePresent:Boolean,eligible:Boolean,explicit:Boolean):Boolean {
-                    val planMcp=planSelected&&ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&personalSession==null&&explicit&&
+                    val planMcp=planSelected&&ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&personalSession==null&&
                         !personalRoutePresent
                     val connectorResult = if(!eligible) ChatEvent.Done("Connector requires Native Core and a standalone request. No data sent.","aksara_local",emptyList(),model="mcp-native",researchStatus="mcp_unavailable") else McpChatTools.run(getApplication<Application>(), api, mcpQuestion,
                         inheritedRepository=inheritedMcpQuestion!=null,
@@ -1867,7 +1867,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val question = revisedQuestion.trim()
         if (question.isBlank()) return false
         if(question==original.text.trim()&&ChatBranching.hasConnectorWrite(snapshot.messages,userId)){
-            mutable.update{it.copy(error="GitHub write was recorded. Verify the remote outcome and send a new explicit request.")}
+            mutable.update{it.copy(error="A connector action was recorded. Verify the remote outcome before submitting it again.")}
             return false
         }
         val prefix = ChatBranching.prefix(snapshot.messages, userId, includeSelected = false) ?: return false
@@ -1881,7 +1881,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun regenerateFrom(answerId: String): Boolean {
         val target=state.value.messages.lastOrNull()
         if(state.value.messages.any{it.id==answerId&&it.connectorWriteReceipts.isNotEmpty()}){
-            mutable.update{it.copy(error="GitHub write was recorded. Verify the remote outcome and send a new explicit request.")}
+            mutable.update{it.copy(error="A connector action was recorded. Verify the remote outcome before submitting it again.")}
             return false
         }
         if(target?.id==answerId&&target.model=="local-philosophy-quote"){

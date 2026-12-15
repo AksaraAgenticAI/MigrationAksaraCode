@@ -9,6 +9,25 @@ fi
 serial=$1; app=$2; test=$3; out=$4
 [[ "$serial" =~ ^emulator-[0-9]+$ && -f "$app" && -f "$test" && ! -e "$out" ]] || exit 2
 a() { adb -s "$serial" "$@"; }
+# ADB can briefly lose transport while the emulator changes display geometry.
+# Retry only evidence transfer, never instrumentation or a failed assertion.
+wait_transport() {
+  for ((attempt=1;attempt<=20;attempt++)); do
+    if [[ "$(timeout 5 adb -s "$serial" get-state 2>/dev/null || true)" == device ]]; then return 0; fi
+    sleep 2
+  done
+  echo "Emulator transport did not recover" >&2
+  return 1
+}
+pull_evidence() {
+  local remote_path=$1 local_path=$2
+  for ((attempt=1;attempt<=3;attempt++)); do
+    wait_transport || return 1
+    if timeout 60 adb -s "$serial" pull "$remote_path" "$local_path"; then return 0; fi
+    [[ "$(timeout 5 adb -s "$serial" get-state 2>/dev/null || true)" != device ]] || return 1
+  done
+  return 1
+}
 # Host isolation is a prerequisite; these guest checks are additional safeguards.
 # Android settings and radio services can settle asynchronously immediately after boot.
 # Android's WifiSettingsStore persists 0 (disabled) or 3 (disabled in airplane
@@ -48,6 +67,7 @@ a shell settings put secure immersive_mode_confirmations confirmed
 remote=/sdcard/Android/data/my.aksara.nativeapp/files/visual
 for spec in '360 800' '390 844' '393 852' '412 915'; do
   read -r width height <<< "$spec"
+  wait_transport
   a shell wm size "${width}x${height}"
   a shell rm -rf "$remote"
   if ! a shell am instrument -w -r -e class my.aksara.nativeapp.VisualParityTest my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/test-$width.txt" 2>&1; then
@@ -59,7 +79,7 @@ for spec in '360 800' '390 844' '393 852' '412 915'; do
     exit 1
   fi
   mkdir "$out/$width"
-  a pull "$remote/." "$out/$width/"
+  pull_evidence "$remote/." "$out/$width/"
   for screen in welcome connection portal thinking attachments streaming chat; do
     [[ -s "$out/$width/$width-$screen.png" && -s "$out/$width/$width-$screen.capture.json" ]] || exit 1
   done

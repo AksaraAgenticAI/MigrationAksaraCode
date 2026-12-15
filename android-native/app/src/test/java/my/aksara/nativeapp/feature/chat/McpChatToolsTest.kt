@@ -7,6 +7,32 @@ import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 
 class McpChatToolsTest {
     private val enabled = setOf("public-context7", "public-deepwiki", "public-exa")
+    @Test fun namedConnectorCommandsUseExistingOfficialRoutes(){
+        val netlify=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-netlify"))
+        val gmail=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-gmail"))
+        val n=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(netlify.id,netlify.name,netlify.endpoint,setOf("list_sites"),1L,authenticated=true)
+        val g=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(gmail.id,gmail.name,gmail.endpoint,setOf("send_email"),1L,authenticated=true)
+        assertTrue(McpChatTools.explicitRequest("Semak Netlify"))
+        assertEquals(listOf(n.id),McpChatTools.registeredTargets("Semak Netlify",listOf(n,g)))
+        assertTrue(McpChatTools.explicitRequest("Hantar emel melalui Gmail"))
+        assertEquals(listOf(g.id),McpChatTools.registeredTargets("Hantar emel melalui Gmail",listOf(n,g)))
+        assertTrue(McpChatTools.registeredTargets("Guna MCP",listOf(n.copy(authenticated=false))).isEmpty())
+        assertFalse(McpChatTools.explicitRequest("Apa itu Netlify?"))
+        assertTrue(McpChatTools.requiresWriteCheckpoint(g,"send_email",false))
+        val journal=my.aksara.nativeapp.core.storage.ConnectorWriteJournal
+        assertTrue(journal.valid(journal.entry("mcp.connector-gmail.send_email","fixture","pending")))
+        val public=requireNotNull(McpPublicCatalog.find("public-context7"))
+        val p=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(public.id,public.name,public.endpoint,public.allowedTools,1L)
+        assertFalse(McpChatTools.requiresWriteCheckpoint(p,"query-docs",false))
+        assertFalse(McpChatTools.requiresWriteCheckpoint(g,"read_email",true))
+    }
+    @Test fun completionRequiresActualRequestedDestinationAndWriteReceipts(){
+        val q="Fix repo owner/project"
+        val scope=McpChatTools.repositoryScope(q)
+        assertEquals(2,McpChatTools.completionGaps(q,scope,listOf("connector-github","public-context7"),setOf("connector-github"),false).size)
+        assertTrue(McpChatTools.completionGaps(q,scope,listOf("connector-github"),setOf("connector-github"),true).isEmpty())
+        assertTrue(McpChatTools.completionGaps("Semak repo owner/project",scope,listOf("connector-github"),setOf("connector-github"),false).isEmpty())
+    }
     @Test fun onlyEnabledPublicServersAreSelected() {
         assertEquals(listOf("public-context7"), McpChatTools.targets("Guna Context7 untuk Kotlin Compose", enabled))
         assertEquals(listOf("public-context7"), McpChatTools.targets("Cari dokumentasi Jetpack Compose", enabled))

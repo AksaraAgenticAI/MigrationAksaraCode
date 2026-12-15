@@ -37,7 +37,7 @@ data class Message(
 
 /** Local-only metadata; no connector arguments, remote content or credentials. */
 internal object ConnectorWriteJournal {
-    private val format=Regex("mcp\\.connector-github\\.[A-Za-z0-9_]{1,80}:[a-f0-9]{64}:(pending|returned)")
+    private val format=Regex("mcp\\.[A-Za-z0-9_-]{1,64}\\.[A-Za-z0-9_.-]{1,96}:[a-f0-9]{64}:(pending|returned)")
     fun valid(value:String):Boolean=format.matches(value)
     fun entry(tool:String,key:String,state:String):String {
         val digest=java.security.MessageDigest.getInstance("SHA-256")
