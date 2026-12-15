@@ -217,8 +217,34 @@ internal class UnifiedContextEngine(
                 remaining -= required
             }
         }
-        // Semantic/graph additions have priority over spare chronological history.
-        val combinedRows=(history+attributedSemantic+attributedGraph).distinctBy{it.id}.toMutableList()
+        // Recover directly asserted attributes from eligible complete source
+        // pairs even when a vector/graph index has not caught up. Rank by user
+        // evidence, never by a model's repetition; reuse the existing budget.
+        val queryTerms=ContextPolicy.conceptTokens(question)
+        val directPairs=if(queryTerms.isEmpty())emptyList() else pairsBySource.values.asSequence()
+            .mapNotNull{pair->
+                val overlap=ContextPolicy.conceptTokens(pair.first.text).count{it in queryTerms}
+                if(overlap==0)null else pair to overlap
+            }.sortedWith(compareByDescending<Pair<Pair<Message,Message>,Int>>{it.second}
+                .thenByDescending{it.first.first.at}.thenBy{it.first.first.id})
+            .take(turnLimit).map{listOf(it.first.first,it.first.second)}.toList()
+        val attributedDirect=mutableListOf<Message>()
+        for(pair in directPairs){
+            val missing=pair.filterNot{row->row.id in historyIds||attributedSemantic.any{it.id==row.id}||
+                attributedGraph.any{it.id==row.id}||attributedDirect.any{it.id==row.id}}
+            if(missing.isEmpty())continue
+            val tagged=missing.map{row->row.copy(text=DIRECT_SOURCE_MARKER+"\n"+row.text)}
+            val required=tagged.sumOf{it.text.length}
+            if(turnLimit<=24&&tagged.any{it.text.length>30_000})continue
+            if(required<=remaining&&history.size+attributedSemantic.size+attributedGraph.size+attributedDirect.size+tagged.size<=turnLimit){
+                attributedDirect+=tagged
+                remaining-=required
+            }
+        }
+        val directTopics=ContextPolicy.semanticFactTopics(memoryNotes,attributedDirect,factStamps)
+        val relatedTopics=(memoryTopics+directTopics).distinct()
+        // Semantic/graph/source additions have priority over spare chronological history.
+        val combinedRows=(history+attributedSemantic+attributedGraph+attributedDirect).distinctBy{it.id}.toMutableList()
         val included=combinedRows.mapTo(HashSet()){it.id}
         val spare=ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns)
         for(row in spare.asReversed()){
@@ -231,9 +257,9 @@ internal class UnifiedContextEngine(
         RetrievedContext(
             history = combined,
             semanticMatches = semantic,
-            selectedMemory = ContextPolicy.selectMemory(memoryNotes,question,semanticFactTopics=memoryTopics),
+            selectedMemory = ContextPolicy.selectMemory(memoryNotes,question,semanticFactTopics=relatedTopics),
             graphMatches = graph,
-            memoryTopics=memoryTopics
+            memoryTopics=relatedTopics
         )
     }
 
@@ -364,6 +390,7 @@ internal class UnifiedContextEngine(
         private const val MIN_SEMANTIC_SIMILARITY = 0.62f
         private const val SEMANTIC_SOURCE_MARKER = "[Memori semantik setempat · arkib perbualan · bukan fakta runtime semasa]"
         private const val GRAPH_SOURCE_MARKER = "[Konteks graf pengetahuan setempat · konsep berkaitan · arkib perbualan]"
+        private const val DIRECT_SOURCE_MARKER = "[Konteks sumber pengguna setempat · arkib perbualan · bukan fakta runtime semasa]"
         private const val MAX_GRAPH_CONCEPTS = 8
         private const val MAX_GRAPH_QUERY_CONCEPTS = 6
         private const val MAX_GRAPH_RESULTS = 24

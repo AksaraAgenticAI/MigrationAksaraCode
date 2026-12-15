@@ -18,6 +18,30 @@ import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 
 class UnifiedContextEngineTest {
+    @Test fun livingMemoryRecallsDirectOwnerEvidenceWithoutVectorOrGraphMatch()=runBlocking{
+        val engine=UnifiedContextEngine(FakeIndex(),FakeEmbedding(),"e5-test-v1")
+        val archive=listOf(
+            Message("daniel","user","Kawan aku Daniel bekerja sebagai arkitek dan minat fotografi",at=10),
+            Message("answer","assistant","Baik, aku faham",at=11),
+            Message("other","user","Kawan aku Faris bekerja sebagai doktor",at=20),
+            Message("other-answer","assistant","Faris ialah doktor",at=21)
+        )
+        // The source archive exists but no derived vector/graph has been built.
+        val result=engine.retrieve(emptyList(),"Siapa yang minat fotografi?","",true,
+            semanticMessages=archive,maxHistoryChars=1000,maxHistoryTurns=4)
+        assertTrue(result.semanticMatches.isEmpty())
+        assertTrue(result.graphMatches.isEmpty())
+        assertEquals(listOf("daniel","answer"),result.history.map{it.id})
+        assertTrue(result.history.first().text.contains("fotografi"))
+        assertTrue(result.history.sumOf{it.text.length}<=1000)
+        val forgotten=engine.retrieve(emptyList(),"Siapa yang minat fotografi?","",true,
+            semanticMessages=archive,factStamps=listOf(FactStamp("Daniel",2,30,forgotten=true)))
+        assertFalse(forgotten.history.any{it.id=="daniel"||it.id=="answer"})
+        val disabled=engine.retrieve(emptyList(),"Siapa yang minat fotografi?","",false,semanticMessages=archive)
+        assertTrue(disabled.history.isEmpty())
+        engine.close()
+    }
+
     @Test fun canonicalNotesUseExistingIndexWithoutArchiveAndRemoveObsoleteVectors()=runBlocking{
         val index=FakeIndex()
         val engine=UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1")

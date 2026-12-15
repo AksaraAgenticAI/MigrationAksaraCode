@@ -1812,7 +1812,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         val saraWrite=user.saraExperience==true&&explicitMemorySave
         if(saraWrite)showSaraReceipt("sara.di.memory_write.save_pending",60_000L)
-        val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id,AksaraMemoryProfile.revisionKind(memoryQuestion)),"owner")
+        val captured=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id,AksaraMemoryProfile.revisionKind(memoryQuestion)),"owner")
+        // Fast capture stays authoritative and immediate. Its source can still
+        // receive additive local enrichment after the answer; no extra cloud call.
+        val pending=AksaraMemoryProfile.deferredEnrichmentSources(captured.learning.pendingMemorySources,user.id,
+            memoryQuestion,explicitMemorySave,nativeDeterministic)
+        val next=if(pending==captured.learning.pendingMemorySources)captured else
+            captured.copy(learning=captured.learning.copy(pendingMemorySources=pending))
         try{
             commitOwnerMemory(old,next)
             if(saraWrite)showSaraReceipt("sara.di.memory_write.save_confirmed")
@@ -1899,20 +1905,28 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if(!contextReadable||!storageReadable||!savedContext.memoryEnabled||savedContext.learning.pendingMemorySources.isEmpty())return
         if(deferredMemoryJob?.isActive==true)return
         deferredMemoryJob=viewModelScope.launch {
-            delay(750)
-            if(state.value.busy||archiveMutation||requestJob?.isActive==true)return@launch
-            val epoch=eraseEpoch
-            val prepared=contextMaintenance.prepareDeferredMemory(state.value.archive){
-                !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch
-            }?:return@launch
-            if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
-            archiveMutation=true
-            try{
-                commitOwnerMemory(prepared.first,prepared.second)
-                if(prepared.first.memoryNotes!=prepared.second.memoryNotes)derivedContext.ownerMemoryChanged(prepared.first.memoryNotes,prepared.second.memoryNotes)
-            }catch(e:CancellationException){throw e}
-            catch(_:Exception){mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}}
-            finally{archiveMutation=false}
+            // Drain only while an actual batch makes progress. A missing model,
+            // resource pressure or a malformed proposal stops work without polling.
+            while(isActive){
+                delay(750)
+                if(state.value.busy||archiveMutation||requestJob?.isActive==true)return@launch
+                val epoch=eraseEpoch
+                val prepared=contextMaintenance.prepareDeferredMemory(state.value.archive){
+                    !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch
+                }?:return@launch
+                if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
+                archiveMutation=true
+                try{
+                    commitOwnerMemory(prepared.first,prepared.second)
+                    if(prepared.first.memoryNotes!=prepared.second.memoryNotes)derivedContext.ownerMemoryChanged(prepared.first.memoryNotes,prepared.second.memoryNotes)
+                }catch(e:CancellationException){throw e}
+                catch(_:Exception){
+                    mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}
+                    return@launch
+                }finally{archiveMutation=false}
+                if(prepared.second.learning.pendingMemorySources.isEmpty()||
+                    prepared.second.learning.pendingMemorySources.size>=prepared.first.learning.pendingMemorySources.size)return@launch
+            }
         }
     }
 
