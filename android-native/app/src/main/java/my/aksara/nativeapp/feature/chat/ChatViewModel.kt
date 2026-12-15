@@ -1078,10 +1078,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val planEpisode=archiveRequest
                 val explicitPlanArchive=if(planSelected&&planEpisode?.cloud==true&&!publicOnly&&!hasPlugin&&effective==null&&
-                    documentText.isBlank()&&savedContext.memoryEnabled&&contextReadable&&!NativeSemanticRetrieval.isPrivate(routeQuestion)&&
+                    documentText.isBlank()&&savedContext.memoryEnabled&&contextReadable&&!NativeSemanticRetrieval.blocksMemory(routeQuestion)&&
                     personalRoute==null){
                     val hits=recall(planEpisode)
-                    if(hits.isEmpty())"" else NativeEpisodicMemory.context(hits).takeUnless{NativeSemanticRetrieval.isPrivate(it)}.orEmpty()
+                    if(hits.isEmpty())"" else NativeEpisodicMemory.context(hits).takeUnless{NativeSemanticRetrieval.blocksMemory(it)}.orEmpty()
                 }else ""
                 val planAttachment=if(planSelected&&!hasPlugin)ChatGptPlanRouting.attachmentParts(effective,planModel) else null
                 val planWeb=planSelected&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(routeQuestion,planModel)
@@ -1104,7 +1104,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     var preferredPlanIds=emptySet<String>()
                     // The existing encrypted archive/index remains authoritative. Local optional E5
                     // and graph ranking is used for the current session, never remote embedding.
-                    if(useMemory&&explicitPlanArchive.isBlank()&&!planWeb&&!planSkill&&planNative==null&&planAttachment==null&&
+                    if(useMemory&&explicitPlanArchive.isBlank()&&!planWeb&&!planSkill&&planNative==null&&
                         ContextPolicy.canRankHistory(question, state.value.archive.size, savedContext.memoryNotes) &&
                         NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())){
                         try{
@@ -1205,7 +1205,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             NativeEcosystemBridge.chatCompleted()
                             if(result.toolsUsed.contains("openai_web_search"))NativeEcosystemBridge.researchCompleted()
                             derivedContext.invalidateFingerprint()
-                            if (useMemory && !planWeb && !planSkill && planNative == null && planAttachment == null &&
+                            if (useMemory && !planWeb && !planSkill && planNative == null &&
                                 explicitPlanArchive.isBlank() && result.reply.isNotBlank()) {
                                 contextMaintenance.recordUsage(ChatGptPlanRouting.selectedNotes(notes))
                             }
@@ -1567,7 +1567,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 var localSemanticFactTopics: List<String> = emptyList()
                 if (!isolatedContext && !publicOnly && ContextPolicy.canRankHistory(question, state.value.archive.size, savedContext.memoryNotes) &&
                     savedContext.memoryEnabled && contextReadable && episode == null &&
-                    effective == null && documentText.isBlank() && !hasPlugin &&
                     NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())) {
                     try {
                         mutable.update { it.copy(responsePhase = "recall") }

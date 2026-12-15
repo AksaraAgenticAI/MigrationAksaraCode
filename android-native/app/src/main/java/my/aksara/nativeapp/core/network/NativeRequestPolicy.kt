@@ -130,7 +130,9 @@ internal object NativeRequestPolicy {
             .put("equalProviderPool",equalPool).put("maintenancePool",maintenancePool).put("contextFallback",contextFallback).put("safeContextFallback",safeContextFallback).put("reasoning",strategy.reasoning).put("outputBudget",strategy.budget)
             .put("url",!hasSelectedSkills&&url&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeCognitivePlan.deniesSearch(q)).put("private",privateContext||purpose in setOf("summary","reflection","semantic","benchmark"))
             .put("hypothesis",purpose=="chat"&&hypothesis.containsMatchIn(q))
-            .put("verify",!pinnedMemoryProposal&&!out.optBoolean("calculatorOnly")&&purpose=="chat"&&!privateContext&&effort=="high"&&task in setOf("technical","critical"))
+            .put("verify",!pinnedMemoryProposal&&!out.optBoolean("nativeSynthesis")&&!out.optBoolean("calculatorOnly")&&purpose=="chat"&&
+                (if(equalPool)contextFallback&&!modelBlocked&&!hasSelectedSkills&&!hasDocument&&!hasMedia&&episode.isBlank()&&out.optString("nativeIntentImageContext").isBlank()
+                 else !privateContext)&&effort=="high"&&task in setOf("technical","critical"))
             .put("providers",JSONArray(providers)))
     }
 }

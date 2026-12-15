@@ -87,7 +87,7 @@ internal class ChatInferencePayloadBuilder(
             payload.put("documentFallbackConsent",attachmentSharing)
             // No affinity to the previous reply; gateway ranks eligible routes.
             if(personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&!hasPlugin&&
-                savedContext.memoryEnabled&&!NativeSemanticRetrieval.isPrivate(question)&&deviceLink.sharedAndLinked){
+                savedContext.memoryEnabled&&!NativeSemanticRetrieval.blocksMemory(question)&&deviceLink.sharedAndLinked){
                 val shared=try{withTimeoutOrNull(3500){deviceLink.notes()}.orEmpty()}catch(e:CancellationException){throw e}catch(_:Exception){""}
                 // Owner-selected shared notes follow the same admission and
                 // whole-entry budget as ordinary Adaptive context, not a
@@ -97,7 +97,7 @@ internal class ChatInferencePayloadBuilder(
                 val room=(8000-existing.length-heading.length-2).coerceAtLeast(0)
                 var used=0
                 val admitted=shared.lineSequence().map{it.trim()}.filter{
-                    it.isNotBlank()&&NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)
+                    it.isNotBlank()&&NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.blocksMemory(it)
                 }.filter{line->
                     if(used+line.length+1>room)false else {used+=line.length+1;true}
                 }.joinToString("\n")

@@ -403,15 +403,17 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
  return {error:"all_providers_unavailable",attempts,retryAfterSeconds:retryAfterSeconds()};
 }
 // Optional second-model critique: never silently overwrite a user's answer.
- // Requires AKSARA_CROSS_REVIEW=true; default OFF to protect free quotas.
+ // Legacy callers opt in. Owner-authorized modern text review is ON unless the deployment explicitly disables it.
 function selectReviewer(providers,originalProvider,authorized,now=Date.now(),env=Credentials.env()){
  if(!Array.isArray(authorized))return null;
  return providers.find(p=>authorized.includes(p.id)&&p.id!==originalProvider&&p.id!=="workers_ai"&&p.id!=="nararouter"&&(env.AKSARA_HYBRID_ROUTER==="false"||p.id!=="openrouter")&&now>=(cooldown.get(p.id)||0))||null;
 }
-async function crossReview({question,reply,originalProvider,authorized,task="general",timeoutMs=3500,signal}){
- if(Credentials.env().AKSARA_CROSS_REVIEW!=="true"||!["technical","explain","critique"].includes(task))return null;
+async function crossReview({question,reply,originalProvider,authorized,ownerPool=false,task="general",timeoutMs=3500,signal}){
+ const configuredFlag=Credentials.env().AKSARA_CROSS_REVIEW;
+ if((ownerPool?configuredFlag==="false":configuredFlag!=="true")||!["technical","explain","critique"].includes(task))return null;
  if(!question||!reply||question.length>2500||reply.length>5000)return null;
- const reviewer=selectReviewer(configured(),originalProvider,authorized);
+ const candidates=configured();
+ const reviewer=selectReviewer(ownerPool?rankProviders(candidates,task,"",true,true):candidates,originalProvider,authorized);
  if(!reviewer)return null;
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeoutMs);
  const abort=()=>ctrl.abort();if(signal?.aborted)abort();else signal?.addEventListener("abort",abort,{once:true});

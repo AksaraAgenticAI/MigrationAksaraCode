@@ -313,6 +313,15 @@ test("equal Adaptive pool admits every authorized text candidate and never grant
   assert.deepEqual(r.providers,ids,question);
  }
 });
+test("owner cross-review authorizes ordinary text only and honors sharing off",()=>{
+ const ids=["gemini","groq","nararouter"];
+ const nativePlan={purpose:"chat",task:"critical",effort:"high",providers:ids,equalProviderPool:true,contextFallback:true,verify:true};
+ const input={question:"Audit reka bentuk Kotlin",memoryNotes:"owner note",equalProviderPool:true,contextFallback:true,nativePlan};
+ assert.equal(G.validate(req(input)).verify,true);
+ assert.equal(G.validate(req({...input,contextFallback:false,memoryNotes:"",history:[]})).verify,false);
+ assert.equal(G.validate(req({...input,skillContext:"selected guide"})).verify,false);
+ assert.equal(G.validate(req({...input,documentText:"selected document",documentFallbackConsent:true})).verify,false);
+});
 test("owner model inference distinguishes protected material from public-topic signals",()=>{
  const ids=["gemini","groq","nararouter"];
  const nativePlan={purpose:"chat",task:"general",effort:"low",providers:ids,equalProviderPool:true,contextFallback:true};

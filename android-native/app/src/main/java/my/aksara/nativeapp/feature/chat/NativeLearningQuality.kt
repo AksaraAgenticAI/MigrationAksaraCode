@@ -11,7 +11,7 @@ internal object NativeLearningQuality {
         topic.length in 2..80 && lesson.length in 3..500 &&
             Regex("""[\p{L}\p{N} _-]+""").matches(topic) &&
             !lesson.any{it.isISOControl()}&&!lesson.contains("=>")&&!lesson.contains('`')&&!blocked.containsMatchIn("$topic $lesson")&&
-            !NativeSemanticRetrieval.isPrivate("$topic $lesson")
+            !NativeSemanticRetrieval.blocksMemory("$topic $lesson")
     fun checks(topic:String,lesson:String):List<Pair<String,Boolean>>{
         val line="[Kemahiran Aksara] $topic => $lesson"
         val s=AksaraContinuousLearning.sync(SavedConversationContext(memoryNotes=line),now=1)
@@ -30,7 +30,7 @@ internal object NativeLearningQuality {
         if(!s.memoryEnabled)return AksaraReflection.Command("Memori OFF.")
         val topic=q.substringAfter(':').substringBefore("=>").trim().lowercase(Locale.ROOT)
         val value=q.substringAfter("=>","").trim()
-        if(topic !in preferenceKeys||value.length !in 2..100||value.any{it.isISOControl()}||blocked.containsMatchIn(value)||NativeSemanticRetrieval.isPrivate(value))
+        if(topic !in preferenceKeys||value.length !in 2..100||value.any{it.isISOControl()}||blocked.containsMatchIn(value)||NativeSemanticRetrieval.blocksMemory(value))
             return AksaraReflection.Command("Format: pilihan kekal: bahasa/gaya/panjang/tahap teknikal/format => nilai")
         val marker="[Pilihan pengguna] $topic => "
         val next=(s.memoryNotes.lines().filterNot{it.startsWith(marker,true)||it.isBlank()}+(marker+value)).joinToString("\n")
@@ -67,7 +67,7 @@ internal object NativeLearningQuality {
         val topic=body.substringBefore("=>").trim()
         val target=body.substringAfter("=>","").trim()
         val skill=s.learning.skills.firstOrNull{it.topic.equals(topic,true)&&!it.retired&&(it.negative<2||it.positive>=it.negative)}?:return null
-        if(LinuxMigrationContext.obsoleteNote(skill.topic+" "+skill.lesson)||target.length !in 2..80||!safeLesson(skill.topic,skill.lesson)||!safeLesson(target,"uji prosedur")||NativeSemanticRetrieval.isPrivate("$topic $target "+skill.lesson))return null
+        if(LinuxMigrationContext.obsoleteNote(skill.topic+" "+skill.lesson)||target.length !in 2..80||!safeLesson(skill.topic,skill.lesson)||!safeLesson(target,"uji prosedur")||NativeSemanticRetrieval.blocksMemory("$topic $target "+skill.lesson))return null
         return Transfer(skill.topic,skill.lesson,target)
     }
     fun transferPayload(t:Transfer):org.json.JSONObject=org.json.JSONObject()

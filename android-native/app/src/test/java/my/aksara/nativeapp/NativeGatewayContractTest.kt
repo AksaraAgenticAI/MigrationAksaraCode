@@ -192,6 +192,16 @@ class NativeGatewayContractTest {
         payload.put("contextFallback",true)
         assertTrue(plan().getJSONArray("providers").length()>1)
     }
+    @Test fun ownerCrossReviewUsesOnlyAuthorizedOrdinaryTextScope(){
+        val input=JSONObject().put("question","Audit reka bentuk Kotlin").put("thoughtMode","gelap")
+            .put("equalProviderPool",true).put("contextFallback",true).put("memoryNotes","owner note")
+        fun plan()=NativeRequestPolicy.prepare(input).getJSONObject("nativePlan")
+        assertTrue(plan().getBoolean("verify"))
+        input.put("contextFallback",false).put("memoryNotes","")
+        assertFalse(plan().getBoolean("verify"))
+        input.put("contextFallback",true).put("skillContext","selected guide")
+        assertFalse(plan().getBoolean("verify"))
+    }
     @Test fun ownerModelAdmissionDoesNotUsePublicDomainVocabularyAsAVeto(){
         val p=JSONObject().put("question","Aku minat kesihatan mental").put("equalProviderPool",true)
             .put("contextFallback",true).put("memoryNotes","owner note")

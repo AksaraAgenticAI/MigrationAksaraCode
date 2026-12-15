@@ -41,6 +41,15 @@ class ContextContinuityRegressionTest {
         assertTrue(ContextPolicy.sessionRecall(rows,"apa mesej pertama aku")!!.endsWith("DeepSeek mana mu"))
     }
 
+    @Test fun selectedContextBudgetDoesNotChargeCurrentQuestionTwice(){
+        val rows=listOf(user(1,"alpha ".repeat(180)),assistant(1,"beta ".repeat(180)),user(2,"recent"),assistant(2,"answer"))
+        val question="alpha ".repeat(300)
+        val payload=WebBrainBridge.chatPayload(question,rows,"cahaya","",false,"",emptyList(),
+            personalContextLimits=PersonalContextBudget.Limits(4500,24))
+        val history=payload.getJSONArray("history")
+        assertEquals(4,history.length())
+        assertTrue(ContextPolicy.selectHistory(rows,question,0,24).isEmpty())
+    }
     @Test fun onlyExactPublicIdentityMayEnterCloudHistory(){
         val q="siapa kau"
         val identity=Message("identity","assistant",NativeIdentity.answer(q)!!,provider="aksara_local",model="native-identity-v2")

@@ -69,15 +69,14 @@ internal object WebBrainBridge {
         val transportHistory = ambientHistory(recent,ambientReply,
             personalContextLimits?.chars ?: 60_000,personalContextLimits?.turns ?: 24)
         // Allocate selected memory before history, not only what history leaves.
-        val memoryRoom=personalContextLimits?.let{(it.chars-question.length).coerceAtLeast(0)}
+        val memoryRoom=personalContextLimits?.chars
         val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled,semanticFactTopics=semanticFactTopics,availableChars=memoryRoom)
         val boundedHistory=personalContextLimits?.let{limit->
-            val room=(limit.chars-question.length-notes.length).coerceAtLeast(0)
+            val room=(limit.chars-notes.length).coerceAtLeast(0)
             if(transportHistory.sumOf{it.text.length}<=room)transportHistory else {
-                var used=0
-                transportHistory.asReversed().takeWhile{row->
-                    if(used+row.text.length>room)false else {used+=row.text.length;true}
-                }.asReversed().dropWhile{it.role!="user"}
+                // Keep relevance, continuity and both ends of long messages
+                // when notes consume some of the shared context allowance.
+                ContextPolicy.selectHistory(transportHistory,question,room,limit.turns)
             }
         }?:transportHistory
         val serializedHistory = safeHistory(boundedHistory)

@@ -23,6 +23,17 @@ class ChatGptPlanRoutingTest {
         assertTrue(input.contains("a quiet morning"))
         assertTrue(input.contains("careful"))
     }
+    @Test fun selectedAttachmentCanUseRelevantOwnerContextWithoutOldPrivateTurns(){
+        val history=listOf(row("1","user","my password"),row("2","assistant","excluded-secret-turn"),
+            row("3","user","Aku minat kesihatan mental"),row("4","assistant","ordinary interest"))
+        val attachments=org.json.JSONArray().put(org.json.JSONObject().put("type","input_text").put("text","selected document"))
+        val input=ChatGptPlanRouting.input("Analisis dokumen ini",history,
+            "[Pengetahuan pengguna] Projek => Orchid",true,"adaptive",attachments=attachments).toString()
+        assertTrue(input.contains("ordinary interest"))
+        assertTrue(input.contains("Orchid"))
+        assertTrue(input.contains("selected document"))
+        assertFalse(input.contains("excluded-secret-turn"))
+    }
     @Test fun identityAndLocalToolPrivacyArePreserved(){
         val history=listOf(row("1","user","device status"),row("2","assistant","local-device-marker").copy(provider="aksara_local"),
             row("3","user","Ingat kod ujian aku: AKSARA-7291."),row("4","assistant","Baik, kod itu diterima."),

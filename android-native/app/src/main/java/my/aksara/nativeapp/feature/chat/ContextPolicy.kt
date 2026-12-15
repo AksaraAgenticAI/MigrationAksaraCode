@@ -87,7 +87,8 @@ object ContextPolicy {
         val chosen=mutableSetOf<Int>()
         val compressed=mutableMapOf<Int,Message>()
         val turnLimit=maxTurns.coerceIn(1,300)
-        val budget=maxChars.coerceIn(1000,if(turnLimit>24)500_000 else 60_000)
+        val budget=maxChars.coerceIn(0,if(turnLimit>24)500_000 else 60_000)
+        if(budget<256)return emptyList()
         var remaining=budget
         fun include(i:Int, cap:Int=remaining):Boolean {
             if(chosen.contains(i) || chosen.size>=turnLimit || remaining<256)return false
