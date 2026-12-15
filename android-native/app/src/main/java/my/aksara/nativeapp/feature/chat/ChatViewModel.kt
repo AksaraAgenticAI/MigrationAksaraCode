@@ -1026,7 +1026,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // for private native actions, local commands, explicit MCP approval or BYOK/Hybrid.
                 // Snapshot personal admission once. Adaptive automatic access may be configured
                 // without excluding ChatGPT on turns not admitted to the personal provider.
-                val personalRoute=if(routeQuestion.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(if(publicOnly)publicQuestion else routeQuestion)}
+                // Only a user-selected inline image, not a document or cloud receipt,
+                // can be passed to a paid reference-media adapter.
+                val referenceMedia=effective?.let{attachment->
+                    attachment.documentText.isBlank()&&attachment.receiptsJson=="[]"&&
+                        runCatching{JSONArray(attachment.mediaJson).let{rows->
+                            rows.length()==1&&rows.getJSONObject(0).optString("mimeType") in setOf("image/jpeg","image/png","image/webp")
+                        }}.getOrDefault(false)
+                }==true
+                val personalRoute=if(routeQuestion.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(if(publicOnly)publicQuestion else routeQuestion,referenceMedia)}
                 val planModel=ChatGptTrialOwner.chosen
                 val functionExpression=if(BuildConfig.NATIVE_CORE_ENABLED&&effective==null&&documentText.isBlank()&&
                     !hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&
@@ -1234,8 +1242,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val nativeAgent=explicitAgent || automaticAgent!=null
                 val nativeEligible=!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin
                 val autonomousObservation=if(nativeEligible)NativeRuntimePlanner.autonomousObservation(routeQuestion)else null
-                val naturalMediaCommand=if(nativeEligible&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0)
-                    personalRoute?.second?.profile?.let{PersonalMediaRequest.naturalCommand(it,routeQuestion)} else null
+                val naturalMediaCommand=if((nativeEligible&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0||
+                    referenceMedia&&!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&!hasPlugin))
+                    personalRoute?.second?.profile?.let{PersonalMediaRequest.naturalCommand(it,routeQuestion,referenceMedia)} else null
                 if(!publicOnly && autonomousObservation==null && (naturalMediaCommand!=null||AutonomousCore.isRequest(routeQuestion)||AutonomousCore.isLegacy(routeQuestion))){
                     observedAutonomousId=assistant.id
                     val ctx=getApplication<Application>()

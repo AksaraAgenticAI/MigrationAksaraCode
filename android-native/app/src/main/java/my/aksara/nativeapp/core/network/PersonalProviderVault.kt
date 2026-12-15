@@ -122,7 +122,7 @@ internal class PersonalProviderVault(context:Context) {
         require(access.mode=="Adaptive"||stored.profiles.any{it.profile.provider==access.provider})
         persist(stored.copy(access=access))
     }
-    fun route(question:String):Pair<Access,Credential>?=synchronized(lock){
+    fun route(question:String,referenceImage:Boolean=false):Pair<Access,Credential>?=synchronized(lock){
         val stored=load();val a=stored.access
         if(a.mode=="Adaptive")return@synchronized null
         val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
@@ -130,7 +130,7 @@ internal class PersonalProviderVault(context:Context) {
         // No paid-on-error fallback. Explicitly permitted billing fallback uses only the Adaptive route.
         val credential=requireNotNull(stored.profiles.firstOrNull{it.profile.provider==a.provider})
         val explicitMedia=PersonalMediaRequest.explicitCommand(question) ||
-            PersonalMediaRequest.naturalCommand(credential.profile,question)!=null
+            PersonalMediaRequest.naturalCommand(credential.profile,question,referenceImage)!=null
         if(a.mode=="Hybrid"&&!explicitMedia&&plan.optString("effort")!="high"&&plan.optString("depth")!="deep")return@synchronized null
         a to credential
     }

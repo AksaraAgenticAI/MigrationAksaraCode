@@ -165,6 +165,20 @@ class PersonalProviderContractTest {
         assertEquals(budget.chars+4096*3,PersonalContextBudget.limits(gemini,access.copy(provider="gemini"),28000,2000,10000).chars)
     }
 
+    @Test fun naturalReferenceMediaReusesExistingEditAndAnimationContracts(){
+        val image=PersonalProviderVault.Profile("openai","gpt-image-1.5")
+        val video=PersonalProviderVault.Profile("gemini","gemini-omni-1.2-flash")
+        val edit=PersonalMediaRequest.naturalCommand(image,"Tolong edit gambar ini jadi hitam putih",true)!!
+        assertTrue(my.aksara.nativeapp.feature.chat.AutonomousCore.parse(edit).personalMedia!!.edit)
+        val animate=PersonalMediaRequest.naturalCommand(video,"Animasikan gambar ini 6 saat",true)!!
+        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(animate).personalMedia!!
+        assertTrue(task.referenceVideo)
+        assertEquals(6,task.seconds)
+        assertNull(PersonalMediaRequest.naturalCommand(image,"Edit gambar ini",false))
+        assertNull(PersonalMediaRequest.naturalCommand(image,"Terangkan gambar ini",true))
+        assertNull(PersonalMediaRequest.naturalCommand(video,"Jangan animasikan gambar ini",true))
+        assertNull(PersonalMediaRequest.naturalCommand(video,"Jana video taman",true))
+    }
     @Test fun naturalMediaUsesOnlySelectedSupportedMediaModelAndKeepsExplicitCommands(){
         val image=PersonalProviderVault.Profile("openai","gpt-image-1.5")
         val video=PersonalProviderVault.Profile("gemini","gemini-omni-1.2-flash")
