@@ -32,6 +32,10 @@ internal class McpIntegrationService(context: Context) : Closeable {
     private val authorizationState=appContext.getSharedPreferences("mcp-authorization-epoch",Context.MODE_PRIVATE)
     private var authorizationEpoch = authorizationState.getLong("epoch",0L)
     fun authorizationEpoch(): Long = synchronized(lifecycleLock) { authorizationEpoch }
+    internal fun <T> withAuthorizationEpoch(expected:Long,action:()->T):T=synchronized(lifecycleLock){
+        check(!closed&&expected==authorizationEpoch){"MCP authorization was revoked."}
+        action()
+    }
     private fun revokePendingAuthorization(){
         val next=Math.addExact(authorizationEpoch,1L)
         check(authorizationState.edit().putLong("epoch",next).commit()){"Could not persist authorization revocation."}

@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -35,18 +36,20 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
     val owner = LocalLifecycleOwner.current
     var rows by remember { mutableStateOf(emptyList<McpIntegrationService.ServerSummary>()) }
     var workspaceAccount by remember { mutableStateOf<String?>(null) }
-    var entry by remember { mutableStateOf<McpConnectorCatalog.Entry?>(null) }
-    var workspaceOpen by remember { mutableStateOf(false) }
+    var entryId by rememberSaveable { mutableStateOf<String?>(null) }
+    var workspaceOpen by rememberSaveable { mutableStateOf(false) }
+    val entry=entryId?.let(McpConnectorCatalog::find)
     var tools by remember { mutableStateOf(emptyList<StreamableMcpClient.Tool>()) }
     var chosen by remember { mutableStateOf(emptySet<String>()) }
     var busy by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     var operation by remember { mutableStateOf<Job?>(null) }
     var githubFlow by remember { mutableStateOf<McpOAuth.GitHubDeviceGrant?>(null) }
-    var googleFlow by remember { mutableStateOf<GoogleConnectorAuthorization.Consent?>(null) }
+    // Only an opaque transaction ticket enters saved-instance state; account metadata stays encrypted.
+    var googleFlow by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(entry?.id) {
         if(entry?.id=="connector-github"&&githubFlow==null)
-            githubFlow=runCatching{McpOAuth.resumeGitHubDevice(context)}.getOrNull()
+            githubFlow=try{McpOAuth.resumeGitHubDevice(context)}catch(e:CancellationException){throw e}catch(_:Exception){null}
     }
     LaunchedEffect(refresh) {
         rows = withContext(Dispatchers.IO) { runCatching { service.registrations() }.getOrDefault(emptyList()) }
@@ -66,10 +69,11 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
     }
     fun back() {
         if (busy) { operation?.cancel(); return }
-        githubFlow?.let{flow->scope.launch{McpOAuth.cancelGitHubDevice(context,flow)}}
+        githubFlow?.let{flow->scope.launch{runCatching{McpOAuth.cancelGitHubDevice(context,flow)}}}
+        googleFlow?.let{ticket->scope.launch{GoogleConnectorAuthorization.cancelResolution(context,ticket)}}
         githubFlow = null; googleFlow = null
         when {
-            entry != null -> { entry = null; tools = emptyList(); chosen = emptySet() }
+            entry != null -> { entryId = null; tools = emptyList(); chosen = emptySet() }
             workspaceOpen -> workspaceOpen = false
             else -> onClose()
         }
@@ -85,13 +89,13 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
         }
     }
     val googleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        val consent = googleFlow
-        googleFlow = null
-        if (consent != null && entry?.id == consent.connectorId && result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
-            runOperation {
-                val authorized = GoogleConnectorAuthorization.fromIntent(context, requireNotNull(result.data))
-                GoogleConnectorAuthorization.persist(context, consent, authorized)
-                NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.MCP_AUTH_REQUIRED)
+        val ticket=googleFlow
+        googleFlow=null
+        if(ticket!=null){
+            runOperation{
+                val data=result.data.takeIf{result.resultCode==android.app.Activity.RESULT_OK}
+                GoogleConnectorAuthorization.completeResolution(context,ticket,data)
+                if(data!=null)NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.MCP_AUTH_REQUIRED)
             }
         }
     }
@@ -100,9 +104,11 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
             val consent = GoogleConnectorAuthorization.consent(context, id, write)
             val result = GoogleConnectorAuthorization.request(context, consent)
             if (result.hasResolution()) {
-                googleFlow = consent
-                val pending = requireNotNull(result.pendingIntent)
-                googleLauncher.launch(IntentSenderRequest.Builder(pending.intentSender).build())
+                val pending=requireNotNull(result.pendingIntent)
+                val ticket=GoogleConnectorAuthorization.stageResolution(context,consent)
+                googleFlow=ticket
+                try{googleLauncher.launch(IntentSenderRequest.Builder(pending.intentSender).build())}
+                catch(e:Exception){googleFlow=null;GoogleConnectorAuthorization.cancelResolution(context,ticket);throw e}
             } else {
                 GoogleConnectorAuthorization.persist(context, consent, result)
                 NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.MCP_AUTH_REQUIRED)
@@ -135,7 +141,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                                         AksaraText(item.name, size = 13f, weight = 550)
                                         if (rows.any { it.id == item.id }) AksaraText(uiLabel("Authorized","Dibenarkan"), size = 10f, color = AksaraUnifiedGlass.secondary)
                                     }
-                                    AksaraButton(uiLabel("Manage","Urus"), { entry = item; tools = emptyList(); chosen = emptySet() }, height = 34.dp, size = 10f, enabled = !busy)
+                                    AksaraButton(uiLabel("Manage","Urus"), { entryId = item.id; tools = emptyList(); chosen = emptySet() }, height = 34.dp, size = 10f, enabled = !busy)
                                 }
                             }
                         }
@@ -143,7 +149,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                     McpConnectorCatalog.standaloneEntries.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { item ->
-                                AksaraButton(item.name, { entry = item; tools = emptyList(); chosen = emptySet() },
+                                AksaraButton(item.name, { entryId = item.id; tools = emptyList(); chosen = emptySet() },
                                         Modifier.weight(1f), icon = item.id, iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy)
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))

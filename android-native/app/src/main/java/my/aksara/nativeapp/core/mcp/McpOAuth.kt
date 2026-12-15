@@ -63,6 +63,7 @@ internal object McpOAuth {
     fun cancelPending(context:Context) {
         McpServerRegistry(context).clearPendingOAuth()
         McpServerRegistry(context).clearGitHubDevice()
+        McpServerRegistry(context).clearGoogleConsent()
     }
 
     internal fun verifier(): String = randomText(32)
@@ -156,9 +157,10 @@ internal object McpOAuth {
                 .appendQueryParameter("redirect_uri", REDIRECT).appendQueryParameter("resource", resource)
                 .appendQueryParameter("code_challenge", challenge(verifier)).appendQueryParameter("code_challenge_method", "S256")
                 .appendQueryParameter("state", state).build()
-            check(McpIntegrationService.get(context).authorizationEpoch()==epoch){"OAuth authorization was cancelled."}
-            McpServerRegistry(context).savePendingOAuth(Pending(name.trim(), resource, issuer, tokenUrl, clientId, verifier, state,
+            McpIntegrationService.get(context).withAuthorizationEpoch(epoch){
+                McpServerRegistry(context).savePendingOAuth(Pending(name.trim(), resource, issuer, tokenUrl, clientId, verifier, state,
                     allowedTools.toSet(), System.currentTimeMillis() + 300000L, catalogId, connectionEndpoint, epoch))
+            }
             uri
         }
         try {
@@ -238,7 +240,9 @@ internal object McpOAuth {
         }else flow
     }
     suspend fun cancelGitHubDevice(context:Context,flow:GitHubDeviceGrant)=withContext(Dispatchers.IO){
-        McpServerRegistry(context).discardGitHubDevice(flow.deviceCode)
+        McpIntegrationService.get(context).withAuthorizationEpoch(flow.epoch){
+            McpServerRegistry(context).discardGitHubDevice(flow.deviceCode)
+        }
     }
 
     private fun githubPost(url: String, form: FormBody): JSONObject =
@@ -259,9 +263,10 @@ internal object McpOAuth {
         val interval = response.getLong("interval")
         require(userCode.matches(Regex("[A-Za-z0-9-]{4,24}")) && deviceCode.length in 1..4096)
         require(seconds in 1..1800 && interval in 1..60)
-        check(McpIntegrationService.get(context).authorizationEpoch()==epoch){"GitHub authorization was revoked."}
         GitHubDeviceGrant(userCode,deviceCode,clientId,android.os.SystemClock.elapsedRealtime()+seconds*1000L,
-            interval,epoch,System.currentTimeMillis()+seconds*1000L).also{McpServerRegistry(context).saveGitHubDevice(it)}
+            interval,epoch,System.currentTimeMillis()+seconds*1000L).also{flow->
+            McpIntegrationService.get(context).withAuthorizationEpoch(epoch){McpServerRegistry(context).saveGitHubDevice(flow)}
+        }
     }
 
     suspend fun finishGitHubDevice(context: Context, flow: GitHubDeviceGrant):Unit = githubPolling.withLock { withContext(Dispatchers.IO) {
@@ -279,8 +284,10 @@ internal object McpOAuth {
                 "authorization_pending" -> continue
                 "slow_down" -> {
                     interval=maxOf(interval+5,response.optLong("interval",interval+5));require(interval<=300)
-                    check(current())
-                    registry.saveGitHubDevice(GitHubDeviceGrant(flow.userCode,flow.deviceCode,flow.clientId,flow.deadline,interval,flow.epoch,flow.expiresAt))
+                    service.withAuthorizationEpoch(flow.epoch){
+                        check(current())
+                        registry.saveGitHubDevice(GitHubDeviceGrant(flow.userCode,flow.deviceCode,flow.clientId,flow.deadline,interval,flow.epoch,flow.expiresAt))
+                    }
                     continue
                 }
                 "" -> Unit
@@ -292,9 +299,11 @@ internal object McpOAuth {
             currentCoroutineContext().ensureActive()
             val entry = requireNotNull(McpConnectorCatalog.find("connector-github"))
             val grant = grantFrom(response, GITHUB_TOKEN_ENDPOINT, flow.clientId, null).copy(resource = entry.endpoint)
-            check(current()){"GitHub authorization was cancelled."}
-            registry.discardGitHubDevice(flow.deviceCode)
-            service.registerServer(entry.id, entry.name, entry.endpoint, access, emptySet(), grant, flow.epoch)
+            service.withAuthorizationEpoch(flow.epoch){
+                check(current()){"GitHub authorization was cancelled."}
+                registry.discardGitHubDevice(flow.deviceCode)
+                service.registerServer(entry.id, entry.name, entry.endpoint, access, emptySet(), grant, flow.epoch)
+            }
             return@withContext
         }
         registry.discardGitHubDevice(flow.deviceCode)

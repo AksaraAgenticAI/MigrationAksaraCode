@@ -423,7 +423,12 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     var overlayVisible by remember { mutableStateOf(false) }
     // Shared transient route: the root and VoiceScreen select one character in the same composition.
-    val workspaceChatOverlay=remember { mutableStateOf<String?>(null) }
+    // Restore only the connector route so ActivityResult can deliver a pending Google consent.
+    // Other modal routes remain transient across Activity recreation.
+    val workspaceChatOverlay=rememberSaveable(saver=androidx.compose.runtime.saveable.Saver<MutableState<String?>,String>(
+        save={if(it.value=="connectors")"connectors" else ""},
+        restore={mutableStateOf(it.takeIf{route->route=="connectors"})}
+    )){mutableStateOf<String?>(null)}
     val saraCharacterOwner=remember { SaraCharacterOwner() }
     var todayDialogVisible by remember { mutableStateOf(false) }
     var linuxDialogVisible by remember { mutableStateOf(false) }

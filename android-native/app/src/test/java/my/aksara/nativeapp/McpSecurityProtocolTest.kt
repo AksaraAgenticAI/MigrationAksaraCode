@@ -21,6 +21,17 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 class McpSecurityProtocolTest {
+    @Test fun googleConsentRestoresExactScopesAndRejectsOtherTicketOrEpoch(){
+        val g=my.aksara.nativeapp.core.mcp.GoogleConnectorAuthorization
+        val consent=my.aksara.nativeapp.core.mcp.GoogleConnectorAuthorization.Consent("connector-gmail",g.scopes("connector-gmail",true),9L)
+        val row=my.aksara.nativeapp.core.mcp.GoogleConnectorAuthorization.PendingConsent("00000000-0000-4000-8000-000000000001",consent,10000L)
+        val restored=g.decodePending(g.encodePending(row))
+        assertEquals(row,restored)
+        assertTrue(g.pendingMatches(restored,row.ticket,9L,9999L))
+        assertFalse(g.pendingMatches(restored,row.ticket,10L,9999L))
+        assertFalse(g.pendingMatches(restored,row.ticket,9L,10001L))
+        assertFalse(g.pendingMatches(restored,"other",9L,9999L))
+    }
     @Test fun githubDeviceRecoveryPreservesExpiryAndAccountEpoch(){
         val oauth=my.aksara.nativeapp.core.mcp.McpOAuth
         val flow=my.aksara.nativeapp.core.mcp.McpOAuth.GitHubDeviceGrant("ABCD-1234","device-code","client",3000L,5L,7L,10000L)

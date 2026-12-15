@@ -43,6 +43,27 @@ internal class McpServerRegistry(context: Context) {
     private val registryCipher = McpRegistryCipher(::key)
     private val pendingOAuth=AtomicFile(File(context.applicationContext.noBackupFilesDir,"mcp-oauth-pending-v1.enc"))
 
+    private val googleConsent=AtomicFile(File(context.applicationContext.noBackupFilesDir,"mcp-google-consent-v1.enc"))
+    private fun readGoogleConsent():GoogleConnectorAuthorization.PendingConsent? =
+        if(googleConsent.baseFile.exists()||File(googleConsent.baseFile.path+".bak").exists())
+            GoogleConnectorAuthorization.decodePending(registryCipher.decrypt(googleConsent.readFully())) else null
+    fun saveGoogleConsent(row:GoogleConnectorAuthorization.PendingConsent)=synchronized(lock){
+        val bytes=registryCipher.encrypt(GoogleConnectorAuthorization.encodePending(row))
+        val stream=googleConsent.startWrite()
+        try{stream.write(bytes);googleConsent.finishWrite(stream)}
+        catch(e:Exception){googleConsent.failWrite(stream);throw e}
+    }
+    fun clearGoogleConsent()=synchronized(lock){googleConsent.delete()}
+    fun discardGoogleConsent(ticket:String)=synchronized(lock){
+        if(readGoogleConsent()?.ticket==ticket)googleConsent.delete()
+    }
+    fun consumeGoogleConsent(ticket:String,epoch:Long):GoogleConnectorAuthorization.Consent=synchronized(lock){
+        val row=readGoogleConsent()?:error("No pending Google authorization.")
+        require(GoogleConnectorAuthorization.pendingMatches(row,ticket,epoch,System.currentTimeMillis())){"Google authorization expired or changed."}
+        googleConsent.delete()
+        check(!googleConsent.baseFile.exists()&&!File(googleConsent.baseFile.path+".bak").exists())
+        row.consent
+    }
     private val githubDevice=AtomicFile(File(context.applicationContext.noBackupFilesDir,"mcp-github-device-v1.enc"))
     fun saveGitHubDevice(flow:McpOAuth.GitHubDeviceGrant)=synchronized(lock){
         val bytes=registryCipher.encrypt(McpOAuth.encodeGitHubDevice(flow))
