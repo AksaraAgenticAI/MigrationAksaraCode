@@ -43,6 +43,23 @@ internal class McpServerRegistry(context: Context) {
     private val registryCipher = McpRegistryCipher(::key)
     private val pendingOAuth=AtomicFile(File(context.applicationContext.noBackupFilesDir,"mcp-oauth-pending-v1.enc"))
 
+    private val githubDevice=AtomicFile(File(context.applicationContext.noBackupFilesDir,"mcp-github-device-v1.enc"))
+    fun saveGitHubDevice(flow:McpOAuth.GitHubDeviceGrant)=synchronized(lock){
+        val bytes=registryCipher.encrypt(McpOAuth.encodeGitHubDevice(flow))
+        val stream=githubDevice.startWrite()
+        try{stream.write(bytes);githubDevice.finishWrite(stream)}
+        catch(e:Exception){githubDevice.failWrite(stream);throw e}
+    }
+    fun readGitHubDevice():McpOAuth.GitHubDeviceGrant?=synchronized(lock){
+        if(!githubDevice.baseFile.exists()&&!File(githubDevice.baseFile.path+".bak").exists())return@synchronized null
+        val data=registryCipher.decrypt(githubDevice.readFully())
+        try{McpOAuth.decodeGitHubDevice(data,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime())}
+        catch(e:IllegalArgumentException){githubDevice.delete();null}
+    }
+    fun clearGitHubDevice()=synchronized(lock){githubDevice.delete()}
+    fun discardGitHubDevice(deviceCode:String)=synchronized(lock){
+        if(readGitHubDevice()?.deviceCode==deviceCode)githubDevice.delete()
+    }
     fun savePendingOAuth(flow:McpOAuth.Pending)=synchronized(lock){
         val data=registryCipher.encrypt(McpOAuth.encodePending(flow))
         val stream=pendingOAuth.startWrite()

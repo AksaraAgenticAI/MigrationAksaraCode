@@ -8,6 +8,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -58,7 +60,10 @@ internal object McpOAuth {
     internal fun matchesPending(flow:Pending,state:String,epoch:Long,now:Long):Boolean =
         flow.authorizationEpoch==epoch&&now<=flow.deadline&&
             MessageDigest.isEqual(flow.state.toByteArray(Charsets.UTF_8),state.toByteArray(Charsets.UTF_8))
-    fun cancelPending(context:Context) = McpServerRegistry(context).clearPendingOAuth()
+    fun cancelPending(context:Context) {
+        McpServerRegistry(context).clearPendingOAuth()
+        McpServerRegistry(context).clearGitHubDevice()
+    }
 
     internal fun verifier(): String = randomText(32)
     internal fun challenge(value: String): String =
@@ -202,8 +207,39 @@ internal object McpOAuth {
     private const val GITHUB_TOKEN_ENDPOINT = "https://github.com/login/oauth/access_token"
     internal class GitHubDeviceGrant internal constructor(
         val userCode: String, internal val deviceCode: String, internal val clientId: String,
-        internal val deadline: Long, internal val intervalSeconds: Long, internal val epoch: Long
+        internal val deadline: Long, internal val intervalSeconds: Long, internal val epoch: Long,
+        internal val expiresAt:Long
     ) { override fun toString() = "GitHubDeviceGrant(<redacted>)" }
+    private val githubPolling=Mutex()
+    internal fun encodeGitHubDevice(flow:GitHubDeviceGrant):ByteArray=JSONObject()
+        .put("userCode",flow.userCode).put("deviceCode",flow.deviceCode).put("clientId",flow.clientId)
+        .put("expiresAt",flow.expiresAt).put("interval",flow.intervalSeconds).put("epoch",flow.epoch)
+        .toString().toByteArray(Charsets.UTF_8)
+    internal fun decodeGitHubDevice(bytes:ByteArray,now:Long,elapsed:Long):GitHubDeviceGrant {
+        val row=JSONObject(String(bytes,Charsets.UTF_8))
+        val expires=row.getLong("expiresAt")
+        val remaining=expires-now
+        require(remaining in 1..1_800_000L)
+        val code=row.getString("userCode")
+        val device=row.getString("deviceCode")
+        val client=row.getString("clientId")
+        val interval=row.getLong("interval")
+        val epoch=row.getLong("epoch")
+        require(code.matches(Regex("[A-Za-z0-9-]{4,24}"))&&device.length in 1..4096&&
+            client.matches(Regex("[A-Za-z0-9_-]{1,128}"))&&interval in 1..300&&epoch>=0)
+        return GitHubDeviceGrant(code,device,client,elapsed+remaining,interval,epoch,expires)
+    }
+    suspend fun resumeGitHubDevice(context:Context):GitHubDeviceGrant?=withContext(Dispatchers.IO){
+        val registry=McpServerRegistry(context)
+        val flow=registry.readGitHubDevice()?:return@withContext null
+        if(flow.epoch!=McpIntegrationService.get(context).authorizationEpoch()||
+            flow.clientId!=my.aksara.nativeapp.BuildConfig.GITHUB_MCP_CLIENT_ID.trim()){
+            registry.discardGitHubDevice(flow.deviceCode);null
+        }else flow
+    }
+    suspend fun cancelGitHubDevice(context:Context,flow:GitHubDeviceGrant)=withContext(Dispatchers.IO){
+        McpServerRegistry(context).discardGitHubDevice(flow.deviceCode)
+    }
 
     private fun githubPost(url: String, form: FormBody): JSONObject =
         document(Request.Builder().url(url).header("Accept", "application/json").post(form).build())
@@ -223,23 +259,32 @@ internal object McpOAuth {
         val interval = response.getLong("interval")
         require(userCode.matches(Regex("[A-Za-z0-9-]{4,24}")) && deviceCode.length in 1..4096)
         require(seconds in 1..1800 && interval in 1..60)
-        GitHubDeviceGrant(userCode, deviceCode, clientId, android.os.SystemClock.elapsedRealtime() + seconds * 1000L, interval, epoch)
+        check(McpIntegrationService.get(context).authorizationEpoch()==epoch){"GitHub authorization was revoked."}
+        GitHubDeviceGrant(userCode,deviceCode,clientId,android.os.SystemClock.elapsedRealtime()+seconds*1000L,
+            interval,epoch,System.currentTimeMillis()+seconds*1000L).also{McpServerRegistry(context).saveGitHubDevice(it)}
     }
 
-    suspend fun finishGitHubDevice(context: Context, flow: GitHubDeviceGrant) = withContext(Dispatchers.IO) {
+    suspend fun finishGitHubDevice(context: Context, flow: GitHubDeviceGrant):Unit = githubPolling.withLock { withContext(Dispatchers.IO) {
         val service = McpIntegrationService.get(context)
+        val registry=McpServerRegistry(context)
+        fun current()=registry.readGitHubDevice()?.deviceCode==flow.deviceCode&&service.authorizationEpoch()==flow.epoch
         var interval = flow.intervalSeconds
-        while (android.os.SystemClock.elapsedRealtime() < flow.deadline) {
+        while (android.os.SystemClock.elapsedRealtime() < flow.deadline&&System.currentTimeMillis()<flow.expiresAt) {
             delay(interval * 1000L)
             currentCoroutineContext().ensureActive()
-            check(android.os.SystemClock.elapsedRealtime() < flow.deadline && service.authorizationEpoch() == flow.epoch) { "GitHub authorization expired or cancelled." }
+            check(android.os.SystemClock.elapsedRealtime()<flow.deadline&&System.currentTimeMillis()<flow.expiresAt&&current()) { "GitHub authorization expired or cancelled." }
             val response = githubPost(GITHUB_TOKEN_ENDPOINT, FormBody.Builder().add("client_id", flow.clientId)
                 .add("device_code", flow.deviceCode).add("grant_type", "urn:ietf:params:oauth:grant-type:device_code").build())
             when (response.optString("error")) {
                 "authorization_pending" -> continue
-                "slow_down" -> { interval = maxOf(interval + 5, response.optLong("interval", interval + 5)); require(interval <= 300); continue }
+                "slow_down" -> {
+                    interval=maxOf(interval+5,response.optLong("interval",interval+5));require(interval<=300)
+                    check(current())
+                    registry.saveGitHubDevice(GitHubDeviceGrant(flow.userCode,flow.deviceCode,flow.clientId,flow.deadline,interval,flow.epoch,flow.expiresAt))
+                    continue
+                }
                 "" -> Unit
-                else -> error("GitHub device authorization denied or expired.")
+                else -> {registry.discardGitHubDevice(flow.deviceCode);error("GitHub device authorization denied or expired.")}
             }
             require(response.optString("token_type").equals("Bearer", true))
             val access = response.getString("access_token")
@@ -247,11 +292,14 @@ internal object McpOAuth {
             currentCoroutineContext().ensureActive()
             val entry = requireNotNull(McpConnectorCatalog.find("connector-github"))
             val grant = grantFrom(response, GITHUB_TOKEN_ENDPOINT, flow.clientId, null).copy(resource = entry.endpoint)
+            check(current()){"GitHub authorization was cancelled."}
+            registry.discardGitHubDevice(flow.deviceCode)
             service.registerServer(entry.id, entry.name, entry.endpoint, access, emptySet(), grant, flow.epoch)
             return@withContext
         }
+        registry.discardGitHubDevice(flow.deviceCode)
         error("GitHub device authorization expired.")
-    }
+    } }
 
     internal fun grantFrom(token: JSONObject, tokenEndpoint: String, clientId: String,
                            previousRefresh: String?, now: Long = System.currentTimeMillis()): McpServerRegistry.OAuthGrant {

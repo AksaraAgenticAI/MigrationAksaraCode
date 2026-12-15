@@ -21,6 +21,16 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 class McpSecurityProtocolTest {
+    @Test fun githubDeviceRecoveryPreservesExpiryAndAccountEpoch(){
+        val oauth=my.aksara.nativeapp.core.mcp.McpOAuth
+        val flow=my.aksara.nativeapp.core.mcp.McpOAuth.GitHubDeviceGrant("ABCD-1234","device-code","client",3000L,5L,7L,10000L)
+        val restored=oauth.decodeGitHubDevice(oauth.encodeGitHubDevice(flow),4000L,1000L)
+        assertEquals(7000L,restored.deadline)
+        assertEquals(7L,restored.epoch)
+        assertEquals(flow.deviceCode,restored.deviceCode)
+        assertFalse(restored.toString().contains(flow.deviceCode))
+        assertThrows(IllegalArgumentException::class.java){oauth.decodeGitHubDevice(oauth.encodeGitHubDevice(flow),10000L,1000L)}
+    }
     @Test fun pendingOAuthRoundTripRetainsStateAndRevocationBinding(){
         val oauth=my.aksara.nativeapp.core.mcp.McpOAuth
         val flow=my.aksara.nativeapp.core.mcp.McpOAuth.Pending("Example","https://example.com/mcp",

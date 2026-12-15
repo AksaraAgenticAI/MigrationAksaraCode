@@ -44,6 +44,10 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
     var operation by remember { mutableStateOf<Job?>(null) }
     var githubFlow by remember { mutableStateOf<McpOAuth.GitHubDeviceGrant?>(null) }
     var googleFlow by remember { mutableStateOf<GoogleConnectorAuthorization.Consent?>(null) }
+    LaunchedEffect(entry?.id) {
+        if(entry?.id=="connector-github"&&githubFlow==null)
+            githubFlow=runCatching{McpOAuth.resumeGitHubDevice(context)}.getOrNull()
+    }
     LaunchedEffect(refresh) {
         rows = withContext(Dispatchers.IO) { runCatching { service.registrations() }.getOrDefault(emptyList()) }
         workspaceAccount=withContext(Dispatchers.IO){runCatching{service.googleAccount()?.email}.getOrNull()}
@@ -62,6 +66,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
     }
     fun back() {
         if (busy) { operation?.cancel(); return }
+        githubFlow?.let{flow->scope.launch{McpOAuth.cancelGitHubDevice(context,flow)}}
         githubFlow = null; googleFlow = null
         when {
             entry != null -> { entry = null; tools = emptyList(); chosen = emptySet() }
@@ -174,10 +179,19 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                                             McpOAuth.finishGitHubDevice(context, flow)
                                             tools = emptyList(); chosen = emptySet()
                                             NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.MCP_AUTH_REQUIRED)
-                                        } finally { githubFlow = null }
+                                            githubFlow=null
+                                        } catch(e:CancellationException){throw e}
+                                        catch(e:Exception){
+                                            githubFlow=McpOAuth.resumeGitHubDevice(context)
+                                            throw e
+                                        }
                                     }
                                 }, Modifier.fillMaxWidth(), enabled = !busy)
-                                AksaraButton(uiLabel("Cancel","Batal"), { operation?.cancel(); githubFlow = null }, Modifier.fillMaxWidth())
+                                AksaraButton(uiLabel("Cancel","Batal"), {
+                                    operation?.cancel()
+                                    githubFlow=null
+                                    scope.launch{McpOAuth.cancelGitHubDevice(context,flow)}
+                                }, Modifier.fillMaxWidth())
                             }
                         }
                     } else if (selected.authorization == McpConnectorCatalog.Authorization.GOOGLE_WORKSPACE_CLIENT) {
@@ -192,17 +206,13 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                                     Modifier.fillMaxWidth(), enabled = !busy && googleFlow == null)
                             }
                         }
-                    } else if (registration == null) {
-                        if (selected.authorization == McpConnectorCatalog.Authorization.DISCOVERED_PUBLIC_CLIENT) {
-                            AksaraButton(uiLabel("Authorize","Benarkan"), {
+                    } else if (selected.authorization == McpConnectorCatalog.Authorization.DISCOVERED_PUBLIC_CLIENT) {
+                            AksaraButton(if(registration==null)uiLabel("Authorize","Benarkan") else uiLabel("Reauthorize","Benarkan semula"), {
                                 runOperation {
                                     McpOAuth.beginConnector(context, selected.id)
                                     NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.MCP_AUTH_REQUIRED)
                                 }
                             }, Modifier.fillMaxWidth(), enabled = !busy)
-                        } else {
-                            AksaraText(uiLabel("Official OAuth configuration required","Konfigurasi OAuth rasmi diperlukan"), size = 12f)
-                        }
                     }
                     if (registration != null) {
                         val connected = service.isConnected(selected.id) && registration.allowedTools.isNotEmpty()
