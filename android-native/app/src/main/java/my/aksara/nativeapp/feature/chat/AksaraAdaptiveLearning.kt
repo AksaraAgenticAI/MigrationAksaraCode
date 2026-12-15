@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import my.aksara.nativeapp.core.storage.NativeMemoryDefaults
 
 /** Owner-confirmed procedural learning, stored in the existing encrypted opt-in
  * memory. Never learns from assistant output, attachments or retrieved web pages. */
@@ -39,8 +38,8 @@ internal object AksaraAdaptiveLearning {
             return Result("Kemahiran tidak melepasi penapis keselamatan. Jangan simpan rahsia atau arahan untuk memintas polisi.")
         val previous=lines.filterNot{isSkill(it)&&topic(it).equals(key,ignoreCase=true)}
         val next=(previous.filter{it.isNotBlank()}+("$marker$key => $lesson")).joinToString("\n")
-        if(next.length>NativeMemoryDefaults.MAX_NOTE_CHARS||!AksaraContinuousLearning.canRepresentNotes(next))
-            return Result("Memori penuh. Padam kemahiran lama sebelum menyimpan yang baharu.")
+        if(!AksaraContinuousLearning.canRepresentNotes(next))
+            return Result("Format kemahiran tidak dapat diwakili tanpa kehilangan rekod asal.")
         return Result("Kemahiran untuk $key disimpan. Aksara boleh menggunakannya sebagai konteks dalam sesi akan datang; pelajaran pengguna bukan fakta yang disahkan secara automatik.",next)
     }
 }

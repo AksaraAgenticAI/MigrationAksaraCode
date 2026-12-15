@@ -31,9 +31,14 @@ internal class UnifiedContextEngine(
         val history: List<Message>,
         val semanticMatches: List<Message>,
         val selectedMemory: String,
-        val graphMatches: List<Message> = emptyList()
+        val graphMatches: List<Message> = emptyList(),
+        val memoryTopics:List<String> = emptyList()
     )
 
+    // The same encrypted vector table and E5 runtime also serve canonical
+    // note sources. A namespace prevents note matches crowding archive recall.
+    private val canonicalNamespace="mem:"+hash(modelVersion)
+    private val canonicalIndexed=mutableSetOf<String>()
     init {
         require(modelVersion.matches(Regex("[A-Za-z0-9._:-]{1,100}")))
     }
@@ -42,6 +47,7 @@ internal class UnifiedContextEngine(
     suspend fun rebuildIndex(messages: List<Message>, memoryEnabled: Boolean,
                              factStamps: List<FactStamp> = emptyList()): Int =
         withContext(Dispatchers.IO) {
+            canonicalIndexed.clear()
             if (!memoryEnabled) {
                 vectorIndex.clear()
                 graphStore?.clear()
@@ -104,6 +110,33 @@ internal class UnifiedContextEngine(
             }.sortedByDescending { (hit, similarity) -> hit.score + similarity * 4f }.map { it.first }
         }
 
+    private suspend fun canonicalTopics(notes:String,queryVector:FloatArray,budget:Int):List<String>{
+        val entries=NativeMemoryIntegrity.consolidate(notes).lines().mapNotNull{line->
+            val topic=NativeMemoryIntegrity.revisionTopic(line)?:return@mapNotNull null
+            if(!NativeMemoryIntegrity.eligibleNote(line)||NativeSemanticRetrieval.isPrivate(line))return@mapNotNull null
+            Triple("memory:"+hash(line),topic,line)
+        }
+        val live=entries.map{it.first}.toSet()
+        (canonicalIndexed-live).forEach{id->vectorIndex.deleteSource(id);canonicalIndexed.remove(id)}
+        val started=System.nanoTime()
+        for((id,_,line) in entries){
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if(id in canonicalIndexed)continue
+            // Bound optional foreground indexing latency, not the number of
+            // facts that can be saved. Further requests resume missing rows.
+            if(System.nanoTime()-started>1_200_000_000L)break
+            vectorIndex.upsert(id,canonicalNamespace,embeddingRuntime.embed(line,EmbeddingPurpose.PASSAGE))
+            canonicalIndexed.add(id)
+        }
+        if(entries.isEmpty()||canonicalIndexed.isEmpty())return emptyList()
+        val byHash=entries.associate{hash(it.first) to it.second}
+        val average=entries.map{it.third.length.coerceAtLeast(1).toLong()}.average().toInt().coerceAtLeast(1)
+        val limit=(budget/average).coerceIn(1,entries.size)
+        return vectorIndex.search(queryVector,canonicalNamespace,limit)
+            .filter{it.similarity.isFinite()&&it.similarity>=MIN_SEMANTIC_SIMILARITY&&it.similarity<=1f}
+            .mapNotNull{byHash[it.sourceIdHash]}.distinct()
+    }
+
     suspend fun retrieve(
         messages: List<Message>,
         question: String,
@@ -132,6 +165,7 @@ internal class UnifiedContextEngine(
         }
         val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars, maxHistoryTurns, fillSpare=false)
         val queryVector = embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY)
+        val memoryTopics=canonicalTopics(memoryNotes,queryVector,maxHistoryChars)
         val matches = vectorIndex.search(queryVector, modelVersion, 8)
             .filter { it.similarity >= MIN_SEMANTIC_SIMILARITY }
         // Explicit owner revisions outrank older conversational assertions. Keep
@@ -197,8 +231,9 @@ internal class UnifiedContextEngine(
         RetrievedContext(
             history = combined,
             semanticMatches = semantic,
-            selectedMemory = selectedMemory,
-            graphMatches = graph
+            selectedMemory = ContextPolicy.selectMemory(memoryNotes,question,semanticFactTopics=memoryTopics),
+            graphMatches = graph,
+            memoryTopics=memoryTopics
         )
     }
 

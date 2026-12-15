@@ -11,6 +11,7 @@ internal object LocalChatRuntime {
     suspend fun deactivate(app:Application):String="Runtime unavailable"
     suspend fun remove(app:Application,modelId:String):String="Runtime unavailable"
     suspend fun memoryProposal(app:Application,prompt:String):String?=null
+    suspend fun memoryBatchProposal(app:Application,rows:List<Pair<String,String>>):Pair<List<String>,String>?=null
     suspend fun generate(app: Application, prompt: String, onDelta: (String) -> Unit): LocalChatRoute.Result =
         LocalChatRoute.Result(error = "Local Generative belum diaktifkan dalam build ini. Tiada permintaan dihantar ke cloud.")
 }

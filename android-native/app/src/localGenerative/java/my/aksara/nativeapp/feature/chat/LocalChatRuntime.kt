@@ -69,7 +69,28 @@ internal object LocalChatRuntime {
             GlobalModelExecution.run { owner.withLock {
                 if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
                 val model=manager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
-                infer(app,model,prompt,128,0f){}.answer
+                infer(app,model,prompt,(model.contextTokens/4).coerceIn(128,1024),0f){}.answer
+            } }
+        }
+
+    /** Batch fitting uses the installed model's actual context window. The
+     * conservative byte estimate reserves completion and template space. */
+    suspend fun memoryBatchProposal(app:Application,rows:List<Pair<String,String>>):Pair<List<String>,String>? =
+        my.aksara.nativeapp.core.network.NativeInferenceScheduler.run {
+            GlobalModelExecution.run { owner.withLock {
+                if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
+                val model=manager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
+                val output=(model.contextTokens/4).coerceAtMost(1024)
+                if(output<128)return@withLock null
+                val budget=model.contextTokens-output-256
+                val selected=mutableListOf<Pair<String,String>>()
+                for(row in rows){
+                    val trial=selected+row
+                    if(AksaraMemoryProfile.deferredPrompt(trial).toByteArray(Charsets.UTF_8).size<=budget)selected.add(row)
+                }
+                if(selected.isEmpty())return@withLock null
+                val result=infer(app,model,AksaraMemoryProfile.deferredPrompt(selected),output,0f){}.answer
+                result?.takeIf{it.isNotBlank()}?.let{selected.map{row->row.first} to it}
             } }
         }
 

@@ -68,7 +68,8 @@ internal object WebBrainBridge {
         // Attach only the visible greeting as request-local assistant context, never to ChatState.
         val transportHistory = ambientHistory(recent,ambientReply,
             personalContextLimits?.chars ?: 60_000,personalContextLimits?.turns ?: 24)
-        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled,semanticFactTopics=semanticFactTopics)
+        val memoryRoom=personalContextLimits?.let{(it.chars-transportHistory.sumOf{row->row.text.length}-question.length).coerceAtLeast(0)}
+        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled,semanticFactTopics=semanticFactTopics,availableChars=memoryRoom)
         val serializedHistory = safeHistory(transportHistory)
         // Fixed modes ignore history. Adaptive mode uses the pre-greeting history;
         // reuse its already filtered JSON only when the same list is transported.
