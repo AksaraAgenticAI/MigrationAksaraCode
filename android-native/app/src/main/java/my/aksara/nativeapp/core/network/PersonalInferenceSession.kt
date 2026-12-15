@@ -166,7 +166,15 @@ internal class PersonalInferenceSession(
         if(prepared.optBoolean("cameraVisionSearch"))
             throw ApiFailure(400,"Camera Vision Search memerlukan laluan carian awam Adaptive. Tiada imej dihantar.")
         val profile=credential.profile
-        val images=PersonalInferenceWire.images(profile.provider,prepared.optJSONArray("media"))
+        val rows=prepared.optJSONArray("media")
+        val extended=PersonalInferenceWire.requiresInlineMedia(rows)
+        val inlineMedia=if(extended)PersonalInferenceWire.inlineMedia(profile.provider,rows)else emptyList()
+        val images=if(extended)emptyList()else PersonalInferenceWire.images(profile.provider,rows)
+        if(inlineMedia.isNotEmpty()&&profile.provider=="openrouter"){
+            val supported=credential.useKey{key->PersonalProviderDiscovery.supportsOpenRouterInput(key,profile.model,
+                setOf("text")+inlineMedia.map{it.modality})}
+            if(!supported)throw ApiFailure(400,"Selected OpenRouter model does not advertise all requested input modalities. No media was sent.")
+        }
         val plan=prepared.getJSONObject("nativePlan")
         val maxOutput=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
         val concise=plan.optString("format") in setOf("concise","one_sentence","two_sentences","three_sentences")
@@ -211,7 +219,7 @@ internal class PersonalInferenceSession(
         turns.put(JSONObject().put("role","user").put("content",questionWithContext))
         // Optional context uses advisory model metadata, not a UTF-8 bytes-as-token veto.
         // The actual wire body limit and the provider context response remain authoritative.
-        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images,plan.optString("effort"))}
+        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images,plan.optString("effort"),inlineMedia=inlineMedia)}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
         val researchRequested=!prepared.optBoolean("nativeSynthesis")&&plan.optString("task")=="research"
         return request to researchRequested
@@ -228,9 +236,15 @@ internal class PersonalInferenceSession(
         val (request,research)=prepare(payload,false)
         val data=PersonalInferenceWire.send(request,credential.profile.provider)
         val answer=PersonalInferenceWire.parse(credential.profile,data)
+        if(credential.profile.provider=="openrouter"&&PersonalInferenceWire.requiresInlineMedia(payload.optJSONArray("media"))&&answer.second!=modelId)
+            throw ApiFailure(502,"Media response model did not match the selected model.")
         return done(answer.first,answer.second,research,usage=ProviderUsage.fromProvider(credential.profile.provider,data))
     }
     fun stream(payload:JSONObject):Flow<ChatEvent> = flow{
+        // Extended input is buffered until the response model and terminal result are known.
+        if(PersonalInferenceWire.requiresInlineMedia(payload.optJSONArray("media"))){
+            emit(complete(payload));return@flow
+        }
         val (request,research)=prepare(payload,true)
         emitAll(PersonalInferenceWire.stream(request,credential.profile){text,model,truncated,usage->done(text,model,research,truncated,usage)})
     }
@@ -242,6 +256,61 @@ internal object PersonalInferenceWire{
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
     class ImageInput(val mime:String,val data:String){
         override fun toString()="[Selected image redacted]"
+    }
+    private val imageMimes=setOf("image/jpeg","image/png","image/webp")
+    private val audioFormats=mapOf("audio/mpeg" to "mp3","audio/wav" to "wav","audio/mp4" to "m4a","audio/ogg" to "ogg","audio/webm" to "webm")
+    class InlineInput internal constructor(val mime:String,val data:String,val modality:String){
+        override fun toString()="[Selected media redacted]"
+    }
+    fun requiresInlineMedia(rows:JSONArray?):Boolean=rows!=null&&(rows.length()>3||(0 until rows.length()).any{rows.optJSONObject(it)?.optString("mimeType") !in imageMimes})
+    fun inlineMedia(provider:String,rows:JSONArray?):List<InlineInput>{
+        if(rows==null||rows.length()==0)return emptyList()
+        if(provider !in setOf("gemini","openrouter")||rows.length()>4)
+            throw ApiFailure(400,"Selected provider has no compatible inline media adapter. No data was sent.")
+        var total=0L
+        return (0 until rows.length()).map{i->
+            val row=rows.optJSONObject(i)?:throw ApiFailure(400,"Invalid selected media")
+            val mime=row.optString("mimeType");val data=row.optString("data")
+            total+=data.length
+            if(data.length !in 4..4_800_000||total>4_800_000||data.length%4!=0||
+                !data.all{it in 'A'..'Z'||it in 'a'..'z'||it in '0'..'9'||it=='+'||it=='/'||it=='='})
+                throw ApiFailure(400,"Invalid or oversized selected media. No data was sent.")
+            val modality=when{
+                mime in imageMimes->{validatedImages(JSONArray().put(row));"image"}
+                mime in audioFormats->"audio"
+                mime in setOf("video/mp4","video/webm")->"video"
+                mime=="application/pdf"->"file"
+                else->throw ApiFailure(400,"Unsupported selected media MIME. No data was sent.")
+            }
+            if(modality!="image"){
+                val bytes=try{java.util.Base64.getDecoder().decode(data)}catch(_:IllegalArgumentException){throw ApiFailure(400,"Invalid selected media encoding.")}
+                val valid=try{
+                    fun signature(offset:Int,word:String)=bytes.size>=offset+word.length&&
+                        String(bytes,offset,word.length,Charsets.US_ASCII)==word
+                    when(mime){
+                        "audio/mpeg"->signature(0,"ID3")||bytes.size>=2&&(bytes[0].toInt() and 255)==255&&(bytes[1].toInt() and 224)==224
+                        "audio/wav"->signature(0,"RIFF")&&signature(8,"WAVE")
+                        "audio/ogg"->signature(0,"OggS")
+                        "audio/mp4","video/mp4"->signature(4,"ftyp")
+                        "audio/webm","video/webm"->bytes.size>=4&&bytes.copyOfRange(0,4).contentEquals(byteArrayOf(0x1a,0x45,0xdf.toByte(),0xa3.toByte()))
+                        "application/pdf"->signature(0,"%PDF-")
+                        else->false
+                    }
+                }finally{bytes.fill(0)}
+                if(!valid)throw ApiFailure(400,"Selected media container does not match its MIME type.")
+            }
+            InlineInput(mime,data,modality)
+        }
+    }
+    private fun openRouterInlinePart(item:InlineInput,index:Int):JSONObject{
+        val uri="data:"+item.mime+";base64,"+item.data
+        return when(item.modality){
+            "image"->JSONObject().put("type","image_url").put("image_url",JSONObject().put("url",uri))
+            "audio"->JSONObject().put("type","input_audio").put("input_audio",JSONObject().put("data",item.data).put("format",requireNotNull(audioFormats[item.mime])))
+            "video"->JSONObject().put("type","video_url").put("video_url",JSONObject().put("url",uri))
+            "file"->JSONObject().put("type","file").put("file",JSONObject().put("filename","attachment-"+index+".pdf").put("file_data",uri))
+            else->error("Unsupported media modality")
+        }
     }
     fun images(provider:String,media:JSONArray?):List<ImageInput>{
         if(media!=null&&media.length()>0&&provider !in setOf("openai","anthropic","gemini","openrouter"))
@@ -276,10 +345,11 @@ internal object PersonalInferenceWire{
             ImageInput(mime,data)
         }
     }
-    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList(),effort:String="low",toolSelection:Boolean=false,calculatorSelection:Boolean=false,mcpSelection:Boolean=false,mcpHistory:JSONArray?=null,mcpAllowTools:Boolean=true):Request{
+    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList(),effort:String="low",toolSelection:Boolean=false,calculatorSelection:Boolean=false,mcpSelection:Boolean=false,mcpHistory:JSONArray?=null,mcpAllowTools:Boolean=true,inlineMedia:List<InlineInput> = emptyList()):Request{
         require(PersonalProviderCatalog.validModel(profile.model)&&PersonalProviderCatalog.validKey(key)&&limit>0)
         val provider=PersonalProviderCatalog.provider(profile.provider)
         require(images.isEmpty()||(profile.provider in setOf("openai","anthropic","gemini","openrouter")&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
+        require(inlineMedia.isEmpty()||(profile.provider in setOf("gemini","openrouter")&&!toolSelection&&!stream&&images.isEmpty()&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
         val body=JSONObject()
         val url=when(profile.provider){
             "anthropic"->{
@@ -307,7 +377,10 @@ internal object PersonalInferenceWire{
                 for(i in 0 until turns.length()){
                     val row=turns.getJSONObject(i)
                     val parts=JSONArray().put(JSONObject().put("text",row.getString("content")))
-                    if(i==turns.length()-1)images.forEach{image->parts.put(JSONObject().put("inlineData",JSONObject().put("mimeType",image.mime).put("data",image.data)))}
+                    if(i==turns.length()-1){
+                        images.forEach{image->parts.put(JSONObject().put("inlineData",JSONObject().put("mimeType",image.mime).put("data",image.data)))}
+                        inlineMedia.forEach{item->parts.put(JSONObject().put("inlineData",JSONObject().put("mimeType",item.mime).put("data",item.data)))}
+                    }
                     contents.put(JSONObject().put("role",if(row.getString("role")=="assistant")"model"else"user").put("parts",parts))
                 }
                 body.put("systemInstruction",JSONObject().put("parts",JSONArray().put(JSONObject().put("text",system))))
@@ -318,10 +391,11 @@ internal object PersonalInferenceWire{
                 val messages=JSONArray().put(JSONObject().put("role","system").put("content",system))
                 for(i in 0 until turns.length()){
                     val row=turns.getJSONObject(i)
-                    if(i==turns.length()-1&&images.isNotEmpty()){
+                    if(i==turns.length()-1&&(images.isNotEmpty()||inlineMedia.isNotEmpty())){
                         val parts=JSONArray().put(JSONObject().put("type","text").put("text",row.getString("content")))
                         images.forEach{image->parts.put(JSONObject().put("type","image_url").put("image_url",
                             JSONObject().put("url","data:"+image.mime+";base64,"+image.data)))}
+                        inlineMedia.forEachIndexed{index,item->parts.put(openRouterInlinePart(item,index+1))}
                         messages.put(JSONObject().put("role","user").put("content",parts))
                     }else messages.put(row)
                 }
@@ -360,6 +434,10 @@ internal object PersonalInferenceWire{
             else if(calculatorSelection)PersonalToolSelection.applyCalculator(body,profile.provider)
             else PersonalToolSelection.apply(body,profile.provider)
         }else applyReasoning(profile,body,effort)
+        if(inlineMedia.isNotEmpty()&&profile.provider=="openrouter"){
+            body.put("provider",JSONObject().put("allow_fallbacks",false).put("require_parameters",true))
+            if(inlineMedia.any{it.modality=="file"})body.put("plugins",JSONArray().put(JSONObject().put("id","file-parser").put("pdf",JSONObject().put("engine","native"))))
+        }
         require(body.toString().toByteArray(Charsets.UTF_8).size<=5_350_000)
         return Request.Builder().url(url).header("Accept",if(stream)"text/event-stream"else"application/json")
             .apply{when(provider.auth){

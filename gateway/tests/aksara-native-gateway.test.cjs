@@ -1406,3 +1406,25 @@ test("native media candidates require consent",()=>{
   assert.equal(r.nativeMediaGrant,true);
  }
 });
+
+test("OpenRouter native inline media dispatch pins discovered model and keeps complete payload",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const Credentials=require("../netlify/functions/lib/adaptive-credentials");
+ const names=["AKSARA_FREE_FALLBACKS","AKSARA_IMAGE_FALLBACK_ENABLED"],saved=names.map(k=>process.env[k]),original=global.fetch;
+ try{
+  process.env.AKSARA_FREE_FALLBACKS="true";process.env.AKSARA_IMAGE_FALLBACK_ENABLED="true";
+  let posted=0;
+  global.fetch=async(url,opts)=>{
+   if(url.includes("/models?"))return Response.json({data:[{id:"fixture/text:free",architecture:{input_modalities:["text"],output_modalities:["text"]}},{id:"fixture/omni:free",architecture:{input_modalities:["text","audio","video","file"],output_modalities:["text"]}}]});
+   posted++;const body=JSON.parse(opts.body);
+   assert.equal(body.model,"fixture/omni:free");assert.equal(body.provider.allow_fallbacks,false);
+   assert.equal(body.plugins[0].pdf.engine,"native");assert.deepEqual(body.messages.at(-1).content.map(x=>x.type),["text","input_audio","video_url","file"]);
+   return Response.json({model:body.model,choices:[{message:{content:"fixture answer"},finish_reason:"stop"}]});
+  };
+  await Credentials.run(adaptiveEvent({openrouter:adaptiveRow("synthetic-inline-media-key")}),async()=>{
+   const result=await Router.complete({system:"fixture",history:[],question:"Analyze all selected media",only:["openrouter"],mediaInputs:[{mimeType:"audio/wav",data:"AAAA"},{mimeType:"video/mp4",data:"AAAA"},{mimeType:"application/pdf",data:"AAAA"}],deadline:Date.now()+10000});
+   assert.equal(result.reply,"fixture answer");assert.equal(result.mediaAccepted,3);assert.equal(posted,1);
+   return {statusCode:200,body:JSON.stringify(result)};
+  });
+ }finally{global.fetch=original;names.forEach((k,i)=>saved[i]===undefined?delete process.env[k]:process.env[k]=saved[i]);}
+});

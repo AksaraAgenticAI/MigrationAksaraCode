@@ -597,4 +597,30 @@ class PersonalProviderContractTest {
         assertTrue(models.first{it.id=="fixture"}.toolCalling)
         assertFalse(models.first{it.id=="mistral-small-2506"}.toolCalling)
     }
+
+    @Test fun extendedMediaUsesExactSelectedProviderAndTypedParts(){
+        fun row(mime:String,text:String)=JSONObject().put("mimeType",mime)
+            .put("data",java.util.Base64.getEncoder().encodeToString(text.toByteArray(Charsets.US_ASCII)))
+        val media=JSONArray().put(row("audio/wav","RIFF0000WAVE")).put(row("video/mp4","0000ftyp")).put(row("application/pdf","%PDF-1.7"))
+        val turns=JSONArray().put(JSONObject().put("role","user").put("content","Analyze all three"))
+        val profile=PersonalProviderVault.Profile("openrouter","fixture/omni")
+        val inputs=PersonalInferenceWire.inlineMedia(profile.provider,media)
+        val request=PersonalInferenceWire.request(profile,"synthetic-key","shared",turns,1000,inlineMedia=inputs)
+        val buf=okio.Buffer();request.body!!.writeTo(buf)
+        val body=JSONObject(buf.readUtf8())
+        assertEquals(profile.model,body.getString("model"))
+        val parts=body.getJSONArray("messages").getJSONObject(1).getJSONArray("content")
+        assertEquals(4,parts.length())
+        assertEquals("input_audio",parts.getJSONObject(1).getString("type"))
+        assertEquals("video_url",parts.getJSONObject(2).getString("type"))
+        assertEquals("file",parts.getJSONObject(3).getString("type"))
+        assertEquals("native",body.getJSONArray("plugins").getJSONObject(0).getJSONObject("pdf").getString("engine"))
+        assertFalse(body.getJSONObject("provider").getBoolean("allow_fallbacks"))
+        assertThrows(ApiFailure::class.java){PersonalInferenceWire.inlineMedia("deepseek",media)}
+        assertThrows(ApiFailure::class.java){PersonalInferenceWire.inlineMedia("openrouter",JSONArray().put(row("audio/wav","not audio")))}
+        val catalogue=JSONObject("""{"data":[{"id":"fixture/omni","architecture":{"input_modalities":["text","audio","video","file"],"output_modalities":["text"]}}]}""")
+        assertTrue(PersonalProviderDiscovery.supportsOpenRouterInput(catalogue,profile.model,setOf("text","audio","video","file")))
+        assertFalse(PersonalProviderDiscovery.supportsOpenRouterInput(catalogue,profile.model,setOf("image")))
+        assertFalse(PersonalProviderDiscovery.supportsOpenRouterInput(catalogue,"fixture/other",setOf("text","audio")))
+    }
 }

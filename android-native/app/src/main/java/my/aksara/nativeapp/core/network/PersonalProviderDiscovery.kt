@@ -75,6 +75,24 @@ internal object PersonalProviderDiscovery {
         }
         throw IOException("Catalogue pagination exceeds safe limit")
     }
+    /** Exact selected chat model capability; no paid probe, no attachment bytes. */
+    suspend fun supportsOpenRouterInput(key:String,model:String,modalities:Set<String>):Boolean{
+        val req=request("openrouter",key).newBuilder().url("https://openrouter.ai/api/v1/models?output_modalities=text").build()
+        return supportsOpenRouterInput(json(req),model,modalities)
+    }
+    internal fun supportsOpenRouterInput(catalogue:JSONObject,model:String,modalities:Set<String>):Boolean{
+        val rows=catalogue.optJSONArray("data")?:return false
+        if(rows.length()>10000||modalities.isEmpty()||!PersonalProviderCatalog.validModel(model))return false
+        return (0 until rows.length()).any{i->
+            val row=rows.optJSONObject(i)?:return@any false
+            if(row.optString("id")!=model)return@any false
+            val architecture=row.optJSONObject("architecture")?:return@any false
+            val inputs=architecture.optJSONArray("input_modalities")?:return@any false
+            val outputs=architecture.optJSONArray("output_modalities")?:return@any false
+            val advertised=(0 until inputs.length()).map{inputs.optString(it)}.toSet()
+            modalities.all{it in advertised}&&(0 until outputs.length()).any{outputs.optString(it)=="text"}
+        }
+    }
     private suspend fun json(request:Request):JSONObject = suspendCancellableCoroutine{continuation->
         val call=client.newCall(request)
         continuation.invokeOnCancellation{call.cancel()}
