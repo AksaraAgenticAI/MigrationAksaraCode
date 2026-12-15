@@ -62,3 +62,8 @@ The owner reiterates the existing product objective: ordinary natural-language M
 
 ## Adaptive catalogue navigation
 - Build resource-bounded pages from the same approved, eligible catalogue. Stable tool indices survive page changes. The provider may request a local catalogue page using the existing decision protocol; this never invokes a remote tool, counts as evidence, grants permissions or bypasses write approval. Oversized individual schemas are reported to the planner. Test covers multi-page coverage and byte budget. General semantic routing, newly discovered action classification and full schema coverage still require work.
+
+## Semantic admission and schema expansion
+- Existing MCP planner receives locally suggested connector candidates from approved tool capabilities, including ordinary PR wording and named connector references, rather than requiring a command prefix. Inferred requests may return to normal chat only when the planner selects no action. No connector call or approval is fabricated. Negative mutation clauses no longer suppress legitimate read requests.
+- Newly discovered GitHub operations are eligible for exact user approval under actual scope and write journalling, rather than excluded solely by an unknown name. Existing protected branch, known write and inherited read-only contracts retained. No automatic execution based on untrusted read-only annotations.
+- Added bounded local JSON Pointer definition resolution, uniqueItems and multipleOf validation, and format annotations. External/recursive refs and unsupported constraints remain diagnosed, not silently accepted. Tests added; actual provider/model and full schema inventory need CI and physical verification.

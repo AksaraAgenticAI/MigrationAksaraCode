@@ -6,6 +6,21 @@ import org.junit.Test
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 
 class McpChatToolsTest {
+    @Test fun approvedCapabilitiesSuggestNaturalRequestsAndKeepUnknownActionsJournalled(){
+        val entry=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-github"))
+        val row=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,
+            setOf("list_pull_requests","create_repository","new_operation"),1L,authenticated=true)
+        assertEquals(listOf(row.id),McpChatTools.suggestedTargets("PR terkini dah selesai?",listOf(row)))
+        assertEquals(listOf(row.id),McpChatTools.suggestedTargets("Macam mana status projek aku dekat GitHub?",listOf(row)))
+        assertTrue(McpChatTools.suggestedTargets("Apa itu GitHub?",listOf(row)).isEmpty())
+        val q="Guna GitHub untuk cipta repository"
+        assertTrue(McpChatTools.discoveredGithubEligible(q,null,"create_repository",false))
+        assertTrue(McpChatTools.discoveredGithubActionAllowed(q,null,"create_repository",JSONObject().put("name","fixture"),false))
+        assertTrue(McpChatTools.requiresWriteCheckpoint(row,"create_repository",false))
+        assertFalse(McpChatTools.discoveredGithubActionAllowed("Semak GitHub tanpa ubah",null,"create_repository",JSONObject(),false))
+        assertFalse(McpChatTools.discoveredGithubActionAllowed(q,null,"new_operation",JSONObject().put("owner","other"),false))
+    }
+
     @Test fun cataloguePagesPreserveAllFittingIndices(){
         val rows=(0 until 30).map{i->"server" to JSONObject().put("index",i).put("description","x".repeat(100))}
         val pages=McpChatTools.cataloguePages(rows,500)
@@ -212,7 +227,7 @@ class McpChatToolsTest {
             assertTrue(McpChatTools.registeredTargets(q,listOf(github.copy(authenticated=false))).isEmpty())
         }
         assertFalse(McpChatTools.explicitRequest("Semak PR 197"))
-        assertTrue(McpChatTools.registeredTargets("Semak GitHub tetapi jangan ubah",listOf(github)).isEmpty())
+        assertEquals(listOf(github.id),McpChatTools.registeredTargets("Semak GitHub tetapi jangan ubah",listOf(github)))
         assertTrue(McpChatTools.registeredTargets("Semak GitHub untuk password",listOf(github)).isEmpty())
     }
     @Test fun directEngineeringRequestsReachTheSameExecutor(){
