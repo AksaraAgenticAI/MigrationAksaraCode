@@ -211,15 +211,6 @@ object ContextPolicy {
             .map{it.trim().lowercase(Locale.ROOT)}.filter{it in known}.distinct().toList()
     }
 
-    internal fun transportIdentity(line:String):String {
-        val topic=NativeMemoryIntegrity.revisionTopic(line)?:return line
-        val whitespace=Regex("""\s+""")
-        // Preserve case and punctuation in values (e.g. code identifiers),
-        // and preserve distinct subjects even when their values are identical.
-        return line.substringBefore(']')+"] "+topic.trim().lowercase(Locale.ROOT).replace(whitespace," ")+
-            " => "+line.substringAfter(" => ").trim().replace(whitespace," ")
-    }
-
     fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null):String {
         if(!enabled||NativeSemanticRetrieval.isPrivate(question))return ""
         val questionTokens=tokens(question)
@@ -269,16 +260,7 @@ object ContextPolicy {
         // Transport ceilings are not storage limits. Use the remaining model budget
         // when known; otherwise keep within the gateway's 8k memory field.
         var left=(availableChars?:8000).coerceIn(0,8000)
-        // Deduplicate delivery only, never canonical storage. E5 neighbors may
-        // be paraphrases or contradictions; collapse only verifiably identical
-        // subject, category and value after whitespace normalization.
-        val delivered=mutableSetOf<String>()
-        fun add(line:String){
-            val key=transportIdentity(line)
-            if(line.length+2<=left&&(profileRecall||delivered.add(key))){
-                selected.add(line);left-=line.length+2
-            }
-        }
+        fun add(line:String){if(line.length+2<=left){selected.add(line);left-=line.length+2}}
         // Round-robin relevant categories so a large skill list cannot
         // consume all the context before owner facts/preferences.
         val groups=listOf(preferences.iterator(),facts.iterator(),ranked.iterator())

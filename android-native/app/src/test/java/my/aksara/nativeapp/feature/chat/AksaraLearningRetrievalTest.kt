@@ -5,20 +5,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraLearningRetrievalTest {
-    @Test fun livingMemoryDeliveryDeduplicatesEquivalentFormattingButRetainsDistinctClaims(){
-        val notes=listOf("[Pengetahuan pengguna] project language => Rust",
-            "[Pengetahuan pengguna] project  language => Rust",
-            "[Pengetahuan pengguna] project   language => Go",
-            "[Pengetahuan pengguna] other project language => Rust").joinToString("\n")
-        val selected=ContextPolicy.selectMemory(notes,"project language")
-        assertEquals(3,selected.lines().size)
-        assertTrue(selected.contains("=> Go"))
-        assertTrue(selected.contains("other project language => Rust"))
-        assertEquals(4,notes.lines().size)
-        assertNotEquals(ContextPolicy.transportIdentity("[Pengetahuan pengguna] identifier => Foo"),
-            ContextPolicy.transportIdentity("[Pengetahuan pengguna] identifier => foo"))
-    }
-
     @Test fun localChecksAreReal(){
         AksaraContinuousLearning.localChecks().forEach{(name,passed)->assertTrue(name,passed)}
     }
