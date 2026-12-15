@@ -192,7 +192,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // Preserve medium reasoning for concept and follow-up questions. Only genuine
    // low-effort turns should be reduced to the fastest GPT-OSS setting.
    const simple=reasoningLevel!=="high"&&(!!reaction||(["conversation","general","explain"].includes(task)&&reasoningLevel==="low"));
-   const outputLimit=nativeTransport?Math.max(400,Math.min(4400,maxTokens)):Math.min(reaction?500:simple?1500:6000,Math.max(400,maxTokens,reasoningLevel==="high"&&["technical","critique","hypothetical"].includes(task)?2200:0));
+   const outputGrant=nativeTransport?Math.max(400,maxTokens):Math.min(reaction?500:simple?1500:6000,Math.max(400,maxTokens,reasoningLevel==="high"&&["technical","critique","hypothetical"].includes(task)?2200:0));
    // Keep the complete intentional personality in an identical first message.
    // Per-turn guidance has its own system message, allowing whole-message
    // prefix caching without rewriting or shortening that personality.
@@ -225,6 +225,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
        :m);
    }
    const dispatchMetrics=dispatchTextMetrics(providerMessages,messages.length-2);
+   const outputLimit=nativeTransport?Potential.modelOutputBudget(provider.id,model,outputGrant):outputGrant;
    const body={model,messages:providerMessages,temperature:0.35,max_tokens:outputLimit,...(onDelta?{stream:true}:{} )};
    if(naraModel&&naraModel!==Mesh.NARA_MODELS[0])delete body.stream;
    if(builtTools.length){

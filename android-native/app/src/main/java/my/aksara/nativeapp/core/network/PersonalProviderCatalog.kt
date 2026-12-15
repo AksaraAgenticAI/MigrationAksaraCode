@@ -6,7 +6,20 @@ import org.json.JSONArray
 /** Fixed provider origins. A discovered model is metadata, never permission to spend. */
 internal object PersonalProviderCatalog {
     data class Provider(val id:String,val name:String,val modelsUrl:String,val auth:String)
-    data class Model(val id:String,val contextTokens:Int?,val outputTokens:Int?,val methods:Set<String>,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false)
+    data class Model(val id:String,val contextTokens:Int?,val outputTokens:Int?,val methods:Set<String>,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false,
+        val outputModalities:Set<String> = emptySet(),val mediaAdapter:String?=null)
+    // Known wire contract, not a guess based on generic catalogue modalities.
+    fun mediaAdapter(provider:String,model:String):String? = when {
+        provider=="openai"&&model.matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))->"openai_image"
+        provider=="gemini"&&model=="gemini-omni-1.2-flash"->"gemini_video"
+        else->null
+    }
+    private fun outputModalities(row:JSONObject):Set<String>{
+        val arrays=listOfNotNull(row.optJSONArray("output_modalities"),row.optJSONArray("outputModalities"),
+            row.optJSONObject("architecture")?.optJSONArray("output_modalities"))
+        return arrays.flatMap{arr->(0 until minOf(arr.length(),32)).map{arr.optString(it).lowercase(java.util.Locale.ROOT)}}
+            .filter{it in setOf("text","image","video","audio","embedding")}.toSet()
+    }
     val providers=listOf(
         Provider("openai","OpenAI","https://api.openai.com/v1/models","bearer"),
         Provider("anthropic","Anthropic Claude","https://api.anthropic.com/v1/models","anthropic"),
@@ -60,7 +73,8 @@ internal object PersonalProviderCatalog {
             }
             Model(id,positive(row,"inputTokenLimit","context_length","context_window","max_context_length","max_input_tokens"),
                 positive(row,"outputTokenLimit","max_output_tokens","max_completion_tokens","max_completion_length")
-                    ?:row.optJSONObject("top_provider")?.let{positive(it,"max_completion_tokens")},supported,reasoning,toolCalling)
+                    ?:row.optJSONObject("top_provider")?.let{positive(it,"max_completion_tokens")},supported,reasoning,toolCalling,
+                outputModalities(row),mediaAdapter(providerId,id))
         }.distinctBy{it.id}.sortedBy{it.id}
     }
 }

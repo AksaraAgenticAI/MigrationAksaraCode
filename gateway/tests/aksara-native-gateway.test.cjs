@@ -929,6 +929,15 @@ test("capability observations identify the exact observed model and expire indep
  assert.equal(P.evidence("nararouter","chat",true,now).verifiedModel,"mistral-medium-free");
 });
 
+test("provider metadata separates output modalities and model-specific limits",()=>{
+ const P=require("../netlify/functions/aksara-native-provider-potential");
+ const model=P.modelMetadata("openrouter",{id:"vendor/video",context_length:100000,top_provider:{max_completion_tokens:1800},architecture:{output_modalities:["text","video","unknown"]}});
+ assert.equal(model.outputLimit,1800);
+ assert.equal(model.contextLength,100000);
+ assert.deepEqual(model.outputModalities,["text","video"]);
+ assert.equal(P.modelMetadata("gemini",{name:"models/fixture",outputTokenLimit:8192}).outputLimit,8192);
+ assert.equal(P.modelOutputBudget("unknown","fixture",9000),9000);
+});
 test("modern reviewer order has no vendor exclusions and cannot expand consent",()=>{
  const R=require("../netlify/functions/aksara-native-provider-router");
  const ranked=["workers_ai","nararouter","openrouter","gemini","groq","sealion"];

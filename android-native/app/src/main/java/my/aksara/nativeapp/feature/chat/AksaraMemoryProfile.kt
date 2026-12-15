@@ -264,6 +264,14 @@ internal object AksaraMemoryProfile {
     }
     /** The optional already-selected on-device model proposes extractive facts.
      * Its output is never a trusted instruction or evidence from assistant text. */
+    /** Strip only a recognized explicit save envelope, not management commands.
+     * This allows the existing grounded extractor to interpret unsupported notes. */
+    internal fun explicitSynthesisStatement(question:String):String? {
+        if(!isExplicitSave(question)||isManagementRequest(question))return null
+        val body=question.trim().replace(explicitSavePrefix,"").replace(explicitNamedSave,"").trim()
+        return body.takeIf{it!=question.trim()&&synthesisPrompt(it)!=null}
+    }
+
     fun synthesisPrompt(question:String):String? {
         val q=question.trim().trimEnd('.','!')
         // Fast-path rejection is limited to clearly non-factual examples and
@@ -283,6 +291,11 @@ internal object AksaraMemoryProfile {
         return if(facts!=null)(0 until facts.length()).all{i->
             facts.optJSONObject(i)?.let{it.opt("topic") is String&&it.opt("value") is String}==true
         } else obj.opt("topic") is String&&obj.opt("value") is String
+    }
+    internal fun proposalHasFacts(output:String):Boolean {
+        val obj=decodeProposal(output)?:return false
+        return recognizedProposal(output)&&(obj.optJSONArray("facts")?.length()?.let{it>0}
+            ?: (obj.optString("topic").isNotBlank()&&obj.optString("value").isNotBlank()))
     }
     /** Queue a successfully captured source for a second, additive pass. No
      * change to fast capture or explicit management; queue stores IDs only. */

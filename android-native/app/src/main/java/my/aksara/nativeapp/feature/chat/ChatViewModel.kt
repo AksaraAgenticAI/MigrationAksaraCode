@@ -802,19 +802,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val capture=captureOwnerMemory(memoryQuestion,user,localOnly,explicitMemorySave,nativeDeterministic,
                     !publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&
                         (media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0,
-                    providerProposal=if(!localOnly&&explicitMemorySave&&AksaraMemoryProfile.isManagementRequest(memoryQuestion))
+                    providerProposal=if(!localOnly&&explicitMemorySave&&AdaptivePoolConsent.allowed(getApplication<Application>()))
                         { prompt -> interpretMemoryCommand(memoryQuestion,prompt,planSelected) } else null)
                 pendingOwnerSynthesis=capture.synthesis
                 memoryWriteFailed=capture.failed
                 if(explicitMemorySave){
                     val expected=AksaraMemoryProfile.learn("",memoryQuestion)
                     val management=AksaraMemoryProfile.isManagementRequest(memoryQuestion)
-                    val saved=capture.receipt&&(management||expected.isNotBlank()&&expected.lines().all{it in savedContext.memoryNotes.lines()})
+                    val entries=capture.savedEntries.ifEmpty{expected.lines().filter{it.isNotBlank()}}
+                    val saved=capture.receipt&&(management||entries.isNotEmpty()&&entries.all{it in savedContext.memoryNotes.lines()})
                     val reply=when {
                         !contextReadable||!savedContext.memoryEnabled->"Memori tidak tersedia atau dimatikan. Tiada maklumat disimpan."
                         memoryWriteFailed->"Aku belum dapat mengesahkan perubahan memori ini. Tiada pengesahan simpanan diberikan. Semak Memory Summary atau cuba semula."
                         saved&&management->"Perubahan memori disahkan dalam Memory Summary."
-                        saved->"Disimpan dalam memori Aksara:\n"+expected.lines().joinToString("\n"){it.substringAfter("] ").replace(" => ",": ")}+"\nHanya butiran yang disahkan oleh penghurai memori disimpan."
+                        saved->"Disimpan dalam memori Aksara:\n"+entries.joinToString("\n"){it.substringAfter("] ").replace(" => ",": ")}+"\nButiran ini disahkan dalam memori setempat."
                         else->"Maklumat ini belum disimpan. Gunakan arahan ingatan yang jelas dan maklumat bukan sensitif; maklumat yang tidak disokong tidak disimpan secara automatik."
                     }
                     val model="native-profile-capture-v1"
@@ -1791,7 +1792,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val result=api.post(BackendRoutes.CHAT,payload.put("memoryProposalProvider",provider))
         return result.optString("reply").takeIf{result.optString("provider")==provider&&it.isNotBlank()}
     }
-    private data class OwnerCapture(val synthesis:String?=null,val failed:Boolean=false,val receipt:Boolean=false)
+    private data class OwnerCapture(val synthesis:String?=null,val failed:Boolean=false,val receipt:Boolean=false,val savedEntries:List<String> = emptyList())
 
     private suspend fun captureOwnerMemory(memoryQuestion:String,user:Message,localOnly:Boolean,
         explicitMemorySave:Boolean,nativeDeterministic:Boolean,eligible:Boolean,
@@ -1808,7 +1809,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if(learned==old.memoryNotes){
             if(explicitMemorySave){
                 val expected=AksaraMemoryProfile.learn("",memoryQuestion)
-                if(!management&&(expected.isBlank()||!expected.lines().all{it in old.memoryNotes.lines()}))return OwnerCapture()
+                if(!management&&(expected.isBlank()||!expected.lines().all{it in old.memoryNotes.lines()})){
+                    val statement=AksaraMemoryProfile.explicitSynthesisStatement(memoryQuestion)?:return OwnerCapture()
+                    val changed=contextMaintenance.synthesizeOwnerFact(statement,user.at,user.id,providerProposal){
+                        contextReadable&&activeRequestId!=null
+                    }
+                    if(!changed)return OwnerCapture()
+                    val entries=savedContext.memoryNotes.lines().filter{it.isNotBlank()&&it !in old.memoryNotes.lines()}
+                    if(entries.isEmpty())return OwnerCapture()
+                    derivedContext.ownerMemoryChanged(old.memoryNotes,savedContext.memoryNotes)
+                    return OwnerCapture(receipt=true,savedEntries=entries)
+                }
                 return try{persistence.persistVerifiedMemory(old);OwnerCapture(receipt=true)}
                     catch(e:CancellationException){throw e}catch(_:Exception){OwnerCapture(failed=true)}
             }

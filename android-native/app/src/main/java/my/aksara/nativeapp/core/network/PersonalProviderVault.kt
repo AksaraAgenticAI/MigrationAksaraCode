@@ -14,7 +14,9 @@ import org.json.JSONObject
 
 /** One device-local vault for personal Main Chat profiles and explicit access consent. */
 internal class PersonalProviderVault(context:Context) {
-    data class Profile(val provider:String,val model:String,val contextTokens:Int?=null,val outputTokens:Int?=null,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false)
+    data class Profile(val provider:String,val model:String,val contextTokens:Int?=null,val outputTokens:Int?=null,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false,val outputModalities:Set<String> = emptySet()){
+        val mediaAdapter:String? get()=PersonalProviderCatalog.mediaAdapter(provider,model)
+    }
     data class Access(val mode:String="Adaptive",val provider:String="",val outputBudget:Int=8192,val maxCalls:Int=1,val publicResearch:Boolean=false,val billingFallback:Boolean=false,val transientFallback:Boolean=false){
         init{
             require(mode in setOf("Adaptive","BYOK","Hybrid"))
@@ -28,7 +30,7 @@ internal class PersonalProviderVault(context:Context) {
         suspend fun <T> useKey(block:suspend (String)->T):T=block(secret)
         internal fun encoded()=JSONObject().put("provider",profile.provider).put("model",profile.model)
             .put("contextTokens",profile.contextTokens?:JSONObject.NULL).put("outputTokens",profile.outputTokens?:JSONObject.NULL)
-            .put("reasoning",JSONArray(profile.reasoning.sorted())).put("toolCalling",profile.toolCalling).put("secret",secret).put("accountId",accountId).put("revision",revision)
+            .put("reasoning",JSONArray(profile.reasoning.sorted())).put("toolCalling",profile.toolCalling).put("outputModalities",JSONArray(profile.outputModalities.sorted())).put("secret",secret).put("accountId",accountId).put("revision",revision)
         override fun toString()="[Personal credential redacted]"
     }
     private data class Stored(val profiles:List<Credential> = emptyList(),val access:Access=Access(),val adaptive:List<Credential> = emptyList())
@@ -60,7 +62,8 @@ internal class PersonalProviderVault(context:Context) {
                 PersonalProviderCatalog.provider(provider)
                 val model=item.getString("model")
                 require(PersonalProviderCatalog.validModel(model))
-                Credential(Profile(provider,model,item.optInt("contextTokens").takeIf{it>0},item.optInt("outputTokens").takeIf{it>0},item.optJSONArray("reasoning")?.let{a->(0 until minOf(a.length(),16)).map{a.optString(it)}.toSet()}.orEmpty(),item.optBoolean("toolCalling",false)),item.getString("secret"))
+                Credential(Profile(provider,model,item.optInt("contextTokens").takeIf{it>0},item.optInt("outputTokens").takeIf{it>0},item.optJSONArray("reasoning")?.let{a->(0 until minOf(a.length(),16)).map{a.optString(it)}.toSet()}.orEmpty(),item.optBoolean("toolCalling",false),
+                    item.optJSONArray("outputModalities")?.let{a->(0 until minOf(a.length(),32)).map{a.optString(it)}.filter{it in setOf("text","image","video","audio","embedding")}.toSet()}.orEmpty()),item.getString("secret"))
             }.also{rows->require(rows.map{it.profile.provider}.distinct().size==rows.size)}
             val a=container.optJSONObject("access")
             val access=if(a==null)Access()else Access(a.getString("mode"),a.getString("provider"),a.getInt("outputBudget"),a.getInt("maxCalls"),a.optBoolean("publicResearch",false),a.optBoolean("billingFallback",false),a.optBoolean("transientFallback",false))
@@ -96,7 +99,7 @@ internal class PersonalProviderVault(context:Context) {
         val stored=load()
         // Changing the key or selected model revokes previously granted use.
         ProviderTelemetry.clear("byok_"+provider)
-        persist(Stored(stored.profiles.filterNot{it.profile.provider==provider}+Credential(Profile(provider,model.id,model.contextTokens,model.outputTokens,model.reasoning,model.toolCalling),secret),
+        persist(Stored(stored.profiles.filterNot{it.profile.provider==provider}+Credential(Profile(provider,model.id,model.contextTokens,model.outputTokens,model.reasoning,model.toolCalling,model.outputModalities),secret),
             if(stored.access.provider==provider)Access()else stored.access,stored.adaptive))
     }
     fun adaptiveRevisions():Map<String,String> = synchronized(lock){load().adaptive.associate{it.profile.provider to it.revision}}

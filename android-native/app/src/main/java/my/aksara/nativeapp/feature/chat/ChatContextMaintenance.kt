@@ -77,9 +77,12 @@ internal class ChatContextMaintenance(
             val local=if(NativeResourceGovernor.allowExtraWork(app))try{withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}}
                 catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
             if(savedContext!=before||!isCurrentRequest())return false
-            val proposal=local?.takeIf{AksaraMemoryProfile.recognizedProposal(it)}?:try{
+            // A syntactically valid empty local proposal is not evidence that
+            // a stronger already-authorized interpreter has nothing to add.
+            val proposal=local?.takeIf{AksaraMemoryProfile.proposalHasFacts(it)}?:try{
                 withTimeoutOrNull(15_000L){providerProposal?.invoke(prompt)}
             }catch(e:CancellationException){throw e}catch(_:Exception){null}
+                ?:local?.takeIf{AksaraMemoryProfile.recognizedProposal(it)}
             if(savedContext!=before||!isCurrentRequest())return false
             if(proposal.isNullOrBlank()||!AksaraMemoryProfile.recognizedProposal(proposal)){
                 complete=false

@@ -68,6 +68,16 @@ class PersonalProviderContractTest {
         assertEquals(1000000,premium.single().contextTokens)
         assertNull(premium.single().outputTokens)
     }
+    @Test fun mediaMetadataIsSeparateFromRegisteredExecutionAdapter(){
+        val rows=PersonalProviderCatalog.parse("openrouter",JSONObject("""{"data":[{"id":"vendor/video","architecture":{"output_modalities":["text","video"]}}]}"""))
+        assertEquals(setOf("text","video"),rows.single().outputModalities)
+        assertNull(rows.single().mediaAdapter)
+        val image=PersonalProviderCatalog.parse("openai",JSONObject("""{"data":[{"id":"gpt-image-1"}]}""")).single()
+        assertEquals("openai_image",image.mediaAdapter)
+        assertTrue(image.outputModalities.isEmpty())
+        assertEquals("gemini_video",PersonalProviderVault.Profile("gemini","gemini-omni-1.2-flash").mediaAdapter)
+        assertNull(PersonalProviderVault.Profile("gemini","unknown",outputModalities=setOf("video")).mediaAdapter)
+    }
     @Test fun credentialDebugRepresentationIsRedacted(){
         val credential=PersonalProviderVault.Credential(PersonalProviderVault.Profile("openai","model-test"),"synthetic-test-key")
         assertFalse(credential.toString().contains("synthetic-test-key"))

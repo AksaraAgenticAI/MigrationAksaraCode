@@ -30,7 +30,7 @@ internal data class PersonalMediaRequest(
             if(q.length !in 1..4000||q.startsWith("/")||q.contains('\u0000'))return null
             val normalized=q.replace(Regex("\\s+")," ")
             if(Regex("""\b(?:jangan|do not|don't|tak nak|tidak mahu)\s+(?:jana|generate|buat|create|lukis|hasilkan)\b""",RegexOption.IGNORE_CASE).containsMatchIn(normalized))return null
-            if(profile.provider=="openai"&&profile.model.matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))){
+            if(profile.mediaAdapter=="openai_image"){
                 if(my.aksara.nativeapp.feature.chat.StudioIntent.prompt(normalized,4000)==null)return null
                 val size=when{
                     Regex("""\b(?:1536x1024|landscape|3:2)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1536x1024"
@@ -44,7 +44,7 @@ internal data class PersonalMediaRequest(
                 }
                 return "/agent run premiumimage: "+profile.model+" $size $quality: $q"
             }
-            if(profile.provider!="gemini"||profile.model!="gemini-omni-1.2-flash")return null
+            if(profile.mediaAdapter!="gemini_video")return null
             val intent=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|render)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:video|klip|clip)(?:\s*:\s*|\s+)(.+)$""",RegexOption.IGNORE_CASE).matchEntire(normalized.trimEnd('?'))?:return null
             if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code|skrip|script|tadi|itu|from|daripada)\b""",RegexOption.IGNORE_CASE).containsMatchIn(intent.groupValues[1]))return null
             val seconds=Regex("""\b(\d{1,4})\s*(?:saat|detik|seconds?|secs?|s)\b""",RegexOption.IGNORE_CASE).find(q)?.groupValues?.get(1)?.toIntOrNull()?:3

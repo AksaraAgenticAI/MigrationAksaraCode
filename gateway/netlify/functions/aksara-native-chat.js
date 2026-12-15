@@ -249,10 +249,13 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
  const functionTask=!r.mcpNativeDecision&&tools.some(t=>t.functionDeclarations)?Potential.functionRequest(r):null;
  let functionExecuted=false;
  const body={systemInstruction:{parts:[{text:system}]},contents,
-  generationConfig:{maxOutputTokens:r.purpose==="reflection"?500:r.purpose==="summary"?1400:r.outputBudget||2500,
+  generationConfig:{maxOutputTokens:Potential.modelOutputBudget("gemini",model,r.purpose==="reflection"?500:r.purpose==="summary"?1400:r.outputBudget||2500),
   thinkingConfig:{thinkingLevel:r.effort},...(r.purpose==="reflection"||r.format==="json"&&!tools.length?{responseMimeType:"application/json"}:{})},...(tools.length?{tools}:{}),...(r.mcpNativeDecision?{toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:[MCP_DECISION_NAME]}}}:functionTask?{toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:["aksara_calculate"]}}}:{})};
  try{
-  const call=()=>fetchFn("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+(onDelta&&!functionTask?":streamGenerateContent?alt=sse":":generateContent"),{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body),signal:control.signal,redirect:"error"});
+  const call=()=>{
+   body.generationConfig.maxOutputTokens=Potential.modelOutputBudget("gemini",model,r.purpose==="reflection"?500:r.purpose==="summary"?1400:r.outputBudget||2500);
+   return fetchFn("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+(onDelta&&!functionTask?":streamGenerateContent?alt=sse":":generateContent"),{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body),signal:control.signal,redirect:"error"});
+  };
   let response=await call();
   // Retry only a rejected optional thinking parameter, not quota, auth, timeouts or an answer.
   if(!r.mcpPinned&&response.status===400&&!retried&&!control.signal.aborted){

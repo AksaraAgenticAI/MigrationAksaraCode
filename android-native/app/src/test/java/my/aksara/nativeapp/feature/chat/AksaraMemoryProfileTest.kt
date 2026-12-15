@@ -183,6 +183,17 @@ class AksaraMemoryProfileTest{
         assertTrue(AksaraMemoryProfile.factTopics("Contoh: nama projek aku Cedar. Warna kegemaran aku biru.").isEmpty())
         assertNull(AksaraMemoryProfile.synthesisPrompt("Contoh: nama projek aku Cedar"))
     }
+    @Test fun explicitSaveCanUseGroundedSemanticExtractionWithoutManagement(){
+        val statement=AksaraMemoryProfile.explicitSynthesisStatement("Ingat bahawa editor eksperimen aku ialah Helix")!!
+        assertEquals("editor eksperimen aku ialah Helix",statement)
+        val proposal="""{"facts":[{"topic":"editor eksperimen","value":"Helix","evidence":"editor eksperimen aku ialah Helix"}]}"""
+        assertTrue(AksaraMemoryProfile.proposalHasFacts(proposal))
+        assertFalse(AksaraMemoryProfile.proposalHasFacts("""{"facts":[]}"""))
+        assertTrue(AksaraMemoryProfile.mergeSynthesis("",statement,proposal).contains("Helix"))
+        assertFalse(AksaraMemoryProfile.mergeSynthesis("",statement,proposal.replace("Helix","Vim")).contains("Vim"))
+        assertNull(AksaraMemoryProfile.explicitSynthesisStatement("Simpan dalam memory summary, ganti editor Helix dengan Vim"))
+        assertNull(AksaraMemoryProfile.explicitSynthesisStatement("Ingat bahawa password rahsia"))
+    }
     @Test fun modelProposalRequiresOwnerEvidenceAndCannotOverwrite(){
         val q="Aku guna editor Helix"
         val json="""{"topic":"editor","value":"Helix"}"""
