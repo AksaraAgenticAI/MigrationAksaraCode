@@ -150,7 +150,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
     fun approveConnectorTools(id: String, selected: Set<String>): ServerSummary = synchronized(lifecycleLock) {
         check(!closed)
         val review = connectorReviews[id] ?: error("Discover tools before approving them.")
-        require(selected.isNotEmpty() && selected.size <= 64 && review.second.containsAll(selected))
+        require(selected.isNotEmpty() && review.second.containsAll(selected))
         require(registrations().firstOrNull { it.id == id } == review.first) { "Connector authorization changed." }
         val row = registry.list().first { it.id == id }
         val updated = row.copy(allowedTools = selected.toSet(), authorizationRevision = java.util.UUID.randomUUID().toString())

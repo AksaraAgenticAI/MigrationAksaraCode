@@ -6,6 +6,20 @@ import org.junit.Test
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 
 class McpChatToolsTest {
+    @Test fun naturalGithubRequestAndScopedSearchRegression(){
+        assertTrue(McpChatTools.explicitRequest("Semak 3 commit terkini pada branch main repository MigrationAksaraCode menggunakan GitHub connector."))
+        assertFalse(my.aksara.nativeapp.core.network.NativeSensitiveInput.detected("Gunakan GitHub connector dan beritahu username akaun GitHub aku yang sedang disambungkan."))
+        assertTrue(my.aksara.nativeapp.core.network.NativeSensitiveInput.detected("nombor akaun 123456789"))
+        val question="Gunakan GitHub connector untuk cari repository owner/project"
+        val scope=requireNotNull(McpChatTools.repositoryScope(question))
+        val schema=org.json.JSONObject("""{"type":"object","properties":{"query":{"type":"string"}}}""")
+        assertTrue(scope.supports(schema,"search_repositories"))
+        assertTrue(McpChatTools.githubActionAllowed(question,scope,"search_repositories",org.json.JSONObject().put("query","owner/project"),false))
+        assertFalse(McpChatTools.githubActionAllowed(question,scope,"search_repositories",org.json.JSONObject().put("query","owner/other"),false))
+        assertTrue(McpChatTools.githubActionAllowed(question,scope,"search_commits",org.json.JSONObject().put("query","repo:owner/project"),false))
+        assertFalse(McpChatTools.githubActionAllowed(question,scope,"search_commits",org.json.JSONObject().put("query","repo:owner/project OR repo:owner/other"),false))
+    }
+
     @Test fun selectedImageRequiresConsentAndNeverCarriesMetadata(){
         val item=ActiveAttachment(listOf("a"),"text","a","""[{"mimeType":"image/png","data":"iVBORw0KGgo=","filename":"secret"}]""","[]",1L,sharingAuthorized=true)
         val image=McpChatTools.inlineImages(item).getJSONObject(0)

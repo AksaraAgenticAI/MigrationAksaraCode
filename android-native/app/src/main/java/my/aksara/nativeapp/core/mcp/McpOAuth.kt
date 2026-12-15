@@ -94,7 +94,7 @@ internal object McpOAuth {
                 }
             }
             require(name.trim().length in 1..64 && (allowedTools.isNotEmpty() || catalogId?.let(McpConnectorCatalog::isReserved) == true))
-            require(allowedTools.size <= 64 && allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
+            require(allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
             val resourceMetadata = metadata(wellKnown(validate(connectionEndpoint), "oauth-protected-resource"))
             val resource = validate(resourceMetadata.getString("resource")).toASCIIString()
             require(resource == connectionEndpoint || (catalogId == "public-exa" && resource == requestedEndpoint)) { "OAuth resource mismatch." }

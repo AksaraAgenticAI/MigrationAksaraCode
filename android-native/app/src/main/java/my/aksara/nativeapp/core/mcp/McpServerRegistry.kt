@@ -58,7 +58,7 @@ internal class McpServerRegistry(context: Context) {
         val normalizedName = name.trim()
         require(normalizedName.length in 1..64)
         require(bearerToken == null || bearerToken.length in 1..4096)
-        require(allowedTools.size <= 64 && allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
+        require(allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
         val current = list().toMutableList()
         val stableId = id ?: UUID.randomUUID().toString()
         require(stableId.matches(Regex("[A-Za-z0-9_-]{1,64}")))
@@ -167,7 +167,6 @@ internal object McpServerRegistryCodec {
         val rows = (0 until array.length()).map { index ->
             val row = array.getJSONObject(index)
             val tools = row.getJSONArray("tools")
-            require(tools.length() <= 64)
             McpServerRegistry.Registration(
                 id = row.getString("id"),
                 name = row.getString("name"),
@@ -200,8 +199,7 @@ internal object McpServerRegistryCodec {
         val uri = McpEndpointPolicy.validate(row.endpoint, allowLocalDevelopment = false)
         require(uri.scheme == "https")
         require(row.bearerToken == null || row.bearerToken.length in 1..4096)
-        require(row.allowedTools.size <= 64 &&
-            row.allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
+        require(row.allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
         row.oauth?.let { grant ->
             require(row.bearerToken != null)
             McpEndpointPolicy.validate(grant.tokenEndpoint, false)

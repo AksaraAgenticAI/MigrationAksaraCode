@@ -216,13 +216,17 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                             }
                         }, Modifier.fillMaxWidth(), enabled = !busy)
                         if (tools.isNotEmpty()) {
+                            AksaraText(uiLabel("${chosen.size} of ${tools.size} tools selected","${chosen.size} daripada ${tools.size} alat dipilih"),size=12f)
+                            AksaraButton(uiLabel("Allow all","Benarkan semua"),{
+                                chosen=tools.map{it.name}.toSet()
+                            },Modifier.fillMaxWidth(),enabled=!busy&&chosen.size<tools.size)
                             tools.forEach { tool ->
                                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 10.dp, border = Color.Transparent) {
                                     Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         AksaraText(tool.name, size = 12f, weight = 600)
                                         if (tool.description.isNotBlank()) AksaraText(tool.description, size = 10f)
                                         AksaraButton(if (tool.name in chosen) uiLabel("Allowed","Dibenarkan") else uiLabel("Allow tool","Benarkan alat"),
-                                            { chosen = if (tool.name in chosen) chosen - tool.name else if (chosen.size < 64) chosen + tool.name else chosen },
+                                            { chosen = if (tool.name in chosen) chosen - tool.name else chosen + tool.name },
                                             Modifier.fillMaxWidth(), height = 34.dp, enabled = !busy)
                                     }
                                 }

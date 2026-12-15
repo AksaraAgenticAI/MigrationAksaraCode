@@ -51,7 +51,7 @@ internal class StreamableMcpClient(
     private val activeCalls = ConcurrentHashMap.newKeySet<okhttp3.Call>()
 
     init {
-        require(allowedTools.size <= 64 && allowedTools.all {
+        require(allowedTools.all {
             it.matches(Regex("[A-Za-z0-9_.-]{1,96}"))
         })
         require(bearerToken == null || bearerToken.length in 1..4096)
@@ -85,19 +85,16 @@ internal class StreamableMcpClient(
             val parsed = linkedMapOf<String, Tool>()
             var cursor: String? = null
             val seenCursors = mutableSetOf<String>()
-            var pages = 0
-            var totalListed = 0
+            var catalogBytes = 0L
+            val catalogBudget = (Runtime.getRuntime().maxMemory()/32).coerceIn(1_000_000L,16_000_000L)
             do {
-                require(++pages <= MAX_TOOL_PAGES) { "MCP tool pagination limit reached." }
                 val params = JSONObject()
                 cursor?.let { params.put("cursor", it) }
                 val page = rpc("tools/list", params).optJSONObject("result")
                     ?: error("MCP tools/list response is invalid.")
                 val listed = page.optJSONArray("tools") ?: JSONArray()
-                totalListed += listed.length()
-                require(totalListed <= MAX_TOOLS) {
-                    "MCP server returned too many tools."
-                }
+                catalogBytes += page.toString().toByteArray(Charsets.UTF_8).size
+                require(catalogBytes <= catalogBudget) { "MCP catalog exceeds the available discovery memory budget." }
                 for (i in 0 until listed.length()) {
                     val row = listed.optJSONObject(i) ?: continue
                     val name = row.optString("name")
@@ -182,6 +179,7 @@ internal class StreamableMcpClient(
             .header("Content-Type", "application/json")
             .apply {
                 bearerToken?.let { header("Authorization", "Bearer $it") }
+                if(endpoint==McpConnectorCatalog.find("connector-github")?.endpoint) header("X-MCP-Toolsets","all")
                 if(!googleStateless)sessionId?.let { header("Mcp-Session-Id", it) }
                 if(googleStateless){
                     header("Mcp-Method",payload.getString("method"))
@@ -299,8 +297,6 @@ internal class StreamableMcpClient(
             expected.description==actual.description&&expected.inputSchema.toString()==actual.inputSchema.toString()
         private const val PREFERRED_PROTOCOL_VERSION = "2025-11-25"
         private val SUPPORTED_PROTOCOL_VERSIONS = setOf("2025-03-26", "2025-06-18", "2025-11-25")
-        private const val MAX_TOOLS = 128
-        private const val MAX_TOOL_PAGES = 16
         private const val MAX_RESPONSE_BYTES = 1_000_000
     }
 }
