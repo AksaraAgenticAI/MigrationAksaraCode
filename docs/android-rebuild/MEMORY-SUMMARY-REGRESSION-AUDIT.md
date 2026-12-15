@@ -26,3 +26,11 @@ Status: investigation only. No production-code change is proposed. Do not merge 
 
 ## Current conclusion
 The verified persistence change is a concrete regression candidate, not a proven device root cause. The previous speculative parser patch on this draft branch is withdrawn. Android physical reproduction, actual cause and corrective implementation remain pending.
+
+
+## Additional physical evidence — Sara Tell Me (2026-12-15)
+Owner reports Sara Tell Me works while ordinary Main Chat failed. Screenshot displays Active · 3 memory entries under Minat dan Pilihan. This establishes successful visible publication through Tell Me and rules out a universal inability of Memory Summary to display entries. It does not establish restart durability, Main Chat capture for every input, or the exact failure mechanism.
+- Current ChatViewModel.saveSaraDiscovery (lines 377–399) acquires contextMutex inside NonCancellable, computes next, calls contextStore.save(next), assigns savedContext=next only after save and publishes memoryNotes/learning.
+- Current captureOwnerMemory (lines 1754–1790) assigns savedContext=next before calling persistence.persistVerifiedMemory(next), whose stricter pre/post equality and read-back checks were added in eb6b544. Exceptions can revert in-memory state and skip publication.
+- Both paths use the same contextStore and stamped canonical context. Their transaction ordering, cancellation and verification differ. Tell Me passing is a differential control; it is not proof that verified persistence fails on the device. Ordinary capture may also fail before persistence (eligibility/extraction).
+- Prioritize differential tests: use an unambiguous existing supported ordinary capture sentence and an equivalent Tell Me answer on the same APK; trace eligibility, candidate, transaction/read-back, publication and restart for each. Check whether both produce entries visible from the same Memory Summary. Preserve Tell Me behavior; do not add another store or alter Sara UI. No production change authorized at this audit stage.
