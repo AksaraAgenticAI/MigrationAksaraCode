@@ -173,6 +173,12 @@ class McpChatToolsTest {
         assertTrue(result.toString().length<=1000)
     }
 
+    @Test fun trustedEngineeringAndSkillInstructionsDoNotTriggerProtectedDataGuard(){
+        val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
+        assertFalse(gate.detected(McpChatTools.ENGINEERING_GUIDANCE+McpChatTools.SKILL_GUIDANCE))
+        assertTrue(gate.detected("authorization"))
+        assertTrue(gate.detected("api key"))
+    }
     @Test fun selectedSkillGuidanceUsesExistingRegistryAndBoundedUntrustedContext(){
         val guide="Inspect the source before proposing edits."
         val context=McpChatTools.guidance("Semak workflow repo owner/project",guide)
