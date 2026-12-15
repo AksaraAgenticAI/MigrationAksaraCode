@@ -1744,6 +1744,25 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }else api.post(BackendRoutes.CHAT,payload)
         return result.optString("reply").takeIf{it.isNotBlank()}
     }
+    /** Reuse the explicitly selected route that delivered the current turn.
+     * No new Adaptive recipient or unrelated fallback for memory extraction. */
+    private suspend fun interpretMemoryCapture(question:String,prompt:String,answer:Message):String? {
+        if(answer.provider=="chatgpt_plan"&&ChatGptTrialOwner.routeSelected&&ChatGptTrialOwner.blocked.isBlank()&&
+            answer.model==ChatGptTrialOwner.chosen){
+            val input=JSONArray().put(JSONObject().put("role","developer").put("content",
+                "Extract grounded owner memory proposals as JSON only. You have no memory write access."))
+                .put(JSONObject().put("role","user").put("content",prompt))
+            val result=NativeInferenceScheduler.run{ChatGptTrialOwner.respondTurn(input)}
+            return result.second.text.takeIf{result.first==answer.model&&result.second.calls.isEmpty()}
+        }
+        val personal=withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(question)}?:return null
+        val (access,credential)=personal
+        if(answer.provider!="byok_"+credential.profile.provider||answer.model!=credential.profile.model)return null
+        val payload=WebBrainBridge.chatPayload(prompt,emptyList(),"cahaya","",false,"",emptyList())
+            .put("nativeSynthesis",true).put("contextFallback",false)
+        return NativeInferenceScheduler.run{PersonalInferenceSession(getApplication<Application>(),access,credential).post(payload)}
+            .optString("reply").takeIf{it.isNotBlank()}
+    }
     private data class OwnerCapture(val synthesis:String?=null,val failed:Boolean=false,val receipt:Boolean=false)
 
     private suspend fun captureOwnerMemory(memoryQuestion:String,user:Message,localOnly:Boolean,
@@ -1797,7 +1816,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if(synthesisInput!=null&&activeRequestId==requestId&&currentCoroutineContext().isActive&&
             contextReadable&&savedContext.memoryEnabled&&finishedAnswer(state.value.messages,assistant.id)){
             try{
-                if(contextMaintenance.synthesizeOwnerFact(synthesisInput,user.at,user.id){activeRequestId==requestId&&contextReadable}){
+                val delivered=state.value.messages.firstOrNull{it.id==assistant.id&&!it.incomplete}
+                val proposal:(suspend (String)->String?)?=if(delivered==null||delivered.provider=="aksara_local")null
+                    else { prompt -> interpretMemoryCapture(synthesisInput,prompt,delivered) }
+                if(contextMaintenance.synthesizeOwnerFact(synthesisInput,user.at,user.id,proposal){activeRequestId==requestId&&contextReadable}){
                     derivedContext.scheduleClear()
                 }
             }catch(_:CancellationException){ /* final persistence below still owns cleanup */ }

@@ -43,7 +43,14 @@ internal class ChatSessionPersistence(
             check(contextReadable()&&savedContext()==before&&before.memoryEnabled&&next.memoryEnabled) {
                 "Memory changed before commit."
             }
-            ChatPerformanceTrace.section("aksara.chat.memory_commit") { contextStore.save(next) }
+            ChatPerformanceTrace.section("aksara.chat.memory_commit") {
+                contextStore.save(next)
+                val actual=contextStore.load()
+                check(actual.memoryEnabled==next.memoryEnabled&&actual.memoryNotes==next.memoryNotes&&
+                    actual.learning.factStamps==next.learning.factStamps&&actual.learning.skills==next.learning.skills) {
+                    "Committed memory differs from the encrypted record."
+                }
+            }
             // Publish the committed record, not a speculative candidate. Owner edits
             // are excluded by the existing busy/archiveMutation lifecycle.
             publish(next)

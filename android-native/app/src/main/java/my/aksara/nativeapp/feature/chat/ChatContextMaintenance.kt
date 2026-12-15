@@ -62,12 +62,17 @@ internal class ChatContextMaintenance(
 
     /** Reuse the optional local runtime and canonical memory transaction.
      * No additional provider request, model download, or separate store. */
-    suspend fun synthesizeOwnerFact(question:String,sourceAt:Long,sourceMessageId:String,isCurrentRequest:()->Boolean):Boolean {
+    suspend fun synthesizeOwnerFact(question:String,sourceAt:Long,sourceMessageId:String,
+                            providerProposal:(suspend (String)->String?)?=null,isCurrentRequest:()->Boolean):Boolean {
         val before=savedContext
         if(!before.memoryEnabled||!isCurrentRequest()||!NativeResourceGovernor.allowExtraWork(app))return false
         val prompt=AksaraMemoryProfile.synthesisPrompt(question)?:return false
-        val proposal=try{withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}}
+        val local=try{withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}}
             catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null}
+        if(savedContext!=before||!isCurrentRequest())return false
+        val proposal=local?.takeIf{it.isNotBlank()}?:try{
+            withTimeoutOrNull(15_000L){providerProposal?.invoke(prompt)}
+        }catch(e:CancellationException){throw e}catch(_:Exception){null}
         if(proposal.isNullOrBlank()||savedContext!=before||!isCurrentRequest())return false
         val learned=AksaraMemoryProfile.mergeSynthesis(before.memoryNotes,question,proposal)
         if(learned==before.memoryNotes)return false

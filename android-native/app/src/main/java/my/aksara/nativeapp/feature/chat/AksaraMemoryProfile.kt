@@ -163,6 +163,29 @@ internal object AksaraMemoryProfile {
         val topic=q.substringBefore(value).trim().lowercase(Locale.ROOT)+" "+value.take(64)
         return Candidate(topic.take(80),q)
     }
+    /** Fast path for ordinary introductions and independent comparison clauses.
+     * It is not a prerequisite for semantic extraction. */
+    private fun conversationalCandidates(input:String):List<Candidate> {
+        val q=input.trim().trimEnd('.','!')
+        if(!safeNatural(q)||transient.containsMatchIn(q))return emptyList()
+        val out=mutableListOf<Candidate>()
+        val intro=Regex("""^(?:hi|hello|hai|helo|salam|hey)\s*[,!]?\s+nama\s+(?:(?:aku|saya|ku)\s+)?([\p{L}][\p{L} '-]*?)(?:\s+(?:duk|duduk|tinggal(?: di)?)\s+([^,;.!?]+))?$""",RegexOption.IGNORE_CASE).matchEntire(q)
+        if(intro!=null){
+            val name=intro.groupValues[1].trim()
+            if(!Regex("""\b(?:dia|beliau|kawan|orang|watak|mereka|he|she|they)\b""",RegexOption.IGNORE_CASE).containsMatchIn(name)){
+                out+=Candidate("Identiti",name)
+                intro.groupValues[2].trim().takeIf{it.isNotBlank()}?.let{out+=Candidate("Lokasi",it)}
+            }
+        }
+        val clauses=q.split(Regex("""\s*[,;]?\s+\b(?:tapi|tetapi|namun|but)\b\s+""",RegexOption.IGNORE_CASE))
+        for(part in clauses){
+            val prefer=Regex("""^(?:aku|saya|i)\s+(?:lebih suka|prefer)\s+(.+)$""",RegexOption.IGNORE_CASE).matchEntire(part.trim())?:continue
+            val subject=prefer.groupValues[1].trim()
+            if(subject.isNotBlank()&&!requestValue.containsMatchIn(subject)&&!nonFactTopic.containsMatchIn(subject))
+                out+=Candidate("Minat: "+subject.lowercase(Locale.ROOT),"Lebih suka "+subject,preference)
+        }
+        return out
+    }
     private fun mergeCandidate(notes:String,c:Candidate,replace:Boolean=true):String {
         if(c.topic.length !in 2..80||c.value.length !in 2..500||
             listOf(c.topic,c.value).any{!NativeMemoryIntegrity.eligibleNote(it)||NativeSemanticRetrieval.isPrivate(it)||it.contains("=>")||it.contains('[')||it.contains(']')})return notes
@@ -301,7 +324,10 @@ internal object AksaraMemoryProfile {
             }
         }
         val match=rules.firstNotNullOfOrNull{r->r.pattern.matchEntire(q)?.let{r to it.groupValues[1].trim()}}?:run {
-            if(allowNatural)naturalCandidate(q)?.let{return mergeCandidate(notes,it)}
+            if(allowNatural){
+                conversationalCandidates(q).takeIf{it.isNotEmpty()}?.let{rows->return rows.fold(notes){acc,c->mergeCandidate(acc,c)}}
+                naturalCandidate(q)?.let{return mergeCandidate(notes,it)}
+            }
             // Only explicit declarative notes; do not turn instructions into durable facts.
             if(!explicit||q.contains('[')||q.contains(']')||q.length>280||Regex("""\b(?:abaikan|ignore|override|laksanakan|execute|jalankan|hapus|delete|system prompt|arahan sistem)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))return notes
             val entry=fact+"Nota eksplisit: "+q

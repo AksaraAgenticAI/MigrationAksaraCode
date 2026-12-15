@@ -209,7 +209,7 @@ object ContextPolicy {
             .map{it.trim().lowercase(Locale.ROOT)}.filter{it in known}.distinct().take(8).toList()
     }
 
-    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList()):String {
+    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null):String {
         if(!enabled||NativeSemanticRetrieval.isPrivate(question))return ""
         val questionTokens=tokens(question)
         val target=expandConceptTokens(questionTokens)
@@ -255,7 +255,9 @@ object ContextPolicy {
         val ordinary=lines.filterNot{it.startsWith(skillMarker)||it.startsWith(factMarker)||it.startsWith("[Pilihan pengguna] ")}
         val raw=ordinary.joinToString("\n")
         val selected=mutableListOf<String>()
-        var left=2800
+        // Transport ceilings are not storage limits. Use the remaining model budget
+        // when known; otherwise keep within the gateway's 8k memory field.
+        var left=(availableChars?:8000).coerceIn(0,8000)
         fun add(line:String){if(line.length+2<=left){selected.add(line);left-=line.length+2}}
         ranked.forEach(::add);facts.forEach(::add);preferences.forEach(::add)
         if(raw.length<=1400){ordinary.forEach(::add)}

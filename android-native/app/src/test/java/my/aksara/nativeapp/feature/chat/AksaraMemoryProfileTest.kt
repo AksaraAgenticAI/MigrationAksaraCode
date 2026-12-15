@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraMemoryProfileTest{
+    @Test fun ordinaryInformalCaptureFallback(){
+        val first=AksaraMemoryProfile.learn("","hi nama Ari duk Klang Selangor")
+        assertTrue(first,first.contains("Identiti => Ari"))
+        assertTrue(first,first.contains("Lokasi => Klang Selangor"))
+        val next=AksaraMemoryProfile.learn(first,"ada ikan dan ayam, tapi aku lebih suka ikan")
+        assertTrue(next,next.contains("Lebih suka ikan"))
+        assertFalse(next.contains("Suka ayam"))
+        assertEquals("",AksaraMemoryProfile.learn("","hi nama dia Ari duk Klang"))
+    }
+
     @Test fun informalMultiFactProposalAndLegacyCapacity(){
         val q="hi nama Ari duk Klang"
         val json="""{"facts":[{"topic":"nama","value":"Ari"},{"topic":"duk","value":"Klang"}]}"""
