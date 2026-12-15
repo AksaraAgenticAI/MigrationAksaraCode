@@ -83,6 +83,17 @@ internal data class PersonalMediaRequest(
         // Resolution is an observable technical capability, not a subjective quality benchmark.
         private val routerResolutions=setOf("default","360p","480p","720p","768p","1080p","1K","2K","4K")
         private val routerAspects=setOf("default","16:9","9:16","1:1","4:3","3:4","3:2","2:3","21:9","9:21")
+        internal val geminiVideoResolutions=setOf("360p","720p","1080p","4k")
+        private val basicImageAspects=setOf("default","1:1","2:3","3:2","3:4","4:3","4:5","5:4","9:16","16:9","21:9")
+        private val wideImageModels=setOf("gemini-nano-banana-3","gemini-nano-banana-2.1","gemini-3.1-flash-image")
+        internal fun geminiImageSizes(model:String):Set<String> = when(model){
+            "gemini-nano-banana-3"->setOf("default","1K","2K","4K","8K")
+            "gemini-3.1-flash-image"->setOf("default","512px","1K","2K","4K")
+            "gemini-nano-banana-2.1","gemini-3-pro-image"->setOf("default","1K","2K","4K")
+            else->setOf("default","1K")
+        }
+        internal fun geminiImageAspects(model:String)=basicImageAspects+
+            if(model in wideImageModels)setOf("1:4","4:1","1:8","8:1") else emptySet<String>()
         private fun resolutionRank(value:String):Int=when(value.uppercase(java.util.Locale.ROOT)){
             "4K"->2160
             "2K"->1440
@@ -167,7 +178,19 @@ internal data class PersonalMediaRequest(
                 val model=if(profile.provider=="openai")profile.model else profile.provider+"/"+profile.model
                 // Do not apply OpenAI size/quality enumerations to other APIs.
                 // Their defaults and user prompt remain authoritative.
-                val parameters=if(profile.provider=="openai")"$size $quality" else "default default"
+                val parameters=when(profile.provider){
+                    "openai"->"$size $quality"
+                    "gemini"->{
+                        val imageSize=Regex("""\b(?:512px|1k|2k|4k|8k)\b""",RegexOption.IGNORE_CASE).find(q)?.value?.let{
+                            if(it.equals("512px",true))"512px" else it.uppercase(java.util.Locale.ROOT)
+                        }?: "default"
+                        val aspect=Regex("""\b(?:1:1|2:3|3:2|3:4|4:3|4:5|5:4|9:16|16:9|21:9|1:4|4:1|1:8|8:1)\b""").find(q)?.value
+                            ?:when(size){"1536x1024"->"3:2";"1024x1536"->"2:3";else->"default"}
+                        if(imageSize !in geminiImageSizes(profile.model)||aspect !in geminiImageAspects(profile.model))return null
+                        "$imageSize $aspect"
+                    }
+                    else->"default default"
+                }
                 return "/agent run $mode: $model $parameters: $q"
             }
             if(profile.mediaAdapter !in setOf("gemini_video","openrouter_video"))return null
@@ -181,10 +204,10 @@ internal data class PersonalMediaRequest(
                 val intent=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|render)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:video|klip|clip)(?:\s*:\s*|\s+)(.+)$""",RegexOption.IGNORE_CASE).matchEntire(normalized.trimEnd('?'))?:return null
                 if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code|skrip|script|tadi|itu|from|daripada)\b""",RegexOption.IGNORE_CASE).containsMatchIn(intent.groupValues[1]))return null
             }
-            val seconds=Regex("""\b(\d{1,4})\s*(?:saat|detik|seconds?|secs?|s)\b""",RegexOption.IGNORE_CASE).find(q)?.groupValues?.get(1)?.toIntOrNull()?:if(router)0 else 3
+            val seconds=Regex("""\b(\d{1,4})\s*(?:saat|detik|seconds?|secs?|s)\b""",RegexOption.IGNORE_CASE).find(q)?.groupValues?.get(1)?.toIntOrNull()?:if(router)0 else 10
             if(!router&&seconds !in 3..15)return null
             val requestedResolution=Regex("""\b(?:360p|480p|720p|768p|1080p|1k|2k|4k)\b""",RegexOption.IGNORE_CASE).find(q)?.value
-            val resolution=requestedResolution?.let{v->routerResolutions.firstOrNull{it.equals(v,true)}}?:if(router){
+            val resolution=requestedResolution?.let{v->if(router)routerResolutions.firstOrNull{it.equals(v,true)} else v.lowercase(java.util.Locale.ROOT)}?:if(router){
                 if(qualityEvidence(profile,q)>0)bestVideoResolution(profile) else "default"
             }else if(Regex("""\b(?:high quality|best quality|kualiti tinggi|kualiti terbaik)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))"1080p" else "720p"
             val explicitAspect=Regex("""\b(?:16:9|9:16|1:1|4:3|3:4|3:2|2:3|21:9|9:21)\b""").find(q)?.value
@@ -195,7 +218,7 @@ internal data class PersonalMediaRequest(
                 else->if(router)"default" else "16:9"
             }
             if(router&&!supportsVideoParameters(profile,seconds,resolution,aspect))return null
-            if(!router&&(resolution !in setOf("360p","720p","1080p")||aspect !in setOf("16:9","9:16")))return null
+            if(!router&&(resolution !in geminiVideoResolutions||aspect !in setOf("16:9","9:16")))return null
             val mode=if(referenceRequested)"premiumanimate" else "premiumvideo"
             val model=if(router)"openrouter/"+profile.model else profile.model
             return "/agent run $mode: $model $seconds $resolution $aspect: $q"
@@ -249,10 +272,11 @@ internal data class PersonalMediaRequest(
                     PersonalMediaRequest(provider,model,prompt,spec[2],speech=true,voice=spec[1])
                 }
                 "premiumimage","premiumedit"->{
-                    if(spec.size==3&&spec[0].startsWith("gemini/")&&spec[1]=="default"&&spec[2]=="default"){
+                    if(spec.size==3&&spec[0].startsWith("gemini/")){
                         val model=spec[0].removePrefix("gemini/")
                         require(PersonalProviderCatalog.mediaAdapter("gemini",model)=="gemini_image")
-                        return PersonalMediaRequest("gemini",model,prompt,"default","default",edit=mode=="premiumedit")
+                        require(spec[1] in geminiImageSizes(model)&&spec[2] in geminiImageAspects(model))
+                        return PersonalMediaRequest("gemini",model,prompt,spec[1],spec[2],edit=mode=="premiumedit")
                     }
                     if(spec.size==3&&spec[0].startsWith("openrouter/")&&spec[1]=="default"&&spec[2]=="default"){
                         val model=spec[0].removePrefix("openrouter/")
@@ -275,10 +299,10 @@ internal data class PersonalMediaRequest(
                             referenceVideo=mode=="premiumanimate",routerVideo=true)
                     }
                     require(spec.size==4&&spec[0]=="gemini-omni-1.2-flash"&&duration!=null&&duration in 3..15&&
-                        spec[2] in setOf("360p","720p","1080p")&&spec[3] in setOf("16:9","9:16")){
+                        spec[2].lowercase(java.util.Locale.ROOT) in geminiVideoResolutions&&spec[3] in setOf("16:9","9:16")){
                         "Use /agent run premiumvideo: gemini-omni-1.2-flash SECONDS RESOLUTION ASPECT: prompt"
                     }
-                    PersonalMediaRequest("gemini",spec[0],prompt,spec[2],spec[3],requireNotNull(duration),referenceVideo=mode=="premiumanimate")
+                    PersonalMediaRequest("gemini",spec[0],prompt,spec[2].lowercase(java.util.Locale.ROOT),spec[3],requireNotNull(duration),referenceVideo=mode=="premiumanimate")
                 }
                 else->error("Unknown premium media operation")
             }
@@ -286,8 +310,8 @@ internal data class PersonalMediaRequest(
     }
 }
 /** A private receipt binds a known provider operation to the exact credential used at dispatch. */
-internal data class PersonalVideoReceipt(val operation:String,val credentialFingerprint:String,val provider:String="gemini"){
-    init{require(provider in setOf("gemini","openrouter"))}
+internal data class PersonalVideoReceipt(val operation:String,val credentialFingerprint:String,val provider:String="gemini",val fileId:String?=null){
+    init{require(provider in setOf("gemini","openrouter"));require(fileId==null||provider=="gemini"&&fileId.matches(Regex("[A-Za-z0-9_-]{1,200}")))}
     init{
         require(operation.matches(Regex("[A-Za-z0-9_-]{1,200}")))
         require(credentialFingerprint.matches(Regex("[a-f0-9]{64}")))
@@ -415,7 +439,11 @@ internal object PersonalMediaWire {
             val input=if(image==null)task.prompt else org.json.JSONArray()
                 .put(JSONObject().put("type","text").put("text",task.prompt))
                 .put(JSONObject().put("type","image").put("mime_type",image.mime).put("data",Base64.getEncoder().encodeToString(image.bytes)))
-            val body=JSONObject().put("model",task.model).put("input",input)
+            require(task.size in PersonalMediaRequest.geminiImageSizes(task.model)&&task.quality in PersonalMediaRequest.geminiImageAspects(task.model))
+            val format=JSONObject().put("type","image").put("mime_type","image/png")
+            if(task.size!="default")format.put("image_size",task.size)
+            if(task.quality!="default")format.put("aspect_ratio",task.quality)
+            val body=JSONObject().put("model",task.model).put("input",input).put("response_format",format)
             return Request.Builder().url(task.endpoint).header("x-goog-api-key",key).header("Accept","application/json")
                 .post(body.toString().toRequestBody(jsonType)).build()
         }
@@ -466,7 +494,7 @@ internal object PersonalMediaWire {
             .put(JSONObject().put("type","image").put("mime_type",image.mime).put("data",Base64.getEncoder().encodeToString(image.bytes)))
             .put(JSONObject().put("type","text").put("text",task.prompt)))
             .put("response_format",JSONObject().put("type","video").put("duration",task.seconds.toString()+"s")
-                .put("resolution",task.size).put("aspect_ratio",task.quality))
+                .put("resolution",task.size).put("aspect_ratio",task.quality).put("delivery","uri"))
         else JSONObject().put("model",task.model).put("prompt",task.prompt).put("size",task.size)
             .put("quality",task.quality).put("n",1).put("output_format","png").put("stream",false)
         return Request.Builder().url(if(task.video)GEMINI else "https://api.openai.com/v1/images/generations")
@@ -520,18 +548,26 @@ internal object PersonalMediaWire {
         }
         if(task.video){
             val operation=data.optString("id")
-            if(operation.matches(Regex("[A-Za-z0-9_-]{1,200}")))onReceipt(PersonalVideoReceipt(operation,PersonalVideoReceipt.fingerprint(key)))
-        }
-        if(task.video&&data.optString("status") in setOf("pending","in_progress","queued")){
-            val id=data.optString("id")
-            val statusRequest=poll(id,key)
+            val fingerprint=PersonalVideoReceipt.fingerprint(key)
+            val initialReceipt=PersonalVideoReceipt(operation,fingerprint)
+            onReceipt(initialReceipt)
             repeat((GENERATION_WAIT_MS/15000L).toInt()+1){
-                delay(15000)
-                data=send(statusRequest)
-                require(data.optString("id")==id){"Media operation identity changed."}
-                if(data.optString("status")=="completed")return PersonalMediaResult.Bytes(decode(task,data))
-                if(data.optString("status") !in setOf("pending","in_progress","queued"))
-                    throw IOException("Video operation did not complete. No generation replayed.")
+                require(data.optString("id")==operation){"Media operation identity changed."}
+                val model=data.optString("model")
+                require(model.isBlank()||model==task.model){"Media response model changed."}
+                when(data.optString("status")){
+                    "completed"->{
+                        val fileId=geminiVideoFileId(data)
+                        if(fileId!=null){
+                            onReceipt(initialReceipt.copy(fileId=fileId))
+                            return geminiFileContent(fileId,key,videoTarget,true)
+                        }
+                        // Older interactions and GET interaction may return inline video.
+                        return PersonalMediaResult.Bytes(decode(task,data))
+                    }
+                    "pending","in_progress","queued","running"->{delay(15000);data=send(poll(operation,key))}
+                    else->throw IOException("Video operation did not complete. No generation replayed.")
+                }
             }
             throw IOException("Video still pending; provider may continue processing. No generation replayed.")
         }
@@ -546,11 +582,59 @@ internal object PersonalMediaWire {
             require(data.optString("id")==receipt.operation&&data.optString("status")=="completed"){"Video completion not confirmed."}
             return routerVideoContent(receipt.operation,key,videoTarget)
         }
-        // Exactly one read-only GET, never POST or automatic retry. Provider may still be processing.
+        // Persisted URI file identity avoids fetching huge inline interaction JSON again.
+        receipt.fileId?.let{return geminiFileContent(it,key,videoTarget,false)}
+        // Legacy receipts still use exactly one read-only interaction GET.
         val data=send(poll(receipt.operation,key))
         require(data.optString("id")==receipt.operation){"Media operation identity changed."}
         require(data.optString("status")=="completed"){"Video completion not confirmed. Check the original task again later."}
+        geminiVideoFileId(data)?.let{return geminiFileContent(it,key,videoTarget,false)}
         return PersonalMediaResult.Bytes(decode(task,data))
+    }
+    /** Accept only documented Google Files API locators from the final video output.
+     * Reconstruct the fixed origin; never send the credential to a returned arbitrary URL. */
+    internal fun geminiVideoFileId(data:JSONObject):String?{
+        val steps=data.optJSONArray("steps")?:return null
+        val videos=mutableListOf<JSONObject>()
+        for(i in 0 until steps.length()){
+            val step=steps.optJSONObject(i)?:continue
+            if(step.optString("type")!="model_output")continue
+            val parts=step.optJSONArray("content")?:continue
+            for(j in 0 until parts.length()){
+                val part=parts.optJSONObject(j)?:continue
+                if(part.optString("type")=="video"&&part.optString("mime_type")=="video/mp4")videos.add(part)
+            }
+        }
+        val video=videos.singleOrNull()?:return null
+        val locator=video.optString("uri").takeIf{it.isNotBlank()}?:return null
+        val relative=locator.removePrefix("https://generativelanguage.googleapis.com/v1beta/")
+        val match=Regex("^files/([A-Za-z0-9_-]{1,200})(?::download(?:\\?alt=media)?)?$").matchEntire(relative)
+        require(match!=null){"Invalid Google video file locator."}
+        return match.groupValues[1]
+    }
+    internal fun geminiFileRequest(id:String,key:String,download:Boolean=false):Request{
+        require(id.matches(Regex("[A-Za-z0-9_-]{1,200}")))
+        val endpoint="https://generativelanguage.googleapis.com/v1beta/files/"+id+
+            if(download)":download?alt=media" else ""
+        return Request.Builder().url(endpoint).header("x-goog-api-key",key).get().build()
+    }
+    private suspend fun geminiFileContent(id:String,key:String,target:PersonalVideoTarget?,wait:Boolean):PersonalMediaResult{
+        repeat(if(wait)(GENERATION_WAIT_MS/5000L).toInt()+1 else 1){
+            val status=send(geminiFileRequest(id,key))
+            require(status.optString("name")=="files/"+id){"Video file identity changed."}
+            when(status.optString("state")){
+                "ACTIVE"->{
+                    val request=geminiFileRequest(id,key,true)
+                    if(target!=null)return downloadVideo(request,target)
+                    val bytes=sendBinary(request)
+                    require(bytes.size>=12&&String(bytes,4,4,Charsets.US_ASCII)=="ftyp"){"Invalid MP4 result."}
+                    return PersonalMediaResult.Bytes(bytes)
+                }
+                "PROCESSING"->{if(wait)delay(5000)}
+                else->throw IOException("Google video file unavailable. No generation replayed.")
+            }
+        }
+        throw IOException("Google video file not ready. Recover original operation.")
     }
     internal fun validAudio(bytes:ByteArray,format:String):Boolean{
         if(bytes.size !in 12..MAX_MEDIA)return false

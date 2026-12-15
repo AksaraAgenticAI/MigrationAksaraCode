@@ -6,6 +6,37 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PersonalProviderContractTest {
+    @Test fun omniUsesDocumented4kUriDeliveryAndDefaultDuration(){
+        val profile=PersonalProviderVault.Profile("gemini","gemini-omni-1.2-flash")
+        val cmd=PersonalMediaRequest.naturalCommand(profile,"Jana video taman 4K")!!
+        val task=PersonalMediaRequest.parse("premiumvideo",cmd.substringAfter("premiumvideo: "))
+        assertEquals(10,task.seconds)
+        assertEquals("4k",task.size)
+        val req=PersonalMediaWire.request(task,"fixture-key")
+        val buffer=okio.Buffer();req.body!!.writeTo(buffer)
+        val format=JSONObject(buffer.readUtf8()).getJSONObject("response_format")
+        assertEquals("4k",format.getString("resolution"))
+        assertEquals("uri",format.getString("delivery"))
+    }
+    @Test fun geminiVideoLocatorCannotRedirectCredential(){
+        fun response(uri:String)=JSONObject().put("steps",org.json.JSONArray().put(JSONObject().put("type","model_output")
+            .put("content",org.json.JSONArray().put(JSONObject().put("type","video").put("mime_type","video/mp4").put("uri",uri)))))
+        assertEquals("abc-123",PersonalMediaWire.geminiVideoFileId(response("files/abc-123")))
+        assertEquals("abc-123",PersonalMediaWire.geminiVideoFileId(response("https://generativelanguage.googleapis.com/v1beta/files/abc-123:download?alt=media")))
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaWire.geminiVideoFileId(response("https://other.example/files/abc-123"))}
+        val request=PersonalMediaWire.geminiFileRequest("abc-123","fixture-key",true)
+        assertEquals("generativelanguage.googleapis.com",request.url.host)
+        assertEquals("fixture-key",request.header("x-goog-api-key"))
+    }
+    @Test fun nanoBananaSendsRequestedSizeAndAspectInNativeFormat(){
+        val task=PersonalMediaRequest.parse("premiumimage","gemini/gemini-nano-banana-3 4K 16:9: garden")
+        val req=PersonalMediaWire.request(task,"fixture-key")
+        val buffer=okio.Buffer();req.body!!.writeTo(buffer)
+        val format=JSONObject(buffer.readUtf8()).getJSONObject("response_format")
+        assertEquals("4K",format.getString("image_size"))
+        assertEquals("16:9",format.getString("aspect_ratio"))
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumimage","gemini/gemini-nano-banana-2.1 8K 1:1: garden")}
+    }
     @Test fun directMcpReplayAcceptsFullSelectedGuideWithoutGatewayCeiling(){
         val text="Selected procedure: "+"x".repeat(64_000)
         for(provider in PersonalProviderCatalog.providers){

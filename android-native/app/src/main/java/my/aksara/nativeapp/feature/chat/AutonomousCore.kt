@@ -720,8 +720,14 @@ internal object AutonomousJournal {
         if(row.has("videoReceipt")){
             val prior=row.getJSONObject("videoReceipt")
             require(prior.getString("operation")==receipt.operation&&prior.getString("credentialFingerprint")==receipt.credentialFingerprint&&prior.optString("provider","gemini")==receipt.provider)
+            val known=prior.optString("fileId").takeIf{it.isNotBlank()}
+            require(known==null||receipt.fileId==null||known==receipt.fileId)
+            if(known==null&&receipt.fileId!=null){
+                prior.put("fileId",receipt.fileId);replaceReceipt(context,id,row)
+            }
         }else{
-            row.put("videoReceipt",JSONObject().put("operation",receipt.operation).put("credentialFingerprint",receipt.credentialFingerprint).put("provider",receipt.provider))
+            row.put("videoReceipt",JSONObject().put("operation",receipt.operation).put("credentialFingerprint",receipt.credentialFingerprint).put("provider",receipt.provider)
+                .apply{receipt.fileId?.let{put("fileId",it)}})
             replaceReceipt(context,id,row)
         }
     }
@@ -729,7 +735,7 @@ internal object AutonomousJournal {
         val row=read(context,id)
         require(row.optString("status")=="unknown"&&row.has("videoReceipt")){"No recoverable video operation receipt for this task."}
         val receipt=row.getJSONObject("videoReceipt")
-        return PersonalVideoReceipt(receipt.getString("operation"),receipt.getString("credentialFingerprint"),receipt.optString("provider","gemini"))
+        return PersonalVideoReceipt(receipt.getString("operation"),receipt.getString("credentialFingerprint"),receipt.optString("provider","gemini"),receipt.optString("fileId").takeIf{it.isNotBlank()})
     }
     @Synchronized fun markVideoRecovered(context:Context,original:String,artifactId:String){
         require(valid(artifactId)&&original!=artifactId)

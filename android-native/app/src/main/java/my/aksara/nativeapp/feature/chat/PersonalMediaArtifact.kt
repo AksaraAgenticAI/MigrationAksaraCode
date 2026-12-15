@@ -22,7 +22,7 @@ import java.util.UUID
 internal object PersonalMediaArtifact {
     suspend fun create(context:Context,api:ChatApi,id:String,task:PersonalMediaRequest,emit:(String,String)->Unit,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},recovery:PersonalVideoReceipt?=null,inlineInput:AutonomousInlineInput?=null):File=withContext(Dispatchers.IO){
         require(UUID.fromString(id).toString()==id)
-        val streamedVideo=task.video&&(task.provider=="openrouter"||recovery?.provider=="openrouter")
+        val streamedVideo=task.video&&(task.provider in setOf("openrouter","gemini")||recovery?.provider in setOf("openrouter","gemini"))
         if(!streamedVideo)require(NativeResourceGovernor.allowExtraWork(context)){"Device resources do not permit buffered media processing."}
         val tool=if(task.transcription)"autonomous.premium.transcription" else if(task.music)"autonomous.premium.music" else if(task.speech)"autonomous.premium.speech" else if(task.video)"autonomous.premium.video" else if(task.edit)"autonomous.premium.image_edit" else "autonomous.premium.image"
         emit(tool,"running")
