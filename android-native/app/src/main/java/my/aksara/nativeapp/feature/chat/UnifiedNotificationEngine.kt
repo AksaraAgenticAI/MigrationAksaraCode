@@ -63,12 +63,9 @@ internal object UnifiedNotificationEngine {
         actions.forEach { action ->
             builder.addAction(Notification.Action.Builder(action.icon, action.label, action.intent).build())
         }
-        when (identity) {
-            // Let Android derive its neutral notification treatment from the selected theme.
-            Identity.AKSARA, Identity.CORTEX -> Unit
-            // Sara's product identity is the approved pink accent.
-            Identity.SARA -> builder.setColor(0xFFBB7099.toInt())
-        }
+        // Android owns notification tint and contrast. Keep the shared monochrome
+        // Sara silhouette; never project in-app mascot colors into system UI.
+        builder.setColor(Notification.COLOR_DEFAULT)
         if (immediate && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }

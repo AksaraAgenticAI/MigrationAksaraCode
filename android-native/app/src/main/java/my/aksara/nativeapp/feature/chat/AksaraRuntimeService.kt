@@ -11,6 +11,7 @@ import android.os.Looper
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.MainActivity
 import my.aksara.nativeapp.R
+import my.aksara.nativeapp.core.design.backgroundUiLabel
 
 /** Visible, user-stoppable runtime lease, separate from the bounded chat request service. */
 class AksaraRuntimeService : Service() {
@@ -42,7 +43,7 @@ class AksaraRuntimeService : Service() {
             return START_NOT_STICKY
         }
         try {
-            UnifiedNotificationEngine.ensureChannel(this,CHANNEL,"Aksara AI · Runtime",NotificationManager.IMPORTANCE_LOW,"Visible background session for Aksara Linux")
+            UnifiedNotificationEngine.ensureChannel(this,CHANNEL,backgroundUiLabel(this,"Aksara AI · Runtime","Aksara AI · Runtime"),NotificationManager.IMPORTANCE_LOW,backgroundUiLabel(this,"Visible background session for Cortex","Sesi latar yang kelihatan untuk Cortex"))
             if (Build.VERSION.SDK_INT >= 34) startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             else startForeground(ID, notification())
             instance = this
@@ -56,12 +57,14 @@ class AksaraRuntimeService : Service() {
         val open = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, ID + 1, Intent(this, AksaraRuntimeService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val state = if (terminalCount > 0) "Cortex Engine · $terminalCount sesi aktif" else "Cortex standby"
+        val count = terminalCount
+        val state = if (count > 0) backgroundUiLabel(this, "Cortex Engine · $count active "+if(count==1)"session" else "sessions", "Cortex Engine · $count sesi aktif")
+            else backgroundUiLabel(this,"Cortex standby","Cortex sedia")
         return UnifiedNotificationEngine.build(this,CHANNEL,R.drawable.aksara_runtime_status,
             "Sara · Runtime",state,
             identity=UnifiedNotificationEngine.Identity.SARA,kind=UnifiedNotificationEngine.Kind.STATUS,
-            ongoing=true,autoCancel=false,open=open,subText="Background session",
-            actions=listOf(UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_close_clear_cancel,"Stop runtime",stop)),immediate=true)
+            ongoing=true,autoCancel=false,open=open,subText=backgroundUiLabel(this,"Background session","Sesi latar"),
+            actions=listOf(UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_close_clear_cancel,backgroundUiLabel(this,"Stop runtime","Hentikan runtime"),stop)),immediate=true)
     }
     private fun refresh() {
         if (instance === this) runCatching { UnifiedNotificationEngine.notify(this,ID,notification()) }
