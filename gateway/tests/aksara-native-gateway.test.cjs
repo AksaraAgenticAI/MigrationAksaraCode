@@ -313,6 +313,24 @@ test("equal Adaptive pool admits every authorized text candidate and never grant
   assert.deepEqual(r.providers,ids,question);
  }
 });
+test("scoped Adaptive skills, archives and owner maintenance do not inherit legacy vendor preference",()=>{
+ const ids=["gemini","groq","nararouter"];
+ const nativePlan={purpose:"chat",task:"general",effort:"low",providers:ids,equalProviderPool:true,contextFallback:true};
+ const input={question:"Terangkan Kotlin",memoryNotes:"owner note",equalProviderPool:true,contextFallback:true,nativePlan};
+ const skill=G.validate(req({...input,skillContext:"selected guide"}));
+ assert.deepEqual(skill.providers,ids);assert.equal(skill.skillContext,"selected guide");assert.equal(skill.search,false);
+ const archive=G.validate(req({...input,question:"rujuk sesi lama: Kotlin",episodicContext:"previous Kotlin design"}));
+ assert.deepEqual(archive.providers,ids);assert.equal(archive.episode,"previous Kotlin design");assert.equal(archive.search,false);
+ assert.throws(()=>G.validate(req({...input,contextFallback:false,skillContext:"selected guide"})),/not authorized/i);
+ const onlySkill=G.validate(req({...input,contextFallback:false,memoryNotes:"",history:[],skillContext:"selected guide"}));
+ assert.deepEqual(onlySkill.providers,ids);assert.equal(onlySkill.notes,"");
+ const media=G.validate(req({...input,media:[{mimeType:"application/pdf",data:"AAAA"}],imageFallbackConsent:true}));
+ assert.deepEqual(media.providers,["gemini"]);assert.equal(media.nativeMediaGrant,true);
+ assert.throws(()=>G.validate(req({...input,media:[{mimeType:"application/pdf",data:"AAAA"}]})),/not authorized/i);
+ const summary=G.validate(req({summarize:true,maintenancePool:true,nativePlan:{purpose:"summary",task:"summary",effort:"low",providers:ids,maintenancePool:true}}));
+ assert.deepEqual(summary.providers,ids);assert.equal(summary.maintenancePool,true);
+ assert.throws(()=>G.validate(req({...input,maintenancePool:true,nativePlan:{...nativePlan,maintenancePool:true}})),/maintenance pool scope/i);
+});
 test("ordinary semantic references keep authorized multi-provider context; actual secret controls remain protected",()=>{
  const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","nararouter"],contextFallback:true};
  for(const question of ["Apakah projek peribadi aku?","Aku belajar tentang token LLM","Aku bekerja di bank","Aku minat bidang kesihatan awam","Aku menulis tentang API authorization","Projek aku GitHub issue 123456"]){

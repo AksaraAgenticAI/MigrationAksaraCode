@@ -1418,7 +1418,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     (personalSession == null || personalSession.publicResearchAllowed) && runMcp(api, personalSession, personalRoute!=null, true, false)) return@launch
                 val episode=archiveRequest.takeIf { BuildConfig.NATIVE_CORE_ENABLED }
                 val recalled=if(episode!=null)recall(episode) else emptyList()
-                val localEpisode=if(episode==null)null else if(!savedContext.memoryEnabled||!contextReadable)"Memori tidak tersedia." else if(episode.topic.isBlank())"Format: ingat sesi lama: topik (setempat), atau rujuk sesi lama: soalan (Gemini sahaja)." else if(!episode.cloud||recalled.isEmpty())NativeEpisodicMemory.render(recalled) else null
+                val localEpisode=if(episode==null)null else if(!savedContext.memoryEnabled||!contextReadable)"Memori tidak tersedia." else if(episode.topic.isBlank())"Format: ingat sesi lama: topik (setempat), atau rujuk sesi lama: soalan (Adaptive yang layak)." else if(!episode.cloud||recalled.isEmpty())NativeEpisodicMemory.render(recalled) else null
                 val localBridge=if(!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin&&episode==null)withContext(Dispatchers.IO){runCatching{NativeEcosystemBridge.answer(getApplication<Application>(),routeQuestion)}.getOrElse{"Snapshot setempat tidak tersedia."}}else null
                 val direct=localEpisode?:localBridge
                 if(direct!=null){

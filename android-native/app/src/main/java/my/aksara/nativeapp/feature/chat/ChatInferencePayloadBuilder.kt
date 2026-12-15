@@ -71,11 +71,11 @@ internal class ChatInferencePayloadBuilder(
             // admission. Do not apply it to a named personal-provider route.
             payload.put("equalProviderPool",personalRoute==null)
             val adaptiveContextAllowed=AdaptivePoolConsent.allowed(app)
-            payload.put("contextFallback",!isolatedContext&&!hasPlugin&&personalRoute==null&&adaptiveContextAllowed)
+            payload.put("contextFallback",!isolatedContext&&personalRoute==null&&adaptiveContextAllowed)
             // Explicit OFF changes context delivery, never provider ranking or
             // local capture. Do not strip explicitly requested archive/plugin
             // operations into a deceptively successful ordinary chat.
-            val ordinaryQuestionOnly=personalRoute==null&&!adaptiveContextAllowed&&!hasPlugin&&!hasEpisode
+            val ordinaryQuestionOnly=personalRoute==null&&!adaptiveContextAllowed
             if(ordinaryQuestionOnly){
                 payload.put("history",JSONArray())
                 payload.put("memoryNotes","")

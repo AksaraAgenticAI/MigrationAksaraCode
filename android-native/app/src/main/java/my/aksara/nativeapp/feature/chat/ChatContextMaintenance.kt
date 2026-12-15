@@ -50,7 +50,7 @@ internal class ChatContextMaintenance(
         val segment=completed.slice(window)
         if(segment.size>=4) {
             try {
-                val next=withTimeoutOrNull(4_000L){api.post(BackendRoutes.CHAT,WebBrainBridge.summaryPayload(segment,savedContext.summary)).optString("summary").trim().take(4000)}
+                val next=withTimeoutOrNull(4_000L){api.post(BackendRoutes.CHAT,WebBrainBridge.summaryPayload(segment,savedContext.summary).put("maintenancePool",true)).optString("summary").trim().take(4000)}
                 if(!next.isNullOrBlank() && isCurrentRequest()&&savedContext==original&&savedContext.memoryEnabled){
                     val before=savedContext
                     savedContext=savedContext.copy(summary=next,summarizedThrough=window.last+1)
@@ -262,7 +262,7 @@ internal class ChatContextMaintenance(
             mutable.update{it.copy(responsePhase="reflecting")}
             try {
                 val proposal=withTimeoutOrNull(8_000L){
-                    val result=api.post(BackendRoutes.CHAT,AksaraReflection.payload(question,finished.reply))
+                    val result=api.post(BackendRoutes.CHAT,AksaraReflection.payload(question,finished.reply).put("maintenancePool",BuildConfig.NATIVE_CORE_ENABLED))
                     AksaraReflection.parseProposal(result.optString("reply"))
                 }
                 if(proposal!=null){

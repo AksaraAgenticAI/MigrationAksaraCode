@@ -64,8 +64,8 @@ object ContextPolicy {
         ordinalPatterns.getOrNull(index-1)?.containsMatchIn(text) == true
     private val conceptTokenPattern = Regex("[\\p{L}\\p{N}]{3,}")
     private val malayLocale = Locale.forLanguageTag("ms-MY")
-    private fun tokens(text:String):Set<String> = conceptTokenPattern.findAll(text.take(12000).lowercase(malayLocale))
-        .map { it.value }.filter { it !in stop }.take(72).toSet()
+    private fun tokens(text:String):Set<String> = conceptTokenPattern.findAll(text.lowercase(malayLocale))
+        .map { it.value }.filter { it !in stop }.toSet()
     private val sessionFirstPattern=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:pertama|mula-mula)(?:\s+(?:aku|saya|ku))?(?:\s+(?:(?:dalam|di)\s+)?(?:sesi|chat|perbualan)(?:\s+(?:ini|ni))?)?|what was my first (?:message|question)(?: in this (?:chat|session|conversation))?)$""",RegexOption.IGNORE_CASE)
     private val sessionLastPattern=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:terakhir|sebelum ini|sebelum ni|tadi)(?:\s+(?:aku|saya|ku))?|what was my (?:last|previous) (?:message|question))$""",RegexOption.IGNORE_CASE)
     /** Exact active-session recall uses the on-device conversation, not a provider's selected context. */
@@ -80,8 +80,9 @@ object ContextPolicy {
     }
     fun selectHistory(messages:List<Message>,question:String,maxChars:Int=28_000,maxTurns:Int=24,fillSpare:Boolean=true):List<Message> {
         val eligible=messages.filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user","assistant") }
-        // Retain the actual beginning even when the working candidate window is bounded.
-        val rows=if(eligible.size<=300)eligible else (eligible.take(2)+eligible.takeLast(298)).distinctBy{it.id}
+        // Rank the complete eligible session; limit the delivered context,
+        // not the candidate corpus. Preserve first/last/semantic candidates.
+        val rows=eligible.distinctBy{it.id}
         if(rows.isEmpty())return emptyList()
         val chosen=mutableSetOf<Int>()
         val compressed=mutableMapOf<Int,Message>()

@@ -12,7 +12,7 @@ function simpleGreeting(q){
  return typeof q==="string"&&/^(?:hi+|he+l+o+|helo+|hey+|hai+|salam|assalamualaikum|good morning|good afternoon|good evening|selamat pagi|selamat petang|selamat malam)[.!?]*$/iu.test(q.trim());
 }
 function eligible(q){
- return typeof q==="string"&&q.trim().length>0&&q.length<=1200&&!/^\s*\//.test(q);
+ return typeof q==="string"&&q.trim().length>0&&q.length<=32000&&!/^\s*\//.test(q);
 }
 function explicitVeto(q){
  return /^\s*(?:(?:tolong|please|boleh kau)\s+)?(?:jangan|don't|do not|stop|cancel|batalkan|bukan nak|tak nak|cara|how to|tutorial|apa itu|what is|terangkan|explain|tulis prompt|buat prompt|write a prompt|write code|tulis kod|ubah imej|edit (?:the )?image|cari gambar|find (?:an? )?image)\b/i.test(q);

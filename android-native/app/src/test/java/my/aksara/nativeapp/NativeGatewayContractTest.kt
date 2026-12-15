@@ -191,6 +191,22 @@ class NativeGatewayContractTest {
         payload.put("contextFallback",true)
         assertTrue(plan().getJSONArray("providers").length()>1)
     }
+    @Test fun scopedAdaptiveTextAndMaintenanceKeepAllEligibleProviders(){
+        val base=JSONObject().put("question","Terangkan Kotlin").put("equalProviderPool",true)
+            .put("contextFallback",true).put("memoryNotes","owner note")
+        fun plan(p:JSONObject)=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan")
+        assertTrue(plan(JSONObject(base.toString()).put("skillContext","selected guide")).getJSONArray("providers").length()>1)
+        assertTrue(plan(JSONObject(base.toString()).put("question","rujuk sesi lama: Kotlin").put("episodicContext","previous Kotlin design")).getJSONArray("providers").length()>1)
+        assertEquals(0,plan(JSONObject(base.toString()).put("skillContext","selected guide").put("contextFallback",false)).getJSONArray("providers").length())
+        assertTrue(plan(JSONObject(base.toString()).put("skillContext","selected guide").put("contextFallback",false).put("memoryNotes","")).getJSONArray("providers").length()>1)
+        val media=JSONArray().put(JSONObject().put("mimeType","application/pdf").put("data","AAAA"))
+        val mediaPlan=plan(JSONObject(base.toString()).put("media",media).put("imageFallbackConsent",true))
+        assertEquals(1,mediaPlan.getJSONArray("providers").length())
+        assertEquals("gemini",mediaPlan.getJSONArray("providers").getString(0))
+        val summary=plan(JSONObject().put("summarize",true).put("maintenancePool",true))
+        assertTrue(summary.getBoolean("maintenancePool"))
+        assertTrue(summary.getJSONArray("providers").length()>1)
+    }
     @Test fun ordinarySemanticReferencesDoNotPinConsentedAdaptiveContextToGemini(){
         val notes="[Pengetahuan pengguna] Projek utama => Nebula"
         for(q in listOf("Apakah projek peribadi aku?","Aku belajar tentang token LLM","Aku bekerja di bank","Aku minat bidang kesihatan awam","Aku menulis tentang API authorization","Projek aku GitHub issue 123456")){

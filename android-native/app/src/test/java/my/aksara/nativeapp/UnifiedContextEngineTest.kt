@@ -327,6 +327,15 @@ class UnifiedContextEngineTest {
         // The contract is that the tail target is no longer lost, not that all other pages disappear.
         engine.close()
     }
+    @Test fun contextCandidateRankingDoesNotLoseTheMiddleOfLongSessions(){
+        val rows=(1..200).flatMap{i->listOf(
+            Message("user-$i","user",if(i==50)"unique heliotrope architecture" else "ordinary conversation $i"),
+            Message("assistant-$i","assistant",if(i==50)"heliotrope design decision" else "ordinary response $i"))}
+        val selected=my.aksara.nativeapp.feature.chat.ContextPolicy.selectHistory(rows,"heliotrope architecture",maxChars=12000,maxTurns=24)
+        assertTrue(selected.any{it.id=="user-50"})
+        assertTrue(selected.any{it.id=="assistant-50"})
+        assertTrue(selected.size<=24)
+    }
     @Test fun documentChunkerKeepsMarkdownSectionNamesAndBoundsChunkCount() {
         val source = "# First section\n" + "alpha ".repeat(900) + "\n## Second section\nbeta"
         val chunks = my.aksara.nativeapp.feature.chat.DocumentTextChunker.chunk(source)
