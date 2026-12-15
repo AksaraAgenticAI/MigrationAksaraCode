@@ -7,7 +7,7 @@ import org.json.JSONArray
 internal object PersonalProviderCatalog {
     data class Provider(val id:String,val name:String,val modelsUrl:String,val auth:String)
     data class Model(val id:String,val contextTokens:Int?,val outputTokens:Int?,val methods:Set<String>,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false,
-        val outputModalities:Set<String> = emptySet(),val mediaAdapter:String?=null,val mediaReference:Boolean=false,val flatImagePriceUsd:Double?=null)
+        val outputModalities:Set<String> = emptySet(),val mediaAdapter:String?=null,val mediaReference:Boolean=false)
     // Known wire contract, not a guess based on generic catalogue modalities.
     fun mediaAdapter(provider:String,model:String):String? = when {
         provider=="openai"&&model.matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))->"openai_image"
@@ -33,24 +33,6 @@ internal object PersonalProviderCatalog {
             val reference=parameters?.optJSONObject("input_references")?.optInt("max",0)?.let{it>0}==true
             Model(id,null,null,emptySet(),outputModalities=setOf("image"),mediaAdapter="openrouter_image",mediaReference=reference)
         }.distinctBy{it.id}
-    }
-    /** Compare a flat output-image price only when all available endpoints
-     * publish the same unconditioned single billing line. Other units remain unknown. */
-    fun flatImagePrice(response:JSONObject):Double?{
-        val endpoints=response.optJSONArray("endpoints")?:return null
-        if(endpoints.length() !in 1..256)return null
-        val prices=mutableSetOf<Double>()
-        for(i in 0 until endpoints.length()){
-            val lines=endpoints.optJSONObject(i)?.optJSONArray("pricing")?:return null
-            if(lines.length()!=1)return null
-            val line=lines.optJSONObject(0)?:return null
-            if(line.optString("billable")!="output_image"||line.optString("unit")!="image")return null
-            if(line.keys().asSequence().any{it !in setOf("billable","unit","cost_usd")})return null
-            val price=line.optDouble("cost_usd",Double.NaN)
-            if(!price.isFinite()||price<0)return null
-            prices.add(price)
-        }
-        return prices.singleOrNull()
     }
     fun openRouterVideos(response:JSONObject):List<Model>{
         val rows=response.optJSONArray("data")?:error("Invalid video catalogue")

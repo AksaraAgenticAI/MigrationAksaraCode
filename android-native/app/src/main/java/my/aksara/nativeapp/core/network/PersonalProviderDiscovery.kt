@@ -1,12 +1,6 @@
 package my.aksara.nativeapp.core.network
 
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import okhttp3.*
 import org.json.JSONObject
 import java.io.IOException
@@ -80,35 +74,6 @@ internal object PersonalProviderDiscovery {
                 .setQueryParameter(if(provider=="gemini")"pageToken" else "after_id",token).build()).build()
         }
         throw IOException("Catalogue pagination exceeds safe limit")
-    }
-    /** Optional, read-only quotes for the actual compatible image candidates.
-     * Metadata timeout leaves unquoted candidates available; never runs a paid probe. */
-    suspend fun quoteImageCandidates(models:List<PersonalProviderCatalog.Model>,key:String,question:String,
-        referenceImage:Boolean,referenceAudio:Boolean):List<PersonalProviderCatalog.Model>{
-        val candidates=models.filter{it.mediaAdapter=="openrouter_image"&&
-            PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(it),question,referenceImage,referenceAudio)!=null}
-        if(candidates.size<2)return models
-        val quotes=java.util.concurrent.ConcurrentHashMap<String,Double>()
-        val permits=Semaphore(6)
-        val origin=request("openrouter",key)
-        withTimeoutOrNull(8000L){
-            coroutineScope{
-                candidates.map{model->async{
-                    permits.withPermit{
-                        val segments=model.id.split('/')
-                        if(segments.size==2){
-                            val url=origin.url.newBuilder().encodedPath("/api/v1/images/models")
-                                .addPathSegment(segments[0]).addPathSegment(segments[1]).addPathSegment("endpoints").build()
-                            try{
-                                val price=PersonalProviderCatalog.flatImagePrice(json(origin.newBuilder().url(url).build()))
-                                if(price!=null)quotes[model.id]=price
-                            }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){}
-                        }
-                    }
-                }}.awaitAll()
-            }
-        }
-        return models.map{if(it.mediaAdapter=="openrouter_image")it.copy(flatImagePriceUsd=quotes[it.id]) else it}
     }
     private suspend fun json(request:Request):JSONObject = suspendCancellableCoroutine{continuation->
         val call=client.newCall(request)

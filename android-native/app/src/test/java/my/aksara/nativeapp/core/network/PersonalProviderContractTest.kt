@@ -204,8 +204,9 @@ class PersonalProviderContractTest {
         val clip="google/lyria-3-clip-preview"
         val pro="google/lyria-3-pro-preview"
         val rows=PersonalProviderCatalog.parse("openrouter",JSONObject("""{"data":[{"id":"$pro","architecture":{"output_modalities":["text","audio"]}},{"id":"$clip","architecture":{"output_modalities":["text","audio"]}}]}"""))
-        val profile=PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Jana muzik piano")!!
+        val profile=PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Jana muzik klip piano")!!
         assertEquals(clip,profile.model)
+        assertEquals(pro,PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Jana muzik piano")!!.model)
         assertEquals(pro,PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Jana lagu penuh piano")!!.model)
         val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Jana muzik piano")!!).personalMedia!!
         assertTrue(task.music)
@@ -256,14 +257,6 @@ class PersonalProviderContractTest {
         assertEquals("output.mp3",parsed.kind!!.nameOnDisk)
         assertEquals("https://openrouter.ai/api/v1/audio/speech",PersonalMediaWire.request(task,"synthetic-test-key").url.toString())
         assertNull(PersonalMediaRequest.naturalCommand(profile,"Terangkan audio"))
-    }
-    @Test fun mediaSelectionUsesComparableFlatImagePricesNotAlphabeticalOrder(){
-        val price=PersonalProviderCatalog.flatImagePrice(JSONObject("""{"endpoints":[{"pricing":[{"billable":"output_image","cost_usd":0.05,"unit":"image"}]}]}"""))
-        assertEquals(0.05,price!!,0.000001)
-        assertNull(PersonalProviderCatalog.flatImagePrice(JSONObject("""{"endpoints":[{"pricing":[{"billable":"output_image","cost_usd":0.05,"unit":"megapixel"}]}]}""")))
-        val expensive=PersonalProviderCatalog.Model("vendor/a",null,null,emptySet(),outputModalities=setOf("image"),mediaAdapter="openrouter_image",flatImagePriceUsd=0.10)
-        val cheap=expensive.copy(id="vendor/z",flatImagePriceUsd=0.05)
-        assertEquals("vendor/z",PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(expensive,cheap),"Jana imej taman")!!.model)
     }
     @Test fun mediaSelectionHonorsAdvertisedVideoParametersAndFullSongCapability(){
         val rows=PersonalProviderCatalog.openRouterVideos(JSONObject("""{"data":[

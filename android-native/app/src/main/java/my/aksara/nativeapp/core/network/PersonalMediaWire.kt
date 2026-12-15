@@ -56,18 +56,17 @@ internal data class PersonalMediaRequest(
         /** Choose from actual same-provider catalogue evidence. Never change
          * the saved chat model or assume another provider is authorized. */
         fun selectDiscoveredProfile(provider:String,models:List<PersonalProviderCatalog.Model>,question:String,
-            referenceImage:Boolean=false,referenceAudio:Boolean=false):PersonalProviderVault.Profile? {
+            referenceImage:Boolean=false,referenceAudio:Boolean=false,preferredModel:String?=null):PersonalProviderVault.Profile? {
             if(provider !in setOf("openai","gemini","openrouter"))return null
             return models.asSequence().map{m->
                 PersonalProviderVault.Profile(provider,m.id,m.contextTokens,m.outputTokens,m.reasoning,m.toolCalling,
-                    m.outputModalities,m.mediaAdapter,m.mediaReference,m.methods) to m
-            }.filter{(p,_)->p.mediaAdapter!=null&&naturalCommand(p,question,referenceImage,referenceAudio)!=null}
-                .sortedWith(compareByDescending<Pair<PersonalProviderVault.Profile,PersonalProviderCatalog.Model>>{qualityEvidence(it.first,question)}
-                    .thenBy{(p,m)->estimatedCost(p,m)?:Double.POSITIVE_INFINITY}
-                    .thenBy{it.first.model}).firstOrNull()?.first
+                    m.outputModalities,m.mediaAdapter,m.mediaReference,m.methods)
+            }.filter{it.mediaAdapter!=null&&naturalCommand(it,question,referenceImage,referenceAudio)!=null}
+                .maxWithOrNull(compareBy<PersonalProviderVault.Profile>{qualityEvidence(it,question)}
+                    .thenBy{musicPreference(it,question)}
+                    .thenBy{it.model==preferredModel})
         }
         // Documented Lyria clip/full-length capability, not invented quality scores.
-        // OpenRouter lists $0.04/clip and $0.08/full song (2026-12-15).
         private fun musicFit(profile:PersonalProviderVault.Profile,question:String):Int{
             if(profile.mediaAdapter !in setOf("gemini_music","openrouter_music"))return 0
             val clip=profile.model.contains("clip")
@@ -89,10 +88,11 @@ internal data class PersonalMediaRequest(
                 }
             }?:0
         }
-        private fun estimatedCost(profile:PersonalProviderVault.Profile,model:PersonalProviderCatalog.Model):Double?=when(profile.mediaAdapter){
-            "openrouter_music"->if(profile.model.contains("clip"))0.04 else 0.08
-            "openrouter_image"->model.flatImagePriceUsd
-            else->null
+        private fun musicPreference(profile:PersonalProviderVault.Profile,question:String):Int{
+            if(profile.mediaAdapter !in setOf("gemini_music","openrouter_music"))return 0
+            val short=Regex("""\b(?:klip|clip|short|pendek)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)||
+                Regex("""\b(\d+)\s*(?:saat|seconds?|secs?)\b""",RegexOption.IGNORE_CASE).findAll(question).any{(it.groupValues[1].toIntOrNull()?:0) in 1..30}
+            return if(profile.model.contains("clip")==short)1 else 0
         }
 
         internal fun supportsVideoParameters(profile:PersonalProviderVault.Profile,seconds:Int,resolution:String,aspect:String):Boolean{
