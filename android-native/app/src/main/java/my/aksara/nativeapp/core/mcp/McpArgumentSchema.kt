@@ -48,8 +48,8 @@ internal object McpArgumentSchema {
                 require(ref is String&&ref !in active){"Recursive or invalid schema reference."}
                 val target=expand(pointer(ref),depth+1,active+ref)
                 val siblings=node.keys().asSequence().filter{it !in setOf("\$ref","\$defs","definitions")}.toList()
-                // Annotation siblings do not alter validation. Reject conflicting
-                // validation siblings rather than silently dropping constraints.
+                // Annotation siblings do not alter validation. Conjoin validation siblings
+                // rather than silently dropping constraints.
                 val annotations=setOf("description","title","default","examples","deprecated","readOnly","writeOnly","\$comment","format")
                 if(siblings.all{it in annotations}){
                     siblings.forEach{target.put(it,node.get(it))}
@@ -57,7 +57,10 @@ internal object McpArgumentSchema {
                 }
                 val rest=JSONObject()
                 siblings.forEach{rest.put(it,node.get(it))}
-                return JSONObject().put("allOf",JSONArray().put(target).put(expand(rest,depth+1,active)))
+                return JSONObject().put("allOf",JSONArray().put(target).put(expand(rest,depth+1,active))).apply {
+                    // A reference to an object with validation siblings still has an object root.
+                    if(declaredTypes(target)==setOf("object")||declaredTypes(rest)==setOf("object"))put("type","object")
+                }
             }
             val out=JSONObject()
             node.keys().asSequence().filter{it!="\$defs"&&it!="definitions"}.forEach{key->

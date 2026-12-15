@@ -959,6 +959,13 @@ test("protected MCP accepts structured technical identifiers but not account or 
  for(const data of [{account_number:123456789},{run_id:123456789,password:"secret fixture"}])
   assert.throws(()=>G.validatePinnedMcp({...body,question:JSON.stringify({observations:[{data:JSON.stringify(data)}]})}));
 });
+test("protected MCP accepts nested GitHub profile and engineering metadata without exempting credentials",()=>{
+ const profile={login:"fixture",id:362391941,avatar_url:"https://avatars.githubusercontent.com/u/362391941?v=4",created_at:"2026-11-28T16:09:06Z",runId:123456789,originalChars:1234567,sha:"1234567890abcdef1234567890abcdef12345678"};
+ const question=data=>JSON.stringify({observations:[{data:JSON.stringify([{text:JSON.stringify(data)}])}]});
+ const body={nativeMcpProtocol:1,recipient:"gemini",disclosureApproved:true,question:question(profile)};
+ assert.equal(G.validatePinnedMcp(body).mcpPinned,true);
+ for(const data of [{...profile,password:"credential fixture"},{...profile,avatar_url:profile.avatar_url.replace("?v=4","?secret=123456789")},{...profile,avatar_url:profile.avatar_url.replace("avatars.githubusercontent.com","other.example")}])assert.throws(()=>G.validatePinnedMcp({...body,question:question(data)}));
+});
 test("protected MCP wire accepts only the approved pinned Gemini envelope",()=>{
  const request={nativeMcpProtocol:1,recipient:"gemini",disclosureApproved:true,question:"Fixture catalogue and observations"};
  const r=G.validatePinnedMcp(request);

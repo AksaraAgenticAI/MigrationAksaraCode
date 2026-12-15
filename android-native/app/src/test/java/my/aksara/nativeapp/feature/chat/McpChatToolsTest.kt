@@ -11,6 +11,10 @@ class McpChatToolsTest {
         val profile="""{"login":"fixture","id":362391941,"avatar_url":"https://avatars.githubusercontent.com/u/362391941?v=4","created_at":"2026-11-28T16:09:06Z"}"""
         val receipt=JSONObject().put("data",org.json.JSONArray().put(JSONObject().put("text",profile)).toString())
         assertFalse(gate.connectorPayloadDetected(receipt.toString()))
+        val technical="""{"runId":123456789,"originalChars":1234567,"sha":"1234567890abcdef1234567890abcdef12345678"}"""
+        val nested=JSONObject().put("data",org.json.JSONArray().put(JSONObject().put("text",technical)).toString())
+        assertFalse(gate.connectorPayloadDetected(nested.toString()))
+        assertTrue(gate.connectorPayloadDetected(JSONObject(technical).put("token","credential fixture").toString()))
         assertTrue(gate.connectorPayloadDetected(profile.replace("avatars.githubusercontent.com","other.example")))
         assertTrue(gate.connectorPayloadDetected(profile.replace("?v=4","?secret=123456789")))
         assertTrue(gate.connectorPayloadDetected(JSONObject(profile).put("password","secret fixture").toString()))
