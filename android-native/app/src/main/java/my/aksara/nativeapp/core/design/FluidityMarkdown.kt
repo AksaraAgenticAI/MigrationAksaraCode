@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import my.aksara.nativeapp.core.storage.ArtifactStaticHtml
+import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import androidx.compose.ui.viewinterop.AndroidView
 import io.noties.markwon.Markwon
 import io.noties.markwon.SoftBreakAddsNewLinePlugin
@@ -63,6 +65,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
 @Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraUnifiedGlass.primary,terminalOutput:Boolean=false,alignEnd:Boolean=false,onMessageLongPress:(()->Unit)?=null) {
     val resolvedColor=uiTextColor(color)
     val latestSource=rememberUpdatedState(value)
+    var previewHtml by remember { mutableStateOf<String?>(null) }
     var parts by remember { mutableStateOf(listOf(MarkdownSegment(value))) }
     LaunchedEffect(Unit) {
         snapshotFlow { latestSource.value }.conflate().collect { source ->
@@ -81,7 +84,11 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         AksaraText(part.language,size=10f,color=codeLabel,weight=500)
                         Spacer(Modifier.weight(1f))
-                        AksaraText("Copy",Modifier.clickable{clipboard.setText(AnnotatedString(part.text))}.padding(4.dp),size=10f,weight=500,color=codeLabel)
+                        if(!terminalOutput && part.language.lowercase() in setOf("html","htm") && part.text.isNotBlank()) {
+                            AksaraText(uiLabel("Preview","Pratonton"),Modifier.clickable{previewHtml=part.text}.padding(4.dp),size=10f,weight=500,color=codeLabel)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        AksaraText(uiLabel("Copy","Salin"),Modifier.clickable{clipboard.setText(AnnotatedString(part.text))}.padding(4.dp),size=10f,weight=500,color=codeLabel)
                     }
                     val codeContent:@Composable ()->Unit={
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
@@ -92,6 +99,16 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
                 }
             }
         } }
+    }
+    previewHtml?.let { html ->
+        AksaraNativeGlassDialog(onDismissRequest={previewHtml=null}) {
+            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=27.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
+                Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    AksaraDialogHeader(uiLabel("HTML Preview","Pratonton HTML"),onBack={previewHtml=null})
+                    ArtifactStaticHtml(html, previewModifier=Modifier.fillMaxWidth().heightIn(max=420.dp).height(420.dp))
+                }
+            }
+        }
     }
 }
 
