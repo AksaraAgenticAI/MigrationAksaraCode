@@ -209,11 +209,11 @@ internal class McpIntegrationService(context: Context) : Closeable {
         return connectServer(id)
     }
 
-    /** Only immutable, pinned Google read tools under a verified read-only grant. */
+    /** Only reviewed reads under the current official connector authorization. */
     fun eligibleScopedRead(expected:ServerSummary,tool:String):Boolean=synchronized(lifecycleLock){
         if(closed||registrations().firstOrNull{it.id==expected.id}!=expected)return@synchronized false
         val row=registry.list().firstOrNull{it.id==expected.id}?:return@synchronized false
-        GoogleReadToolPolicy.eligible(expected,tool,row.oauth?.google?.scopes)
+        GitHubReadToolPolicy.eligible(expected,tool)||GoogleReadToolPolicy.eligible(expected,tool,row.oauth?.google?.scopes)
     }
 
     suspend fun callTool(

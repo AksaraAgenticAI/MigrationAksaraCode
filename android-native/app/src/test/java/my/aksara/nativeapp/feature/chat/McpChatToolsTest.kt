@@ -6,6 +6,38 @@ import org.junit.Test
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 
 class McpChatToolsTest {
+    @Test fun approvedProfileMetadataDoesNotTriggerSecretDetection(){
+        val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
+        val profile="""{"login":"fixture","id":362391941,"avatar_url":"https://avatars.githubusercontent.com/u/362391941?v=4","created_at":"2026-11-28T16:09:06Z"}"""
+        val receipt=JSONObject().put("data",org.json.JSONArray().put(JSONObject().put("text",profile)).toString())
+        assertFalse(gate.connectorPayloadDetected(receipt.toString()))
+        val technical="""{"runId":123456789,"originalChars":1234567,"sha":"1234567890abcdef1234567890abcdef12345678"}"""
+        val nested=JSONObject().put("data",org.json.JSONArray().put(JSONObject().put("text",technical)).toString())
+        assertFalse(gate.connectorPayloadDetected(nested.toString()))
+        assertTrue(gate.connectorPayloadDetected(JSONObject(technical).put("token","credential fixture").toString()))
+        assertTrue(gate.connectorPayloadDetected(profile.replace("avatars.githubusercontent.com","other.example")))
+        assertTrue(gate.connectorPayloadDetected(profile.replace("?v=4","?secret=123456789")))
+        assertTrue(gate.connectorPayloadDetected(JSONObject(profile).put("password","secret fixture").toString()))
+    }
+    @Test fun officialScopedGithubReadsReuseOnlyCurrentApprovedReadTools(){
+        val entry=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-github"))
+        val row=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,
+            setOf("get_file_contents","push_files"),1L,authorizationRevision="fixture",authenticated=true)
+        val policy=my.aksara.nativeapp.core.mcp.GitHubReadToolPolicy
+        assertTrue(policy.eligible(row,"get_file_contents"))
+        assertFalse(policy.eligible(row,"push_files"))
+        assertFalse(policy.eligible(row.copy(authenticated=false),"get_file_contents"))
+        assertFalse(policy.eligible(row.copy(authorizationRevision=""),"get_file_contents"))
+        assertFalse(policy.eligible(row.copy(allowedTools=emptySet()),"get_file_contents"))
+        assertFalse(policy.eligible(row.copy(endpoint="https://other.example/mcp"),"get_file_contents"))
+    }
+    @Test fun failureReceiptDoesNotDumpPrivatePayload(){
+        val rows=org.json.JSONArray().put(JSONObject().put("server","GitHub").put("tool","get_me").put("data","PRIVATE_FIXTURE"))
+        val summary=McpChatTools.localReceiptSummary(rows)
+        assertTrue(summary.contains("get_me"))
+        assertFalse(summary.contains("PRIVATE_FIXTURE"))
+    }
+
     @Test fun approvedTechnicalIdentifiersDoNotBecomeAccountNumbers(){
         val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
         val metadata="""{"run_id":123456789,"workflow_id":987654321,"description":"next page token"}"""

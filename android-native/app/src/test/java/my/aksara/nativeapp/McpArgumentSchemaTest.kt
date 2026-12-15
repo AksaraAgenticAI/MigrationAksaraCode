@@ -7,6 +7,22 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class McpArgumentSchemaTest {
+    @Test fun rootObjectReferenceWithValidationSiblings(){
+        val schema=JSONObject().put("\$ref","#/\$defs/Root")
+            .put("\$defs",JSONObject().put("Root",JSONObject("""{"type":"object","properties":{"name":{"type":"string"}}}""")))
+            .put("required",JSONArray().put("name"))
+        McpArgumentSchema.validateSchema(schema)
+        McpArgumentSchema.validate(JSONObject("""{"name":"fixture"}"""),schema)
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject(),schema)}
+    }
+
+    @Test fun standardUntypedNestedConstraints(){
+        val schema=JSONObject("""{"type":"object","properties":{"metadata":{},"name":{"minLength":2}}}""")
+        McpArgumentSchema.validateSchema(schema)
+        McpArgumentSchema.validate(JSONObject("""{"metadata":{"id":123},"name":"abc"}"""),schema)
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"name":"a"}"""),schema)}
+    }
+
     @Test fun localDefinitionsAndAdditionalCommonConstraintsAreValidated(){
         val schema=JSONObject().put("type","object").put("properties",JSONObject().put("items",
             JSONObject().put("\$ref","#/\$defs/Values"))).put("\$defs",JSONObject().put("Values",

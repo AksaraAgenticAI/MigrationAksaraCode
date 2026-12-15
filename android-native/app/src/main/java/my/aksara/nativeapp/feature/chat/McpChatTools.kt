@@ -33,7 +33,18 @@ import org.json.JSONObject
  */
 internal object McpChatTools {
     data class Approval(val id: String, val server: String, val endpoint: String,
-                        val tool: String, val arguments: String, val engineering:Boolean=false, val disclosure:Boolean=false, val serverConfirmation:Boolean=false,val requestDisclosure:Boolean=false)
+                        val tool: String, val arguments: String, val engineering:Boolean=false, val disclosure:Boolean=false, val serverConfirmation:Boolean=false,val requestDisclosure:Boolean=false,val disclosureSummary:String="")
+    internal fun localReceiptSummary(rows:JSONArray):String=buildString {
+        append("Connector returned results; model synthesis was unavailable.")
+        for(i in 0 until rows.length()){
+            val row=rows.optJSONObject(i)?:continue
+            if(row.optBoolean("failed")||row.optString("tool")=="catalogue_page")continue
+            append("\n• ").append(row.optString("server")).append(" · ").append(row.optString("tool")).append(": result received")
+            if(row.optBoolean("truncated"))append(" (partial content)")
+        }
+        append("\nThe remote actions were not automatically repeated.")
+    }
+
     private data class Candidate(val server: McpIntegrationService.ServerSummary,
                                  val tool: StreamableMcpClient.Tool)
     private val explicit = Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:guna|gunakan|use|pakai|cari melalui|semak melalui|rujuk)\s+""", RegexOption.IGNORE_CASE)
@@ -116,10 +127,7 @@ internal object McpChatTools {
     }
     // Reviewed read operations only for inherited repository context. New writes
     // require a new explicit repository request and existing action approval.
-    private val githubReadTools=setOf("get_file_contents","get_commit","list_commits","list_branches",
-        "list_pull_requests","pull_request_read","list_issues","issue_read","actions_list","actions_get",
-        "get_job_logs","list_workflow_runs","list_workflow_jobs","get_workflow_run","get_workflow_run_logs",
-        "get_pull_request","get_pull_request_files","get_pull_request_status","get_pull_request_diff")
+    private val githubReadTools=my.aksara.nativeapp.core.mcp.GitHubReadToolPolicy.repositoryReads
     internal fun inheritedReadTool(name:String):Boolean=name in githubReadTools
     // Reviewed GitHub MCP operations only; unknown or newly advertised writes
     // must not become executable merely because a model selected their index.
@@ -672,6 +680,7 @@ internal object McpChatTools {
                     !Regex("""\b(?:MCP|Google Workspace)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
             }
         }==true
+        val singleScopedGithub=ids.singleOrNull()=="connector-github"&&repoScope!=null
         fun policyCurrent()=ConnectorSharingPolicy.read(context)==sharing&&
             (attachment==null||context.getSharedPreferences("aksara_native_routing",Context.MODE_PRIVATE).getBoolean("context_fallback",false))
         val allowContact=privateDialogue&&googleContactRequest(question)&&contactEligible(registrations,ids)
@@ -838,7 +847,12 @@ internal object McpChatTools {
                 if(decision==ConnectorSharingPolicy.Decision.ASK){
                 progress("mcp.disclosure", "queued")
                 val disclosure = Approval(java.util.UUID.randomUUID().toString(), requireNotNull(privateRecipient),
-                    if(selectWithPlan) "ChatGPT Plus" else if(adaptiveRecipient!=null) "Protected Adaptive route · no fallback" else "Direct personal provider", if(images==null)"Private connector data disclosure" else "Private connector data and ${images.length()} selected image(s)", providerQuestion, disclosure = true,requestDisclosure=sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC)
+                    if(selectWithPlan) "ChatGPT Plus" else if(adaptiveRecipient!=null) "Protected Adaptive route · no fallback" else "Direct personal provider", if(images==null)"Private connector data disclosure" else "Private connector data and ${images.length()} selected image(s)", providerQuestion, disclosure = true,requestDisclosure=sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC,
+                    disclosureSummary="Request: "+question+"\nConnectors: "+registrations.filter{it.id in ids}.joinToString(", "){it.name}+
+                        (if(singleScopedGithub&&repoScope!=null)"\nRepository: "+repoScope.owner+"/"+repoScope.repo else "")+
+                        "\nReturned observations: "+boundedObservations.length()+
+                        (if(documentContext.isNotBlank())"\nIncludes selected document." else "")+
+                        (if(images!=null)"\nIncludes selected images." else ""))
                 if (!awaitApproval(disclosure) || elapsedMs() >= MAX_EXECUTION_MS) {
                     progress("mcp.disclosure", "unavailable"); failure = "Private connector data disclosure was not authorized."; break
                 }
@@ -966,7 +980,8 @@ internal object McpChatTools {
             val toolId = "mcp." + candidate.server.id + "." + candidate.tool.name
             val key=actionKey(candidate.server.id,candidate.tool.name,args)
             if(key in submitted){failure="Identical connector action already submitted. No automatic replay.";break}
-            val scopedRead=attachment==null&&privateDialogue&&singleNamedGoogle&&approvedScope&&sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC&&policyCurrent()&&
+            val scopedRead=attachment==null&&privateDialogue&&approvedScope&&sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC&&policyCurrent()&&
+                (singleNamedGoogle||singleScopedGithub&&repoScope?.admitsRead(candidate.tool.name,args)==true)&&
                 service.eligibleScopedRead(candidate.server,candidate.tool.name)
             if(!scopedRead){
                 progress(toolId, "queued")
@@ -1058,7 +1073,7 @@ internal object McpChatTools {
         if (used.isEmpty()) return unavailable(failure.ifBlank { "Tiada hasil MCP diterima." })
             .copy(usage=planUsage.receipt())
         // A model failure cannot erase successful observations or imply a completed synthesis.
-        return ChatEvent.Done((failure.ifBlank { "Ringkasan model tidak tersedia." }) + "\n\n" + observations.toString(2).take(14000)+sourceAppendix(publicLinks),
+        return ChatEvent.Done((failure.ifBlank { "Ringkasan model tidak tersedia." }) + "\n\n" + localReceiptSummary(observations)+sourceAppendix(publicLinks),
             "aksara_local", publicLinks.take(8).map{java.net.URI(it).host to it}, model = "mcp-native", researchStatus = if(privateDialogue) "mcp_private_partial" else "mcp_partial", toolsUsed = used,
             evidenceLevel = "no_external_evidence", usage=planUsage.receipt())
     }
