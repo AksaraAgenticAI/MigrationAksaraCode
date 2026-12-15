@@ -166,13 +166,15 @@ test('Tutorial Library replaces the command catalogue with searchable step-by-st
  assert.doesNotMatch(library,/← Library|tutorial\.level,color=uiTextColor\(muted\)/);
  assert.match(s,/dialogOrigin=="Cortex HUB"/);
 });
-test('Smart Clipboard selects individual entries, pastes without sending and can clear',()=>{
- assert.match(s,/clipboardItems=vm\.clipboard\(\)\.map/);
- assert.match(s,/setInput\(item\);closeDialog\(\)/);
- assert.match(s,/Text\(uiLabel\("Clear","Kosongkan"\),color=uiAccent\(\)\)/);
- assert.match(s,/remove\("clipboard_history"\)/);
- assert.match(s,/setPrimaryClip\(ClipData\.newPlainText\("", ""\)\)/);
- assert.match(s,/Tap to paste · not sent/);
+test('Smart Clipboard shares the same UI, pastes without sending and can clear',()=>{
+ const shared=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/SmartClipboardContent.kt','utf8');
+ const history=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
+ assert.ok(s.includes('SmartClipboardContent(clipboardItems,selectedSlot.label'));
+ assert.ok(s.includes('setInput(item);closeDialog()'));
+ assert.ok(shared.includes('Tap to paste · not sent'));
+ assert.ok(shared.includes('Confirm Clear'));
+ assert.ok(history.includes('remove("clipboard_history")'));
+ assert.ok(history.includes('setPrimaryClip(ClipData.newPlainText("", ""))'));
  assert.doesNotMatch(s,/clipboardPreview/);
 });
 
@@ -230,7 +232,7 @@ test('New Cortex UI uses white customizable icon and text tokens without gold ac
  assert.match(s,/AksaraSettingsRow\("GitHub","repo-branch"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
  assert.match(s,/Text\(step\.command,color=uiTextColor\(pale\)/);
  assert.match(s,/TextButton\(onClick=\{CortexClipboardHistory\.copy\(context,step\.title,step\.command,persist=true\)/);
- const history=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
+ const history=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
  assert.match(history,/manager\.setPrimaryClip\(clip\)/);
  assert.match(history,/ClipData\.newPlainText\(label,text\)/);
  assert.match(history,/putString\("clipboard_history",JSONArray\(items\)\.toString\(\)\)/);

@@ -41,5 +41,23 @@ internal object CortexClipboardHistory {
         }
         manager.setPrimaryClip(clip)
     }
+    /** Both Chat and Code read the same explicit-copy history. */
+    fun read(context:Context):List<String>{
+        val manager=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val current=runCatching{manager.primaryClip?.let{clip->
+            if(clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE",false)==true)emptyList()
+            else (0 until clip.itemCount).mapNotNull{clip.getItemAt(it).text?.toString()}
+        }.orEmpty()}.getOrDefault(emptyList())
+        val saved=runCatching{
+            val json=JSONArray(context.getSharedPreferences("cortex_input",Context.MODE_PRIVATE).getString("clipboard_history","[]")?:"[]")
+            (0 until json.length()).map{json.optString(it)}
+        }.getOrDefault(emptyList())
+        return merge(current,saved).map{item->item.filter{it=='\n'||it=='\t'||!Character.isISOControl(it)}}.filter(String::isNotBlank)
+    }
     @Synchronized fun clear(){recent.clear()}
+    fun clear(context:Context){
+        clear()
+        context.getSharedPreferences("cortex_input",Context.MODE_PRIVATE).edit().remove("clipboard_history").apply()
+        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", ""))
+    }
 }

@@ -46,7 +46,7 @@ test('Cortex advanced catalog is offline and retains copy-only execution boundar
  assert.ok(!lib.includes('ProcessBuilder'));
 });
 test('Clipboard stores explicit tutorial copies; no auto-send, bounded history',()=>{
- const c=read(cortex+'CortexPreviewScreen.kt'),h=read(cortex+'CortexClipboardHistory.kt');
+ const c=read(cortex+'CortexPreviewScreen.kt'),h=read(root+'main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt');
  assert.ok(h.includes('const val LIMIT=100'));
  assert.ok(h.includes('.filter(::eligible).distinct().take(LIMIT)'));
  assert.ok(h.includes('if(persist&&eligible(text))'));
