@@ -50,7 +50,12 @@ internal object PersonalMediaArtifact {
             val file=if(task.transcription)AutonomousArtifacts.create(context,id,AutonomousCore.Kind.TEXT,bytes.toString(Charsets.UTF_8)) else if(task.audio)saveAudio(context,id,bytes,task.size) else if(task.video)saveVideo(context,id){out->FileOutputStream(out).use{stream->stream.write(bytes);stream.fd.sync()}} else {
                 val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
                 BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
-                require(bounds.outWidth in 1..4096&&bounds.outHeight in 1..4096&&bounds.outWidth.toLong()*bounds.outHeight<=8_000_000L){"Invalid or oversized image dimensions."}
+                val pixels=bounds.outWidth.toLong()*bounds.outHeight
+                require(bounds.outWidth in 1..8192&&bounds.outHeight in 1..8192&&pixels>0){"Invalid image dimensions."}
+                // Studio saves the original. Admission is based on decoded memory demand, not an arbitrary 8 MP ceiling.
+                val rt=Runtime.getRuntime()
+                val heapAvailable=rt.maxMemory()-(rt.totalMemory()-rt.freeMemory())
+                require(pixels<=heapAvailable/8&&context.filesDir.usableSpace>pixels*4+16L*1024*1024){"Insufficient heap or storage to preserve the original image."}
                 val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size)?:error("Generated image cannot be decoded.")
                 var w=bounds.outWidth
                 var h=bounds.outHeight

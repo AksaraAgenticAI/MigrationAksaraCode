@@ -6,6 +6,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PersonalProviderContractTest {
+    @Test fun mistralSpeechUsesNativeWireAndExactModel(){
+        val profile=PersonalProviderVault.Profile("mistral","voxtral-mini-tts-3-0")
+        val cmd=PersonalMediaRequest.naturalCommand(profile,"Jana audio: Selamat pagi")!!
+        val task=PersonalMediaRequest.parse("premiumspeech",cmd.substringAfter("premiumspeech: "))
+        assertEquals("gb_jane_neutral",task.voice)
+        val request=PersonalMediaWire.request(task,"fixture-key")
+        assertEquals("https://api.mistral.ai/v1/audio/speech",request.url.toString())
+        val buffer=okio.Buffer()
+        request.body!!.writeTo(buffer)
+        val body=JSONObject(buffer.readUtf8())
+        assertEquals("voxtral-mini-tts-3-0",body.getString("model"))
+        assertEquals("gb_jane_neutral",body.getString("voice_id"))
+        assertEquals("wav",body.getString("response_format"))
+    }
+    @Test fun typedInputMetadataWorksAcrossProvidersAndNegativeWins(){
+        val row=JSONObject("""{"input_modalities":[{"type":"text"},{"type":"image"}],"output_modalities":[{"type":"text"}]}""")
+        for(provider in listOf("openai","anthropic","gemini","deepseek","openrouter","groq","mistral")){
+            assertTrue(PersonalProviderDiscovery.supportsModelInput(provider,"fixture-model",row,setOf("text","image")))
+        }
+        row.put("capabilities",JSONObject().put("vision",false))
+        assertFalse(PersonalProviderDiscovery.supportsModelInput("mistral","fixture-model",row,setOf("text","image")))
+    }
+    @Test fun additionalOpenAiTranscriptionModelsUseNativeEndpoint(){
+        for(model in listOf("gpt-4o-transcribe","gpt-4o-mini-transcribe")){
+            assertEquals("openai_transcription",PersonalProviderCatalog.mediaAdapter("openai",model))
+        }
+    }
     @Test fun routerVideoUsesAdvertisedQualityAndNonDefaultAspect(){
         val rows=PersonalProviderCatalog.openRouterVideos(JSONObject("""{"data":[{"id":"vendor/quality","required_input_modalities":["text"],"supported_durations":[8],"supported_resolutions":["720p","2K"],"supported_aspect_ratios":["1:1","21:9"]}]}"""))
         val profile=PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Jana video taman 8 saat kualiti tinggi 1:1")!!

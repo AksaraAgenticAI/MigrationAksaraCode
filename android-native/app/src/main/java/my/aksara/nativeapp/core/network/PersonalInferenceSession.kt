@@ -42,7 +42,7 @@ internal class PersonalInferenceSession(
         require(task.provider==credential.profile.provider){"Activate the matching personal provider first. No media request sent."}
         if(task.transcription)require(task.model==credential.profile.model&&credential.profile.mediaAdapter in PersonalProviderCatalog.transcriptionAdapters)
         if(task.audio&&task.provider!="openrouter")require(task.model==credential.profile.model&&
-            credential.profile.mediaAdapter in setOf("gemini_music","gemini_speech","openai_audio","groq_speech")){
+            credential.profile.mediaAdapter in setOf("gemini_music","gemini_speech","openai_audio","groq_speech","mistral_speech")){
             "Select a compatible discovered audio model first. No media request sent."
         }
         if(task.provider=="openrouter")require(credential.profile.model==task.model&&

@@ -105,11 +105,15 @@ internal object PersonalProviderDiscovery {
         val wire=PersonalProviderCatalog.provider(provider).input
         if(modalities.isEmpty()||!modalities.all{it=="text"||it in wire.modalities})return false
         val architecture=row.optJSONObject("architecture")
-        val inputs=architecture?.optJSONArray("input_modalities")?:row.optJSONArray("input_modalities")?:row.optJSONArray("inputModalities")
+        val inputs=architecture?.optJSONArray("input_modalities")?:row.optJSONArray("input_modalities")?:row.optJSONArray("inputModalities")?:row.optJSONArray("supportedInputTypes")
         val outputs=architecture?.optJSONArray("output_modalities")?:row.optJSONArray("output_modalities")?:row.optJSONArray("outputModalities")
-        if(outputs!=null&&(0 until outputs.length()).none{outputs.optString(it)=="text"})return false
-        if(inputs!=null)return modalities.all{m->(0 until inputs.length()).any{inputs.optString(it)==m}}
+        fun types(array:org.json.JSONArray)= (0 until array.length()).mapNotNull{i->
+            (array.optJSONObject(i)?.optString("type")?:array.opt(i) as? String)?.lowercase(java.util.Locale.ROOT)
+        }.toSet()
         val caps=row.optJSONObject("capabilities")
+        if("image" in modalities&&caps?.opt("vision")==false)return false
+        if(outputs!=null&&"text" !in types(outputs))return false
+        if(inputs!=null)return types(inputs).containsAll(modalities)
         // Existing supported native contracts and current documented exact model IDs.
         // New model metadata can extend this without changing intent or routing.
         val documented=when(wire.protocol){

@@ -28,9 +28,10 @@ internal object PersonalProviderCatalog {
         provider=="openrouter"&&model in setOf("google/lyria-3-clip-preview","google/lyria-3-pro-preview","google/lyria-3-clip-preview-20260330","google/lyria-3-pro-preview-20260330")->"openrouter_music"
         provider=="gemini"&&model in setOf("gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts")->"gemini_speech"
         provider=="openai"&&model=="gpt-audio-1.5"->"openai_audio"
-        provider=="openai"&&model=="gpt-transcribe"->"openai_transcription"
+        provider=="openai"&&model in setOf("gpt-transcribe","gpt-4o-mini-transcribe","gpt-4o-transcribe")->"openai_transcription"
         provider=="groq"&&model in setOf("whisper-large-v3","whisper-large-v3-turbo")->"groq_transcription"
         provider=="groq"&&groqVoices(model).isNotEmpty()->"groq_speech"
+        provider=="mistral"&&model=="voxtral-mini-tts-3-0"->"mistral_speech"
         provider=="mistral"&&model in setOf("voxtral-mini-transcribe-3","voxtral-small-transcribe-3","voxtral-small-transcribe-3-0","voxtral-mini-latest")->"mistral_transcription"
         provider=="gemini"&&model in setOf("gemini-2.5-flash-image","gemini-3-pro-image","gemini-3.1-flash-image","gemini-3.1-flash-lite-image","gemini-nano-banana-2.1","gemini-nano-banana-3")->"gemini_image"
         else->null

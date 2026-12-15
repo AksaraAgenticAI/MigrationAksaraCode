@@ -27,6 +27,7 @@ internal data class PersonalMediaRequest(
         provider=="openai"&&speech->"https://api.openai.com/v1/chat/completions"
         provider=="openrouter"&&speech->"https://openrouter.ai/api/v1/audio/speech"
         provider=="groq"&&speech->"https://api.groq.com/openai/v1/audio/speech"
+        provider=="mistral"&&speech->"https://api.mistral.ai/v1/audio/speech"
         provider=="openrouter"&&music->"https://openrouter.ai/api/v1/chat/completions"
         provider=="openrouter"&&video->"https://openrouter.ai/api/v1/videos"
         video->"https://generativelanguage.googleapis.com/v1beta/interactions"
@@ -132,12 +133,13 @@ internal data class PersonalMediaRequest(
                 if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code)\b""",RegexOption.IGNORE_CASE).containsMatchIn(request.groupValues[1]))return null
                 return "/agent run premiummusic: "+profile.provider+"/"+profile.model+" default mp3: "+request.groupValues[1]
             }
-            if(profile.mediaAdapter in setOf("openrouter_speech","gemini_speech","openai_audio","groq_speech")){
+            if(profile.mediaAdapter in setOf("openrouter_speech","gemini_speech","openai_audio","groq_speech","mistral_speech")){
                 if(referenceImage)return null
                 val request=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|synthesize)\s+(?:audio|suara|narasi|speech|narration|voiceover)(?:\s+(?:voice|suara)\s+([A-Za-z0-9._:/@+\-]{1,200}))?\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matchEntire(q)?:return null
                 val voice=request.groupValues[1].ifBlank{when(profile.mediaAdapter){
                     "gemini_speech"->"Kore"
                     "openai_audio"->"alloy"
+                    "mistral_speech"->"gb_jane_neutral"
                     "groq_speech"->if(profile.model=="canopylabs/orpheus-v1-english")"hannah" else "noura"
                     else->profile.mediaMethods.filter{it.startsWith("speech_voice:")}.sorted().firstOrNull()?.substringAfter(':').orEmpty()
                 }}
@@ -240,6 +242,7 @@ internal data class PersonalMediaRequest(
                         "gemini"->PersonalProviderCatalog.mediaAdapter(provider,model)=="gemini_speech"&&spec[2]=="wav"
                         "openai"->PersonalProviderCatalog.mediaAdapter(provider,model)=="openai_audio"&&spec[2]=="wav"
                         "groq"->spec[1] in PersonalProviderCatalog.groqVoices(model)&&spec[2]=="wav"&&prompt.codePointCount(0,prompt.length)<=200
+                        "mistral"->PersonalProviderCatalog.mediaAdapter(provider,model)=="mistral_speech"&&spec[2]=="wav"
                         else->false
                     })
                     PersonalMediaRequest(provider,model,prompt,spec[2],speech=true,voice=spec[1])
@@ -346,7 +349,7 @@ internal object PersonalMediaWire {
         require(PersonalProviderCatalog.validKey(key))
         require((task.provider in setOf("openai","gemini","openrouter")||
             task.transcription&&PersonalProviderCatalog.mediaAdapter(task.provider,task.model) in PersonalProviderCatalog.transcriptionAdapters||
-            task.speech&&PersonalProviderCatalog.mediaAdapter(task.provider,task.model)=="groq_speech")&&
+            task.speech&&PersonalProviderCatalog.mediaAdapter(task.provider,task.model) in setOf("groq_speech","mistral_speech"))&&
             task.requiresImage==(image!=null)&&(!task.referenceVideo||task.video)){"One explicit image attachment is required for an edit."}
         require(task.requiresAudio==(audioInput!=null))
         if(task.transcription){
@@ -381,6 +384,12 @@ internal object PersonalMediaWire {
             }
             return Request.Builder().url(task.endpoint).header("x-goog-api-key",key).header("Api-Revision","2026-05-20")
                 .header("Accept","application/json").post(body.toString().toRequestBody(jsonType)).build()
+        }
+        if(task.provider=="mistral"&&task.speech){
+            require(!task.video&&!task.edit&&image==null&&task.size=="wav"&&PersonalProviderCatalog.mediaAdapter("mistral",task.model)=="mistral_speech"&&PersonalProviderCatalog.validModel(task.voice))
+            val body=JSONObject().put("model",task.model).put("input",task.prompt).put("voice_id",task.voice).put("response_format","wav")
+            return Request.Builder().url(task.endpoint).header("Authorization","Bearer "+key).header("Accept","application/json")
+                .post(body.toString().toRequestBody(jsonType)).build()
         }
         if(task.provider=="groq"&&task.speech){
             require(!task.video&&!task.edit&&image==null&&task.size=="wav"&&task.voice in PersonalProviderCatalog.groqVoices(task.model)&&
@@ -492,6 +501,7 @@ internal object PersonalMediaWire {
             require(text.length in 1..100_000){"No complete transcript returned or transcript exceeds artifact budget."}
             return PersonalMediaResult.Bytes(text.toByteArray(Charsets.UTF_8))
         }
+        if(task.provider=="mistral"&&task.speech)return PersonalMediaResult.Bytes(decodeMistralSpeech(data))
         if(task.audio)return PersonalMediaResult.Bytes(decodeAudio(task,data))
         if(task.provider=="openrouter"&&task.video){
             val id=data.optString("id")
@@ -549,6 +559,13 @@ internal object PersonalMediaWire {
             "wav"->String(bytes,0,4,Charsets.US_ASCII)=="RIFF"&&String(bytes,8,4,Charsets.US_ASCII)=="WAVE"
             else->false
         }
+    }
+    internal fun decodeMistralSpeech(data:JSONObject):ByteArray{
+        val raw=data.optString("audio_data")
+        require(raw.length in 4..(MAX_MEDIA/3*4+4))
+        val bytes=Base64.getDecoder().decode(raw)
+        require(validAudio(bytes,"wav")){"Mistral did not return WAV audio."}
+        return bytes
     }
     internal fun decodeAudio(task:PersonalMediaRequest,data:JSONObject):ByteArray{
         require(task.audio&&task.provider in setOf("gemini","openai"))
