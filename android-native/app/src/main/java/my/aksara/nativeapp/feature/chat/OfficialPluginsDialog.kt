@@ -25,7 +25,7 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
     val rows by produceState<List<OfficialSkill>>(emptyList(),context) {
         try {value=OfficialSkillLibrary.catalogue(context)}
         catch(e:CancellationException){throw e}
-        catch(e:Exception){failure="Katalog skills belum tersedia dalam binaan ini."}
+        catch(e:Exception){failure="Skills catalog unavailable in this build."}
     }
     fun back(){if(org!=null){org=null;query=""}else onClose()}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
@@ -34,9 +34,9 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
     AksaraGlassModal(onClose={back()},preferredHeight=if(contentFit) androidx.compose.ui.unit.Dp.Unspecified else 520.dp) {
         Column(Modifier.fillMaxWidth().then(if(contentFit) Modifier else Modifier.fillMaxHeight()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
-            AksaraDialogHeader(org?:uiLabel("Plugins","Plugin"),onBack={back()})
+            AksaraDialogHeader(org?:uiLabel("Skills","Kemahiran"),onBack={back()})
             AksaraGlobalSearchField(query,{query=it},contentDescription=uiLabel("Search skills","Cari kemahiran"),maxLength=100)
-            if(failure!=null) AksaraText(failure.orEmpty(),size=12f,color=AksaraUnifiedGlass.secondary)
+            if(failure!=null) AksaraText(uiLabel(failure.orEmpty(),"Katalog kemahiran belum tersedia dalam binaan ini."),size=12f,color=AksaraUnifiedGlass.secondary)
             else if(directory){
                 BoxWithConstraints(Modifier.fillMaxWidth()){
                     val organizations=OfficialSkillLibrary.organizations

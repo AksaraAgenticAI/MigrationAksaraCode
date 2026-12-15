@@ -1263,7 +1263,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         AksaraIcon("trash",Modifier.size(18.dp),AksaraSemanticColour.error)
                     }
                 }
-                if(attachmentSharingDisclosure&&attachmentPreviews.isNotEmpty()) AksaraText(uiLabel("Sending allows eligible cloud models to process the selected attachments and current question. Conversation and memory use your separate Adaptive approval.","Menghantar membenarkan model cloud yang layak memproses lampiran terpilih dan soalan semasa. Perbualan dan memori mengikut kelulusan Adaptive yang berasingan."),Modifier.fillMaxWidth().padding(horizontal=10.dp),size=11f,color=AksaraUnifiedGlass.secondary)
+                if(attachmentSharingDisclosure&&attachmentPreviews.isNotEmpty()) AksaraText(uiLabel("Sending shares selected attachments and this question with eligible cloud models. Chat history and memory require separate Adaptive approval.","Lampiran dan soalan ini dikongsi dengan model cloud yang layak apabila dihantar. Sejarah chat dan memori memerlukan kelulusan Adaptive berasingan."),Modifier.fillMaxWidth().padding(horizontal=10.dp),size=11f,color=AksaraUnifiedGlass.secondary)
                 if(selectedPlugins.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=3.dp),
                     horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     selectedPlugins.forEach { skill ->

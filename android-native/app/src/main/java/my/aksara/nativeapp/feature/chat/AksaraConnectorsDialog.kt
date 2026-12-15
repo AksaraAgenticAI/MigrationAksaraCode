@@ -235,17 +235,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                             AksaraButton(uiLabel("Allow all","Benarkan semua"),{
                                 chosen=tools.map{it.name}.toSet()
                             },Modifier.fillMaxWidth(),enabled=!busy&&chosen.size<tools.size)
-                            tools.forEach { tool ->
-                                AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 10.dp, border = Color.Transparent) {
-                                    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        AksaraText(tool.name, size = 12f, weight = 600)
-                                        if (tool.description.isNotBlank()) AksaraText(tool.description, size = 10f)
-                                        AksaraButton(if (tool.name in chosen) uiLabel("Allowed","Dibenarkan") else uiLabel("Allow tool","Benarkan alat"),
-                                            { chosen = if (tool.name in chosen) chosen - tool.name else chosen + tool.name },
-                                            Modifier.fillMaxWidth(), height = 34.dp, enabled = !busy)
-                                    }
-                                }
-                            }
+                            AksaraText(uiLabel("Review the tools below, then approve your selection to connect.","Semak alat di bawah, kemudian luluskan pilihan untuk menyambung."),size=11f,color=AksaraUnifiedGlass.secondary)
                             AksaraButton(uiLabel("Approve & connect","Luluskan & sambung"), {
                                 val approved = chosen.toSet()
                                 runOperation {
@@ -255,6 +245,20 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                                     NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.MCP_CONNECTED)
                                 }
                             }, Modifier.fillMaxWidth(), enabled = !busy && chosen.isNotEmpty())
+                            tools.forEach { tool ->
+                                AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 10.dp, border = Color.Transparent) {
+                                    Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            AksaraText(tool.name, size = 12f, weight = 600)
+                                            if (tool.description.isNotBlank()) AksaraText(tool.description, size = 10f)
+                                        }
+                                        AksaraButton(if (tool.name in chosen) uiLabel("Allowed","Dibenarkan") else uiLabel("Allow","Benarkan"),
+                                            { chosen = if (tool.name in chosen) chosen - tool.name else chosen + tool.name },
+                                            Modifier.widthIn(min = 76.dp), height = 34.dp, enabled = !busy)
+                                    }
+                                }
+                            }
                         }
                         if (registration.allowedTools.isNotEmpty() && !connected) {
                             AksaraButton(uiLabel("Reconnect","Sambung semula"), {

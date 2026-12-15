@@ -50,7 +50,7 @@ internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugi
 
 /** Navigation only: keep each original plugin catalog and execution owner. */
 internal val pluginMenuItems=listOf(
-    AttachmentMenuItem("Skill Plugins","Plugins","plugin"),
+    AttachmentMenuItem("Skills","Plugins","plugin"),
     AttachmentMenuItem("MCP Plugins","McpPlugins","attachment-mcp-nodes")
 )
 
