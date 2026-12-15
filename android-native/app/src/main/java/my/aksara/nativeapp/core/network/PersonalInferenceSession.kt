@@ -167,7 +167,7 @@ internal class PersonalInferenceSession(
             throw ApiFailure(400,"Camera Vision Search memerlukan laluan carian awam Adaptive. Tiada imej dihantar.")
         val profile=credential.profile
         val rows=prepared.optJSONArray("media")
-        val extended=PersonalInferenceWire.requiresInlineMedia(rows)
+        val extended=PersonalInferenceWire.requiresInlineMedia(rows)||profile.provider=="openrouter"&&(rows?.length()?:0)>0
         val inlineMedia=if(extended)PersonalInferenceWire.inlineMedia(profile.provider,rows)else emptyList()
         val images=if(extended)emptyList()else PersonalInferenceWire.images(profile.provider,rows)
         if(inlineMedia.isNotEmpty()||images.isNotEmpty()){
@@ -236,13 +236,13 @@ internal class PersonalInferenceSession(
         val (request,research)=prepare(payload,false)
         val data=PersonalInferenceWire.send(request,credential.profile.provider,longInference=!payload.optBoolean("summarize"))
         val answer=PersonalInferenceWire.parse(credential.profile,data)
-        if(credential.profile.provider=="openrouter"&&PersonalInferenceWire.requiresInlineMedia(payload.optJSONArray("media"))&&answer.second!=modelId)
+        if(credential.profile.provider=="openrouter"&&(payload.optJSONArray("media")?.length()?:0)>0&&answer.second!=modelId)
             throw ApiFailure(502,"Media response model did not match the selected model.")
         return done(answer.first,answer.second,research,usage=ProviderUsage.fromProvider(credential.profile.provider,data))
     }
     fun stream(payload:JSONObject):Flow<ChatEvent> = flow{
         // Extended input is buffered until the response model and terminal result are known.
-        if(PersonalInferenceWire.requiresInlineMedia(payload.optJSONArray("media"))){
+        if(PersonalInferenceWire.requiresInlineMedia(payload.optJSONArray("media"))||credential.profile.provider=="openrouter"&&(payload.optJSONArray("media")?.length()?:0)>0){
             emit(complete(payload));return@flow
         }
         val (request,research)=prepare(payload,true)
