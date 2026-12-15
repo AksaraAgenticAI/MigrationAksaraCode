@@ -74,6 +74,13 @@ internal object AutonomousTaskQueue {
         return Queue(id,entries,state)
     }
     fun canRecover(c:Context,id:String)=runCatching{load(c,id).state in setOf("queued","running")&&!paused(c,id)}.getOrDefault(false)
+    fun canResume(c:Context,id:String)=runCatching{
+        val q=load(c,id)
+        q.state in setOf("queued","running","paused","partial","failed")&&q.entries.any{entry->
+            entry.state=="queued"||entry.state in setOf("running","interrupted","recoverable")&&
+                !externalAgent(entry)&&AutonomousWorkspace.canResume(c,entry.id)
+        }
+    }.getOrDefault(false)
     fun exists(c:Context,id:String)=runCatching{load(c,id);true}.getOrDefault(false)
     fun isPartial(c:Context,id:String)=runCatching{load(c,id).state=="partial"}.getOrDefault(false)
     private fun pausePrefs(c:Context)=c.getSharedPreferences("autonomous_queue_pause",Context.MODE_PRIVATE)
@@ -130,7 +137,7 @@ internal object AutonomousTaskQueue {
             val normalized=withContext(Dispatchers.IO){q.entries.map{e->
                 val artifact=AutonomousArtifacts.lookup(c,e.id)
                 val partial=artifact?.file?.let{it.extension=="zip"&&AutonomousWorkspace.bundleSummary(it).startsWith("Projek separa siap")}==true
-                val checkpoint=AutonomousWorkspace.canRecover(c,e.id)
+                val checkpoint=if(resume)AutonomousWorkspace.canResume(c,e.id) else AutonomousWorkspace.canRecover(c,e.id)
                 e.copy(state=recoveryState(e,artifact!=null,checkpoint,partial))
             }}
             update("running",normalized)
