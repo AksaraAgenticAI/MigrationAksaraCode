@@ -80,16 +80,22 @@ internal data class PersonalMediaRequest(
             return if(full&&clip)1 else 0
         }
         // Resolution is an observable technical capability, not a subjective quality benchmark.
+        private val routerResolutions=setOf("default","360p","480p","720p","768p","1080p","1K","2K","4K")
+        private val routerAspects=setOf("default","16:9","9:16","1:1","4:3","3:4","3:2","2:3","21:9","9:21")
+        private fun resolutionRank(value:String):Int=when(value.uppercase(java.util.Locale.ROOT)){
+            "4K"->2160
+            "2K"->1440
+            "1K"->1024
+            else->value.lowercase(java.util.Locale.ROOT).removeSuffix("p").toIntOrNull()?:0
+        }
+        private fun bestVideoResolution(profile:PersonalProviderVault.Profile):String =
+            profile.mediaMethods.filter{it.startsWith("video_resolution:")}.map{it.substringAfter(':')}
+                .filter{it in routerResolutions}.maxByOrNull(::resolutionRank)?:"default"
         private fun qualityEvidence(profile:PersonalProviderVault.Profile,question:String):Int{
             val high=Regex("""\b(?:high quality|best quality|kualiti tinggi|kualiti terbaik)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
             if(!high)return 0
             if(profile.mediaAdapter!="openrouter_video")return 0
-            return profile.mediaMethods.filter{it.startsWith("video_resolution:")}.maxOfOrNull{
-                when(it.substringAfter(':').lowercase(java.util.Locale.ROOT)){
-                    "4k"->2160
-                    else->it.substringAfter(':').removeSuffix("p").toIntOrNull()?:0
-                }
-            }?:0
+            return resolutionRank(bestVideoResolution(profile))
         }
         private fun musicPreference(profile:PersonalProviderVault.Profile,question:String):Int{
             if(profile.mediaAdapter !in setOf("gemini_music","openrouter_music"))return 0
@@ -174,15 +180,19 @@ internal data class PersonalMediaRequest(
             }
             val seconds=Regex("""\b(\d{1,4})\s*(?:saat|detik|seconds?|secs?|s)\b""",RegexOption.IGNORE_CASE).find(q)?.groupValues?.get(1)?.toIntOrNull()?:if(router)0 else 3
             if(!router&&seconds !in 3..15)return null
-            val resolution=Regex("""\b(?:360p|480p|720p|1080p|4k)\b""",RegexOption.IGNORE_CASE).find(q)?.value?.lowercase(java.util.Locale.ROOT)?.let{if(it=="4k")"4K" else it}?:if(router){
-                when(qualityEvidence(profile,q)){2160->"4K";1080->"1080p";720->"720p";480->"480p";360->"360p";else->"default"}
-            }else "360p"
-            val aspect=when{
+            val requestedResolution=Regex("""\b(?:360p|480p|720p|768p|1080p|1k|2k|4k)\b""",RegexOption.IGNORE_CASE).find(q)?.value
+            val resolution=requestedResolution?.let{v->routerResolutions.firstOrNull{it.equals(v,true)}}?:if(router){
+                if(qualityEvidence(profile,q)>0)bestVideoResolution(profile) else "default"
+            }else if(Regex("""\b(?:high quality|best quality|kualiti tinggi|kualiti terbaik)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))"1080p" else "720p"
+            val explicitAspect=Regex("""\b(?:16:9|9:16|1:1|4:3|3:4|3:2|2:3|21:9|9:21)\b""").find(q)?.value
+            val aspect=explicitAspect?:when{
+                router&&Regex("""\b(?:square|segi empat sama|persegi)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1:1"
                 Regex("""\b(?:9:16|portrait|vertical|menegak)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"9:16"
                 Regex("""\b(?:16:9|landscape|horizontal)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"16:9"
                 else->if(router)"default" else "16:9"
             }
             if(router&&!supportsVideoParameters(profile,seconds,resolution,aspect))return null
+            if(!router&&(resolution !in setOf("360p","720p","1080p")||aspect !in setOf("16:9","9:16")))return null
             val mode=if(referenceRequested)"premiumanimate" else "premiumvideo"
             val model=if(router)"openrouter/"+profile.model else profile.model
             return "/agent run $mode: $model $seconds $resolution $aspect: $q"
@@ -195,7 +205,7 @@ internal data class PersonalMediaRequest(
                 return PersonalMediaRequest("gemini","gemini-omni-1.2-flash","","",recoveryId=id)
             }
             val separator=if(mode in setOf("premiumvideo","premiumanimate")){
-                val match=Regex("""^\S+\s+\d+\s+\S+\s+(?:16:9|9:16|default)\s*:""").find(objective)
+                val match=Regex("""^\S+\s+\d+\s+\S+\s+(?:\d{1,2}:\d{1,2}|default)\s*:""").find(objective)
                     ?:throw IllegalArgumentException("Specify model, seconds, resolution, aspect ratio and prompt.")
                 match.range.last
             }else Regex("""^\S+\s+\S+\s+\S+\s*:""").find(objective)?.range?.last?:-1
@@ -256,7 +266,7 @@ internal data class PersonalMediaRequest(
                     if(spec.size==4&&spec[0].startsWith("openrouter/")){
                         val model=spec[0].removePrefix("openrouter/")
                         require(PersonalProviderCatalog.validModel(model)&&model.contains('/')&&duration!=null&&duration>=0&&
-                            spec[2] in setOf("default","360p","480p","720p","1080p","4K")&&spec[3] in setOf("default","16:9","9:16"))
+                            spec[2] in routerResolutions&&spec[3] in routerAspects)
                         return PersonalMediaRequest("openrouter",model,prompt,spec[2],spec[3],requireNotNull(duration),
                             referenceVideo=mode=="premiumanimate",routerVideo=true)
                     }
