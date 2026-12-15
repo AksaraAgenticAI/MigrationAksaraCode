@@ -8,6 +8,7 @@ import org.json.JSONArray
 internal object NativeRequestPolicy {
     const val VERSION=1
     internal val memoryProposalProviders=setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter")
+    private val imageProviders=listOf("gemini","openrouter","groq","nararouter")
     private val current=Regex("""\b(terkini|sekarang|hari ini|hari ni|latest|current|berita|carian web|cari web|cari sumber|cari di web|cari maklumat|cari online|google|web search|search web|research|penyelidikan|deep research|semak fakta|fact.check)\b""",RegexOption.IGNORE_CASE)
 
     private val technical=Regex("""\b(kod|code|kotlin|python|debug|build|compile|linux|gradle|programming|javascript|ralat|error|ujian|test)\b""",RegexOption.IGNORE_CASE)
@@ -61,7 +62,7 @@ internal object NativeRequestPolicy {
         val strategy=NativeCognitivePlan.plan(q,out.optJSONArray("history"),effort,out.optString("thoughtMode"))
         // Consent covers the full selected text context (including memory, summary and history).
         // Keep the separate document/media/archive/synthesis routes and sensitive current input unchanged.
-        val contextFallback=!hasSelectedSkills&&out.optBoolean("contextFallback")&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0
+        val textContextGrant=!hasSelectedSkills&&out.optBoolean("contextFallback")&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0
         val safeContextFallback=false
         val images=out.optJSONArray("media")
         val cameraVisionSearch = !hasSelectedSkills && cameraVisionSearchRequested && purpose=="chat" && images!=null && images.length() in 1..3 &&
@@ -75,14 +76,27 @@ internal object NativeRequestPolicy {
         val pinnedMemoryProposal=requestedMemoryProvider.isNotBlank()
         if(pinnedMemoryProposal)require(out.optBoolean("nativeSynthesis")&&purpose=="chat"&&!privateContext&&
             requestedMemoryProvider in memoryProposalProviders){"Invalid isolated memory proposal route."}
-        val providers=if(pinnedMemoryProposal)listOf(requestedMemoryProvider) else if(imageConsent)listOf("gemini","openrouter","groq","nararouter") else if((privateContext&&!contextFallback&&!safeContextFallback&&!documentConsent)||purpose in setOf("summary","reflection","semantic","benchmark"))listOf("gemini") else listOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter")
+        // Equal-pool protocol is scoped to ordinary Adaptive chat. Named
+        // BYOK/local/connector recipients and internal embedding protocols
+        // are independent, never alternate recipients of this payload.
+        val equalPool=out.optBoolean("equalProviderPool")&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!pinnedMemoryProposal
+        val contextFallback=textContextGrant||(equalPool&&out.optBoolean("contextFallback")&&(imageConsent||documentConsent))
+        val providers=when {
+            pinnedMemoryProposal->listOf(requestedMemoryProvider)
+            equalPool&&privateContext&&!contextFallback&&!imageConsent&&!documentConsent->emptyList()
+            equalPool&&imageConsent->imageProviders
+            equalPool->memoryProposalProviders.sorted()
+            imageConsent->imageProviders
+            (privateContext&&!contextFallback&&!safeContextFallback&&!documentConsent)||purpose in setOf("summary","reflection","semantic","benchmark")->listOf("gemini")
+            else->memoryProposalProviders.toList()
+        }
         out.put("cameraVisionSearch", cameraVisionSearch)
         return out.put("nativeProtocol",VERSION).put("nativePlan",JSONObject()
             .put("purpose",purpose).put("task",task).put("effort",effort).put("visionSearch",cameraVisionSearch)
             .put("search",!hasSelectedSkills&&task=="research"&&(!privateContext||contextFallback)&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeCognitivePlan.deniesSearch(q))
             .put("publicQuery",if(!hasSelectedSkills&&purpose=="chat"&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0)strategy.publicQuery else JSONObject.NULL)
             .put("depth",depth).put("coreSkills",JSONArray(coreSkills)).put("skills",JSONArray(skills)).put("domain",domain).put("format",if(pinnedMemoryProposal)"json" else format).put("preferredProvider",out.optString("preferredProvider").takeIf{it in providers}.orEmpty())
-            .put("contextFallback",contextFallback).put("safeContextFallback",safeContextFallback).put("reasoning",strategy.reasoning).put("outputBudget",strategy.budget)
+            .put("equalProviderPool",equalPool).put("contextFallback",contextFallback).put("safeContextFallback",safeContextFallback).put("reasoning",strategy.reasoning).put("outputBudget",strategy.budget)
             .put("url",!hasSelectedSkills&&url&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeCognitivePlan.deniesSearch(q)).put("private",privateContext||purpose in setOf("summary","reflection","semantic","benchmark"))
             .put("hypothesis",purpose=="chat"&&hypothesis.containsMatchIn(q))
             .put("verify",!pinnedMemoryProposal&&!out.optBoolean("calculatorOnly")&&purpose=="chat"&&!privateContext&&effort=="high"&&task in setOf("technical","critical"))

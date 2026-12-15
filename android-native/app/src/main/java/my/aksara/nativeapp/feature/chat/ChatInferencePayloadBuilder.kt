@@ -67,6 +67,9 @@ internal class ChatInferencePayloadBuilder(
                 if(semanticResolved)payload.put("nativeIntentResolved",true)
             }
             if(!isolatedContext&&cloudEpisode&&recalled.isNotEmpty())payload.put("episodicContext",NativeEpisodicMemory.context(recalled))
+            // New Adaptive clients explicitly negotiate vendor-neutral
+            // admission. Do not apply it to a named personal-provider route.
+            payload.put("equalProviderPool",personalRoute==null)
             payload.put("contextFallback",!isolatedContext&&!hasPlugin&&app.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",false))
             val attachmentSharing=!hasPlugin&&!isolatedContext&&effective?.sharingAuthorized==true&&app.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",false)
             payload.put("imageFallbackConsent",attachmentSharing)

@@ -170,6 +170,21 @@ class NativeGatewayContractTest {
             assertFalse(q,p.getBoolean("contextFallback"))
         }
     }
+    @Test fun equalAdaptiveAdmissionHasNoPrivilegedVendor(){
+        val payload=JSONObject().put("question","Apakah projek peribadi aku?").put("memoryNotes","[Pengetahuan pengguna] Projek utama => Nebula").put("equalProviderPool",true).put("contextFallback",true)
+        fun plan()=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
+        val allowed=plan()
+        assertTrue(allowed.getBoolean("equalProviderPool"))
+        assertEquals(NativeRequestPolicy.memoryProposalProviders,(0 until allowed.getJSONArray("providers").length()).map{allowed.getJSONArray("providers").getString(it)}.toSet())
+        payload.put("contextFallback",false)
+        assertEquals(0,plan().getJSONArray("providers").length())
+        payload.put("contextFallback",true).put("question","token LLM = abcdef")
+        assertEquals(0,plan().getJSONArray("providers").length())
+        payload.put("question","Apakah portfolio peribadi aku?")
+        assertTrue(plan().getJSONArray("providers").length()>1)
+        payload.put("contextFallback",false).put("memoryNotes","").put("question","Terangkan compiler")
+        assertTrue(plan().getJSONArray("providers").length()>1)
+    }
     @Test fun ordinarySemanticReferencesDoNotPinConsentedAdaptiveContextToGemini(){
         val notes="[Pengetahuan pengguna] Projek utama => Nebula"
         for(q in listOf("Apakah projek peribadi aku?","Aku belajar tentang token LLM","Aku bekerja di bank","Aku minat bidang kesihatan awam","Aku menulis tentang API authorization","Projek aku GitHub issue 123456")){

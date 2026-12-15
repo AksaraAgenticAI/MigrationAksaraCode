@@ -285,6 +285,26 @@ test("contextual labels cannot mask explicit credential assignments",()=>{
   assert.equal(r.contextFallback,false);
  }
 });
+test("equal Adaptive pool admits every authorized text candidate and never grants a privileged vendor",()=>{
+ const ids=["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"];
+ const nativePlan={purpose:"chat",task:"general",effort:"low",providers:ids,equalProviderPool:true,contextFallback:true};
+ const input={question:"Apakah portfolio peribadi aku?",memoryNotes:"owner memory",history:[{role:"user",content:"project note"}],equalProviderPool:true,contextFallback:true,nativePlan};
+ const r=G.validate(req(input));
+ assert.deepEqual(r.providers,ids);
+ assert.equal(r.notes,"owner memory");
+ assert.deepEqual(r.history,input.history);
+ assert.equal(r.equalPool,true);
+ assert.throws(()=>G.validate(req({...input,contextFallback:false})),/not authorized/i);
+ assert.throws(()=>G.validate(req({...input,question:"token LLM = abcdef"})),/not authorized/i);
+ assert.throws(()=>G.validate(req({...input,nativePlan:{...nativePlan,equalProviderPool:false}})),/protocol mismatch/i);
+ assert.deepEqual(G.validate(req({...input,nativePlan:{...nativePlan,providers:["groq"]}})).providers,["groq"]);
+ assert.deepEqual(G.validate(req({...input,nativePlan:{...nativePlan,providers:["nararouter"]}})).providers,["nararouter"]);
+ const doc=G.validate(req({...input,documentText:"ordinary document",documentFallbackConsent:true}));
+ assert.deepEqual(doc.providers,ids);
+ assert.equal(doc.contextFallback,true);
+ assert.equal(doc.notes,"owner memory");
+ assert.throws(()=>G.validate(req({...input,documentText:"ordinary document"})),/not authorized/i);
+});
 test("ordinary semantic references keep authorized multi-provider context; actual secret controls remain protected",()=>{
  const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","nararouter"],contextFallback:true};
  for(const question of ["Apakah projek peribadi aku?","Aku belajar tentang token LLM","Aku bekerja di bank","Aku minat bidang kesihatan awam","Aku menulis tentang API authorization","Projek aku GitHub issue 123456"]){
