@@ -43,8 +43,9 @@ internal object AdaptiveMenuRoutes {
     fun hybridProvider(id:String)=id.removePrefix(HYBRID_DETAIL)
     fun isHybrid(id:String)=id in setOf(HYBRID_PRIMARY,HYBRID_PROVIDERS,HYBRID_FALLBACK)||isHybridDetail(id)
     private const val DETAIL="adaptive-free:"
-    val groups=listOf(CHATGPT,FREE,LOCAL,AGENTIC)
-    fun identity(id:String):Pair<String,String> = when(id){CHATGPT->"ChatGPT" to "Plus";FREE->"Aksara" to "Free Fallback";LOCAL->"Aksara" to "On-Device LLM";AGENTIC->"Agentic" to "Cortex Engine";else->requireNotNull(title(id)) to ""}
+    const val DREAMING="adaptive-dreaming"
+    val groups=listOf(CHATGPT,FREE,LOCAL,DREAMING,AGENTIC)
+    fun identity(id:String):Pair<String,String> = when(id){CHATGPT->"ChatGPT" to "Plus";FREE->"Aksara" to "Free Fallback";LOCAL->"Aksara" to "On-Device LLM";DREAMING->"Aksara" to "Dreaming Memory";AGENTIC->"Agentic" to "Cortex Engine";else->requireNotNull(title(id)) to ""}
     fun freeDetail(id:String)=DETAIL+id
     fun isFreeDetail(id:String)=id.startsWith(DETAIL)
     fun detailId(id:String)=id.removePrefix(DETAIL)
@@ -52,7 +53,8 @@ internal object AdaptiveMenuRoutes {
     fun title(id:String):String?=when(id){
         CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS->"ChatGPT Plus"
         ALIBABA->"Alibaba Cloud"
-        LOCAL->"Aksara On-Device LLM"
+        LOCAL->"On-Device LLM"
+        DREAMING->"Aksara Dreaming Memory"
         THINKING->"Thinking Mode"
         FREE->"Aksara Free Fallback"
         AGENTIC->"Agentic Cortex Engine"
@@ -62,6 +64,18 @@ internal object AdaptiveMenuRoutes {
 
 @Composable internal fun AdaptiveAsset(drawable:Int,modifier:Modifier=Modifier.size(ProviderListIconSize)){
     Image(painterResource(drawable),contentDescription=null,modifier=modifier,contentScale=ContentScale.Fit)
+}
+
+internal fun dreamingDisplayStatus(memoryEnabled:Boolean,rows:List<LocalModelUiRow>):String =
+    if(!memoryEnabled)"Off" else if(rows.any{it.installed&&it.selected})"Hybrid" else "Active"
+
+internal fun visibleLocalModelRows(rows:List<LocalModelUiRow>):List<LocalModelUiRow> =
+    rows.filter{it.candidate.id!="sealion-v5-e2b"||it.installed||it.selected}
+
+internal fun localModelRamGuidance(model:LocalModelCandidate):String=when(model.id){
+    "qwen35-08b"->"Low End · 6–8 GB RAM"
+    "qwen35-2b"->"Mid Range · 8–12 GB RAM"
+    else->model.tier
 }
 
 @Composable internal fun AdaptiveMenuContent(state:ChatState,onOpen:(String)->Unit){
@@ -79,14 +93,16 @@ internal object AdaptiveMenuRoutes {
     val agentStatus=when{installed>0->"Installed · $installed/2";agents.any{it=="Checking"}->"Checking";agents.any{it=="Setup Required"}->"Setup required";agents.any{it=="Interrupted"}->"Interrupted";agents.all{it=="Not Installed"}->"Not installed";else->"Unverified"}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         AdaptiveMenuRoutes.groups.forEach{id->
-            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onOpen(id)}.padding(horizontal=4.dp),
+            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).then(if(id==AdaptiveMenuRoutes.DREAMING)Modifier else Modifier.aksaraBouncyClick{onOpen(id)}).padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 when(id){
                     AdaptiveMenuRoutes.CHATGPT->ProviderBrandIcon("openai",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
                     AdaptiveMenuRoutes.ALIBABA->AdaptiveAsset(R.drawable.adaptive_alibaba_cloud)
-                    AdaptiveMenuRoutes.LOCAL->AdaptiveAsset(R.drawable.aksara_icon_transparent)
-                    AdaptiveMenuRoutes.FREE->Icon(painterResource(R.drawable.adaptive_unified_intelligence),
-                        contentDescription=null,modifier=Modifier.size(ProviderListIconSize),tint=AksaraUnifiedGlass.primary)
+                    AdaptiveMenuRoutes.LOCAL,AdaptiveMenuRoutes.FREE->AdaptiveAsset(R.drawable.aksara_icon_transparent)
+                    AdaptiveMenuRoutes.DREAMING->Box(Modifier.size(ProviderListIconSize),contentAlignment=Alignment.Center){
+                        SaraMascot(SaraMotionState.IDLE,engaged=false,width=ProviderListIconSize,height=ProviderListIconSize*.78f,
+                            motionEnabled=false,compact=true,description="Sara",showStatusRing=false)
+                    }
                     else->AdaptiveAsset(R.drawable.nous_research_mark)
                 }
                 val (name,qualifier)=AdaptiveMenuRoutes.identity(id)
@@ -94,7 +110,7 @@ internal object AdaptiveMenuRoutes {
                     AksaraText(name,size=15f,weight=650,maxLines=1,softWrap=false)
                     AdaptiveQualifier(qualifier)
                 }
-                val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->ChatGptTrialOwner.status;AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
+                val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->ChatGptTrialOwner.status;AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.DREAMING->dreamingDisplayStatus(state.memoryEnabled,localRows.orEmpty());AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
                 val statusColour=AksaraSemanticColour.status(providerStatus)
                 AksaraText(uiStatusLabel(providerStatus),size=AksaraTypeRole.STATUS.size,line=14f,color=statusColour,textAlign=androidx.compose.ui.text.style.TextAlign.End)
             }
@@ -215,7 +231,7 @@ internal object LocalModelOperationOwner {
     }
     val idle=workingId.isBlank()&&!chatBusy
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        rows.forEach{row->
+        visibleLocalModelRows(rows).forEach{row->
             val model=row.candidate
             val working=workingId==model.id
             val amount=progress
@@ -229,7 +245,7 @@ internal object LocalModelOperationOwner {
                 else ProviderBrandIcon("sealion",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
                     AksaraText(model.name,size=13f,weight=550)
-                    AksaraText(model.tier,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(localModelRamGuidance(model),size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
                     AksaraText(model.sizeLabel,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
                 }
                 when{
