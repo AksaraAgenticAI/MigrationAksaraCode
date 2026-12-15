@@ -1445,3 +1445,23 @@ test("unified media admission evaluates every registered candidate and records a
  assert.equal(Potential.selectedMediaModel(catalog,["free-a"],["text","audio"]).id,"free-a");
  assert.equal(Potential.selectedMediaModel(catalog,["free-a"],["text","video"]),null);
 });
+
+test("Workers AI single image route uses native image wire without GLM-only parameters",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const Cloudflare=require("../netlify/functions/aksara-cloudflare-rest");
+ const old=process.env.AKSARA_FREE_FALLBACKS,oldMedia=process.env.AKSARA_IMAGE_FALLBACK_ENABLED;
+ process.env.AKSARA_FREE_FALLBACKS="true";process.env.AKSARA_IMAGE_FALLBACK_ENABLED="true";
+ try{
+  const media=[{mimeType:"image/png",data:"AAAA"}];
+  const provider={id:"workers_ai"};
+  const route=await Router.resolveMediaRoute(provider,media,[]);
+  assert.equal(route.model.id,Cloudflare.VISION_MODEL);
+  assert.equal((await Router.resolveMediaRoute(provider,[...media,...media],[])).eligible,false);
+  const calls=[];
+  const ai=Cloudflare.create({env:{AKSARA_FREE_FALLBACKS:"true",CLOUDFLARE_ACCOUNT_ID:"a".repeat(32),CLOUDFLARE_API_TOKEN:"synthetic-token"},fetchFn:async(url,opts)=>{calls.push([url,JSON.parse(opts.body)]);return Response.json({success:true,result:{response:"Fixture vision result"}});}});
+  await ai.run(Cloudflare.VISION_MODEL,{messages:[{role:"user",content:"Describe"}],image:"data:image/png;base64,AAAA",max_tokens:500});
+  assert.ok(calls[0][0].endsWith(Cloudflare.VISION_MODEL));
+  assert.equal(calls[0][1].image,"data:image/png;base64,AAAA");
+  assert.equal(calls[0][1].chat_template_kwargs,undefined);
+ }finally{if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;if(oldMedia===undefined)delete process.env.AKSARA_IMAGE_FALLBACK_ENABLED;else process.env.AKSARA_IMAGE_FALLBACK_ENABLED=oldMedia;}
+});

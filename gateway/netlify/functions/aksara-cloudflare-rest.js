@@ -5,6 +5,7 @@ const Credentials=require("./lib/adaptive-credentials");
  * Retains the binding-style ai.run interface used by the original router.
  */
 const MODEL="@cf/zai-org/glm-4.7-flash";
+const VISION_MODEL="@cf/meta/llama-3.2-11b-vision-instruct";
 const BASE="https://api.cloudflare.com/client/v4/accounts/";
 function settings(env=Credentials.env()){
  if(env.AKSARA_FREE_FALLBACKS!=="true"||env.AKSARA_WORKERS_REST_ENABLED==="false")return null;
@@ -63,8 +64,11 @@ function create({env=Credentials.env(),fetchFn=globalThis.fetch}={}){
   },
   async run(model,input,{signal,timeoutMs}={}){
    // Explicit allowlist avoids letting a prompt or caller make arbitrary API requests.
-   if(model!==MODEL)throw Object.assign(new Error("Workers AI model not allowed"),{status:400});
-   const payload={messages:Array.isArray(input?.messages)?input.messages:[],
+   if(![MODEL,VISION_MODEL].includes(model))throw Object.assign(new Error("Workers AI model not allowed"),{status:400});
+   const vision=model===VISION_MODEL;
+   // One inline image, never remote URLs or automatic license acceptance.
+   if(vision&&(typeof input?.image!=="string"||input.image.length>5133400||!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(input.image)||input.stream===true||input.tools))throw Object.assign(new Error("Invalid Workers AI vision input"),{status:400});
+   const payload=vision?{messages:Array.isArray(input.messages)?input.messages:[],image:input.image,max_tokens:Math.min(4400,Math.max(128,Number(input.max_tokens)||650)),temperature:0.35,stream:false}:{messages:Array.isArray(input?.messages)?input.messages:[],
      temperature:Number.isFinite(input?.temperature)?input.temperature:0.35,
      max_completion_tokens:Math.min(input?.chat_template_kwargs?.enable_thinking===true?4400:1700,Math.max(128,Number(input?.max_completion_tokens)||650)),
      stream:input?.stream===true,
@@ -77,7 +81,7 @@ function create({env=Credentials.env(),fetchFn=globalThis.fetch}={}){
    const timeout=signal?AbortSignal.any([signal,AbortSignal.timeout(ms)]):AbortSignal.timeout(ms);
    let response;
    try{
-    response=await fetchFn(BASE+config.account+"/ai/run/"+MODEL,{
+    response=await fetchFn(BASE+config.account+"/ai/run/"+model,{
      method:"POST",headers:{Authorization:"Bearer "+config.token,"Content-Type":"application/json",Accept:payload.stream?"text/event-stream":"application/json"},
      body:JSON.stringify(payload),signal:timeout,redirect:"error",cache:"no-store"
     });
@@ -109,4 +113,4 @@ function create({env=Credentials.env(),fetchFn=globalThis.fetch}={}){
   }
  };
 }
-module.exports={MODEL,settings,readiness,probe,create};
+module.exports={MODEL,VISION_MODEL,settings,readiness,probe,create};

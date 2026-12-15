@@ -78,6 +78,17 @@ async function runWorkersAI(ai,model,body,signal){
  if(!ai||typeof ai.run!=="function")throw Object.assign(Error("Workers AI binding unavailable"),{status:503});
  // The original fixed 2200-token ceiling slowed short answers: preserve
  // richer budgets for deep tasks, but don't fund long hidden reasoning on greetings.
+ if(model===require("./aksara-cloudflare-rest").VISION_MODEL){
+  const user=body.messages[body.messages.length-1],parts=user?.content;
+  const images=Array.isArray(parts)?parts.filter(p=>p?.type==="image_url"):[];
+  if(images.length!==1||parts.some(p=>!["text","image_url"].includes(p?.type))||body.tools||body.stream)
+   throw Object.assign(Error("Workers AI vision requires one inline image"),{status:400});
+  const messages=[...body.messages.slice(0,-1),{role:"user",content:parts.filter(p=>p.type==="text").map(p=>p.text).join("\n")}];
+  const result=await ai.run(model,{messages,image:images[0].image_url.url,max_tokens:body.max_tokens,stream:false},{signal});
+  const text=result?.response??result?.choices?.[0]?.message?.content;
+  if(typeof text!=="string"||!text.trim()||result?.model&&result.model!==model)throw Object.assign(Error("Workers AI vision response unavailable"),{status:502});
+  return Response.json({model,usage:result?.usage||null,choices:[{message:{content:text},finish_reason:result?.choices?.[0]?.finish_reason||"stop"}]});
+ }
  const effort=body.reasoning_effort==="high"?"high":body.reasoning_effort==="medium"?"medium":"low";
  const ceiling=effort==="high"?4400:effort==="medium"?1100:650;
  let output;
@@ -146,6 +157,7 @@ async function resolveMediaRoute(provider,media,files,{signal,format="default"}=
  if(adapter.wire==="native_parts")return {provider:provider.id,eligible:true,wire:adapter.wire};
  let model=null;
  if(adapter.catalogue==="free")model=Potential.inlineMediaModel(await freeCatalog(),inline.modalities,format);
+ else if(adapter.catalogue==="workers_vision")model=media.length===1&&inline.modalities.every(m=>["text","image"].includes(m))?{id:require("./aksara-cloudflare-rest").VISION_MODEL}:null;
  else if(adapter.catalogue==="documented_vision")model=inline.modalities.every(m=>["text","image"].includes(m))?{id:"qwen/qwen3.8-27b"}:null;
  else if(adapter.catalogue==="admitted_free"&&inline.modalities.every(m=>["text","image"].includes(m))){
   const id=Registry.selectNaraModel("medium",false,false,true);if(id)model={id};
@@ -293,7 +305,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    Mesh.applyBody(provider.id,body,synthetic||localFunction||format==="json"?"low":reasoningLevel);
    const send=async()=>{
-    if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,provider.model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
+    if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
     const opts={redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(pinnedMcp||provider.authMode==="anonymous"||provider.id==="nararouter"?{redirect:"error"}:{})};
     const alternate=provider.id==="apisfreellm"&&nativeTransport&&allowAlternateEndpoint&&!synthetic&&!images.length&&!inline&&!functionTask&&!history?.length&&!webIntent?.search&&!webIntent?.hasLink&&format!=="json";
     let response;
