@@ -15,6 +15,11 @@ internal object PersonalProviderCatalog {
     data class Model(val id:String,val contextTokens:Int?,val outputTokens:Int?,val methods:Set<String>,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false,
         val outputModalities:Set<String> = emptySet(),val mediaAdapter:String?=null,val mediaReference:Boolean=false)
     internal val transcriptionAdapters=setOf("openai_transcription","openrouter_transcription","groq_transcription","mistral_transcription")
+    fun groqVoices(model:String):Set<String> = when(model){
+        "canopylabs/orpheus-v1-english"->setOf("hannah","autumn","diana","austin","daniel","troy")
+        "canopylabs/orpheus-arabic-saudi"->setOf("noura","abdullah","fahad","sultan","lulwa","aisha")
+        else->emptySet()
+    }
     // Known wire contract, not a guess based on generic catalogue modalities.
     fun mediaAdapter(provider:String,model:String):String? = when {
         provider=="openai"&&model.matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))->"openai_image"
@@ -25,6 +30,7 @@ internal object PersonalProviderCatalog {
         provider=="openai"&&model=="gpt-audio-1.5"->"openai_audio"
         provider=="openai"&&model=="gpt-transcribe"->"openai_transcription"
         provider=="groq"&&model in setOf("whisper-large-v3","whisper-large-v3-turbo")->"groq_transcription"
+        provider=="groq"&&groqVoices(model).isNotEmpty()->"groq_speech"
         provider=="mistral"&&model in setOf("voxtral-mini-transcribe-3","voxtral-small-transcribe-3","voxtral-small-transcribe-3-0","voxtral-mini-latest")->"mistral_transcription"
         provider=="gemini"&&model in setOf("gemini-2.5-flash-image","gemini-3-pro-image","gemini-3.1-flash-image","gemini-3.1-flash-lite-image","gemini-nano-banana-2.1","gemini-nano-banana-3")->"gemini_image"
         else->null

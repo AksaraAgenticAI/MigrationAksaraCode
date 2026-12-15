@@ -658,4 +658,20 @@ class PersonalProviderContractTest {
         assertTrue(PersonalProviderDiscovery.supportsModelInput("mistral","voxtral-small-latest",JSONObject(),setOf("text","audio")))
     }
 
+    @Test fun groqSpeechUsesActualModelVoiceAndWavContract(){
+        val model="canopylabs/orpheus-v1-english"
+        val rows=PersonalProviderCatalog.parse("groq",JSONObject().put("data",JSONArray().put(JSONObject().put("id",model))))
+        val profile=PersonalMediaRequest.selectDiscoveredProfile("groq",rows,"Generate audio: Good morning")!!
+        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Generate audio: Good morning")!!).personalMedia!!
+        val req=PersonalMediaWire.request(task,"synthetic-test-key")
+        assertEquals("https://api.groq.com/openai/v1/audio/speech",req.url.toString())
+        val buffer=okio.Buffer();req.body!!.writeTo(buffer)
+        val body=JSONObject(buffer.readUtf8())
+        assertEquals(model,body.getString("model"))
+        assertEquals("hannah",body.getString("voice"))
+        assertEquals("wav",body.getString("response_format"))
+        assertNull(PersonalMediaRequest.naturalCommand(profile,"Generate audio voice noura: Good morning"))
+        assertNull(PersonalMediaRequest.naturalCommand(profile,"Generate audio: "+"x".repeat(201)))
+    }
+
 }
