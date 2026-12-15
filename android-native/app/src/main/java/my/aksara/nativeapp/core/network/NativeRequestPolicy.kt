@@ -81,9 +81,16 @@ internal object NativeRequestPolicy {
         // are independent, never alternate recipients of this payload.
         val equalPool=out.optBoolean("equalProviderPool")&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!pinnedMemoryProposal
         val contextFallback=textContextGrant||(equalPool&&out.optBoolean("contextFallback")&&(imageConsent||documentConsent))
+        // An attachment-only grant is not authorization for saved history or
+        // memory. Require the text-context grant if either is present.
+        val extraContext=hasSelectedSkills||out.optString("nativeIntentImageContext").isNotBlank()||
+            out.optString("episodicContext").isNotBlank()||out.optString("memoryNotes").isNotBlank()||
+            out.optString("summary").isNotBlank()||(out.optJSONArray("history")?.length()?:0)>0||
+            (out.optJSONArray("thoughtLedger")?.length()?:0)>0
+        val attachmentOnlyGrant=(imageConsent||documentConsent)&&!extraContext
         val providers=when {
             pinnedMemoryProposal->listOf(requestedMemoryProvider)
-            equalPool&&privateContext&&!contextFallback&&!imageConsent&&!documentConsent->emptyList()
+            equalPool&&privateContext&&!contextFallback&&!attachmentOnlyGrant->emptyList()
             equalPool&&imageConsent->imageProviders
             equalPool->memoryProposalProviders.sorted()
             imageConsent->imageProviders

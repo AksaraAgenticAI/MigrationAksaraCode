@@ -184,6 +184,12 @@ class NativeGatewayContractTest {
         assertTrue(plan().getJSONArray("providers").length()>1)
         payload.put("contextFallback",false).put("memoryNotes","").put("question","Terangkan compiler")
         assertTrue(plan().getJSONArray("providers").length()>1)
+        payload.put("documentText","ordinary document").put("documentFallbackConsent",true)
+        assertTrue(plan().getJSONArray("providers").length()>1)
+        payload.put("memoryNotes","owner note")
+        assertEquals(0,plan().getJSONArray("providers").length())
+        payload.put("contextFallback",true)
+        assertTrue(plan().getJSONArray("providers").length()>1)
     }
     @Test fun ordinarySemanticReferencesDoNotPinConsentedAdaptiveContextToGemini(){
         val notes="[Pengetahuan pengguna] Projek utama => Nebula"

@@ -304,6 +304,14 @@ test("equal Adaptive pool admits every authorized text candidate and never grant
  assert.equal(doc.contextFallback,true);
  assert.equal(doc.notes,"owner memory");
  assert.throws(()=>G.validate(req({...input,documentText:"ordinary document"})),/not authorized/i);
+ assert.throws(()=>G.validate(req({...input,documentText:"ordinary document",documentFallbackConsent:true,contextFallback:false})),/not authorized/i);
+ const attachmentOnly=G.validate(req({...input,history:[],memoryNotes:"",contextFallback:false,documentText:"ordinary document",documentFallbackConsent:true}));
+ assert.deepEqual(attachmentOnly.providers,ids);
+ assert.equal(attachmentOnly.notes,"");
+ for(const question of ["Terangkan token count 123456","Input tokens: 123456","Jumlah token 123456"]){
+  const r=G.validate(req({...input,question}));
+  assert.deepEqual(r.providers,ids,question);
+ }
 });
 test("ordinary semantic references keep authorized multi-provider context; actual secret controls remain protected",()=>{
  const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","nararouter"],contextFallback:true};

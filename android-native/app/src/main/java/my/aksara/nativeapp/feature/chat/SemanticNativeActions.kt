@@ -74,7 +74,7 @@ internal object SemanticNativeActions {
     }
     suspend fun resolve(api:ChatApi,question:String,priorImagePrompt:String="",allowContextFallback:Boolean=false):NativeActionDirective?=try{
         withTimeoutOrNull(13_000L){
-            val payload=JSONObject().put("question",question).put("nativeIntentOnly",true).put("contextFallback",allowContextFallback)
+            val payload=JSONObject().put("question",question).put("nativeIntentOnly",true).put("equalProviderPool",true).put("contextFallback",allowContextFallback)
             if(priorImagePrompt.isNotBlank())payload.put("nativeIntentImageContext",priorImagePrompt.take(850))
             val result=api.post(BackendRoutes.CHAT,payload)
             if(result.optString("intentStatus")=="resolved")NativeActionDirective.parse(result.optJSONObject("nativeAction"))else null

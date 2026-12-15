@@ -5,7 +5,7 @@ import java.util.Locale
 
 /** Only bounded local evaluations: never execute lessons or treat them as system prompts. */
 internal object NativeLearningQuality {
-    private val blocked=Regex("""\b(ignore|abaikan|override|bypass|pintas|system prompt|developer message|arahan sistem|jalankan perintah|execute command|password|kata laluan|api key|secret|credential|token|sudo|exploit|malware)\b|https?://|[\w.+-]+@[\w.-]+\.[a-z]{2,}""",RegexOption.IGNORE_CASE)
+    private val blocked=Regex("""\b(ignore|abaikan|override|bypass|pintas|system prompt|developer message|arahan sistem|jalankan perintah|execute command|password|kata laluan|api key|secret|credential|sudo|exploit|malware)\b|https?://|[\w.+-]+@[\w.-]+\.[a-z]{2,}""",RegexOption.IGNORE_CASE)
     private val preferenceKeys=setOf("bahasa","gaya","panjang","tahap teknikal","format")
     fun safeLesson(topic:String,lesson:String):Boolean =
         topic.length in 2..80 && lesson.length in 3..500 &&
