@@ -114,9 +114,7 @@ internal class ChatContextMaintenance(
     private fun applyDeferredProposal(before:SavedConversationContext,question:String,sourceAt:Long,sourceId:String,proposal:String):SavedConversationContext {
         val blocked=before.learning.factStamps.filter{it.forgotten||it.at>sourceAt}
             .map{it.topic.trim().lowercase(java.util.Locale.ROOT)}.toSet()
-        val alreadyCaptured=before.learning.factStamps.any{!it.forgotten&&it.sourceMessageId==sourceId}
-        val learned=AksaraMemoryProfile.mergeSynthesis(before.memoryNotes,question,proposal,blocked,
-            preserveExisting=alreadyCaptured)
+        val learned=AksaraMemoryProfile.mergeSynthesis(before.memoryNotes,question,proposal,blocked)
         val next=if(learned==before.memoryNotes)before else AksaraContinuousLearning.sync(
             AksaraContinuousLearning.stampFactChanges(before,learned,sourceAt,sourceId,AksaraMemoryProfile.revisionKind(question)),"owner")
         return next.copy(learning=next.learning.copy(pendingMemorySources=next.learning.pendingMemorySources.filterNot{it==sourceId}))
