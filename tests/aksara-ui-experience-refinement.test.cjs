@@ -17,7 +17,8 @@ test('access lock has a distinct capture policy and shared selector',()=>{
 test('adaptive rows and memory avoid duplicate surfaces',()=>{
  const p=read('feature/chat/PersonalProviderContent.kt'),s=read('feature/chat/AksaraSettings.kt');
  assert.match(p,/if\(tab=="Adaptive"&&expandedId.isBlank\(\)&&onMode!=null\)/);
- assert.match(p,/AksaraIcon\("gauge",Modifier.size\(ProviderListIconSize\)/);
+ assert.match(p,/AdaptiveAsset\(my\.aksara\.nativeapp\.R\.drawable\.aksara_thinking\)/);
+ assert.ok(fs.existsSync('android-native/app/src/main/res/drawable-nodpi/aksara_thinking.webp'));
  assert.doesNotMatch(s,/memory entries/);
  assert.match(read('feature/chat/AksaraMemoryContent.kt'),/memory entries/);
  const audio=read('feature/voice/VoiceAudioPreferences.kt'),selector=read('feature/chat/AksaraModeSegments.kt');

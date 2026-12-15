@@ -1581,7 +1581,7 @@ private val CloudChatBubbleShape=androidx.compose.foundation.shape.GenericShape 
 @Composable private fun AksaraBrandAvatar() {
     val shape=CircleShape
     Box(Modifier.size(13.dp).clip(shape)) {
-        Image(painter=painterResource(R.drawable.aksara_icon_transparent),
+        Image(painter=painterResource(if(AksaraThemeState.theme=="dark")R.drawable.aksara_logo_dark else R.drawable.aksara_icon_transparent),
             contentDescription=uiLabel("Aksara A.I circular avatar","Avatar bulat Aksara A.I"),modifier=Modifier.fillMaxSize(),
             contentScale=ContentScale.FillBounds)
     }

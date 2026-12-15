@@ -107,7 +107,7 @@ internal object TutorialAvailability {
                                     AksaraGlassSurface(Modifier.weight(1f).height(36.dp).aksaraBouncyClick{toolPage=id},radius=12.dp){
                                         Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                             TutorialIcon(id,Modifier.size(17.dp),uiIconAccent())
-                                            AksaraText(label,Modifier.weight(1f),size=10f,line=12f)
+                                            AksaraText(tutorialToolLabel(id,label,english),Modifier.weight(1f),size=10f,line=12f)
                                         }
                                     }
                                 }
@@ -143,7 +143,7 @@ internal object TutorialAvailability {
                         }else{
                             lesson.requirements.forEach{need->
                                 val signal=signals[need]
-                                AksaraText((signal?.label?:need.name)+" · "+when(signal?.available){true->uiLabel("Detected / permitted","dikesan / diizinkan");false->uiLabel("Unavailable","belum tersedia");null->uiLabel("Unverified","belum disahkan")},size=11f,line=16f,color=AksaraColors.muted)
+                                AksaraText(tutorialSignalLabel(signal?.label?:need.name,english)+" · "+when(signal?.available){true->uiLabel("Detected / permitted","dikesan / diizinkan");false->uiLabel("Unavailable","belum tersedia");null->uiLabel("Unverified","belum disahkan")},size=11f,line=16f,color=AksaraColors.muted)
                             }
                             AksaraText(uiLabel("Detection is not an execution test, provider access check or quota guarantee.","Pengesanan bukan ujian pelaksanaan, akses provider atau jaminan kuota."),size=10f,color=AksaraColors.muted)
                         }

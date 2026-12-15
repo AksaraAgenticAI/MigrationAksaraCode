@@ -252,7 +252,8 @@ internal fun SaraMascot(
         label = "sara-greeting-spring")
     val breathScale = if (state == SaraMotionState.SLEEPING) .006f * breath else if(compact).012f*breath else .035f*breath
     val inputScale = if (state == SaraMotionState.LISTENING || state == SaraMotionState.SPEAKING) .028f * audioLevel.coerceIn(0f, 1f) else 0f
-    val bodyScale = 1f + .035f * celebration + .055f * greeting + breathScale + inputScale
+    val statusPulse=if(showStatusRing&&state==SaraMotionState.THINKING) .018f*(pulse-.55f) else 0f
+    val bodyScale = 1f + .035f * celebration + .055f * greeting + breathScale + inputScale + statusPulse
     val artwork = saraDreamerArtwork(state, compact, blink < .35f)
     Box(
         modifier = modifier.size(width, height)
@@ -270,7 +271,7 @@ internal fun SaraMascot(
                 else -> 0f
             }
             translationY = bodyY.value.dp.toPx() - maxOf(hop.value,lifecycleHop) * height.toPx() * (if(compact).03f else .17f)
-            rotationZ = bodyTilt.value + if (state == SaraMotionState.COMPLETED) celebration * 5f else 0f
+            rotationZ = bodyTilt.value + (if (state == SaraMotionState.COMPLETED) celebration * 5f else 0f) + (if(showStatusRing&&state==SaraMotionState.WORKING) kotlin.math.sin(orbit * .017453293f)*2f else 0f)
             val squash=if(compact)0f else maxOf(hop.value,greeting*.7f,celebration*.5f)*.085f
             scaleX = bodyScale-squash
             scaleY = bodyScale+squash

@@ -15,7 +15,7 @@ import my.aksara.nativeapp.core.design.*
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally){
             Image(
-                painter=painterResource(R.drawable.aksara_icon_transparent),
+                painter=painterResource(if(AksaraThemeState.theme=="dark")R.drawable.aksara_logo_dark else R.drawable.aksara_icon_transparent),
                 contentDescription=null,
                 modifier=Modifier.size(38.dp),
                 contentScale=ContentScale.Fit
