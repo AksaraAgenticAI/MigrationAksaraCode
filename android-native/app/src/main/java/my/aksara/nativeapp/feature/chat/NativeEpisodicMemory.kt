@@ -36,7 +36,7 @@ internal object NativeEpisodicMemory {
      * relevant saved fact or active turn. Never changes explicit route parsing. */
     fun implicitRequest(question:String):Request? {
         val q=question.trim()
-        if(q.length !in 6..400||q.startsWith("/")||NativeSemanticRetrieval.isPrivate(q))return null
+        if(q.length !in 6..400||q.startsWith("/")||NativeSemanticRetrieval.blocksMemory(q))return null
         val owner=Regex("""\b(?:aku|saya|my|mine|i|kita|we|our)\b""",RegexOption.IGNORE_CASE)
         val asking=Regex("""^(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|mana|bila|what|who|where|when|which|how many|ingat|remember)\b""",RegexOption.IGNORE_CASE)
         if(!owner.containsMatchIn(q)||(!asking.containsMatchIn(q)&&!q.endsWith("?")))return null
@@ -143,7 +143,7 @@ internal object NativeEpisodicMemory {
                 val answerOverlap=ContextPolicy.conceptTokens(next.text).count{it in target}
                 if(overlap==0 && answerOverlap==0)continue
                 if(cloudHistory(listOf(row,next)).size!=2)continue
-                if(cloud&&(NativeSemanticRetrieval.isPrivate(row.text)||NativeSemanticRetrieval.isPrivate(next.text)))continue
+                if(cloud&&(NativeSemanticRetrieval.blocksMemory(row.text)||NativeSemanticRetrieval.blocksMemory(next.text)))continue
                 val hit=Hit(row.at,row.text.take(500),next.text.take(900),
                     overlap*4+answerOverlap)
                 val duplicate=best.indexOfFirst{it.user==hit.user}
@@ -169,13 +169,13 @@ internal object NativeEpisodicMemory {
         checkCancelled: () -> Unit, factStamps: List<FactStamp>,
         rank: suspend (String, List<Hit>) -> List<Hit>?
     ): List<Hit> {
-        val sensitive = NativeSemanticRetrieval.isPrivate(request.topic)
+        val sensitive = NativeSemanticRetrieval.blocksMemory(request.topic)
         if (request.cloud && sensitive) return emptyList()
         val hits = retrieve(archive, starts, exclude, request.topic, request.cloud, 8,
             checkCancelled, factStamps)
         val fallback = hits.take(3)
         if (hits.size < 2 || sensitive || hits.any {
-                NativeSemanticRetrieval.isPrivate(it.user) || NativeSemanticRetrieval.isPrivate(it.answer)
+                NativeSemanticRetrieval.blocksMemory(it.user) || NativeSemanticRetrieval.blocksMemory(it.answer)
             }) return fallback
         return try {
             rank(request.topic, hits)?.take(3) ?: fallback

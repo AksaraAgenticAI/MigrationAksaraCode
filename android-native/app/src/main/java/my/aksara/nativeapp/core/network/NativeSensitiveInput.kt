@@ -13,6 +13,16 @@ internal object NativeSensitiveInput {
     private val explicitSensitiveField=Regex("""\b(?:token|authorization|credential|password|kata laluan|api key|access key|private key|secret|otp|seed phrase|recovery code)(?:\s+(?:llm|model|api|oauth|http))?\s*(?:[:=]|\s+(?:aku|saya|my|is|ialah|adalah)\b)\s*\S+""",RegexOption.IGNORE_CASE)
     private val credentialValue=Regex("""\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})\b""",RegexOption.IGNORE_CASE)
     fun detected(text: String): Boolean = credentialValue.containsMatchIn(text)||explicitSensitiveField.containsMatchIn(text)||sensitivePattern.containsMatchIn(ordinaryReference.replace(text,"[ordinary reference]"))
+    // A topic signal is not a finding of protected material. Ordinary owner
+    // discussion of a domain must not lose inference or local memory.
+    // Credential vocabulary is deliberately conservative; this does not
+    // promise secret detection or anonymization.
+    private val credentialContext=Regex("""\b(?:password|kata laluan|kata sandi|api key|private key|access key|seed phrase|recovery code|frasa pemulihan|kata kunci rahsia|secret|credential|otp|pin number|token\s+rahsia|rahsia\s+token|bearer\s+[A-Za-z0-9_.-]{8,})\b""",RegexOption.IGNORE_CASE)
+    private val protectedValues=Regex("""[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{6}-\d{2}-\d{4}\b|\b(?:\d[ -]?){13,19}\b|https?://[^\s/]+:[^\s/]+@|[?&](?:access_token|api_key|token|password|secret|signature|code)=[^&#\s]+""",RegexOption.IGNORE_CASE)
+    private val privateFieldValue=Regex("""\b(?:nric|ssn|passport|pasport|kad pengenalan|nombor akaun|account number|nombor telefon|phone number|credit card number|nombor kad|iban|swift code|routing number|alamat rumah|home address|tarikh lahir|date of birth|birth date)(?:\s+(?:aku|saya|my))?\s*(?:[:=]|\s+(?:ialah|adalah|is)\b)\s*\S+""",RegexOption.IGNORE_CASE)
+    fun protectedMaterial(text:String):Boolean =
+        credentialValue.containsMatchIn(text)||explicitSensitiveField.containsMatchIn(text)||
+            credentialContext.containsMatchIn(text)||protectedValues.containsMatchIn(text)||privateFieldValue.containsMatchIn(text)
     private val contactEmail=Regex("""[\w.+-]+@[\w.-]+\.[a-z]{2,}""",RegexOption.IGNORE_CASE)
     /** Only for explicitly approved private connector exchanges; normal chat is unchanged.
      * Ordinary email addresses do not by themselves constitute credentials. */

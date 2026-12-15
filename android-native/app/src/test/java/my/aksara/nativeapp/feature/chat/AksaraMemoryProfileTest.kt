@@ -149,6 +149,14 @@ class AksaraMemoryProfileTest{
         assertNull(AksaraMemoryProfile.recall("apa nama projek orang lain",notes,true))
         assertFalse(AksaraMemoryProfile.isSavedFactRecall("apa itu projek utama"))
     }
+    @Test fun ordinaryDomainVocabularyDoesNotSuppressMemoryOrSemanticProposal(){
+        val q="Aku minat kesihatan mental"
+        assertTrue(AksaraMemoryProfile.learn("",q).contains("kesihatan mental"))
+        assertNotNull(AksaraMemoryProfile.synthesisPrompt(q))
+        assertNull(AksaraMemoryProfile.synthesisPrompt("token LLM = abcdef"))
+        val notes=AksaraMemoryProfile.learn("",q)
+        assertTrue(ContextPolicy.selectMemory(notes,"Apa minat aku tentang kesihatan").contains("kesihatan mental"))
+    }
     @Test fun fastParserDoesNotRejectOrdinaryNegativeWordsAndProcessesEveryIndependentStatement(){
         val q="Gaya penulisan aku ialah puisi yang tidak terikat rima."
         assertTrue(AksaraMemoryProfile.learn("",q).contains("tidak terikat rima"))

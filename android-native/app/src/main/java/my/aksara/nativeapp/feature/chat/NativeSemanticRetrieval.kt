@@ -9,7 +9,11 @@ import org.json.JSONObject
 /** Owner-controlled cloud semantic ranking; only the query and approved skill topics are sent. */
 internal object NativeSemanticRetrieval{
     private val urlPattern=Regex("https?://",RegexOption.IGNORE_CASE)
+    /** Strict boundary for public/external tools and cloud embeddings. */
     fun isPrivate(q:String):Boolean=my.aksara.nativeapp.core.network.NativeSensitiveInput.detected(q)||urlPattern.containsMatchIn(q)
+    /** Durable memory and local semantic ranking: a domain term is not a secret.
+     * Plain website facts retain their existing explicit local-only path. */
+    fun blocksMemory(q:String):Boolean=my.aksara.nativeapp.core.network.NativeSensitiveInput.protectedMaterial(q)||urlPattern.containsMatchIn(q)
     suspend fun rank(api:ChatApi,q:String,l:LearningLedger):List<String>{
         if(q.length !in 4..1000||isPrivate(q))return emptyList()
         val topics=l.skills.filter{!it.retired&&(it.negative<2||it.positive>=it.negative)}.filter{NativeLearningQuality.safeLesson(it.topic,it.lesson)&&!isPrivate(it.topic)}.map{it.topic}.distinct().take(16)

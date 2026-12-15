@@ -82,7 +82,7 @@ internal class ChatInferencePayloadBuilder(
                 payload.put("summary","")
                 payload.put("thoughtLedger",JSONArray())
             }
-            val attachmentSharing=!hasPlugin&&!isolatedContext&&effective?.sharingAuthorized==true
+            val attachmentSharing=!isolatedContext&&effective?.sharingAuthorized==true
             payload.put("imageFallbackConsent",attachmentSharing)
             payload.put("documentFallbackConsent",attachmentSharing)
             // No affinity to the previous reply; gateway ranks eligible routes.

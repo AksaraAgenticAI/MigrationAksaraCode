@@ -92,8 +92,8 @@ internal class UnifiedContextEngine(
             }
             if (user.role != "user" || user.incomplete || assistant.role != "assistant" || assistant.incomplete ||
                 user.text.isBlank() || assistant.text.isBlank() ||
-                NativeSemanticRetrieval.isPrivate(user.text) ||
-                NativeSemanticRetrieval.isPrivate(assistant.text) ||
+                NativeSemanticRetrieval.blocksMemory(user.text) ||
+                NativeSemanticRetrieval.blocksMemory(assistant.text) ||
                 NativeEpisodicMemory.request(user.text) != null ||
                 NativeEpisodicMemory.cloudHistory(listOf(user, assistant)).size != 2) {
                 return@withContext false
@@ -160,7 +160,7 @@ internal class UnifiedContextEngine(
     }
     private fun canonicalEntries(notes:String)=NativeMemoryIntegrity.consolidate(notes).lines().mapNotNull{line->
         val topic=NativeMemoryIntegrity.revisionTopic(line)?:return@mapNotNull null
-        if(!NativeMemoryIntegrity.eligibleNote(line)||(NativeSemanticRetrieval.isPrivate(line)&&!AksaraMemoryProfile.isLocalWebsiteNote(line)))return@mapNotNull null
+        if(!NativeMemoryIntegrity.eligibleNote(line)||(NativeSemanticRetrieval.blocksMemory(line)&&!AksaraMemoryProfile.isLocalWebsiteNote(line)))return@mapNotNull null
         Triple("memory:"+hash(line),topic,line)
     }
 
@@ -285,13 +285,13 @@ internal class UnifiedContextEngine(
             .filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user", "assistant") }
         // Memory OFF and privacy-filtered requests must never receive saved notes,
         // even when this engine is called directly rather than through ChatViewModel.
-        val selectedMemory = if (memoryEnabled && !NativeSemanticRetrieval.isPrivate(question)) {
+        val selectedMemory = if (memoryEnabled && !NativeSemanticRetrieval.blocksMemory(question)) {
             ContextPolicy.selectMemory(memoryNotes, question)
         } else {
             ""
         }
         if (!memoryEnabled || question.length<3 ||
-            NativeSemanticRetrieval.isPrivate(question)) {
+            NativeSemanticRetrieval.blocksMemory(question)) {
             return@withContext RetrievedContext(ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns), emptyList(), selectedMemory, emptyList())
         }
         val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars, maxHistoryTurns, fillSpare=false)
@@ -556,7 +556,7 @@ internal class UnifiedContextEngine(
 
     private fun recallPairs(messages: List<Message>): List<Pair<Message, Message>> =
         NativeEpisodicMemory.completeRecallPairs(messages).filter { (user, assistant) ->
-            !NativeSemanticRetrieval.isPrivate(user.text) && !NativeSemanticRetrieval.isPrivate(assistant.text)
+            !NativeSemanticRetrieval.blocksMemory(user.text) && !NativeSemanticRetrieval.blocksMemory(assistant.text)
         }
 
     private fun retrieveGraphPairs(question: String, pairsBySource: Map<String, Pair<Message, Message>>): List<List<Message>> {

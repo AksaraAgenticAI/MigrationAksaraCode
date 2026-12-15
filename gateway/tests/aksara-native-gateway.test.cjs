@@ -313,6 +313,19 @@ test("equal Adaptive pool admits every authorized text candidate and never grant
   assert.deepEqual(r.providers,ids,question);
  }
 });
+test("owner model inference distinguishes protected material from public-topic signals",()=>{
+ const ids=["gemini","groq","nararouter"];
+ const nativePlan={purpose:"chat",task:"general",effort:"low",providers:ids,equalProviderPool:true,contextFallback:true};
+ const input={question:"Aku minat kesihatan mental",memoryNotes:"owner note",equalProviderPool:true,contextFallback:true,nativePlan};
+ const ordinary=G.validate(req(input));assert.deepEqual(ordinary.providers,ids);assert.equal(ordinary.search,false);
+ assert.deepEqual(G.validate(req({...input,contextFallback:false,memoryNotes:"",history:[]})).providers,ids);
+ assert.throws(()=>G.validate(req({...input,question:"token LLM = abcdef"})),/not authorized/i);
+ const mixed=G.validate(req({...input,skillContext:"selected guide",documentText:"notes about bank operations",documentFallbackConsent:true}));
+ assert.deepEqual(mixed.providers,ids);assert.equal(mixed.skillContext,"selected guide");
+ const synthesis=G.validate(req({question:"Extract fact: Aku minat kesihatan mental",nativeSynthesis:true,memoryProposalProvider:"groq",nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"],format:"json"}}));
+ assert.deepEqual(synthesis.providers,["groq"]);
+ assert.throws(()=>G.validate(req({question:"Extract fact: Aku minat kesihatan mental",nativeSynthesis:true,memoryProposalProvider:"groq",nativePlan:{purpose:"chat",task:"general",effort:"low",providers:ids,format:"json"}})),/isolated memory proposal/i);
+});
 test("scoped Adaptive skills, archives and owner maintenance do not inherit legacy vendor preference",()=>{
  const ids=["gemini","groq","nararouter"];
  const nativePlan={purpose:"chat",task:"general",effort:"low",providers:ids,equalProviderPool:true,contextFallback:true};

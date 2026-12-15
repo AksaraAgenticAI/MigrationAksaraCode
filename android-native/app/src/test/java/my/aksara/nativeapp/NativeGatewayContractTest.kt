@@ -192,6 +192,20 @@ class NativeGatewayContractTest {
         payload.put("contextFallback",true)
         assertTrue(plan().getJSONArray("providers").length()>1)
     }
+    @Test fun ownerModelAdmissionDoesNotUsePublicDomainVocabularyAsAVeto(){
+        val p=JSONObject().put("question","Aku minat kesihatan mental").put("equalProviderPool",true)
+            .put("contextFallback",true).put("memoryNotes","owner note")
+        fun plan()=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan")
+        assertTrue(plan().getJSONArray("providers").length()>1)
+        assertFalse(plan().getBoolean("search"))
+        p.put("contextFallback",false).put("memoryNotes","")
+        assertTrue(plan().getJSONArray("providers").length()>1)
+        p.put("question","token LLM = abcdef")
+        assertEquals(0,plan().getJSONArray("providers").length())
+        val synthesis=JSONObject().put("question","Extract fact: Aku minat kesihatan mental")
+            .put("nativeSynthesis",true).put("memoryProposalProvider","groq")
+        assertEquals("groq",NativeRequestPolicy.prepare(synthesis).getJSONObject("nativePlan").getJSONArray("providers").getString(0))
+    }
     @Test fun scopedAdaptiveTextAndMaintenanceKeepAllEligibleProviders(){
         val base=JSONObject().put("question","Terangkan Kotlin").put("equalProviderPool",true)
             .put("contextFallback",true).put("memoryNotes","owner note")

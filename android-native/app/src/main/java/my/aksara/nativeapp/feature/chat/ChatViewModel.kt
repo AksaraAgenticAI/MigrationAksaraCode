@@ -241,7 +241,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             // Natural owner statements only; never assistant output or raw recording.
             if(epoch==eraseEpoch&&!archiveMutation&&contextReadable&&savedContext.memoryEnabled&&!state.value.busy){
                 val old=savedContext
-                val captured=messages.filter{it.role=="user"&&!it.incomplete&&!NativeSemanticRetrieval.isPrivate(it.text)&&!it.text.trimStart().startsWith("/")}
+                val captured=messages.filter{it.role=="user"&&!it.incomplete&&!NativeSemanticRetrieval.blocksMemory(it.text)&&!it.text.trimStart().startsWith("/")}
                     .fold(old){context,message->
                         val learned=AksaraMemoryProfile.learn(context.memoryNotes,message.text)
                         if(learned==context.memoryNotes)context
@@ -1757,6 +1757,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Reuse the explicitly selected route that delivered the current turn.
      * No new Adaptive recipient or unrelated fallback for memory extraction. */
     private suspend fun interpretMemoryCapture(question:String,prompt:String,answer:Message):String? {
+        if(NativeSemanticRetrieval.blocksMemory(question))return null
         if(answer.provider=="chatgpt_plan"&&ChatGptTrialOwner.routeSelected&&ChatGptTrialOwner.blocked.isBlank()&&
             answer.model==ChatGptTrialOwner.chosen){
             val input=JSONArray().put(JSONObject().put("role","developer").put("content",
@@ -1787,7 +1788,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         explicitMemorySave:Boolean,nativeDeterministic:Boolean,eligible:Boolean,
         providerProposal:(suspend (String)->String?)?=null):OwnerCapture {
         if(!eligible||!contextReadable||!savedContext.memoryEnabled||
-            (NativeSemanticRetrieval.isPrivate(memoryQuestion)&&!AksaraMemoryProfile.canCaptureLocalWebsite(memoryQuestion))||memoryQuestion.trimStart().startsWith("/"))return OwnerCapture()
+            (NativeSemanticRetrieval.blocksMemory(memoryQuestion)&&!AksaraMemoryProfile.canCaptureLocalWebsite(memoryQuestion))||memoryQuestion.trimStart().startsWith("/"))return OwnerCapture()
         val old=savedContext
         val management=AksaraMemoryProfile.isManagementRequest(memoryQuestion)
         val learned=if(management)contextMaintenance.proposeManagement(memoryQuestion,old,providerProposal){
@@ -1847,7 +1848,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             contextReadable&&savedContext.memoryEnabled&&finishedAnswer(state.value.messages,assistant.id)){
             try{
                 val delivered=state.value.messages.firstOrNull{it.id==assistant.id&&!it.incomplete}
-                val proposal:(suspend (String)->String?)?=if(delivered==null||delivered.provider=="aksara_local")null
+                val proposal:(suspend (String)->String?)?=if(delivered==null||delivered.provider=="aksara_local"||!AdaptivePoolConsent.allowed(getApplication<Application>()))null
                     else { prompt -> interpretMemoryCapture(synthesisInput,prompt,delivered) }
                 val priorNotes=savedContext.memoryNotes
                 val synthesized=ChatPerformanceTrace.section("aksara.chat.owner_synthesis"){

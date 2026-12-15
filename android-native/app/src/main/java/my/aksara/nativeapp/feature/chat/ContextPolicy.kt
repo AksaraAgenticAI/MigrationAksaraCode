@@ -114,11 +114,11 @@ object ContextPolicy {
         // purely because it was first. Explicit recall still uses local history.
         val oldUrl=Regex("""https?://""",RegexOption.IGNORE_CASE)
         if(anchor>=0 && anchor<recentStart && !oldUrl.containsMatchIn(rows[anchor].text)&&
-            !NativeSemanticRetrieval.isPrivate(rows[anchor].text)){
+            !NativeSemanticRetrieval.blocksMemory(rows[anchor].text)){
             include(anchor,(budget/8).coerceAtLeast(256))
             val next=rows.getOrNull(anchor+1)
             if(next?.role=="assistant"&&anchor+1<recentStart&&!oldUrl.containsMatchIn(next.text)&&
-                !NativeSemanticRetrieval.isPrivate(next.text))include(anchor+1,(budget/8).coerceAtLeast(256))
+                !NativeSemanticRetrieval.blocksMemory(next.text))include(anchor+1,(budget/8).coerceAtLeast(256))
         }
         // The backend resolves URL follow-ups from recent user turns. Preserve the
         // referenced turn when relevance scoring would otherwise drop it.
@@ -161,7 +161,7 @@ object ContextPolicy {
             if(chosen.size>=turnLimit || remaining<256)break
             if(i in chosen)continue
             val row=rows[i]
-            if(!oldUrl.containsMatchIn(row.text)&&!NativeSemanticRetrieval.isPrivate(row.text))include(i)
+            if(!oldUrl.containsMatchIn(row.text)&&!NativeSemanticRetrieval.blocksMemory(row.text))include(i)
         }
         // Keep retrieved older assistant option lists even when the initiating user
         // turn falls outside the bounded history. Dropping everything before the
@@ -209,7 +209,7 @@ object ContextPolicy {
         base+conceptAliases.filter{group->group.any{it in base}}.flatten()
     internal fun canRankHistory(question: String, rows: Int, notes:String="") =
         (rows >= 2||NativeMemoryIntegrity.factKeys(notes).isNotEmpty()) &&
-            question.length>=3 && !NativeSemanticRetrieval.isPrivate(question)
+            question.length>=3 && !NativeSemanticRetrieval.blocksMemory(question)
 
     /** Semantic archive matches are only evidence of relevance. The actual
      * value always comes from canonical owner facts, not archived model replies. */
@@ -217,7 +217,7 @@ object ContextPolicy {
         val known=NativeMemoryIntegrity.factKeys(notes)
         if(known.isEmpty())return emptyList()
         val bySource=stamps.filter{!it.forgotten&&it.sourceMessageId.isNotBlank()}.groupBy{it.sourceMessageId}
-        return matches.asSequence().filter{it.role=="user"&&!it.incomplete&&!NativeSemanticRetrieval.isPrivate(it.text)}
+        return matches.asSequence().filter{it.role=="user"&&!it.incomplete&&!NativeSemanticRetrieval.blocksMemory(it.text)}
             .flatMap{row->(bySource[row.id].orEmpty().map{it.topic}+AksaraMemoryProfile.factTopics(row.text)).asSequence()}
             .map{it.trim().lowercase(Locale.ROOT)}.filter{it in known}.distinct().toList()
     }
@@ -232,10 +232,10 @@ object ContextPolicy {
     }
 
     fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null,localOnly:Boolean=false):String {
-        if(!enabled||NativeSemanticRetrieval.isPrivate(question))return ""
+        if(!enabled||NativeSemanticRetrieval.blocksMemory(question))return ""
         val questionTokens=tokens(question)
         val target=expandConceptTokens(questionTokens)
-        val lines=NativeMemoryIntegrity.consolidate(notes).trim().lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&(!NativeSemanticRetrieval.isPrivate(it)||localOnly&&AksaraMemoryProfile.isLocalWebsiteNote(it))&&!LinuxMigrationContext.obsoleteNote(it)}
+        val lines=NativeMemoryIntegrity.consolidate(notes).trim().lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&(!NativeSemanticRetrieval.blocksMemory(it)||localOnly&&AksaraMemoryProfile.isLocalWebsiteNote(it))&&!LinuxMigrationContext.obsoleteNote(it)}
         val active=ledger?.skills?.associateBy{it.topic.trim().lowercase(Locale.ROOT)}.orEmpty()
         // When a structured ledger is supplied it is authoritative for inference.
         // Notes remain the editable compatibility projection; never resurrect a

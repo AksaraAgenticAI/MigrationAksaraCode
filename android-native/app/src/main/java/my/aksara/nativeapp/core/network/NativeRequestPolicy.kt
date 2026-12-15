@@ -21,6 +21,7 @@ internal object NativeRequestPolicy {
         // Normalize only the exact legacy app-generated prompt, including retries.
         val original=out.optString("question").let{if(it.trim()=="CAMERA_VISION_SEARCH: Cari maklumat awam berdasarkan subjek utama dalam imej ini. Kenal pasti objek atau tempat yang dapat dikenal pasti secara visual, hasilkan pertanyaan carian awam yang ringkas tanpa maklumat peribadi, kemudian bentangkan sumber yang relevan.")"CAMERA_VISION_SEARCH: Cari maklumat awam berdasarkan subjek utama dalam imej ini. Kenal pasti objek atau tempat yang dapat dikenal pasti secara visual, hasilkan pertanyaan carian awam yang ringkas tanpa butiran identiti individu, kemudian bentangkan sumber yang relevan." else it}
         if(original!=out.optString("question"))out.put("question",original)
+        val modernPoolRequested=out.optBoolean("equalProviderPool")&&!out.optBoolean("nativeSynthesis")
         val hasSelectedSkills=out.optString("skillContext").isNotBlank()
         val hasDocument=out.optString("documentText").isNotBlank()||(out.optJSONArray("fileUploads")?.length()?:0)>0
         val hasMedia=(out.optJSONArray("media")?.length()?:0)>0
@@ -30,6 +31,8 @@ internal object NativeRequestPolicy {
         val webFollow=Regex("""\b(buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check|crawl|crawler|rayap|merayap|teroka)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)
         val pastUrl=out.optJSONArray("history")?.let{ h -> (0 until h.length()).reversed().any{ i -> h.optJSONObject(i)?.let{ it.optString("role")=="user"&&Regex("""https://[^\s<>]+""").containsMatchIn(it.optString("content")) }==true } }?:false
         val url=directUrl||webFollow&&pastUrl
+        val modelBlocked=NativeSensitiveInput.protectedMaterial(q)
+        val inferenceBlocked=if(modernPoolRequested)modelBlocked else NativeSensitiveInput.detected(q)
         val privateContext=hasSelectedSkills||NativeSensitiveInput.detected(q)||out.optString("nativeIntentImageContext").isNotBlank()||out.optString("episodicContext").isNotBlank()||out.optString("memoryNotes").isNotBlank()||
             out.optString("summary").isNotBlank()||out.optString("documentText").isNotBlank()||
             (out.optJSONArray("history")?.length()?:0)>0||
@@ -62,33 +65,36 @@ internal object NativeRequestPolicy {
         val strategy=NativeCognitivePlan.plan(q,out.optJSONArray("history"),effort,out.optString("thoughtMode"))
         // Consent covers the full selected text context (including memory, summary and history).
         // Keep the separate document/media/archive/synthesis routes and sensitive current input unchanged.
-        val textContextGrant=!hasSelectedSkills&&out.optBoolean("contextFallback")&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0
+        val textContextGrant=!hasSelectedSkills&&out.optBoolean("contextFallback")&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!inferenceBlocked&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0
         val safeContextFallback=false
         val images=out.optJSONArray("media")
         val cameraVisionSearch = !hasSelectedSkills && cameraVisionSearchRequested && purpose=="chat" && images!=null && images.length() in 1..3 &&
             (0 until images.length()).all { index -> images.optJSONObject(index)?.let { item ->
                 item.optString("mimeType") in setOf("image/jpeg","image/png","image/webp") && item.optString("data").length in 4..4_800_000
             } == true } && (out.optJSONArray("fileUploads")?.length()?:0)==0 && out.optString("documentText").isBlank() && !NativeSensitiveInput.detected(q)
-        val imageConsent=!hasSelectedSkills&&purpose=="chat"&&(out.optBoolean("imageFallbackConsent")||original.trim().startsWith("izin fallback imej:",ignoreCase=true)&&original.substringAfter(":").isNotBlank())&&!NativeSensitiveInput.detected(q)&&!out.optBoolean("nativeSynthesis")&&(format!="json"||cameraVisionSearch)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&images!=null&&images.length() in 1..3&&(0 until images.length()).all{index->images.optJSONObject(index)?.let{item->item.optString("mimeType") in setOf("image/jpeg","image/png","image/webp")&&item.optString("data").length in 4..4_800_000}==true}
+        val imageConsent=(!hasSelectedSkills||modernPoolRequested)&&purpose=="chat"&&(out.optBoolean("imageFallbackConsent")||original.trim().startsWith("izin fallback imej:",ignoreCase=true)&&original.substringAfter(":").isNotBlank())&&!inferenceBlocked&&!out.optBoolean("nativeSynthesis")&&(format!="json"||cameraVisionSearch)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&images!=null&&images.length() in 1..3&&(0 until images.length()).all{index->images.optJSONObject(index)?.let{item->item.optString("mimeType") in setOf("image/jpeg","image/png","image/webp")&&item.optString("data").length in 4..4_800_000}==true}
         val document=out.optString("documentText")
-        val documentConsent=out.optBoolean("documentFallbackConsent")&&!hasSelectedSkills&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeSensitiveInput.detected(q)&&document.isNotBlank()&&document.length<=40000&&!NativeSensitiveInput.detected(document)&&out.optString("episodicContext").isBlank()&&(images?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0
+        val documentConsent=out.optBoolean("documentFallbackConsent")&&(!hasSelectedSkills||modernPoolRequested)&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!inferenceBlocked&&document.isNotBlank()&&document.length<=40000&&!(if(modernPoolRequested)NativeSensitiveInput.protectedMaterial(document) else NativeSensitiveInput.detected(document))&&out.optString("episodicContext").isBlank()&&(images?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0
         val requestedMemoryProvider=out.optString("memoryProposalProvider")
         val pinnedMemoryProposal=requestedMemoryProvider.isNotBlank()
-        if(pinnedMemoryProposal)require(out.optBoolean("nativeSynthesis")&&purpose=="chat"&&!privateContext&&
+        if(pinnedMemoryProposal)require(out.optBoolean("nativeSynthesis")&&purpose=="chat"&&!modelBlocked&&
+            !hasSelectedSkills&&!hasDocument&&!hasMedia&&out.optString("episodicContext").isBlank()&&
+            out.optString("nativeIntentImageContext").isBlank()&&out.optString("memoryNotes").isBlank()&&out.optString("summary").isBlank()&&
+            (out.optJSONArray("history")?.length()?:0)==0&&(out.optJSONArray("thoughtLedger")?.length()?:0)==0&&
             requestedMemoryProvider in memoryProposalProviders){"Invalid isolated memory proposal route."}
         // Equal-pool protocol is scoped to ordinary Adaptive chat. Named
         // BYOK/local/connector recipients and internal embedding protocols
         // are independent, never alternate recipients of this payload.
         val equalPool=out.optBoolean("equalProviderPool")&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!pinnedMemoryProposal
         val episode=out.optString("episodicContext")
-        val scopedTextGrant=equalPool&&!hasDocument&&!hasMedia&&!NativeSensitiveInput.detected(q)&&
-            (hasSelectedSkills||episode.isNotBlank())&&(episode.isBlank()||q.startsWith("rujuk sesi lama:",true)&&!NativeSensitiveInput.detected(episode))
+        val scopedTextGrant=equalPool&&!hasDocument&&!hasMedia&&!modelBlocked&&
+            (hasSelectedSkills||episode.isNotBlank())&&(episode.isBlank()||q.startsWith("rujuk sesi lama:",true)&&!NativeSensitiveInput.protectedMaterial(episode))
         // Inline audio/video/PDF or a verified remote upload is a capability
         // constraint of the current gateway, not a preference for Gemini.
-        val nativeMediaGrant=equalPool&&!hasSelectedSkills&&episode.isBlank()&&
+        val nativeMediaGrant=equalPool&&episode.isBlank()&&
             (hasMedia||(out.optJSONArray("fileUploads")?.length()?:0)>0)&&
-            out.optBoolean("imageFallbackConsent")&&!NativeSensitiveInput.detected(q)&&
-            (document.isBlank()||!NativeSensitiveInput.detected(document))
+            out.optBoolean("imageFallbackConsent")&&!modelBlocked&&
+            (document.isBlank()||!NativeSensitiveInput.protectedMaterial(document))
         val maintenancePool=out.optBoolean("maintenancePool")&&purpose in setOf("summary","reflection")&&
             !hasSelectedSkills&&!hasDocument&&!hasMedia&&episode.isBlank()
         val contextFallback=textContextGrant||(equalPool&&out.optBoolean("contextFallback")&&(imageConsent||documentConsent||scopedTextGrant||nativeMediaGrant))
@@ -102,11 +108,12 @@ internal object NativeRequestPolicy {
         val ordinaryContext=out.optString("nativeIntentImageContext").isNotBlank()||
             out.optString("memoryNotes").isNotBlank()||out.optString("summary").isNotBlank()||
             (out.optJSONArray("history")?.length()?:0)>0||(out.optJSONArray("thoughtLedger")?.length()?:0)>0
-        val scopeOnlyGrant=scopedTextGrant&&!ordinaryContext
+        val scopeOnlyGrant=(scopedTextGrant||equalPool&&hasSelectedSkills&&(imageConsent||documentConsent||nativeMediaGrant))&&!ordinaryContext
+        val standaloneGrant=equalPool&&!modelBlocked&&!extraContext&&!hasDocument&&!hasMedia
         val providers=when {
             pinnedMemoryProposal->listOf(requestedMemoryProvider)
             maintenancePool->memoryProposalProviders.sorted()
-            equalPool&&privateContext&&!contextFallback&&!attachmentOnlyGrant&&!scopeOnlyGrant->emptyList()
+            equalPool&&(modelBlocked||privateContext&&!contextFallback&&!attachmentOnlyGrant&&!scopeOnlyGrant&&!standaloneGrant)->emptyList()
             equalPool&&imageConsent->imageProviders
             equalPool&&nativeMediaGrant->listOf("gemini")
             equalPool->memoryProposalProviders.sorted()
