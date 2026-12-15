@@ -459,6 +459,9 @@ test("Master reliability: first provider leaves a bounded recovery window",()=>{
  assert.equal(G.providerWindow(24000,4),12000);
  assert.equal(G.providerWindow(24000,2),16000);
  assert.equal(G.providerWindow(24000,0),18000);
+  assert.equal(G.providerWindow(48000,0,50000),48000);
+  assert.equal(G.providerWindow(48000,2,50000),40000);
+  assert.equal(G.providerWindow(800,2,50000),800);
 });
 
 test("Gemini becomes eligible after cooldown without overriding measured fast routing",()=>{
