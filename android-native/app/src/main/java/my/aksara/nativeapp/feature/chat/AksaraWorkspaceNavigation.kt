@@ -427,6 +427,12 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             }
         }
     }
+    val anchorTapEnabled=showCharacter&&showSaraAnchor&&allowInteraction&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState
+    val currentAnchorTap by rememberUpdatedState<()->Unit>({if(!saraShortcutsOpen&&clockNow()>=nextSaraOpenAt){touchPulse=true;saraShortcutsOpen=true}})
+    DisposableEffect(characterOwner,anchorTapEnabled){
+        if(anchorTapEnabled)characterOwner?.anchorTap={currentAnchorTap()}
+        onDispose{if(anchorTapEnabled)characterOwner?.anchorTap=null}
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().then(if(showSaraAnchor)Modifier.height(84.dp).onGloballyPositioned{coordinates->
         anchorCenter=coordinates.positionInRoot()+Offset(coordinates.size.width/2f,coordinates.size.height/2f)
     } else Modifier),contentAlignment=Alignment.Center) {

@@ -153,7 +153,10 @@ class PersonalProviderContractTest {
         assertTrue(limits.chars>60000)
         assertTrue(limits.turns>24)
         assertEquals(PersonalContextBudget.Limits(28000,24),PersonalContextBudget.limits(known.copy(contextTokens=null),access,28000))
-        assertTrue(PersonalContextBudget.limits(known,access,28000,100000).chars<limits.chars)
+        assertEquals(limits,PersonalContextBudget.limits(known,access,28000,100000)) // Both estimates remain above the local history ceiling.
+        val smaller=known.copy(contextTokens=100000)
+        assertEquals(PersonalContextBudget.limits(smaller,access,28000).chars-100000,
+            PersonalContextBudget.limits(smaller,access,28000,100000).chars)
     }
     @Test fun contextMetadataIsAdvisoryAndUsesActualIdentitySize(){
         val access=PersonalProviderVault.Access("BYOK","openai",4096,1)
