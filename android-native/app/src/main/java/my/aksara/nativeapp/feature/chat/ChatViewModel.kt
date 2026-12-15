@@ -132,12 +132,25 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 ChatGptTrialOwner.initialize(app)
                 val snapshot = withContext(Dispatchers.IO) { store.loadSnapshot() }
                 val archive = withContext(Dispatchers.IO){recoverAutonomousMessages(app,snapshot.messages)}
-                try { savedContext = AksaraContinuousLearning.restore(withContext(Dispatchers.IO) { contextStore.load() }) }
+                var canonicalMigrationPending=false
+                try {
+                    val stored=withContext(Dispatchers.IO) { contextStore.load() }
+                    savedContext=AksaraContinuousLearning.restore(stored)
+                    canonicalMigrationPending=stored.memoryNotes!=savedContext.memoryNotes||stored.learning.factStamps!=savedContext.learning.factStamps
+                }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) {
                     contextReadable = false
                     savedContext=SavedConversationContext(memoryEnabled=false)
                     mutable.update { it.copy(error = "Tetapan konteks tersulit tidak dapat dibaca. Fail asal dikekalkan.") }
+                }
+                // Persist the local migration once using the existing encrypted store.
+                // A write failure is not a failed read: keep the recovered memory
+                // available and let later persistence retry, without overwriting the archive.
+                if(contextReadable&&canonicalMigrationPending){
+                    try { persistContext() }
+                    catch(e:CancellationException){throw e}
+                    catch(_:Exception){mutable.update{it.copy(error="Canonical memory migration could not be persisted. The previous encrypted record is retained.")}}
                 }
                 // Repair a stale session summary left by an older interrupted deletion.
                 if(contextReadable && savedContext.sessionFirstId.isNotBlank() && archive.none { it.id == savedContext.sessionFirstId }) {

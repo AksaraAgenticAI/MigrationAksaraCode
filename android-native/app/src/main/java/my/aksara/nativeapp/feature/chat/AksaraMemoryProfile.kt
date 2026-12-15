@@ -389,9 +389,11 @@ internal object AksaraMemoryProfile {
                         (NativeMemoryIntegrity.topicMentioned(evidence,topic)||evidence.contains(line.substringAfter(" => "),true))
                 }
             val merged=mergeCandidate(result,Candidate(key,value,if(isPreference)preference else fact),replace=replace&&!preserveExisting)
-            // Enrichment of an already captured source is additive. Even legacy
-            // key normalization must not remove or rewrite an existing note.
-            if(!preserveExisting||merged.lines().toSet().containsAll(result.lines().filter{it.isNotBlank()}))result=merged
+            // Enrichment must preserve canonical subjects and their values;
+            // migrating an equivalent label is not a destructive edit.
+            val beforeRows=NativeMemoryIntegrity.consolidate(result).lines().filter{it.isNotBlank()}.toSet()
+            val afterRows=NativeMemoryIntegrity.consolidate(merged).lines().toSet()
+            if(!preserveExisting||afterRows.containsAll(beforeRows))result=merged
         }
         return result
     }

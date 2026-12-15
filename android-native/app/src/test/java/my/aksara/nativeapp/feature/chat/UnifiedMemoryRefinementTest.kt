@@ -84,4 +84,15 @@ class UnifiedMemoryRefinementTest {
         assertTrue(NativeMemoryIntegrity.canonicalStamps(listOf(old,current,forgotten)).single().previous.isEmpty())
     }
 
+    @Test fun restoredAliasMigrationInvalidatesStaleDerivedContextAndIsIdempotent(){
+        val initial=my.aksara.nativeapp.core.storage.SavedConversationContext(
+            memoryNotes="[Pengetahuan pengguna] residence => Klang\n[Pengetahuan pengguna] Lokasi => Shah Alam",
+            summary="Previously lived in Klang",summarizedThrough=2,skillLedgerRevision=1)
+        val restored=AksaraContinuousLearning.restore(initial)
+        assertEquals("[Pengetahuan pengguna] Lokasi => Shah Alam",restored.memoryNotes)
+        assertTrue(restored.summary.isEmpty())
+        assertEquals(0,restored.summarizedThrough)
+        assertEquals(restored,AksaraContinuousLearning.restore(restored))
+    }
+
 }

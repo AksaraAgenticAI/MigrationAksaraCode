@@ -65,7 +65,14 @@ internal object AksaraContinuousLearning {
     /** Restore persisted data; only a legacy record or an explicit notes edit
      * may import skills from the editable projection. */
     fun restore(saved:SavedConversationContext):SavedConversationContext {
-        val s=saved.copy(memoryNotes=NativeMemoryIntegrity.migrateNotes(saved.memoryNotes,saved.learning.factStamps),learning=saved.learning.copy(factStamps=NativeMemoryIntegrity.canonicalStamps(saved.learning.factStamps)))
+        val migratedNotes=NativeMemoryIntegrity.migrateNotes(saved.memoryNotes,saved.learning.factStamps)
+        val migratedStamps=NativeMemoryIntegrity.canonicalStamps(saved.learning.factStamps)
+        val changed=migratedNotes!=saved.memoryNotes||migratedStamps!=saved.learning.factStamps
+        val s=saved.copy(memoryNotes=migratedNotes,learning=saved.learning.copy(factStamps=migratedStamps),
+            summary=if(changed)"" else saved.summary,summarizedThrough=if(changed)0 else saved.summarizedThrough,
+            thoughtLedger=if(changed)emptyList() else saved.thoughtLedger,
+            adaptiveDrafts=if(changed)emptyList() else saved.adaptiveDrafts,
+            lastReflection=if(changed)"" else saved.lastReflection)
         if(s.skillLedgerRevision==0)return sync(s)
         require(s.skillLedgerRevision==1)
         val canonical=s.learning.skills.map{key(it.topic) to it.lesson}.toMap()
