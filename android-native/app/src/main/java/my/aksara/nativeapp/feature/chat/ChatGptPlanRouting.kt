@@ -113,7 +113,7 @@ internal object ChatGptPlanRouting {
         val taskText=if(selectedSkillContext.isBlank())question else question+"\n\n[User-selected Skill reference data]\n"+JSONObject().put("selectedSkillContext",selectedSkillContext).toString()
         val out=JSONArray()
         fun row(role:String,text:String)=JSONObject().put("role",role).put("content",text)
-        val style=when(thinkingMode){"cahaya"->"Answer concisely.";"gelap"->"Give a careful, detailed answer." ;else->"Adapt depth to the question."}
+        val style=when(thinkingMode){"cahaya"->"Use quick reasoning where appropriate; adapt answer length to the user request.";"gelap"->"Use careful reasoning; adapt answer length to the user request.";else->"Adapt reasoning depth and answer length to the question."}
         val boundary=" Native device data, private archive, file system and actions are local unless explicitly authorized; do not claim access. Aksara routes unsupported attachments and services through its existing capability engine."
         val current=if(model.isBlank())"" else " The selected ChatGPT model identifier for this request is "+model+"."
         val guide=when{explicitArchive->" Answer only using the explicitly requested historical excerpts; mark old facts as historical. ";native->" Call the supplied public market observation tool; do not invent prices.";web->" Use web search for this public question; cite actual results. Never invent links.";skill->" Use the public skill_reference tool for catalogue facts.";else->""}

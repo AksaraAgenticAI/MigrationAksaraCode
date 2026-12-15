@@ -84,16 +84,16 @@ async function runWorkersAI(ai,model,body,signal){
   if(images.length!==1||parts.some(p=>!["text","image_url"].includes(p?.type))||body.tools||body.stream)
    throw Object.assign(Error("Workers AI vision requires one inline image"),{status:400});
   const messages=[...body.messages.slice(0,-1),{role:"user",content:parts.filter(p=>p.type==="text").map(p=>p.text).join("\n")}];
-  const result=await ai.run(model,{messages,image:images[0].image_url.url,max_tokens:body.max_tokens,stream:false},{signal});
+  const result=await ai.run(model,{messages,image:images[0].image_url.url,...(Number.isSafeInteger(body.max_tokens)&&body.max_tokens>0?{max_tokens:body.max_tokens}:{}),stream:false},{signal});
   const text=result?.response??result?.choices?.[0]?.message?.content;
   if(typeof text!=="string"||!text.trim()||result?.model&&result.model!==model)throw Object.assign(Error("Workers AI vision response unavailable"),{status:502});
   return Response.json({model,usage:result?.usage||null,choices:[{message:{content:text},finish_reason:result?.choices?.[0]?.finish_reason||"stop"}]});
  }
  const effort=body.reasoning_effort==="high"?"high":body.reasoning_effort==="medium"?"medium":"low";
- const ceiling=effort==="high"?4400:effort==="medium"?1100:650;
+ // Reasoning effort does not cap visible output. Use the admitted limit unchanged, or the provider default.
  let output;
  try{output=await ai.run(model,{messages:body.messages,temperature:body.temperature,
-  max_completion_tokens:Math.min(ceiling,Math.max(320,body.max_tokens||650)),stream:!!body.stream,
+  ...(Number.isSafeInteger(body.max_tokens)&&body.max_tokens>0?{max_completion_tokens:body.max_tokens}:{}),stream:!!body.stream,
   // Cloudflare GLM model schema: enable_thinking, not reasoning_effort,
   // is the authoritative switch. Avoid hidden reasoning on lightweight turns.
   chat_template_kwargs:{enable_thinking:effort==="high",clear_thinking:true},
@@ -235,7 +235,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // Preserve medium reasoning for concept and follow-up questions. Only genuine
    // low-effort turns should be reduced to the fastest GPT-OSS setting.
    const simple=reasoningLevel!=="high"&&(!!reaction||(["conversation","general","explain"].includes(task)&&reasoningLevel==="low"));
-   const outputGrant=nativeTransport?Math.max(400,maxTokens):Math.min(reaction?500:simple?1500:6000,Math.max(400,maxTokens,reasoningLevel==="high"&&["technical","critique","hypothetical"].includes(task)?2200:0));
+   const outputGrant=nativeTransport?(maxTokens===null?null:Number.isSafeInteger(maxTokens)&&maxTokens>0?maxTokens:400):Math.min(reaction?500:simple?1500:6000,Math.max(400,maxTokens,reasoningLevel==="high"&&["technical","critique","hypothetical"].includes(task)?2200:0));
    // Keep the complete intentional personality in an identical first message.
    // Per-turn guidance has its own system message, allowing whole-message
    // prefix caching without rewriting or shortening that personality.
@@ -272,8 +272,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
        :m);
    }
    const dispatchMetrics=dispatchTextMetrics(providerMessages,messages.length-2);
-   const outputLimit=nativeTransport?Potential.modelOutputBudget(provider.id,model,outputGrant):outputGrant;
-   const body={model,messages:providerMessages,temperature:0.35,max_tokens:outputLimit,...(onDelta?{stream:true}:{} )};
+   const outputDecision=nativeTransport?Potential.modelOutputDecision(provider.id,model,outputGrant,Date.now(),mediaModel):{tokens:outputGrant,source:"legacy_grant"};
+   const body={model,messages:providerMessages,temperature:0.35,...(outputDecision.tokens===null?{}:{max_tokens:outputDecision.tokens}),...(onDelta?{stream:true}:{} )};
    if(naraModel&&naraModel!==Mesh.NARA_MODELS[0])delete body.stream;
    if(builtTools.length){
      body.tools=builtTools;
@@ -415,6 +415,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(!text.trim())throw Object.assign(new Error("Empty response"),{reason:"empty_output",finishReason:data?.choices?.[0]?.finish_reason||"",outputTokens:data?.usage?.completion_tokens});
    validateChatReply(text,data.model||body.model);
    if(format==="json"){try{JSON.parse(text);}catch(_){throw Object.assign(new Error("Invalid JSON output"),{status:502,reason:"invalid_json"});}}
+   if(finalChoice.finish_reason==="length"&&format==="json")throw Object.assign(new Error("Provider truncated structured output"),{status:502,reason:"output_limit"});
    if(text.length>40000&&format==="json")throw Object.assign(new Error("JSON reply exceeds output budget"),{status:502,reason:"response_too_large"});
    if(signal?.aborted||control.signal.aborted)throw new DOMException("Dihentikan","AbortError");
    if(onDelta&&!emitted){emitted=true;onDelta(text.trim().slice(0,40000));}
@@ -435,7 +436,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    }
    const finishReason=String(data?.choices?.[0]?.finish_reason||"");
-   return {...(continuation?{continuation}:{}),reply:text.trim().slice(0,40000),provider:provider.id,model:data.model||body.model,modelReported,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,partial:finishReason==="length"||text.length>40000,task,attempts,elapsedMs:Date.now()-attemptStarted,
+   return {...(continuation?{continuation}:{}),reply:text.trim().slice(0,40000),provider:provider.id,model:data.model||body.model,modelReported,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,outputBudget:outputDecision,partial:finishReason==="length"||text.length>40000,task,attempts,elapsedMs:Date.now()-attemptStarted,
      reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
   }catch(err){
    if(signal?.aborted)throw err;
@@ -551,7 +552,7 @@ async function freeCatalog(){
     return !Array.isArray(outputs)||outputs.includes("text");
    }).map(model=>({
     id:model.id.slice(0,140),
-    name:String(model.name||model.id).slice(0,140),contextLength:Number(model.context_length)||null,modalities:Array.isArray(model.architecture?.input_modalities)?model.architecture.input_modalities.filter(x=>["text","image","audio","video","file"].includes(x)):[],supportedParameters:Array.isArray(model.supported_parameters)?model.supported_parameters.filter(x=>["tools","tool_choice","reasoning","include_reasoning","response_format","structured_outputs","max_tokens"].includes(x)):[]
+    name:String(model.name||model.id).slice(0,140),contextLength:Number(model.context_length)||null,outputLimit:Potential.modelMetadata("openrouter",model).outputLimit,modalities:Array.isArray(model.architecture?.input_modalities)?model.architecture.input_modalities.filter(x=>["text","image","audio","video","file"].includes(x)):[],supportedParameters:Array.isArray(model.supported_parameters)?model.supported_parameters.filter(x=>["tools","tool_choice","reasoning","include_reasoning","response_format","structured_outputs","max_tokens"].includes(x)):[]
    })).sort((a,b)=>a.name.localeCompare(b.name,"ms"));
    const result={status:"ready",models:models.slice(0,150),total:models.length,checkedAt:Date.now()};
    freeCatalogCache.time=Date.now();freeCatalogCache.value=result;

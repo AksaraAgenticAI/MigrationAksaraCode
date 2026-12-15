@@ -68,9 +68,9 @@ function create({env=Credentials.env(),fetchFn=globalThis.fetch}={}){
    const vision=model===VISION_MODEL;
    // One inline image, never remote URLs or automatic license acceptance.
    if(vision&&(typeof input?.image!=="string"||input.image.length>5133400||!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(input.image)||input.stream===true||input.tools))throw Object.assign(new Error("Invalid Workers AI vision input"),{status:400});
-   const payload=vision?{messages:Array.isArray(input.messages)?input.messages:[],image:input.image,max_tokens:Math.min(4400,Math.max(128,Number(input.max_tokens)||650)),temperature:0.35,stream:false}:{messages:Array.isArray(input?.messages)?input.messages:[],
+   const payload=vision?{messages:Array.isArray(input.messages)?input.messages:[],image:input.image,...(Number.isSafeInteger(input.max_tokens)&&input.max_tokens>0?{max_tokens:input.max_tokens}:{}),temperature:0.35,stream:false}:{messages:Array.isArray(input?.messages)?input.messages:[],
      temperature:Number.isFinite(input?.temperature)?input.temperature:0.35,
-     max_completion_tokens:Math.min(input?.chat_template_kwargs?.enable_thinking===true?4400:1700,Math.max(128,Number(input?.max_completion_tokens)||650)),
+     ...(Number.isSafeInteger(input?.max_completion_tokens)&&input.max_completion_tokens>0?{max_completion_tokens:input.max_completion_tokens}:{}),
      stream:input?.stream===true,
      chat_template_kwargs:input?.chat_template_kwargs||{enable_thinking:false,clear_thinking:true},
      store:false,...(Array.isArray(input?.tools)&&input.tools.length===1&&["aksara_calculate","aksara_mcp_decision"].includes(input.tools[0]?.function?.name)?{tools:input.tools,tool_choice:input.tool_choice==="none"?"none":"required",parallel_tool_calls:false}:{}),...(input?.response_format?.type==="json_object"?{response_format:{type:"json_object"}}:{})};

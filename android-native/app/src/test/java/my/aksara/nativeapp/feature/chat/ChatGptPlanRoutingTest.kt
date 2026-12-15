@@ -68,7 +68,8 @@ class ChatGptPlanRoutingTest {
     @Test fun disabledMemoryHasNoHistoryOrNotes(){
         val input=ChatGptPlanRouting.input("Write a poem",listOf(row("1","user","hidden-note")),"other-note",false,"cahaya").toString()
         assertFalse(input.contains("hidden-note"));assertFalse(input.contains("other-note"))
-        assertTrue(input.contains("concisely"))
+        assertTrue(input.contains("adapt answer length to the user request"))
+        assertFalse(input.contains("Answer concisely."))
     }
 
     @Test fun modelCapabilityAndReasoningAreConservative(){

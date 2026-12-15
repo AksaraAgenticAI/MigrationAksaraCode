@@ -176,9 +176,9 @@ internal class PersonalInferenceSession(
             if(!supported)throw ApiFailure(400,"Selected model has no verified support for all requested input modalities. No media was sent.")
         }
         val plan=prepared.getJSONObject("nativePlan")
-        val maxOutput=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
-        val concise=plan.optString("format") in setOf("concise","one_sentence","two_sentences","three_sentences")
-        val limit=if(concise)minOf(maxOutput,1000)else maxOutput
+        // The user's paid-access grant and the selected model's output maximum
+        // are authoritative. Brevity is a formatting instruction, not a quota.
+        val limit=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
         val sara=plan.optString("purpose")=="chat"&&SaraRequestIdentity.marked(prepared.optString("question"))
         val system=buildString {
             append(brain)

@@ -367,4 +367,15 @@ class NativeGatewayContractTest {
             assertEquals(NativeRequestPolicy.memoryProposalProviders.sorted(),candidates())
         }
     }
+    @Test fun ordinaryChatDelegatesOutputBudgetButInternalWorkRemainsBounded(){
+        for(question in listOf("Apa khabar","Jawab dalam tiga ayat","Tulis dokumen panjang dengan terperinci","Audit Kotlin")){
+            val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
+            assertEquals("provider",plan.getString("outputBudgetMode"))
+            assertTrue(plan.isNull("outputBudget"))
+        }
+        val internal=NativeRequestPolicy.prepare(JSONObject().put("question","Extract user facts").put("nativeSynthesis",true)).getJSONObject("nativePlan")
+        assertEquals("bounded",internal.getString("outputBudgetMode"))
+        assertTrue(internal.getInt("outputBudget")>0)
+    }
+
 }

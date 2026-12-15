@@ -1473,3 +1473,33 @@ test("exact model tool evidence is retained independently for each provider",()=
  assert.equal(P.evidence("groq","functionCalling",true,now,"fixture/other").verified,false);
  assert.equal(P.evidence("groq","functionCalling",true,now+1800000,"fixture/vision").verified,false);
 });
+
+test("ordinary modern chat delegates output tokens without enlarging internal budgets",()=>{
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini"],outputBudgetMode:"provider",outputBudget:null};
+ for(const format of ["default","concise","three_sentences","json"]){
+  const r=G.validate(req({question:"Explain this subject",nativePlan:{...plan,format}}));
+  assert.equal(r.outputBudget,null);
+ }
+ const internal=G.validate(req({question:"Extract a factual note",nativeSynthesis:true,nativePlan:plan}));
+ assert.ok(Number.isInteger(internal.outputBudget));
+ const legacy=G.validate(req({question:"Explain this subject",nativePlan:{...plan,outputBudgetMode:undefined,outputBudget:99999}}));
+ assert.ok(legacy.outputBudget<=4400);
+});
+test("model output policy uses exact metadata, explicit grants or provider defaults",()=>{
+ const P=require("../netlify/functions/aksara-native-provider-potential");
+ const model={id:"fixture/model",outputLimit:16384};
+ assert.deepEqual(P.modelOutputDecision("fixture","fixture/model",null,1,model),{tokens:16384,source:"model_metadata"});
+ assert.deepEqual(P.modelOutputDecision("fixture","fixture/model",3000,1,model),{tokens:3000,source:"model_and_grant"});
+ assert.deepEqual(P.modelOutputDecision("fixture","fixture/model",null,1,{...model,id:"other"}),{tokens:null,source:"provider_default"});
+ assert.deepEqual(P.modelOutputDecision("fixture","fixture/model",200,1),{tokens:200,source:"request_grant"});
+});
+test("Workers REST preserves explicit output grant and otherwise uses provider default",async()=>{
+ const Cloudflare=require("../netlify/functions/aksara-cloudflare-rest");
+ const calls=[];
+ const ai=Cloudflare.create({env:{AKSARA_FREE_FALLBACKS:"true",CLOUDFLARE_ACCOUNT_ID:"a".repeat(32),CLOUDFLARE_API_TOKEN:"synthetic-token"},fetchFn:async(url,opts)=>{calls.push(JSON.parse(opts.body));return Response.json({success:true,result:{response:"fixture"}});}});
+ const base={messages:[{role:"user",content:"fixture"}],stream:false};
+ await ai.run(Cloudflare.MODEL,{...base,max_completion_tokens:8192});
+ await ai.run(Cloudflare.MODEL,base);
+ assert.equal(calls[0].max_completion_tokens,8192);
+ assert.equal(Object.hasOwn(calls[1],"max_completion_tokens"),false);
+});

@@ -215,12 +215,17 @@ function modelMetadata(provider,m){
  methods:Array.isArray(m.supportedGenerationMethods)?m.supportedGenerationMethods.filter(x=>typeof x==="string").slice(0,12):[],
  inputModalities,outputModalities};
 }
-function modelOutputBudget(provider,model,requested,now=Date.now()){
+function modelOutputDecision(provider,model,requested,now=Date.now(),exactMetadata=null){
  const row=catalogCache.get(provider);
- const observed=row?.status==="metadata_ready"&&now>=row.checkedAt&&now-row.checkedAt<600000?
+ const cached=row?.status==="metadata_ready"&&now>=row.checkedAt&&now-row.checkedAt<600000?
  row.models.find(m=>m.id===model)?.outputLimit:null;
- const grant=positiveLimit(requested)||400;
- return observed?Math.min(grant,observed):grant;
+ const observed=positiveLimit(exactMetadata?.id===model?exactMetadata.outputLimit:null,cached);
+ const grant=requested===null?null:positiveLimit(requested)||400;
+ if(grant===null)return observed?{tokens:observed,source:"model_metadata"}:{tokens:null,source:"provider_default"};
+ return observed?{tokens:Math.min(grant,observed),source:"model_and_grant"}:{tokens:grant,source:"request_grant"};
+}
+function modelOutputBudget(provider,model,requested,now=Date.now()){
+ return modelOutputDecision(provider,model,requested,now).tokens;
 }
 async function discoverModels({env=Credentials.env(),providers=[],signal,fetchFn=fetch,now=Date.now()}={}){
  const enabled=id=>providers.some(p=>p.id===id);
@@ -298,4 +303,4 @@ function groqSources(data){
  const seen=new Set();
  return rows.flatMap(x=>{const url=Evidence.safeUrl(x.url);if(!url||seen.has(url))return [];seen.add(url);return [{url,title:String(x.title||new URL(url).hostname).slice(0,140)}];}).slice(0,6);
 }
-module.exports={mediaWire,mediaWireAdmission,selectedMediaModel,inlineMediaParts,inlineMediaProvider,inlineMediaModel,modelMetadata,modelOutputBudget,evidence,nativeFunctionProvider,audioRequest,transcribe,imageProvider,groqSources,observe,embedPublic,imageConsent,discoverModels,functionTool,functionRequest,executeFunction,rerankPublic,manifest,wantsCode,geminiTools,codeEvidence,googleFallback,safePublicQuery,arithmetic,calculation,validJson};
+module.exports={mediaWire,mediaWireAdmission,selectedMediaModel,inlineMediaParts,inlineMediaProvider,inlineMediaModel,modelMetadata,modelOutputBudget,modelOutputDecision,evidence,nativeFunctionProvider,audioRequest,transcribe,imageProvider,groqSources,observe,embedPublic,imageConsent,discoverModels,functionTool,functionRequest,executeFunction,rerankPublic,manifest,wantsCode,geminiTools,codeEvidence,googleFallback,safePublicQuery,arithmetic,calculation,validJson};
