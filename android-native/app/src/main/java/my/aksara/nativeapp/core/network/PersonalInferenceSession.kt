@@ -170,10 +170,10 @@ internal class PersonalInferenceSession(
         val extended=PersonalInferenceWire.requiresInlineMedia(rows)
         val inlineMedia=if(extended)PersonalInferenceWire.inlineMedia(profile.provider,rows)else emptyList()
         val images=if(extended)emptyList()else PersonalInferenceWire.images(profile.provider,rows)
-        if(inlineMedia.isNotEmpty()&&profile.provider=="openrouter"){
-            val supported=credential.useKey{key->PersonalProviderDiscovery.supportsOpenRouterInput(key,profile.model,
-                setOf("text")+inlineMedia.map{it.modality})}
-            if(!supported)throw ApiFailure(400,"Selected OpenRouter model does not advertise all requested input modalities. No media was sent.")
+        if(inlineMedia.isNotEmpty()||images.isNotEmpty()){
+            val modalities=setOf("text")+inlineMedia.map{it.modality}+if(images.isNotEmpty())setOf("image")else emptySet()
+            val supported=credential.useKey{key->PersonalProviderDiscovery.supportsSelectedInput(profile.provider,key,profile.model,modalities)}
+            if(!supported)throw ApiFailure(400,"Selected model has no verified support for all requested input modalities. No media was sent.")
         }
         val plan=prepared.getJSONObject("nativePlan")
         val maxOutput=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
@@ -265,7 +265,8 @@ internal object PersonalInferenceWire{
     fun requiresInlineMedia(rows:JSONArray?):Boolean=rows!=null&&(rows.length()>3||(0 until rows.length()).any{rows.optJSONObject(it)?.optString("mimeType") !in imageMimes})
     fun inlineMedia(provider:String,rows:JSONArray?):List<InlineInput>{
         if(rows==null||rows.length()==0)return emptyList()
-        if(provider !in setOf("gemini","openrouter")||rows.length()>4)
+        PersonalProviderCatalog.provider(provider)
+        if(rows.length()>4)
             throw ApiFailure(400,"Selected provider has no compatible inline media adapter. No data was sent.")
         var total=0L
         return (0 until rows.length()).map{i->
@@ -282,6 +283,7 @@ internal object PersonalInferenceWire{
                 mime=="application/pdf"->"file"
                 else->throw ApiFailure(400,"Unsupported selected media MIME. No data was sent.")
             }
+            if(!PersonalProviderCatalog.inputSupports(provider,modality,mime))throw ApiFailure(400,"Selected provider wire does not support this media format. No data was sent.")
             if(modality!="image"){
                 val bytes=try{java.util.Base64.getDecoder().decode(data)}catch(_:IllegalArgumentException){throw ApiFailure(400,"Invalid selected media encoding.")}
                 val valid=try{
@@ -302,8 +304,9 @@ internal object PersonalInferenceWire{
             InlineInput(mime,data,modality)
         }
     }
-    private fun openRouterInlinePart(item:InlineInput,index:Int):JSONObject{
+    private fun chatInlinePart(provider:String,item:InlineInput,index:Int):JSONObject{
         val uri="data:"+item.mime+";base64,"+item.data
+        if(PersonalProviderCatalog.provider(provider).input.protocol=="mistral_parts"&&item.modality=="file")return JSONObject().put("type","document_url").put("document_url",uri)
         return when(item.modality){
             "image"->JSONObject().put("type","image_url").put("image_url",JSONObject().put("url",uri))
             "audio"->JSONObject().put("type","input_audio").put("input_audio",JSONObject().put("data",item.data).put("format",requireNotNull(audioFormats[item.mime])))
@@ -313,7 +316,7 @@ internal object PersonalInferenceWire{
         }
     }
     fun images(provider:String,media:JSONArray?):List<ImageInput>{
-        if(media!=null&&media.length()>0&&provider !in setOf("openai","anthropic","gemini","openrouter"))
+        if(media!=null&&media.length()>0&&"image" !in PersonalProviderCatalog.provider(provider).input.modalities)
             throw ApiFailure(400,"Selected provider does not have an available image-input adapter. No data was sent.")
         return validatedImages(media)
     }
@@ -348,8 +351,8 @@ internal object PersonalInferenceWire{
     fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList(),effort:String="low",toolSelection:Boolean=false,calculatorSelection:Boolean=false,mcpSelection:Boolean=false,mcpHistory:JSONArray?=null,mcpAllowTools:Boolean=true,inlineMedia:List<InlineInput> = emptyList()):Request{
         require(PersonalProviderCatalog.validModel(profile.model)&&PersonalProviderCatalog.validKey(key)&&limit>0)
         val provider=PersonalProviderCatalog.provider(profile.provider)
-        require(images.isEmpty()||(profile.provider in setOf("openai","anthropic","gemini","openrouter")&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
-        require(inlineMedia.isEmpty()||(profile.provider in setOf("gemini","openrouter")&&!toolSelection&&!stream&&images.isEmpty()&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
+        require(images.isEmpty()||("image" in provider.input.modalities&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
+        require(inlineMedia.isEmpty()||(inlineMedia.all{PersonalProviderCatalog.inputSupports(profile.provider,it.modality,it.mime)}&&!toolSelection&&!stream&&images.isEmpty()&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
         val body=JSONObject()
         val url=when(profile.provider){
             "anthropic"->{
@@ -359,10 +362,11 @@ internal object PersonalInferenceWire{
                     messages.put(JSONObject().put("role","user").put("content","Previous conversation context follows."))
                 for(i in 0 until turns.length()){
                     val row=turns.getJSONObject(i)
-                    if(i==turns.length()-1&&images.isNotEmpty()){
+                    if(i==turns.length()-1&&(images.isNotEmpty()||inlineMedia.isNotEmpty())){
                         val parts=JSONArray().put(JSONObject().put("type","text").put("text",row.getString("content")))
                         images.forEach{image->parts.put(JSONObject().put("type","image").put("source",
                             JSONObject().put("type","base64").put("media_type",image.mime).put("data",image.data)))}
+                        inlineMedia.forEach{item->parts.put(JSONObject().put("type",if(item.modality=="file")"document" else "image").put("source",JSONObject().put("type","base64").put("media_type",item.mime).put("data",item.data)))}
                         messages.put(JSONObject().put("role","user").put("content",parts))
                     }else messages.put(row)
                 }
@@ -395,7 +399,7 @@ internal object PersonalInferenceWire{
                         val parts=JSONArray().put(JSONObject().put("type","text").put("text",row.getString("content")))
                         images.forEach{image->parts.put(JSONObject().put("type","image_url").put("image_url",
                             JSONObject().put("url","data:"+image.mime+";base64,"+image.data)))}
-                        inlineMedia.forEachIndexed{index,item->parts.put(openRouterInlinePart(item,index+1))}
+                        inlineMedia.forEachIndexed{index,item->parts.put(chatInlinePart(profile.provider,item,index+1))}
                         messages.put(JSONObject().put("role","user").put("content",parts))
                     }else messages.put(row)
                 }
@@ -434,7 +438,8 @@ internal object PersonalInferenceWire{
             else if(calculatorSelection)PersonalToolSelection.applyCalculator(body,profile.provider)
             else PersonalToolSelection.apply(body,profile.provider)
         }else applyReasoning(profile,body,effort)
-        if(inlineMedia.isNotEmpty()&&profile.provider=="openrouter"){
+        if(provider.input.protocol=="openai_chat"&&inlineMedia.any{it.modality=="audio"})body.put("modalities",JSONArray().put("text"))
+        if(inlineMedia.isNotEmpty()&&provider.input.protocol=="router_parts"){
             body.put("provider",JSONObject().put("allow_fallbacks",false).put("require_parameters",true))
             if(inlineMedia.any{it.modality=="file"})body.put("plugins",JSONArray().put(JSONObject().put("id","file-parser").put("pdf",JSONObject().put("engine","native"))))
         }
@@ -548,7 +553,8 @@ internal object PersonalInferenceWire{
                 actualModel=data.optString("modelVersion")
             }
             else->{
-                reply=data.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.opt("content") as? String ?: ""
+                val content=data.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.opt("content")
+                reply=when(content){is String->content;is JSONArray->(0 until content.length()).mapNotNull{content.optJSONObject(it)?.takeIf{part->part.optString("type")=="text"}?.optString("text")}.joinToString("\n");else->""}
                 actualModel=data.optString("model")
             }
         }

@@ -352,7 +352,7 @@ test("scoped Adaptive skills, archives and owner maintenance do not inherit lega
  const onlySkill=G.validate(req({...input,contextFallback:false,memoryNotes:"",history:[],skillContext:"selected guide"}));
  assert.deepEqual(onlySkill.providers,ids);assert.equal(onlySkill.notes,"");
  const media=G.validate(req({...input,media:[{mimeType:"application/pdf",data:"AAAA"}],imageFallbackConsent:true}));
- assert.deepEqual(media.providers,plan.providers);assert.equal(media.nativeMediaGrant,true);
+ assert.deepEqual(media.providers,nativePlan.providers);assert.equal(media.nativeMediaGrant,true);
  assert.throws(()=>G.validate(req({...input,media:[{mimeType:"application/pdf",data:"AAAA"}]})),/not authorized/i);
  const summary=G.validate(req({summarize:true,maintenancePool:true,nativePlan:{purpose:"summary",task:"summary",effort:"low",providers:ids,maintenancePool:true}}));
  assert.deepEqual(summary.providers,ids);assert.equal(summary.maintenancePool,true);

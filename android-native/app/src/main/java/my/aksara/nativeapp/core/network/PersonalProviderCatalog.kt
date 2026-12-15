@@ -5,7 +5,13 @@ import org.json.JSONArray
 
 /** Fixed provider origins. A discovered model is metadata, never permission to spend. */
 internal object PersonalProviderCatalog {
-    data class Provider(val id:String,val name:String,val modelsUrl:String,val auth:String)
+    data class InputWire(val protocol:String,val modalities:Set<String>)
+    data class Provider(val id:String,val name:String,val modelsUrl:String,val auth:String,val input:InputWire)
+    // Each configured provider has an input protocol. Model capability is evaluated separately.
+    fun inputSupports(provider:String,modality:String,mime:String):Boolean {
+        val wire=provider(provider).input
+        return modality in wire.modalities&&!(wire.protocol=="openai_chat"&&modality=="audio"&&mime !in setOf("audio/mpeg","audio/wav"))
+    }
     data class Model(val id:String,val contextTokens:Int?,val outputTokens:Int?,val methods:Set<String>,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false,
         val outputModalities:Set<String> = emptySet(),val mediaAdapter:String?=null,val mediaReference:Boolean=false)
     // Known wire contract, not a guess based on generic catalogue modalities.
@@ -113,13 +119,13 @@ internal object PersonalProviderCatalog {
             .filter{it in setOf("text","image","video","audio","embedding")}.toSet()
     }
     val providers=listOf(
-        Provider("openai","OpenAI","https://api.openai.com/v1/models","bearer"),
-        Provider("anthropic","Anthropic Claude","https://api.anthropic.com/v1/models","anthropic"),
-        Provider("gemini","Google Gemini","https://generativelanguage.googleapis.com/v1beta/models","gemini"),
-        Provider("deepseek","DeepSeek","https://api.deepseek.com/models","bearer"),
-        Provider("openrouter","OpenRouter","https://openrouter.ai/api/v1/models","bearer"),
-        Provider("groq","Groq","https://api.groq.com/openai/v1/models","bearer"),
-        Provider("mistral","Mistral AI","https://api.mistral.ai/v1/models","bearer")
+        Provider("openai","OpenAI","https://api.openai.com/v1/models","bearer",InputWire("openai_chat",setOf("image","audio","file"))),
+        Provider("anthropic","Anthropic Claude","https://api.anthropic.com/v1/models","anthropic",InputWire("claude_blocks",setOf("image","file"))),
+        Provider("gemini","Google Gemini","https://generativelanguage.googleapis.com/v1beta/models","gemini",InputWire("native_parts",setOf("image","audio","video","file"))),
+        Provider("deepseek","DeepSeek","https://api.deepseek.com/models","bearer",InputWire("chat_parts",setOf("image"))),
+        Provider("openrouter","OpenRouter","https://openrouter.ai/api/v1/models","bearer",InputWire("router_parts",setOf("image","audio","video","file"))),
+        Provider("groq","Groq","https://api.groq.com/openai/v1/models","bearer",InputWire("chat_parts",setOf("image"))),
+        Provider("mistral","Mistral AI","https://api.mistral.ai/v1/models","bearer",InputWire("mistral_parts",setOf("image","file")))
     )
     fun displayName(providerId:String,modelId:String):String=when {
         providerId=="deepseek"&&modelId=="deepseek-flash"->"DeepSeek V4.1 Flash"

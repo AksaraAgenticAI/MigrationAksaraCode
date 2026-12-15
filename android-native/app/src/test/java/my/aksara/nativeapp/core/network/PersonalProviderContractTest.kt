@@ -362,7 +362,7 @@ class PersonalProviderContractTest {
                 else->assertEquals("data:image/png;base64,"+png,body.getJSONArray("messages").getJSONObject(1).getJSONArray("content").getJSONObject(1).getJSONObject("image_url").getString("url"))
             }
         }
-        assertThrows(ApiFailure::class.java){PersonalInferenceWire.images("deepseek",media)}
+        assertEquals(1,PersonalInferenceWire.images("deepseek",media).size)
         assertThrows(ApiFailure::class.java){PersonalInferenceWire.images("openai",org.json.JSONArray().put(JSONObject().put("mimeType","image/jpeg").put("data",png)))}
     }
 
@@ -622,5 +622,23 @@ class PersonalProviderContractTest {
         assertTrue(PersonalProviderDiscovery.supportsOpenRouterInput(catalogue,profile.model,setOf("text","audio","video","file")))
         assertFalse(PersonalProviderDiscovery.supportsOpenRouterInput(catalogue,profile.model,setOf("image")))
         assertFalse(PersonalProviderDiscovery.supportsOpenRouterInput(catalogue,"fixture/other",setOf("text","audio")))
+    }
+
+    @Test fun everyPersonalProviderHasAnInputWireAndOnlyCapableModelsAreAdmitted(){
+        val pdf=JSONArray().put(JSONObject().put("mimeType","application/pdf").put("data",java.util.Base64.getEncoder().encodeToString("%PDF-1.7".toByteArray())))
+        val turns=JSONArray().put(JSONObject().put("role","user").put("content","Read PDF"))
+        assertTrue(PersonalProviderCatalog.providers.all{it.input.modalities.isNotEmpty()})
+        for(id in listOf("openai","anthropic","mistral","gemini","openrouter")){
+            val input=PersonalInferenceWire.inlineMedia(id,pdf)
+            val req=PersonalInferenceWire.request(PersonalProviderVault.Profile(id,"fixture-model"),"synthetic-key","system",turns,1000,inlineMedia=input)
+            val b=okio.Buffer();req.body!!.writeTo(b)
+            val body=b.readUtf8()
+            assertTrue(id,body.contains(when(id){"anthropic"->"document";"mistral"->"document_url";"gemini"->"inlineData";else->"file_data"}))
+        }
+        for(id in listOf("deepseek","groq"))assertThrows(ApiFailure::class.java){PersonalInferenceWire.inlineMedia(id,pdf)}
+        assertTrue(PersonalProviderDiscovery.supportsModelInput("deepseek","deepseek-flash",JSONObject(),setOf("text","image")))
+        assertFalse(PersonalProviderDiscovery.supportsModelInput("deepseek","deepseek-v4-pro",JSONObject(),setOf("text","image")))
+        assertTrue(PersonalProviderDiscovery.supportsModelInput("mistral","future-model",JSONObject("""{"capabilities":{"vision":true}}"""),setOf("image")))
+        assertFalse(PersonalProviderDiscovery.supportsModelInput("openai","gpt-audio",JSONObject("""{"input_modalities":["text"]}"""),setOf("audio")))
     }
 }
