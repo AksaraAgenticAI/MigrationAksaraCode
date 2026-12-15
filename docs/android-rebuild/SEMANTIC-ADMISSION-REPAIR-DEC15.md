@@ -93,3 +93,7 @@ Gemini Lyria 3.5/Clip supports text-to-music MP3 via Interactions; current Gemin
 
 ## Dedicated transcription through existing artifact executor
 OpenRouter dedicated STT catalogue and OpenAI gpt-transcribe support single inline selected audio sources through request-local same-provider discovery. The existing user attachment and per-operation approval paths pass one validated audio container, not arbitrary device files; transcript JSON is persisted as a real text artifact without an additional model call. Legacy Groq voice-note transcription remains unchanged. Large/remote attachment receipts remain outside this initial path. OpenRouter discovery: https://openrouter.ai/docs/guides/overview/multimodal/stt ; OpenAI: https://developers.openai.com/api/docs/guides/speech-to-text . CI and live calls deferred.
+
+
+## Unified media artifact handling
+The existing chat artifact card now supports lifecycle-bound local audio playback for actual audio MIME types. Existing Open/Save/Share and video playback remain available; completed image, video, audio and text artifacts can be explicitly attached using the existing FileProvider and workspace attachment handler (including its normal format, size and upload checks). Attaching does not transmit files automatically. Image history records the actual reduced pixel aspect ratio rather than assuming a provider default square. No duplicate artifact store or UI redesign. Playback and reattachment still need Android physical verification; CI deferred at owner request.

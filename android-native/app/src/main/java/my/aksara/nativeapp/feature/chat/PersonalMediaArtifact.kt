@@ -38,8 +38,12 @@ internal object PersonalMediaArtifact {
                 BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
                 require(bounds.outWidth in 1..4096&&bounds.outHeight in 1..4096&&bounds.outWidth.toLong()*bounds.outHeight<=8_000_000L){"Invalid or oversized image dimensions."}
                 val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size)?:error("Generated image cannot be decoded.")
+                var w=bounds.outWidth
+                var h=bounds.outHeight
+                while(h!=0){val remainder=w%h;w=h;h=remainder}
+                val ratio=(bounds.outWidth/w).toString()+":"+(bounds.outHeight/w)
                 val record=try{StudioHistoryStore(context).save(bitmap,"BYOK",task.model,task.prompt,
-                    android.os.SystemClock.elapsedRealtime()-started,null,when(task.size){"1536x1024"->"3:2";"1024x1536"->"2:3";else->"1:1"},task.quality,"none")}
+                    android.os.SystemClock.elapsedRealtime()-started,null,ratio,task.quality,"none")}
                     finally{bitmap.recycle()}
                 AutonomousStudioArtifact.importRecord(context,id,record.id)
             }

@@ -1177,7 +1177,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
                                     Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").aksaraMotionEntrance(message.id,enabled=animateMessage)) {
-                                    if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&!state.busy)) AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,
+                                    if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&!state.busy)) AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,onAttachArtifact=if(!state.busy)onAttachWorkspace else null,
                                         highlighted=highlightedMessageId==message.id,
                                         listening=listen.activeId==message.id,
                                         onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},
@@ -1487,7 +1487,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,
     onEdit:(()->Unit)?=null,onBranch:(()->Unit)?=null,
     onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false,
-    onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null,onSelectText:(()->Unit)?=null) {
+    onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null,onSelectText:(()->Unit)?=null,onAttachArtifact:((Uri)->Unit)?=null) {
     val ai=message.role!="user"
     val displayText=if(message.model=="local-philosophy-quote")compactPhilosophyAttribution(message.text) else message.text
     val showActions=!initial && !message.id.startsWith("welcome") && !message.incomplete
@@ -1546,7 +1546,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         Column(Modifier.fillMaxWidth()) {
                             if(message.text.isNotEmpty()) NativeMarkdown(displayText,Modifier.fillMaxWidth(),onMessageLongPress=messageLongPress)
                             if(studio) my.aksara.nativeapp.feature.studio.StudioChatImage(message.studioImageId!!)
-                            if(video) AutonomousVideoCard(message.id)
+                            if(video) AutonomousVideoCard(message.id,onAttachArtifact)
                         }
                     }
 
