@@ -158,6 +158,17 @@ internal object AutonomousWorkspace {
         val plan=decode(saved.getJSONObject("plan").toString())
         restartSafe(plan,saved.optString("state"))
     }.getOrDefault(false)
+    // A user-requested resume is distinct from automatic process recovery.
+    // Completed and verified image steps may be retained; unknown image jobs are never replayed.
+    fun canResume(context:Context,id:String):Boolean=runCatching{
+        val saved=read(File(dir(context,id),"project.json"))
+        val plan=decode(saved.getJSONObject("plan").toString())
+        val receipts=saved.getJSONObject("receipts")
+        saved.optString("state") in setOf("planned","running","partial","failed","cancelled")&&
+            plan.steps.filter{it.operation==Operation.IMAGE}.all{step->
+                receipts.optJSONObject(step.id)?.let{row->row.optBoolean("fullEvidence",true)&&receipt(context,row)!=null}==true
+            }
+    }.getOrDefault(false)
     /** Read-only local checkpoint evidence for Your Day; no task is admitted or restarted. */
     fun hasRecoverableProgress(context:Context):Boolean {
         if(AutonomousMediaService.activeId()!=null)return false
@@ -190,7 +201,7 @@ internal object AutonomousWorkspace {
         if(directWebReport(objective))return Plan("Web research",listOf(Step("research",Operation.RESEARCH,objective)))
         val prompt="Plan the requested local project as a dependency DAG. Return only JSON {\"title\":\"...\",\"steps\":[{\"id\":\"s1\",\"operation\":\"RESEARCH|VIDEO|PDF|DOCX|REPORT|CODE|TEXT|CSV|JSON|HTML|XLSX|PPTX|IMAGE\",\"objective\":\"specific deliverable request\",\"dependsOn\":[]}]}."+
             " 1–32 steps. Include each explicitly requested deliverable exactly once; use RESEARCH for evidence collection and make derived reports depend on it. VIDEO is a silent procedural animation. CODE is Python source, not execution. CSV/XLSX need tabular JSON data; PPTX is editable slides; HTML is static report. IMAGE generates a Studio image only when user asks for an image or image-based video; make the video depend on the image if the user requests it as background. For software requiring build/tests or unsupported external action, don't pretend it ran; user can use explicit /agent run project: instead. Do not request shell, arbitrary paths, agents or credentials. Preserve requested durations, dimensions, language and data. Runtime inventory (detection only):\n"+AutonomousRuntimeCatalog.inventory(context)+"\nObserved operation metrics:\n"+AutonomousRuntimeCatalog.metrics()+"\nTask: "+objective
-        val proposal=withTimeout(150_000){AutonomousRuntimeCatalog.query(api,prompt).reply}
+        val proposal=withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,150_000L)){AutonomousRuntimeCatalog.query(api,prompt).reply}
         emit("autonomous.project.validate","running")
         val result=try{decode(proposal)}finally{emit("autonomous.project.validate","idle")}
         require(result.steps.none{it.operation==Operation.IMAGE}||Regex("""\b(?:imej|gambar|image|ilustrasi|studio)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective)){"Studio memerlukan permintaan imej daripada pengguna."}
@@ -211,7 +222,7 @@ internal object AutonomousWorkspace {
         }
         require(findings.isNotEmpty()){"Tiada hasil penyelidikan diterima."}
         val evidence=findings.joinToString("\n\n"){it.angle+"\n"+it.answer.reply.take(6500)+"\n"+it.answer.sources.joinToString("\n"){s->s.second}}.take(24000)
-        val summary=try{withTimeout(150_000){AutonomousRuntimeCatalog.query(api,"Sintesis bukti berikut; jangan cipta sumber. "+evidence,synthesis=true)}}catch(e:TimeoutCancellationException){failures+="Sintesis timeout";null}catch(e:CancellationException){throw e}catch(_:Exception){failures+="Sintesis gagal";null}
+        val summary=try{withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,150_000L)){AutonomousRuntimeCatalog.query(api,"Sintesis bukti berikut; jangan cipta sumber. "+evidence,synthesis=true)}}catch(e:TimeoutCancellationException){failures+="Sintesis timeout";null}catch(e:CancellationException){throw e}catch(_:Exception){failures+="Sintesis gagal";null}
         val sourcedUrls=findings.flatMap{it.answer.sources}.map{it.second.trimEnd('/')}.toSet()
         if(requestedUrls.any{it.trimEnd('/') !in sourcedUrls})failures+="URL yang diminta belum disahkan dalam metadata sumber."
         val report=DeepResearchEngine.report(topic,findings,summary,failures,emit)
@@ -268,7 +279,10 @@ internal object AutonomousWorkspace {
         if(resume){
             emit("autonomous.project.restore","running")
             try{
-                val saved=withContext(Dispatchers.IO){read(File(folder,"project.json"))}
+                val saved=withContext(Dispatchers.IO){
+                    require(canResume(context,projectId)){"Project has no resumable checkpoint or an unverified image operation."}
+                    read(File(folder,"project.json"))
+                }
                 plan=decode(saved.getJSONObject("plan").toString());receipts=saved.getJSONObject("receipts");input=saved.optString("input","")
                 emit("autonomous.project.restore","returned")
             }catch(e:Exception){emit("autonomous.project.restore","unavailable");throw e}
