@@ -165,6 +165,25 @@ class PersonalProviderContractTest {
         assertEquals(budget.chars+4096*3,PersonalContextBudget.limits(gemini,access.copy(provider="gemini"),28000,2000,10000).chars)
     }
 
+    @Test fun audioGenerationUsesCurrentDocumentedModelsAndRealContainers(){
+        val music=PersonalProviderVault.Profile("gemini","lyria-3.5")
+        val speech=PersonalProviderVault.Profile("gemini","gemini-3.8-flash-tts")
+        val voice=PersonalProviderVault.Profile("openai","gpt-audio-1.5")
+        val song=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(music,"Jana muzik instrumental piano")!!)
+        assertTrue(song.personalMedia!!.music)
+        assertEquals("output.mp3",song.kind!!.nameOnDisk)
+        for(profile in listOf(speech,voice)){
+            val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Jana audio: Selamat pagi")!!)
+            assertTrue(task.personalMedia!!.speech)
+            assertEquals("output.wav",task.kind!!.nameOnDisk)
+            assertEquals(if(profile.provider=="gemini")"https://generativelanguage.googleapis.com/v1beta/interactions" else "https://api.openai.com/v1/chat/completions",
+                PersonalMediaWire.request(task.personalMedia!!,"synthetic-test-key").url.toString())
+        }
+        assertTrue(PersonalMediaWire.validAudio("RIFF0000WAVE".toByteArray(),"wav"))
+        assertFalse(PersonalMediaWire.validAudio("RIFF0000WAVE".toByteArray(),"mp3"))
+        assertFalse(PersonalMediaWire.validAudio("ID3abcdefghijk".toByteArray(),"wav"))
+        assertNull(PersonalProviderCatalog.mediaAdapter("gemini","lyria-realtime-exp"))
+    }
     @Test fun automaticMediaDiscoverySelectsActualCompatibleModelWithoutChangingChatProfile(){
         val chat=PersonalProviderCatalog.Model("vendor/text",null,null,emptySet(),outputModalities=setOf("text"))
         val image=PersonalProviderCatalog.Model("vendor/image",null,null,emptySet(),outputModalities=setOf("image"),mediaAdapter="openrouter_image",mediaReference=true)

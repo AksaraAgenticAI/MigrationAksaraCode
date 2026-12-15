@@ -30,11 +30,11 @@ internal object AutonomousCore {
         REPORT("output.md","text/markdown"), CODE("output.py","text/x-python"), TEXT("output.txt","text/plain"),
         CSV("output.csv","text/csv"), JSON("output.json","application/json"), HTML("output.html","text/html"),
         XLSX("output.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), PPTX("output.pptx","application/vnd.openxmlformats-officedocument.presentationml.presentation"),
-        IMAGE("output.png","image/png"), AUDIO("output.m4a","audio/mp4"), SPEECH("output.mp3","audio/mpeg"), ZIP("output.zip","application/zip")
+        IMAGE("output.png","image/png"), AUDIO("output.m4a","audio/mp4"), SPEECH("output.mp3","audio/mpeg"), WAV_AUDIO("output.wav","audio/wav"), ZIP("output.zip","application/zip")
     }
     enum class Agent { GATEWAY,HERMES,OPENCODE,AUTO,LOCAL,AGENTIC_AUTO,PYTHON,MEDIA_AGENT,PROJECT,PROJECT_RESUME,PROJECT_AGENT,PROJECT_TEAM,SETUP,BENCHMARK,QUEUE,QUEUE_RESUME }
     data class Task(val kind:Kind?,val agent:Agent,val objective:String,val backgroundArtifactId:String?=null,val inlineInput:AutonomousInlineInput?=null,val personalMedia:PersonalMediaRequest?=null)
-    private val command=Regex("""^/agent\s+(?:(run)\s+)?(premiumimage|premiumedit|premiumvideo|premiumanimate|premiumspeech|recovervideo|auto|pdf|docx|report|code|text|video|hermes|opencode|autoagent|python|media|image|csv|json|html|xlsx|pptx|project|team|setup|benchmark|projectresume|resume)\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
+    private val command=Regex("""^/agent\s+(?:(run)\s+)?(premiumimage|premiumedit|premiumvideo|premiumanimate|premiumspeech|premiummusic|recovervideo|auto|pdf|docx|report|code|text|video|hermes|opencode|autoagent|python|media|image|csv|json|html|xlsx|pptx|project|team|setup|benchmark|projectresume|resume)\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
     // Natural requests are explicit creation/execution intents, not every mention of a file or agent.
     private val prefix="""(?:(?:aksara|tolong|please|aku\s+nak|aku\s+mahu|boleh\s+kau|boleh\s+tak|cuba)\s*[,:\s]+\s*)*"""
     private val verb="""(?:buat(?:kan)?|jana(?:kan)?|hasilkan|sediakan|cipta(?:kan)?|bina(?:kan)?|bangunkan|create|build|generate|tulis(?:kan)?)"""
@@ -99,10 +99,10 @@ internal object AutonomousCore {
             require(objective.isNotBlank())
             val confirmed=m.groupValues[1].isNotEmpty()
             return when(mode){
-                "premiumimage","premiumedit","premiumvideo","premiumanimate","premiumspeech","recovervideo"->{
+                "premiumimage","premiumedit","premiumvideo","premiumanimate","premiumspeech","premiummusic","recovervideo"->{
                     require(confirmed){"Use /agent run premiumimage, premiumedit, premiumvideo or premiumanimate with explicit parameters, or /agent run recovervideo: LOCAL_TASK_UUID."}
                     val media=PersonalMediaRequest.parse(mode,objective)
-                    Task(if(media.speech)Kind.SPEECH else if(media.video)Kind.VIDEO else Kind.IMAGE,Agent.LOCAL,media.prompt,personalMedia=media)
+                    Task(if(media.audio)if(media.size=="wav")Kind.WAV_AUDIO else Kind.SPEECH else if(media.video)Kind.VIDEO else Kind.IMAGE,Agent.LOCAL,media.prompt,personalMedia=media)
                 }
                 "hermes","opencode","autoagent"->{
                     require(confirmed){"Agent menggunakan konfigurasi dan provider sendiri serta mungkin mengakses Linux. Untuk membenarkan, tulis: /agent run "+mode+": tugasan."}
@@ -158,7 +158,7 @@ internal object AutonomousCore {
         val name=json.getString("kind").uppercase()
         require(name!="UNSUPPORTED"){"Jenis tugasan ini belum disokong. Tiada pelaksanaan dilakukan."}
         val kind=Kind.valueOf(name)
-        require(kind !in setOf(Kind.ZIP,Kind.IMAGE,Kind.AUDIO,Kind.SPEECH)){"Gunakan arahan projek atau imej secara jelas."}
+        require(kind !in setOf(Kind.ZIP,Kind.IMAGE,Kind.AUDIO,Kind.SPEECH,Kind.WAV_AUDIO)){"Gunakan arahan projek atau imej secara jelas."}
         // Model cannot authorize external agents, change the user's objective or execute code.
         require(json.keys().asSequence().all{it=="kind"})
         return Task(kind,if(kind==Kind.VIDEO)Agent.LOCAL else Agent.GATEWAY,objective)
@@ -840,7 +840,7 @@ internal object AutonomousArtifacts {
                     ZipFile(output).use{require(it.getEntry("word/document.xml")!=null&&it.getEntry("[Content_Types].xml")!=null)}
                 }
                 AutonomousCore.Kind.CSV,AutonomousCore.Kind.JSON,AutonomousCore.Kind.HTML,AutonomousCore.Kind.XLSX,AutonomousCore.Kind.PPTX->AutonomousExtraFormats.write(kind,content,output)
-                AutonomousCore.Kind.ZIP,AutonomousCore.Kind.IMAGE,AutonomousCore.Kind.AUDIO,AutonomousCore.Kind.SPEECH->error("Format ini memerlukan engine khusus.")
+                AutonomousCore.Kind.ZIP,AutonomousCore.Kind.IMAGE,AutonomousCore.Kind.AUDIO,AutonomousCore.Kind.SPEECH,AutonomousCore.Kind.WAV_AUDIO->error("Format ini memerlukan engine khusus.")
                 AutonomousCore.Kind.CODE->{
                     val cleaned=content.trim().removePrefix("```python").removePrefix("```").removeSuffix("```").trim()
                     require(cleaned.isNotBlank());output.writeText(cleaned)

@@ -73,7 +73,8 @@ internal object ChatAutonomousTurnRunner {
                     val params=org.json.JSONObject().put("model",paid.model).put("prompt",paid.prompt)
                         .put("size",paid.size).put(if(paid.video)"aspect_ratio" else "quality",paid.quality)
                         .apply{if(paid.video)put("seconds",paid.seconds)
-                            if(paid.speech)put("voice",paid.voice).put("response_format","mp3")
+                            if(paid.speech)put("voice",paid.voice)
+                            if(paid.audio)put("response_format",paid.size)
                             if(paid.requiresImage)put("reference_image","One selected local image will be sent to this provider")}
                     val recipient=my.aksara.nativeapp.core.network.PersonalProviderCatalog.provider(paid.provider).name
                     val endpoint=paid.endpoint
@@ -114,7 +115,7 @@ internal object ChatAutonomousTurnRunner {
                         "\nFail tersedia dalam aplikasi, tetapi simpan automatik gagal. Gunakan Save."
                     }
                 }else ""
-                (if(partial)"**Aksara Autonomous · hasil separa**" else "**Aksara Autonomous · hasil tersedia**")+"\n\n"+file.name+" · "+file.length()+" bytes\n"+detail+(if(file.extension=="mp4")"Gunakan Play, Save atau Share." else "Gunakan Open, Save atau Share.")+download to true
+                (if(partial)"**Aksara Autonomous · hasil separa**" else "**Aksara Autonomous · hasil tersedia**")+"\n\n"+file.name+" · "+file.length()+" bytes\n"+detail+(if(file.extension in setOf("mp4","mp3","wav","m4a"))"Gunakan Play, Save atau Share." else "Gunakan Open, Save atau Share.")+download to true
                 }
             }
         }catch(e:Exception){
