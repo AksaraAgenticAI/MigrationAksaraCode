@@ -45,7 +45,8 @@ internal object AutonomousCore {
     private val auto=Regex("^"+prefix+verb+"""\s+(?:aku\s+)?(?:satu\s+|sebuah\s+)?(?:fail|artifak|artifact)\s*(?:[:,-]\s*|\s+)(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
     private val resume=Regex("^"+prefix+"""(?:sambung(?:kan)?|pulihkan|resume|ulang)\s+(?:semula\s+)?(?:tugasan|task|checkpoint)\s+(?:autonomous\s+)?(?:id\s+)?([a-f0-9-]{36})[.!]?$""",RegexOption.IGNORE_CASE)
     private val status=Regex("^"+prefix+"""(?:(?:semak|cek|check|tunjuk(?:kan)?|lihat|senaraikan)\s+)?(?:status\s+(?:tugasan\s+)?autonomous(?:\s+core)?|checkpoint\s+autonomous|tugasan\s+autonomous|autonomous\s+status)[?.!]*$""",RegexOption.IGNORE_CASE)
-    private val noRun=Regex("""(?:^|\s)(?:jangan|don't|do not|tanpa)\s+(?:guna(?:kan)?|jalankan|run|buat|jana|hermes|opencode)\b""",RegexOption.IGNORE_CASE)
+    private val noRun=Regex("^"+prefix+"""(?:jangan|don't|do not|tanpa)\s+(?:guna(?:kan)?|jalankan|run|buat|jana|hermes|opencode)\b""",RegexOption.IGNORE_CASE)
+    private val excludesAgent=Regex("""\b(?:tanpa|without|jangan|do not|don't)\s+(?:(?:guna(?:kan)?|use|jalankan|run)\s+)?(?:hermes|opencode|agentic\s+ai)\b""",RegexOption.IGNORE_CASE)
     private fun agent(name:String)=when {
         name.startsWith("hermes",true)->Agent.HERMES
         name.equals("opencode",true)->Agent.OPENCODE
@@ -128,14 +129,16 @@ internal object AutonomousCore {
         require(!noRun.containsMatchIn(q)){"Tiada pelaksanaan apabila pengguna meminta jangan jalankan."}
         resume.matchEntire(q)?.let{return Task(Kind.VIDEO,Agent.LOCAL,"resume:"+it.groupValues[1].lowercase())}
         if(q.equals("benchmark providers",true))return Task(Kind.TEXT,Agent.BENCHMARK,"providers")
-        AutonomousWorkspace.executionRoute(q)?.let{route->
+        val agentExcluded=excludesAgent.containsMatchIn(q)
+        if(agentExcluded)typed(q)?.let{return Task(it,Agent.GATEWAY,q)}
+        AutonomousWorkspace.executionRoute(q)?.takeUnless{agentExcluded}?.let{route->
             return Task(if(route==Agent.MEDIA_AGENT)Kind.VIDEO else Kind.ZIP,route,q)
         }
         naturalAgent.matchEntire(q)?.let{
             val objective=it.groupValues[2].trim()
             return Task(requestedKind(objective),agent(it.groupValues[1]),objective)
         }
-        trailingAgent.matchEntire(q)?.let{
+        trailingAgent.matchEntire(q)?.takeUnless{agentExcluded}?.let{
             val objective=it.groupValues[1].trim()
             if(AutonomousVideo.matches(objective)||Regex("^"+prefix+verb+"\\s+.+$",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matches(objective))
                 return Task(requestedKind(objective),agent(it.groupValues[2]),objective)
@@ -187,7 +190,7 @@ internal object AutonomousCore {
         var failure:Exception?=null
         repeat(2){
             try{
-                val reply=withTimeout(45_000){AutonomousRuntimeCatalog.query(api,prompt+if(it==0)"" else "\nReturn valid single-key JSON only.").reply}
+                val reply=withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,45_000L)){AutonomousRuntimeCatalog.query(api,prompt+if(it==0)"" else "\nReturn valid single-key JSON only.").reply}
                 val planned=semanticPlan(reply,task.objective)
                 emit("autonomous.plan","returned")
                 return planned.copy(inlineInput=task.inlineInput,backgroundArtifactId=task.backgroundArtifactId)
@@ -280,7 +283,7 @@ internal object AutonomousCore {
             return coroutineScope {
             emit("autonomous.plan","running")
             val planned=if(task.agent==Agent.AUTO){
-                val response=withTimeout(45_000){AutonomousRuntimeCatalog.query(api,
+                val response=withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,45_000L)){AutonomousRuntimeCatalog.query(api,
                     "Classify the requested artifact only. Return exactly JSON {\"kind\":\"VIDEO|PDF|DOCX|REPORT|CODE|TEXT|CSV|JSON|HTML|XLSX|PPTX|UNSUPPORTED\"} with one enum value, no markdown. VIDEO is silent procedural animation; CODE is Python source, never executed. Use UNSUPPORTED when a requested action or artifact is outside this list; do not substitute a text answer. Request: "+task.objective)}
                 parsePlan(response.reply,task.objective)
             }else task
@@ -410,7 +413,7 @@ internal object AutonomousCore {
                         Agent.BENCHMARK->AutonomousRuntimeCatalog.benchmark(api,emit)
                         Agent.PYTHON->AutonomousHeadlessAgent.run(context,planned,emit)
                         Agent.HERMES,Agent.OPENCODE,Agent.AGENTIC_AUTO->AutonomousHeadlessAgent.run(context,planned.copy(objective=AutonomousExtraFormats.instructions(kind)+planned.objective),emit,selectionTask=planned,approve=approve)
-                        else->withTimeout(90_000){AutonomousRuntimeCatalog.query(api,
+                        else->withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,90_000L)){AutonomousRuntimeCatalog.query(api,
                             "Produce the actual requested "+kind.name+" content, not instructions for making the file. "+
                             (if(kind==Kind.CODE)"Return raw Python source only, no fences. Source will NOT be executed. " else AutonomousExtraFormats.instructions(kind))+
                             (pdfPages?.let{"Use plain text with about "+(it*25)+" short lines, enough for exactly "+it+" pages; do not use page-number headers. "}?: "")+
@@ -737,6 +740,18 @@ internal object AutonomousJournal {
         row.put("status","recovered").put("recoveredArtifact",artifactId)
         replaceReceipt(context,original,row)
     }
+    fun resumeHint(context:Context,id:String):String?=runCatching{
+        val row=read(context,id)
+        when{
+            row.optString("status")=="unknown"&&row.has("videoReceipt")->{
+                videoReceipt(context,id)
+                "/agent run recovervideo: "+id
+            }
+            row.optString("status") in setOf("running","failed","cancelled")&&
+                (staged(context,id)!=null||runCatching{resumeSpec(context,id)}.isSuccess)->"/agent resume: "+id
+            else->null
+        }
+    }.getOrNull()
     fun resumeSpec(context:Context,id:String):AutonomousVideo.Spec{
         val j=read(context,id)
         require(j.getString("status") in setOf("running","failed","cancelled")&&j.has("seconds")){"Tiada checkpoint yang boleh diulang; agent dan panggilan provider tidak dimainkan semula."}
