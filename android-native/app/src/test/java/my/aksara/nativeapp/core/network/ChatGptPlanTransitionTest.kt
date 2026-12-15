@@ -44,6 +44,26 @@ class ChatGptPlanTransitionTest {
         val absent=ChatGptPlanTransition.refresh(before,reduced)
         assertEquals("luna",absent.model);assertFalse(absent.enabled);assertEquals("Selected model unavailable",absent.blocked)
     }
+    @Test fun stagingAndCatalogueRefreshNeverActivateAnotherAccount(){
+        val a=account("oaiapp_first");val b=account("oaiapp_second")
+        val before=ChatGptPlanVault.Snapshot(listOf(a),a.clientId,"luna",true)
+        val staged=ChatGptPlanTransition.authorized(before,b,false)
+        val after=ChatGptPlanTransition.authorizationCatalogue(staged,b)
+        assertEquals(a.clientId,after.selected);assertEquals("luna",after.model);assertTrue(after.enabled)
+        assertEquals(2,after.accounts.size)
+        val switched=ChatGptPlanTransition.authorized(after,b,true)
+        assertEquals(b.clientId,switched.selected);assertEquals("",switched.model);assertFalse(switched.enabled)
+    }
+    @Test fun terminalRefreshAndReauthorizationPreservePreferenceButRequireProbe(){
+        val a=account("oaiapp_first")
+        val before=ChatGptPlanVault.Snapshot(listOf(a),a.clientId,"luna",true)
+        val expired=ChatGptPlanTransition.terminalRefresh(before)
+        assertFalse(expired.enabled);assertFalse(expired.active!!.hasCredentials())
+        assertEquals("luna",expired.model);assertEquals("Sign in again",expired.blocked)
+        val renewed=ChatGptPlanTransition.authorized(expired,a,true)
+        val ready=ChatGptPlanTransition.authorizationCatalogue(renewed,a)
+        assertFalse(ready.enabled);assertEquals("luna",ready.model);assertEquals("Model not verified",ready.blocked)
+    }
     @Test fun sameEmailRegistrationsRemainDistinctAndStageDoesNotSwitch()=runBlocking{
         val a=account("oaiapp_first");val b=account("oaiapp_second")
         val before=ChatGptPlanVault.Snapshot(listOf(a),a.clientId,"luna",true)

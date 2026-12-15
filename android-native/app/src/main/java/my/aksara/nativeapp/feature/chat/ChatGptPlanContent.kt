@@ -148,18 +148,15 @@ internal object ChatGptTrialOwner {
                 NativeRuntimeBus.publish("chatgpt.plan",phase)
             },prior)
             // Only an issued client ID identifies a registration; never merge on email.
-            val oldModel=chosen
-            val stageOnly=session!=null&&session?.clientId!=next.clientId
-            val priorRoute=routeSelected
-            try{save(if(stageOnly)snapshot.stage(next) else snapshot.replace(next,"",false,
-                if(priorRoute)"Checking account" else ""))}
+            val selectAccount=prior!=null||session==null||session?.clientId==next.clientId
+            try{save(ChatGptPlanTransition.authorized(snapshot,next,selectAccount))}
             catch(e:Exception){withContext(NonCancellable){runCatching{ChatGptPlanTrial.disconnect(next)}};throw e}
             if(next.permitted){
                 NativeRuntimeBus.publish("chatgpt.plan","models")
                 val ready=ChatGptPlanTrial.refreshModels(next)
-                val model=oldModel.takeIf{slug->ready.models.any{it.slug==slug}}.orEmpty()
-                // A new authorization is not an inference receipt. Never auto-probe the first catalog entry.
-                save(snapshot.replace(ready,model,false,if(priorRoute||model.isNotBlank())"Model not verified" else ""))
+                // Keep a staged account staged even after its catalogue returns.
+                // A new authorization is never an inference receipt.
+                save(ChatGptPlanTransition.authorizationCatalogue(snapshot,ready))
             }
         }
     }
@@ -189,7 +186,7 @@ internal object ChatGptTrialOwner {
             val next=try{ChatGptPlanTrial.renew(active)}catch(e:ChatGptPlanFailure){
                 if(e.terminalRefresh){
                     diagnostic=""
-                    save(snapshot.replace(active.signedOut(),"",false,if(routeSelected)"Sign in again" else ""))
+                    save(ChatGptPlanTransition.terminalRefresh(snapshot))
                     status="Sign in again"
                 }
                 throw e
