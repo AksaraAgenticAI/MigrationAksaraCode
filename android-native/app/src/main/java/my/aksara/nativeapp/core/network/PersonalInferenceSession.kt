@@ -98,7 +98,7 @@ internal class PersonalInferenceSession(
     suspend fun requestMcpSelection(payload:JSONObject):JSONObject {
         check(nativeMcpSelectionAvailable())
         val question=payload.getString("question")
-        require(question.isNotBlank()&&question.length<=32000)
+        require(question.isNotBlank()&&question.length<=McpRequestBudget.DIRECT_CHARS)
         val profile=credential.profile
         val limit=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
         val allowTools=payload.optBoolean("mcpAllowTools",true)

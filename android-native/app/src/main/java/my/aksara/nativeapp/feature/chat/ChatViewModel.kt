@@ -749,6 +749,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         inheritedRepository=inheritedMcpQuestion!=null,
                         checkpointWrite = { receipt -> checkpointConnectorWrite(requestId,assistant.id,receipt) },
                         skillContext = if(explicit&&!saraTurn)pluginContext else "",
+                        selectedSkillIds=if(explicit&&!saraTurn)selectedSkillIds else emptyList(),
                         attachment=if(explicit&&!saraTurn)mcpAttachment else null,
                         approve = { proposal -> if(activeRequestId==requestId)awaitMcpApproval(proposal) else false },
                         sara = saraTurn,

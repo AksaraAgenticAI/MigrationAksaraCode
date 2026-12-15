@@ -6,6 +6,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PersonalProviderContractTest {
+    @Test fun directMcpReplayAcceptsFullSelectedGuideWithoutGatewayCeiling(){
+        val text="Selected procedure: "+"x".repeat(64_000)
+        for(provider in PersonalProviderCatalog.providers){
+            val rows=PersonalMcpReplay(provider.id,text).requestHistory()
+            val row=rows.getJSONObject(0)
+            val actual=if(provider.id=="gemini")row.getJSONArray("parts").getJSONObject(0).getString("text") else row.getString("content")
+            assertEquals(text,actual)
+        }
+    }
     @Test fun mistralSpeechUsesNativeWireAndExactModel(){
         val profile=PersonalProviderVault.Profile("mistral","voxtral-mini-tts-3-0")
         val cmd=PersonalMediaRequest.naturalCommand(profile,"Jana audio: Selamat pagi")!!
