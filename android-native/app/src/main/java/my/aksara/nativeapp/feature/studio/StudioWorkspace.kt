@@ -93,13 +93,13 @@ private fun StudioInput(value: String, onValueChange: (String) -> Unit, hint: St
 }
 
 @Composable
-private fun StudioViewer(bitmap: Bitmap, onClose: () -> Unit) {
+internal fun StudioViewer(bitmap: Bitmap, title:String?=null, onClose: () -> Unit) {
     AksaraNativeGlassDialog(onDismissRequest=onClose, properties=DialogProperties(usePlatformDefaultWidth=false)) {
         var zoom by remember { mutableFloatStateOf(1f) }
         var shift by remember { mutableStateOf(Offset.Zero) }
         AksaraGlassSurface(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=8.dp),radius=27.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
         Column(Modifier.fillMaxSize().padding(15.dp)) {
-            my.aksara.nativeapp.feature.chat.AksaraDialogHeader(uiLabel("Image Preview","Pratonton Imej"),onClose,size=16f)
+            my.aksara.nativeapp.feature.chat.AksaraDialogHeader(title?:uiLabel("Image Preview","Pratonton Imej"),onClose,size=16f)
             if(my.aksara.nativeapp.feature.chat.LocalWorkspaceInlineActivity.current) CompositionLocalProvider(my.aksara.nativeapp.feature.chat.LocalWorkspaceIslandOpen provides null){
                 my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(false,forceVisible=true)
             }

@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -105,6 +106,7 @@ import my.aksara.nativeapp.core.design.*
         }
     }
     if(preview){
+        var zoomBitmap by remember(id){mutableStateOf<android.graphics.Bitmap?>(null)}
         var renderHtml by remember(id){mutableStateOf(false)}
         var page by remember(id){mutableIntStateOf(0)}
         var count by remember(id){mutableIntStateOf(0)}
@@ -124,18 +126,20 @@ import my.aksara.nativeapp.core.design.*
             }catch(e:CancellationException){throw e}catch(_:Exception){failure=true}finally{loading=false}
         }
         AksaraGlassAlertDialog(onDismissRequest={preview=false},title={Text(filename)},text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-            if(loading)Text("Loading…")
-            if(failure)Text("Preview tidak tersedia. Gunakan Open With.")
-            bitmap?.let{Image(it.asImageBitmap(),contentDescription=filename,modifier=Modifier.fillMaxWidth().heightIn(max=340.dp))}
+            if(loading)Text(uiLabel("Loading…","Memuatkan…"))
+            if(failure)Text(uiLabel("Preview unavailable. Use Open With.","Pratonton tidak tersedia. Gunakan Buka dengan."))
+            bitmap?.let{image->Image(image.asImageBitmap(),contentDescription=filename,modifier=Modifier.fillMaxWidth().heightIn(max=340.dp).aksaraBouncyClick{zoomBitmap=image},contentScale=ContentScale.Fit)}
             text?.let{raw->
                 if(artifact.kind==AutonomousCore.Kind.HTML)TextButton(onClick={renderHtml=!renderHtml}){Text(if(renderHtml)"View Source" else "Static HTML Preview")}
                 if(renderHtml)ArtifactStaticHtml(raw) else ArtifactTextPreview(file.name,raw)
             }
-            if(count>1)Row{TextButton(onClick={page--},enabled=page>0&&!loading){Text("Previous")};Text((page+1).toString()+"/"+count);TextButton(onClick={page++},enabled=page<count-1&&!loading){Text("Next")}}
-        }},confirmButton={TextButton(onClick={preview=false}){Text("Close")}},dismissButton={TextButton(onClick={if(!openExternal())failure=true}){Text("Open With")}})
+            if(count>1)Row{TextButton(onClick={page--},enabled=page>0&&!loading){Text(uiLabel("Previous","Sebelumnya"))};Text((page+1).toString()+"/"+count);TextButton(onClick={page++},enabled=page<count-1&&!loading){Text(uiLabel("Next","Seterusnya"))}}
+        }},confirmButton={TextButton(onClick={preview=false}){Text(uiLabel("Close","Tutup"))}},dismissButton={TextButton(onClick={if(!openExternal())failure=true}){Text(uiLabel("Open With","Buka dengan"))}})
+        zoomBitmap?.let{image->my.aksara.nativeapp.feature.studio.StudioViewer(image,filename){zoomBitmap=null}}
     }
     memberPreview?.let{member->
         val mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(member.extension.lowercase())?:"application/octet-stream"
+        var zoomBitmap by remember(member){mutableStateOf<android.graphics.Bitmap?>(null)}
         var raw by remember(member){mutableStateOf<String?>(null)}
         var bitmap by remember(member){mutableStateOf<android.graphics.Bitmap?>(null)}
         var playMember by remember(member){mutableStateOf(false)}
@@ -148,15 +152,16 @@ import my.aksara.nativeapp.core.design.*
             }catch(e:CancellationException){throw e}catch(_:Exception){failure=true}
         }
         AksaraGlassAlertDialog(onDismissRequest={memberPreview=null},title={Text(member.name)},text={Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
-            if(failure)Text("Preview tidak tersedia.")
+            if(failure)Text(uiLabel("Preview unavailable.","Pratonton tidak tersedia."))
             if(playMember)AndroidView(factory={ctx->VideoView(ctx).apply{setVideoPath(member.absolutePath);setMediaController(MediaController(ctx).also{it.setAnchorView(this)});setOnPreparedListener{start()};setOnErrorListener{_,_,_->failure=true;true}}},modifier=Modifier.fillMaxWidth().height(220.dp),onRelease={it.stopPlayback()})
-            else if(mime.startsWith("video/")||mime.startsWith("audio/"))TextButton(onClick={playMember=true}){Text("Play")}
+            else if(mime.startsWith("video/")||mime.startsWith("audio/"))TextButton(onClick={playMember=true}){Text(uiLabel("Play","Mainkan"))}
             else if(member.name.endsWith(".gif",true))my.aksara.nativeapp.core.storage.ArtifactAnimatedGif(member)
-            else if(bitmap!=null)Image(bitmap!!.asImageBitmap(),contentDescription=member.name,modifier=Modifier.fillMaxWidth().heightIn(max=280.dp))
+            else if(bitmap!=null)Image(bitmap!!.asImageBitmap(),contentDescription=member.name,modifier=Modifier.fillMaxWidth().heightIn(max=280.dp).aksaraBouncyClick{zoomBitmap=bitmap},contentScale=ContentScale.Fit)
             else raw?.let{ArtifactTextPreview(member.name,it)}
-        }},confirmButton={TextButton(onClick={memberPreview=null}){Text("Close")}},dismissButton={TextButton(onClick={
+        }},confirmButton={TextButton(onClick={memberPreview=null}){Text(uiLabel("Close","Tutup"))}},dismissButton={TextButton(onClick={
             try{val uri=FileProvider.getUriForFile(context,context.packageName+".autonomous.files",member);context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Open artifact"))}catch(_:Exception){failure=true}
-        }){Text("Open With")}})
+        }){Text(uiLabel("Open With","Buka dengan"))}})
+        zoomBitmap?.let{image->my.aksara.nativeapp.feature.studio.StudioViewer(image,member.name){zoomBitmap=null}}
     }
     Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         AksaraText(filename,size=13f,weight=650,color=AksaraColors.foregroundInk)

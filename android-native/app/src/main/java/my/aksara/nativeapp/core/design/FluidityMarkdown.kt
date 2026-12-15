@@ -21,6 +21,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import io.noties.markwon.Markwon
 import io.noties.markwon.SoftBreakAddsNewLinePlugin
 import io.noties.markwon.ext.tables.TablePlugin
+import io.noties.markwon.inlineparser.MarkwonInlineParserPlugin
+import io.noties.markwon.ext.latex.JLatexMathPlugin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.conflate
@@ -39,7 +41,7 @@ internal fun normalizeSafeInlineMarkdown(source:String):String {
     }
 }
 internal fun markdownPresentationNeeded(value:String):Boolean =
-    value.any{it in "*_#`|["}||normalizeSafeInlineMarkdown(value)!=value||
+    value.any{it in "*_#`|["}||chatMathCandidate(value)||normalizeSafeInlineMarkdown(value)!=value||
         Regex("""(?m)^\s*(?:[-+>]\s|\d+[.)]\s)""").containsMatchIn(value)
 
 private data class MarkdownSegment(val text:String,val language:String?=null)
@@ -116,17 +118,23 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
  * and uses Markwon.setParsedMarkdown, preserving span and plugin lifecycle. */
 @Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,terminalOutput:Boolean,alignEnd:Boolean,onMessageLongPress:(()->Unit)?) {
     val context=LocalContext.current
-    val renderer=remember(context){Markwon.builder(context).usePlugin(SoftBreakAddsNewLinePlugin.create()).usePlugin(TablePlugin.create(context)).build()}
+    val fluidity=LocalFluidityEnabled.current
+    val renderer=remember(context,size,terminalOutput){
+        val builder=Markwon.builder(context).usePlugin(SoftBreakAddsNewLinePlugin.create()).usePlugin(TablePlugin.create(context))
+        if(!terminalOutput)builder.usePlugin(MarkwonInlineParserPlugin.create())
+            .usePlugin(JLatexMathPlugin.create(size*context.resources.displayMetrics.scaledDensity){latex->latex.inlinesEnabled(true)})
+        builder.build()
+    }
     val latest=rememberUpdatedState(value)
     var parsed by remember(renderer){mutableStateOf<Spanned?>(null)}
     LaunchedEffect(renderer){
         snapshotFlow{latest.value}.conflate().collect { source ->
-            parsed=withContext(Dispatchers.Default){runCatching{renderer.toMarkdown(normalizeSafeInlineMarkdown(source))}.getOrNull()}
+            parsed=withContext(Dispatchers.Default){runCatching{renderer.toMarkdown(normalizeSafeInlineMarkdown(if(terminalOutput)source else normalizeChatMath(source)))}.getOrNull()}
         }
     }
     AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{
         gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
-        typeface=ctx.resources.getFont(if(terminalOutput)my.aksara.nativeapp.R.font.jetbrains_mono_regular else my.aksara.nativeapp.R.font.inter_variable)
+        typeface=ctx.resources.getFont(if(terminalOutput)my.aksara.nativeapp.R.font.jetbrains_mono_regular else if(fluidity)my.aksara.nativeapp.R.font.inter_variable else my.aksara.nativeapp.R.font.dm_sans)
         if(!terminalOutput)fontVariationSettings=AksaraVisualPolicy.nativeBodyAxes
         paint.isSubpixelText=true
         includeFontPadding=false

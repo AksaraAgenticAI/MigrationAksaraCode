@@ -23,6 +23,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
@@ -154,7 +156,7 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
             val bubbleHalf=with(density){66.dp.toPx()}
             val horizontalLimit=(rootSize.width/2f-bubbleHalf).coerceAtLeast(0f)
             val below=with(density){40.dp.toPx()}
-            AksaraGlassSurface(Modifier.widthIn(max=132.dp).graphicsLayer{
+            AksaraGlassSurface(Modifier.widthIn(max=132.dp).semantics{testTag="sara-playful-idle"}.graphicsLayer{
                 translationX=x.coerceIn(-horizontalLimit,horizontalLimit);translationY=y+below
             },radius=999.dp,role=LiquidGlassRole.Floating,border=androidx.compose.ui.graphics.Color.Transparent){
                 AksaraText(phrase,Modifier.padding(horizontal=10.dp,vertical=3.dp),size=12f,maxLines=1,softWrap=false,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
