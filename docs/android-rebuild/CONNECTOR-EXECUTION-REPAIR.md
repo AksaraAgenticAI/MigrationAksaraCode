@@ -1,0 +1,2 @@
+## Physical failure baseline
+GitHub 116 advertised, 26 compatible, 90 incompatible. get_me returned account data but synthesis was blocked. Shared Android and Adaptive gateway guard can misclassify public avatar IDs. Draft fixes typed metadata, common schema constraints, concise disclosure with exact preview and local receipt fallback. Preserve OAuth, action consent, credentials, write journal and pinned route. Remaining: inventory real rejected schemas, intent and approval parity, multi-step repo-write acceptance, provider and gateway verification. No deployment or merge.

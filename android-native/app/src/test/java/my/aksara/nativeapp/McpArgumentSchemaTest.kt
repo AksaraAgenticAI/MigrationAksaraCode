@@ -7,6 +7,13 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class McpArgumentSchemaTest {
+    @Test fun standardUntypedNestedConstraints(){
+        val schema=JSONObject("""{"type":"object","properties":{"metadata":{},"name":{"minLength":2}}}""")
+        McpArgumentSchema.validateSchema(schema)
+        McpArgumentSchema.validate(JSONObject("""{"metadata":{"id":123},"name":"abc"}"""),schema)
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"name":"a"}"""),schema)}
+    }
+
     @Test fun localDefinitionsAndAdditionalCommonConstraintsAreValidated(){
         val schema=JSONObject().put("type","object").put("properties",JSONObject().put("items",
             JSONObject().put("\$ref","#/\$defs/Values"))).put("\$defs",JSONObject().put("Values",

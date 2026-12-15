@@ -6,6 +6,22 @@ import org.junit.Test
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 
 class McpChatToolsTest {
+    @Test fun approvedProfileMetadataDoesNotTriggerSecretDetection(){
+        val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
+        val profile="""{"login":"fixture","id":362391941,"avatar_url":"https://avatars.githubusercontent.com/u/362391941?v=4","created_at":"2026-11-28T16:09:06Z"}"""
+        val receipt=JSONObject().put("data",org.json.JSONArray().put(JSONObject().put("text",profile)).toString())
+        assertFalse(gate.connectorPayloadDetected(receipt.toString()))
+        assertTrue(gate.connectorPayloadDetected(profile.replace("avatars.githubusercontent.com","other.example")))
+        assertTrue(gate.connectorPayloadDetected(profile.replace("?v=4","?secret=123456789")))
+        assertTrue(gate.connectorPayloadDetected(JSONObject(profile).put("password","secret fixture").toString()))
+    }
+    @Test fun failureReceiptDoesNotDumpPrivatePayload(){
+        val rows=org.json.JSONArray().put(JSONObject().put("server","GitHub").put("tool","get_me").put("data","PRIVATE_FIXTURE"))
+        val summary=McpChatTools.localReceiptSummary(rows)
+        assertTrue(summary.contains("get_me"))
+        assertFalse(summary.contains("PRIVATE_FIXTURE"))
+    }
+
     @Test fun approvedTechnicalIdentifiersDoNotBecomeAccountNumbers(){
         val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
         val metadata="""{"run_id":123456789,"workflow_id":987654321,"description":"next page token"}"""

@@ -50,9 +50,14 @@ internal object McpArgumentSchema {
                 val siblings=node.keys().asSequence().filter{it !in setOf("\$ref","\$defs","definitions")}.toList()
                 // Annotation siblings do not alter validation. Reject conflicting
                 // validation siblings rather than silently dropping constraints.
-                require(siblings.all{it in setOf("description","title","default","examples","deprecated","readOnly","writeOnly","\$comment","format")})
-                siblings.forEach{target.put(it,node.get(it))}
-                return target
+                val annotations=setOf("description","title","default","examples","deprecated","readOnly","writeOnly","\$comment","format")
+                if(siblings.all{it in annotations}){
+                    siblings.forEach{target.put(it,node.get(it))}
+                    return target
+                }
+                val rest=JSONObject()
+                siblings.forEach{rest.put(it,node.get(it))}
+                return JSONObject().put("allOf",JSONArray().put(target).put(expand(rest,depth+1,active)))
             }
             val out=JSONObject()
             node.keys().asSequence().filter{it!="\$defs"&&it!="definitions"}.forEach{key->
@@ -139,7 +144,7 @@ internal object McpArgumentSchema {
         require(depth<=MAX_DEPTH){"MCP input schema is nested too deeply."}
         require(schema.keys().asSequence().all{it in keywords}){"MCP tool schema uses an unsupported constraint."}
         val declared=declaredTypes(schema)
-        if(declared.isEmpty())require(schema.has("enum")||schema.has("const")||compositions.any{schema.has(it)}){"MCP schema type is missing."}
+        // Nested schemas may omit type; validate applicable constraints against the instance.
         if(schema.has("properties"))require(schema.opt("properties") is JSONObject)
         if(schema.has("required"))require(schema.opt("required") is JSONArray)
         if(schema.has("items"))require(schema.opt("items") is JSONObject)

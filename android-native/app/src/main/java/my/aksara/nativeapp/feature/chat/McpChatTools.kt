@@ -33,7 +33,18 @@ import org.json.JSONObject
  */
 internal object McpChatTools {
     data class Approval(val id: String, val server: String, val endpoint: String,
-                        val tool: String, val arguments: String, val engineering:Boolean=false, val disclosure:Boolean=false, val serverConfirmation:Boolean=false,val requestDisclosure:Boolean=false)
+                        val tool: String, val arguments: String, val engineering:Boolean=false, val disclosure:Boolean=false, val serverConfirmation:Boolean=false,val requestDisclosure:Boolean=false,val disclosureSummary:String="")
+    internal fun localReceiptSummary(rows:JSONArray):String=buildString {
+        append("Connector returned results; model synthesis was unavailable.")
+        for(i in 0 until rows.length()){
+            val row=rows.optJSONObject(i)?:continue
+            if(row.optBoolean("failed")||row.optString("tool")=="catalogue_page")continue
+            append("\n• ").append(row.optString("server")).append(" · ").append(row.optString("tool")).append(": result received")
+            if(row.optBoolean("truncated"))append(" (partial content)")
+        }
+        append("\nThe remote actions were not automatically repeated.")
+    }
+
     private data class Candidate(val server: McpIntegrationService.ServerSummary,
                                  val tool: StreamableMcpClient.Tool)
     private val explicit = Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:guna|gunakan|use|pakai|cari melalui|semak melalui|rujuk)\s+""", RegexOption.IGNORE_CASE)
@@ -838,7 +849,11 @@ internal object McpChatTools {
                 if(decision==ConnectorSharingPolicy.Decision.ASK){
                 progress("mcp.disclosure", "queued")
                 val disclosure = Approval(java.util.UUID.randomUUID().toString(), requireNotNull(privateRecipient),
-                    if(selectWithPlan) "ChatGPT Plus" else if(adaptiveRecipient!=null) "Protected Adaptive route · no fallback" else "Direct personal provider", if(images==null)"Private connector data disclosure" else "Private connector data and ${images.length()} selected image(s)", providerQuestion, disclosure = true,requestDisclosure=sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC)
+                    if(selectWithPlan) "ChatGPT Plus" else if(adaptiveRecipient!=null) "Protected Adaptive route · no fallback" else "Direct personal provider", if(images==null)"Private connector data disclosure" else "Private connector data and ${images.length()} selected image(s)", providerQuestion, disclosure = true,requestDisclosure=sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC,
+                    disclosureSummary="Request: "+question+"\nConnectors: "+registrations.filter{it.id in ids}.joinToString(", "){it.name}+
+                        "\nReturned observations: "+boundedObservations.length()+
+                        (if(documentContext.isNotBlank())"\nIncludes selected document." else "")+
+                        (if(images!=null)"\nIncludes selected images." else ""))
                 if (!awaitApproval(disclosure) || elapsedMs() >= MAX_EXECUTION_MS) {
                     progress("mcp.disclosure", "unavailable"); failure = "Private connector data disclosure was not authorized."; break
                 }
@@ -1058,7 +1073,7 @@ internal object McpChatTools {
         if (used.isEmpty()) return unavailable(failure.ifBlank { "Tiada hasil MCP diterima." })
             .copy(usage=planUsage.receipt())
         // A model failure cannot erase successful observations or imply a completed synthesis.
-        return ChatEvent.Done((failure.ifBlank { "Ringkasan model tidak tersedia." }) + "\n\n" + observations.toString(2).take(14000)+sourceAppendix(publicLinks),
+        return ChatEvent.Done((failure.ifBlank { "Ringkasan model tidak tersedia." }) + "\n\n" + localReceiptSummary(observations)+sourceAppendix(publicLinks),
             "aksara_local", publicLinks.take(8).map{java.net.URI(it).host to it}, model = "mcp-native", researchStatus = if(privateDialogue) "mcp_private_partial" else "mcp_partial", toolsUsed = used,
             evidenceLevel = "no_external_evidence", usage=planUsage.receipt())
     }
