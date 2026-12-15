@@ -271,6 +271,9 @@ class McpChatToolsTest {
         assertEquals("Semak CI repo owner/project",
             McpChatTools.archivedProjectFollowup("Semak CI previous repository",rows,true))
         assertNull(McpChatTools.archivedProjectFollowup("Semak PR #198",rows,true))
+        assertNull(McpChatTools.scopedFollowup("Semak PR #198 repo terakhir",listOf(old)))
+        assertTrue(McpChatTools.explicitRequest("Semak PR #198 repo terakhir"))
+        assertTrue(McpChatTools.explicitPrivateRequest("Semak PR #198 repo terakhir"))
         assertNull(McpChatTools.archivedProjectFollowup("Semak PR #198 repo terakhir",rows,false))
         assertNull(McpChatTools.archivedProjectFollowup("Baiki PR #198 repo terakhir",rows,true))
         assertNull(McpChatTools.archivedProjectFollowup("Semak PR #198 dan merge repo terakhir",rows,true))

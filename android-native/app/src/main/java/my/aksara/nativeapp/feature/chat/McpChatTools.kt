@@ -67,7 +67,7 @@ internal object McpChatTools {
                 result.toolsUsed.any{it.startsWith("mcp.connector-github.")})scope.owner+"/"+scope.repo else null
         }
     internal fun scopedFollowup(question:String,previous:List<Message>):String? {
-        if(!safeRequest(question)||explicitRequest(question)||repositoryReferences(question).isNotEmpty()||
+        if(!safeRequest(question)||explicitProjectReference(question)||explicitRequest(question)||repositoryReferences(question).isNotEmpty()||
             !followupRead.containsMatchIn(question)||mutationWords.containsMatchIn(question))return null
         val last=previous.lastOrNull()?:return null
         val stored=observedRepository(last)?:return null
@@ -85,6 +85,8 @@ internal object McpChatTools {
         return row.connectorRepository?.takeIf{it.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}"))}
     }
     private val priorProject=Regex("""\b(?:repo terakhir|repositori terakhir|repo sebelum ini|last repository|previous repository)\s*$""",RegexOption.IGNORE_CASE)
+    internal fun explicitProjectReference(question:String):Boolean=
+        followupRead.containsMatchIn(question)&&priorProject.containsMatchIn(question.trim())
     /** Cross-session project recall requires an explicit reference and enabled
      * local memory. Only the latest verified repository identity is reused, not
      * archived source, prompt, approval, tool arguments or write authority. */
@@ -326,13 +328,13 @@ internal object McpChatTools {
         return emptyList()
     }
 
-    fun explicitRequest(question: String): Boolean = repositoryEngineering(question) || (explicitSyntax(question)&&repositoryScope(question)!=null) || explicitSyntax(question) &&
+    fun explicitRequest(question: String): Boolean = explicitProjectReference(question)||repositoryEngineering(question) || (explicitSyntax(question)&&repositoryScope(question)!=null) || explicitSyntax(question) &&
         (Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) ||
             (McpPublicCatalog.entries.map { it.name } + McpConnectorCatalog.entries.map { it.name } + "Google Workspace").any { name -> Regex("""\b""" + Regex.escape(name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) })
 
     internal fun explicitSyntax(question:String):Boolean=explicit.containsMatchIn(question)||githubEngineering.containsMatchIn(question)||repositoryEngineering(question)
 
-    internal fun explicitPrivateRequest(question:String):Boolean = repositoryEngineering(question) || (explicitSyntax(question)&&repositoryScope(question)!=null) || explicitSyntax(question) &&
+    internal fun explicitPrivateRequest(question:String):Boolean = explicitProjectReference(question)||repositoryEngineering(question) || (explicitSyntax(question)&&repositoryScope(question)!=null) || explicitSyntax(question) &&
         (Regex("""\bMCP\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) ||
             (McpConnectorCatalog.entries.map{it.name}+"Google Workspace").any { name ->
                 Regex("""\b"""+Regex.escape(name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) })
@@ -371,6 +373,7 @@ internal object McpChatTools {
                     planRequired: Boolean = false,
                     planRecipient: String? = null, sara:Boolean=false, inheritedRepository:Boolean=false,
                     checkpointWrite:suspend (String)->Boolean = { false }): ChatEvent.Done? {
+        if(explicitProjectReference(question))return unavailable("No verified prior repository scope available. Enable Memory or name the repository explicitly. No connector action submitted.")
         if (!safeRequest(question)) return if (explicitSyntax(question)) unavailable("MCP tidak digunakan untuk permintaan sensitif atau ditolak.") else null
         if (!admittedRequestSyntax(question)) return null
         if(repositoryReferences(question).size>1)return unavailable("Specify one GitHub repository per engineering request.")
