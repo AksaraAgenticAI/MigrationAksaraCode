@@ -6,6 +6,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PersonalProviderContractTest {
+    @Test fun routerVideoUsesAdvertisedQualityAndNonDefaultAspect(){
+        val rows=PersonalProviderCatalog.openRouterVideos(JSONObject("""{"data":[{"id":"vendor/quality","required_input_modalities":["text"],"supported_durations":[8],"supported_resolutions":["720p","2K"],"supported_aspect_ratios":["1:1","21:9"]}]}"""))
+        val profile=PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Jana video taman 8 saat kualiti tinggi 1:1")!!
+        val cmd=PersonalMediaRequest.naturalCommand(profile,"Jana video taman 8 saat kualiti tinggi 1:1")!!
+        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(cmd).personalMedia!!
+        assertEquals("2K",task.size)
+        assertEquals("1:1",task.quality)
+        assertEquals(8,task.seconds)
+        assertNull(PersonalMediaRequest.naturalCommand(profile,"Jana video taman 8 saat 4K 1:1"))
+        assertNull(PersonalMediaRequest.naturalCommand(profile,"Jana video taman 8 saat 2K 9:16"))
+    }
     @Test fun mcpImageIsEncodedOnceOnOriginalUserTurnWithReplay(){
         val png="iVBORw0KGgo="
         val media=JSONArray().put(JSONObject().put("mimeType","image/png").put("data",png))
