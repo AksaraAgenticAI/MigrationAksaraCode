@@ -121,8 +121,11 @@ internal object ChatGptPlanTrial {
             }
         }
     private suspend fun <T> call(request:Request,read:(Response)->T):T=suspendCancellableCoroutine{cont->
-        val call=http.newCall(request)
-        if(request.url.encodedPath!="/v1/responses")call.timeout().timeout(30,TimeUnit.SECONDS)
+        val inference=request.url.encodedPath=="/v1/responses"
+        val call=(if(inference)http.newBuilder()
+            .readTimeout(ChatTransportBudget.DIRECT_INFERENCE_TIMEOUT_SECONDS,TimeUnit.SECONDS)
+            .callTimeout(ChatTransportBudget.DIRECT_INFERENCE_TIMEOUT_SECONDS,TimeUnit.SECONDS).build() else http).newCall(request)
+        if(!inference)call.timeout().timeout(30,TimeUnit.SECONDS)
         cont.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback{
             override fun onFailure(call:Call,e:java.io.IOException){if(cont.isActive)cont.resumeWithException(ChatGptStreamFailure(if(e is java.io.InterruptedIOException)"OpenAI connection timed out" else "OpenAI connection failed"))}
