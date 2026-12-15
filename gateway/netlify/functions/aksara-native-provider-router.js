@@ -2,7 +2,7 @@
 const Credentials=require("./lib/adaptive-credentials");
 /*
  * Aksara Native provider transport: isolated routing state and prompt delivery.
- * Always reuse the Gemini system prompt so identity/tone remain consistent.
+ * Reuse canonical shared identity independently of provider.
  * No automatic paid model fallback: OpenRouter uses free-only routing.
  * Groq requires explicit confirmation of an account's free tier.
  */
@@ -153,7 +153,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
  ]:null;
  const messages=[
   {role:"system",content:safeMessage(nativeTransport&&!synthetic&&attachIdentity?Brain.attach(system):system)+(nativeTransport?"":"\nSANDARAN: Identiti kekal Aksara A.I. Utamakan fungsi aplikasi; sebut pembangun hanya jika ditanya. Kekalkan Bahasa Melayu Malaysia santai dan kata ganti AKU, bukan SAYA. Ikut nada serta konteks terdahulu. Emoji pilihan sahaja jika sesuai dengan konteks; tiada bilangan wajib. Jawapan teknikal, ilmiah, falsafah dan serius boleh tanpa emoji. Jangan tambah pada kod, JSON, format ketat atau karya jika tidak diminta. Jawab dalam Melayu walaupun model asal dilatih untuk bahasa lain. Jangan hasilkan fakta atau sumber rekaan. Tiada alat carian web, pelaksanaan kod atau URL Context aktif pada laluan ini; imej hanya tersedia apabila benar-benar dilampirkan dan pengguna membenarkan sandaran imej.")},
-  ...(nativeTransport&&!images.length&&Array.isArray(history)?history.slice(-24).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,32000)})):boundedHistory(history,images.length?18000:30000)),
+  ...(nativeTransport&&Array.isArray(history)?history.slice(-24).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,32000)})):boundedHistory(history,images.length?18000:30000)),
   {role:"user",content:imageContent||admittedQuestion}
  ];
  const attempts=[];

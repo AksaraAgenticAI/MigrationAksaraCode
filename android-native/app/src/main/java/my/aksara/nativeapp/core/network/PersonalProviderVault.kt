@@ -125,9 +125,11 @@ internal class PersonalProviderVault(context:Context) {
         val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
         // Hybrid spends only for explicitly opted-in deep or high-effort turns.
         // No paid-on-error fallback. Explicitly permitted billing fallback uses only the Adaptive route.
-        val explicitMedia=Regex("""^/agent\s+run\s+premium(?:image|video)\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(question.trim())
+        val credential=requireNotNull(stored.profiles.firstOrNull{it.profile.provider==a.provider})
+        val explicitMedia=PersonalMediaRequest.explicitCommand(question) ||
+            PersonalMediaRequest.naturalCommand(credential.profile,question)!=null
         if(a.mode=="Hybrid"&&!explicitMedia&&plan.optString("effort")!="high"&&plan.optString("depth")!="deep")return@synchronized null
-        a to requireNotNull(stored.profiles.firstOrNull{it.profile.provider==a.provider})
+        a to credential
     }
     fun remove(provider:String)=synchronized(lock){
         PersonalProviderCatalog.provider(provider)

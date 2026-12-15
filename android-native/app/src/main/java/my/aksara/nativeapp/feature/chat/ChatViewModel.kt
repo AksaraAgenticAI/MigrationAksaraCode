@@ -1230,7 +1230,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val nativeAgent=explicitAgent || automaticAgent!=null
                 val nativeEligible=!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin
                 val autonomousObservation=if(nativeEligible)NativeRuntimePlanner.autonomousObservation(routeQuestion)else null
-                if(!publicOnly && autonomousObservation==null && (AutonomousCore.isRequest(routeQuestion)||AutonomousCore.isLegacy(routeQuestion))){
+                val naturalMediaCommand=if(nativeEligible&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0)
+                    personalRoute?.second?.profile?.let{PersonalMediaRequest.naturalCommand(it,routeQuestion)} else null
+                if(!publicOnly && autonomousObservation==null && (naturalMediaCommand!=null||AutonomousCore.isRequest(routeQuestion)||AutonomousCore.isLegacy(routeQuestion))){
                     observedAutonomousId=assistant.id
                     val ctx=getApplication<Application>()
                     val progress:(String,String)->Unit={step,status->
@@ -1244,6 +1246,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val result=ChatAutonomousTurnRunner.run(ctx,api,assistant.id,routeQuestion,nativeEligible,effective,documentText,
                         approve={proposal->if(activeRequestId==requestId)awaitMcpApproval(proposal) else false},
                         hasInlineMediaOrUploads=(media?.length()?:0)>0||(uploadedFiles?.length()?:0)>0,
+                        naturalMediaCommand=naturalMediaCommand,
                         progress=progress,
                         markUnavailable={
                             if(activeRequestId==requestId)mutable.update{v->v.copy(executionTools=v.executionTools.mapValues{(_,status)->if(status in setOf("queued","running"))"unavailable" else status})}
@@ -1558,7 +1561,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 derivedContext.awaitPendingClear()
                 val personalContextLimits=personalRoute?.let{(access,credential)->
-                    PersonalContextBudget.limits(credential.profile,access,NativeMemoryIntegrity.memoryBudget(question,completed.size),question.length+(effective?.documentText?:documentText).length+pluginContext.length)
+                    PersonalContextBudget.limits(credential.profile,access,NativeMemoryIntegrity.memoryBudget(question,completed.size),question.length+(effective?.documentText?:documentText).length+pluginContext.length,personalSession?.brainChars?:0)
                 }
                 var inferenceHistory = completed
                 val inferenceMemoryNotes = savedContext.memoryNotes

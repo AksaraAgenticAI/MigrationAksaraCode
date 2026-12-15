@@ -28,6 +28,7 @@ internal class PersonalInferenceSession(
     private val credential:PersonalProviderVault.Credential
 ){
     private val brain=context.applicationContext.assets.open("shared-brain.txt").bufferedReader().use{it.readText()}
+    internal val brainChars get()=brain.length
     private val attempts=AtomicInteger()
     val providerId="byok_"+credential.profile.provider
     val modelId=credential.profile.model
@@ -107,8 +108,7 @@ internal class PersonalInferenceSession(
                 else initial.getString("content")
             turns.getJSONObject(0).put("content",original)
         }
-        val bytes=system.toByteArray(Charsets.UTF_8).size.toLong()+transcript.toString().toByteArray(Charsets.UTF_8).size
-        profile.contextTokens?.let { if(bytes+limit+256L>it.toLong()) throw ApiFailure(413,"Selected model context allowance exceeded.") }
+        // No local bytes-as-token veto. The selected provider validates its actual window.
         val remaining=remainingInferenceCalls()
         if(remaining<1||allowTools&&remaining<2)throw ApiFailure(429,"Personal tool allowance exhausted.")
         val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,
@@ -195,10 +195,8 @@ internal class PersonalInferenceSession(
             turns.put(JSONObject().put("role",role).put("content",row.getString("content")))
         }
         turns.put(JSONObject().put("role","user").put("content",questionWithContext))
-        // Conservative input bound for a known model; no inherited 4,400-token free ceiling.
-        val bytes=system.toByteArray(Charsets.UTF_8).size.toLong()+turns.toString().toByteArray(Charsets.UTF_8).size
-        profile.contextTokens?.let{if(bytes+limit+256L>it.toLong())
-            throw ApiFailure(413,"Selected context and output allowance exceed the model window. Reduce the request or choose a larger model.")}
+        // Optional context uses advisory model metadata, not a UTF-8 bytes-as-token veto.
+        // The actual wire body limit and the provider context response remain authoritative.
         val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images,plan.optString("effort"))}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
         val researchRequested=!prepared.optBoolean("nativeSynthesis")&&plan.optString("task")=="research"

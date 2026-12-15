@@ -1255,6 +1255,26 @@ test("Adaptive dispatch reuses existing adapters, replaces the Gemini pool, and 
   assert.deepEqual(actual,[{url:"https://api.groq.com/openai/v1/chat/completions",auth:"Bearer synthetic-personal-key"}]);
  }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
 });
+test("native vision dispatch preserves admitted history instead of applying legacy 18k crop",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const old=process.env.AKSARA_FREE_FALLBACKS;process.env.AKSARA_FREE_FALLBACKS="true";
+ const original=global.fetch;
+ const history=[{role:"user",content:"old context "+"a".repeat(21000)},{role:"assistant",content:"previous answer"}];
+ let sent=null;
+ global.fetch=async(url,opts)=>{
+  sent=JSON.parse(opts.body);
+  return Response.json({model:"qwen/qwen3.8-27b",choices:[{index:0,message:{content:"fixture answer"},finish_reason:"stop"}]});
+ };
+ try{
+  await Credentials.run(adaptiveEvent({groq:adaptiveRow()}),async()=>{
+   const result=await Router.complete({system:"fixture",history,question:"look at this image",mediaImages:[{mimeType:"image/png",data:"AQID"}],only:["groq"],nativeTransport:true,deadline:Date.now()+10000});
+   assert.equal(result.reply,"fixture answer");
+   assert.deepEqual(sent.messages.slice(1,-1),history);
+   assert.equal(result.dispatchMetrics.historyTurns,2);
+   return {statusCode:200,body:JSON.stringify(result)};
+  });
+ }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
+});
 test("Adaptive secret redaction covers split streaming chunks, escaped JSON and diagnostic property names",async()=>{
  const key='synthetic-"key\\fixture',chunks=[];
  const result=await Credentials.run({...adaptiveEvent({groq:adaptiveRow(key)}),onDelta:x=>chunks.push(x)},async event=>{

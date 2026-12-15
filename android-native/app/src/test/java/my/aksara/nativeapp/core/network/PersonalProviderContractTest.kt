@@ -145,6 +145,40 @@ class PersonalProviderContractTest {
         assertEquals(PersonalContextBudget.Limits(28000,24),PersonalContextBudget.limits(known.copy(contextTokens=null),access,28000))
         assertTrue(PersonalContextBudget.limits(known,access,28000,100000).chars<limits.chars)
     }
+    @Test fun contextMetadataIsAdvisoryAndUsesActualIdentitySize(){
+        val access=PersonalProviderVault.Access("BYOK","openai",4096,1)
+        val known=PersonalProviderVault.Profile("openai","fixture",32768,8192)
+        val budget=PersonalContextBudget.limits(known,access,28000,2000,10000)
+        assertTrue(budget.chars>60000)
+        assertEquals(budget.chars-1000,PersonalContextBudget.limits(known,access,28000,3000,10000).chars)
+        val gemini=known.copy(provider="gemini")
+        assertEquals(budget.chars+4096*3,PersonalContextBudget.limits(gemini,access.copy(provider="gemini"),28000,2000,10000).chars)
+    }
+
+    @Test fun naturalMediaUsesOnlySelectedSupportedMediaModelAndKeepsExplicitCommands(){
+        val image=PersonalProviderVault.Profile("openai","gpt-image-1.5")
+        val video=PersonalProviderVault.Profile("gemini","gemini-omni-1.2-flash")
+        val command=PersonalMediaRequest.naturalCommand(image,"Jana imej taman")!!
+        val imageRequest=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(command).personalMedia!!
+        assertEquals("gpt-image-1.5",imageRequest.model)
+        assertEquals("Jana imej taman",imageRequest.prompt)
+        assertEquals("1024x1024",imageRequest.size)
+        assertEquals("low",imageRequest.quality)
+        val videoCommand=PersonalMediaRequest.naturalCommand(video,"Jana video 6 saat 720p 9:16 taman")!!
+        val videoRequest=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(videoCommand).personalMedia!!
+        assertEquals(6,videoRequest.seconds)
+        assertEquals("720p",videoRequest.size)
+        assertEquals("9:16",videoRequest.quality)
+        assertNull(PersonalMediaRequest.naturalCommand(image.copy(model="gpt-5"),"Jana imej taman"))
+        assertNull(PersonalMediaRequest.naturalCommand(video,"Jangan jana video taman"))
+        assertNull(PersonalMediaRequest.naturalCommand(video,"Jana video 99 saat taman"))
+        assertNull(PersonalMediaRequest.naturalCommand(image,"Buat prompt gambar taman"))
+        for(mode in listOf("premiumimage","premiumedit","premiumvideo","premiumanimate","recovervideo")){
+            assertTrue(mode,PersonalMediaRequest.explicitCommand("/agent run $mode: fixture"))
+        }
+        assertFalse(PersonalMediaRequest.explicitCommand("/agent premiumvideo: fixture"))
+    }
+
     @Test fun imageAttachmentsAreEncodedForTheSelectedProviderOnly(){
         val png=java.util.Base64.getEncoder().encodeToString(byteArrayOf(0x89.toByte(),0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a))
         val media=org.json.JSONArray().put(JSONObject().put("mimeType","image/png").put("data",png))
@@ -362,7 +396,11 @@ class PersonalProviderContractTest {
             val profile=PersonalProviderVault.Profile(provider,model,toolCalling=true)
             val access=PersonalProviderVault.Access("BYOK",provider,maxCalls=2)
             assertTrue(PersonalToolSelection.mcpEligible(profile,access))
-            assertFalse(PersonalToolSelection.eligible(profile,access,"Jana imej taman"))
+            assertTrue(PersonalToolSelection.eligible(profile,access,"Jana imej taman"))
+            assertTrue(PersonalToolSelection.calculatorEligible(profile,access))
+            val selection=JSONObject()
+            PersonalToolSelection.apply(selection,provider)
+            assertEquals(1,selection.getJSONArray("tools").length())
             val body=JSONObject()
             PersonalToolSelection.applyMcp(body,provider)
             assertFalse(body.has("provider"))

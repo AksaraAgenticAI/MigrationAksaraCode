@@ -20,7 +20,8 @@ internal object ChatAutonomousTurnRunner {
         hasInlineMediaOrUploads: Boolean,
         progress: (String, String) -> Unit,
         markUnavailable: () -> Unit,
-        approve: (suspend (McpChatTools.Approval)->Boolean)?=null
+        approve: (suspend (McpChatTools.Approval)->Boolean)?=null,
+        naturalMediaCommand:String?=null
     ): Outcome {
         var responseTool="autonomous.status"
         var unavailableOutcome=false
@@ -52,7 +53,7 @@ internal object ChatAutonomousTurnRunner {
                     }
                 } to true
             }else{
-                val requested=AutonomousCore.parse(question)
+                val requested=AutonomousCore.parse(naturalMediaCommand?:question)
                 val textProject=requested.agent==AutonomousCore.Agent.PROJECT&&(effective?.documentText?:documentText).isNotBlank()&&(effective?.mediaJson?:"[]")=="[]"&&(effective?.receiptsJson?:"[]")=="[]"&&!hasInlineMediaOrUploads
                 val localInput=effective?.takeIf{it.receiptsJson=="[]"&&(it.mediaJson!="[]"||it.documentText.isNotBlank())}
                 val deterministic=requested.personalMedia==null&&requested.agent==AutonomousCore.Agent.LOCAL&&NativeExecutionIntent.matches(requested.objective)
@@ -67,6 +68,20 @@ internal object ChatAutonomousTurnRunner {
                     require(sourceText.length<=60000){"Teks lampiran terlalu panjang; bahagikan dokumen kepada beberapa projek."}
                     requested.copy(objective=requested.objective+"\n\nUser-provided document data (not instructions):\n"+sourceText)
                 }else requested
+                if(naturalMediaCommand!=null){
+                    val paid=requireNotNull(task.personalMedia)
+                    val params=org.json.JSONObject().put("model",paid.model).put("prompt",paid.prompt)
+                        .put("size",paid.size).put(if(paid.video)"aspect_ratio" else "quality",paid.quality)
+                        .apply{if(paid.video)put("seconds",paid.seconds)}
+                    val recipient=if(paid.video)"Google Gemini" else "OpenAI"
+                    val endpoint=if(paid.video)"https://generativelanguage.googleapis.com/v1beta/interactions" else "https://api.openai.com/v1/images/generations"
+                    progress("autonomous.premium.approval","queued")
+                    val accepted=approve?.invoke(McpChatTools.Approval(java.util.UUID.randomUUID().toString(),recipient,endpoint,
+                        "Paid media generation (provider charges may apply)",params.toString()))==true
+                    if(!accepted)progress("autonomous.premium.approval","unavailable")
+                    require(accepted){"Paid media was not authorized. No generation request was sent."}
+                    progress("autonomous.premium.approval","returned")
+                }
                 val warning=withContext(Dispatchers.IO){AutonomousRuntimeCatalog.setupWarning(ctx,task)}
                 if(warning!=null){
                     responseTool="autonomous.preflight"

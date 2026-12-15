@@ -20,6 +20,40 @@ internal data class PersonalMediaRequest(
     val requiresImage get()=edit||referenceVideo
     override fun toString()="[Personal media request redacted]"
     companion object {
+        fun explicitCommand(question:String):Boolean =
+            Regex("""^/agent\s+run\s+(?:premiumimage|premiumedit|premiumvideo|premiumanimate|recovervideo)\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(question.trim())
+
+        /** Only the selected compatible media model, with an explicit creation request.
+         * The caller presents exact parameters and obtains approval before dispatch. */
+        fun naturalCommand(profile:PersonalProviderVault.Profile,question:String):String? {
+            val q=question.trim()
+            if(q.length !in 1..4000||q.startsWith("/")||q.contains('\u0000'))return null
+            val normalized=q.replace(Regex("\\s+")," ")
+            if(Regex("""\b(?:jangan|do not|don't|tak nak|tidak mahu)\s+(?:jana|generate|buat|create|lukis|hasilkan)\b""",RegexOption.IGNORE_CASE).containsMatchIn(normalized))return null
+            if(profile.provider=="openai"&&profile.model.matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))){
+                if(my.aksara.nativeapp.feature.chat.StudioIntent.prompt(normalized,4000)==null)return null
+                val size=when{
+                    Regex("""\b(?:1536x1024|landscape|3:2)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1536x1024"
+                    Regex("""\b(?:1024x1536|portrait|2:3)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1024x1536"
+                    else->"1024x1024"
+                }
+                val quality=when{
+                    Regex("""\b(?:high quality|kualiti tinggi)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"high"
+                    Regex("""\b(?:medium quality|kualiti sederhana)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"medium"
+                    else->"low"
+                }
+                return "/agent run premiumimage: "+profile.model+" $size $quality: $q"
+            }
+            if(profile.provider!="gemini"||profile.model!="gemini-omni-1.2-flash")return null
+            val intent=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|render)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:video|klip|clip)(?:\s*:\s*|\s+)(.+)$""",RegexOption.IGNORE_CASE).matchEntire(normalized.trimEnd('?'))?:return null
+            if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code|skrip|script|tadi|itu|from|daripada)\b""",RegexOption.IGNORE_CASE).containsMatchIn(intent.groupValues[1]))return null
+            val seconds=Regex("""\b(\d{1,4})\s*(?:saat|detik|seconds?|secs?|s)\b""",RegexOption.IGNORE_CASE).find(q)?.groupValues?.get(1)?.toIntOrNull()?:3
+            if(seconds !in 3..15)return null
+            val resolution=Regex("""\b(?:360p|720p|1080p)\b""",RegexOption.IGNORE_CASE).find(q)?.value?.lowercase(java.util.Locale.ROOT)?:"360p"
+            val aspect=if(Regex("""\b(?:9:16|portrait|vertical|menegak)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))"9:16" else "16:9"
+            return "/agent run premiumvideo: "+profile.model+" $seconds $resolution $aspect: $q"
+        }
+
         fun parse(mode:String,objective:String):PersonalMediaRequest {
             if(mode=="recovervideo"){
                 val id=objective.trim()
