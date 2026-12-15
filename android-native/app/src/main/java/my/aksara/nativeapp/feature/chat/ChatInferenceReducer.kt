@@ -46,7 +46,7 @@ internal object ChatInferenceReducer {
                                 durationMs=elapsedMs(),
                                 fallbackUsed=event.nativeAudit["Fallback used"]?.toBooleanStrictOrNull(),
                                 providerUsage=event.usage,
-                                routingAdmission=event.nativeAudit["Routing admission"]?.takeIf{it in setOf("protected_context","consented_context","standalone","consented_image","consented_document","reduced_context")},
+                                routingAdmission=event.nativeAudit["Routing admission"]?.takeIf{it in setOf("protected_context","consented_context","standalone","consented_image","consented_document","reduced_context","native_media_capability","explicit_text_scope","authorized_maintenance")},
                                 intentPreflightMs=event.nativeAudit["Intent preflight ms"]?.toLongOrNull()?.takeIf{it in 0L..200_000L},
                                 gatewayRoutingMs=event.nativeAudit["Gateway routing ms"]?.toLongOrNull()?.takeIf{it in 0L..200_000L})
                         }

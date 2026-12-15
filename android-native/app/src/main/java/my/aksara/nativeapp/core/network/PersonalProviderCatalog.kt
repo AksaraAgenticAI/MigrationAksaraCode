@@ -125,7 +125,7 @@ internal object PersonalProviderCatalog {
         Provider("deepseek","DeepSeek","https://api.deepseek.com/models","bearer",InputWire("chat_parts",setOf("image"))),
         Provider("openrouter","OpenRouter","https://openrouter.ai/api/v1/models","bearer",InputWire("router_parts",setOf("image","audio","video","file"))),
         Provider("groq","Groq","https://api.groq.com/openai/v1/models","bearer",InputWire("chat_parts",setOf("image"))),
-        Provider("mistral","Mistral AI","https://api.mistral.ai/v1/models","bearer",InputWire("mistral_parts",setOf("image","file")))
+        Provider("mistral","Mistral AI","https://api.mistral.ai/v1/models","bearer",InputWire("mistral_parts",setOf("image","audio","file")))
     )
     fun displayName(providerId:String,modelId:String):String=when {
         providerId=="deepseek"&&modelId=="deepseek-flash"->"DeepSeek V4.1 Flash"

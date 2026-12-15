@@ -42,7 +42,7 @@ internal object ChatGptPlanRouting {
         val enhanced=if(enhancedModel(model)) " This catalogued model may use reasoning controls, public web search, selected images/document text and bounded tools; availability is verified per request." else " This model is admitted for text only; enhanced capabilities are not assumed."
         return enhanced+native+" Registered MCP servers require actual discovery and approval. No installed server, tool success or remaining subscription quota is inferred."
     }
-    private val observationProviders=setOf("gemini","google","google_gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter")
+    private val observationProviders=NativeRequestPolicy.memoryProposalProviders+setOf("google","google_gemini")
     private fun personaInstruction(sara:Boolean)=if(sara)"\n"+SaraPersonalAssistant.instruction else ""
     /** Cross-provider synthesis requires a clear, explicit request naming ChatGPT.
      * Never export raw media, upload receipts, personal context, or private derived text. */
@@ -58,12 +58,14 @@ internal object ChatGptPlanRouting {
             .put(JSONObject().put("role","user").put("content",JSONObject().put("request",question)
                 .put("delegated_observation",observation).put("source_provider",provider).toString()))
     }
-    /** Inline user-selected media only; never send Gemini receipts or audio/video to this endpoint. */
-    fun attachmentParts(attachment:ActiveAttachment?,model:String):JSONArray? {
-        if(!enhancedModel(model))return null
-        return inlineParts(attachment)
+    /** Use the authorized account's advertised model capability, not a vendor preference.
+     * Absent metadata preserves documented legacy vision only; extracted text needs no vision gate.
+     * Remote upload receipts never cross provider boundaries. */
+    fun attachmentParts(attachment:ActiveAttachment?,model:String,advertisedInputs:Set<String>?=null):JSONArray? {
+        val inputs=advertisedInputs?:if(enhancedModel(model))setOf("text","image")else setOf("text")
+        return inlineParts(attachment,inputs)
     }
-    internal fun inlineParts(attachment:ActiveAttachment?):JSONArray? {
+    internal fun inlineParts(attachment:ActiveAttachment?,inputs:Set<String> = setOf("text","image")):JSONArray? {
         if(attachment==null||attachment.receiptsJson!="[]")return null
         val rows=runCatching{JSONArray(attachment.mediaJson)}.getOrNull()?:return null
         val doc=attachment.documentText
@@ -76,11 +78,17 @@ internal object ChatGptPlanRouting {
             val row=rows.optJSONObject(i)?:return null
             val mime=row.optString("mimeType")
             val data=row.optString("data")
-            if(mime !in setOf("image/jpeg","image/png","image/webp")||data.length !in 4..4_800_000||
+            if(data.length !in 4..4_800_000||data.length%4!=0||
                 data.any{it !in 'A'..'Z'&&it !in 'a'..'z'&&it !in '0'..'9'&&it!='+'&&it!='/'&&it!='='})return null
             size+=data.length
             if(size>6_000_000)return null
-            result.put(JSONObject().put("type","input_image").put("image_url","data:"+mime+";base64,"+data).put("detail","auto"))
+            val uri="data:"+mime+";base64,"+data
+            when {
+                "image" in inputs&&mime in setOf("image/jpeg","image/png","image/webp")->result.put(JSONObject().put("type","input_image").put("image_url",uri).put("detail","auto"))
+                "file" in inputs&&mime=="application/pdf"->result.put(JSONObject().put("type","input_file").put("filename","attachment-"+(i+1)+".pdf").put("file_data",uri))
+                "audio" in inputs&&mime in setOf("audio/mpeg","audio/wav","audio/mp4","audio/ogg","audio/webm")->result.put(JSONObject().put("type","input_audio").put("audio_url",uri))
+                else->return null // No direct video wire; never drop an unsupported part.
+            }
         }
         return result
     }

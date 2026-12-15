@@ -1105,7 +1105,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val hits=recall(planEpisode)
                     if(hits.isEmpty())"" else NativeEpisodicMemory.context(hits).takeUnless{NativeSemanticRetrieval.blocksMemory(it)}.orEmpty()
                 }else ""
-                val planAttachment=if(planSelected)ChatGptPlanRouting.attachmentParts(effective,planModel) else null
+                val planAttachment=if(planSelected)ChatGptPlanRouting.attachmentParts(effective,planModel,ChatGptTrialOwner.session?.models?.firstOrNull{it.slug==planModel}?.inputModalities) else null
                 val planWeb=planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(routeQuestion,planModel)
                 val planNative=if(planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&BuildConfig.NATIVE_CORE_ENABLED)
                     ChatGptPlanRouting.publicNative(routeQuestion,planModel) else null
@@ -1706,7 +1706,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     finalizeDelegated = if(planSelected&&personalSession==null&&!publicOnly&&!hasPlugin&&effective!=null&&planAttachment==null&&
                         ChatGptTrialOwner.blocked.isBlank()&&personalRoute==null){
                         { observation ->
-                            val handoff=if(observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.all{it=="consented_image_fallback"}&&
+                            val handoff=if(observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.all{it in setOf("consented_image_fallback","consented_inline_media")}&&
                                 observation.researchStatus !in setOf("native_unavailable","native_partial","research_partial")&&observation.sources.isEmpty())
                                 ChatGptPlanRouting.delegatedAttachment(question,observation.reply,observation.provider,ChatGptTrialOwner.chosen,sara=saraTurn)else null
                             if(handoff==null)observation else try{

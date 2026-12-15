@@ -114,13 +114,13 @@ internal object PersonalProviderDiscovery {
         // New model metadata can extend this without changing intent or routing.
         val documented=when(wire.protocol){
             "claude_blocks"->setOf("text","image","file") // all active Claude models support PDFs
-            "native_parts"->if(row.optJSONArray("supportedGenerationMethods")?.let{a->(0 until a.length()).any{a.optString(it)=="generateContent"}}==true)setOf("text","image","audio","video","file")else emptySet()
+            "native_parts"->if(model in setOf("gemini-2.5-flash","gemini-2.5-flash-lite","gemini-2.5-pro","gemini-3.1-flash-lite","gemini-3.5-flash-lite")&&row.optJSONArray("supportedGenerationMethods")?.let{a->(0 until a.length()).any{a.optString(it)=="generateContent"}}==true)setOf("text","image","audio","video","file")else emptySet()
             "openai_chat"->when(model){
                 "gpt-audio","gpt-audio-mini","gpt-audio-1.5","gpt-4o-audio-preview","gpt-4o-mini-audio-preview"->setOf("text","audio")
                 "gpt-6.3-astra","gpt-4o","gpt-4o-mini","gpt-4.1","gpt-4.1-mini","gpt-4.1-nano","o1","o3","o4-mini"->setOf("text","image","file")
                 else->emptySet()
             }
-            "mistral_parts"->if(model=="mistral-small-latest")setOf("text","image","file")else if(caps?.optBoolean("vision")==true)setOf("text","image")else emptySet()
+            "mistral_parts"->if(model in setOf("voxtral-small-latest","voxtral-small-2507","voxtral-small-25-07","voxtral-small-transcribe-3","voxtral-small-transcribe-3-0"))setOf("text","audio")else if(model=="mistral-small-latest")setOf("text","image","file")else if(caps?.optBoolean("vision")==true)setOf("text","image")else emptySet()
             "chat_parts"->when(model){
                 "deepseek-flash","deepseek-v4-flash-vision-exp","qwen/qwen3.8-27b"->setOf("text","image")
                 else->emptySet()
