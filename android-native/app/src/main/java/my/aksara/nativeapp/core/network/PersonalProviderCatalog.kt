@@ -14,6 +14,7 @@ internal object PersonalProviderCatalog {
     }
     data class Model(val id:String,val contextTokens:Int?,val outputTokens:Int?,val methods:Set<String>,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false,
         val outputModalities:Set<String> = emptySet(),val mediaAdapter:String?=null,val mediaReference:Boolean=false)
+    internal val transcriptionAdapters=setOf("openai_transcription","openrouter_transcription","groq_transcription","mistral_transcription")
     // Known wire contract, not a guess based on generic catalogue modalities.
     fun mediaAdapter(provider:String,model:String):String? = when {
         provider=="openai"&&model.matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))->"openai_image"
@@ -23,6 +24,8 @@ internal object PersonalProviderCatalog {
         provider=="gemini"&&model in setOf("gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts")->"gemini_speech"
         provider=="openai"&&model=="gpt-audio-1.5"->"openai_audio"
         provider=="openai"&&model=="gpt-transcribe"->"openai_transcription"
+        provider=="groq"&&model in setOf("whisper-large-v3","whisper-large-v3-turbo")->"groq_transcription"
+        provider=="mistral"&&model in setOf("voxtral-mini-transcribe-3","voxtral-small-transcribe-3","voxtral-small-transcribe-3-0","voxtral-mini-latest")->"mistral_transcription"
         provider=="gemini"&&model in setOf("gemini-2.5-flash-image","gemini-3-pro-image","gemini-3.1-flash-image","gemini-3.1-flash-lite-image","gemini-nano-banana-2.1","gemini-nano-banana-3")->"gemini_image"
         else->null
     }

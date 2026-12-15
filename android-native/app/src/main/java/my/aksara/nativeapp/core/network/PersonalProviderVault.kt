@@ -158,7 +158,7 @@ internal class PersonalProviderVault(context:Context) {
         }?:return ordinary
         val (access,credential)=active
         val compatible=PersonalMediaRequest.naturalCommand(credential.profile,question,referenceImage,referenceAudio)!=null
-        if(credential.profile.provider !in setOf("openai","gemini","openrouter"))return ordinary
+        if(PersonalProviderCatalog.providers.none{it.id==credential.profile.provider})return ordinary
         return credential.useKey{key->
             val models=try{PersonalProviderDiscovery.models(credential.profile.provider,key,preserveMediaVariants=true)}
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}

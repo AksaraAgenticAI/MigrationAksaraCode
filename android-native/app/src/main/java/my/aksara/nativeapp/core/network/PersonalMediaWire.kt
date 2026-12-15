@@ -22,6 +22,8 @@ internal data class PersonalMediaRequest(
     val endpoint get()=when{
         provider=="openai"&&transcription->"https://api.openai.com/v1/audio/transcriptions"
         provider=="openrouter"&&transcription->"https://openrouter.ai/api/v1/audio/transcriptions"
+        provider=="groq"&&transcription->"https://api.groq.com/openai/v1/audio/transcriptions"
+        provider=="mistral"&&transcription->"https://api.mistral.ai/v1/audio/transcriptions"
         provider=="openai"&&speech->"https://api.openai.com/v1/chat/completions"
         provider=="openrouter"&&speech->"https://openrouter.ai/api/v1/audio/speech"
         provider=="openrouter"&&music->"https://openrouter.ai/api/v1/chat/completions"
@@ -57,7 +59,7 @@ internal data class PersonalMediaRequest(
          * the saved chat model or assume another provider is authorized. */
         fun selectDiscoveredProfile(provider:String,models:List<PersonalProviderCatalog.Model>,question:String,
             referenceImage:Boolean=false,referenceAudio:Boolean=false,preferredModel:String?=null):PersonalProviderVault.Profile? {
-            if(provider !in setOf("openai","gemini","openrouter"))return null
+            if(PersonalProviderCatalog.providers.none{it.id==provider})return null
             return models.asSequence().map{m->
                 PersonalProviderVault.Profile(provider,m.id,m.contextTokens,m.outputTokens,m.reasoning,m.toolCalling,
                     m.outputModalities,m.mediaAdapter,m.mediaReference,m.methods)
@@ -111,12 +113,12 @@ internal data class PersonalMediaRequest(
             val normalized=q.replace(Regex("\\s+")," ")
             if(Regex("""\b(?:jangan|do not|don't|tak nak|tidak mahu)\s+(?:jana|generate|buat|create|lukis|hasilkan|ubah|edit|sunting|animate|animasikan)\b""",RegexOption.IGNORE_CASE).containsMatchIn(normalized))return null
             if(referenceAudio){
-                if(referenceImage||profile.mediaAdapter !in setOf("openai_transcription","openrouter_transcription"))return null
+                if(referenceImage||profile.mediaAdapter !in PersonalProviderCatalog.transcriptionAdapters)return null
                 val request=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:transkripsikan|transkripsi|transcribe|tukar\s+(?:audio|rakaman|suara)\s+(?:ini\s+)?(?:kepada|ke)\s+teks)(?:\s+(?:audio|rakaman|suara|file|fail|recording|this|ini|attached|the))*[.!?]?$""",RegexOption.IGNORE_CASE)
                 if(!request.matches(normalized))return null
                 return "/agent run premiumtranscribe: "+profile.provider+"/"+profile.model+" default text: "+q
             }
-            if(profile.mediaAdapter in setOf("openai_transcription","openrouter_transcription"))return null
+            if(profile.mediaAdapter in PersonalProviderCatalog.transcriptionAdapters)return null
             if(profile.mediaAdapter in setOf("gemini_music","openrouter_music")){
                 if(referenceImage||musicFit(profile,q)!=0)return null
                 val request=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|cipta|generate|create|compose)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:muzik|music|lagu|song|instrumental|soundtrack)(?:\s*:\s*|\s+)(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matchEntire(q)?:return null
@@ -203,11 +205,9 @@ internal data class PersonalMediaRequest(
                     require(spec.size==3&&spec[1]=="default"&&spec[2]=="text"&&spec[0].contains('/'))
                     val provider=spec[0].substringBefore('/')
                     val model=spec[0].substringAfter('/')
-                    require(PersonalProviderCatalog.validModel(model)&&when(provider){
-                        "openai"->model=="gpt-transcribe"
-                        "openrouter"->model.contains('/')
-                        else->false
-                    })
+                    require(PersonalProviderCatalog.validModel(model)&&
+                        (PersonalProviderCatalog.mediaAdapter(provider,model) in PersonalProviderCatalog.transcriptionAdapters||
+                            provider=="openrouter"&&model.contains('/')))
                     PersonalMediaRequest(provider,model,prompt,"text",transcription=true)
                 }
                 "premiummusic"->{
@@ -321,7 +321,9 @@ internal object PersonalMediaWire {
     fun request(task:PersonalMediaRequest,key:String,image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null):Request {
         require(task.recoveryId==null){"Recovery cannot generate a new operation."}
         require(PersonalProviderCatalog.validKey(key))
-        require(task.provider in setOf("openai","gemini","openrouter")&&task.requiresImage==(image!=null)&&(!task.referenceVideo||task.video)){"One explicit image attachment is required for an edit."}
+        require((task.provider in setOf("openai","gemini","openrouter")||
+            task.transcription&&PersonalProviderCatalog.mediaAdapter(task.provider,task.model) in PersonalProviderCatalog.transcriptionAdapters)&&
+            task.requiresImage==(image!=null)&&(!task.referenceVideo||task.video)){"One explicit image attachment is required for an edit."}
         require(task.requiresAudio==(audioInput!=null))
         if(task.transcription){
             val input=requireNotNull(audioInput)
@@ -332,8 +334,9 @@ internal object PersonalMediaWire {
                 return Request.Builder().url(task.endpoint).header("Authorization","Bearer "+key)
                     .header("Accept","application/json").post(body.toString().toRequestBody(jsonType)).build()
             }
-            require(task.provider=="openai"&&task.model=="gpt-transcribe")
+            require(PersonalProviderCatalog.mediaAdapter(task.provider,task.model) in PersonalProviderCatalog.transcriptionAdapters)
             val form=MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("model",task.model)
+                .apply{if(task.provider=="groq")addFormDataPart("response_format","json")}
                 .addFormDataPart("file","input."+input.format,input.bytes.toRequestBody(input.mime.toMediaType())).build()
             return Request.Builder().url(task.endpoint).header("Authorization","Bearer "+key)
                 .header("Accept","application/json").post(form).build()

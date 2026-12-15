@@ -40,7 +40,7 @@ internal class PersonalInferenceSession(
         if(access.mode=="Hybrid"&&access.transientFallback&&attempts.get()==1&&HybridFallbackPolicy.reason(error)!=null)BillingFallbackPolicy.payload(payload) else null
     suspend fun generateMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null):ByteArray {
         require(task.provider==credential.profile.provider){"Activate the matching personal provider first. No media request sent."}
-        if(task.transcription&&task.provider=="openai")require(task.model==credential.profile.model&&credential.profile.mediaAdapter=="openai_transcription")
+        if(task.transcription)require(task.model==credential.profile.model&&credential.profile.mediaAdapter in PersonalProviderCatalog.transcriptionAdapters)
         if(task.audio&&task.provider!="openrouter")require(task.model==credential.profile.model&&
             credential.profile.mediaAdapter in setOf("gemini_music","gemini_speech","openai_audio")){
             "Select a compatible discovered audio model first. No media request sent."

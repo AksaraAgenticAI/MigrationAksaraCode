@@ -120,7 +120,7 @@ internal object PersonalProviderDiscovery {
                 "gpt-6.3-astra","gpt-4o","gpt-4o-mini","gpt-4.1","gpt-4.1-mini","gpt-4.1-nano","o1","o3","o4-mini"->setOf("text","image","file")
                 else->emptySet()
             }
-            "mistral_parts"->if(model in setOf("voxtral-small-latest","voxtral-small-2507","voxtral-small-25-07","voxtral-small-transcribe-3","voxtral-small-transcribe-3-0"))setOf("text","audio")else if(model=="mistral-small-latest")setOf("text","image","file")else if(caps?.optBoolean("vision")==true)setOf("text","image")else emptySet()
+            "mistral_parts"->if(model in setOf("voxtral-small-latest","voxtral-small-2507","voxtral-small-25-07"))setOf("text","audio")else if(model=="mistral-small-latest")setOf("text","image","file")else if(caps?.optBoolean("vision")==true)setOf("text","image")else emptySet()
             "chat_parts"->when(model){
                 "deepseek-flash","deepseek-v4-flash-vision-exp","qwen/qwen3.8-27b"->setOf("text","image")
                 else->emptySet()
