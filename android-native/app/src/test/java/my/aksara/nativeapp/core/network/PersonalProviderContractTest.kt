@@ -641,4 +641,21 @@ class PersonalProviderContractTest {
         assertTrue(PersonalProviderDiscovery.supportsModelInput("mistral","future-model",JSONObject("""{"capabilities":{"vision":true}}"""),setOf("image")))
         assertFalse(PersonalProviderDiscovery.supportsModelInput("openai","gpt-audio",JSONObject("""{"input_modalities":["text"]}"""),setOf("audio")))
     }
+    @Test fun groqAndMistralTranscriptionUseSelectedAccountAndDedicatedWire(){
+        val input=PersonalAudioInput("audio/wav","RIFF0000WAVE".toByteArray())
+        val routes=listOf(Triple("groq","whisper-large-v3-turbo","https://api.groq.com/openai/v1/audio/transcriptions"),
+            Triple("mistral","voxtral-mini-transcribe-3","https://api.mistral.ai/v1/audio/transcriptions"))
+        for((id,model,url) in routes){
+            val rows=PersonalProviderCatalog.parse(id,JSONObject().put("data",JSONArray().put(JSONObject().put("id",model))))
+            val profile=PersonalMediaRequest.selectDiscoveredProfile(id,rows,"Transkripsikan audio ini",referenceAudio=true)!!
+            assertEquals(id,profile.provider)
+            assertEquals(model,profile.model)
+            val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Transkripsikan audio ini",referenceAudio=true)!!).personalMedia!!
+            assertTrue(task.transcription)
+            assertEquals(url,PersonalMediaWire.request(task,"synthetic-test-key",audioInput=input).url.toString())
+            assertNull(PersonalMediaRequest.naturalCommand(profile,"Terangkan audio ini",referenceAudio=true))
+        }
+        assertTrue(PersonalProviderDiscovery.supportsModelInput("mistral","voxtral-small-latest",JSONObject(),setOf("text","audio")))
+    }
+
 }
