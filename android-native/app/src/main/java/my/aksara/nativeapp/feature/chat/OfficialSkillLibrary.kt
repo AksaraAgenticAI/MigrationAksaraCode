@@ -51,7 +51,7 @@ internal object OfficialSkillLibrary {
     suspend fun replay(context:Context,ids:List<String>,expectedDigest:String):String {
         require(ids.isNotEmpty()&&ids.size<=128&&ids.distinct().size==ids.size)
         val rows=catalogue(context).associateBy{it.id}
-        val guide=context(ids.map{id->activate(context,requireNotNull(rows[id]))})
+        val guide=OfficialSkillLibrary.context(ids.map{id->activate(context,requireNotNull(rows[id]))})
         require(contextDigest(guide)==expectedDigest){"Selected skill changed; reselect it before retrying."}
         return guide
     }
