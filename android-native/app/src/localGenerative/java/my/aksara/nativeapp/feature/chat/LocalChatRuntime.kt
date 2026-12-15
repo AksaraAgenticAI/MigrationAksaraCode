@@ -73,6 +73,27 @@ internal object LocalChatRuntime {
             } }
         }
 
+    /** Batch fitting uses the installed model's actual context window. The
+     * conservative byte estimate reserves completion and template space. */
+    suspend fun memoryBatchProposal(app:Application,rows:List<Pair<String,String>>):Pair<List<String>,String>? =
+        my.aksara.nativeapp.core.network.NativeInferenceScheduler.run {
+            GlobalModelExecution.run { owner.withLock {
+                if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
+                val model=manager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
+                val output=(model.contextTokens/4).coerceAtMost(1024)
+                if(output<128)return@withLock null
+                val budget=model.contextTokens-output-256
+                val selected=mutableListOf<Pair<String,String>>()
+                for(row in rows){
+                    val trial=selected+row
+                    if(AksaraMemoryProfile.deferredPrompt(trial).toByteArray(Charsets.UTF_8).size<=budget)selected.add(row)
+                }
+                if(selected.isEmpty())return@withLock null
+                val result=infer(app,model,AksaraMemoryProfile.deferredPrompt(selected),output,0f){}.answer
+                result.takeIf{it.isNotBlank()}?.let{selected.map{row->row.first} to it}
+            } }
+        }
+
     suspend fun generate(app: Application, prompt: String, onDelta: (String) -> Unit): LocalChatRoute.Result =
         GlobalModelExecution.run { owner.withLock {
             val model = manager(app).selectedDescriptor() ?: return@withLock LocalChatRoute.Result(error = "Belum ada model setempat yang dipilih. Tiada fallback cloud.")

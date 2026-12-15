@@ -75,6 +75,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }finally{archiveMutation=false}
     }
     private var archiveMutation = false
+    private var deferredMemoryJob:Job?=null
     private var journeyGeneration=0L
     @Volatile private var eraseEpoch = 0L
     private var activeRequestId: String? = null
@@ -167,6 +168,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     personalGoals=if(contextReadable&&savedContext.memoryEnabled)savedContext.personalGoals else emptyList(),
                     pendingDrafts = drafts) }
                 if(archive!=snapshot.messages)persistArchive()
+                scheduleDeferredMemory()
                 if(acceptedWorkspace!=null&&(restored.isNotEmpty()||acceptedWorkspace.draft.isNotBlank())){
                     NativeRuntimeBus.publishNotice(if(restored.lastOrNull()?.incomplete==true)WorkspaceNoticeKind.RESPONSE_RECOVERED else WorkspaceNoticeKind.SESSION_RESTORED)
                 }
@@ -321,7 +323,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             personalGoals=if(clearGoals)emptyList() else savedContext.personalGoals,
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
             lastReflection=if(!enabled&&notes.isBlank())"" else savedContext.lastReflection,
-            learning=if(!enabled&&notes.isBlank())LearningLedger() else savedContext.learning,
+            learning=if(!enabled&&notes.isBlank())LearningLedger() else if(!enabled||notes!=savedContext.memoryNotes)
+                savedContext.learning.copy(pendingMemorySources=emptyList()) else savedContext.learning,
             skillLedgerRevision=if(!enabled&&notes!=savedContext.memoryNotes)0 else savedContext.skillLedgerRevision)
         if (enabled) {
             val stamped = AksaraContinuousLearning.stampFactChanges(beforeMemoryEdit, savedContext.memoryNotes)
@@ -576,6 +579,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             return true
         }
         if (state.value.busy || deviceLink.commandActive) return false
+        deferredMemoryJob?.cancel()
         if(!localOnly && !hasPlugin && handleLinkCommand(routeQuestion))return true
         val publicPrefix=Regex("^/umum(?:\\s+|$)",RegexOption.IGNORE_CASE).find(routeQuestion.trim())
         val publicOnly=publicPrefix!=null
@@ -1578,7 +1582,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 lastGraphMatches = retrieval.graphMatches.size
                             ) }
                             inferenceHistory = retrieval.history
-                            localSemanticFactTopics=ContextPolicy.semanticFactTopics(inferenceMemoryNotes,retrieval.semanticMatches)
+                            localSemanticFactTopics=ContextPolicy.semanticFactTopics(inferenceMemoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)
                             semanticContextEngine = engine
                         }
                     } catch (e: CancellationException) {
@@ -1786,6 +1790,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
             val synthesis=if(!explicitMemorySave&&!nativeDeterministic&&
                 AksaraMemoryProfile.synthesisPrompt(memoryQuestion)!=null)memoryQuestion else null
+            if(synthesis!=null&&user.id !in old.learning.pendingMemorySources){
+                val queued=old.copy(learning=old.learning.copy(pendingMemorySources=old.learning.pendingMemorySources+user.id))
+                try{commitOwnerMemory(old,queued)}
+                catch(e:CancellationException){throw e}
+                catch(_:Exception){mutable.update{it.copy(error="Memory consolidation checkpoint could not be saved.")}}
+            }
             return OwnerCapture(synthesis)
         }
         val saraWrite=user.saraExperience==true&&explicitMemorySave
@@ -1866,6 +1876,30 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update{it.copy(busy=false,responsePhase="idle",executionTools=emptyMap())}
                 }
             }
+        }
+        scheduleDeferredMemory()
+    }
+
+    /** Existing ViewModel lifecycle; pending source IDs survive process death.
+     * Optional local work yields to a new chat and commits only against the same snapshot. */
+    private fun scheduleDeferredMemory(){
+        if(!contextReadable||!storageReadable||!savedContext.memoryEnabled||savedContext.learning.pendingMemorySources.isEmpty())return
+        if(deferredMemoryJob?.isActive==true)return
+        deferredMemoryJob=viewModelScope.launch {
+            delay(750)
+            if(state.value.busy||archiveMutation||requestJob?.isActive==true)return@launch
+            val epoch=eraseEpoch
+            val prepared=contextMaintenance.prepareDeferredMemory(state.value.archive){
+                !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch
+            }?:return@launch
+            if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
+            archiveMutation=true
+            try{
+                commitOwnerMemory(prepared.first,prepared.second)
+                if(prepared.first.memoryNotes!=prepared.second.memoryNotes)derivedContext.scheduleClear()
+            }catch(e:CancellationException){throw e}
+            catch(_:Exception){mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}}
+            finally{archiveMutation=false}
         }
     }
 

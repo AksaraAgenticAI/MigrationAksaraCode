@@ -47,7 +47,8 @@ internal class ChatSessionPersistence(
                 contextStore.save(next)
                 val actual=contextStore.load()
                 check(actual.memoryEnabled==next.memoryEnabled&&actual.memoryNotes==next.memoryNotes&&
-                    actual.learning.factStamps==next.learning.factStamps&&actual.learning.skills==next.learning.skills) {
+                    actual.learning.factStamps==next.learning.factStamps&&actual.learning.skills==next.learning.skills&&
+                    actual.learning.pendingMemorySources==next.learning.pendingMemorySources) {
                     "Committed memory differs from the encrypted record."
                 }
             }
