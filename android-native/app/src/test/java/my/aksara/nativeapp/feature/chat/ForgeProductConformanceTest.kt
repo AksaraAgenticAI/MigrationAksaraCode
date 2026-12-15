@@ -7,20 +7,6 @@ import kotlin.random.Random
 
 /** Forge host-only behavioral checks of actual production functions, no network or Android device. */
 class ForgeProductConformanceTest {
-    @Test fun livingMemoryE5AndOwnerControlFixtures(){
-        val engine=my.aksara.nativeapp.UnifiedContextEngineTest()
-        engine.e5FirstDreamingWarmsExistingIndexWithoutGenerativeModelAndDoesNotRepeatWork()
-        engine.e5IdleArchiveResumesAfterResourcePauseWithoutRebuildingCompletedRows()
-        engine.e5NeighborhoodsExtendRecallOnlyWithIndependentSubjectEvidence()
-        engine.e5DreamingAssociatesMatchingCanonicalNoteWithExactOwnerSource()
-        engine.livingMemoryRetainsAdjacentContextOnlyInsideOriginalSession()
-        engine.livingMemoryRecallsDirectOwnerEvidenceWithoutVectorOrGraphMatch()
-        val profile=AksaraMemoryProfileTest()
-        profile.livingMemoryEnrichmentQueueIsIdempotentAndLeavesExplicitManagementAlone()
-        profile.livingMemoryEnrichmentAddsGroundedAttributesWithoutRewritingExistingNotes()
-        AksaraLearningRetrievalTest().livingMemoryDeliveryDeduplicatesEquivalentFormattingButRetainsDistinctClaims()
-    }
-
     @Test fun canonicalMemoryCapacityRetrievalAndDeletionFixtures(){
         var notes=(1..500).joinToString("\n"){n->"[Pengetahuan pengguna] record$n => item$n"}
         notes=AksaraMemoryProfile.learn(notes,"nama projek aku Orchid")

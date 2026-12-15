@@ -884,8 +884,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             if (engine != null) {
                                 val corpus = state.value.archive
                                 val retrieval = derivedContext.retrieve(engine, previous, corpus, localQuestion,
-                                    contextFingerprint(corpus), 16_000, 24, savedContext.learning.factStamps,savedContext.memoryNotes,
-                                     semanticSessionStarts=state.value.sessionStarts)
+                                    contextFingerprint(corpus), 16_000, 24, savedContext.learning.factStamps,savedContext.memoryNotes)
                                 localHistory = retrieval.history
                                 notes=ContextPolicy.selectMemory(savedContext.memoryNotes,localQuestion,savedContext.learning,
                                     enabled=savedContext.memoryEnabled&&contextReadable,
@@ -1113,8 +1112,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             if(engine!=null){
                                 val began=android.os.SystemClock.elapsedRealtime()
                                 val semanticCorpus = state.value.archive
-                                val retrieval=derivedContext.retrieve(engine,previous,semanticCorpus,question,contextFingerprint(semanticCorpus),16000,24,savedContext.learning.factStamps,savedContext.memoryNotes,
-                                     semanticSessionStarts=state.value.sessionStarts)
+                                val retrieval=derivedContext.retrieve(engine,previous,semanticCorpus,question,contextFingerprint(semanticCorpus),16000,24,savedContext.learning.factStamps,savedContext.memoryNotes)
                                 val ids=retrieval.history.map{it.id}.toSet()
                                 preferredPlanIds=ids
                                 notes=ContextPolicy.selectMemory(savedContext.memoryNotes,question,savedContext.learning,
@@ -1581,8 +1579,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             val retrieval = derivedContext.retrieve(engine, previous, semanticCorpus, question, fingerprint,
                                 maxHistoryChars = personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question, completed.size),
                                 maxHistoryTurns = personalContextLimits?.turns ?: 24,
-                                factStamps = savedContext.learning.factStamps,memoryNotes=inferenceMemoryNotes,
-                                 semanticSessionStarts=state.value.sessionStarts)
+                                factStamps = savedContext.learning.factStamps,memoryNotes=inferenceMemoryNotes)
                             mutable.update { it.copy(
                                 lastRetrievalMs = android.os.SystemClock.elapsedRealtime() - retrievalStarted,
                                 lastSemanticMatches = retrieval.semanticMatches.size,
@@ -1815,13 +1812,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         val saraWrite=user.saraExperience==true&&explicitMemorySave
         if(saraWrite)showSaraReceipt("sara.di.memory_write.save_pending",60_000L)
-        val captured=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id,AksaraMemoryProfile.revisionKind(memoryQuestion)),"owner")
-        // Fast capture stays authoritative and immediate. Its source can still
-        // receive additive local enrichment after the answer; no extra cloud call.
-        val pending=AksaraMemoryProfile.deferredEnrichmentSources(captured.learning.pendingMemorySources,user.id,
-            memoryQuestion,explicitMemorySave,nativeDeterministic)
-        val next=if(pending==captured.learning.pendingMemorySources)captured else
-            captured.copy(learning=captured.learning.copy(pendingMemorySources=pending))
+        val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id,AksaraMemoryProfile.revisionKind(memoryQuestion)),"owner")
         try{
             commitOwnerMemory(old,next)
             if(saraWrite)showSaraReceipt("sara.di.memory_write.save_confirmed")
@@ -1851,10 +1842,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val proposal:(suspend (String)->String?)?=if(delivered==null||delivered.provider=="aksara_local")null
                     else { prompt -> interpretMemoryCapture(synthesisInput,prompt,delivered) }
                 val priorNotes=savedContext.memoryNotes
-                val synthesized=ChatPerformanceTrace.section("aksara.chat.owner_synthesis"){
-                    contextMaintenance.synthesizeOwnerFact(synthesisInput,user.at,user.id,proposal){activeRequestId==requestId&&contextReadable}
-                }
-                if(synthesized){
+                if(contextMaintenance.synthesizeOwnerFact(synthesisInput,user.at,user.id,proposal){activeRequestId==requestId&&contextReadable}){
                     derivedContext.ownerMemoryChanged(priorNotes,savedContext.memoryNotes)
                 }
             }catch(_:CancellationException){ /* final persistence below still owns cleanup */ }
@@ -1908,46 +1896,23 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Existing ViewModel lifecycle; pending source IDs survive process death.
      * Optional local work yields to a new chat and commits only against the same snapshot. */
     private fun scheduleDeferredMemory(){
-        if(!contextReadable||!storageReadable||!savedContext.memoryEnabled)return
-        if(savedContext.memoryNotes.isBlank()&&savedContext.learning.pendingMemorySources.isEmpty()&&state.value.archive.isEmpty())return
+        if(!contextReadable||!storageReadable||!savedContext.memoryEnabled||savedContext.learning.pendingMemorySources.isEmpty())return
         if(deferredMemoryJob?.isActive==true)return
         deferredMemoryJob=viewModelScope.launch {
-            // E5 runs first, independently of any optional local generative model.
-            // Only continue a bounded idle slice when progress was made.
-            while(isActive){
-                delay(750)
-                if(state.value.busy||archiveMutation||requestJob?.isActive==true)return@launch
-                val epoch=eraseEpoch
-                val snapshot=savedContext
-                val archive=state.value.archive
-                val current={ !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&
-                    eraseEpoch==epoch&&savedContext==snapshot&&state.value.archive==archive }
-                val semantic=try{ChatPerformanceTrace.section("aksara.chat.e5_dreaming"){
-                    derivedContext.prepareSemanticDreaming(archive,snapshot.memoryNotes,
-                        snapshot.learning.factStamps,current)
-                }}
-                    catch(e:CancellationException){throw e}
-                    catch(_:Exception){null}catch(_:LinkageError){null}
-                if(!current())return@launch
-                if(semantic!=null&&semantic.indexed>0&&semantic.remaining>0)continue
-                // Optional source-grounded generative enrichment remains additive.
-                val prepared=contextMaintenance.prepareDeferredMemory(archive){
-                    !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch
-                }?:return@launch
-                if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
-                archiveMutation=true
-                try{
-                    commitOwnerMemory(prepared.first,prepared.second)
-                    if(prepared.first.memoryNotes!=prepared.second.memoryNotes)derivedContext.ownerMemoryChanged(prepared.first.memoryNotes,prepared.second.memoryNotes)
-                }catch(e:CancellationException){throw e}
-                catch(_:Exception){
-                    mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}
-                    return@launch
-                }finally{archiveMutation=false}
-                if(prepared.second.learning.pendingMemorySources.size>=prepared.first.learning.pendingMemorySources.size)return@launch
-                // One more E5 pass also indexes newly enriched notes, even when
-                // the optional proposal queue has now been drained.
-            }
+            delay(750)
+            if(state.value.busy||archiveMutation||requestJob?.isActive==true)return@launch
+            val epoch=eraseEpoch
+            val prepared=contextMaintenance.prepareDeferredMemory(state.value.archive){
+                !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch
+            }?:return@launch
+            if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
+            archiveMutation=true
+            try{
+                commitOwnerMemory(prepared.first,prepared.second)
+                if(prepared.first.memoryNotes!=prepared.second.memoryNotes)derivedContext.ownerMemoryChanged(prepared.first.memoryNotes,prepared.second.memoryNotes)
+            }catch(e:CancellationException){throw e}
+            catch(_:Exception){mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}}
+            finally{archiveMutation=false}
         }
     }
 
