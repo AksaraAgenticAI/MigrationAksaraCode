@@ -35,3 +35,12 @@ No removal of protected-material/credential handling, context-sharing consent, a
 ## Remaining acceptance
 
 Regression fixtures cover examples, not all natural language. The lightweight Malay/English hints are deliberately not a general semantic classifier; ambiguous phrasing may still rely on the existing model path, whose availability varies by provider. Full repository-wide regex inventory and end-to-end runtime verification are not claimed. Continue with the locked intelligence and lifecycle audits; retain all acceptance checkboxes until evidence exists.
+
+
+## Follow-up: provider-neutral media and selected Skills
+
+- 74ed6dd1: native Adaptive media admission now considers OpenRouter for compatible inline audio, video, PDF and mixed media rather than pinning all non-image attachments to Gemini. Discover a current free model whose input modalities cover the entire request, pin its identity, disable alternate model fallback and select native PDF parsing. Preserve MIME/byte bounds, sharing consent and provider-owned receipt isolation. Buffer raw media results until the complete wire acknowledgement and model identity are checked; an accepted wire count is not proof of semantic understanding.
+- 641f7f2d: BYOK OpenRouter can carry compatible typed raw media with exact selected-model metadata admission; existing Gemini adapter also accepts the extended inline wire. Preserve selected account/model, billing authorization and buffered response identity checks. Do not switch paid models silently.
+- 01a69268: selected official Skill reference data can accompany ordinary ChatGPT turns and compatible attachments. Keep the selected guide out of developer instructions, grant no new tools or external file access, preserve the context byte bound and separate public research/native/catalogue tool routes. Adaptive fallback remains subject to context-sharing consent. Retry binding and physical execution still require verification.
+
+Gemini-specific upload receipts remain bound to their original provider. Other providers must have real compatible adapters and model capability metadata before they may receive raw media. Generation adapters are distinct from analysis inputs; universal generation parity is not claimed. Fixed enhanced ChatGPT capability admission, memory alias migration, and provider-aware output budgets remain open. Added regression fixtures without executing tests. No CI inspection, deployment, compilation, or merge.
