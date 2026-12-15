@@ -96,3 +96,21 @@ All twelve are mandatory acceptance workstreams within the same PR, not twelve i
 - Fully automatic capture is the central requirement: semantic understanding rather than restrictive sentence matching. Necessary privacy, deletion and truthful persistence protections remain, without imposing arbitrary admission rules.
 - Complete the evidence-led regression investigation, inventory and responsibility mapping before changing production code. Consolidate overlapping work into cohesive implementation batches and verify once per meaningful change. Report evidence, failures and remaining physical tests. Do not merge or mark ready prematurely.
 - Planning approved; implementation not started in this update. All benchmark outcomes and the exact regression root cause remain unverified.
+
+
+## Owner-locked refinement — Adaptive Memory Capacity & Resource Governance (2026-12-15)
+Approved at 04:17 UTC. Absorb into existing workstreams 07 (Adaptive Retrieval), 08 (Memory Capacity Refinement), and 10 (Resource Optimization), with procedural-memory lifecycle under 06. This is not a separate engine or thirteenth workstream.
+
+Mandatory governing principles: Dynamic, Automatic, Adaptive, Scalable. Replace arbitrary fixed operational admission, capacity and retrieval limits with evidence-based resource governance; no user-required tuning or special memory syntax.
+
+| Existing fixed value | Locked target |
+| --- | --- |
+| NativeMemoryDefaults.MAX_NOTE_CHARS = 32,000 | Scalable canonical record storage; no fixed aggregate character ceiling that silently rejects or truncates valid owner memory. Audit existing encrypted storage and migrate compatibly only if needed. |
+| Ordinary fact selection = 3 | Dynamic semantic relevance selection, adapting to query complexity, available context and model capability. |
+| Ordinary preference selection = 5 | Dynamic relevance selection; avoid unrelated preferences and arbitrary top-count starvation. |
+| Combined memory context budget = 2,800 characters | Adaptive token budget based on active model capability/context window, reserved output and other input context, task relevance and resource/cost constraints. Reuse Model Capability Profiler. |
+| Learning skill representation = 40 | Scalable procedural memory with consolidation, revisions, retirement and selective recall; distinguish skills from owner facts. |
+
+Audit all affected capture, serialization, migration, consolidation, retrieval and UI-projection paths for hidden fixed truncation/rejection limits, not just these five constants. Preserve all existing valid memory during migration and storage pressure. Never equate scalable with unlimited RAM, disk, context window, or unbounded work: real device/model capacity, protocol constraints, privacy controls, deletion, integrity, cancellation and backpressure remain enforced. Handle resource scarcity with graceful degradation, resumable work and observable failure rather than silent data loss. No duplicate stores, indexes, model profilers or policy engines. Benchmark large memory collections, overflow of legacy limits, low-memory/storage conditions, simple versus complex requests, cross-provider token budgets and restart durability. Acceptance requires measured results, not just raising constants or green CI.
+
+Planning locked; no production-code implementation authorized by this update.
