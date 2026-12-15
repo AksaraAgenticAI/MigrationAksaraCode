@@ -7,6 +7,8 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,11 +25,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import my.aksara.nativeapp.core.design.aksaraMotionAllowed
+import my.aksara.nativeapp.core.design.*
 
 /** One presentation owner per workspace. Slots report geometry and actual state; no execution ownership. */
 internal enum class SaraCharacterSurface { ANCHOR, ISLAND, HOME, VOICE }
-internal data class SaraCharacterPresentation(val state:SaraMotionState,val engaged:Boolean,val motion:Boolean,val audio:Float,val description:String,val showStatusRing:Boolean=true)
+internal data class SaraCharacterPresentation(val state:SaraMotionState,val engaged:Boolean,val motion:Boolean,val audio:Float,val description:String,val showStatusRing:Boolean=true,val idlePhrase:String?=null)
 internal data class SaraCharacterGeometry(val center:Offset,val size:Size)
 
 internal class SaraCharacterOwner {
@@ -48,7 +50,7 @@ internal class SaraCharacterOwner {
 internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner?>{null}
 
 @Composable internal fun SaraCharacterSlot(surface:SaraCharacterSurface,state:SaraMotionState,engaged:Boolean,
-    width:Dp,height:Dp,modifier:Modifier=Modifier,motionEnabled:Boolean=true,audioLevel:Float=0f,description:String="Sara"){
+    width:Dp,height:Dp,modifier:Modifier=Modifier,motionEnabled:Boolean=true,audioLevel:Float=0f,description:String="Sara",idlePhrase:String?=null){
     val owner=LocalSaraCharacterOwner.current
     if(owner==null){
         SaraMascot(state,engaged,modifier,width,height,motionEnabled,audioLevel,description,showStatusRing=surface!=SaraCharacterSurface.VOICE)
@@ -56,7 +58,7 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
     }
     val token=remember(owner,surface){Any()}
     DisposableEffect(owner,token,surface){owner.register(token,surface);onDispose{owner.unregister(token)}}
-    SideEffect{owner.presentation(token,SaraCharacterPresentation(state,engaged,motionEnabled,audioLevel,description,surface!=SaraCharacterSurface.VOICE))}
+    SideEffect{owner.presentation(token,SaraCharacterPresentation(state,engaged,motionEnabled,audioLevel,description,surface!=SaraCharacterSurface.VOICE,idlePhrase))}
     Box(modifier.size(width,height).onGloballyPositioned{c->
         if(c.isAttached&&c.size.width>0&&c.size.height>0){
             val size=Size(c.size.width.toFloat(),c.size.height.toFloat())
@@ -147,5 +149,16 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
             width=68.dp,height=54.dp,motionEnabled=shown&&motion,
             compact=(geometry?.size?.width?:baseWidth)<with(density){48.dp.toPx()},
             audioLevel=if(motion)presentation?.audio?.takeIf{it.isFinite()}?.coerceIn(0f,1f)?:0f else 0f,description=if(shown)presentation?.description.orEmpty() else "",showStatusRing=presentation?.showStatusRing!=false)
+        val phrase=target?.first?.idlePhrase?.takeIf{shown&&owner.targetSurface()==SaraCharacterSurface.ANCHOR&&!owner.idleBlocked}
+        if(phrase!=null){
+            val bubbleHalf=with(density){66.dp.toPx()}
+            val horizontalLimit=(rootSize.width/2f-bubbleHalf).coerceAtLeast(0f)
+            val below=with(density){40.dp.toPx()}
+            AksaraGlassSurface(Modifier.widthIn(max=132.dp).graphicsLayer{
+                translationX=x.coerceIn(-horizontalLimit,horizontalLimit);translationY=y+below
+            },radius=999.dp,role=LiquidGlassRole.Floating,border=androidx.compose.ui.graphics.Color.Transparent){
+                AksaraText(phrase,Modifier.padding(horizontal=10.dp,vertical=3.dp),size=12f,maxLines=1,softWrap=false,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
+            }
+        }
     }
 }

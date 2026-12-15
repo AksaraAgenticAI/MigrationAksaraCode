@@ -549,7 +549,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         SaraCharacterSlot(SaraCharacterSurface.ANCHOR,
             if(touchPulse||greetingPulse||completedPulse)saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),completedPulse,greetingPulse||touchPulse)
             else if(visibleIdle!=null)SaraMotionState.PLAYFUL else if(idleEnabled&&motion)roamState else saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),false,false),
-            false,68.dp,54.dp,modifier=Modifier.align(Alignment.Center).offset(x=roamOffset,y=if(visibleIdle!=null)(-8).dp else 0.dp),motionEnabled=motion,description="Sara")
+            false,68.dp,54.dp,modifier=Modifier.align(Alignment.Center).offset(x=roamOffset,y=if(visibleIdle!=null)(-8).dp else 0.dp),motionEnabled=motion,description="Sara",idlePhrase=visibleIdle)
     }else if(!sharedCharacter&&showCharacter&&showSaraAnchor&&(!saraShortcutsOpen||active)){
         val destination=if(active) islandCenter?.let{target->anchorCenter?.let{target-it}} else null
         val shift=destination?:Offset.Zero
@@ -565,7 +565,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             translationX=x;translationY=y;scaleX=scale;scaleY=scale
         },width=68.dp,height=54.dp,motionEnabled=motion,description=if(active)"Sara activity" else "Sara")
     }
-    if(idleEnabled)AnimatedVisibility(visible=visibleIdle!=null,modifier=Modifier.align(Alignment.BottomCenter).offset(x=roamOffset),
+    if(idleEnabled&&!sharedCharacter)AnimatedVisibility(visible=visibleIdle!=null,modifier=Modifier.align(Alignment.BottomCenter).offset(x=roamOffset),
         enter=if(motion)fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
         exit=if(motion)fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None){
         AksaraGlassSurface(Modifier.widthIn(max=132.dp).semantics{testTag="sara-playful-idle"},radius=999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){

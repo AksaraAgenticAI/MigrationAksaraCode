@@ -1443,7 +1443,7 @@ const val WelcomeText = "Good to see you, curious mind."
                             AksaraDialogHeader(uiLabel("Select text","Pilih teks"),onBack={dismissOverlay()})
                             Column(Modifier.heightIn(max=320.dp).fillMaxWidth().verticalScroll(rememberScrollState())){
                                 CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(AksaraSemanticColour.primary,AksaraSemanticColour.primary.copy(alpha=.28f))){
-                                    if(selected.text.none{it in "*#`|["})SelectionContainer{AksaraText(selected.text,Modifier.fillMaxWidth(),size=15f,line=23.85f)}
+                                    if(!markdownPresentationNeeded(selected.text))SelectionContainer{AksaraText(selected.text,Modifier.fillMaxWidth(),size=15f,line=23.85f)}
                                     else NativeMarkdown(selected.text,Modifier.fillMaxWidth())
                                 }
                             }
@@ -1506,15 +1506,17 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
     onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false,
     onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null,onSelectText:(()->Unit)?=null,onAttachArtifact:((Uri)->Unit)?=null) {
     val ai=message.role!="user"
-    val displayText=if(message.model=="local-philosophy-quote")compactPhilosophyAttribution(message.text) else message.text
-    val showActions=!initial && !message.id.startsWith("welcome") && !message.incomplete
+    val attachmentSuffix=if(!ai&&message.text.endsWith("]"))message.text.substringAfterLast("\n\n[Lampiran: ","").removeSuffix("]").takeIf{it.isNotBlank()} else null
+    val visibleMessage=if(attachmentSuffix!=null)message.text.substringBeforeLast("\n\n[Lampiran: ") else message.text
+    val displayText=if(message.model=="local-philosophy-quote")compactPhilosophyAttribution(visibleMessage) else visibleMessage
+    val showActions=!initial && !message.id.startsWith("welcome") && (!message.incomplete||displayText.isNotBlank())
     val actions=if(showActions) buildList {
         if(ai&&onListen!=null)add(MessageContextAction(if(listening)"Stop" else "Listen",if(listening)"stop" else "speaker",onListen))
         if(onCopy!=null)add(MessageContextAction("Copy","copy",onCopy))
         if(onSelectText!=null&&displayText.isNotBlank())add(MessageContextAction("Select text","file-text",onSelectText))
         if(!ai&&onEdit!=null)add(MessageContextAction("Edit","pencil",onEdit))
         if(!ai&&onReuse!=null)add(MessageContextAction("Reuse","repeat"){onReuse(message.text)})
-        if(ai&&onRetry!=null)add(MessageContextAction("Regenerate","refresh",onRetry))
+        if(ai&&onRetry!=null)add(MessageContextAction(if(message.incomplete)"Retry" else "Regenerate","refresh",onRetry))
         if(onDetails!=null)add(MessageContextAction("Details","info",onDetails))
         if(onDelete!=null)add(MessageContextAction("Delete","trash",onDelete))
     } else emptyList()
@@ -1533,7 +1535,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             accountName,contentWidth,aksaraResolvedTextStyle(11f,15f,550,AksaraUnifiedGlass.primary),
             horizontalPadding=identityPadding,avatar=identityAvatar,gap=identityGap,minimum=112.dp)
         val bubbleWidth=adaptiveMessageWidth(displayText,contentWidth,if(ai)26.dp else 30.dp,style,
-            wide=studio||video,minimum=identityMinimum)
+            wide=studio||video||attachmentSuffix!=null,minimum=identityMinimum)
         Box(Modifier.fillMaxWidth(),contentAlignment=if(ai)Alignment.CenterStart else Alignment.CenterEnd) {
             AksaraGlassSurface(
                 Modifier.width(bubbleWidth).testTagCompat("bubble")
@@ -1557,13 +1559,24 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         NativeMarkdown(quoteFooter,Modifier.fillMaxWidth(),alignEnd=true,onMessageLongPress=messageLongPress)
                     } else if(message.text.isEmpty() && !studio && !video) {
                         AksaraText("•••",Modifier.fillMaxWidth(),size=15f,line=23f,color=AksaraUnifiedGlass.primary)
-                    } else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||!markdownPresentationNeeded(message.text))) {
+                    } else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||!markdownPresentationNeeded(displayText))) {
                         AksaraText(displayText,Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
                     } else {
                         Column(Modifier.fillMaxWidth()) {
                             if(message.text.isNotEmpty()) NativeMarkdown(displayText,Modifier.fillMaxWidth(),onMessageLongPress=messageLongPress)
                             if(studio) my.aksara.nativeapp.feature.studio.StudioChatImage(message.studioImageId!!)
                             if(video) AutonomousVideoCard(message.id,onAttachArtifact)
+                        }
+                    }
+                    if(attachmentSuffix!=null){
+                        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+                            Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                AksaraIcon("attachment-folder-open",Modifier.size(22.dp),AksaraUnifiedGlass.primary)
+                                Column(Modifier.weight(1f)){
+                                    AksaraText(uiLabel("Attachment","Lampiran"),size=10f,color=AksaraUnifiedGlass.secondary)
+                                    AksaraText(attachmentSuffix,size=12f,line=17f)
+                                }
+                            }
                         }
                     }
 

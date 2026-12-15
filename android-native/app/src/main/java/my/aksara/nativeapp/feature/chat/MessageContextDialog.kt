@@ -18,13 +18,13 @@ data class MessageContextAction(val label:String,val icon:String,val run:()->Uni
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
             actions.forEach{action->
-                val ink=if(action.label.startsWith("Delete"))Color(0xFFE57373) else AksaraUnifiedGlass.primary
+                val ink=if(action.icon=="trash")AksaraSemanticColour.error else AksaraUnifiedGlass.primary
                 Row(Modifier.fillMaxWidth().height(45.dp).aksaraBouncyClick{onSelect(action)},
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                     AksaraGlassSurface(Modifier.size(36.dp),radius=999.dp,shape=CircleShape,role=LiquidGlassRole.Row,border=Color.Transparent){
                         AksaraIcon(action.icon,Modifier.align(Alignment.Center).size(20.dp),ink)
                     }
-                    AksaraText(action.label,size=14f,line=18f,weight=500,color=ink)
+                    AksaraText(when(action.label){"Stop"->uiLabel("Stop","Henti");"Listen"->uiLabel("Listen","Dengar");"Copy"->uiLabel("Copy","Salin");"Select text"->uiLabel("Select text","Pilih teks");"Edit"->uiLabel("Edit","Sunting");"Reuse"->uiLabel("Reuse","Guna semula");"Regenerate"->uiLabel("Regenerate","Jana semula");"Retry"->uiLabel("Retry","Cuba semula");"Details"->uiLabel("Details","Butiran");"Delete"->uiLabel("Delete","Padam");else->action.label},size=14f,line=18f,weight=500,color=ink)
                 }
             }
         }
