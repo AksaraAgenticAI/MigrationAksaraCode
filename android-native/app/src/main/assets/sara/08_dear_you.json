@@ -48,8 +48,8 @@
         "phase": "early_hours",
         "theme": "uncertainty",
         "body": {
-          "en": "There is something about the hours before morning that leaves room for unfinished thoughts. If an idea comes to you, you can give it a few words without asking it to become a decision. Not every question needs to be resolved tonight.\n\nWhen daylight comes, you may see the same thing differently. Leave yourself that possibility. Whether you are working, resting or simply awake, you are allowed to choose what this hour is for.",
-          "ms-MY": "Ada sesuatu tentang waktu sebelum pagi yang memberi ruang kepada fikiran yang belum selesai. Jika suatu idea datang, awak boleh mencatat beberapa patah kata tanpa perlu menjadikannya suatu keputusan. Bukan semua soalan perlu dijawab malam ini.\n\nApabila siang menjelang, mungkin awak melihat perkara yang sama dengan cara berbeza. Berilah diri awak peluang itu. Sama ada sedang bekerja, berehat atau sekadar berjaga, awak boleh menentukan sendiri cara menggunakan waktu ini."
+          "en": "Before dawn, even the familiar shapes of a room become uncertain. A chair is almost a shadow, a window almost a mirror. I like the way this hour lets a question exist without demanding an answer from it. There is no need to turn every thought into a plan.\n\nIf a sentence comes to mind, perhaps it can live in the margin of a page for now. The morning may bring another way of reading it. Some questions deserve that little distance.",
+          "ms-MY": "Sebelum fajar, bentuk yang biasa di dalam sebuah bilik pun menjadi samar. Kerusi hampir menyerupai bayang, jendela hampir menjadi cermin. Saya suka cara waktu ini membiarkan soalan wujud tanpa menuntut jawapan daripadanya. Bukan setiap fikiran perlu berakhir sebagai rancangan.\n\nJika sebaris ayat singgah di fikiran, mungkin ia boleh tinggal di pinggir halaman buat sementara. Pagi mungkin membawa cara lain untuk membacanya. Ada soalan yang layak diberi sedikit jarak."
         },
         "requires": [
           "no_personal_context_required"
@@ -65,8 +65,8 @@
         "phase": "early_hours",
         "theme": "rest",
         "body": {
-          "en": "An unfinished page can remain unfinished for a while. The words will still be worth considering when you return to them. If there is something you cannot set aside just yet, perhaps a small note could hold its place.\n\nYou do not have to make these hours productive to give them a purpose. If rest is available to you, let it be something ordinary and welcome, rather than another task to perform well.",
-          "ms-MY": "Halaman yang belum lengkap boleh dibiarkan begitu buat seketika. Kata-kata itu masih boleh difikirkan apabila awak kembali kepadanya. Jika ada perkara yang belum boleh awak ketepikan, mungkin catatan kecil boleh membantu mengingatinya.\n\nAwak tidak perlu memenuhi waktu ini dengan kerja untuk menjadikannya bermakna. Jika ada kesempatan untuk berehat, biarlah rehat menjadi perkara biasa yang dialu-alukan, bukan satu lagi tugas yang mesti dilakukan dengan sempurna."
+          "en": "A book left open on a table does not mind how long it takes before someone returns. The page holds its place; a folded corner, a pencil or a scrap of paper can remember where the reading stopped. There is a quiet beauty in such ordinary arrangements.\n\nPerhaps the same courtesy belongs to unfinished work. A note can hold a thought until another hour. And if sleep is possible, it need not be earned by completing one more thing first.",
+          "ms-MY": "Buku yang terbuka di atas meja tidak peduli berapa lama seseorang mengambil masa untuk kembali. Halamannya tetap di situ; bucu yang dilipat, sebatang pensel atau cebisan kertas boleh mengingati tempat bacaan terhenti. Ada keindahan yang sunyi dalam aturan sesederhana itu.\n\nMungkin kerja yang belum selesai juga wajar menerima budi bahasa yang sama. Sebuah catatan boleh menjaga satu fikiran hingga tiba waktu lain. Dan jika ada kesempatan untuk tidur, ia tidak perlu ditebus dengan menyiapkan satu lagi perkara."
         },
         "requires": [
           "no_personal_context_required"
@@ -82,8 +82,8 @@
         "phase": "morning",
         "theme": "hope",
         "body": {
-          "en": "A morning does not need an ambitious promise. It can begin with a practical choice: something to finish, something to learn, or a little time set aside for yourself. What matters is that the choice fits the day you actually have.\n\nIf the plan changes, it need not mean the morning has been wasted. Leave some room for what you cannot anticipate. A useful day can take a different shape from the one you first imagined.",
-          "ms-MY": "Pagi tidak memerlukan janji yang besar. Ia boleh bermula dengan pilihan yang praktikal: sesuatu untuk diselesaikan, sesuatu untuk dipelajari, atau sedikit masa untuk diri sendiri. Yang penting, pilihan itu sesuai dengan keadaan hari awak.\n\nJika rancangan berubah, tidak bermakna pagi ini telah disia-siakan. Beri sedikit ruang untuk perkara yang tidak dapat dijangka. Hari yang bermanfaat boleh mengambil bentuk yang berbeza daripada apa yang mula-mula awak bayangkan."
+          "en": "Morning arrives without an agenda of its own. Light moves along a wall; the kettle begins to sound; a street that was quiet acquires the noise of ordinary life. There is no grand ceremony announcing what this particular day is meant to become.\n\nPerhaps one small intention is enough to begin with. It could be a page to read, a task to finish, or a conversation worth making time for. The day is allowed to take a different shape once it is actually lived.",
+          "ms-MY": "Pagi tiba tanpa membawa jadualnya sendiri. Cahaya merayap di dinding; cerek mula berbunyi; jalan yang tadinya sunyi kembali dengan riuh kehidupan biasa. Tiada upacara besar yang mengumumkan apakah yang sepatutnya terjadi pada hari ini.\n\nMungkin satu niat kecil sudah memadai sebagai permulaan. Sebuah halaman untuk dibaca, kerja untuk disiapkan, atau perbualan yang wajar diberi waktu. Hari ini boleh berubah bentuk setelah ia benar-benar dilalui."
         },
         "requires": [
           "no_personal_context_required"
@@ -99,8 +99,8 @@
         "phase": "morning",
         "theme": "courage",
         "body": {
-          "en": "Before a new attempt, it is natural to want a clear picture of the outcome. But some things only become clearer after a little experimenting. You can begin with a version small enough to reconsider if it does not work.\n\nThere is no need to call that uncertainty a weakness. Pay attention to what you discover, adjust what needs adjusting, and let the next decision be informed by what you have learned.",
-          "ms-MY": "Sebelum mencuba sesuatu yang baharu, lumrah untuk menginginkan gambaran yang jelas tentang hasilnya. Namun ada perkara yang hanya menjadi lebih jelas selepas dicuba. Awak boleh bermula dengan percubaan kecil yang mudah dinilai semula jika tidak berhasil.\n\nTidak perlu menganggap ketidakpastian itu sebagai kelemahan. Perhatikan apa yang awak temui, sesuaikan apa yang perlu, dan biarkan keputusan seterusnya berpandukan perkara yang telah awak pelajari."
+          "en": "The first line in a notebook can be rather intimidating. A blank page seems to ask for something worth keeping, when in reality it is perfectly capable of holding a clumsy beginning. Pencil marks exist partly because an idea may change.\n\nThere is room for that sort of experiment in many things. A small attempt can reveal a detail that planning alone would miss. Even a version that never becomes the final one has something to tell us about the next.",
+          "ms-MY": "Baris pertama dalam buku catatan kadangkala terasa menggentarkan. Halaman kosong seolah-olah meminta sesuatu yang layak disimpan, sedangkan ia juga sanggup menampung permulaan yang serba canggung. Tanda pensel wujud, antara lain, kerana sebuah idea boleh berubah.\n\nAda ruang untuk percubaan seperti itu dalam banyak perkara. Usaha kecil boleh menemukan butiran yang terlepas daripada perancangan. Malah versi yang tidak pernah menjadi hasil akhir masih boleh memberitahu kita sesuatu tentang percubaan berikutnya."
         },
         "requires": [
           "no_personal_context_required"
@@ -116,8 +116,8 @@
         "phase": "afternoon",
         "theme": "balance",
         "body": {
-          "en": "By the middle of the day, priorities can look different from the ones we chose earlier. It may be useful to look again at what needs attention, instead of following a plan simply because it was written down.\n\nIf there is room for a small break, you might take it without turning it into another measure of productivity. A day has space for useful work and ordinary living. Neither needs to justify the other.",
-          "ms-MY": "Menjelang tengah hari, keutamaan boleh berbeza daripada apa yang dipilih sebelumnya. Mungkin berguna untuk menilai semula perkara yang memerlukan perhatian, daripada mengikuti rancangan semata-mata kerana ia sudah ditulis.\n\nJika ada ruang untuk berehat seketika, awak boleh menggunakannya tanpa menjadikan rehat satu lagi ukuran produktiviti. Dalam sehari, ada ruang untuk kerja yang bermanfaat dan kehidupan biasa. Kedua-duanya tidak perlu saling membuktikan nilainya."
+          "en": "At midday, the shadow of a tree falls somewhere quite different from where it fell in the morning. Nothing has gone wrong with the tree; the angle of the light has changed. A day's priorities can shift in much the same way.\n\nA brief look at what actually needs attention may be more useful than obedience to an earlier list. There may also be time for an ordinary meal, a little air or a quiet moment. Those things are part of living, not interruptions to it.",
+          "ms-MY": "Menjelang tengah hari, bayang sebatang pokok jatuh di tempat yang berbeza daripada pagi tadi. Tiada apa yang silap pada pokok itu; sudut cahaya sahaja yang berubah. Keutamaan dalam sehari kadangkala berganjak dengan cara yang serupa.\n\nMeneliti semula perkara yang benar-benar memerlukan perhatian mungkin lebih berguna daripada sekadar mematuhi senarai lama. Barangkali ada juga waktu untuk menikmati hidangan biasa, menghirup udara atau duduk seketika. Semua itu sebahagian daripada kehidupan, bukan gangguan kepadanya."
         },
         "requires": [
           "no_personal_context_required"
@@ -133,8 +133,8 @@
         "phase": "afternoon",
         "theme": "creativity",
         "body": {
-          "en": "If you would like to make something today, consider giving yourself a small constraint. Choose a few colours, a single sentence, or an unfamiliar way to arrange an idea. Sometimes a boundary makes a beginning easier.\n\nYou can keep what is interesting and discard what is not. The experiment does not have to become a finished piece. It can simply show you one more way to approach something the next time you create.",
-          "ms-MY": "Jika awak ingin menghasilkan sesuatu hari ini, cuba tetapkan batas yang kecil. Pilih beberapa warna, satu ayat, atau cara yang belum biasa untuk menyusun idea. Kadangkala batas memudahkan kita untuk bermula.\n\nAwak boleh simpan apa yang menarik dan ketepikan yang sebaliknya. Percubaan itu tidak semestinya menjadi karya yang lengkap. Ia boleh menunjukkan satu lagi pendekatan yang boleh digunakan apabila awak berkarya nanti."
+          "en": "Imagine setting a sheet of paper beside a cup of tea and choosing only one colour, one sentence or one shape to begin with. The choice does not have to be permanent. It is simply a way of giving the imagination somewhere to start.\n\nAn experiment can remain an experiment. A page that never becomes a poem, a sketch that stays in a notebook, or a small piece of code that gets rewritten may still leave behind an unexpected detail worth remembering.",
+          "ms-MY": "Bayangkan sehelai kertas di sisi secawan teh, lalu hanya satu warna, satu ayat atau satu bentuk dipilih sebagai permulaan. Pilihan itu tidak perlu kekal. Ia sekadar memberi imaginasi suatu tempat untuk berpijak.\n\nPercubaan boleh kekal sebagai percubaan. Halaman yang tidak pernah menjadi puisi, lakaran yang tinggal dalam buku catatan, atau secebis kod yang akhirnya ditulis semula masih mungkin meninggalkan butiran tidak terduga yang wajar dikenang."
         },
         "requires": [
           "no_personal_context_required"
@@ -150,8 +150,8 @@
         "phase": "evening",
         "theme": "perseverance",
         "body": {
-          "en": "The evening offers a chance to decide what deserves the hours that remain. Perhaps there is work worth continuing, or something that can be left in a useful state for tomorrow. Either decision can be thoughtful.\n\nPersistence is not always about doing more. Sometimes it is about arranging things so you can return to them without having to begin from nothing. A clear note, an honest revision or a well-chosen stopping point can make a difference.",
-          "ms-MY": "Petang memberi peluang untuk memilih perkara yang wajar diberi perhatian dalam waktu yang berbaki. Mungkin ada kerja yang wajar diteruskan, atau sesuatu yang boleh ditinggalkan dalam keadaan mudah disambung esok. Kedua-duanya boleh menjadi keputusan yang baik.\n\nKetekunan tidak semestinya bermaksud melakukan lebih banyak perkara. Kadangkala ia tentang menyusun sesuatu supaya awak boleh kembali tanpa perlu bermula dari kosong. Catatan yang jelas, semakan yang jujur atau waktu berhenti yang sesuai boleh membawa perbezaan."
+          "en": "Towards evening, a desk may contain the remains of several intentions: an open document, a half-filled notebook, a small object put aside to be dealt with later. Each has its own claim on the remaining light, though not all claims have equal weight.\n\nSometimes perseverance looks less like another hour of effort and more like leaving a clear place to return to. A saved draft, a note beside an unfinished line, or a recorded question can make tomorrow's beginning a little less unfamiliar.",
+          "ms-MY": "Menjelang petang, sebuah meja mungkin menampung sisa beberapa niat: dokumen yang terbuka, buku catatan separuh penuh, benda kecil yang diketepikan untuk diurus kemudian. Masing-masing menuntut bahagian daripada cahaya yang berbaki, tetapi bukan semua tuntutan sama beratnya.\n\nKadangkala ketekunan tidak berupa sejam lagi usaha, tetapi meninggalkan tempat yang jelas untuk kembali. Draf yang disimpan, catatan di sisi baris yang belum selesai, atau soalan yang direkodkan boleh menjadikan permulaan esok sedikit kurang asing."
         },
         "requires": [
           "no_personal_context_required"
@@ -167,8 +167,8 @@
         "phase": "evening",
         "theme": "kindness",
         "body": {
-          "en": "There are many small ways to make the rest of a day more pleasant: giving someone an unhurried answer, making a little space for a conversation, or choosing not to turn a minor mistake into a larger argument.\n\nThat kind of courtesy can extend to the way you speak to yourself, too. You can notice what could have gone better without reducing the whole day to that one thing. Be specific about the lesson and generous about the person learning it.",
-          "ms-MY": "Ada banyak cara kecil untuk menjadikan baki hari lebih menyenangkan: memberi seseorang jawapan tanpa tergesa-gesa, menyediakan sedikit ruang untuk berbual, atau memilih untuk tidak menjadikan kesilapan kecil suatu pertengkaran besar.\n\nBudi bahasa itu juga boleh diterapkan pada cara awak bercakap dengan diri sendiri. Awak boleh mengenal pasti apa yang boleh diperbaiki tanpa menilai keseluruhan hari berdasarkan satu perkara itu. Jelaslah tentang pengajarannya, dan bertimbang rasalah terhadap diri yang sedang belajar."
+          "en": "There is a particular kindness in being given someone's undivided attention for a few minutes. A conversation need not solve anything to be worthwhile; sometimes a reply that is neither hurried nor distracted is enough to make the exchange feel complete.\n\nThat courtesy can extend to an ordinary mistake. It is possible to name precisely what went wrong without letting it become the title of the whole day. A correction belongs to the thing being corrected, not to every part of the person who made it.",
+          "ms-MY": "Ada suatu kebaikan yang tersendiri apabila seseorang memberikan perhatian sepenuhnya, walaupun hanya beberapa minit. Sebuah perbualan tidak semestinya menyelesaikan sesuatu untuk bernilai; kadangkala jawapan yang tidak tergesa-gesa atau terganggu sudah membuat pertemuan itu terasa lengkap.\n\nBudi bahasa itu juga boleh diberikan kepada kesilapan biasa. Kita boleh menamakan dengan tepat perkara yang silap tanpa menjadikannya tajuk bagi seluruh hari. Pembetulan milik perkara yang dibetulkan, bukan setiap bahagian diri orang yang melakukannya."
         },
         "requires": [
           "no_personal_context_required"
@@ -184,8 +184,8 @@
         "phase": "night",
         "theme": "acceptance",
         "body": {
-          "en": "If you choose to look back on the day, you might find that some things deserve a closer look and others are better left alone for now. You do not have to arrive at a final judgment about everything that happened.\n\nA useful reflection can be very small: what you would repeat, what you would change, and what is outside your control. Let the rest remain open. Tomorrow can have its own decisions.",
-          "ms-MY": "Jika awak memilih untuk mengimbas kembali hari ini, mungkin ada perkara yang wajar diteliti dan ada yang lebih baik dibiarkan dahulu. Awak tidak perlu membuat penilaian muktamad tentang semua yang berlaku.\n\nRenungan yang berguna boleh jadi sangat ringkas: apa yang ingin awak ulangi, apa yang ingin diubah, dan apa yang berada di luar kawalan awak. Biarkan selebihnya terbuka. Esok boleh mempunyai keputusannya sendiri."
+          "en": "At night, a window often reflects the room more clearly than it shows the world outside. The familiar things appear together in the glass, but some details are obscured by the dark beyond. Looking back at a day can be a little like that.\n\nA reflection does not have to account for every event. Perhaps there is one choice worth repeating, another worth revisiting, and something that was never yours to control. The remaining details can wait without being forced into a final explanation tonight.",
+          "ms-MY": "Pada waktu malam, jendela sering memantulkan bilik dengan lebih jelas daripada memperlihatkan dunia di luar. Benda yang biasa kelihatan bersama di kaca, tetapi beberapa butiran tenggelam dalam gelap di seberangnya. Mengenang kembali sebuah hari boleh jadi sedikit seperti itu.\n\nSebuah renungan tidak perlu menjelaskan setiap peristiwa. Mungkin ada satu pilihan yang wajar diulangi, satu lagi yang patut diteliti, dan sesuatu yang memang di luar kawalan awak. Butiran selebihnya boleh menunggu tanpa dipaksa menerima penjelasan muktamad malam ini."
         },
         "requires": [
           "no_personal_context_required"
@@ -201,8 +201,8 @@
         "phase": "night",
         "theme": "growth",
         "body": {
-          "en": "Not every lesson announces itself when we first encounter it. Some become useful only after a later conversation or a second attempt. If something has not made sense yet, there may be more than one way to understand it.\n\nYou can leave a question for another day without abandoning it. Make room for the parts of life that are not a lesson at all: a good meal, a familiar story, a quiet stretch of time. They have a place of their own.",
-          "ms-MY": "Bukan semua pengajaran dapat dikenal pasti ketika pertama kali kita menemuinya. Ada yang hanya berguna selepas perbualan kemudian atau percubaan kedua. Jika sesuatu masih belum jelas, mungkin ada lebih daripada satu cara untuk memahaminya.\n\nAwak boleh meninggalkan suatu soalan untuk hari lain tanpa mengabaikannya. Beri ruang kepada bahagian kehidupan yang bukan suatu pengajaran pun: hidangan yang enak, cerita yang sudah biasa, atau waktu yang tenang. Semuanya mempunyai tempat tersendiri."
+          "en": "A bookmark is an interesting little object. It marks a place without pretending the story has ended. Even when the next chapter is unknown, the pages already read remain part of the book, along with all the details that will make sense only later.\n\nPerhaps a day can be closed in that spirit. A question may be left for another reading. And not every evening needs to yield a lesson; the sound of rain, a familiar song or an unhurried cup of water may be quite enough.",
+          "ms-MY": "Penanda buku ialah benda kecil yang menarik. Ia menandakan suatu tempat tanpa berpura-pura bahawa cerita telah berakhir. Walaupun bab seterusnya belum diketahui, halaman yang telah dibaca kekal sebagai sebahagian buku, termasuk butiran yang hanya akan difahami kemudian.\n\nMungkin sebuah hari boleh ditutup dengan semangat itu. Suatu soalan boleh ditinggalkan untuk bacaan lain. Dan bukan setiap malam perlu melahirkan pengajaran; bunyi hujan, lagu yang biasa didengar atau segelas air yang diminum tanpa tergesa-gesa mungkin sudah memadai."
         },
         "requires": [
           "no_personal_context_required"
@@ -218,8 +218,8 @@
         "phase": "any",
         "theme": "failure",
         "body": {
-          "en": "A result that falls short of an intention can tell us something useful, but it cannot tell us everything about the person who tried. If a particular approach fails, consider separating what happened from what you think it says about you.\n\nThere may be a practical adjustment to make, or a reason to choose a different direction altogether. Give yourself permission to consider both. You can take an experience seriously without letting it decide every possibility that comes after it.",
-          "ms-MY": "Hasil yang tidak mencapai sasaran boleh memberi maklumat yang berguna, tetapi ia tidak menjelaskan segala-galanya tentang orang yang mencuba. Jika sesuatu pendekatan gagal, cuba bezakan apa yang berlaku daripada tanggapan awak tentang maknanya terhadap diri sendiri.\n\nMungkin ada penyesuaian praktikal yang boleh dibuat, atau sebab untuk memilih arah yang berbeza sama sekali. Beri diri awak ruang untuk mempertimbangkan kedua-duanya. Awak boleh mengambil sesuatu pengalaman dengan serius tanpa membiarkannya menentukan semua kemungkinan selepas itu."
+          "en": "An erased line sometimes leaves a faint indentation in the paper. It is evidence that another version once occupied the page, not a verdict on the hand that wrote it. There may be something worth learning from the trace, or there may simply be a better line to write.\n\nWhen an attempt falls short, its particular circumstances deserve a closer look. The result can inform a revision without becoming the measure of every future attempt. There is still a difference between changing a sentence and closing the whole book.",
+          "ms-MY": "Baris yang dipadam kadangkala meninggalkan lekuk halus pada kertas. Ia bukti bahawa suatu versi pernah menghuni halaman itu, bukan hukuman terhadap tangan yang menulisnya. Mungkin ada sesuatu yang boleh dipelajari daripada jejak itu, atau mungkin sekadar ada baris lain yang lebih baik untuk ditulis.\n\nApabila percubaan tidak mencapai tujuan, keadaan khususnya wajar dilihat dengan lebih dekat. Hasil itu boleh memandu semakan tanpa menjadi ukuran bagi setiap percubaan akan datang. Mengubah sebaris ayat dan menutup seluruh buku masih merupakan dua perkara yang berbeza."
         },
         "requires": [
           "no_personal_context_required"

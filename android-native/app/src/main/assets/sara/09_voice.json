@@ -406,23 +406,18 @@
     "personality_selector": {
       "options": [
         {
-          "id": "default",
-          "label": "Default",
-          "content_policy": "existing_standard_aksara_voice_style"
-        },
-        {
           "id": "sara",
           "label": "Sara",
           "content_policy": "sara_gentle_voice_catalogue"
         }
       ],
-      "legacy_label_retired": "Bahasa Santai",
-      "legacy_migration_recommendation": "Map legacy casual selection to Sara after reviewing stored preference keys; keep explicitly chosen Default and language/voice selections. Use existing default for unknown values.",
+      "legacy_label_retired": "Default / Bahasa Santai",
+      "legacy_migration_recommendation": "Migrate all stored and unknown personality values to Sara. Preserve explicitly selected spoken languages; missing or invalid language defaults to Malay (ms-MY).",
       "language_selector_independent": true,
-      "visual_character": "Sara for both",
+      "visual_character": "Sara",
       "voice_engine": "reuse_existing",
       "legacy_3d_retirement": "remove only after capability parity and dependency audit",
-      "runtime_status": "integration_required"
+      "runtime_status": "single_personality_source"
     }
   }
 }

@@ -35,7 +35,7 @@ internal class SaraCharacterOwner {
     private val slots=mutableStateMapOf<Any,Slot>()
     var idleBlocked by mutableStateOf(false)
     var voicePickerVisible by mutableStateOf(false)
-    var anchorTap:(()->Unit)?=null
+    var anchorTap by mutableStateOf<(() -> Unit)?>(null)
     fun targetSurface():SaraCharacterSurface? = slots.values.filter{it.presentation!=null&&it.geometry!=null}.maxByOrNull{it.surface.ordinal}?.surface
     fun register(token:Any,surface:SaraCharacterSurface){slots[token]=Slot(surface)}
     fun unregister(token:Any){slots.remove(token)}
