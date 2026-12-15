@@ -552,7 +552,7 @@ const val WelcomeText = "Good to see you, curious mind."
         val uploadedFiles = JSONArray().apply { attachments.mapNotNull { it.receipt }.forEach { put(it) } }
         val guide=OfficialSkillLibrary.context(activePlugins)
         val beforeSendId=vm.state.value.messages.lastOrNull{it.role=="user"}?.id
-        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide,attachmentSharing=attachments.isNotEmpty()&&BuildConfig.NATIVE_CORE_ENABLED)
+        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide,attachmentSharing=attachments.isNotEmpty()&&BuildConfig.NATIVE_CORE_ENABLED,selectedSkillIds=OfficialSkillLibrary.selectedIds(activePlugins))
         if (accepted) {
             // The ViewModel has accepted the pending turn and will persist it before inference.
             // Do not carry sent media into the next message or discard it on a rejected turn.
