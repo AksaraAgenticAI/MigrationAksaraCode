@@ -122,6 +122,13 @@ class AttributionAndLiteUiTest {
         compose.runOnIdle { assertEquals("Dokumen",picked) }
     }
 
+    @Test fun attachmentPluginsOpenOriginalCatalogChoices() {
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
+        compose.onNodeWithText("Plugins").performClick()
+        compose.onNodeWithText("Skill Plugins").assertExists()
+        compose.onNodeWithText("MCP Plugins").assertExists()
+    }
+
     @Test fun currentWelcomeStartersAndIdleComposer() {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
         listOf("Who am i","Quote Filsafat","Puisi Gaya Bebas").forEach {

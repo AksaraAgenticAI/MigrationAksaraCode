@@ -58,7 +58,9 @@ test('Cortex exposes Git to gh and opens queued browser requests in the built-in
  assert.match(screen,/PATH=\/usr\/local\/bin:\/usr\/bin:\/bin gh auth login/);
  assert.match(screen,/CortexBrowserActivity\.EXTRA_URL/);
  assert.match(manifest,/\.core\.linux\.CortexBrowserActivity/);
- assert.match(sharedBrowser,/WebView\(viewContext\)/);
+ assert.match(sharedBrowser,/WebView\(lightContext\)/);
+  assert.match(sharedBrowser,/UI_MODE_NIGHT_NO/);
+  assert.match(sharedBrowser,/isAlgorithmicDarkeningAllowed=false/);
  assert.match(sharedBrowser,/MIXED_CONTENT_NEVER_ALLOW/);
  assert.match(sharedBrowser,/handler\.cancel\(\)/);
  assert.match(sharedBrowser,/allowFileAccess = false/);

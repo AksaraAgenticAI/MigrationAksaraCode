@@ -252,8 +252,10 @@ test('Tutorial Library uses searchable scrollable cards and copyable code steps'
  assert.match(library,/LazyColumn/);
  assert.match(library,/items\(tutorial\.steps\)/);
  assert.match(library,/Copy command/);
- assert.match(s,/clipboard_history/);
- assert.match(s,/clip\.itemCount/);
+ const sharedHistory=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
+  assert.match(sharedHistory,/clipboard_history/);
+ assert.match(sharedHistory,/clip\.itemCount/);
+  assert.match(s,/CortexClipboardHistory\.read\(getApplication<Application>\(\)\)/);
  assert.doesNotMatch(s,/CortexCommandEntry|cortexCommandLibrary/);
 });
 test('Cortex command dock has no separator before the placeholder',()=>{

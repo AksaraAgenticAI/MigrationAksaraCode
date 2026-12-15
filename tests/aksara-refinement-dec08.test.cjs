@@ -52,7 +52,8 @@ test('Clipboard stores explicit tutorial copies; no auto-send, bounded history',
  assert.ok(h.includes('if(persist&&eligible(text))'));
  assert.ok(c.includes('CortexClipboardHistory.copy(getApplication<Application>(), "Aksara Cortex", text, persist=false)'));
  assert.ok(c.includes('setInput(item);closeDialog()'));
- assert.ok(c.includes('CortexClipboardHistory.clear()'));
+ assert.ok(c.includes('CortexClipboardHistory.clear(context)'));
+  assert.ok(h.includes('remove("clipboard_history")'));
 });
 test('Ambient greeting remains route-independent and never writes session or memory rows',()=>{
  const a=read(chat+'AmbientIntelligence.kt'),s=read(chat+'AksaraScreen.kt');
