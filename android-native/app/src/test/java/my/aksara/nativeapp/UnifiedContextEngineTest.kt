@@ -18,6 +18,137 @@ import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 
 class UnifiedContextEngineTest {
+    @Test fun e5IdleArchiveResumesAfterResourcePauseWithoutRebuildingCompletedRows()=runBlocking{
+        val index=FakeIndex()
+        val embedding=FakeEmbedding()
+        val engine=UnifiedContextEngine(index,embedding,"e5-test-v1")
+        val archive=listOf(
+            Message("u1","user","alpha target",at=1),Message("a1","assistant","First answer",at=2),
+            Message("u2","user","beta target",at=3),Message("a2","assistant","Second answer",at=4))
+        val first=engine.prepareArchiveDreaming(archive,emptyList(),"same"){embedding.calls<1}
+        assertEquals(1,first.indexed)
+        assertEquals(1,first.remaining)
+        val clears=index.clearCount
+        val next=engine.prepareArchiveDreaming(archive,emptyList(),"same")
+        assertEquals(1,next.indexed)
+        assertEquals(0,next.remaining)
+        assertEquals(clears,index.clearCount)
+        assertEquals(2,embedding.calls)
+        assertEquals(2,index.sourceHashes.size)
+        engine.close()
+    }
+
+    @Test fun e5NeighborhoodsExtendRecallOnlyWithIndependentSubjectEvidence()=runBlocking{
+        val index=FakeIndex()
+        val embedding=object:TextEmbeddingRuntime{
+            override fun embed(text:String,purpose:EmbeddingPurpose):FloatArray=when{
+                text=="needle"->floatArrayOf(1f,0f)
+                text.contains("project language")->if(purpose==EmbeddingPurpose.QUERY)
+                    floatArrayOf(0.8f,0.6f) else floatArrayOf(1f,0f)
+                text.contains("project runtime")||text.contains("separate entity")->if(purpose==EmbeddingPurpose.QUERY)
+                    floatArrayOf(0.8f,0.6f) else floatArrayOf(0.58f,0.815f)
+                else->floatArrayOf(0f,-1f)
+            }
+        }
+        val engine=UnifiedContextEngine(index,embedding,"e5-test-v1")
+        val notes=listOf("[Pengetahuan pengguna] project language => alpha target",
+            "[Pengetahuan pengguna] project runtime => beta engine",
+            "[Pengetahuan pengguna] separate entity => beta engine",
+            "[Pengetahuan pengguna] project status => cooking").joinToString("\n")
+        val before=engine.retrieve(emptyList(),"needle",notes,true)
+        assertFalse(before.selectedMemory.contains("project runtime"))
+        val first=engine.prepareSemanticDreaming(notes,true)
+        assertEquals(0,first.remaining)
+        val recall=engine.retrieve(emptyList(),"needle",notes,true)
+        assertTrue(recall.selectedMemory.contains("project language"))
+        assertTrue(recall.selectedMemory.contains("project runtime"))
+        assertFalse(recall.selectedMemory.contains("separate entity"))
+        assertFalse(recall.selectedMemory.contains("project status"))
+        engine.close()
+    }
+
+    @Test fun livingMemoryRetainsAdjacentContextOnlyInsideOriginalSession()=runBlocking{
+        val engine=UnifiedContextEngine(FakeIndex(),FakeEmbedding(),"e5-test-v1")
+        val archive=listOf(
+            Message("u1","user","Daniel bekerja sebagai arkitek",at=10),Message("a1","assistant","Baik",at=11),
+            Message("u2","user","Dia dah pindah ke Pulau Pinang",at=12),Message("a2","assistant","Difahami",at=13),
+            Message("u3","user","Topik yang berbeza",at=20),Message("a3","assistant","Baik",at=21))
+        val result=engine.retrieve(emptyList(),"Daniel","",true,semanticMessages=archive,
+            semanticSessionStarts=listOf("u1","u3"))
+        assertEquals(listOf("u1","a1","u2","a2"),result.history.map{it.id})
+        assertTrue(result.history.first{it.id=="u2"}.text.contains("Konteks bersebelahan"))
+        val boundary=engine.retrieve(emptyList(),"Daniel","",true,semanticMessages=archive,
+            semanticSessionStarts=listOf("u1","u2","u3"))
+        assertEquals(listOf("u1","a1"),boundary.history.map{it.id})
+        val unknown=engine.retrieve(emptyList(),"Daniel","",true,semanticMessages=archive)
+        assertEquals(listOf("u1","a1"),unknown.history.map{it.id})
+        engine.close()
+    }
+
+    @Test fun e5FirstDreamingWarmsExistingIndexWithoutGenerativeModelAndDoesNotRepeatWork()=runBlocking{
+        val index=FakeIndex()
+        val embedding=FakeEmbedding()
+        val engine=UnifiedContextEngine(index,embedding,"e5-test-v1")
+        val notes="[Pengetahuan pengguna] project => alpha target\n[Pengetahuan pengguna] interest => cooking"
+        val paused=engine.prepareSemanticDreaming(notes,true){false}
+        assertEquals(0,paused.indexed)
+        assertEquals(2,paused.remaining)
+        val first=engine.prepareSemanticDreaming(notes,true)
+        assertEquals(4,first.indexed) // two vectors, two neighborhood preparations
+        assertEquals(0,first.remaining)
+        val warmed=embedding.calls
+        assertEquals(0,engine.prepareSemanticDreaming(notes,true).indexed)
+        assertEquals(warmed,embedding.calls)
+        val recall=engine.retrieve(emptyList(),"needle",notes,true)
+        assertTrue(recall.selectedMemory.contains("alpha target"))
+        assertEquals(warmed+1,embedding.calls)
+        index.clear()
+        engine.invalidateCanonicalIndex()
+        assertEquals(4,engine.prepareSemanticDreaming(notes,true).indexed)
+        assertEquals(0,engine.prepareSemanticDreaming(notes,false).indexed)
+        engine.close()
+    }
+
+    @Test fun e5DreamingAssociatesMatchingCanonicalNoteWithExactOwnerSource()=runBlocking{
+        val engine=UnifiedContextEngine(FakeIndex(),FakeEmbedding(),"e5-test-v1")
+        val notes="[Pengetahuan pengguna] project => alpha target"
+        val archive=listOf(Message("u","user","Owner describes the design in detail",at=10),
+            Message("a","assistant","Understood",at=11))
+        engine.prepareSemanticDreaming(notes,true)
+        val result=engine.retrieve(emptyList(),"needle",notes,true,semanticMessages=archive,
+            factStamps=listOf(FactStamp("project",1,10,sourceMessageId="u")))
+        assertEquals(listOf("u","a"),result.history.map{it.id})
+        assertTrue(result.selectedMemory.contains("alpha target"))
+        val forgotten=engine.retrieve(emptyList(),"needle","",true,semanticMessages=archive,
+            factStamps=listOf(FactStamp("project",2,20,forgotten=true,sourceMessageId="u")))
+        assertTrue(forgotten.history.isEmpty())
+        engine.close()
+    }
+
+    @Test fun livingMemoryRecallsDirectOwnerEvidenceWithoutVectorOrGraphMatch()=runBlocking{
+        val engine=UnifiedContextEngine(FakeIndex(),FakeEmbedding(),"e5-test-v1")
+        val archive=listOf(
+            Message("daniel","user","Kawan aku Daniel bekerja sebagai arkitek dan minat fotografi",at=10),
+            Message("answer","assistant","Baik, aku faham",at=11),
+            Message("other","user","Kawan aku Faris bekerja sebagai doktor",at=20),
+            Message("other-answer","assistant","Faris ialah doktor",at=21)
+        )
+        // The source archive exists but no derived vector/graph has been built.
+        val result=engine.retrieve(emptyList(),"Siapa yang minat fotografi?","",true,
+            semanticMessages=archive,maxHistoryChars=1000,maxHistoryTurns=4)
+        assertTrue(result.semanticMatches.isEmpty())
+        assertTrue(result.graphMatches.isEmpty())
+        assertEquals(listOf("daniel","answer"),result.history.map{it.id})
+        assertTrue(result.history.first().text.contains("fotografi"))
+        assertTrue(result.history.sumOf{it.text.length}<=1000)
+        val forgotten=engine.retrieve(emptyList(),"Siapa yang minat fotografi?","",true,
+            semanticMessages=archive,factStamps=listOf(FactStamp("Daniel",2,30,forgotten=true)))
+        assertFalse(forgotten.history.any{it.id=="daniel"||it.id=="answer"})
+        val disabled=engine.retrieve(emptyList(),"Siapa yang minat fotografi?","",false,semanticMessages=archive)
+        assertTrue(disabled.history.isEmpty())
+        engine.close()
+    }
+
     @Test fun canonicalNotesUseExistingIndexWithoutArchiveAndRemoveObsoleteVectors()=runBlocking{
         val index=FakeIndex()
         val engine=UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1")
