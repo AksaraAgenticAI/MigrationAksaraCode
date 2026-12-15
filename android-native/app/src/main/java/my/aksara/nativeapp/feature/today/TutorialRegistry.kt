@@ -152,5 +152,6 @@ internal object TutorialRegistry {
     }
     val lessons get()=categories.flatMap{it.lessons}
     data class Hit(val category:Category,val lesson:Lesson)
-    fun search(query:String):List<Hit> = TutorialIntelligence.search(query)
+    fun categoriesForLanguage(english:Boolean):List<Category> = if(english)categories.map(TutorialEnglish::category) else categories
+    fun search(query:String,english:Boolean=false):List<Hit> = TutorialIntelligence.search(query,english)
 }

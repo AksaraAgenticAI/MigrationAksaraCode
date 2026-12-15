@@ -26,16 +26,17 @@ internal object TutorialIntelligence {
         "provider" to setOf("routing","fallback","adaptive","gemini","groq","benchmark"))
     private fun words(text:String)=text.lowercase(java.util.Locale.ROOT).split(Regex("[^\\p{L}\\p{N}_]+")).filter{it.isNotBlank()}
     private fun related(word:String)=setOf(word)+synonyms.filter{(k,v)->word==k||word in v}.flatMap{(k,v)->v+k}
-    fun search(query:String):List<TutorialRegistry.Hit>{
+    fun search(query:String,english:Boolean=false):List<TutorialRegistry.Hit>{
         val tokens=words(query).filterNot{it in filler}.distinct()
-        val all=TutorialRegistry.categories.flatMap{c->c.lessons.map{TutorialRegistry.Hit(c,it)}}
+        val all=TutorialRegistry.categoriesForLanguage(english).flatMap{c->c.lessons.map{TutorialRegistry.Hit(c,it)}}
         if(tokens.isEmpty())return all
         val normalized=query.trim().lowercase(java.util.Locale.ROOT)
         return all.mapNotNull{h->
             val l=h.lesson
             val title=words(l.title).toSet()
             val category=words(h.category.title).toSet()
-            val body=words(listOf(l.purpose,l.steps,l.engine,l.keywords,l.trouble,l.examples.joinToString(" "){it.text}).joinToString(" ")).toSet()
+            val original=if(english)TutorialRegistry.lessons.firstOrNull{it.id==l.id} else null
+            val body=words(listOf(l.purpose,l.steps,l.engine,l.keywords,l.trouble,l.examples.joinToString(" "){it.text},original?.title.orEmpty(),original?.purpose.orEmpty(),original?.steps.orEmpty()).joinToString(" ")).toSet()
             val per=tokens.map{t->val variants=related(t);when{
                 t in title->12;t in category->7;t in body->5
                 variants.any{it in title}->6;variants.any{it in category}->4;variants.any{it in body}->2
