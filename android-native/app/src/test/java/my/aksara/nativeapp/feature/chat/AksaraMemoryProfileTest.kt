@@ -4,6 +4,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraMemoryProfileTest{
+    @Test fun conversationalOwnerFactsAndComparativePreferencesAreCapturedWithoutAnExplicitSave(){
+        val introduced=AksaraMemoryProfile.learn("","hi nama Ari duk Klang Selangor")
+        assertTrue(introduced,introduced.contains("Identiti => Ari"))
+        assertTrue(introduced,introduced.contains("Lokasi => Klang Selangor"))
+        val notes=AksaraMemoryProfile.learn(introduced,"ada ikan dan ayam, tapi aku lebih suka ikan")
+        assertTrue(notes,notes.contains("Minat: ikan => Lebih suka ikan"))
+        assertTrue(notes,notes.contains("Identiti => Ari"))
+        assertFalse(notes,notes.contains("ayam"))
+        assertEquals(notes,AksaraMemoryProfile.learn(notes,"ada ikan dan ayam, tapi aku lebih suka ikan"))
+        val alternate=AksaraMemoryProfile.learn("","hello nama saya Nisa tinggal di Ipoh")
+        assertTrue(alternate,alternate.contains("Identiti => Nisa"))
+        assertTrue(alternate,alternate.contains("Lokasi => Ipoh"))
+        assertTrue(AksaraMemoryProfile.learn("","I prefer jazz").contains("Minat: jazz => Lebih suka jazz"))
+        assertTrue(AksaraMemoryProfile.factTopics("hi nama Ari duk Klang Selangor").containsAll(listOf("Identiti","Lokasi")))
+        assertTrue(AksaraMemoryProfile.factTopics("ada ikan dan ayam, tapi aku lebih suka ikan").contains("Minat: ikan"))
+        assertTrue(AksaraMemoryProfile.learn("","Aku lebih suka bahasa Melayu santai").contains("Bahasa => bahasa Melayu santai"))
+        for(q in listOf("contoh: hi nama Ari duk Klang Selangor","nama Ari duk Klang Selangor","dia kata hi nama Ari duk Klang Selangor","kalau ada ikan tapi aku lebih suka ikan","ada ikan tapi aku lebih suka ikan hari ni","ada ikan tapi dia lebih suka ikan","ada ikan tapi aku lebih suka password rahsia"))
+            assertEquals(q,"",AksaraMemoryProfile.learn("",q))
+    }
+
     @Test fun ordinaryProjectAndOpenAttributeCapture(){
         for(q in listOf("nama projek aku jennacyclone","nama projek aku ialah jennacyclone","projek aku ialah jennacyclone","my project is jennacyclone")){
             val notes=AksaraMemoryProfile.learn("",q)
