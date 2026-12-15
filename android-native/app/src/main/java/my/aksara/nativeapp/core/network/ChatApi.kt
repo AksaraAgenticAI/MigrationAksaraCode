@@ -108,6 +108,9 @@ private fun retryAfter(response: Response, payload: JSONObject): String? =
 internal object ChatTransportBudget {
     const val CALL_TIMEOUT_SECONDS = 170L
     const val COLLECTION_TIMEOUT_MS = (CALL_TIMEOUT_SECONDS + 20L) * 1000L
+    // Long direct inference is distinct from connection setup and short gateway requests.
+    const val DIRECT_INFERENCE_TIMEOUT_SECONDS = 35L * 60L
+    const val DIRECT_COLLECTION_TIMEOUT_MS = (DIRECT_INFERENCE_TIMEOUT_SECONDS + 20L) * 1000L
 }
 /** Diagnostics are best-effort and must never change HTTP or inference results.
  * The Android logger may be unavailable in a host JVM or fail independently of transport. */
