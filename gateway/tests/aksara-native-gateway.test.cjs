@@ -352,7 +352,7 @@ test("scoped Adaptive skills, archives and owner maintenance do not inherit lega
  const onlySkill=G.validate(req({...input,contextFallback:false,memoryNotes:"",history:[],skillContext:"selected guide"}));
  assert.deepEqual(onlySkill.providers,ids);assert.equal(onlySkill.notes,"");
  const media=G.validate(req({...input,media:[{mimeType:"application/pdf",data:"AAAA"}],imageFallbackConsent:true}));
- assert.deepEqual(media.providers,process.env.AKSARA_IMAGE_FALLBACK_ENABLED==="false"?["gemini"]:["gemini","openrouter"]);assert.equal(media.nativeMediaGrant,true);
+ assert.deepEqual(media.providers,plan.providers);assert.equal(media.nativeMediaGrant,true);
  assert.throws(()=>G.validate(req({...input,media:[{mimeType:"application/pdf",data:"AAAA"}]})),/not authorized/i);
  const summary=G.validate(req({summarize:true,maintenancePool:true,nativePlan:{purpose:"summary",task:"summary",effort:"low",providers:ids,maintenancePool:true}}));
  assert.deepEqual(summary.providers,ids);assert.equal(summary.maintenancePool,true);
@@ -1402,7 +1402,7 @@ test("native media candidates require consent",()=>{
   const input={nativePlan,equalProviderPool:true,media:[{mimeType,data:"AAAA"}]};
   assert.throws(()=>G.validate(req(input)),/not authorized/i);
   const r=G.validate(req({...input,imageFallbackConsent:true}));
-  assert.deepEqual(r.providers,process.env.AKSARA_IMAGE_FALLBACK_ENABLED==="false"?["gemini"]:["gemini","openrouter"]);
+  assert.deepEqual(r.providers,nativePlan.providers);
   assert.equal(r.nativeMediaGrant,true);
  }
 });
@@ -1427,4 +1427,21 @@ test("OpenRouter native inline media dispatch pins discovered model and keeps co
    return {statusCode:200,body:JSON.stringify(result)};
   });
  }finally{global.fetch=original;names.forEach((k,i)=>saved[i]===undefined?delete process.env[k]:process.env[k]=saved[i]);}
+});
+
+test("unified media admission evaluates every registered candidate and records actual wire limitations",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const ids=require("../netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS;
+ const media=[{mimeType:"audio/mpeg",data:"AAAA"}];
+ assert.deepEqual(ids.map(id=>Potential.mediaWire(id)?.wire!==undefined),ids.map(()=>true));
+ assert.equal(Potential.mediaWireAdmission("nararouter",media,[],{}).eligible,true);
+ assert.equal(Potential.mediaWireAdmission("groq",media,[],{}).reason,"wire_modality_unsupported");
+ assert.equal(Potential.mediaWireAdmission("openrouter",media,[{}],{}).reason,"provider_owned_receipt");
+ assert.equal(Potential.mediaWireAdmission("future",media,[],{}).reason,"adapter_unavailable");
+ const rows=await Router.evaluateMediaPool(ids,media,[{}],{geminiConfigured:true});
+ assert.deepEqual(rows.map(row=>row.provider),ids);
+ assert.ok(rows.filter(row=>row.eligible).every(row=>row.wire==="native_parts"));
+ const catalog={status:"metadata_ready",models:[{id:"free-a",inputModalities:["text","audio"],outputModalities:["text"]},{id:"paid-b",inputModalities:["text","audio"],outputModalities:["text"]}]};
+ assert.equal(Potential.selectedMediaModel(catalog,["free-a"],["text","audio"]).id,"free-a");
+ assert.equal(Potential.selectedMediaModel(catalog,["free-a"],["text","video"]),null);
 });

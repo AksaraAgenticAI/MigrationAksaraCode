@@ -8,21 +8,9 @@ import org.json.JSONArray
 internal object NativeRequestPolicy {
     const val VERSION=1
     internal val memoryProposalProviders=setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter")
-    private val imageProviders=listOf("gemini","openrouter","groq","nararouter")
-    private val inlineMediaTypes=setOf("image/jpeg","image/png","image/webp","audio/mpeg","audio/wav","audio/mp4","audio/ogg","audio/webm","video/mp4","video/webm","application/pdf")
-    // Candidate list only; gateway checks current model catalogue and actual wire.
-    private fun inlineMediaCandidates(media:JSONArray?,files:JSONArray?):List<String>{
-        if((files?.length()?:0)>0||media==null||media.length() !in 1..4)return listOf("gemini")
-        var total=0L
-        val supported=(0 until media.length()).all{i->
-            val row=media.optJSONObject(i)?:return@all false
-            val data=row.optString("data")
-            total+=data.length
-            row.optString("mimeType") in inlineMediaTypes&&data.length in 4..5_200_000
-        }
-        return if(supported&&total<=5_133_332L)listOf("gemini","openrouter")else listOf("gemini")
-    }
-
+    // Advertise the complete registered chat pool. The gateway evaluates actual
+    // wire compatibility, credentials, model evidence and receipt ownership.
+    // Candidate membership never authorizes dispatch by itself.
     private val technical=Regex("""\b(kod|code|kotlin|python|debug|build|compile|linux|gradle|programming|javascript|ralat|error|ujian|test)\b""",RegexOption.IGNORE_CASE)
     private val creative=Regex("""\b(puisi|sajak|caption|pantun|novel|cerpen|karya|puitis)\b""",RegexOption.IGNORE_CASE)
     private val hypothesis=Regex("""\b(hipotesis|andaian|what if|bagaimana jika|jika benar)\b""",RegexOption.IGNORE_CASE)
@@ -132,10 +120,8 @@ internal object NativeRequestPolicy {
             memoryProposalPool->memoryProposalProviders.sorted()
             maintenancePool->memoryProposalProviders.sorted()
             equalPool&&(modelBlocked||privateContext&&!contextFallback&&!attachmentOnlyGrant&&!scopeOnlyGrant&&!standaloneGrant)->emptyList()
-            equalPool&&imageConsent->imageProviders
-            equalPool&&nativeMediaGrant->inlineMediaCandidates(images,out.optJSONArray("fileUploads"))
             equalPool->memoryProposalProviders.sorted()
-            imageConsent->imageProviders
+            imageConsent->memoryProposalProviders.sorted()
             (privateContext&&!contextFallback&&!safeContextFallback&&!documentConsent)||purpose in setOf("summary","reflection","semantic","benchmark")->listOf("gemini")
             else->memoryProposalProviders.toList()
         }

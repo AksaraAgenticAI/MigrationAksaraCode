@@ -226,7 +226,7 @@ class NativeGatewayContractTest {
         assertTrue(plan(JSONObject(base.toString()).put("skillContext","selected guide").put("contextFallback",false).put("memoryNotes","")).getJSONArray("providers").length()>1)
         val media=JSONArray().put(JSONObject().put("mimeType","application/pdf").put("data","AAAA"))
         val mediaPlan=plan(JSONObject(base.toString()).put("media",media).put("imageFallbackConsent",true))
-        assertEquals(listOf("gemini","openrouter"),(0 until mediaPlan.getJSONArray("providers").length()).map{mediaPlan.getJSONArray("providers").getString(it)})
+        assertEquals(NativeRequestPolicy.memoryProposalProviders.sorted(),(0 until mediaPlan.getJSONArray("providers").length()).map{mediaPlan.getJSONArray("providers").getString(it)})
         val summary=plan(JSONObject().put("summarize",true).put("maintenancePool",true))
         assertTrue(summary.getBoolean("maintenancePool"))
         assertTrue(summary.getJSONArray("providers").length()>1)
@@ -362,9 +362,9 @@ class NativeGatewayContractTest {
             fun candidates()=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan").getJSONArray("providers").let{r->(0 until r.length()).map{r.getString(it)}}
             assertTrue(candidates().isEmpty())
             p.put("imageFallbackConsent",true)
-            assertEquals(listOf("gemini","openrouter"),candidates())
+            assertEquals(NativeRequestPolicy.memoryProposalProviders.sorted(),candidates())
             p.put("fileUploads",JSONArray().put("provider-owned-receipt"))
-            assertEquals(listOf("gemini"),candidates())
+            assertEquals(NativeRequestPolicy.memoryProposalProviders.sorted(),candidates())
         }
     }
 }

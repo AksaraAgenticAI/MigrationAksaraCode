@@ -139,11 +139,37 @@ function blockedClassifierPrefix(text){
 function errorToCooldown(status){
  return status===429?60000:status>=500||status===408?20000:status===401||status===403||status===404?300000:15000;
 }
+async function resolveMediaRoute(provider,media,files,{signal,format="default"}={}){
+ const check=Potential.mediaWireAdmission(provider.id,media,files);
+ if(!check.eligible)return {provider:provider.id,...check};
+ const {adapter,inline}=check;
+ if(adapter.wire==="native_parts")return {provider:provider.id,eligible:true,wire:adapter.wire};
+ let model=null;
+ if(adapter.catalogue==="free")model=Potential.inlineMediaModel(await freeCatalog(),inline.modalities,format);
+ else if(adapter.catalogue==="documented_vision")model=inline.modalities.every(m=>["text","image"].includes(m))?{id:"qwen/qwen3.8-27b"}:null;
+ else if(adapter.catalogue==="admitted_free"&&inline.modalities.every(m=>["text","image"].includes(m))){
+  const id=Registry.selectNaraModel("medium",false,false,true);if(id)model={id};
+ }else if(adapter.catalogue==="admitted_free"||adapter.catalogue==="selected_metadata"){
+  const catalog=(await Potential.discoverModels({providers:[provider],signal})).find(x=>x.id===provider.id);
+  const admitted=adapter.catalogue==="admitted_free"?Mesh.NARA_MODELS.filter(id=>Registry.naraEligible(id,false,false)):[provider.model];
+  model=Potential.selectedMediaModel(catalog,admitted,inline.modalities);
+ }
+ if(!model)return {provider:provider.id,eligible:false,reason:"compatible_model_unverified"};
+ return {provider:provider.id,eligible:true,wire:adapter.wire,model,policy:adapter.catalogue};
+}
+async function evaluateMediaPool(ids,media,files,{cloudflareAI=null,geminiConfigured=false,signal,format="default"}={}){
+ const available=configured(cloudflareAI);
+ return Promise.all(ids.map(async id=>{
+  const provider=available.find(p=>p.id===id)||(Potential.mediaWire(id)?.wire==="native_parts"&&geminiConfigured?{id}:null);
+  if(!provider)return {provider:id,eligible:false,reason:"not_configured"};
+  try{return await resolveMediaRoute(provider,media,files,{signal,format});}catch(e){if(signal?.aborted)throw e;return {provider:id,eligible:false,reason:"capability_discovery_unavailable"};}
+ }));
+}
 async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null}){
  const hasInlineMedia=Array.isArray(mediaInputs)&&mediaInputs.length>0;
  const inline=hasInlineMedia?Potential.inlineMediaParts(mediaInputs):null;
  if(!Array.isArray(mediaInputs)||hasInlineMedia&&(!inline||!nativeTransport||pinnedMcp||functionTask||mediaImages.length||
-    !Array.isArray(only)||only.length!==1||only[0]!=="openrouter"||!Potential.inlineMediaProvider("openrouter",mediaInputs,[])))
+    !Array.isArray(only)||!only.length))
   return {error:"unsupported_media",attempts:[]};
  if(pinnedMcp&&(!Array.isArray(only)||only.length!==1||only[0]!==pinnedMcp.provider||functionTask||onDelta||history?.length||webIntent||!Array.isArray(mediaImages)||mediaImages.length>3||!nativeTransport||attachIdentity||allowAlternateEndpoint))
   throw new Error("Invalid isolated selection");
@@ -166,14 +192,14 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
  // Rank admitted providers by observed performance.
  const ordered=rankProviders(available,task,prefer,reasoningLevel==="high",nativeTransport).filter(p=>
   (nativeTransport||p.id!=="nararouter")&&
-  (!images.length||Potential.imageProvider(p.id))&&(!inline||p.id==="openrouter")&&
+  (!images.length||Potential.imageProvider(p.id))&&(!inline||Potential.mediaWireAdmission(p.id,mediaInputs,[]).eligible)&&
   (!Array.isArray(only)||only.includes(p.id)));
  // Only explicitly consented images reach allowlisted vision providers.
  for(const provider of ordered){
-  const naraModel=provider.id==="nararouter"?(pinnedMcp?
+  let naraModel=provider.id==="nararouter"?(pinnedMcp?
    (Registry.naraEligible(pinnedMcp.model,true,false)?pinnedMcp.model:null):
    Registry.selectNaraModel(reasoningLevel,!!onDelta,!!functionTask,images.length>0)):null;
-  if(provider.id==="nararouter"&&!naraModel)continue;
+  if(provider.id==="nararouter"&&!naraModel&&!inline)continue;
   if(skip.includes(provider.id)||Date.now()<(cooldown.get(provider.id)||0)||!CircuitV7.canAttempt(provider.id))continue;
   if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");
   const remaining=Math.min(deadline,firstResponseDeadline)-Date.now();if(remaining<500)break;
@@ -210,10 +236,12 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(!nativeTransport&&(provider.id==="openrouter"||provider.id==="workers_ai")){
     providerMessages=[{...providerMessages[0],content:providerMessages[0].content+freeQuality(task,reasoningLevel)},...providerMessages.slice(1)];
    }
-   const groqVision=provider.id==="groq"&&images.length>0;
+   const groqVision=provider.id==="groq"&&(images.length>0||!!inline);
    const crowTool=provider.id==="crowllm"&&(!!pinnedMcp||!!functionTask&&format!=="json"&&await Mesh.crowFree(Mesh.CROW_TOOL_MODEL,{signal:control.signal}));
-   const mediaModel=inline?Potential.inlineMediaModel(await freeCatalog(),inline.modalities,format):null;
-   if(inline&&(!mediaModel||control.signal.aborted))continue;
+   const mediaRoute=inline?await resolveMediaRoute(provider,mediaInputs,[],{signal:control.signal,format}):null;
+   const mediaModel=mediaRoute?.model||null;
+   if(inline&&(!mediaRoute?.eligible||!mediaModel||control.signal.aborted))continue;
+   if(inline&&provider.id==="nararouter")naraModel=mediaModel.id;
    const model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||provider.model);
    if(pinnedMcp){
     if(model!==pinnedMcp.model||!await eligibleMcpModel(provider,model,control.signal,images.length>0))continue;
@@ -246,11 +274,13 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(provider.id==="openrouter")openRouterBody(body,["low","medium","high"].includes(reasoningLevel)?reasoningLevel:"low");
    if(mediaModel){
     body.model=mediaModel.id;
-    body.provider={allow_fallbacks:false,require_parameters:true};
     delete body.stream;
-    if(!mediaModel.supportedParameters?.includes("reasoning"))delete body.reasoning;
-    if(!mediaModel.supportedParameters?.includes("response_format"))delete body.response_format;
-    if(inline.nativePdf)body.plugins=[{id:"file-parser",pdf:{engine:"native"}}];
+    if(mediaRoute.policy==="free"){
+     body.provider={allow_fallbacks:false,require_parameters:true};
+     if(!mediaModel.supportedParameters?.includes("reasoning"))delete body.reasoning;
+     if(!mediaModel.supportedParameters?.includes("response_format"))delete body.response_format;
+     if(inline.nativePdf)body.plugins=[{id:"file-parser",pdf:{engine:"native"}}];
+    }
    }
    if(pinnedMcp&&provider.id==="openrouter"){
     body.model=model;
@@ -265,7 +295,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const send=async()=>{
     if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,provider.model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
     const opts={redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(pinnedMcp||provider.authMode==="anonymous"||provider.id==="nararouter"?{redirect:"error"}:{})};
-    const alternate=provider.id==="apisfreellm"&&nativeTransport&&allowAlternateEndpoint&&!synthetic&&!images.length&&!functionTask&&!history?.length&&!webIntent?.search&&!webIntent?.hasLink&&format!=="json";
+    const alternate=provider.id==="apisfreellm"&&nativeTransport&&allowAlternateEndpoint&&!synthetic&&!images.length&&!inline&&!functionTask&&!history?.length&&!webIntent?.search&&!webIntent?.hasLink&&format!=="json";
     let response;
     try{response=await fetch(provider.url,opts);}catch(e){
      if(!alternate||control.signal.aborted||!["ENOTFOUND","EAI_AGAIN","ECONNREFUSED","ENETUNREACH"].includes(e?.cause?.code))throw e;
@@ -631,4 +661,4 @@ async function mcpRoute(ai,signal,geminiModel,vision=false){
  }
  return null;
 }
-module.exports={mcpRoute,selectReviewer,ownerReviewOrder,complete,configured,enabled,checkStatus,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};
+module.exports={evaluateMediaPool,resolveMediaRoute,mcpRoute,selectReviewer,ownerReviewOrder,complete,configured,enabled,checkStatus,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};
