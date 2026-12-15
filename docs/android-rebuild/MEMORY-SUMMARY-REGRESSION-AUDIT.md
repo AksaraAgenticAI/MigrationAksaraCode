@@ -61,8 +61,8 @@ The owner approved the proposed architecture and explicitly requires fully autom
 6. One draft PR, no unrelated UI or Sara personality changes, no new engine unless a proven capability gap cannot be filled by existing components. Audit → evidence-supported implementation → consolidated verification → report. Scope locked; production changes not yet made on this draft.
 
 
-## Further research — proposed improvements for review (2026-12-15)
-These findings refine the locked architecture; they do not authorize implementation or expand scope without review. Source review is against main 5bc70eec48a750d6d34669998ef1ad5ddc180d88; device performance not measured.
+## Further research — owner-approved mandatory improvements (2026-12-15)
+Owner approved all twelve scope items at 04:13 UTC on 2026-12-15. These findings are now mandatory scope refinements; implementation is not authorized by this planning approval alone. Source review is against main 5bc70eec48a750d6d34669998ef1ad5ddc180d88; device performance not measured.
 
 1. Two-speed consolidation (ChatGPT Dreaming 2026; LycheeMemory V2 preprint): reuse ChatContextMaintenance and existing archive, process useful facts immediately where practical and consolidate semantic segments later. Persist a minimal resumable checkpoint/source IDs if needed, process idempotently, prioritize owner corrections/deletions, resume on relaunch; do not require an extra inference call per turn. Android scheduling is best effort and cannot be assumed to run during explicit force-stop. See https://openai.com/index/chatgpt-memory-dreaming/ ; https://arxiv.org/abs/2608.12990 ; https://developer.android.com/develop/background-work/background-tasks/persistent.
 2. Semantic lifecycle (Mem0, A-MEM): map add/update/no-op/retire/explicit-delete decisions onto existing canonical records and revisions, merge paraphrases without conflating entities or changing preferences. Preserve user evidence, timestamps, and distinguish a new real-world state from a correction of an erroneous fact. Reuse existing graph only if beneficial; no separate engine. See https://arxiv.org/abs/2504.19413 ; https://proceedings.neurips.cc/paper_files/paper/2025/hash/19909c36f51abc4856b4560aff3d36d6-Abstract-Conference.html ; https://arxiv.org/abs/2501.13956.
@@ -70,3 +70,29 @@ These findings refine the locked architecture; they do not authorize implementat
 4. Retrieval audit: ContextPolicy.semanticFactTopics reuses factTopics regex extraction over matched archive turns, potentially losing semantically retrieved evidence; selectMemory ordinarily takes 3 facts and 5 preferences with 2,800-character combined budget, and preference ranking can admit zero-relevance rows. Reuse the existing pinned multilingual E5-Small (384 dimensions, max sequence 256), UnifiedContextEngine, VectorIndexStore and SqliteKnowledgeGraphStore. Evaluate direct canonical memory indexing using the existing index, semantic + lexical + time/entity ranking, dynamic token budget and relevant archive evidence; no duplicated vectors or embedding models. Evaluate incremental updates with canonical revisions, retaining safe full-rebuild fallback and deletion consistency: ChatDerivedContextCoordinator.scheduleClear currently clears vector and graph stores on memory changes.
 5. Reliability and personalization: shared serialized transaction, publish after durable commit, reconcile read-back ambiguities and interrupted jobs, use source IDs/revisions to prevent duplicate writes and forgotten-fact resurrection. Distinguish personal facts, project decisions and episodic context from learned agent skills. Evaluate implicit personalization and unnecessary personalization without requiring rigid capture keywords. See https://arxiv.org/abs/2608.21381.
 6. Forge evidence: LongMemEval's 500 questions cover extraction, multi-session, temporal, updates and abstention; add Malay/English mixed natural paraphrases, cross-persona, interrupted write, large history, deletion, preference following and retrieval relevance cases. Compare baseline and revised system with fixed model and dataset; report recall/precision, false facts, update accuracy, source recall, p50/p95 latency, tokens, RAM, energy where measurable; no imported vendor benchmark numbers as Aksara results. See https://arxiv.org/abs/2410.10813. 
+
+
+## Final owner-locked implementation scope — 12 workstreams
+
+All twelve are mandatory acceptance workstreams within the same PR, not twelve independent engines. Audit and reuse first; add only verified missing functionality. Where workstreams overlap, implement once in the existing responsible component and verify across affected workstreams.
+
+| ID | Workstream | Required outcome |
+| --- | --- | --- |
+| 01 | Memory Regression Recovery | Identify and reproduce the Main Chat regression against the last-good physical build; restore ordinary capture without damaging Tell Me. |
+| 02 | Unified Memory Transaction | Automatic and manual inputs from both personas share one canonical Android-owned transaction, durable storage and publication pathway. |
+| 03 | Semantic Automatic Capture | Fully automatic meaning-based extraction from ordinary conversation, including Malay/English, slang, typos, fragmented/multi-fact and multi-turn inputs; no required phrase, keyword, fixed topic or per-entry confirmation. |
+| 04 | Memory Dreaming | Reuse existing maintenance infrastructure for automatic semantic-segment consolidation and resumable deferred processing; no second engine, no required extra call per message. |
+| 05 | Temporal Intelligence | Extend existing revisions/provenance to distinguish historical truths, real-world changes, corrections and current facts. |
+| 06 | Memory Lifecycle | Semantic ADD, UPDATE, MERGE, NOOP, RETIRE and owner-controlled DELETE; preserve source evidence and prevent resurrection of deleted knowledge. |
+| 07 | Adaptive Retrieval | Reuse existing multilingual E5-Small, unified context engine, SQLite vector and graph infrastructure; evaluate semantic, lexical, entity, temporal and relevance ranking with adaptive context budgets. |
+| 08 | Memory Capacity Refinement | Audit current 32,000-character notes cap and silent rejection/truncation paths; provide measured growth and compatible migration if needed, without indiscriminate prompt stuffing. |
+| 09 | Personalization Intelligence | Apply relevant knowledge naturally, including preferences and project context; avoid irrelevant or fabricated personalization. |
+| 10 | Resource Optimization | Minimize redundant inference, full-index rebuilds, destructive invalidation, token/RAM/latency and energy costs; benchmark before and after. |
+| 11 | Memory Reliability | Verify durable commit, publication, cancellation, interruption, concurrency, restart, New Chat, provider and persona parity, memory-off and deletion consistency. |
+| 12 | Forge Memory Benchmark | Reuse existing verification harness; add missing LongMemEval-inspired and personalization cases, bilingual paraphrases, false/missed fact metrics, retrieval relevance, updates, deletion and resource measurements; require actual physical evidence. |
+
+### Execution governance
+- Single draft PR #201; all earlier owner-locked constraints remain binding. No unrelated UI changes, Sara personality changes, duplicate stores, models, indexes or engines. Do not replace functioning components without evidence of necessity.
+- Fully automatic capture is the central requirement: semantic understanding rather than restrictive sentence matching. Necessary privacy, deletion and truthful persistence protections remain, without imposing arbitrary admission rules.
+- Complete the evidence-led regression investigation, inventory and responsibility mapping before changing production code. Consolidate overlapping work into cohesive implementation batches and verify once per meaningful change. Report evidence, failures and remaining physical tests. Do not merge or mark ready prematurely.
+- Planning approved; implementation not started in this update. All benchmark outcomes and the exact regression root cause remain unverified.
