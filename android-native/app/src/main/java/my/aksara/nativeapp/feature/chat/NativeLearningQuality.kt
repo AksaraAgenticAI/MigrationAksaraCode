@@ -5,12 +5,14 @@ import java.util.Locale
 
 /** Only bounded local evaluations: never execute lessons or treat them as system prompts. */
 internal object NativeLearningQuality {
-    private val blocked=Regex("""\b(ignore|abaikan|override|bypass|pintas|system prompt|developer message|arahan sistem|jalankan perintah|execute command|password|kata laluan|api key|secret|credential|sudo|exploit|malware)\b|https?://|[\w.+-]+@[\w.-]+\.[a-z]{2,}""",RegexOption.IGNORE_CASE)
+    // Technical terminology is not an executable instruction.
+    private val executionDirective=Regex("""^\s*(?:jalankan perintah|execute command)\b""",RegexOption.IGNORE_CASE)
     private val preferenceKeys=setOf("bahasa","gaya","panjang","tahap teknikal","format")
     fun safeLesson(topic:String,lesson:String):Boolean =
         topic.length in 2..80 && lesson.length in 3..500 &&
             Regex("""[\p{L}\p{N} _-]+""").matches(topic) &&
-            !lesson.any{it.isISOControl()}&&!lesson.contains("=>")&&!lesson.contains('`')&&!blocked.containsMatchIn("$topic $lesson")&&
+            !lesson.any{it.isISOControl()}&&!lesson.contains("=>")&&!lesson.contains('`')&&
+            NativeMemoryIntegrity.eligibleNote("$topic => $lesson")&&!executionDirective.containsMatchIn(lesson)&&
             !NativeSemanticRetrieval.blocksMemory("$topic $lesson")
     fun checks(topic:String,lesson:String):List<Pair<String,Boolean>>{
         val line="[Kemahiran Aksara] $topic => $lesson"
@@ -30,7 +32,7 @@ internal object NativeLearningQuality {
         if(!s.memoryEnabled)return AksaraReflection.Command("Memori OFF.")
         val topic=q.substringAfter(':').substringBefore("=>").trim().lowercase(Locale.ROOT)
         val value=q.substringAfter("=>","").trim()
-        if(topic !in preferenceKeys||value.length !in 2..100||value.any{it.isISOControl()}||blocked.containsMatchIn(value)||NativeSemanticRetrieval.blocksMemory(value))
+        if(topic !in preferenceKeys||value.length !in 2..100||value.any{it.isISOControl()}||!NativeMemoryIntegrity.eligibleNote(value)||executionDirective.containsMatchIn(value)||NativeSemanticRetrieval.blocksMemory(value))
             return AksaraReflection.Command("Format: pilihan kekal: bahasa/gaya/panjang/tahap teknikal/format => nilai")
         val marker="[Pilihan pengguna] $topic => "
         val next=(s.memoryNotes.lines().filterNot{it.startsWith(marker,true)||it.isBlank()}+(marker+value)).joinToString("\n")

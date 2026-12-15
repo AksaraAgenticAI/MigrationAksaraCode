@@ -1102,6 +1102,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val useMemory=savedContext.memoryEnabled&&contextReadable
                     var notes=ContextPolicy.selectMemory(savedContext.memoryNotes, question, savedContext.learning, enabled = useMemory)
                     var preferredPlanIds=emptySet<String>()
+                    var selectedPlanHistory:List<Message>?=null
                     // The existing encrypted archive/index remains authoritative. Local optional E5
                     // and graph ranking is used for the current session, never remote embedding.
                     if(useMemory&&explicitPlanArchive.isBlank()&&!planWeb&&!planSkill&&planNative==null&&
@@ -1113,10 +1114,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             if(engine!=null){
                                 val began=android.os.SystemClock.elapsedRealtime()
                                 val semanticCorpus = state.value.archive
-                                val retrieval=derivedContext.retrieve(engine,previous,semanticCorpus,question,contextFingerprint(semanticCorpus),16000,24,savedContext.learning.factStamps,savedContext.memoryNotes,
+                                val retrieval=derivedContext.retrieve(engine,previous,semanticCorpus,question,contextFingerprint(semanticCorpus),ChatGptPlanRouting.historyBudget(question,previous.size),24,savedContext.learning.factStamps,savedContext.memoryNotes,
                                      semanticSessionStarts=state.value.sessionStarts)
                                 val ids=retrieval.history.map{it.id}.toSet()
                                 preferredPlanIds=ids
+                                selectedPlanHistory=retrieval.history
                                 notes=ContextPolicy.selectMemory(savedContext.memoryNotes,question,savedContext.learning,
                                     enabled=useMemory,semanticTopics=if(savedContext.learning.semanticEnabled)retrieval.skillTopics else emptyList(),
                                     semanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct())
@@ -1132,7 +1134,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         notes,useMemory,state.value.mode,
                         web=planWeb,attachments=planAttachment,model=planModel,skill=planSkill,native=planNative!=null,
                         capabilityFacts=if(ChatGptPlanRouting.capabilityQuestion(question))ChatGptPlanRouting.capabilityFacts(planModel,BuildConfig.NATIVE_CORE_ENABLED)else "",
-                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,sara=saraTurn)
+                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,sara=saraTurn,selectedHistory=selectedPlanHistory)
                     val effort=ChatGptPlanRouting.effort(planModel,state.value.mode,question)
                     // No fallback for attachments, tool actions, a partially streamed answer, or
                     // unconsented private context. Existing Adaptive transport owns fallback.

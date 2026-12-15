@@ -51,6 +51,20 @@ class ChatGptPlanRoutingTest {
         assertEquals(NativeEpisodicMemory.Request("kod ujian",false),NativeEpisodicMemory.request(natural))
         assertFalse(ChatGptPlanRouting.eligible(natural))
     }
+    @Test fun selectedSemanticHistoryIsDeliveredEvenWhenOutsideCurrentSession(){
+        val current=listOf(row("1","user","current question"),row("2","assistant","current answer"))
+        val archived=listOf(row("3","user","earlier-session-marker "+"x".repeat(17_000)),
+            row("4","assistant","earlier-session-answer"))
+        val selected=archived+current
+        val payload=ChatGptPlanRouting.input("Sambung projek Kotlin",current,"",true,"adaptive",selectedHistory=selected)
+        val text=payload.toString()
+        assertTrue(text.contains("earlier-session-marker"))
+        assertTrue(text.contains("earlier-session-answer"))
+        assertTrue(text.contains("x".repeat(17_000)))
+        assertFalse(ChatGptPlanRouting.input("Sambung projek Kotlin",current,"",false,"adaptive",selectedHistory=selected).toString().contains("earlier-session-marker"))
+        val sensitive=listOf(row("5","user","my password"),row("6","assistant","excluded-answer"))
+        assertFalse(ChatGptPlanRouting.input("Sambung projek Kotlin",current,"",true,"adaptive",selectedHistory=sensitive+selected).toString().contains("excluded-answer"))
+    }
     @Test fun disabledMemoryHasNoHistoryOrNotes(){
         val input=ChatGptPlanRouting.input("Write a poem",listOf(row("1","user","hidden-note")),"other-note",false,"cahaya").toString()
         assertFalse(input.contains("hidden-note"));assertFalse(input.contains("other-note"))

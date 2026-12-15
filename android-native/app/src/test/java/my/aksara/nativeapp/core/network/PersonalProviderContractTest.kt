@@ -268,6 +268,7 @@ class PersonalProviderContractTest {
         val profile=PersonalProviderVault.Profile("openrouter",model.id,toolCalling=model.toolCalling)
         val access=PersonalProviderVault.Access("BYOK","openrouter",maxCalls=2)
         assertTrue(PersonalToolSelection.eligible(profile,access,"Jana imej taman"))
+        assertTrue(PersonalToolSelection.eligible(profile,access,"Semak RAM "+ "konteks projek ".repeat(100)))
         assertFalse(PersonalToolSelection.eligible(profile,access.copy(maxCalls=1),"Jana imej taman"))
         assertFalse(PersonalToolSelection.eligible(profile.copy(toolCalling=false),access,"Jana imej taman"))
         val body=JSONObject()

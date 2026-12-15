@@ -24,7 +24,7 @@ internal object SemanticNativeActions {
         "deep_research" to Regex("""\b(?:kajian mendalam|deep research)\b""",RegexOption.IGNORE_CASE)
     )
     fun personalCandidate(question:String):String? {
-        if(question.isBlank()||question.length>850||question.any{it.isISOControl()}||
+        if(question.isBlank()||question.length>32_000||question.any{it.isISOControl()&&it!='\n'&&it!='\r'&&it!='\t'}||
             question.trimStart().startsWith("/")||veto.containsMatchIn(question)||noAction.containsMatchIn(question)||
             !observationVerb.containsMatchIn(question))return null
         return cues.filterValues{it.containsMatchIn(question)}.keys.singleOrNull()
@@ -41,7 +41,7 @@ internal object SemanticNativeActions {
         if(action.action=="studio.generate"){
             // Retain natural visual requests without letting arbitrary text become
             // an image-generation job. Existing explicit repeat is handled upstream.
-            val visual=StudioIntent.prompt(question)!=null||
+            val visual=StudioIntent.prompt(question.replace(Regex("\\s+")," "),32_000)!=null||
                 Regex("""^\s*(?:(?:aku nak kau|saya mahu|tolong|please|can you)\s+)?(?:gambarkan|lukiskan|draw|render)\s+.+$""",RegexOption.IGNORE_CASE).matches(question)
             if(!visual)return null
             return plan(action,question)
@@ -54,7 +54,7 @@ internal object SemanticNativeActions {
         return personalPlan(action,question)
     }
     fun plan(action:NativeActionDirective,question:String):NativeRuntimePlanner.Plan?{
-        if(question.isBlank()||question.length>1200||question.trimStart().startsWith("/")||veto.containsMatchIn(question))return null
+        if(question.isBlank()||question.length>32_000||question.trimStart().startsWith("/")||veto.containsMatchIn(question))return null
         // A model directive cannot turn a quoted instruction, negative request
         // or request to explain a feature into an actual generation operation.
         if(action.action=="studio.generate"&&generationDenied.containsMatchIn(question))return null

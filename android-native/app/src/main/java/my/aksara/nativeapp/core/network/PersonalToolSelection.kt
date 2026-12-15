@@ -35,7 +35,7 @@ internal object PersonalToolSelection {
     fun eligible(profile:PersonalProviderVault.Profile,access:PersonalProviderVault.Access,question:String):Boolean =
         profile.provider in transports&&profile.toolCalling&&access.maxCalls>=2&&
             access.outputBudget>=256&&(profile.outputTokens?:access.outputBudget)>=256&&
-            question.isNotBlank()&&question.length<=1200&&!question.trimStart().startsWith("/")
+            question.isNotBlank()&&question.length<=32_000&&!question.trimStart().startsWith("/")
     fun apply(body:JSONObject,provider:String="openrouter"){
         require(provider in transports)
         val fields=JSONObject()
