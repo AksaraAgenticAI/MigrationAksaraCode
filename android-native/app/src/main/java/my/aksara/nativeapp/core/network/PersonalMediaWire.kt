@@ -322,6 +322,10 @@ internal object PersonalMediaWire {
     private val client=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS)
         .readTimeout(240,TimeUnit.SECONDS).callTimeout(300,TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
+    private const val GENERATION_WAIT_MS=35L*60L*1000L
+    private val generationClient=client.newBuilder()
+        .readTimeout(GENERATION_WAIT_MS,TimeUnit.MILLISECONDS)
+        .callTimeout(GENERATION_WAIT_MS,TimeUnit.MILLISECONDS).build()
     fun request(task:PersonalMediaRequest,key:String,image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null):Request {
         require(task.recoveryId==null){"Recovery cannot generate a new operation."}
         require(PersonalProviderCatalog.validKey(key))
@@ -450,7 +454,12 @@ internal object PersonalMediaWire {
         return Request.Builder().url(GEMINI+"/"+id).header("x-goog-api-key",key)
             .header("Accept","application/json").get().build()
     }
-    suspend fun generate(task:PersonalMediaRequest,key:String,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null):ByteArray {
+    suspend fun generate(task:PersonalMediaRequest,key:String,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null):ByteArray =
+        kotlinx.coroutines.withTimeoutOrNull(GENERATION_WAIT_MS){
+            generateOnce(task,key,beforePost,onReceipt,image,audioInput)
+        }?:throw IOException("Media wait expired. Check the original operation; no generation replayed.")
+
+    private suspend fun generateOnce(task:PersonalMediaRequest,key:String,beforePost:()->Unit,onReceipt:(PersonalVideoReceipt)->Unit,image:PersonalImageInput?,audioInput:PersonalAudioInput?):ByteArray {
         // POST once. Polling is read-only; never automatically recreate a charged job.
         val initial=request(task,key,image,audioInput)
         // Persist uncertainty before the only potentially charged POST, not before preflight.
@@ -473,7 +482,7 @@ internal object PersonalMediaWire {
             val id=data.optString("id")
             val receipt=PersonalVideoReceipt(id,PersonalVideoReceipt.fingerprint(key),"openrouter")
             onReceipt(receipt)
-            repeat(40){
+            repeat((GENERATION_WAIT_MS/15000L).toInt()+1){
                 require(data.optString("id")==id){"Media operation identity changed."}
                 when(data.optString("status")){
                     "completed"->return routerVideoContent(id,key)
@@ -490,8 +499,8 @@ internal object PersonalMediaWire {
         if(task.video&&data.optString("status") in setOf("pending","in_progress","queued")){
             val id=data.optString("id")
             val statusRequest=poll(id,key)
-            repeat(60){
-                delay(5000)
+            repeat((GENERATION_WAIT_MS/15000L).toInt()+1){
+                delay(15000)
                 data=send(statusRequest)
                 require(data.optString("id")==id){"Media operation identity changed."}
                 if(data.optString("status")=="completed")return decode(task,data)
@@ -648,7 +657,7 @@ internal object PersonalMediaWire {
         return result
     }
     private suspend fun sendRouterMusic(request:Request):ByteArray=suspendCancellableCoroutine{continuation->
-        val call=client.newCall(request)
+        val call=(if(request.method=="POST")generationClient else client).newCall(request)
         continuation.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback{
             override fun onFailure(call:Call,e:IOException){
@@ -664,7 +673,7 @@ internal object PersonalMediaWire {
         })
     }
     private suspend fun sendBinary(request:Request):ByteArray=suspendCancellableCoroutine{continuation->
-        val call=client.newCall(request)
+        val call=(if(request.method=="POST")generationClient else client).newCall(request)
         continuation.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback{
             override fun onFailure(call:Call,e:IOException){
@@ -682,7 +691,7 @@ internal object PersonalMediaWire {
         })
     }
     private suspend fun send(request:Request):JSONObject=suspendCancellableCoroutine{continuation->
-        val call=client.newCall(request)
+        val call=(if(request.method=="POST")generationClient else client).newCall(request)
         continuation.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback{
             override fun onFailure(call:Call,e:IOException){
