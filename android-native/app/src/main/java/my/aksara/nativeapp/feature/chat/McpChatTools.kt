@@ -675,7 +675,7 @@ internal object McpChatTools {
         fun policyCurrent()=ConnectorSharingPolicy.read(context)==sharing&&
             (attachment==null||context.getSharedPreferences("aksara_native_routing",Context.MODE_PRIVATE).getBoolean("context_fallback",false))
         val allowContact=privateDialogue&&googleContactRequest(question)&&contactEligible(registrations,ids)
-        fun protectedData(text:String)=if(allowContact)NativeSensitiveInput.connectorDetected(text) else NativeSensitiveInput.detected(text)
+        fun protectedData(text:String)=NativeSensitiveInput.connectorPayloadDetected(text,allowContact)
         // The plan adapter is request-bound to the selected account and model. Private use
         // additionally requires an explicit recipient and per-exchange disclosure approval.
         val selectWithPlan = planSelection != null && (!privateDialogue || planRecipient != null)
@@ -942,7 +942,7 @@ internal object McpChatTools {
             val candidate = candidates[index.toInt()]
             val frozen = args.toString()
             val approvedPublicFetch=publicFetchAllowed(candidate.server,candidate.tool.name,args,publicLinks)
-            if (frozen.length > 12000 || (!approvedPublicFetch&&(if(allowContact)protectedData(frozen)||Regex("https?://",RegexOption.IGNORE_CASE).containsMatchIn(frozen) else NativeSemanticRetrieval.isPrivate(frozen))) ||
+            if (frozen.length > 12000 || (!approvedPublicFetch&&(if(privateDialogue)protectedData(frozen)||Regex("https?://",RegexOption.IGNORE_CASE).containsMatchIn(frozen) else NativeSemanticRetrieval.isPrivate(frozen))) ||
                 runCatching { McpArgumentSchema.validate(args, candidate.tool.inputSchema) }.isFailure) {
                 failure = "Parameter MCP tidak sah atau mengandungi data yang dilindungi."; break
             }

@@ -9,4 +9,15 @@ internal object NativeSensitiveInput {
     /** Only for explicitly approved private connector exchanges; normal chat is unchanged.
      * Ordinary email addresses do not by themselves constitute credentials. */
     fun connectorDetected(text:String):Boolean = detected(contactEmail.replace(text,"[contact]"))
+    // Only structured technical identifiers are exempt from the generic
+    // long-number heuristic. Free-form numbers, account fields and actual
+    // secret values continue through the original detector.
+    private val technicalIdentifier=Regex("""(?i)"(?:id|run_id|workflow_id|job_id|repository_id|pull_number|issue_number|total_count|databaseId)"\s*:\s*"?[0-9]{1,20}"?(?=\s*[,}\]])""")
+    private val paginationTerm=Regex("""\b(?:pagination|page|continuation|next page|previous page)\s+token\b|\btoken\s+count\b""",RegexOption.IGNORE_CASE)
+    fun connectorPayloadDetected(text:String,allowContact:Boolean=false):Boolean {
+        // An observation can contain JSON serialized inside a JSON string.
+        val normalized=text.replace("\\\"", "\"").replace("\\\"", "\"")
+        val technical=paginationTerm.replace(technicalIdentifier.replace(normalized,"[technical identifier]"),"[pagination metadata]")
+        return if(allowContact)connectorDetected(technical) else detected(technical)
+    }
 }

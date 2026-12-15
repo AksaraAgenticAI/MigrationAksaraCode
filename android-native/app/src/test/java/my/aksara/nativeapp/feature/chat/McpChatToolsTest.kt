@@ -6,6 +6,16 @@ import org.junit.Test
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 
 class McpChatToolsTest {
+    @Test fun approvedTechnicalIdentifiersDoNotBecomeAccountNumbers(){
+        val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
+        val metadata="""{"run_id":123456789,"workflow_id":987654321,"description":"next page token"}"""
+        assertFalse(gate.connectorPayloadDetected(metadata))
+        assertFalse(gate.connectorPayloadDetected(JSONObject().put("data",metadata).toString()))
+        assertTrue(gate.connectorPayloadDetected("""{"account_number":123456789}"""))
+        assertTrue(gate.connectorPayloadDetected("""{"run_id":123456789,"password":"secret fixture"}"""))
+        assertTrue(gate.connectorPayloadDetected("OTP 123456"))
+    }
+
     @Test fun approvedCapabilitiesSuggestNaturalRequestsAndKeepUnknownActionsJournalled(){
         val entry=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-github"))
         val row=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,

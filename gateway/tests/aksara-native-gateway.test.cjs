@@ -952,6 +952,13 @@ test("calculator-only refuses private context and malformed expressions without 
  }finally{if(old===undefined)delete process.env.AKSARA_DISABLE_TOOLS;else process.env.AKSARA_DISABLE_TOOLS=old;}
 });
 
+test("protected MCP accepts structured technical identifiers but not account or credential values",()=>{
+ const body={nativeMcpProtocol:1,recipient:"gemini",disclosureApproved:true,
+  question:JSON.stringify({observations:[{data:JSON.stringify({run_id:123456789,workflow_id:987654321,description:"next page token"})}]})};
+ assert.equal(G.validatePinnedMcp(body).mcpPinned,true);
+ for(const data of [{account_number:123456789},{run_id:123456789,password:"secret fixture"}])
+  assert.throws(()=>G.validatePinnedMcp({...body,question:JSON.stringify({observations:[{data:JSON.stringify(data)}]})}));
+});
 test("protected MCP wire accepts only the approved pinned Gemini envelope",()=>{
  const request={nativeMcpProtocol:1,recipient:"gemini",disclosureApproved:true,question:"Fixture catalogue and observations"};
  const r=G.validatePinnedMcp(request);

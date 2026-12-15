@@ -574,7 +574,12 @@ function parsePinnedMcpDecision(candidate){
  if(a.decision==="answer"&&a.index===-1&&Object.keys(args).length===0&&a.answer.trim())return {answer:a.answer};
  throw fail(502,"Invalid protected MCP function decision.");
 }
-function pinnedMcpSensitive(text){return PRIVATE.test(text.replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,"[contact]"));}
+function pinnedMcpSensitive(text){
+ const normalized=text.replace(/\\"/g,'"').replace(/\\"/g,'"');
+ const metadata=normalized.replace(/"(?:id|run_id|workflow_id|job_id|repository_id|pull_number|issue_number|total_count|databaseId)"\s*:\s*"?[0-9]{1,20}"?(?=\s*[,}\]])/gi,"[technical identifier]")
+  .replace(/\b(?:pagination|page|continuation|next page|previous page)\s+token\b|\btoken\s+count\b/gi,"[pagination metadata]");
+ return PRIVATE.test(metadata.replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,"[contact]"));
+}
 // Only replay the last approved proposal against the latest bounded observation.
 // No historical transcript, reasoning text, provider credentials or server-side session.
 function mcpContinuation(provider,model,id,args,signature=""){
