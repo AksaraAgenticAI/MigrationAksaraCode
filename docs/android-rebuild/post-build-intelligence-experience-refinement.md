@@ -47,3 +47,7 @@ Owner directed UI-only completion; consolidated verification, CI, Netlify and ph
 - Final UI follow-up: suppress idle mascot overlap with dialogs while retaining active slots; associate thumbnails only with newly admitted turns; stable duplicate-filename keys; preserve adjacent currency expressions.
 
 Limits: old attachment rows without available bytes retain filenames, not fictional open actions; no persistent thumbnail store introduced. Standalone CSS/JS snippets retain code presentation; interactive preview is through HTML. Dear You retains its existing localized editorial catalogue. Canonical memory consolidation, true source provenance, provider capability/routing, streaming and notification lifecycle (including welcome-back and stale states) are Phase B audit items, not claimed resolved by visual changes. New math dependencies and UI source changes have not been compiled or tested by this batch.
+
+## Phase B.12 — regex and restriction source audit checkpoint
+
+[Detailed audit inventory, changes, boundaries and deferred integration work](regex-restriction-audit.md). The initial source review and two routing/memory parsing patches are committed. Acceptance remains open: no CI, Netlify, compilation or physical tests performed. Broader provider/skill/media/OAuth/document/streaming fixes remain within their own locked Phase B work items.

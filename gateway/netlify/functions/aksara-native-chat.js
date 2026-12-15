@@ -131,11 +131,11 @@ function validate(p){
  const crawl=webAllowed&&/\b(crawl|crawler|merayap|rayap|teroka)\b/i.test(q);
  const crawlUrl=crawl&&!directUrl&&!followUrl?history.slice(-18).reverse().filter(m=>m.role==="user").map(m=>Cap.safePublicUrl(m.content)).find(Boolean):null;
  const url=directUrl||followUrl||crawlUrl||null;
- const explicitWebSearch=webAllowed&&(!privateContext||contextFallback)&&!url&&Intent.researchRequested(q);
+ const explicitWebSearch=webAllowed&&(!privateContext||contextFallback)&&!url&&(n.task==="research"||n.search===true)&&Intent.researchRequested(q);
  const search=webAllowed&&(!!publicQuery||explicitWebSearch||!!url&&n.search===true&&(!privateContext||contextFallback));
  const previousTopic=search&&/\b(tu|itu|tadi|tersebut|dia|lagi)\b/i.test(q)?history.slice(-18).reverse().find(m=>m.role==="user"&&m.content.length<=100&&!PRIVATE.test(m.content)&&!Cap.safePublicUrl(m.content)&&!/@|https?:/i.test(m.content))?.content:"";
  const webQuery=publicQuery||((previousTopic?previousTopic+" "+q:q).slice(0,180));
- const task=n.task==="research"&&!url&&!search&&!visionSearch?"general":n.task;
+ const task=n.task==="research"&&!url&&!search&&!visionSearch&&!Intent.researchRequested(q)?"general":n.task;
  const effort=Mesh.effort(q,{...n,task},purpose);
  const reasoning=["direct","repair","continuity","analysis"].includes(n.reasoning)?n.reasoning:"direct";
  const domain=["coding","math","science","literature","philosophy","general"].includes(n.domain)?n.domain:"general";
