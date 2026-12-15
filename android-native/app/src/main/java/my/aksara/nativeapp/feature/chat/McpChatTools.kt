@@ -316,6 +316,13 @@ internal object McpChatTools {
             if(selected.isNotBlank())put("selected",selected)
         }
     }
+    internal fun toolRelevance(question:String,name:String,description:String):Int {
+        val requested=ContextPolicy.conceptTokens(question)
+        val tool=ContextPolicy.conceptTokens(name.replace('_',' ').replace('-',' '))
+        val details=ContextPolicy.conceptTokens(description)
+        return requested.count{it in tool}*4 + requested.count{it in details}
+    }
+
     /** Stable original indexes, fair allocation across the approved servers.
      * No server can consume the entire window before another has a turn. */
     internal fun fairCatalogue(rows:List<Pair<String,JSONObject>>,budget:Int=MAX_CATALOG_CHARS):JSONArray {
@@ -639,6 +646,8 @@ internal object McpChatTools {
         progress("mcp.discovery", "returned")
         val contextSize=JSONObject().put("skillGuidance",skillGuidance).put("attachmentData",documentContext).toString().length
         val catalogueBudget=(MAX_CATALOG_CHARS-contextSize).coerceAtLeast(3000)
+        // Prioritize relevant discovered tools without making keyword matches an admission gate.
+        candidates.sortByDescending { toolRelevance(question,it.tool.name,it.tool.description) }
         val catalogue = fairCatalogue(candidates.mapIndexedNotNull { index, c ->
             val descriptor=JSONObject().put("index", index).put("server", c.server.name)
                 .put("tool", c.tool.name).put("description", c.tool.description.take(300)).put("schema", c.tool.inputSchema)

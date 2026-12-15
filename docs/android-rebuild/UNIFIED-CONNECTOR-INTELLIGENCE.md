@@ -47,3 +47,11 @@ The owner reiterates the existing product objective: ordinary natural-language M
 - Distinguish user-requested access to authorized account data from disclosure of credentials or unauthorized sharing. Audit false-positive blockers in existing privacy policy; do not disable actual privacy/credential protections, bypass OAuth permissions or silently send data to unauthorized providers.
 - Existing Main Chat capabilities and shared dispatch should be reused, not duplicated. Full capability means all actually supported, authorized and available functions, with accurate reporting of unavailable functions. Preserve explicit approval for consequential writes and real platform constraints; no arbitrary restrictions that suppress legitimate tasks.
 - Cross-cutting concerns outside this connector PR should be identified and reported separately rather than silently expanding implementation scope. Memory work remains in draft #201. Planning clarification only; no production code changed.
+
+## Implementation checkpoint — 2026-12-15
+- Expanded official GitHub remote discovery to all server toolsets; actual available tools depend on authorization and server support.
+- Replaced fixed 128-tool / 16-page discovery and 64-tool approval ceilings with existing transport protections, repeated-cursor detection and a heap-derived cumulative discovery budget. Registry byte and protocol limits still apply.
+- Added Allow All selection with separate approval and selected-tool count.
+- Removed standalone akaun false positive in Android and gateway while retaining sensitive patterns; broadened natural GitHub phrasing; included search_commits and additional read operations; validated scoped search query separately from owner/repo arguments. Added regression tests.
+- Rank discovered eligible tools by task relevance using existing concept tokenization, then allocate existing fair catalogue budget. No relevance threshold rejects a tool.
+- Not completed: full semantic connector admission, all schema forms, general capability-driven read/write eligibility, dynamic catalogue paging across inference exchanges, stage-level diagnostics and cross-provider physical verification. Android and gateway CI pending; updated gateway has not been deployed. No claim of end-to-end repair until physical execution evidence.

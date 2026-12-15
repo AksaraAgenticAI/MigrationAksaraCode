@@ -6,6 +6,12 @@ import org.junit.Test
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 
 class McpChatToolsTest {
+    @Test fun relevantDiscoveredToolRanksBeforeUnrelatedTools(){
+        val question="Semak commit terkini repository GitHub"
+        assertTrue(McpChatTools.toolRelevance(question,"list_commits","List repository commits") >
+            McpChatTools.toolRelevance(question,"get_me","Authenticated user profile"))
+    }
+
     @Test fun naturalGithubRequestAndScopedSearchRegression(){
         assertTrue(McpChatTools.explicitRequest("Semak 3 commit terkini pada branch main repository MigrationAksaraCode menggunakan GitHub connector."))
         assertFalse(my.aksara.nativeapp.core.network.NativeSensitiveInput.detected("Gunakan GitHub connector dan beritahu username akaun GitHub aku yang sedang disambungkan."))
