@@ -625,13 +625,17 @@ internal object McpChatTools {
         fun disclosureStillAllowed():Boolean = !privateDialogue || (approvedScope&&policyCurrent()&&
             service.registrations().let{current->ids.all{id->current.firstOrNull{it.id==id}==registrations.firstOrNull{it.id==id}}})
         val candidates = mutableListOf<Candidate>()
+        val discoveryFailures=mutableListOf<String>()
+        var discoveredCount=0
         for (id in ids) {
             if(remainingExecutionMs(elapsedMs())==0L)return unavailable("Connector discovery exceeded the request deadline.")
             if(privateDialogue&&!policyCurrent())return unavailable("Data Sharing settings changed.")
             val entry = registrations.firstOrNull { it.id == id } ?: continue
             progress("mcp.discovery", "running")
             try {
-                val tools = withTimeoutOrNull(minOf(22_000L,remainingExecutionMs(elapsedMs()))) { service.ensureConnected(id) }.orEmpty()
+                val tools = withTimeoutOrNull(minOf(22_000L,remainingExecutionMs(elapsedMs()))) { service.ensureConnected(id) }
+                if(tools==null){discoveryFailures.add(entry.name+": discovery timed out");continue}
+                discoveredCount+=tools.size
                 tools.forEach { tool ->
                     if((!inheritedRepository||entry.id=="connector-github"&&inheritedReadTool(tool.name))&&
                         (entry.id!="connector-github"||
@@ -640,9 +644,20 @@ internal object McpChatTools {
                         candidates.add(Candidate(entry,tool))
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { progress("mcp.discovery", "unavailable") }
+            catch (_: Exception) {
+                progress("mcp.discovery", "unavailable")
+                val report=service.discoveryReport(id)
+                discoveryFailures.add(entry.name+when{
+                    entry.allowedTools.isEmpty()->": OAuth authorized; tool review pending"
+                    report!=null&&report.changed>0->": ${report.changed} approved tools changed; review required"
+                    report!=null&&report.compatible==0&&report.advertised>0->": no compatible advertised schemas"
+                    else->": connection or discovery failed"
+                })
+            }
         }
-        if (candidates.isEmpty()) return unavailable("No eligible approved MCP tool for this request. Check discovered tools, permissions and repository scope.")
+        if (candidates.isEmpty()) return unavailable(if(discoveryFailures.isNotEmpty())
+            discoveryFailures.joinToString("; ")+". No action submitted."
+            else "Discovered $discoveredCount approved tools; none match the requested capability or repository scope. No action submitted.")
         progress("mcp.discovery", "returned")
         val contextSize=JSONObject().put("skillGuidance",skillGuidance).put("attachmentData",documentContext).toString().length
         val catalogueBudget=(MAX_CATALOG_CHARS-contextSize).coerceAtLeast(3000)

@@ -30,7 +30,8 @@ internal class McpServerRegistry(context: Context) {
         val createdAt: Long,
         val oauth: OAuthGrant? = null,
         // Opaque grant identity: rotate on re-registration, preserve on token refresh.
-        val authorizationRevision: String = ""
+        val authorizationRevision: String = "",
+        val approvedFingerprints: Map<String,String> = emptyMap()
     ) {
         override fun toString(): String =
             "Registration(id=$id, name=$name, endpoint=$endpoint, bearerToken=<redacted>, " +
@@ -94,7 +95,7 @@ internal class McpServerRegistry(context: Context) {
     }
 
     fun createClient(id: String): StreamableMcpClient? = list().firstOrNull { it.id == id }?.let {
-        StreamableMcpClient(it.endpoint, it.bearerToken, it.allowedTools)
+        StreamableMcpClient(it.endpoint, it.bearerToken, it.allowedTools, approvedFingerprints=it.approvedFingerprints)
     }
 
     private fun exists() = file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()
@@ -149,6 +150,7 @@ internal object McpServerRegistryCodec {
                 .put("tools", JSONArray(row.allowedTools.sorted()))
                 .put("createdAt", row.createdAt)
                 .put("authorizationRevision", row.authorizationRevision)
+                .put("approvedFingerprints", JSONObject().apply{row.approvedFingerprints.toSortedMap().forEach{(name,digest)->put(name,digest)}})
                 .put("oauth", row.oauth?.let { grant -> JSONObject().put("tokenEndpoint", grant.tokenEndpoint)
                     .put("clientId", grant.clientId).put("refreshToken", grant.refreshToken ?: JSONObject.NULL)
                     .put("expiresAt", grant.expiresAt ?: JSONObject.NULL).put("resource", grant.resource ?: JSONObject.NULL)
@@ -184,7 +186,10 @@ internal object McpServerRegistryCodec {
                         McpServerRegistry.GoogleGrant(g.getString("subject"),g.getString("email"),
                             (0 until scopes.length()).map{scopes.getString(it)}.toSet())
                     }) },
-                authorizationRevision = row.optString("authorizationRevision", "")
+                authorizationRevision = row.optString("authorizationRevision", ""),
+                approvedFingerprints = row.optJSONObject("approvedFingerprints")?.let{digests->
+                    digests.keys().asSequence().associateWith{digests.getString(it)}
+                }.orEmpty()
             ).also(::validate)
         }
         require(rows.map { it.id }.distinct().size == rows.size)
@@ -222,6 +227,7 @@ internal object McpServerRegistryCodec {
             McpConnectorCatalog.requireRegistration(row.id, row.name, row.endpoint, row.bearerToken != null,
                 row.oauth != null, row.allowedTools)
         }
+        require(row.approvedFingerprints.keys.all{it in row.allowedTools}&&row.approvedFingerprints.values.all{it.matches(Regex("[a-f0-9]{64}"))})
         require(row.createdAt > 0)
         require(row.authorizationRevision.isEmpty() ||
             row.authorizationRevision.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")))

@@ -206,8 +206,23 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                     }
                     if (registration != null) {
                         val connected = service.isConnected(selected.id) && registration.allowedTools.isNotEmpty()
-                        AksaraText(uiLabel(if (connected) "Connected" else "Authorized · review tools",
-                            if (connected) "Disambungkan" else "Dibenarkan · semak alat"), size = 12f)
+                        val inventory=service.discoveryReport(selected.id)
+                        val status=when{
+                            connected->"Connected"
+                            registration.allowedTools.isEmpty()->"Authorized · review tools"
+                            else->"Authorized · disconnected"
+                        }
+                        val statusMs=when{
+                            connected->"Disambungkan"
+                            registration.allowedTools.isEmpty()->"Dibenarkan · semak alat"
+                            else->"Dibenarkan · terputus"
+                        }
+                        AksaraText(uiLabel(status,statusMs), size = 12f)
+                        inventory?.let{report->
+                            AksaraText(uiLabel("${report.advertised} advertised · ${report.compatible} compatible · ${report.unsupported} incompatible",
+                                "${report.advertised} ditawarkan · ${report.compatible} serasi · ${report.unsupported} tidak serasi"),size=11f)
+                            if(report.changed>0)AksaraText(uiLabel("${report.changed} changed tools need review","${report.changed} alat berubah perlu disemak"),size=11f)
+                        }
                         AksaraButton(uiLabel("Discover tools","Temui alat"), {
                             runOperation {
                                 val found = service.discoverConnectorTools(selected.id)
