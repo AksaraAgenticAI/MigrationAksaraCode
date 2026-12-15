@@ -275,7 +275,8 @@ internal class UnifiedContextEngine(
         maxHistoryChars: Int = 28_000,
         maxHistoryTurns: Int = 24,
         semanticMessages: List<Message> = messages,
-        factStamps: List<FactStamp> = emptyList()
+        factStamps: List<FactStamp> = emptyList(),
+        semanticSessionStarts:List<String> = emptyList()
     ): RetrievedContext = withContext(Dispatchers.IO) {
         val supersededActiveIds = messages.map { it.id }.toSet() -
             ContextPolicy.withoutSupersededPairs(messages, factStamps).map { it.id }.toSet()
@@ -386,8 +387,27 @@ internal class UnifiedContextEngine(
         val sourceRows=pairsBySource.values.map{it.first}.filter{it.id in recalledIds}
         val directTopics=ContextPolicy.semanticFactTopics(memoryNotes,sourceRows,factStamps)
         val relatedTopics=(memoryTopics+directTopics).distinct()
-        // Semantic/graph/source additions have priority over spare chronological history.
+        // A nearby complete exchange can supply the original antecedent for a
+        // pronoun or a later update. Preserve context, never infer an entity or
+        // write a new fact from adjacency. Known session boundaries are mandatory.
         val combinedRows=(history+attributedSemantic+attributedGraph+attributedDirect).distinctBy{it.id}.toMutableList()
+        if(semanticSessionStarts.isNotEmpty()&&remaining>0&&combinedRows.size<turnLimit){
+            val present=combinedRows.map{it.id}.toMutableSet()
+            val anchors=(semanticPairs+graphPairs+directPairs).filter{it.first().id in present}
+                .map{it.first().id}.distinct()
+            val neighbors=adjacentOwnerPairs(semanticMessages,semanticSessionStarts,pairsBySource.values,anchors)
+            for(pair in neighbors){
+                val missing=listOf(pair.first,pair.second).filterNot{it.id in present}
+                val tagged=missing.map{it.copy(text=ADJACENT_SOURCE_MARKER+"\n"+it.text)}
+                val required=tagged.sumOf{it.text.length}
+                if(turnLimit<=24&&tagged.any{it.text.length>30_000})continue
+                if(required<=remaining&&combinedRows.size+tagged.size<=turnLimit){
+                    combinedRows.addAll(tagged)
+                    present.addAll(tagged.map{it.id})
+                    remaining-=required
+                }
+            }
+        }
         val included=combinedRows.mapTo(HashSet()){it.id}
         val spare=ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns)
         for(row in spare.asReversed()){
@@ -405,6 +425,30 @@ internal class UnifiedContextEngine(
             graphMatches = graph,
             memoryTopics=relatedTopics
         )
+    }
+
+    private fun adjacentOwnerPairs(archive:List<Message>,starts:List<String>,
+        eligible:Collection<Pair<Message,Message>>,anchors:List<String>):List<Pair<Message,Message>>{
+        val boundaries=starts.toHashSet()
+        val position=mutableMapOf<String,Int>()
+        val sessions=mutableMapOf<String,String>()
+        var session:String?=null
+        archive.forEachIndexed{index,row->
+            if(row.id in boundaries)session=row.id
+            position[row.id]=index
+            session?.let{sessions[row.id]=it}
+        }
+        val pairs=eligible.associateBy{it.first.id}
+        return anchors.flatMap{anchor->
+            val index=position[anchor]?:return@flatMap emptyList()
+            val ownerSession=sessions[anchor]?:return@flatMap emptyList()
+            listOf(index-2,index+2).mapNotNull{neighbor->
+                val row=archive.getOrNull(neighbor)?:return@mapNotNull null
+                pairs[row.id]?.takeIf{pair->
+                    sessions[pair.first.id]==ownerSession&&sessions[pair.second.id]==ownerSession
+                }
+            }
+        }.distinctBy{it.first.id}
     }
 
     data class DocumentRecall(
@@ -535,6 +579,7 @@ internal class UnifiedContextEngine(
         private const val SEMANTIC_SOURCE_MARKER = "[Memori semantik setempat · arkib perbualan · bukan fakta runtime semasa]"
         private const val GRAPH_SOURCE_MARKER = "[Konteks graf pengetahuan setempat · konsep berkaitan · arkib perbualan]"
         private const val DIRECT_SOURCE_MARKER = "[Konteks sumber pengguna setempat · arkib perbualan · bukan fakta runtime semasa]"
+        private const val ADJACENT_SOURCE_MARKER = "[Konteks bersebelahan dalam sesi asal · bukan pengesahan fakta baharu]"
         private const val MAX_GRAPH_CONCEPTS = 8
         private const val MAX_GRAPH_QUERY_CONCEPTS = 6
         private const val MAX_GRAPH_RESULTS = 24

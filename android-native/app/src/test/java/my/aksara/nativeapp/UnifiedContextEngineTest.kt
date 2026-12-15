@@ -38,22 +38,50 @@ class UnifiedContextEngineTest {
         engine.close()
     }
 
-    @Test fun e5NeighborhoodsExpandRelatedSubjectsButKeepConflictingValues()=runBlocking{
+    @Test fun e5NeighborhoodsExtendRecallOnlyWithIndependentSubjectEvidence()=runBlocking{
         val index=FakeIndex()
-        val engine=UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1")
+        val embedding=object:TextEmbeddingRuntime{
+            override fun embed(text:String,purpose:EmbeddingPurpose):FloatArray=when{
+                text=="needle"->floatArrayOf(1f,0f)
+                text.contains("project language")->if(purpose==EmbeddingPurpose.QUERY)
+                    floatArrayOf(0.8f,0.6f) else floatArrayOf(1f,0f)
+                text.contains("project runtime")||text.contains("separate entity")->if(purpose==EmbeddingPurpose.QUERY)
+                    floatArrayOf(0.8f,0.6f) else floatArrayOf(0.58f,0.815f)
+                else->floatArrayOf(0f,-1f)
+            }
+        }
+        val engine=UnifiedContextEngine(index,embedding,"e5-test-v1")
         val notes=listOf("[Pengetahuan pengguna] project language => alpha target",
-            "[Pengetahuan pengguna] project runtime => alpha target",
-            "[Pengetahuan pengguna] separate entity => alpha target",
+            "[Pengetahuan pengguna] project runtime => beta engine",
+            "[Pengetahuan pengguna] separate entity => beta engine",
             "[Pengetahuan pengguna] project status => cooking").joinToString("\n")
+        val before=engine.retrieve(emptyList(),"needle",notes,true)
+        assertFalse(before.selectedMemory.contains("project runtime"))
         val first=engine.prepareSemanticDreaming(notes,true)
         assertEquals(0,first.remaining)
-        // E5 candidates never modify the canonical projection. An unrelated
-        // equal value cannot be collapsed into a different subject.
         val recall=engine.retrieve(emptyList(),"needle",notes,true)
         assertTrue(recall.selectedMemory.contains("project language"))
         assertTrue(recall.selectedMemory.contains("project runtime"))
-        assertTrue(recall.selectedMemory.contains("separate entity"))
+        assertFalse(recall.selectedMemory.contains("separate entity"))
         assertFalse(recall.selectedMemory.contains("project status"))
+        engine.close()
+    }
+
+    @Test fun livingMemoryRetainsAdjacentContextOnlyInsideOriginalSession()=runBlocking{
+        val engine=UnifiedContextEngine(FakeIndex(),FakeEmbedding(),"e5-test-v1")
+        val archive=listOf(
+            Message("u1","user","Daniel bekerja sebagai arkitek",at=10),Message("a1","assistant","Baik",at=11),
+            Message("u2","user","Dia dah pindah ke Pulau Pinang",at=12),Message("a2","assistant","Difahami",at=13),
+            Message("u3","user","Topik yang berbeza",at=20),Message("a3","assistant","Baik",at=21))
+        val result=engine.retrieve(emptyList(),"Daniel","",true,semanticMessages=archive,
+            semanticSessionStarts=listOf("u1","u3"))
+        assertEquals(listOf("u1","a1","u2","a2"),result.history.map{it.id})
+        assertTrue(result.history.first{it.id=="u2"}.text.contains("Konteks bersebelahan"))
+        val boundary=engine.retrieve(emptyList(),"Daniel","",true,semanticMessages=archive,
+            semanticSessionStarts=listOf("u1","u2","u3"))
+        assertEquals(listOf("u1","a1"),boundary.history.map{it.id})
+        val unknown=engine.retrieve(emptyList(),"Daniel","",true,semanticMessages=archive)
+        assertEquals(listOf("u1","a1"),unknown.history.map{it.id})
         engine.close()
     }
 

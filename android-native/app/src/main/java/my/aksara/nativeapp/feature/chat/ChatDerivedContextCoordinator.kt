@@ -136,7 +136,8 @@ internal class ChatDerivedContextCoordinator(
         maxHistoryChars: Int,
         maxHistoryTurns: Int,
         factStamps: List<FactStamp> = emptyList(),
-        memoryNotes:String=""
+        memoryNotes:String="",
+        semanticSessionStarts:List<String> = emptyList()
     ): UnifiedContextEngine.RetrievedContext {
         awaitPendingClear()
         return derivedIndexMutex.withLock {
@@ -148,7 +149,8 @@ internal class ChatDerivedContextCoordinator(
         }
         engine.retrieve(completed, question, memoryNotes, memoryEnabled = true,
             maxHistoryChars = maxHistoryChars, maxHistoryTurns = maxHistoryTurns,
-            semanticMessages = semanticCorpus, factStamps = factStamps)
+            semanticMessages = semanticCorpus, factStamps = factStamps,
+            semanticSessionStarts=semanticSessionStarts)
         }
     }
 
