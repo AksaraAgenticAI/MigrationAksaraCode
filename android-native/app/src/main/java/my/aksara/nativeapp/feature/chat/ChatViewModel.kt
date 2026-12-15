@@ -536,7 +536,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun showTaskQueueStatus(displayQuestion:String):Boolean = send(SARA_TASK_STATUS_COMMAND,displayQuestion=displayQuestion)
 
     fun send(rawQuestion: String, documentText: String = "", documentName: String = "", media: JSONArray? = null,
-             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false, displayQuestion:String?=null, replaySara:Boolean?=null): Boolean {
+             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false, displayQuestion:String?=null, replaySara:Boolean?=null, selectedSkillIds:List<String> = emptyList()): Boolean {
         val question = SaraPersonalAssistant.route(rawQuestion) ?: rawQuestion
         if (SaraPersonalAssistant.requested(rawQuestion) && !SaraPersonalAssistant.isSara(question)) {
             if(state.value.busy)return false
@@ -555,6 +555,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update{it.copy(error="Gabungan plugin melebihi bajet konteks.")};return false
         }
         val hasPlugin=pluginContext.isNotBlank()
+        if(selectedSkillIds.size>128||selectedSkillIds.distinct().size!=selectedSkillIds.size||selectedSkillIds.any{!SkillSelectionJournal.validId(it)}||selectedSkillIds.isNotEmpty()&&!hasPlugin){
+            mutable.update{it.copy(error="Invalid selected skill identity.")};return false
+        }
         val goalQuery=saraTurn&&SaraGoalQuery.matches(routeQuestion)
         val saraIdentity=saraTurn&&SaraPersonalAssistant.identityQuestion(routeQuestion)&&!hasPlugin&&documentText.isBlank()&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0
         if(goalQuery&&(hasPlugin||documentText.isNotBlank()||attachmentNames.isNotEmpty()||(media?.length()?:0)>0||(uploadedFiles?.length()?:0)>0)){
@@ -645,7 +648,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val mcpAttachment=effective?.takeIf{!saraTurn&&explicitMcp&&McpChatTools.attachmentEligible(it)}
         val user = Message(UUID.randomUUID().toString(), "user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note,
             provider=if(privateModel!=null)"aksara_local" else null,model=privateModel,
-            researchStatus=if(explicitMcp&&(McpChatTools.explicitPrivateRequest(mcpQuestion)||nativeMcpComposition!=null||hasPlugin||effective!=null||resumeMcp))"mcp_private_request" else null, saraExperience=saraTurn)
+            researchStatus=if(explicitMcp&&(McpChatTools.explicitPrivateRequest(mcpQuestion)||nativeMcpComposition!=null||hasPlugin||effective!=null||resumeMcp))"mcp_private_request" else null, saraExperience=saraTurn,
+            selectedSkillIds=if(hasPlugin)selectedSkillIds else emptyList(),selectedSkillDigest=if(hasPlugin)OfficialSkillLibrary.contextDigest(pluginContext) else null)
         val assistant = Message(UUID.randomUUID().toString(), "assistant", "", incomplete = true,
             provider = if(privateModel!=null) "aksara_local" else null, model = privateModel)
         val acceptedAmbient=if(!goalQuery&&!saraIdentity&&!localOnly&&!publicOnly&&effective==null&&!hasPlugin&&documentText.isBlank()&&
@@ -654,7 +658,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         ambient.state.value?.let{ambient.consume(it.epoch)}
         val requestId = UUID.randomUUID().toString()
         activeRequestId = requestId
-        if (newAttachment) activeAttachment=effective?.copy(retryUserId=user.id.takeUnless{hasPlugin})
+        if (newAttachment) activeAttachment=effective?.copy(retryUserId=user.id)
         mutable.update { clearAnswerDiagnostics(it.copy(messages = previous + user + assistant,
             sessionStarts = if (previous.isEmpty()) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
             resumedFromHistory = false, busy = true, saraTurn = saraTurn, responsePhase = "saving", operationStartedElapsedMs=AksaraMonotonicClock.nowMillis(), executionTools=emptyMap(),
@@ -2064,6 +2068,26 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }catch(e:CancellationException){throw e}catch(_:Exception){false}
     }
 
+    // Reload the exact, bundled skill data for an explicit retry/edit only. A concurrent
+    // send, session change or deletion invalidates the pending replay before dispatch.
+    private fun replaySelectedSkills(original:Message, onReady:(String)->Boolean):Boolean {
+        val digest=original.selectedSkillDigest?:return onReady("")
+        if(original.selectedSkillIds.isEmpty()){
+            mutable.update{it.copy(error="Reselect the original Skills before retrying.")};return false
+        }
+        val snapshot=state.value.messages
+        val epoch=eraseEpoch
+        val generation=++journeyGeneration
+        viewModelScope.launch {
+            val guide=try{OfficialSkillLibrary.replay(getApplication<Application>(),original.selectedSkillIds,digest)}
+                catch(e:CancellationException){throw e}catch(_:Exception){null}
+            if(epoch!=eraseEpoch||generation!=journeyGeneration||archiveMutation||state.value.busy||!storageReadable||state.value.messages!=snapshot)return@launch
+            if(guide==null){mutable.update{it.copy(error="Original Skills could not be verified. Reselect them before retrying.")};return@launch}
+            onReady(guide)
+        }
+        return true
+    }
+
     /** Edit creates a fork, never silently rewrites an already encrypted session. */
     fun forkAndSendFrom(userId: String, revisedQuestion: String): Boolean {
         val snapshot = state.value
@@ -2081,8 +2105,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val prefix = ChatBranching.prefix(snapshot.messages, userId, includeSelected = false) ?: return false
         val originalAmbient=ambient.replyForRetry(userId)
         val replyContext=originalAmbient.takeIf{question==original.text.trim()}.orEmpty()
-        openBranch(prefix)
-        return send(question,ambientContext=replyContext,forceLocal=LocalChatRoute.privateReplay(original,snapshot.messages),replaySara=original.saraExperience.takeIf{question==original.text.trim()})
+        return replaySelectedSkills(original){guide->
+            openBranch(prefix)
+            send(question,pluginContext=guide,ambientContext=replyContext,forceLocal=LocalChatRoute.privateReplay(original,snapshot.messages),replaySara=original.saraExperience.takeIf{question==original.text.trim()},selectedSkillIds=original.selectedSkillIds)
+        }
     }
 
     /** Regeneration creates an independent answer to the original user question. */
@@ -2113,8 +2139,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val prompt=original.text.substringBeforeLast("\n\n[Lampiran: ").trim()
             val prefix=ChatBranching.prefix(snapshot.messages,original.id,includeSelected=false)?:return false
             if(prompt.isBlank())return false
-            openBranch(prefix)
-            return send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names,attachmentSharing=retained.sharingAuthorized,replaySara=original.saraExperience).also{if(it&&state.value.busy&&state.value.saraTurn)showSaraReceipt("sara.di.retry.active")}
+            return replaySelectedSkills(original){guide->
+                if(activeAttachment!=retained||!AttachmentContinuity.receiptValid(retained,System.currentTimeMillis()))return@replaySelectedSkills false
+                openBranch(prefix)
+                send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names,pluginContext=guide,attachmentSharing=retained.sharingAuthorized,replaySara=original.saraExperience,selectedSkillIds=original.selectedSkillIds).also{if(it&&state.value.busy&&state.value.saraTurn)showSaraReceipt("sara.di.retry.active")}
+            }
         }
         val question = ChatBranching.questionForRegeneration(state.value.messages, answerId)
         if(question==null) {
