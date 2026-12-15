@@ -70,8 +70,8 @@ internal class ChatInferencePayloadBuilder(
             // New Adaptive clients explicitly negotiate vendor-neutral
             // admission. Do not apply it to a named personal-provider route.
             payload.put("equalProviderPool",personalRoute==null)
-            payload.put("contextFallback",!isolatedContext&&!hasPlugin&&app.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",false))
-            val attachmentSharing=!hasPlugin&&!isolatedContext&&effective?.sharingAuthorized==true&&app.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",false)
+            payload.put("contextFallback",!isolatedContext&&!hasPlugin&&personalRoute==null&&AdaptivePoolConsent.allowed(app))
+            val attachmentSharing=!hasPlugin&&!isolatedContext&&effective?.sharingAuthorized==true
             payload.put("imageFallbackConsent",attachmentSharing)
             payload.put("documentFallbackConsent",attachmentSharing)
             // No affinity to the previous reply; gateway ranks eligible routes.

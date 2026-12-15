@@ -128,13 +128,6 @@ const val WelcomeText = "Good to see you, curious mind."
     val mediaActivity by AutonomousMediaService.updates.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
-    val routingPrefs=remember(context){context.getSharedPreferences("aksara_native_routing",Context.MODE_PRIVATE)}
-    var attachmentRouteAllowed by remember(routingPrefs){mutableStateOf(routingPrefs.getBoolean("context_fallback",false))}
-    DisposableEffect(routingPrefs){
-        val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,key->if(key=="context_fallback")attachmentRouteAllowed=routingPrefs.getBoolean("context_fallback",false)}
-        routingPrefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose{routingPrefs.unregisterOnSharedPreferenceChangeListener(listener)}
-    }
     var cameraVisionOpen by remember { mutableStateOf(false) }
     var cameraVisionPrompt by remember { mutableStateOf<String?>(null) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
@@ -552,7 +545,7 @@ const val WelcomeText = "Good to see you, curious mind."
         val media = JSONArray().apply { attachments.mapNotNull { it.media }.forEach { put(it) } }
         val uploadedFiles = JSONArray().apply { attachments.mapNotNull { it.receipt }.forEach { put(it) } }
         val guide=OfficialSkillLibrary.context(activePlugins)
-        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide,attachmentSharing=attachmentRouteAllowed&&attachments.isNotEmpty()&&BuildConfig.NATIVE_CORE_ENABLED&&guide.isBlank())
+        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide,attachmentSharing=attachments.isNotEmpty()&&BuildConfig.NATIVE_CORE_ENABLED&&guide.isBlank())
         if (accepted) {
             // The ViewModel has accepted the pending turn and will persist it before inference.
             // Do not carry sent media into the next message or discard it on a rejected turn.
@@ -605,7 +598,7 @@ const val WelcomeText = "Good to see you, curious mind."
         },
         attachmentName = attachments.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }?.take(150),
         attachmentPreviews=attachments,
-        attachmentSharingDisclosure=attachmentRouteAllowed&&BuildConfig.NATIVE_CORE_ENABLED&&activePlugins.isEmpty(),
+        attachmentSharingDisclosure=BuildConfig.NATIVE_CORE_ENABLED&&activePlugins.isEmpty(),
         onRemoveAttachmentAt={index->attachments.getOrNull(index)?.let{removed->attachments=attachments.filterIndexed{i,_->i!=index};removed.receipt?.let{receipt->scope.launch{uploader.delete(receipt)}}}},
         attachmentLoading = attachmentLoading,
         selectedPlugins=activePlugins.map{it.skill},pluginLoading=pluginLoading,
@@ -701,6 +694,14 @@ const val WelcomeText = "Good to see you, curious mind."
         AksaraNativeGlassDialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if(proposal.adaptivePool){
+                            AksaraText(uiLabel("Adaptive AI","Adaptive AI"),size=16f,weight=650)
+                            AksaraText(uiLabel(AdaptivePoolConsent.NOTICE_EN,AdaptivePoolConsent.NOTICE_MS),size=12f,line=18f)
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                AksaraButton(uiLabel("Cancel","Batal"),{vm.resolveMcpApproval(proposal.id,false)},Modifier.weight(1f),height=40.dp)
+                                AksaraButton(uiLabel("Allow Adaptive","Benarkan Adaptive"),{vm.resolveMcpApproval(proposal.id,true)},Modifier.weight(1f),height=40.dp)
+                            }
+                        }else{
                         AksaraText(if(proposal.disclosure)uiLabel("Data Disclosure","Perkongsian Data") else if(proposal.engineering)uiLabel("Agent Approval","Kelulusan Agent") else if(proposal.serverConfirmation)uiLabel("Server Confirmation","Pengesahan Server") else uiLabel("MCP Approval","Kelulusan MCP"), size = 16f, weight = 650)
                         AksaraText(proposal.server, size = 13f, weight = 600)
                         AksaraText(proposal.endpoint, size = 10f, color = AksaraUnifiedGlass.secondary)
@@ -718,6 +719,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AksaraButton(uiLabel("Deny","Tolak"), { vm.resolveMcpApproval(proposal.id, false) }, Modifier.weight(1f), height = 40.dp)
                             AksaraButton(if(proposal.requestDisclosure)uiLabel("Allow Request","Benarkan Permintaan")else if(proposal.engineering||proposal.disclosure||proposal.serverConfirmation)uiLabel("Allow Once","Benarkan Sekali") else uiLabel("Approve","Benarkan"), { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
+                        }
                         }
                     }
                 }
@@ -1270,7 +1272,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         AksaraIcon("trash",Modifier.size(18.dp),AksaraSemanticColour.error)
                     }
                 }
-                if(attachmentSharingDisclosure&&attachmentPreviews.isNotEmpty()) AksaraText(uiLabel("Sending allows eligible cloud models to process selected attachments and the current question. Alternative attachment routes exclude history and memory.","Menghantar membenarkan model cloud yang layak memproses lampiran terpilih dan soalan semasa. Laluan lampiran alternatif tidak menyertakan sejarah atau memori."),Modifier.fillMaxWidth().padding(horizontal=10.dp),size=11f,color=AksaraUnifiedGlass.secondary)
+                if(attachmentSharingDisclosure&&attachmentPreviews.isNotEmpty()) AksaraText(uiLabel("Sending allows eligible cloud models to process the selected attachments and current question. Conversation and memory use your separate Adaptive approval.","Menghantar membenarkan model cloud yang layak memproses lampiran terpilih dan soalan semasa. Perbualan dan memori mengikut kelulusan Adaptive yang berasingan."),Modifier.fillMaxWidth().padding(horizontal=10.dp),size=11f,color=AksaraUnifiedGlass.secondary)
                 if(selectedPlugins.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=3.dp),
                     horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     selectedPlugins.forEach { skill ->

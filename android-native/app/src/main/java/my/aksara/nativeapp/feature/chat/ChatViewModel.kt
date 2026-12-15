@@ -1135,9 +1135,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val effort=ChatGptPlanRouting.effort(planModel,state.value.mode,question)
                     // No fallback for attachments, tool actions, a partially streamed answer, or
                     // unconsented private context. Existing Adaptive transport owns fallback.
-                    val fallbackPrefs=getApplication<Application>().getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE)
                     val allowPlanFallback=explicitPlanArchive.isBlank()&&planAttachment==null&&planNative==null&&!planSkill&&
-                        (previous.isEmpty()&&notes.isBlank()||fallbackPrefs.getBoolean("context_fallback",false))
+                        (previous.isEmpty()&&notes.isBlank()||AdaptivePoolConsent.allowed(getApplication<Application>()))
                     if(ChatGptTrialOwner.blocked.isNotBlank()&&allowPlanFallback)planFallback=true
                     else {
                         renderer=pending.startRenderer(this)
@@ -1276,7 +1275,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // Explicit Studio requests and clear variations use model reasoning; local matching is outage recovery.
                 val selected=if((localImage!=null||imageFollowUp&&priorImagePrompt.isNotBlank())&&!nativeAgent){
                     mutable.update{it.copy(responsePhase="semantic_intent")}
-                    val sharing=getApplication<Application>().getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",false)
+                    val sharing=AdaptivePoolConsent.allowed(getApplication<Application>())
                     val decision=SemanticNativeActions.resolve(api,routeQuestion,priorImagePrompt,sharing)
                     ensureActive()
                     semanticResolved=decision!=null
@@ -1634,6 +1633,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     } catch (_: LinkageError) {
                         // Keep the existing attachment path on unsupported native runtimes.
                     }
+                }
+                // First actual Adaptive chat use gets an accessible, explicit pool
+                // approval, not a hidden routing switch or an implicit Gemini grant.
+                if(BuildConfig.NATIVE_CORE_ENABLED&&personalSession==null&&!isolatedContext&&!hasPlugin&&
+                    !AdaptivePoolConsent.allowed(getApplication<Application>())){
+                    val approved=awaitMcpApproval(McpChatTools.Approval(
+                        id=UUID.randomUUID().toString(),server="Adaptive AI",endpoint="",tool="Provider pool",
+                        arguments="",adaptivePool=true))
+                    ensureActive()
+                    if(activeRequestId!=requestId)return@launch
+                    if(!approved)throw ApiFailure(403,"Adaptive approval was declined. Choose a named provider or local mode, or retry and approve.")
+                    if(!AdaptivePoolConsent.set(getApplication<Application>(),true))throw ApiFailure(503,"Adaptive approval could not be saved.")
                 }
                 val payload = inferencePayload.build(
                     functionExpression?.let{"guna function calling: kira "+it}?:question,

@@ -33,7 +33,7 @@ import org.json.JSONObject
  */
 internal object McpChatTools {
     data class Approval(val id: String, val server: String, val endpoint: String,
-                        val tool: String, val arguments: String, val engineering:Boolean=false, val disclosure:Boolean=false, val serverConfirmation:Boolean=false,val requestDisclosure:Boolean=false,val disclosureSummary:String="")
+                        val tool: String, val arguments: String, val engineering:Boolean=false, val disclosure:Boolean=false, val serverConfirmation:Boolean=false,val requestDisclosure:Boolean=false,val disclosureSummary:String="",val adaptivePool:Boolean=false)
     internal fun localReceiptSummary(rows:JSONArray):String=buildString {
         append("Connector returned results; model synthesis was unavailable.")
         for(i in 0 until rows.length()){
@@ -682,7 +682,7 @@ internal object McpChatTools {
         }==true
         val singleScopedGithub=ids.singleOrNull()=="connector-github"&&repoScope!=null
         fun policyCurrent()=ConnectorSharingPolicy.read(context)==sharing&&
-            (attachment==null||context.getSharedPreferences("aksara_native_routing",Context.MODE_PRIVATE).getBoolean("context_fallback",false))
+            (attachment==null||attachment.sharingAuthorized)
         val allowContact=privateDialogue&&googleContactRequest(question)&&contactEligible(registrations,ids)
         fun protectedData(text:String)=NativeSensitiveInput.connectorPayloadDetected(text,allowContact)
         // The plan adapter is request-bound to the selected account and model. Private use

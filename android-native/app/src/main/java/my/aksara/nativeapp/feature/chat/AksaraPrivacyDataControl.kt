@@ -17,6 +17,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
     val scope=rememberCoroutineScope()
     var policy by remember{mutableStateOf(ConnectorSharingPolicy.read(context))}
     var fallback by remember{mutableStateOf(SpeechFallbackConsent.allowed(context))}
+    var adaptiveApproved by remember{mutableStateOf(AdaptivePoolConsent.allowed(context))}
     var confirmErase by remember{mutableStateOf(false)}
     var erasing by remember{mutableStateOf(false)}
     var eraseResult by remember{mutableStateOf<Boolean?>(null)}
@@ -31,6 +32,13 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)){
         PrivacySection(uiLabel("AI Provider Privacy","Privasi Penyedia AI")){
             PrivacyNote(uiLabel("Aksara does not control provider training, retention or remote deletion. Review the terms of your selected service. Connector access does not authorize a different provider.","Aksara tidak mengawal latihan, retensi atau pemadaman awan penyedia. Semak terma servis yang dipilih. Akses Connector tidak membenarkan penyedia lain."))
+            if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
+                PrivacyNote(if(adaptiveApproved)uiLabel("Adaptive provider pool approved.","Kumpulan provider Adaptive diluluskan.") else uiLabel("Adaptive requests approval on first cloud chat use.","Adaptive meminta kelulusan pada penggunaan chat awan pertama."))
+                if(adaptiveApproved)AksaraButton(uiLabel("Revoke Adaptive approval","Tarik balik kelulusan Adaptive"),{
+                    policyError=!AdaptivePoolConsent.set(context,false)
+                    adaptiveApproved=AdaptivePoolConsent.allowed(context)
+                },Modifier.fillMaxWidth(),height=36.dp,enabled=enabled)
+            }
         }
         PrivacySection(""){
             val activity=context as? my.aksara.nativeapp.MainActivity
