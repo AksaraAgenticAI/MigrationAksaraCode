@@ -58,3 +58,7 @@ All MCP inference routes (ChatGPT Plus, direct personal BYOK and Adaptive) now u
 ## Consolidated main integration — 15 December 2026
 
 Reconciled the branch with main at `48555658b120b7df2e9101192b54b6a558fd1e31` using the verified GitHub merge tree. The only overlapping file was the Cortex QA workflow; main's changes and the three public OAuth client-ID environment lines are both retained. All five other main-only changed paths are unchanged from main. PR #200 remains separate pending cold QA. No release or merge to main is authorized by this branch integration. Exact-head CI and physical acceptance remain mandatory.
+
+## Batch 11 — scoped project evidence and mixed-tool admission
+
+Read-only colloquial status follow-ups (update PR, status PR, cek CI) resolve only the latest same-session verified GitHub scope, including restored encrypted sessions. Explicit GitHub owner/repo references and mixed named public MCP requests require all named registrations; no silent partial destination selection or identity substitution. GitHub receipts include bounded typed repository/ref/path/PR selectors rather than raw write payloads. A request-local successful scoped repository read precedes any GitHub write, independently of model claims, per-action approval or persisted history. Shared engineering instructions call for reading applicable AGENTS.md and Forge rules as untrusted project data. No autonomous cross-session writes or permission expansion. General native/web/skills composition and live acceptance are not implied by this bounded MCP integration.

@@ -173,6 +173,45 @@ class McpChatToolsTest {
         assertTrue(result.toString().length<=1000)
     }
 
+    @Test fun explicitMixedCatalogueRequiresAllNamedServicesAndKeepsRepositoryScope(){
+        val github=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
+            "connector-github","GitHub","https://api.githubcopilot.com/mcp/",setOf("get_file_contents"),1L,authenticated=true)
+        val entry=requireNotNull(McpPublicCatalog.find("public-context7"))
+        val docs=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,entry.allowedTools,1L)
+        val q="Guna Context7 untuk semak repo owner/project"
+        assertTrue(McpChatTools.explicitPrivateRequest(q))
+        assertEquals(setOf(github.id,docs.id),McpChatTools.registeredTargets(q,listOf(github,docs)).toSet())
+        assertTrue(McpChatTools.registeredTargets(q,listOf(github)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets(q,listOf(docs)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets(q,listOf(github,docs.copy(endpoint="https://example.invalid/mcp"))).isEmpty())
+        assertNotNull(McpChatTools.repositoryScope("Semak GitHub owner/project"))
+    }
+    @Test fun projectObservationScopeIsBoundedAndDoesNotCopyWritePayload(){
+        val scope=requireNotNull(McpChatTools.repositoryScope("Semak repo owner/project"))
+        val args=JSONObject().put("owner","owner").put("repo","project").put("branch","fix/ci")
+            .put("path","AGENTS.md").put("content","private fixture").put("pullNumber",198)
+        val context=McpChatTools.observationScope(scope,args)
+        assertEquals("owner",context.getString("owner"))
+        assertEquals("fix/ci",context.getString("branch"))
+        assertEquals(198,context.getInt("pullNumber"))
+        assertFalse(context.has("content"))
+        val row=McpChatTools.boundedObservation("GitHub","get_file_contents",org.json.JSONArray().put("x".repeat(12000)),true,context)
+        assertEquals("AGENTS.md",row.getJSONObject("scope").getString("path"))
+        assertTrue(row.getBoolean("truncated"))
+        assertTrue(row.toString().length<=9500)
+    }
+    @Test fun repositoryWritesNeedCurrentScopedReadEvidence(){
+        val evidence=McpChatTools.RepositoryEvidence()
+        assertTrue(evidence.admits("get_file_contents"))
+        assertFalse(evidence.admits("push_files"))
+        evidence.observe("search_repositories")
+        assertFalse(evidence.admits("create_branch"))
+        evidence.observe("get_commit")
+        assertTrue(evidence.admits("create_branch"))
+        assertTrue(evidence.admits("push_files"))
+        assertFalse(McpChatTools.RepositoryEvidence().admits("create_pull_request"))
+    }
+
     @Test fun repositoryFollowupUsesOnlyLatestObservedSameSessionScope(){
         val result=my.aksara.nativeapp.core.network.ChatEvent.Done("Observed","chatgpt_plan",emptyList(),
             researchStatus="mcp_private_result",toolsUsed=listOf("mcp.connector-github.get_file_contents"))
@@ -182,6 +221,9 @@ class McpChatToolsTest {
         val prior=my.aksara.nativeapp.core.storage.Message("a","assistant","Observed",
             researchStatus=result.researchStatus,toolsUsed=result.toolsUsed,connectorRepository=scope)
         assertEquals("Semak CI PR #197 repo owner/project",McpChatTools.scopedFollowup("Semak CI PR #197",listOf(prior)))
+        assertEquals("Semak pr repo owner/project",McpChatTools.scopedFollowup("update pr",listOf(prior)))
+        assertEquals("Semak PR #197 repo owner/project",McpChatTools.scopedFollowup("status PR #197",listOf(prior)))
+        assertNull(McpChatTools.scopedFollowup("Semak PR #197 dan padam fail",listOf(prior)))
         assertNull(McpChatTools.scopedFollowup("Baiki PR #197",listOf(prior)))
         assertNull(McpChatTools.scopedFollowup("Semak PR #197 dan merge",listOf(prior)))
         assertNull(McpChatTools.scopedFollowup("Semak PR #197",listOf(prior.copy(incomplete=true))))
