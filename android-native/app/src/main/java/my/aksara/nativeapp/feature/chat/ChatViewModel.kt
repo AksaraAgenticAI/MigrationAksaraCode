@@ -1637,7 +1637,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // First actual Adaptive chat use gets an accessible, explicit pool
                 // approval, not a hidden routing switch or an implicit Gemini grant.
                 if(BuildConfig.NATIVE_CORE_ENABLED&&personalSession==null&&!isolatedContext&&!hasPlugin&&
-                    !AdaptivePoolConsent.allowed(getApplication<Application>())){
+                    !AdaptivePoolConsent.hasChoice(getApplication<Application>())){
                     val approved=awaitMcpApproval(McpChatTools.Approval(
                         id=UUID.randomUUID().toString(),server="Adaptive AI",endpoint="",tool="Provider pool",
                         arguments="",adaptivePool=true))

@@ -33,11 +33,15 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
         PrivacySection(uiLabel("AI Provider Privacy","Privasi Penyedia AI")){
             PrivacyNote(uiLabel("Aksara does not control provider training, retention or remote deletion. Review the terms of your selected service. Connector access does not authorize a different provider.","Aksara tidak mengawal latihan, retensi atau pemadaman awan penyedia. Semak terma servis yang dipilih. Akses Connector tidak membenarkan penyedia lain."))
             if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
-                PrivacyNote(if(adaptiveApproved)uiLabel("Adaptive provider pool approved.","Kumpulan provider Adaptive diluluskan.") else uiLabel("Adaptive requests approval on first cloud chat use.","Adaptive meminta kelulusan pada penggunaan chat awan pertama."))
-                if(adaptiveApproved)AksaraButton(uiLabel("Revoke Adaptive approval","Tarik balik kelulusan Adaptive"),{
-                    policyError=!AdaptivePoolConsent.set(context,false)
+                val on=uiLabel("On","Hidup");val off=uiLabel("Off","Mati")
+                // Display the disclosure before the owner chooses ON. The
+                // selector is the same persisted approval as first-use dialog.
+                PrivacyNote(uiLabel(AdaptivePoolConsent.NOTICE_EN,AdaptivePoolConsent.NOTICE_MS))
+                AksaraCompactSelector(uiLabel("Context Sharing","Perkongsian Konteks"),listOf(on,off),if(adaptiveApproved)on else off,enabled=enabled){choice->
+                    policyError=!AdaptivePoolConsent.set(context,choice==on)
                     adaptiveApproved=AdaptivePoolConsent.allowed(context)
-                },Modifier.fillMaxWidth(),height=36.dp,enabled=enabled)
+                }
+                if(!adaptiveApproved)PrivacyNote(uiLabel(AdaptivePoolConsent.OFF_EN,AdaptivePoolConsent.OFF_MS))
             }
         }
         PrivacySection(""){
