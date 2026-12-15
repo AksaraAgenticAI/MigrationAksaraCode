@@ -160,16 +160,18 @@ internal object PersonalProviderCatalog {
             val supported=(0 until minOf(methods.length(),32)).map{methods.optString(it)}.filter{it.isNotBlank()}.toSet()
             val reasoning=mutableSetOf<String>()
             var toolCalling=PersonalToolSelection.documentedSupport(providerId,id,supported)||PersonalToolSelection.documentedMcpSupport(providerId,id)
-            if(providerId=="mistral"){
-                val capabilities=row.optJSONObject("capabilities")
-                if(capabilities?.has("function_calling")==true)toolCalling=capabilities.optBoolean("function_calling",false)
-            }
-            if(providerId=="openrouter"){
-                val parameters=row.optJSONArray("supported_parameters")?:JSONArray()
-                val advertised=(0 until minOf(parameters.length(),128)).map{parameters.optString(it)}.toSet()
-                if("reasoning" in advertised)reasoning.add("openrouter_reasoning")
-                toolCalling="tools" in advertised&&"tool_choice" in advertised
-            }
+            // Apply declared function capabilities for every existing transport,
+            // not only Mistral/OpenRouter. Negative evidence overrides legacy IDs.
+            val caps=row.optJSONObject("capabilities")
+            val explicitToolFlags=listOf("function_calling","tool_calling","supports_function_calling").flatMap{key->
+                listOf(row.opt(key),caps?.opt(key),caps?.optJSONObject(key)?.opt("supported"))
+            }.filterIsInstance<Boolean>()
+            val parameters=row.optJSONArray("supported_parameters")
+            val advertised=parameters?.let{p->(0 until minOf(p.length(),128)).map{p.optString(it)}.toSet()}.orEmpty()
+            if(providerId=="openrouter"&&"reasoning" in advertised)reasoning.add("openrouter_reasoning")
+            if(parameters!=null||providerId=="openrouter")toolCalling="tools" in advertised&&"tool_choice" in advertised
+            if(explicitToolFlags.isNotEmpty())toolCalling=explicitToolFlags.all{it}&&
+                (parameters==null&&providerId!="openrouter"||"tools" in advertised&&"tool_choice" in advertised)
             if(providerId=="anthropic"){
                 val caps=row.optJSONObject("capabilities")
                 if(caps?.optJSONObject("thinking")?.optJSONObject("types")?.optJSONObject("adaptive")?.optBoolean("supported")==true)

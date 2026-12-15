@@ -674,4 +674,16 @@ class PersonalProviderContractTest {
         assertNull(PersonalMediaRequest.naturalCommand(profile,"Generate audio: "+"x".repeat(201)))
     }
 
+    @Test fun explicitToolMetadataAppliesToAllPersonalTransports(){
+        for(provider in PersonalProviderCatalog.providers){
+            val row=JSONObject().put(if(provider.id=="gemini")"name" else "id",if(provider.id=="gemini")"models/fixture-model" else "fixture-model")
+                .put("supported_parameters",JSONArray(listOf("tools","tool_choice")))
+                .put("capabilities",JSONObject().put("function_calling",true))
+            val envelope=JSONObject().put(if(provider.id=="gemini")"models" else "data",JSONArray().put(row))
+            assertTrue(provider.id,PersonalProviderCatalog.parse(provider.id,envelope).single().toolCalling)
+            row.put("supports_function_calling",false)
+            assertFalse(provider.id,PersonalProviderCatalog.parse(provider.id,envelope).single().toolCalling)
+        }
+    }
+
 }

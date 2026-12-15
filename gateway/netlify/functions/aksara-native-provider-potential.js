@@ -16,8 +16,18 @@ function observe(id,feature,now=Date.now(),model=""){
  const name=typeof model==="string"&&/^[a-zA-Z0-9._:/-]{1,140}$/.test(model)?model:"";
  const record=key=>{const old=observations.get(key);if(!old||old.at<=now)observations.set(key,{at:now,model:name});};
  record(id+":"+feature);
- // Bounded exact-model keys for the admitted Nara catalogue only; no unbounded dynamic IDs.
- if(id==="nararouter"&&Mesh.NARA_MODELS.includes(name))record(id+":"+feature+":"+name);
+ // Keep bounded recent exact-model evidence for every registered provider.
+ // Previously Groq vision+function admission checked a key that could never be written.
+ if(name){
+  const prefix=id+":"+feature+":";
+  const keys=[...observations.keys()].filter(key=>key.startsWith(prefix));
+  const exact=prefix+name;
+  if(!observations.has(exact)&&keys.length>=64){
+   keys.sort((a,b)=>observations.get(a).at-observations.get(b).at);
+   observations.delete(keys[0]);
+  }
+  record(exact);
+ }
 }
 function evidence(id,key,enabled,now=Date.now(),model=""){
  const row=observations.get(id+":"+key+(model?":"+model:""));

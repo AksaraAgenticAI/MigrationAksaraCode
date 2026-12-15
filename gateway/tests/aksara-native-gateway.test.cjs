@@ -1465,3 +1465,11 @@ test("Workers AI single image route uses native image wire without GLM-only para
   assert.equal(calls[0][1].chat_template_kwargs,undefined);
  }finally{if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;if(oldMedia===undefined)delete process.env.AKSARA_IMAGE_FALLBACK_ENABLED;else process.env.AKSARA_IMAGE_FALLBACK_ENABLED=oldMedia;}
 });
+
+test("exact model tool evidence is retained independently for each provider",()=>{
+ const P=require("../netlify/functions/aksara-native-provider-potential");
+ const now=Date.now();P.observe("groq","functionCalling",now,"fixture/vision");
+ assert.equal(P.evidence("groq","functionCalling",true,now,"fixture/vision").verified,true);
+ assert.equal(P.evidence("groq","functionCalling",true,now,"fixture/other").verified,false);
+ assert.equal(P.evidence("groq","functionCalling",true,now+1800000,"fixture/vision").verified,false);
+});
