@@ -330,9 +330,31 @@ test('tar build dependencies cannot replace GNU coreutils in the delivered root'
 });
 
 test('tar builder hotfix runs cold QA without release publication and verifies the sealed archive',()=>{
-  assert.match(wf,/branches: \[[^\n]*fix\/cortex-tar-builder-isolation\]/);
-  const release=wf.slice(wf.indexOf('  release-apk:'));
-  assert.doesNotMatch(release.split('runs-on:')[0],/fix\/cortex-tar-builder-isolation/);
+  const branches=wf.match(/branches: \[([^\n]+)\]/)[1].split(',').map(s=>s.trim());
+  const release=wf.slice(wf.indexOf('  release-apk:')).split('runs-on:')[0];
+  for(const branch of ['fix/cortex-tar-builder-isolation','fix/cortex-tar-unprivileged-builder']){
+    assert.ok(branches.includes(branch),branch);
+    assert.ok(!release.includes(branch),branch);
+  }
   assert.match(build,/final-tar-compatibility-smoke\.txt/);
   assert.match(wf,/final-tar-compatibility-smoke\.txt > WORKSTATION-SHA256SUMS/);
+});
+
+test('GNU tar package configure runs without root in the disposable builder',()=>{
+  assert.match(build,/install fakeroot/);
+  assert.match(build,/chroot --userspec=1000:1000 --groups=1000/);
+  assert.match(build,/test "\$\(id -u\)" = 1000/);
+  assert.doesNotMatch(build,/FORCE_UNSAFE_CONFIGURE=1/);
+});
+
+
+test('isolated tar builder restores POSIX temporary directory and probes unprivileged FIFO access',()=>{
+  const isolated=build.slice(build.indexOf('root="$work/tar-builder"'),build.indexOf('root="$runtime_root"'));
+  assert.match(isolated,/sudo chown 0:0 "\$root\/tmp"/);
+  assert.match(isolated,/sudo chmod 1777 "\$root\/tmp"/);
+  assert.match(isolated,/test -w \/tmp/);
+  assert.match(isolated,/mktemp -d \/tmp\/aksara-tar-probe\.XXXXXX/);
+  assert.match(isolated,/mkfifo "\$probe\/jobserver"/);
+  assert.match(isolated,/dpkg-buildpackage -b -us -uc -j2/);
+  assert.doesNotMatch(isolated,/DEB_BUILD_OPTIONS=.*nocheck/);
 });
