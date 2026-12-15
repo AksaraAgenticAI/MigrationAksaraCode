@@ -32,7 +32,9 @@ internal class McpIntegrationService(context: Context) : Closeable {
     private var authorizationEpoch = 0L
     fun authorizationEpoch(): Long = synchronized(lifecycleLock) { authorizationEpoch }
     private val discovered = mutableMapOf<String, List<StreamableMcpClient.Tool>>()
-    private val connectorReviews = mutableMapOf<String, Pair<ServerSummary, Set<String>>>()
+    private val connectorReviews = mutableMapOf<String, Pair<ServerSummary, Map<String,String>>>()
+    private val discoveryReports=mutableMapOf<String,StreamableMcpClient.DiscoveryReport>()
+    fun discoveryReport(id:String)=synchronized(lifecycleLock){discoveryReports[id]}
 
     companion object {
         @Volatile private var shared: McpIntegrationService? = null
@@ -136,7 +138,8 @@ internal class McpIntegrationService(context: Context) : Closeable {
                 check(!closed && connecting[id] === client && registrations().firstOrNull { it.id == id } == snapshot) {
                     "Connector authorization changed during discovery."
                 }
-                connectorReviews[id] = snapshot to tools.map { it.name }.toSet()
+                connectorReviews[id] = snapshot to tools.associate{it.name to StreamableMcpClient.toolFingerprint(it)}
+                discoveryReports[id]=client.discoveryReport
             }
             tools
         } finally {
@@ -150,10 +153,11 @@ internal class McpIntegrationService(context: Context) : Closeable {
     fun approveConnectorTools(id: String, selected: Set<String>): ServerSummary = synchronized(lifecycleLock) {
         check(!closed)
         val review = connectorReviews[id] ?: error("Discover tools before approving them.")
-        require(selected.isNotEmpty() && selected.size <= 64 && review.second.containsAll(selected))
+        require(selected.isNotEmpty() && review.second.keys.containsAll(selected))
         require(registrations().firstOrNull { it.id == id } == review.first) { "Connector authorization changed." }
         val row = registry.list().first { it.id == id }
-        val updated = row.copy(allowedTools = selected.toSet(), authorizationRevision = java.util.UUID.randomUUID().toString())
+        val updated = row.copy(allowedTools = selected.toSet(), authorizationRevision = java.util.UUID.randomUUID().toString(),
+            approvedFingerprints=review.second.filterKeys{it in selected})
         check(registry.replaceIfCurrent(row, updated)) { "Connector authorization changed." }
         disconnect(id)
         registrations().first { it.id == id }
@@ -177,11 +181,15 @@ internal class McpIntegrationService(context: Context) : Closeable {
                 connecting.remove(id)
                 clients.put(id, client)?.close()
                 discovered[id] = tools
+                discoveryReports[id]=client.discoveryReport
             }
             tools
         } catch (failure: Throwable) {
             synchronized(lifecycleLock) {
-                if (connecting[id] === client) connecting.remove(id)
+                if (connecting[id] === client) {
+                    connecting.remove(id)
+                    discoveryReports[id]=client.discoveryReport
+                }
                 if (clients[id] === client) {
                     clients.remove(id)
                     discovered.remove(id)
@@ -266,6 +274,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
         connecting.remove(serverId)?.close()
         clients.remove(serverId)?.close()
         discovered.remove(serverId)
+        discoveryReports.remove(serverId)
         connectorReviews.remove(serverId)
         Unit
     }
@@ -292,6 +301,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
         clients.values.forEach { it.close() }
         clients.clear()
         discovered.clear()
+        discoveryReports.clear()
         connectorReviews.clear()
     }
 }

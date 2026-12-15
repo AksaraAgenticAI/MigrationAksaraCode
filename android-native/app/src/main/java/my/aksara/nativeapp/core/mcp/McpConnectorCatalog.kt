@@ -32,6 +32,6 @@ internal object McpConnectorCatalog {
         require(entry.name==name&&entry.endpoint==endpoint){"Connector endpoint or identity mismatch."}
         require(authenticated&&hasOAuthGrant){"Connector requires authorized OAuth."}
         // Empty allowlist is an authorized, discovery-only registration, not execution permission.
-        require(allowedTools.size<=64 && allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
+        require(allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
     }
 }

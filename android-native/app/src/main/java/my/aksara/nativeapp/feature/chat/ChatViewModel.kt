@@ -769,7 +769,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // Explicit MCP is a standalone execution route, not a request for web research.
                 // Resolve before owner-memory learning or generic model/local-intent preflight.
-                val registeredMcp=if(!explicitMcp&&!localOnly&&!nativeDeterministic&&!publicOnly&&McpChatTools.explicitSyntax(routeQuestion))
+                val registeredMcp=if(!explicitMcp&&!localOnly&&!nativeDeterministic&&!publicOnly)
                     McpChatTools.explicitRegisteredRequest(getApplication<Application>(),routeQuestion) else false
                 if(explicitMcp||registeredMcp){
                     if(registeredMcp){
@@ -784,13 +784,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val scopedSession=selectedPersonal?.let{(access,credential)->PersonalInferenceSession(getApplication<Application>(),access,credential)}
                     val scopedApi=scopedSession?.let{this@ChatViewModel.api.withPersonal(it)}?:this@ChatViewModel.api
                     if(runMcp(scopedApi,scopedSession,selectedPersonal!=null,eligible,true))return@launch
-                    // Never infer or guess a result for an explicitly named connector that disappeared.
-                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(
-                        text="Connector unavailable. No ordinary chat fallback was attempted.",incomplete=false,provider="aksara_local",
-                        model="mcp-native",researchStatus="mcp_unavailable")else it},
-                        lastProvider="aksara_local",lastModel="mcp-native",lastResearchStatus="mcp_unavailable",
-                        failedRequests=v.failedRequests+1,responsePhase="finalizing")}
-                    return@launch
+                    // Only an inferred candidate may return to ordinary chat
+                    // after the planner explicitly selected no connector action.
+                    if(explicitMcp||McpChatTools.explicitSyntax(mcpQuestion)){
+                        mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)it.copy(
+                            text="Connector unavailable. No ordinary chat fallback was attempted.",incomplete=false,provider="aksara_local",
+                            model="mcp-native",researchStatus="mcp_unavailable")else it},
+                            lastProvider="aksara_local",lastModel="mcp-native",lastResearchStatus="mcp_unavailable",
+                            failedRequests=v.failedRequests+1,responsePhase="finalizing")}
+                        return@launch
+                    }
+                    mutable.update{v->v.copy(messages=v.messages.map{if(it.id==user.id)it.copy(researchStatus=null)else it})}
                 }
                 val memoryQuestion=if(localOnly)LocalChatRoute.question(routeQuestion) else routeQuestion
                 val explicitMemorySave=!publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&AksaraMemoryProfile.isExplicitSave(memoryQuestion)

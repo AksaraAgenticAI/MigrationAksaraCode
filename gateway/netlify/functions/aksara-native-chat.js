@@ -28,7 +28,7 @@ const PURPOSES=new Set(["health","summary","reflection","chat","semantic","bench
 const TASKS=new Set(["health","summary","reflection","research","creative","technical","critical","general","semantic","benchmark"]);
 const EFFORT=new Set(["low","medium","high"]);
 const MIME=new Set(["application/pdf","image/jpeg","image/png","image/webp","image/gif","audio/mpeg","audio/wav","audio/mp4","audio/ogg","audio/webm","video/mp4","video/webm"]);
-const PRIVATE=/\b(password|kata laluan|secret|api key|token|medical|kesihatan|diagnosis|alamat|nombor telefon|peribadi|bank|credential|private key|kad pengenalan|nric|passport|pasport|otp|pin number|access key|authorization|bearer|telefon|akaun|ubat|gaji|salary|social security|recovery code|seed phrase|frasa pemulihan|kata sandi|kata kunci rahsia|kad kredit|credit card|debit card|ssn|date of birth|tarikh lahir|birth date|home address|alamat rumah|iban|swift code|routing number|nombor akaun|account number|credit card number)\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{6,}\b|\b\d{6}-\d{2}-\d{4}\b|\b(?:\d[ -]?){13,19}\b/i;
+const PRIVATE=/\b(password|kata laluan|secret|api key|token|medical|kesihatan|diagnosis|alamat|nombor telefon|peribadi|bank|credential|private key|kad pengenalan|nric|passport|pasport|otp|pin number|access key|authorization|bearer|telefon|ubat|gaji|salary|social security|recovery code|seed phrase|frasa pemulihan|kata sandi|kata kunci rahsia|kad kredit|credit card|debit card|ssn|date of birth|tarikh lahir|birth date|home address|alamat rumah|iban|swift code|routing number|nombor akaun|account number|credit card number)\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{6,}\b|\b\d{6}-\d{2}-\d{4}\b|\b(?:\d[ -]?){13,19}\b/i;
 const recent=Credentials.scoped(()=>new Map()),rate=new Map();
 const Runtime=require("./aksara-native-runtime-v5").sharedRuntime;
 const ResearchV5=require("./aksara-native-research-v5");
@@ -574,7 +574,12 @@ function parsePinnedMcpDecision(candidate){
  if(a.decision==="answer"&&a.index===-1&&Object.keys(args).length===0&&a.answer.trim())return {answer:a.answer};
  throw fail(502,"Invalid protected MCP function decision.");
 }
-function pinnedMcpSensitive(text){return PRIVATE.test(text.replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,"[contact]"));}
+function pinnedMcpSensitive(text){
+ const normalized=text.replace(/\\"/g,'"').replace(/\\"/g,'"');
+ const metadata=normalized.replace(/"(?:id|run_id|workflow_id|job_id|repository_id|pull_number|issue_number|total_count|databaseId)"\s*:\s*"?[0-9]{1,20}"?(?=\s*[,}\]])/gi,"[technical identifier]")
+  .replace(/\b(?:pagination|page|continuation|next page|previous page)\s+token\b|\btoken\s+count\b/gi,"[pagination metadata]");
+ return PRIVATE.test(metadata.replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,"[contact]"));
+}
 // Only replay the last approved proposal against the latest bounded observation.
 // No historical transcript, reasoning text, provider credentials or server-side session.
 function mcpContinuation(provider,model,id,args,signature=""){

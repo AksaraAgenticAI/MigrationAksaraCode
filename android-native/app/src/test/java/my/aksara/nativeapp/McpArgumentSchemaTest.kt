@@ -7,6 +7,18 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class McpArgumentSchemaTest {
+    @Test fun localDefinitionsAndAdditionalCommonConstraintsAreValidated(){
+        val schema=JSONObject().put("type","object").put("properties",JSONObject().put("items",
+            JSONObject().put("\$ref","#/\$defs/Values"))).put("\$defs",JSONObject().put("Values",
+            JSONObject("""{"type":"array","uniqueItems":true,"items":{"type":"integer","multipleOf":2}}""")))
+        McpArgumentSchema.validate(JSONObject("""{"items":[2,4]}"""),schema)
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"items":[2,2]}"""),schema)}
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validate(JSONObject("""{"items":[3]}"""),schema)}
+        val recursive=JSONObject().put("type","object").put("properties",JSONObject().put("value",JSONObject().put("\$ref","#/\$defs/Loop")))
+            .put("\$defs",JSONObject().put("Loop",JSONObject().put("\$ref","#/\$defs/Loop")))
+        assertThrows(IllegalArgumentException::class.java){McpArgumentSchema.validateSchema(recursive)}
+    }
+
     @Test fun formConvertsTypesAndRetainsRequiredValidation() {
         val schema = JSONObject("""{"type":"object","required":["libraryId"],"properties":{"libraryId":{"type":"string"},"count":{"type":"integer"},"flag":{"type":"boolean"},"filter":{"type":"object"}}}""")
         val args = McpArgumentSchema.fromFields(schema, mapOf("libraryId" to "/org/repo", "count" to "2", "flag" to "true", "filter" to "{}"))

@@ -6,6 +6,61 @@ import org.junit.Test
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 
 class McpChatToolsTest {
+    @Test fun approvedTechnicalIdentifiersDoNotBecomeAccountNumbers(){
+        val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
+        val metadata="""{"run_id":123456789,"workflow_id":987654321,"description":"next page token"}"""
+        assertFalse(gate.connectorPayloadDetected(metadata))
+        assertFalse(gate.connectorPayloadDetected(JSONObject().put("data",metadata).toString()))
+        assertTrue(gate.connectorPayloadDetected("""{"account_number":123456789}"""))
+        assertTrue(gate.connectorPayloadDetected("""{"run_id":123456789,"password":"secret fixture"}"""))
+        assertTrue(gate.connectorPayloadDetected("OTP 123456"))
+    }
+
+    @Test fun approvedCapabilitiesSuggestNaturalRequestsAndKeepUnknownActionsJournalled(){
+        val entry=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-github"))
+        val row=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,
+            setOf("list_pull_requests","create_repository","new_operation"),1L,authenticated=true)
+        assertEquals(listOf(row.id),McpChatTools.suggestedTargets("PR terkini dah selesai?",listOf(row)))
+        assertEquals(listOf(row.id),McpChatTools.suggestedTargets("Macam mana status projek aku dekat GitHub?",listOf(row)))
+        assertTrue(McpChatTools.suggestedTargets("Apa itu GitHub?",listOf(row)).isEmpty())
+        val q="Guna GitHub untuk cipta repository"
+        assertTrue(McpChatTools.discoveredGithubEligible(q,null,"create_repository",false))
+        assertTrue(McpChatTools.discoveredGithubActionAllowed(q,null,"create_repository",JSONObject().put("name","fixture"),false))
+        assertTrue(McpChatTools.requiresWriteCheckpoint(row,"create_repository",false))
+        assertFalse(McpChatTools.discoveredGithubActionAllowed("Semak GitHub tanpa ubah",null,"create_repository",JSONObject(),false))
+        assertFalse(McpChatTools.discoveredGithubActionAllowed(q,null,"new_operation",JSONObject().put("owner","other"),false))
+    }
+
+    @Test fun cataloguePagesPreserveAllFittingIndices(){
+        val rows=(0 until 30).map{i->"server" to JSONObject().put("index",i).put("description","x".repeat(100))}
+        val pages=McpChatTools.cataloguePages(rows,500)
+        assertTrue(pages.size>1)
+        assertTrue(pages.all{it.toString().length<=500})
+        val indices=pages.flatMap{page->(0 until page.length()).map{page.getJSONObject(it).getInt("index")}}
+        assertEquals((0 until 30).toSet(),indices.toSet())
+        assertEquals(indices.size,indices.distinct().size)
+    }
+
+    @Test fun relevantDiscoveredToolRanksBeforeUnrelatedTools(){
+        val question="Semak commit terkini repository GitHub"
+        assertTrue(McpChatTools.toolRelevance(question,"list_commits","List repository commits") >
+            McpChatTools.toolRelevance(question,"get_me","Authenticated user profile"))
+    }
+
+    @Test fun naturalGithubRequestAndScopedSearchRegression(){
+        assertTrue(McpChatTools.explicitRequest("Semak 3 commit terkini pada branch main repository MigrationAksaraCode menggunakan GitHub connector."))
+        assertFalse(my.aksara.nativeapp.core.network.NativeSensitiveInput.detected("Gunakan GitHub connector dan beritahu username akaun GitHub aku yang sedang disambungkan."))
+        assertTrue(my.aksara.nativeapp.core.network.NativeSensitiveInput.detected("nombor akaun 123456789"))
+        val question="Gunakan GitHub connector untuk cari repository owner/project"
+        val scope=requireNotNull(McpChatTools.repositoryScope(question))
+        val schema=org.json.JSONObject("""{"type":"object","properties":{"query":{"type":"string"}}}""")
+        assertTrue(scope.supports(schema,"search_repositories"))
+        assertTrue(McpChatTools.githubActionAllowed(question,scope,"search_repositories",org.json.JSONObject().put("query","owner/project"),false))
+        assertFalse(McpChatTools.githubActionAllowed(question,scope,"search_repositories",org.json.JSONObject().put("query","owner/other"),false))
+        assertTrue(McpChatTools.githubActionAllowed(question,scope,"search_commits",org.json.JSONObject().put("query","repo:owner/project"),false))
+        assertFalse(McpChatTools.githubActionAllowed(question,scope,"search_commits",org.json.JSONObject().put("query","repo:owner/project OR repo:owner/other"),false))
+    }
+
     @Test fun selectedImageRequiresConsentAndNeverCarriesMetadata(){
         val item=ActiveAttachment(listOf("a"),"text","a","""[{"mimeType":"image/png","data":"iVBORw0KGgo=","filename":"secret"}]""","[]",1L,sharingAuthorized=true)
         val image=McpChatTools.inlineImages(item).getJSONObject(0)
@@ -182,7 +237,7 @@ class McpChatToolsTest {
             assertTrue(McpChatTools.registeredTargets(q,listOf(github.copy(authenticated=false))).isEmpty())
         }
         assertFalse(McpChatTools.explicitRequest("Semak PR 197"))
-        assertTrue(McpChatTools.registeredTargets("Semak GitHub tetapi jangan ubah",listOf(github)).isEmpty())
+        assertEquals(listOf(github.id),McpChatTools.registeredTargets("Semak GitHub tetapi jangan ubah",listOf(github)))
         assertTrue(McpChatTools.registeredTargets("Semak GitHub untuk password",listOf(github)).isEmpty())
     }
     @Test fun directEngineeringRequestsReachTheSameExecutor(){

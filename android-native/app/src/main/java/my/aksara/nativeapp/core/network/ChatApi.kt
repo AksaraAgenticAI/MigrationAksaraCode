@@ -263,7 +263,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     ): JSONObject {
         check(nativeCore && personalSession == null && route.origin == nativeOrigin)
         require(question.isNotBlank() && question.length <= 32000 &&
-            !(if (allowContact) NativeSensitiveInput.connectorDetected(question) else NativeSensitiveInput.detected(question)))
+            !NativeSensitiveInput.connectorPayloadDetected(question,allowContact))
         val payload = JSONObject().put("nativeMcpProtocol", 2).put("recipient", route.provider)
             .put("model", route.model).put("disclosureApproved", true).put("question", question)
         if(media!=null)payload.put("media",media)

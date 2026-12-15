@@ -3,10 +3,21 @@ package my.aksara.nativeapp.core.network
 /** Conservative signal for detected sensitive input, not a guarantee of anonymization.
  * Plain public URLs are handled by the separate web/semantic policies. */
 internal object NativeSensitiveInput {
-    private val sensitivePattern=Regex("""\b(password|kata laluan|api key|token|secret|kesihatan|diagnosis|medical|alamat|peribadi|akaun|bank|credential|nombor telefon|telefon|ubat|gaji|salary|private key|kad pengenalan|nric|passport|pasport|otp|pin number|access key|authorization|bearer|recovery code|seed phrase|frasa pemulihan|kata sandi|kata kunci rahsia|kad kredit|credit card|debit card|social security|ssn|date of birth|tarikh lahir|birth date|home address|alamat rumah|iban|swift code|routing number|nombor akaun|account number|credit card number)\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\d{6,}|\b(?:\d[ -]?){13,19}\b""",RegexOption.IGNORE_CASE)
+    private val sensitivePattern=Regex("""\b(password|kata laluan|api key|token|secret|kesihatan|diagnosis|medical|alamat|peribadi|bank|credential|nombor telefon|telefon|ubat|gaji|salary|private key|kad pengenalan|nric|passport|pasport|otp|pin number|access key|authorization|bearer|recovery code|seed phrase|frasa pemulihan|kata sandi|kata kunci rahsia|kad kredit|credit card|debit card|social security|ssn|date of birth|tarikh lahir|birth date|home address|alamat rumah|iban|swift code|routing number|nombor akaun|account number|credit card number)\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\d{6,}|\b(?:\d[ -]?){13,19}\b""",RegexOption.IGNORE_CASE)
     fun detected(text: String): Boolean = sensitivePattern.containsMatchIn(text)
     private val contactEmail=Regex("""[\w.+-]+@[\w.-]+\.[a-z]{2,}""",RegexOption.IGNORE_CASE)
     /** Only for explicitly approved private connector exchanges; normal chat is unchanged.
      * Ordinary email addresses do not by themselves constitute credentials. */
     fun connectorDetected(text:String):Boolean = detected(contactEmail.replace(text,"[contact]"))
+    // Only structured technical identifiers are exempt from the generic
+    // long-number heuristic. Free-form numbers, account fields and actual
+    // secret values continue through the original detector.
+    private val technicalIdentifier=Regex("""(?i)"(?:id|run_id|workflow_id|job_id|repository_id|pull_number|issue_number|total_count|databaseId)"\s*:\s*"?[0-9]{1,20}"?(?=\s*[,}\]])""")
+    private val paginationTerm=Regex("""\b(?:pagination|page|continuation|next page|previous page)\s+token\b|\btoken\s+count\b""",RegexOption.IGNORE_CASE)
+    fun connectorPayloadDetected(text:String,allowContact:Boolean=false):Boolean {
+        // An observation can contain JSON serialized inside a JSON string.
+        val normalized=text.replace("\\\"", "\"").replace("\\\"", "\"")
+        val technical=paginationTerm.replace(technicalIdentifier.replace(normalized,"[technical identifier]"),"[pagination metadata]")
+        return if(allowContact)connectorDetected(technical) else detected(technical)
+    }
 }
