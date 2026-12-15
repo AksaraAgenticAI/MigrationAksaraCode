@@ -24,6 +24,7 @@ internal data class PersonalMediaRequest(
         provider=="openrouter"&&transcription->"https://openrouter.ai/api/v1/audio/transcriptions"
         provider=="openai"&&speech->"https://api.openai.com/v1/chat/completions"
         provider=="openrouter"&&speech->"https://openrouter.ai/api/v1/audio/speech"
+        provider=="openrouter"&&music->"https://openrouter.ai/api/v1/chat/completions"
         provider=="openrouter"&&video->"https://openrouter.ai/api/v1/videos"
         video->"https://generativelanguage.googleapis.com/v1beta/interactions"
         provider=="gemini"->"https://generativelanguage.googleapis.com/v1beta/interactions"
@@ -61,8 +62,22 @@ internal data class PersonalMediaRequest(
                 PersonalProviderVault.Profile(provider,m.id,m.contextTokens,m.outputTokens,m.reasoning,m.toolCalling,
                     m.outputModalities,m.mediaAdapter,m.mediaReference,m.methods)
             }.filter{it.mediaAdapter!=null&&naturalCommand(it,question,referenceImage,referenceAudio)!=null}
-                .sortedBy{it.model}.firstOrNull()
+                .sortedWith(compareBy<PersonalProviderVault.Profile>{musicFit(it,question)}
+                    .thenBy{musicCost(it)}.thenBy{it.model}).firstOrNull()
         }
+        // Documented Lyria clip/full-length capability, not invented quality scores.
+        // OpenRouter lists $0.04/clip and $0.08/full song (2026-12-15).
+        private fun musicFit(profile:PersonalProviderVault.Profile,question:String):Int{
+            if(profile.mediaAdapter !in setOf("gemini_music","openrouter_music"))return 0
+            val clip=profile.model.contains("clip")
+            val q=question.lowercase(java.util.Locale.ROOT)
+            val full=Regex("""\b(?:full[- ]length|full song|lagu penuh|muzik penuh|complete song)\b""").containsMatchIn(q)||
+                Regex("""\b(\d+)\s*(?:saat|seconds?|secs?)\b""").findAll(q).any{(it.groupValues[1].toIntOrNull()?:0)>30}||
+                Regex("""\b[1-9]\d*\s*(?:minit|minutes?|mins?)\b""").containsMatchIn(q)
+            return if(full&&clip)1 else 0
+        }
+        private fun musicCost(profile:PersonalProviderVault.Profile):Int=
+            if(profile.mediaAdapter in setOf("gemini_music","openrouter_music"))if(profile.model.contains("clip"))0 else 1 else 0
 
         /** Only the selected compatible media model, with an explicit creation request.
          * The caller presents exact parameters and obtains approval before dispatch. */
@@ -78,11 +93,11 @@ internal data class PersonalMediaRequest(
                 return "/agent run premiumtranscribe: "+profile.provider+"/"+profile.model+" default text: "+q
             }
             if(profile.mediaAdapter in setOf("openai_transcription","openrouter_transcription"))return null
-            if(profile.mediaAdapter=="gemini_music"){
+            if(profile.mediaAdapter in setOf("gemini_music","openrouter_music")){
                 if(referenceImage)return null
                 val request=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|cipta|generate|create|compose)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:muzik|music|lagu|song|instrumental|soundtrack)(?:\s*:\s*|\s+)(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matchEntire(q)?:return null
                 if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code)\b""",RegexOption.IGNORE_CASE).containsMatchIn(request.groupValues[1]))return null
-                return "/agent run premiummusic: gemini/"+profile.model+" default mp3: "+request.groupValues[1]
+                return "/agent run premiummusic: "+profile.provider+"/"+profile.model+" default mp3: "+request.groupValues[1]
             }
             if(profile.mediaAdapter in setOf("openrouter_speech","gemini_speech","openai_audio")){
                 if(referenceImage)return null
@@ -169,10 +184,11 @@ internal data class PersonalMediaRequest(
                     PersonalMediaRequest(provider,model,prompt,"text",transcription=true)
                 }
                 "premiummusic"->{
-                    require(spec.size==3&&spec[0].startsWith("gemini/")&&spec[1]=="default"&&spec[2]=="mp3")
-                    val model=spec[0].removePrefix("gemini/")
-                    require(PersonalProviderCatalog.mediaAdapter("gemini",model)=="gemini_music")
-                    PersonalMediaRequest("gemini",model,prompt,"mp3",music=true)
+                    require(spec.size==3&&spec[0].contains('/')&&spec[1]=="default"&&spec[2]=="mp3")
+                    val provider=spec[0].substringBefore('/')
+                    val model=spec[0].substringAfter('/')
+                    require(PersonalProviderCatalog.mediaAdapter(provider,model) in setOf("gemini_music","openrouter_music"))
+                    PersonalMediaRequest(provider,model,prompt,"mp3",music=true)
                 }
                 "premiumspeech"->{
                     require(spec.size==3&&spec[0].contains('/')&&PersonalProviderCatalog.validModel(spec[1]))
@@ -332,6 +348,14 @@ internal object PersonalMediaWire {
             return Request.Builder().url(task.endpoint).header("x-goog-api-key",key).header("Accept","application/json")
                 .post(body.toString().toRequestBody(jsonType)).build()
         }
+        if(task.provider=="openrouter"&&task.music){
+            require(!task.video&&!task.edit&&image==null&&task.size=="mp3"&&PersonalProviderCatalog.mediaAdapter(task.provider,task.model)=="openrouter_music")
+            val body=JSONObject().put("model",task.model).put("stream",true)
+                .put("modalities",org.json.JSONArray().put("audio").put("text"))
+                .put("messages",org.json.JSONArray().put(JSONObject().put("role","user").put("content",task.prompt)))
+            return Request.Builder().url(task.endpoint).header("Authorization","Bearer "+key).header("Accept","text/event-stream")
+                .post(body.toString().toRequestBody(jsonType)).build()
+        }
         if(task.provider=="openrouter"&&task.speech){
             require(!task.video&&!task.edit&&image==null&&PersonalProviderCatalog.validModel(task.model)&&
                 PersonalProviderCatalog.validModel(task.voice)&&task.size=="mp3")
@@ -390,6 +414,7 @@ internal object PersonalMediaWire {
         // Persist uncertainty before the only potentially charged POST, not before preflight.
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         beforePost()
+        if(task.provider=="openrouter"&&task.music)return sendRouterMusic(initial)
         if(task.provider=="openrouter"&&task.speech){
             val bytes=sendBinary(initial)
             require(validAudio(bytes,"mp3")){"Invalid MP3 audio result."}
@@ -548,6 +573,53 @@ internal object PersonalMediaWire {
         val bytes=sendBinary(routerPoll(id,key,true))
         require(bytes.size>=12&&String(bytes,4,4,Charsets.US_ASCII)=="ftyp"){"Invalid MP4 result."}
         return bytes
+    }
+    /** Lyria's documented SSE contract sends independently encoded audio chunks.
+     * Require a completed stream, bounded frames, and actual MP3 output. */
+    internal fun decodeRouterMusic(source:okio.BufferedSource):ByteArray{
+        val audio=java.io.ByteArrayOutputStream()
+        var done=false
+        var received=0L
+        while(!source.exhausted()){
+            val line=source.readUtf8LineStrict(MAX_JSON)
+            received+=line.toByteArray(Charsets.UTF_8).size+1L
+            require(received<=MAX_JSON){"Music stream exceeds response budget."}
+            if(!line.startsWith("data:"))continue
+            val payload=line.substringAfter("data:").trim()
+            if(payload=="[DONE]"){done=true;break}
+            if(payload.isEmpty())continue
+            val frame=JSONObject(payload)
+            require(!frame.has("error")||frame.isNull("error")){"Music stream failed."}
+            val choice=frame.optJSONArray("choices")?.optJSONObject(0)?:continue
+            val reason=choice.optString("finish_reason")
+            require(reason.isBlank()||reason=="null"||reason=="stop"){"Music generation incomplete."}
+            val chunk=choice.optJSONObject("delta")?.optJSONObject("audio")?.optString("data").orEmpty()
+            if(chunk.isNotEmpty()){
+                val bytes=Base64.getDecoder().decode(chunk)
+                require(bytes.size<=MAX_MEDIA-audio.size()){"Music exceeds media budget."}
+                audio.write(bytes)
+            }
+        }
+        require(done){"Music stream ended before completion."}
+        val result=audio.toByteArray()
+        require(validAudio(result,"mp3")){"Invalid MP3 music result."}
+        return result
+    }
+    private suspend fun sendRouterMusic(request:Request):ByteArray=suspendCancellableCoroutine{continuation->
+        val call=client.newCall(request)
+        continuation.invokeOnCancellation{call.cancel()}
+        call.enqueue(object:Callback{
+            override fun onFailure(call:Call,e:IOException){
+                if(continuation.isActive)continuation.resumeWith(Result.failure(IOException("Music connection failed; no generation replayed.")))
+            }
+            override fun onResponse(call:Call,response:Response){
+                val result=runCatching{response.use{r->
+                    if(!r.isSuccessful)throw ApiFailure(r.code,"Music rejected (HTTP "+r.code+"). No fallback or replay.")
+                    decodeRouterMusic(r.body?.source()?:throw IOException("Empty music response"))
+                }}.fold({Result.success(it)},{Result.failure(if(it is ApiFailure)it else IOException("Invalid or incomplete music stream; no generation replayed."))})
+                if(continuation.isActive)continuation.resumeWith(result)
+            }
+        })
     }
     private suspend fun sendBinary(request:Request):ByteArray=suspendCancellableCoroutine{continuation->
         val call=client.newCall(request)

@@ -60,9 +60,14 @@ internal object PersonalProviderDiscovery {
                 val transcription=try{PersonalProviderCatalog.openRouterTranscriptions(json(catalogue.newBuilder()
                     .url("https://openrouter.ai/api/v1/audio/transcriptions/models").build()))}
                 catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
-                if(preserveMediaVariants)return (chat+images+videos+speech+transcription).distinctBy{it.id to it.mediaAdapter}
+                // The unfiltered /models catalogue defaults to text output.
+                val music=try{PersonalProviderCatalog.parse("openrouter",json(catalogue.newBuilder()
+                    .url("https://openrouter.ai/api/v1/models?output_modalities=audio").build()))
+                    .filter{it.mediaAdapter=="openrouter_music"&&"audio" in it.outputModalities}}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
+                if(preserveMediaVariants)return (chat+images+videos+speech+transcription+music).distinctBy{it.id to it.mediaAdapter}
                 return PersonalProviderCatalog.mergeImageCatalogue(PersonalProviderCatalog.mergeImageCatalogue(
-                    PersonalProviderCatalog.mergeImageCatalogue(PersonalProviderCatalog.mergeImageCatalogue(chat,images),videos),speech),transcription)
+                    PersonalProviderCatalog.mergeImageCatalogue(PersonalProviderCatalog.mergeImageCatalogue(chat,images),videos),speech),transcription).let{PersonalProviderCatalog.mergeImageCatalogue(it,music)}
             }
             require(token.length<=2048&&seen.add(token))
             next=catalogue.newBuilder().url(catalogue.url.newBuilder()

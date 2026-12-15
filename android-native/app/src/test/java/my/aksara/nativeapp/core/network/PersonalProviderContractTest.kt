@@ -200,6 +200,34 @@ class PersonalProviderContractTest {
         assertFalse(PersonalMediaWire.validAudio("ID3abcdefghijk".toByteArray(),"wav"))
         assertNull(PersonalProviderCatalog.mediaAdapter("gemini","lyria-realtime-exp"))
     }
+    @Test fun openRouterMusicUsesDedicatedStreamingContractAndTaskFit(){
+        val clip="google/lyria-3-clip-preview"
+        val pro="google/lyria-3-pro-preview"
+        val rows=PersonalProviderCatalog.parse("openrouter",JSONObject("""{"data":[{"id":"$pro","architecture":{"output_modalities":["text","audio"]}},{"id":"$clip","architecture":{"output_modalities":["text","audio"]}}]}"""))
+        val profile=PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Jana muzik piano")!!
+        assertEquals(clip,profile.model)
+        assertEquals(pro,PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Jana lagu penuh piano")!!.model)
+        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Jana muzik piano")!!).personalMedia!!
+        assertTrue(task.music)
+        val request=PersonalMediaWire.request(task,"synthetic-test-key")
+        assertEquals("https://openrouter.ai/api/v1/chat/completions",request.url.toString())
+        val buffer=okio.Buffer()
+        request.body!!.writeTo(buffer)
+        val json=JSONObject(buffer.readUtf8())
+        assertTrue(json.getBoolean("stream"))
+        assertEquals("audio",json.getJSONArray("modalities").getString(0))
+        assertFalse(json.has("voice"))
+        val first="ID3abc".toByteArray()
+        val second="defghijkl".toByteArray()
+        fun event(bytes:ByteArray):String{
+            val audio=JSONObject().put("data",java.util.Base64.getEncoder().encodeToString(bytes))
+            val choice=JSONObject().put("delta",JSONObject().put("audio",audio))
+            return "data: "+JSONObject().put("choices",JSONArray().put(choice)).toString()+"\n\n"
+        }
+        val stream=event(first)+event(second)+"data: [DONE]\n\n"
+        assertArrayEquals(first+second,PersonalMediaWire.decodeRouterMusic(okio.Buffer().writeUtf8(stream)))
+        assertTrue(runCatching{PersonalMediaWire.decodeRouterMusic(okio.Buffer().writeUtf8(event(first)+event(second)))}.isFailure)
+    }
     @Test fun automaticMediaDiscoverySelectsActualCompatibleModelWithoutChangingChatProfile(){
         val chat=PersonalProviderCatalog.Model("vendor/text",null,null,emptySet(),outputModalities=setOf("text"))
         val image=PersonalProviderCatalog.Model("vendor/image",null,null,emptySet(),outputModalities=setOf("image"),mediaAdapter="openrouter_image",mediaReference=true)

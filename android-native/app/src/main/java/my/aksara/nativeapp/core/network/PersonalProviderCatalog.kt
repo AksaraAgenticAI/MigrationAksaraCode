@@ -13,6 +13,7 @@ internal object PersonalProviderCatalog {
         provider=="openai"&&model.matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))->"openai_image"
         provider=="gemini"&&model=="gemini-omni-1.2-flash"->"gemini_video"
         provider=="gemini"&&model in setOf("lyria-3-clip-preview","lyria-3.5")->"gemini_music"
+        provider=="openrouter"&&model in setOf("google/lyria-3-clip-preview","google/lyria-3-pro-preview","google/lyria-3-clip-preview-20260330","google/lyria-3-pro-preview-20260330")->"openrouter_music"
         provider=="gemini"&&model in setOf("gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts")->"gemini_speech"
         provider=="openai"&&model=="gpt-audio-1.5"->"openai_audio"
         provider=="openai"&&model=="gpt-transcribe"->"openai_transcription"

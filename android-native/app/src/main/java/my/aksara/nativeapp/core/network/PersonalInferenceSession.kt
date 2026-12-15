@@ -46,7 +46,7 @@ internal class PersonalInferenceSession(
             "Select a compatible discovered audio model first. No media request sent."
         }
         if(task.provider=="openrouter")require(credential.profile.model==task.model&&
-            credential.profile.mediaAdapter==(if(task.transcription)"openrouter_transcription" else if(task.speech)"openrouter_speech" else if(task.video)"openrouter_video" else "openrouter_image")&&
+            credential.profile.mediaAdapter==(if(task.transcription)"openrouter_transcription" else if(task.speech)"openrouter_speech" else if(task.music)"openrouter_music" else if(task.video)"openrouter_video" else "openrouter_image")&&
             (!task.speech||"speech_mp3" in credential.profile.mediaMethods)&&
             (!task.requiresImage||credential.profile.mediaReference)&&(!task.video||task.referenceVideo||"text_to_video" in credential.profile.mediaMethods)){
             "Select a discovered compatible OpenRouter media model first. No media request sent."
