@@ -19,12 +19,12 @@ internal fun AksaraMemoryContent(state:ChatState,onMemory:(Boolean,String)->Unit
     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){
         AksaraText(if(!state.loaded)uiLabel("Loading memory","Memuatkan memori") else if(state.memoryEnabled)uiLabel("Active · ","Aktif · ")+sections.sumOf{it.entries.size}+uiLabel(" memory entries"," entri memori") else uiLabel("Inactive","Tidak aktif"),size=11f,color=AksaraUnifiedGlass.primary)
     }
-    sections.forEach{section->
+    if(!editing) sections.forEach{section->
         Spacer(Modifier.height(8.dp))
         AksaraText(section.title,size=15f,weight=700,family=AksaraTypography.heading)
         section.entries.forEach{entry->AksaraText(entry,size=12f,line=18f)}
     }
-    if(state.loaded&&state.memoryEnabled&&state.personalGoals.isNotEmpty()){
+    if(!editing&&state.loaded&&state.memoryEnabled&&state.personalGoals.isNotEmpty()){
         Spacer(Modifier.height(8.dp))
         AksaraText(uiLabel("Goals","Matlamat"),size=15f,weight=700,family=AksaraTypography.heading)
         state.personalGoals.forEach{goal->AksaraText(goal.title+" · "+goal.progress+"%",size=12f,line=18f)}
@@ -33,7 +33,7 @@ internal fun AksaraMemoryContent(state:ChatState,onMemory:(Boolean,String)->Unit
     Spacer(Modifier.height(8.dp))
     if(editing){
         AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=130.dp,max=280.dp),radius=13.dp,border=androidx.compose.ui.graphics.Color.Transparent){
-            BasicTextField(draft,{draft=it},Modifier.fillMaxWidth().padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraUnifiedGlass.primary))
+            BasicTextField(draft,{draft=it},Modifier.fillMaxWidth().heightIn(min=110.dp,max=260.dp).padding(10.dp),textStyle=AksaraTypography.style(12f,17f),cursorBrush=SolidColor(AksaraUnifiedGlass.primary))
         }
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraButton(uiLabel("Cancel","Batal"),{draft=state.memoryNotes;editing=false},Modifier.weight(1f),height=36.dp)

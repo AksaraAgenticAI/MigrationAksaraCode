@@ -703,9 +703,26 @@ const val WelcomeText = "Good to see you, curious mind."
                             AksaraText(proposal.disclosureSummary,size=11f,line=16f)
                             AksaraButton(if(showExactData)uiLabel("Hide exact data","Sembunyi data tepat") else uiLabel("View exact data","Lihat data tepat"),{showExactData=!showExactData},height=34.dp)
                         }
+                        // Render ordinary MCP parameters as named fields, without changing the
+                        // exact approved payload. Engineering and disclosure retain their existing review.
+                        val fields=remember(proposal.id,proposal.arguments){
+                            if(proposal.engineering||proposal.disclosure||proposal.serverConfirmation)null
+                            else runCatching{
+                                val obj=org.json.JSONObject(proposal.arguments)
+                                obj.keys().asSequence().map{key->key to obj.get(key).toString()}.toList()
+                            }.getOrNull()?.takeIf{it.isNotEmpty()}
+                        }
+                        if(fields!=null){
+                            AksaraButton(if(showExactData)uiLabel("Hide raw parameters","Sembunyikan parameter mentah") else uiLabel("View raw parameters","Lihat parameter mentah"),{showExactData=!showExactData},height=32.dp)
+                        }
                         if(!proposal.disclosure||proposal.disclosureSummary.isBlank()||showExactData)
-                            Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
-                                AksaraText(proposal.arguments, size = 11f, line = 16f)
+                            Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                if(fields!=null&&!showExactData){
+                                    fields.forEach{(name,value)->
+                                        AksaraText(name,size=11f,weight=600,color=AksaraUnifiedGlass.primary)
+                                        AksaraText(value,size=11f,line=16f)
+                                    }
+                                }else AksaraText(proposal.arguments, size = 11f, line = 16f)
                             }
                         AksaraText(if(proposal.engineering)uiLabel("Approve this exact command once with existing application permissions. No additional sandbox or permanent approval.","Benarkan arahan tepat ini sekali dengan izin aplikasi sedia ada. Tiada sandbox tambahan atau kelulusan kekal.") else if(proposal.requestDisclosure)uiLabel("Allow this request and its authorized connector results to use this named route until the request ends. No provider fallback. Verified reads for a single named Google service or the named GitHub repository may reuse this approval; other actions require separate approval.","Benarkan permintaan ini dan hasil Connector yang diluluskan menggunakan laluan ini sehingga permintaan tamat. Tiada fallback penyedia. Tindakan baca disahkan bagi satu servis Google atau repositori GitHub yang dinamakan boleh menggunakan kelulusan ini; tindakan lain memerlukan kelulusan berasingan.") else if(proposal.disclosure)uiLabel("Allow this exact data to be sent once through the named route. No provider fallback.","Benarkan data tepat ini dihantar sekali melalui laluan yang dinyatakan. Tiada fallback provider.") else uiLabel("Parameters are sent to this server. Private results follow your Data Sharing setting.","Parameter dihantar ke server ini. Hasil peribadi mengikut tetapan Perkongsian Data."), size = 11f, color = AksaraUnifiedGlass.secondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

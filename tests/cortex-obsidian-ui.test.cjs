@@ -9,7 +9,9 @@ test('Cortex fixed slots use real session count',()=>{
  assert.match(s,/sessions\[CortexSlot.MAIN\] = next/);
  assert.match(s,/closing\.forEach \{ it\.finishIfRunning\(\) \}/);
  assert.match(s,/updateTerminalCount\(activeCount\)/);
- assert.match(n,/\$terminalCount sesi aktif/);
+ assert.match(n,/val count = terminalCount/);
+ assert.match(n,/Cortex Engine · \$count active /);
+ assert.match(n,/backgroundUiLabel\(this,/);
 });
 test('Cortex retains native terminal and glass modal, samples real metrics',()=>{
  assert.match(s,/TerminalView\(ctx,null\)/);
