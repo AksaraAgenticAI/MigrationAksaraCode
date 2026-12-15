@@ -1182,3 +1182,28 @@ test("Adaptive targeted health uses personal credentials without reusing built-i
   assert.ok(calls.some(c=>c.opts.headers?.["x-goog-api-key"]==="synthetic-personal-key"));
  }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE;else process.env.AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE=old;}
 });
+
+test("Protected multimodal MCP pins vision before disclosure and requires every image receipt",async()=>{
+ const model="gemini-3.5-flash-lite",recipient="gemini";
+ const discover={nativeMcpProtocol:2,discover:true,vision:true};
+ const route=await protectedRequest(discover,{discover:async(_,vision)=>{
+  assert.equal(vision,true);return {provider:recipient,model};
+ }});
+ assert.equal(JSON.parse(route.body).vision,true);
+ const image={mimeType:"image/png",data:"iVBORw0KGgo="};
+ const body={...isolated,recipient,model,media:[image]};
+ assert.equal((await protectedRequest({...discover,media:[image]})).statusCode,400);
+ for(const media of [[],null,[image,image,image,image],[{...image,data:"abc="}],[{...image,url:"private"}],[{...image,mimeType:"image/jpeg"}]])
+  assert.throws(()=>G.validatePinnedMcp({...body,media}));
+ assert.throws(()=>G.validatePinnedMcp({...body,recipient:"workers_ai"}));
+ assert.throws(()=>G.validatePinnedMcp({...body,nativeMcpProtocol:1}));
+ const answer={provider:recipient,model,reply:'{"answer":"fixture"}'};
+ const result=await protectedRequest(body,{geminiCall:async(r,system,q,tools)=>{
+  assert.deepEqual(r.media,[image]);assert.equal(tools.length,1);assert.deepEqual(r.history,[]);
+  return {...answer,mediaAccepted:1};
+ }});
+ assert.equal(result.statusCode,200);
+ assert.equal(JSON.parse(result.body).mediaAccepted,1);
+ assert.ok(!result.body.includes(image.data));
+ assert.equal((await protectedRequest(body,{geminiCall:async()=>answer})).statusCode,503);
+});

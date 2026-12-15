@@ -620,19 +620,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val note = if(newAttachment) "\n\n[Lampiran: "+AttachmentContinuity.manifest(attachmentNames)+"]" else ""
         val privateModel=if(goalQuery)SaraGoalQuery.MODEL else if(nativeDeterministic)NativeExecutionIntent.MODEL else if(localOnly)LocalChatRoute.MODEL else null
         val inheritedMcpQuestion=if(!saraTurn&&!localOnly&&!nativeDeterministic&&!publicOnly&&effective==null&&!hasPlugin)
-            if(McpChatTools.explicitProjectReference(routeQuestion))
+            if(McpChatTools.resumeIntent(routeQuestion))McpChatTools.resumeRead(previous)
+            else if(McpChatTools.explicitProjectReference(routeQuestion))
                 McpChatTools.archivedProjectFollowup(routeQuestion,state.value.archive,
                     savedContext.memoryEnabled&&contextReadable&&storageReadable)
             else McpChatTools.scopedFollowup(routeQuestion,previous) else null
-        val nativeMcpComposition=if(!saraTurn&&!localOnly&&!nativeDeterministic&&!publicOnly&&effective==null&&!hasPlugin)
+        val nativeMcpComposition=if(!saraTurn&&!localOnly&&!nativeDeterministic&&!publicOnly)
             McpChatTools.nativeComposition(routeQuestion) else null
         val mcpQuestion=inheritedMcpQuestion?:nativeMcpComposition?.connectorQuestion?:routeQuestion
-        val explicitMcp = !localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(mcpQuestion)
-        val mcpDocument=effective?.takeIf{!saraTurn&&explicitMcp&&it.sharingAuthorized&&
-            it.mediaJson=="[]"&&it.receiptsJson=="[]"&&McpChatTools.documentFits(it.documentText)}?.documentText.orEmpty()
+        val resumeMcp=!saraTurn&&!localOnly&&!nativeDeterministic&&!publicOnly&&McpChatTools.resumeIntent(routeQuestion)
+        val explicitMcp = !localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(mcpQuestion)||resumeMcp
+        val mcpAttachment=effective?.takeIf{!saraTurn&&explicitMcp&&McpChatTools.attachmentEligible(it)}
         val user = Message(UUID.randomUUID().toString(), "user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note,
             provider=if(privateModel!=null)"aksara_local" else null,model=privateModel,
-            researchStatus=if(explicitMcp&&(McpChatTools.explicitPrivateRequest(mcpQuestion)||nativeMcpComposition!=null||hasPlugin||mcpDocument.isNotBlank()))"mcp_private_request" else null, saraExperience=saraTurn)
+            researchStatus=if(explicitMcp&&(McpChatTools.explicitPrivateRequest(mcpQuestion)||nativeMcpComposition!=null||hasPlugin||effective!=null||resumeMcp))"mcp_private_request" else null, saraExperience=saraTurn)
         val assistant = Message(UUID.randomUUID().toString(), "assistant", "", incomplete = true,
             provider = if(privateModel!=null) "aksara_local" else null, model = privateModel)
         val acceptedAmbient=if(!goalQuery&&!saraIdentity&&!localOnly&&!publicOnly&&effective==null&&!hasPlugin&&documentText.isBlank()&&
@@ -717,18 +718,24 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 suspend fun runMcp(api:ChatApi,personalSession:PersonalInferenceSession?,personalRoutePresent:Boolean,eligible:Boolean,explicit:Boolean):Boolean {
-                    val planMcp=planSelected&&ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&personalSession==null&&
+                    // A currently activated catalogue model may attempt explicit MCP. Only a
+                    // validated function response can authorize the next approval prompt.
+                    val attemptPlan=explicit&&!saraTurn&&ChatGptTrialOwner.enabled&&
+                        ChatGptTrialOwner.session?.models?.any{it.slug==ChatGptTrialOwner.chosen}==true
+                    val planMcp=planSelected&&(attemptPlan||ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen))&&ChatGptTrialOwner.blocked.isBlank()&&personalSession==null&&
                         !personalRoutePresent
-                    val connectorResult = if(eligible&&!saraTurn&&McpChatTools.recoveryIntent(mcpQuestion))
+                    val connectorResult = if(resumeMcp&&inheritedMcpQuestion==null)
+                        ChatEvent.Done("No partial GitHub read can be resumed safely. Name the repository and request a fresh read.","aksara_local",emptyList(),model="mcp-native",researchStatus="mcp_unavailable")
+                    else if(eligible&&!saraTurn&&McpChatTools.recoveryIntent(mcpQuestion))
                         McpChatTools.recoveryReport(previous,storageReadable)
-                    else if(!eligible) ChatEvent.Done("Connector requires Native Core and a standalone request. No data sent.","aksara_local",emptyList(),model="mcp-native",researchStatus="mcp_unavailable") else McpChatTools.run(getApplication<Application>(), api, mcpQuestion,
+                    else if(!eligible) ChatEvent.Done("Connector requires Native Core and authorized context. Use bounded text or up to three inline JPEG, PNG or WebP images without remote files. No data sent.","aksara_local",emptyList(),model="mcp-native",researchStatus="mcp_unavailable") else McpChatTools.run(getApplication<Application>(), api, mcpQuestion,
                         inheritedRepository=inheritedMcpQuestion!=null,
                         checkpointWrite = { receipt -> checkpointConnectorWrite(requestId,assistant.id,receipt) },
                         skillContext = if(explicit&&!saraTurn)pluginContext else "",
-                        documentContext=if(explicit&&!saraTurn)mcpDocument else "",
+                        attachment=if(explicit&&!saraTurn)mcpAttachment else null,
                         approve = { proposal -> if(activeRequestId==requestId)awaitMcpApproval(proposal) else false },
                         sara = saraTurn,
-                        planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector() else null,
+                        planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector(mcpAttachment) else null,
                         planRequired = planSelected && personalSession == null && !personalRoutePresent,
                         planRecipient = if(planMcp) ChatGptTrialOwner.session?.let { "ChatGPT Plus · "+it.registrationLabel()+" · "+ChatGptTrialOwner.chosen } else null,
                         progress = { tool, status ->
@@ -771,9 +778,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         withContext(NonCancellable){persistArchive()}
                     }
                     val eligible=BuildConfig.NATIVE_CORE_ENABLED&&
-                        (effective==null&&documentText.isBlank()||mcpDocument.isNotBlank())&&
+                        (effective==null&&documentText.isBlank()||mcpAttachment!=null)&&
                         (!hasPlugin||explicitMcp&&!saraTurn)
-                    val selectedPersonal=if(eligible)withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(mcpQuestion)}else null
+                    val localRecovery=!saraTurn&&(McpChatTools.recoveryIntent(mcpQuestion)||resumeMcp&&inheritedMcpQuestion==null)
+                    val selectedPersonal=if(eligible&&!localRecovery)withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(mcpQuestion)}else null
                     val scopedSession=selectedPersonal?.let{(access,credential)->PersonalInferenceSession(getApplication<Application>(),access,credential)}
                     val scopedApi=scopedSession?.let{this@ChatViewModel.api.withPersonal(it)}?:this@ChatViewModel.api
                     if(runMcp(scopedApi,scopedSession,selectedPersonal!=null,eligible,true))return@launch

@@ -6,6 +6,37 @@ import org.junit.Test
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 
 class McpChatToolsTest {
+    @Test fun selectedImageRequiresConsentAndNeverCarriesMetadata(){
+        val item=ActiveAttachment(listOf("a"),"text","a","""[{"mimeType":"image/png","data":"iVBORw0KGgo=","filename":"secret"}]""","[]",1L,sharingAuthorized=true)
+        val image=McpChatTools.inlineImages(item).getJSONObject(0)
+        assertEquals(2,image.length())
+        assertEquals("image/png",image.getString("mimeType"))
+        assertFalse(McpChatTools.attachmentEligible(item.copy(sharingAuthorized=false)))
+        assertFalse(McpChatTools.attachmentEligible(item.copy(receiptsJson="[{}]")))
+        assertFalse(McpChatTools.attachmentEligible(item.copy(documentText="x".repeat(8001))))
+        assertTrue(runCatching{McpChatTools.inlineImages(item.copy(mediaJson=item.mediaJson.replace("png","jpeg")))}.isFailure)
+    }
+    @Test fun replanOnlyReviewedReadsWithSynthesisBudget(){
+        assertTrue(McpChatTools.canReplanRead(false,1,2,0,100L))
+        assertFalse(McpChatTools.canReplanRead(true,0,null,0,0L))
+        assertFalse(McpChatTools.canReplanRead(false,2,null,0,0L))
+        assertFalse(McpChatTools.canReplanRead(false,0,1,0,0L))
+        assertFalse(McpChatTools.canReplanRead(false,0,null,0,420000L))
+        assertTrue(McpChatTools.failedRead("GitHub","get_commit").getBoolean("failed"))
+    }
+    @Test fun resumeOnlyAdjacentPartialReadsWithMatchingExplicitScope(){
+        val user=my.aksara.nativeapp.core.storage.Message("u","user","Check CI PR #198 repo owner/project",researchStatus="mcp_private_request")
+        val result=my.aksara.nativeapp.core.storage.Message("a","assistant","private observation",researchStatus="mcp_private_partial",
+            toolsUsed=listOf("mcp.connector-github.pull_request_read"),connectorRepository="owner/project")
+        assertTrue(McpChatTools.resumeIntent("Resume connector task"))
+        assertEquals(user.text,McpChatTools.resumeRead(listOf(user,result)))
+        assertNull(McpChatTools.resumeRead(listOf(user,result,user)))
+        assertNull(McpChatTools.resumeRead(listOf(user,result.copy(connectorRepository="other/project"))))
+        assertNull(McpChatTools.resumeRead(listOf(user,result.copy(connectorWriteReceipts=listOf("pending")))))
+        assertNull(McpChatTools.resumeRead(listOf(user.copy(text="Fix repo owner/project"),result)))
+        assertNull(McpChatTools.resumeRead(listOf(user,result.copy(toolsUsed=listOf("mcp.connector-github.push_files")))))
+    }
+
     private val enabled = setOf("public-context7", "public-deepwiki", "public-exa")
     @Test fun namedConnectorCommandsUseExistingOfficialRoutes(){
         val netlify=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-netlify"))

@@ -100,12 +100,19 @@ internal class PersonalInferenceSession(
         }
         if(observation!=null)dialogue.resolve(observation)
         val transcript=dialogue.requestHistory()
+        val images=PersonalInferenceWire.images(profile.provider,payload.optJSONArray("media"))
+        if(images.isNotEmpty()){
+            val initial=transcript.getJSONObject(0)
+            val original=if(profile.provider=="gemini")initial.getJSONArray("parts").getJSONObject(0).getString("text")
+                else initial.getString("content")
+            turns.getJSONObject(0).put("content",original)
+        }
         val bytes=system.toByteArray(Charsets.UTF_8).size.toLong()+transcript.toString().toByteArray(Charsets.UTF_8).size
         profile.contextTokens?.let { if(bytes+limit+256L>it.toLong()) throw ApiFailure(413,"Selected model context allowance exceeded.") }
         val remaining=remainingInferenceCalls()
         if(remaining<1||allowTools&&remaining<2)throw ApiFailure(429,"Personal tool allowance exhausted.")
         val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,
-            toolSelection=true,mcpSelection=true,mcpHistory=transcript,mcpAllowTools=allowTools)}
+            images=images,toolSelection=true,mcpSelection=true,mcpHistory=transcript,mcpAllowTools=allowTools)}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal tool allowance exhausted.")
         val data=PersonalInferenceWire.send(request,profile.provider)
         val usage=ProviderUsage.fromProvider(profile.provider,data)
@@ -225,8 +232,13 @@ internal object PersonalInferenceWire{
         override fun toString()="[Selected image redacted]"
     }
     fun images(provider:String,media:JSONArray?):List<ImageInput>{
+        if(media!=null&&media.length()>0&&provider !in setOf("openai","anthropic","gemini","openrouter"))
+            throw ApiFailure(400,"Selected provider does not have an available image-input adapter. No data was sent.")
+        return validatedImages(media)
+    }
+    fun validatedImages(media:JSONArray?):List<ImageInput>{
         if(media==null||media.length()==0)return emptyList()
-        if(provider !in setOf("openai","anthropic","gemini","openrouter")||media.length()>3)
+        if(media.length()>3)
             throw ApiFailure(400,"Selected provider does not have an available image-input adapter. No data was sent.")
         var total=0L
         return (0 until media.length()).map{i->
@@ -308,12 +320,22 @@ internal object PersonalInferenceWire{
         }
         if(stream&&profile.provider in setOf("openai","deepseek","openrouter"))body.put("stream_options",JSONObject().put("include_usage",true))
         if(toolSelection){
-            require(profile.toolCalling&&!stream&&images.isEmpty())
+            require(profile.toolCalling&&!stream&&(images.isEmpty()||mcpSelection&&turns.length()==1))
             require(!(calculatorSelection&&mcpSelection))
             if(mcpSelection){
                 PersonalToolSelection.applyMcp(body,profile.provider,mcpAllowTools)
                 mcpHistory?.let { history ->
                     val copy=JSONArray(history.toString())
+                    if(images.isNotEmpty()){
+                        // Replace only the original user message. Preserve all signed calls and results.
+                        val first=when(profile.provider){
+                            "gemini"->body.getJSONArray("contents").getJSONObject(0)
+                            "anthropic"->body.getJSONArray("messages").getJSONObject(0)
+                            else->body.getJSONArray("messages").getJSONObject(1)
+                        }
+                        require(copy.getJSONObject(0).getString("role")=="user")
+                        copy.put(0,first)
+                    }
                     if(profile.provider=="gemini")body.put("contents",copy)
                     else if(profile.provider=="anthropic")body.put("messages",copy)
                     else {
