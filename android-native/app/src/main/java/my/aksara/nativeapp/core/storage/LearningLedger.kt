@@ -21,7 +21,7 @@ data class LearningLedger(
     val reviews:Int=0, val failures:Int=0, val attempts:Int=0, val proposals:Int=0,
     val lastAttemptAt:Long=0, val evolutions:Int=0, val rollbacks:Int=0,
     val samples:List<LearningSample> = emptyList(), val skillChecks:Int=0,val skillPasses:Int=0,
-    val reviewDay:Long=0,val dailyReviews:Int=0,val semanticEnabled:Boolean=false,val evidenceLinks:List<EvidenceLink> = emptyList(),val factStamps:List<FactStamp> = emptyList(),
+    val reviewDay:Long=0,val dailyReviews:Int=0,val semanticEnabled:Boolean=true,val evidenceLinks:List<EvidenceLink> = emptyList(),val factStamps:List<FactStamp> = emptyList(),
     val pendingMemorySources:List<String> = emptyList()
 ) {
     fun encode():JSONObject=JSONObject().put("reviews",reviews).put("failures",failures)
@@ -62,7 +62,7 @@ data class LearningLedger(
                 proposals=o.optInt("proposals").coerceAtLeast(0),lastAttemptAt=o.optLong("lastAttemptAt"),
                 evolutions=o.optInt("evolutions").coerceAtLeast(0),rollbacks=o.optInt("rollbacks").coerceAtLeast(0),
                 skillChecks=o.optInt("skillChecks").coerceAtLeast(0),skillPasses=o.optInt("skillPasses").coerceAtLeast(0),
-                reviewDay=o.optLong("reviewDay"),dailyReviews=o.optInt("dailyReviews").coerceIn(0,12),semanticEnabled=o.optBoolean("semanticEnabled"),
+                reviewDay=o.optLong("reviewDay"),dailyReviews=o.optInt("dailyReviews").coerceIn(0,12),semanticEnabled=o.optBoolean("semanticEnabled",true),
                 pendingMemorySources=(o.optJSONArray("pendingMemorySources")?:JSONArray()).let{rows->
                     (0 until rows.length()).mapNotNull{i->(rows.opt(i) as? String)?.takeIf{it.isNotBlank()&&it.length<=120}}.distinct()},
                 factStamps=(o.optJSONArray("factStamps")?:JSONArray()).let{rows->(0 until rows.length()).mapNotNull{i->rows.optJSONObject(i)?.let{e->FactStamp(e.optString("topic"),e.optInt("revision",1).coerceAtLeast(1),e.optLong("at"),e.optBoolean("forgotten"),e.optString("sourceMessageId").take(120),

@@ -1605,7 +1605,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         inferenceHistory = completed
                     }
                 }
-                val semanticTopics=if(personalSession==null&&!isolatedContext&&question.length>=24&&BuildConfig.NATIVE_CORE_ENABLED&&savedContext.memoryEnabled&&savedContext.learning.semanticEnabled&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())&&effective==null && documentText.isBlank() && !hasPlugin){
+                val semanticTopics=if(personalSession==null&&!isolatedContext&&question.length>=24&&BuildConfig.NATIVE_CORE_ENABLED&&savedContext.memoryEnabled&&savedContext.learning.semanticEnabled&&AdaptivePoolConsent.allowed(getApplication<Application>())&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())&&effective==null && documentText.isBlank() && !hasPlugin){
                     try{withTimeoutOrNull(1_200L){NativeSemanticRetrieval.rank(api,question,savedContext.learning)}?:emptyList()}
                     catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
                 }else emptyList()
@@ -1633,18 +1633,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     } catch (_: LinkageError) {
                         // Keep the existing attachment path on unsupported native runtimes.
                     }
-                }
-                // First actual Adaptive chat use gets an accessible, explicit pool
-                // approval, not a hidden routing switch or an implicit Gemini grant.
-                if(BuildConfig.NATIVE_CORE_ENABLED&&personalSession==null&&!isolatedContext&&!hasPlugin&&
-                    !AdaptivePoolConsent.hasChoice(getApplication<Application>())){
-                    val approved=awaitMcpApproval(McpChatTools.Approval(
-                        id=UUID.randomUUID().toString(),server="Adaptive AI",endpoint="",tool="Provider pool",
-                        arguments="",adaptivePool=true))
-                    ensureActive()
-                    if(activeRequestId!=requestId)return@launch
-                    if(!approved)throw ApiFailure(403,"Adaptive approval was declined. Choose a named provider or local mode, or retry and approve.")
-                    if(!AdaptivePoolConsent.set(getApplication<Application>(),true))throw ApiFailure(503,"Adaptive approval could not be saved.")
                 }
                 val payload = inferencePayload.build(
                     functionExpression?.let{"guna function calling: kira "+it}?:question,

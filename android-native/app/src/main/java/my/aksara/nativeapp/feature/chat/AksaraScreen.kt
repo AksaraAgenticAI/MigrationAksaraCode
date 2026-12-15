@@ -694,14 +694,6 @@ const val WelcomeText = "Good to see you, curious mind."
         AksaraNativeGlassDialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if(proposal.adaptivePool){
-                            AksaraText(uiLabel("Adaptive AI","Adaptive AI"),size=16f,weight=650)
-                            AksaraText(uiLabel(AdaptivePoolConsent.NOTICE_EN,AdaptivePoolConsent.NOTICE_MS),size=12f,line=18f)
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                AksaraButton(uiLabel("Cancel","Batal"),{vm.resolveMcpApproval(proposal.id,false)},Modifier.weight(1f),height=40.dp)
-                                AksaraButton(uiLabel("Allow Adaptive","Benarkan Adaptive"),{vm.resolveMcpApproval(proposal.id,true)},Modifier.weight(1f),height=40.dp)
-                            }
-                        }else{
                         AksaraText(if(proposal.disclosure)uiLabel("Data Disclosure","Perkongsian Data") else if(proposal.engineering)uiLabel("Agent Approval","Kelulusan Agent") else if(proposal.serverConfirmation)uiLabel("Server Confirmation","Pengesahan Server") else uiLabel("MCP Approval","Kelulusan MCP"), size = 16f, weight = 650)
                         AksaraText(proposal.server, size = 13f, weight = 600)
                         AksaraText(proposal.endpoint, size = 10f, color = AksaraUnifiedGlass.secondary)
@@ -719,7 +711,6 @@ const val WelcomeText = "Good to see you, curious mind."
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AksaraButton(uiLabel("Deny","Tolak"), { vm.resolveMcpApproval(proposal.id, false) }, Modifier.weight(1f), height = 40.dp)
                             AksaraButton(if(proposal.requestDisclosure)uiLabel("Allow Request","Benarkan Permintaan")else if(proposal.engineering||proposal.disclosure||proposal.serverConfirmation)uiLabel("Allow Once","Benarkan Sekali") else uiLabel("Approve","Benarkan"), { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
-                        }
                         }
                     }
                 }

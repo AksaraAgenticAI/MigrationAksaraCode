@@ -321,3 +321,22 @@ test("wallpaper modal restores optical material while flat themes retain current
  assert.doesNotMatch(modal,/blur = if\(bottomAligned\)|surfaceTint = if\(bottomAligned/);
  assert.doesNotMatch(overlay,/blur=if\(kind=="voice-permission"\)/);
 });
+
+
+test("owner-only defaults enable context and memory without first-use dialog or vendor priority",()=>{
+  const src=path.dirname(vmPath);
+  const consent=fs.readFileSync(path.join(src,"AdaptivePoolConsent.kt"),"utf8");
+  const vm=fs.readFileSync(vmPath,"utf8");
+  const screen=fs.readFileSync(path.join(src,"AksaraScreen.kt"),"utf8");
+  const privacy=fs.readFileSync(path.join(src,"AksaraPrivacyDataControl.kt"),"utf8");
+  const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
+  assert.match(consent,/DEFAULT_ENABLED=true/);
+  assert.match(consent,/getBoolean\(KEY,DEFAULT_ENABLED\)/);
+  assert.doesNotMatch(vm,/AdaptivePoolConsent\.hasChoice|adaptivePool=true/);
+  assert.doesNotMatch(screen,/proposal\.adaptivePool/);
+  assert.match(privacy,/AksaraCompactSelector\(uiLabel\("Context Sharing","Perkongsian Konteks"\)/);
+  assert.match(privacy,/Mode\.AUTOMATIC->uiLabel\("On","Hidup"\)/);
+  assert.match(payload,/val ordinaryQuestionOnly=personalRoute==null&&!adaptiveContextAllowed/);
+  assert.match(payload,/if\(ordinaryQuestionOnly\)\{[\s\S]*?payload\.put\("memoryNotes",""\)/);
+  assert.match(vm,/semanticEnabled&&AdaptivePoolConsent\.allowed/);
+});
