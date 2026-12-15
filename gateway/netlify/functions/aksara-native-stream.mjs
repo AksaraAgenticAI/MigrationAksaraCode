@@ -29,6 +29,7 @@ export async function readNativeBody(request,limit=MAX_BODY){
  finally{clearTimeout(timer);request.signal.removeEventListener("abort",stop);reader.releaseLock();}
 }
 export default async function(request,cloudflareAI=null,publicEvidence="",ownedPage=null){
+ const ingressStarted=Date.now();
  const origin=process.env.ALLOWED_ORIGIN||ORIGIN;
  const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS",
   "Access-Control-Allow-Headers":"Content-Type","Content-Type":"application/x-ndjson; charset=utf-8",
@@ -47,16 +48,18 @@ export default async function(request,cloudflareAI=null,publicEvidence="",ownedP
    const emit=value=>{if(!cancelled&&!abort.signal.aborted)controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));};
    emit({type:"start",version:1});
    try{
-    // Cloudflare streaming remains open while the visitor is connected;
-    // keep Netlify's existing 26-second platform buffer unchanged.
+    // Current Functions streaming limit is 60s. Reserve platform/serialization
+    // overhead and account for request upload time; never trust a client deadline.
+    const streamBudget=Math.max(1,Math.min(process.env.AKSARA_CLOUD_MIGRATION==="preview"?44000:50000,55000-(Date.now()-ingressStarted)));
+    const streamDeadline=Date.now()+Math.max(1,streamBudget-1500);
     let timeout;
     const budget=new Promise(resolve=>{timeout=setTimeout(()=>{
       emit({type:"error",status:504,code:"STREAM_INTERRUPTED",error:"Model ambil masa lama sangat. Mesej kau masih ada.",retryAfterSeconds:3});
       stop();resolve(null);
-    },process.env.AKSARA_CLOUD_MIGRATION==="preview"?44000:26000);});
+    },streamBudget);});
     let response;
     try{response=await Promise.race([main.handler({aiBinding:cloudflareAI,publicEvidence,ownedPage,httpMethod:"POST",headers:Object.fromEntries(request.headers),body,
-      signal:abort.signal,onDelta:text=>emit({type:"delta",text})}),budget]);}
+      signal:abort.signal,streamDeadline,onDelta:text=>emit({type:"delta",text})}),budget]);}
     finally{clearTimeout(timeout);}
     if(!response)return;
     const data=JSON.parse(response.body||"{}");
