@@ -722,7 +722,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     // validated function response can authorize the next approval prompt.
                     val attemptPlan=explicit&&!saraTurn&&ChatGptTrialOwner.enabled&&
                         ChatGptTrialOwner.session?.models?.any{it.slug==ChatGptTrialOwner.chosen}==true
-                    val planMcp=planSelected&&(attemptPlan||ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen))&&ChatGptTrialOwner.blocked.isBlank()&&personalSession==null&&
+                    val planMcp=planSelected&&ChatGptPlanRouting.capability(ChatGptTrialOwner.chosen,"function_calling",ChatGptTrialOwner.session?.models?.firstOrNull{it.slug==ChatGptTrialOwner.chosen}?.capabilities.orEmpty(),attemptPlan)&&ChatGptTrialOwner.blocked.isBlank()&&personalSession==null&&
                         !personalRoutePresent
                     val connectorResult = if(resumeMcp&&inheritedMcpQuestion==null)
                         ChatEvent.Done("No partial GitHub read can be resumed safely. Name the repository and request a fresh read.","aksara_local",emptyList(),model="mcp-native",researchStatus="mcp_unavailable")
@@ -1049,6 +1049,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     else vault.route(if(publicOnly)publicQuestion else routeQuestion,referenceMedia,referenceAudio)
                 }
                 val planModel=ChatGptTrialOwner.chosen
+                val planCatalogueModel=ChatGptTrialOwner.session?.models?.firstOrNull{it.slug==planModel}
+                val planCapabilities=planCatalogueModel?.capabilities.orEmpty()
                 val functionExpression=if(BuildConfig.NATIVE_CORE_ENABLED&&effective==null&&documentText.isBlank()&&
                     !hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&
                     !NativeSemanticRetrieval.isPrivate(routeQuestion))
@@ -1064,7 +1066,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         if(personalRoute!=null){
                             val (access,credential)=personalRoute
                             NativeInferenceScheduler.run{PersonalInferenceSession(getApplication<Application>(),access,credential).requestCalculator(functionExpression)}
-                        }else if(ChatGptTrialOwner.blocked.isBlank()&&ChatGptPlanRouting.enhancedModel(planModel))
+                        }else if(ChatGptTrialOwner.blocked.isBlank()&&ChatGptPlanRouting.capability(planModel,"function_calling",planCapabilities,planCatalogueModel!=null))
                             NativeInferenceScheduler.run{ChatGptTrialOwner.requestCalculator(functionExpression)}
                         else null
                     }catch(e:CancellationException){throw e}catch(_:Exception){null}
@@ -1105,12 +1107,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val hits=recall(planEpisode)
                     if(hits.isEmpty())"" else NativeEpisodicMemory.context(hits).takeUnless{NativeSemanticRetrieval.blocksMemory(it)}.orEmpty()
                 }else ""
-                val planAttachment=if(planSelected)ChatGptPlanRouting.attachmentParts(effective,planModel,ChatGptTrialOwner.session?.models?.firstOrNull{it.slug==planModel}?.inputModalities) else null
-                val planWeb=planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(routeQuestion,planModel)
+                val planAttachment=if(planSelected)ChatGptPlanRouting.attachmentParts(effective,planModel,planCatalogueModel?.inputModalities) else null
+                val planWeb=planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(routeQuestion,planModel,planCapabilities,planCatalogueModel!=null)
                 val planNative=if(planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&BuildConfig.NATIVE_CORE_ENABLED)
-                    ChatGptPlanRouting.publicNative(routeQuestion,planModel) else null
+                    ChatGptPlanRouting.publicNative(routeQuestion,planModel,planCapabilities,planCatalogueModel!=null) else null
                 val planSkill=planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&BuildConfig.NATIVE_CORE_ENABLED&&
-                    ChatGptPlanRouting.enhancedModel(planModel)&&ChatGptPlanRouting.skillQuestion(routeQuestion)
+                    ChatGptPlanRouting.capability(planModel,"custom_tools",planCapabilities,planCatalogueModel!=null)&&ChatGptPlanRouting.skillQuestion(routeQuestion)
                 val planAdmitted=planSelected&&!publicOnly&&(planEpisode==null||explicitPlanArchive.isNotBlank())&&
                     ((ChatGptPlanRouting.eligible(question)&&(effective==null&&documentText.isBlank()||planAttachment!=null))||planWeb||planNative!=null||explicitPlanArchive.isNotBlank())&&
                     !AutonomousCore.isRequest(routeQuestion)&&!AutonomousCore.isLegacy(routeQuestion)&&
@@ -1159,9 +1161,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         ContextPolicy.withoutSupersededPairs(previous,savedContext.learning.factStamps),
                         notes,useMemory,state.value.mode,
                         web=planWeb,attachments=planAttachment,model=planModel,skill=planSkill,native=planNative!=null,
-                        capabilityFacts=if(ChatGptPlanRouting.capabilityQuestion(question))ChatGptPlanRouting.capabilityFacts(planModel,BuildConfig.NATIVE_CORE_ENABLED)else "",
-                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,sara=saraTurn,selectedHistory=selectedPlanHistory,inlineMemoryNonce=planInline?.nonce,selectedSkillContext=pluginContext)
-                    val effort=ChatGptPlanRouting.effort(planModel,state.value.mode,question)
+                        capabilityFacts=if(ChatGptPlanRouting.capabilityQuestion(question))ChatGptPlanRouting.capabilityFacts(planModel,BuildConfig.NATIVE_CORE_ENABLED,planCapabilities)else "",
+                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,sara=saraTurn,selectedHistory=selectedPlanHistory,inlineMemoryNonce=planInline?.nonce,selectedSkillContext=pluginContext,advertised=planCapabilities,listed=planCatalogueModel!=null)
+                    val effort=ChatGptPlanRouting.effort(planModel,state.value.mode,question,planCapabilities)
                     // No fallback for attachments, tool actions, a partially streamed answer, or
                     // unconsented private context. Existing Adaptive transport owns fallback.
                     val allowPlanFallback=explicitPlanArchive.isBlank()&&planAttachment==null&&planNative==null&&!planSkill&&
@@ -1421,7 +1423,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         val observed=snapshot!=null&&(target.isBlank()||snapshot.providers.any{it.id==target})
                         ChatEvent.Done(report,"aksara_local",emptyList(),model="native-system-bridge-v6",researchStatus=if(!observed)"native_unavailable" else "native_observation",toolsUsed=(if(observed)listOf("provider.health") else emptyList())+(if(calculatorVerified==true)listOf("native_calculator") else emptyList()),evidenceLevel=if(!observed)"no_external_evidence" else "native_observation")
                     }else if(planSelected&&personalSession==null&&!nativeAgent&&localCandidate!=null&&
-                        ChatGptPlanRouting.enhancedModel(ChatGptTrialOwner.chosen)&&ChatGptTrialOwner.blocked.isBlank()&&
+                        ChatGptPlanRouting.capability(planModel,"function_calling",planCapabilities,planCatalogueModel!=null)&&ChatGptTrialOwner.blocked.isBlank()&&
                         nativeRequest.requests.toSet()==localCandidate.requests.toSet()&&
                         ChatGptNativeDelegation.admitted(nativeRequest)&&
                         personalRoute==null){
@@ -1708,7 +1710,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         { observation ->
                             val handoff=if(observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.all{it in setOf("consented_image_fallback","consented_inline_media")}&&
                                 observation.researchStatus !in setOf("native_unavailable","native_partial","research_partial")&&observation.sources.isEmpty())
-                                ChatGptPlanRouting.delegatedAttachment(question,observation.reply,observation.provider,ChatGptTrialOwner.chosen,sara=saraTurn)else null
+                                ChatGptPlanRouting.delegatedAttachment(question,observation.reply,observation.provider,ChatGptTrialOwner.chosen,sara=saraTurn,listed=ChatGptTrialOwner.session?.models?.any{it.slug==ChatGptTrialOwner.chosen}==true)else null
                             if(handoff==null)observation else try{
                                 mutable.update{it.copy(responsePhase="connecting")}
                                 val (model,turn)=withTimeoutOrNull(35_000L){ChatGptTrialOwner.respondTurn(handoff)}?:throw java.io.IOException("Synthesis timed out")

@@ -290,7 +290,7 @@ internal object ChatGptTrialOwner {
                 val input=currentDialogue.requestInput()
                 if(attachment!=null&&attachment.mediaJson!="[]"){
                     // Add images to the wire copy only. Keep the replay budget for text and tool results.
-                    val parts=requireNotNull(ChatGptPlanRouting.inlineParts(attachment.copy(documentText="")))
+                    val parts=requireNotNull(ChatGptPlanRouting.attachmentParts(attachment.copy(documentText=""),model,active.models.firstOrNull{it.slug==model}?.inputModalities))
                     val user=input.getJSONObject(1)
                     parts.put(JSONObject().put("type","input_text").put("text",user.getString("content")))
                     user.put("content",parts)

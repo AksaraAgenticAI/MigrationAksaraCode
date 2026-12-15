@@ -17,37 +17,42 @@ internal object ChatGptPlanRouting {
     // Catalog admission is account-specific. Unknown slugs remain on verified text only.
     private val documentedModels=setOf("gpt-6.2-sol","gpt-6.2-astra","gpt-6.1-sol","gpt-6-astra","gpt-6-sol","gpt-6-luna","gpt-6.1-terra")
     fun enhancedModel(model:String)=model in documentedModels
-    fun effort(model:String,mode:String,question:String):String? {
-        if(!enhancedModel(model))return null
+    // Legacy known model behaviour is retained only when metadata is absent.
+    // An explicit action may attempt an authorized catalogue model with
+    // unknown tool capability; actual validated output is still required.
+    fun capability(model:String,feature:String,advertised:Map<String,Boolean> = emptyMap(),explicitListedAttempt:Boolean=false):Boolean =
+        advertised[feature] ?: (enhancedModel(model)||explicitListedAttempt&&feature!="reasoning")
+    fun effort(model:String,mode:String,question:String,advertised:Map<String,Boolean> = emptyMap()):String? {
+        if(!capability(model,"reasoning",advertised))return null
         val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question).put("thoughtMode",mode)).getJSONObject("nativePlan")
         return when(mode){"cahaya"->"low";"gelap"->"high";else->plan.optString("effort").takeIf{it in setOf("low","medium","high")}?: "medium"}
     }
-    fun publicWeb(question:String,model:String):Boolean{
-        if(!enhancedModel(model)||question.length !in 4..1200||question.trimStart().startsWith("/")||
+    fun publicWeb(question:String,model:String,advertised:Map<String,Boolean> = emptyMap(),listed:Boolean=false):Boolean{
+        if(!capability(model,"web_search",advertised,listed)||question.length !in 4..1200||question.trimStart().startsWith("/")||
             NativeSemanticRetrieval.isPrivate(question)||McpChatTools.explicitRequest(question)||
             NativeEpisodicMemory.request(question)!=null)return false
         val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
         return !plan.optBoolean("private")&&plan.optBoolean("search")&&!plan.optBoolean("url")
     }
-    fun publicNative(question:String,model:String):NativeRuntimePlanner.Plan? {
-        if(!enhancedModel(model)||question.length !in 4..500||question.trimStart().startsWith("/")||NativeSemanticRetrieval.isPrivate(question))return null
+    fun publicNative(question:String,model:String,advertised:Map<String,Boolean> = emptyMap(),listed:Boolean=false):NativeRuntimePlanner.Plan? {
+        if(!capability(model,"function_calling",advertised,listed)||question.length !in 4..500||question.trimStart().startsWith("/")||NativeSemanticRetrieval.isPrivate(question))return null
         val plan=NativeRuntimePlanner.plan(question)?:return null
         return plan.takeIf{it.requests.size==1&&it.requests.single().tool==NativeToolRouter.Tool.CRYPTO}
     }
     fun skillQuestion(question:String):Boolean=Regex("""\b(?:skill|kemahiran)\b.*\b(?:aksara|tersedia|catalogue|catalog|katalog)\b|\baksara\b.*\b(?:skill|kemahiran)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
     fun capabilityQuestion(question:String):Boolean=Regex("""\b(?:tools?|fungsi|keupayaan|capabilities|kemampuan)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)&&
         Regex("""\b(?:kau|awak|aksara|kamu|anda|you|your)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
-    fun capabilityFacts(model:String,nativeCore:Boolean):String {
+    fun capabilityFacts(model:String,nativeCore:Boolean,advertised:Map<String,Boolean> = emptyMap()):String {
         val native=if(nativeCore) " The app has a local native tool registry; only permission-approved routes execute it. The plan can request public market observations, read the static skill catalogue, and select explicit read-only local observations when supported. Private observations remain local; only bounded status receipts return. Workspace mutation is not authorized." else " Native core is not enabled in this build."
-        val enhanced=if(enhancedModel(model)) " This catalogued model may use reasoning controls, public web search, selected images/document text and bounded tools; availability is verified per request." else " This model is admitted for text only; enhanced capabilities are not assumed."
+        val enhanced=if(advertised.isNotEmpty()) " Account catalogue capability metadata: "+advertised.entries.sortedBy{it.key}.joinToString{it.key+"="+it.value}+". Unreported capabilities remain unknown; actual execution is verified per request." else if(enhancedModel(model)) " Legacy documented capabilities may be attempted; actual execution is verified per request." else " Text only is established; additional capabilities are unreported, not necessarily unavailable."
         return enhanced+native+" Registered MCP servers require actual discovery and approval. No installed server, tool success or remaining subscription quota is inferred."
     }
     private val observationProviders=NativeRequestPolicy.memoryProposalProviders+setOf("google","google_gemini")
     private fun personaInstruction(sara:Boolean)=if(sara)"\n"+SaraPersonalAssistant.instruction else ""
     /** Cross-provider synthesis requires a clear, explicit request naming ChatGPT.
      * Never export raw media, upload receipts, personal context, or private derived text. */
-    fun delegatedAttachment(question:String,observation:String,provider:String,model:String,sara:Boolean=SaraPersonalAssistant.isSara(question)):JSONArray? {
-        if(!enhancedModel(model)||provider.lowercase(java.util.Locale.ROOT) !in observationProviders||
+    fun delegatedAttachment(question:String,observation:String,provider:String,model:String,sara:Boolean=SaraPersonalAssistant.isSara(question),listed:Boolean=false):JSONArray? {
+        if(!(listed||enhancedModel(model))||provider.lowercase(java.util.Locale.ROOT) !in observationProviders||
             question.length !in 4..1200||observation.length !in 1..12000||
             NativeSemanticRetrieval.isPrivate(question)||NativeSemanticRetrieval.isPrivate(observation))return null
         val explicit=Regex("""\b(?:guna|gunakan|pakai|use|with|melalui)\s+(?:model\s+)?chatgpt\b|\bchatgpt\s+(?:tolong|sila|please|analisis|ringkaskan|explain|summarize)\b""",RegexOption.IGNORE_CASE)
@@ -99,10 +104,10 @@ internal object ChatGptPlanRouting {
     internal fun historyBudget(question:String,historySize:Int)=NativeMemoryIntegrity.memoryBudget(question,historySize)
 
     fun input(question:String,history:List<Message>,notes:String,memoryEnabled:Boolean,thinkingMode:String,
-              web:Boolean=false,attachments:JSONArray?=null,model:String="",skill:Boolean=false,native:Boolean=false,capabilityFacts:String="",preferredHistoryIds:Set<String> = emptySet(),archiveContext:String="",sara:Boolean=SaraPersonalAssistant.isSara(question),selectedHistory:List<Message>?=null,inlineMemoryNonce:String?=null,selectedSkillContext:String=""):JSONArray{
+              web:Boolean=false,attachments:JSONArray?=null,model:String="",skill:Boolean=false,native:Boolean=false,capabilityFacts:String="",preferredHistoryIds:Set<String> = emptySet(),archiveContext:String="",sara:Boolean=SaraPersonalAssistant.isSara(question),selectedHistory:List<Message>?=null,inlineMemoryNonce:String?=null,selectedSkillContext:String="",advertised:Map<String,Boolean> = emptyMap(),listed:Boolean=false):JSONArray{
         val explicitArchive=NativeEpisodicMemory.request(question)?.cloud==true&&archiveContext.isNotBlank()&&memoryEnabled&&
             !NativeSemanticRetrieval.isPrivate(question)
-        require(eligible(question)||web&&publicWeb(question,model)||publicNative(question,model)!=null||explicitArchive){"Question is not eligible for this plan route"}
+        require(eligible(question)||web&&publicWeb(question,model,advertised,listed)||publicNative(question,model,advertised,listed)!=null||explicitArchive){"Question is not eligible for this plan route"}
         require(selectedSkillContext.toByteArray(Charsets.UTF_8).size<=64*1024){"Selected Skill context exceeds its budget"}
         require(selectedSkillContext.isBlank()||(!web&&!skill&&!native&&!explicitArchive)){"Selected Skill is reference data, not a tool grant"}
         val taskText=if(selectedSkillContext.isBlank())question else question+"\n\n[User-selected Skill reference data]\n"+JSONObject().put("selectedSkillContext",selectedSkillContext).toString()
