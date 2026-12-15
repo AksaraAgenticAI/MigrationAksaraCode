@@ -324,6 +324,11 @@ internal class PersonalAudioInput(val mime:String,val bytes:ByteArray){
     }
     override fun toString()="[Private audio input redacted]"
 }
+internal sealed interface PersonalMediaResult {
+    data class Bytes(val bytes:ByteArray):PersonalMediaResult
+    data class VideoFile(val file:java.io.File):PersonalMediaResult
+}
+internal data class PersonalVideoTarget(val file:java.io.File,val maxBytes:Long)
 internal object PersonalMediaWire {
     private val jsonType="application/json".toMediaType()
     private const val MAX_JSON=32L*1024*1024
@@ -464,30 +469,30 @@ internal object PersonalMediaWire {
         return Request.Builder().url(GEMINI+"/"+id).header("x-goog-api-key",key)
             .header("Accept","application/json").get().build()
     }
-    suspend fun generate(task:PersonalMediaRequest,key:String,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null):ByteArray =
+    suspend fun generate(task:PersonalMediaRequest,key:String,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null,videoTarget:PersonalVideoTarget?=null):PersonalMediaResult =
         kotlinx.coroutines.withTimeoutOrNull(GENERATION_WAIT_MS){
-            generateOnce(task,key,beforePost,onReceipt,image,audioInput)
+            generateOnce(task,key,beforePost,onReceipt,image,audioInput,videoTarget)
         }?:throw IOException("Media wait expired. Check the original operation; no generation replayed.")
 
-    private suspend fun generateOnce(task:PersonalMediaRequest,key:String,beforePost:()->Unit,onReceipt:(PersonalVideoReceipt)->Unit,image:PersonalImageInput?,audioInput:PersonalAudioInput?):ByteArray {
+    private suspend fun generateOnce(task:PersonalMediaRequest,key:String,beforePost:()->Unit,onReceipt:(PersonalVideoReceipt)->Unit,image:PersonalImageInput?,audioInput:PersonalAudioInput?,videoTarget:PersonalVideoTarget?):PersonalMediaResult {
         // POST once. Polling is read-only; never automatically recreate a charged job.
         val initial=request(task,key,image,audioInput)
         // Persist uncertainty before the only potentially charged POST, not before preflight.
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         beforePost()
-        if(task.provider=="openrouter"&&task.music)return sendRouterMusic(initial)
+        if(task.provider=="openrouter"&&task.music)return PersonalMediaResult.Bytes(sendRouterMusic(initial))
         if(task.speech&&task.provider in setOf("openrouter","groq")){
             val bytes=sendBinary(initial)
             require(validAudio(bytes,task.size)){"Audio container does not match requested format."}
-            return bytes
+            return PersonalMediaResult.Bytes(bytes)
         }
         var data=send(initial)
         if(task.transcription){
             val text=data.optString("text").trim()
             require(text.length in 1..100_000){"No complete transcript returned or transcript exceeds artifact budget."}
-            return text.toByteArray(Charsets.UTF_8)
+            return PersonalMediaResult.Bytes(text.toByteArray(Charsets.UTF_8))
         }
-        if(task.audio)return decodeAudio(task,data)
+        if(task.audio)return PersonalMediaResult.Bytes(decodeAudio(task,data))
         if(task.provider=="openrouter"&&task.video){
             val id=data.optString("id")
             val receipt=PersonalVideoReceipt(id,PersonalVideoReceipt.fingerprint(key),"openrouter")
@@ -495,7 +500,7 @@ internal object PersonalMediaWire {
             repeat((GENERATION_WAIT_MS/15000L).toInt()+1){
                 require(data.optString("id")==id){"Media operation identity changed."}
                 when(data.optString("status")){
-                    "completed"->return routerVideoContent(id,key)
+                    "completed"->return routerVideoContent(id,key,videoTarget)
                     "pending","in_progress","processing","running","queued"->{delay(15000);data=send(routerPoll(id,key))}
                     else->throw IOException("OpenRouter video did not complete. No generation replayed.")
                 }
@@ -513,28 +518,28 @@ internal object PersonalMediaWire {
                 delay(15000)
                 data=send(statusRequest)
                 require(data.optString("id")==id){"Media operation identity changed."}
-                if(data.optString("status")=="completed")return decode(task,data)
+                if(data.optString("status")=="completed")return PersonalMediaResult.Bytes(decode(task,data))
                 if(data.optString("status") !in setOf("pending","in_progress","queued"))
                     throw IOException("Video operation did not complete. No generation replayed.")
             }
             throw IOException("Video still pending; provider may continue processing. No generation replayed.")
         }
-        return decode(task,data)
+        return PersonalMediaResult.Bytes(decode(task,data))
     }
-    suspend fun recover(task:PersonalMediaRequest,key:String,receipt:PersonalVideoReceipt):ByteArray{
+    suspend fun recover(task:PersonalMediaRequest,key:String,receipt:PersonalVideoReceipt,videoTarget:PersonalVideoTarget?=null):PersonalMediaResult{
         require(task.video&&task.recoveryId!=null&&PersonalProviderCatalog.validKey(key))
         require(java.security.MessageDigest.isEqual(receipt.credentialFingerprint.toByteArray(Charsets.US_ASCII),
             PersonalVideoReceipt.fingerprint(key).toByteArray(Charsets.US_ASCII))){"Activate the original media credential. No request sent."}
         if(receipt.provider=="openrouter"){
             val data=send(routerPoll(receipt.operation,key))
             require(data.optString("id")==receipt.operation&&data.optString("status")=="completed"){"Video completion not confirmed."}
-            return routerVideoContent(receipt.operation,key)
+            return routerVideoContent(receipt.operation,key,videoTarget)
         }
         // Exactly one read-only GET, never POST or automatic retry. Provider may still be processing.
         val data=send(poll(receipt.operation,key))
         require(data.optString("id")==receipt.operation){"Media operation identity changed."}
         require(data.optString("status")=="completed"){"Video completion not confirmed. Check the original task again later."}
-        return decode(task,data)
+        return PersonalMediaResult.Bytes(decode(task,data))
     }
     internal fun validAudio(bytes:ByteArray,format:String):Boolean{
         if(bytes.size !in 12..MAX_MEDIA)return false
@@ -630,10 +635,54 @@ internal object PersonalMediaWire {
         return Request.Builder().url("https://openrouter.ai/api/v1/videos/"+id+if(content)"/content?index=0" else "")
             .header("Authorization","Bearer "+key).get().build()
     }
-    private suspend fun routerVideoContent(id:String,key:String):ByteArray{
-        val bytes=sendBinary(routerPoll(id,key,true))
-        require(bytes.size>=12&&String(bytes,4,4,Charsets.US_ASCII)=="ftyp"){"Invalid MP4 result."}
-        return bytes
+    private suspend fun routerVideoContent(id:String,key:String,target:PersonalVideoTarget?):PersonalMediaResult{
+        if(target==null){
+            val bytes=sendBinary(routerPoll(id,key,true))
+            require(bytes.size>=12&&String(bytes,4,4,Charsets.US_ASCII)=="ftyp"){"Invalid MP4 result."}
+            return PersonalMediaResult.Bytes(bytes)
+        }
+        return downloadVideo(routerPoll(id,key,true),target)
+    }
+    /** Stream binary video into private staging storage, not a response-sized heap allocation. */
+    private suspend fun downloadVideo(request:Request,target:PersonalVideoTarget):PersonalMediaResult.VideoFile=suspendCancellableCoroutine{continuation->
+        require(target.maxBytes>=12&&target.file.isFile&&!java.nio.file.Files.isSymbolicLink(target.file.toPath()))
+        val call=generationClient.newCall(request)
+        continuation.invokeOnCancellation{call.cancel()}
+        call.enqueue(object:Callback{
+            override fun onFailure(call:Call,e:IOException){
+                target.file.delete()
+                if(continuation.isActive)continuation.resumeWith(Result.failure(IOException("Video download interrupted; recover the original operation.")))
+            }
+            override fun onResponse(call:Call,response:Response){
+                val result=runCatching{response.use{r->
+                    if(!r.isSuccessful)throw ApiFailure(r.code,"Video download rejected (HTTP "+r.code+").")
+                    val body=r.body?:throw IOException("Empty video")
+                    val expected=body.contentLength()
+                    require(expected<0||expected<=target.maxBytes){"Video exceeds available artifact storage."}
+                    var total=0L
+                    java.io.FileOutputStream(target.file).use{out->
+                        body.byteStream().use{input->
+                            val buffer=ByteArray(65536)
+                            while(true){
+                                if(!continuation.isActive)throw IOException("Video download cancelled.")
+                                val n=input.read(buffer);if(n<0)break
+                                total+=n;require(total<=target.maxBytes){"Video exceeds available artifact storage."}
+                                out.write(buffer,0,n)
+                            }
+                        }
+                        out.fd.sync()
+                    }
+                    require(total>=12&&(expected<0||total==expected)){"Incomplete video download."}
+                    java.io.RandomAccessFile(target.file,"r").use{input->
+                        input.seek(4);val tag=ByteArray(4);input.readFully(tag)
+                        require(String(tag,Charsets.US_ASCII)=="ftyp"){"Invalid MP4 result."}
+                    }
+                    PersonalMediaResult.VideoFile(target.file)
+                }}
+                if(result.isFailure||!continuation.isActive)target.file.delete()
+                if(continuation.isActive)continuation.resumeWith(result)
+            }
+        })
     }
     /** Lyria's documented SSE contract sends independently encoded audio chunks.
      * Require a completed stream, bounded frames, and actual MP3 output. */
