@@ -149,6 +149,20 @@ class AksaraMemoryProfileTest{
         assertNull(AksaraMemoryProfile.recall("apa nama projek orang lain",notes,true))
         assertFalse(AksaraMemoryProfile.isSavedFactRecall("apa itu projek utama"))
     }
+    @Test fun fastParserDoesNotRejectOrdinaryNegativeWordsAndProcessesEveryIndependentStatement(){
+        val q="Gaya penulisan aku ialah puisi yang tidak terikat rima."
+        assertTrue(AksaraMemoryProfile.learn("",q).contains("tidak terikat rima"))
+        assertNotNull(AksaraMemoryProfile.synthesisPrompt("Nama projek aku bukan Cedar, sebenarnya Orchid"))
+        assertEquals("",AksaraMemoryProfile.learn("","nama projek aku bukan Cedar"))
+        assertEquals("",AksaraMemoryProfile.learn("","nama projek aku mungkin Cedar"))
+        val long=(1..25).joinToString(". "){"Atribut $it aku ialah nilai $it"}+"."
+        val saved=AksaraMemoryProfile.learn("",long)
+        assertTrue(saved,saved.contains("atribut 25 => nilai 25"))
+        assertEquals(25,AksaraMemoryProfile.factTopics(long).size)
+        val extended=(1..100).joinToString(". "){"Atribut $it aku ialah nilai yang tersendiri bagi rekod ini"}
+        assertTrue(AksaraMemoryProfile.synthesisSlices(extended).size>1)
+        assertTrue(AksaraMemoryProfile.synthesisSlices(extended).last().contains("Atribut 100"))
+    }
     @Test fun independentStatementsAndNonFactValues(){
         val notes=AksaraMemoryProfile.learn("","Aku minat sains. Nama projek aku Cedar. Warna kegemaran aku biru.")
         assertTrue(notes.contains("Minat: sains => Suka sains"))

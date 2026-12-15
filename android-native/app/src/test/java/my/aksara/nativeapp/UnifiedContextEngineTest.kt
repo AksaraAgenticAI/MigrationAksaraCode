@@ -313,6 +313,19 @@ class UnifiedContextEngineTest {
         engine.close()
     }
 
+    @Test fun longQueryTailStillRanksDocumentInsteadOfReturningFirstPage() = runBlocking {
+        val engine = UnifiedContextEngine(FakeIndex(), FakeEmbedding(), "e5-test-v1")
+        val document = "Halaman 1:\nUnrelated material about cooking and travel.\n\n"+
+            "Halaman 2:\nalpha target details about the requested design decision."
+        val question="background ".repeat(500)+"needle query"
+        val windows=engine.semanticQueryWindows(question)
+        assertTrue(windows.size>1)
+        assertTrue(windows.last().contains("needle query"))
+        val result=engine.retrieveDocument(question,document,"notes.pdf")
+        assertTrue(result.text.contains("alpha target"))
+        assertFalse(result.text.contains("Unrelated material"))
+        engine.close()
+    }
     @Test fun documentChunkerKeepsMarkdownSectionNamesAndBoundsChunkCount() {
         val source = "# First section\n" + "alpha ".repeat(900) + "\n## Second section\nbeta"
         val chunks = my.aksara.nativeapp.feature.chat.DocumentTextChunker.chunk(source)

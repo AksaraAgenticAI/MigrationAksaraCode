@@ -66,15 +66,31 @@ internal class ChatContextMaintenance(
                             providerProposal:(suspend (String)->String?)?=null,isCurrentRequest:()->Boolean):Boolean {
         val before=savedContext
         if(!before.memoryEnabled||!isCurrentRequest())return false
-        val prompt=AksaraMemoryProfile.synthesisPrompt(question)?:return false
-        val local=if(NativeResourceGovernor.allowExtraWork(app))try{withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}}
-            catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
-        if(savedContext!=before||!isCurrentRequest())return false
-        val proposal=local?.takeIf{AksaraMemoryProfile.recognizedProposal(it)}?:try{
-            withTimeoutOrNull(15_000L){providerProposal?.invoke(prompt)}
-        }catch(e:CancellationException){throw e}catch(_:Exception){null}
-        if(proposal.isNullOrBlank()||savedContext!=before||!isCurrentRequest()||!AksaraMemoryProfile.recognizedProposal(proposal))return false
-        val next=applyDeferredProposal(before,question,sourceAt,sourceMessageId,proposal)
+        val slices=AksaraMemoryProfile.synthesisSlices(question)
+        if(slices.isEmpty())return false
+        var next=before
+        var complete=true
+        for(slice in slices){
+            if(savedContext!=before||!isCurrentRequest())return false
+            val prompt=AksaraMemoryProfile.synthesisPrompt(slice)
+            if(prompt==null){complete=false;continue}
+            val local=if(NativeResourceGovernor.allowExtraWork(app))try{withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}}
+                catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
+            if(savedContext!=before||!isCurrentRequest())return false
+            val proposal=local?.takeIf{AksaraMemoryProfile.recognizedProposal(it)}?:try{
+                withTimeoutOrNull(15_000L){providerProposal?.invoke(prompt)}
+            }catch(e:CancellationException){throw e}catch(_:Exception){null}
+            if(savedContext!=before||!isCurrentRequest())return false
+            if(proposal.isNullOrBlank()||!AksaraMemoryProfile.recognizedProposal(proposal)){
+                complete=false
+                continue
+            }
+            // Merge against the original source, not an invented or truncated
+            // statement. A failed slice leaves the original source queued.
+            next=applyDeferredProposal(next,question,sourceAt,sourceMessageId,proposal)
+        }
+        if(!complete&&sourceMessageId in before.learning.pendingMemorySources)
+            next=next.copy(learning=next.learning.copy(pendingMemorySources=(next.learning.pendingMemorySources+sourceMessageId).distinct()))
         if(next==before)return false
         return try{
             commitOwnerMemory(before,next)

@@ -290,19 +290,19 @@ internal class UnifiedContextEngine(
         } else {
             ""
         }
-        if (!memoryEnabled || question.length !in 3..4000 ||
+        if (!memoryEnabled || question.length<3 ||
             NativeSemanticRetrieval.isPrivate(question)) {
             return@withContext RetrievedContext(ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns), emptyList(), selectedMemory, emptyList())
         }
         val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars, maxHistoryTurns, fillSpare=false)
-        val queryVector = embeddingRuntime.embed(question, EmbeddingPurpose.QUERY)
-        // Each independent interrogative clause receives its own canonical lookup.
-        val clauses=question.split(Regex("""\s+(?:dan|and)\s+(?=(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|what|who|where|which|how)\b)|(?<=\?)\s+""",RegexOption.IGNORE_CASE))
-            .map{it.trim()}.filter{it.length>=3}
-        val memoryTopics=(canonicalTopics(memoryNotes,queryVector,maxHistoryChars)+
-            if(clauses.size>1)clauses.flatMap{canonicalTopics(memoryNotes,embeddingRuntime.embed(it,EmbeddingPurpose.QUERY),maxHistoryChars)} else emptyList()).distinct()
-        val matches = vectorIndex.search(queryVector, modelVersion, 8)
-            .filter { it.similarity >= MIN_SEMANTIC_SIMILARITY }
+        val vectors=semanticQueryWindows(question).map{part->
+            ensureActive()
+            embeddingRuntime.embed(part,EmbeddingPurpose.QUERY)
+        }
+        val memoryTopics=vectors.flatMap{canonicalTopics(memoryNotes,it,maxHistoryChars)}.distinct()
+        val matches=vectors.flatMap{vectorIndex.search(it,modelVersion,8)}
+            .filter{it.similarity>=MIN_SEMANTIC_SIMILARITY}
+            .sortedByDescending{it.similarity}.distinctBy{it.sourceIdHash}
         // Explicit owner revisions outrank older conversational assertions. Keep
         // the archive intact for explicit historical recall, but do not promote a
         // superseded topic into the current inference context.
@@ -462,6 +462,26 @@ internal class UnifiedContextEngine(
         val elapsedMs: Long
     )
 
+    // E5 has a real 256-token sequence window. Process all query windows
+    // rather than throwing away the tail or falling back to the first page.
+    internal fun semanticQueryWindows(question:String):List<String>{
+        val result=mutableListOf<String>()
+        val clauses=question.split(Regex("""\s+(?:dan|and)\s+(?=(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|what|who|where|which|how)\b)|(?<=\?)\s+""",RegexOption.IGNORE_CASE))
+        for(clause in clauses){
+            var start=0
+            while(start<clause.length){
+                var end=minOf(start+640,clause.length)
+                if(end<clause.length){
+                    val split=clause.lastIndexOf(' ',end-1)
+                    if(split>start+320)end=split+1
+                }
+                clause.substring(start,end).trim().takeIf{it.isNotBlank()}?.let(result::add)
+                start=end
+            }
+        }
+        return result.distinct()
+    }
+
     /** On-demand local E5 ranking for an explicitly attached document. Content is not persisted. */
     suspend fun retrieveDocument(
         question: String,
@@ -474,7 +494,7 @@ internal class UnifiedContextEngine(
         val chunks = DocumentTextChunker.chunk(documentText)
         if (chunks.isEmpty()) return@withContext DocumentRecall("", 0, 0, 0)
         val budget = maxChars.coerceIn(1000, 20_000)
-        if (question.length !in 3..400 || chunks.size == 1) {
+        if (question.isBlank() || chunks.size == 1) {
             val selected = chunks.take(1)
             val text = selected.joinToString("\n\n") {
                 "[Document source: " + safeName + " · " + it.location + "]\n" + it.text
@@ -482,10 +502,14 @@ internal class UnifiedContextEngine(
             return@withContext DocumentRecall(text, chunks.size, selected.size,
                 (System.nanoTime() - started) / 1_000_000)
         }
-        val query = VectorMath.normalized(embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY))
+        val queries=semanticQueryWindows(question).map{part->
+            ensureActive()
+            VectorMath.normalized(embeddingRuntime.embed(part,EmbeddingPurpose.QUERY))
+        }
         val ranked = chunks.map { chunk ->
+            ensureActive()
             val vector = VectorMath.normalized(embeddingRuntime.embed(chunk.text, EmbeddingPurpose.PASSAGE))
-            chunk to VectorMath.cosineNormalized(query, vector)
+            chunk to queries.maxOf{query->VectorMath.cosineNormalized(query,vector)}
         }.sortedByDescending { it.second }
         val relevant = ranked.filter { it.second >= MIN_DOCUMENT_SIMILARITY }
         val selected = (if (relevant.isEmpty()) ranked.take(1) else relevant.take(MAX_DOCUMENT_RECALL_CHUNKS))

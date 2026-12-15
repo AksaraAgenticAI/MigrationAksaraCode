@@ -208,7 +208,7 @@ object ContextPolicy {
         base+conceptAliases.filter{group->group.any{it in base}}.flatten()
     internal fun canRankHistory(question: String, rows: Int, notes:String="") =
         (rows >= 2||NativeMemoryIntegrity.factKeys(notes).isNotEmpty()) &&
-            question.length in 3..4000 && !NativeSemanticRetrieval.isPrivate(question)
+            question.length>=3 && !NativeSemanticRetrieval.isPrivate(question)
 
     /** Semantic archive matches are only evidence of relevance. The actual
      * value always comes from canonical owner facts, not archived model replies. */
