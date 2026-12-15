@@ -220,6 +220,9 @@ class AutonomousMediaService:Service(){
         internal fun activeId():String?=pending.get()?.id
         internal fun stop(context:Context,id:String?=activeId()):Boolean {
             if(id==null||pending.get()?.id!=id)return false
+            // Persist the stop intent before sending it: Android must not redeliver
+            // this work as a new execution if the process dies during cancellation.
+            if(!prefs(context).edit().putString(id,"stop_requested").commit())return false
             context.startService(Intent(context,AutonomousMediaService::class.java).setAction(CANCEL).putExtra(EXTRA_ID,id))
             return true
         }
@@ -240,7 +243,8 @@ class AutonomousMediaService:Service(){
             if(state in setOf("complete","partial")&&!artifactExists)"interrupted" else state
         internal fun receipt(context:Context,id:String):String? {
             val state=prefs(context).getString(id,null)?:return null
-            return if(state in setOf("queued","running")&&activeId()!=id){
+            return if(state=="stop_requested"&&activeId()!=id)"cancelled"
+            else if(state in setOf("queued","running")&&activeId()!=id){
                 val project=prefs(context).getString("resume:"+id,null)
                 val recoverable=project!=null&&(if(AutonomousTaskQueue.exists(context,project))
                     AutonomousTaskQueue.canRecover(context,project) else AutonomousWorkspace.canRecover(context,project))
@@ -248,8 +252,13 @@ class AutonomousMediaService:Service(){
             }else if(state in setOf("complete","partial"))terminalReceipt(state,AutonomousArtifacts.lookup(context,id)!=null)else state
         }
         internal fun resumeHint(context:Context,id:String):String?{
-            val project=prefs(context).getString("resume:"+id,null)?:return null
-            return if(AutonomousTaskQueue.exists(context,project))"/agent queue resume: "+project else if(AutonomousWorkspace.canRecover(context,project))"/agent projectresume: "+project else null
+            if(activeId()==id)return null
+            val project=prefs(context).getString("resume:"+id,null)
+            if(project!=null){
+                if(AutonomousTaskQueue.canResume(context,project))return "/agent queue resume: "+project
+                if(AutonomousWorkspace.canResume(context,project))return "/agent projectresume: "+project
+            }
+            return AutonomousJournal.resumeHint(context,id)
         }
         private fun record(context:Context,id:String,state:String){
             val p=prefs(context)
@@ -273,7 +282,7 @@ class AutonomousMediaService:Service(){
             val work=Work(id,media,timeoutMs,CompletableDeferred(),execute,resumeProjectId)
             require(pending.compareAndSet(null,work)){"Tugasan Autonomous lain masih berjalan. Semak /agent status atau Stop."}
             try {
-                prefs(app).edit().putString("resume:"+id,resumeProjectId).commit()
+                check(prefs(app).edit().putString("resume:"+id,resumeProjectId).commit()){"Task checkpoint unavailable"}
                 record(app,id,"queued")
                 runCatching{AutonomousRecoveryWorker.schedule(app,id)}
                 mutable.value=Snapshot(id,"queued")
@@ -284,7 +293,12 @@ class AutonomousMediaService:Service(){
             val observer=launch{
                 mutable.collect{snapshot->if(snapshot?.id==id)snapshot.steps.forEach{(step,state)->progress(step,state)}}
             }
-            try{work.result.await()}finally{observer.cancel()}
+            try{work.result.await()}
+            catch(e:CancellationException){
+                // Parent Stop owns this exact task, never another pending work item.
+                if(!work.result.isCompleted&&pending.get()===work)runCatching{stop(app,id)}
+                throw e
+            }finally{observer.cancel()}
         }
     }
     override fun onBind(intent:Intent?):IBinder?=null
@@ -421,6 +435,7 @@ class AutonomousMediaService:Service(){
         job=scope.launch{
             var outcome="failed"
             try{
+                if(prefs(this@AutonomousMediaService).getString(work.id,null)=="stop_requested")throw CancellationException("Stop requested")
                 record(this@AutonomousMediaService,work.id,"running")
                 mutable.value=Snapshot(work.id,"running",startedAtElapsedMs=AksaraMonotonicClock.nowMillis())
                 val file=withTimeout(work.timeoutMs){work.execute{step,state->
@@ -461,6 +476,9 @@ class AutonomousMediaService:Service(){
     }
     override fun onTimeout(startId:Int,fgsType:Int){job?.cancel();stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()}
     override fun onDestroy(){scope.cancel();AutonomousProcessSupervisor.stopAll();current?.let{work->
-        if(pending.compareAndSet(work,null)){record(this,work.id,"interrupted");mutable.value=Snapshot(work.id,"interrupted");work.result.cancel()}
+        if(pending.compareAndSet(work,null)){
+            val state=if(prefs(this).getString(work.id,null)=="stop_requested")"cancelled" else "interrupted"
+            record(this,work.id,state);mutable.value=Snapshot(work.id,state);work.result.cancel()
+        }
     };if(wake?.isHeld==true)wake?.release();wake=null;super.onDestroy()}
 }
