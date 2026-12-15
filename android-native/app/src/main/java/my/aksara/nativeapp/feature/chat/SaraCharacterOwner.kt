@@ -69,7 +69,7 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
     })
 }
 
-@Composable internal fun SaraCharacterLayer(owner:SaraCharacterOwner,modifier:Modifier=Modifier,visible:Boolean=true){
+@Composable internal fun SaraCharacterLayer(owner:SaraCharacterOwner,modifier:Modifier=Modifier,visible:Boolean=true,hideIdleAnchor:Boolean=false){
     var center by remember{mutableStateOf(Offset.Zero)}
     var rootSize by remember{mutableStateOf(Size.Zero)}
     var freePosition by remember{mutableStateOf<Offset?>(null)}
@@ -87,7 +87,7 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val lifecycleState by lifecycle.currentStateFlow.collectAsState()
     // A measured anchor remains registered across Home/Island transitions. No duplicate renderer.
-    val shown=visible&&target!=null&&!owner.voicePickerVisible
+    val shown=visible&&target!=null&&!owner.voicePickerVisible&&(!hideIdleAnchor||owner.targetSurface()!=SaraCharacterSurface.ANCHOR)
     val motion=shown&&lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&
         aksaraMotionAllowed()&&presentation?.motion==true
     val spec=if(motion)spring<Float>(dampingRatio=.78f,stiffness=380f) else snap()

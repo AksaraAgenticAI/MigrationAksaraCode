@@ -65,7 +65,7 @@ internal fun normalizeChatMath(source:String):String {
         }
         if(source[i]==dollar&&!escaped(i)&&!source.startsWith(double,i)){
             val close=closing(dollar.toString(),i+1)
-            if(close>i+1&&(close+1>=source.length||source[close+1]!=dollar)){
+            if(close>i+1&&(close+1>=source.length||(source[close+1]!=dollar&&!source[close+1].isDigit()))){
                 val expr=source.substring(i+1,close)
                 // Ordinary prices and currency-separated prose remain ordinary text.
                 val mathLike=expr.any{it in "\\^_={}+-*/<>"}||expr.all{it.isLetter()}&&expr.length<=8

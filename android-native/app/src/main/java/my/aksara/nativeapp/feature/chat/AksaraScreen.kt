@@ -551,12 +551,13 @@ const val WelcomeText = "Good to see you, curious mind."
         val media = JSONArray().apply { attachments.mapNotNull { it.media }.forEach { put(it) } }
         val uploadedFiles = JSONArray().apply { attachments.mapNotNull { it.receipt }.forEach { put(it) } }
         val guide=OfficialSkillLibrary.context(activePlugins)
+        val beforeSendId=vm.state.value.messages.lastOrNull{it.role=="user"}?.id
         val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide,attachmentSharing=attachments.isNotEmpty()&&BuildConfig.NATIVE_CORE_ENABLED)
         if (accepted) {
             // The ViewModel has accepted the pending turn and will persist it before inference.
             // Do not carry sent media into the next message or discard it on a rejected turn.
             val admittedId=vm.state.value.messages.lastOrNull{it.role=="user"}?.id
-            if(attachments.isNotEmpty()&&admittedId!=null){
+            if(attachments.isNotEmpty()&&admittedId!=null&&admittedId!=beforeSendId){
                 sentAttachmentPreview=admittedId to attachments.map{it.copy(text="",media=null,receipt=null)}
             }
             attachments = emptyList()
@@ -695,7 +696,8 @@ const val WelcomeText = "Good to see you, curious mind."
             }
         }
     } else SideEffect{islandHeight=0}
-    SaraCharacterLayer(saraCharacterOwner,Modifier.matchParentSize(),visible=!cameraVisionOpen&&!islandOpen)
+    SaraCharacterLayer(saraCharacterOwner,Modifier.matchParentSize(),visible=!cameraVisionOpen&&!islandOpen,
+        hideIdleAnchor=overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||saraShortcutsVisible)
     }
 
     }
@@ -1581,7 +1583,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         }
                     }
                     if(attachmentSuffix!=null&&sentAttachments.isNotEmpty()){
-                        sentAttachments.forEach{attachment->key(attachment.name){SentAttachmentCard(attachment)}}
+                        sentAttachments.forEachIndexed{index,attachment->key(index,attachment.name){SentAttachmentCard(attachment)}}
                     }else if(attachmentSuffix!=null){
                         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
                             Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){

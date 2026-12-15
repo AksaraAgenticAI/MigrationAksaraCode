@@ -37,3 +37,13 @@ Owner-approved 2026-12-16 (MYT). UI first; then intelligence/lifecycle audits an
 - [ ] PR 2 separately: 18 Unified Cortex Selector (OpenCode/Hermes directly via Ubuntu, retain execution environment), 19 Unified Provider Architecture (secure scoped configuration reuse), 20 Interactive TTY/setup lifecycle, 21 Hermes configuration/version metadata, 22 terminal contrast/readability. No Workstation/Cortex runtime rebuild changes in PR 1. Preserve ARM64 Native ELF and current successful shell/CLI behavior.
 
 Evidence: physical test 29 MCP partial; test 30 OAuth/permission persistence blocked; test 31 skill timeout and reported missing content. Root causes require source audit; do not presume regex or provider failure. 
+
+## UI source implementation checkpoint — 16 Dec 2026
+
+Owner directed UI-only completion; consolidated verification, CI, Netlify and physical testing are owner-managed. No acceptance checkbox is marked passed without evidence. Phase B intelligence / regex audit and Cortex PR 2 remain separate.
+
+- `67d61b40`: Agentic row follows ChatGPT; approved splash asset inset; Sara idle speech follows shared moving mascot; attachment filename cards; partial-message actions; localized context menu, memory presentation and tutorial copy.
+- `3d493e82`: current-turn local thumbnail cards, shared Glass image preview, compact Inspector, narrowly scoped presentation of echoed internal context markers, math rendering using Markwon 4.6.2 extensions; no raw memory/message deletion. Existing HTML sandbox remains the preview for integrated HTML/CSS/JS.
+- Final UI follow-up: suppress idle mascot overlap with dialogs while retaining active slots; associate thumbnails only with newly admitted turns; stable duplicate-filename keys; preserve adjacent currency expressions.
+
+Limits: old attachment rows without available bytes retain filenames, not fictional open actions; no persistent thumbnail store introduced. Standalone CSS/JS snippets retain code presentation; interactive preview is through HTML. Dear You retains its existing localized editorial catalogue. Canonical memory consolidation, true source provenance, provider capability/routing, streaming and notification lifecycle (including welcome-back and stale states) are Phase B audit items, not claimed resolved by visual changes. New math dependencies and UI source changes have not been compiled or tested by this batch.
