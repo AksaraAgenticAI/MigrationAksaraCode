@@ -4,6 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraMemoryProfileTest{
+    @Test fun naturalBiodataCapturesIndependentFactsWithoutSpecialPhrasing(){
+        val q="Nama aku Danish Hakimi. Aku berumur 29 tahun dan tinggal di Cyberjaya. Aku bekerja sebagai jurutera perisian. Aku meminati astronomi, puisi dan falsafah. Warna kegemaran aku ialah hijau zamrud. Aku mempunyai seekor kucing bernama Orion. Projek peribadi aku bernama Project Nebula."
+        val independent=q
+        val notes=AksaraMemoryProfile.learn("",independent)
+        for(value in listOf("Danish Hakimi","29 tahun","Cyberjaya","jurutera perisian","astronomi","puisi","falsafah","hijau zamrud","Orion","Project Nebula"))
+            assertTrue(value+"\n"+notes,notes.contains(value))
+        assertEquals(10,AksaraMemoryProfile.sections(notes).sumOf{it.entries.size})
+        assertTrue(AksaraMemoryProfile.factTopics(independent).containsAll(listOf("Minat: astronomi","Minat: puisi","Minat: falsafah")))
+        assertTrue(AksaraMemoryProfile.recall("Apakah nama projek peribadi aku?",notes,true)?.contains("Project Nebula")==true)
+        assertNull(AksaraMemoryProfile.recall("Apakah nama projek peribadi aku?",notes,false))
+        assertEquals(notes,AksaraMemoryProfile.learn(notes,independent))
+        assertEquals("",AksaraMemoryProfile.learn("","Aku meminati astronomi, puisi dan falsafah?"))
+        assertEquals("",AksaraMemoryProfile.learn("","Contoh: Aku meminati astronomi, puisi dan falsafah."))
+        assertEquals("",AksaraMemoryProfile.learn("","Projek peribadi aku bernama password secret"))
+    }
+
     @Test fun livingMemoryEnrichmentQueueIsIdempotentAndLeavesExplicitManagementAlone(){
         val q="Aku ada seorang kawan, Daniel. Dia arkitek dan minat fotografi."
         val queued=AksaraMemoryProfile.deferredEnrichmentSources(emptyList(),"u1",q,false,false)

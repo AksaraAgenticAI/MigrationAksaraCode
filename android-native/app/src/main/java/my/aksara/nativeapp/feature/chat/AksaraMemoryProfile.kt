@@ -18,6 +18,8 @@ internal object AksaraMemoryProfile {
     private val rules=listOf(
         rule("Identiti",fact,"^(?:nama (?:aku|saya)|nama pena (?:aku|saya))\\s*(?:ialah|adalah|:)\\s*(.+)$"),
         rule("Peranan",fact,"^(?:aku|saya)\\s+(?:ialah|adalah|bekerja sebagai|seorang)\\s+(.+)$"),
+        rule("Umur",fact,"""^(?:aku|saya)\s+(?:berumur|berusia)\s+((?:[1-9][0-9]?|1[01][0-9]|120)\s+tahun)$"""),
+        rule("Lokasi",fact,"""^(?:aku|saya)\s+(?:tinggal|duduk|menetap)\s+di\s+(.+)$"""),
         rule("Bahasa",preference,"^(?:aku|saya)\\s+(?:lebih suka|mahu|nak)\\s+((?:bahasa|guna bahasa)\\s+.+)$"),
         rule("Gaya jawapan",preference,"^(?:aku|saya)\\s+(?:lebih suka|mahu|nak)\\s+((?:jawapan|gaya jawapan)\\s+.+)$"),
         rule("Penulisan",fact,"^(?:gaya penulisan|karya utama|workflow penulisan)\\s+(?:aku|saya)\\s*(?:ialah|adalah|:)\\s*(.+)$"),
@@ -134,9 +136,12 @@ internal object AksaraMemoryProfile {
         else->"unspecified"
     }
     private val projectAttribute=Regex("""^(?:(?:nama|name of)\s+)?(?:projek|project)(?:\s+(?:utama|main|name))?$""",RegexOption.IGNORE_CASE)
+    private val personalProjectAttribute=Regex("""^(?:(?:nama|name of)\s+)?(?:(?:projek|project)\s+peribadi|personal project)(?:\s+name)?$""",RegexOption.IGNORE_CASE)
+    private val namedPossession=Regex("""^(?:aku|saya)\s+(?:ada|punya|mempunyai|memiliki|membela|memelihara)\s+(?:(?:seekor|seorang|sebuah|satu)\s+)?([\p{L}][\p{L} -]{1,50}?)\s+(?:bernama|namanya)\s+(.+)$""",RegexOption.IGNORE_CASE)
     private fun canonicalTopic(raw:String):String {
         val topic=raw.trim().replace(Regex("""\s+""")," ")
         return when {
+            personalProjectAttribute.matches(topic)->"Projek peribadi"
             projectAttribute.matches(topic)->"Projek utama"
             topic.equals("nama",true)||topic.equals("name",true)->"Identiti"
             topic.equals("gaya penulisan",true)||topic.equals("writing style",true)->"Penulisan"
@@ -160,6 +165,15 @@ internal object AksaraMemoryProfile {
             // observation or a question into a durable owner fact.
             if(nonFactTopic.containsMatchIn(m.groupValues[1])||transient.containsMatchIn(q)||requestValue.containsMatchIn(value))return null
             if(topic.length in 2..80&&value.length in 2..500)return Candidate(topic,value)
+        }
+        // Extract the name of an explicitly owned entity without conflating it
+        // with the owner identity or inventing a relationship.
+        namedPossession.matchEntire(q)?.let{m->
+            val subject=m.groupValues[1].trim()
+            val value=m.groupValues[2].trim()
+            if(!nonFactTopic.containsMatchIn(subject)&&!transient.containsMatchIn(q)&&
+                !requestValue.containsMatchIn(value)&&value.length in 2..100)
+                return Candidate(canonicalTopic(subject),value)
         }
         // Open-ended first-person assertions retain the source wording rather
         // than inventing an attribute or collapsing unrelated claims.
@@ -288,10 +302,18 @@ internal object AksaraMemoryProfile {
         return result
     }
     // Preference subjects are independent keys. Polarity changes replace only the same subject.
-    private val preferenceStatement=Regex("""^(?:aku|saya|i)\s+(suka|gemar|minat|berminat (?:dalam|dengan)|kurang gemar|kurang suka|tak suka|tidak suka|tak gemar|tidak gemar|love|like|enjoy|dislike|don't like|do not like)\s+(.+)$""",RegexOption.IGNORE_CASE)
+    private val preferenceStatement=Regex("""^(?:aku|saya|i)\s+(suka|gemar|minat|meminati|menyukai|menggemari|berminat (?:dalam|dengan)|kurang gemar|kurang suka|tak suka|tidak suka|tak gemar|tidak gemar|love|like|enjoy|dislike|don't like|do not like)\s+(.+)$""",RegexOption.IGNORE_CASE)
     private val compoundIdentity=Regex("""^nama (?:aku|saya)\s+(?:(?:ialah|adalah)\s+)?([\p{L}][\p{L} '-]{1,48})\s*[,;]?\s+(?:umur|berumur)\s+([0-9]{1,3})(?:\s+tahun)?\s*[,;]\s*(?:duk|duduk|tinggal(?: di)?)\s+([^,;]+)\s*[,;]\s*(?:kerja|bekerja(?: sebagai)?)\s+([^,;]+)$""",RegexOption.IGNORE_CASE)
+    private val coordinatedAgeLocation=Regex("""^(?:aku|saya)\s+(?:berumur|berusia)\s+([0-9]{1,3})\s+tahun\s+dan\s+(?:tinggal|duduk|menetap)\s+di\s+(.+)$""",RegexOption.IGNORE_CASE)
     private fun identityCandidates(q:String):List<Candidate>{
         if(!safeNatural(q))return emptyList()
+        coordinatedAgeLocation.matchEntire(q)?.let{m->
+            val age=m.groupValues[1].toIntOrNull()?.takeIf{it in 1..120}?:return emptyList()
+            val location=m.groupValues[2].trim()
+            if(location.length in 2..100&&!transient.containsMatchIn(location)&&!nonFactTopic.containsMatchIn(location))
+                return listOf(Candidate("Umur","$age tahun"),Candidate("Lokasi",location))
+            return emptyList()
+        }
         val m=compoundIdentity.matchEntire(q)?:return emptyList()
         val age=m.groupValues[2].toIntOrNull()?.takeIf{it in 1..120}?:return emptyList()
         return listOf(Candidate("Identiti",m.groupValues[1].trim()),Candidate("Umur","$age tahun"),
@@ -314,6 +336,22 @@ internal object AksaraMemoryProfile {
         val label=if(negative) "Kurang gemar " else "Suka "
         return Candidate(key,label+subject,preference)
     }
+    /** Enumerated preferences have independent revision keys. Keep ambiguous
+     * prose and mixed-polarity clauses on the existing semantic proposal path. */
+    private fun preferenceCandidates(input:String):List<Candidate>{
+        preferenceCandidate(input)?.let{return listOf(it)}
+        val q=input.trim().trimEnd('.','!')
+        val m=preferenceStatement.matchEntire(q)?:return emptyList()
+        val polarity=m.groupValues[1]
+        val subject=m.groupValues[2].trim()
+        if(',' !in subject||!safeNatural("aku suka "+subject)||
+            transient.containsMatchIn(subject)||Regex("""[.!?;]\s|[\r\n]""").containsMatchIn(subject))return emptyList()
+        val items=subject.split(Regex("""\s*,\s*(?:dan\s+)?|\s+dan\s+""",RegexOption.IGNORE_CASE))
+        if(items.size !in 2..16)return emptyList()
+        val candidates=items.map{preferenceCandidate("aku "+polarity+" "+it.trim())?:return emptyList()}
+        return candidates.distinctBy{it.topic}
+    }
+
     /** Save exactly the consented answers with their topic/question, without inferring an unstated fact. */
     fun learnDiscovery(notes:String,answers:List<SaraDiscoveryAnswer>):String? {
         if(!SaraDiscoveryPolicy.canSave(answers))return null
@@ -337,17 +375,22 @@ internal object AksaraMemoryProfile {
         val clean=if(isExplicitSave(q))q.replace(explicitSavePrefix,"").replace(explicitNamedSave,"").trim()
             else correctionPrefix.replaceFirst(q,"")
         if(clean.length !in 6..2000||NativeSemanticRetrieval.isPrivate(clean))return emptyList()
-        preferenceCandidate(clean)?.let{return listOf(it.topic)}
+        preferenceCandidates(clean).takeIf{it.isNotEmpty()}?.let{return it.map{c->c.topic}}
         if(unsafeAssertion.containsMatchIn(clean)||
             clean.any{it in charArrayOf('"','“','”','‘','’','[',']',96.toChar())})return emptyList()
         identityCandidates(clean).takeIf{it.isNotEmpty()}?.let{return it.map{c->c.topic}}
         conversationalCandidates(clean).takeIf{it.isNotEmpty()}?.let{return it.map{c->c.topic}}
         val parts=clean.split(Regex("""(?<=[.!?])\s+|[\r\n]+"""))
-        return parts.take(16).mapNotNull{part->
+        return parts.take(16).flatMap{part->
             val s=part.trim().trimEnd('.','!')
-            preferenceCandidate(s)?.topic?:if(!safeNatural(s))null else rules.firstNotNullOfOrNull{r->
+            val preferences=preferenceCandidates(s)
+            val identity=identityCandidates(s)
+            if(preferences.isNotEmpty())preferences.map{it.topic}
+            else if(identity.isNotEmpty())identity.map{it.topic}
+            else if(!safeNatural(s))emptyList()
+            else listOfNotNull(rules.firstNotNullOfOrNull{r->
                 r.pattern.matchEntire(s)?.let{if(r.prefix==fact&&!unsafeAssertion.containsMatchIn(it.groupValues[1]))r.topic else null}
-            }?:naturalCandidate(s)?.takeIf{it.marker==fact}?.topic
+            }?:naturalCandidate(s)?.takeIf{it.marker==fact}?.topic)
         }.distinct()
     }
     internal fun matchesFactTopic(text:String,topic:String):Boolean = factTopics(text).any{it.equals(topic,true)}
@@ -358,7 +401,7 @@ internal object AksaraMemoryProfile {
         if(allowNatural&&!explicit){
             val clean=correctionPrefix.replaceFirst(raw,"").trim()
             identityCandidates(clean).takeIf{it.isNotEmpty()}?.let{rows->return rows.fold(notes){acc,c->mergeCandidate(acc,c)}}
-            preferenceCandidate(clean)?.let{return mergeCandidate(notes,it)}
+            preferenceCandidates(clean).takeIf{it.isNotEmpty()}?.let{rows->return rows.fold(notes){acc,c->mergeCandidate(acc,c)}}
         }
         // Separate independent owner statements without interpreting quotations,
         // examples, code or private material as assertions.
@@ -397,7 +440,7 @@ internal object AksaraMemoryProfile {
             return NativeMemoryIntegrity.consolidate(next)
         }
         val (r,value)=match
-        if(r.topic=="Minat")return preferenceCandidate(q)?.let{mergeCandidate(notes,it)}?:notes
+        if(r.topic=="Minat")return preferenceCandidates(q).fold(notes){acc,c->mergeCandidate(acc,c)}
         if(!explicit&&(unsafeAssertion.containsMatchIn(value)||questionTail.containsMatchIn(value)))return notes
         if(value.length !in 3..280||value.contains('[')||value.contains(']'))return notes
         val entry=r.prefix+r.topic+" => "+value
@@ -416,7 +459,7 @@ internal object AksaraMemoryProfile {
     private fun savedFactQuery(question:String):String? =
         Regex("""^(?:apa|apakah)\s+(.{3,120}?)\s+yang\s+(?:aku|saya)\s+(?:minta\s+kau\s+ingat|beritahu|berikan|sebut)\s+(?:tadi|sebelum ini|sebelum ni|dulu)[?.! ]*$""",RegexOption.IGNORE_CASE)
             .matchEntire(question.trim())?.groupValues?.get(1)
-    private val ownerProjectRecall=Regex("""^(?:apa(?:kah)?\s+nama\s+projek(?:\s+utama)?\s+(?:aku|saya)|what\s+is\s+my\s+(?:main\s+)?project\s+name)[?.! ]*$""",RegexOption.IGNORE_CASE)
+    private val ownerProjectRecall=Regex("""^(?:apa(?:kah)?\s+nama\s+projek(?:\s+(?:utama|peribadi))?\s+(?:aku|saya)|what\s+is\s+my\s+(?:(?:main|personal)\s+)?project\s+name)[?.! ]*$""",RegexOption.IGNORE_CASE)
     fun isSavedFactRecall(question:String):Boolean=savedFactQuery(question)!=null||ownerProjectRecall.matches(question.trim())
 
     fun recall(question:String,notes:String,enabled:Boolean):String? {
@@ -424,7 +467,8 @@ internal object AksaraMemoryProfile {
         // Do not require a historical phrase or a network model to retrieve it.
         if(ownerProjectRecall.matches(question.trim())){
             if(!enabled||NativeSemanticRetrieval.isPrivate(question))return null
-            val key=fact+"Projek utama => "
+            val personal=Regex("""\b(?:peribadi|personal)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
+            val key=fact+(if(personal)"Projek peribadi" else "Projek utama")+" => "
             val saved=NativeMemoryIntegrity.consolidate(notes).lines().lastOrNull{
                 it.startsWith(key,true)
             }?.takeIf{NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)&&!LinuxMigrationContext.obsoleteNote(it)}
