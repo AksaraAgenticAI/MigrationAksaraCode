@@ -2,6 +2,7 @@ package my.aksara.nativeapp.feature.chat
 
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.SessionSnapshot
+import my.aksara.nativeapp.core.storage.SkillSelectionJournal
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -29,7 +30,10 @@ internal object SessionTransferCodec {
                             .put("researchStatus",m.researchStatus ?: JSONObject.NULL)
                             .put("toolsUsed",JSONArray(m.toolsUsed.take(12)))
                             .put("evidenceLevel",m.evidenceLevel ?: JSONObject.NULL)
-                            .put("reviewApplied",m.reviewApplied ?: JSONObject.NULL).put("saraExperience",if(m.role=="user")m.saraExperience?:JSONObject.NULL else JSONObject.NULL))
+                            .put("reviewApplied",m.reviewApplied ?: JSONObject.NULL)
+                            .put("selectedSkillIds",JSONArray(if(m.role=="user")m.selectedSkillIds.filter(SkillSelectionJournal::validId).distinct().take(128) else emptyList<String>()))
+                            .put("selectedSkillDigest",if(m.role=="user")m.selectedSkillDigest?.let(SkillSelectionJournal::digest)?:JSONObject.NULL else JSONObject.NULL)
+                            .put("saraExperience",if(m.role=="user")m.saraExperience?:JSONObject.NULL else JSONObject.NULL))
                     } })
                 }
             }).toString()
@@ -75,7 +79,9 @@ internal object SessionTransferCodec {
                 val evidence=row.optString("evidenceLevel").takeIf { it.isNotBlank() && it!="null" }?.take(50)
                 val reviewed=row.opt("reviewApplied") as? Boolean
                 messages.add(Message(id,role,content,time,row.optBoolean("incomplete",false),
-                    provider,model,research,tools,evidence,reviewed,saraExperience=if(role=="user")row.opt("saraExperience") as? Boolean else null))
+                    provider,model,research,tools,evidence,reviewed,saraExperience=if(role=="user")row.opt("saraExperience") as? Boolean else null,
+                    selectedSkillIds=if(role=="user")SkillSelectionJournal.ids(row.optJSONArray("selectedSkillIds")) else emptyList(),
+                    selectedSkillDigest=if(role=="user")SkillSelectionJournal.digest(row.optString("selectedSkillDigest")) else null))
             }
             starts.add(firstId)
         }
