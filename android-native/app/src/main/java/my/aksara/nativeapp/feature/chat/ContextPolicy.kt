@@ -209,7 +209,8 @@ object ContextPolicy {
     private fun expandConceptTokens(base:Set<String>):Set<String> =
         base+conceptAliases.filter{group->group.any{it in base}}.flatten()
     internal fun canRankHistory(question: String, rows: Int, notes:String="") =
-        (rows >= 2||NativeMemoryIntegrity.factKeys(notes).isNotEmpty()) &&
+        (rows >= 2||NativeMemoryIntegrity.factKeys(notes).isNotEmpty()||
+             notes.lineSequence().any{it.startsWith(skillMarker)&&NativeLearningQuality.safeLesson(it.removePrefix(skillMarker).substringBefore(" => ").trim(),it.substringAfter(" => ",""))}) &&
             question.length>=3 && !NativeSemanticRetrieval.blocksMemory(question)
 
     /** Semantic archive matches are only evidence of relevance. The actual

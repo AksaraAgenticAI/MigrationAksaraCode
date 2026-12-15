@@ -149,6 +149,22 @@ class UnifiedContextEngineTest {
         engine.close()
     }
 
+    @Test fun learnedSkillsUseLocalSemanticIndexWithoutCloudOrArchive(){
+        runBlocking {
+            val engine=UnifiedContextEngine(FakeIndex(),FakeEmbedding(),"e5-test-v1")
+            val notes="[Kemahiran Aksara] project method => alpha target\n[Pengetahuan pengguna] unrelated => cooking"
+            val context=engine.retrieve(emptyList(),"needle",notes,true)
+            assertEquals(listOf("project method"),context.skillTopics)
+            assertTrue(context.memoryTopics.isEmpty())
+            assertTrue(context.selectedMemory.contains("alpha target"))
+            val removed=engine.retrieve(emptyList(),"needle","[Pengetahuan pengguna] unrelated => cooking",true)
+            assertTrue(removed.skillTopics.isEmpty())
+            assertFalse(removed.selectedMemory.contains("alpha target"))
+            assertTrue(engine.retrieve(emptyList(),"needle",notes,false).skillTopics.isEmpty())
+            engine.close()
+        }
+    }
+
     @Test fun canonicalNotesUseExistingIndexWithoutArchiveAndRemoveObsoleteVectors()=runBlocking{
         val index=FakeIndex()
         val engine=UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1")

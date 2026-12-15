@@ -32,7 +32,8 @@ internal class UnifiedContextEngine(
         val semanticMatches: List<Message>,
         val selectedMemory: String,
         val graphMatches: List<Message> = emptyList(),
-        val memoryTopics:List<String> = emptyList()
+        val memoryTopics:List<String> = emptyList(),
+        val skillTopics:List<String> = emptyList()
     )
 
     // The same encrypted vector table and E5 runtime also serve canonical
@@ -158,9 +159,16 @@ internal class UnifiedContextEngine(
         if(remaining==0)resetIdleArchive()
         DreamingProgress(indexed,remaining)
     }
+    private val skillTopicPrefix="[Kemahiran Aksara] "
     private fun canonicalEntries(notes:String)=NativeMemoryIntegrity.consolidate(notes).lines().mapNotNull{line->
-        val topic=NativeMemoryIntegrity.revisionTopic(line)?:return@mapNotNull null
         if(!NativeMemoryIntegrity.eligibleNote(line)||(NativeSemanticRetrieval.blocksMemory(line)&&!AksaraMemoryProfile.isLocalWebsiteNote(line)))return@mapNotNull null
+        // Keep skill relevance separate from owner fact identity. The existing
+        // ledger still controls retirement, negative feedback and active versions.
+        val topic=if(line.startsWith(skillTopicPrefix)){
+            val subject=line.removePrefix(skillTopicPrefix).substringBefore(" => ").trim()
+            if(!NativeLearningQuality.safeLesson(subject,line.substringAfter(" => ","")))return@mapNotNull null
+            skillTopicPrefix+subject
+        }else NativeMemoryIntegrity.revisionTopic(line)?:return@mapNotNull null
         Triple("memory:"+hash(line),topic,line)
     }
 
@@ -299,7 +307,9 @@ internal class UnifiedContextEngine(
             ensureActive()
             embeddingRuntime.embed(part,EmbeddingPurpose.QUERY)
         }
-        val memoryTopics=vectors.flatMap{canonicalTopics(memoryNotes,it,maxHistoryChars)}.distinct()
+        val canonicalMatches=vectors.flatMap{canonicalTopics(memoryNotes,it,maxHistoryChars)}.distinct()
+        val memoryTopics=canonicalMatches.filterNot{it.startsWith(skillTopicPrefix)}
+        val skillTopics=canonicalMatches.filter{it.startsWith(skillTopicPrefix)}.map{it.removePrefix(skillTopicPrefix)}
         val matches=vectors.flatMap{vectorIndex.search(it,modelVersion,8)}
             .filter{it.similarity>=MIN_SEMANTIC_SIMILARITY}
             .sortedByDescending{it.similarity}.distinctBy{it.sourceIdHash}
@@ -425,9 +435,10 @@ internal class UnifiedContextEngine(
         RetrievedContext(
             history = combined,
             semanticMatches = semantic,
-            selectedMemory = ContextPolicy.selectMemory(memoryNotes,question,semanticFactTopics=relatedTopics),
+            selectedMemory = ContextPolicy.selectMemory(memoryNotes,question,semanticTopics=skillTopics,semanticFactTopics=relatedTopics),
             graphMatches = graph,
-            memoryTopics=relatedTopics
+            memoryTopics=relatedTopics,
+            skillTopics=skillTopics
         )
     }
 

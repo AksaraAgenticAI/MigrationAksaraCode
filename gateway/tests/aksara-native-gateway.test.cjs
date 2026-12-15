@@ -929,6 +929,13 @@ test("capability observations identify the exact observed model and expire indep
  assert.equal(P.evidence("nararouter","chat",true,now).verifiedModel,"mistral-medium-free");
 });
 
+test("modern reviewer order has no vendor exclusions and cannot expand consent",()=>{
+ const R=require("../netlify/functions/aksara-native-provider-router");
+ const ranked=["workers_ai","nararouter","openrouter","gemini","groq","sealion"];
+ assert.deepEqual(R.ownerReviewOrder(ranked,"groq",ranked,ranked),["workers_ai","nararouter","openrouter","gemini","sealion"]);
+ assert.deepEqual(R.ownerReviewOrder(ranked,"groq",["nararouter","gemini","groq"],["nararouter","groq"]),["nararouter"]);
+ assert.deepEqual(R.ownerReviewOrder(ranked,"groq",["groq"],ranked),[]);
+});
 test("cross-review cannot expand the authorized provider set",()=>{
  const R=require("../netlify/functions/aksara-native-provider-router");
  const rows=[{id:"groq"},{id:"apisfreellm"},{id:"openrouter"}];
