@@ -16,7 +16,14 @@ internal data class PersonalMediaRequest(
     val provider:String,val model:String,val prompt:String,val size:String,
     val quality:String="",val seconds:Int=0,val recoveryId:String?=null,val edit:Boolean=false,val referenceVideo:Boolean=false
 ){
-    val video get()=provider=="gemini"
+    val video get()=provider=="gemini"&&(model=="gemini-omni-1.2-flash"||recoveryId!=null)
+    val endpoint get()=when{
+        video->"https://generativelanguage.googleapis.com/v1beta/interactions"
+        provider=="gemini"->"https://generativelanguage.googleapis.com/v1beta/interactions"
+        provider=="openrouter"->"https://openrouter.ai/api/v1/images"
+        edit->"https://api.openai.com/v1/images/edits"
+        else->"https://api.openai.com/v1/images/generations"
+    }
     val requiresImage get()=edit||referenceVideo
     override fun toString()="[Personal media request redacted]"
     companion object {
@@ -30,9 +37,9 @@ internal data class PersonalMediaRequest(
             if(q.length !in 1..4000||q.startsWith("/")||q.contains('\u0000'))return null
             val normalized=q.replace(Regex("\\s+")," ")
             if(Regex("""\b(?:jangan|do not|don't|tak nak|tidak mahu)\s+(?:jana|generate|buat|create|lukis|hasilkan|ubah|edit|sunting|animate|animasikan)\b""",RegexOption.IGNORE_CASE).containsMatchIn(normalized))return null
-            if(profile.mediaAdapter=="openai_image"){
+            if(profile.mediaAdapter in setOf("openai_image","gemini_image","openrouter_image")){
                 val editing=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:ubah|sunting|edit|modify|retouch)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
-                if(referenceImage&&!editing||!referenceImage&&editing)return null
+                if(referenceImage&&!editing||!referenceImage&&editing||editing&&!profile.mediaReference)return null
                 if(!editing&&my.aksara.nativeapp.feature.chat.StudioIntent.prompt(normalized,4000)==null)return null
                 val size=when{
                     Regex("""\b(?:1536x1024|landscape|3:2)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1536x1024"
@@ -45,7 +52,11 @@ internal data class PersonalMediaRequest(
                     else->"low"
                 }
                 val mode=if(editing)"premiumedit" else "premiumimage"
-                return "/agent run $mode: "+profile.model+" $size $quality: $q"
+                val model=if(profile.provider=="openai")profile.model else profile.provider+"/"+profile.model
+                // Do not apply OpenAI size/quality enumerations to other APIs.
+                // Their defaults and user prompt remain authoritative.
+                val parameters=if(profile.provider=="openai")"$size $quality" else "default default"
+                return "/agent run $mode: $model $parameters: $q"
             }
             if(profile.mediaAdapter!="gemini_video")return null
             val animation=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:animasikan|animate)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
@@ -74,13 +85,23 @@ internal data class PersonalMediaRequest(
                 val match=Regex("""^\S+\s+\d+\s+\S+\s+(?:16:9|9:16)\s*:""").find(objective)
                     ?:throw IllegalArgumentException("Specify model, seconds, resolution, aspect ratio and prompt.")
                 match.range.last
-            }else objective.indexOf(':')
+            }else Regex("""^\S+\s+\S+\s+\S+\s*:""").find(objective)?.range?.last?:-1
             require(separator>=0){"Specify media parameters and prompt."}
             val spec=objective.substring(0,separator).trim().split(Regex("\\s+"))
             val prompt=objective.substring(separator+1).trim()
             require(prompt.length in 1..4000&&!prompt.contains('\u0000')){"Premium media requires a prompt."}
             return when(mode){
                 "premiumimage","premiumedit"->{
+                    if(spec.size==3&&spec[0].startsWith("gemini/")&&spec[1]=="default"&&spec[2]=="default"){
+                        val model=spec[0].removePrefix("gemini/")
+                        require(PersonalProviderCatalog.mediaAdapter("gemini",model)=="gemini_image")
+                        return PersonalMediaRequest("gemini",model,prompt,"default","default",edit=mode=="premiumedit")
+                    }
+                    if(spec.size==3&&spec[0].startsWith("openrouter/")&&spec[1]=="default"&&spec[2]=="default"){
+                        val model=spec[0].removePrefix("openrouter/")
+                        require(PersonalProviderCatalog.validModel(model)&&model.contains('/'))
+                        return PersonalMediaRequest("openrouter",model,prompt,"default","default",edit=mode=="premiumedit")
+                    }
                     require(spec.size==3&&spec[0].matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))&&
                         spec[1] in setOf("1024x1024","1536x1024","1024x1536")&&spec[2] in setOf("low","medium","high")){
                         "Use /agent run premiumimage or premiumedit: MODEL SIZE QUALITY: prompt"
@@ -133,7 +154,24 @@ internal object PersonalMediaWire {
     fun request(task:PersonalMediaRequest,key:String,image:PersonalImageInput?=null):Request {
         require(task.recoveryId==null){"Recovery cannot generate a new operation."}
         require(PersonalProviderCatalog.validKey(key))
-        require(task.requiresImage==(image!=null)&&(!task.edit||task.provider=="openai")&&(!task.referenceVideo||task.video)){"One explicit image attachment is required for an edit."}
+        require(task.provider in setOf("openai","gemini","openrouter")&&task.requiresImage==(image!=null)&&(!task.referenceVideo||task.video)){"One explicit image attachment is required for an edit."}
+        if(task.provider=="gemini"&&!task.video){
+            require(PersonalProviderCatalog.mediaAdapter("gemini",task.model)=="gemini_image")
+            val input=if(image==null)task.prompt else org.json.JSONArray()
+                .put(JSONObject().put("type","text").put("text",task.prompt))
+                .put(JSONObject().put("type","image").put("mime_type",image.mime).put("data",Base64.getEncoder().encodeToString(image.bytes)))
+            val body=JSONObject().put("model",task.model).put("input",input)
+            return Request.Builder().url(task.endpoint).header("x-goog-api-key",key).header("Accept","application/json")
+                .post(body.toString().toRequestBody(jsonType)).build()
+        }
+        if(task.provider=="openrouter"){
+            require(PersonalProviderCatalog.validModel(task.model)&&task.model.contains('/')&&!task.video)
+            val body=JSONObject().put("model",task.model).put("prompt",task.prompt)
+            if(image!=null)body.put("input_references",org.json.JSONArray().put(JSONObject().put("type","image_url")
+                .put("image_url",JSONObject().put("url","data:"+image.mime+";base64,"+Base64.getEncoder().encodeToString(image.bytes)))))
+            return Request.Builder().url(task.endpoint).header("Authorization","Bearer "+key).header("Accept","application/json")
+                .post(body.toString().toRequestBody(jsonType)).build()
+        }
         if(task.edit&&image!=null){
             val extension=when(image.mime){"image/png"->"png";"image/jpeg"->"jpg";else->"webp"}
             val form=MultipartBody.Builder().setType(MultipartBody.FORM)
@@ -213,6 +251,22 @@ internal object PersonalMediaWire {
             }
             require(matches.size==1){"Expected one inline video output."}
             matches.single()
+        }else if(task.provider=="gemini"){
+            require(data.optString("status")=="completed"){"Image completion not confirmed."}
+            val steps=data.optJSONArray("steps")?:error("No image output")
+            val matches=mutableListOf<String>()
+            for(i in 0 until steps.length()){
+                val step=steps.optJSONObject(i)?:continue
+                if(step.optString("type")!="model_output")continue
+                val items=step.optJSONArray("content")?:continue
+                for(j in 0 until items.length()){
+                    val part=items.optJSONObject(j)?:continue
+                    if(part.optString("type")=="image"&&!part.optBoolean("thought")&&
+                        part.optString("mime_type") in setOf("image/png","image/jpeg","image/webp"))matches.add(part.optString("data"))
+                }
+            }
+            require(matches.size==1){"Expected one final inline image."}
+            matches.single()
         }else{
             val rows=data.optJSONArray("data")?:error("No image output")
             require(rows.length()==1){"Expected one image output."}
@@ -222,7 +276,12 @@ internal object PersonalMediaWire {
         val bytes=try{Base64.getDecoder().decode(raw)}catch(_:IllegalArgumentException){throw IOException("Invalid media encoding.")}
         require(bytes.size in 12..MAX_MEDIA){"Media exceeds device response budget."}
         val valid=if(task.video)String(bytes,4,4,Charsets.US_ASCII)=="ftyp"
-            else bytes.copyOfRange(0,8).contentEquals(byteArrayOf(0x89.toByte(),0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a))
+            else {
+                val png=bytes.copyOfRange(0,8).contentEquals(byteArrayOf(0x89.toByte(),0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a))
+                val jpeg=bytes[0]==0xff.toByte()&&bytes[1]==0xd8.toByte()&&bytes[2]==0xff.toByte()
+                val webp=String(bytes,0,4,Charsets.US_ASCII)=="RIFF"&&String(bytes,8,4,Charsets.US_ASCII)=="WEBP"
+                png||task.provider!="openai"&&(jpeg||webp)
+            }
         require(valid){"Media container does not match requested format."}
         return bytes
     }

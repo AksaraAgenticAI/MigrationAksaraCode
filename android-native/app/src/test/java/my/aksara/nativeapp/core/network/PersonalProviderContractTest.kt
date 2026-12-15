@@ -165,6 +165,27 @@ class PersonalProviderContractTest {
         assertEquals(budget.chars+4096*3,PersonalContextBudget.limits(gemini,access.copy(provider="gemini"),28000,2000,10000).chars)
     }
 
+    @Test fun nativeGeminiAndDedicatedOpenRouterImagesReuseExistingMediaExecutor(){
+        val gemini=PersonalProviderVault.Profile("gemini","gemini-3.1-flash-image")
+        val model=PersonalProviderCatalog.openRouterImages(JSONObject("""{"data":[{"id":"vendor/image","supported_parameters":{"input_references":{"max":2}}}]}""")).single()
+        val router=PersonalProviderVault.Profile("openrouter",model.id,outputModalities=model.outputModalities,
+            discoveredMediaAdapter=model.mediaAdapter,discoveredMediaReference=model.mediaReference)
+        for(profile in listOf(gemini,router)){
+            val command=PersonalMediaRequest.naturalCommand(profile,"Jana imej taman")!!
+            val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(command).personalMedia!!
+            assertFalse(task.video)
+            assertEquals(profile.provider,task.provider)
+            assertEquals(profile.model,task.model)
+            assertEquals("default",task.size)
+            val request=PersonalMediaWire.request(task,"synthetic-test-key")
+            assertEquals(if(profile.provider=="gemini")"https://generativelanguage.googleapis.com/v1beta/interactions" else "https://openrouter.ai/api/v1/images",request.url.toString())
+            val edit=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Edit gambar ini",true)!!).personalMedia!!
+            assertTrue(edit.edit)
+            assertFalse(edit.video)
+        }
+        assertNull(PersonalMediaRequest.naturalCommand(PersonalProviderVault.Profile("openrouter","vendor/image",outputModalities=setOf("image")),"Jana imej taman"))
+        assertNull(PersonalMediaRequest.naturalCommand(router.copy(discoveredMediaReference=false),"Edit gambar ini",true))
+    }
     @Test fun naturalReferenceMediaReusesExistingEditAndAnimationContracts(){
         val image=PersonalProviderVault.Profile("openai","gpt-image-1.5")
         val video=PersonalProviderVault.Profile("gemini","gemini-omni-1.2-flash")

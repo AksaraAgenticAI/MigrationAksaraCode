@@ -43,7 +43,16 @@ internal object PersonalProviderDiscovery {
                 "anthropic"->if(response.optBoolean("has_more"))response.optString("last_id") else ""
                 else->""
             }
-            if(token.isBlank())return rows.distinctBy{it.id}.sortedBy{it.id}
+            if(token.isBlank()){
+                val chat=rows.distinctBy{it.id}.sortedBy{it.id}
+                if(provider!="openrouter")return chat
+                // Metadata-only discovery. A failed optional media catalogue
+                // must not invalidate an otherwise working text connection.
+                val images=try{PersonalProviderCatalog.openRouterImages(json(catalogue.newBuilder()
+                    .url("https://openrouter.ai/api/v1/images/models").build()))}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
+                return PersonalProviderCatalog.mergeImageCatalogue(chat,images)
+            }
             require(token.length<=2048&&seen.add(token))
             next=catalogue.newBuilder().url(catalogue.url.newBuilder()
                 .setQueryParameter(if(provider=="gemini")"pageToken" else "after_id",token).build()).build()

@@ -7,12 +7,36 @@ import org.json.JSONArray
 internal object PersonalProviderCatalog {
     data class Provider(val id:String,val name:String,val modelsUrl:String,val auth:String)
     data class Model(val id:String,val contextTokens:Int?,val outputTokens:Int?,val methods:Set<String>,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false,
-        val outputModalities:Set<String> = emptySet(),val mediaAdapter:String?=null)
+        val outputModalities:Set<String> = emptySet(),val mediaAdapter:String?=null,val mediaReference:Boolean=false)
     // Known wire contract, not a guess based on generic catalogue modalities.
     fun mediaAdapter(provider:String,model:String):String? = when {
         provider=="openai"&&model.matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))->"openai_image"
         provider=="gemini"&&model=="gemini-omni-1.2-flash"->"gemini_video"
+        provider=="gemini"&&model in setOf("gemini-2.5-flash-image","gemini-3-pro-image","gemini-3.1-flash-image","gemini-3.1-flash-lite-image","gemini-nano-banana-2.1","gemini-nano-banana-3")->"gemini_image"
         else->null
+    }
+    /** Only the dedicated image catalogue proves admission to /images.
+     * Chat output modalities alone do not identify that endpoint. */
+    fun openRouterImages(response:JSONObject):List<Model>{
+        val rows=response.optJSONArray("data")?:error("Invalid image catalogue")
+        require(rows.length()<=10000)
+        return (0 until rows.length()).mapNotNull{i->
+            val row=rows.optJSONObject(i)?:return@mapNotNull null
+            val id=row.optString("id")
+            if(!validModel(id)||!id.contains('/'))return@mapNotNull null
+            val parameters=row.optJSONObject("supported_parameters")
+            val reference=parameters?.optJSONObject("input_references")?.optInt("max",0)?.let{it>0}==true
+            Model(id,null,null,emptySet(),outputModalities=setOf("image"),mediaAdapter="openrouter_image",mediaReference=reference)
+        }.distinctBy{it.id}
+    }
+    fun mergeImageCatalogue(chat:List<Model>,images:List<Model>):List<Model>{
+        val byId=chat.associateBy{it.id}.toMutableMap()
+        images.forEach{image->
+            val old=byId[image.id]
+            byId[image.id]=old?.copy(outputModalities=old.outputModalities+image.outputModalities,
+                mediaAdapter=image.mediaAdapter,mediaReference=image.mediaReference)?:image
+        }
+        return byId.values.sortedBy{it.id}
     }
     private fun outputModalities(row:JSONObject):Set<String>{
         val arrays=listOfNotNull(row.optJSONArray("output_modalities"),row.optJSONArray("outputModalities"),
@@ -74,7 +98,7 @@ internal object PersonalProviderCatalog {
             Model(id,positive(row,"inputTokenLimit","context_length","context_window","max_context_length","max_input_tokens"),
                 positive(row,"outputTokenLimit","max_output_tokens","max_completion_tokens","max_completion_length")
                     ?:row.optJSONObject("top_provider")?.let{positive(it,"max_completion_tokens")},supported,reasoning,toolCalling,
-                outputModalities(row),mediaAdapter(providerId,id))
+                outputModalities(row),mediaAdapter(providerId,id),mediaReference=mediaAdapter(providerId,id) in setOf("openai_image","gemini_image","gemini_video"))
         }.distinctBy{it.id}.sortedBy{it.id}
     }
 }

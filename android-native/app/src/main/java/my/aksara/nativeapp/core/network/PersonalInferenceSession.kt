@@ -40,6 +40,10 @@ internal class PersonalInferenceSession(
         if(access.mode=="Hybrid"&&access.transientFallback&&attempts.get()==1&&HybridFallbackPolicy.reason(error)!=null)BillingFallbackPolicy.payload(payload) else null
     suspend fun generateMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null):ByteArray {
         require(task.provider==credential.profile.provider){"Activate the matching personal provider first. No media request sent."}
+        if(task.provider=="openrouter")require(credential.profile.model==task.model&&
+            credential.profile.mediaAdapter=="openrouter_image"&&(!task.edit||credential.profile.mediaReference)){
+            "Select a discovered compatible OpenRouter image model first. No media request sent."
+        }
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
         return credential.useKey{key->PersonalMediaWire.generate(task,key,beforePost,onReceipt,image)}
     }

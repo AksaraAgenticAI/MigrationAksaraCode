@@ -74,12 +74,8 @@ internal object ChatAutonomousTurnRunner {
                         .put("size",paid.size).put(if(paid.video)"aspect_ratio" else "quality",paid.quality)
                         .apply{if(paid.video)put("seconds",paid.seconds)
                             if(paid.requiresImage)put("reference_image","One selected local image will be sent to this provider")}
-                    val recipient=if(paid.video)"Google Gemini" else "OpenAI"
-                    val endpoint=when{
-                        paid.video->"https://generativelanguage.googleapis.com/v1beta/interactions"
-                        paid.edit->"https://api.openai.com/v1/images/edits"
-                        else->"https://api.openai.com/v1/images/generations"
-                    }
+                    val recipient=my.aksara.nativeapp.core.network.PersonalProviderCatalog.provider(paid.provider).name
+                    val endpoint=paid.endpoint
                     progress("autonomous.premium.approval","queued")
                     val accepted=approve?.invoke(McpChatTools.Approval(java.util.UUID.randomUUID().toString(),recipient,endpoint,
                         "Paid media generation (provider charges may apply)",params.toString()))==true
