@@ -1105,13 +1105,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val hits=recall(planEpisode)
                     if(hits.isEmpty())"" else NativeEpisodicMemory.context(hits).takeUnless{NativeSemanticRetrieval.blocksMemory(it)}.orEmpty()
                 }else ""
-                val planAttachment=if(planSelected&&!hasPlugin)ChatGptPlanRouting.attachmentParts(effective,planModel) else null
-                val planWeb=planSelected&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(routeQuestion,planModel)
-                val planNative=if(planSelected&&effective==null&&documentText.isBlank()&&BuildConfig.NATIVE_CORE_ENABLED)
+                val planAttachment=if(planSelected)ChatGptPlanRouting.attachmentParts(effective,planModel) else null
+                val planWeb=planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(routeQuestion,planModel)
+                val planNative=if(planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&BuildConfig.NATIVE_CORE_ENABLED)
                     ChatGptPlanRouting.publicNative(routeQuestion,planModel) else null
-                val planSkill=planSelected&&effective==null&&documentText.isBlank()&&BuildConfig.NATIVE_CORE_ENABLED&&
+                val planSkill=planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&BuildConfig.NATIVE_CORE_ENABLED&&
                     ChatGptPlanRouting.enhancedModel(planModel)&&ChatGptPlanRouting.skillQuestion(routeQuestion)
-                val planAdmitted=planSelected&&!publicOnly&&!hasPlugin&&(planEpisode==null||explicitPlanArchive.isNotBlank())&&
+                val planAdmitted=planSelected&&!publicOnly&&(planEpisode==null||explicitPlanArchive.isNotBlank())&&
                     ((ChatGptPlanRouting.eligible(question)&&(effective==null&&documentText.isBlank()||planAttachment!=null))||planWeb||planNative!=null||explicitPlanArchive.isNotBlank())&&
                     !AutonomousCore.isRequest(routeQuestion)&&!AutonomousCore.isLegacy(routeQuestion)&&
                     !McpChatTools.explicitRequest(routeQuestion)&&
@@ -1152,7 +1152,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         catch(_:LinkageError){derivedContext.resetEngine();preferredPlanIds=emptySet()}
                     }
                     val planInline=if(pendingOwnerSynthesis!=null&&!localOnly&&useMemory&&
-                        AdaptivePoolConsent.allowed(getApplication<Application>())&&!planWeb&&!planSkill&&planNative==null&&
+                        AdaptivePoolConsent.allowed(getApplication<Application>())&&!hasPlugin&&!planWeb&&!planSkill&&planNative==null&&
                         planAttachment==null&&explicitPlanArchive.isBlank()&&
                         InlineMemoryFrame.eligible(JSONObject().put("question",question)))InlineMemoryFrame()else null
                     val input=ChatGptPlanRouting.input(question,
@@ -1160,12 +1160,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         notes,useMemory,state.value.mode,
                         web=planWeb,attachments=planAttachment,model=planModel,skill=planSkill,native=planNative!=null,
                         capabilityFacts=if(ChatGptPlanRouting.capabilityQuestion(question))ChatGptPlanRouting.capabilityFacts(planModel,BuildConfig.NATIVE_CORE_ENABLED)else "",
-                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,sara=saraTurn,selectedHistory=selectedPlanHistory,inlineMemoryNonce=planInline?.nonce)
+                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,sara=saraTurn,selectedHistory=selectedPlanHistory,inlineMemoryNonce=planInline?.nonce,selectedSkillContext=pluginContext)
                     val effort=ChatGptPlanRouting.effort(planModel,state.value.mode,question)
                     // No fallback for attachments, tool actions, a partially streamed answer, or
                     // unconsented private context. Existing Adaptive transport owns fallback.
                     val allowPlanFallback=explicitPlanArchive.isBlank()&&planAttachment==null&&planNative==null&&!planSkill&&
-                        (previous.isEmpty()&&notes.isBlank()||AdaptivePoolConsent.allowed(getApplication<Application>()))
+                        (previous.isEmpty()&&notes.isBlank()&&!hasPlugin||AdaptivePoolConsent.allowed(getApplication<Application>()))
                     if(ChatGptTrialOwner.blocked.isNotBlank()&&allowPlanFallback)planFallback=true
                     else {
                         renderer=pending.startRenderer(this)
