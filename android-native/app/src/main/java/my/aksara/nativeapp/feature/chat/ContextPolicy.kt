@@ -233,7 +233,7 @@ object ContextPolicy {
             val record=active[topic.lowercase(Locale.ROOT)]
             if((related==0&&semantic<0&&!topic.equals(question.trim(),true))||record!=null&&(record.retired||record.negative>=2&&record.negative>record.positive))null
             else line to (exact*20+related*4+(if(semantic>=0)12-semantic*3 else 0)+(record?.let{(it.positive-it.negative).coerceIn(-4,4)-(if(it.updatedAt>0&&System.currentTimeMillis()-it.updatedAt>90L*86400000L)2 else 0)}?:0))
-        }.sortedByDescending{it.second}.distinctBy{it.first.substringBefore(" => ").trim().lowercase(Locale.ROOT)}.take(2).map{it.first}
+        }.sortedByDescending{it.second}.distinctBy{it.first.substringBefore(" => ").trim().lowercase(Locale.ROOT)}.map{it.first}
         val profileRecall=AksaraMemoryProfile.isProfileRecall(question)
         val localFactHints=semanticFactTopics.map{it.trim().lowercase(Locale.ROOT)}.toSet()
         val facts=lines.filter{it.startsWith(factMarker)&&!NativeSemanticRetrieval.isPrivate(it)}
@@ -261,12 +261,18 @@ object ContextPolicy {
         // when known; otherwise keep within the gateway's 8k memory field.
         var left=(availableChars?:8000).coerceIn(0,8000)
         fun add(line:String){if(line.length+2<=left){selected.add(line);left-=line.length+2}}
-        ranked.forEach(::add);facts.forEach(::add);preferences.forEach(::add)
+        // Round-robin relevant categories so a large skill list cannot
+        // consume all the context before owner facts/preferences.
+        val groups=listOf(preferences.iterator(),facts.iterator(),ranked.iterator())
+        while(groups.any{it.hasNext()}){
+            groups.forEach{if(it.hasNext())add(it.next())}
+            if(left<=0)break
+        }
         if(raw.length<=1400){ordinary.forEach(::add)}
         else ordinary.mapIndexed{i,item->
             Triple(i,item,tokens(item).count{it in target}*8+if(universal.containsMatchIn(item))4 else 0)
         }.filter{it.third>0}.sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenBy{it.first})
-            .take(8).forEach{add(it.second)}
+            .forEach{add(it.second)}
         return selected.joinToString("\n")
     }
 }

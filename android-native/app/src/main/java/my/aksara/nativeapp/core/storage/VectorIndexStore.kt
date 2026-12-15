@@ -43,10 +43,10 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
     override fun search(query: FloatArray, modelVersion: String, limit: Int): List<VectorMatch> {
         require(modelVersion.matches(Regex("[A-Za-z0-9._:-]{1,100}")))
         val normalizedQuery = VectorMath.normalized(query)
-        val boundedLimit = limit.coerceIn(1, 20)
+        val boundedLimit = limit.coerceIn(1,(Runtime.getRuntime().maxMemory()/4096L).coerceIn(1,Int.MAX_VALUE.toLong()).toInt())
         // Keep only the best requested rows while scanning the full eligible index.
         // Decryption remains streaming, and result memory is independent of archive size.
-        val matches = ArrayList<VectorMatch>(boundedLimit)
+        val matches = java.util.PriorityQueue<VectorMatch>(compareBy{it.similarity})
         helper.readableDatabase.rawQuery(
             "SELECT source_id_hash, dimensions, vector_ciphertext FROM vectors " +
                 "WHERE model_version = ?",
@@ -59,14 +59,15 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
                     ?: continue
                 val score = VectorMath.cosineNormalized(normalizedQuery, stored)
                 if (score.isFinite()) {
-                    val position = matches.indexOfFirst { it.similarity < score }
-                    if (position >= 0) matches.add(position, VectorMatch(cursor.getString(0), score))
-                    else if (matches.size < boundedLimit) matches.add(VectorMatch(cursor.getString(0), score))
-                    if (matches.size > boundedLimit) matches.removeAt(matches.lastIndex)
+                    if(matches.size<boundedLimit)matches.add(VectorMatch(cursor.getString(0),score))
+                    else if(score>matches.peek().similarity){
+                        matches.poll()
+                        matches.add(VectorMatch(cursor.getString(0),score))
+                    }
                 }
             }
         }
-        return matches
+        return matches.sortedByDescending{it.similarity}
     }
 
     override fun deleteSource(sourceId: String): Int =

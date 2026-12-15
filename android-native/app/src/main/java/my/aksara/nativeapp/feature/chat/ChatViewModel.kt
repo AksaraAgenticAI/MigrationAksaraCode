@@ -249,7 +249,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 if(captured.memoryNotes!=old.memoryNotes){
                     val next=AksaraContinuousLearning.sync(captured,"owner")
-                    try{commitOwnerMemory(old,next);derivedContext.scheduleClear()}
+                    try{commitOwnerMemory(old,next);derivedContext.ownerMemoryChanged(old.memoryNotes,next.memoryNotes)}
                     catch(e:CancellationException){throw e}
                     catch(_:Exception){mutable.update{it.copy(error="Gagal menyimpan memori suara.")}}
                 }
@@ -356,7 +356,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 persistContext()
-                if (beforeMemoryEdit.memoryNotes != pendingMemoryEdit.memoryNotes) derivedContext.scheduleClear()
+                if (beforeMemoryEdit.memoryNotes != pendingMemoryEdit.memoryNotes) derivedContext.ownerMemoryChanged(beforeMemoryEdit.memoryNotes,pendingMemoryEdit.memoryNotes)
                 if(savedContext==pendingMemoryEdit&&!state.value.busy&&receiptOwner==state.value.messages.lastOrNull()?.id)receiptKind?.let{showSaraReceipt("sara.di.memory_write."+it+"_confirmed")}
             }
             catch (e: CancellationException) { throw e }
@@ -391,7 +391,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             showSaraReceipt("sara.di.memory_write.save_pending",60_000L)
             commitOwnerMemory(before,next)
             showSaraReceipt("sara.di.memory_write.save_confirmed")
-            derivedContext.scheduleClear()
+            derivedContext.ownerMemoryChanged(before.memoryNotes,next.memoryNotes)
             true
         }catch(e:CancellationException){throw e}catch(_:Exception){showSaraReceipt("sara.di.memory_write.save_failed");false}
         finally{archiveMutation=false}
@@ -880,11 +880,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             if (engine != null) {
                                 val corpus = state.value.archive
                                 val retrieval = derivedContext.retrieve(engine, previous, corpus, localQuestion,
-                                    contextFingerprint(corpus), 16_000, 24, savedContext.learning.factStamps)
+                                    contextFingerprint(corpus), 16_000, 24, savedContext.learning.factStamps,savedContext.memoryNotes)
                                 localHistory = retrieval.history
                                 notes=ContextPolicy.selectMemory(savedContext.memoryNotes,localQuestion,savedContext.learning,
                                     enabled=savedContext.memoryEnabled&&contextReadable,
-                                    semanticFactTopics=ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps))
+                                    semanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct())
                             }
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { derivedContext.resetEngine() }
@@ -1108,11 +1108,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             if(engine!=null){
                                 val began=android.os.SystemClock.elapsedRealtime()
                                 val semanticCorpus = state.value.archive
-                                val retrieval=derivedContext.retrieve(engine,previous,semanticCorpus,question,contextFingerprint(semanticCorpus),16000,24,savedContext.learning.factStamps)
+                                val retrieval=derivedContext.retrieve(engine,previous,semanticCorpus,question,contextFingerprint(semanticCorpus),16000,24,savedContext.learning.factStamps,savedContext.memoryNotes)
                                 val ids=retrieval.history.map{it.id}.toSet()
                                 preferredPlanIds=ids
                                 notes=ContextPolicy.selectMemory(savedContext.memoryNotes,question,savedContext.learning,
-                                    enabled=useMemory,semanticFactTopics=ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps))
+                                    enabled=useMemory,semanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct())
                                 mutable.update{it.copy(lastRetrievalMs=android.os.SystemClock.elapsedRealtime()-began,
                                     lastSemanticMatches=retrieval.semanticMatches.size,lastGraphMatches=retrieval.graphMatches.size)}
                             }
@@ -1575,14 +1575,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             val retrieval = derivedContext.retrieve(engine, previous, semanticCorpus, question, fingerprint,
                                 maxHistoryChars = personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question, completed.size),
                                 maxHistoryTurns = personalContextLimits?.turns ?: 24,
-                                factStamps = savedContext.learning.factStamps)
+                                factStamps = savedContext.learning.factStamps,memoryNotes=inferenceMemoryNotes)
                             mutable.update { it.copy(
                                 lastRetrievalMs = android.os.SystemClock.elapsedRealtime() - retrievalStarted,
                                 lastSemanticMatches = retrieval.semanticMatches.size,
                                 lastGraphMatches = retrieval.graphMatches.size
                             ) }
                             inferenceHistory = retrieval.history
-                            localSemanticFactTopics=ContextPolicy.semanticFactTopics(inferenceMemoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)
+                            localSemanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(inferenceMemoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct()
                             semanticContextEngine = engine
                         }
                     } catch (e: CancellationException) {
@@ -1812,7 +1812,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         try{
             commitOwnerMemory(old,next)
             if(saraWrite)showSaraReceipt("sara.di.memory_write.save_confirmed")
-            derivedContext.scheduleClear()
+            derivedContext.ownerMemoryChanged(old.memoryNotes,next.memoryNotes)
         }catch(e:CancellationException){throw e}
         catch(_:Exception){if(saraWrite)showSaraReceipt("sara.di.memory_write.save_failed");mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")};return OwnerCapture(failed=true)}
         return OwnerCapture(receipt=true)
@@ -1837,8 +1837,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val delivered=state.value.messages.firstOrNull{it.id==assistant.id&&!it.incomplete}
                 val proposal:(suspend (String)->String?)?=if(delivered==null||delivered.provider=="aksara_local")null
                     else { prompt -> interpretMemoryCapture(synthesisInput,prompt,delivered) }
+                val priorNotes=savedContext.memoryNotes
                 if(contextMaintenance.synthesizeOwnerFact(synthesisInput,user.at,user.id,proposal){activeRequestId==requestId&&contextReadable}){
-                    derivedContext.scheduleClear()
+                    derivedContext.ownerMemoryChanged(priorNotes,savedContext.memoryNotes)
                 }
             }catch(_:CancellationException){ /* final persistence below still owns cleanup */ }
         }
@@ -1904,7 +1905,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             archiveMutation=true
             try{
                 commitOwnerMemory(prepared.first,prepared.second)
-                if(prepared.first.memoryNotes!=prepared.second.memoryNotes)derivedContext.scheduleClear()
+                if(prepared.first.memoryNotes!=prepared.second.memoryNotes)derivedContext.ownerMemoryChanged(prepared.first.memoryNotes,prepared.second.memoryNotes)
             }catch(e:CancellationException){throw e}
             catch(_:Exception){mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}}
             finally{archiveMutation=false}

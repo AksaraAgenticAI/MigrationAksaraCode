@@ -29,6 +29,7 @@ class AksaraLearningRetrievalTest {
     }
     @Test fun compositionBounded(){
         val notes=(1..5).joinToString("\n"){"[Kemahiran Aksara] Kotlin $it => langkah $it"}
-        assertEquals(2,ContextPolicy.selectMemory(notes,"Kotlin").lines().size)
+        assertEquals(5,ContextPolicy.selectMemory(notes,"Kotlin").lines().size)
+        assertTrue(ContextPolicy.selectMemory(notes,"Kotlin",availableChars=100).length<=100)
     }
 }

@@ -18,6 +18,21 @@ import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 
 class UnifiedContextEngineTest {
+    @Test fun canonicalNotesUseExistingIndexWithoutArchiveAndRemoveObsoleteVectors()=runBlocking{
+        val index=FakeIndex()
+        val engine=UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1")
+        val notes="[Pengetahuan pengguna] special project => alpha target\n[Pengetahuan pengguna] unrelated => cooking"
+        val first=engine.retrieve(emptyList(),"needle",notes,true)
+        assertEquals(listOf("special project"),first.memoryTopics)
+        assertTrue(first.selectedMemory.contains("alpha target"))
+        assertFalse(first.selectedMemory.contains("cooking"))
+        val removed=engine.retrieve(emptyList(),"needle","[Pengetahuan pengguna] unrelated => cooking",true)
+        assertTrue(removed.memoryTopics.isEmpty())
+        assertFalse(removed.selectedMemory.contains("alpha target"))
+        assertEquals(1,index.sourceHashes.size)
+        engine.close()
+    }
+
     @Test fun explicitFactRevisionKeepsOlderTopicOutOfCurrentContext() = runBlocking {
         val index = FakeIndex()
         val engine = UnifiedContextEngine(index, FakeEmbedding(), "e5-test-v1")

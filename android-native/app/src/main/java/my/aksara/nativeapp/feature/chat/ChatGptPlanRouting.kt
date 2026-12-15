@@ -85,7 +85,9 @@ internal object ChatGptPlanRouting {
         }
         return result
     }
-    fun selectedNotes(notes: String) = notes.takeUnless { NativeSemanticRetrieval.isPrivate(it) }.orEmpty().take(3500)
+    fun selectedNotes(notes: String):String =
+        notes.lines().filter{NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)}
+            .joinToString("\n")
 
     fun input(question:String,history:List<Message>,notes:String,memoryEnabled:Boolean,thinkingMode:String,
               web:Boolean=false,attachments:JSONArray?=null,model:String="",skill:Boolean=false,native:Boolean=false,capabilityFacts:String="",preferredHistoryIds:Set<String> = emptySet(),archiveContext:String="",sara:Boolean=SaraPersonalAssistant.isSara(question)):JSONArray{
