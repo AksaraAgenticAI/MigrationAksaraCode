@@ -21,6 +21,19 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 class McpSecurityProtocolTest {
+    @Test fun pendingOAuthRoundTripRetainsStateAndRevocationBinding(){
+        val oauth=my.aksara.nativeapp.core.mcp.McpOAuth
+        val flow=my.aksara.nativeapp.core.mcp.McpOAuth.Pending("Example","https://example.com/mcp",
+            "https://example.com","https://example.com/token","client",oauth.verifier(),oauth.verifier(),
+            setOf("lookup"),2000L,null,"https://example.com/mcp",7L)
+        val restored=oauth.decodePending(oauth.encodePending(flow))
+        assertEquals(flow,restored)
+        assertTrue(oauth.matchesPending(restored,flow.state,7L,1999L))
+        assertFalse(oauth.matchesPending(restored,flow.state,8L,1999L))
+        assertFalse(oauth.matchesPending(restored,flow.state,7L,2001L))
+        assertFalse(oauth.matchesPending(restored,oauth.verifier(),7L,1999L))
+        assertFalse(restored.toString().contains(flow.verifier))
+    }
     @Test fun liveSseReturnsMatchingEventWithoutReadingUntilEof() {
         val prefix = "data: {\"jsonrpc\":\"2.0\",\"id\":8,\"result\":{}}\n\n" +
             "data: {\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"ok\":true}}\n\n"

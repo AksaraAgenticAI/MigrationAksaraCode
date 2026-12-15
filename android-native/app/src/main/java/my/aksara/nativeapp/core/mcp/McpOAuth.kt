@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
 import java.util.Base64
 
 /** Public-client OAuth authorization code flow. No client secret, embedded WebView or
- * silent credential forwarding. Pending authorization is process-local and single-use.
+ * silent credential forwarding. Pending authorization is encrypted, durable and single-use.
  * Providers requiring pre-registration can use an explicit public client ID. */
 internal object McpOAuth {
     const val REDIRECT = "my.aksara.nativeapp.mcp:/oauth/callback"
@@ -30,11 +30,35 @@ internal object McpOAuth {
     private val http = OkHttpClient.Builder()
         .dns(McpEndpointPolicy.dns(false)).followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(15, TimeUnit.SECONDS).build()
-    private data class Pending(val name: String, val resource: String, val issuer: String,
+    internal data class Pending(val name: String, val resource: String, val issuer: String,
         val tokenEndpoint: String, val clientId: String, val verifier: String,
-        val state: String, val allowedTools: Set<String>, val deadline: Long, val catalogId: String?, val connectionEndpoint: String, val authorizationEpoch: Long)
-    private var pending: Pending? = null
-    fun cancelPending() = synchronized(this) { pending = null }
+        val state: String, val allowedTools: Set<String>, val deadline: Long, val catalogId: String?, val connectionEndpoint: String, val authorizationEpoch: Long) {
+        override fun toString() = "PendingOAuth(<redacted>)"
+    }
+    internal fun encodePending(flow:Pending):ByteArray = JSONObject()
+        .put("name",flow.name).put("resource",flow.resource).put("issuer",flow.issuer)
+        .put("tokenEndpoint",flow.tokenEndpoint).put("clientId",flow.clientId)
+        .put("verifier",flow.verifier).put("state",flow.state).put("tools",JSONArray(flow.allowedTools.sorted()))
+        .put("deadline",flow.deadline).put("catalogId",flow.catalogId?:JSONObject.NULL)
+        .put("connectionEndpoint",flow.connectionEndpoint).put("epoch",flow.authorizationEpoch)
+        .toString().toByteArray(Charsets.UTF_8)
+    internal fun decodePending(bytes:ByteArray):Pending {
+        val j=JSONObject(String(bytes,Charsets.UTF_8))
+        val tools=j.getJSONArray("tools")
+        val flow=Pending(j.getString("name"),j.getString("resource"),j.getString("issuer"),j.getString("tokenEndpoint"),
+            j.getString("clientId"),j.getString("verifier"),j.getString("state"),
+            (0 until tools.length()).map{tools.getString(it)}.toSet(),j.getLong("deadline"),
+            j.optString("catalogId").takeUnless{j.isNull("catalogId")},j.getString("connectionEndpoint"),j.getLong("epoch"))
+        require(flow.state.matches(Regex("[A-Za-z0-9_-]{43}"))&&flow.verifier.matches(Regex("[A-Za-z0-9_-]{43}")))
+        require(flow.name.length in 1..64&&flow.clientId.length in 1..1024&&flow.authorizationEpoch>=0)
+        listOf(flow.resource,flow.issuer,flow.tokenEndpoint,flow.connectionEndpoint).forEach{validate(it)}
+        require(flow.allowedTools.all{it.matches(Regex("[A-Za-z0-9_.-]{1,96}"))})
+        return flow
+    }
+    internal fun matchesPending(flow:Pending,state:String,epoch:Long,now:Long):Boolean =
+        flow.authorizationEpoch==epoch&&now<=flow.deadline&&
+            MessageDigest.isEqual(flow.state.toByteArray(Charsets.UTF_8),state.toByteArray(Charsets.UTF_8))
+    fun cancelPending(context:Context) = McpServerRegistry(context).clearPendingOAuth()
 
     internal fun verifier(): String = randomText(32)
     internal fun challenge(value: String): String =
@@ -127,16 +151,16 @@ internal object McpOAuth {
                 .appendQueryParameter("redirect_uri", REDIRECT).appendQueryParameter("resource", resource)
                 .appendQueryParameter("code_challenge", challenge(verifier)).appendQueryParameter("code_challenge_method", "S256")
                 .appendQueryParameter("state", state).build()
-            synchronized(this@McpOAuth) {
-                pending = Pending(name.trim(), resource, issuer, tokenUrl, clientId, verifier, state,
-                    allowedTools.toSet(), System.currentTimeMillis() + 300000L, catalogId, connectionEndpoint, epoch)
-            }
+            check(McpIntegrationService.get(context).authorizationEpoch()==epoch){"OAuth authorization was cancelled."}
+            McpServerRegistry(context).savePendingOAuth(Pending(name.trim(), resource, issuer, tokenUrl, clientId, verifier, state,
+                    allowedTools.toSet(), System.currentTimeMillis() + 300000L, catalogId, connectionEndpoint, epoch))
             uri
         }
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, launchUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
-            synchronized(this) { pending = null }
+            val state=launchUri.getQueryParameter("state")
+            if(state!=null)McpServerRegistry(context).discardPendingOAuth(state)
             throw e
         }
     }
@@ -145,13 +169,9 @@ internal object McpOAuth {
         require(callback.isHierarchical && callback.scheme == "my.aksara.nativeapp.mcp" && callback.authority == null &&
             callback.path == "/oauth/callback" && callback.fragment == null) { "Invalid OAuth callback." }
         val state = callback.getQueryParameters("state").singleOrNull() ?: error("OAuth state missing.")
-        val flow = synchronized(this@McpOAuth) {
-            val current = pending ?: error("No active OAuth request.")
-            require(MessageDigest.isEqual(current.state.toByteArray(), state.toByteArray()) &&
-                System.currentTimeMillis() <= current.deadline) { "OAuth state invalid or expired." }
-            pending = null
-            current
-        }
+        val epoch=McpIntegrationService.get(context).authorizationEpoch()
+        val flow=McpServerRegistry(context).consumePendingOAuth(state,epoch)
+        check(McpIntegrationService.get(context).authorizationEpoch()==flow.authorizationEpoch){"OAuth authorization was revoked."}
         require(callback.getQueryParameter("error") == null) { "OAuth authorization denied." }
         val returnedIssuer = callback.getQueryParameters("iss")
         require(returnedIssuer.isEmpty() || returnedIssuer.singleOrNull() == flow.issuer) { "OAuth issuer mismatch." }

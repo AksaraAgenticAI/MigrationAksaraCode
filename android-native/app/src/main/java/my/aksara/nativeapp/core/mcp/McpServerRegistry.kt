@@ -41,6 +41,34 @@ internal class McpServerRegistry(context: Context) {
     private val lock = registryLock
     private val file = AtomicFile(File(context.applicationContext.noBackupFilesDir, "mcp-servers-v1.enc"))
     private val registryCipher = McpRegistryCipher(::key)
+    private val pendingOAuth=AtomicFile(File(context.applicationContext.noBackupFilesDir,"mcp-oauth-pending-v1.enc"))
+
+    fun savePendingOAuth(flow:McpOAuth.Pending)=synchronized(lock){
+        val data=registryCipher.encrypt(McpOAuth.encodePending(flow))
+        val stream=pendingOAuth.startWrite()
+        try{stream.write(data);pendingOAuth.finishWrite(stream)}
+        catch(e:Exception){pendingOAuth.failWrite(stream);throw e}
+    }
+    private fun readPendingOAuth():McpOAuth.Pending? =
+        if(pendingOAuth.baseFile.exists()||File(pendingOAuth.baseFile.path+".bak").exists())
+            McpOAuth.decodePending(registryCipher.decrypt(pendingOAuth.readFully())) else null
+    fun clearPendingOAuth()=synchronized(lock){pendingOAuth.delete()}
+    fun discardPendingOAuth(state:String)=synchronized(lock){
+        if(readPendingOAuth()?.state==state)pendingOAuth.delete()
+    }
+    fun consumePendingOAuth(state:String,epoch:Long):McpOAuth.Pending=synchronized(lock){
+        val flow=readPendingOAuth()?:error("No active OAuth request.")
+        val now=System.currentTimeMillis()
+        if(now>flow.deadline||flow.authorizationEpoch!=epoch){
+            pendingOAuth.delete()
+            error("OAuth authorization expired or revoked.")
+        }
+        require(McpOAuth.matchesPending(flow,state,epoch,now)){"OAuth state invalid."}
+        // Consume before token exchange. A callback cannot submit the same code twice.
+        pendingOAuth.delete()
+        check(!pendingOAuth.baseFile.exists()&&!File(pendingOAuth.baseFile.path+".bak").exists())
+        flow
+    }
 
     fun list(): List<Registration> = synchronized(lock) {
         if (!exists()) emptyList() else McpServerRegistryCodec.decode(decrypt(file.readFully()))
