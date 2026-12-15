@@ -143,6 +143,38 @@ internal class PersonalProviderVault(context:Context) {
         if(a.mode=="Hybrid"&&!explicitMedia&&plan.optString("effort")!="high"&&plan.optString("depth")!="deep")return@synchronized null
         a to credential
     }
+    /** Discover alternate media models for the active account only.
+     * Keep the selected text profile and access grant unchanged on disk.
+     * No generation is performed here; the existing approval and journal own it. */
+    suspend fun routeWithMediaDiscovery(question:String,referenceImage:Boolean=false):Pair<Access,Credential>?{
+        val ordinary=route(question,referenceImage)
+        if(PersonalMediaRequest.explicitCommand(question)||!PersonalMediaRequest.mayRequestMedia(question,referenceImage))
+            return ordinary
+        val active=synchronized(lock){
+            val stored=load()
+            stored.profiles.firstOrNull{it.profile.provider==stored.access.provider}
+                ?.let{stored.access to it}
+        }?:return ordinary
+        val (access,credential)=active
+        if(PersonalMediaRequest.naturalCommand(credential.profile,question,referenceImage)!=null)return active
+        if(credential.profile.provider !in setOf("openai","gemini","openrouter"))return ordinary
+        return credential.useKey{key->
+            val models=try{PersonalProviderDiscovery.models(credential.profile.provider,key,preserveMediaVariants=true)}
+            catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
+            val selected=PersonalMediaRequest.selectDiscoveredProfile(credential.profile.provider,models,question,referenceImage)
+                ?:return@useKey ordinary
+            // Discovery can outlive a settings change. Recheck account and
+            // access identity before granting this ephemeral route.
+            val current=synchronized(lock){
+                val stored=load()
+                stored.profiles.firstOrNull{it.profile.provider==stored.access.provider}
+                    ?.takeIf{stored.access==access&&it.profile==credential.profile}
+            }?:return@useKey null
+            val same=current.useKey{now->java.security.MessageDigest.isEqual(now.toByteArray(Charsets.UTF_8),key.toByteArray(Charsets.UTF_8))}
+            if(!same)return@useKey null
+            access to Credential(selected,key,credential.accountId,credential.revision)
+        }
+    }
     fun remove(provider:String)=synchronized(lock){
         PersonalProviderCatalog.provider(provider)
         val stored=load()

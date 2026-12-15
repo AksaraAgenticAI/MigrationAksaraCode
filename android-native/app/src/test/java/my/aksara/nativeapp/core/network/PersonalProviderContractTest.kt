@@ -165,6 +165,21 @@ class PersonalProviderContractTest {
         assertEquals(budget.chars+4096*3,PersonalContextBudget.limits(gemini,access.copy(provider="gemini"),28000,2000,10000).chars)
     }
 
+    @Test fun automaticMediaDiscoverySelectsActualCompatibleModelWithoutChangingChatProfile(){
+        val chat=PersonalProviderCatalog.Model("vendor/text",null,null,emptySet(),outputModalities=setOf("text"))
+        val image=PersonalProviderCatalog.Model("vendor/image",null,null,emptySet(),outputModalities=setOf("image"),mediaAdapter="openrouter_image",mediaReference=true)
+        val video=PersonalProviderCatalog.Model("vendor/video",null,null,setOf("text_to_video"),outputModalities=setOf("video"),mediaAdapter="openrouter_video",mediaReference=true)
+        val rows=listOf(chat,image,video)
+        val selected=PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Jana video taman")!!
+        assertEquals("vendor/video",selected.model)
+        assertEquals("vendor/text",chat.id)
+        assertEquals("vendor/image",PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Edit gambar ini",true)!!.model)
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Terangkan video"))
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(chat),"Jana video taman"))
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("deepseek",rows,"Jana video taman"))
+        assertTrue(PersonalMediaRequest.mayRequestMedia("Jana video taman"))
+        assertFalse(PersonalMediaRequest.mayRequestMedia("Bagaimana cara menjana video?"))
+    }
     @Test fun dedicatedSpeechUsesRealMp3ArtifactAndDiscoveredVoice(){
         val model=PersonalProviderCatalog.openRouterSpeech(JSONObject("""{"data":[{"id":"vendor/speech","input_modalities":[{"type":"text"}],"output_modalities":[{"type":"speech","supported_parameters":{"response_format":{"values":["mp3"]},"voice":{"values":["fixture_voice"]}}}]}]}""")).single()
         val profile=PersonalProviderVault.Profile("openrouter",model.id,outputModalities=model.outputModalities,

@@ -1035,7 +1035,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             rows.length()==1&&rows.getJSONObject(0).optString("mimeType") in setOf("image/jpeg","image/png","image/webp")
                         }}.getOrDefault(false)
                 }==true
-                val personalRoute=if(routeQuestion.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(if(publicOnly)publicQuestion else routeQuestion,referenceMedia)}
+                val personalRoute=if(routeQuestion.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){
+                    val vault=PersonalProviderVault(getApplication<Application>())
+                    if(BuildConfig.NATIVE_CORE_ENABLED&&!publicOnly&&!localOnly&&!hasPlugin&&
+                        (referenceMedia||effective==null&&documentText.isBlank()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0))
+                        vault.routeWithMediaDiscovery(routeQuestion,referenceMedia)
+                    else vault.route(if(publicOnly)publicQuestion else routeQuestion,referenceMedia)
+                }
                 val planModel=ChatGptTrialOwner.chosen
                 val functionExpression=if(BuildConfig.NATIVE_CORE_ENABLED&&effective==null&&documentText.isBlank()&&
                     !hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&

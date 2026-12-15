@@ -32,6 +32,31 @@ internal data class PersonalMediaRequest(
         fun explicitCommand(question:String):Boolean =
             Regex("""^/agent\s+run\s+(?:premiumimage|premiumedit|premiumvideo|premiumanimate|premiumspeech|recovervideo)\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(question.trim())
 
+        /** A local intent probe is not a model discovery or a dispatch. The
+         * placeholder profiles below are never used as request recipients.
+         * Reuse existing operation recognition for catalogue admission. */
+        fun mayRequestMedia(question:String,referenceImage:Boolean=false):Boolean{
+            val probes=listOf(
+                PersonalProviderVault.Profile("openai","gpt-image-1"),
+                PersonalProviderVault.Profile("openrouter","intent-probe/video",outputModalities=setOf("video"),
+                    discoveredMediaAdapter="openrouter_video",discoveredMediaReference=true,mediaMethods=setOf("text_to_video")),
+                PersonalProviderVault.Profile("openrouter","intent-probe/speech",outputModalities=setOf("audio"),
+                    discoveredMediaAdapter="openrouter_speech",mediaMethods=setOf("speech_mp3","speech_voice:default"))
+            )
+            return probes.any{naturalCommand(it,question,referenceImage)!=null}
+        }
+        /** Choose from actual same-provider catalogue evidence. Never change
+         * the saved chat model or assume another provider is authorized. */
+        fun selectDiscoveredProfile(provider:String,models:List<PersonalProviderCatalog.Model>,question:String,
+            referenceImage:Boolean=false):PersonalProviderVault.Profile? {
+            if(provider !in setOf("openai","gemini","openrouter"))return null
+            return models.asSequence().map{m->
+                PersonalProviderVault.Profile(provider,m.id,m.contextTokens,m.outputTokens,m.reasoning,m.toolCalling,
+                    m.outputModalities,m.mediaAdapter,m.mediaReference,m.methods)
+            }.filter{it.mediaAdapter!=null&&naturalCommand(it,question,referenceImage)!=null}
+                .sortedBy{it.model}.firstOrNull()
+        }
+
         /** Only the selected compatible media model, with an explicit creation request.
          * The caller presents exact parameters and obtains approval before dispatch. */
         fun naturalCommand(profile:PersonalProviderVault.Profile,question:String,referenceImage:Boolean=false):String? {

@@ -22,7 +22,7 @@ internal object PersonalProviderDiscovery {
                 else->header("Authorization","Bearer "+key)
             }}.get().build()
     }
-    suspend fun models(provider:String,key:String):List<PersonalProviderCatalog.Model>{
+    suspend fun models(provider:String,key:String,preserveMediaVariants:Boolean=false):List<PersonalProviderCatalog.Model>{
         val catalogue=request(provider,key)
         // OpenRouter's public model catalogue alone does not prove the key is valid.
         if(provider=="openrouter"){
@@ -57,6 +57,7 @@ internal object PersonalProviderDiscovery {
                 val speech=try{PersonalProviderCatalog.openRouterSpeech(json(catalogue.newBuilder()
                     .url("https://openrouter.ai/api/v1/audio/speech/models").build()))}
                 catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
+                if(preserveMediaVariants)return (chat+images+videos+speech).distinctBy{it.id to it.mediaAdapter}
                 return PersonalProviderCatalog.mergeImageCatalogue(
                     PersonalProviderCatalog.mergeImageCatalogue(PersonalProviderCatalog.mergeImageCatalogue(chat,images),videos),speech)
             }
