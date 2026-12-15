@@ -17,7 +17,7 @@ FILES = {
     "bootstrap-arm64.tar.zst", "workstation-manifest.json", "ubuntu-packages.tsv",
     "offline-smoke.txt", "final-archive-smoke.txt", "offline-repair-smoke.txt",
     "dpkg-audit.txt", "hermes-toolsets.txt", "python_pptx-1.0.2-py3-none-any.whl",
-    "pnpm-10.34.7.tgz", "gh-linux-arm64", "tar-cortex-source.tar.gz", "tar-compatibility-smoke.txt",
+    "pnpm-10.34.7.tgz", "gh-linux-arm64", "tar-cortex-source.tar.gz", "tar-compatibility-smoke.txt", "final-tar-compatibility-smoke.txt",
 }
 INPUT_PATHS = [*INPUTS, "android-native/ci/workstation_cache_recipe.py"]
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -58,7 +58,8 @@ def verify_payload(folder, expected_source=None):
         for name in ("final-archive-smoke.txt", "offline-repair-smoke.txt"):
             if "WORKSTATION_LOCAL_OK" not in (folder / name).read_text().splitlines():
                 return False
-        if "CORTEX_TAR_COMPAT_OK" not in (folder / "tar-compatibility-smoke.txt").read_text().splitlines():
+        if any("CORTEX_TAR_COMPAT_OK" not in (folder / name).read_text().splitlines()
+               for name in ("tar-compatibility-smoke.txt", "final-tar-compatibility-smoke.txt")):
             return False
         if (folder / "dpkg-audit.txt").stat().st_size:
             return False

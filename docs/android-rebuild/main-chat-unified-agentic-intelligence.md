@@ -54,3 +54,7 @@ GitHub write operations commit a bounded, argument-free pending action fingerpri
 ## Batch 10 — provider-neutral MCP evidence and usage
 
 All MCP inference routes (ChatGPT Plus, direct personal BYOK and Adaptive) now use the same observed usage aggregation rather than counting ChatGPT alone. A mixed/unknown recipient, failed exchange or reported fallback invalidates totals; absent usage stays unknown. The protected Adaptive gateway returns normalized numeric provider usage when supplied, without exposing raw headers or account balances. Exact-branch/source/CI inspection, actual receipts and truncation guidance now apply to the shared selection loop across providers. Source regression coverage includes route changes and absent usage. Gateway deployment and live model/connector parity are still acceptance gates.
+
+## Consolidated main integration — 15 December 2026
+
+Reconciled the branch with main at `48555658b120b7df2e9101192b54b6a558fd1e31` using the verified GitHub merge tree. The only overlapping file was the Cortex QA workflow; main's changes and the three public OAuth client-ID environment lines are both retained. All five other main-only changed paths are unchanged from main. PR #200 remains separate pending cold QA. No release or merge to main is authorized by this branch integration. Exact-head CI and physical acceptance remain mandatory.

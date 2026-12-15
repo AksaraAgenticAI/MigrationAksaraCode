@@ -96,13 +96,43 @@ if ! inside apt-get install --no-remove --no-install-recommends -y "${packages[@
   inside apt-get update
   inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
 fi
-# Rebuild only the exact security-patched Ubuntu tar source from the signed
-# snapshot. Do not downgrade or globally emulate openat2. Fail closed on
-# a new source version until its compatibility and security are reviewed.
+# Rebuild the exact reviewed Ubuntu tar in a separate disposable CI chroot.
+# Ubuntu build-dep can select uutils in place of GNU coreutils. That solver
+# decision must never modify the runtime root. Transfer only the rebuilt deb.
 tar_version="$(inside dpkg-query -W -f='${Version}' tar)"
 test "$tar_version" = 1.35+dfsg-4ubuntu0.4
-inside apt-get --no-remove --no-install-recommends -y build-dep "tar=$tar_version"
+gnu_before="$(inside dpkg-query -W -f='${Version}' coreutils-from-gnu)"
+test -n "$gnu_before"
+inside /usr/bin/ls --version | grep -F 'GNU coreutils'
 inside apt-get --no-remove --no-install-recommends -y install libseccomp2
+runtime_root="$root"
+runtime_mount_count=${#mounted[@]}
+root="$work/tar-builder"
+mkdir "$root"
+sudo tar --zstd -xf "$base" -C "$root"
+sudo mkdir -p "$root"/{proc,dev,etc,tmp,usr/sbin}
+sudo mount -t proc proc "$root/proc"; mounted+=("$root/proc")
+for name in null zero random urandom; do
+  sudo touch "$root/dev/$name"
+  sudo mount --bind "/dev/$name" "$root/dev/$name"
+  mounted+=("$root/dev/$name")
+done
+sudo rm -f "$root/etc/resolv.conf" "$root/usr/sbin/policy-rc.d"
+sudo cp -L /etc/resolv.conf "$root/etc/resolv.conf"
+printf '#!/bin/sh\nexit 101\n' | sudo tee "$root/usr/sbin/policy-rc.d" >/dev/null
+sudo chmod 755 "$root/usr/sbin/policy-rc.d"
+sudo cp "$runtime_root/tmp/aksara-snapshot.sources" "$runtime_root/tmp/aksara-snapshot.conf" "$root/tmp/"
+sudo find "$root/var/lib/apt/lists" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+inside apt-mark hold libc6 libc-bin
+sudo python3 scripts/install-cortex-dev-overlay.py "$root" "$overlay"
+test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
+inside apt-get update
+# Only the observed provider substitution is permitted in the disposable
+# builder. Unknown removals stop the build; runtime installs remain --no-remove.
+inside apt-get -s --no-install-recommends build-dep "tar=$tar_version" > "$delivery/tar-build-dep-plan.txt"
+awk '$1=="Remv" && $2!="coreutils-from-gnu" {bad=1} END {exit bad}' "$delivery/tar-build-dep-plan.txt"
+inside apt-get --no-install-recommends -y build-dep "tar=$tar_version"
+test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
 sudo mkdir -p "$root/tmp/aksara-tar-build"
 sudo install -m 644 scripts/patch-cortex-tar-source.py "$root/tmp/aksara-tar-build/patch-cortex-tar-source.py"
 sudo install -m 644 scripts/test-cortex-tar.py "$root/tmp/aksara-tar-build/test-cortex-tar.py"
@@ -110,15 +140,29 @@ inside bash -c 'cd /tmp/aksara-tar-build && apt-get source "tar=$1"' _ "$tar_ver
 tar_source="$(sudo find "$root/tmp/aksara-tar-build" -maxdepth 1 -type d -name 'tar-1.35*' -print)"
 test -d "$tar_source"
 sudo python3 scripts/patch-cortex-tar-source.py "$tar_source" "$tar_version"
-# Preserve corresponding patched source before build. Include the adaptation
-# and test recipe; distribute separately from the APK and rootfs.
 sudo tar -C "$root/tmp/aksara-tar-build" -czf "$delivery/tar-cortex-source.tar.gz" "$(basename "$tar_source")" patch-cortex-tar-source.py test-cortex-tar.py
 sudo chown "$(id -u):$(id -g)" "$delivery/tar-cortex-source.tar.gz"
 inside bash -c 'cd "/tmp/aksara-tar-build/$1" && export ac_cv_func_openat2=no && dpkg-buildpackage -b -us -uc -j2' _ "$(basename "$tar_source")"
 tar_deb="$(sudo find "$root/tmp/aksara-tar-build" -maxdepth 1 -type f -name 'tar_*+aksara1_arm64.deb' -print)"
 test -f "$tar_deb"
-inside dpkg -i "/tmp/aksara-tar-build/$(basename "$tar_deb")"
+test "$(inside dpkg-deb -f "/tmp/aksara-tar-build/$(basename "$tar_deb")" Package)" = tar
+test "$(inside dpkg-deb -f "/tmp/aksara-tar-build/$(basename "$tar_deb")" Architecture)" = arm64
+test "$(inside dpkg-deb -f "/tmp/aksara-tar-build/$(basename "$tar_deb")" Version)" = "$tar_version+aksara1"
+sudo mkdir -p "$runtime_root/tmp/aksara-tar-build"
+sudo install -m 644 "$tar_deb" "$runtime_root/tmp/aksara-tar-build/tar.deb"
+sudo install -m 644 scripts/test-cortex-tar.py "$runtime_root/tmp/aksara-tar-build/test-cortex-tar.py"
+while ((${#mounted[@]} > runtime_mount_count)); do
+  i=$((${#mounted[@]}-1))
+  sudo umount "${mounted[i]}"
+  unset 'mounted[i]'
+done
+sudo rm -rf -- "$root"
+root="$runtime_root"
+inside dpkg -i /tmp/aksara-tar-build/tar.deb
 test "$(inside dpkg-query -W -f='${Version}' tar)" = "$tar_version+aksara1"
+test "$(inside dpkg-query -W -f='${Version}' coreutils-from-gnu)" = "$gnu_before"
+inside /usr/bin/ls --version | grep -F 'GNU coreutils'
+test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
 inside python3 /tmp/aksara-tar-build/test-cortex-tar.py > "$delivery/tar-compatibility-smoke.txt"
 grep -qx CORTEX_TAR_COMPAT_OK "$delivery/tar-compatibility-smoke.txt"
 sudo rm -rf "$root/tmp/aksara-tar-build"
@@ -490,6 +534,12 @@ for name in null zero random urandom; do
 done
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/final-archive-smoke.txt"
 grep -qx WORKSTATION_LOCAL_OK "$delivery/final-archive-smoke.txt"
+# Repeat the ENOSYS workload against the actual sealed/re-extracted tar.
+# This fixture lives only in the disposable QA root, not in the shipped archive.
+sudo install -m 644 scripts/test-cortex-tar.py "$root/tmp/test-cortex-tar.py"
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin python3 /tmp/test-cortex-tar.py > "$delivery/final-tar-compatibility-smoke.txt"
+grep -qx CORTEX_TAR_COMPAT_OK "$delivery/final-tar-compatibility-smoke.txt"
+sudo rm -f "$root/tmp/test-cortex-tar.py"
 # Simulate the owner-device missing module on the disposable re-extracted tree.
 # The shipped archive remains immutable. A repair must succeed without networking.
 sudo rm -rf -- "$root$python_site/pptx" "$root$python_site/python_pptx-1.0.2.dist-info"
