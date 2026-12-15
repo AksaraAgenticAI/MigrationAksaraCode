@@ -137,6 +137,36 @@ internal object McpChatTools {
             else -> false
         }
     }
+    /** Compose an explicit connector request with existing local read-only tools.
+     * The native clauses and results remain outside the connector/provider dialogue. */
+    internal data class NativeComposition(val connectorQuestion:String,val local:List<NativeToolRouter.Request>)
+    internal fun nativeComposition(question:String):NativeComposition? {
+        val parts=question.split(';').map{it.trim()}
+        if(parts.size !in 2..4||parts.any{it.isBlank()}||!safeRequest(parts.first())||
+            !explicitRequest(parts.first()))return null
+        val local=parts.drop(1).map{NativeToolRouter.explicit(it)?:return null}
+        val supported=setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.REGISTRY,
+            NativeToolRouter.Tool.EXPLORER,NativeToolRouter.Tool.STUDIO)
+        if(local.any{it.tool !in supported}||local.map{it.tool}.distinct().size!=local.size)return null
+        return NativeComposition(parts.first(),local)
+    }
+    internal suspend fun composeNative(result:ChatEvent.Done,composition:NativeComposition,
+        execute:suspend (NativeToolRouter.Request)->ChatEvent.Done):ChatEvent.Done {
+        val local=mutableListOf<ChatEvent.Done>()
+        for(request in composition.local){
+            currentCoroutineContext().ensureActive()
+            local.add(execute(request))
+        }
+        val complete=completed(result)&&local.all{it.researchStatus=="native_observation"}
+        return result.copy(reply=buildString{
+            append(result.reply)
+            for((index,receipt) in local.withIndex()){
+                append("\n\n---\n\n**Local observation · "+composition.local[index].tool.id+"**\n\n")
+                append(receipt.reply.take(8000))
+            }
+        },researchStatus=if(complete)"mcp_private_result" else "mcp_private_partial",
+            toolsUsed=(result.toolsUsed+local.flatMap{it.toolsUsed}).distinct())
+    }
     internal fun admittedRequestSyntax(question:String):Boolean=explicitSyntax(question)||read.containsMatchIn(question)
     private val veto = Regex("""\b(?:jangan|tanpa|tak nak|do not|don't|without|never)\b""", RegexOption.IGNORE_CASE)
     private val docs = Regex("""\b(?:dokumentasi|documentation|official docs|docs rasmi|rujukan API)\b""", RegexOption.IGNORE_CASE)

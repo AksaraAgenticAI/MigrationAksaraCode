@@ -173,6 +173,32 @@ class McpChatToolsTest {
         assertTrue(result.toString().length<=1000)
     }
 
+    @Test fun connectorNativeCompositionSeparatesLocalClausesAndPreservesPrivacy()=kotlinx.coroutines.runBlocking{
+        val q="Semak repo owner/project; status linux; status peranti"
+        val plan=requireNotNull(McpChatTools.nativeComposition(q))
+        assertEquals("Semak repo owner/project",plan.connectorQuestion)
+        assertEquals(listOf(NativeToolRouter.Tool.LINUX,NativeToolRouter.Tool.MONITOR),plan.local.map{it.tool})
+        assertNull(McpChatTools.nativeComposition("Semak repo owner/project; install gcc"))
+        assertNull(McpChatTools.nativeComposition("Semak repo owner/project; status linux; status linux"))
+        val connector=my.aksara.nativeapp.core.network.ChatEvent.Done("remote","fixture",emptyList(),
+            researchStatus="mcp_result",toolsUsed=listOf("mcp.connector-github.get_commit"))
+        val calls=mutableListOf<String>()
+        val result=McpChatTools.composeNative(connector,plan){request->
+            calls.add(request.tool.id)
+            my.aksara.nativeapp.core.network.ChatEvent.Done("local fixture "+request.tool.id,"aksara_local",emptyList(),
+                researchStatus="native_observation",toolsUsed=listOf(request.tool.id))
+        }
+        assertEquals(plan.local.map{it.tool.id},calls)
+        assertEquals("mcp_private_result",result.researchStatus)
+        assertTrue(result.reply.contains("local fixture"))
+        assertTrue(McpChatTools.completed(result))
+        val partial=McpChatTools.composeNative(connector,plan){
+            my.aksara.nativeapp.core.network.ChatEvent.Done("unavailable","aksara_local",emptyList(),researchStatus="native_unavailable")
+        }
+        assertEquals("mcp_private_partial",partial.researchStatus)
+        assertFalse(McpChatTools.completed(partial))
+    }
+
     @Test fun explicitMixedCatalogueRequiresAllNamedServicesAndKeepsRepositoryScope(){
         val github=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
             "connector-github","GitHub","https://api.githubcopilot.com/mcp/",setOf("get_file_contents"),1L,authenticated=true)

@@ -35,7 +35,7 @@ function fixtures(read){
   const rows=read("docs/android-rebuild/UNIFIED-INTELLIGENCE-SYSTEM-MASTER.md").split("\n")
     .filter(x=>/^\|\s*\d+\s*\|/.test(x)).map(x=>x.split("|").slice(1,-1).map(v=>v.trim()));
   const guarded=s=>s.includes("!localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(mcpQuestion)")&&
-    s.includes("val mcpQuestion=inheritedMcpQuestion?:routeQuestion")&&
+    s.includes("val mcpQuestion=inheritedMcpQuestion?:nativeMcpComposition?.connectorQuestion?:routeQuestion")&&
     /if\(!eligible\).*else McpChatTools.run.*mcpQuestion/.test(s)&&s.includes("!NativeSemanticRetrieval.isPrivate(routeQuestion))ambientContext");
   const captured=s=>/onActivity=\{islandOpen=true\}/.test(s)&&
     !/onActivity=\{[^}]*LocalWorkspaceIslandOpen\.current/.test(s);

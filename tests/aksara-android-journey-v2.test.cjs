@@ -280,7 +280,7 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(island,/aksaraBouncyClick\(enabled=interactive\|\|display.label=="Recovery"&&allowInteraction&&recovery!=null\)/);
   assert.match(island,/if\(display.label=="Recovery"&&recovery!=null&&allowInteraction\)/);
   assert.match(vm,/val routeQuestion = SaraPersonalAssistant\.request\(question\)/);
-  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", \(displayQuestion\?\.takeIf\{it\.isNotBlank\(\)\}\?:question\)\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel,\s*researchStatus=if\(explicitMcp&&McpChatTools\.explicitPrivateRequest\(mcpQuestion\)\)"mcp_private_request" else null,\s*saraExperience=saraTurn\)/);
+  assert.match(vm,/val user = Message\(UUID\.randomUUID\(\)\.toString\(\), "user", \(displayQuestion\?\.takeIf\{it\.isNotBlank\(\)\}\?:question\)\+note,\s*provider=if\(privateModel!=null\)"aksara_local" else null,model=privateModel,\s*researchStatus=if\(explicitMcp&&\(McpChatTools\.explicitPrivateRequest\(mcpQuestion\)\|\|nativeMcpComposition!=null\)\)"mcp_private_request" else null,\s*saraExperience=saraTurn\)/);
   assert.match(vm,/val acceptedAmbient=if\(!goalQuery&&!saraIdentity&&!localOnly&&!publicOnly/);
   const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
   assert.match(vm,/inferencePayload\.build\([\s\S]*?isolatedContext, acceptedAmbient, inferenceHistory/);
