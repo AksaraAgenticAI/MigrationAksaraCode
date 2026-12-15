@@ -90,7 +90,7 @@ internal object LocalChatRuntime {
                 }
                 if(selected.isEmpty())return@withLock null
                 val result=infer(app,model,AksaraMemoryProfile.deferredPrompt(selected),output,0f){}.answer
-                result.takeIf{it.isNotBlank()}?.let{selected.map{row->row.first} to it}
+                result?.takeIf{it.isNotBlank()}?.let{selected.map{row->row.first} to it}
             } }
         }
 
