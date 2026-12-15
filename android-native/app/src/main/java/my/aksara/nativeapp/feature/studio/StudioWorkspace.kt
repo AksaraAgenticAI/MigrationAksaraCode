@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -96,12 +97,13 @@ private fun StudioViewer(bitmap: Bitmap, onClose: () -> Unit) {
     AksaraNativeGlassDialog(onDismissRequest=onClose, properties=DialogProperties(usePlatformDefaultWidth=false)) {
         var zoom by remember { mutableFloatStateOf(1f) }
         var shift by remember { mutableStateOf(Offset.Zero) }
-        Column(Modifier.fillMaxSize().background(Color(0xF60B101C)).padding(15.dp)) {
+        AksaraGlassSurface(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=8.dp),radius=27.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
+        Column(Modifier.fillMaxSize().padding(15.dp)) {
             my.aksara.nativeapp.feature.chat.AksaraDialogHeader(uiLabel("Image Preview","Pratonton Imej"),onClose,size=16f)
             if(my.aksara.nativeapp.feature.chat.LocalWorkspaceInlineActivity.current) CompositionLocalProvider(my.aksara.nativeapp.feature.chat.LocalWorkspaceIslandOpen provides null){
                 my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity(false,forceVisible=true)
             }
-            Box(Modifier.fillMaxWidth().weight(1f).pointerInput(Unit) {
+            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().pointerInput(Unit) {
                 detectTransformGestures { _, pan, factor, _ ->
                     zoom=(zoom * factor).coerceIn(1f, 5f)
                     shift=if(zoom>1f)shift+pan else Offset.Zero
@@ -113,6 +115,7 @@ private fun StudioViewer(bitmap: Bitmap, onClose: () -> Unit) {
             }
             AksaraText(uiLabel("Pinch to zoom · drag to move","Cubit untuk zum · seret untuk bergerak"), Modifier.fillMaxWidth(),
                 size=11f,color=AksaraColors.muted)
+        }
         }
     }
 }

@@ -37,17 +37,17 @@ internal object LiveExecutionIntent {
 }
 
 /** Current request only. No percentages, simulated provider events or cross-request bus leakage. */
-@Composable internal fun LiveExecutionCard(state:ChatState){
+@Composable internal fun LiveExecutionCard(state:ChatState,onStop:(()->Unit)?=null){
     if(!state.busy)return
-    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=15.dp){
-        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    Column(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 AksaraIcon("activity",Modifier.size(18.dp),AksaraUnifiedGlass.primary)
                 Column(Modifier.weight(1f)){
                     val sara=state.saraTurn
-                    AksaraText(if(sara)"SARA · PERSONAL ASSISTANT" else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)"CORTEX · LIVE EXECUTION" else "AKSARA · LIVE EXECUTION",size=11f,weight=650,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
+                    AksaraText(if(sara)"Sara" else uiLabel("Chat","Chat"),size=13f,weight=650,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
                     AksaraText(ChatResponseLifecycle.label(state.responsePhase,uiLabel("en","ms")=="en").ifBlank{uiLabel("Processing request","Memproses permintaan")},size=11f,line=16f)
                 }
+                if(onStop!=null) WorkspaceStopControl(onStop)
             }
             state.nativeTrace?.let{trace->AksaraText(uiLabel("Strategy: ","Strategi: ")+trace.reasoning+uiLabel(" · Effort: "," · Usaha: ")+trace.effort+" · "+trace.mode,size=10f,color=AksaraColors.muted)}
             state.executionTools.entries.sortedBy{(_,status)->when(status){"running"->0;"unavailable","partial"->1;"queued"->2;else->3}}.take(12).forEach{(id,status)->
@@ -107,7 +107,6 @@ internal object LiveExecutionIntent {
                     AksaraText(detail,size=9f,color=AksaraColors.muted)
                 }
             }
-        }
     }
 }
 
