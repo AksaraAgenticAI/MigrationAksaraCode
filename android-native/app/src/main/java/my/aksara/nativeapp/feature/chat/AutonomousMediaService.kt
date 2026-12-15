@@ -391,7 +391,10 @@ class AutonomousMediaService:Service(){
         }
         if(intent?.action==CANCEL){
             val id=intent.getStringExtra(EXTRA_ID)
-            if(current?.id==id&&current!=null)job?.cancel()
+            if(current?.id==id&&current!=null){
+                if(id!=null)prefs(this).edit().putString(id,"stop_requested").commit()
+                job?.cancel()
+            }
             else if(current==null){
                 val queued=pending.get()
                 if(queued!=null&&queued.id==id&&pending.compareAndSet(queued,null)){
