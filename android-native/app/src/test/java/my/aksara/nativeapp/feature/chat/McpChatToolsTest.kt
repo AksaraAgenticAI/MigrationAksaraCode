@@ -33,6 +33,36 @@ class McpChatToolsTest {
         assertTrue(McpChatTools.completionGaps(q,scope,listOf("connector-github"),setOf("connector-github"),true).isEmpty())
         assertTrue(McpChatTools.completionGaps("Semak repo owner/project",scope,listOf("connector-github"),setOf("connector-github"),false).isEmpty())
     }
+    @Test fun observedPublicLinksPermitOnlyExactSafeFetchArguments(){
+        val entry=requireNotNull(McpPublicCatalog.find("public-exa"))
+        val server=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,entry.allowedTools,1L)
+        val link="https://developer.android.com/guide"
+        val content=org.json.JSONArray().put(JSONObject().put("type","text").put("text",JSONObject().put("url",link).toString()))
+        val links=McpChatTools.returnedPublicLinks(content)
+        assertEquals(setOf(link),links)
+        fun args(url:String)=JSONObject().put("urls",org.json.JSONArray().put(url))
+        assertTrue(McpChatTools.publicFetchAllowed(server,"web_fetch_exa",args(link),links))
+        assertFalse(McpChatTools.publicFetchAllowed(server,"web_fetch_exa",args("https://other.org/path"),links))
+        assertFalse(McpChatTools.publicFetchAllowed(server,"web_search_exa",args(link),links))
+        assertFalse(McpChatTools.publicFetchAllowed(server.copy(authenticated=true),"web_fetch_exa",args(link),links))
+        for(url in listOf("https://127.0.0.1/a","https://host.internal/a","https://example.org/a?x=y","https://example.org/a#section","http://example.org/a"))
+            assertFalse(McpChatTools.publicSourceUrl(url))
+    }
+    @Test fun mixedNativeClausesAndContextBudgetUseExistingTypedPaths(){
+        val first=requireNotNull(McpChatTools.nativeComposition("status linux; Semak repo owner/project"))
+        assertEquals("Semak repo owner/project",first.connectorQuestion)
+        assertEquals(NativeToolRouter.Tool.LINUX,first.local.single().tool)
+        assertNotNull(McpChatTools.nativeComposition("Semak repo owner/project dan status linux"))
+        assertNull(McpChatTools.nativeComposition("status linux; Semak repo owner/project; install gcc"))
+        assertTrue(McpChatTools.documentFits("A small project design note"))
+        assertFalse(McpChatTools.documentFits("x".repeat(8001)))
+        assertFalse(McpChatTools.documentFits("password"))
+        val rows=org.json.JSONArray().put(JSONObject().put("data","x".repeat(300))).put(JSONObject().put("data","new"))
+        assertEquals("new",McpChatTools.observationWindow(rows,80).getJSONObject(0).getString("data"))
+        assertEquals(0,McpChatTools.observationWindow(rows,1).length())
+        val scope=McpChatTools.repositoryScope("Fix repo owner/project")
+        assertEquals(1,McpChatTools.completionGaps("Fix repo owner/project",scope,listOf("connector-github"),setOf("connector-github"),true,false).size)
+    }
     @Test fun onlyEnabledPublicServersAreSelected() {
         assertEquals(listOf("public-context7"), McpChatTools.targets("Guna Context7 untuk Kotlin Compose", enabled))
         assertEquals(listOf("public-context7"), McpChatTools.targets("Cari dokumentasi Jetpack Compose", enabled))
