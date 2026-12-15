@@ -630,7 +630,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val explicitMcp = !localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(mcpQuestion)
         val user = Message(UUID.randomUUID().toString(), "user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note,
             provider=if(privateModel!=null)"aksara_local" else null,model=privateModel,
-            researchStatus=if(explicitMcp&&(McpChatTools.explicitPrivateRequest(mcpQuestion)||nativeMcpComposition!=null))"mcp_private_request" else null, saraExperience=saraTurn)
+            researchStatus=if(explicitMcp&&(McpChatTools.explicitPrivateRequest(mcpQuestion)||nativeMcpComposition!=null||hasPlugin))"mcp_private_request" else null, saraExperience=saraTurn)
         val assistant = Message(UUID.randomUUID().toString(), "assistant", "", incomplete = true,
             provider = if(privateModel!=null) "aksara_local" else null, model = privateModel)
         val acceptedAmbient=if(!goalQuery&&!saraIdentity&&!localOnly&&!publicOnly&&effective==null&&!hasPlugin&&documentText.isBlank()&&
@@ -720,6 +720,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val connectorResult = if(!eligible) ChatEvent.Done("Connector requires Native Core and a standalone request. No data sent.","aksara_local",emptyList(),model="mcp-native",researchStatus="mcp_unavailable") else McpChatTools.run(getApplication<Application>(), api, mcpQuestion,
                         inheritedRepository=inheritedMcpQuestion!=null,
                         checkpointWrite = { receipt -> checkpointConnectorWrite(requestId,assistant.id,receipt) },
+                        skillContext = if(explicit&&!saraTurn)pluginContext else "",
                         approve = { proposal -> if(activeRequestId==requestId)awaitMcpApproval(proposal) else false },
                         sara = saraTurn,
                         planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector() else null,
@@ -764,7 +765,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         mutable.update{v->v.copy(messages=v.messages.map{if(it.id==user.id)it.copy(researchStatus="mcp_private_request")else it})}
                         withContext(NonCancellable){persistArchive()}
                     }
-                    val eligible=BuildConfig.NATIVE_CORE_ENABLED&&effective==null&&documentText.isBlank()&&!hasPlugin
+                    val eligible=BuildConfig.NATIVE_CORE_ENABLED&&effective==null&&documentText.isBlank()&&
+                        (!hasPlugin||explicitMcp&&!saraTurn)
                     val selectedPersonal=if(eligible)withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(mcpQuestion)}else null
                     val scopedSession=selectedPersonal?.let{(access,credential)->PersonalInferenceSession(getApplication<Application>(),access,credential)}
                     val scopedApi=scopedSession?.let{this@ChatViewModel.api.withPersonal(it)}?:this@ChatViewModel.api

@@ -173,6 +173,18 @@ class McpChatToolsTest {
         assertTrue(result.toString().length<=1000)
     }
 
+    @Test fun selectedSkillGuidanceUsesExistingRegistryAndBoundedUntrustedContext(){
+        val guide="Inspect the source before proposing edits."
+        val context=McpChatTools.guidance("Semak workflow repo owner/project",guide)
+        assertEquals(guide,context.getString("selected"))
+        assertTrue(context.getJSONArray("core").length()<=4)
+        assertFalse(context.has("tools"))
+        assertFalse(context.has("approved"))
+        assertTrue(McpChatTools.skillFits(guide))
+        assertFalse(McpChatTools.skillFits("x".repeat(8001)))
+        assertFalse(McpChatTools.guidance("Semak repo owner/project","").has("selected"))
+    }
+
     @Test fun connectorNativeCompositionSeparatesLocalClausesAndPreservesPrivacy()=kotlinx.coroutines.runBlocking{
         val q="Semak repo owner/project; status linux; status peranti"
         val plan=requireNotNull(McpChatTools.nativeComposition(q))
