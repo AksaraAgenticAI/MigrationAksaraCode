@@ -70,3 +70,7 @@ An explicitly delimited Main Chat request such as `Semak repo owner/project; sta
 ## Batch 13 — authentication recovery and account isolation
 
 Fixed the post-authorization catalogue refresh that could accidentally select a newly added staged ChatGPT registration. Explicit account switches still select the requested registration; adding an account leaves the current route untouched. Terminal refresh failure retains the desired model preference in the existing encrypted snapshot while removing credentials and disabling inference. Reauthorization for that registration retains the preference but requires an explicit successful probe to activate it. Regression coverage exercises staged-account catalogue completion and terminal-refresh recovery; live provider/device validation remains outstanding.
+
+## Batch 14 — explicit local-first project recall
+
+A read-only follow-up ending in "repo terakhir", "repo sebelum ini", "last repository" or "previous repository" can recover the latest verified GitHub repository identity from the existing encrypted conversation archive, when Memory is enabled and readable. This is explicit cross-session project recall, not implicit scope carry-over. Only the repository identifier is reused, not historical source, tool arguments, approval or credentials. Mutations and unnamed New Chat requests do not inherit authorization. The existing repository-bound schema, tool approval and read-only inherited executor remain authoritative. Regression fixtures cover opt-out, incomplete receipts and mutation denial.

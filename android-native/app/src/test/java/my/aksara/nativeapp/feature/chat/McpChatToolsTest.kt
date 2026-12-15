@@ -260,6 +260,23 @@ class McpChatToolsTest {
         assertFalse(McpChatTools.inheritedReadTool("push_files"))
     }
 
+    @Test fun explicitArchivedProjectRecallIsLocalReadOnlyAndMemoryControlled(){
+        fun receipt(id:String,repo:String,at:Long)=my.aksara.nativeapp.core.storage.Message(id,"assistant","private source",
+            at=at,researchStatus="mcp_private_result",toolsUsed=listOf("mcp.connector-github.get_commit"),connectorRepository=repo)
+        val old=receipt("a","owner/old",100L)
+        val latest=receipt("b","owner/project",200L)
+        val rows=listOf(old,latest)
+        assertEquals("Semak PR #198 repo owner/project",
+            McpChatTools.archivedProjectFollowup("Semak PR #198 repo terakhir",rows,true))
+        assertEquals("Semak CI repo owner/project",
+            McpChatTools.archivedProjectFollowup("Semak CI previous repository",rows,true))
+        assertNull(McpChatTools.archivedProjectFollowup("Semak PR #198",rows,true))
+        assertNull(McpChatTools.archivedProjectFollowup("Semak PR #198 repo terakhir",rows,false))
+        assertNull(McpChatTools.archivedProjectFollowup("Baiki PR #198 repo terakhir",rows,true))
+        assertNull(McpChatTools.archivedProjectFollowup("Semak PR #198 dan merge repo terakhir",rows,true))
+        assertNull(McpChatTools.archivedProjectFollowup("Semak PR #198 repo terakhir",listOf(latest.copy(incomplete=true)),true))
+    }
+
     @Test fun githubWritesRequireExactRepositoryIntentAndUnprotectedBranch(){
         val scope=requireNotNull(McpChatTools.repositoryScope("Fix repo owner/project"))
         fun args(branch:String)=JSONObject().put("owner","owner").put("repo","project").put("branch",branch)

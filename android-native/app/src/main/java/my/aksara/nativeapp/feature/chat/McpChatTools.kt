@@ -70,10 +70,7 @@ internal object McpChatTools {
         if(!safeRequest(question)||explicitRequest(question)||repositoryReferences(question).isNotEmpty()||
             !followupRead.containsMatchIn(question)||mutationWords.containsMatchIn(question))return null
         val last=previous.lastOrNull()?:return null
-        if(last.role!="assistant"||last.incomplete||last.researchStatus !in setOf("mcp_private_result","mcp_private_partial")||
-            last.toolsUsed.none{it.startsWith("mcp.connector-github.")})return null
-        val stored=last.connectorRepository?:return null
-        if(!stored.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")))return null
+        val stored=observedRepository(last)?:return null
         // Inherited requests stay read-only even when the colloquial wording
         // is "update PR" (ask for status, not update_pull_request).
         val readQuestion=if(question.trimStart().startsWith("update ",true)||question.trimStart().startsWith("status ",true))
@@ -81,6 +78,25 @@ internal object McpChatTools {
             "Semak "+question.trim().substringAfter(' ') else question.trim()
         val scoped=readQuestion+" repo "+stored
         return scoped.takeIf{safeRequest(it)&&repositoryScope(it)!=null}
+    }
+    private fun observedRepository(row:Message):String? {
+        if(row.role!="assistant"||row.incomplete||row.researchStatus !in setOf("mcp_private_result","mcp_private_partial")||
+            row.toolsUsed.none{it.startsWith("mcp.connector-github.")})return null
+        return row.connectorRepository?.takeIf{it.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}"))}
+    }
+    private val priorProject=Regex("""\b(?:repo terakhir|repositori terakhir|repo sebelum ini|last repository|previous repository)\s*$""",RegexOption.IGNORE_CASE)
+    /** Cross-session project recall requires an explicit reference and enabled
+     * local memory. Only the latest verified repository identity is reused, not
+     * archived source, prompt, approval, tool arguments or write authority. */
+    internal fun archivedProjectFollowup(question:String,archive:List<Message>,memoryEnabled:Boolean):String? {
+        if(!memoryEnabled||!safeRequest(question)||repositoryReferences(question).isNotEmpty()||
+            !followupRead.containsMatchIn(question)||mutationWords.containsMatchIn(question))return null
+        val reference=priorProject.find(question.trim())?:return null
+        val reduced=question.trim().substring(0,reference.range.first).trim().trimEnd(',').trim()
+        if(!followupRead.containsMatchIn(reduced)||reduced.contains(';'))return null
+        val latest=archive.asSequence().mapNotNull{row->observedRepository(row)?.let{row to it}}
+            .maxByOrNull{it.first.at}?:return null
+        return scopedFollowup(reduced,listOf(latest.first))
     }
     // Reviewed read operations only for inherited repository context. New writes
     // require a new explicit repository request and existing action approval.

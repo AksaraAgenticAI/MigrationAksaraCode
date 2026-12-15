@@ -620,7 +620,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val note = if(newAttachment) "\n\n[Lampiran: "+AttachmentContinuity.manifest(attachmentNames)+"]" else ""
         val privateModel=if(goalQuery)SaraGoalQuery.MODEL else if(nativeDeterministic)NativeExecutionIntent.MODEL else if(localOnly)LocalChatRoute.MODEL else null
         val inheritedMcpQuestion=if(!saraTurn&&!localOnly&&!nativeDeterministic&&!publicOnly&&effective==null&&!hasPlugin)
-            McpChatTools.scopedFollowup(routeQuestion,previous) else null
+            McpChatTools.scopedFollowup(routeQuestion,previous)?:
+                McpChatTools.archivedProjectFollowup(routeQuestion,state.value.archive,
+                    savedContext.memoryEnabled&&contextReadable&&storageReadable) else null
         val nativeMcpComposition=if(!saraTurn&&!localOnly&&!nativeDeterministic&&!publicOnly&&effective==null&&!hasPlugin)
             McpChatTools.nativeComposition(routeQuestion) else null
         val mcpQuestion=inheritedMcpQuestion?:nativeMcpComposition?.connectorQuestion?:routeQuestion
