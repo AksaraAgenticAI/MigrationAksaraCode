@@ -1112,7 +1112,8 @@ const val WelcomeText = "Good to see you, curious mind."
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
             "library","novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
-            "plugins","mcp-plugins"->"attachments"
+            "plugins","mcp-plugins"->"plugin-hub"
+            "plugin-hub","smart-clipboard"->"attachments"
             "connectors"->connectorsParent.also{connectorsParent=null}
             "connection"->connectionParent.also{connectionParent=null}
             "voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation"->voiceParent.also{voiceParent=null}
@@ -1383,7 +1384,25 @@ const val WelcomeText = "Good to see you, curious mind."
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
-                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugins")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")},onConnectors={open("connectors")})
+                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugin-hub")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")},onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")})
+                else if(overlay=="plugin-hub") PluginsPopover(onDismiss={dismissOverlay()},onSkills={open("plugins")},onMcp={open("mcp-plugins")})
+                else if(overlay=="smart-clipboard") {
+                    var items by remember { mutableStateOf(my.aksara.nativeapp.core.linux.CortexClipboardHistory.read(context)) }
+                    AksaraGlassModal(onClose={dismissOverlay()},preferredHeight=androidx.compose.ui.unit.Dp.Unspecified){
+                        Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                            AksaraDialogHeader("Smart Clipboard",onBack={dismissOverlay()})
+                            Column(Modifier.fillMaxWidth().heightIn(max=360.dp).verticalScroll(rememberScrollState())){
+                                SmartClipboardContent(items,uiLabel("Main Chat","Chat utama"),onPaste={item->
+                                    draft=listOf(draft,item).filter{it.isNotBlank()}.joinToString("\n\n")
+                                    overlay=null
+                                },onClear={
+                                    my.aksara.nativeapp.core.linux.CortexClipboardHistory.clear(context)
+                                    items=emptyList()
+                                })
+                            }
+                        }
+                    }
+                }
                 else if(overlay=="voice-menu") VoicePopover(onDismiss={overlay=null},onSelect={kind->
                     when(kind){
                         "voice"->open("voice-permission")

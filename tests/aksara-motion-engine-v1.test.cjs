@@ -86,11 +86,11 @@ const checks=[
     "Empty Plugins and navigation",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt",
     [
-      "FeatureRow(\"Skill Plugins\",\"\",\"plugin\"",
-      "FeatureRow(\"MCP Plugins\",\"\",\"attachment-mcp-nodes\"",
-      "onNavigate(\"plugins\")",
+      "FeatureRow(\"Plugins\",\"\",\"plugin\"",
+      "FeatureRow(\"Smart Clipboard\",\"\",\"cortex-paste\"",
+      "onNavigate(\"plugin-hub\")",
       "aksaraMotionEntrance(kind,enabled=!state.busy)",
-      "onNavigate(\"mcp-plugins\")"
+      "onNavigate(\"smart-clipboard\")"
     ]
   ],
   [

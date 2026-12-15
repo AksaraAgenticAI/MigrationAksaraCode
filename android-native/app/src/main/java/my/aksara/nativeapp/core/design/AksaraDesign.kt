@@ -460,8 +460,8 @@ private fun connectorDrawable(name: String): Int? = when (name) {
 }
 
 /** Accessible to regression tests so an unknown icon cannot silently render blank. */
-internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(name) || connectorDrawable(name) != null || name=="voice-notes-signature"
-internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = name=="voice-notes-signature" || connectorDrawable(name) != null || (iconPaths[name]?.let { path ->
+internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(name) || connectorDrawable(name) != null || name=="voice-notes-signature" || name=="cortex-paste"
+internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = name=="voice-notes-signature" || name=="cortex-paste" || connectorDrawable(name) != null || (iconPaths[name]?.let { path ->
     iconPaths.values.count { it==path }==1
 } ?: false)
 
@@ -489,6 +489,10 @@ internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = name=="voice-note
     }
     val animatedInk=saraExperienceAnimatedColor(targetInk)
     val ink=if(brand)targetInk else animatedInk
+    if(name=="cortex-paste") {
+        androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.aksara_cortex_paste),contentDescription=null,modifier=modifier,colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(ink))
+        return
+    }
     if(name=="voice-notes-signature") {
         androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.ic_voice_notes_signature),contentDescription=null,modifier=modifier,colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(ink))
         return

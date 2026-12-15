@@ -114,12 +114,19 @@ class AttributionAndLiteUiTest {
         var picked = ""
         compose.setContent { AksaraScreen(ChatState(loaded = true),initialOverlay = "attachments",
             onPickAttachment = { picked = it }) }
-        listOf("Camera Vision","Photos","Documents","Skill Plugins","MCP Plugins").forEach {
+        listOf("Camera Vision","Photos","Documents","Plugins","Connector","Smart Clipboard").forEach {
             compose.onNodeWithText(it).assertExists()
         }
         listOf("Video","Audio","Kod").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithText("Documents").performClick()
         compose.runOnIdle { assertEquals("Dokumen",picked) }
+    }
+
+    @Test fun attachmentPluginsOpenOriginalCatalogChoices() {
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
+        compose.onNodeWithText("Plugins").performClick()
+        compose.onNodeWithText("Skill Plugins").assertExists()
+        compose.onNodeWithText("MCP Plugins").assertExists()
     }
 
     @Test fun currentWelcomeStartersAndIdleComposer() {

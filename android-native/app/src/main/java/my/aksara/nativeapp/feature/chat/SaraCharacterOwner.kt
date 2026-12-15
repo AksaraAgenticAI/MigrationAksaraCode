@@ -28,6 +28,7 @@ internal class SaraCharacterOwner {
     private data class Slot(val surface:SaraCharacterSurface,val presentation:SaraCharacterPresentation?=null,val geometry:SaraCharacterGeometry?=null)
     private val slots=mutableStateMapOf<Any,Slot>()
     var idleBlocked by mutableStateOf(false)
+    var voicePickerVisible by mutableStateOf(false)
     fun register(token:Any,surface:SaraCharacterSurface){slots[token]=Slot(surface)}
     fun unregister(token:Any){slots.remove(token)}
     fun presentation(token:Any,value:SaraCharacterPresentation){slots[token]?.let{if(it.presentation!=value)slots[token]=it.copy(presentation=value)}}
@@ -69,7 +70,7 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val lifecycleState by lifecycle.currentStateFlow.collectAsState()
     // A measured anchor remains registered across Home/Island transitions. No duplicate renderer.
-    val shown=visible&&target!=null
+    val shown=visible&&target!=null&&!owner.voicePickerVisible
     val motion=shown&&lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&
         aksaraMotionAllowed()&&presentation?.motion==true
     val spec=if(motion)spring<Float>(dampingRatio=.78f,stiffness=380f) else snap()

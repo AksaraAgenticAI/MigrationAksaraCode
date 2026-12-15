@@ -134,7 +134,6 @@ internal fun AksaraSettings(
                                             AksaraGlobalSelector(listOf(on,off),if(state.memoryEnabled)on else off,enabled=canEdit){choice->onMemory(choice==on,state.memoryNotes)}
                                         }
                                         else->{
-                                    AksaraModuleObservatory("chat",state)
                                     AksaraSettingsCluster {
                                             MemoryNavigationRow(uiLabel("Memory Summary","Ringkasan Memori"),{memoryPage="summary"})
                                             MemoryNavigationRow(uiLabel("Memory Settings","Tetapan Memori"),{memoryPage="settings"})

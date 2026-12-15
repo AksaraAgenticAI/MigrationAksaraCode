@@ -21,9 +21,9 @@ internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
 
     AttachmentMenuItem("Documents","Dokumen","attachment-folder-open"),
+    AttachmentMenuItem("Plugins","PluginHub","plugin"),
     AttachmentMenuItem("Connector","Connectors","attachment-connector"),
-    AttachmentMenuItem("Skill Plugins","Plugins","plugin"),
-    AttachmentMenuItem("MCP Plugins","McpPlugins","attachment-mcp-nodes")
+    AttachmentMenuItem("Smart Clipboard","SmartClipboard","cortex-paste")
 )
 
 /** Anchored directly above the composer button; stay inside the visible window. */
@@ -36,15 +36,27 @@ internal fun attachmentPopupPosition(anchor:IntRect,window:IntSize,popup:IntSize
 }
 
 @Composable
-internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugins:()->Unit,onCameraVision:()->Unit,onMcpPlugins:()->Unit,onConnectors:()->Unit) {
+internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onPlugins:()->Unit,onCameraVision:()->Unit,onMcpPlugins:()->Unit,onConnectors:()->Unit,onSmartClipboard:()->Unit={}) {
     AksaraInteractionSheet("Attachment",attachmentMenuItems,3,onDismiss) { item ->
         when(item.category) {
-            "Plugins" -> onPlugins()
-            "McpPlugins" -> onMcpPlugins()
+            "PluginHub" -> onPlugins()
+            "SmartClipboard" -> onSmartClipboard()
             "Connectors" -> onConnectors()
             "CameraVision" -> { onDismiss(); onCameraVision() }
             else -> { onDismiss(); onPick(item.category) }
         }
+    }
+}
+
+/** Navigation only: keep each original plugin catalog and execution owner. */
+internal val pluginMenuItems=listOf(
+    AttachmentMenuItem("Skill Plugins","Plugins","plugin"),
+    AttachmentMenuItem("MCP Plugins","McpPlugins","attachment-mcp-nodes")
+)
+
+@Composable internal fun PluginsPopover(onDismiss:()->Unit,onSkills:()->Unit,onMcp:()->Unit){
+    AksaraInteractionSheet("Plugins",pluginMenuItems,0,onDismiss){item->
+        if(item.category=="Plugins")onSkills() else onMcp()
     }
 }
 
@@ -65,7 +77,7 @@ internal val voiceMenuItems=listOf(
     AksaraGlassModal(onClose=onDismiss,preferredHeight=Dp.Unspecified,border=Color.Transparent,bottomAligned=true){
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraDialogHeader(title,onBack=onDismiss)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+            if(primaryCount>0)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
                 items.take(primaryCount).forEach{item->
                     AksaraGlassSurface(Modifier.weight(1f),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
                         Column(Modifier.fillMaxWidth().heightIn(min=82.dp).semantics{role=Role.Button}

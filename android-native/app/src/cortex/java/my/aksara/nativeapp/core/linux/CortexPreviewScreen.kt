@@ -617,22 +617,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         }
     }
     fun interrupt() { if(selectedSlot!=CortexSlot.MAIN&&!raw(selectedSlot))nativeAgents.cancel(selectedSlot) else session?.takeIf { it.isRunning }?.write("\u0003") }
-    fun clipboard(): List<String> {
-        val app=getApplication<Application>()
-        val manager=app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val current=runCatching { manager.primaryClip?.let { clip ->
-            if(clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE",false)==true) emptyList()
-            else (0 until clip.itemCount).mapNotNull { index ->
-                clip.getItemAt(index).text?.toString()?.takeIf { it.isNotBlank() }
-            }
-        }.orEmpty() }.getOrDefault(emptyList())
-        val history=runCatching {
-            val raw=app.getSharedPreferences("cortex_input",Context.MODE_PRIVATE).getString("clipboard_history","[]") ?: "[]"
-            val json=org.json.JSONArray(raw)
-            (0 until json.length()).mapNotNull { json.optString(it).takeIf(String::isNotBlank) }
-        }.getOrDefault(emptyList())
-        return CortexClipboardHistory.merge(current, history)
-    }
+    fun clipboard(): List<String> = CortexClipboardHistory.read(getApplication<Application>())
     fun importDocument(uri: Uri) {
         viewModelScope.launch { detail = try { CortexPreviewRuntime.importFile(getApplication(), uri) }
             catch (e: CancellationException) { throw e } catch (e: Exception) { "Import gagal: " + e.message.orEmpty().take(150) } }
@@ -762,10 +747,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val inputPreferences=remember(context){context.getSharedPreferences("cortex_input",Context.MODE_PRIVATE)}
     var extraKeys by remember { mutableStateOf(inputPreferences.getBoolean("extra_keys",false)) }
     var clipboardItems by remember { mutableStateOf(emptyList<String>()) }
-    var confirmClearClipboard by remember { mutableStateOf(false) }
     fun closeDialog(){
         clipboardItems=emptyList()
-        confirmClearClipboard=false
         dialog=when {
             dialog in setOf("Runtime Event Journal","Self-Diagnostic") ->
                 if(dialogOrigin=="Cortex HUB") "Doctor" else "Settings:Doctor"
@@ -938,7 +921,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             adaptive=project!=null||nativeSelected,
             suggestion=if(project==null&&mainSelected&&input.isNotBlank())mainHistory.lastOrNull{it.startsWith(input)&&it.length>input.length}.orEmpty() else "",
             onValueChange={setInput(it)},
-            onPaste={clipboardItems=vm.clipboard().map { item -> item.filter { it == '\n' || it == '\t' || !Character.isISOControl(it) } }.filter(String::isNotBlank);confirmClearClipboard=false;dialog="Smart Clipboard"},
+            onPaste={clipboardItems=vm.clipboard().map { item -> item.filter { it == '\n' || it == '\t' || !Character.isISOControl(it) } }.filter(String::isNotBlank);dialog="Smart Clipboard"},
             onEnter={val value=input;if(project!=null){vm.ssh.review(selectedSlot,value,vm.automaticEngineering,vm::sshReady)}else if(nativeSelected){if(vm.requestEngineering(value))setInput("")}else{if(mainSelected&&vm.session?.isRunning==true&&value.matches(Regex("(?:ls|cd|pwd|git status|git log|df|free|uname|python3 --version|node --version|pnpm --version|aksara-doctor)(?:[ \\t][a-zA-Z0-9._/ -]*)?"))){mainHistory.remove(value);mainHistory.add(value);if(mainHistory.size>50)mainHistory.removeAt(0)};setInput("");vm.submit(value)}},
             onInterrupt={if(project!=null)vm.ssh.cancel() else vm.interrupt()},
             canInterrupt=if(project!=null)vm.ssh.running else if(nativeSelected) vm.nativeAgents.isBusy(selectedSlot) else vm.session?.isRunning==true
@@ -1073,37 +1056,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     }
                 }
                 "Smart Clipboard" -> {
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                        Text("Select an item to paste into " + selectedSlot.label,
-                            color=uiTextColor(muted),fontSize=10.sp,modifier=Modifier.weight(1f))
-                        if(clipboardItems.isNotEmpty()) TextButton(onClick={confirmClearClipboard=true}) { Text(uiLabel("Clear","Kosongkan"),color=uiAccent()) }
-                    }
-                    if(confirmClearClipboard) {
-                        Text(uiLabel("Clear all clipboard items?","Kosongkan semua item papan klip?"),color=uiTextColor(pale),fontSize=12.sp)
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
-                            TextButton(onClick={confirmClearClipboard=false}) { Text(uiLabel("Cancel","Batal"),color=uiTextColor(muted)) }
-                            TextButton(onClick={
-                                CortexClipboardHistory.clear()
-                                inputPreferences.edit().remove("clipboard_history").apply()
-                                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", ""))
-                                clipboardItems=emptyList()
-                                confirmClearClipboard=false
-                            }) { Text(uiLabel("Confirm Clear","Sahkan Kosongkan"),color=uiAccent()) }
-                        }
-                    } else if(clipboardItems.isEmpty()) Text(uiLabel("Clipboard empty","Papan klip kosong"),color=uiTextColor(muted),fontSize=12.sp)
-                    else {
-                        Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                            clipboardItems.forEachIndexed { index,item ->
-                                AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick { setInput(item);closeDialog() },radius=12.dp,blur=2.dp,border=Color.Transparent) {
-                                    Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                                        Text("Clipboard " + (index+1),color=uiAccent(),fontSize=9.sp)
-                                        Text(item,color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=10.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
-                                        Text(uiLabel("Tap to paste · not sent","Tekan untuk tampal · belum dihantar"),color=uiTextColor(muted),fontSize=9.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    my.aksara.nativeapp.feature.chat.SmartClipboardContent(clipboardItems,selectedSlot.label,
+                        onPaste={item->setInput(item);closeDialog()},
+                        onClear={CortexClipboardHistory.clear(context);clipboardItems=emptyList()})
                 }
                 "Runtime" -> {
                     CortexMonitor(vm.activeCount,MAX_CORTEX_SESSIONS,vm.status,vm.readySince,vm.developerOverlayReady,runtimeMetrics)

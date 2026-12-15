@@ -132,10 +132,18 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                         "development" -> github
                         else -> null
                     }
+                    if(activeFeed?.freshness==TodayFreshness.STALE)AksaraText(uiLabel("Stale data","Data lama"),size=11f,color=AksaraSemanticColour.warning)
+                    when(kind) {
+                        "clock" -> ClockCalendarDetail(clock,prayer?.value?.hijri,location)
+                        "weather" -> WeatherDetail(weather,forecast,city,location!=null,
+                            onOpenMap={ onNavigate("map") })
+                        "prayer" -> PrayerDetail(prayer,monthly,clock.toLocalTime(),onPrayerZoneSelected)
+                        "crypto" -> CryptoDetail(coins,market,btcTrend)
+                        "development" -> DevelopmentDetail(github,dev)
+                    }
                     if(kind in setOf("clock","weather","prayer","crypto","development")) {
                         AksaraButton(if(showDiagnostics)uiLabel("Hide data information","Sembunyikan maklumat data") else uiLabel("Data information","Maklumat data"),{showDiagnostics=!showDiagnostics},Modifier.fillMaxWidth(),height=36.dp)
                     }
-                    if(activeFeed?.freshness==TodayFreshness.STALE)AksaraText(uiLabel("Stale data","Data lama"),size=11f,color=AksaraSemanticColour.warning)
                     if(showDiagnostics && kind in setOf("clock","weather","prayer","crypto","development")) {
                         GlassSection(uiLabel("Data information","Maklumat data")) {
                             WindowLine(uiLabel("Source","Sumber"),when(kind) {
@@ -162,14 +170,6 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                                 DetailNote(uiLabel("Source error: ","Ralat sumber: ")+it)
                             }
                         }
-                    }
-                    when(kind) {
-                        "clock" -> ClockCalendarDetail(clock,prayer?.value?.hijri,location)
-                        "weather" -> WeatherDetail(weather,forecast,city,location!=null,
-                            onOpenMap={ onNavigate("map") })
-                        "prayer" -> PrayerDetail(prayer,monthly,clock.toLocalTime(),onPrayerZoneSelected)
-                        "crypto" -> CryptoDetail(coins,market,btcTrend)
-                        "development" -> DevelopmentDetail(github,dev)
                     }
                 }
             }

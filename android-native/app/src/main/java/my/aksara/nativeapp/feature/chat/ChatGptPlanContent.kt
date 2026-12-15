@@ -461,11 +461,6 @@ internal object ChatGptTrialOwner {
                 if(trial.routeSelected)AksaraButton(uiLabel("Deactivate","Nyahaktifkan"),{trial.deactivate()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
             }
         }else{
-            Row(Modifier.fillMaxWidth().heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                ProviderBrandIcon("chatgpt_plan",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
-                AksaraText(active?.email?.ifBlank{uiLabel("ChatGPT account","Akaun ChatGPT")}?:"ChatGPT Plus",Modifier.weight(1f),size=13f)
-                AksaraText(uiStatusLabel(trial.status),size=11f,color=AksaraUnifiedGlass.secondary)
-            }
             if(active==null||!active.hasCredentials()||!active.permitted){
                 AksaraButton(uiLabel("Continue with ChatGPT","Teruskan dengan ChatGPT"),{trial.signIn(context,active)},Modifier.fillMaxWidth(),height=40.dp,enabled=idle)
             }else{
