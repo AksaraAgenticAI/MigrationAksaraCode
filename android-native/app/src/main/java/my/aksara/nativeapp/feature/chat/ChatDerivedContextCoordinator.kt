@@ -62,6 +62,14 @@ internal class ChatDerivedContextCoordinator(
             ).also { unifiedContextEngine = it }
         }
 
+    /** New facts do not require rebuilding all archive vectors. Replacement
+     * and deletion still erase derived data before subsequent recall. */
+    fun ownerMemoryChanged(before:String,after:String){
+        val previous=NativeMemoryIntegrity.consolidate(before).lines().filter{it.isNotBlank()}.toSet()
+        val current=NativeMemoryIntegrity.consolidate(after).lines().filter{it.isNotBlank()}.toSet()
+        if(!current.containsAll(previous))scheduleClear()
+    }
+
     fun scheduleClear() {
         indexedContextFingerprint = null
         val previousClear = indexClearJob
@@ -100,7 +108,8 @@ internal class ChatDerivedContextCoordinator(
         fingerprint: String,
         maxHistoryChars: Int,
         maxHistoryTurns: Int,
-        factStamps: List<FactStamp> = emptyList()
+        factStamps: List<FactStamp> = emptyList(),
+        memoryNotes:String=""
     ): UnifiedContextEngine.RetrievedContext {
         awaitPendingClear()
         return derivedIndexMutex.withLock {
@@ -110,7 +119,7 @@ internal class ChatDerivedContextCoordinator(
             engine.rebuildIndex(semanticCorpus, memoryEnabled = true, factStamps = factStamps)
             indexedContextFingerprint = fingerprint
         }
-        engine.retrieve(completed, question, "", memoryEnabled = true,
+        engine.retrieve(completed, question, memoryNotes, memoryEnabled = true,
             maxHistoryChars = maxHistoryChars, maxHistoryTurns = maxHistoryTurns,
             semanticMessages = semanticCorpus, factStamps = factStamps)
         }

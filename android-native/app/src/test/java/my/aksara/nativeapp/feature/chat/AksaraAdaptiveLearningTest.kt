@@ -22,6 +22,6 @@ class AksaraAdaptiveLearningTest {
     @Test fun ordinaryChatAndInvalidInputDoNotWrite() {
         assertNull(AksaraAdaptiveLearning.command("Apakah Kotlin?",true,""))
         assertNull(AksaraAdaptiveLearning.command("belajar: tiada pemisah",true,"")!!.notes)
-        assertNull(AksaraAdaptiveLearning.command("belajar: Kotlin => guna coroutine",true,"x".repeat(my.aksara.nativeapp.core.storage.NativeMemoryDefaults.MAX_NOTE_CHARS))!!.notes)
+        assertTrue(AksaraAdaptiveLearning.command("belajar: Kotlin => guna coroutine",true,"x".repeat(40_000))!!.notes!!.length>40_000)
     }
 }

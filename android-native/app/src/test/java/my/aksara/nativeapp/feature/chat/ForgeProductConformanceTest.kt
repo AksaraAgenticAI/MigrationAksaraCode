@@ -7,6 +7,29 @@ import kotlin.random.Random
 
 /** Forge host-only behavioral checks of actual production functions, no network or Android device. */
 class ForgeProductConformanceTest {
+    @Test fun canonicalMemoryCapacityRetrievalAndDeletionFixtures(){
+        var notes=(1..500).joinToString("\n"){n->"[Pengetahuan pengguna] record$n => item$n"}
+        notes=AksaraMemoryProfile.learn(notes,"nama projek aku Orchid")
+        assertTrue(notes.lines().size>500)
+        val probes=listOf("apa nama projek aku","What is my project name?","projek utama")
+        val timings=mutableListOf<Long>()
+        var relevant=0
+        for(q in probes){
+            val start=System.nanoTime()
+            val selected=ContextPolicy.selectMemory(notes,q)
+            timings.add(System.nanoTime()-start)
+            if(selected.contains("Orchid"))relevant++
+            assertFalse(selected.contains("record499"))
+        }
+        assertEquals(probes.size,relevant)
+        assertTrue(timings.all{it>=0})
+        val before=my.aksara.nativeapp.core.storage.SavedConversationContext(memoryNotes=notes)
+        val deleted=AksaraContinuousLearning.stampFactChanges(before,
+            notes.lines().filterNot{it.contains("Projek utama => Orchid")}.joinToString("\n"),100)
+        assertFalse(ContextPolicy.selectMemory(deleted.memoryNotes,"nama projek aku").contains("Orchid"))
+        assertTrue(deleted.learning.factStamps.any{it.forgotten})
+    }
+
     @Test fun providerHardEvidenceOverridesStaleOnlineLabel() {
         val statuses = listOf("online", " ONLINE ", "ready", "offline", "error", "")
         val cases = mapOf(400 to "misconfigured", 401 to "auth error", 402 to "rate limited",

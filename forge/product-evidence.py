@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 
 CLASS = "my.aksara.nativeapp.feature.chat.ForgeProductConformanceTest"
 CASES = {
+    "canonicalMemoryCapacityRetrievalAndDeletionFixtures": "canonical-memory-lifecycle",
     "providerHardEvidenceOverridesStaleOnlineLabel": "provider-health",
     "latestRefreshGateMatchesSequentialOwnershipModel": "refresh-ownership",
     "archiveMergeRetainsStableIdsOrderAndLatestVersions": "session-archive",

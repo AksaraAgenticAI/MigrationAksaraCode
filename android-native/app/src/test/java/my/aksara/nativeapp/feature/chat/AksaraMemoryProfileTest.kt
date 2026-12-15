@@ -4,6 +4,52 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraMemoryProfileTest{
+    @Test fun normalizedTopicAndGroundedUpdateKeepUnrelatedFacts(){
+        val old="[Pengetahuan pengguna] editor => Helix\n[Pengetahuan pengguna] Projek utama => Cedar"
+        val q="Editor sekarang Vim"
+        val proposal="""{"facts":[{"topic":"editor","value":"Vim","evidence":"Editor sekarang Vim","operation":"update"}]}"""
+        val updated=AksaraMemoryProfile.mergeSynthesis(old,q,proposal)
+        assertTrue(updated.contains("editor => Vim"))
+        assertTrue(updated.contains("Cedar"))
+        assertFalse(updated.contains("Helix"))
+        assertEquals(old,AksaraMemoryProfile.mergeSynthesis(old,q,proposal,setOf("editor")))
+        assertEquals(old,AksaraMemoryProfile.mergeSynthesis(old,q,proposal.replace("Vim","Invented")))
+        val negative="Aku tak suka kopi"
+        assertNotNull(AksaraMemoryProfile.synthesisPrompt(negative))
+        assertTrue(AksaraMemoryProfile.mergeSynthesis("",negative,
+            """{"facts":[{"topic":"kopi","value":"tak suka kopi","evidence":"Aku tak suka kopi","kind":"preference"}]}""").contains("tak suka kopi"))
+    }
+
+    @Test fun deferredResultsAreSourceBoundAndIdempotent(){
+        val proposal="""{"sources":[{"id":"u1","facts":[{"topic":"projek","value":"Orchid"}]},{"id":"other","facts":[]},{"id":"u2","facts":[]}]}"""
+        val result=AksaraMemoryProfile.deferredResults(proposal,setOf("u1","u2"))
+        assertEquals(setOf("u1","u2"),result.keys)
+        assertTrue(AksaraMemoryProfile.mergeSynthesis("","projek Orchid",result.getValue("u1")).contains("Orchid"))
+        assertTrue(AksaraMemoryProfile.recognizedProposal(result.getValue("u2")))
+        assertTrue(AksaraMemoryProfile.deferredResults("""{"sources":[{"id":"u1","facts":[]},{"id":"u1","facts":[]}]}""",setOf("u1")).isEmpty())
+    }
+
+    @Test fun ordinaryInformalCaptureFallback(){
+        val first=AksaraMemoryProfile.learn("","hi nama Ari duk Klang Selangor")
+        assertTrue(first,first.contains("Identiti => Ari"))
+        assertTrue(first,first.contains("Lokasi => Klang Selangor"))
+        val next=AksaraMemoryProfile.learn(first,"ada ikan dan ayam, tapi aku lebih suka ikan")
+        assertTrue(next,next.contains("Lebih suka ikan"))
+        assertFalse(next.contains("Suka ayam"))
+        assertEquals("",AksaraMemoryProfile.learn("","hi nama dia Ari duk Klang"))
+    }
+
+    @Test fun informalMultiFactProposalAndLegacyCapacity(){
+        val q="hi nama Ari duk Klang"
+        val json="""{"facts":[{"topic":"nama","value":"Ari"},{"topic":"duk","value":"Klang"}]}"""
+        val existing="x".repeat(40_000)
+        val notes=AksaraMemoryProfile.mergeSynthesis(existing,q,json)
+        assertTrue(notes.startsWith(existing))
+        assertTrue(notes.contains("Identiti => Ari"))
+        assertTrue(notes.contains("duk => Klang"))
+        assertFalse(AksaraMemoryProfile.mergeSynthesis("",q,json.replace("Klang","Ipoh")).contains("Ipoh"))
+    }
+
     @Test fun ordinaryProjectAndOpenAttributeCapture(){
         for(q in listOf("nama projek aku jennacyclone","nama projek aku ialah jennacyclone","projek aku ialah jennacyclone","my project is jennacyclone")){
             val notes=AksaraMemoryProfile.learn("",q)

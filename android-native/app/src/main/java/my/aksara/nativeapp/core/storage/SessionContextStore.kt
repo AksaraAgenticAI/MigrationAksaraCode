@@ -19,7 +19,6 @@ import javax.crypto.spec.GCMParameterSpec
 data class ThoughtEntry(val idea:String, val status:String)
 internal object NativeMemoryDefaults {
     const val ENABLED = true
-    const val MAX_NOTE_CHARS = 32_000
     // Respect a recorded choice; only absent settings inherit the owner default.
     fun enabled(obj:JSONObject):Boolean = if(!obj.has("memoryEnabled")) ENABLED else obj.optBoolean("memoryEnabled",false)
 }
@@ -87,7 +86,7 @@ class SessionContextStore(context:Context) {
             summary=obj.optString("summary").take(4000),
             summarizedThrough=obj.optInt("summarizedThrough",0).coerceAtLeast(0),
             memoryEnabled=NativeMemoryDefaults.enabled(obj),
-            memoryNotes=obj.optString("memoryNotes").take(NativeMemoryDefaults.MAX_NOTE_CHARS),
+            memoryNotes=obj.optString("memoryNotes"),
             adaptiveDrafts=(obj.optJSONArray("adaptiveDrafts") ?: JSONArray()).let { rows ->
                 (0 until minOf(rows.length(),12)).mapNotNull { i -> (rows.opt(i) as? String)?.take(600) }
             },
@@ -106,7 +105,7 @@ class SessionContextStore(context:Context) {
             .put("summary",data.summary.take(4000))
             .put("summarizedThrough",data.summarizedThrough.coerceAtLeast(0))
             .put("memoryEnabled",data.memoryEnabled)
-            .put("memoryNotes",data.memoryNotes.take(NativeMemoryDefaults.MAX_NOTE_CHARS))
+            .put("memoryNotes",data.memoryNotes)
             .put("adaptiveDrafts",JSONArray().apply { data.adaptiveDrafts.takeLast(12).forEach { put(it.take(600)) } })
             .put("lastReflection",data.lastReflection.take(400))
             .put("learning",data.learning.encode())
@@ -121,6 +120,8 @@ class SessionContextStore(context:Context) {
             } })
         val cipher=Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE,key()) }
         val bytes=byteArrayOf(1)+cipher.iv+cipher.doFinal(obj.toString().toByteArray(Charsets.UTF_8))
+        val available=file.baseFile.parentFile?.usableSpace?:Long.MAX_VALUE
+        require(available>=bytes.size.toLong()) { "Insufficient storage for encrypted memory; previous record retained." }
         val stream=file.startWrite()
         try{stream.write(bytes);file.finishWrite(stream)}
         catch(e:Exception){file.failWrite(stream);throw e}
