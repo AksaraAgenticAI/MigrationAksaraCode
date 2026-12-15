@@ -59,3 +59,6 @@ The owner reiterates the existing product objective: ordinary natural-language M
 ## Follow-on implementation — catalogue lifecycle and diagnostics
 - Record advertised/compatible/unapproved/changed/unsupported/executable counts without raw error bodies. Distinguish authorized, review pending, disconnected, connected, incompatible and timeout paths.
 - Newly approved connector tools persist schema/description digests in the existing encrypted registry; reconnect filters materially changed tools and requires review. Legacy name-only approval remains compatible (no historical descriptor exists for comparison); explicit review upgrades it. No new OAuth scopes. Tests cover codec and stable fingerprint ordering. Full model-driven catalogue navigation and general semantic admission still incomplete.
+
+## Adaptive catalogue navigation
+- Build resource-bounded pages from the same approved, eligible catalogue. Stable tool indices survive page changes. The provider may request a local catalogue page using the existing decision protocol; this never invokes a remote tool, counts as evidence, grants permissions or bypasses write approval. Oversized individual schemas are reported to the planner. Test covers multi-page coverage and byte budget. General semantic routing, newly discovered action classification and full schema coverage still require work.

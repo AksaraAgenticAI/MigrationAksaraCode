@@ -6,6 +6,16 @@ import org.junit.Test
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 
 class McpChatToolsTest {
+    @Test fun cataloguePagesPreserveAllFittingIndices(){
+        val rows=(0 until 30).map{i->"server" to JSONObject().put("index",i).put("description","x".repeat(100))}
+        val pages=McpChatTools.cataloguePages(rows,500)
+        assertTrue(pages.size>1)
+        assertTrue(pages.all{it.toString().length<=500})
+        val indices=pages.flatMap{page->(0 until page.length()).map{page.getJSONObject(it).getInt("index")}}
+        assertEquals((0 until 30).toSet(),indices.toSet())
+        assertEquals(indices.size,indices.distinct().size)
+    }
+
     @Test fun relevantDiscoveredToolRanksBeforeUnrelatedTools(){
         val question="Semak commit terkini repository GitHub"
         assertTrue(McpChatTools.toolRelevance(question,"list_commits","List repository commits") >
