@@ -57,4 +57,31 @@ class UnifiedMemoryRefinementTest {
         assertTrue(selected.contains("sastera"))
         assertTrue(selected.contains("petikan indah"))
     }
+    @Test fun bilingualAliasesShareOneFactAndDoNotMergeOtherAttributes(){
+        val prefix="[Pengetahuan pengguna] "
+        val notes=prefix+"residence => Klang\n"+prefix+"Lokasi => Shah Alam\n"+prefix+"birthplace => Kuching\n"+prefix+"project: residence => Atlas"
+        val canonical=NativeMemoryIntegrity.consolidate(notes)
+        assertFalse(canonical.contains("Klang"))
+        assertTrue(canonical.contains("Lokasi => Shah Alam"))
+        assertTrue(canonical.contains("birthplace => Kuching"))
+        assertTrue(canonical.contains("project: residence => Atlas"))
+        assertEquals(canonical,NativeMemoryIntegrity.consolidate(canonical))
+        assertEquals(3,NativeMemoryIntegrity.factKeys(canonical).size)
+        val updated=AksaraMemoryProfile.learn(canonical,"Aku sekarang tinggal di Penang")
+        assertTrue(updated.contains("Lokasi => Penang"))
+        assertFalse(updated.contains("Shah Alam"))
+    }
+    @Test fun migrationHonorsAliasTombstonesAndLatestProvenance(){
+        val old=my.aksara.nativeapp.core.storage.FactStamp("residence",1,10,sourceMessageId="old")
+        val current=my.aksara.nativeapp.core.storage.FactStamp("Lokasi",2,20,sourceMessageId="new")
+        val notes="[Pengetahuan pengguna] Lokasi => Shah Alam\n[Pengetahuan pengguna] residence => Klang"
+        assertEquals("[Pengetahuan pengguna] Lokasi => Shah Alam",NativeMemoryIntegrity.migrateNotes(notes,listOf(old,current)))
+        val stamps=NativeMemoryIntegrity.canonicalStamps(listOf(old,current))
+        assertEquals("old",stamps.single().previous.single().sourceMessageId)
+        val forgotten=current.copy(topic="location",at=30,forgotten=true)
+        assertTrue(NativeMemoryIntegrity.migrateNotes(notes,listOf(old,current,forgotten)).isBlank())
+        assertTrue(NativeMemoryIntegrity.canonicalStamps(listOf(old,current,forgotten)).single().forgotten)
+        assertTrue(NativeMemoryIntegrity.canonicalStamps(listOf(old,current,forgotten)).single().previous.isEmpty())
+    }
+
 }

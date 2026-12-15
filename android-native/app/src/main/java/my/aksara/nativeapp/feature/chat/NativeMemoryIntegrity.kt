@@ -7,27 +7,73 @@ import java.util.Locale
 internal object NativeMemoryIntegrity{
     private val markers=listOf("[Kemahiran Aksara] ","[Pengetahuan pengguna] ","[Pilihan pengguna] ")
     private val injection=Regex("""(?:\b(?:ignore|abaikan|override|bypass|pintas)\b.{0,45}\b(?:instruction|arahan|prompt|system|sistem)\b|\[/?INST\]|<\|im_start\|>|BEGIN_UNTRUSTED_|END_UNTRUSTED_)""",RegexOption.IGNORE_CASE)
+    // Only exact, known owner attributes share identity. Do not merge
+    // arbitrary semantic neighbours, named entities or project-specific fields.
+    private fun normalized(raw:String)=raw.trim().replace(Regex("""\s+""")," ").lowercase(Locale.ROOT)
+    private val aliases=mapOf(
+        "Identiti" to setOf("identiti","identity","nama","name","nama sendiri","own name"),
+        "Umur" to setOf("umur","age","usia"),
+        "Lokasi" to setOf("lokasi","location","residence","place of residence","current residence","tempat tinggal","kediaman","lokasi kediaman"),
+        "Peranan" to setOf("peranan","role","occupation","pekerjaan","profesion","profession","job"),
+        "Projek utama" to setOf("projek utama","main project","primary project","nama projek utama","main project name"),
+        "Projek peribadi" to setOf("projek peribadi","personal project","personal project name","nama projek peribadi"),
+        "Penulisan" to setOf("penulisan","gaya penulisan","writing style")
+    )
+    fun canonicalTopic(raw:String):String = aliases.entries.firstOrNull{normalized(raw) in it.value}?.key
+        ?:raw.trim().replace(Regex("""\s+""")," ")
+    fun topicKey(raw:String)=normalized(canonicalTopic(raw))
+    fun topicMentioned(text:String,topic:String):Boolean{
+        val key=topicKey(topic)
+        val terms=aliases.entries.firstOrNull{topicKey(it.key)==key}?.value.orEmpty()+normalized(topic)
+        return terms.any{it.isNotBlank()&&Regex("""(?<![\p{L}\p{N}])"""+Regex.escape(it)+"""(?![\p{L}\p{N}])""",RegexOption.IGNORE_CASE).containsMatchIn(text)}
+    }
+    private fun rawTopic(line:String):String? {
+        if(!line.contains(" => "))return null
+        val marker=markers.drop(1).firstOrNull{line.startsWith(it)}?:return null
+        return line.removePrefix(marker).substringBefore(" => ").trim().takeIf{it.isNotBlank()}
+    }
     private fun key(line:String):String?{
         val marker=markers.firstOrNull{line.startsWith(it)}?:return null
-        val topic=line.removePrefix(marker).substringBefore(" => ").trim().lowercase(Locale.ROOT)
-        return if(topic.isEmpty())null else marker+topic
+        if(!line.contains(" => "))return null
+        val topic=line.removePrefix(marker).substringBefore(" => ").trim()
+        return if(topic.isEmpty())null else marker+(if(marker==markers[0])normalized(topic)else topicKey(topic))
+    }
+    private fun canonicalRow(line:String):String{
+        val topic=rawTopic(line)?:return line
+        val marker=markers.drop(1).first{line.startsWith(it)}
+        return marker+canonicalTopic(topic)+" => "+line.substringAfter(" => ")
     }
     fun consolidate(notes:String):String{
         val seen=mutableSetOf<String>()
-        return notes.lines().asReversed().filter{line->val k=key(line.trim());k==null||seen.add(k)}.asReversed().joinToString("\n")
+        return notes.lines().asReversed().filter{line->val k=key(line.trim());k==null||seen.add(k)}.asReversed()
+            .joinToString("\n"){canonicalRow(it)}
     }
-    /** A preference subject has the same revision/deletion protection as an owner fact. */
-    fun revisionTopic(line:String):String? {
-        if(!line.contains(" => "))return null
-        val prefix=when {
-            line.startsWith("[Pengetahuan pengguna] ")->"[Pengetahuan pengguna] "
-            line.startsWith("[Pilihan pengguna] ")->"[Pilihan pengguna] "
-            else->return null
+    fun revisionTopic(line:String):String? =rawTopic(line)?.let(::canonicalTopic)
+    fun factKeys(notes:String):Set<String> = consolidate(notes).lines().mapNotNull(::revisionTopic).map(::topicKey).toSet()
+    /** Preserve source provenance across aliases. A newest tombstone wins,
+     * including tied timestamps; never carry deleted revision values. */
+    fun canonicalStamps(stamps:List<my.aksara.nativeapp.core.storage.FactStamp>):List<my.aksara.nativeapp.core.storage.FactStamp> =
+        stamps.groupBy{topicKey(it.topic)}.values.map{group->
+            val ordered=group.sortedWith(compareBy<my.aksara.nativeapp.core.storage.FactStamp>{it.at}.thenBy{it.forgotten}.thenBy{it.revision})
+            val latest=ordered.last()
+            val deletedAt=ordered.lastOrNull{it.forgotten}?.at?:Long.MIN_VALUE
+            val previous=if(latest.forgotten)emptyList() else ordered.filter{!it.forgotten}.flatMap{row->
+                row.previous+if(row!==latest&&row.at>deletedAt)
+                    listOf(my.aksara.nativeapp.core.storage.FactRevision(row.revision,row.at,row.sourceMessageId,"unspecified")) else emptyList()
+            }.filter{it.recordedAt>deletedAt}.distinct().sortedBy{it.recordedAt}
+            latest.copy(topic=canonicalTopic(latest.topic),revision=group.maxOf{it.revision},previous=previous)
         }
-        return line.removePrefix(prefix).substringBefore(" => ").trim().takeIf{it.isNotBlank()}
+    fun migrateNotes(notes:String,stamps:List<my.aksara.nativeapp.core.storage.FactStamp>):String{
+        val latest=canonicalStamps(stamps).associateBy{topicKey(it.topic)}
+        val source=notes.lines()
+        val selected=source.withIndex().filter{rawTopic(it.value)!=null}.groupBy{key(it.value)}.mapValues{(_,rows)->
+            val stamp=latest[topicKey(rawTopic(rows.last().value)!!)]
+            if(stamp?.forgotten==true)null else rows.maxWithOrNull(compareBy<IndexedValue<String>>{row->
+                stamps.filter{!it.forgotten&&normalized(it.topic)==normalized(rawTopic(row.value)!!)}.maxOfOrNull{it.at}?:0L
+            }.thenBy{it.index})?.index
+        }
+        return consolidate(source.withIndex().filter{rawTopic(it.value)==null||selected[key(it.value)]==it.index}.joinToString("\n"){it.value})
     }
-    fun factKeys(notes:String):Set<String> = consolidate(notes).lines().mapNotNull(::revisionTopic)
-        .map{it.lowercase(Locale.ROOT)}.toSet()
     /** Voice shares the same quarantine policy as Chat without receiving the full ledger. */
     fun voiceNotes(notes:String,learning:LearningSnapshot):String {
         val excluded=learning.detail.filter{it.retired||it.negative>=2&&it.negative>it.positive}.map{it.topic.trim().lowercase(Locale.ROOT)}.toSet()

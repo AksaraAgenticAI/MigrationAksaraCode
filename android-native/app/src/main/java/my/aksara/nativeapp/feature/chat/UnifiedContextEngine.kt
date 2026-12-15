@@ -329,9 +329,9 @@ internal class UnifiedContextEngine(
         val graph = graphPairs.flatten().distinctBy { it.id }
         // E5 note matches can lead back to their exact, still-eligible owner
         // sources. This is an association, not an inferred new fact or truth claim.
-        val noteRanks=memoryTopics.mapIndexed{index,topic->topic.trim().lowercase(java.util.Locale.ROOT) to index}.toMap()
+        val noteRanks=memoryTopics.mapIndexed{index,topic->NativeMemoryIntegrity.topicKey(topic) to index}.toMap()
         val associatedPairs=factStamps.asSequence().filter{!it.forgotten&&it.sourceMessageId.isNotBlank()}
-            .mapNotNull{stamp->noteRanks[stamp.topic.trim().lowercase(java.util.Locale.ROOT)]?.let{rank->
+            .mapNotNull{stamp->noteRanks[NativeMemoryIntegrity.topicKey(stamp.topic)]?.let{rank->
                 pairsBySource[hash(stamp.sourceMessageId)]?.let{pair->rank to pair}
             }}.sortedBy{it.first}.map{listOf(it.second.first,it.second.second)}
             .distinctBy{it.first().id}.toList()

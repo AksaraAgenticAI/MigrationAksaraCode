@@ -123,10 +123,10 @@ internal class ChatContextMaintenance(
         for(row in eligible){
             if(!isCurrent()||savedContext!=before)return null
             val blocked=next.learning.factStamps.filter{it.forgotten||it.at>row.at}
-                .map{it.topic.trim().lowercase(java.util.Locale.ROOT)}.toSet()
+                .map{NativeMemoryIntegrity.topicKey(it.topic)}.toSet()
             val known=NativeMemoryIntegrity.factKeys(next.memoryNotes)
             val additions=AksaraMemoryProfile.learn("",row.text).lines().filter{entry->
-                val topic=NativeMemoryIntegrity.revisionTopic(entry)?.trim()?.lowercase(java.util.Locale.ROOT)
+                val topic=NativeMemoryIntegrity.revisionTopic(entry)?.let(NativeMemoryIntegrity::topicKey)
                 topic!=null&&topic !in known&&topic !in blocked
             }
             if(additions.isNotEmpty()){
@@ -201,7 +201,7 @@ internal class ChatContextMaintenance(
 
     private fun applyDeferredProposal(before:SavedConversationContext,question:String,sourceAt:Long,sourceId:String,proposal:String):SavedConversationContext {
         val blocked=before.learning.factStamps.filter{it.forgotten||it.at>sourceAt}
-            .map{it.topic.trim().lowercase(java.util.Locale.ROOT)}.toSet()
+            .map{NativeMemoryIntegrity.topicKey(it.topic)}.toSet()
         val alreadyCaptured=before.learning.factStamps.any{!it.forgotten&&it.sourceMessageId==sourceId}
         val learned=AksaraMemoryProfile.mergeSynthesis(before.memoryNotes,question,proposal,blocked,
             preserveExisting=alreadyCaptured)

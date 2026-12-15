@@ -23,8 +23,8 @@ object ContextPolicy {
         fun match(row:Message,stamp:FactStamp,pattern:Regex):Boolean =
             stamp.previous.any{it.sourceMessageId.isNotBlank()&&it.sourceMessageId==row.id} ||
             pattern.containsMatchIn(row.text) || row.role=="user" &&
-                stamp.topic.trim().lowercase(Locale.ROOT) in topicCache.getOrPut(row.id){
-                    AksaraMemoryProfile.factTopics(row.text).map{it.lowercase(Locale.ROOT)}.toSet()
+                NativeMemoryIntegrity.topicKey(stamp.topic) in topicCache.getOrPut(row.id){
+                    AksaraMemoryProfile.factTopics(row.text).map(NativeMemoryIntegrity::topicKey).toSet()
                 }
         val matching = rows.filter { row -> rules.any { (stamp, pattern) ->
             stamp.at > row.at && match(row,stamp,pattern)
@@ -221,7 +221,7 @@ object ContextPolicy {
         val bySource=stamps.filter{!it.forgotten&&it.sourceMessageId.isNotBlank()}.groupBy{it.sourceMessageId}
         return matches.asSequence().filter{it.role=="user"&&!it.incomplete&&!NativeSemanticRetrieval.blocksMemory(it.text)}
             .flatMap{row->(bySource[row.id].orEmpty().map{it.topic}+AksaraMemoryProfile.factTopics(row.text)).asSequence()}
-            .map{it.trim().lowercase(Locale.ROOT)}.filter{it in known}.distinct().toList()
+            .map(NativeMemoryIntegrity::topicKey).filter{it in known}.distinct().toList()
     }
 
     internal fun transportIdentity(line:String):String {
@@ -229,7 +229,7 @@ object ContextPolicy {
         val whitespace=Regex("""\s+""")
         // Preserve case and punctuation in values (e.g. code identifiers),
         // and preserve distinct subjects even when their values are identical.
-        return line.substringBefore(']')+"] "+topic.trim().lowercase(Locale.ROOT).replace(whitespace," ")+
+        return line.substringBefore(']')+"] "+NativeMemoryIntegrity.topicKey(topic)+
             " => "+line.substringAfter(" => ").trim().replace(whitespace," ")
     }
 
@@ -257,14 +257,14 @@ object ContextPolicy {
             else line to (exact*20+related*4+(if(semantic>=0)12-semantic*3 else 0)+(record?.let{(it.positive-it.negative).coerceIn(-4,4)-(if(it.updatedAt>0&&System.currentTimeMillis()-it.updatedAt>90L*86400000L)2 else 0)}?:0))
         }.sortedByDescending{it.second}.distinctBy{it.first.substringBefore(" => ").trim().lowercase(Locale.ROOT)}.map{it.first}
         val profileRecall=AksaraMemoryProfile.isProfileRecall(question)
-        val localFactHints=semanticFactTopics.map{it.trim().lowercase(Locale.ROOT)}.toSet()
+        val localFactHints=semanticFactTopics.map(NativeMemoryIntegrity::topicKey).toSet()
         val facts=lines.filter{it.startsWith(factMarker)}
             .mapIndexed{index,line->
                 val body=line.removePrefix(factMarker)
                 val key=body.substringBefore(" => ").trim()
                 val topic=conceptTokens(key)
                 val value=conceptTokens(body.substringAfter(" => ",""))
-                val semantic=if(key.lowercase(Locale.ROOT) in localFactHints)3 else 0
+                val semantic=if(NativeMemoryIntegrity.topicKey(key) in localFactHints)3 else 0
                 Triple(index,line,topic.count{it in target}*4+value.count{it in target}+semantic)
             }.filter{profileRecall||it.third>0}
             .sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenByDescending{it.first})
@@ -272,7 +272,7 @@ object ContextPolicy {
         val preferenceRecall=Regex("""\b(?:suka|gemar|minat|kegemaran|pilihan|favourite|favorite|preferences|interests|like|enjoy)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
         val preferences=lines.filter{it.startsWith("[Pilihan pengguna] ")}
             .mapIndexed{index,line->Triple(index,line,conceptTokens(line).count{it in target}+
-                if(NativeMemoryIntegrity.revisionTopic(line)?.lowercase(Locale.ROOT) in localFactHints)3 else 0)}
+                if(NativeMemoryIntegrity.revisionTopic(line)?.let(NativeMemoryIntegrity::topicKey) in localFactHints)3 else 0)}
             .sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenByDescending{it.first})
             .filter{profileRecall||preferenceRecall||it.third>0||
                 it.second.substringBefore(" => ").removePrefix("[Pilihan pengguna] ").lowercase(Locale.ROOT) in setOf("bahasa","gaya jawapan","gaya","panjang","tahap teknikal","format")}.map{it.second}
