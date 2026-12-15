@@ -73,6 +73,7 @@ internal object ChatAutonomousTurnRunner {
                     val params=org.json.JSONObject().put("model",paid.model).put("prompt",paid.prompt)
                         .put("size",paid.size).put(if(paid.video)"aspect_ratio" else "quality",paid.quality)
                         .apply{if(paid.video)put("seconds",paid.seconds)
+                            if(paid.speech)put("voice",paid.voice).put("response_format","mp3")
                             if(paid.requiresImage)put("reference_image","One selected local image will be sent to this provider")}
                     val recipient=my.aksara.nativeapp.core.network.PersonalProviderCatalog.provider(paid.provider).name
                     val endpoint=paid.endpoint

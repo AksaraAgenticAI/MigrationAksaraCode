@@ -165,6 +165,20 @@ class PersonalProviderContractTest {
         assertEquals(budget.chars+4096*3,PersonalContextBudget.limits(gemini,access.copy(provider="gemini"),28000,2000,10000).chars)
     }
 
+    @Test fun dedicatedSpeechUsesRealMp3ArtifactAndDiscoveredVoice(){
+        val model=PersonalProviderCatalog.openRouterSpeech(JSONObject("""{"data":[{"id":"vendor/speech","input_modalities":[{"type":"text"}],"output_modalities":[{"type":"speech","supported_parameters":{"response_format":{"values":["mp3"]},"voice":{"values":["fixture_voice"]}}}]}]}""")).single()
+        val profile=PersonalProviderVault.Profile("openrouter",model.id,outputModalities=model.outputModalities,
+            discoveredMediaAdapter=model.mediaAdapter,mediaMethods=model.methods)
+        val parsed=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Jana audio: Selamat pagi")!!)
+        val task=parsed.personalMedia!!
+        assertTrue(task.speech)
+        assertFalse(task.video)
+        assertEquals("fixture_voice",task.voice)
+        assertEquals("Selamat pagi",task.prompt)
+        assertEquals("output.mp3",parsed.kind!!.nameOnDisk)
+        assertEquals("https://openrouter.ai/api/v1/audio/speech",PersonalMediaWire.request(task,"synthetic-test-key").url.toString())
+        assertNull(PersonalMediaRequest.naturalCommand(profile,"Terangkan audio"))
+    }
     @Test fun dedicatedOpenRouterVideoUsesCatalogAndProviderBoundRecovery(){
         val row=PersonalProviderCatalog.openRouterVideos(JSONObject("""{"data":[{"id":"alibaba/wan-2.7","input_modalities":[{"type":"text"},{"type":"image"}],"required_input_modalities":["text"],"supported_frame_images":["first_frame"]}]}""")).single()
         val profile=PersonalProviderVault.Profile("openrouter",row.id,outputModalities=row.outputModalities,

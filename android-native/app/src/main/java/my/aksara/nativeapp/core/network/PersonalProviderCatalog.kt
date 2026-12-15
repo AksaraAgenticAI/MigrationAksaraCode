@@ -48,6 +48,27 @@ internal object PersonalProviderCatalog {
                 mediaAdapter="openrouter_video",mediaReference=reference)
         }.distinctBy{it.id}
     }
+    /** Initial speech executor accepts actual MP3 output, not raw PCM renamed as audio. */
+    fun openRouterSpeech(response:JSONObject):List<Model>{
+        val rows=response.optJSONArray("data")?:error("Invalid speech catalogue")
+        require(rows.length()<=10000)
+        return (0 until rows.length()).mapNotNull{i->
+            val row=rows.optJSONObject(i)?:return@mapNotNull null
+            val id=row.optString("id")
+            if(!validModel(id)||!id.contains('/'))return@mapNotNull null
+            val inputs=row.optJSONArray("input_modalities")?:JSONArray()
+            if((0 until inputs.length()).none{inputs.optJSONObject(it)?.optString("type")=="text"})return@mapNotNull null
+            val outputs=row.optJSONArray("output_modalities")?:JSONArray()
+            val parameters=(0 until outputs.length()).mapNotNull{outputs.optJSONObject(it)}
+                .firstOrNull{it.optString("type")=="speech"}?.optJSONObject("supported_parameters")?:return@mapNotNull null
+            val formats=parameters.optJSONObject("response_format")?.optJSONArray("values")?:return@mapNotNull null
+            if((0 until formats.length()).none{formats.optString(it)=="mp3"})return@mapNotNull null
+            val voices=parameters.optJSONObject("voice")?.optJSONArray("values")?:JSONArray()
+            val methods=setOf("speech_mp3")+(0 until minOf(voices.length(),128)).map{voices.optString(it)}
+                .filter{validModel(it)}.map{"speech_voice:"+it}
+            Model(id,null,null,methods,outputModalities=setOf("audio"),mediaAdapter="openrouter_speech")
+        }.distinctBy{it.id}
+    }
     fun mergeImageCatalogue(chat:List<Model>,images:List<Model>):List<Model>{
         val byId=chat.associateBy{it.id}.toMutableMap()
         images.forEach{image->

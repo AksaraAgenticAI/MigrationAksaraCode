@@ -14,10 +14,11 @@ import java.util.concurrent.TimeUnit
 /** Explicit, single-generation media requests; never constructed by a model plan. */
 internal data class PersonalMediaRequest(
     val provider:String,val model:String,val prompt:String,val size:String,
-    val quality:String="",val seconds:Int=0,val recoveryId:String?=null,val edit:Boolean=false,val referenceVideo:Boolean=false,val routerVideo:Boolean=false
+    val quality:String="",val seconds:Int=0,val recoveryId:String?=null,val edit:Boolean=false,val referenceVideo:Boolean=false,val routerVideo:Boolean=false,val speech:Boolean=false,val voice:String=""
 ){
     val video get()=routerVideo||provider=="gemini"&&(model=="gemini-omni-1.2-flash"||recoveryId!=null)
     val endpoint get()=when{
+        provider=="openrouter"&&speech->"https://openrouter.ai/api/v1/audio/speech"
         provider=="openrouter"&&video->"https://openrouter.ai/api/v1/videos"
         video->"https://generativelanguage.googleapis.com/v1beta/interactions"
         provider=="gemini"->"https://generativelanguage.googleapis.com/v1beta/interactions"
@@ -29,7 +30,7 @@ internal data class PersonalMediaRequest(
     override fun toString()="[Personal media request redacted]"
     companion object {
         fun explicitCommand(question:String):Boolean =
-            Regex("""^/agent\s+run\s+(?:premiumimage|premiumedit|premiumvideo|premiumanimate|recovervideo)\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(question.trim())
+            Regex("""^/agent\s+run\s+(?:premiumimage|premiumedit|premiumvideo|premiumanimate|premiumspeech|recovervideo)\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(question.trim())
 
         /** Only the selected compatible media model, with an explicit creation request.
          * The caller presents exact parameters and obtains approval before dispatch. */
@@ -38,6 +39,13 @@ internal data class PersonalMediaRequest(
             if(q.length !in 1..4000||q.startsWith("/")||q.contains('\u0000'))return null
             val normalized=q.replace(Regex("\\s+")," ")
             if(Regex("""\b(?:jangan|do not|don't|tak nak|tidak mahu)\s+(?:jana|generate|buat|create|lukis|hasilkan|ubah|edit|sunting|animate|animasikan)\b""",RegexOption.IGNORE_CASE).containsMatchIn(normalized))return null
+            if(profile.mediaAdapter=="openrouter_speech"){
+                if(referenceImage)return null
+                val request=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|synthesize)\s+(?:audio|suara|narasi|speech|narration|voiceover)(?:\s+(?:voice|suara)\s+([A-Za-z0-9._:/@+\-]{1,200}))?\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matchEntire(q)?:return null
+                val voice=request.groupValues[1].ifBlank{profile.mediaMethods.filter{it.startsWith("speech_voice:")}.sorted().firstOrNull()?.substringAfter(':').orEmpty()}
+                if(voice.isBlank()||"speech_mp3" !in profile.mediaMethods)return null
+                return "/agent run premiumspeech: openrouter/"+profile.model+" "+voice+" mp3: "+request.groupValues[2]
+            }
             if(profile.mediaAdapter in setOf("openai_image","gemini_image","openrouter_image")){
                 val editing=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:ubah|sunting|edit|modify|retouch)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
                 if(referenceImage&&!editing||!referenceImage&&editing||editing&&!profile.mediaReference)return null
@@ -99,6 +107,12 @@ internal data class PersonalMediaRequest(
             val prompt=objective.substring(separator+1).trim()
             require(prompt.length in 1..4000&&!prompt.contains('\u0000')){"Premium media requires a prompt."}
             return when(mode){
+                "premiumspeech"->{
+                    require(spec.size==3&&spec[0].startsWith("openrouter/")&&spec[2]=="mp3")
+                    val model=spec[0].removePrefix("openrouter/")
+                    require(PersonalProviderCatalog.validModel(model)&&model.contains('/')&&PersonalProviderCatalog.validModel(spec[1]))
+                    PersonalMediaRequest("openrouter",model,prompt,"mp3",speech=true,voice=spec[1])
+                }
                 "premiumimage","premiumedit"->{
                     if(spec.size==3&&spec[0].startsWith("gemini/")&&spec[1]=="default"&&spec[2]=="default"){
                         val model=spec[0].removePrefix("gemini/")
@@ -180,6 +194,13 @@ internal object PersonalMediaWire {
             return Request.Builder().url(task.endpoint).header("x-goog-api-key",key).header("Accept","application/json")
                 .post(body.toString().toRequestBody(jsonType)).build()
         }
+        if(task.provider=="openrouter"&&task.speech){
+            require(!task.video&&!task.edit&&image==null&&PersonalProviderCatalog.validModel(task.model)&&
+                PersonalProviderCatalog.validModel(task.voice)&&task.size=="mp3")
+            val body=JSONObject().put("model",task.model).put("input",task.prompt).put("voice",task.voice).put("response_format","mp3")
+            return Request.Builder().url(task.endpoint).header("Authorization","Bearer "+key).header("Accept","audio/mpeg")
+                .post(body.toString().toRequestBody(jsonType)).build()
+        }
         if(task.provider=="openrouter"&&task.video){
             require(PersonalProviderCatalog.validModel(task.model)&&task.model.contains('/')&&!task.edit)
             val body=JSONObject().put("model",task.model).put("prompt",task.prompt)
@@ -231,6 +252,12 @@ internal object PersonalMediaWire {
         // Persist uncertainty before the only potentially charged POST, not before preflight.
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         beforePost()
+        if(task.speech){
+            val bytes=sendBinary(initial)
+            require(bytes.size>=12&&(String(bytes,0,3,Charsets.US_ASCII)=="ID3"||
+                bytes[0]==0xff.toByte()&&(bytes[1].toInt() and 0xe0)==0xe0)){"Invalid MP3 audio result."}
+            return bytes
+        }
         var data=send(initial)
         if(task.provider=="openrouter"&&task.video){
             val id=data.optString("id")

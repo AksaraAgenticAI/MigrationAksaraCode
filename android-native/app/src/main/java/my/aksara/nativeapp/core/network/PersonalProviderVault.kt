@@ -18,7 +18,8 @@ internal class PersonalProviderVault(context:Context) {
         val discoveredMediaAdapter:String?=null,val discoveredMediaReference:Boolean=false,val mediaMethods:Set<String> = emptySet()){
         val mediaAdapter:String? get()=PersonalProviderCatalog.mediaAdapter(provider,model)
             ?:discoveredMediaAdapter?.takeIf{provider=="openrouter"&&
-                (it=="openrouter_image"&&"image" in outputModalities||it=="openrouter_video"&&"video" in outputModalities)}
+                (it=="openrouter_image"&&"image" in outputModalities||it=="openrouter_video"&&"video" in outputModalities||
+                    it=="openrouter_speech"&&"audio" in outputModalities)}
         val mediaReference:Boolean get()=mediaAdapter in setOf("openai_image","gemini_image","gemini_video")||
             mediaAdapter in setOf("openrouter_image","openrouter_video")&&discoveredMediaReference
     }
@@ -70,8 +71,8 @@ internal class PersonalProviderVault(context:Context) {
                 require(PersonalProviderCatalog.validModel(model))
                 Credential(Profile(provider,model,item.optInt("contextTokens").takeIf{it>0},item.optInt("outputTokens").takeIf{it>0},item.optJSONArray("reasoning")?.let{a->(0 until minOf(a.length(),16)).map{a.optString(it)}.toSet()}.orEmpty(),item.optBoolean("toolCalling",false),
                     item.optJSONArray("outputModalities")?.let{a->(0 until minOf(a.length(),32)).map{a.optString(it)}.filter{it in setOf("text","image","video","audio","embedding")}.toSet()}.orEmpty(),
-                    item.optString("mediaAdapter").takeIf{it in setOf("openrouter_image","openrouter_video")},item.optBoolean("mediaReference",false),
-                    item.optJSONArray("mediaMethods")?.let{rows->(0 until minOf(rows.length(),32)).map{rows.optString(it)}.toSet()}.orEmpty()),item.getString("secret"))
+                    item.optString("mediaAdapter").takeIf{it in setOf("openrouter_image","openrouter_video","openrouter_speech")},item.optBoolean("mediaReference",false),
+                    item.optJSONArray("mediaMethods")?.let{rows->(0 until minOf(rows.length(),256)).map{rows.optString(it)}.toSet()}.orEmpty()),item.getString("secret"))
             }.also{rows->require(rows.map{it.profile.provider}.distinct().size==rows.size)}
             val a=container.optJSONObject("access")
             val access=if(a==null)Access()else Access(a.getString("mode"),a.getString("provider"),a.getInt("outputBudget"),a.getInt("maxCalls"),a.optBoolean("publicResearch",false),a.optBoolean("billingFallback",false),a.optBoolean("transientFallback",false))
