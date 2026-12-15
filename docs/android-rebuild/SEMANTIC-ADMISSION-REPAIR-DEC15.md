@@ -1,0 +1,5 @@
+# Semantic admission repair — PR 207
+
+Audit baseline 55468c5ad33d5da57b28bc28d9803cd8aa30ab3e. Android and Netlify use the same ordinary-reference grammar for confirmed domain false positives. Explicit context-sharing opt-in remains authoritative; trace distinguishes requested but restricted context from eligible provider routing. Deploy matching gateway after merge. Provider availability and real latency remain runtime observations.
+
+Independent negative and positive assertions, coordinated interest lists, broader canonical query aliases, E5 canonical retrieval without archive minimum and independent interrogative clauses, same-provider enrichment after partial capture, malformed local proposal fallback, no 600-character note truncation, and memory-first BYOK allocation are implemented. Existing transaction, provider consent, model window, resource governor and credential controls remain. URL classification, generalized semantic assertion handling and E5-only structured extraction without a generative runtime require further work. Tests added; execution pending.

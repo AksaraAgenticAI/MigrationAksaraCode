@@ -70,7 +70,7 @@ internal class ChatContextMaintenance(
         val local=if(NativeResourceGovernor.allowExtraWork(app))try{withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}}
             catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
         if(savedContext!=before||!isCurrentRequest())return false
-        val proposal=local?.takeIf{it.isNotBlank()}?:try{
+        val proposal=local?.takeIf{AksaraMemoryProfile.recognizedProposal(it)}?:try{
             withTimeoutOrNull(15_000L){providerProposal?.invoke(prompt)}
         }catch(e:CancellationException){throw e}catch(_:Exception){null}
         if(proposal.isNullOrBlank()||savedContext!=before||!isCurrentRequest()||!AksaraMemoryProfile.recognizedProposal(proposal))return false

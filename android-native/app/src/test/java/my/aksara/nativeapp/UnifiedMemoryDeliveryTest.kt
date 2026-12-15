@@ -7,6 +7,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class UnifiedMemoryDeliveryTest {
+    @Test fun semanticAdmissionAndLocalTransportDoNotDependOnArchiveSizeOrSixHundredCharacters(){
+        val notes=(1..20).joinToString("\n"){"[Pengetahuan pengguna] subject $it => value $it"}
+        assertTrue(ContextPolicy.canRankHistory("What is my subject?",0,notes))
+        assertTrue(ContextPolicy.canRankHistory("Explain ".repeat(100),0,notes))
+        assertEquals(notes,LocalChatRoute.selectedNotes(notes))
+        assertTrue(LocalChatRoute.prompt("What is my subject?",emptyList(),notes,true).contains("value 20"))
+        assertFalse(LocalChatRoute.prompt("What is my subject?",emptyList(),notes,false).contains("value 20"))
+    }
     @Test fun ordinaryPersonalProjectLabelDoesNotSuppressMemoryDelivery(){
         val notes="[Pengetahuan pengguna] Projek utama => Project Nebula\n[Pengetahuan pengguna] warna kegemaran => hijau zamrud"
         val single="Apakah nama projek peribadi aku?"

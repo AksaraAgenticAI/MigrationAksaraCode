@@ -290,13 +290,17 @@ internal class UnifiedContextEngine(
         } else {
             ""
         }
-        if (!memoryEnabled || question.length !in 3..400 ||
+        if (!memoryEnabled || question.length !in 3..4000 ||
             NativeSemanticRetrieval.isPrivate(question)) {
             return@withContext RetrievedContext(ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns), emptyList(), selectedMemory, emptyList())
         }
         val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars, maxHistoryTurns, fillSpare=false)
-        val queryVector = embeddingRuntime.embed(question.take(400), EmbeddingPurpose.QUERY)
-        val memoryTopics=canonicalTopics(memoryNotes,queryVector,maxHistoryChars)
+        val queryVector = embeddingRuntime.embed(question, EmbeddingPurpose.QUERY)
+        // Each independent interrogative clause receives its own canonical lookup.
+        val clauses=question.split(Regex("""\s+(?:dan|and)\s+(?=(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|what|who|where|which|how)\b)|(?<=\?)\s+""",RegexOption.IGNORE_CASE))
+            .map{it.trim()}.filter{it.length>=3}
+        val memoryTopics=(canonicalTopics(memoryNotes,queryVector,maxHistoryChars)+
+            if(clauses.size>1)clauses.flatMap{canonicalTopics(memoryNotes,embeddingRuntime.embed(it,EmbeddingPurpose.QUERY),maxHistoryChars)} else emptyList()).distinct()
         val matches = vectorIndex.search(queryVector, modelVersion, 8)
             .filter { it.similarity >= MIN_SEMANTIC_SIMILARITY }
         // Explicit owner revisions outrank older conversational assertions. Keep

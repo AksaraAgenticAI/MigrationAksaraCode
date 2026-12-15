@@ -7,8 +7,10 @@ internal object NativeSensitiveInput {
     // "Projek peribadi" describes an ordinary project category, not a credential
     // or a personal-data request. Preserve every other sensitive signal in the
     // original text, including actual secrets alongside this phrase.
-    private val ordinaryProjectLabel=Regex("""\b(?:projek|project)\s+peribadi\b""",RegexOption.IGNORE_CASE)
-    fun detected(text: String): Boolean = sensitivePattern.containsMatchIn(ordinaryProjectLabel.replace(text,"projek"))
+    // Typed ordinary domain references are not secrets. Adjacent values and
+    // credential labels remain subject to the sensitive-data check.
+    private val ordinaryReference=Regex("""\b(?:(?:projek|project)\s+peribadi|(?:llm|model|input|output|prompt|completion|pagination)\s+tokens?|tokens?\s+(?:llm|model|input|output|count|budget|usage|limit|penggunaan)|(?:kiraan|jumlah|bilangan|penggunaan|had)\s+token|(?:digital|public|central|commercial)\s+bank(?:ing)?|bank\s+(?:digital|pusat|komersial)|(?:bekerja|kerja)\s+di\s+bank|kesihatan\s+awam|public\s+health|(?:api|http|oauth)\s+authorization|authorization\s+(?:api|http|oauth|flow)|(?:github\s+)?(?:issue|pull request|pr|workflow run|job id|repository id)\s*#?\s*\d{1,12})\b""",RegexOption.IGNORE_CASE)
+    fun detected(text: String): Boolean = sensitivePattern.containsMatchIn(ordinaryReference.replace(text,"[ordinary reference]"))
     private val contactEmail=Regex("""[\w.+-]+@[\w.-]+\.[a-z]{2,}""",RegexOption.IGNORE_CASE)
     /** Only for explicitly approved private connector exchanges; normal chat is unchanged.
      * Ordinary email addresses do not by themselves constitute credentials. */

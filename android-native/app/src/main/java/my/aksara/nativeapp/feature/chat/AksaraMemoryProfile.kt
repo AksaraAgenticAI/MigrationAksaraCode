@@ -339,15 +339,17 @@ internal object AksaraMemoryProfile {
     /** Enumerated preferences have independent revision keys. Keep ambiguous
      * prose and mixed-polarity clauses on the existing semantic proposal path. */
     private fun preferenceCandidates(input:String):List<Candidate>{
-        preferenceCandidate(input)?.let{return listOf(it)}
         val q=input.trim().trimEnd('.','!')
         val m=preferenceStatement.matchEntire(q)?:return emptyList()
         val polarity=m.groupValues[1]
         val subject=m.groupValues[2].trim()
-        if(',' !in subject||!safeNatural("aku suka "+subject)||
-            transient.containsMatchIn(subject)||Regex("""[.!?;]\s|[\r\n]""").containsMatchIn(subject))return emptyList()
+        if(!safeNatural("aku suka "+subject)||
+            transient.containsMatchIn(subject)||Regex("""[.!?;]\s|[\r\n]""").containsMatchIn(subject))return preferenceCandidate(input)?.let{listOf(it)}.orEmpty()
+        if(',' !in subject&&!Regex("""\s+dan\s+""",RegexOption.IGNORE_CASE).containsMatchIn(subject))
+            return preferenceCandidate(input)?.let{listOf(it)}.orEmpty()
         val items=subject.split(Regex("""\s*,\s*(?:dan\s+)?|\s+dan\s+""",RegexOption.IGNORE_CASE))
         if(items.size !in 2..16)return emptyList()
+        if(items.any{Regex("""\b(?:aku|saya|kau|awak|dia|i|you|he|she|tapi|tetapi|but|suka|minat|meminati|gemar|bekerja|tinggal)\b""",RegexOption.IGNORE_CASE).containsMatchIn(it)})return emptyList()
         val candidates=items.map{preferenceCandidate("aku "+polarity+" "+it.trim())?:return emptyList()}
         return candidates.distinctBy{it.topic}
     }
@@ -376,7 +378,7 @@ internal object AksaraMemoryProfile {
             else correctionPrefix.replaceFirst(q,"")
         if(clean.length !in 6..2000||NativeSemanticRetrieval.isPrivate(clean))return emptyList()
         preferenceCandidates(clean).takeIf{it.isNotEmpty()}?.let{return it.map{c->c.topic}}
-        if(unsafeAssertion.containsMatchIn(clean)||
+        if(Regex("""^\s*(?:contoh(?:nya)?|misalnya|example|hypothetically|suppose|andaikan|kalau|jika|if)\b""",RegexOption.IGNORE_CASE).containsMatchIn(clean)||
             clean.any{it in charArrayOf('"','“','”','‘','’','[',']',96.toChar())})return emptyList()
         identityCandidates(clean).takeIf{it.isNotEmpty()}?.let{return it.map{c->c.topic}}
         conversationalCandidates(clean).takeIf{it.isNotEmpty()}?.let{return it.map{c->c.topic}}
@@ -405,7 +407,8 @@ internal object AksaraMemoryProfile {
         }
         // Separate independent owner statements without interpreting quotations,
         // examples, code or private material as assertions.
-        if(allowNatural&&!explicit&&raw.length in 8..2000&&!unsafeAssertion.containsMatchIn(raw)&&
+        if(allowNatural&&!explicit&&raw.length in 8..2000&&
+            !Regex("""^\s*(?:contoh(?:nya)?|misalnya|example|hypothetically|suppose|andaikan|kalau|jika|if)\b""",RegexOption.IGNORE_CASE).containsMatchIn(raw)&&
             !NativeSemanticRetrieval.isPrivate(raw)&&!raw.any{it in charArrayOf('"','“','”','[',']',96.toChar())}){
             val parts=raw.split(Regex("""(?<=[.!?])\s+|[\r\n]+""")).map{it.trim()}.filter{it.isNotEmpty()}
             if(parts.size>1)return parts.take(16).fold(notes){acc,part->learn(acc,part,allowNatural=true)}

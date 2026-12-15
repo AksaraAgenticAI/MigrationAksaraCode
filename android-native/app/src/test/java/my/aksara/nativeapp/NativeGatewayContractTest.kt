@@ -163,6 +163,17 @@ class NativeGatewayContractTest {
             assertFalse(key,blocked.getBoolean("safeContextFallback"))
         }
     }
+    @Test fun ordinarySemanticReferencesDoNotPinConsentedAdaptiveContextToGemini(){
+        val notes="[Pengetahuan pengguna] Projek utama => Nebula"
+        for(q in listOf("Apakah projek peribadi aku?","Aku belajar tentang token LLM","Aku bekerja di bank","Aku minat bidang kesihatan awam","Aku menulis tentang API authorization","Projek aku GitHub issue 123456")){
+            val payload=JSONObject().put("question",q).put("memoryNotes",notes).put("contextFallback",true)
+            val plan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
+            assertTrue(q,plan.getBoolean("contextFallback"))
+            assertTrue(q,plan.getJSONArray("providers").length()>1)
+            assertEquals(q,1,NativeRequestPolicy.prepare(payload.put("contextFallback",false)).getJSONObject("nativePlan").getJSONArray("providers").length())
+            assertEquals(q,1,NativeRequestPolicy.prepare(payload.put("contextFallback",true).put("question",q+" password secret")).getJSONObject("nativePlan").getJSONArray("providers").length())
+        }
+    }
     @Test fun sensitiveAliasesBlockContextFallbackAndSearch(){
         val history=org.json.JSONArray().put(JSONObject().put("role","user").put("content","Kotlin"))
         for(question in listOf("semak gaji aku","ubat aku","seed phrase","recovery code","kata sandi","nombor akaun")){

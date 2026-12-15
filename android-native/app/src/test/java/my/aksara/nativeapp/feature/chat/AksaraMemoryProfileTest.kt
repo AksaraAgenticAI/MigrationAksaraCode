@@ -20,6 +20,17 @@ class AksaraMemoryProfileTest{
         assertEquals("",AksaraMemoryProfile.learn("","Projek peribadi aku bernama password secret"))
     }
 
+    @Test fun mixedIndependentAssertionsAndOrdinaryDomainReferencesAreCaptured(){
+        val q="Aku tak suka kopi. Aku meminati astronomi dan puisi. Aku bekerja di bank. Projek peribadi aku bernama Orchid."
+        val notes=AksaraMemoryProfile.learn("",q)
+        for(value in listOf("kopi","astronomi","puisi","bank","Orchid"))assertTrue(value+"\n"+notes,notes.contains(value))
+        assertTrue(notes.contains("Minat: astronomi"))
+        assertTrue(notes.contains("Minat: puisi"))
+        assertTrue(AksaraMemoryProfile.learn("","Aku minat bidang kesihatan awam").contains("kesihatan awam"))
+        assertTrue(AksaraMemoryProfile.learn("","Aku minat token LLM").contains("token LLM"))
+        assertEquals("",AksaraMemoryProfile.learn("","Contoh: Aku minat puisi. Nama aku Ari."))
+        assertEquals("",AksaraMemoryProfile.learn("","Projek peribadi aku bernama password secret"))
+    }
     @Test fun livingMemoryEnrichmentQueueIsIdempotentAndLeavesExplicitManagementAlone(){
         val q="Aku ada seorang kawan, Daniel. Dia arkitek dan minat fotografi."
         val queued=AksaraMemoryProfile.deferredEnrichmentSources(emptyList(),"u1",q,false,false)

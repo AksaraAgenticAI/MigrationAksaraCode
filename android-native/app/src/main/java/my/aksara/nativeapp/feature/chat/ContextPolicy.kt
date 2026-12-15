@@ -187,6 +187,11 @@ object ContextPolicy {
         setOf("main","utama"),
         setOf("favorite","favourite","kegemaran"),
         setOf("color","colour","warna"),
+        setOf("age","umur","usia"),
+        setOf("job","occupation","role","pekerjaan","peranan","kerja"),
+        setOf("location","lokasi","residence","tinggal","menetap"),
+        setOf("cat","kucing"),
+        setOf("interest","interests","minat","meminati","gemar"),
         setOf("test","tests","testing","ujian","menguji"),
         setOf("workflow","prosedur","langkah"),
         setOf("code","coding","kod","pengaturcaraan"),
@@ -201,8 +206,9 @@ object ContextPolicy {
     internal fun conceptTokens(text:String):Set<String> = expandConceptTokens(tokens(text))
     private fun expandConceptTokens(base:Set<String>):Set<String> =
         base+conceptAliases.filter{group->group.any{it in base}}.flatten()
-    internal fun canRankHistory(question: String, rows: Int) =
-        rows >= 2 && question.length in 3..400 && !NativeSemanticRetrieval.isPrivate(question)
+    internal fun canRankHistory(question: String, rows: Int, notes:String="") =
+        (rows >= 2||NativeMemoryIntegrity.factKeys(notes).isNotEmpty()) &&
+            question.length in 3..4000 && !NativeSemanticRetrieval.isPrivate(question)
 
     /** Semantic archive matches are only evidence of relevance. The actual
      * value always comes from canonical owner facts, not archived model replies. */

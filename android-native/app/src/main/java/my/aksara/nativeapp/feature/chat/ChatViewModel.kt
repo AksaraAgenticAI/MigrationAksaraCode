@@ -877,7 +877,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         savedContext.learning, enabled = savedContext.memoryEnabled && contextReadable)
                     var localHistory = previous
                     if (savedContext.memoryEnabled && contextReadable && storageReadable &&
-                        ContextPolicy.canRankHistory(localQuestion, state.value.archive.size) &&
+                        ContextPolicy.canRankHistory(localQuestion, state.value.archive.size, savedContext.memoryNotes) &&
                         NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())) {
                         try {
                             val engine = ensureUnifiedContextEngine()
@@ -1105,7 +1105,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     // The existing encrypted archive/index remains authoritative. Local optional E5
                     // and graph ranking is used for the current session, never remote embedding.
                     if(useMemory&&explicitPlanArchive.isBlank()&&!planWeb&&!planSkill&&planNative==null&&planAttachment==null&&
-                        ContextPolicy.canRankHistory(question, state.value.archive.size) &&
+                        ContextPolicy.canRankHistory(question, state.value.archive.size, savedContext.memoryNotes) &&
                         NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())){
                         try{
                             derivedContext.awaitPendingClear()
@@ -1566,7 +1566,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 var semanticContextEngine: UnifiedContextEngine? = null
                 var indexedSemanticCorpus: List<Message> = emptyList()
                 var localSemanticFactTopics: List<String> = emptyList()
-                if (!isolatedContext && !publicOnly && ContextPolicy.canRankHistory(question, state.value.archive.size) &&
+                if (!isolatedContext && !publicOnly && ContextPolicy.canRankHistory(question, state.value.archive.size, savedContext.memoryNotes) &&
                     savedContext.memoryEnabled && contextReadable && episode == null &&
                     effective == null && documentText.isBlank() && !hasPlugin &&
                     NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())) {
@@ -1828,7 +1828,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             derivedContext.ownerMemoryChanged(old.memoryNotes,next.memoryNotes)
         }catch(e:CancellationException){throw e}
         catch(_:Exception){if(saraWrite)showSaraReceipt("sara.di.memory_write.save_failed");mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")};return OwnerCapture(failed=true)}
-        return OwnerCapture(receipt=true)
+        return OwnerCapture(synthesis=memoryQuestion.takeIf{user.id in pending},receipt=true)
     }
 
     // Keep cleanup in a separate suspend method. The send coroutine has many

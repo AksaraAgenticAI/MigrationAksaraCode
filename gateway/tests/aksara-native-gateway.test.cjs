@@ -277,6 +277,17 @@ test("configured quota cooldown reports 429 without attempting another inference
  assert.deepEqual(G.providerFailure([],[],503,runtime,2000),{status:503,retryAfterSeconds:0});
  assert.deepEqual(G.providerFailure(["gemini"],[],503,runtime,62000),{status:503,retryAfterSeconds:0});
 });
+test("ordinary semantic references keep authorized multi-provider context; actual secret controls remain protected",()=>{
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","nararouter"],contextFallback:true};
+ for(const question of ["Apakah projek peribadi aku?","Aku belajar tentang token LLM","Aku bekerja di bank","Aku minat bidang kesihatan awam","Aku menulis tentang API authorization","Projek aku GitHub issue 123456"]){
+  const input={question,memoryNotes:"owner note",nativePlan:plan,contextFallback:true};
+  const r=G.validate(req(input));
+  assert.deepEqual(r.providers,plan.providers,question);
+  assert.equal(r.notes,"owner note");
+  assert.deepEqual(G.validate(req({...input,contextFallback:false})).providers,["gemini"]);
+  assert.deepEqual(G.validate(req({...input,question:question+" password secret"})).providers,["gemini"]);
+ }
+});
 test("standalone public question can use backup providers, private question cannot",()=>{
  const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,private:false};
  const standalone=G.validate(req({question:"Terangkan konsep compiler",history:[],nativePlan:plan,contextFallback:true}));
