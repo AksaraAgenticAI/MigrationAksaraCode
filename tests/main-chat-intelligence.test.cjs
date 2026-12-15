@@ -115,7 +115,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(today,/gestureMessage="Refreshing Data"/);
 
  const about=read("feature/chat/AksaraAboutContent.kt");
- for(const text of ["AKSARA A.I","ANTARA AKSARA DAN CODE","An independent intelligence ecosystem built for conversation, creativity and computation.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
+ for(const text of ["AKSARA A.I","ANTARA AKSARA DAN CODE","Built for curious minds and endless ideas.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
  assert.match(about,/R\.drawable\.aksara_icon_transparent/);
 
  const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),"utf8");
@@ -178,15 +178,15 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
 
 });
 
-test("Behind The Rose Wall is the default and Twilight Butterfly Meadow is retired",()=>{
+test("Veil of Clouds is the default and retired wallpapers stay removed",()=>{
  const appearance=read("core/design/AksaraAppearance.kt");
  const customize=read("feature/chat/AksaraCustomize.kt");
- assert.match(appearance,/wallpaper:String="behind_the_rose_wall"/);
- assert.match(appearance,/prefs\.getString\("wallpaper","behind_the_rose_wall"\)/);
- assert.match(appearance,/\?:"behind_the_rose_wall"/);
+ assert.match(appearance,/wallpaper:String="veil_of_clouds"/);
+ assert.match(appearance,/prefs\.getString\("wallpaper","veil_of_clouds"\)/);
+ assert.match(appearance,/\?:"veil_of_clouds"/);
  assert.doesNotMatch(appearance,/builtInWallpaperIds=setOf\([\s\S]*?"ocean"/);
- assert.match(customize,/private val builtInWallpaperOptions=listOf\([\s\S]*?"behind_the_rose_wall" to "Behind The Rose Wall"/);
- assert.doesNotMatch(customize,/Twilight Butterfly Meadow|twilight_butterfly_meadow/);
+ assert.match(customize,/private val builtInWallpaperOptions=listOf\(\s*"veil_of_clouds" to "Veil of Clouds"/);
+ assert.doesNotMatch(customize,/Twilight Butterfly Meadow|twilight_butterfly_meadow|Where Shadow Meets Light|where_shadow_meets_light/);
  assert.doesNotMatch(appearance,/"twilight_butterfly_meadow"/);
  assert.doesNotMatch(customize,/"ocean" to "Deep Ocean"/);
 });

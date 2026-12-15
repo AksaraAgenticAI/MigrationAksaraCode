@@ -38,8 +38,8 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
 
 @Composable private fun ChatWallpaperContent(modifier:Modifier,ocean:Boolean){
     val appearance=LocalAksaraAppearance.current
-    val requestedWallpaper=appearance?.state?.wallpaper ?: "behind_the_rose_wall"
-    var lastBuiltIn by remember{mutableStateOf(requestedWallpaper.takeUnless{it=="custom"}?:"behind_the_rose_wall")}
+    val requestedWallpaper=appearance?.state?.wallpaper ?: "veil_of_clouds"
+    var lastBuiltIn by remember{mutableStateOf(requestedWallpaper.takeUnless{it=="custom"}?:"veil_of_clouds")}
     if(requestedWallpaper!="custom")SideEffect{lastBuiltIn=requestedWallpaper}
     val selectedTheme=LocalAksaraAppearance.current?.state?.theme ?: AksaraThemeState.theme
     if(selectedTheme=="light"||selectedTheme=="dark") {
@@ -75,9 +75,8 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
             "the_apothecarys_rose" -> R.drawable.the_apothecarys_rose
             "the_creation_of_cat" -> R.drawable.the_creation_of_cat
             "the_opened_heavens" -> R.drawable.the_opened_heavens
-            "where_shadow_meets_light" -> R.drawable.where_shadow_meets_light
             "veil_of_clouds" -> R.drawable.veil_of_clouds
-            else -> R.drawable.behind_the_rose_wall
+            else -> R.drawable.veil_of_clouds
         }
         Image(painterResource(resource),null,modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         return
