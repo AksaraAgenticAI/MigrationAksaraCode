@@ -83,7 +83,7 @@ internal object WebBrainBridge {
         // Fixed modes ignore history. Adaptive mode uses the pre-greeting history;
         // reuse its already filtered JSON only when the same list is transported.
         val modeHistory = if(thoughtMode!="adaptive") null
-            else if(transportHistory === recent) serializedHistory else safeHistory(recent)
+            else if(boundedHistory === recent) serializedHistory else safeHistory(recent)
         val result = JSONObject()
             // Preserve the on-screen user turn; opt-in writing stages affect only inference.
             .put("question", WritingWorkflow.forInference(question))

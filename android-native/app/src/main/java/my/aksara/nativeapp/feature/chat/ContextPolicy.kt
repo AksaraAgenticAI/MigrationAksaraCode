@@ -287,7 +287,7 @@ object ContextPolicy {
         val delivered=mutableSetOf<String>()
         fun add(line:String){
             val key=transportIdentity(line)
-            if(line.length+2<=left&&(profileRecall||delivered.add(key))){
+            if(line.length+2<=left&&delivered.add(key)){
                 selected.add(line);left-=line.length+2
             }
         }

@@ -31,11 +31,15 @@ class NativeLearningQualityTest {
     }
 
     @Test fun detectedSensitiveValuesCannotBecomeLessonsOrPreferences(){
-        for(value in listOf("4111 1111 1111 1111","alamat rumah pengguna","tarikh lahir pengguna","123456789")){
+        for(value in listOf("4111 1111 1111 1111","alamat rumah: 12 Jalan Contoh","tarikh lahir: 2000-01-01","nombor akaun: 123456789")){
             assertFalse(value,NativeLearningQuality.safeLesson("contoh",value))
             assertNull(NativeLearningQuality.preference("pilihan kekal: format => "+value,SavedConversationContext())!!.updated)
         }
         assertTrue(NativeLearningQuality.safeLesson("Kotlin","uji coroutine secara terasing"))
+        for(value in listOf("alamat rumah pengguna","tarikh lahir pengguna","123456789")) {
+            assertTrue(value,NativeLearningQuality.safeLesson("contoh",value))
+            assertNotNull(NativeLearningQuality.preference("pilihan kekal: format => "+value,SavedConversationContext())!!.updated)
+        }
     }
 
     @Test fun reflectionRejectsSensitiveModelDraftAndInput(){

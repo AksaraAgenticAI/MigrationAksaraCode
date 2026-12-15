@@ -101,12 +101,14 @@ class ContextContinuityRegressionTest {
     }
 
     @Test fun explicitCloudArchiveRecallDoesNotSharePrivatePairs() {
-        val rows=listOf(user(1,"alpha project token"),assistant(1,"private value"),
+        val rows=listOf(user(1,"alpha project token = fixture-only"),assistant(1,"private value"),
             user(2,"alpha design"),assistant(2,"public design discussion"))
         assertEquals(2,NativeEpisodicMemory.retrieve(rows,listOf("u1"),emptySet(),"alpha").size)
         val cloud=NativeEpisodicMemory.retrieve(rows,listOf("u1"),emptySet(),"alpha",cloud=true)
         assertEquals(1,cloud.size)
         assertEquals("alpha design",cloud.single().user)
+        val ordinary = listOf(user(3,"alpha project token budget"),assistant(3,"Token count discussion"))
+        assertEquals("alpha project token budget",NativeEpisodicMemory.retrieve(ordinary,listOf("u3"),emptySet(),"alpha",cloud=true).single().user)
     }
 
     @Test fun longRecentExchangeCannotCrowdOutRelevantEarlierCorrection(){
@@ -128,14 +130,14 @@ class ContextContinuityRegressionTest {
         }
         val relevant = listOf(
             user(601,"alpha design").copy(at=601),assistant(601,"alpha design"),
-            user(602,"alpha project token").copy(at=602),assistant(602,"private value"),
+            user(602,"alpha project token = fixture-only").copy(at=602),assistant(602,"private value"),
             user(603,"alpha local").copy(at=603),assistant(603,"local result").copy(provider="aksara_local"),
             user(604,"alpha planning").copy(at=604),assistant(604,"alpha planning")
         )
         val rows = irrelevant + relevant
         val starts = listOf("u1")
         val local = NativeEpisodicMemory.retrieve(rows,starts,emptySet(),"alpha")
-        assertEquals(listOf("alpha planning","alpha design","alpha project token"),local.map{it.user})
+        assertEquals(listOf("alpha planning","alpha design","alpha project token = fixture-only"),local.map{it.user})
         val cloud = NativeEpisodicMemory.retrieve(rows,starts,emptySet(),"alpha",cloud=true)
         assertEquals(listOf("alpha planning","alpha design"),cloud.map{it.user})
         var checks = 0
