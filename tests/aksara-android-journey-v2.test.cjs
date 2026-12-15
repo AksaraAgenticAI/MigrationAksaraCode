@@ -340,3 +340,17 @@ test("owner-only defaults enable context and memory without first-use dialog or 
   assert.match(payload,/if\(ordinaryQuestionOnly\)\{[\s\S]*?payload\.put\("memoryNotes",""\)/);
   assert.match(vm,/semanticEnabled&&AdaptivePoolConsent\.allowed/);
 });
+
+
+test("context sharing governs cloud maintenance and device notes do not override neutral admission",()=>{
+ const src=path.dirname(vmPath);
+ const maintenance=fs.readFileSync(path.join(src,"ChatContextMaintenance.kt"),"utf8");
+ const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
+ const vm=fs.readFileSync(vmPath,"utf8");
+ assert.match(maintenance,/if\(!savedContext\.memoryEnabled\|\|!AdaptivePoolConsent\.allowed\(app\)\)return/);
+ assert.match(maintenance,/if\(!savedContext\.memoryEnabled\|\|!AdaptivePoolConsent\.allowed\(app\)\|\|!isCurrentRequest\(\)\)return/);
+ assert.match(maintenance,/!hasPersonalSession&&AdaptivePoolConsent\.allowed\(app\)&&AksaraReflection\.eligible/);
+ assert.doesNotMatch(payload,/payload\.put\("contextFallback",false\)/);
+ assert.match(payload,/personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&!hasPlugin/);
+ assert.match(vm,/question\.length in 4\.\.1000&&BuildConfig\.NATIVE_CORE_ENABLED&&savedContext\.memoryEnabled/);
+});

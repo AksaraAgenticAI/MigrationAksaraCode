@@ -237,6 +237,9 @@ class ForgeProductConformanceTest {
         }
         val answer=my.aksara.nativeapp.core.network.ChatEvent.Done("Prosedur ujian ".repeat(12),"gemini",emptyList())
         assertTrue(AksaraReflection.eligible("Cara menguji Kotlin secara terasing",answer))
+        assertTrue(AksaraReflection.eligible("Cara mengira token LLM untuk projek peribadi",answer))
+        assertTrue(AksaraReflection.eligible("Cara menguji GitHub issue 123456",answer))
+        assertFalse(AksaraReflection.eligible("Cara menguji API authorization: abcdef",answer))
         assertFalse(AksaraReflection.eligible("Cara menguji 4111 1111 1111 1111",answer))
         assertFalse(NativeLearningQuality.safeLesson("contoh","simpan 4111 1111 1111 1111"))
         assertTrue(NativeLearningQuality.safeLesson("Kotlin","uji coroutine secara terasing"))

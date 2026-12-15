@@ -296,8 +296,8 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
 async function semanticRank(p,signal,fetchFn=fetch){
  const q=typeof p.semanticQuery==="string"?p.semanticQuery.trim():"";
  const topics=Array.isArray(p.semanticTopics)?p.semanticTopics:[];
- const blocked=/(?:https?:\/\/|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\d{6,})/i;
- if(q.length<4||q.length>240||PRIVATE.test(q)||blocked.test(q)||!topics.length||topics.length>16||
+ const blocked=/https?:\/\//i; // Other sensitive signals are classified by PRIVATE, not a second numeric veto.
+ if(q.length<4||q.length>1000||PRIVATE.test(q)||blocked.test(q)||!topics.length||topics.length>16||
     topics.some(t=>typeof t!=="string"||t.length<2||t.length>80||PRIVATE.test(t)||blocked.test(t)))throw fail(400,"Input semantik tidak layak.");
  if(Credentials.env().AKSARA_NATIVE_EMBEDDINGS!=="true")throw fail(503,"Gemini Embedding belum diaktifkan oleh pemilik.");
  const key=Credentials.env().GEMINI_API_KEY;if(!key)throw fail(503,"Gemini Embedding tidak tersedia.");
