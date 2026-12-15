@@ -20,6 +20,18 @@ class AksaraMemoryProfileTest{
         assertEquals("",AksaraMemoryProfile.learn("","Projek peribadi aku bernama password secret"))
     }
 
+    @Test fun explicitWebsiteFactRemainsLocalAndOrdinaryProfessionalVocabularyIsNotTransient(){
+        val notes=AksaraMemoryProfile.learn("","Laman web aku ialah https://example.org")
+        assertTrue(notes,notes.contains("https://example.org"))
+        assertTrue(AksaraMemoryProfile.recall("Apakah laman web aku?",notes,true)?.contains("https://example.org")==true)
+        assertFalse(ContextPolicy.selectMemory(notes,"Apakah laman web aku?").contains("https://example.org"))
+        assertTrue(ContextPolicy.selectMemory(notes,"Apakah laman web aku?",localOnly=true).contains("https://example.org"))
+        assertEquals("",AksaraMemoryProfile.learn("","Laman web aku ialah https://example.org?token=123456"))
+        assertEquals("",AksaraMemoryProfile.learn("","Laman web aku ialah https://user:secret@example.org"))
+        assertEquals("",AksaraMemoryProfile.learn("","Laman web aku ialah https://127.0.0.1"))
+        assertTrue(AksaraMemoryProfile.learn("","Kepakaran aku ialah penyelesaian masalah").contains("penyelesaian masalah"))
+        assertEquals("",AksaraMemoryProfile.learn("","Aku ada soalan"))
+    }
     @Test fun mixedIndependentAssertionsAndOrdinaryDomainReferencesAreCaptured(){
         val q="Aku tak suka kopi. Aku meminati astronomi dan puisi. Aku bekerja di bank. Projek peribadi aku bernama Orchid."
         val notes=AksaraMemoryProfile.learn("",q)

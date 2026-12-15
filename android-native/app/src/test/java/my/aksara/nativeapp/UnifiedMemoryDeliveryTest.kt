@@ -7,6 +7,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class UnifiedMemoryDeliveryTest {
+    @Test fun localWebsiteMemoryCannotEnterCloudPayload(){
+        val notes=AksaraMemoryProfile.learn("","Laman web aku ialah https://example.org")
+        assertTrue(notes.contains("https://example.org"))
+        val q="Apakah laman web aku?"
+        assertFalse(WebBrainBridge.chatPayload(q,emptyList(),"adaptive","",true,notes,emptyList()).getString("memoryNotes").contains("https://example.org"))
+        assertTrue(ContextPolicy.selectMemory(notes,q,localOnly=true).contains("https://example.org"))
+    }
     @Test fun semanticAdmissionAndLocalTransportDoNotDependOnArchiveSizeOrSixHundredCharacters(){
         val notes=(1..20).joinToString("\n"){"[Pengetahuan pengguna] subject $it => value $it"}
         assertTrue(ContextPolicy.canRankHistory("What is my subject?",0,notes))

@@ -874,7 +874,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val localQuestion=LocalChatRoute.question(routeQuestion)
                     val localPromptQuestion=SaraPersonalAssistant.forInference(localQuestion,saraTurn)
                     var notes=ContextPolicy.selectMemory(savedContext.memoryNotes, localQuestion,
-                        savedContext.learning, enabled = savedContext.memoryEnabled && contextReadable)
+                        savedContext.learning, enabled = savedContext.memoryEnabled && contextReadable,localOnly=true)
                     var localHistory = previous
                     if (savedContext.memoryEnabled && contextReadable && storageReadable &&
                         ContextPolicy.canRankHistory(localQuestion, state.value.archive.size, savedContext.memoryNotes) &&
@@ -889,7 +889,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 localHistory = retrieval.history
                                 notes=ContextPolicy.selectMemory(savedContext.memoryNotes,localQuestion,savedContext.learning,
                                     enabled=savedContext.memoryEnabled&&contextReadable,
-                                    semanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct())
+                                    semanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct(),localOnly=true)
                             }
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { derivedContext.resetEngine() }
@@ -1788,7 +1788,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         explicitMemorySave:Boolean,nativeDeterministic:Boolean,eligible:Boolean,
         providerProposal:(suspend (String)->String?)?=null):OwnerCapture {
         if(!eligible||!contextReadable||!savedContext.memoryEnabled||
-            NativeSemanticRetrieval.isPrivate(memoryQuestion)||memoryQuestion.trimStart().startsWith("/"))return OwnerCapture()
+            (NativeSemanticRetrieval.isPrivate(memoryQuestion)&&!AksaraMemoryProfile.canCaptureLocalWebsite(memoryQuestion))||memoryQuestion.trimStart().startsWith("/"))return OwnerCapture()
         val old=savedContext
         val management=AksaraMemoryProfile.isManagementRequest(memoryQuestion)
         val learned=if(management)contextMaintenance.proposeManagement(memoryQuestion,old,providerProposal){
@@ -1944,7 +1944,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}
                     return@launch
                 }finally{archiveMutation=false}
-                if(prepared.second.learning.pendingMemorySources.size>=prepared.first.learning.pendingMemorySources.size)return@launch
+                if(prepared.second.learning.pendingMemorySources.size>=prepared.first.learning.pendingMemorySources.size&&
+                    prepared.second.memoryNotes==prepared.first.memoryNotes)return@launch
                 // One more E5 pass also indexes newly enriched notes, even when
                 // the optional proposal queue has now been drained.
             }

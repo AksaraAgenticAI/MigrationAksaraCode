@@ -160,7 +160,7 @@ internal class UnifiedContextEngine(
     }
     private fun canonicalEntries(notes:String)=NativeMemoryIntegrity.consolidate(notes).lines().mapNotNull{line->
         val topic=NativeMemoryIntegrity.revisionTopic(line)?:return@mapNotNull null
-        if(!NativeMemoryIntegrity.eligibleNote(line)||NativeSemanticRetrieval.isPrivate(line))return@mapNotNull null
+        if(!NativeMemoryIntegrity.eligibleNote(line)||(NativeSemanticRetrieval.isPrivate(line)&&!AksaraMemoryProfile.isLocalWebsiteNote(line)))return@mapNotNull null
         Triple("memory:"+hash(line),topic,line)
     }
 

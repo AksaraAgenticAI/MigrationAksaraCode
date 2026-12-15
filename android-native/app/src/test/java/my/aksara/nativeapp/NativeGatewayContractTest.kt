@@ -163,6 +163,13 @@ class NativeGatewayContractTest {
             assertFalse(key,blocked.getBoolean("safeContextFallback"))
         }
     }
+    @Test fun contextualLabelsDoNotMaskActualCredentialAssignments(){
+        for(q in listOf("API authorization: abcdef","LLM token: abcdef","token aku ialah abcdef")){
+            val p=NativeRequestPolicy.prepare(JSONObject().put("question",q).put("contextFallback",true)).getJSONObject("nativePlan")
+            assertEquals(q,1,p.getJSONArray("providers").length())
+            assertFalse(q,p.getBoolean("contextFallback"))
+        }
+    }
     @Test fun ordinarySemanticReferencesDoNotPinConsentedAdaptiveContextToGemini(){
         val notes="[Pengetahuan pengguna] Projek utama => Nebula"
         for(q in listOf("Apakah projek peribadi aku?","Aku belajar tentang token LLM","Aku bekerja di bank","Aku minat bidang kesihatan awam","Aku menulis tentang API authorization","Projek aku GitHub issue 123456")){

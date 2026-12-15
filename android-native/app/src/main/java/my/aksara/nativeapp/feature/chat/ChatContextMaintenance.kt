@@ -96,6 +96,23 @@ internal class ChatContextMaintenance(
             if(AksaraMemoryProfile.synthesisPrompt(q)==null)null else row.copy(text=q)
         }.sortedBy{it.at}
         var next=before.copy(learning=before.learning.copy(pendingMemorySources=eligible.map{it.id}))
+        // Retry the existing deterministic extractor against queued user sources
+        // even when no generative model is available. Only additive, current
+        // facts may enter memory; tombstones and newer revisions always win.
+        for(row in eligible){
+            if(!isCurrent()||savedContext!=before)return null
+            val blocked=next.learning.factStamps.filter{it.forgotten||it.at>row.at}
+                .map{it.topic.trim().lowercase(java.util.Locale.ROOT)}.toSet()
+            val known=NativeMemoryIntegrity.factKeys(next.memoryNotes)
+            val additions=AksaraMemoryProfile.learn("",row.text).lines().filter{entry->
+                val topic=NativeMemoryIntegrity.revisionTopic(entry)?.trim()?.lowercase(java.util.Locale.ROOT)
+                topic!=null&&topic !in known&&topic !in blocked
+            }
+            if(additions.isNotEmpty()){
+                val learned=(next.memoryNotes.lines().filter{it.isNotBlank()}+additions).joinToString("\n")
+                next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(next,learned,row.at,row.id,AksaraMemoryProfile.revisionKind(row.text)),"owner")
+            }
+        }
         if(eligible.isNotEmpty()&&NativeResourceGovernor.allowExtraWork(app)){
             val result=try{withTimeoutOrNull(30_000L){
                 LocalChatRuntime.memoryBatchProposal(app,eligible.map{it.id to it.text})

@@ -230,11 +230,11 @@ object ContextPolicy {
             " => "+line.substringAfter(" => ").trim().replace(whitespace," ")
     }
 
-    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null):String {
+    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null,localOnly:Boolean=false):String {
         if(!enabled||NativeSemanticRetrieval.isPrivate(question))return ""
         val questionTokens=tokens(question)
         val target=expandConceptTokens(questionTokens)
-        val lines=NativeMemoryIntegrity.consolidate(notes).trim().lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)&&!LinuxMigrationContext.obsoleteNote(it)}
+        val lines=NativeMemoryIntegrity.consolidate(notes).trim().lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&(!NativeSemanticRetrieval.isPrivate(it)||localOnly&&AksaraMemoryProfile.isLocalWebsiteNote(it))&&!LinuxMigrationContext.obsoleteNote(it)}
         val active=ledger?.skills?.associateBy{it.topic.trim().lowercase(Locale.ROOT)}.orEmpty()
         // When a structured ledger is supplied it is authoritative for inference.
         // Notes remain the editable compatibility projection; never resurrect a
@@ -255,7 +255,7 @@ object ContextPolicy {
         }.sortedByDescending{it.second}.distinctBy{it.first.substringBefore(" => ").trim().lowercase(Locale.ROOT)}.map{it.first}
         val profileRecall=AksaraMemoryProfile.isProfileRecall(question)
         val localFactHints=semanticFactTopics.map{it.trim().lowercase(Locale.ROOT)}.toSet()
-        val facts=lines.filter{it.startsWith(factMarker)&&!NativeSemanticRetrieval.isPrivate(it)}
+        val facts=lines.filter{it.startsWith(factMarker)}
             .mapIndexed{index,line->
                 val body=line.removePrefix(factMarker)
                 val key=body.substringBefore(" => ").trim()
@@ -291,6 +291,21 @@ object ContextPolicy {
         }
         // Round-robin relevant categories so a large skill list cannot
         // consume all the context before owner facts/preferences.
+        // Reserve a best-scoring canonical fact for each explicit question
+        // before the general ranking spends the rest of the context budget.
+        val requests=question.split(Regex("""\s+(?:dan|and)\s+(?=(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|what|who|where|which|how)\b)|(?<=\?)\s+""",RegexOption.IGNORE_CASE))
+            .map{it.trim()}.filter{it.length>=3}
+        if(requests.size>1){
+            for(request in requests){
+                val terms=conceptTokens(request)-setOf("apakah","apa","siapa","berapa","what","who","where","which","how","nama","name")
+                val scored=(facts+preferences).map{row->
+                    val key=NativeMemoryIntegrity.revisionTopic(row).orEmpty()
+                    row to (conceptTokens(key).count{it in terms}*4+conceptTokens(row.substringAfter(" => ","")).count{it in terms})
+                }.filter{it.second>0}
+                val best=scored.maxOfOrNull{it.second}
+                if(best!=null)scored.filter{it.second==best}.forEach{add(it.first)}
+            }
+        }
         val groups=listOf(preferences.iterator(),facts.iterator(),ranked.iterator())
         while(groups.any{it.hasNext()}){
             groups.forEach{if(it.hasNext())add(it.next())}

@@ -126,7 +126,10 @@ internal object AksaraMemoryProfile {
     private val correctionPrefix=Regex("""^(?:(?:sebenarnya|pembetulan|maksud aku|maksud saya|actually|correction)\s*[:,]?\s+)""",RegexOption.IGNORE_CASE)
     private val questionTail=Regex("""\b(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|mana|what|who|where|which)(?:\s+(?:ya|eh|tu|ni|again))?$""",RegexOption.IGNORE_CASE)
     private val nonFactTopic=Regex("""\b(?:tolong|sila|please|buat|carikan|cuba|boleh|kenapa|apa|siapa|berapa|mana|what|who|where|when|how|buatkan|semak|tunjuk|cerita|explain|tell|show|find)\b""",RegexOption.IGNORE_CASE)
-    private val transient=Regex("""\b(?:hari ini|hari ni|sekarang ini|sekarang ni|pagi ini|pagi ni|malam ni|baru tadi|tengah hari|right now|today|tonight|tomorrow|esok|nanti|sebentar|sekejap|lapar|mengantuk|gantuk|penat|soalan|pertanyaan|masalah|error|problem|question)\b""",RegexOption.IGNORE_CASE)
+    private val transient=Regex("""\b(?:hari ini|hari ni|sekarang ini|sekarang ni|pagi ini|pagi ni|malam ni|baru tadi|tengah hari|right now|today|tonight|tomorrow|esok|nanti|sebentar|sekejap|lapar|mengantuk|gantuk|penat)\b""",RegexOption.IGNORE_CASE)
+    // A temporary object/request is different from a lasting professional
+    // attribute that merely mentions problem-solving or error handling.
+    private val ephemeralObject=Regex("""^(?:soalan|pertanyaan|masalah|error|problem|question)(?:\s|$)""",RegexOption.IGNORE_CASE)
     private val requestValue=Regex("""^(?:nak|mahu|hendak|akan|perlu|boleh|kata|cakap|berkata|menyebut|said|says|told|want|need|will|would|should|can|must)\b""",RegexOption.IGNORE_CASE)
     private val ownerMention=Regex("""\b(?:aku|saya|my|i|mine)\b""",RegexOption.IGNORE_CASE)
     /** Classification is metadata, not capture admission. Unknown changes remain unknown. */
@@ -147,6 +150,35 @@ internal object AksaraMemoryProfile {
             topic.equals("gaya penulisan",true)||topic.equals("writing style",true)->"Penulisan"
             else->topic.lowercase(Locale.ROOT)
         }
+    }
+    // Explicitly asserted website attributes may be stored in encrypted local
+    // memory. A URL is not evidence of public accessibility; do not send this
+    // local-only note to a cloud provider just because it has a public-style host.
+    private fun websiteTopic(topic:String):Boolean =
+        topic.lowercase(Locale.ROOT).split(Regex("""[\s_-]+""")).any{it in setOf("laman","website","site","url")}
+    private fun websiteValue(value:String):Boolean {
+        if(my.aksara.nativeapp.core.network.NativeSensitiveInput.detected(value))return false
+        val uri=runCatching{java.net.URI(value)}.getOrNull()?:return false
+        val host=uri.host?.lowercase(Locale.ROOT)?:return false
+        return uri.scheme?.lowercase(Locale.ROOT) in setOf("https","http")&&
+            uri.rawUserInfo==null&&uri.rawQuery==null&&uri.rawFragment==null&&uri.port in setOf(-1,80,443)&&
+            host.contains('.')&&host.any{it.isLetter()}&&':' !in host&&
+            host.substringAfterLast('.') !in setOf("local","internal","localhost","lan","home","onion","test","invalid")
+    }
+    private fun localWebsiteCandidate(input:String):Candidate? {
+        val q=correctionPrefix.replaceFirst(input.trim().trimEnd('.','!'),"").trim()
+        if(!NativeMemoryIntegrity.eligibleNote(q)||unsafeAssertion.containsMatchIn(q)||questionStart.containsMatchIn(q))return null
+        val m=ownerAttribute.matchEntire(q)?:englishAttribute.matchEntire(q)?:return null
+        val topic=canonicalTopic(m.groupValues[1])
+        val value=m.groupValues[2].trim()
+        if(!websiteTopic(topic)||nonFactTopic.containsMatchIn(topic)||!websiteValue(value))return null
+        return Candidate(topic,value)
+    }
+    internal fun canCaptureLocalWebsite(question:String):Boolean=localWebsiteCandidate(question)!=null
+    internal fun isLocalWebsiteNote(line:String):Boolean {
+        if(!line.startsWith(fact)||!NativeMemoryIntegrity.eligibleNote(line)||!line.contains(" => "))return false
+        val topic=line.removePrefix(fact).substringBefore(" => ").trim()
+        return websiteTopic(topic)&&!my.aksara.nativeapp.core.network.NativeSensitiveInput.detected(topic)&&websiteValue(line.substringAfter(" => ").trim())
     }
     private fun safeNatural(q:String):Boolean = q.length in 6..2000 && !q.startsWith("/") &&
         !q.any{it in charArrayOf('?','"','“','”','‘','’','\n','\r','[',']',96.toChar())} &&
@@ -179,7 +211,7 @@ internal object AksaraMemoryProfile {
         // than inventing an attribute or collapsing unrelated claims.
         val first=ownerFirst.matchEntire(q)?:return null
         val value=first.groupValues[1].trim()
-        if(value.length !in 3..280||transient.containsMatchIn(q)||nonFactTopic.containsMatchIn(value))return null
+        if(value.length !in 3..280||transient.containsMatchIn(q)||ephemeralObject.containsMatchIn(value)||nonFactTopic.containsMatchIn(value))return null
         val topic=q.substringBefore(value).trim().lowercase(Locale.ROOT)+" "+value.take(64)
         return Candidate(topic.take(80),q)
     }
@@ -208,7 +240,8 @@ internal object AksaraMemoryProfile {
     }
     private fun mergeCandidate(notes:String,c:Candidate,replace:Boolean=true):String {
         if(c.topic.length !in 2..80||c.value.length !in 2..500||
-            listOf(c.topic,c.value).any{!NativeMemoryIntegrity.eligibleNote(it)||NativeSemanticRetrieval.isPrivate(it)||it.contains("=>")||it.contains('[')||it.contains(']')})return notes
+            listOf(c.topic,c.value).any{!NativeMemoryIntegrity.eligibleNote(it)||it.contains("=>")||it.contains('[')||it.contains(']')})return notes
+            if(NativeSemanticRetrieval.isPrivate(c.topic)||NativeSemanticRetrieval.isPrivate(c.value)&&!isLocalWebsiteNote(c.marker+c.topic+" => "+c.value))return notes
         val key=c.marker+c.topic+" => "
         val entry=key+c.value
         val previous=notes.lines().lastOrNull{it.startsWith(key,true)}
@@ -349,7 +382,7 @@ internal object AksaraMemoryProfile {
             return preferenceCandidate(input)?.let{listOf(it)}.orEmpty()
         val items=subject.split(Regex("""\s*,\s*(?:dan\s+)?|\s+dan\s+""",RegexOption.IGNORE_CASE))
         if(items.size !in 2..16)return emptyList()
-        if(items.any{Regex("""\b(?:aku|saya|kau|awak|dia|i|you|he|she|tapi|tetapi|but|suka|minat|meminati|gemar|bekerja|tinggal)\b""",RegexOption.IGNORE_CASE).containsMatchIn(it)})return emptyList()
+        if(items.any{Regex("""\b(?:aku|saya|kau|awak|dia|i|you|he|she|tapi|tetapi|but|suka|minat|meminati|gemar|bekerja|tinggal)\b""",RegexOption.IGNORE_CASE).containsMatchIn(it)})return preferenceCandidate(input)?.let{listOf(it)}.orEmpty()
         val candidates=items.map{preferenceCandidate("aku "+polarity+" "+it.trim())?:return emptyList()}
         return candidates.distinctBy{it.topic}
     }
@@ -376,6 +409,7 @@ internal object AksaraMemoryProfile {
         val q=text.trim().trimEnd('.','!')
         val clean=if(isExplicitSave(q))q.replace(explicitSavePrefix,"").replace(explicitNamedSave,"").trim()
             else correctionPrefix.replaceFirst(q,"")
+        localWebsiteCandidate(clean)?.let{return listOf(it.topic)}
         if(clean.length !in 6..2000||NativeSemanticRetrieval.isPrivate(clean))return emptyList()
         preferenceCandidates(clean).takeIf{it.isNotEmpty()}?.let{return it.map{c->c.topic}}
         if(Regex("""^\s*(?:contoh(?:nya)?|misalnya|example|hypothetically|suppose|andaikan|kalau|jika|if)\b""",RegexOption.IGNORE_CASE).containsMatchIn(clean)||
@@ -401,6 +435,7 @@ internal object AksaraMemoryProfile {
         if(isManagementRequest(raw))return notes
         val explicit=isExplicitSave(raw)
         if(allowNatural&&!explicit){
+            localWebsiteCandidate(raw)?.let{return mergeCandidate(notes,it)}
             val clean=correctionPrefix.replaceFirst(raw,"").trim()
             identityCandidates(clean).takeIf{it.isNotEmpty()}?.let{rows->return rows.fold(notes){acc,c->mergeCandidate(acc,c)}}
             preferenceCandidates(clean).takeIf{it.isNotEmpty()}?.let{rows->return rows.fold(notes){acc,c->mergeCandidate(acc,c)}}
@@ -463,9 +498,16 @@ internal object AksaraMemoryProfile {
         Regex("""^(?:apa|apakah)\s+(.{3,120}?)\s+yang\s+(?:aku|saya)\s+(?:minta\s+kau\s+ingat|beritahu|berikan|sebut)\s+(?:tadi|sebelum ini|sebelum ni|dulu)[?.! ]*$""",RegexOption.IGNORE_CASE)
             .matchEntire(question.trim())?.groupValues?.get(1)
     private val ownerProjectRecall=Regex("""^(?:apa(?:kah)?\s+nama\s+projek(?:\s+(?:utama|peribadi))?\s+(?:aku|saya)|what\s+is\s+my\s+(?:(?:main|personal)\s+)?project\s+name)[?.! ]*$""",RegexOption.IGNORE_CASE)
-    fun isSavedFactRecall(question:String):Boolean=savedFactQuery(question)!=null||ownerProjectRecall.matches(question.trim())
+    private val ownerWebsiteRecall=Regex("""^(?:apa(?:kah)?\s+(?:nama\s+|url\s+)?(?:laman(?:\s+web)?|website|url)\s+(?:aku|saya)|what\s+is\s+my\s+(?:website|site|url))[?.! ]*$""",RegexOption.IGNORE_CASE)
+    fun isSavedFactRecall(question:String):Boolean=savedFactQuery(question)!=null||ownerProjectRecall.matches(question.trim())||ownerWebsiteRecall.matches(question.trim())
 
     fun recall(question:String,notes:String,enabled:Boolean):String? {
+        if(ownerWebsiteRecall.matches(question.trim())){
+            if(!enabled)return null
+            val matches=NativeMemoryIntegrity.consolidate(notes).lines().filter(::isLocalWebsiteNote)
+            val only=matches.singleOrNull()?:return null
+            return "Daripada nota memori tersimpan:\n\n"+only.removePrefix(fact).replace(" => ",": ")
+        }
         // An ordinary question about the owner's named project has one canonical fact.
         // Do not require a historical phrase or a network model to retrieve it.
         if(ownerProjectRecall.matches(question.trim())){
@@ -507,7 +549,7 @@ internal object AksaraMemoryProfile {
         if(!isExplicitRecall(question))return null
         if(!enabled)return "Memori tidak tersedia."
         val safeNotes=NativeMemoryIntegrity.consolidate(notes).lines()
-            .filter{NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)&&!LinuxMigrationContext.obsoleteNote(it)}
+            .filter{NativeMemoryIntegrity.eligibleNote(it)&&(!NativeSemanticRetrieval.isPrivate(it)||isLocalWebsiteNote(it))&&!LinuxMigrationContext.obsoleteNote(it)}
             .joinToString("\n")
         val profile=sections(safeNotes).filter{it.title!="Kemahiran Aksara"}
         if(profile.isEmpty())return "Belum ada maklumat profil tersimpan dalam memori."

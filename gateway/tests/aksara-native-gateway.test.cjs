@@ -277,6 +277,14 @@ test("configured quota cooldown reports 429 without attempting another inference
  assert.deepEqual(G.providerFailure([],[],503,runtime,2000),{status:503,retryAfterSeconds:0});
  assert.deepEqual(G.providerFailure(["gemini"],[],503,runtime,62000),{status:503,retryAfterSeconds:0});
 });
+test("contextual labels cannot mask explicit credential assignments",()=>{
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true};
+ for(const question of ["API authorization: abcdef","LLM token: abcdef","token aku ialah abcdef"]){
+  const r=G.validate(req({question,nativePlan:plan,contextFallback:true}));
+  assert.deepEqual(r.providers,["gemini"]);
+  assert.equal(r.contextFallback,false);
+ }
+});
 test("ordinary semantic references keep authorized multi-provider context; actual secret controls remain protected",()=>{
  const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq","nararouter"],contextFallback:true};
  for(const question of ["Apakah projek peribadi aku?","Aku belajar tentang token LLM","Aku bekerja di bank","Aku minat bidang kesihatan awam","Aku menulis tentang API authorization","Projek aku GitHub issue 123456"]){
