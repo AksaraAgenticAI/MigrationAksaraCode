@@ -19,7 +19,10 @@ internal object AksaraMemoryProfile {
         rule("Identiti",fact,"^(?:nama (?:aku|saya)|nama pena (?:aku|saya))\\s*(?:ialah|adalah|:)\\s*(.+)$"),
         rule("Peranan",fact,"^(?:aku|saya)\\s+(?:ialah|adalah|bekerja sebagai|seorang)\\s+(.+)$"),
         rule("Umur",fact,"""^(?:aku|saya)\s+(?:berumur|berusia)\s+((?:[1-9][0-9]?|1[01][0-9]|120)\s+tahun)$"""),
-        rule("Lokasi",fact,"""^(?:aku|saya)\s+(?:tinggal|duduk|menetap)\s+di\s+(.+)$"""),
+        rule("Lokasi",fact,"""^(?:aku|saya)\s+(?:(?:kini|sekarang(?: ini| ni)?|dah|sudah)\s+)?(?:tinggal|duduk|menetap|pindah)\s+(?:di|ke)\s+(.+)$"""),
+        rule("Lokasi",fact,"""^I\s+(?:(?:now|currently)\s+)?(?:live|reside|moved)\s+(?:in|to)\s+(.+)$"""),
+        rule("Lokasi",fact,"""^(?:lokasi|tempat tinggal)\s+(?:aku|saya)(?:\s+(?:kini|sekarang(?: ini| ni)?))?\s*(?:ialah|adalah|:)\s*(.+)$"""),
+        rule("Lokasi",fact,"""^my\s+(?:current\s+)?(?:residence|place of residence)\s+is\s+(.+)$"""),
         rule("Bahasa",preference,"^(?:aku|saya)\\s+(?:lebih suka|mahu|nak)\\s+((?:bahasa|guna bahasa)\\s+.+)$"),
         rule("Gaya jawapan",preference,"^(?:aku|saya)\\s+(?:lebih suka|mahu|nak)\\s+((?:jawapan|gaya jawapan)\\s+.+)$"),
         rule("Penulisan",fact,"^(?:gaya penulisan|karya utama|workflow penulisan)\\s+(?:aku|saya)\\s*(?:ialah|adalah|:)\\s*(.+)$"),
@@ -485,7 +488,7 @@ internal object AksaraMemoryProfile {
             else if(identity.isNotEmpty())identity.map{it.topic}
             else if(!safeNatural(s))emptyList()
             else listOfNotNull(rules.firstNotNullOfOrNull{r->
-                r.pattern.matchEntire(s)?.let{if(r.prefix==fact&&!unresolvedFactValue(it.groupValues[1]))r.topic else null}
+                r.pattern.matchEntire(s)?.let{if(r.prefix==fact&&!unresolvedFactValue(it.groupValues[1])&&(r.topic!="Lokasi"||!transient.containsMatchIn(it.groupValues[1])))r.topic else null}
             }?:naturalCandidate(s)?.takeIf{it.marker==fact}?.topic)
         }.distinct()
     }
@@ -543,7 +546,7 @@ internal object AksaraMemoryProfile {
         }
         val (r,value)=match
         if(r.topic=="Minat")return preferenceCandidates(q).fold(notes){acc,c->mergeCandidate(acc,c)}
-        if(!explicit&&(unresolvedFactValue(value)||questionTail.containsMatchIn(value)))return notes
+        if(!explicit&&(unresolvedFactValue(value)||questionTail.containsMatchIn(value)||r.topic=="Lokasi"&&transient.containsMatchIn(value)))return notes
         if(value.length<3||value.contains('[')||value.contains(']'))return notes
         return mergeCandidate(notes,Candidate(r.topic,value,r.prefix))
     }

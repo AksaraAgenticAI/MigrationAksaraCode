@@ -345,4 +345,14 @@ class NativeGatewayContractTest {
         }
         assertEquals("concise",NativeRequestPolicy.prepare(JSONObject().put("question","Terangkan ringkas")).getJSONObject("nativePlan").getString("format"))
     }
+
+    @Test fun incidentalSentenceCountsAndMentionedUrlsDoNotForceRoutes(){
+        for(q in listOf("Aku ada tiga ayat dalam puisi ini","My document has two sentences","Bina contoh kod dengan URL https://example.org/")){
+            val p=NativeRequestPolicy.prepare(JSONObject().put("question",q)).getJSONObject("nativePlan")
+            assertEquals(q,"default",p.getString("format"))
+            assertFalse(q,p.getBoolean("url"))
+        }
+        assertEquals("three_sentences",NativeCognitivePlan.format("Jawab 3 ayat"))
+        assertTrue(NativeRequestPolicy.prepare(JSONObject().put("question","Baca https://example.org/")).getJSONObject("nativePlan").getBoolean("url"))
+    }
 }

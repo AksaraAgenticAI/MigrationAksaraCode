@@ -126,7 +126,7 @@ function validate(p){
  const publicQuery=purpose==="chat"&&!episode&&!deny&&!media.length&&!files.length&&!doc&&!skillContext&&publicMatch&&publicMatch[1]===n.publicQuery&&n.publicQuery.length>=4&&n.publicQuery.length<=180&&!PRIVATE.test(n.publicQuery)&&!/https?:\/\//i.test(n.publicQuery)?n.publicQuery:null;
  // Only a public URL is extracted from user-authored turns; never forward the history to the reader.
  const webAllowed=purpose==="chat"&&!deny&&!PRIVATE.test(q)&&!episode&&!doc&&!skillContext&&!media.length&&!files.length;
- const directUrl=webAllowed?Cap.safePublicUrl(q):null;
+ const directUrl=webAllowed&&Intent.requestsUrlRead(q)?Cap.safePublicUrl(q):null;
  const followUrl=webAllowed&&!directUrl?Research.followUpUrl(q,history):null;
  const crawl=webAllowed&&/\b(crawl|crawler|merayap|rayap|teroka)\b/i.test(q);
  const crawlUrl=crawl&&!directUrl&&!followUrl?history.slice(-18).reverse().filter(m=>m.role==="user").map(m=>Cap.safePublicUrl(m.content)).find(Boolean):null;

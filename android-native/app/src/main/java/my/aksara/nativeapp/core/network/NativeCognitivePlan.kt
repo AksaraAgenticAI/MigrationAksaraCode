@@ -23,10 +23,17 @@ internal object NativeCognitivePlan {
     fun requestsResearch(question:String):Boolean{
         val q=normalizeIntent(question)
         if(q.isBlank()||deniesSearch(q)||q.startsWith("/"))return false
-        if(explicitResearch.containsMatchIn(q)&&!Regex("""^google\s+(?:gemini|cloud|drive|docs|sheets|slides|calendar|gmail|workspace|maps|android|chrome|pixel|deepmind|play)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))return true
+        if(explicitResearch.containsMatchIn(q)&&!Regex("""^google\s+.+\b(?:ialah|adalah|merupakan|is|are|was|were|mempunyai|has|have|telah|sudah)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))return true
         if(personalStatement.containsMatchIn(q)||personalReference.containsMatchIn(q))return false
         return inquiry.containsMatchIn(q)&&freshness.containsMatchIn(q)&&publicSubject.containsMatchIn(q)
     }
+    fun requestsUrlRead(question:String):Boolean {
+        val q=normalizeIntent(question)
+        return !deniesSearch(q)&&(Regex("""^https://[^\s<>]+$""",RegexOption.IGNORE_CASE).matches(q)||
+            Regex("""^(?:(?:tolong|please|cuba|boleh(?:kah)?(?: kau)?|can you|could you|aku nak kau)\s+)*(?:buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check|crawl|crawler|rayap|merayap|teroka|open|read|visit|inspect|summari[sz]e|ringkaskan|compare|bandingkan|explain|terangkan|what|apa|apakah)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))
+    }
+    fun requestsPreviousUrl(question:String):Boolean =
+        !deniesSearch(question)&&Regex("""(?:\b(?:buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check)\b.{0,55}\b(?:web|website|laman|link|pautan|url)\b|\b(?:web|website|laman|link|pautan|url)\b.{0,35}\b(?:tadi|itu|tu|tersebut)\b|^(?:review|audit|buka|baca|masuk|semak|tengok|lihat)\s+(?:yang\s+)?(?:tadi|tu|itu)\b|^(?:crawl|crawler|merayap|rayap|teroka)\b)""",RegexOption.IGNORE_CASE).containsMatchIn(normalizeIntent(question))
     data class Strategy(val continuity:Boolean,val correction:Boolean,val budget:Int,val publicQuery:String?,val reasoning:String)
     fun plan(question:String,history:JSONArray?,effort:String,mode:String="cahaya"):Strategy{
         val q=normalizeIntent(question)
@@ -75,11 +82,13 @@ internal object NativeCognitivePlan {
         Regex("""\b(falsafah|epistemologi|eksistensial|etika|metafizik)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"philosophy"
         else->"general"
     }
+    private fun requestedSentenceCount(q:String,count:String):Boolean =
+        Regex("""^(?:(?:tolong|please|cuba)\s+)*(?:jawab|ringkaskan|pendekkan|singkatkan|rumuskan|terangkan|jelaskan|answer|summarize|respond|explain)\b.{0,65}\b(?:$count)\s+(?:ayat|sentences?)\b|^\s*(?:$count)\s+(?:ayat|sentences?)(?:\s+(?:sahaja|only))?[.!?]*$""",RegexOption.IGNORE_CASE).containsMatchIn(q)
     fun format(question:String):String = when {
         Regex("""\b(?:json sahaja|json only|(?:pulangkan|hasilkan|return|output|generate)\s+(?:satu\s+|an?\s+)?objek json)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"json"
-        Regex("""\b(?:tiga|3) ayat\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"three_sentences"
-        Regex("""\b(?:dua|2) ayat\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"two_sentences"
-        Regex("""\b(?:satu|1) ayat\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"one_sentence"
+        requestedSentenceCount(question,"tiga|3")->"three_sentences"
+        requestedSentenceCount(question,"dua|2")->"two_sentences"
+        requestedSentenceCount(question,"satu|1")->"one_sentence"
         Regex("""\b(jangan|tak nak|tak mahu)\s+(terlalu\s+)?(ringkas|pendek)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"default"
         Regex("""^(?:(?:tolong|please|cuba)\s+)*(?:ringkaskan|singkatkan|pendekkan|rumuskan)\b|\b(?:jawab|terangkan|jelaskan|berikan jawapan|answer|explain|respond)\s+(?:(?:secara|dengan|in|very)\s+)?(?:ringkas|singkat|pendek|briefly|concisely)\b|(?:jawapan sahaja|just the answer)\s*[.!?]*$""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"concise"
         else->"default"

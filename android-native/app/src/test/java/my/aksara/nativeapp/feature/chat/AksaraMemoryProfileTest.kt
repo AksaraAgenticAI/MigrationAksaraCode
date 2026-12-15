@@ -338,4 +338,15 @@ class AksaraMemoryProfileTest{
         assertTrue(AksaraMemoryProfile.isExplicitSave("ingat details ni Mira umur 24"))
         assertFalse(AksaraMemoryProfile.isExplicitSave("ingat sesi lama: buku"))
     }
+
+    @Test fun currentResidenceIsDurableButTemporaryPresenceIsNot(){
+        val first=AksaraMemoryProfile.learn("","Aku tinggal di Klang")
+        val corrected=AksaraMemoryProfile.learn(first,"Aku sekarang tinggal di Shah Alam")
+        assertTrue(corrected,corrected.contains("Lokasi => Shah Alam"))
+        assertFalse(corrected,corrected.contains("Lokasi => Klang"))
+        assertEquals(corrected,AksaraMemoryProfile.learn(corrected,"Aku sekarang tinggal di hotel sampai esok"))
+        assertTrue(AksaraMemoryProfile.factTopics("Aku sekarang tinggal di Shah Alam").contains("Lokasi"))
+        assertFalse(AksaraMemoryProfile.factTopics("Aku sekarang tinggal di hotel sampai esok").contains("Lokasi"))
+        assertTrue(AksaraMemoryProfile.learn(corrected,"My current residence is Penang").contains("Lokasi => Penang"))
+    }
 }

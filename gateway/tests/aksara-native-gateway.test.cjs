@@ -1364,3 +1364,14 @@ test("research hint rejects standalone freshness and vendor references even from
   assert.equal(G.validate(req({question,nativePlan:plan})).search,false,question);
  }
 });
+
+test("code execution and URL access require actual request rather than incidental text",()=>{
+ for(const question of ["Terangkan cara run Python","Jangan jalankan kod Python","Aku belajar bagaimana execute code","Write Python code but do not run it"]){
+  const r=G.validate(req({question}));assert.deepEqual(Potential.geminiTools(r,{}, {toolExecutionEnabled:true},{}),[],question);
+ }
+ for(const question of ["jalankan Python untuk kira 37*24","Tulis kod Python dan jalankan"]){
+  assert.deepEqual(Potential.geminiTools(G.validate(req({question})),{}, {toolExecutionEnabled:true},{}),[{code_execution:{}}],question);
+ }
+ assert.equal(G.validate(req({question:"Bina contoh kod dengan URL https://example.org/"})).url,null);
+ assert.equal(G.validate(req({question:"Baca https://example.org/"})).url,"https://example.org/");
+});
