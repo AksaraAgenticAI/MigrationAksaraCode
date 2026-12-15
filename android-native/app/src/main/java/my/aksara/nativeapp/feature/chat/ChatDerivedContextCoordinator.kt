@@ -115,8 +115,11 @@ internal class ChatDerivedContextCoordinator(
                 if(!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return@withLock null
                 if(indexedContextFingerprint!=fingerprint){
                     indexedContextFingerprint=null
-                    engine.rebuildIndex(archive,memoryEnabled=true,factStamps=stamps)
+                    val progress=engine.prepareArchiveDreaming(archive,stamps,fingerprint){
+                        NativeResourceGovernor.allowEmbeddingWork(app)
+                    }
                     if(!isCurrent())return@withLock null
+                    if(progress.remaining>0)return@withLock progress
                     indexedContextFingerprint=fingerprint
                 }
                 engine.prepareSemanticDreaming(notes,true){NativeResourceGovernor.allowEmbeddingWork(app)}

@@ -18,6 +18,45 @@ import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 
 class UnifiedContextEngineTest {
+    @Test fun e5IdleArchiveResumesAfterResourcePauseWithoutRebuildingCompletedRows()=runBlocking{
+        val index=FakeIndex()
+        val embedding=FakeEmbedding()
+        val engine=UnifiedContextEngine(index,embedding,"e5-test-v1")
+        val archive=listOf(
+            Message("u1","user","alpha target",at=1),Message("a1","assistant","First answer",at=2),
+            Message("u2","user","beta target",at=3),Message("a2","assistant","Second answer",at=4))
+        val first=engine.prepareArchiveDreaming(archive,emptyList(),"same"){embedding.calls<1}
+        assertEquals(1,first.indexed)
+        assertEquals(1,first.remaining)
+        val clears=index.clearCount
+        val next=engine.prepareArchiveDreaming(archive,emptyList(),"same")
+        assertEquals(1,next.indexed)
+        assertEquals(0,next.remaining)
+        assertEquals(clears,index.clearCount)
+        assertEquals(2,embedding.calls)
+        assertEquals(2,index.sourceHashes.size)
+        engine.close()
+    }
+
+    @Test fun e5NeighborhoodsExpandRelatedSubjectsButKeepConflictingValues()=runBlocking{
+        val index=FakeIndex()
+        val engine=UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1")
+        val notes=listOf("[Pengetahuan pengguna] project language => alpha target",
+            "[Pengetahuan pengguna] project runtime => alpha target",
+            "[Pengetahuan pengguna] separate entity => alpha target",
+            "[Pengetahuan pengguna] project status => cooking").joinToString("\n")
+        val first=engine.prepareSemanticDreaming(notes,true)
+        assertEquals(0,first.remaining)
+        // E5 candidates never modify the canonical projection. An unrelated
+        // equal value cannot be collapsed into a different subject.
+        val recall=engine.retrieve(emptyList(),"needle",notes,true)
+        assertTrue(recall.selectedMemory.contains("project language"))
+        assertTrue(recall.selectedMemory.contains("project runtime"))
+        assertTrue(recall.selectedMemory.contains("separate entity"))
+        assertFalse(recall.selectedMemory.contains("project status"))
+        engine.close()
+    }
+
     @Test fun e5FirstDreamingWarmsExistingIndexWithoutGenerativeModelAndDoesNotRepeatWork()=runBlocking{
         val index=FakeIndex()
         val embedding=FakeEmbedding()
@@ -27,7 +66,7 @@ class UnifiedContextEngineTest {
         assertEquals(0,paused.indexed)
         assertEquals(2,paused.remaining)
         val first=engine.prepareSemanticDreaming(notes,true)
-        assertEquals(2,first.indexed)
+        assertEquals(4,first.indexed) // two vectors, two neighborhood preparations
         assertEquals(0,first.remaining)
         val warmed=embedding.calls
         assertEquals(0,engine.prepareSemanticDreaming(notes,true).indexed)
@@ -37,7 +76,7 @@ class UnifiedContextEngineTest {
         assertEquals(warmed+1,embedding.calls)
         index.clear()
         engine.invalidateCanonicalIndex()
-        assertEquals(2,engine.prepareSemanticDreaming(notes,true).indexed)
+        assertEquals(4,engine.prepareSemanticDreaming(notes,true).indexed)
         assertEquals(0,engine.prepareSemanticDreaming(notes,false).indexed)
         engine.close()
     }
