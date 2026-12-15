@@ -44,6 +44,15 @@ class UnifiedMemoryDeliveryTest {
         assertFalse(wire.toString().contains("Invented"))
     }
 
+    @Test fun semanticRecallUsesCommittedSourceEvenWithoutParserMatch(){
+        val notes="[Pengetahuan pengguna] Projek utama => Orchid"
+        val source=Message("source","user","Orchid memang projek tu")
+        val stamps=listOf(my.aksara.nativeapp.core.storage.FactStamp("Projek utama",1,1,sourceMessageId="source"))
+        val hints=ContextPolicy.semanticFactTopics(notes,listOf(source),stamps)
+        assertEquals(listOf("projek utama"),hints)
+        assertTrue(ContextPolicy.selectMemory(notes,"What am I developing?",semanticFactTopics=hints).contains("Orchid"))
+        assertTrue(ContextPolicy.semanticFactTopics(notes,listOf(source.copy(role="assistant")),stamps).isEmpty())
+    }
     @Test fun lateNotesSurviveSelectionAndCorrection() {
         val original = (1..250).joinToString("\n") { "An unrelated ordinary entry number $it" }
         assertTrue(original.length > 8000)

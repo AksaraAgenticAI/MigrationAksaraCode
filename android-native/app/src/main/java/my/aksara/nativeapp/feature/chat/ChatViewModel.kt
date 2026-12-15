@@ -333,7 +333,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val stamped = AksaraContinuousLearning.stampFactChanges(beforeMemoryEdit, "")
             savedContext = savedContext.copy(summary = stamped.summary,
                 summarizedThrough = stamped.summarizedThrough, thoughtLedger = stamped.thoughtLedger,
-                learning = LearningLedger(factStamps = stamped.learning.factStamps.map { it.copy(forgotten = true) }))
+                learning = LearningLedger(factStamps = stamped.learning.factStamps.map { it.copy(forgotten = true,previous=emptyList(),sourceMessageId="") }))
         }
         savedContext=AksaraContinuousLearning.sync(savedContext)
         val pendingMemoryEdit = savedContext
@@ -880,7 +880,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 localHistory = retrieval.history
                                 notes=ContextPolicy.selectMemory(savedContext.memoryNotes,localQuestion,savedContext.learning,
                                     enabled=savedContext.memoryEnabled&&contextReadable,
-                                    semanticFactTopics=ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches))
+                                    semanticFactTopics=ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps))
                             }
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { derivedContext.resetEngine() }
@@ -1108,7 +1108,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 val ids=retrieval.history.map{it.id}.toSet()
                                 preferredPlanIds=ids
                                 notes=ContextPolicy.selectMemory(savedContext.memoryNotes,question,savedContext.learning,
-                                    enabled=useMemory,semanticFactTopics=ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches))
+                                    enabled=useMemory,semanticFactTopics=ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps))
                                 mutable.update{it.copy(lastRetrievalMs=android.os.SystemClock.elapsedRealtime()-began,
                                     lastSemanticMatches=retrieval.semanticMatches.size,lastGraphMatches=retrieval.graphMatches.size)}
                             }
@@ -1790,7 +1790,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         val saraWrite=user.saraExperience==true&&explicitMemorySave
         if(saraWrite)showSaraReceipt("sara.di.memory_write.save_pending",60_000L)
-        val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id),"owner")
+        val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id,AksaraMemoryProfile.revisionKind(memoryQuestion)),"owner")
         try{
             commitOwnerMemory(old,next)
             if(saraWrite)showSaraReceipt("sara.di.memory_write.save_confirmed")

@@ -21,7 +21,7 @@ internal object NativeMemoryIntegrity{
         if(!line.contains(" => "))return null
         val prefix=when {
             line.startsWith("[Pengetahuan pengguna] ")->"[Pengetahuan pengguna] "
-            line.startsWith("[Pilihan pengguna] Minat: ")->"[Pilihan pengguna] "
+            line.startsWith("[Pilihan pengguna] ")->"[Pilihan pengguna] "
             else->return null
         }
         return line.removePrefix(prefix).substringBefore(" => ").trim().takeIf{it.isNotBlank()}

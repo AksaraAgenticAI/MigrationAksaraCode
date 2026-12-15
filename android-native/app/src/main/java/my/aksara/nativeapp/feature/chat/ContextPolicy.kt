@@ -21,6 +21,7 @@ object ContextPolicy {
         // Do not retain a second persistent cache of owner statements.
         val topicCache=mutableMapOf<String,Set<String>>()
         fun match(row:Message,stamp:FactStamp,pattern:Regex):Boolean =
+            stamp.previous.any{it.sourceMessageId.isNotBlank()&&it.sourceMessageId==row.id} ||
             pattern.containsMatchIn(row.text) || row.role=="user" &&
                 stamp.topic.trim().lowercase(Locale.ROOT) in topicCache.getOrPut(row.id){
                     AksaraMemoryProfile.factTopics(row.text).map{it.lowercase(Locale.ROOT)}.toSet()
@@ -201,12 +202,13 @@ object ContextPolicy {
 
     /** Semantic archive matches are only evidence of relevance. The actual
      * value always comes from canonical owner facts, not archived model replies. */
-    internal fun semanticFactTopics(notes:String,matches:List<Message>):List<String> {
+    internal fun semanticFactTopics(notes:String,matches:List<Message>,stamps:List<FactStamp> = emptyList()):List<String> {
         val known=NativeMemoryIntegrity.factKeys(notes)
         if(known.isEmpty())return emptyList()
+        val bySource=stamps.filter{!it.forgotten&&it.sourceMessageId.isNotBlank()}.groupBy{it.sourceMessageId}
         return matches.asSequence().filter{it.role=="user"&&!it.incomplete&&!NativeSemanticRetrieval.isPrivate(it.text)}
-            .flatMap{AksaraMemoryProfile.factTopics(it.text).asSequence()}
-            .map{it.trim().lowercase(Locale.ROOT)}.filter{it in known}.distinct().take(8).toList()
+            .flatMap{row->(bySource[row.id].orEmpty().map{it.topic}+AksaraMemoryProfile.factTopics(row.text)).asSequence()}
+            .map{it.trim().lowercase(Locale.ROOT)}.filter{it in known}.distinct().toList()
     }
 
     fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null):String {

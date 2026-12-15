@@ -79,7 +79,7 @@ internal class ChatContextMaintenance(
         // Never resurrect a forgotten topic through a model suggestion.
         val added=NativeMemoryIntegrity.factKeys(learned)-NativeMemoryIntegrity.factKeys(before.memoryNotes)
         if(before.learning.factStamps.any{it.forgotten&&it.topic.trim().lowercase(java.util.Locale.ROOT) in added})return false
-        val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(before,learned,sourceAt,sourceMessageId),"owner")
+        val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(before,learned,sourceAt,sourceMessageId,AksaraMemoryProfile.revisionKind(question)),"owner")
         return try{
             commitOwnerMemory(before,next)
             true

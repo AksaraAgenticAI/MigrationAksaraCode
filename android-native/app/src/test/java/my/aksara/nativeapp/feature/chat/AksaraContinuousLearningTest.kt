@@ -5,6 +5,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraContinuousLearningTest {
+    @Test fun revisionsPreserveProvenanceButForgetRemovesPriorReferences(){
+        val a=AksaraContinuousLearning.stampFactChanges(SavedConversationContext(summary="unrelated"),
+            "[Pengetahuan pengguna] Projek utama => Cedar",10,"u1")
+        assertEquals("unrelated",a.summary)
+        val b=AksaraContinuousLearning.stampFactChanges(a,"[Pengetahuan pengguna] Projek utama => Orchid",20,"u2","reported_change")
+        val stamp=b.learning.factStamps.single()
+        assertEquals("u1",stamp.previous.single().sourceMessageId)
+        assertEquals("reported_change",stamp.previous.single().supersededBy)
+        assertEquals(b.learning.factStamps,LearningLedger.decode(b.learning.encode()).factStamps)
+        val c=AksaraContinuousLearning.stampFactChanges(b,"",30,"u3")
+        assertTrue(c.learning.factStamps.single().forgotten)
+        assertTrue(c.learning.factStamps.single().previous.isEmpty())
+    }
     @Test fun ownerFactCorrectionAdvancesTimestampAndRevision() {
         val first = AksaraContinuousLearning.stampFactChanges(SavedConversationContext(),
             "[Pengetahuan pengguna] Aksara architecture => old design", 10)

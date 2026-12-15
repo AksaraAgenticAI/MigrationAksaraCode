@@ -22,7 +22,7 @@ internal object AksaraContinuousLearning {
 
     /** Stamp owner fact edits, including profile capture, before ledger sync. */
     fun stampFactChanges(previous: SavedConversationContext, notes: String,
-                         now: Long = System.currentTimeMillis(), sourceMessageId:String=""): SavedConversationContext {
+                         now: Long = System.currentTimeMillis(), sourceMessageId:String="", changeKind:String="unspecified"): SavedConversationContext {
         fun facts(text: String) = NativeMemoryIntegrity.consolidate(text).lines()
             .mapNotNull { line -> NativeMemoryIntegrity.revisionTopic(line)?.let{key(it) to line} }.toMap()
         val before = facts(previous.memoryNotes)
@@ -32,8 +32,11 @@ internal object AksaraContinuousLearning {
             if (before[topic] != line) {
                 val prior = stamps.lastOrNull { key(it.topic) == topic }
                 stamps.removeAll { key(it.topic) == topic }
+                val history=if(prior==null||prior.forgotten||before[topic]==null)emptyList() else
+                    prior.previous+FactRevision(prior.revision,prior.at,prior.sourceMessageId,
+                        changeKind.takeIf{it in setOf("correction","reported_change")} ?:"unspecified")
                 stamps += FactStamp(NativeMemoryIntegrity.revisionTopic(line)!!,
-                    (prior?.revision ?: 0) + 1, now, sourceMessageId=sourceMessageId)
+                    (prior?.revision ?: 0) + 1, now, sourceMessageId=sourceMessageId,previous=history)
             }
         }
         before.forEach { (topic, line) ->
@@ -44,7 +47,12 @@ internal object AksaraContinuousLearning {
                     (prior?.revision ?: 0) + 1, now, forgotten = true)
             }
         }
-        val changed = previous.memoryNotes != notes
+        // Pure additions cannot supersede an earlier statement. Preserve existing
+        // summaries and approved maintenance work when only new entries are appended.
+        // Replacements/deletions still invalidate potentially stale derivatives.
+        val oldRows=NativeMemoryIntegrity.consolidate(previous.memoryNotes).lines().filter{it.isNotBlank()}.toSet()
+        val newRows=NativeMemoryIntegrity.consolidate(notes).lines().filter{it.isNotBlank()}.toSet()
+        val changed = !newRows.containsAll(oldRows)
         return previous.copy(memoryNotes = notes,
             summary = if (changed) "" else previous.summary,
             summarizedThrough = if (changed) 0 else previous.summarizedThrough,

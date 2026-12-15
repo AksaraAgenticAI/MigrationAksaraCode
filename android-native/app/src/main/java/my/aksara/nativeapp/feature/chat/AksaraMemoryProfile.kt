@@ -127,6 +127,12 @@ internal object AksaraMemoryProfile {
     private val transient=Regex("""\b(?:hari ini|hari ni|sekarang ini|sekarang ni|pagi ini|pagi ni|malam ni|baru tadi|tengah hari|right now|today|tonight|tomorrow|esok|nanti|sebentar|sekejap|lapar|mengantuk|gantuk|penat|soalan|pertanyaan|masalah|error|problem|question)\b""",RegexOption.IGNORE_CASE)
     private val requestValue=Regex("""^(?:nak|mahu|hendak|akan|perlu|boleh|kata|cakap|berkata|menyebut|said|says|told|want|need|will|would|should|can|must)\b""",RegexOption.IGNORE_CASE)
     private val ownerMention=Regex("""\b(?:aku|saya|my|i|mine)\b""",RegexOption.IGNORE_CASE)
+    /** Classification is metadata, not capture admission. Unknown changes remain unknown. */
+    internal fun revisionKind(text:String):String=when {
+        correctionPrefix.containsMatchIn(text.trim())->"correction"
+        Regex("""\b(?:dah bertukar|sudah bertukar|dah pindah|sudah pindah|kini|sekarang|now|no longer|changed to|switched to|moved to)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)->"reported_change"
+        else->"unspecified"
+    }
     private val projectAttribute=Regex("""^(?:(?:nama|name of)\s+)?(?:projek|project)(?:\s+(?:utama|main|name))?$""",RegexOption.IGNORE_CASE)
     private fun canonicalTopic(raw:String):String {
         val topic=raw.trim().replace(Regex("""\s+""")," ")
@@ -280,6 +286,7 @@ internal object AksaraMemoryProfile {
         if(unsafeAssertion.containsMatchIn(clean)||
             clean.any{it in charArrayOf('"','“','”','‘','’','[',']',96.toChar())})return emptyList()
         identityCandidates(clean).takeIf{it.isNotEmpty()}?.let{return it.map{c->c.topic}}
+        conversationalCandidates(clean).takeIf{it.isNotEmpty()}?.let{return it.map{c->c.topic}}
         val parts=clean.split(Regex("""(?<=[.!?])\s+|[\r\n]+"""))
         return parts.take(16).mapNotNull{part->
             val s=part.trim().trimEnd('.','!')
