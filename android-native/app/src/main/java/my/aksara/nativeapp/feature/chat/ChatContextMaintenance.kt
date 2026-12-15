@@ -182,6 +182,23 @@ internal class ChatContextMaintenance(
         return (before to next).takeIf{next!=before&&savedContext==before&&isCurrent()}
     }
 
+    /** Accept a completed inline result using the same source-grounded transaction.
+     * Even a valid empty result resolves the queued source, avoiding another call. */
+    suspend fun commitInlineOwnerFact(question:String,sourceAt:Long,sourceId:String,proposal:String,
+        isCurrent:()->Boolean):Boolean{
+        val before=savedContext
+        if(!before.memoryEnabled||!isCurrent()||sourceId !in before.learning.pendingMemorySources||
+            AksaraMemoryProfile.synthesisPrompt(question)==null||!AksaraMemoryProfile.groundedProposal(question,proposal))return false
+        val rows=AksaraMemoryProfile.decodeProposal(proposal)?.optJSONArray("facts")?:return false
+        if((0 until rows.length()).any{rows.optJSONObject(it)?.optString("evidence").isNullOrBlank()})return false
+        val next=applyDeferredProposal(before,question,sourceAt,sourceId,proposal)
+        if(savedContext!=before||!isCurrent())return false
+        return try{
+            commitOwnerMemory(before,next)
+            true
+        }catch(e:CancellationException){throw e}catch(_:Exception){false}
+    }
+
     private fun applyDeferredProposal(before:SavedConversationContext,question:String,sourceAt:Long,sourceId:String,proposal:String):SavedConversationContext {
         val blocked=before.learning.factStamps.filter{it.forgotten||it.at>sourceAt}
             .map{it.topic.trim().lowercase(java.util.Locale.ROOT)}.toSet()

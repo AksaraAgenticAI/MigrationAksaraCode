@@ -178,6 +178,8 @@ internal class PersonalInferenceSession(
                 "concise"->append("\nAnswer concisely.")
             }
             if(prepared.optBoolean("summarize"))append("\nSummarize the conversation decisions and corrections in at most 160 words.")
+            prepared.optString("inlineMemoryNonce").takeIf{InlineMemoryFrame.validNonce(it)&&InlineMemoryFrame.eligible(prepared)}
+                ?.let{append("\n").append(InlineMemoryFrame.guidance(it))}
         }
         val history=prepared.optJSONArray("history")?:JSONArray()
         val contextData=JSONObject()

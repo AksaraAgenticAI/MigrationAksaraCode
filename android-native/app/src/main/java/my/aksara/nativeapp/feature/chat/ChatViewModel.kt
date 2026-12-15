@@ -661,6 +661,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             var checkpoint: Job? = null
             var inferenceStarted = android.os.SystemClock.elapsedRealtime()
             var pendingOwnerSynthesis: String? = null
+            var pendingInlineProposal: String? = null
             try {
                 // Persist the user's prompt before any summarization or inference.
                 // Cancellation, process death or upstream failure must not erase this turn.
@@ -1138,12 +1139,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         catch(_:Exception){derivedContext.resetEngine();preferredPlanIds=emptySet()}
                         catch(_:LinkageError){derivedContext.resetEngine();preferredPlanIds=emptySet()}
                     }
+                    val planInline=if(pendingOwnerSynthesis!=null&&!localOnly&&useMemory&&
+                        AdaptivePoolConsent.allowed(getApplication<Application>())&&!planWeb&&!planSkill&&planNative==null&&
+                        planAttachment==null&&explicitPlanArchive.isBlank()&&
+                        InlineMemoryFrame.eligible(JSONObject().put("question",question)))InlineMemoryFrame()else null
                     val input=ChatGptPlanRouting.input(question,
                         ContextPolicy.withoutSupersededPairs(previous,savedContext.learning.factStamps),
                         notes,useMemory,state.value.mode,
                         web=planWeb,attachments=planAttachment,model=planModel,skill=planSkill,native=planNative!=null,
                         capabilityFacts=if(ChatGptPlanRouting.capabilityQuestion(question))ChatGptPlanRouting.capabilityFacts(planModel,BuildConfig.NATIVE_CORE_ENABLED)else "",
-                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,sara=saraTurn,selectedHistory=selectedPlanHistory)
+                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,sara=saraTurn,selectedHistory=selectedPlanHistory,inlineMemoryNonce=planInline?.nonce)
                     val effort=ChatGptPlanRouting.effort(planModel,state.value.mode,question)
                     // No fallback for attachments, tool actions, a partially streamed answer, or
                     // unconsented private context. Existing Adaptive transport owns fallback.
@@ -1177,7 +1182,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                         val response=if(planSkill&&!planWeb)ChatGptTrialOwner.respondSkill(input)
                                         else ChatGptTrialOwner.respondTurnObserved(input,
                                             tools=if(planWeb)JSONArray().put(JSONObject().put("type","web_search")) else null,
-                                            effort=effort,onDelta={delta->if(delta.isNotEmpty()){emitted.set(true);if(!planWeb)deltas.trySend(delta)}},
+                                            effort=effort,onDelta={delta->if(delta.isNotEmpty()){
+                                                emitted.set(true)
+                                                val visible=planInline?.delta(delta)?:delta
+                                                if(!planWeb&&visible.isNotEmpty())deltas.trySend(visible)
+                                            }},
                                             onActivity={key,status->
                                                 if(planWeb&&activeRequestId==requestId)mutable.update{v->
                                                     if(status=="running"||key in v.executionTools)v.copy(responsePhase=if(status=="running")"native_tool" else v.responsePhase,executionTools=v.executionTools+(key to status))else v
@@ -1189,7 +1198,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                         val unavailable=planWeb&&!webVerified||planSkill&&!planWeb&&turn.localTools.isEmpty()
                                         val audit=mapOf("Access mode" to "ChatGPT Plus","Reasoning request" to (effort?:"model default"))+
                                             turn.usage.mapKeys{(key,_)->"Usage "+key}.mapValues{(_,value)->value.toString()}
-                                        ChatEvent.Done(if(unavailable)if(planWeb)"Carian web tidak disahkan. Tiada sumber akan direka." else "Katalog kemahiran belum dapat disahkan." else turn.text,
+                                        val framed=planInline?.finish(turn.text)
+                                        if(!unavailable&&turn.localTools.isEmpty()&&turn.sources.isEmpty()&&
+                                            framed?.proposal!=null)pendingInlineProposal=framed.proposal
+                                        ChatEvent.Done(if(unavailable)if(planWeb)"Carian web tidak disahkan. Tiada sumber akan direka." else "Katalog kemahiran belum dapat disahkan." else framed?.reply?:turn.text,
                                             "chatgpt_plan",if(webVerified)turn.sources else emptyList(),model=response.first,
                                             researchStatus=if(unavailable)"native_unavailable" else if(webVerified)"web_search" else "",
                                             toolsUsed=turn.localTools+if(webVerified)listOf("openai_web_search") else emptyList(),
@@ -1660,6 +1672,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     effective, pluginContext, hasPlugin, semanticTopics, semanticContextEngine != null,
                     personalContextLimits, personalRoute, nativeEligible, semanticResolved, episode != null,
                     episode?.cloud == true, recalled, requestId,localSemanticFactTopics,sara=saraTurn)
+                val transportInline=if(BuildConfig.NATIVE_CORE_ENABLED&&pendingOwnerSynthesis!=null&&!localOnly&&
+                    !isolatedContext&&!publicOnly&&effective==null&&!hasPlugin&&episode==null&&functionExpression==null&&
+                    AdaptivePoolConsent.allowed(getApplication<Application>())&&InlineMemoryFrame.eligible(payload))
+                    InlineMemoryFrame()else null
+                transportInline?.let{payload.put("inlineMemoryNonce",it.nonce)}
                 if(planFallback)mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT Plus"))})}
                 renderer = pending.startRenderer(this)
                 if (activeRequestId == requestId)
@@ -1673,6 +1690,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     semanticResolved, episode != null, assistant.id, pending,
                     isCurrentRequest = { activeRequestId == requestId },
                     elapsedMs = { android.os.SystemClock.elapsedRealtime()-inferenceStarted },
+                    inlineMemory=transportInline,
                     finalizeDelegated = if(planSelected&&personalSession==null&&!publicOnly&&!hasPlugin&&effective!=null&&planAttachment==null&&
                         ChatGptTrialOwner.blocked.isBlank()&&personalRoute==null){
                         { observation ->
@@ -1691,6 +1709,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }else null)
                 val finished=transportOutcome.finished
+                pendingInlineProposal=transportOutcome.inlineProposal
                 if(planFallback&&finished!=null&&activeRequestId==requestId)mutable.update{v->v.copy(messages=v.messages.map{m->
                     if(m.id==assistant.id)m.copy(fallbackUsed=true)else m},nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT Plus"))})}
                 if (finished != null && semanticContextEngine != null && savedContext.memoryEnabled &&
@@ -1747,7 +1766,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 mutable.update { it.copy(error = message) }
                 NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_INTERRUPTED)
             } finally {
-                finalizeChatRequest(requestId,user,assistant,backgroundChat,renderer,checkpoint,pending,inferenceStarted,pendingOwnerSynthesis)
+                finalizeChatRequest(requestId,user,assistant,backgroundChat,renderer,checkpoint,pending,inferenceStarted,pendingOwnerSynthesis,pendingInlineProposal)
             }
         }
         return true
@@ -1878,7 +1897,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     // early returns and JVM bytecode otherwise duplicates the inlined finally.
     private suspend fun finalizeChatRequest(requestId:String,user:Message,assistant:Message,
         backgroundChat:Boolean,renderer:Job?,checkpoint:Job?,pending:ChatStreamCoordinator,
-        inferenceStarted:Long,pendingOwnerSynthesis:String?) {
+        inferenceStarted:Long,pendingOwnerSynthesis:String?,pendingInlineProposal:String?) {
         if(backgroundChat)ChatForegroundService.finish(getApplication<Application>(),requestId)
         renderer?.cancel()
         checkpoint?.cancel()
@@ -1894,9 +1913,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val proposal:(suspend (String)->String?)?=if(delivered==null||LocalChatRoute.localUser(user)||!AdaptivePoolConsent.allowed(getApplication<Application>()))null
                     else { prompt -> interpretMemoryCapture(synthesisInput,prompt,delivered) }
                 val priorNotes=savedContext.memoryNotes
-                val synthesized=ChatPerformanceTrace.section("aksara.chat.owner_synthesis"){
-                    contextMaintenance.synthesizeOwnerFact(synthesisInput,user.at,user.id,proposal){activeRequestId==requestId&&contextReadable}
-                }
+                val acceptedInline=pendingInlineProposal?.let{inline->
+                    contextMaintenance.commitInlineOwnerFact(synthesisInput,user.at,user.id,inline){
+                        activeRequestId==requestId&&contextReadable&&AdaptivePoolConsent.allowed(getApplication<Application>())
+                    }
+                }==true
+                val synthesized=if(acceptedInline)priorNotes!=savedContext.memoryNotes else
+                    ChatPerformanceTrace.section("aksara.chat.owner_synthesis"){
+                        contextMaintenance.synthesizeOwnerFact(synthesisInput,user.at,user.id,proposal){activeRequestId==requestId&&contextReadable}
+                    }
                 if(synthesized){
                     derivedContext.ownerMemoryChanged(priorNotes,savedContext.memoryNotes)
                 }

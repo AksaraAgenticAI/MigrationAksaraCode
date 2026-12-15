@@ -21,7 +21,7 @@ internal class ChatInferenceTransport(
         get() = readContext()
         set(value) = writeContext(value)
 
-    data class Outcome(val finished: ChatEvent.Done?, val usedNewsFallback: Boolean)
+    data class Outcome(val finished: ChatEvent.Done?, val usedNewsFallback: Boolean,val inlineProposal:String?=null)
 
     suspend fun collect(
         api: ChatApi, nativeBridge: AksaraNativeSystemBridge, payload: JSONObject,
@@ -30,10 +30,12 @@ internal class ChatInferenceTransport(
         hasPlugin: Boolean, nativeEligible: Boolean, semanticResolved: Boolean,
         hasEpisode: Boolean, assistantId: String, pending: ChatStreamCoordinator,
         isCurrentRequest: () -> Boolean, elapsedMs: () -> Long,
+        inlineMemory:my.aksara.nativeapp.core.network.InlineMemoryFrame?=null,
         finalizeDelegated: (suspend (ChatEvent.Done)->ChatEvent.Done)? = null
     ): Outcome {
         var sawFirstDelta = false
         var finishedEvent:ChatEvent.Done?=null
+        var inlineProposal:String?=null
         val newsFallbackEligible=!BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin&&AksaraPublicNews.eligible(question)
         val news=if(newsFallbackEligible)AksaraPublicNews.fetch()else null
         // Explicit standalone public query plus the saved public-research grant.
@@ -74,7 +76,19 @@ internal class ChatInferenceTransport(
                     if(!isCurrentRequest())return
                     actual.copy(nativeAudit=actual.nativeAudit+mapOf("Semantic route" to directive.action,"Intent model" to (directive.provider+" · "+directive.model)))
                 }
-            }else incoming
+            }else when(incoming){
+                is ChatEvent.Delta->ChatEvent.Delta(inlineMemory?.delta(incoming.text)?:incoming.text)
+                is ChatEvent.Done->{
+                    val framed=inlineMemory?.finish(incoming.reply)
+                    if(framed==null)incoming else {
+                        if(incoming.provider!="aksara_local"&&incoming.sources.isEmpty()&&incoming.toolsUsed.isEmpty()&&
+                            incoming.researchStatus in setOf("","not_requested")&&framed.reply.isNotBlank())
+                            inlineProposal=framed.proposal
+                        incoming.copy(reply=framed.reply)
+                    }
+                }
+                else->incoming
+            }
             if (event is ChatEvent.Delta) {
                 if (!sawFirstDelta && event.text.isNotEmpty()) {
                     sawFirstDelta = true
@@ -108,6 +122,6 @@ internal class ChatInferenceTransport(
         handoffEvent?.let{consumeEvent(it)}
         // Provider transport is fully collected before invoking another model; no nested scheduler lock.
         deferredDone?.let{done->if(isCurrentRequest())consumeEvent(requireNotNull(finalizeDelegated)(done))}
-        return Outcome(finishedEvent, news != null)
+        return Outcome(finishedEvent, news != null,inlineProposal)
     }
 }

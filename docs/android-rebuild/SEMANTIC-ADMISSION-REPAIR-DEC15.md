@@ -65,3 +65,7 @@ One owner-memory interpreter now reuses the currently activated BYOK/Hybrid rout
 
 ## Reference media parity for existing adapters
 Natural-language explicit edit and animation requests with one selected local image now reuse the existing OpenAI edit and Gemini reference-video operation, including Hybrid admission, existing journaled artifact executor and exact paid confirmation recipient/endpoint. No implicit image export for analysis or unrelated text, no new endpoint, model or provider activation, no replay of charged work. This is parity for the registered adapters, not a claim that other advertised media capabilities are executable. Tests added; CI deferred.
+
+
+## Inline Memory Extraction
+Request-local nonce framing adds an optional grounded memory proposal to the same ordinary ChatGPT Plus, BYOK or native Adaptive text response. Android filters the delimiter and trailer across arbitrary stream chunks before UI/checkpoints, consumes only completed full-response proposals, validates exact user-source evidence through the canonical transaction, and clears the queued source only after successful persistence (including a valid empty proposal). Missing/malformed/ungrounded or incomplete proposals fall back to the existing cooperative extractor; ordinary research/tools, attachments, strict formats and specialized routes retain their existing behavior. No new model, store, provider or media adapter. The provider must follow the framing instruction; there is no claim of universal support or guaranteed token savings. CI deferred at owner request.
