@@ -9,7 +9,6 @@ internal object NativeRequestPolicy {
     const val VERSION=1
     internal val memoryProposalProviders=setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter")
     private val imageProviders=listOf("gemini","openrouter","groq","nararouter")
-    private val current=Regex("""\b(terkini|sekarang|hari ini|hari ni|latest|current|berita|carian web|cari web|cari sumber|cari di web|cari maklumat|cari online|google|web search|search web|research|penyelidikan|deep research|semak fakta|fact.check)\b""",RegexOption.IGNORE_CASE)
 
     private val technical=Regex("""\b(kod|code|kotlin|python|debug|build|compile|linux|gradle|programming|javascript|ralat|error|ujian|test)\b""",RegexOption.IGNORE_CASE)
     private val creative=Regex("""\b(puisi|sajak|caption|pantun|novel|cerpen|karya|puitis)\b""",RegexOption.IGNORE_CASE)
@@ -50,7 +49,7 @@ internal object NativeRequestPolicy {
         val format=NativeCognitivePlan.format(q)
         val task=when{
             purpose!="chat"->purpose
-            !NativeCognitivePlan.deniesSearch(q)&&(url||current.containsMatchIn(q)) && !out.optBoolean("nativeSynthesis")->"research"
+            !NativeCognitivePlan.deniesSearch(q)&&(url||NativeCognitivePlan.requestsResearch(q)) && !out.optBoolean("nativeSynthesis")->"research"
             creative.containsMatchIn(q)->"creative"
             technical.containsMatchIn(q)||domain in setOf("coding","math","science")->"technical"
             critical.containsMatchIn(q)->"critical"

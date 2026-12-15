@@ -11,7 +11,22 @@ internal object NativeCognitivePlan {
     private val correction=Regex("""\b(bukan itu|bukan tu|maksud aku|sebenarnya|pembetulan|betulkan|salah tadi)\b""",RegexOption.IGNORE_CASE)
     private val urlPattern=Regex("https?://",RegexOption.IGNORE_CASE)
     private val publicSearch=Regex("""^cari sumber awam:\s*(.+)$""",RegexOption.IGNORE_CASE)
-    private val denySearch=Regex("""\b(jangan cari|tanpa carian|jangan guna web|tak perlu cari|jangan buka|no search|do not browse)\b""",RegexOption.IGNORE_CASE)
+    private val denySearch=Regex("""\b(?:jangan cari|tanpa carian|jangan guna web|jangan guna internet|tanpa web|tanpa internet|tak perlu cari|jangan buka|no search|no web|without web|do not browse|don't browse|do not search|don't search|do not use the internet|don't use the internet)\b""",RegexOption.IGNORE_CASE)
+    private val explicitResearch=Regex("""^(?:(?:tolong|please|cuba|boleh(?:kah)?(?: kau)?|can you|could you|aku nak kau|saya mahu anda)\s+)*(?:cari(?:kan)?\s+(?:sumber|maklumat|di web|dalam talian|online|web|berita|artikel|kajian|fakta)|carian\s+web|google\s+\S|web search|search(?:\s+(?:the web|online|for|web))?\b|find\s+(?:sources|articles|news|information)|look\s+up|semak\s+fakta|fact[- ]check|deep research|kajian mendalam|research\s+(?:on|about)|penyelidikan\s+(?:tentang|mengenai))\b""",RegexOption.IGNORE_CASE)
+    private val personalStatement=Regex("""^(?:aku|saya|i|my|nama aku|nama saya|projek aku|projek saya|my project|my name)\b""",RegexOption.IGNORE_CASE)
+    private val personalReference=Regex("""\b(?:aku|saya|kau|awak|anda|aksara|my|your|you)\b""",RegexOption.IGNORE_CASE)
+    private val freshness=Regex("""\b(?:terkini|sekarang|hari ini|hari ni|latest|current|today|right now|this week|minggu ini|baru-baru ini|recent)\b""",RegexOption.IGNORE_CASE)
+    private val publicSubject=Regex("""\b(?:berita|news|harga|price|prices|cuaca|weather|suhu|temperature|ramalan|forecast|keputusan|results|scores|skor|jadual|schedule|kadar|rate|exchange rate|presiden|president|perdana menteri|prime minister|pilihan raya|election|versi|version|release|kemas kini|updates?|status|outage|gangguan|population|populasi|model|models)\b""",RegexOption.IGNORE_CASE)
+    private val inquiry=Regex("""^(?:(?:tolong|please|cuba)\s+)*(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|bila(?:kah)?|di mana|macam mana|bagaimana|what|who|when|where|how|semak|check|tunjuk(?:kan)?|show|senaraikan|list|berikan|give|harga|price|cuaca|weather|berita|news|latest|terkini|current|status|keputusan|jadual)\b""",RegexOption.IGNORE_CASE)
+    /** Hints only: isolated freshness words and vendor names are not consent or research intent.
+     * Ambiguous requests stay in the ordinary semantic/model path. */
+    fun requestsResearch(question:String):Boolean{
+        val q=normalizeIntent(question)
+        if(q.isBlank()||deniesSearch(q)||q.startsWith("/"))return false
+        if(explicitResearch.containsMatchIn(q)&&!Regex("""^google\s+(?:gemini|cloud|drive|docs|sheets|slides|calendar|gmail|workspace|maps|android|chrome|pixel|deepmind|play)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))return true
+        if(personalStatement.containsMatchIn(q)||personalReference.containsMatchIn(q))return false
+        return inquiry.containsMatchIn(q)&&freshness.containsMatchIn(q)&&publicSubject.containsMatchIn(q)
+    }
     data class Strategy(val continuity:Boolean,val correction:Boolean,val budget:Int,val publicQuery:String?,val reasoning:String)
     fun plan(question:String,history:JSONArray?,effort:String,mode:String="cahaya"):Strategy{
         val q=normalizeIntent(question)
@@ -61,12 +76,12 @@ internal object NativeCognitivePlan {
         else->"general"
     }
     fun format(question:String):String = when {
-        Regex("""\b(?:json sahaja|json only|objek json)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"json"
+        Regex("""\b(?:json sahaja|json only|(?:pulangkan|hasilkan|return|output|generate)\s+(?:satu\s+|an?\s+)?objek json)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"json"
         Regex("""\b(?:tiga|3) ayat\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"three_sentences"
         Regex("""\b(?:dua|2) ayat\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"two_sentences"
         Regex("""\b(?:satu|1) ayat\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"one_sentence"
         Regex("""\b(jangan|tak nak|tak mahu)\s+(terlalu\s+)?(ringkas|pendek)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"default"
-        concise.containsMatchIn(question)->"concise"
+        Regex("""^(?:(?:tolong|please|cuba)\s+)*(?:ringkaskan|singkatkan|pendekkan|rumuskan)\b|\b(?:jawab|terangkan|jelaskan|berikan jawapan|answer|explain|respond)\s+(?:(?:secara|dengan|in|very)\s+)?(?:ringkas|singkat|pendek|briefly|concisely)\b|(?:jawapan sahaja|just the answer)\s*[.!?]*$""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"concise"
         else->"default"
     }
     fun depth(question:String,history:JSONArray?):String {

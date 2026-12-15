@@ -27,8 +27,7 @@ internal object ChatGptPlanRouting {
             NativeSemanticRetrieval.isPrivate(question)||McpChatTools.explicitRequest(question)||
             NativeEpisodicMemory.request(question)!=null)return false
         val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
-        val explicit=Regex("""\b(?:cari|carian|search|find|semak fakta|fact.check|berita|news|research|penyelidikan)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
-        return explicit&&!plan.optBoolean("private")&&plan.optBoolean("search")&&!plan.optBoolean("url")
+        return !plan.optBoolean("private")&&plan.optBoolean("search")&&!plan.optBoolean("url")
     }
     fun publicNative(question:String,model:String):NativeRuntimePlanner.Plan? {
         if(!enhancedModel(model)||question.length !in 4..500||question.trimStart().startsWith("/")||NativeSemanticRetrieval.isPrivate(question))return null

@@ -1351,3 +1351,16 @@ test("Protected multimodal MCP pins vision before disclosure and requires every 
  assert.ok(!result.body.includes(image.data));
  assert.equal((await protectedRequest(body,{geminiCall:async()=>answer})).statusCode,503);
 });
+
+test("research hint rejects standalone freshness and vendor references even from legacy research plans",()=>{
+ const plan={purpose:"chat",task:"research",effort:"medium",providers:["gemini","groq"],search:true};
+ for(const question of ["Aku sekarang tinggal di Shah Alam","My current project is Aksara","Google Gemini ialah model AI","Apa model kau guna sekarang?","Aku suka jawapan ringkas","Terangkan apa itu objek JSON"]){
+  const r=G.validate(req({question,nativePlan:plan}));assert.equal(r.search,false,question);assert.equal(r.task,"general",question);
+ }
+ for(const question of ["cari di web Kotlin","google Kotlin","cari maklumat Kotlin","Apa harga bitcoin sekarang?","Berita teknologi terkini","What is the latest Kotlin version?"]){
+  assert.equal(G.validate(req({question,nativePlan:plan})).search,true,question);
+ }
+ for(const question of ["Cari sumber Kotlin tanpa internet","Search for news, do not browse","Cari berita terkini, jangan guna web"]){
+  assert.equal(G.validate(req({question,nativePlan:plan})).search,false,question);
+ }
+});

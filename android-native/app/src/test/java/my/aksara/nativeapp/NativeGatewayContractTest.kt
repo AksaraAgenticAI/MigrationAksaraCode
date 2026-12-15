@@ -329,4 +329,20 @@ class NativeGatewayContractTest {
         assertEquals(1,providers(image).length())
         assertTrue(providers(image.put("imageFallbackConsent",true)).length()>1)
     }
+
+    @Test fun ordinaryFreshnessWordsAreNotResearchOrOutputRestrictions(){
+        for(question in listOf("Aku sekarang tinggal di Shah Alam","My current project is Aksara","Google Gemini ialah model AI","Apa model kau guna sekarang?","Aku suka jawapan ringkas","Terangkan apa itu objek JSON")){
+            val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
+            assertFalse(question,plan.getBoolean("search"))
+            assertEquals(question,"default",plan.getString("format"))
+        }
+        for(question in listOf("cari di web Kotlin","google Kotlin","cari maklumat Kotlin","Apa harga bitcoin sekarang?","Berita teknologi terkini","What is the latest Kotlin version?")){
+            val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
+            assertTrue(question,plan.getBoolean("search"))
+        }
+        for(question in listOf("Cari sumber Kotlin tanpa internet","Search for news, do not browse","Cari berita terkini, jangan guna web")){
+            assertFalse(question,NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan").getBoolean("search"))
+        }
+        assertEquals("concise",NativeRequestPolicy.prepare(JSONObject().put("question","Terangkan ringkas")).getJSONObject("nativePlan").getString("format"))
+    }
 }

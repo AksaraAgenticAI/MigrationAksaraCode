@@ -131,11 +131,12 @@ function validate(p){
  const crawl=webAllowed&&/\b(crawl|crawler|merayap|rayap|teroka)\b/i.test(q);
  const crawlUrl=crawl&&!directUrl&&!followUrl?history.slice(-18).reverse().filter(m=>m.role==="user").map(m=>Cap.safePublicUrl(m.content)).find(Boolean):null;
  const url=directUrl||followUrl||crawlUrl||null;
- const explicitWebSearch=webAllowed&&(!privateContext||contextFallback)&&!url&&n.task==="research"&&/\b(cari|carian|search|google|berita|terkini|latest|current|hari ini|hari ni|sekarang|semak fakta|research|penyelidikan|kajian)\b/i.test(q);
- const search=webAllowed&&(!!publicQuery||n.search===true&&!privateContext||explicitWebSearch||!!url&&n.search===true&&contextFallback);
+ const explicitWebSearch=webAllowed&&(!privateContext||contextFallback)&&!url&&Intent.researchRequested(q);
+ const search=webAllowed&&(!!publicQuery||explicitWebSearch||!!url&&n.search===true&&(!privateContext||contextFallback));
  const previousTopic=search&&/\b(tu|itu|tadi|tersebut|dia|lagi)\b/i.test(q)?history.slice(-18).reverse().find(m=>m.role==="user"&&m.content.length<=100&&!PRIVATE.test(m.content)&&!Cap.safePublicUrl(m.content)&&!/@|https?:/i.test(m.content))?.content:"";
  const webQuery=publicQuery||((previousTopic?previousTopic+" "+q:q).slice(0,180));
- const effort=Mesh.effort(q,n,purpose);
+ const task=n.task==="research"&&!url&&!search&&!visionSearch?"general":n.task;
+ const effort=Mesh.effort(q,{...n,task},purpose);
  const reasoning=["direct","repair","continuity","analysis"].includes(n.reasoning)?n.reasoning:"direct";
  const domain=["coding","math","science","literature","philosophy","general"].includes(n.domain)?n.domain:"general";
  const format=["json","one_sentence","two_sentences","three_sentences","concise","default"].includes(n.format)?n.format:"default";
@@ -146,7 +147,7 @@ function validate(p){
  const outputBudget=Mesh.budget(effort,format,n.outputBudget,n.depth);
  const reviewScope=equalPool&&contextFallback&&!modelBlocked&&!episode&&!doc&&!skillContext&&!media.length&&!files.length&&!priorImagePrompt&&!synthesis&&!search&&!url;
  const verify=n.verify===true&&(equalPool?reviewScope:!privateContext)&&purpose==="chat"&&["technical","critical"].includes(n.task);
- return {q,purpose,assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task:n.task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,visionSearch,hypothesis:n.hypothesis===true&&purpose==="chat",verify};
+ return {q,purpose,assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,visionSearch,hypothesis:n.hypothesis===true&&purpose==="chat",verify};
 }
 const TASK_GUIDE={
  general:"Jawab maksud sebenar pengguna secara terus. Soalan mudah tidak memerlukan esei.",
@@ -831,7 +832,7 @@ async function handler(event){
    if(!PRIVATE.test(r.q)){control.close();return response(200,handoff(decision));}
   }
   if(decision&&!PRIVATE.test(r.q)&&flags.researchEnabled&&Intent.publicWebAllowed(r,r.q,p)){
-   if(decision.action==="web.search"&&!r.url){r.search=true;r.webQuery=r.q.slice(0,180);}
+   if(decision.action==="web.search"&&!r.url){r.search=true;r.task="research";r.webQuery=r.q.slice(0,180);}
    if(decision.action==="web.crawl"&&r.url){r.crawl=true;}
    if(["web.read","web.crawl"].includes(decision.action)&&!r.url){control.close();return response(200,{reply:"Aku perlukan URL HTTPS awam yang tepat untuk baca atau crawl laman itu. Tiada halaman dibuka lagi.",provider:"aksara_local",model:"native-intent-router",researchStatus:"target_missing",sources:[],toolsUsed:[]});}
    // URL reading uses existing SSRF-checked target extraction. Never use a model-invented URL.
