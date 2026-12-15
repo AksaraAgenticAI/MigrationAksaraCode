@@ -31,8 +31,28 @@ data class Message(
     val routingAdmission:String?=null,
     val intentPreflightMs:Long?=null,
     val gatewayRoutingMs:Long?=null,
-    val connectorRepository:String?=null
+    val connectorRepository:String?=null,
+    val connectorWriteReceipts:List<String> = emptyList()
 )
+
+/** Local-only metadata; no connector arguments, remote content or credentials. */
+internal object ConnectorWriteJournal {
+    private val format=Regex("mcp\\.connector-github\\.[A-Za-z0-9_]{1,80}:[a-f0-9]{64}:(pending|returned)")
+    fun valid(value:String):Boolean=format.matches(value)
+    fun entry(tool:String,key:String,state:String):String {
+        val digest=java.security.MessageDigest.getInstance("SHA-256")
+            .digest(key.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it)}
+        return (tool+":"+digest+":"+state).also{require(valid(it))}
+    }
+    fun record(previous:List<String>,value:String):List<String>? {
+        if(!valid(value)||previous.any{!valid(it)})return null
+        val identity=value.substringBeforeLast(":")
+        val old=previous.firstOrNull{it.substringBeforeLast(":")==identity}
+        if(value.endsWith(":pending"))return if(old==null&&previous.size<32)previous+value else null
+        if(old?.endsWith(":pending")!=true)return null
+        return previous.map{if(it==old)value else it}
+    }
+}
 data class SessionSnapshot(val messages: List<Message>, val sessionStarts: List<String> = emptyList())
 
 /** Conversation v1 stays an encrypted JSON array for downgrade compatibility.
@@ -163,7 +183,10 @@ class SessionStore(context: Context) {
                 it.optLong("intentPreflightMs",-1).takeIf{v->v in 0L..200_000L},
                 it.optLong("gatewayRoutingMs",-1).takeIf{v->v in 0L..200_000L},
                 it.optString("connectorRepository").takeIf{v->it.optString("role")=="assistant"&&
-                    v.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}"))})
+                    v.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}"))},
+                if(it.optString("role")=="assistant")it.optJSONArray("connectorWriteReceipts")?.let{receipts->
+                    (0 until minOf(receipts.length(),32)).mapNotNull{i->receipts.optString(i).takeIf(ConnectorWriteJournal::valid)}
+                }.orEmpty() else emptyList())
         }
         val fromIndex = runCatching {
             if (!index.baseFile.exists()&&!File(index.baseFile.path+".bak").exists()) emptyList()
@@ -193,6 +216,7 @@ class SessionStore(context: Context) {
                 .put("providerUsage",it.providerUsage?.toJson()?:JSONObject.NULL)
                 .put("routingAdmission",it.routingAdmission?:JSONObject.NULL)
                 .put("connectorRepository",if(it.role=="assistant")it.connectorRepository?:JSONObject.NULL else JSONObject.NULL)
+                .put("connectorWriteReceipts",JSONArray(if(it.role=="assistant")it.connectorWriteReceipts.filter(ConnectorWriteJournal::valid).take(32) else emptyList<String>()))
                 .put("intentPreflightMs",it.intentPreflightMs?:JSONObject.NULL).put("gatewayRoutingMs",it.gatewayRoutingMs?:JSONObject.NULL)
                 .put("failureClass",it.failureClass?:JSONObject.NULL).put("saraExperience",if(it.role=="user")it.saraExperience?:JSONObject.NULL else JSONObject.NULL)) }
         }

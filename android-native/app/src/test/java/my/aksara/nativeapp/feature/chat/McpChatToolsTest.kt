@@ -330,6 +330,29 @@ class McpChatToolsTest {
         assertNull(usage.receipt())
     }
 
+    @Test fun githubWriteJournalRetainsPendingAndReturnedWithoutArgumentsOrReplay(){
+        val journal=my.aksara.nativeapp.core.storage.ConnectorWriteJournal
+        val tool="mcp.connector-github.push_files"
+        val key=McpChatTools.actionKey("connector-github","push_files",JSONObject().put("content","fixture private source"))
+        val pending=journal.entry(tool,key,"pending")
+        val returned=journal.entry(tool,key,"returned")
+        assertFalse(pending.contains("fixture private source"))
+        assertTrue(journal.valid(pending))
+        val first=requireNotNull(journal.record(emptyList(),pending))
+        assertNull(journal.record(first,pending))
+        val done=requireNotNull(journal.record(first,returned))
+        assertEquals(listOf(returned),done)
+        assertNull(journal.record(done,pending))
+        assertNull(journal.record(emptyList(),returned))
+        assertNull(journal.record(first,"untrusted"))
+        val user=my.aksara.nativeapp.core.storage.Message("u","user","Fix repo owner/project")
+        val answer=my.aksara.nativeapp.core.storage.Message("a","assistant","",incomplete=true,connectorWriteReceipts=first)
+        assertTrue(McpChatTools.privateHistoryRow(answer))
+        assertTrue(ChatBranching.hasConnectorWrite(listOf(user,answer),"u"))
+        assertNull(ChatBranching.questionForRegeneration(listOf(user,answer),"a"))
+        assertFalse(ChatBranching.hasConnectorWrite(listOf(user,answer.copy(connectorWriteReceipts=emptyList())),"u"))
+    }
+
     @Test fun requestDeadlineIncludesDiscoveryAndNeverBecomesNegative(){
         assertEquals(420000L,McpChatTools.remainingExecutionMs(0L))
         assertEquals(1L,McpChatTools.remainingExecutionMs(419999L))

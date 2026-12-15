@@ -57,6 +57,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal suspend fun undoSentTurn(offer:SentTurnUndo):String?=withContext(NonCancellable+Dispatchers.Main.immediate){
         if(archiveMutation||!storageReadable||!contextReadable||sentUndoMutable.value!=offer||
             activeRequestId!=offer.requestId||!offer.available(state.value,android.os.SystemClock.elapsedRealtime()))return@withContext null
+        if(state.value.messages.any{it.id==offer.assistantId&&it.connectorWriteReceipts.isNotEmpty()})return@withContext null
         val job=requestJob?:return@withContext null
         val prompt=state.value.messages[state.value.messages.lastIndex-1].text
         sentUndoMutable.value=null
@@ -713,6 +714,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         !personalRoutePresent
                     val mcpResult = if(!eligible) ChatEvent.Done("Connector requires Native Core and a standalone request. No data sent.","aksara_local",emptyList(),model="mcp-native",researchStatus="mcp_unavailable") else McpChatTools.run(getApplication<Application>(), api, mcpQuestion,
                         inheritedRepository=inheritedMcpQuestion!=null,
+                        checkpointWrite = { receipt -> checkpointConnectorWrite(requestId,assistant.id,receipt) },
                         approve = { proposal -> if(activeRequestId==requestId)awaitMcpApproval(proposal) else false },
                         sara = saraTurn,
                         planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector() else null,
@@ -1827,6 +1829,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A write checkpoint is committed to the existing encrypted archive before
+     * any GitHub mutation; a returned receipt updates that exact entry. */
+    private suspend fun checkpointConnectorWrite(requestId:String,answerId:String,receipt:String):Boolean {
+        if(activeRequestId!=requestId||!storageReadable||archiveMutation)return false
+        val current=state.value.messages.firstOrNull{it.id==answerId&&it.role=="assistant"}?:return false
+        val next=ConnectorWriteJournal.record(current.connectorWriteReceipts,receipt)?:return false
+        mutable.update{v->v.copy(messages=v.messages.map{m->if(m.id==answerId)m.copy(
+            connectorWriteReceipts=next,researchStatus="mcp_private_partial")else m})}
+        return try{
+            withContext(NonCancellable){persistArchive()}
+            activeRequestId==requestId
+        }catch(e:CancellationException){throw e}catch(_:Exception){false}
+    }
+
     /** Edit creates a fork, never silently rewrites an already encrypted session. */
     fun forkAndSendFrom(userId: String, revisedQuestion: String): Boolean {
         val snapshot = state.value
@@ -1837,6 +1853,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         val question = revisedQuestion.trim()
         if (question.isBlank()) return false
+        if(question==original.text.trim()&&ChatBranching.hasConnectorWrite(snapshot.messages,userId)){
+            mutable.update{it.copy(error="GitHub write was recorded. Verify the remote outcome and send a new explicit request.")}
+            return false
+        }
         val prefix = ChatBranching.prefix(snapshot.messages, userId, includeSelected = false) ?: return false
         val originalAmbient=ambient.replyForRetry(userId)
         val replyContext=originalAmbient.takeIf{question==original.text.trim()}.orEmpty()
@@ -1847,6 +1867,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Regeneration creates an independent answer to the original user question. */
     fun regenerateFrom(answerId: String): Boolean {
         val target=state.value.messages.lastOrNull()
+        if(state.value.messages.any{it.id==answerId&&it.connectorWriteReceipts.isNotEmpty()}){
+            mutable.update{it.copy(error="GitHub write was recorded. Verify the remote outcome and send a new explicit request.")}
+            return false
+        }
         if(target?.id==answerId&&target.model=="local-philosophy-quote"){
             if(!state.value.loaded||state.value.busy||archiveMutation||!storageReadable)return false
             val generation=++journeyGeneration

@@ -18,6 +18,10 @@ import my.aksara.nativeapp.core.network.ProviderUsage
 import my.aksara.nativeapp.core.mcp.ConnectorSharingPolicy
 import my.aksara.nativeapp.core.network.NativeSensitiveInput
 import my.aksara.nativeapp.core.storage.Message
+import my.aksara.nativeapp.core.storage.ConnectorWriteJournal
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -283,7 +287,7 @@ internal object McpChatTools {
         !publicPlanEligible(registrations, ids)
 
     internal fun privateHistoryRow(row: Message): Boolean =
-        row.researchStatus in setOf("mcp_private_result", "mcp_private_partial", "mcp_private_request") ||
+        row.connectorWriteReceipts.isNotEmpty() || row.researchStatus in setOf("mcp_private_result", "mcp_private_partial", "mcp_private_request") ||
             row.toolsUsed.any { it.startsWith("mcp.") && !it.startsWith("mcp.public-") }
 
     internal fun completed(result: ChatEvent.Done): Boolean =
@@ -294,7 +298,8 @@ internal object McpChatTools {
                     progress: (String, String) -> Unit,
                     planSelection: (suspend (String, JSONObject) -> JSONObject)? = null,
                     planRequired: Boolean = false,
-                    planRecipient: String? = null, sara:Boolean=false, inheritedRepository:Boolean=false): ChatEvent.Done? {
+                    planRecipient: String? = null, sara:Boolean=false, inheritedRepository:Boolean=false,
+                    checkpointWrite:suspend (String)->Boolean = { false }): ChatEvent.Done? {
         if (!safeRequest(question)) return if (explicitSyntax(question)) unavailable("MCP tidak digunakan untuk permintaan sensitif atau ditolak.") else null
         if (!admittedRequestSyntax(question)) return null
         if(repositoryReferences(question).size>1)return unavailable("Specify one GitHub repository per engineering request.")
@@ -562,6 +567,15 @@ internal object McpChatTools {
                 failure = "Execution time budget reached before the approved action started."
                 break
             }
+            val journalWrite=candidate.server.id=="connector-github"&&candidate.tool.name !in githubReadTools&&candidate.tool.name !in githubDiscoveryRead
+            if(journalWrite){
+                val pending=ConnectorWriteJournal.entry(toolId,key,"pending")
+                if(!checkpointWrite(pending)){failure="Could not durably record GitHub write intent. No action submitted.";break}
+                currentCoroutineContext().ensureActive()
+                if(remainingExecutionMs(elapsedMs())==0L||!disclosureStillAllowed()){
+                    failure="Authorization or deadline changed before the GitHub write. No action submitted.";break
+                }
+            }
             submitted.add(key)
             progress(toolId, "running")
             try {
@@ -576,6 +590,11 @@ internal object McpChatTools {
                     },scopedRead=if(scopedRead)sharing else null) }
                 if(result==null){progress(toolId,"unavailable");failure="Connector deadline reached. Remote action outcome may be unknown; no automatic retry.";break}
                 if (result.isError) { progress(toolId, "unavailable"); failure = "Server MCP memulangkan ralat."; break }
+                if(journalWrite){
+                    val returned=ConnectorWriteJournal.entry(toolId,key,"returned")
+                    val saved=withContext(NonCancellable){checkpointWrite(returned)}
+                    if(!saved){progress(toolId,"unavailable");failure="GitHub returned a receipt but local checkpoint failed. Verify remotely before retrying.";break}
+                }
                 if (result.content.length() == 0) {
                     progress(toolId, "unavailable"); failure = "Server MCP tidak memulangkan kandungan."; break
                 }

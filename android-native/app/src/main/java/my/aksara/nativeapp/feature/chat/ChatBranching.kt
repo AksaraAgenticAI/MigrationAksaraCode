@@ -25,11 +25,17 @@ internal object ChatBranching {
         message.role == "user" && !message.incomplete &&
             !message.text.contains("[Lampiran: ")
 
+    fun hasConnectorWrite(conversation:List<Message>,userId:String):Boolean {
+        val index=conversation.indexOfFirst{it.id==userId&&it.role=="user"}
+        if(index<0)return false
+        return conversation.drop(index+1).takeWhile{it.role!="user"}.any{it.connectorWriteReceipts.isNotEmpty()}
+    }
+
     fun questionForRegeneration(conversation: List<Message>, answerId: String): Message? {
         val answerIndex = conversation.indexOfFirst { it.id == answerId }
         if (answerIndex <= 0) return null
         val answer = conversation[answerIndex]
-        if (answer.role != "assistant") return null
+        if (answer.role != "assistant"||answer.connectorWriteReceipts.isNotEmpty()) return null
         // Interrupted responses are replayed as a new branch, never spliced onto a partial answer.
         val prompt = conversation.subList(0, answerIndex).lastOrNull { it.role == "user" }
         return prompt?.takeIf(::editable)
