@@ -19,7 +19,8 @@ internal class PersonalProviderVault(context:Context) {
         val mediaAdapter:String? get()=PersonalProviderCatalog.mediaAdapter(provider,model)
             ?:discoveredMediaAdapter?.takeIf{provider=="openrouter"&&
                 (it=="openrouter_image"&&"image" in outputModalities||it=="openrouter_video"&&"video" in outputModalities||
-                    it=="openrouter_speech"&&"audio" in outputModalities)}
+                    it=="openrouter_speech"&&"audio" in outputModalities||
+                    it=="openrouter_transcription"&&"text" in outputModalities)}
         val mediaReference:Boolean get()=mediaAdapter in setOf("openai_image","gemini_image","gemini_video")||
             mediaAdapter in setOf("openrouter_image","openrouter_video")&&discoveredMediaReference
     }
@@ -71,7 +72,7 @@ internal class PersonalProviderVault(context:Context) {
                 require(PersonalProviderCatalog.validModel(model))
                 Credential(Profile(provider,model,item.optInt("contextTokens").takeIf{it>0},item.optInt("outputTokens").takeIf{it>0},item.optJSONArray("reasoning")?.let{a->(0 until minOf(a.length(),16)).map{a.optString(it)}.toSet()}.orEmpty(),item.optBoolean("toolCalling",false),
                     item.optJSONArray("outputModalities")?.let{a->(0 until minOf(a.length(),32)).map{a.optString(it)}.filter{it in setOf("text","image","video","audio","embedding")}.toSet()}.orEmpty(),
-                    item.optString("mediaAdapter").takeIf{it in setOf("openrouter_image","openrouter_video","openrouter_speech")},item.optBoolean("mediaReference",false),
+                    item.optString("mediaAdapter").takeIf{it in setOf("openrouter_image","openrouter_video","openrouter_speech","openrouter_transcription")},item.optBoolean("mediaReference",false),
                     item.optJSONArray("mediaMethods")?.let{rows->(0 until minOf(rows.length(),256)).map{rows.optString(it)}.toSet()}.orEmpty()),item.getString("secret"))
             }.also{rows->require(rows.map{it.profile.provider}.distinct().size==rows.size)}
             val a=container.optJSONObject("access")
@@ -131,7 +132,7 @@ internal class PersonalProviderVault(context:Context) {
         require(access.mode=="Adaptive"||stored.profiles.any{it.profile.provider==access.provider})
         persist(stored.copy(access=access))
     }
-    fun route(question:String,referenceImage:Boolean=false):Pair<Access,Credential>?=synchronized(lock){
+    fun route(question:String,referenceImage:Boolean=false,referenceAudio:Boolean=false):Pair<Access,Credential>?=synchronized(lock){
         val stored=load();val a=stored.access
         if(a.mode=="Adaptive")return@synchronized null
         val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
@@ -139,16 +140,16 @@ internal class PersonalProviderVault(context:Context) {
         // No paid-on-error fallback. Explicitly permitted billing fallback uses only the Adaptive route.
         val credential=requireNotNull(stored.profiles.firstOrNull{it.profile.provider==a.provider})
         val explicitMedia=PersonalMediaRequest.explicitCommand(question) ||
-            PersonalMediaRequest.naturalCommand(credential.profile,question,referenceImage)!=null
+            PersonalMediaRequest.naturalCommand(credential.profile,question,referenceImage,referenceAudio)!=null
         if(a.mode=="Hybrid"&&!explicitMedia&&plan.optString("effort")!="high"&&plan.optString("depth")!="deep")return@synchronized null
         a to credential
     }
     /** Discover alternate media models for the active account only.
      * Keep the selected text profile and access grant unchanged on disk.
      * No generation is performed here; the existing approval and journal own it. */
-    suspend fun routeWithMediaDiscovery(question:String,referenceImage:Boolean=false):Pair<Access,Credential>?{
-        val ordinary=route(question,referenceImage)
-        if(PersonalMediaRequest.explicitCommand(question)||!PersonalMediaRequest.mayRequestMedia(question,referenceImage))
+    suspend fun routeWithMediaDiscovery(question:String,referenceImage:Boolean=false,referenceAudio:Boolean=false):Pair<Access,Credential>?{
+        val ordinary=route(question,referenceImage,referenceAudio)
+        if(PersonalMediaRequest.explicitCommand(question)||!PersonalMediaRequest.mayRequestMedia(question,referenceImage,referenceAudio))
             return ordinary
         val active=synchronized(lock){
             val stored=load()
@@ -156,12 +157,12 @@ internal class PersonalProviderVault(context:Context) {
                 ?.let{stored.access to it}
         }?:return ordinary
         val (access,credential)=active
-        if(PersonalMediaRequest.naturalCommand(credential.profile,question,referenceImage)!=null)return active
+        if(PersonalMediaRequest.naturalCommand(credential.profile,question,referenceImage,referenceAudio)!=null)return active
         if(credential.profile.provider !in setOf("openai","gemini","openrouter"))return ordinary
         return credential.useKey{key->
             val models=try{PersonalProviderDiscovery.models(credential.profile.provider,key,preserveMediaVariants=true)}
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
-            val selected=PersonalMediaRequest.selectDiscoveredProfile(credential.profile.provider,models,question,referenceImage)
+            val selected=PersonalMediaRequest.selectDiscoveredProfile(credential.profile.provider,models,question,referenceImage,referenceAudio)
                 ?:return@useKey ordinary
             // Discovery can outlive a settings change. Recheck account and
             // access identity before granting this ephemeral route.

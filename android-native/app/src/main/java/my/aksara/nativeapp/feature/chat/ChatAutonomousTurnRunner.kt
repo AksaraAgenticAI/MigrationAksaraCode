@@ -59,8 +59,10 @@ internal object ChatAutonomousTurnRunner {
                 val deterministic=requested.personalMedia==null&&requested.agent==AutonomousCore.Agent.LOCAL&&NativeExecutionIntent.matches(requested.objective)
                 val paidEdit=requested.personalMedia?.requiresImage==true
                 if(paidEdit)require(localInput!=null&&localInput.mediaJson!="[]"&&localInput.documentText.isBlank()){"Attach one local image for the explicitly authorized paid media operation."}
-                if(requested.personalMedia!=null&&!paidEdit)require(!hasInlineMediaOrUploads&&localInput==null){"This paid command does not accept attachments."}
-                val binaryProject=localInput!=null&&(paidEdit||deterministic||requested.agent in setOf(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.MEDIA_AGENT))
+                val paidAudio=requested.personalMedia?.requiresAudio==true
+                if(paidAudio)require(localInput!=null&&localInput.mediaJson!="[]"&&localInput.documentText.isBlank()){"Attach one local audio file for transcription."}
+                if(requested.personalMedia!=null&&!paidEdit&&!paidAudio)require(!hasInlineMediaOrUploads&&localInput==null){"This paid command does not accept attachments."}
+                val binaryProject=localInput!=null&&(paidEdit||paidAudio||deterministic||requested.agent in setOf(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.MEDIA_AGENT))
                 if(deterministic)require(binaryProject){"Attach local input; cloud file receipts are not supported for native execution."}
                 require(nativeEligible||textProject||binaryProject){"Lampiran inline disokong untuk projek execution dan media. Resit fail cloud memerlukan muat naik semula atau laluan analisis biasa."}
                 val task=if(binaryProject)requested.copy(inlineInput=AutonomousInlineInput(requireNotNull(localInput).mediaJson,localInput.documentText))else if(textProject){
@@ -75,12 +77,13 @@ internal object ChatAutonomousTurnRunner {
                         .apply{if(paid.video)put("seconds",paid.seconds)
                             if(paid.speech)put("voice",paid.voice)
                             if(paid.audio)put("response_format",paid.size)
-                            if(paid.requiresImage)put("reference_image","One selected local image will be sent to this provider")}
+                            if(paid.requiresImage)put("reference_image","One selected local image will be sent to this provider")
+                            if(paid.requiresAudio)put("source_audio","One selected local audio file will be sent to this provider")}
                     val recipient=my.aksara.nativeapp.core.network.PersonalProviderCatalog.provider(paid.provider).name
                     val endpoint=paid.endpoint
                     progress("autonomous.premium.approval","queued")
                     val accepted=approve?.invoke(McpChatTools.Approval(java.util.UUID.randomUUID().toString(),recipient,endpoint,
-                        "Paid media generation (provider charges may apply)",params.toString()))==true
+                        if(paid.transcription)"Paid audio transcription (provider charges may apply)" else "Paid media generation (provider charges may apply)",params.toString()))==true
                     if(!accepted)progress("autonomous.premium.approval","unavailable")
                     require(accepted){"Paid media was not authorized. No generation request was sent."}
                     progress("autonomous.premium.approval","returned")

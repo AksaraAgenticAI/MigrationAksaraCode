@@ -57,9 +57,12 @@ internal object PersonalProviderDiscovery {
                 val speech=try{PersonalProviderCatalog.openRouterSpeech(json(catalogue.newBuilder()
                     .url("https://openrouter.ai/api/v1/audio/speech/models").build()))}
                 catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
-                if(preserveMediaVariants)return (chat+images+videos+speech).distinctBy{it.id to it.mediaAdapter}
-                return PersonalProviderCatalog.mergeImageCatalogue(
-                    PersonalProviderCatalog.mergeImageCatalogue(PersonalProviderCatalog.mergeImageCatalogue(chat,images),videos),speech)
+                val transcription=try{PersonalProviderCatalog.openRouterTranscriptions(json(catalogue.newBuilder()
+                    .url("https://openrouter.ai/api/v1/audio/transcriptions/models").build()))}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
+                if(preserveMediaVariants)return (chat+images+videos+speech+transcription).distinctBy{it.id to it.mediaAdapter}
+                return PersonalProviderCatalog.mergeImageCatalogue(PersonalProviderCatalog.mergeImageCatalogue(
+                    PersonalProviderCatalog.mergeImageCatalogue(PersonalProviderCatalog.mergeImageCatalogue(chat,images),videos),speech),transcription)
             }
             require(token.length<=2048&&seen.add(token))
             next=catalogue.newBuilder().url(catalogue.url.newBuilder()

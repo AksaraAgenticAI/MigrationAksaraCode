@@ -165,6 +165,22 @@ class PersonalProviderContractTest {
         assertEquals(budget.chars+4096*3,PersonalContextBudget.limits(gemini,access.copy(provider="gemini"),28000,2000,10000).chars)
     }
 
+    @Test fun automaticTranscriptionDiscoversModelsOnlyForSelectedAudio(){
+        val row=PersonalProviderCatalog.openRouterTranscriptions(JSONObject("""{"data":[{"id":"vendor/transcribe","input_modalities":[{"type":"audio"}],"output_modalities":[{"type":"transcription"}]}]}""")).single()
+        val profile=PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row),"Transkripsikan audio ini",referenceAudio=true)!!
+        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Transkripsikan audio ini",referenceAudio=true)!!).personalMedia!!
+        assertTrue(task.transcription)
+        assertTrue(task.requiresAudio)
+        assertFalse(task.requiresImage)
+        assertFalse(task.audio)
+        val input=PersonalAudioInput("audio/wav","RIFF0000WAVE".toByteArray())
+        assertEquals("https://openrouter.ai/api/v1/audio/transcriptions",PersonalMediaWire.request(task,"synthetic-test-key",audioInput=input).url.toString())
+        assertNull(PersonalMediaRequest.naturalCommand(profile,"Transkripsikan audio ini"))
+        assertNull(PersonalMediaRequest.naturalCommand(profile,"Terangkan audio ini",referenceAudio=true))
+        val openai=PersonalProviderVault.Profile("openai","gpt-transcribe")
+        val direct=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(openai,"Transcribe this audio",referenceAudio=true)!!).personalMedia!!
+        assertEquals("https://api.openai.com/v1/audio/transcriptions",PersonalMediaWire.request(direct,"synthetic-test-key",audioInput=input).url.toString())
+    }
     @Test fun audioGenerationUsesCurrentDocumentedModelsAndRealContainers(){
         val music=PersonalProviderVault.Profile("gemini","lyria-3.5")
         val speech=PersonalProviderVault.Profile("gemini","gemini-3.8-flash-tts")

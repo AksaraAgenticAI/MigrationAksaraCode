@@ -15,6 +15,7 @@ internal object PersonalProviderCatalog {
         provider=="gemini"&&model in setOf("lyria-3-clip-preview","lyria-3.5")->"gemini_music"
         provider=="gemini"&&model in setOf("gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts")->"gemini_speech"
         provider=="openai"&&model=="gpt-audio-1.5"->"openai_audio"
+        provider=="openai"&&model=="gpt-transcribe"->"openai_transcription"
         provider=="gemini"&&model in setOf("gemini-2.5-flash-image","gemini-3-pro-image","gemini-3.1-flash-image","gemini-3.1-flash-lite-image","gemini-nano-banana-2.1","gemini-nano-banana-3")->"gemini_image"
         else->null
     }
@@ -70,6 +71,20 @@ internal object PersonalProviderCatalog {
             val methods=setOf("speech_mp3")+(0 until minOf(voices.length(),128)).map{voices.optString(it)}
                 .filter{validModel(it)}.map{"speech_voice:"+it}
             Model(id,null,null,methods,outputModalities=setOf("audio"),mediaAdapter="openrouter_speech")
+        }.distinctBy{it.id}
+    }
+    fun openRouterTranscriptions(response:JSONObject):List<Model>{
+        val rows=response.optJSONArray("data")?:error("Invalid transcription catalogue")
+        require(rows.length()<=10000)
+        return (0 until rows.length()).mapNotNull{i->
+            val row=rows.optJSONObject(i)?:return@mapNotNull null
+            val id=row.optString("id")
+            if(!validModel(id)||!id.contains('/'))return@mapNotNull null
+            val input=row.optJSONArray("input_modalities")?:JSONArray()
+            val output=row.optJSONArray("output_modalities")?:JSONArray()
+            if((0 until input.length()).none{input.optJSONObject(it)?.optString("type")=="audio"}||
+                (0 until output.length()).none{output.optJSONObject(it)?.optString("type")=="transcription"})return@mapNotNull null
+            Model(id,null,null,setOf("audio_to_text"),outputModalities=setOf("text"),mediaAdapter="openrouter_transcription")
         }.distinctBy{it.id}
     }
     fun mergeImageCatalogue(chat:List<Model>,images:List<Model>):List<Model>{

@@ -21,14 +21,19 @@ internal object PersonalMediaArtifact {
     suspend fun create(context:Context,api:ChatApi,id:String,task:PersonalMediaRequest,emit:(String,String)->Unit,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},recovery:PersonalVideoReceipt?=null,inlineInput:AutonomousInlineInput?=null):File=withContext(Dispatchers.IO){
         require(UUID.fromString(id).toString()==id)
         require(NativeResourceGovernor.allowExtraWork(context)){"Device resources do not permit media generation."}
-        val tool=if(task.music)"autonomous.premium.music" else if(task.speech)"autonomous.premium.speech" else if(task.video)"autonomous.premium.video" else if(task.edit)"autonomous.premium.image_edit" else "autonomous.premium.image"
+        val tool=if(task.transcription)"autonomous.premium.transcription" else if(task.music)"autonomous.premium.music" else if(task.speech)"autonomous.premium.speech" else if(task.video)"autonomous.premium.video" else if(task.edit)"autonomous.premium.image_edit" else "autonomous.premium.image"
         emit(tool,"running")
         val started=android.os.SystemClock.elapsedRealtime()
         val image=if(task.requiresImage)requireNotNull(inlineInput){"Attach one image."}.personalEditImage() else null
-        val bytes=try{if(recovery!=null)api.recoverPersonalMedia(task,recovery) else api.generatePersonalMedia(task,beforePost,onReceipt,image)}finally{image?.bytes?.fill(0)}
+        val audioInput=if(task.requiresAudio)requireNotNull(inlineInput){"Attach one audio file."}.personalAudioInput() else null
+        val bytes=try{
+            if(recovery!=null)api.recoverPersonalMedia(task,recovery)
+            else if(audioInput!=null)api.generatePersonalMedia(task,beforePost,onReceipt,audioInput=audioInput)
+            else api.generatePersonalMedia(task,beforePost,onReceipt,image)
+        }finally{image?.bytes?.fill(0);audioInput?.bytes?.fill(0)}
         try{
             currentCoroutineContext().ensureActive()
-            val file=if(task.audio)saveAudio(context,id,bytes,task.size) else if(task.video)saveVideo(context,id,bytes) else {
+            val file=if(task.transcription)AutonomousArtifacts.create(context,id,AutonomousCore.Kind.TEXT,bytes.toString(Charsets.UTF_8)) else if(task.audio)saveAudio(context,id,bytes,task.size) else if(task.video)saveVideo(context,id,bytes) else {
                 val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
                 BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
                 require(bounds.outWidth in 1..4096&&bounds.outHeight in 1..4096&&bounds.outWidth.toLong()*bounds.outHeight<=8_000_000L){"Invalid or oversized image dimensions."}

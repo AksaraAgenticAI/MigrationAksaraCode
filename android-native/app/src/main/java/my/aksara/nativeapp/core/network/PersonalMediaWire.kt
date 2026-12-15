@@ -14,11 +14,14 @@ import java.util.concurrent.TimeUnit
 /** Explicit, single-generation media requests; never constructed by a model plan. */
 internal data class PersonalMediaRequest(
     val provider:String,val model:String,val prompt:String,val size:String,
-    val quality:String="",val seconds:Int=0,val recoveryId:String?=null,val edit:Boolean=false,val referenceVideo:Boolean=false,val routerVideo:Boolean=false,val speech:Boolean=false,val voice:String="",val music:Boolean=false
+    val quality:String="",val seconds:Int=0,val recoveryId:String?=null,val edit:Boolean=false,val referenceVideo:Boolean=false,val routerVideo:Boolean=false,val speech:Boolean=false,val voice:String="",val music:Boolean=false,val transcription:Boolean=false
 ){
     val video get()=routerVideo||provider=="gemini"&&(model=="gemini-omni-1.2-flash"||recoveryId!=null)
     val audio get()=speech||music
+    val requiresAudio get()=transcription
     val endpoint get()=when{
+        provider=="openai"&&transcription->"https://api.openai.com/v1/audio/transcriptions"
+        provider=="openrouter"&&transcription->"https://openrouter.ai/api/v1/audio/transcriptions"
         provider=="openai"&&speech->"https://api.openai.com/v1/chat/completions"
         provider=="openrouter"&&speech->"https://openrouter.ai/api/v1/audio/speech"
         provider=="openrouter"&&video->"https://openrouter.ai/api/v1/videos"
@@ -32,41 +35,49 @@ internal data class PersonalMediaRequest(
     override fun toString()="[Personal media request redacted]"
     companion object {
         fun explicitCommand(question:String):Boolean =
-            Regex("""^/agent\s+run\s+(?:premiumimage|premiumedit|premiumvideo|premiumanimate|premiumspeech|premiummusic|recovervideo)\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(question.trim())
+            Regex("""^/agent\s+run\s+(?:premiumimage|premiumedit|premiumvideo|premiumanimate|premiumspeech|premiummusic|premiumtranscribe|recovervideo)\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(question.trim())
 
         /** A local intent probe is not a model discovery or a dispatch. The
          * placeholder profiles below are never used as request recipients.
          * Reuse existing operation recognition for catalogue admission. */
-        fun mayRequestMedia(question:String,referenceImage:Boolean=false):Boolean{
+        fun mayRequestMedia(question:String,referenceImage:Boolean=false,referenceAudio:Boolean=false):Boolean{
             val probes=listOf(
                 PersonalProviderVault.Profile("openai","gpt-image-1"),
                 PersonalProviderVault.Profile("gemini","lyria-3.5"),
+                PersonalProviderVault.Profile("openai","gpt-transcribe"),
                 PersonalProviderVault.Profile("openrouter","intent-probe/video",outputModalities=setOf("video"),
                     discoveredMediaAdapter="openrouter_video",discoveredMediaReference=true,mediaMethods=setOf("text_to_video")),
                 PersonalProviderVault.Profile("openrouter","intent-probe/speech",outputModalities=setOf("audio"),
                     discoveredMediaAdapter="openrouter_speech",mediaMethods=setOf("speech_mp3","speech_voice:default"))
             )
-            return probes.any{naturalCommand(it,question,referenceImage)!=null}
+            return probes.any{naturalCommand(it,question,referenceImage,referenceAudio)!=null}
         }
         /** Choose from actual same-provider catalogue evidence. Never change
          * the saved chat model or assume another provider is authorized. */
         fun selectDiscoveredProfile(provider:String,models:List<PersonalProviderCatalog.Model>,question:String,
-            referenceImage:Boolean=false):PersonalProviderVault.Profile? {
+            referenceImage:Boolean=false,referenceAudio:Boolean=false):PersonalProviderVault.Profile? {
             if(provider !in setOf("openai","gemini","openrouter"))return null
             return models.asSequence().map{m->
                 PersonalProviderVault.Profile(provider,m.id,m.contextTokens,m.outputTokens,m.reasoning,m.toolCalling,
                     m.outputModalities,m.mediaAdapter,m.mediaReference,m.methods)
-            }.filter{it.mediaAdapter!=null&&naturalCommand(it,question,referenceImage)!=null}
+            }.filter{it.mediaAdapter!=null&&naturalCommand(it,question,referenceImage,referenceAudio)!=null}
                 .sortedBy{it.model}.firstOrNull()
         }
 
         /** Only the selected compatible media model, with an explicit creation request.
          * The caller presents exact parameters and obtains approval before dispatch. */
-        fun naturalCommand(profile:PersonalProviderVault.Profile,question:String,referenceImage:Boolean=false):String? {
+        fun naturalCommand(profile:PersonalProviderVault.Profile,question:String,referenceImage:Boolean=false,referenceAudio:Boolean=false):String? {
             val q=question.trim()
             if(q.length !in 1..4000||q.startsWith("/")||q.contains('\u0000'))return null
             val normalized=q.replace(Regex("\\s+")," ")
             if(Regex("""\b(?:jangan|do not|don't|tak nak|tidak mahu)\s+(?:jana|generate|buat|create|lukis|hasilkan|ubah|edit|sunting|animate|animasikan)\b""",RegexOption.IGNORE_CASE).containsMatchIn(normalized))return null
+            if(referenceAudio){
+                if(referenceImage||profile.mediaAdapter !in setOf("openai_transcription","openrouter_transcription"))return null
+                val request=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:transkripsikan|transkripsi|transcribe|tukar\s+(?:audio|rakaman|suara)\s+(?:ini\s+)?(?:kepada|ke)\s+teks)(?:\s+(?:audio|rakaman|suara|file|fail|recording|this|ini|attached|the))*[.!?]?$""",RegexOption.IGNORE_CASE)
+                if(!request.matches(normalized))return null
+                return "/agent run premiumtranscribe: "+profile.provider+"/"+profile.model+" default text: "+q
+            }
+            if(profile.mediaAdapter in setOf("openai_transcription","openrouter_transcription"))return null
             if(profile.mediaAdapter=="gemini_music"){
                 if(referenceImage)return null
                 val request=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|cipta|generate|create|compose)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:muzik|music|lagu|song|instrumental|soundtrack)(?:\s*:\s*|\s+)(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matchEntire(q)?:return null
@@ -146,6 +157,17 @@ internal data class PersonalMediaRequest(
             val prompt=objective.substring(separator+1).trim()
             require(prompt.length in 1..4000&&!prompt.contains('\u0000')){"Premium media requires a prompt."}
             return when(mode){
+                "premiumtranscribe"->{
+                    require(spec.size==3&&spec[1]=="default"&&spec[2]=="text"&&spec[0].contains('/'))
+                    val provider=spec[0].substringBefore('/')
+                    val model=spec[0].substringAfter('/')
+                    require(PersonalProviderCatalog.validModel(model)&&when(provider){
+                        "openai"->model=="gpt-transcribe"
+                        "openrouter"->model.contains('/')
+                        else->false
+                    })
+                    PersonalMediaRequest(provider,model,prompt,"text",transcription=true)
+                }
                 "premiummusic"->{
                     require(spec.size==3&&spec[0].startsWith("gemini/")&&spec[1]=="default"&&spec[2]=="mp3")
                     val model=spec[0].removePrefix("gemini/")
@@ -225,6 +247,26 @@ internal class PersonalImageInput(val mime:String,val bytes:ByteArray){
     }
     override fun toString()="[Private edit image redacted]"
 }
+internal class PersonalAudioInput(val mime:String,val bytes:ByteArray){
+    val format=when(mime){
+        "audio/mpeg"->"mp3";"audio/wav","audio/x-wav"->"wav";"audio/mp4","audio/x-m4a"->"m4a"
+        "audio/ogg"->"ogg";"audio/webm"->"webm";"audio/flac"->"flac";else->error("Unsupported audio input")
+    }
+    init{
+        require(bytes.size in 12..3_600_000)
+        fun tag(at:Int,len:Int)=String(bytes,at,len,Charsets.US_ASCII)
+        require(when(format){
+            "mp3"->tag(0,3)=="ID3"||bytes[0]==0xff.toByte()&&(bytes[1].toInt() and 0xe0)==0xe0
+            "wav"->tag(0,4)=="RIFF"&&tag(8,4)=="WAVE"
+            "m4a"->tag(4,4)=="ftyp"
+            "ogg"->tag(0,4)=="OggS"
+            "webm"->bytes.copyOfRange(0,4).contentEquals(byteArrayOf(0x1a,0x45,0xdf.toByte(),0xa3.toByte()))
+            "flac"->tag(0,4)=="fLaC"
+            else->false
+        }){"Audio attachment type does not match its container."}
+    }
+    override fun toString()="[Private audio input redacted]"
+}
 internal object PersonalMediaWire {
     private val jsonType="application/json".toMediaType()
     private const val MAX_JSON=32L*1024*1024
@@ -233,10 +275,26 @@ internal object PersonalMediaWire {
     private val client=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS)
         .readTimeout(240,TimeUnit.SECONDS).callTimeout(300,TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
-    fun request(task:PersonalMediaRequest,key:String,image:PersonalImageInput?=null):Request {
+    fun request(task:PersonalMediaRequest,key:String,image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null):Request {
         require(task.recoveryId==null){"Recovery cannot generate a new operation."}
         require(PersonalProviderCatalog.validKey(key))
         require(task.provider in setOf("openai","gemini","openrouter")&&task.requiresImage==(image!=null)&&(!task.referenceVideo||task.video)){"One explicit image attachment is required for an edit."}
+        require(task.requiresAudio==(audioInput!=null))
+        if(task.transcription){
+            val input=requireNotNull(audioInput)
+            require(image==null&&!task.video&&!task.audio&&!task.edit)
+            if(task.provider=="openrouter"){
+                val body=JSONObject().put("model",task.model).put("input_audio",JSONObject()
+                    .put("format",input.format).put("data",Base64.getEncoder().encodeToString(input.bytes)))
+                return Request.Builder().url(task.endpoint).header("Authorization","Bearer "+key)
+                    .header("Accept","application/json").post(body.toString().toRequestBody(jsonType)).build()
+            }
+            require(task.provider=="openai"&&task.model=="gpt-transcribe")
+            val form=MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("model",task.model)
+                .addFormDataPart("file","input."+input.format,input.bytes.toRequestBody(input.mime.toMediaType())).build()
+            return Request.Builder().url(task.endpoint).header("Authorization","Bearer "+key)
+                .header("Accept","application/json").post(form).build()
+        }
         if(task.provider=="gemini"&&task.audio){
             require(!task.video&&!task.edit&&image==null&&
                 PersonalProviderCatalog.mediaAdapter("gemini",task.model)==(if(task.music)"gemini_music" else "gemini_speech"))
@@ -326,9 +384,9 @@ internal object PersonalMediaWire {
         return Request.Builder().url(GEMINI+"/"+id).header("x-goog-api-key",key)
             .header("Accept","application/json").get().build()
     }
-    suspend fun generate(task:PersonalMediaRequest,key:String,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null):ByteArray {
+    suspend fun generate(task:PersonalMediaRequest,key:String,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null):ByteArray {
         // POST once. Polling is read-only; never automatically recreate a charged job.
-        val initial=request(task,key,image)
+        val initial=request(task,key,image,audioInput)
         // Persist uncertainty before the only potentially charged POST, not before preflight.
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         beforePost()
@@ -338,6 +396,11 @@ internal object PersonalMediaWire {
             return bytes
         }
         var data=send(initial)
+        if(task.transcription){
+            val text=data.optString("text").trim()
+            require(text.length in 1..100_000){"No complete transcript returned or transcript exceeds artifact budget."}
+            return text.toByteArray(Charsets.UTF_8)
+        }
         if(task.audio)return decodeAudio(task,data)
         if(task.provider=="openrouter"&&task.video){
             val id=data.optString("id")

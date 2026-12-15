@@ -1035,12 +1035,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             rows.length()==1&&rows.getJSONObject(0).optString("mimeType") in setOf("image/jpeg","image/png","image/webp")
                         }}.getOrDefault(false)
                 }==true
+                val referenceAudio=effective?.let{attachment->
+                    attachment.documentText.isBlank()&&attachment.receiptsJson=="[]"&&
+                        runCatching{JSONArray(attachment.mediaJson).let{rows->
+                            rows.length()==1&&rows.getJSONObject(0).optString("mimeType") in setOf("audio/mpeg","audio/wav","audio/x-wav","audio/mp4","audio/x-m4a","audio/ogg","audio/webm","audio/flac")
+                        }}.getOrDefault(false)
+                }==true
                 val personalRoute=if(routeQuestion.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){
                     val vault=PersonalProviderVault(getApplication<Application>())
                     if(BuildConfig.NATIVE_CORE_ENABLED&&!publicOnly&&!localOnly&&!hasPlugin&&
-                        (referenceMedia||effective==null&&documentText.isBlank()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0))
-                        vault.routeWithMediaDiscovery(routeQuestion,referenceMedia)
-                    else vault.route(if(publicOnly)publicQuestion else routeQuestion,referenceMedia)
+                        (referenceMedia||referenceAudio||effective==null&&documentText.isBlank()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0))
+                        vault.routeWithMediaDiscovery(routeQuestion,referenceMedia,referenceAudio)
+                    else vault.route(if(publicOnly)publicQuestion else routeQuestion,referenceMedia,referenceAudio)
                 }
                 val planModel=ChatGptTrialOwner.chosen
                 val functionExpression=if(BuildConfig.NATIVE_CORE_ENABLED&&effective==null&&documentText.isBlank()&&
@@ -1261,8 +1267,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val nativeEligible=!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin
                 val autonomousObservation=if(nativeEligible)NativeRuntimePlanner.autonomousObservation(routeQuestion)else null
                 val naturalMediaCommand=if((nativeEligible&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0||
-                    referenceMedia&&!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&!hasPlugin))
-                    personalRoute?.second?.profile?.let{PersonalMediaRequest.naturalCommand(it,routeQuestion,referenceMedia)} else null
+                    (referenceMedia||referenceAudio)&&!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&!hasPlugin))
+                    personalRoute?.second?.profile?.let{PersonalMediaRequest.naturalCommand(it,routeQuestion,referenceMedia,referenceAudio)} else null
                 if(!publicOnly && autonomousObservation==null && (naturalMediaCommand!=null||AutonomousCore.isRequest(routeQuestion)||AutonomousCore.isLegacy(routeQuestion))){
                     observedAutonomousId=assistant.id
                     val ctx=getApplication<Application>()
