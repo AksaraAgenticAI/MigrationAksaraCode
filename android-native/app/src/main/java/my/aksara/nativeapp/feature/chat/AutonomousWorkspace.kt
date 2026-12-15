@@ -304,6 +304,7 @@ internal object AutonomousWorkspace {
             if(revise)emit("autonomous.project.revise","running")
             var changed=true
             while(changed){changed=false;for(step in plan.steps)if(step.id in completed&&!completed.keys.containsAll(step.dependsOn)){completed.remove(step.id);receipts.remove(step.id);changed=true}}
+            if(resume)require(plan.steps.filter{it.operation==Operation.IMAGE}.all{it.id in completed}){"Image checkpoint invalidated; explicit new generation is required."}
             if(revise)emit("autonomous.project.revise","returned")
             emit("autonomous.project.dependencies","returned")
             withContext(Dispatchers.IO){save(folder,plan,receipts,"running",input)}
