@@ -676,8 +676,10 @@ async function handlePinnedMcp(event,{geminiCall=gemini,discover=adaptiveMcpRout
    const part=answer.candidate.content.parts.find(p=>p.functionCall);
    continuation=mcpContinuation(r.recipient,r.model,part.functionCall.id??"",part.functionCall.args,part.thoughtSignature);
   }
+  const usage=answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage);
   return response(200,{nativeMcpProtocol:r.version,...(r.mcpNativeDecision?{nativeDecision:true}:{}),
-   ...(continuation?{continuation}:{}),provider:r.recipient,model:answer.model,reply:answer.reply,reviewApplied:false,toolsUsed:[]});
+   ...(continuation?{continuation}:{}),provider:r.recipient,model:answer.model,reply:answer.reply,reviewApplied:false,toolsUsed:[],
+   ...(usage?{providerUsage:{...usage,calls:usage.calls??1,reportedCalls:usage.reportedCalls??1}}:{})});
  }catch(e){return response(event.signal?.aborted?499:e.status===429?429:503,{error:"Protected MCP inference unavailable. No provider fallback."});}
  finally{control.close();}
 }
