@@ -35,10 +35,11 @@ internal class ChatDerivedContextCoordinator(
                 vector.getOrThrow()
                 graph.getOrThrow()
             }
+            unifiedContextEngine?.invalidateCanonicalIndex()
         }
     }
 
-    suspend fun ensureUnifiedContextEngine(): UnifiedContextEngine? =
+    suspend fun ensureUnifiedContextEngine(notifyPreparation:Boolean=true): UnifiedContextEngine? =
         embeddingInstallMutex.withLock {
             unifiedContextEngine?.let { return@withLock it }
             if (android.os.Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) return@withLock null
@@ -47,7 +48,7 @@ internal class ChatDerivedContextCoordinator(
                 .createIfInstalled(app)
             if (runtime == null) {
                 // Assets are already packaged in the APK; this only copies them locally.
-                onEmbeddingPrepare()
+                if(notifyPreparation)onEmbeddingPrepare()
                 my.aksara.nativeapp.core.embedding.E5SmallAssetInstaller(app).installIfNeeded()
                 if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
                 runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
@@ -96,6 +97,29 @@ internal class ChatDerivedContextCoordinator(
                     onValidation(true)
                     try{engine.rankArchive(topic,hits)}finally{onValidation(false)}
                 }
+            }
+        }
+    }
+
+    /** Idle E5 preparation reuses the same archive fingerprint, mutex and
+     * canonical vector namespace as foreground retrieval. No new model/store. */
+    suspend fun prepareSemanticDreaming(archive:List<Message>,notes:String,stamps:List<FactStamp>,
+        isCurrent:()->Boolean):UnifiedContextEngine.DreamingProgress? {
+        if(!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return null
+        awaitPendingClear()
+        if(!isCurrent())return null
+        return withTimeoutOrNull(12_000L){
+            val engine=ensureUnifiedContextEngine(notifyPreparation=false)?:return@withTimeoutOrNull null
+            val fingerprint=withContext(Dispatchers.Default){ChatContextFingerprint.compute(archive){ensureActive()}}
+            derivedIndexMutex.withLock {
+                if(!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return@withLock null
+                if(indexedContextFingerprint!=fingerprint){
+                    indexedContextFingerprint=null
+                    engine.rebuildIndex(archive,memoryEnabled=true,factStamps=stamps)
+                    if(!isCurrent())return@withLock null
+                    indexedContextFingerprint=fingerprint
+                }
+                engine.prepareSemanticDreaming(notes,true){NativeResourceGovernor.allowEmbeddingWork(app)}
             }
         }
     }

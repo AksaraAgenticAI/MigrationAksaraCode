@@ -1902,16 +1902,28 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Existing ViewModel lifecycle; pending source IDs survive process death.
      * Optional local work yields to a new chat and commits only against the same snapshot. */
     private fun scheduleDeferredMemory(){
-        if(!contextReadable||!storageReadable||!savedContext.memoryEnabled||savedContext.learning.pendingMemorySources.isEmpty())return
+        if(!contextReadable||!storageReadable||!savedContext.memoryEnabled)return
+        if(savedContext.memoryNotes.isBlank()&&savedContext.learning.pendingMemorySources.isEmpty()&&state.value.archive.isEmpty())return
         if(deferredMemoryJob?.isActive==true)return
         deferredMemoryJob=viewModelScope.launch {
-            // Drain only while an actual batch makes progress. A missing model,
-            // resource pressure or a malformed proposal stops work without polling.
+            // E5 runs first, independently of any optional local generative model.
+            // Only continue a bounded idle slice when progress was made.
             while(isActive){
                 delay(750)
                 if(state.value.busy||archiveMutation||requestJob?.isActive==true)return@launch
                 val epoch=eraseEpoch
-                val prepared=contextMaintenance.prepareDeferredMemory(state.value.archive){
+                val snapshot=savedContext
+                val archive=state.value.archive
+                val current={ !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&
+                    eraseEpoch==epoch&&savedContext==snapshot&&state.value.archive==archive }
+                val semantic=try{derivedContext.prepareSemanticDreaming(archive,snapshot.memoryNotes,
+                    snapshot.learning.factStamps,current)}
+                    catch(e:CancellationException){throw e}
+                    catch(_:Exception){null}catch(_:LinkageError){null}
+                if(!current())return@launch
+                if(semantic!=null&&semantic.indexed>0&&semantic.remaining>0)continue
+                // Optional source-grounded generative enrichment remains additive.
+                val prepared=contextMaintenance.prepareDeferredMemory(archive){
                     !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch
                 }?:return@launch
                 if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
@@ -1924,8 +1936,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}
                     return@launch
                 }finally{archiveMutation=false}
-                if(prepared.second.learning.pendingMemorySources.isEmpty()||
-                    prepared.second.learning.pendingMemorySources.size>=prepared.first.learning.pendingMemorySources.size)return@launch
+                if(prepared.second.learning.pendingMemorySources.size>=prepared.first.learning.pendingMemorySources.size)return@launch
+                // One more E5 pass also indexes newly enriched notes, even when
+                // the optional proposal queue has now been drained.
             }
         }
     }

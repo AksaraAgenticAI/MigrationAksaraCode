@@ -110,24 +110,47 @@ internal class UnifiedContextEngine(
             }.sortedByDescending { (hit, similarity) -> hit.score + similarity * 4f }.map { it.first }
         }
 
-    private suspend fun canonicalTopics(notes:String,queryVector:FloatArray,budget:Int):List<String>{
-        val entries=NativeMemoryIntegrity.consolidate(notes).lines().mapNotNull{line->
-            val topic=NativeMemoryIntegrity.revisionTopic(line)?:return@mapNotNull null
-            if(!NativeMemoryIntegrity.eligibleNote(line)||NativeSemanticRetrieval.isPrivate(line))return@mapNotNull null
-            Triple("memory:"+hash(line),topic,line)
-        }
+    internal data class DreamingProgress(val indexed:Int,val remaining:Int)
+    private fun canonicalEntries(notes:String)=NativeMemoryIntegrity.consolidate(notes).lines().mapNotNull{line->
+        val topic=NativeMemoryIntegrity.revisionTopic(line)?:return@mapNotNull null
+        if(!NativeMemoryIntegrity.eligibleNote(line)||NativeSemanticRetrieval.isPrivate(line))return@mapNotNull null
+        Triple("memory:"+hash(line),topic,line)
+    }
+
+    /** E5-first Dreaming: prepare existing derived memory vectors without
+     * changing any owner fact or requiring a generative model. */
+    suspend fun prepareSemanticDreaming(notes:String,memoryEnabled:Boolean,
+        allowWork:()->Boolean={true}):DreamingProgress=withContext(Dispatchers.IO){
+        if(!memoryEnabled)return@withContext DreamingProgress(0,0)
+        indexCanonicalEntries(canonicalEntries(notes),allowWork)
+    }
+
+    // Must be called under the same derived-index mutex as a physical clear.
+    internal fun invalidateCanonicalIndex(){canonicalIndexed.clear()}
+
+    private suspend fun indexCanonicalEntries(entries:List<Triple<String,String,String>>,
+        allowWork:()->Boolean):DreamingProgress{
         val live=entries.map{it.first}.toSet()
         (canonicalIndexed-live).forEach{id->vectorIndex.deleteSource(id);canonicalIndexed.remove(id)}
         val started=System.nanoTime()
+        var indexed=0
         for((id,_,line) in entries){
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             if(id in canonicalIndexed)continue
-            // Bound optional foreground indexing latency, not the number of
-            // facts that can be saved. Further requests resume missing rows.
-            if(System.nanoTime()-started>1_200_000_000L)break
-            vectorIndex.upsert(id,canonicalNamespace,embeddingRuntime.embed(line,EmbeddingPurpose.PASSAGE))
+            // Bound work per slice, not storage. Idle slices resume only after progress.
+            if(!allowWork()||System.nanoTime()-started>1_200_000_000L)break
+            val vector=embeddingRuntime.embed(line,EmbeddingPurpose.PASSAGE)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            vectorIndex.upsert(id,canonicalNamespace,vector)
             canonicalIndexed.add(id)
+            indexed++
         }
+        return DreamingProgress(indexed,entries.count{it.first !in canonicalIndexed})
+    }
+
+    private suspend fun canonicalTopics(notes:String,queryVector:FloatArray,budget:Int):List<String>{
+        val entries=canonicalEntries(notes)
+        indexCanonicalEntries(entries){true}
         if(entries.isEmpty()||canonicalIndexed.isEmpty())return emptyList()
         val byHash=entries.associate{hash(it.first) to it.second}
         val average=entries.map{it.third.length.coerceAtLeast(1).toLong()}.average().toInt().coerceAtLeast(1)
@@ -182,6 +205,14 @@ internal class UnifiedContextEngine(
         val semantic = semanticPairs.flatten().distinctBy { it.id }
         val graphPairs = retrieveGraphPairs(question, pairsBySource)
         val graph = graphPairs.flatten().distinctBy { it.id }
+        // E5 note matches can lead back to their exact, still-eligible owner
+        // sources. This is an association, not an inferred new fact or truth claim.
+        val noteRanks=memoryTopics.mapIndexed{index,topic->topic.trim().lowercase(java.util.Locale.ROOT) to index}.toMap()
+        val associatedPairs=factStamps.asSequence().filter{!it.forgotten&&it.sourceMessageId.isNotBlank()}
+            .mapNotNull{stamp->noteRanks[stamp.topic.trim().lowercase(java.util.Locale.ROOT)]?.let{rank->
+                pairsBySource[hash(stamp.sourceMessageId)]?.let{pair->rank to pair}
+            }}.sortedBy{it.first}.map{listOf(it.second.first,it.second.second)}
+            .distinctBy{it.first().id}.toList()
         val historyIds = history.mapTo(HashSet()) { it.id }
         val turnLimit = maxHistoryTurns.coerceIn(1,300)
         val budget = maxHistoryChars.coerceIn(1000, if(turnLimit>24)500_000 else 60_000)
@@ -221,13 +252,14 @@ internal class UnifiedContextEngine(
         // pairs even when a vector/graph index has not caught up. Rank by user
         // evidence, never by a model's repetition; reuse the existing budget.
         val queryTerms=ContextPolicy.conceptTokens(question)
-        val directPairs=if(queryTerms.isEmpty())emptyList() else pairsBySource.values.asSequence()
+        val lexicalPairs=if(queryTerms.isEmpty())emptyList() else pairsBySource.values.asSequence()
             .mapNotNull{pair->
                 val overlap=ContextPolicy.conceptTokens(pair.first.text).count{it in queryTerms}
                 if(overlap==0)null else pair to overlap
             }.sortedWith(compareByDescending<Pair<Pair<Message,Message>,Int>>{it.second}
                 .thenByDescending{it.first.first.at}.thenBy{it.first.first.id})
             .take(turnLimit).map{listOf(it.first.first,it.first.second)}.toList()
+        val directPairs=(associatedPairs+lexicalPairs).distinctBy{it.first().id}
         val attributedDirect=mutableListOf<Message>()
         for(pair in directPairs){
             val missing=pair.filterNot{row->row.id in historyIds||attributedSemantic.any{it.id==row.id}||

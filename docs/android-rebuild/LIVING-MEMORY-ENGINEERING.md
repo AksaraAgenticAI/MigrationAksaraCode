@@ -14,3 +14,10 @@ Base: c78257b768c39a77bf5f9c64e65900fb6601ac5f (merged #201/#202). Preserve the 
 - This is additive progressive learning, not unrestricted rewriting, semantic deduplication of arbitrary notes or cross-message coreference. Further work requires evidence and owner-control review.
 - Manual edit/delete implementation intentionally untouched. Physical parity and Saving Response/CPU/RAM/battery measurements remain pending. CI must validate compilation, existing suites and the new fixtures before readiness.
 - Draft only, no merge or deployment.
+
+## E5-first decision (second batch)
+- Idle Dreaming now prepares the existing E5-derived archive and canonical note vectors before optional generative enrichment, including when no source is pending and no local LLM is installed. Reuse the normal archive fingerprint, mutex, resource governor, existing runtime and encrypted index.
+- Resume canonical indexing in bounded slices only after measurable progress; new chat cancellation remains the existing lifecycle. The optional idle archive preparation has a soft coroutine timeout (native embedding calls may not stop until returning).
+- E5-matched canonical subjects can retrieve exact eligible owner-source pairs by existing fact provenance. Similarity is a retrieval hint, not truth, entity resolution or permission to merge/delete facts.
+- Reset the in-memory canonical index bookkeeping after physical derived-index clear. No change to owner edit/delete implementation or transactions.
+- Tests cover E5-only idle indexing, idempotence, resource pause, clear/reindex, note-to-source association and forgotten-source exclusion. CI and physical verification pending. This is semantic organization through the existing vector neighborhood and provenance, not automatic generative rewriting or complete cross-turn entity resolution.

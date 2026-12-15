@@ -18,6 +18,46 @@ import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 
 class UnifiedContextEngineTest {
+    @Test fun e5FirstDreamingWarmsExistingIndexWithoutGenerativeModelAndDoesNotRepeatWork()=runBlocking{
+        val index=FakeIndex()
+        val embedding=FakeEmbedding()
+        val engine=UnifiedContextEngine(index,embedding,"e5-test-v1")
+        val notes="[Pengetahuan pengguna] project => alpha target\n[Pengetahuan pengguna] interest => cooking"
+        val paused=engine.prepareSemanticDreaming(notes,true){false}
+        assertEquals(0,paused.indexed)
+        assertEquals(2,paused.remaining)
+        val first=engine.prepareSemanticDreaming(notes,true)
+        assertEquals(2,first.indexed)
+        assertEquals(0,first.remaining)
+        val warmed=embedding.calls
+        assertEquals(0,engine.prepareSemanticDreaming(notes,true).indexed)
+        assertEquals(warmed,embedding.calls)
+        val recall=engine.retrieve(emptyList(),"needle",notes,true)
+        assertTrue(recall.selectedMemory.contains("alpha target"))
+        assertEquals(warmed+1,embedding.calls)
+        index.clear()
+        engine.invalidateCanonicalIndex()
+        assertEquals(2,engine.prepareSemanticDreaming(notes,true).indexed)
+        assertEquals(0,engine.prepareSemanticDreaming(notes,false).indexed)
+        engine.close()
+    }
+
+    @Test fun e5DreamingAssociatesMatchingCanonicalNoteWithExactOwnerSource()=runBlocking{
+        val engine=UnifiedContextEngine(FakeIndex(),FakeEmbedding(),"e5-test-v1")
+        val notes="[Pengetahuan pengguna] project => alpha target"
+        val archive=listOf(Message("u","user","Owner describes the design in detail",at=10),
+            Message("a","assistant","Understood",at=11))
+        engine.prepareSemanticDreaming(notes,true)
+        val result=engine.retrieve(emptyList(),"needle",notes,true,semanticMessages=archive,
+            factStamps=listOf(FactStamp("project",1,10,sourceMessageId="u")))
+        assertEquals(listOf("u","a"),result.history.map{it.id})
+        assertTrue(result.selectedMemory.contains("alpha target"))
+        val forgotten=engine.retrieve(emptyList(),"needle","",true,semanticMessages=archive,
+            factStamps=listOf(FactStamp("project",2,20,forgotten=true,sourceMessageId="u")))
+        assertTrue(forgotten.history.isEmpty())
+        engine.close()
+    }
+
     @Test fun livingMemoryRecallsDirectOwnerEvidenceWithoutVectorOrGraphMatch()=runBlocking{
         val engine=UnifiedContextEngine(FakeIndex(),FakeEmbedding(),"e5-test-v1")
         val archive=listOf(
