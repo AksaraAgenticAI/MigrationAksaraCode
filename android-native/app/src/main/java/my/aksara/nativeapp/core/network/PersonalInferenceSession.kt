@@ -234,7 +234,7 @@ internal class PersonalInferenceSession(
                 "Reasoning capability" to credential.profile.reasoning.sorted().joinToString().ifBlank{"Unreported; prompt guidance only"}))
     suspend fun complete(payload:JSONObject):ChatEvent.Done{
         val (request,research)=prepare(payload,false)
-        val data=PersonalInferenceWire.send(request,credential.profile.provider)
+        val data=PersonalInferenceWire.send(request,credential.profile.provider,longInference=!payload.optBoolean("summarize"))
         val answer=PersonalInferenceWire.parse(credential.profile,data)
         if(credential.profile.provider=="openrouter"&&PersonalInferenceWire.requiresInlineMedia(payload.optJSONArray("media"))&&answer.second!=modelId)
             throw ApiFailure(502,"Media response model did not match the selected model.")
@@ -467,8 +467,11 @@ internal object PersonalInferenceWire{
             else->false
         }
     }
-    suspend fun send(request:Request,provider:String?=null):JSONObject=suspendCancellableCoroutine{continuation->
-        val call=client.newCall(request)
+    private val inferenceClient=client.newBuilder()
+        .readTimeout(ChatTransportBudget.DIRECT_INFERENCE_TIMEOUT_SECONDS,TimeUnit.SECONDS)
+        .callTimeout(ChatTransportBudget.DIRECT_INFERENCE_TIMEOUT_SECONDS,TimeUnit.SECONDS).build()
+    suspend fun send(request:Request,provider:String?=null,longInference:Boolean=false):JSONObject=suspendCancellableCoroutine{continuation->
+        val call=(if(longInference)inferenceClient else client).newCall(request)
         continuation.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback{
             override fun onFailure(call:Call,e:IOException){
@@ -494,7 +497,7 @@ internal object PersonalInferenceWire{
         })
     }
     fun stream(request:Request,profile:PersonalProviderVault.Profile,done:(String,String,Boolean,ProviderUsage?)->ChatEvent.Done):Flow<ChatEvent> = callbackFlow{
-        val call=client.newCall(request)
+        val call=inferenceClient.newCall(request)
         val worker=launch(Dispatchers.IO){
             try{
                 call.execute().use{response->
