@@ -259,6 +259,7 @@ internal object McpChatTools {
     }
     internal fun publicFetchAllowed(server:McpIntegrationService.ServerSummary,tool:String,args:JSONObject,observed:Set<String>):Boolean{
         val entry=McpPublicCatalog.find(server.id)?:return false
+        if(NativeSensitiveInput.detected(args.toString()))return false
         if(server.authenticated||server.endpoint!=entry.endpoint||tool !in entry.allowedTools||
             tool !in setOf("web_fetch_exa","microsoft_docs_fetch","fetch_openai_doc","aws___read_documentation"))return false
         val urls=mutableListOf<String>()
@@ -436,13 +437,36 @@ internal object McpChatTools {
         return emptyList()
     }
 
-    fun explicitRequest(question: String): Boolean = explicitProjectReference(question)||repositoryEngineering(question) || (explicitSyntax(question)&&repositoryScope(question)!=null) || explicitSyntax(question) &&
+    internal fun recoveryIntent(question:String):Boolean=question.trim().lowercase(java.util.Locale.ROOT).trimEnd('?','!','.') in
+        setOf("status tindakan connector","status connector terakhir","semak tindakan connector terakhir",
+            "connector recovery status","last connector action status")
+    /** Read the existing encrypted conversation receipts, never replay a tool.
+     * The returned state proves only that a server response was observed. */
+    internal fun recoveryReport(previous:List<Message>,readable:Boolean):ChatEvent.Done {
+        if(!readable)return unavailable("Local connector journal is unavailable.")
+        val row=previous.lastOrNull{it.role=="assistant"&&it.connectorWriteReceipts.isNotEmpty()}
+            ?:return unavailable("No recorded connector action in this conversation.")
+        val entries=row.connectorWriteReceipts.filter(ConnectorWriteJournal::valid)
+        if(entries.isEmpty())return unavailable("No readable connector action receipt.")
+        val text=buildString{
+            append("**Connector recovery · local journal**\n\n")
+            entries.forEach{entry->
+                val tool=entry.substringBefore(':').removePrefix("mcp.")
+                val state=if(entry.endsWith(":pending"))"Outcome unknown — verify remotely before retry" else "Server response recorded — verify remote state"
+                append("- "+tool+": "+state+"\n")
+            }
+            append("\nNo connector action has been repeated.")
+        }
+        return ChatEvent.Done(text,"aksara_local",emptyList(),model="mcp-native",
+            researchStatus="mcp_private_result",toolsUsed=listOf("connector.journal"))
+    }
+    fun explicitRequest(question: String): Boolean = recoveryIntent(question)||explicitProjectReference(question)||repositoryEngineering(question) || (explicitSyntax(question)&&repositoryScope(question)!=null) || explicitSyntax(question) &&
         (Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) ||
             (McpPublicCatalog.entries.map { it.name } + McpConnectorCatalog.entries.map { it.name } + "Google Workspace").any { name -> Regex("""\b""" + Regex.escape(name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) })
 
     internal fun explicitSyntax(question:String):Boolean=explicit.containsMatchIn(question)||githubEngineering.containsMatchIn(question)||repositoryEngineering(question)||directConnectorCommand(question)
 
-    internal fun explicitPrivateRequest(question:String):Boolean = explicitProjectReference(question)||repositoryEngineering(question) || (explicitSyntax(question)&&repositoryScope(question)!=null) || explicitSyntax(question) &&
+    internal fun explicitPrivateRequest(question:String):Boolean = recoveryIntent(question)||explicitProjectReference(question)||repositoryEngineering(question) || (explicitSyntax(question)&&repositoryScope(question)!=null) || explicitSyntax(question) &&
         (Regex("""\bMCP\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) ||
             (McpConnectorCatalog.entries.map{it.name}+"Google Workspace").any { name ->
                 Regex("""\b"""+Regex.escape(name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) })
@@ -821,7 +845,7 @@ internal object McpChatTools {
                 else if(isGithub&&returnedGithubWrite&&candidate.tool.name in githubReadTools)postWriteRead=true
                 val public=McpPublicCatalog.find(candidate.server.id)
                 if(public!=null&&!candidate.server.authenticated&&candidate.server.endpoint==public.endpoint&&candidate.tool.name in public.allowedTools)
-                    publicLinks.addAll(returnedPublicLinks(result.content).filter{publicLinks.size<24})
+                    for(link in returnedPublicLinks(result.content)){if(publicLinks.size>=24)break;publicLinks.add(link)}
                 progress(toolId, "returned")
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { progress(toolId, "unavailable"); failure = "Panggilan MCP gagal. Tiada percubaan automatik."; break }

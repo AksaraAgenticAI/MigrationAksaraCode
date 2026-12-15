@@ -44,9 +44,25 @@ class McpChatToolsTest {
         assertTrue(McpChatTools.publicFetchAllowed(server,"web_fetch_exa",args(link),links))
         assertFalse(McpChatTools.publicFetchAllowed(server,"web_fetch_exa",args("https://other.org/path"),links))
         assertFalse(McpChatTools.publicFetchAllowed(server,"web_search_exa",args(link),links))
+        assertFalse(McpChatTools.publicFetchAllowed(server,"web_fetch_exa",args(link).put("password",123456),links))
         assertFalse(McpChatTools.publicFetchAllowed(server.copy(authenticated=true),"web_fetch_exa",args(link),links))
         for(url in listOf("https://127.0.0.1/a","https://host.internal/a","https://example.org/a?x=y","https://example.org/a#section","http://example.org/a"))
             assertFalse(McpChatTools.publicSourceUrl(url))
+    }
+    @Test fun recoveryReportsOnlyLocalReceiptStatesWithoutReplaying(){
+        val journal=my.aksara.nativeapp.core.storage.ConnectorWriteJournal
+        val pending=journal.entry("mcp.connector-github.push_files","fixture","pending")
+        val returned=journal.entry("mcp.connector-gmail.send_email","fixture2","returned")
+        val row=my.aksara.nativeapp.core.storage.Message("a","assistant","previous",connectorWriteReceipts=listOf(pending,returned))
+        assertTrue(McpChatTools.recoveryIntent("status tindakan connector"))
+        val result=McpChatTools.recoveryReport(listOf(row),true)
+        assertEquals("aksara_local",result.provider)
+        assertTrue(result.reply.contains("Outcome unknown"))
+        assertTrue(result.reply.contains("Server response recorded"))
+        assertFalse(result.reply.contains(pending.substringAfter(':').substringBefore(':')))
+        assertEquals(listOf("connector.journal"),result.toolsUsed)
+        assertFalse(McpChatTools.completed(McpChatTools.recoveryReport(listOf(row),false)))
+        assertFalse(McpChatTools.completed(McpChatTools.recoveryReport(emptyList(),true)))
     }
     @Test fun mixedNativeClausesAndContextBudgetUseExistingTypedPaths(){
         val first=requireNotNull(McpChatTools.nativeComposition("status linux; Semak repo owner/project"))
