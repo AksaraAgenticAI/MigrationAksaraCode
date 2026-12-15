@@ -127,10 +127,7 @@ internal object McpChatTools {
     }
     // Reviewed read operations only for inherited repository context. New writes
     // require a new explicit repository request and existing action approval.
-    private val githubReadTools=setOf("get_file_contents","get_commit","list_commits","list_branches",
-        "list_pull_requests","pull_request_read","list_issues","issue_read","actions_list","actions_get",
-        "get_job_logs","list_workflow_runs","list_workflow_jobs","get_workflow_run","get_workflow_run_logs",
-        "get_pull_request","get_pull_request_files","get_pull_request_status","get_pull_request_diff")
+    private val githubReadTools=my.aksara.nativeapp.core.mcp.GitHubReadToolPolicy.repositoryReads
     internal fun inheritedReadTool(name:String):Boolean=name in githubReadTools
     // Reviewed GitHub MCP operations only; unknown or newly advertised writes
     // must not become executable merely because a model selected their index.
@@ -683,6 +680,7 @@ internal object McpChatTools {
                     !Regex("""\b(?:MCP|Google Workspace)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
             }
         }==true
+        val singleScopedGithub=ids.singleOrNull()=="connector-github"&&repoScope!=null
         fun policyCurrent()=ConnectorSharingPolicy.read(context)==sharing&&
             (attachment==null||context.getSharedPreferences("aksara_native_routing",Context.MODE_PRIVATE).getBoolean("context_fallback",false))
         val allowContact=privateDialogue&&googleContactRequest(question)&&contactEligible(registrations,ids)
@@ -851,6 +849,7 @@ internal object McpChatTools {
                 val disclosure = Approval(java.util.UUID.randomUUID().toString(), requireNotNull(privateRecipient),
                     if(selectWithPlan) "ChatGPT Plus" else if(adaptiveRecipient!=null) "Protected Adaptive route · no fallback" else "Direct personal provider", if(images==null)"Private connector data disclosure" else "Private connector data and ${images.length()} selected image(s)", providerQuestion, disclosure = true,requestDisclosure=sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC,
                     disclosureSummary="Request: "+question+"\nConnectors: "+registrations.filter{it.id in ids}.joinToString(", "){it.name}+
+                        (if(singleScopedGithub&&repoScope!=null)"\nRepository: "+repoScope.owner+"/"+repoScope.repo else "")+
                         "\nReturned observations: "+boundedObservations.length()+
                         (if(documentContext.isNotBlank())"\nIncludes selected document." else "")+
                         (if(images!=null)"\nIncludes selected images." else ""))
@@ -981,7 +980,8 @@ internal object McpChatTools {
             val toolId = "mcp." + candidate.server.id + "." + candidate.tool.name
             val key=actionKey(candidate.server.id,candidate.tool.name,args)
             if(key in submitted){failure="Identical connector action already submitted. No automatic replay.";break}
-            val scopedRead=attachment==null&&privateDialogue&&singleNamedGoogle&&approvedScope&&sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC&&policyCurrent()&&
+            val scopedRead=attachment==null&&privateDialogue&&approvedScope&&sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC&&policyCurrent()&&
+                (singleNamedGoogle||singleScopedGithub&&repoScope?.admitsRead(candidate.tool.name,args)==true)&&
                 service.eligibleScopedRead(candidate.server,candidate.tool.name)
             if(!scopedRead){
                 progress(toolId, "queued")

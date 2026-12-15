@@ -19,6 +19,18 @@ class McpChatToolsTest {
         assertTrue(gate.connectorPayloadDetected(profile.replace("?v=4","?secret=123456789")))
         assertTrue(gate.connectorPayloadDetected(JSONObject(profile).put("password","secret fixture").toString()))
     }
+    @Test fun officialScopedGithubReadsReuseOnlyCurrentApprovedReadTools(){
+        val entry=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-github"))
+        val row=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,
+            setOf("get_file_contents","push_files"),1L,authorizationRevision="fixture",authenticated=true)
+        val policy=my.aksara.nativeapp.core.mcp.GitHubReadToolPolicy
+        assertTrue(policy.eligible(row,"get_file_contents"))
+        assertFalse(policy.eligible(row,"push_files"))
+        assertFalse(policy.eligible(row.copy(authenticated=false),"get_file_contents"))
+        assertFalse(policy.eligible(row.copy(authorizationRevision=""),"get_file_contents"))
+        assertFalse(policy.eligible(row.copy(allowedTools=emptySet()),"get_file_contents"))
+        assertFalse(policy.eligible(row.copy(endpoint="https://other.example/mcp"),"get_file_contents"))
+    }
     @Test fun failureReceiptDoesNotDumpPrivatePayload(){
         val rows=org.json.JSONArray().put(JSONObject().put("server","GitHub").put("tool","get_me").put("data","PRIVATE_FIXTURE"))
         val summary=McpChatTools.localReceiptSummary(rows)
