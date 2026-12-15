@@ -60,10 +60,11 @@ internal data class PersonalMediaRequest(
             if(provider !in setOf("openai","gemini","openrouter"))return null
             return models.asSequence().map{m->
                 PersonalProviderVault.Profile(provider,m.id,m.contextTokens,m.outputTokens,m.reasoning,m.toolCalling,
-                    m.outputModalities,m.mediaAdapter,m.mediaReference,m.methods)
-            }.filter{it.mediaAdapter!=null&&naturalCommand(it,question,referenceImage,referenceAudio)!=null}
-                .sortedWith(compareByDescending<PersonalProviderVault.Profile>{qualityEvidence(it,question)}
-                    .thenBy{musicCost(it)}.thenBy{it.model}).firstOrNull()
+                    m.outputModalities,m.mediaAdapter,m.mediaReference,m.methods) to m
+            }.filter{(p,_)->p.mediaAdapter!=null&&naturalCommand(p,question,referenceImage,referenceAudio)!=null}
+                .sortedWith(compareByDescending<Pair<PersonalProviderVault.Profile,PersonalProviderCatalog.Model>>{qualityEvidence(it.first,question)}
+                    .thenBy{(p,m)->estimatedCost(p,m)?:Double.POSITIVE_INFINITY}
+                    .thenBy{it.first.model}).firstOrNull()?.first
         }
         // Documented Lyria clip/full-length capability, not invented quality scores.
         // OpenRouter lists $0.04/clip and $0.08/full song (2026-12-15).
@@ -88,8 +89,11 @@ internal data class PersonalMediaRequest(
                 }
             }?:0
         }
-        private fun musicCost(profile:PersonalProviderVault.Profile):Int=
-            if(profile.mediaAdapter=="openrouter_music")if(profile.model.contains("clip"))4 else 8 else 0
+        private fun estimatedCost(profile:PersonalProviderVault.Profile,model:PersonalProviderCatalog.Model):Double?=when(profile.mediaAdapter){
+            "openrouter_music"->if(profile.model.contains("clip"))0.04 else 0.08
+            "openrouter_image"->model.flatImagePriceUsd
+            else->null
+        }
 
         internal fun supportsVideoParameters(profile:PersonalProviderVault.Profile,seconds:Int,resolution:String,aspect:String):Boolean{
             fun supports(prefix:String,value:String,default:Boolean):Boolean =

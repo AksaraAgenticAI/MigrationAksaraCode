@@ -257,6 +257,14 @@ class PersonalProviderContractTest {
         assertEquals("https://openrouter.ai/api/v1/audio/speech",PersonalMediaWire.request(task,"synthetic-test-key").url.toString())
         assertNull(PersonalMediaRequest.naturalCommand(profile,"Terangkan audio"))
     }
+    @Test fun mediaSelectionUsesComparableFlatImagePricesNotAlphabeticalOrder(){
+        val price=PersonalProviderCatalog.flatImagePrice(JSONObject("""{"endpoints":[{"pricing":[{"billable":"output_image","cost_usd":0.05,"unit":"image"}]}]}"""))
+        assertEquals(0.05,price!!,0.000001)
+        assertNull(PersonalProviderCatalog.flatImagePrice(JSONObject("""{"endpoints":[{"pricing":[{"billable":"output_image","cost_usd":0.05,"unit":"megapixel"}]}]}""")))
+        val expensive=PersonalProviderCatalog.Model("vendor/a",null,null,emptySet(),outputModalities=setOf("image"),mediaAdapter="openrouter_image",flatImagePriceUsd=0.10)
+        val cheap=expensive.copy(id="vendor/z",flatImagePriceUsd=0.05)
+        assertEquals("vendor/z",PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(expensive,cheap),"Jana imej taman")!!.model)
+    }
     @Test fun mediaSelectionHonorsAdvertisedVideoParametersAndFullSongCapability(){
         val rows=PersonalProviderCatalog.openRouterVideos(JSONObject("""{"data":[
             {"id":"vendor/a","input_modalities":[{"type":"text"}],"supported_durations":[5],"supported_resolutions":["720p"],"supported_aspect_ratios":["16:9"]},

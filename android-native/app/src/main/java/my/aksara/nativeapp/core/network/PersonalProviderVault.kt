@@ -162,7 +162,9 @@ internal class PersonalProviderVault(context:Context) {
         return credential.useKey{key->
             val models=try{PersonalProviderDiscovery.models(credential.profile.provider,key,preserveMediaVariants=true)}
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
-            val selected=PersonalMediaRequest.selectDiscoveredProfile(credential.profile.provider,models,question,referenceImage,referenceAudio)
+            val candidates=if(credential.profile.provider=="openrouter")
+                PersonalProviderDiscovery.quoteImageCandidates(models,key,question,referenceImage,referenceAudio) else models
+            val selected=PersonalMediaRequest.selectDiscoveredProfile(credential.profile.provider,candidates,question,referenceImage,referenceAudio)
             // Discovery can outlive a settings change. Recheck account and
             // access identity before granting this ephemeral route.
             val current=synchronized(lock){
@@ -172,7 +174,7 @@ internal class PersonalProviderVault(context:Context) {
             }?:return@useKey null
             val same=current.useKey{now->java.security.MessageDigest.isEqual(now.toByteArray(Charsets.UTF_8),key.toByteArray(Charsets.UTF_8))}
             if(!same)return@useKey null
-            if(selected==null)return@useKey if(compatible)access to current else null
+            if(selected==null)return@useKey if(compatible||ordinary!=null)access to current else null
             access to Credential(selected,key,credential.accountId,credential.revision)
         }
     }
