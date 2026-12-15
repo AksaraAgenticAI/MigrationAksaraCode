@@ -139,7 +139,12 @@ function blockedClassifierPrefix(text){
 function errorToCooldown(status){
  return status===429?60000:status>=500||status===408?20000:status===401||status===403||status===404?300000:15000;
 }
-async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null}){
+async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null}){
+ const hasInlineMedia=Array.isArray(mediaInputs)&&mediaInputs.length>0;
+ const inline=hasInlineMedia?Potential.inlineMediaParts(mediaInputs):null;
+ if(!Array.isArray(mediaInputs)||hasInlineMedia&&(!inline||!nativeTransport||pinnedMcp||functionTask||mediaImages.length||
+    !Array.isArray(only)||only.length!==1||only[0]!=="openrouter"||!Potential.inlineMediaProvider("openrouter",mediaInputs,[])))
+  return {error:"unsupported_media",attempts:[]};
  if(pinnedMcp&&(!Array.isArray(only)||only.length!==1||only[0]!==pinnedMcp.provider||functionTask||onDelta||history?.length||webIntent||!Array.isArray(mediaImages)||mediaImages.length>3||!nativeTransport||attachIdentity||allowAlternateEndpoint))
   throw new Error("Invalid isolated selection");
  const images=Array.isArray(mediaImages)?mediaImages.slice(0,3).filter(x=>
@@ -147,7 +152,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    typeof x.data==="string"&&x.data.length<=4800000&&/^[A-Za-z0-9+/]+={0,2}$/.test(x.data)):[];
  if(Array.isArray(mediaImages)&&mediaImages.length!==images.length)return {error:"unsupported_media",attempts:[]};
  const admittedQuestion=providerQuestion(question,nativeTransport);
- const imageContent=images.length?[
+ const imageContent=inline?[{type:"text",text:admittedQuestion},...inline.parts]:images.length?[
   {type:"text",text:admittedQuestion},
   ...images.map(x=>({type:"image_url",image_url:{url:"data:"+x.mimeType+";base64,"+x.data}}))
  ]:null;
@@ -161,7 +166,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
  // Rank admitted providers by observed performance.
  const ordered=rankProviders(available,task,prefer,reasoningLevel==="high",nativeTransport).filter(p=>
   (nativeTransport||p.id!=="nararouter")&&
-  (!images.length||Potential.imageProvider(p.id))&&
+  (!images.length||Potential.imageProvider(p.id))&&(!inline||p.id==="openrouter")&&
   (!Array.isArray(only)||only.includes(p.id)));
  // Only explicitly consented images reach allowlisted vision providers.
  for(const provider of ordered){
@@ -207,7 +212,9 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    const groqVision=provider.id==="groq"&&images.length>0;
    const crowTool=provider.id==="crowllm"&&(!!pinnedMcp||!!functionTask&&format!=="json"&&await Mesh.crowFree(Mesh.CROW_TOOL_MODEL,{signal:control.signal}));
-   const model=pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||provider.model;
+   const mediaModel=inline?Potential.inlineMediaModel(await freeCatalog(),inline.modalities,format):null;
+   if(inline&&(!mediaModel||control.signal.aborted))continue;
+   const model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||provider.model);
    if(pinnedMcp){
     if(model!==pinnedMcp.model||!await eligibleMcpModel(provider,model,control.signal,images.length>0))continue;
     if(pinnedMcp.replay)providerMessages=[...providerMessages,...pinnedMcp.replay];
@@ -237,6 +244,14 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(provider.id==="groq"&&builtTools.some(t=>t.type==="browser_search"||t.type==="code_interpreter"))body.tool_choice="required";
    if(format==="json"&&!builtTools.length){delete body.stream;if(["groq","openrouter","workers_ai"].includes(provider.id))body.response_format={type:"json_object"};}
    if(provider.id==="openrouter")openRouterBody(body,["low","medium","high"].includes(reasoningLevel)?reasoningLevel:"low");
+   if(mediaModel){
+    body.model=mediaModel.id;
+    body.provider={allow_fallbacks:false,require_parameters:true};
+    delete body.stream;
+    if(!mediaModel.supportedParameters?.includes("reasoning"))delete body.reasoning;
+    if(!mediaModel.supportedParameters?.includes("response_format"))delete body.response_format;
+    if(inline.nativePdf)body.plugins=[{id:"file-parser",pdf:{engine:"native"}}];
+   }
    if(pinnedMcp&&provider.id==="openrouter"){
     body.model=model;
     body.provider={allow_fallbacks:false,require_parameters:true,data_collection:"deny"};
@@ -350,6 +365,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    if(data?.error)throw Object.assign(new Error("Provider gateway error"),{status:Number(data.error.code)||502,reason:"gateway_error"});
    if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
+   if(mediaModel&&data?.model!==mediaModel.id)throw Object.assign(new Error("Unapproved inline media model response"),{status:502,reason:"media_model_mismatch"});
    const finalChoice=singleChoice(data);
    if(!["stop","length"].includes(finalChoice.finish_reason))throw Object.assign(new Error("Provider reply has no supported terminal reason"),{status:502,reason:"invalid_finish"});
    const reply=finalChoice.message?.content;
@@ -377,8 +393,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    }
    const finishReason=String(data?.choices?.[0]?.finish_reason||"");
-   return {...(continuation?{continuation}:{}),reply:text.trim().slice(0,40000),provider:provider.id,model:data.model||body.model,modelReported,mediaAccepted:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,partial:finishReason==="length"||text.length>40000,task,attempts,elapsedMs:Date.now()-attemptStarted,
-     reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[])]};
+   return {...(continuation?{continuation}:{}),reply:text.trim().slice(0,40000),provider:provider.id,model:data.model||body.model,modelReported,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,partial:finishReason==="length"||text.length>40000,task,attempts,elapsedMs:Date.now()-attemptStarted,
+     reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
   }catch(err){
    if(signal?.aborted)throw err;
    if(emitted){

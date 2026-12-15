@@ -9,6 +9,19 @@ internal object NativeRequestPolicy {
     const val VERSION=1
     internal val memoryProposalProviders=setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter")
     private val imageProviders=listOf("gemini","openrouter","groq","nararouter")
+    private val inlineMediaTypes=setOf("image/jpeg","image/png","image/webp","audio/mpeg","audio/wav","audio/mp4","audio/ogg","audio/webm","video/mp4","video/webm","application/pdf")
+    // Candidate list only; gateway checks current model catalogue and actual wire.
+    private fun inlineMediaCandidates(media:JSONArray?,files:JSONArray?):List<String>{
+        if((files?.length()?:0)>0||media==null||media.length() !in 1..4)return listOf("gemini")
+        var total=0L
+        val supported=(0 until media.length()).all{i->
+            val row=media.optJSONObject(i)?:return@all false
+            val data=row.optString("data")
+            total+=data.length
+            row.optString("mimeType") in inlineMediaTypes&&data.length in 4..5_200_000
+        }
+        return if(supported&&total<=5_133_332L)listOf("gemini","openrouter")else listOf("gemini")
+    }
 
     private val technical=Regex("""\b(kod|code|kotlin|python|debug|build|compile|linux|gradle|programming|javascript|ralat|error|ujian|test)\b""",RegexOption.IGNORE_CASE)
     private val creative=Regex("""\b(puisi|sajak|caption|pantun|novel|cerpen|karya|puitis)\b""",RegexOption.IGNORE_CASE)
@@ -94,8 +107,7 @@ internal object NativeRequestPolicy {
         val episode=out.optString("episodicContext")
         val scopedTextGrant=equalPool&&!hasDocument&&!hasMedia&&!modelBlocked&&
             (hasSelectedSkills||episode.isNotBlank())&&(episode.isBlank()||q.startsWith("rujuk sesi lama:",true)&&!NativeSensitiveInput.protectedMaterial(episode))
-        // Inline audio/video/PDF or a verified remote upload is a capability
-        // constraint of the current gateway, not a preference for Gemini.
+        // Inline bytes can use a compatible transport; provider-owned upload receipts are not portable.
         val nativeMediaGrant=equalPool&&episode.isBlank()&&
             (hasMedia||(out.optJSONArray("fileUploads")?.length()?:0)>0)&&
             out.optBoolean("imageFallbackConsent")&&!modelBlocked&&
@@ -121,7 +133,7 @@ internal object NativeRequestPolicy {
             maintenancePool->memoryProposalProviders.sorted()
             equalPool&&(modelBlocked||privateContext&&!contextFallback&&!attachmentOnlyGrant&&!scopeOnlyGrant&&!standaloneGrant)->emptyList()
             equalPool&&imageConsent->imageProviders
-            equalPool&&nativeMediaGrant->listOf("gemini")
+            equalPool&&nativeMediaGrant->inlineMediaCandidates(images,out.optJSONArray("fileUploads"))
             equalPool->memoryProposalProviders.sorted()
             imageConsent->imageProviders
             (privateContext&&!contextFallback&&!safeContextFallback&&!documentConsent)||purpose in setOf("summary","reflection","semantic","benchmark")->listOf("gemini")

@@ -352,7 +352,7 @@ test("scoped Adaptive skills, archives and owner maintenance do not inherit lega
  const onlySkill=G.validate(req({...input,contextFallback:false,memoryNotes:"",history:[],skillContext:"selected guide"}));
  assert.deepEqual(onlySkill.providers,ids);assert.equal(onlySkill.notes,"");
  const media=G.validate(req({...input,media:[{mimeType:"application/pdf",data:"AAAA"}],imageFallbackConsent:true}));
- assert.deepEqual(media.providers,["gemini"]);assert.equal(media.nativeMediaGrant,true);
+ assert.deepEqual(media.providers,process.env.AKSARA_IMAGE_FALLBACK_ENABLED==="false"?["gemini"]:["gemini","openrouter"]);assert.equal(media.nativeMediaGrant,true);
  assert.throws(()=>G.validate(req({...input,media:[{mimeType:"application/pdf",data:"AAAA"}]})),/not authorized/i);
  const summary=G.validate(req({summarize:true,maintenancePool:true,nativePlan:{purpose:"summary",task:"summary",effort:"low",providers:ids,maintenancePool:true}}));
  assert.deepEqual(summary.providers,ids);assert.equal(summary.maintenancePool,true);
@@ -1374,4 +1374,35 @@ test("code execution and URL access require actual request rather than incidenta
  }
  assert.equal(G.validate(req({question:"Bina contoh kod dengan URL https://example.org/"})).url,null);
  assert.equal(G.validate(req({question:"Baca https://example.org/"})).url,"https://example.org/");
+});
+
+test("inline media requires the whole modality set and an exact current free model",()=>{
+ const media=[{mimeType:"image/png",data:"AAAA"},{mimeType:"audio/mpeg",data:"AAAA"},{mimeType:"video/mp4",data:"AAAA"},{mimeType:"application/pdf",data:"AAAA"}];
+ const wire=Potential.inlineMediaParts(media);
+ assert.deepEqual(wire.modalities,["text","image","audio","video","file"]);
+ assert.equal(wire.nativePdf,true);
+ assert.deepEqual(wire.parts.map(x=>x.type),["image_url","input_audio","video_url","file"]);
+ assert.equal(wire.parts[1].input_audio.format,"mp3");
+ assert.equal(wire.parts[2].video_url.url,"data:video/mp4;base64,AAAA");
+ assert.equal(wire.parts[3].file.file_data,"data:application/pdf;base64,AAAA");
+ assert.equal(Potential.inlineMediaParts([...media,{mimeType:"image/png",data:"AAAA"}]),null);
+ assert.equal(Potential.inlineMediaParts([{mimeType:"audio/mpeg",data:"https://example.org/audio"}]),null);
+ assert.equal(Potential.inlineMediaParts([{mimeType:"image/gif",data:"AAAA"}]),null);
+ const models=[{id:"fixture/text:free",modalities:["text"]},{id:"fixture/paid",modalities:wire.modalities},{id:"fixture/omni:free",modalities:wire.modalities}];
+ assert.equal(Potential.inlineMediaModel({status:"ready",models},wire.modalities).id,"fixture/omni:free");
+ assert.equal(Potential.inlineMediaModel({status:"stale",models},wire.modalities),null);
+ assert.equal(Potential.inlineMediaModel({status:"ready",models:models.slice(0,2)},wire.modalities),null);
+ assert.equal(Potential.inlineMediaProvider("openrouter",media,[{}],{}),false);
+ assert.equal(Potential.inlineMediaProvider("openrouter",media,[],{AKSARA_IMAGE_FALLBACK_ENABLED:"false"}),false);
+ assert.equal(Potential.inlineMediaProvider("groq",media,[],{}),false);
+});
+test("native media candidates require consent",()=>{
+ const nativePlan={purpose:"chat",task:"general",effort:"low",providers:["gemini","openrouter","groq","nararouter"],equalProviderPool:true};
+ for(const mimeType of ["audio/mpeg","video/mp4","application/pdf"]){
+  const input={nativePlan,equalProviderPool:true,media:[{mimeType,data:"AAAA"}]};
+  assert.throws(()=>G.validate(req(input)),/not authorized/i);
+  const r=G.validate(req({...input,imageFallbackConsent:true}));
+  assert.deepEqual(r.providers,process.env.AKSARA_IMAGE_FALLBACK_ENABLED==="false"?["gemini"]:["gemini","openrouter"]);
+  assert.equal(r.nativeMediaGrant,true);
+ }
 });

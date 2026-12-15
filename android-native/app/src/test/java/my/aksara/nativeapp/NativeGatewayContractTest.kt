@@ -226,8 +226,7 @@ class NativeGatewayContractTest {
         assertTrue(plan(JSONObject(base.toString()).put("skillContext","selected guide").put("contextFallback",false).put("memoryNotes","")).getJSONArray("providers").length()>1)
         val media=JSONArray().put(JSONObject().put("mimeType","application/pdf").put("data","AAAA"))
         val mediaPlan=plan(JSONObject(base.toString()).put("media",media).put("imageFallbackConsent",true))
-        assertEquals(1,mediaPlan.getJSONArray("providers").length())
-        assertEquals("gemini",mediaPlan.getJSONArray("providers").getString(0))
+        assertEquals(listOf("gemini","openrouter"),(0 until mediaPlan.getJSONArray("providers").length()).map{mediaPlan.getJSONArray("providers").getString(it)})
         val summary=plan(JSONObject().put("summarize",true).put("maintenancePool",true))
         assertTrue(summary.getBoolean("maintenancePool"))
         assertTrue(summary.getJSONArray("providers").length()>1)
@@ -354,5 +353,18 @@ class NativeGatewayContractTest {
         }
         assertEquals("three_sentences",NativeCognitivePlan.format("Jawab 3 ayat"))
         assertTrue(NativeRequestPolicy.prepare(JSONObject().put("question","Baca https://example.org/")).getJSONObject("nativePlan").getBoolean("url"))
+    }
+
+    @Test fun adaptiveInlineMediaAdvertisesCompatibleCandidatesWithoutPortableReceipts(){
+        for(mime in listOf("audio/mpeg","audio/wav","video/mp4","application/pdf")){
+            val p=JSONObject().put("question","Analyze attachment").put("equalProviderPool",true)
+                .put("media",JSONArray().put(JSONObject().put("mimeType",mime).put("data","AAAA")))
+            fun candidates()=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan").getJSONArray("providers").let{r->(0 until r.length()).map{r.getString(it)}}
+            assertTrue(candidates().isEmpty())
+            p.put("imageFallbackConsent",true)
+            assertEquals(listOf("gemini","openrouter"),candidates())
+            p.put("fileUploads",JSONArray().put("provider-owned-receipt"))
+            assertEquals(listOf("gemini"),candidates())
+        }
     }
 }
