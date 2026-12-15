@@ -38,7 +38,7 @@ internal class PersonalInferenceSession(
         if(access.billingFallback&&attempts.get()==1)BillingFallbackPolicy.payload(payload) else null
     internal fun transientFallbackPayload(payload:JSONObject,error:IOException):JSONObject? =
         if(access.mode=="Hybrid"&&access.transientFallback&&attempts.get()==1&&HybridFallbackPolicy.reason(error)!=null)BillingFallbackPolicy.payload(payload) else null
-    suspend fun generateMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null):ByteArray {
+    suspend fun generateMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null,videoTarget:PersonalVideoTarget?=null):PersonalMediaResult {
         require(task.provider==credential.profile.provider){"Activate the matching personal provider first. No media request sent."}
         if(task.transcription)require(task.model==credential.profile.model&&credential.profile.mediaAdapter in PersonalProviderCatalog.transcriptionAdapters)
         if(task.audio&&task.provider!="openrouter")require(task.model==credential.profile.model&&
@@ -53,12 +53,12 @@ internal class PersonalInferenceSession(
             "Select a discovered compatible OpenRouter media model first. No media request sent."
         }
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
-        return credential.useKey{key->PersonalMediaWire.generate(task,key,beforePost,onReceipt,image,audioInput)}
+        return credential.useKey{key->PersonalMediaWire.generate(task,key,beforePost,onReceipt,image,audioInput,videoTarget)}
     }
-    suspend fun recoverMedia(task:PersonalMediaRequest,receipt:PersonalVideoReceipt):ByteArray{
+    suspend fun recoverMedia(task:PersonalMediaRequest,receipt:PersonalVideoReceipt,videoTarget:PersonalVideoTarget?=null):PersonalMediaResult{
         require(task.video&&credential.profile.provider==receipt.provider){"Activate the original media provider first."}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
-        return credential.useKey{key->PersonalMediaWire.recover(task,key,receipt)}
+        return credential.useKey{key->PersonalMediaWire.recover(task,key,receipt,videoTarget)}
     }
     suspend fun post(payload:JSONObject):JSONObject {
         if(payload.optBoolean("nativeIntentOnly"))return selectNativeAction(payload)
