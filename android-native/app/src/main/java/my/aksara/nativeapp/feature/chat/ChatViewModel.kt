@@ -87,7 +87,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val workspaceCheckpoint = ChatWorkspaceCheckpointCoordinator(store, viewModelScope) {
         mutable.update{it.copy(error="Workspace checkpoint could not be saved")}
     }
-    private val contextMaintenance = ChatContextMaintenance(app, mutable, { savedContext }, { savedContext = it }, ::persistContext, ::persistVerifiedMemory)
+    private val contextMaintenance = ChatContextMaintenance(app, mutable, { savedContext }, { savedContext = it }, ::persistContext, ::commitOwnerMemory)
     private val persistence = ChatSessionPersistence(store, contextStore, archiveMutex, contextMutex, mutable,
         storageReadable = { storageReadable }, contextReadable = { contextReadable }, savedContext = { savedContext })
     private val derivedContext = ChatDerivedContextCoordinator(
@@ -212,7 +212,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun persistContext() = persistence.persistContext()
-    private suspend fun persistVerifiedMemory(expected:SavedConversationContext) = persistence.persistVerifiedMemory(expected)
+    private suspend fun commitOwnerMemory(before:SavedConversationContext,next:SavedConversationContext) =
+        persistence.commitOwnerMemory(before,next){savedContext=it}
     private suspend fun persistArchive() = persistence.persistArchive()
     fun acceptVoiceTurns(turns: List<VoiceContextTurn>) {
         // Gemini callbacks arrive off the main thread. Never store raw audio or
@@ -245,10 +246,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         else AksaraContinuousLearning.stampFactChanges(context,learned,message.at,message.id)
                     }
                 if(captured.memoryNotes!=old.memoryNotes){
-                    savedContext=AksaraContinuousLearning.sync(captured,"owner")
-                    try{persistContext();derivedContext.scheduleClear();mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext),summaryStatus=if(old.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus)}}
-                    catch(e:CancellationException){savedContext=old;throw e}
-                    catch(_:Exception){savedContext=old;mutable.update{it.copy(error="Gagal menyimpan memori suara.")}}
+                    val next=AksaraContinuousLearning.sync(captured,"owner")
+                    try{commitOwnerMemory(old,next);derivedContext.scheduleClear()}
+                    catch(e:CancellationException){throw e}
+                    catch(_:Exception){mutable.update{it.copy(error="Gagal menyimpan memori suara.")}}
                 }
                 val voiceQuestion = messages.lastOrNull { it.role == "user" }?.text.orEmpty()
                 if (voiceQuestion.isNotBlank()) {
@@ -378,23 +379,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if(!state.value.loaded||state.value.busy||requestJob?.isActive==true||archiveMutation||!contextReadable||!storageReadable||!savedContext.memoryEnabled||!SaraDiscoveryPolicy.canSave(answers))return@withContext false
         archiveMutation=true
         try {
-            withContext(NonCancellable) {
-                contextMutex.withLock {
-                    val before=savedContext
-                    if(!contextReadable||!before.memoryEnabled)return@withLock false
-                    val learned=AksaraMemoryProfile.learnDiscovery(before.memoryNotes,answers)?:return@withLock false
-                    if(!AksaraContinuousLearning.canRepresentNotes(learned))return@withLock false
-                    if(learned==before.memoryNotes)return@withLock true
-                    val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(before,learned),"owner")
-                    showSaraReceipt("sara.di.memory_write.save_pending",60_000L)
-                    contextStore.save(next)
-                    savedContext=next
-                    showSaraReceipt("sara.di.memory_write.save_confirmed")
-                    mutable.update{it.copy(memoryNotes=next.memoryNotes,learning=AksaraContinuousLearning.snapshot(next),summaryStatus=if(before.summary.isNotBlank()&&next.summary.isBlank())"not_requested" else it.summaryStatus)}
-                    derivedContext.scheduleClear()
-                    true
-                }
-            }
+            val before=savedContext
+            if(!contextReadable||!before.memoryEnabled)return@withContext false
+            val learned=AksaraMemoryProfile.learnDiscovery(before.memoryNotes,answers)?:return@withContext false
+            if(!AksaraContinuousLearning.canRepresentNotes(learned))return@withContext false
+            if(learned==before.memoryNotes)return@withContext true
+            val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(before,learned),"owner")
+            showSaraReceipt("sara.di.memory_write.save_pending",60_000L)
+            commitOwnerMemory(before,next)
+            showSaraReceipt("sara.di.memory_write.save_confirmed")
+            derivedContext.scheduleClear()
+            true
         }catch(e:CancellationException){throw e}catch(_:Exception){showSaraReceipt("sara.di.memory_write.save_failed");false}
         finally{archiveMutation=false}
     }
@@ -1761,7 +1756,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val learned=if(management)contextMaintenance.proposeManagement(memoryQuestion,old,providerProposal){
             contextReadable&&savedContext==old&&activeRequestId!=null
         }?:return OwnerCapture(failed=true)
-        else AksaraMemoryProfile.learn(old.memoryNotes,memoryQuestion,allowNatural=!localOnly)
+        else AksaraMemoryProfile.learn(old.memoryNotes,memoryQuestion,allowNatural=true)
         if(savedContext!=old)return OwnerCapture(failed=true)
         if(learned==old.memoryNotes){
             if(explicitMemorySave){
@@ -1778,15 +1773,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val saraWrite=user.saraExperience==true&&explicitMemorySave
         if(saraWrite)showSaraReceipt("sara.di.memory_write.save_pending",60_000L)
         val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id),"owner")
-        savedContext=next
         try{
-            persistence.persistVerifiedMemory(next)
+            commitOwnerMemory(old,next)
             if(saraWrite)showSaraReceipt("sara.di.memory_write.save_confirmed")
             derivedContext.scheduleClear()
-            mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext),
-                summaryStatus=if(old.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus)}
-        }catch(e:CancellationException){if(savedContext===next)savedContext=old;throw e}
-        catch(_:Exception){if(savedContext===next)savedContext=old;if(saraWrite)showSaraReceipt("sara.di.memory_write.save_failed");mutable.update{it.copy(error="Gagal mengesahkan simpanan memori pengguna.")};return OwnerCapture(failed=true)}
+        }catch(e:CancellationException){throw e}
+        catch(_:Exception){if(saraWrite)showSaraReceipt("sara.di.memory_write.save_failed");mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")};return OwnerCapture(failed=true)}
         return OwnerCapture(receipt=true)
     }
 

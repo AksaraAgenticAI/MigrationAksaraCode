@@ -16,7 +16,7 @@ internal class ChatContextMaintenance(
     private val readContext: () -> SavedConversationContext,
     private val writeContext: (SavedConversationContext) -> Unit,
     private val persistContext: suspend () -> Unit,
-    private val persistVerifiedMemory: suspend (SavedConversationContext) -> Unit
+    private val commitOwnerMemory: suspend (SavedConversationContext,SavedConversationContext) -> Unit
 ) {
     private var savedContext: SavedConversationContext
         get() = readContext()
@@ -75,14 +75,11 @@ internal class ChatContextMaintenance(
         val added=NativeMemoryIntegrity.factKeys(learned)-NativeMemoryIntegrity.factKeys(before.memoryNotes)
         if(before.learning.factStamps.any{it.forgotten&&it.topic.trim().lowercase(java.util.Locale.ROOT) in added})return false
         val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(before,learned,sourceAt,sourceMessageId),"owner")
-        savedContext=next
-        try{
-            persistVerifiedMemory(next)
-            mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext),
-                summaryStatus=if(before.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus)}
-            return true
-        }catch(e:CancellationException){if(savedContext===next)savedContext=before;throw e}
-        catch(_:Exception){if(savedContext===next)savedContext=before;return false}
+        return try{
+            commitOwnerMemory(before,next)
+            true
+        }catch(e:CancellationException){throw e}
+        catch(_:Exception){false}
     }
 
     /** General edit proposal via the already installed local model. The model
