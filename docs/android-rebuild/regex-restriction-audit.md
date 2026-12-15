@@ -107,3 +107,41 @@ Source changes and new regression fixtures committed through 66c9824f; fixtures 
 - `2a13eafe` through `610f59b4`: prevent invalidated image dependency replay; persist notification Stop; reserve outer completion time for direct requests and align research synthesis; respect explicit agent exclusion without blocking otherwise executable requests.
 - Inventory: recursive Git tree at `610f59b4` returned 1,638 entries, not truncated. Earlier tree enumeration counted 909 source files (Kotlin/Java/JS/TS/Python/Rust/Go/shell set). Key routing, admission, media and lifecycle sources inspected and corrected. Added `node scripts/audit-restrictions.cjs > restriction-inventory.json` for a full read-only checkout scan with file/line candidates, counts and failures; source content not copied. Full scan not executed: checkout unavailable and connector call cap interrupted larger content pass. Candidate matches require semantic review; no blanket regex removal.
 - Remaining: unknown/nonexistent generation endpoints, full media parameter parity (including reference assets and audio/seed controls), Gemini inline media size, complete source inventory execution and semantic review, live provider/physical tests, and fully resumable cross-provider Adaptive inference. Netlify remains platform-bounded. No CI polling, compilation, paid call, deployment or merge performed. No PR2 Cortex changes.
+
+
+## Second-pass cross-provider restriction audit — 16 December 2026 MYT
+
+Baseline: `03b1f380`. This is a targeted source-level second pass across Android admission, direct ChatGPT/BYOK, gateway Adaptive, media, skills, connector orchestration, memory and persistence. It is not a claim of a complete repository-wide semantic inventory. The previous tree enumeration counted 909 source files; checkout still unavailable (DNS failure) and bulk connector reads are bounded. The inventory script exists but has not been executed against a checkout.
+
+### Findings corrected in three consolidated batches
+
+| Area | Confirmed source finding | Source-level change |
+| --- | --- | --- |
+| Direct ChatGPT and Adaptive | Generic credential terms triggered the protected-material gate even for a standalone definition | Exact definition-only exception for ordinary inference; actual secret, public tool, connector and memory checks unchanged |
+| Adaptive gateway + Android | Selected Skills suppressed otherwise authorized explicit standalone public research | Permit current public query/URL only with equal pool and sharing grant; never send guide, private history or attached content to public search; no public research for sensitive requests |
+| Seven BYOK providers | Modality catalogue parser assumed arrays of strings and missed typed objects | Recognize string and object modality evidence including supportedInputTypes; explicit negative vision metadata wins |
+| Mistral | Missing native speech generation adapter despite documented Voxtral TTS endpoint | Add exact model, voice ID, WAV format and validated base64 response; existing paid consent and journal |
+| OpenAI | Missing transcription model variants and image default hardcoded low | Admit documented gpt-4o-transcribe and gpt-4o-mini-transcribe; default quality auto, preserve explicit low/medium/high |
+| BYOK image output | Fixed 4096-dimension / 8 MP gate | Align dimension ceiling with existing Studio decoder (8192); check actual available heap and storage before decode; other wire limits remain |
+| MCP execution | Seven-minute operation watchdog and 30-second direct model-selection cap | Reuse 35m20s direct collection lifecycle; direct MCP uses long HTTP inference transport; gateway keeps separate 30-second selection bound |
+| GitHub connector | Canonical repo/PR URL was not a scoped repository locator and could trigger generic private-URL rejection | Admit only canonical github.com repo/PR/issue/commit locators for explicit engineering scope; reject signed/query links, multi-repo requests, other URLs; do not relax registered connector approval or actual payload checks |
+
+Implementation commits: `2046bc1a`, `4c4c602d`, and this final image-quality/report batch. Regression fixtures cover typed provider metadata, explicit negative capability, Mistral speech request, transcription variants, public Skill research and negative sensitive case, ordinary definition boundaries, scoped GitHub locator, direct versus gateway deadline, and image auto versus explicit low.
+
+### Provider matrix and residual boundaries
+
+- Adaptive: Gemini, Groq, OpenRouter, Workers AI, SEA-LION, CrowLLM, APIsFreeLLM and NaraRouter enter the registered chat candidate pool where actual wire/model/credential/free eligibility permits. Native and gateway gates were reviewed; no universal generation support is inferred.
+- BYOK: OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, Groq and Mistral use the shared input metadata parser, while their actual endpoints, supported modalities, account selection, consent and cost limits remain distinct. New adapters are only for documented endpoints. This pass does not invent media output for text-only models or require identical features across different APIs.
+- Local memory: previous canonical alias, tombstone and stale attachment changes retained. Source review confirms ordinary inference, local capture and disclosure have distinct predicates; the credential-definition exception is deliberately not a blanket memory or data-export exception. Full cross-session semantic recall and persistence need real-device regression evidence.
+- Skills: ordinary public research is no longer suppressed in the authorized modern Adaptive path. Direct ChatGPT tool/skill/attachment combinations and protected MCP Skill context (8 KB versus ordinary selected guide 64 KB), typed schema/argument filtering and connector-specific limits remain unresolved. Distinguish evidence/receipt ownership and approval from arbitrary keyword gating.
+- Lifecycle: existing task/checkpoint/Stop implementation retained; longer direct MCP is not resumable server-side Adaptive execution. Netlify platform limits, per-call gateway bounds, provider quotas and BYOK owner-granted paid-call allowances are real boundaries. No automatic charged POST/write replay.
+- Remaining media parity: Gemini Veo/Imagen and other documented but not yet wired generation endpoints, model-specific high-end size/quality/reference controls, buffered Gemini/non-video response limits and full live provider tests. OpenAI default auto does not add all newer model-specific max/xhigh or arbitrary sizes.
+- Remaining global audit: semantic review of all inventory candidates, full document retrieval, connector OAuth recovery, broader direct tool/skill parity and durable cross-provider Adaptive jobs. Do not mark all scope checkboxes accepted until these and physical tests are resolved.
+
+References checked for the new provider contracts:
+- https://docs.mistral.ai/studio/audio/text-to-speech/generate-speech
+- https://docs.mistral.ai/studio/audio/text-to-speech/quickstarts
+- https://developers.openai.com/api/reference/resources/images/methods/generate
+- https://developers.openai.com/api/docs/guides/image-generation
+
+No compilation, local full scan, physical test, live paid provider calls, deployment or merge. Source fixtures added but not executed. PR2 Cortex unchanged.

@@ -160,7 +160,8 @@ internal data class PersonalMediaRequest(
                 val quality=when{
                     Regex("""\b(?:high quality|kualiti tinggi)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"high"
                     Regex("""\b(?:medium quality|kualiti sederhana)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"medium"
-                    else->"low"
+                    Regex("""\b(?:low quality|kualiti rendah)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"low"
+                    else->"auto"
                 }
                 val mode=if(editing)"premiumedit" else "premiumimage"
                 val model=if(profile.provider=="openai")profile.model else profile.provider+"/"+profile.model
@@ -259,7 +260,7 @@ internal data class PersonalMediaRequest(
                         return PersonalMediaRequest("openrouter",model,prompt,"default","default",edit=mode=="premiumedit")
                     }
                     require(spec.size==3&&spec[0].matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))&&
-                        spec[1] in setOf("1024x1024","1536x1024","1024x1536")&&spec[2] in setOf("low","medium","high")){
+                        spec[1] in setOf("1024x1024","1536x1024","1024x1536")&&spec[2] in setOf("auto","low","medium","high")){
                         "Use /agent run premiumimage or premiumedit: MODEL SIZE QUALITY: prompt"
                     }
                     PersonalMediaRequest("openai",spec[0],prompt,spec[1],spec[2],edit=mode=="premiumedit")
