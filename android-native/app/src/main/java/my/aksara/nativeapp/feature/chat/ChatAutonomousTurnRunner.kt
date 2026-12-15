@@ -49,7 +49,7 @@ internal object ChatAutonomousTurnRunner {
                         "knowledge"->AutonomousWorkspace.knowledge(ctx)
                         "capabilities"->AutonomousWorkspace.capabilities(ctx)
                         "projects"->AutonomousWorkspace.status(ctx)
-                        else->"Active: "+(AutonomousMediaService.activeId()?:"none")+"\n\n"+AutonomousJournal.status(ctx)+"\n\nProjects:\n"+AutonomousWorkspace.status(ctx)
+                        else->"Active: "+(AutonomousMediaService.activeId()?:"none")+"\n\n"+AutonomousMediaService.history(ctx)+"\n\n"+AutonomousJournal.status(ctx)+"\n\nProjects:\n"+AutonomousWorkspace.status(ctx)
                     }
                 } to true
             }else{
