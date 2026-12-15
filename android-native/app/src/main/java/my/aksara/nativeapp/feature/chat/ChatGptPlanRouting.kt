@@ -61,7 +61,11 @@ internal object ChatGptPlanRouting {
     }
     /** Inline user-selected media only; never send Gemini receipts or audio/video to this endpoint. */
     fun attachmentParts(attachment:ActiveAttachment?,model:String):JSONArray? {
-        if(attachment==null||!enhancedModel(model)||attachment.receiptsJson!="[]")return null
+        if(!enhancedModel(model))return null
+        return inlineParts(attachment)
+    }
+    internal fun inlineParts(attachment:ActiveAttachment?):JSONArray? {
+        if(attachment==null||attachment.receiptsJson!="[]")return null
         val rows=runCatching{JSONArray(attachment.mediaJson)}.getOrNull()?:return null
         val doc=attachment.documentText
         if(doc.length>28000||doc.isNotBlank()&&NativeSemanticRetrieval.isPrivate(doc))return null

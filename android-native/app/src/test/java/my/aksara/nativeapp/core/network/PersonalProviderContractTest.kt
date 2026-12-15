@@ -6,6 +6,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PersonalProviderContractTest {
+    @Test fun mcpImageIsEncodedOnceOnOriginalUserTurnWithReplay(){
+        val png="iVBORw0KGgo="
+        val media=JSONArray().put(JSONObject().put("mimeType","image/png").put("data",png))
+        val turns=JSONArray().put(JSONObject().put("role","user").put("content","inspect"))
+        for(id in listOf("openai","anthropic","openrouter","gemini")){
+            val history=PersonalMcpReplay(id,"inspect").requestHistory()
+            history.put(JSONObject().put("role","assistant").put("content","replay-marker"))
+            val request=PersonalInferenceWire.request(PersonalProviderVault.Profile(id,"model-test",toolCalling=true),
+                "synthetic-test-key","shared",turns,1000,images=PersonalInferenceWire.images(id,media),
+                toolSelection=true,mcpSelection=true,mcpHistory=history)
+            val buffer=okio.Buffer()
+            request.body!!.writeTo(buffer)
+            val encoded=buffer.readUtf8()
+            assertEquals(2,encoded.split(png).size)
+            assertTrue(encoded.contains("replay-marker"))
+            assertTrue(encoded.contains(PersonalToolSelection.MCP_NAME))
+            assertFalse(history.toString().contains(png))
+        }
+    }
+
     @Test fun calculatorFunctionChecksExactArgumentsAcrossExistingAdapters(){
         val openrouter=JSONObject("""{"choices":[{"finish_reason":"tool_calls","message":{"tool_calls":[{"type":"function","function":{"name":"aksara_calculate","arguments":"{\"expression\":\"37 * 24\"}"}}]}}]}""")
         val gemini=JSONObject("""{"candidates":[{"finishReason":"STOP","content":{"parts":[{"functionCall":{"name":"aksara_calculate","args":{"expression":"37*24"}}}]}}]}""")

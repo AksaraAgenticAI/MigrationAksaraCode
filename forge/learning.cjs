@@ -34,21 +34,22 @@ function fixtures(read){
   const vm=read(chat+"ChatViewModel.kt"),screen=read(chat+"AksaraScreen.kt");
   const rows=read("docs/android-rebuild/UNIFIED-INTELLIGENCE-SYSTEM-MASTER.md").split("\n")
     .filter(x=>/^\|\s*\d+\s*\|/.test(x)).map(x=>x.split("|").slice(1,-1).map(v=>v.trim()));
-  const guarded=s=>s.includes("!localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(routeQuestion)")&&
-    /if\(!eligible\).*else McpChatTools.run.*routeQuestion/.test(s)&&s.includes("!NativeSemanticRetrieval.isPrivate(routeQuestion))ambientContext");
+  const guarded=s=>s.includes("!localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(mcpQuestion)")&&
+    s.includes("val mcpQuestion=inheritedMcpQuestion?:nativeMcpComposition?.connectorQuestion?:routeQuestion")&&
+    /if\(!eligible\).*else McpChatTools.run.*mcpQuestion/.test(s)&&s.includes("!NativeSemanticRetrieval.isPrivate(routeQuestion))ambientContext");
   const captured=s=>/onActivity=\{islandOpen=true\}/.test(s)&&
     !/onActivity=\{[^}]*LocalWorkspaceIslandOpen\.current/.test(s);
   const persona=read(chat+"SaraPersonalAssistant.kt");
   const dispatch=s=>persona.includes('if (isSara(text)) marker.replaceFirst(text.trimStart(), "").trim() else text')&&
     s.includes("NativeRuntimePlanner.autonomousObservation(routeQuestion)")&&s.includes("SaraPersonalAssistant.request(question)")&&s.includes('"user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note')&&
-    ["AutonomousCore.isRequest","McpChatTools.explicitRequest","LocalChatRoute.requested"].every(owner=>s.includes(owner+"(routeQuestion)"))&&
+    ["AutonomousCore.isRequest","LocalChatRoute.requested"].every(owner=>s.includes(owner+"(routeQuestion)"))&&s.includes("McpChatTools.explicitRequest(mcpQuestion)")&&
     s.includes("memoryQuestion=if(localOnly)LocalChatRoute.question(routeQuestion) else routeQuestion")&&
     s.includes("publicQuestion, publicOnly, isolatedContext, acceptedAmbient, inferenceHistory")&&guarded(s);
   const slow={environment:"synthetic",ms:31000,assertions:true};
   return {
     "EL-001":classified(rows)&&!classified(rows.map(([n,d,,a,b])=>[n,d,a,b]))&&
       !classified(rows.slice(1))&&!classified(rows.map(r=>[...r.slice(0,2),"",...r.slice(3)])),
-    "EL-002":guarded(vm)&&!guarded(vm.replaceAll("explicitRequest(routeQuestion)","explicitRequest(question)"))&&
+    "EL-002":guarded(vm)&&!guarded(vm.replaceAll("explicitRequest(mcpQuestion)","explicitRequest(question)"))&&
       !guarded(vm.replaceAll("!localOnly && !nativeDeterministic","true"))&&!guarded(vm.replaceAll("if(!eligible)","if(false)")),
     "EL-003":/test-cortex-bootstrap.py.*timeout:60000/.test(read("tests/cortex-workstation.test.cjs"))&&
       timing([slow,slow],29400).review&&timing([slow],29400).passed&&!timing([{...slow,assertions:false}],29400).passed,

@@ -15,7 +15,8 @@ internal class ChatContextMaintenance(
     private val mutable: MutableStateFlow<ChatState>,
     private val readContext: () -> SavedConversationContext,
     private val writeContext: (SavedConversationContext) -> Unit,
-    private val persistContext: suspend () -> Unit
+    private val persistContext: suspend () -> Unit,
+    private val persistVerifiedMemory: suspend (SavedConversationContext) -> Unit
 ) {
     private var savedContext: SavedConversationContext
         get() = readContext()
@@ -76,12 +77,33 @@ internal class ChatContextMaintenance(
         val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(before,learned,sourceAt,sourceMessageId),"owner")
         savedContext=next
         try{
-            persistContext()
+            persistVerifiedMemory(next)
             mutable.update{it.copy(memoryNotes=savedContext.memoryNotes,learning=AksaraContinuousLearning.snapshot(savedContext),
                 summaryStatus=if(before.summary.isNotBlank()&&savedContext.summary.isBlank())"not_requested" else it.summaryStatus)}
             return true
         }catch(e:CancellationException){if(savedContext===next)savedContext=before;throw e}
         catch(_:Exception){if(savedContext===next)savedContext=before;return false}
+    }
+
+    /** General edit proposal via the already installed local model. The model
+     * never writes memory, and unsupported inference never becomes a receipt. */
+    suspend fun proposeManagement(question:String,before:SavedConversationContext,
+        providerProposal:(suspend (String)->String?)?,isCurrent:()->Boolean):String? {
+        if(!before.memoryEnabled||!isCurrent())return null
+        val prompt=AksaraMemoryProfile.managementPrompt(before.memoryNotes,question)?:return null
+        val proposal=if(NativeResourceGovernor.allowExtraWork(app))try{
+            withTimeoutOrNull(8000L){LocalChatRuntime.memoryProposal(app,prompt)}
+        }catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
+        if(savedContext!=before||!isCurrent())return null
+        val local=proposal?.let{AksaraMemoryProfile.applyManagement(before.memoryNotes,question,it)}
+        if(local!=null)return local
+        // Optional local inference must not be a mandatory dependency. Only
+        // the explicit command is passed to the already selected chat route.
+        val commandPrompt=AksaraMemoryProfile.managementCommandPrompt(question)?:return null
+        val remote=try{withTimeoutOrNull(25_000L){providerProposal?.invoke(commandPrompt)}}
+            catch(e:CancellationException){throw e}catch(_:Exception){null}
+        if(remote.isNullOrBlank()||savedContext!=before||!isCurrent())return null
+        return AksaraMemoryProfile.applyCommandProposal(before.memoryNotes,question,remote)
     }
 
     suspend fun recordUsage(delivered: String) {

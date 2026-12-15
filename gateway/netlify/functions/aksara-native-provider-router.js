@@ -140,7 +140,7 @@ function errorToCooldown(status){
  return status===429?60000:status>=500||status===408?20000:status===401||status===403||status===404?300000:15000;
 }
 async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null}){
- if(pinnedMcp&&(!Array.isArray(only)||only.length!==1||only[0]!==pinnedMcp.provider||functionTask||onDelta||history?.length||webIntent||mediaImages.length||!nativeTransport||attachIdentity||allowAlternateEndpoint))
+ if(pinnedMcp&&(!Array.isArray(only)||only.length!==1||only[0]!==pinnedMcp.provider||functionTask||onDelta||history?.length||webIntent||!Array.isArray(mediaImages)||mediaImages.length>3||!nativeTransport||attachIdentity||allowAlternateEndpoint))
   throw new Error("Invalid isolated selection");
  const images=Array.isArray(mediaImages)?mediaImages.slice(0,3).filter(x=>
    x&&["image/jpeg","image/png","image/webp"].includes(x.mimeType)&&
@@ -209,7 +209,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const crowTool=provider.id==="crowllm"&&(!!pinnedMcp||!!functionTask&&format!=="json"&&await Mesh.crowFree(Mesh.CROW_TOOL_MODEL,{signal:control.signal}));
    const model=pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||provider.model;
    if(pinnedMcp){
-    if(model!==pinnedMcp.model||!await eligibleMcpModel(provider,model,control.signal))continue;
+    if(model!==pinnedMcp.model||!await eligibleMcpModel(provider,model,control.signal,images.length>0))continue;
     if(pinnedMcp.replay)providerMessages=[...providerMessages,...pinnedMcp.replay];
    }
    const localFunction=!!functionTask&&(["groq","workers_ai","openrouter","nararouter"].includes(provider.id)||crowTool||provider.id==="sealion"&&model===Mesh.SEA_INSTRUCT)&&format!=="json";
@@ -544,7 +544,13 @@ async function checkStatus(cloudflareAI=null){
 }
 // Match the verified function transports above. Neither an anonymous text endpoint
 // nor a free pool with an unknown model can receive a protected catalogue.
-async function eligibleMcpModel(provider,model,signal){
+async function eligibleMcpModel(provider,model,signal,vision=false){
+ if(vision){
+  if(!Potential.imageProvider(provider.id))return false;
+  if(provider.id==="groq")return model==="qwen/qwen3.8-27b"&&Potential.evidence("groq","functionCalling",true,Date.now(),model).verified;
+  if(provider.id==="nararouter")return Registry.naraEligible(model,true,false)&&Registry.naraEligible(model,false,true);
+  if(provider.id!=="openrouter")return false;
+ }
  switch(provider.id){
   case "groq":case "workers_ai":return model===provider.model;
   case "sealion":return model===Mesh.SEA_INSTRUCT&&model===provider.model;
@@ -552,7 +558,7 @@ async function eligibleMcpModel(provider,model,signal){
   case "crowllm":return model===Mesh.CROW_TOOL_MODEL&&await Mesh.crowFree(model,{signal});
   case "openrouter":{
    const catalog=await freeCatalog();
-   return catalog.status==="ready"&&catalog.models.some(row=>row.id===model&&freeToolModel(row));
+   return catalog.status==="ready"&&catalog.models.some(row=>row.id===model&&freeToolModel(row)&&(!vision||row.modalities.includes("image")));
   }
   default:return false;
  }
@@ -560,7 +566,7 @@ async function eligibleMcpModel(provider,model,signal){
 function freeToolModel(row){
  return /^[a-z0-9._/-]+:free$/i.test(row.id)&&["tools","tool_choice"].every(k=>row.supportedParameters.includes(k));
 }
-async function mcpRoute(ai,signal,geminiModel){
+async function mcpRoute(ai,signal,geminiModel,vision=false){
  const available=configured(ai).filter(p=>p.id!=="apisfreellm");
  if(geminiModel)available.push({id:"gemini",model:geminiModel});
  const order=require("./aksara-native-runtime-v5").sharedRuntime.order(available.map(p=>p.id),"low");
@@ -568,9 +574,12 @@ async function mcpRoute(ai,signal,geminiModel){
   const p=available.find(row=>row.id===id);
   if(id==="gemini")return {provider:id,model:p.model};
   if(signal?.aborted||Date.now()<(cooldown.get(p.id)||0))continue;
-  const model=p.id==="openrouter"?(await freeCatalog()).models.find(freeToolModel)?.id:
+  if(vision&&!Potential.imageProvider(p.id))continue;
+  const model=p.id==="openrouter"?(await freeCatalog()).models.find(row=>freeToolModel(row)&&(!vision||row.modalities.includes("image")))?.id:
+   vision&&p.id==="groq"?"qwen/qwen3.8-27b":
+   vision&&p.id==="nararouter"?Mesh.NARA_MODELS.find(id=>Registry.naraEligible(id,true,false)&&Registry.naraEligible(id,false,true)):
    p.id==="nararouter"?Registry.selectNaraModel("low",false,true):p.id==="crowllm"?Mesh.CROW_TOOL_MODEL:p.model;
-  if(model&&await eligibleMcpModel(p,model,signal))return {provider:p.id,model};
+  if(model&&await eligibleMcpModel(p,model,signal,vision))return {provider:p.id,model};
  }
  return null;
 }

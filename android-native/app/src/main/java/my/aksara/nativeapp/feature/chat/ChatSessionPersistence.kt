@@ -23,6 +23,18 @@ internal class ChatSessionPersistence(
     suspend fun persistContext() {
         if (contextReadable()) contextMutex.withLock { ChatPerformanceTrace.section("aksara.chat.context_save") { contextStore.save(savedContext()) } }
     }
+    /** The acknowledgement boundary for an owner-memory transaction. */
+    suspend fun persistVerifiedMemory(expected:SavedConversationContext) = contextMutex.withLock {
+        check(contextReadable()&&savedContext()==expected&&expected.memoryEnabled) { "Memory transaction is no longer current." }
+        ChatPerformanceTrace.section("aksara.chat.memory_commit") {
+            contextStore.save(expected)
+            val actual=contextStore.load()
+            check(actual.memoryEnabled&&actual.memoryNotes==expected.memoryNotes&&
+                actual.learning.factStamps==expected.learning.factStamps&&contextReadable()&&savedContext()==expected) {
+                "Memory transaction could not be verified."
+            }
+        }
+    }
     suspend fun persistArchive() = archiveMutex.withLock {
         check(storageReadable()) { "Fail sesi asal belum dapat dibaca." }
         val snapshot = mutable.value
