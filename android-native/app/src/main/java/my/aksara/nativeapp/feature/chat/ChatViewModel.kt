@@ -305,7 +305,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if(enabled&&!AksaraContinuousLearning.canRepresentNotes(notes)){
-            mutable.update{it.copy(error="Had 40 kemahiran tersimpan. Kurangkan entri sebelum menyimpan.")}
+            mutable.update{it.copy(error="Rekod kemahiran tidak dapat diwakili tanpa kehilangan maklumat.")}
             return
         }
         if(!enabled){
@@ -317,7 +317,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         val beforeMemoryEdit = savedContext
         val beforeSummaryStatus = state.value.summaryStatus
-        savedContext = savedContext.copy(memoryEnabled = enabled, memoryNotes = notes.take(NativeMemoryDefaults.MAX_NOTE_CHARS),
+        savedContext = savedContext.copy(memoryEnabled = enabled, memoryNotes = notes,
             personalGoals=if(clearGoals)emptyList() else savedContext.personalGoals,
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
             lastReflection=if(!enabled&&notes.isBlank())"" else savedContext.lastReflection,
@@ -1765,8 +1765,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 return try{persistence.persistVerifiedMemory(old);OwnerCapture(receipt=true)}
                     catch(e:CancellationException){throw e}catch(_:Exception){OwnerCapture(failed=true)}
             }
-            val synthesis=if(!localOnly&&!explicitMemorySave&&!nativeDeterministic&&
-                AksaraMemoryProfile.factTopics(memoryQuestion).isEmpty()&&
+            val synthesis=if(!explicitMemorySave&&!nativeDeterministic&&
                 AksaraMemoryProfile.synthesisPrompt(memoryQuestion)!=null)memoryQuestion else null
             return OwnerCapture(synthesis)
         }

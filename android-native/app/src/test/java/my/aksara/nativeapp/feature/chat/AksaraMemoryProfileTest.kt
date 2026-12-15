@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraMemoryProfileTest{
+    @Test fun informalMultiFactProposalAndLegacyCapacity(){
+        val q="hi nama Ari duk Klang"
+        val json="""{"facts":[{"topic":"nama","value":"Ari"},{"topic":"duk","value":"Klang"}]}"""
+        val existing="x".repeat(40_000)
+        val notes=AksaraMemoryProfile.mergeSynthesis(existing,q,json)
+        assertTrue(notes.startsWith(existing))
+        assertTrue(notes.contains("Identiti => Ari"))
+        assertTrue(notes.contains("duk => Klang"))
+        assertFalse(AksaraMemoryProfile.mergeSynthesis("",q,json.replace("Klang","Ipoh")).contains("Ipoh"))
+    }
+
     @Test fun ordinaryProjectAndOpenAttributeCapture(){
         for(q in listOf("nama projek aku jennacyclone","nama projek aku ialah jennacyclone","projek aku ialah jennacyclone","my project is jennacyclone")){
             val notes=AksaraMemoryProfile.learn("",q)

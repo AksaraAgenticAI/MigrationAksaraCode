@@ -28,7 +28,7 @@ data class LearningLedger(
         .put("evidenceLinks",JSONArray().apply{evidenceLinks.takeLast(48).forEach{e->put(JSONObject().put("at",e.at).put("title",e.title).put("url",e.url).put("level",e.level).put("batch",e.batch))}})
         .put("samples",JSONArray().apply{samples.takeLast(96).forEach{s->put(JSONObject().put("at",s.at).put("ms",s.latencyMs).put("retrieved",s.retrieved).put("context",s.contextChars).put("gap",s.gap).put("failed",s.failed).put("reviewed",s.reviewed))}})
         .put("events",JSONArray().apply{events.takeLast(60).forEach{put(it.take(180))}})
-        .put("skills",JSONArray().apply{skills.take(40).forEach{s->
+        .put("skills",JSONArray().apply{skills.forEach{s->
             put(JSONObject().put("topic",s.topic).put("lesson",s.lesson).put("revision",s.revision)
                 .put("uses",s.uses).put("positive",s.positive).put("negative",s.negative)
                 .put("updatedAt",s.updatedAt).put("origin",s.origin).put("retired",s.retired)
@@ -41,7 +41,7 @@ data class LearningLedger(
             if(o==null)return LearningLedger()
             val a=o.optJSONArray("skills")?:JSONArray()
             return LearningLedger(
-                skills=(0 until minOf(a.length(),40)).mapNotNull{i->a.optJSONObject(i)?.let{s->
+                skills=(0 until a.length()).mapNotNull{i->a.optJSONObject(i)?.let{s->
                     val topic=s.optString("topic").take(80)
                     val lesson=s.optString("lesson").take(500)
                     if(topic.isBlank()||lesson.isBlank())null else SkillRecord(topic,lesson,

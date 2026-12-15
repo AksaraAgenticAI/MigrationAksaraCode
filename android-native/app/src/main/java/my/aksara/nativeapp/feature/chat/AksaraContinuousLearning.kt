@@ -14,8 +14,11 @@ internal object AksaraContinuousLearning {
         .mapNotNull{val t=it.substringBefore(" => ").trim();val l=it.substringAfter(" => ","").trim()
             if(t.length in 2..80&&l.length in 3..500)t to l else null}
         .distinctBy{key(it.first)}.toList()
-    private fun notesSkills(notes:String)=allNoteSkills(notes).take(40)
-    fun canRepresentNotes(notes:String)=allNoteSkills(NativeMemoryIntegrity.consolidate(notes)).size<=40
+    private fun notesSkills(notes:String)=allNoteSkills(notes)
+    fun canRepresentNotes(notes:String):Boolean {
+        val normalized=NativeMemoryIntegrity.consolidate(notes)
+        return allNoteSkills(normalized).size==normalized.lines().count{it.startsWith(marker)}
+    }
 
     /** Stamp owner fact edits, including profile capture, before ledger sync. */
     fun stampFactChanges(previous: SavedConversationContext, notes: String,
@@ -61,7 +64,6 @@ internal object AksaraContinuousLearning {
         if(canonical==projection)return s
         val nonSkills=s.memoryNotes.lines().filter{allNoteSkills(it).isEmpty()}
         val notes=(nonSkills+ s.learning.skills.map{"$marker${it.topic} => ${it.lesson}"}).joinToString("\n")
-        require(notes.length<=NativeMemoryDefaults.MAX_NOTE_CHARS){"Ledger projection exceeds memory budget; original record retained."}
         return s.copy(memoryNotes=notes)
     }
     private fun event(l:LearningLedger,kind:String):LearningLedger =
@@ -87,8 +89,8 @@ internal object AksaraContinuousLearning {
         if(changes>0)l=event(l,"skill-evolved: $changes · $origin")
         if(skills.size<old.size)l=event(l,"skill-removed: "+(old.size-skills.size))
         val notes=NativeMemoryIntegrity.consolidate(s.memoryNotes)
-        // Preserve legacy overflow verbatim. Never mark a partial projection as
-        // canonical until the owner reduces it to the supported record count.
+        // Preserve legacy unrepresentable rows verbatim. Never mark a partial projection as
+        // canonical until all structured skill rows are representable.
         return s.copy(memoryNotes=notes,learning=l,skillLedgerRevision=if(canRepresentNotes(notes))1 else 0)
     }
     fun snapshot(s:SavedConversationContext,now:Long=System.currentTimeMillis()):LearningSnapshot{
@@ -193,11 +195,10 @@ internal object AksaraContinuousLearning {
                 if(value.length !in 3..300||value.any{it.isISOControl()}||value.contains("=>")||!NativeMemoryIntegrity.eligibleNote("$topic $value")||NativeSemanticRetrieval.isPrivate("$topic $value"))return AksaraReflection.Command("Format: ingat fakta: topik => maklumat. Jangan simpan rahsia.")
                 (lines.filter{it.isNotBlank()}+("$factMarker$topic => $value")).joinToString("\n")
             }
-            if(next.length>NativeMemoryDefaults.MAX_NOTE_CHARS)return AksaraReflection.Command("Memori penuh.")
             val previous=l.factStamps.firstOrNull{key(it.topic)==key(topic)}
             val stamps=l.factStamps.filterNot{key(it.topic)==key(topic)}
             val updated=(stamps+FactStamp(topic,(previous?.revision?:0)+1,
-                System.currentTimeMillis(),mode=="lupakan fakta:")).takeLast(256)
+                System.currentTimeMillis(),mode=="lupakan fakta:"))
             return AksaraReflection.Command(if(mode=="lupakan fakta:")"Fakta pengguna dibuang. Topik lama disekat daripada konteks semantik semasa." else "Fakta pengguna disimpan sebagai revisi terbaru, bukan bukti disahkan.",
                 s.copy(memoryNotes=next,summary="",summarizedThrough=0,thoughtLedger=emptyList(),
                     adaptiveDrafts=emptyList(),lastReflection="",

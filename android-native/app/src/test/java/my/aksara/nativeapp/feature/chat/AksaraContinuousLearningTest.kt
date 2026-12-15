@@ -64,12 +64,14 @@ class AksaraContinuousLearningTest {
         assertEquals(4,edited.learning.skills.single().revision)
         assertTrue(edited.learning.skills.single().retired)
     }
-    @Test fun legacyOverflowRemainsEditableAndIsNotSilentlyPromoted(){
+    @Test fun legacyOverflowMigratesWithoutDroppingSkills(){
         val notes=(1..41).joinToString("\n"){"[Kemahiran Aksara] Topik $it => uji prosedur"}
         val restored=AksaraContinuousLearning.restore(SavedConversationContext(memoryNotes=notes))
-        assertEquals(0,restored.skillLedgerRevision)
+        assertEquals(1,restored.skillLedgerRevision)
         assertEquals(notes,restored.memoryNotes)
-        assertFalse(AksaraContinuousLearning.canRepresentNotes(notes))
+        assertEquals(41,restored.learning.skills.size)
+        assertEquals(41,my.aksara.nativeapp.core.storage.LearningLedger.decode(restored.learning.encode()).skills.size)
+        assertTrue(AksaraContinuousLearning.canRepresentNotes(notes))
     }
     @Test fun noLearningWhenOffAndRateLimit(){
         val s=SavedConversationContext(memoryEnabled=false)

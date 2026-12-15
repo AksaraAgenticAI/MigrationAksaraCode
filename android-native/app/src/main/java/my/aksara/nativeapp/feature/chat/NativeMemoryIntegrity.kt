@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import my.aksara.nativeapp.core.storage.NativeMemoryDefaults
 
 import java.util.Locale
 
@@ -15,7 +14,7 @@ internal object NativeMemoryIntegrity{
     }
     fun consolidate(notes:String):String{
         val seen=mutableSetOf<String>()
-        return notes.take(NativeMemoryDefaults.MAX_NOTE_CHARS).lines().asReversed().filter{line->val k=key(line.trim());k==null||seen.add(k)}.asReversed().joinToString("\n")
+        return notes.lines().asReversed().filter{line->val k=key(line.trim());k==null||seen.add(k)}.asReversed().joinToString("\n")
     }
     /** A preference subject has the same revision/deletion protection as an owner fact. */
     fun revisionTopic(line:String):String? {
