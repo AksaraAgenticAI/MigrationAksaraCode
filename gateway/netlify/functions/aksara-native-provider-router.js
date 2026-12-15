@@ -177,7 +177,7 @@ async function evaluateMediaPool(ids,media,files,{cloudflareAI=null,geminiConfig
   try{return await resolveMediaRoute(provider,media,files,{signal,format});}catch(e){if(signal?.aborted)throw e;return {provider:id,eligible:false,reason:"capability_discovery_unavailable"};}
  }));
 }
-async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null}){
+async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null}){
  const hasInlineMedia=Array.isArray(mediaInputs)&&mediaInputs.length>0;
  const inline=hasInlineMedia?Potential.inlineMediaParts(mediaInputs):null;
  if(!Array.isArray(mediaInputs)||hasInlineMedia&&(!inline||!nativeTransport||pinnedMcp||functionTask||mediaImages.length||
@@ -250,7 +250,10 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    const groqVision=provider.id==="groq"&&(images.length>0||!!inline);
    const crowTool=provider.id==="crowllm"&&(!!pinnedMcp||!!functionTask&&format!=="json"&&await Mesh.crowFree(Mesh.CROW_TOOL_MODEL,{signal:control.signal}));
-   const mediaRoute=inline?await resolveMediaRoute(provider,mediaInputs,[],{signal:control.signal,format}):null;
+   // Reuse the same server-evaluated capability/model throughout this dispatch.
+   // Client JSON cannot supply this object; normal wire checks still run above.
+   const mediaRoute=inline?(admittedMediaRoute??await resolveMediaRoute(provider,mediaInputs,[],{signal:control.signal,format})):null;
+   if(inline&&mediaRoute?.provider!==provider.id)continue;
    const mediaModel=mediaRoute?.model||null;
    if(inline&&(!mediaRoute?.eligible||!mediaModel||control.signal.aborted))continue;
    if(inline&&provider.id==="nararouter")naraModel=mediaModel.id;
