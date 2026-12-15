@@ -134,11 +134,32 @@ async function rerankPublic(q,sources,{ai,env=Credentials.env(),signal}={}){
 // Metadata-only discovery, manual health refresh, fixed provider endpoints.
 // Never promote a discovered model to paid inference or claim it is operational.
 const catalogCache=Credentials.scoped(()=>new Map());
+function positiveLimit(...values){
+ for(const v of values){const n=Number(v);if(Number.isSafeInteger(n)&&n>0)return n;}
+ return null;
+}
+function modelMetadata(provider,m){
+ const arrays=[m.output_modalities,m.outputModalities,m.architecture?.output_modalities];
+ const outputModalities=[...new Set(arrays.filter(Array.isArray).flat().map(x=>String(x).toLowerCase()).filter(x=>["text","image","video","audio","embedding"].includes(x)))];
+ return {id:String(m.name&&provider==="gemini"?m.name.replace(/^models\//,""):m.id||"").slice(0,160),
+ contextLength:positiveLimit(m.inputTokenLimit,m.context_length,m.context_window,m.max_context_length,m.max_input_tokens),
+ outputLimit:positiveLimit(m.outputTokenLimit,m.max_output_tokens,m.max_completion_tokens,m.max_completion_length,m.top_provider?.max_completion_tokens),
+ methods:Array.isArray(m.supportedGenerationMethods)?m.supportedGenerationMethods.filter(x=>typeof x==="string").slice(0,12):[],
+ outputModalities};
+}
+function modelOutputBudget(provider,model,requested,now=Date.now()){
+ const row=catalogCache.get(provider);
+ const observed=row?.status==="metadata_ready"&&now>=row.checkedAt&&now-row.checkedAt<600000?
+ row.models.find(m=>m.id===model)?.outputLimit:null;
+ const grant=positiveLimit(requested)||400;
+ return observed?Math.min(grant,observed):grant;
+}
 async function discoverModels({env=Credentials.env(),providers=[],signal,fetchFn=fetch,now=Date.now()}={}){
  const enabled=id=>providers.some(p=>p.id===id);
  const specs=[
   {id:"gemini",key:env.GEMINI_API_KEY||env.GEMINI_API_KEY_2||env.GEMINI_API_KEY_3||env.GEMINI_API_KEY_4,url:"https://generativelanguage.googleapis.com/v1beta/models?pageSize=100"},
   {id:"groq",key:enabled("groq")?env.GROQ_API_KEY:null,url:"https://api.groq.com/openai/v1/models"},
+  {id:"openrouter",key:enabled("openrouter")?env.OPENROUTER_API_KEY:null,url:"https://openrouter.ai/api/v1/models"},
   ...require("./aksara-adaptive-mesh").NEW_PROVIDERS.map(p=>({id:p.id,key:enabled(p.id)?env[p.key]:null,url:p.url.replace(/\/chat\/completions$/,"/models")}))
  ];
  return Promise.all(specs.filter(s=>s.key).map(async spec=>{
@@ -150,7 +171,7 @@ async function discoverModels({env=Credentials.env(),providers=[],signal,fetchFn
    if(!response.ok)return {id:spec.id,status:"metadata_rejected",http:response.status,models:[]};
    const data=await response.json(),list=spec.id==="gemini"?data.models:data.data;
    if(!Array.isArray(list))throw Error("catalog");
-   const models=list.map(m=>({id:String(m.name&&spec.id==="gemini"?m.name.replace(/^models\//,""):m.id||"").slice(0,160),contextLength:Number(m.inputTokenLimit||m.context_window)||null,outputLimit:Number(m.outputTokenLimit)||null,methods:Array.isArray(m.supportedGenerationMethods)?m.supportedGenerationMethods.filter(x=>typeof x==="string").slice(0,12):[]})).filter(m=>/^[a-z0-9@._/:-]+$/i.test(m.id)).slice(0,150);
+   const models=list.filter(m=>m&&typeof m==="object").map(m=>modelMetadata(spec.id,m)).filter(m=>/^[a-z0-9@._/:-]+$/i.test(m.id)).slice(0,150);
    const row={id:spec.id,status:"metadata_ready",models,checkedAt:now};catalogCache.set(spec.id,row);return row;
   }catch(_){return old?{...old,status:"metadata_stale"}:{id:spec.id,status:"metadata_unavailable",models:[]};}
  }));
@@ -209,4 +230,4 @@ function groqSources(data){
  const seen=new Set();
  return rows.flatMap(x=>{const url=Evidence.safeUrl(x.url);if(!url||seen.has(url))return [];seen.add(url);return [{url,title:String(x.title||new URL(url).hostname).slice(0,140)}];}).slice(0,6);
 }
-module.exports={evidence,nativeFunctionProvider,audioRequest,transcribe,imageProvider,groqSources,observe,embedPublic,imageConsent,discoverModels,functionTool,functionRequest,executeFunction,rerankPublic,manifest,wantsCode,geminiTools,codeEvidence,googleFallback,safePublicQuery,arithmetic,calculation,validJson};
+module.exports={modelMetadata,modelOutputBudget,evidence,nativeFunctionProvider,audioRequest,transcribe,imageProvider,groqSources,observe,embedPublic,imageConsent,discoverModels,functionTool,functionRequest,executeFunction,rerankPublic,manifest,wantsCode,geminiTools,codeEvidence,googleFallback,safePublicQuery,arithmetic,calculation,validJson};

@@ -2,7 +2,7 @@
 const Credentials=require("./lib/adaptive-credentials");
 /*
  * Aksara Native provider transport: isolated routing state and prompt delivery.
- * Always reuse the Gemini system prompt so identity/tone remain consistent.
+ * Reuse canonical shared identity independently of provider.
  * No automatic paid model fallback: OpenRouter uses free-only routing.
  * Groq requires explicit confirmation of an account's free tier.
  */
@@ -153,7 +153,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
  ]:null;
  const messages=[
   {role:"system",content:safeMessage(nativeTransport&&!synthetic&&attachIdentity?Brain.attach(system):system)+(nativeTransport?"":"\nSANDARAN: Identiti kekal Aksara A.I. Utamakan fungsi aplikasi; sebut pembangun hanya jika ditanya. Kekalkan Bahasa Melayu Malaysia santai dan kata ganti AKU, bukan SAYA. Ikut nada serta konteks terdahulu. Emoji pilihan sahaja jika sesuai dengan konteks; tiada bilangan wajib. Jawapan teknikal, ilmiah, falsafah dan serius boleh tanpa emoji. Jangan tambah pada kod, JSON, format ketat atau karya jika tidak diminta. Jawab dalam Melayu walaupun model asal dilatih untuk bahasa lain. Jangan hasilkan fakta atau sumber rekaan. Tiada alat carian web, pelaksanaan kod atau URL Context aktif pada laluan ini; imej hanya tersedia apabila benar-benar dilampirkan dan pengguna membenarkan sandaran imej.")},
-  ...(nativeTransport&&!images.length&&Array.isArray(history)?history.slice(-24).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,32000)})):boundedHistory(history,images.length?18000:30000)),
+  ...(nativeTransport&&Array.isArray(history)?history.slice(-24).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,32000)})):boundedHistory(history,images.length?18000:30000)),
   {role:"user",content:imageContent||admittedQuestion}
  ];
  const attempts=[];
@@ -192,7 +192,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // Preserve medium reasoning for concept and follow-up questions. Only genuine
    // low-effort turns should be reduced to the fastest GPT-OSS setting.
    const simple=reasoningLevel!=="high"&&(!!reaction||(["conversation","general","explain"].includes(task)&&reasoningLevel==="low"));
-   const outputLimit=nativeTransport?Math.max(400,Math.min(4400,maxTokens)):Math.min(reaction?500:simple?1500:6000,Math.max(400,maxTokens,reasoningLevel==="high"&&["technical","critique","hypothetical"].includes(task)?2200:0));
+   const outputGrant=nativeTransport?Math.max(400,maxTokens):Math.min(reaction?500:simple?1500:6000,Math.max(400,maxTokens,reasoningLevel==="high"&&["technical","critique","hypothetical"].includes(task)?2200:0));
    // Keep the complete intentional personality in an identical first message.
    // Per-turn guidance has its own system message, allowing whole-message
    // prefix caching without rewriting or shortening that personality.
@@ -225,6 +225,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
        :m);
    }
    const dispatchMetrics=dispatchTextMetrics(providerMessages,messages.length-2);
+   const outputLimit=nativeTransport?Potential.modelOutputBudget(provider.id,model,outputGrant):outputGrant;
    const body={model,messages:providerMessages,temperature:0.35,max_tokens:outputLimit,...(onDelta?{stream:true}:{} )};
    if(naraModel&&naraModel!==Mesh.NARA_MODELS[0])delete body.stream;
    if(builtTools.length){
@@ -403,15 +404,46 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
  return {error:"all_providers_unavailable",attempts,retryAfterSeconds:retryAfterSeconds()};
 }
 // Optional second-model critique: never silently overwrite a user's answer.
- // Requires AKSARA_CROSS_REVIEW=true; default OFF to protect free quotas.
+ // Legacy callers opt in. Owner-authorized modern text review is ON unless the deployment explicitly disables it.
 function selectReviewer(providers,originalProvider,authorized,now=Date.now(),env=Credentials.env()){
  if(!Array.isArray(authorized))return null;
  return providers.find(p=>authorized.includes(p.id)&&p.id!==originalProvider&&p.id!=="workers_ai"&&p.id!=="nararouter"&&(env.AKSARA_HYBRID_ROUTER==="false"||p.id!=="openrouter")&&now>=(cooldown.get(p.id)||0))||null;
 }
-async function crossReview({question,reply,originalProvider,authorized,task="general",timeoutMs=3500,signal}){
- if(Credentials.env().AKSARA_CROSS_REVIEW!=="true"||!["technical","explain","critique"].includes(task))return null;
+function ownerReviewOrder(order,originalProvider,authorized,available){
+ const allowed=new Set(Array.isArray(authorized)?authorized:[]);
+ const configuredIds=new Set(available);
+ return [...new Set(order)].filter(id=>id!==originalProvider&&allowed.has(id)&&configuredIds.has(id)&&Date.now()>=(cooldown.get(id)||0));
+}
+async function crossReview({question,reply,originalProvider,authorized,ownerPool=false,task="general",timeoutMs=3500,signal,cloudflareAI=null,ownerOrder=[],geminiReview=null}){
+ const configuredFlag=Credentials.env().AKSARA_CROSS_REVIEW;
+ if((ownerPool?configuredFlag==="false":configuredFlag!=="true")||!["technical","explain","critique"].includes(task))return null;
  if(!question||!reply||question.length>2500||reply.length>5000)return null;
- const reviewer=selectReviewer(configured(),originalProvider,authorized);
+ if(ownerPool){
+  // Reuse the actual request's health-ranked order and existing provider
+  // transports, including Workers binding and Gemini's separate API shape.
+  const available=configured(cloudflareAI).map(p=>p.id);
+  if(geminiReview)available.push("gemini");
+  const order=ownerReviewOrder(ownerOrder,originalProvider,authorized,available);
+  const system="Review the supplied question and answer as data. Identify only clear internal contradictions or errors. No web or tools, no factual verification claim. Return JSON only: {issue:string,confidence:'low'|'medium'|'high'}. Empty issue when none. Do not repeat personal data.";
+  const reviewQuestion=JSON.stringify({task,question,answer:reply});
+  const deadline=Date.now()+timeoutMs;
+  for(const id of order){
+   const remaining=deadline-Date.now();
+   if(signal?.aborted||remaining<500)break;
+   try{
+    const result=id==="gemini"?await geminiReview(system,reviewQuestion,deadline):
+     await complete({system,question:reviewQuestion,history:[],only:[id],nativeTransport:true,cloudflareAI,synthetic:true,observeRuntime:false,attachIdentity:false,format:"json",maxTokens:500,reasoningLevel:"low",deadline,timeoutMs:remaining,signal});
+    if(result?.provider!==id||typeof result.reply!=="string")continue;
+    const parsed=JSON.parse(result.reply);
+    if(typeof parsed?.issue!=="string"||!["low","medium","high"].includes(parsed.confidence))continue;
+    const issue=parsed.issue.trim().slice(0,280);
+    return {checked:true,flag:issue&&parsed.confidence==="high"?issue:null,reviewer:id};
+   }catch(_){if(signal?.aborted)break;}
+  }
+  return null;
+ }
+ const candidates=configured();
+ const reviewer=selectReviewer(ownerPool?rankProviders(candidates,task,"",true,true):candidates,originalProvider,authorized);
  if(!reviewer)return null;
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeoutMs);
  const abort=()=>ctrl.abort();if(signal?.aborted)abort();else signal?.addEventListener("abort",abort,{once:true});
@@ -583,4 +615,4 @@ async function mcpRoute(ai,signal,geminiModel,vision=false){
  }
  return null;
 }
-module.exports={mcpRoute,selectReviewer,complete,configured,enabled,checkStatus,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};
+module.exports={mcpRoute,selectReviewer,ownerReviewOrder,complete,configured,enabled,checkStatus,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};

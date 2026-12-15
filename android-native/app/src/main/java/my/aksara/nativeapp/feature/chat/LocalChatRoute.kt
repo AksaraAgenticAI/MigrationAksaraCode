@@ -41,7 +41,8 @@ internal object LocalChatRoute {
         }
     }
 
-    fun selectedNotes(notes: String) = notes.take(600)
+    // ContextPolicy has selected complete notes within the transport budget.
+    fun selectedNotes(notes: String) = notes
 
     /** Reuse canonical context policy. No second history, memory or skill store.
      * Only completed local generative exchanges and ordinary eligible conversation

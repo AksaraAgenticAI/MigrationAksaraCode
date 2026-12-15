@@ -9,7 +9,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import my.aksara.nativeapp.R
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -247,39 +250,11 @@ internal fun SaraMascot(
         targetValue = if (state == SaraMotionState.GREETING) 1f else 0f,
         animationSpec = if (animate) spring(dampingRatio = .48f, stiffness = 440f) else snap(),
         label = "sara-greeting-spring")
-    val expressionEyeHeight by animateFloatAsState(
-        targetValue = when (state) {
-            SaraMotionState.CURIOUS -> 11f
-            SaraMotionState.LISTENING -> 15f
-            SaraMotionState.THINKING -> 10f
-            SaraMotionState.SPEAKING -> 9f
-            SaraMotionState.ERROR -> 8f
-            SaraMotionState.INTERRUPTED -> 7f
-            SaraMotionState.ATTENTIVE -> 16f
-            SaraMotionState.FOCUSED -> 9f
-            SaraMotionState.CALM -> 10f
-            SaraMotionState.CONCERNED -> 8f
-            SaraMotionState.RELIEVED -> 11f
-            SaraMotionState.PLAYFUL -> 14f
-            else -> 13f
-        }, animationSpec = if (animate) tween(SaraMotionSpec.STATE_TRANSITION_MS) else snap(),
-        label = "sara-expression-transition")
-    val casing = Color(SaraPalette.ROSE)
-    val casingHighlight = Color(SaraPalette.BLUSH)
-    val face = Color(SaraPalette.VISOR)
-    val eye = Color(SaraPalette.EYE_HIGHLIGHT)
-    val mouth = Color(SaraPalette.EYE_HIGHLIGHT)
-    val stateAlpha = when (state) {
-        SaraMotionState.THINKING -> pulse
-        SaraMotionState.LISTENING -> .34f + .52f * audioLevel.coerceIn(0f, 1f)
-        SaraMotionState.WORKING -> .58f + .3f * breath
-        SaraMotionState.SPEAKING -> .48f + .42f * audioLevel.coerceIn(0f, 1f)
-        else -> .65f
-    }
     val breathScale = if (state == SaraMotionState.SLEEPING) .006f * breath else if(compact).012f*breath else .035f*breath
-    val inputScale = if (state == SaraMotionState.LISTENING) .018f * audioLevel.coerceIn(0f, 1f) else 0f
-    val bodyScale = 1f + .035f * celebration + .055f * greeting + breathScale + inputScale
-
+    val inputScale = if (state == SaraMotionState.LISTENING || state == SaraMotionState.SPEAKING) .028f * audioLevel.coerceIn(0f, 1f) else 0f
+    val statusPulse=if(showStatusRing&&state==SaraMotionState.THINKING) .018f*(pulse-.55f) else 0f
+    val bodyScale = 1f + .035f * celebration + .055f * greeting + breathScale + inputScale + statusPulse
+    val artwork = saraDreamerArtwork(state, compact, blink < .35f)
     Box(
         modifier = modifier.size(width, height)
             .semantics {
@@ -288,7 +263,7 @@ internal fun SaraMascot(
             testTag = "sara-mascot-${state.name.lowercase()}"
         }, contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(width, height).graphicsLayer {
+        Image(painterResource(artwork), contentDescription=null, modifier=Modifier.size(width, height).graphicsLayer {
             translationX = bodyX.value.dp.toPx()
             val lifecycleHop=when(state){
                 SaraMotionState.GREETING -> greeting
@@ -296,144 +271,21 @@ internal fun SaraMascot(
                 else -> 0f
             }
             translationY = bodyY.value.dp.toPx() - maxOf(hop.value,lifecycleHop) * height.toPx() * (if(compact).03f else .17f)
-            rotationZ = bodyTilt.value + if (state == SaraMotionState.COMPLETED) celebration * 5f else 0f
+            rotationZ = bodyTilt.value + (if (state == SaraMotionState.COMPLETED) celebration * 5f else 0f) + (if(showStatusRing&&state==SaraMotionState.WORKING) kotlin.math.sin(orbit * .017453293f)*2f else 0f)
             val squash=if(compact)0f else maxOf(hop.value,greeting*.7f,celebration*.5f)*.085f
             scaleX = bodyScale-squash
             scaleY = bodyScale+squash
             transformOrigin = androidx.compose.ui.graphics.TransformOrigin.Center
-        }) {
-            val unit = minOf(size.width / 100f, size.height / 84f)
-            val left = (size.width - 100f * unit) / 2f
-            val top = (size.height - 84f * unit) / 2f
-            fun p(x: Float, y: Float) = Offset(left + x * unit, top + y * unit)
-            fun rect(x: Float, y: Float, w: Float, h: Float) = androidx.compose.ui.geometry.Offset(left + x * unit, top + y * unit) to Size(w * unit, h * unit)
-            val center = p(50f, 42f)
-            val ringState = state in setOf(SaraMotionState.LISTENING, SaraMotionState.THINKING, SaraMotionState.WORKING, SaraMotionState.ERROR)
-            if (ringState&&showStatusRing) {
-                val ringColor = when (state) {
-                    SaraMotionState.THINKING, SaraMotionState.WORKING -> Color(SaraPalette.ORCHID)
-                    else -> casing
-                }
-                val radius = (36f + if (state == SaraMotionState.LISTENING) breath * 2f + audioLevel.coerceIn(0f, 1f) * 3f else 0f) * unit
-                if (state == SaraMotionState.WORKING) {
-                    rotate(orbit, center) {
-                        drawArc(ringColor.copy(alpha = .65f), -115f, 100f, false,
-                            Offset(center.x - radius, center.y - radius), Size(radius * 2f, radius * 2f),
-                            style = Stroke(width = 2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                    }
-                } else {
-                    val dash = if (state in setOf(SaraMotionState.LISTENING, SaraMotionState.THINKING, SaraMotionState.ERROR))
-                        androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2f * unit, 3f * unit), 0f) else null
-                    drawCircle(ringColor.copy(alpha = stateAlpha * if (state == SaraMotionState.ERROR) .48f else .38f), radius, center,
-                        style = Stroke(width = 1.5f * unit, pathEffect = dash))
-                }
-            }
-            drawOval(
-                Color(0xFF593B4D).copy(alpha = if (AksaraThemeState.isLight) .13f else .25f),
-                topLeft = p(22f, 73f), size = Size(56f * unit, 5f * unit)
-            )
-            // The outer graphics layer already scales the complete character.
-            run {
-                val (bodyTop, bodySize) = rect(8f, 11f, 84f, 61f)
-                drawRoundRect(casing, bodyTop, bodySize, androidx.compose.ui.geometry.CornerRadius(29f * unit, 29f * unit))
-                val (highlightTop, highlightSize) = rect(27f, 17f, 21f, 3f)
-                drawRoundRect(casingHighlight.copy(alpha = .82f), highlightTop, highlightSize, androidx.compose.ui.geometry.CornerRadius(2f * unit, 2f * unit))
-                val (faceTop, faceSize) = rect(18f, 25f, 64f, 36f)
-                drawRoundRect(face, faceTop, faceSize, androidx.compose.ui.geometry.CornerRadius(18f * unit, 18f * unit))
-            }
-
-            val eyesOpen = when (state) {
-                SaraMotionState.SLEEPING, SaraMotionState.COMPLETED, SaraMotionState.WORKING -> false
-                else -> blink > .35f
-            }
-            val eyeShift = gazeX.value * 4f + when (state) {
-                SaraMotionState.THINKING -> -2f
-                SaraMotionState.CURIOUS -> 1f
-                SaraMotionState.LISTENING -> .8f
-                else -> if (engaged) 1.5f else 0f
-            }
-            if (eyesOpen) {
-                val eyeHeight = when (state) {
-                    SaraMotionState.SPEAKING -> expressionEyeHeight * unit
-                    else -> maxOf(1.4f * unit, expressionEyeHeight * unit * blink)
-                }
-                val eyeShiftY = gazeY.value * 2.8f
-                drawOval(eye, topLeft = p(34f + eyeShift, 34f + (13f - eyeHeight / unit) / 2f + eyeShiftY), size = Size(8f * unit, eyeHeight))
-                drawOval(eye, topLeft = p(58f + eyeShift, 34f + (13f - eyeHeight / unit) / 2f + eyeShiftY), size = Size(8f * unit, eyeHeight))
-            } else if (state == SaraMotionState.WORKING) {
-                val workingEyes = Path().apply {
-                    moveTo(p(33f, 40f).x, p(33f, 40f).y); lineTo(p(43f, 40f).x, p(43f, 40f).y)
-                    moveTo(p(57f, 40f).x, p(57f, 40f).y); lineTo(p(67f, 40f).x, p(67f, 40f).y)
-                }
-                drawPath(workingEyes, eye, style = Stroke(2.8f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            } else if (state == SaraMotionState.SLEEPING) {
-                val sleepEyes = Path().apply {
-                    moveTo(p(32f, 43f).x, p(32f, 43f).y); quadraticTo(p(38f, 48f).x, p(38f, 48f).y, p(43f, 42f).x, p(43f, 42f).y)
-                    moveTo(p(57f, 42f).x, p(57f, 42f).y); quadraticTo(p(63f, 48f).x, p(63f, 48f).y, p(68f, 43f).x, p(68f, 43f).y)
-                }
-                drawPath(sleepEyes, eye.copy(alpha = .9f), style = Stroke(2.4f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            } else {
-                val happyEyes = Path().apply {
-                    moveTo(p(32f, 42f).x, p(32f, 42f).y); quadraticTo(p(38f, 34f).x, p(38f, 34f).y, p(44f, 42f).x, p(44f, 42f).y)
-                    moveTo(p(56f, 42f).x, p(56f, 42f).y); quadraticTo(p(62f, 34f).x, p(62f, 34f).y, p(68f, 42f).x, p(68f, 42f).y)
-                }
-                drawPath(happyEyes, eye, style = Stroke(2.6f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            }
-            if (state == SaraMotionState.ERROR || state == SaraMotionState.CONCERNED) {
-                val concernedBrows = Path().apply {
-                    moveTo(p(32f, 31f).x, p(32f, 31f).y); lineTo(p(42f, 34f).x, p(42f, 34f).y)
-                    moveTo(p(58f, 34f).x, p(58f, 34f).y); lineTo(p(68f, 31f).x, p(68f, 31f).y)
-                }
-                drawPath(concernedBrows, mouth.copy(alpha = .86f), style = Stroke(2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            }
-
-            when (state) {
-                SaraMotionState.SPEAKING -> drawOval(mouth, topLeft = p(45f, 47f), size = Size(10f * unit, (2f + 10f * audioLevel.coerceIn(0f, 1f)) * unit))
-                SaraMotionState.LISTENING -> drawOval(mouth.copy(alpha = .9f), topLeft = p(47f, 49f),
-                    size = Size((6f + 4f * audioLevel.coerceIn(0f, 1f)) * unit, (3f + 3f * audioLevel.coerceIn(0f, 1f)) * unit))
-                SaraMotionState.THINKING, SaraMotionState.FOCUSED, SaraMotionState.CALM -> {
-                    val thoughtful = Path().apply { moveTo(p(46f, 51f).x, p(46f, 51f).y); quadraticTo(p(50f, 53f).x, p(50f, 53f).y, p(54f, 51f).x, p(54f, 51f).y) }
-                    drawPath(thoughtful, mouth.copy(alpha = .88f), style = Stroke(2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                }
-                SaraMotionState.ERROR, SaraMotionState.CONCERNED -> {
-                    val concerned = Path().apply {
-                        moveTo(p(42f, 53f).x, p(42f, 53f).y)
-                        cubicTo(p(46f, 47f).x, p(46f, 47f).y, p(54f, 47f).x, p(54f, 47f).y, p(58f, 53f).x, p(58f, 53f).y)
-                    }
-                    drawPath(concerned, mouth, style = Stroke(2.3f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                }
-                SaraMotionState.SLEEPING -> {
-                    val rest = Path().apply { moveTo(p(45f, 52f).x, p(45f, 52f).y); quadraticTo(p(50f, 56f).x, p(50f, 56f).y, p(55f, 52f).x, p(55f, 52f).y) }
-                    drawPath(rest, mouth.copy(alpha = .72f), style = Stroke(2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                }
-                SaraMotionState.COMPLETED, SaraMotionState.GREETING, SaraMotionState.RELIEVED, SaraMotionState.PLAYFUL -> {
-                    val smile = Path().apply {
-                        moveTo(p(38f, 43f).x, p(38f, 43f).y)
-                        quadraticTo(p(50f, if (state == SaraMotionState.GREETING) 59f else 57f).x,
-                            p(50f, if (state == SaraMotionState.GREETING) 59f else 57f).y,
-                            p(62f, 43f).x, p(62f, 43f).y)
-                    }
-                    drawPath(smile, mouth, style = Stroke(2.5f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                }
-                else -> {
-                    val smile = Path().apply { moveTo(p(42f, 47f).x, p(42f, 47f).y); quadraticTo(p(50f, 55f).x, p(50f, 55f).y, p(58f, 47f).x, p(58f, 47f).y) }
-                    drawPath(smile, mouth, style = Stroke(2.3f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                }
-            }
-            if (state == SaraMotionState.COMPLETED) {
-                val sparkle = Path().apply {
-                    moveTo(p(82f, 5f).x, p(82f, 5f).y)
-                    lineTo(p(84f, 10f).x, p(84f, 10f).y)
-                    lineTo(p(89f, 12f).x, p(89f, 12f).y)
-                    lineTo(p(84f, 14f).x, p(84f, 14f).y)
-                    lineTo(p(82f, 19f).x, p(82f, 19f).y)
-                    lineTo(p(80f, 14f).x, p(80f, 14f).y)
-                    lineTo(p(75f, 12f).x, p(75f, 12f).y)
-                    lineTo(p(80f, 10f).x, p(80f, 10f).y)
-                    close()
-                }
-                drawPath(sparkle, Color(SaraPalette.ORCHID).copy(alpha = .88f))
-            }
-        }
+        },contentScale=ContentScale.Fit)
     }
+}
+
+/** Keep the original 17 motion states; six approved expression images are shared by related states. */
+internal fun saraDreamerArtwork(state:SaraMotionState,compact:Boolean=false,blink:Boolean=false):Int=when(state){
+    SaraMotionState.SLEEPING -> R.drawable.sara_sleep
+    SaraMotionState.THINKING,SaraMotionState.WORKING,SaraMotionState.FOCUSED,SaraMotionState.CONCERNED,SaraMotionState.ERROR,SaraMotionState.INTERRUPTED -> R.drawable.sara_thinking
+    SaraMotionState.LISTENING,SaraMotionState.ATTENTIVE,SaraMotionState.CURIOUS -> if(blink)R.drawable.sara_idle else R.drawable.sara_listening
+    SaraMotionState.SPEAKING -> R.drawable.sara_speaking
+    SaraMotionState.COMPLETED,SaraMotionState.GREETING,SaraMotionState.RELIEVED,SaraMotionState.PLAYFUL -> R.drawable.sara_happy
+    else -> if(compact)R.drawable.sara_idle else R.drawable.sara_dreamer
 }

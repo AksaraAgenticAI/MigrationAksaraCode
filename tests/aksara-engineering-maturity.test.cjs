@@ -153,7 +153,7 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(a,/language:String="en"/);
   assert.match(a,/iconHex:String="F4F7FB"/);
   assert.match(a,/accentHex:String="F4F7FB"/);
-  assert.match(a,/wallpaper:String="behind_the_rose_wall"/);
+  assert.match(a,/wallpaper:String="veil_of_clouds"/);
   assert.doesNotMatch(a,/twilight_butterfly_meadow/);
   assert.doesNotMatch(u,/twilight_butterfly_meadow|Twilight Butterfly Meadow/);
   assert.match(a,/builtInWallpaperIds/);

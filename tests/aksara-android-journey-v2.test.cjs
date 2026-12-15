@@ -290,7 +290,8 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(vm,/ambient\.replyForRetry\(userId\)/);
   const bridge=fs.readFileSync(path.join(src,"WebBrainBridge.kt"),"utf8");
   assert.match(bridge,/ambientHistory\(recent,ambientReply,/);
-  assert.match(bridge,/val serializedHistory = safeHistory\(transportHistory\)/);
+  assert.match(bridge,/val boundedHistory=personalContextLimits\?\.let\{limit->[\s\S]*?\}\?:transportHistory/);
+  assert.match(bridge,/val serializedHistory = safeHistory\(boundedHistory\)/);
   assert.match(bridge,/\.put\("history", serializedHistory\)/);
   assert.match(bridge,/\.put\("question", WritingWorkflow\.forInference\(question\)\)/);
   assert.match(vm,/ambient\.clearLocal\(\)/);
@@ -319,4 +320,37 @@ test("wallpaper modal restores optical material while flat themes retain current
  assert.match(modal,/val blur get\(\) = AksaraGlassTokens\.modalBlur/);
  assert.doesNotMatch(modal,/blur = if\(bottomAligned\)|surfaceTint = if\(bottomAligned/);
  assert.doesNotMatch(overlay,/blur=if\(kind=="voice-permission"\)/);
+});
+
+
+test("owner-only defaults enable context and memory without first-use dialog or vendor priority",()=>{
+  const src=path.dirname(vmPath);
+  const consent=fs.readFileSync(path.join(src,"AdaptivePoolConsent.kt"),"utf8");
+  const vm=fs.readFileSync(vmPath,"utf8");
+  const screen=fs.readFileSync(path.join(src,"AksaraScreen.kt"),"utf8");
+  const privacy=fs.readFileSync(path.join(src,"AksaraPrivacyDataControl.kt"),"utf8");
+  const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
+  assert.match(consent,/DEFAULT_ENABLED=true/);
+  assert.match(consent,/getBoolean\(KEY,DEFAULT_ENABLED\)/);
+  assert.doesNotMatch(vm,/AdaptivePoolConsent\.hasChoice|adaptivePool=true/);
+  assert.doesNotMatch(screen,/proposal\.adaptivePool/);
+  assert.match(privacy,/AksaraCompactSelector\(uiLabel\("Context Sharing","Perkongsian Konteks"\)/);
+  assert.match(privacy,/Mode\.AUTOMATIC->uiLabel\("On","Hidup"\)/);
+  assert.match(payload,/val ordinaryQuestionOnly=personalRoute==null&&!adaptiveContextAllowed/);
+  assert.match(payload,/if\(ordinaryQuestionOnly\)\{[\s\S]*?payload\.put\("memoryNotes",""\)/);
+  assert.match(vm,/semanticEnabled&&AdaptivePoolConsent\.allowed/);
+});
+
+
+test("context sharing governs cloud maintenance and device notes do not override neutral admission",()=>{
+ const src=path.dirname(vmPath);
+ const maintenance=fs.readFileSync(path.join(src,"ChatContextMaintenance.kt"),"utf8");
+ const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
+ const vm=fs.readFileSync(vmPath,"utf8");
+ assert.match(maintenance,/if\(!savedContext\.memoryEnabled\|\|!AdaptivePoolConsent\.allowed\(app\)\)return/);
+ assert.match(maintenance,/if\(!savedContext\.memoryEnabled\|\|!AdaptivePoolConsent\.allowed\(app\)\|\|!isCurrentRequest\(\)\)return/);
+ assert.match(maintenance,/!hasPersonalSession&&AdaptivePoolConsent\.allowed\(app\)&&AksaraReflection\.eligible/);
+ assert.doesNotMatch(payload,/payload\.put\("contextFallback",false\)/);
+ assert.match(payload,/personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&!hasPlugin/);
+ assert.match(vm,/question\.length in 4\.\.1000&&BuildConfig\.NATIVE_CORE_ENABLED&&savedContext\.memoryEnabled/);
 });

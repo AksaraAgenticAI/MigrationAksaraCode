@@ -22,9 +22,11 @@ test("translation checks client readiness and retains original for retry",()=>{
  assert.match(ui,/nextDirection=!fromRight/);
  assert.match(ui,/speech.declineSystemRecognition|SpeechRecoveryControl/);
 });
-test("speech fallback remains explicit and revocable",()=>{
- const s=read("feature/voice/AksaraSpeechInput.kt"),v=read("feature/chat/VoiceUiFoundation.kt");
- assert.match(s,/getBoolean\(KEY,false\)/);
+test("owner-default speech fallback remains revocable and permission-aware",()=>{
+ const s=read("feature/voice/AksaraSpeechInput.kt"),v=read("feature/chat/VoiceUiFoundation.kt"),p=read("feature/chat/AksaraPrivacyDataControl.kt");
+ assert.match(s,/getBoolean\(KEY,true\)/);
+ assert.match(s,/putBoolean\(KEY,value\)/);
+ assert.match(p,/SpeechFallbackConsent\.set\(context,choice==on\)/);
  assert.match(s,/automatic&&SpeechFallbackConsent.allowed\(context\)/);
  assert.match(v,/speech.declineSystemRecognition\(purpose\)/);
  assert.match(v,/speech.retryWithSystemRecognition\(purpose\)/);
@@ -34,9 +36,9 @@ test("Sara reuses the current Live Voice session with Malay-English code-switchi
  assert.match(voice,/SaraPersonalAssistant\.instruction/);
  assert.match(voice,/Sokong Bahasa Melayu Malaysia dan English/);
  assert.match(voice,/pengguna code-switch/);
- assert.match(voice,/val policy=identity\+"\\n"\+voiceStyleInstruction\(style\)/);
- assert.match(voice,/VoicePersonalities=listOf\("Default","Sara"\)/);
- assert.match(voice,/if\(style=="Sara"\)/);
+ assert.match(voice,/val policy=identity\+"\\n"\+voiceStyleInstruction\(\)/);
+ assert.match(voice,/VoicePersonalities=listOf\("Sara"\)/);
+ assert.doesNotMatch(voice,/if\(style=="Sara"\)/);
  assert.match(voice,/val lock="Ikut bahasa pengguna pada setiap giliran/);
  assert.match(voice,/LaunchedEffect\(client,policy\)\{client\.updateIdentity\(policy\)\}/);
  assert.match(voice,/context\.checkSelfPermission\(Manifest\.permission\.RECORD_AUDIO\)/);

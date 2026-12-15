@@ -128,13 +128,6 @@ const val WelcomeText = "Good to see you, curious mind."
     val mediaActivity by AutonomousMediaService.updates.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
-    val routingPrefs=remember(context){context.getSharedPreferences("aksara_native_routing",Context.MODE_PRIVATE)}
-    var attachmentRouteAllowed by remember(routingPrefs){mutableStateOf(routingPrefs.getBoolean("context_fallback",false))}
-    DisposableEffect(routingPrefs){
-        val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,key->if(key=="context_fallback")attachmentRouteAllowed=routingPrefs.getBoolean("context_fallback",false)}
-        routingPrefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose{routingPrefs.unregisterOnSharedPreferenceChangeListener(listener)}
-    }
     var cameraVisionOpen by remember { mutableStateOf(false) }
     var cameraVisionPrompt by remember { mutableStateOf<String?>(null) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
@@ -552,7 +545,7 @@ const val WelcomeText = "Good to see you, curious mind."
         val media = JSONArray().apply { attachments.mapNotNull { it.media }.forEach { put(it) } }
         val uploadedFiles = JSONArray().apply { attachments.mapNotNull { it.receipt }.forEach { put(it) } }
         val guide=OfficialSkillLibrary.context(activePlugins)
-        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide,attachmentSharing=attachmentRouteAllowed&&attachments.isNotEmpty()&&BuildConfig.NATIVE_CORE_ENABLED&&guide.isBlank())
+        val accepted=vm.send(q, text, name, media, uploadedFiles,attachments.map { it.name },pluginContext=guide,attachmentSharing=attachments.isNotEmpty()&&BuildConfig.NATIVE_CORE_ENABLED)
         if (accepted) {
             // The ViewModel has accepted the pending turn and will persist it before inference.
             // Do not carry sent media into the next message or discard it on a rejected turn.
@@ -605,7 +598,7 @@ const val WelcomeText = "Good to see you, curious mind."
         },
         attachmentName = attachments.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }?.take(150),
         attachmentPreviews=attachments,
-        attachmentSharingDisclosure=attachmentRouteAllowed&&BuildConfig.NATIVE_CORE_ENABLED&&activePlugins.isEmpty(),
+        attachmentSharingDisclosure=BuildConfig.NATIVE_CORE_ENABLED,
         onRemoveAttachmentAt={index->attachments.getOrNull(index)?.let{removed->attachments=attachments.filterIndexed{i,_->i!=index};removed.receipt?.let{receipt->scope.launch{uploader.delete(receipt)}}}},
         attachmentLoading = attachmentLoading,
         selectedPlugins=activePlugins.map{it.skill},pluginLoading=pluginLoading,
@@ -1184,7 +1177,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
                                     Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").aksaraMotionEntrance(message.id,enabled=animateMessage)) {
-                                    if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&!state.busy)) AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,
+                                    if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&!state.busy)) AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,onAttachArtifact=if(!state.busy)onAttachWorkspace else null,
                                         highlighted=highlightedMessageId==message.id,
                                         listening=listen.activeId==message.id,
                                         onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},
@@ -1270,7 +1263,7 @@ const val WelcomeText = "Good to see you, curious mind."
                         AksaraIcon("trash",Modifier.size(18.dp),AksaraSemanticColour.error)
                     }
                 }
-                if(attachmentSharingDisclosure&&attachmentPreviews.isNotEmpty()) AksaraText(uiLabel("Sending allows eligible cloud models to process selected attachments and the current question. Alternative attachment routes exclude history and memory.","Menghantar membenarkan model cloud yang layak memproses lampiran terpilih dan soalan semasa. Laluan lampiran alternatif tidak menyertakan sejarah atau memori."),Modifier.fillMaxWidth().padding(horizontal=10.dp),size=11f,color=AksaraUnifiedGlass.secondary)
+                if(attachmentSharingDisclosure&&attachmentPreviews.isNotEmpty()) AksaraText(uiLabel("Sending allows eligible cloud models to process the selected attachments and current question. Conversation and memory use your separate Adaptive approval.","Menghantar membenarkan model cloud yang layak memproses lampiran terpilih dan soalan semasa. Perbualan dan memori mengikut kelulusan Adaptive yang berasingan."),Modifier.fillMaxWidth().padding(horizontal=10.dp),size=11f,color=AksaraUnifiedGlass.secondary)
                 if(selectedPlugins.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=3.dp),
                     horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     selectedPlugins.forEach { skill ->
@@ -1494,7 +1487,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,
     onEdit:(()->Unit)?=null,onBranch:(()->Unit)?=null,
     onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false,
-    onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null,onSelectText:(()->Unit)?=null) {
+    onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null,onSelectText:(()->Unit)?=null,onAttachArtifact:((Uri)->Unit)?=null) {
     val ai=message.role!="user"
     val displayText=if(message.model=="local-philosophy-quote")compactPhilosophyAttribution(message.text) else message.text
     val showActions=!initial && !message.id.startsWith("welcome") && !message.incomplete
@@ -1553,7 +1546,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         Column(Modifier.fillMaxWidth()) {
                             if(message.text.isNotEmpty()) NativeMarkdown(displayText,Modifier.fillMaxWidth(),onMessageLongPress=messageLongPress)
                             if(studio) my.aksara.nativeapp.feature.studio.StudioChatImage(message.studioImageId!!)
-                            if(video) AutonomousVideoCard(message.id)
+                            if(video) AutonomousVideoCard(message.id,onAttachArtifact)
                         }
                     }
 
@@ -1588,7 +1581,7 @@ private val CloudChatBubbleShape=androidx.compose.foundation.shape.GenericShape 
 @Composable private fun AksaraBrandAvatar() {
     val shape=CircleShape
     Box(Modifier.size(13.dp).clip(shape)) {
-        Image(painter=painterResource(R.drawable.aksara_icon_transparent),
+        Image(painter=painterResource(if(AksaraThemeState.theme=="dark")R.drawable.aksara_logo_dark else R.drawable.aksara_icon_transparent),
             contentDescription=uiLabel("Aksara A.I circular avatar","Avatar bulat Aksara A.I"),modifier=Modifier.fillMaxSize(),
             contentScale=ContentScale.FillBounds)
     }

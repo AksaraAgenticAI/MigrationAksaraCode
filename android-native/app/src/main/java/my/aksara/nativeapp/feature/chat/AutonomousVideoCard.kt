@@ -28,7 +28,7 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.design.*
 
-@Composable internal fun AutonomousVideoCard(id:String){
+@Composable internal fun AutonomousVideoCard(id:String,onAttach:((android.net.Uri)->Unit)?=null){
     val context=LocalContext.current
     val artifact=remember(id){AutonomousArtifacts.lookup(context,id)}?:return
     val file=artifact.file
@@ -36,6 +36,7 @@ import my.aksara.nativeapp.core.design.*
     var playing by remember(id){mutableStateOf(false)}
     var preview by remember(id){mutableStateOf(false)}
     val supportsPreview=ArtifactReadPreview.isText(file.name)||artifact.kind in setOf(AutonomousCore.Kind.IMAGE,AutonomousCore.Kind.PDF)
+    val isAudio=artifact.kind.mime.startsWith("audio/")
     fun openExternal():Boolean{
         return try{val uri=FileProvider.getUriForFile(context,context.packageName+".autonomous.files",file)
             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri,artifact.kind.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Open artifact"))
@@ -43,6 +44,19 @@ import my.aksara.nativeapp.core.design.*
         }catch(_:Exception){false}
     }
     var status by remember(id){mutableStateOf("")}
+    DisposableEffect(id,playing,isAudio){
+        val player=if(playing&&isAudio) android.media.MediaPlayer() else null
+        if(player!=null){
+            try{
+                player.setDataSource(file.absolutePath)
+                player.setOnPreparedListener{it.start()}
+                player.setOnCompletionListener{playing=false}
+                player.setOnErrorListener{_,_,_->status="Audio playback unavailable.";playing=false;true}
+                player.prepareAsync()
+            }catch(_:Exception){status="Audio playback unavailable.";playing=false}
+        }
+        onDispose{runCatching{player?.release()}}
+    }
     val filename="Aksara_"+file.name
     var expanded by remember(id){mutableStateOf(false)}
     var selectedMember by remember(id){mutableStateOf<String?>(null)}
@@ -157,7 +171,7 @@ import my.aksara.nativeapp.core.design.*
             if(artifact.kind!=AutonomousCore.Kind.VIDEO)AksaraButton("Open",{
                 if(supportsPreview)preview=true else if(!openExternal())status="Tiada aplikasi untuk membuka fail ini."
             },Modifier.weight(1f),height=36.dp,size=11f)
-            if(artifact.kind==AutonomousCore.Kind.VIDEO)AksaraButton(if(playing)"Tutup" else "Play",{playing=!playing},Modifier.weight(1f),height=36.dp,size=11f)
+            if(artifact.kind==AutonomousCore.Kind.VIDEO||isAudio)AksaraButton(if(playing)if(isAudio)"Stop" else "Tutup" else "Play",{playing=!playing},Modifier.weight(1f),height=36.dp,size=11f)
             AksaraButton("Save",{save.launch(filename)},Modifier.weight(1f),height=36.dp,size=11f)
             AksaraButton("Share",{
                 try{
@@ -167,6 +181,14 @@ import my.aksara.nativeapp.core.design.*
                     context.startActivity(Intent.createChooser(intent,"Share artifact"))
                 }catch(_:Exception){status="Share gagal."}
             },Modifier.weight(1f),height=36.dp,size=11f)
+        }
+        if(onAttach!=null&&(artifact.kind.mime.startsWith("image/")||artifact.kind.mime.startsWith("video/")||isAudio||artifact.kind==AutonomousCore.Kind.TEXT)){
+            AksaraButton("Attach",{
+                try{
+                    val verified=requireNotNull(AutonomousArtifacts.lookup(context,id))
+                    onAttach(FileProvider.getUriForFile(context,context.packageName+".autonomous.files",verified.file))
+                }catch(_:Exception){status="Attachment unavailable."}
+            },Modifier.fillMaxWidth(),height=36.dp,size=11f)
         }
         if(artifact.kind==AutonomousCore.Kind.ZIP){
             AksaraButton(if(expanded)"Tutup fail projek" else "Fail individu",{expanded=!expanded},Modifier.fillMaxWidth(),height=36.dp,size=11f)

@@ -3,6 +3,8 @@ package my.aksara.nativeapp.feature.chat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
@@ -13,6 +15,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
@@ -29,6 +35,8 @@ internal class SaraCharacterOwner {
     private val slots=mutableStateMapOf<Any,Slot>()
     var idleBlocked by mutableStateOf(false)
     var voicePickerVisible by mutableStateOf(false)
+    var anchorTap by mutableStateOf<(() -> Unit)?>(null)
+    fun targetSurface():SaraCharacterSurface? = slots.values.filter{it.presentation!=null&&it.geometry!=null}.maxByOrNull{it.surface.ordinal}?.surface
     fun register(token:Any,surface:SaraCharacterSurface){slots[token]=Slot(surface)}
     fun unregister(token:Any){slots.remove(token)}
     fun presentation(token:Any,value:SaraCharacterPresentation){slots[token]?.let{if(it.presentation!=value)slots[token]=it.copy(presentation=value)}}
@@ -59,6 +67,11 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
 
 @Composable internal fun SaraCharacterLayer(owner:SaraCharacterOwner,modifier:Modifier=Modifier,visible:Boolean=true){
     var center by remember{mutableStateOf(Offset.Zero)}
+    var rootSize by remember{mutableStateOf(Size.Zero)}
+    var freePosition by remember{mutableStateOf<Offset?>(null)}
+    var dragging by remember{mutableStateOf(false)}
+    var fling by remember{mutableStateOf<Job?>(null)}
+    val scope=rememberCoroutineScope()
     val target=owner.target()
     val density=LocalDensity.current
     val baseWidth=with(density){68.dp.toPx()}
@@ -74,17 +87,63 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
     val motion=shown&&lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&
         aksaraMotionAllowed()&&presentation?.motion==true
     val spec=if(motion)spring<Float>(dampingRatio=.78f,stiffness=380f) else snap()
-    val shift=geometry?.center?.minus(center)?:Offset.Zero
-    val x by animateFloatAsState(shift.x,spec,label="sara-root-x")
-    val y by animateFloatAsState(shift.y,spec,label="sara-root-y")
+    // Only the idle Chat anchor can be moved. Island/Home/Voice retain their existing slot priority.
+    val free=motion&&owner.targetSurface()==SaraCharacterSurface.ANCHOR&&!owner.idleBlocked&&owner.anchorTap!=null
+    val safeTop=with(density){112.dp.toPx()}+baseHeight/2f
+    val safeBottom=with(density){120.dp.toPx()}+baseHeight/2f
+    fun bound(p:Offset):Offset {
+        val halfW=baseWidth/2f
+        val left=-rootSize.width/2f+halfW
+        val right=maxOf(left,rootSize.width/2f-halfW)
+        val top=-rootSize.height/2f+safeTop
+        val bottom=maxOf(top,rootSize.height/2f-safeBottom)
+        return Offset(p.x.coerceIn(left,right),p.y.coerceIn(top,bottom))
+    }
+    LaunchedEffect(free,rootSize){
+        if(!free){fling?.cancel();dragging=false;freePosition=null}
+        else freePosition=freePosition?.let(::bound)
+    }
+    val anchored=geometry?.center?.minus(center)?:Offset.Zero
+    val shift=if(free)freePosition?.let(::bound)?:anchored else anchored
+    val movementSpec=if(free&&freePosition!=null)snap<Float>() else spec
+    val x by animateFloatAsState(shift.x,movementSpec,label="sara-root-x")
+    val y by animateFloatAsState(shift.y,movementSpec,label="sara-root-y")
     val widthScale by animateFloatAsState((geometry?.size?.width?:baseWidth)/baseWidth,spec,label="sara-root-width")
     val heightScale by animateFloatAsState((geometry?.size?.height?:baseHeight)/baseHeight,spec,label="sara-root-height")
     Box(modifier.onGloballyPositioned{c->
         center=c.positionInRoot()+Offset(c.size.width/2f,c.size.height/2f)
+        rootSize=Size(c.size.width.toFloat(),c.size.height.toFloat())
     }.then(if(shown)Modifier else Modifier.clearAndSetSemantics{}),contentAlignment=Alignment.Center){
         // Keep the composition and its animation state alive even during transient slot removal.
         SaraMascot(presentation?.state?:SaraMotionState.IDLE,presentation?.engaged==true,
-            modifier=Modifier.graphicsLayer{translationX=x;translationY=y;scaleX=widthScale;scaleY=heightScale;alpha=if(shown)1f else 0f},
+            modifier=Modifier.graphicsLayer{translationX=x;translationY=y;scaleX=widthScale;scaleY=heightScale;alpha=if(shown)1f else 0f}
+                .then(if(free)Modifier.pointerInput(owner){detectTapGestures(onTap={if(!dragging)owner.anchorTap?.invoke()})}
+                    .pointerInput(rootSize,free){
+                        val tracker=VelocityTracker()
+                        var cumulative=Offset.Zero
+                        detectDragGesturesAfterLongPress(
+                            onDragStart={fling?.cancel();dragging=true;cumulative=Offset.Zero;tracker.resetTracking();freePosition=bound(Offset(x,y))},
+                            onDrag={change,delta->
+                                change.consume();cumulative+=delta;tracker.addPosition(change.uptimeMillis,cumulative)
+                                freePosition=bound((freePosition?:Offset(x,y))+delta)
+                            },
+                            onDragCancel={dragging=false;fling?.cancel()},
+                            onDragEnd={
+                                dragging=false
+                                val initial=tracker.calculateVelocity()
+                                fling=scope.launch{
+                                    var v=Offset(initial.x.coerceIn(-2200f,2200f),initial.y.coerceIn(-2200f,2200f))
+                                    var previous=withFrameNanos{it}
+                                    while(v.getDistance()>18f&&owner.targetSurface()==SaraCharacterSurface.ANCHOR&&!owner.idleBlocked){
+                                        val now=withFrameNanos{it};val dt=((now-previous)/1_000_000_000f).coerceIn(0f,.032f);previous=now
+                                        val proposed=(freePosition?:break)+v*dt
+                                        val next=bound(proposed);freePosition=next
+                                        val damping=kotlin.math.exp(-4.8f*dt)
+                                        v=Offset(v.x*damping*(if(next.x!=proposed.x)-.48f else 1f),v.y*damping*(if(next.y!=proposed.y)-.48f else 1f))
+                                    }
+                                }
+                            })
+                    } else Modifier),
             width=68.dp,height=54.dp,motionEnabled=shown&&motion,
             compact=(geometry?.size?.width?:baseWidth)<with(density){48.dp.toPx()},
             audioLevel=if(motion)presentation?.audio?.takeIf{it.isFinite()}?.coerceIn(0f,1f)?:0f else 0f,description=if(shown)presentation?.description.orEmpty() else "",showStatusRing=presentation?.showStatusRing!=false)

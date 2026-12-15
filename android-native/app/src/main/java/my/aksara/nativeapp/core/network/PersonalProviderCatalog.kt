@@ -6,7 +6,112 @@ import org.json.JSONArray
 /** Fixed provider origins. A discovered model is metadata, never permission to spend. */
 internal object PersonalProviderCatalog {
     data class Provider(val id:String,val name:String,val modelsUrl:String,val auth:String)
-    data class Model(val id:String,val contextTokens:Int?,val outputTokens:Int?,val methods:Set<String>,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false)
+    data class Model(val id:String,val contextTokens:Int?,val outputTokens:Int?,val methods:Set<String>,val reasoning:Set<String> = emptySet(),val toolCalling:Boolean=false,
+        val outputModalities:Set<String> = emptySet(),val mediaAdapter:String?=null,val mediaReference:Boolean=false)
+    // Known wire contract, not a guess based on generic catalogue modalities.
+    fun mediaAdapter(provider:String,model:String):String? = when {
+        provider=="openai"&&model.matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))->"openai_image"
+        provider=="gemini"&&model=="gemini-omni-1.2-flash"->"gemini_video"
+        provider=="gemini"&&model in setOf("lyria-3-clip-preview","lyria-3.5")->"gemini_music"
+        provider=="openrouter"&&model in setOf("google/lyria-3-clip-preview","google/lyria-3-pro-preview","google/lyria-3-clip-preview-20260330","google/lyria-3-pro-preview-20260330")->"openrouter_music"
+        provider=="gemini"&&model in setOf("gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts")->"gemini_speech"
+        provider=="openai"&&model=="gpt-audio-1.5"->"openai_audio"
+        provider=="openai"&&model=="gpt-transcribe"->"openai_transcription"
+        provider=="gemini"&&model in setOf("gemini-2.5-flash-image","gemini-3-pro-image","gemini-3.1-flash-image","gemini-3.1-flash-lite-image","gemini-nano-banana-2.1","gemini-nano-banana-3")->"gemini_image"
+        else->null
+    }
+    /** Only the dedicated image catalogue proves admission to /images.
+     * Chat output modalities alone do not identify that endpoint. */
+    fun openRouterImages(response:JSONObject):List<Model>{
+        val rows=response.optJSONArray("data")?:error("Invalid image catalogue")
+        require(rows.length()<=10000)
+        return (0 until rows.length()).mapNotNull{i->
+            val row=rows.optJSONObject(i)?:return@mapNotNull null
+            val id=row.optString("id")
+            if(!validModel(id)||!id.contains('/'))return@mapNotNull null
+            val parameters=row.optJSONObject("supported_parameters")
+            val reference=parameters?.optJSONObject("input_references")?.optInt("max",0)?.let{it>0}==true
+            Model(id,null,null,emptySet(),outputModalities=setOf("image"),mediaAdapter="openrouter_image",mediaReference=reference)
+        }.distinctBy{it.id}
+    }
+    fun openRouterVideos(response:JSONObject):List<Model>{
+        val rows=response.optJSONArray("data")?:error("Invalid video catalogue")
+        require(rows.length()<=10000)
+        return (0 until rows.length()).mapNotNull{i->
+            val row=rows.optJSONObject(i)?:return@mapNotNull null
+            val id=row.optString("id")
+            if(!validModel(id)||!id.contains('/'))return@mapNotNull null
+            val frames=row.optJSONArray("supported_frame_images")?:JSONArray()
+            val firstFrame=(0 until frames.length()).any{frames.optString(it)=="first_frame"}
+            val input=row.optJSONArray("input_modalities")?:JSONArray()
+            val text=(0 until input.length()).any{input.optJSONObject(it)?.optString("type")=="text"}
+            val required=row.optJSONArray("required_input_modalities")?:JSONArray()
+            val textOnly=text&&(0 until required.length()).all{required.optString(it)=="text"}
+            val reference=firstFrame&&(0 until required.length()).all{required.optString(it) in setOf("text","image")}
+            if(!textOnly&&!reference)return@mapNotNull null
+            val capabilities=mutableSetOf<String>()
+            if(textOnly)capabilities.add("text_to_video")
+            for((field,prefix) in listOf("supported_durations" to "video_duration:","supported_resolutions" to "video_resolution:","supported_aspect_ratios" to "video_aspect:")){
+                val values=row.optJSONArray(field)?:continue
+                for(j in 0 until minOf(values.length(),64)){
+                    val value=values.optString(j)
+                    if(value.matches(Regex("[A-Za-z0-9:]+")))capabilities.add(prefix+value)
+                }
+            }
+            Model(id,null,null,capabilities,outputModalities=setOf("video"),
+                mediaAdapter="openrouter_video",mediaReference=reference)
+        }.distinctBy{it.id}
+    }
+    /** Initial speech executor accepts actual MP3 output, not raw PCM renamed as audio. */
+    fun openRouterSpeech(response:JSONObject):List<Model>{
+        val rows=response.optJSONArray("data")?:error("Invalid speech catalogue")
+        require(rows.length()<=10000)
+        return (0 until rows.length()).mapNotNull{i->
+            val row=rows.optJSONObject(i)?:return@mapNotNull null
+            val id=row.optString("id")
+            if(!validModel(id)||!id.contains('/'))return@mapNotNull null
+            val inputs=row.optJSONArray("input_modalities")?:JSONArray()
+            if((0 until inputs.length()).none{inputs.optJSONObject(it)?.optString("type")=="text"})return@mapNotNull null
+            val outputs=row.optJSONArray("output_modalities")?:JSONArray()
+            val parameters=(0 until outputs.length()).mapNotNull{outputs.optJSONObject(it)}
+                .firstOrNull{it.optString("type")=="speech"}?.optJSONObject("supported_parameters")?:return@mapNotNull null
+            val formats=parameters.optJSONObject("response_format")?.optJSONArray("values")?:return@mapNotNull null
+            if((0 until formats.length()).none{formats.optString(it)=="mp3"})return@mapNotNull null
+            val voices=parameters.optJSONObject("voice")?.optJSONArray("values")?:JSONArray()
+            val methods=setOf("speech_mp3")+(0 until minOf(voices.length(),128)).map{voices.optString(it)}
+                .filter{validModel(it)}.map{"speech_voice:"+it}
+            Model(id,null,null,methods,outputModalities=setOf("audio"),mediaAdapter="openrouter_speech")
+        }.distinctBy{it.id}
+    }
+    fun openRouterTranscriptions(response:JSONObject):List<Model>{
+        val rows=response.optJSONArray("data")?:error("Invalid transcription catalogue")
+        require(rows.length()<=10000)
+        return (0 until rows.length()).mapNotNull{i->
+            val row=rows.optJSONObject(i)?:return@mapNotNull null
+            val id=row.optString("id")
+            if(!validModel(id)||!id.contains('/'))return@mapNotNull null
+            val input=row.optJSONArray("input_modalities")?:JSONArray()
+            val output=row.optJSONArray("output_modalities")?:JSONArray()
+            if((0 until input.length()).none{input.optJSONObject(it)?.optString("type")=="audio"}||
+                (0 until output.length()).none{output.optJSONObject(it)?.optString("type")=="transcription"})return@mapNotNull null
+            Model(id,null,null,setOf("audio_to_text"),outputModalities=setOf("text"),mediaAdapter="openrouter_transcription")
+        }.distinctBy{it.id}
+    }
+    fun mergeImageCatalogue(chat:List<Model>,images:List<Model>):List<Model>{
+        val byId=chat.associateBy{it.id}.toMutableMap()
+        images.forEach{image->
+            val old=byId[image.id]
+            byId[image.id]=old?.copy(outputModalities=old.outputModalities+image.outputModalities,
+                mediaAdapter=image.mediaAdapter,mediaReference=image.mediaReference,methods=old.methods+image.methods)?:image
+        }
+        return byId.values.sortedBy{it.id}
+    }
+    private fun outputModalities(row:JSONObject):Set<String>{
+        val arrays=listOfNotNull(row.optJSONArray("output_modalities"),row.optJSONArray("outputModalities"),
+            row.optJSONObject("architecture")?.optJSONArray("output_modalities"))
+        return arrays.flatMap{arr->(0 until minOf(arr.length(),32)).map{arr.optString(it).lowercase(java.util.Locale.ROOT)}}
+            .filter{it in setOf("text","image","video","audio","embedding")}.toSet()
+    }
     val providers=listOf(
         Provider("openai","OpenAI","https://api.openai.com/v1/models","bearer"),
         Provider("anthropic","Anthropic Claude","https://api.anthropic.com/v1/models","anthropic"),
@@ -60,7 +165,8 @@ internal object PersonalProviderCatalog {
             }
             Model(id,positive(row,"inputTokenLimit","context_length","context_window","max_context_length","max_input_tokens"),
                 positive(row,"outputTokenLimit","max_output_tokens","max_completion_tokens","max_completion_length")
-                    ?:row.optJSONObject("top_provider")?.let{positive(it,"max_completion_tokens")},supported,reasoning,toolCalling)
+                    ?:row.optJSONObject("top_provider")?.let{positive(it,"max_completion_tokens")},supported,reasoning,toolCalling,
+                outputModalities(row),mediaAdapter(providerId,id),mediaReference=mediaAdapter(providerId,id) in setOf("openai_image","gemini_image","gemini_video"))
         }.distinctBy{it.id}.sortedBy{it.id}
     }
 }

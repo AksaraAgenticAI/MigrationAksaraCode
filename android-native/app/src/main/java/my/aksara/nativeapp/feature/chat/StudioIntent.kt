@@ -26,9 +26,10 @@ internal object StudioIntent {
         val framing = Regex("""\b(?:close.up|headshot|portrait|potret|wajah|muka|full.body|full.length|seluruh badan|separuh badan|pinggang|waist)\b""",RegexOption.IGNORE_CASE).containsMatchIn(prompt)
         return if(garment && !framing && prompt.length <= 400) prompt + ". Show the requested garment clearly, with enough framing to see its design." else prompt
     }
-    fun prompt(question: String): String? {
+    fun prompt(question: String): String? = prompt(question,500)
+    internal fun prompt(question: String,maxLength:Int): String? {
         val text = question.trim()
-        if(text.length !in 1..500 || text.contains('\n') || text.contains('\r')) return null
+        if(text.length !in 1..maxLength || text.contains('\n') || text.contains('\r')) return null
         val courtesy = Regex("""^(?:boleh(?:kah)?|can you|could you)\b""",RegexOption.IGNORE_CASE).containsMatchIn(text)
         if(text.endsWith("?") && !courtesy) return null
         val input = if(courtesy) text.trimEnd('?').trimEnd() else text

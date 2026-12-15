@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.toList
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.*
 import org.json.JSONObject
+import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -161,6 +162,85 @@ class NativeGatewayContractTest {
             val blocked=NativeRequestPolicy.prepare(JSONObject(base.toString()).put(key,value)).getJSONObject("nativePlan")
             assertEquals(key,1,blocked.getJSONArray("providers").length())
             assertFalse(key,blocked.getBoolean("safeContextFallback"))
+        }
+    }
+    @Test fun contextualLabelsDoNotMaskActualCredentialAssignments(){
+        for(q in listOf("API authorization: abcdef","LLM token: abcdef","token aku ialah abcdef")){
+            val p=NativeRequestPolicy.prepare(JSONObject().put("question",q).put("contextFallback",true)).getJSONObject("nativePlan")
+            assertEquals(q,1,p.getJSONArray("providers").length())
+            assertFalse(q,p.getBoolean("contextFallback"))
+        }
+    }
+    @Test fun equalAdaptiveAdmissionHasNoPrivilegedVendor(){
+        val payload=JSONObject().put("question","Apakah projek peribadi aku?").put("memoryNotes","[Pengetahuan pengguna] Projek utama => Nebula").put("equalProviderPool",true).put("contextFallback",true)
+        fun plan()=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
+        val allowed=plan()
+        assertTrue(allowed.getBoolean("equalProviderPool"))
+        assertEquals(NativeRequestPolicy.memoryProposalProviders,(0 until allowed.getJSONArray("providers").length()).map{allowed.getJSONArray("providers").getString(it)}.toSet())
+        payload.put("contextFallback",false)
+        assertEquals(0,plan().getJSONArray("providers").length())
+        payload.put("contextFallback",true).put("question","token LLM = abcdef")
+        assertEquals(0,plan().getJSONArray("providers").length())
+        payload.put("question","Apakah portfolio peribadi aku?")
+        assertTrue(plan().getJSONArray("providers").length()>1)
+        payload.put("contextFallback",false).put("memoryNotes","").put("question","Terangkan compiler")
+        assertTrue(plan().getJSONArray("providers").length()>1)
+        payload.put("documentText","ordinary document").put("documentFallbackConsent",true)
+        assertTrue(plan().getJSONArray("providers").length()>1)
+        payload.put("memoryNotes","owner note")
+        assertEquals(0,plan().getJSONArray("providers").length())
+        payload.put("contextFallback",true)
+        assertTrue(plan().getJSONArray("providers").length()>1)
+    }
+    @Test fun ownerCrossReviewUsesOnlyAuthorizedOrdinaryTextScope(){
+        val input=JSONObject().put("question","Audit reka bentuk Kotlin").put("thoughtMode","gelap")
+            .put("equalProviderPool",true).put("contextFallback",true).put("memoryNotes","owner note")
+        fun plan()=NativeRequestPolicy.prepare(input).getJSONObject("nativePlan")
+        assertTrue(plan().getBoolean("verify"))
+        input.put("contextFallback",false).put("memoryNotes","")
+        assertFalse(plan().getBoolean("verify"))
+        input.put("contextFallback",true).put("skillContext","selected guide")
+        assertFalse(plan().getBoolean("verify"))
+    }
+    @Test fun ownerModelAdmissionDoesNotUsePublicDomainVocabularyAsAVeto(){
+        val p=JSONObject().put("question","Aku minat kesihatan mental").put("equalProviderPool",true)
+            .put("contextFallback",true).put("memoryNotes","owner note")
+        fun plan()=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan")
+        assertTrue(plan().getJSONArray("providers").length()>1)
+        assertFalse(plan().getBoolean("search"))
+        p.put("contextFallback",false).put("memoryNotes","")
+        assertTrue(plan().getJSONArray("providers").length()>1)
+        p.put("question","token LLM = abcdef")
+        assertEquals(0,plan().getJSONArray("providers").length())
+        val synthesis=JSONObject().put("question","Extract fact: Aku minat kesihatan mental")
+            .put("nativeSynthesis",true).put("memoryProposalProvider","groq")
+        assertEquals("groq",NativeRequestPolicy.prepare(synthesis).getJSONObject("nativePlan").getJSONArray("providers").getString(0))
+    }
+    @Test fun scopedAdaptiveTextAndMaintenanceKeepAllEligibleProviders(){
+        val base=JSONObject().put("question","Terangkan Kotlin").put("equalProviderPool",true)
+            .put("contextFallback",true).put("memoryNotes","owner note")
+        fun plan(p:JSONObject)=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan")
+        assertTrue(plan(JSONObject(base.toString()).put("skillContext","selected guide")).getJSONArray("providers").length()>1)
+        assertTrue(plan(JSONObject(base.toString()).put("question","rujuk sesi lama: Kotlin").put("episodicContext","previous Kotlin design")).getJSONArray("providers").length()>1)
+        assertEquals(0,plan(JSONObject(base.toString()).put("skillContext","selected guide").put("contextFallback",false)).getJSONArray("providers").length())
+        assertTrue(plan(JSONObject(base.toString()).put("skillContext","selected guide").put("contextFallback",false).put("memoryNotes","")).getJSONArray("providers").length()>1)
+        val media=JSONArray().put(JSONObject().put("mimeType","application/pdf").put("data","AAAA"))
+        val mediaPlan=plan(JSONObject(base.toString()).put("media",media).put("imageFallbackConsent",true))
+        assertEquals(1,mediaPlan.getJSONArray("providers").length())
+        assertEquals("gemini",mediaPlan.getJSONArray("providers").getString(0))
+        val summary=plan(JSONObject().put("summarize",true).put("maintenancePool",true))
+        assertTrue(summary.getBoolean("maintenancePool"))
+        assertTrue(summary.getJSONArray("providers").length()>1)
+    }
+    @Test fun ordinarySemanticReferencesDoNotPinConsentedAdaptiveContextToGemini(){
+        val notes="[Pengetahuan pengguna] Projek utama => Nebula"
+        for(q in listOf("Apakah projek peribadi aku?","Aku belajar tentang token LLM","Aku bekerja di bank","Aku minat bidang kesihatan awam","Aku menulis tentang API authorization","Projek aku GitHub issue 123456")){
+            val payload=JSONObject().put("question",q).put("memoryNotes",notes).put("contextFallback",true)
+            val plan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
+            assertTrue(q,plan.getBoolean("contextFallback"))
+            assertTrue(q,plan.getJSONArray("providers").length()>1)
+            assertEquals(q,1,NativeRequestPolicy.prepare(payload.put("contextFallback",false)).getJSONObject("nativePlan").getJSONArray("providers").length())
+            assertEquals(q,1,NativeRequestPolicy.prepare(payload.put("contextFallback",true).put("question",q+" password secret")).getJSONObject("nativePlan").getJSONArray("providers").length())
         }
     }
     @Test fun sensitiveAliasesBlockContextFallbackAndSearch(){

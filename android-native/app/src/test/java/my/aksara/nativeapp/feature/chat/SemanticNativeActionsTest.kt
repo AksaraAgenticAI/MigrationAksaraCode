@@ -36,6 +36,14 @@ class SemanticNativeActionsTest {
         val plan=SemanticNativeActions.personalPlan(monitor.copy(action="deep_research",prompt="model supplied topic"),research)
         assertEquals(research,plan?.requests?.single()?.argument)
     }
+    @Test fun explicitLongReadOnlyRequestRemainsEligible(){
+        val question="Boleh kau semak RAM yang masih tersedia\n"+"Konteks projek Kotlin ".repeat(100)
+        val monitor=NativeActionDirective("system.monitor","","byok_openrouter","model")
+        assertEquals("system.monitor",SemanticNativeActions.personalCandidate(question))
+        assertEquals(NativeToolRouter.Tool.MONITOR,SemanticNativeActions.personalPlan(monitor,question)?.requests?.single()?.tool)
+        assertNull(SemanticNativeActions.personalPlan(monitor.copy(action="explorer.list"),question))
+        assertNull(SemanticNativeActions.personalCandidate("Jangan "+question))
+    }
     @Test fun gatewayHandoffCannotGrantUnrequestedAccess(){
         val monitor=NativeActionDirective("system.monitor","","gemini","model")
         assertNull(SemanticNativeActions.authorizedHandoff(monitor,"Tulis puisi tentang hujan"))

@@ -682,7 +682,7 @@ internal object McpChatTools {
         }==true
         val singleScopedGithub=ids.singleOrNull()=="connector-github"&&repoScope!=null
         fun policyCurrent()=ConnectorSharingPolicy.read(context)==sharing&&
-            (attachment==null||context.getSharedPreferences("aksara_native_routing",Context.MODE_PRIVATE).getBoolean("context_fallback",false))
+            (attachment==null||attachment.sharingAuthorized)
         val allowContact=privateDialogue&&googleContactRequest(question)&&contactEligible(registrations,ids)
         fun protectedData(text:String)=NativeSensitiveInput.connectorPayloadDetected(text,allowContact)
         // The plan adapter is request-bound to the selected account and model. Private use

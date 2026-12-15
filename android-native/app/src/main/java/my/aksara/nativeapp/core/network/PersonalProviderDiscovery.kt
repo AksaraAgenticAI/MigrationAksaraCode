@@ -22,7 +22,7 @@ internal object PersonalProviderDiscovery {
                 else->header("Authorization","Bearer "+key)
             }}.get().build()
     }
-    suspend fun models(provider:String,key:String):List<PersonalProviderCatalog.Model>{
+    suspend fun models(provider:String,key:String,preserveMediaVariants:Boolean=false):List<PersonalProviderCatalog.Model>{
         val catalogue=request(provider,key)
         // OpenRouter's public model catalogue alone does not prove the key is valid.
         if(provider=="openrouter"){
@@ -43,7 +43,32 @@ internal object PersonalProviderDiscovery {
                 "anthropic"->if(response.optBoolean("has_more"))response.optString("last_id") else ""
                 else->""
             }
-            if(token.isBlank())return rows.distinctBy{it.id}.sortedBy{it.id}
+            if(token.isBlank()){
+                val chat=rows.distinctBy{it.id}.sortedBy{it.id}
+                if(provider!="openrouter")return chat
+                // Metadata-only discovery. A failed optional media catalogue
+                // must not invalidate an otherwise working text connection.
+                val images=try{PersonalProviderCatalog.openRouterImages(json(catalogue.newBuilder()
+                    .url("https://openrouter.ai/api/v1/images/models").build()))}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
+                val videos=try{PersonalProviderCatalog.openRouterVideos(json(catalogue.newBuilder()
+                    .url("https://openrouter.ai/api/v1/videos/models").build()))}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
+                val speech=try{PersonalProviderCatalog.openRouterSpeech(json(catalogue.newBuilder()
+                    .url("https://openrouter.ai/api/v1/audio/speech/models").build()))}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
+                val transcription=try{PersonalProviderCatalog.openRouterTranscriptions(json(catalogue.newBuilder()
+                    .url("https://openrouter.ai/api/v1/audio/transcriptions/models").build()))}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
+                // The unfiltered /models catalogue defaults to text output.
+                val music=try{PersonalProviderCatalog.parse("openrouter",json(catalogue.newBuilder()
+                    .url("https://openrouter.ai/api/v1/models?output_modalities=audio").build()))
+                    .filter{it.mediaAdapter=="openrouter_music"&&"audio" in it.outputModalities}}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}
+                if(preserveMediaVariants)return (music+images+videos+speech+transcription+chat).distinctBy{it.id to it.mediaAdapter}
+                return PersonalProviderCatalog.mergeImageCatalogue(PersonalProviderCatalog.mergeImageCatalogue(
+                    PersonalProviderCatalog.mergeImageCatalogue(PersonalProviderCatalog.mergeImageCatalogue(chat,images),videos),speech),transcription).let{PersonalProviderCatalog.mergeImageCatalogue(it,music)}
+            }
             require(token.length<=2048&&seen.add(token))
             next=catalogue.newBuilder().url(catalogue.url.newBuilder()
                 .setQueryParameter(if(provider=="gemini")"pageToken" else "after_id",token).build()).build()

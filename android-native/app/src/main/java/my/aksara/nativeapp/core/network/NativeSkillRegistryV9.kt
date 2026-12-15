@@ -82,7 +82,7 @@ internal object NativeSkillRegistryV9 {
         Skill("s074","Multimodal","OCR Interpretation",listOf("ocr interpretation","ocr","ekstrak teks"),"Salin teks yang dapat dibaca; tandakan tidak jelas."),
         Skill("s075","Multimodal","Audio Understanding",listOf("audio understanding","audio","transkripsi","audio understanding"),"Bezakan bunyi sebenar dan inferens."),
         Skill("s076","Multimodal","Video Understanding",listOf("video understanding","video","video understanding"),"Rujuk segmen tersedia tanpa mereka timestamp."),
-        Skill("s077","Multimodal","Image Generation",listOf("image generation","jana imej","image generation","buat gambar"),"Gunakan Studio hanya melalui laluan tersedia; jangan reka output."),
+        Skill("s077","Multimodal","Image Generation",listOf("image generation","jana imej","image generation","buat gambar"),"Gunakan laluan penjanaan imej provider atau tool yang tersedia dan dibenarkan; Studio ialah satu pilihan, bukan laluan wajib. Bezakan hasil sebenar daripada cadangan."),
         Skill("s078","Multimodal","Media Processing",listOf("media processing","ffmpeg","media processing","convert video"),"Jelaskan input, format dan hasil; jangan dakwa pelaksanaan."),
         Skill("s079","Multimodal","Multimodal Context Fusion",listOf("multimodal context fusion","multimodal","gabung lampiran"),"Bezakan fakta setiap sumber media."),
         Skill("s080","Multimodal","Visual Quality Assessment",listOf("visual quality assessment","visual quality","kualiti visual"),"Nilai susun atur, keterbacaan dan kecacatan nyata."),

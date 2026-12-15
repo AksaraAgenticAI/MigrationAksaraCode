@@ -64,8 +64,8 @@ object ContextPolicy {
         ordinalPatterns.getOrNull(index-1)?.containsMatchIn(text) == true
     private val conceptTokenPattern = Regex("[\\p{L}\\p{N}]{3,}")
     private val malayLocale = Locale.forLanguageTag("ms-MY")
-    private fun tokens(text:String):Set<String> = conceptTokenPattern.findAll(text.take(12000).lowercase(malayLocale))
-        .map { it.value }.filter { it !in stop }.take(72).toSet()
+    private fun tokens(text:String):Set<String> = conceptTokenPattern.findAll(text.lowercase(malayLocale))
+        .map { it.value }.filter { it !in stop }.toSet()
     private val sessionFirstPattern=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:pertama|mula-mula)(?:\s+(?:aku|saya|ku))?(?:\s+(?:(?:dalam|di)\s+)?(?:sesi|chat|perbualan)(?:\s+(?:ini|ni))?)?|what was my first (?:message|question)(?: in this (?:chat|session|conversation))?)$""",RegexOption.IGNORE_CASE)
     private val sessionLastPattern=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:terakhir|sebelum ini|sebelum ni|tadi)(?:\s+(?:aku|saya|ku))?|what was my (?:last|previous) (?:message|question))$""",RegexOption.IGNORE_CASE)
     /** Exact active-session recall uses the on-device conversation, not a provider's selected context. */
@@ -80,13 +80,15 @@ object ContextPolicy {
     }
     fun selectHistory(messages:List<Message>,question:String,maxChars:Int=28_000,maxTurns:Int=24,fillSpare:Boolean=true):List<Message> {
         val eligible=messages.filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user","assistant") }
-        // Retain the actual beginning even when the working candidate window is bounded.
-        val rows=if(eligible.size<=300)eligible else (eligible.take(2)+eligible.takeLast(298)).distinctBy{it.id}
+        // Rank the complete eligible session; limit the delivered context,
+        // not the candidate corpus. Preserve first/last/semantic candidates.
+        val rows=eligible.distinctBy{it.id}
         if(rows.isEmpty())return emptyList()
         val chosen=mutableSetOf<Int>()
         val compressed=mutableMapOf<Int,Message>()
         val turnLimit=maxTurns.coerceIn(1,300)
-        val budget=maxChars.coerceIn(1000,if(turnLimit>24)500_000 else 60_000)
+        val budget=maxChars.coerceIn(0,if(turnLimit>24)500_000 else 60_000)
+        if(budget<256)return emptyList()
         var remaining=budget
         fun include(i:Int, cap:Int=remaining):Boolean {
             if(chosen.contains(i) || chosen.size>=turnLimit || remaining<256)return false
@@ -113,11 +115,11 @@ object ContextPolicy {
         // purely because it was first. Explicit recall still uses local history.
         val oldUrl=Regex("""https?://""",RegexOption.IGNORE_CASE)
         if(anchor>=0 && anchor<recentStart && !oldUrl.containsMatchIn(rows[anchor].text)&&
-            !NativeSemanticRetrieval.isPrivate(rows[anchor].text)){
+            !NativeSemanticRetrieval.blocksMemory(rows[anchor].text)){
             include(anchor,(budget/8).coerceAtLeast(256))
             val next=rows.getOrNull(anchor+1)
             if(next?.role=="assistant"&&anchor+1<recentStart&&!oldUrl.containsMatchIn(next.text)&&
-                !NativeSemanticRetrieval.isPrivate(next.text))include(anchor+1,(budget/8).coerceAtLeast(256))
+                !NativeSemanticRetrieval.blocksMemory(next.text))include(anchor+1,(budget/8).coerceAtLeast(256))
         }
         // The backend resolves URL follow-ups from recent user turns. Preserve the
         // referenced turn when relevance scoring would otherwise drop it.
@@ -160,7 +162,7 @@ object ContextPolicy {
             if(chosen.size>=turnLimit || remaining<256)break
             if(i in chosen)continue
             val row=rows[i]
-            if(!oldUrl.containsMatchIn(row.text)&&!NativeSemanticRetrieval.isPrivate(row.text))include(i)
+            if(!oldUrl.containsMatchIn(row.text)&&!NativeSemanticRetrieval.blocksMemory(row.text))include(i)
         }
         // Keep retrieved older assistant option lists even when the initiating user
         // turn falls outside the bounded history. Dropping everything before the
@@ -183,6 +185,15 @@ object ContextPolicy {
         setOf("source","sources","sumber","rujukan","evidence","bukti"),
         setOf("memory","memori","ingatan"),
         setOf("project","projek"),
+        setOf("personal","peribadi"),
+        setOf("main","utama"),
+        setOf("favorite","favourite","kegemaran"),
+        setOf("color","colour","warna"),
+        setOf("age","umur","usia"),
+        setOf("job","occupation","role","pekerjaan","peranan","kerja"),
+        setOf("location","lokasi","residence","tinggal","menetap"),
+        setOf("cat","kucing"),
+        setOf("interest","interests","minat","meminati","gemar"),
         setOf("test","tests","testing","ujian","menguji"),
         setOf("workflow","prosedur","langkah"),
         setOf("code","coding","kod","pengaturcaraan"),
@@ -197,8 +208,10 @@ object ContextPolicy {
     internal fun conceptTokens(text:String):Set<String> = expandConceptTokens(tokens(text))
     private fun expandConceptTokens(base:Set<String>):Set<String> =
         base+conceptAliases.filter{group->group.any{it in base}}.flatten()
-    internal fun canRankHistory(question: String, rows: Int) =
-        rows >= 2 && question.length in 3..400 && !NativeSemanticRetrieval.isPrivate(question)
+    internal fun canRankHistory(question: String, rows: Int, notes:String="") =
+        (rows >= 2||NativeMemoryIntegrity.factKeys(notes).isNotEmpty()||
+             notes.lineSequence().any{it.startsWith(skillMarker)&&NativeLearningQuality.safeLesson(it.removePrefix(skillMarker).substringBefore(" => ").trim(),it.substringAfter(" => ",""))}) &&
+            question.length>=3 && !NativeSemanticRetrieval.blocksMemory(question)
 
     /** Semantic archive matches are only evidence of relevance. The actual
      * value always comes from canonical owner facts, not archived model replies. */
@@ -206,16 +219,25 @@ object ContextPolicy {
         val known=NativeMemoryIntegrity.factKeys(notes)
         if(known.isEmpty())return emptyList()
         val bySource=stamps.filter{!it.forgotten&&it.sourceMessageId.isNotBlank()}.groupBy{it.sourceMessageId}
-        return matches.asSequence().filter{it.role=="user"&&!it.incomplete&&!NativeSemanticRetrieval.isPrivate(it.text)}
+        return matches.asSequence().filter{it.role=="user"&&!it.incomplete&&!NativeSemanticRetrieval.blocksMemory(it.text)}
             .flatMap{row->(bySource[row.id].orEmpty().map{it.topic}+AksaraMemoryProfile.factTopics(row.text)).asSequence()}
             .map{it.trim().lowercase(Locale.ROOT)}.filter{it in known}.distinct().toList()
     }
 
-    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null):String {
-        if(!enabled||NativeSemanticRetrieval.isPrivate(question))return ""
+    internal fun transportIdentity(line:String):String {
+        val topic=NativeMemoryIntegrity.revisionTopic(line)?:return line
+        val whitespace=Regex("""\s+""")
+        // Preserve case and punctuation in values (e.g. code identifiers),
+        // and preserve distinct subjects even when their values are identical.
+        return line.substringBefore(']')+"] "+topic.trim().lowercase(Locale.ROOT).replace(whitespace," ")+
+            " => "+line.substringAfter(" => ").trim().replace(whitespace," ")
+    }
+
+    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null,localOnly:Boolean=false):String {
+        if(!enabled||NativeSemanticRetrieval.blocksMemory(question))return ""
         val questionTokens=tokens(question)
         val target=expandConceptTokens(questionTokens)
-        val lines=NativeMemoryIntegrity.consolidate(notes).trim().lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&!NativeSemanticRetrieval.isPrivate(it)&&!LinuxMigrationContext.obsoleteNote(it)}
+        val lines=NativeMemoryIntegrity.consolidate(notes).trim().lines().map{it.trim()}.filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&(!NativeSemanticRetrieval.blocksMemory(it)||localOnly&&AksaraMemoryProfile.isLocalWebsiteNote(it))&&!LinuxMigrationContext.obsoleteNote(it)}
         val active=ledger?.skills?.associateBy{it.topic.trim().lowercase(Locale.ROOT)}.orEmpty()
         // When a structured ledger is supplied it is authoritative for inference.
         // Notes remain the editable compatibility projection; never resurrect a
@@ -236,7 +258,7 @@ object ContextPolicy {
         }.sortedByDescending{it.second}.distinctBy{it.first.substringBefore(" => ").trim().lowercase(Locale.ROOT)}.map{it.first}
         val profileRecall=AksaraMemoryProfile.isProfileRecall(question)
         val localFactHints=semanticFactTopics.map{it.trim().lowercase(Locale.ROOT)}.toSet()
-        val facts=lines.filter{it.startsWith(factMarker)&&!NativeSemanticRetrieval.isPrivate(it)}
+        val facts=lines.filter{it.startsWith(factMarker)}
             .mapIndexed{index,line->
                 val body=line.removePrefix(factMarker)
                 val key=body.substringBefore(" => ").trim()
@@ -260,9 +282,33 @@ object ContextPolicy {
         // Transport ceilings are not storage limits. Use the remaining model budget
         // when known; otherwise keep within the gateway's 8k memory field.
         var left=(availableChars?:8000).coerceIn(0,8000)
-        fun add(line:String){if(line.length+2<=left){selected.add(line);left-=line.length+2}}
+        // Deduplicate delivery only, never canonical storage. E5 neighbors may
+        // be paraphrases or contradictions; collapse only verifiably identical
+        // subject, category and value after whitespace normalization.
+        val delivered=mutableSetOf<String>()
+        fun add(line:String){
+            val key=transportIdentity(line)
+            if(line.length+2<=left&&delivered.add(key)){
+                selected.add(line);left-=line.length+2
+            }
+        }
         // Round-robin relevant categories so a large skill list cannot
         // consume all the context before owner facts/preferences.
+        // Reserve a best-scoring canonical fact for each explicit question
+        // before the general ranking spends the rest of the context budget.
+        val requests=question.split(Regex("""\s+(?:dan|and)\s+(?=(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|what|who|where|which|how)\b)|(?<=\?)\s+""",RegexOption.IGNORE_CASE))
+            .map{it.trim()}.filter{it.length>=3}
+        if(requests.size>1){
+            for(request in requests){
+                val terms=conceptTokens(request)-setOf("apakah","apa","siapa","berapa","what","who","where","which","how","nama","name")
+                val scored=(facts+preferences).map{row->
+                    val key=NativeMemoryIntegrity.revisionTopic(row).orEmpty()
+                    row to (conceptTokens(key).count{it in terms}*4+conceptTokens(row.substringAfter(" => ","")).count{it in terms})
+                }.filter{it.second>0}
+                val best=scored.maxOfOrNull{it.second}
+                if(best!=null)scored.filter{it.second==best}.forEach{add(it.first)}
+            }
+        }
         val groups=listOf(preferences.iterator(),facts.iterator(),ranked.iterator())
         while(groups.any{it.hasNext()}){
             groups.forEach{if(it.hasNext())add(it.next())}

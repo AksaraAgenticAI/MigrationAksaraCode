@@ -98,11 +98,9 @@ internal fun localModelRamGuidance(model:LocalModelCandidate):String=when(model.
                 when(id){
                     AdaptiveMenuRoutes.CHATGPT->ProviderBrandIcon("openai",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
                     AdaptiveMenuRoutes.ALIBABA->AdaptiveAsset(R.drawable.adaptive_alibaba_cloud)
-                    AdaptiveMenuRoutes.LOCAL,AdaptiveMenuRoutes.FREE->AdaptiveAsset(R.drawable.aksara_icon_transparent)
-                    AdaptiveMenuRoutes.DREAMING->Box(Modifier.size(ProviderListIconSize),contentAlignment=Alignment.Center){
-                        SaraMascot(SaraMotionState.IDLE,engaged=false,width=ProviderListIconSize,height=ProviderListIconSize*.78f,
-                            motionEnabled=false,compact=true,description="Sara",showStatusRing=false)
-                    }
+                    AdaptiveMenuRoutes.LOCAL->AdaptiveAsset(R.drawable.aksara_on_device)
+                    AdaptiveMenuRoutes.FREE->AdaptiveAsset(R.drawable.aksara_fallback)
+                    AdaptiveMenuRoutes.DREAMING->AdaptiveAsset(R.drawable.aksara_dreaming)
                     else->AdaptiveAsset(R.drawable.nous_research_mark)
                 }
                 val (name,qualifier)=AdaptiveMenuRoutes.identity(id)

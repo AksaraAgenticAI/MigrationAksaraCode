@@ -26,10 +26,11 @@ test('existing Adaptive selector is shared with memory and voice',()=>{
  assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)/);
  assert.doesNotMatch(settings,/AksaraGlobalSelector\(VoiceLanguageStyles/);
  const voice=read(chat+"../voice/VoiceScreen.kt");
- assert.match(voice,/AksaraGlobalSelector\(VoicePersonalities,style,vertical=true\)/);
+ assert.doesNotMatch(voice,/AksaraGlobalSelector\(VoicePersonalities/);
+ assert.match(voice,/AksaraText\("Sara",Modifier.fillMaxWidth\(\)/);
  assert.match(voice,/AksaraGlobalSelector\(VoiceSpokenLanguages\.map\{spokenLanguageLabels\.getValue\(it\)\},spokenLanguageLabels\.getValue\(restoreVoiceSpokenLanguage\(spokenLanguage\)\),vertical=true\)/);
  const voiceOwner=read(chat+"../voice/VoiceContent.kt");
- assert.match(voiceOwner,/VoicePersonalities=listOf\("Default","Sara"\)/);
+ assert.match(voiceOwner,/VoicePersonalities=listOf\("Sara"\)/);
  assert.match(voiceOwner,/VoiceSpokenLanguages=listOf\("auto","ms-MY","en"\)/);
  assert.match(voiceOwner,/voiceSpokenLanguageInstruction\(spokenLanguage\)/);
  assert.match(voiceOwner,/putString\("spoken_language",next\)/);

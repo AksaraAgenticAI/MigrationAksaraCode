@@ -58,7 +58,7 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
     onStyle:(String)->Unit={},onAudioRoute:(Int?)->Unit={},onPushToTalk:(Boolean)->Unit={},
     onTalkHeld:(Boolean)->Unit={},onCorrectCaption:(String)->Boolean={false},
     captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false,actionableError:String?=null,
-    spokenLanguage:String="auto",onSpokenLanguage:(String)->Unit={}){
+    spokenLanguage:String="ms-MY",onSpokenLanguage:(String)->Unit={}){
     val margins=aksaraDeviceMargins()
     val endCallDescription=uiLabel("End call","Tamatkan sesi")
     val latestVolume by rememberUpdatedState(onVolume)
@@ -89,9 +89,9 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
     val mascotState=saraVoiceMotion(state,preview,actionableError!=null)
     val context=LocalContext.current.applicationContext
     val voiceCatalogue by produceState<org.json.JSONObject?>(null,context,style){
-        value=if(style=="Sara")withContext(Dispatchers.IO){SaraContentCatalog.read(context,"09_voice")}else null
+        value=withContext(Dispatchers.IO){SaraContentCatalog.read(context,"09_voice")}
     }
-    val voiceCopyId=if(preview||actionableError!=null||style!="Sara")null else when {
+    val voiceCopyId=if(preview||actionableError!=null)null else when {
         state.phase=="paused"->"sara.voice.silence.pause"
         state.phase=="reconnecting"->"sara.voice.recovery.active"
         state.ready&&state.phase=="listening"&&state.mic&&!state.pushToTalk&&!state.capturingAudio->"sara.voice.listening.ready"
@@ -102,7 +102,7 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
     val measuredLevel by animateFloatAsState(if(audioMotion)saraVoiceLevel(state,mascotState) else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-measured-level")
     BoxWithConstraints(Modifier.fillMaxSize()){
         ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop),ocean=true)
-        CompositionLocalProvider(LocalBackdrop provides voiceBackdrop,LocalAksaraColorCustomization provides (style!="Sara"&&LocalAksaraColorCustomization.current)){
+        CompositionLocalProvider(LocalBackdrop provides voiceBackdrop,LocalAksaraColorCustomization provides false){
         val compact=maxWidth<=360.dp
         val side=maxOf(if(compact)8.dp else 11.dp,margins.horizontal)
         Box(Modifier.fillMaxSize().then(if(flatTheme && (voiceDialog!=null || voiceFocus>.001f)) Modifier.hazeSource(voiceScene) else Modifier).aksaraModalForeground(!flatTheme && (voiceDialog!=null || voiceFocus>.001f))) {
@@ -135,7 +135,7 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
                                 }
                                 if(state.lastSpoken.isNotBlank()) {
                                     Spacer(Modifier.height(3.dp))
-                                    AksaraText((if(style=="Sara")"Sara" else "Aksara")+" · " + state.lastSpoken.takeLast(125),size=10f,line=14f,color=AksaraColors.muted)
+                                    AksaraText("Sara"+" · " + state.lastSpoken.takeLast(125),size=10f,line=14f,color=AksaraColors.muted)
                                 }
                                 if(state.transcriptWarning.isNotBlank()) {
                                     Spacer(Modifier.height(3.dp))
@@ -150,7 +150,7 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
             AksaraGlassSurface(Modifier.padding(horizontal=side).fillMaxWidth().wrapContentHeight(),radius=20.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
                 Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp)){
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        Column(Modifier.weight(1f)){AksaraText(uiLabel("Personality","Personaliti"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton(style,{voiceDialog="style"},Modifier.fillMaxWidth(),size=if(style.length>16)9.5f else 11f,height=42.dp,radius=17.dp)}
+                        Column(Modifier.weight(1f)){AksaraText(uiLabel("Personality","Personaliti"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton("Sara",{voiceDialog="style"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
                         Column(Modifier.weight(1f)){AksaraText(uiLabel("Thinking Mode","Mod pemikiran"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton(my.aksara.nativeapp.feature.chat.thinkingModeLabel(mode),{voiceDialog="mode"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
                     }
                     Spacer(Modifier.height(8.dp));AksaraText(uiLabel("Volume","Volum"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp))
@@ -225,7 +225,7 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
                 }
             }
             if(state.pushToTalk) {
-                AksaraText(if(mascotState==SaraMotionState.LISTENING)uiLabel("Listening to you…",if(style=="Sara")"Mendengar suara awak…" else "Mendengar suara kau…") else
+                AksaraText(if(mascotState==SaraMotionState.LISTENING)uiLabel("Listening to you…","Mendengar suara awak…") else
                     uiLabel("PTT active · hold the microphone to speak","PTT aktif · tahan ikon mikrofon untuk bercakap"),
                     Modifier.fillMaxWidth().padding(top=6.dp),size=10.5f,
                     color=AksaraColors.muted)
@@ -287,10 +287,7 @@ internal fun saraVoiceLevel(state:VoiceState,motion:SaraMotionState):Float = whe
                         my.aksara.nativeapp.feature.chat.ThinkingModeSelector(mode,onMode=onMode)
                     } else {
                         Spacer(Modifier.height(16.dp))
-                        my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(VoicePersonalities,style,vertical=true){choice->
-                            onStyle(choice)
-                            voiceDialog=null
-                        }
+                        AksaraText("Sara",Modifier.fillMaxWidth(),size=13f,textAlign=TextAlign.Center)
                         Spacer(Modifier.height(12.dp))
                         AksaraText(uiLabel("Spoken language","Bahasa pertuturan"),Modifier.fillMaxWidth(),size=11f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
                         my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(VoiceSpokenLanguages.map{spokenLanguageLabels.getValue(it)},spokenLanguageLabels.getValue(restoreVoiceSpokenLanguage(spokenLanguage)),vertical=true){choice->

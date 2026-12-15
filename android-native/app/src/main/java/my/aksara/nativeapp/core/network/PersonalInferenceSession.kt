@@ -28,6 +28,7 @@ internal class PersonalInferenceSession(
     private val credential:PersonalProviderVault.Credential
 ){
     private val brain=context.applicationContext.assets.open("shared-brain.txt").bufferedReader().use{it.readText()}
+    internal val brainChars get()=brain.length
     private val attempts=AtomicInteger()
     val providerId="byok_"+credential.profile.provider
     val modelId=credential.profile.model
@@ -37,13 +38,25 @@ internal class PersonalInferenceSession(
         if(access.billingFallback&&attempts.get()==1)BillingFallbackPolicy.payload(payload) else null
     internal fun transientFallbackPayload(payload:JSONObject,error:IOException):JSONObject? =
         if(access.mode=="Hybrid"&&access.transientFallback&&attempts.get()==1&&HybridFallbackPolicy.reason(error)!=null)BillingFallbackPolicy.payload(payload) else null
-    suspend fun generateMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null):ByteArray {
+    suspend fun generateMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null):ByteArray {
         require(task.provider==credential.profile.provider){"Activate the matching personal provider first. No media request sent."}
+        if(task.transcription&&task.provider=="openai")require(task.model==credential.profile.model&&credential.profile.mediaAdapter=="openai_transcription")
+        if(task.audio&&task.provider!="openrouter")require(task.model==credential.profile.model&&
+            credential.profile.mediaAdapter in setOf("gemini_music","gemini_speech","openai_audio")){
+            "Select a compatible discovered audio model first. No media request sent."
+        }
+        if(task.provider=="openrouter")require(credential.profile.model==task.model&&
+            credential.profile.mediaAdapter==(if(task.transcription)"openrouter_transcription" else if(task.speech)"openrouter_speech" else if(task.music)"openrouter_music" else if(task.video)"openrouter_video" else "openrouter_image")&&
+            (!task.speech||("speech_mp3" in credential.profile.mediaMethods&&("speech_voice:"+task.voice) in credential.profile.mediaMethods))&&
+            (!task.video||PersonalMediaRequest.supportsVideoParameters(credential.profile,task.seconds,task.size,task.quality))&&
+            (!task.requiresImage||credential.profile.mediaReference)&&(!task.video||task.referenceVideo||"text_to_video" in credential.profile.mediaMethods)){
+            "Select a discovered compatible OpenRouter media model first. No media request sent."
+        }
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
-        return credential.useKey{key->PersonalMediaWire.generate(task,key,beforePost,onReceipt,image)}
+        return credential.useKey{key->PersonalMediaWire.generate(task,key,beforePost,onReceipt,image,audioInput)}
     }
     suspend fun recoverMedia(task:PersonalMediaRequest,receipt:PersonalVideoReceipt):ByteArray{
-        require(task.provider=="gemini"&&credential.profile.provider=="gemini"){"Activate the original Gemini provider first."}
+        require(task.video&&credential.profile.provider==receipt.provider){"Activate the original media provider first."}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
         return credential.useKey{key->PersonalMediaWire.recover(task,key,receipt)}
     }
@@ -107,8 +120,7 @@ internal class PersonalInferenceSession(
                 else initial.getString("content")
             turns.getJSONObject(0).put("content",original)
         }
-        val bytes=system.toByteArray(Charsets.UTF_8).size.toLong()+transcript.toString().toByteArray(Charsets.UTF_8).size
-        profile.contextTokens?.let { if(bytes+limit+256L>it.toLong()) throw ApiFailure(413,"Selected model context allowance exceeded.") }
+        // No local bytes-as-token veto. The selected provider validates its actual window.
         val remaining=remainingInferenceCalls()
         if(remaining<1||allowTools&&remaining<2)throw ApiFailure(429,"Personal tool allowance exhausted.")
         val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,
@@ -178,6 +190,8 @@ internal class PersonalInferenceSession(
                 "concise"->append("\nAnswer concisely.")
             }
             if(prepared.optBoolean("summarize"))append("\nSummarize the conversation decisions and corrections in at most 160 words.")
+            prepared.optString("inlineMemoryNonce").takeIf{InlineMemoryFrame.validNonce(it)&&InlineMemoryFrame.eligible(prepared)}
+                ?.let{append("\n").append(InlineMemoryFrame.guidance(it))}
         }
         val history=prepared.optJSONArray("history")?:JSONArray()
         val contextData=JSONObject()
@@ -195,10 +209,8 @@ internal class PersonalInferenceSession(
             turns.put(JSONObject().put("role",role).put("content",row.getString("content")))
         }
         turns.put(JSONObject().put("role","user").put("content",questionWithContext))
-        // Conservative input bound for a known model; no inherited 4,400-token free ceiling.
-        val bytes=system.toByteArray(Charsets.UTF_8).size.toLong()+turns.toString().toByteArray(Charsets.UTF_8).size
-        profile.contextTokens?.let{if(bytes+limit+256L>it.toLong())
-            throw ApiFailure(413,"Selected context and output allowance exceed the model window. Reduce the request or choose a larger model.")}
+        // Optional context uses advisory model metadata, not a UTF-8 bytes-as-token veto.
+        // The actual wire body limit and the provider context response remain authoritative.
         val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images,plan.optString("effort"))}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
         val researchRequested=!prepared.optBoolean("nativeSynthesis")&&plan.optString("task")=="research"

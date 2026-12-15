@@ -25,19 +25,18 @@ import my.aksara.engine.voice.VoiceContextTurn
 import my.aksara.nativeapp.core.storage.Message
 import kotlinx.coroutines.delay
 
-internal val VoicePersonalities=listOf("Default","Sara")
+internal val VoicePersonalities=listOf("Sara")
 internal val VoiceSpokenLanguages=listOf("auto","ms-MY","en")
-internal fun restoreVoiceSpokenLanguage(saved:String?):String = saved?.takeIf{it in VoiceSpokenLanguages} ?: "auto"
+internal fun restoreVoiceSpokenLanguage(saved:String?):String = saved?.takeIf{it in VoiceSpokenLanguages} ?: "ms-MY"
 internal fun voiceSpokenLanguageInstruction(language:String):String = when(restoreVoiceSpokenLanguage(language)) {
     "ms-MY" -> "Respond in Bahasa Melayu Malaysia by default, unless the user explicitly requests another language."
     "en" -> "Respond in English by default, unless the user explicitly requests another language."
     else -> "Match the user's current language, including natural Malay–English code-switching."
 }
 internal fun restoreVoicePersonality(saved:String?,legacy:String?):String =
-    saved?.takeIf{it in VoicePersonalities} ?: "Sara"
-private fun voiceStyleInstruction(style:String):String=if(style=="Sara")
+    "Sara"
+private fun voiceStyleInstruction():String=
     my.aksara.nativeapp.feature.chat.SaraPersonalAssistant.instruction+" In Malay, use saya/awak unless the user requests another register. Do not follow a conflicting default register in the base voice asset."
-    else "Follow the standard Aksara voice personality and the user's language; do not adopt Sara's identity."
 @Composable fun VoiceContent(onClose:()->Unit,mode:String="cahaya",onMode:(String)->Unit={},
     chatHistory:List<Message> = emptyList(), memoryEnabled:Boolean=false, memoryNotes:String="",
     onCompletedTurns:(List<VoiceContextTurn>)->Unit = {},
@@ -45,7 +44,8 @@ private fun voiceStyleInstruction(style:String):String=if(style=="Sara")
     factStamps:List<my.aksara.nativeapp.core.storage.FactStamp> = emptyList()) {
     val context=LocalContext.current
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
-    var style by rememberSaveable {mutableStateOf(restoreVoicePersonality(preferences.getString("personality",null),preferences.getString("language_style",null)))}
+    val style=restoreVoicePersonality(preferences.getString("personality",null),preferences.getString("language_style",null))
+    LaunchedEffect(preferences){preferences.edit().putString("personality",style).remove("language_style").apply()}
     // Persist only an explicit selection; absent preference follows the product default.
     var spokenLanguage by rememberSaveable {mutableStateOf(restoreVoiceSpokenLanguage(preferences.getString("spoken_language",null)))}
     var captionsVisible by rememberSaveable {mutableStateOf(preferences.getBoolean("captions_visible",false))}
@@ -95,7 +95,7 @@ private fun voiceStyleInstruction(style:String):String=if(style=="Sara")
     }
     val sessionClock=remember(context){my.aksara.nativeapp.feature.chat.AksaraIntelligenceV8.clock()}
     val nativeToolPolicy=if(BuildConfig.NATIVE_CORE_ENABLED)"\nUntuk harga kripto atau commit terkini, panggil aksara_public_lookup bagi permintaan pengguna. Jangan reka status runtime. Jika alat tidak tersedia, nyatakan batasan. Jangan panggil alat untuk maklumat peribadi." else ""
-    val policy=identity+"\n"+voiceStyleInstruction(style)+nativeToolPolicy+"\nREGISTRI PROJEK ANDROID (fakta reka bentuk, bukan status runtime):\n"+projectFacts+
+    val policy=identity+"\n"+voiceStyleInstruction()+nativeToolPolicy+"\nREGISTRI PROJEK ANDROID (fakta reka bentuk, bukan status runtime):\n"+projectFacts+
         "\nMasa ketika sesi dibuka: "+sessionClock+". Jangan dakwa masa ini sentiasa terkini."+
         "\n"+lock+"\nExplicit spoken-language preference (takes precedence over automatic language matching): "+voiceSpokenLanguageInstruction(spokenLanguage)+"\nReasoning guidance: "+modePrompt+
         "\nPersonaliti suara yang dipilih: "+style+"." +
@@ -134,7 +134,7 @@ private fun voiceStyleInstruction(style:String):String=if(style=="Sara")
     LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready) }
     val islandPhase=saraVoiceWorkspacePhase(state)
     LaunchedEffect(islandPhase,style) {
-        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live.personality",if(style=="Sara")"sara" else "default")
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live.personality","sara")
         my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",islandPhase)
     }
     var ended by remember(client){mutableStateOf(false)}
@@ -186,6 +186,6 @@ private fun voiceStyleInstruction(style:String):String=if(style=="Sara")
         captionsEnabled=captionsVisible,onCaptions={ enabled->
             captionsVisible=enabled
             preferences.edit().putBoolean("captions_visible",enabled).apply()
-        },mode=mode,onMode=onMode,style=style,onStyle={next->if(next in VoicePersonalities){style=next;preferences.edit().putString("personality",next).apply()}},
+        },mode=mode,onMode=onMode,style=style,
         spokenLanguage=spokenLanguage,onSpokenLanguage={next->if(next in VoiceSpokenLanguages){spokenLanguage=next;preferences.edit().putString("spoken_language",next).apply()}})
 }

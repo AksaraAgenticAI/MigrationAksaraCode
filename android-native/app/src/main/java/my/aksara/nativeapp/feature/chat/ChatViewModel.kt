@@ -241,7 +241,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             // Natural owner statements only; never assistant output or raw recording.
             if(epoch==eraseEpoch&&!archiveMutation&&contextReadable&&savedContext.memoryEnabled&&!state.value.busy){
                 val old=savedContext
-                val captured=messages.filter{it.role=="user"&&!it.incomplete&&!NativeSemanticRetrieval.isPrivate(it.text)&&!it.text.trimStart().startsWith("/")}
+                val captured=messages.filter{it.role=="user"&&!it.incomplete&&!NativeSemanticRetrieval.blocksMemory(it.text)&&!it.text.trimStart().startsWith("/")}
                     .fold(old){context,message->
                         val learned=AksaraMemoryProfile.learn(context.memoryNotes,message.text)
                         if(learned==context.memoryNotes)context
@@ -661,6 +661,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             var checkpoint: Job? = null
             var inferenceStarted = android.os.SystemClock.elapsedRealtime()
             var pendingOwnerSynthesis: String? = null
+            var pendingInlineProposal: String? = null
             try {
                 // Persist the user's prompt before any summarization or inference.
                 // Cancellation, process death or upstream failure must not erase this turn.
@@ -802,19 +803,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val capture=captureOwnerMemory(memoryQuestion,user,localOnly,explicitMemorySave,nativeDeterministic,
                     !publicOnly&&effective==null&&documentText.isBlank()&&!hasPlugin&&attachmentNames.isEmpty()&&
                         (media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0,
-                    providerProposal=if(!localOnly&&explicitMemorySave&&AksaraMemoryProfile.isManagementRequest(memoryQuestion))
+                    providerProposal=if(!localOnly&&explicitMemorySave&&AdaptivePoolConsent.allowed(getApplication<Application>()))
                         { prompt -> interpretMemoryCommand(memoryQuestion,prompt,planSelected) } else null)
                 pendingOwnerSynthesis=capture.synthesis
                 memoryWriteFailed=capture.failed
                 if(explicitMemorySave){
                     val expected=AksaraMemoryProfile.learn("",memoryQuestion)
                     val management=AksaraMemoryProfile.isManagementRequest(memoryQuestion)
-                    val saved=capture.receipt&&(management||expected.isNotBlank()&&expected.lines().all{it in savedContext.memoryNotes.lines()})
+                    val entries=capture.savedEntries.ifEmpty{expected.lines().filter{it.isNotBlank()}}
+                    val saved=capture.receipt&&(management||entries.isNotEmpty()&&entries.all{it in savedContext.memoryNotes.lines()})
                     val reply=when {
                         !contextReadable||!savedContext.memoryEnabled->"Memori tidak tersedia atau dimatikan. Tiada maklumat disimpan."
                         memoryWriteFailed->"Aku belum dapat mengesahkan perubahan memori ini. Tiada pengesahan simpanan diberikan. Semak Memory Summary atau cuba semula."
                         saved&&management->"Perubahan memori disahkan dalam Memory Summary."
-                        saved->"Disimpan dalam memori Aksara:\n"+expected.lines().joinToString("\n"){it.substringAfter("] ").replace(" => ",": ")}+"\nHanya butiran yang disahkan oleh penghurai memori disimpan."
+                        saved->"Disimpan dalam memori Aksara:\n"+entries.joinToString("\n"){it.substringAfter("] ").replace(" => ",": ")}+"\nButiran ini disahkan dalam memori setempat."
                         else->"Maklumat ini belum disimpan. Gunakan arahan ingatan yang jelas dan maklumat bukan sensitif; maklumat yang tidak disokong tidak disimpan secara automatik."
                     }
                     val model="native-profile-capture-v1"
@@ -874,21 +876,22 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val localQuestion=LocalChatRoute.question(routeQuestion)
                     val localPromptQuestion=SaraPersonalAssistant.forInference(localQuestion,saraTurn)
                     var notes=ContextPolicy.selectMemory(savedContext.memoryNotes, localQuestion,
-                        savedContext.learning, enabled = savedContext.memoryEnabled && contextReadable)
+                        savedContext.learning, enabled = savedContext.memoryEnabled && contextReadable,localOnly=true)
                     var localHistory = previous
                     if (savedContext.memoryEnabled && contextReadable && storageReadable &&
-                        ContextPolicy.canRankHistory(localQuestion, state.value.archive.size) &&
+                        ContextPolicy.canRankHistory(localQuestion, state.value.archive.size, savedContext.memoryNotes) &&
                         NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())) {
                         try {
                             val engine = ensureUnifiedContextEngine()
                             if (engine != null) {
                                 val corpus = state.value.archive
                                 val retrieval = derivedContext.retrieve(engine, previous, corpus, localQuestion,
-                                    contextFingerprint(corpus), 16_000, 24, savedContext.learning.factStamps,savedContext.memoryNotes)
+                                    contextFingerprint(corpus), 16_000, 24, savedContext.learning.factStamps,savedContext.memoryNotes,
+                                     semanticSessionStarts=state.value.sessionStarts)
                                 localHistory = retrieval.history
                                 notes=ContextPolicy.selectMemory(savedContext.memoryNotes,localQuestion,savedContext.learning,
                                     enabled=savedContext.memoryEnabled&&contextReadable,
-                                    semanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct())
+                                    semanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct(),localOnly=true)
                             }
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { derivedContext.resetEngine() }
@@ -1024,7 +1027,27 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // for private native actions, local commands, explicit MCP approval or BYOK/Hybrid.
                 // Snapshot personal admission once. Adaptive automatic access may be configured
                 // without excluding ChatGPT on turns not admitted to the personal provider.
-                val personalRoute=if(routeQuestion.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(if(publicOnly)publicQuestion else routeQuestion)}
+                // Only a user-selected inline image, not a document or cloud receipt,
+                // can be passed to a paid reference-media adapter.
+                val referenceMedia=effective?.let{attachment->
+                    attachment.documentText.isBlank()&&attachment.receiptsJson=="[]"&&
+                        runCatching{JSONArray(attachment.mediaJson).let{rows->
+                            rows.length()==1&&rows.getJSONObject(0).optString("mimeType") in setOf("image/jpeg","image/png","image/webp")
+                        }}.getOrDefault(false)
+                }==true
+                val referenceAudio=effective?.let{attachment->
+                    attachment.documentText.isBlank()&&attachment.receiptsJson=="[]"&&
+                        runCatching{JSONArray(attachment.mediaJson).let{rows->
+                            rows.length()==1&&rows.getJSONObject(0).optString("mimeType") in setOf("audio/mpeg","audio/wav","audio/x-wav","audio/mp4","audio/x-m4a","audio/ogg","audio/webm","audio/flac")
+                        }}.getOrDefault(false)
+                }==true
+                val personalRoute=if(routeQuestion.trim().startsWith("CAMERA_VISION_SEARCH:",true))null else withContext(Dispatchers.IO){
+                    val vault=PersonalProviderVault(getApplication<Application>())
+                    if(BuildConfig.NATIVE_CORE_ENABLED&&!publicOnly&&!localOnly&&!hasPlugin&&
+                        (referenceMedia||referenceAudio||effective==null&&documentText.isBlank()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0))
+                        vault.routeWithMediaDiscovery(routeQuestion,referenceMedia,referenceAudio)
+                    else vault.route(if(publicOnly)publicQuestion else routeQuestion,referenceMedia,referenceAudio)
+                }
                 val planModel=ChatGptTrialOwner.chosen
                 val functionExpression=if(BuildConfig.NATIVE_CORE_ENABLED&&effective==null&&documentText.isBlank()&&
                     !hasPlugin&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0&&
@@ -1077,10 +1100,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val planEpisode=archiveRequest
                 val explicitPlanArchive=if(planSelected&&planEpisode?.cloud==true&&!publicOnly&&!hasPlugin&&effective==null&&
-                    documentText.isBlank()&&savedContext.memoryEnabled&&contextReadable&&!NativeSemanticRetrieval.isPrivate(routeQuestion)&&
+                    documentText.isBlank()&&savedContext.memoryEnabled&&contextReadable&&!NativeSemanticRetrieval.blocksMemory(routeQuestion)&&
                     personalRoute==null){
                     val hits=recall(planEpisode)
-                    if(hits.isEmpty())"" else NativeEpisodicMemory.context(hits).takeUnless{NativeSemanticRetrieval.isPrivate(it)}.orEmpty()
+                    if(hits.isEmpty())"" else NativeEpisodicMemory.context(hits).takeUnless{NativeSemanticRetrieval.blocksMemory(it)}.orEmpty()
                 }else ""
                 val planAttachment=if(planSelected&&!hasPlugin)ChatGptPlanRouting.attachmentParts(effective,planModel) else null
                 val planWeb=planSelected&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(routeQuestion,planModel)
@@ -1101,10 +1124,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val useMemory=savedContext.memoryEnabled&&contextReadable
                     var notes=ContextPolicy.selectMemory(savedContext.memoryNotes, question, savedContext.learning, enabled = useMemory)
                     var preferredPlanIds=emptySet<String>()
+                    var selectedPlanHistory:List<Message>?=null
                     // The existing encrypted archive/index remains authoritative. Local optional E5
                     // and graph ranking is used for the current session, never remote embedding.
-                    if(useMemory&&explicitPlanArchive.isBlank()&&!planWeb&&!planSkill&&planNative==null&&planAttachment==null&&
-                        ContextPolicy.canRankHistory(question, state.value.archive.size) &&
+                    if(useMemory&&explicitPlanArchive.isBlank()&&!planWeb&&!planSkill&&planNative==null&&
+                        ContextPolicy.canRankHistory(question, state.value.archive.size, savedContext.memoryNotes) &&
                         NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())){
                         try{
                             derivedContext.awaitPendingClear()
@@ -1112,11 +1136,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             if(engine!=null){
                                 val began=android.os.SystemClock.elapsedRealtime()
                                 val semanticCorpus = state.value.archive
-                                val retrieval=derivedContext.retrieve(engine,previous,semanticCorpus,question,contextFingerprint(semanticCorpus),16000,24,savedContext.learning.factStamps,savedContext.memoryNotes)
+                                val retrieval=derivedContext.retrieve(engine,previous,semanticCorpus,question,contextFingerprint(semanticCorpus),ChatGptPlanRouting.historyBudget(question,previous.size),24,savedContext.learning.factStamps,savedContext.memoryNotes,
+                                     semanticSessionStarts=state.value.sessionStarts)
                                 val ids=retrieval.history.map{it.id}.toSet()
                                 preferredPlanIds=ids
+                                selectedPlanHistory=retrieval.history
                                 notes=ContextPolicy.selectMemory(savedContext.memoryNotes,question,savedContext.learning,
-                                    enabled=useMemory,semanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct())
+                                    enabled=useMemory,semanticTopics=if(savedContext.learning.semanticEnabled)retrieval.skillTopics else emptyList(),
+                                    semanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct())
                                 mutable.update{it.copy(lastRetrievalMs=android.os.SystemClock.elapsedRealtime()-began,
                                     lastSemanticMatches=retrieval.semanticMatches.size,lastGraphMatches=retrieval.graphMatches.size)}
                             }
@@ -1124,18 +1151,21 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         catch(_:Exception){derivedContext.resetEngine();preferredPlanIds=emptySet()}
                         catch(_:LinkageError){derivedContext.resetEngine();preferredPlanIds=emptySet()}
                     }
+                    val planInline=if(pendingOwnerSynthesis!=null&&!localOnly&&useMemory&&
+                        AdaptivePoolConsent.allowed(getApplication<Application>())&&!planWeb&&!planSkill&&planNative==null&&
+                        planAttachment==null&&explicitPlanArchive.isBlank()&&
+                        InlineMemoryFrame.eligible(JSONObject().put("question",question)))InlineMemoryFrame()else null
                     val input=ChatGptPlanRouting.input(question,
                         ContextPolicy.withoutSupersededPairs(previous,savedContext.learning.factStamps),
                         notes,useMemory,state.value.mode,
                         web=planWeb,attachments=planAttachment,model=planModel,skill=planSkill,native=planNative!=null,
                         capabilityFacts=if(ChatGptPlanRouting.capabilityQuestion(question))ChatGptPlanRouting.capabilityFacts(planModel,BuildConfig.NATIVE_CORE_ENABLED)else "",
-                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,sara=saraTurn)
+                        preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,sara=saraTurn,selectedHistory=selectedPlanHistory,inlineMemoryNonce=planInline?.nonce)
                     val effort=ChatGptPlanRouting.effort(planModel,state.value.mode,question)
                     // No fallback for attachments, tool actions, a partially streamed answer, or
                     // unconsented private context. Existing Adaptive transport owns fallback.
-                    val fallbackPrefs=getApplication<Application>().getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE)
                     val allowPlanFallback=explicitPlanArchive.isBlank()&&planAttachment==null&&planNative==null&&!planSkill&&
-                        (previous.isEmpty()&&notes.isBlank()||fallbackPrefs.getBoolean("context_fallback",false))
+                        (previous.isEmpty()&&notes.isBlank()||AdaptivePoolConsent.allowed(getApplication<Application>()))
                     if(ChatGptTrialOwner.blocked.isNotBlank()&&allowPlanFallback)planFallback=true
                     else {
                         renderer=pending.startRenderer(this)
@@ -1164,7 +1194,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                         val response=if(planSkill&&!planWeb)ChatGptTrialOwner.respondSkill(input)
                                         else ChatGptTrialOwner.respondTurnObserved(input,
                                             tools=if(planWeb)JSONArray().put(JSONObject().put("type","web_search")) else null,
-                                            effort=effort,onDelta={delta->if(delta.isNotEmpty()){emitted.set(true);if(!planWeb)deltas.trySend(delta)}},
+                                            effort=effort,onDelta={delta->if(delta.isNotEmpty()){
+                                                emitted.set(true)
+                                                val visible=planInline?.delta(delta)?:delta
+                                                if(!planWeb&&visible.isNotEmpty())deltas.trySend(visible)
+                                            }},
                                             onActivity={key,status->
                                                 if(planWeb&&activeRequestId==requestId)mutable.update{v->
                                                     if(status=="running"||key in v.executionTools)v.copy(responsePhase=if(status=="running")"native_tool" else v.responsePhase,executionTools=v.executionTools+(key to status))else v
@@ -1176,7 +1210,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                         val unavailable=planWeb&&!webVerified||planSkill&&!planWeb&&turn.localTools.isEmpty()
                                         val audit=mapOf("Access mode" to "ChatGPT Plus","Reasoning request" to (effort?:"model default"))+
                                             turn.usage.mapKeys{(key,_)->"Usage "+key}.mapValues{(_,value)->value.toString()}
-                                        ChatEvent.Done(if(unavailable)if(planWeb)"Carian web tidak disahkan. Tiada sumber akan direka." else "Katalog kemahiran belum dapat disahkan." else turn.text,
+                                        val framed=planInline?.finish(turn.text)
+                                        if(!unavailable&&turn.localTools.isEmpty()&&turn.sources.isEmpty()&&
+                                            framed?.proposal!=null)pendingInlineProposal=framed.proposal
+                                        ChatEvent.Done(if(unavailable)if(planWeb)"Carian web tidak disahkan. Tiada sumber akan direka." else "Katalog kemahiran belum dapat disahkan." else framed?.reply?:turn.text,
                                             "chatgpt_plan",if(webVerified)turn.sources else emptyList(),model=response.first,
                                             researchStatus=if(unavailable)"native_unavailable" else if(webVerified)"web_search" else "",
                                             toolsUsed=turn.localTools+if(webVerified)listOf("openai_web_search") else emptyList(),
@@ -1204,7 +1241,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             NativeEcosystemBridge.chatCompleted()
                             if(result.toolsUsed.contains("openai_web_search"))NativeEcosystemBridge.researchCompleted()
                             derivedContext.invalidateFingerprint()
-                            if (useMemory && !planWeb && !planSkill && planNative == null && planAttachment == null &&
+                            if (useMemory && !planWeb && !planSkill && planNative == null &&
                                 explicitPlanArchive.isBlank() && result.reply.isNotBlank()) {
                                 contextMaintenance.recordUsage(ChatGptPlanRouting.selectedNotes(notes))
                             }
@@ -1229,7 +1266,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val nativeAgent=explicitAgent || automaticAgent!=null
                 val nativeEligible=!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin
                 val autonomousObservation=if(nativeEligible)NativeRuntimePlanner.autonomousObservation(routeQuestion)else null
-                if(!publicOnly && autonomousObservation==null && (AutonomousCore.isRequest(routeQuestion)||AutonomousCore.isLegacy(routeQuestion))){
+                val naturalMediaCommand=if((nativeEligible&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0||
+                    (referenceMedia||referenceAudio)&&!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&!hasPlugin))
+                    personalRoute?.second?.profile?.let{PersonalMediaRequest.naturalCommand(it,routeQuestion,referenceMedia,referenceAudio)} else null
+                if(!publicOnly && autonomousObservation==null && (naturalMediaCommand!=null||AutonomousCore.isRequest(routeQuestion)||AutonomousCore.isLegacy(routeQuestion))){
                     observedAutonomousId=assistant.id
                     val ctx=getApplication<Application>()
                     val progress:(String,String)->Unit={step,status->
@@ -1243,6 +1283,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val result=ChatAutonomousTurnRunner.run(ctx,api,assistant.id,routeQuestion,nativeEligible,effective,documentText,
                         approve={proposal->if(activeRequestId==requestId)awaitMcpApproval(proposal) else false},
                         hasInlineMediaOrUploads=(media?.length()?:0)>0||(uploadedFiles?.length()?:0)>0,
+                        naturalMediaCommand=naturalMediaCommand,
                         progress=progress,
                         markUnavailable={
                             if(activeRequestId==requestId)mutable.update{v->v.copy(executionTools=v.executionTools.mapValues{(_,status)->if(status in setOf("queued","running"))"unavailable" else status})}
@@ -1274,7 +1315,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 // Explicit Studio requests and clear variations use model reasoning; local matching is outage recovery.
                 val selected=if((localImage!=null||imageFollowUp&&priorImagePrompt.isNotBlank())&&!nativeAgent){
                     mutable.update{it.copy(responsePhase="semantic_intent")}
-                    val sharing=getApplication<Application>().getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE).getBoolean("context_fallback",false)
+                    val sharing=AdaptivePoolConsent.allowed(getApplication<Application>())
                     val decision=SemanticNativeActions.resolve(api,routeQuestion,priorImagePrompt,sharing)
                     ensureActive()
                     semanticResolved=decision!=null
@@ -1417,7 +1458,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     (personalSession == null || personalSession.publicResearchAllowed) && runMcp(api, personalSession, personalRoute!=null, true, false)) return@launch
                 val episode=archiveRequest.takeIf { BuildConfig.NATIVE_CORE_ENABLED }
                 val recalled=if(episode!=null)recall(episode) else emptyList()
-                val localEpisode=if(episode==null)null else if(!savedContext.memoryEnabled||!contextReadable)"Memori tidak tersedia." else if(episode.topic.isBlank())"Format: ingat sesi lama: topik (setempat), atau rujuk sesi lama: soalan (Gemini sahaja)." else if(!episode.cloud||recalled.isEmpty())NativeEpisodicMemory.render(recalled) else null
+                val localEpisode=if(episode==null)null else if(!savedContext.memoryEnabled||!contextReadable)"Memori tidak tersedia." else if(episode.topic.isBlank())"Format: ingat sesi lama: topik (setempat), atau rujuk sesi lama: soalan (Adaptive yang layak)." else if(!episode.cloud||recalled.isEmpty())NativeEpisodicMemory.render(recalled) else null
                 val localBridge=if(!publicOnly&&BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin&&episode==null)withContext(Dispatchers.IO){runCatching{NativeEcosystemBridge.answer(getApplication<Application>(),routeQuestion)}.getOrElse{"Snapshot setempat tidak tersedia."}}else null
                 val direct=localEpisode?:localBridge
                 if(direct!=null){
@@ -1557,16 +1598,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 derivedContext.awaitPendingClear()
                 val personalContextLimits=personalRoute?.let{(access,credential)->
-                    PersonalContextBudget.limits(credential.profile,access,NativeMemoryIntegrity.memoryBudget(question,completed.size),question.length+(effective?.documentText?:documentText).length+pluginContext.length)
+                    PersonalContextBudget.limits(credential.profile,access,NativeMemoryIntegrity.memoryBudget(question,completed.size),question.length+(effective?.documentText?:documentText).length+pluginContext.length,personalSession?.brainChars?:0)
                 }
                 var inferenceHistory = completed
                 val inferenceMemoryNotes = savedContext.memoryNotes
                 var semanticContextEngine: UnifiedContextEngine? = null
                 var indexedSemanticCorpus: List<Message> = emptyList()
                 var localSemanticFactTopics: List<String> = emptyList()
-                if (!isolatedContext && !publicOnly && ContextPolicy.canRankHistory(question, state.value.archive.size) &&
+                var localSemanticSkillTopics: List<String> = emptyList()
+                if (!isolatedContext && !publicOnly && ContextPolicy.canRankHistory(question, state.value.archive.size, savedContext.memoryNotes) &&
                     savedContext.memoryEnabled && contextReadable && episode == null &&
-                    effective == null && documentText.isBlank() && !hasPlugin &&
                     NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())) {
                     try {
                         mutable.update { it.copy(responsePhase = "recall") }
@@ -1579,7 +1620,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             val retrieval = derivedContext.retrieve(engine, previous, semanticCorpus, question, fingerprint,
                                 maxHistoryChars = personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question, completed.size),
                                 maxHistoryTurns = personalContextLimits?.turns ?: 24,
-                                factStamps = savedContext.learning.factStamps,memoryNotes=inferenceMemoryNotes)
+                                factStamps = savedContext.learning.factStamps,memoryNotes=inferenceMemoryNotes,
+                                 semanticSessionStarts=state.value.sessionStarts)
                             mutable.update { it.copy(
                                 lastRetrievalMs = android.os.SystemClock.elapsedRealtime() - retrievalStarted,
                                 lastSemanticMatches = retrieval.semanticMatches.size,
@@ -1587,6 +1629,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             ) }
                             inferenceHistory = retrieval.history
                             localSemanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(inferenceMemoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct()
+                            localSemanticSkillTopics=retrieval.skillTopics
                             semanticContextEngine = engine
                         }
                     } catch (e: CancellationException) {
@@ -1603,7 +1646,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         inferenceHistory = completed
                     }
                 }
-                val semanticTopics=if(personalSession==null&&!isolatedContext&&question.length>=24&&BuildConfig.NATIVE_CORE_ENABLED&&savedContext.memoryEnabled&&savedContext.learning.semanticEnabled&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())&&effective==null && documentText.isBlank() && !hasPlugin){
+                val semanticTopics=if(!savedContext.learning.semanticEnabled)emptyList()
+                else if(semanticContextEngine!=null)localSemanticSkillTopics
+                else if(personalSession==null&&!isolatedContext&&question.length in 4..1000&&BuildConfig.NATIVE_CORE_ENABLED&&savedContext.memoryEnabled&&savedContext.learning.semanticEnabled&&AdaptivePoolConsent.allowed(getApplication<Application>())&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())&&effective==null && documentText.isBlank() && !hasPlugin){
                     try{withTimeoutOrNull(1_200L){NativeSemanticRetrieval.rank(api,question,savedContext.learning)}?:emptyList()}
                     catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
                 }else emptyList()
@@ -1639,6 +1684,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     effective, pluginContext, hasPlugin, semanticTopics, semanticContextEngine != null,
                     personalContextLimits, personalRoute, nativeEligible, semanticResolved, episode != null,
                     episode?.cloud == true, recalled, requestId,localSemanticFactTopics,sara=saraTurn)
+                val transportInline=if(BuildConfig.NATIVE_CORE_ENABLED&&pendingOwnerSynthesis!=null&&!localOnly&&
+                    !isolatedContext&&!publicOnly&&effective==null&&!hasPlugin&&episode==null&&functionExpression==null&&
+                    AdaptivePoolConsent.allowed(getApplication<Application>())&&InlineMemoryFrame.eligible(payload))
+                    InlineMemoryFrame()else null
+                transportInline?.let{payload.put("inlineMemoryNonce",it.nonce)}
                 if(planFallback)mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT Plus"))})}
                 renderer = pending.startRenderer(this)
                 if (activeRequestId == requestId)
@@ -1652,6 +1702,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     semanticResolved, episode != null, assistant.id, pending,
                     isCurrentRequest = { activeRequestId == requestId },
                     elapsedMs = { android.os.SystemClock.elapsedRealtime()-inferenceStarted },
+                    inlineMemory=transportInline,
                     finalizeDelegated = if(planSelected&&personalSession==null&&!publicOnly&&!hasPlugin&&effective!=null&&planAttachment==null&&
                         ChatGptTrialOwner.blocked.isBlank()&&personalRoute==null){
                         { observation ->
@@ -1670,6 +1721,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }else null)
                 val finished=transportOutcome.finished
+                pendingInlineProposal=transportOutcome.inlineProposal
                 if(planFallback&&finished!=null&&activeRequestId==requestId)mutable.update{v->v.copy(messages=v.messages.map{m->
                     if(m.id==assistant.id)m.copy(fallbackUsed=true)else m},nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT Plus"))})}
                 if (finished != null && semanticContextEngine != null && savedContext.memoryEnabled &&
@@ -1726,66 +1778,81 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 mutable.update { it.copy(error = message) }
                 NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_INTERRUPTED)
             } finally {
-                finalizeChatRequest(requestId,user,assistant,backgroundChat,renderer,checkpoint,pending,inferenceStarted,pendingOwnerSynthesis)
+                finalizeChatRequest(requestId,user,assistant,backgroundChat,renderer,checkpoint,pending,inferenceStarted,pendingOwnerSynthesis,pendingInlineProposal)
             }
         }
         return true
     }
-    /** Interpretation is an ordinary bounded inference on the admitted route,
-     * never a cloud memory store or a remote mutation. No history or notes. */
-    private suspend fun interpretMemoryCommand(question:String,prompt:String,planSelected:Boolean):String? {
-        val personal=withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(question)}
-        if(personal==null&&planSelected){
-            if(ChatGptTrialOwner.blocked.isNotBlank())return null
-            val input=JSONArray().put(JSONObject().put("role","developer").put("content",
-                "Interpret the explicit memory command as JSON only. You have no memory write access."))
-                .put(JSONObject().put("role","user").put("content",prompt))
-            val result=NativeInferenceScheduler.run{ChatGptTrialOwner.respondTurn(input)}.second
-            return result.text.takeIf{result.calls.isEmpty()}
+    /** One interpreter over the already activated provider routes. Proposals
+     * carry only the source statement/command, never the saved memory ledger.
+     * A paid route is selected by its existing access policy, not by failure
+     * of a free provider. Each interpretation is a separate bounded task. */
+    private suspend fun interpretMemoryCommand(question:String,prompt:String,planSelected:Boolean):String? =
+        interpretOwnerMemory(question,prompt,planSelected,management=AksaraMemoryProfile.isManagementRequest(question))
+
+    private suspend fun interpretMemoryCapture(question:String,prompt:String,answer:Message?):String? =
+        interpretOwnerMemory(question,prompt,ChatGptTrialOwner.routeSelected,answer=answer)
+
+    private suspend fun interpretOwnerMemory(question:String,prompt:String,planSelected:Boolean,
+        answer:Message?=null,management:Boolean=false):String? {
+        val app=getApplication<Application>()
+        fun authorized()=contextReadable&&savedContext.memoryEnabled&&AdaptivePoolConsent.allowed(app)&&
+            !LocalChatRoute.requested(question)&&!NativeSemanticRetrieval.blocksMemory(question)
+        if(!authorized()||prompt.length>32_000)return null
+        fun valid(text:String?):String?=text?.takeIf{
+            if(management)AksaraMemoryProfile.decodeProposal(it)!=null
+            else AksaraMemoryProfile.groundedProposal(question,it)
         }
-        val payload=WebBrainBridge.chatPayload(prompt,emptyList(),"cahaya","",false,"",emptyList())
-        // Call the personal session directly: do not switch providers when a
-        // selected personal route fails. Adaptive uses its existing transport.
-        val result=if(personal!=null){
-            val (access,credential)=personal
-            NativeInferenceScheduler.run{PersonalInferenceSession(getApplication<Application>(),access,credential).post(payload)}
-        }else api.post(BackendRoutes.CHAT,payload)
-        return result.optString("reply").takeIf{it.isNotBlank()}
-    }
-    /** Reuse the explicitly selected route that delivered the current turn.
-     * No new Adaptive recipient or unrelated fallback for memory extraction. */
-    private suspend fun interpretMemoryCapture(question:String,prompt:String,answer:Message):String? {
-        if(answer.provider=="chatgpt_plan"&&ChatGptTrialOwner.routeSelected&&ChatGptTrialOwner.blocked.isBlank()&&
-            answer.model==ChatGptTrialOwner.chosen){
-            val input=JSONArray().put(JSONObject().put("role","developer").put("content",
-                "Extract grounded owner memory proposals as JSON only. You have no memory write access."))
-                .put(JSONObject().put("role","user").put("content",prompt))
-            val result=NativeInferenceScheduler.run{ChatGptTrialOwner.respondTurn(input)}
-            return result.second.text.takeIf{result.first==answer.model&&result.second.calls.isEmpty()}
-        }
+        suspend fun attempt(block:suspend ()->String?):String?=try{
+            if(!authorized())null else valid(block())
+        }catch(e:CancellationException){throw e}catch(_:Exception){null}
         val payload=WebBrainBridge.chatPayload(prompt,emptyList(),"cahaya","",false,"",emptyList())
             .put("nativeSynthesis",true).put("contextFallback",false)
-        val personal=withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(question)}
+        val personal=withContext(Dispatchers.IO){PersonalProviderVault(app).route(question)}
         if(personal!=null){
             val (access,credential)=personal
-            if(answer.provider!="byok_"+credential.profile.provider||answer.model!=credential.profile.model)return null
-            return NativeInferenceScheduler.run{PersonalInferenceSession(getApplication<Application>(),access,credential).post(payload)}
-                .optString("reply").takeIf{it.isNotBlank()}
+            // Never send an extraction to an unselected stored API key.
+            // Keep named paid access and call allowance under the existing vault.
+            return attempt{
+                NativeInferenceScheduler.run{PersonalInferenceSession(app,access,credential).post(payload)}
+                    .optString("reply")
+            }
         }
-        // Use the existing Adaptive gateway protocol with exactly one provider:
-        // the recipient that already received this turn. No archive or notes.
-        val provider=answer.provider?:return null
-        if(!BuildConfig.NATIVE_CORE_ENABLED||provider !in NativeRequestPolicy.memoryProposalProviders)return null
-        val result=api.post(BackendRoutes.CHAT,payload.put("memoryProposalProvider",provider))
-        return result.optString("reply").takeIf{result.optString("provider")==provider&&it.isNotBlank()}
+        if(planSelected&&ChatGptTrialOwner.routeSelected&&ChatGptTrialOwner.blocked.isBlank()){
+            val chosen=ChatGptTrialOwner.chosen
+            val result=attempt{
+                val input=JSONArray().put(JSONObject().put("role","developer").put("content",
+                    "Interpret owner memory as grounded JSON only. You have no memory write access."))
+                    .put(JSONObject().put("role","user").put("content",prompt))
+                val response=NativeInferenceScheduler.run{ChatGptTrialOwner.respondTurn(input)}
+                response.second.text.takeIf{response.first==chosen&&response.second.calls.isEmpty()}
+            }
+            if(result!=null)return result
+        }
+        if(!BuildConfig.NATIVE_CORE_ENABLED||!authorized())return null
+        // Prefer the already observed recipient when still available. A
+        // separate isolated equal-pool grant permits cooperative recovery
+        // without exporting history, notes, attachments or tool observations.
+        val provider=answer?.provider?.takeIf{it in NativeRequestPolicy.memoryProposalProviders}
+        if(provider!=null){
+            val pinned=attempt{
+                val result=api.post(BackendRoutes.CHAT,JSONObject(payload.toString()).put("memoryProposalProvider",provider))
+                result.optString("reply").takeIf{result.optString("provider")==provider}
+            }
+            if(pinned!=null)return pinned
+        }
+        return attempt{
+            val result=api.post(BackendRoutes.CHAT,JSONObject(payload.toString()).put("memoryProposalPool",true))
+            result.optString("reply").takeIf{result.optString("provider") in NativeRequestPolicy.memoryProposalProviders}
+        }
     }
-    private data class OwnerCapture(val synthesis:String?=null,val failed:Boolean=false,val receipt:Boolean=false)
+    private data class OwnerCapture(val synthesis:String?=null,val failed:Boolean=false,val receipt:Boolean=false,val savedEntries:List<String> = emptyList())
 
     private suspend fun captureOwnerMemory(memoryQuestion:String,user:Message,localOnly:Boolean,
         explicitMemorySave:Boolean,nativeDeterministic:Boolean,eligible:Boolean,
         providerProposal:(suspend (String)->String?)?=null):OwnerCapture {
         if(!eligible||!contextReadable||!savedContext.memoryEnabled||
-            NativeSemanticRetrieval.isPrivate(memoryQuestion)||memoryQuestion.trimStart().startsWith("/"))return OwnerCapture()
+            (NativeSemanticRetrieval.blocksMemory(memoryQuestion)&&!AksaraMemoryProfile.canCaptureLocalWebsite(memoryQuestion))||memoryQuestion.trimStart().startsWith("/"))return OwnerCapture()
         val old=savedContext
         val management=AksaraMemoryProfile.isManagementRequest(memoryQuestion)
         val learned=if(management)contextMaintenance.proposeManagement(memoryQuestion,old,providerProposal){
@@ -1796,7 +1863,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if(learned==old.memoryNotes){
             if(explicitMemorySave){
                 val expected=AksaraMemoryProfile.learn("",memoryQuestion)
-                if(!management&&(expected.isBlank()||!expected.lines().all{it in old.memoryNotes.lines()}))return OwnerCapture()
+                if(!management&&(expected.isBlank()||!expected.lines().all{it in old.memoryNotes.lines()})){
+                    val statement=AksaraMemoryProfile.explicitSynthesisStatement(memoryQuestion)?:return OwnerCapture()
+                    val changed=contextMaintenance.synthesizeOwnerFact(statement,user.at,user.id,providerProposal){
+                        contextReadable&&activeRequestId!=null
+                    }
+                    if(!changed)return OwnerCapture()
+                    val entries=savedContext.memoryNotes.lines().filter{it.isNotBlank()&&it !in old.memoryNotes.lines()}
+                    if(entries.isEmpty())return OwnerCapture()
+                    derivedContext.ownerMemoryChanged(old.memoryNotes,savedContext.memoryNotes)
+                    return OwnerCapture(receipt=true,savedEntries=entries)
+                }
                 return try{persistence.persistVerifiedMemory(old);OwnerCapture(receipt=true)}
                     catch(e:CancellationException){throw e}catch(_:Exception){OwnerCapture(failed=true)}
             }
@@ -1812,21 +1889,27 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         val saraWrite=user.saraExperience==true&&explicitMemorySave
         if(saraWrite)showSaraReceipt("sara.di.memory_write.save_pending",60_000L)
-        val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id,AksaraMemoryProfile.revisionKind(memoryQuestion)),"owner")
+        val captured=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id,AksaraMemoryProfile.revisionKind(memoryQuestion)),"owner")
+        // Fast capture stays authoritative and immediate. Its source can still
+        // receive additive local enrichment after the answer; no extra cloud call.
+        val pending=AksaraMemoryProfile.deferredEnrichmentSources(captured.learning.pendingMemorySources,user.id,
+            memoryQuestion,explicitMemorySave,nativeDeterministic)
+        val next=if(pending==captured.learning.pendingMemorySources)captured else
+            captured.copy(learning=captured.learning.copy(pendingMemorySources=pending))
         try{
             commitOwnerMemory(old,next)
             if(saraWrite)showSaraReceipt("sara.di.memory_write.save_confirmed")
             derivedContext.ownerMemoryChanged(old.memoryNotes,next.memoryNotes)
         }catch(e:CancellationException){throw e}
         catch(_:Exception){if(saraWrite)showSaraReceipt("sara.di.memory_write.save_failed");mutable.update{it.copy(error="Gagal menyimpan memori pengguna.")};return OwnerCapture(failed=true)}
-        return OwnerCapture(receipt=true)
+        return OwnerCapture(synthesis=memoryQuestion.takeIf{user.id in pending},receipt=true)
     }
 
     // Keep cleanup in a separate suspend method. The send coroutine has many
     // early returns and JVM bytecode otherwise duplicates the inlined finally.
     private suspend fun finalizeChatRequest(requestId:String,user:Message,assistant:Message,
         backgroundChat:Boolean,renderer:Job?,checkpoint:Job?,pending:ChatStreamCoordinator,
-        inferenceStarted:Long,pendingOwnerSynthesis:String?) {
+        inferenceStarted:Long,pendingOwnerSynthesis:String?,pendingInlineProposal:String?) {
         if(backgroundChat)ChatForegroundService.finish(getApplication<Application>(),requestId)
         renderer?.cancel()
         checkpoint?.cancel()
@@ -1839,10 +1922,19 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             contextReadable&&savedContext.memoryEnabled&&finishedAnswer(state.value.messages,assistant.id)){
             try{
                 val delivered=state.value.messages.firstOrNull{it.id==assistant.id&&!it.incomplete}
-                val proposal:(suspend (String)->String?)?=if(delivered==null||delivered.provider=="aksara_local")null
+                val proposal:(suspend (String)->String?)?=if(delivered==null||LocalChatRoute.localUser(user)||!AdaptivePoolConsent.allowed(getApplication<Application>()))null
                     else { prompt -> interpretMemoryCapture(synthesisInput,prompt,delivered) }
                 val priorNotes=savedContext.memoryNotes
-                if(contextMaintenance.synthesizeOwnerFact(synthesisInput,user.at,user.id,proposal){activeRequestId==requestId&&contextReadable}){
+                val acceptedInline=pendingInlineProposal?.let{inline->
+                    contextMaintenance.commitInlineOwnerFact(synthesisInput,user.at,user.id,inline){
+                        activeRequestId==requestId&&contextReadable&&AdaptivePoolConsent.allowed(getApplication<Application>())
+                    }
+                }==true
+                val synthesized=if(acceptedInline)priorNotes!=savedContext.memoryNotes else
+                    ChatPerformanceTrace.section("aksara.chat.owner_synthesis"){
+                        contextMaintenance.synthesizeOwnerFact(synthesisInput,user.at,user.id,proposal){activeRequestId==requestId&&contextReadable}
+                    }
+                if(synthesized){
                     derivedContext.ownerMemoryChanged(priorNotes,savedContext.memoryNotes)
                 }
             }catch(_:CancellationException){ /* final persistence below still owns cleanup */ }
@@ -1896,23 +1988,50 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Existing ViewModel lifecycle; pending source IDs survive process death.
      * Optional local work yields to a new chat and commits only against the same snapshot. */
     private fun scheduleDeferredMemory(){
-        if(!contextReadable||!storageReadable||!savedContext.memoryEnabled||savedContext.learning.pendingMemorySources.isEmpty())return
+        if(!contextReadable||!storageReadable||!savedContext.memoryEnabled)return
+        if(savedContext.memoryNotes.isBlank()&&savedContext.learning.pendingMemorySources.isEmpty()&&state.value.archive.isEmpty())return
         if(deferredMemoryJob?.isActive==true)return
         deferredMemoryJob=viewModelScope.launch {
-            delay(750)
-            if(state.value.busy||archiveMutation||requestJob?.isActive==true)return@launch
-            val epoch=eraseEpoch
-            val prepared=contextMaintenance.prepareDeferredMemory(state.value.archive){
-                !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch
-            }?:return@launch
-            if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
-            archiveMutation=true
-            try{
-                commitOwnerMemory(prepared.first,prepared.second)
-                if(prepared.first.memoryNotes!=prepared.second.memoryNotes)derivedContext.ownerMemoryChanged(prepared.first.memoryNotes,prepared.second.memoryNotes)
-            }catch(e:CancellationException){throw e}
-            catch(_:Exception){mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}}
-            finally{archiveMutation=false}
+            // E5 runs first, independently of any optional local generative model.
+            // Only continue a bounded idle slice when progress was made.
+            while(isActive){
+                delay(750)
+                if(state.value.busy||archiveMutation||requestJob?.isActive==true)return@launch
+                val epoch=eraseEpoch
+                val snapshot=savedContext
+                val archive=state.value.archive
+                val current={ !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&
+                    eraseEpoch==epoch&&savedContext==snapshot&&state.value.archive==archive }
+                val semantic=try{ChatPerformanceTrace.section("aksara.chat.e5_dreaming"){
+                    derivedContext.prepareSemanticDreaming(archive,snapshot.memoryNotes,
+                        snapshot.learning.factStamps,current)
+                }}
+                    catch(e:CancellationException){throw e}
+                    catch(_:Exception){null}catch(_:LinkageError){null}
+                if(!current())return@launch
+                if(semantic!=null&&semantic.indexed>0&&semantic.remaining>0)continue
+                // Optional source-grounded generative enrichment remains additive.
+                val prepared=contextMaintenance.prepareDeferredMemory(archive,
+                    providerProposal=if(AdaptivePoolConsent.allowed(getApplication<Application>())){
+                        { question,prompt,answer -> interpretMemoryCapture(question,prompt,answer) }
+                    }else null){
+                    !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch
+                }?:return@launch
+                if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
+                archiveMutation=true
+                try{
+                    commitOwnerMemory(prepared.first,prepared.second)
+                    if(prepared.first.memoryNotes!=prepared.second.memoryNotes)derivedContext.ownerMemoryChanged(prepared.first.memoryNotes,prepared.second.memoryNotes)
+                }catch(e:CancellationException){throw e}
+                catch(_:Exception){
+                    mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}
+                    return@launch
+                }finally{archiveMutation=false}
+                if(prepared.second.learning.pendingMemorySources.size>=prepared.first.learning.pendingMemorySources.size&&
+                    prepared.second.memoryNotes==prepared.first.memoryNotes)return@launch
+                // One more E5 pass also indexes newly enriched notes, even when
+                // the optional proposal queue has now been drained.
+            }
         }
     }
 

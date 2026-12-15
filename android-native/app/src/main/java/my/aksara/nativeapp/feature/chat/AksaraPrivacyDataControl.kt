@@ -17,6 +17,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
     val scope=rememberCoroutineScope()
     var policy by remember{mutableStateOf(ConnectorSharingPolicy.read(context))}
     var fallback by remember{mutableStateOf(SpeechFallbackConsent.allowed(context))}
+    var adaptiveApproved by remember{mutableStateOf(AdaptivePoolConsent.allowed(context))}
     var confirmErase by remember{mutableStateOf(false)}
     var erasing by remember{mutableStateOf(false)}
     var eraseResult by remember{mutableStateOf<Boolean?>(null)}
@@ -24,13 +25,23 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
     var details by remember{mutableStateOf(false)}
     val modes=ConnectorSharingPolicy.Mode.entries
     val labels=modes.map{mode->when(mode){
-        ConnectorSharingPolicy.Mode.AUTOMATIC->uiLabel("Automatic","Automatik")
+        ConnectorSharingPolicy.Mode.AUTOMATIC->uiLabel("On","Hidup")
         ConnectorSharingPolicy.Mode.ASK->uiLabel("Ask Before Sharing","Tanya Sebelum Berkongsi")
-        ConnectorSharingPolicy.Mode.LOCAL->uiLabel("Keep Connector Data Local","Kekalkan Data Connector Setempat")
+        ConnectorSharingPolicy.Mode.LOCAL->uiLabel("Off","Mati")
     }}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)){
         PrivacySection(uiLabel("AI Provider Privacy","Privasi Penyedia AI")){
             PrivacyNote(uiLabel("Aksara does not control provider training, retention or remote deletion. Review the terms of your selected service. Connector access does not authorize a different provider.","Aksara tidak mengawal latihan, retensi atau pemadaman awan penyedia. Semak terma servis yang dipilih. Akses Connector tidak membenarkan penyedia lain."))
+            if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
+                val on=uiLabel("On","Hidup");val off=uiLabel("Off","Mati")
+                // Owner-default ON, with explicit OFF always respected.
+                PrivacyNote(uiLabel(AdaptivePoolConsent.NOTICE_EN,AdaptivePoolConsent.NOTICE_MS))
+                AksaraCompactSelector(uiLabel("Context Sharing","Perkongsian Konteks"),listOf(on,off),if(adaptiveApproved)on else off,enabled=enabled){choice->
+                    policyError=!AdaptivePoolConsent.set(context,choice==on)
+                    adaptiveApproved=AdaptivePoolConsent.allowed(context)
+                }
+                if(!adaptiveApproved)PrivacyNote(uiLabel(AdaptivePoolConsent.OFF_EN,AdaptivePoolConsent.OFF_MS))
+            }
         }
         PrivacySection(""){
             val activity=context as? my.aksara.nativeapp.MainActivity
@@ -51,7 +62,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
             }
         }
         PrivacySection(""){
-            val on=uiLabel("Allow","Benarkan");val off=uiLabel("Ask","Tanya")
+            val on=uiLabel("On","Hidup");val off=uiLabel("Ask","Tanya")
             AksaraCompactSelector(uiLabel("Voice Data","Data Suara"),listOf(on,off),if(fallback)on else off,enabled=enabled){choice->
                 SpeechFallbackConsent.set(context,choice==on);fallback=SpeechFallbackConsent.allowed(context)
             }

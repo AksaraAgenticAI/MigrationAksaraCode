@@ -23,6 +23,17 @@ class ChatGptPlanRoutingTest {
         assertTrue(input.contains("a quiet morning"))
         assertTrue(input.contains("careful"))
     }
+    @Test fun selectedAttachmentCanUseRelevantOwnerContextWithoutOldPrivateTurns(){
+        val history=listOf(row("1","user","my password"),row("2","assistant","excluded-secret-turn"),
+            row("3","user","Aku minat kesihatan mental"),row("4","assistant","ordinary interest"))
+        val attachments=org.json.JSONArray().put(org.json.JSONObject().put("type","input_text").put("text","selected document"))
+        val input=ChatGptPlanRouting.input("Analisis dokumen ini",history,
+            "[Pengetahuan pengguna] Projek => Orchid",true,"adaptive",attachments=attachments).toString()
+        assertTrue(input.contains("ordinary interest"))
+        assertTrue(input.contains("Orchid"))
+        assertTrue(input.contains("selected document"))
+        assertFalse(input.contains("excluded-secret-turn"))
+    }
     @Test fun identityAndLocalToolPrivacyArePreserved(){
         val history=listOf(row("1","user","device status"),row("2","assistant","local-device-marker").copy(provider="aksara_local"),
             row("3","user","Ingat kod ujian aku: AKSARA-7291."),row("4","assistant","Baik, kod itu diterima."),
@@ -39,6 +50,20 @@ class ChatGptPlanRoutingTest {
         val natural="Apakah kod ujian yang aku minta kau ingat dalam perbualan sebelum ini?"
         assertEquals(NativeEpisodicMemory.Request("kod ujian",false),NativeEpisodicMemory.request(natural))
         assertFalse(ChatGptPlanRouting.eligible(natural))
+    }
+    @Test fun selectedSemanticHistoryIsDeliveredEvenWhenOutsideCurrentSession(){
+        val current=listOf(row("1","user","current question"),row("2","assistant","current answer"))
+        val archived=listOf(row("3","user","earlier-session-marker "+"x".repeat(17_000)),
+            row("4","assistant","earlier-session-answer"))
+        val selected=archived+current
+        val payload=ChatGptPlanRouting.input("Sambung projek Kotlin",current,"",true,"adaptive",selectedHistory=selected)
+        val text=payload.toString()
+        assertTrue(text.contains("earlier-session-marker"))
+        assertTrue(text.contains("earlier-session-answer"))
+        assertTrue(text.contains("x".repeat(17_000)))
+        assertFalse(ChatGptPlanRouting.input("Sambung projek Kotlin",current,"",false,"adaptive",selectedHistory=selected).toString().contains("earlier-session-marker"))
+        val sensitive=listOf(row("5","user","my password"),row("6","assistant","excluded-answer"))
+        assertFalse(ChatGptPlanRouting.input("Sambung projek Kotlin",current,"",true,"adaptive",selectedHistory=sensitive+selected).toString().contains("excluded-answer"))
     }
     @Test fun disabledMemoryHasNoHistoryOrNotes(){
         val input=ChatGptPlanRouting.input("Write a poem",listOf(row("1","user","hidden-note")),"other-note",false,"cahaya").toString()

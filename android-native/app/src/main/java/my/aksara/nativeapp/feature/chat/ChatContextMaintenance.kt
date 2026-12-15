@@ -23,7 +23,7 @@ internal class ChatContextMaintenance(
         set(value) = writeContext(value)
 
     suspend fun summarizeLegacy(api: ChatApi, completed: List<Message>, window: IntRange) {
-        if(!savedContext.memoryEnabled)return
+        if(!savedContext.memoryEnabled||!AdaptivePoolConsent.allowed(app))return
         val original=savedContext
         val segment = completed.slice(window)
         if (segment.size >= 4) {
@@ -45,12 +45,12 @@ internal class ChatContextMaintenance(
     }
 
     suspend fun summarizeNative(api: ChatApi, completed: List<Message>, window: IntRange, isCurrentRequest: () -> Boolean) {
-        if(!savedContext.memoryEnabled||!isCurrentRequest())return
+        if(!savedContext.memoryEnabled||!AdaptivePoolConsent.allowed(app)||!isCurrentRequest())return
         val original=savedContext
         val segment=completed.slice(window)
         if(segment.size>=4) {
             try {
-                val next=withTimeoutOrNull(4_000L){api.post(BackendRoutes.CHAT,WebBrainBridge.summaryPayload(segment,savedContext.summary)).optString("summary").trim().take(4000)}
+                val next=withTimeoutOrNull(4_000L){api.post(BackendRoutes.CHAT,WebBrainBridge.summaryPayload(segment,savedContext.summary).put("maintenancePool",true)).optString("summary").trim().take(4000)}
                 if(!next.isNullOrBlank() && isCurrentRequest()&&savedContext==original&&savedContext.memoryEnabled){
                     val before=savedContext
                     savedContext=savedContext.copy(summary=next,summarizedThrough=window.last+1)
@@ -66,15 +66,34 @@ internal class ChatContextMaintenance(
                             providerProposal:(suspend (String)->String?)?=null,isCurrentRequest:()->Boolean):Boolean {
         val before=savedContext
         if(!before.memoryEnabled||!isCurrentRequest())return false
-        val prompt=AksaraMemoryProfile.synthesisPrompt(question)?:return false
-        val local=if(NativeResourceGovernor.allowExtraWork(app))try{withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}}
-            catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
-        if(savedContext!=before||!isCurrentRequest())return false
-        val proposal=local?.takeIf{it.isNotBlank()}?:try{
-            withTimeoutOrNull(15_000L){providerProposal?.invoke(prompt)}
-        }catch(e:CancellationException){throw e}catch(_:Exception){null}
-        if(proposal.isNullOrBlank()||savedContext!=before||!isCurrentRequest()||!AksaraMemoryProfile.recognizedProposal(proposal))return false
-        val next=applyDeferredProposal(before,question,sourceAt,sourceMessageId,proposal)
+        val slices=AksaraMemoryProfile.synthesisSlices(question)
+        if(slices.isEmpty())return false
+        var next=before
+        var complete=true
+        for(slice in slices){
+            if(savedContext!=before||!isCurrentRequest())return false
+            val prompt=AksaraMemoryProfile.synthesisPrompt(slice)
+            if(prompt==null){complete=false;continue}
+            // Prefer already-authorized generative intelligence, with local
+            // inference as an optional fallback rather than a prerequisite.
+            val remote=try{withTimeoutOrNull(25_000L){providerProposal?.invoke(prompt)}}
+                catch(e:CancellationException){throw e}catch(_:Exception){null}
+            if(savedContext!=before||!isCurrentRequest())return false
+            val proposal=remote?.takeIf{AksaraMemoryProfile.groundedProposal(slice,it)}
+                ?:if(NativeResourceGovernor.allowExtraWork(app))try{
+                    withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}
+                }catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
+            if(savedContext!=before||!isCurrentRequest())return false
+            if(proposal.isNullOrBlank()||!AksaraMemoryProfile.groundedProposal(slice,proposal)){
+                complete=false
+                continue
+            }
+            // Merge against the original source, not an invented or truncated
+            // statement. A failed slice leaves the original source queued.
+            next=applyDeferredProposal(next,question,sourceAt,sourceMessageId,proposal)
+        }
+        if(!complete&&sourceMessageId in before.learning.pendingMemorySources)
+            next=next.copy(learning=next.learning.copy(pendingMemorySources=(next.learning.pendingMemorySources+sourceMessageId).distinct()))
         if(next==before)return false
         return try{
             commitOwnerMemory(before,next)
@@ -85,7 +104,9 @@ internal class ChatContextMaintenance(
 
     /** Prepare deferred work from explicitly queued, still-present source rows only.
      * No history backfill, assistant facts, duplicate store or automatic cloud transfer. */
-    suspend fun prepareDeferredMemory(archive:List<Message>,isCurrent:()->Boolean):Pair<SavedConversationContext,SavedConversationContext>? {
+    suspend fun prepareDeferredMemory(archive:List<Message>,
+        providerProposal:(suspend (String,String,Message)->String?)?=null,
+        isCurrent:()->Boolean):Pair<SavedConversationContext,SavedConversationContext>? {
         val before=savedContext
         if(!before.memoryEnabled||before.learning.pendingMemorySources.isEmpty()||!isCurrent())return null
         val byId=archive.associateBy{it.id}
@@ -96,25 +117,94 @@ internal class ChatContextMaintenance(
             if(AksaraMemoryProfile.synthesisPrompt(q)==null)null else row.copy(text=q)
         }.sortedBy{it.at}
         var next=before.copy(learning=before.learning.copy(pendingMemorySources=eligible.map{it.id}))
-        if(eligible.isNotEmpty()&&NativeResourceGovernor.allowExtraWork(app)){
+        // Retry the existing deterministic extractor against queued user sources
+        // even when no generative model is available. Only additive, current
+        // facts may enter memory; tombstones and newer revisions always win.
+        for(row in eligible){
+            if(!isCurrent()||savedContext!=before)return null
+            val blocked=next.learning.factStamps.filter{it.forgotten||it.at>row.at}
+                .map{it.topic.trim().lowercase(java.util.Locale.ROOT)}.toSet()
+            val known=NativeMemoryIntegrity.factKeys(next.memoryNotes)
+            val additions=AksaraMemoryProfile.learn("",row.text).lines().filter{entry->
+                val topic=NativeMemoryIntegrity.revisionTopic(entry)?.trim()?.lowercase(java.util.Locale.ROOT)
+                topic!=null&&topic !in known&&topic !in blocked
+            }
+            if(additions.isNotEmpty()){
+                val learned=(next.memoryNotes.lines().filter{it.isNotBlank()}+additions).joinToString("\n")
+                next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(next,learned,row.at,row.id,AksaraMemoryProfile.revisionKind(row.text)),"owner")
+            }
+        }
+        // Use only queued, completed ordinary user turns that are eligible
+        // for cloud history. Explicit local/private turns never leave Android.
+        val cloudPairs=NativeEpisodicMemory.completeRecallPairs(archive).filter{(u,a)->
+            !LocalChatRoute.localUser(u)&&LocalChatRoute.cloudSafeHistory(listOf(u,a)).size==2&&
+                NativeEpisodicMemory.cloudHistory(listOf(u,a)).size==2
+        }.associate{it.first.id to it.second}
+        val cloudEligible=if(providerProposal!=null)eligible.filter{it.id in cloudPairs} else emptyList()
+        // One queued source per idle slice; only another slice on verified
+        // progress. No repeated paid polling or additional memory store.
+        val source=cloudEligible.firstOrNull()
+        if(source!=null&&providerProposal!=null){
+            val proposals=mutableListOf<String>()
+            val slices=AksaraMemoryProfile.synthesisSlices(source.text)
+            val completed=try{withTimeoutOrNull(30_000L){
+                for(slice in slices){
+                    if(!isCurrent()||savedContext!=before)return@withTimeoutOrNull false
+                    val prompt=AksaraMemoryProfile.synthesisPrompt(slice)?:return@withTimeoutOrNull false
+                    val proposal=providerProposal(slice,prompt,cloudPairs.getValue(source.id))
+                    if(proposal==null||!AksaraMemoryProfile.groundedProposal(slice,proposal))return@withTimeoutOrNull false
+                    proposals.add(proposal)
+                }
+                slices.isNotEmpty()
+            }}catch(e:CancellationException){throw e}catch(_:Exception){null}
+            if(!isCurrent()||savedContext!=before)return null
+            // An incomplete multi-slice extraction leaves the original queue
+            // entry intact; apply only a completed source transaction.
+            if(completed==true){
+                for(proposal in proposals)next=applyDeferredProposal(next,source.text,source.at,source.id,proposal)
+            }
+        }
+        val remaining=eligible.filter{it.id in next.learning.pendingMemorySources}
+        if(remaining.isNotEmpty()&&NativeResourceGovernor.allowExtraWork(app)){
             val result=try{withTimeoutOrNull(30_000L){
-                LocalChatRuntime.memoryBatchProposal(app,eligible.map{it.id to it.text})
+                LocalChatRuntime.memoryBatchProposal(app,remaining.map{it.id to it.text})
             }}catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null}
             if(!isCurrent()||savedContext!=before)return null
             if(result!=null){
                 val proposals=AksaraMemoryProfile.deferredResults(result.second,result.first.toSet())
-                eligible.forEach{row->proposals[row.id]?.let{proposal->
-                    next=applyDeferredProposal(next,row.text,row.at,row.id,proposal)
+                remaining.forEach{row->proposals[row.id]?.let{proposal->
+                    if(AksaraMemoryProfile.groundedProposal(row.text,proposal)&&
+                        (row.id !in cloudPairs||providerProposal==null||AksaraMemoryProfile.proposalHasFacts(proposal)))
+                        next=applyDeferredProposal(next,row.text,row.at,row.id,proposal)
                 }}
             }
         }
         return (before to next).takeIf{next!=before&&savedContext==before&&isCurrent()}
     }
 
+    /** Accept a completed inline result using the same source-grounded transaction.
+     * Even a valid empty result resolves the queued source, avoiding another call. */
+    suspend fun commitInlineOwnerFact(question:String,sourceAt:Long,sourceId:String,proposal:String,
+        isCurrent:()->Boolean):Boolean{
+        val before=savedContext
+        if(!before.memoryEnabled||!isCurrent()||sourceId !in before.learning.pendingMemorySources||
+            AksaraMemoryProfile.synthesisPrompt(question)==null||!AksaraMemoryProfile.groundedProposal(question,proposal))return false
+        val rows=AksaraMemoryProfile.decodeProposal(proposal)?.optJSONArray("facts")?:return false
+        if((0 until rows.length()).any{rows.optJSONObject(it)?.optString("evidence").isNullOrBlank()})return false
+        val next=applyDeferredProposal(before,question,sourceAt,sourceId,proposal)
+        if(savedContext!=before||!isCurrent())return false
+        return try{
+            commitOwnerMemory(before,next)
+            true
+        }catch(e:CancellationException){throw e}catch(_:Exception){false}
+    }
+
     private fun applyDeferredProposal(before:SavedConversationContext,question:String,sourceAt:Long,sourceId:String,proposal:String):SavedConversationContext {
         val blocked=before.learning.factStamps.filter{it.forgotten||it.at>sourceAt}
             .map{it.topic.trim().lowercase(java.util.Locale.ROOT)}.toSet()
-        val learned=AksaraMemoryProfile.mergeSynthesis(before.memoryNotes,question,proposal,blocked)
+        val alreadyCaptured=before.learning.factStamps.any{!it.forgotten&&it.sourceMessageId==sourceId}
+        val learned=AksaraMemoryProfile.mergeSynthesis(before.memoryNotes,question,proposal,blocked,
+            preserveExisting=alreadyCaptured)
         val next=if(learned==before.memoryNotes)before else AksaraContinuousLearning.sync(
             AksaraContinuousLearning.stampFactChanges(before,learned,sourceAt,sourceId,AksaraMemoryProfile.revisionKind(question)),"owner")
         return next.copy(learning=next.learning.copy(pendingMemorySources=next.learning.pendingMemorySources.filterNot{it==sourceId}))
@@ -222,12 +312,12 @@ internal class ChatContextMaintenance(
         val audit=prepared.first
         var updated=prepared.second
         var proposed=false
-        if(!hasPersonalSession&&AksaraReflection.eligible(question,finished)&&AksaraContinuousLearning.canReview(updated)&&NativeResourceGovernor.allowExtraWork(app)){
+        if(!hasPersonalSession&&AdaptivePoolConsent.allowed(app)&&AksaraReflection.eligible(question,finished)&&AksaraContinuousLearning.canReview(updated)&&NativeResourceGovernor.allowExtraWork(app)){
             updated=AksaraContinuousLearning.attempted(updated)
             mutable.update{it.copy(responsePhase="reflecting")}
             try {
                 val proposal=withTimeoutOrNull(8_000L){
-                    val result=api.post(BackendRoutes.CHAT,AksaraReflection.payload(question,finished.reply))
+                    val result=api.post(BackendRoutes.CHAT,AksaraReflection.payload(question,finished.reply).put("maintenancePool",BuildConfig.NATIVE_CORE_ENABLED))
                     AksaraReflection.parseProposal(result.optString("reply"))
                 }
                 if(proposal!=null){

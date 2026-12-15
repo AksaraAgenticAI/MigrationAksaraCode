@@ -414,10 +414,17 @@ test('Paid cloud media records uncertainty before its sole POST and does not rep
  const artifact=read(root+'feature/chat/PersonalMediaArtifact.kt');
  const core=read(root+'feature/chat/AutonomousCore.kt');
  assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
- assert.ok(wire.includes('val initial=request(task,key,image)'));
- assert.ok(session.includes('PersonalMediaWire.generate(task,key,beforePost,onReceipt,image)'));
- assert.ok(api.includes('personal.generateMedia(task,beforePost,onReceipt,image)'));
+ assert.ok(wire.includes('val initial=request(task,key,image,audioInput)'));
+ const generate=wire.slice(wire.indexOf('suspend fun generate('),wire.indexOf('suspend fun recover('));
+ assert.ok(generate.indexOf('beforePost()')>=0);
+ assert.ok(generate.indexOf('beforePost()')<generate.indexOf('sendRouterMusic(initial)'));
+ assert.ok(generate.indexOf('beforePost()')<generate.indexOf('sendBinary(initial)'));
+ assert.ok(generate.indexOf('beforePost()')<generate.indexOf('var data=send(initial)'));
+ assert.equal(generate.split('beforePost()').length-1,1);
+ assert.ok(session.includes('PersonalMediaWire.generate(task,key,beforePost,onReceipt,image,audioInput)'));
+ assert.ok(api.includes('personal.generateMedia(task,beforePost,onReceipt,image,audioInput)'));
  assert.ok(artifact.includes('api.generatePersonalMedia(task,beforePost,onReceipt,image)'));
+ assert.ok(artifact.includes('api.generatePersonalMedia(task,beforePost,onReceipt,audioInput=audioInput)'));
  const paid=core.slice(core.indexOf('planned.personalMedia?.let'),core.indexOf('val resumeId=planned.objective'));
  assert.ok(paid.includes('AutonomousJournal.write(context,id,"unknown",null)'));
  assert.ok(paid.indexOf('AutonomousJournal.write(context,id,"unknown",null)')<paid.indexOf('dispatched.set(true)'));
@@ -590,13 +597,13 @@ test('Explicit personal image edit uses one validated local attachment and the e
  const artifact=read(root+'feature/chat/PersonalMediaArtifact.kt');
  const input=read(root+'feature/chat/AutonomousInlineInput.kt');
  assert.ok(wire.includes('https://api.openai.com/v1/images/edits'));
- assert.ok(wire.includes('require(task.requiresImage==(image!=null)'));
+ assert.ok(wire.includes('task.requiresImage==(image!=null)'));
  assert.ok(wire.includes('.addFormDataPart("image","input."+extension'));
  assert.ok(wire.includes('image.bytes.toRequestBody'));
  assert.ok(runner.includes('val paidEdit=requested.personalMedia?.requiresImage==true'));
  assert.ok(input.includes('require(rows.length()==1)'));
  assert.ok(artifact.includes('personalEditImage()'));
- assert.ok(artifact.includes('finally{image?.bytes?.fill(0)}'));
+ assert.ok(artifact.includes('finally{image?.bytes?.fill(0);audioInput?.bytes?.fill(0)}'));
  assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
 });
 
@@ -615,7 +622,7 @@ test('Gemini reference image generation shares paid single-post and image input 
  assert.ok(wire.includes('referenceVideo=mode=="premiumanimate"'));
  assert.ok(wire.includes('Base64.getEncoder().encodeToString(image.bytes)'));
  assert.ok(wire.includes('val requiresImage get()=edit||referenceVideo'));
- assert.ok(wire.includes('require(task.requiresImage==(image!=null)'));
+ assert.ok(wire.includes('task.requiresImage==(image!=null)'));
  assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
 });
 

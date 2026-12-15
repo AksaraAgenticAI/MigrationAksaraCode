@@ -54,7 +54,7 @@ internal data class AksaraAppearance(
     val language:String="en",
     val iconHex:String="F4F7FB",
     val accentHex:String="F4F7FB",
-    val wallpaper:String="behind_the_rose_wall",
+    val wallpaper:String="veil_of_clouds",
     val revision:Long=0L,
     val experience:AksaraExperience=AksaraExperience.AKSARA
 )
@@ -105,9 +105,8 @@ internal fun migratedAppearanceHex(raw:String?):String {
     return hex?.takeIf{it !in setOf("D6B56E","E6C58B") && appearanceColor(it)!=null} ?: "F4F7FB"
 }
 internal val builtInWallpaperIds=setOf(
-    "behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
-    "the_apothecarys_rose","the_creation_of_cat","the_opened_heavens",
-    "veil_of_clouds","where_shadow_meets_light"
+    "veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
+    "the_apothecarys_rose","the_creation_of_cat","the_opened_heavens"
 )
 internal class AksaraAppearanceController(context:Context) {
     private val app=context.applicationContext
@@ -122,8 +121,8 @@ internal class AksaraAppearanceController(context:Context) {
             "the_creation_of_cat"->my.aksara.nativeapp.R.drawable.the_creation_of_cat
             "the_opened_heavens"->my.aksara.nativeapp.R.drawable.the_opened_heavens
             "veil_of_clouds"->my.aksara.nativeapp.R.drawable.veil_of_clouds
-            "where_shadow_meets_light"->my.aksara.nativeapp.R.drawable.where_shadow_meets_light
-            else->my.aksara.nativeapp.R.drawable.behind_the_rose_wall
+            "behind_the_rose_wall"->my.aksara.nativeapp.R.drawable.behind_the_rose_wall
+            else->my.aksara.nativeapp.R.drawable.veil_of_clouds
         }
         fun decode(options:BitmapFactory.Options):Bitmap?=if(id=="custom")BitmapFactory.decodeFile(photo.absolutePath,options)
             else BitmapFactory.decodeResource(app.resources,resource,options)
@@ -153,7 +152,7 @@ internal class AksaraAppearanceController(context:Context) {
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=persistedColor("icon"),
         accentHex=persistedColor("accent"),
-        wallpaper=prefs.getString("wallpaper","behind_the_rose_wall")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"behind_the_rose_wall",
+        wallpaper=prefs.getString("wallpaper","veil_of_clouds")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"veil_of_clouds",
         experience=AksaraExperience.restore(prefs.getString("experience_mode",null))
     ))
         private set

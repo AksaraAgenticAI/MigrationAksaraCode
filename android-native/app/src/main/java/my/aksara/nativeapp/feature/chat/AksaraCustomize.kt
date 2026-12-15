@@ -43,14 +43,13 @@ private val appearancePresets=listOf(
     "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
 )
 private val builtInWallpaperOptions=listOf(
+    "veil_of_clouds" to "Veil of Clouds",
     "behind_the_rose_wall" to "Behind The Rose Wall",
     "moonlight_farewell" to "Moonlight Farewell",
     "nostalgic_horizon" to "Nostalgic Horizon",
     "the_apothecarys_rose" to "The Apothecarys Rose",
     "the_creation_of_cat" to "The Creation of Cat",
-    "the_opened_heavens" to "The Opened Heavens",
-    "veil_of_clouds" to "Veil of Clouds",
-    "where_shadow_meets_light" to "Where Shadow Meets Light"
+    "the_opened_heavens" to "The Opened Heavens"
 )
 private fun wallpaperDisplayName(id:String):String =
     builtInWallpaperOptions.firstOrNull{it.first==id}?.second ?: "Veil of Clouds"

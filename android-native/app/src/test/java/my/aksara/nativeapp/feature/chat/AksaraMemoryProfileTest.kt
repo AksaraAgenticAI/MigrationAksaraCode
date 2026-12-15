@@ -4,6 +4,66 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraMemoryProfileTest{
+    @Test fun naturalBiodataCapturesIndependentFactsWithoutSpecialPhrasing(){
+        val q="Nama aku Danish Hakimi. Aku berumur 29 tahun dan tinggal di Cyberjaya. Aku bekerja sebagai jurutera perisian. Aku meminati astronomi, puisi dan falsafah. Warna kegemaran aku ialah hijau zamrud. Aku mempunyai seekor kucing bernama Orion. Projek peribadi aku bernama Project Nebula."
+        val independent=q
+        val notes=AksaraMemoryProfile.learn("",independent)
+        for(value in listOf("Danish Hakimi","29 tahun","Cyberjaya","jurutera perisian","astronomi","puisi","falsafah","hijau zamrud","Orion","Project Nebula"))
+            assertTrue(value+"\n"+notes,notes.contains(value))
+        assertEquals(10,AksaraMemoryProfile.sections(notes).sumOf{it.entries.size})
+        assertTrue(AksaraMemoryProfile.factTopics(independent).containsAll(listOf("Minat: astronomi","Minat: puisi","Minat: falsafah")))
+        assertTrue(AksaraMemoryProfile.recall("Apakah nama projek peribadi aku?",notes,true)?.contains("Project Nebula")==true)
+        assertNull(AksaraMemoryProfile.recall("Apakah nama projek peribadi aku?",notes,false))
+        assertEquals(notes,AksaraMemoryProfile.learn(notes,independent))
+        assertEquals("",AksaraMemoryProfile.learn("","Aku meminati astronomi, puisi dan falsafah?"))
+        assertEquals("",AksaraMemoryProfile.learn("","Contoh: Aku meminati astronomi, puisi dan falsafah."))
+        assertEquals("",AksaraMemoryProfile.learn("","Projek peribadi aku bernama password secret"))
+    }
+
+    @Test fun explicitWebsiteFactRemainsLocalAndOrdinaryProfessionalVocabularyIsNotTransient(){
+        val notes=AksaraMemoryProfile.learn("","Laman web aku ialah https://example.org")
+        assertTrue(notes,notes.contains("https://example.org"))
+        assertTrue(AksaraMemoryProfile.recall("Apakah laman web aku?",notes,true)?.contains("https://example.org")==true)
+        assertFalse(ContextPolicy.selectMemory(notes,"Apakah laman web aku?").contains("https://example.org"))
+        assertTrue(ContextPolicy.selectMemory(notes,"Apakah laman web aku?",localOnly=true).contains("https://example.org"))
+        assertEquals("",AksaraMemoryProfile.learn("","Laman web aku ialah https://example.org?token=123456"))
+        assertEquals("",AksaraMemoryProfile.learn("","Laman web aku ialah https://user:secret@example.org"))
+        assertEquals("",AksaraMemoryProfile.learn("","Laman web aku ialah https://127.0.0.1"))
+        assertTrue(AksaraMemoryProfile.learn("","Kepakaran aku ialah penyelesaian masalah").contains("penyelesaian masalah"))
+        assertEquals("",AksaraMemoryProfile.learn("","Aku ada soalan"))
+    }
+    @Test fun mixedIndependentAssertionsAndOrdinaryDomainReferencesAreCaptured(){
+        val q="Aku tak suka kopi. Aku meminati astronomi dan puisi. Aku bekerja di bank. Projek peribadi aku bernama Orchid."
+        val notes=AksaraMemoryProfile.learn("",q)
+        for(value in listOf("kopi","astronomi","puisi","bank","Orchid"))assertTrue(value+"\n"+notes,notes.contains(value))
+        assertTrue(notes.contains("Minat: astronomi"))
+        assertTrue(notes.contains("Minat: puisi"))
+        assertTrue(AksaraMemoryProfile.learn("","Aku minat bidang kesihatan awam").contains("kesihatan awam"))
+        assertTrue(AksaraMemoryProfile.learn("","Aku minat token LLM").contains("token LLM"))
+        assertEquals("",AksaraMemoryProfile.learn("","Contoh: Aku minat puisi. Nama aku Ari."))
+        assertEquals("",AksaraMemoryProfile.learn("","Projek peribadi aku bernama password secret"))
+    }
+    @Test fun livingMemoryEnrichmentQueueIsIdempotentAndLeavesExplicitManagementAlone(){
+        val q="Aku ada seorang kawan, Daniel. Dia arkitek dan minat fotografi."
+        val queued=AksaraMemoryProfile.deferredEnrichmentSources(emptyList(),"u1",q,false,false)
+        assertEquals(listOf("u1"),queued)
+        assertEquals(queued,AksaraMemoryProfile.deferredEnrichmentSources(queued,"u1",q,false,false))
+        assertEquals(queued,AksaraMemoryProfile.deferredEnrichmentSources(queued,"u2",q,true,false))
+        assertEquals(queued,AksaraMemoryProfile.deferredEnrichmentSources(queued,"u2",q,false,true))
+    }
+
+    @Test fun livingMemoryEnrichmentAddsGroundedAttributesWithoutRewritingExistingNotes(){
+        val old="[Pengetahuan pengguna] daniel => kawan pengguna"
+        val q="Daniel ialah kawan pengguna. Daniel bekerja sebagai arkitek."
+        val proposal="""{"facts":[{"topic":"daniel","value":"arkitek","evidence":"Daniel bekerja sebagai arkitek","operation":"update"},{"topic":"pekerjaan Daniel","value":"arkitek","evidence":"Daniel bekerja sebagai arkitek"}]}"""
+        val result=AksaraMemoryProfile.mergeSynthesis(old,q,proposal,preserveExisting=true)
+        assertTrue(result,result.lines().contains(old))
+        assertTrue(result,result.contains("pekerjaan daniel => arkitek"))
+        assertEquals(result,AksaraMemoryProfile.mergeSynthesis(result,q,proposal,preserveExisting=true))
+        assertEquals(old,AksaraMemoryProfile.mergeSynthesis(old,q,proposal,setOf("pekerjaan daniel"),preserveExisting=true))
+        assertEquals(old,AksaraMemoryProfile.mergeSynthesis(old,q,proposal.replace("arkitek","invented"),preserveExisting=true))
+    }
+
     @Test fun normalizedTopicAndGroundedUpdateKeepUnrelatedFacts(){
         val old="[Pengetahuan pengguna] editor => Helix\n[Pengetahuan pengguna] Projek utama => Cedar"
         val q="Editor sekarang Vim"
@@ -89,6 +149,28 @@ class AksaraMemoryProfileTest{
         assertNull(AksaraMemoryProfile.recall("apa nama projek orang lain",notes,true))
         assertFalse(AksaraMemoryProfile.isSavedFactRecall("apa itu projek utama"))
     }
+    @Test fun ordinaryDomainVocabularyDoesNotSuppressMemoryOrSemanticProposal(){
+        val q="Aku minat kesihatan mental"
+        assertTrue(AksaraMemoryProfile.learn("",q).contains("kesihatan mental"))
+        assertNotNull(AksaraMemoryProfile.synthesisPrompt(q))
+        assertNull(AksaraMemoryProfile.synthesisPrompt("token LLM = abcdef"))
+        val notes=AksaraMemoryProfile.learn("",q)
+        assertTrue(ContextPolicy.selectMemory(notes,"Apa minat aku tentang kesihatan").contains("kesihatan mental"))
+    }
+    @Test fun fastParserDoesNotRejectOrdinaryNegativeWordsAndProcessesEveryIndependentStatement(){
+        val q="Gaya penulisan aku ialah puisi yang tidak terikat rima."
+        assertTrue(AksaraMemoryProfile.learn("",q).contains("tidak terikat rima"))
+        assertNotNull(AksaraMemoryProfile.synthesisPrompt("Nama projek aku bukan Cedar, sebenarnya Orchid"))
+        assertEquals("",AksaraMemoryProfile.learn("","nama projek aku bukan Cedar"))
+        assertEquals("",AksaraMemoryProfile.learn("","nama projek aku mungkin Cedar"))
+        val long=(1..25).joinToString(". "){"Atribut $it aku ialah nilai $it"}+"."
+        val saved=AksaraMemoryProfile.learn("",long)
+        assertTrue(saved,saved.contains("atribut 25 => nilai 25"))
+        assertEquals(25,AksaraMemoryProfile.factTopics(long).size)
+        val extended=(1..100).joinToString(". "){"Atribut $it aku ialah nilai yang tersendiri bagi rekod ini"}
+        assertTrue(AksaraMemoryProfile.synthesisSlices(extended).size>1)
+        assertTrue(AksaraMemoryProfile.synthesisSlices(extended).last().contains("Atribut 100"))
+    }
     @Test fun independentStatementsAndNonFactValues(){
         val notes=AksaraMemoryProfile.learn("","Aku minat sains. Nama projek aku Cedar. Warna kegemaran aku biru.")
         assertTrue(notes.contains("Minat: sains => Suka sains"))
@@ -100,6 +182,25 @@ class AksaraMemoryProfileTest{
         assertEquals("",AksaraMemoryProfile.learn("","Contohnya nama projek aku Cedar. Warna kegemaran aku biru."))
         assertTrue(AksaraMemoryProfile.factTopics("Contoh: nama projek aku Cedar. Warna kegemaran aku biru.").isEmpty())
         assertNull(AksaraMemoryProfile.synthesisPrompt("Contoh: nama projek aku Cedar"))
+    }
+    @Test fun cooperativeProposalsRequireEvidenceFromTheirOwnSource(){
+        val q="Jenna bekerja sebagai arkitek"
+        val valid="""{"facts":[{"topic":"pekerjaan Jenna","value":"arkitek","evidence":"Jenna bekerja sebagai arkitek"}]}"""
+        assertTrue(AksaraMemoryProfile.groundedProposal(q,valid))
+        assertTrue(AksaraMemoryProfile.groundedProposal(q,"""{"facts":[]}"""))
+        assertFalse(AksaraMemoryProfile.groundedProposal(q,valid.replace("arkitek","doktor")))
+        assertFalse(AksaraMemoryProfile.groundedProposal("Mira bekerja sebagai arkitek",valid))
+    }
+    @Test fun explicitSaveCanUseGroundedSemanticExtractionWithoutManagement(){
+        val statement=AksaraMemoryProfile.explicitSynthesisStatement("Ingat bahawa editor eksperimen aku ialah Helix")!!
+        assertEquals("editor eksperimen aku ialah Helix",statement)
+        val proposal="""{"facts":[{"topic":"editor eksperimen","value":"Helix","evidence":"editor eksperimen aku ialah Helix"}]}"""
+        assertTrue(AksaraMemoryProfile.proposalHasFacts(proposal))
+        assertFalse(AksaraMemoryProfile.proposalHasFacts("""{"facts":[]}"""))
+        assertTrue(AksaraMemoryProfile.mergeSynthesis("",statement,proposal).contains("Helix"))
+        assertFalse(AksaraMemoryProfile.mergeSynthesis("",statement,proposal.replace("Helix","Vim")).contains("Vim"))
+        assertNull(AksaraMemoryProfile.explicitSynthesisStatement("Simpan dalam memory summary, ganti editor Helix dengan Vim"))
+        assertNull(AksaraMemoryProfile.explicitSynthesisStatement("Ingat bahawa password rahsia"))
     }
     @Test fun modelProposalRequiresOwnerEvidenceAndCannotOverwrite(){
         val q="Aku guna editor Helix"

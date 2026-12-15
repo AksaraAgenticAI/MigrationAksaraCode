@@ -52,6 +52,11 @@ def main():
     assets = load(args.source)
     if not args.check:
         args.destination.mkdir(parents=True, exist_ok=True)
+        # This importer verifies the archived v1.1 package, not later editorial revisions.
+        for name, data in assets.items():
+            target = args.destination / name
+            if target.exists() and target.read_bytes() != data:
+                raise ValueError("Refusing to overwrite a revised catalogue: " + name)
         for name, data in assets.items():
             (args.destination / name).write_bytes(data)
     print(f"Sara {VERSION}: {len(assets)} JSON assets verified" + (" (check only)" if args.check else " and imported"))

@@ -1,4 +1,4 @@
-"""Fail closed on retired Voice renderer and the frozen Sara v1.1 catalogue."""
+"""Fail closed on retired Voice renderer and the versioned Sara catalogue."""
 import hashlib
 import json
 import pathlib
@@ -6,7 +6,7 @@ import sys
 import zipfile
 from collections import Counter
 
-# Git blob identities from the approved eleven assets, unchanged at 370f074.
+# Exact catalogue bytes: original v1.1 except the reviewed PR207 Dear You and voice-personality revisions.
 EXPECTED_CATALOGUE = {
     "assets/sara/01_personality.json": "5eb31e61ea405289548419a19a4d2c92cb66d2c5",
     "assets/sara/02_fixed_identity.json": "6948f94013a61d0149afeea978bfb778e9b19867",
@@ -15,8 +15,8 @@ EXPECTED_CATALOGUE = {
     "assets/sara/05_tell_me.json": "015397f46df09e77f8e815e45db50770b51e71b0",
     "assets/sara/06_my_story.json": "eb8d80897b0065e6d621e218709d5a1a67004e6d",
     "assets/sara/07_your_day.json": "cdb952aa9e9ca54d8952afd64be96d0af5de1dc9",
-    "assets/sara/08_dear_you.json": "3c45e0a2a6098d7fa6ea09ca7f306dbc462c6ac4",
-    "assets/sara/09_voice.json": "129bfd172e6f8098dd994203ddda99159331f758",
+    "assets/sara/08_dear_you.json": "3b42a12c7d0f3739570b1626b45de8cabf33bdd6",
+    "assets/sara/09_voice.json": "4a0d8e9ff9ff6fb716c3a57bfbcf216f8612f9a9",
     "assets/sara/10_governance.json": "aa3516e2ab19f5a14ea7ee1f421fbd8d67ad7ec7",
     "assets/sara/11_qa.json": "31fce5b7770ade0bcd8133eefe1bde9dc84b7e9e",
 }
