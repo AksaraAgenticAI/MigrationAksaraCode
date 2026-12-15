@@ -37,7 +37,7 @@ internal object McpChatTools {
     // A fully named repository is an explicit GitHub engineering target even
     // when the user does not repeat the connector's name.
     private val repositoryReference = Regex("""\b(?:repo|repository|repositori)\s+([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9_.-]{1,100})(?![A-Za-z0-9_./-])""",RegexOption.IGNORE_CASE)
-    private val engineeringVerb = Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:semak|check|inspect|audit|baca|read|senaraikan|list|baiki|fix)\b""",RegexOption.IGNORE_CASE)
+    private val engineeringVerb = Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:semak|check|inspect|audit|baca|read|senaraikan|list|baiki|fix|ubah|edit|modify|create|cipta|buat|buka|open|push|patch|tulis|write|tambah|add|merge|gabung|gabungkan|delete|buang|padam|remove)\b""",RegexOption.IGNORE_CASE)
     internal data class RepositoryScope(val owner:String,val repo:String){
         fun admits(args:JSONObject):Boolean =
             (args.opt("owner") as? String)?.equals(owner,true)==true &&
@@ -86,16 +86,31 @@ internal object McpChatTools {
         "search_users","list_repository_contributors","list_tags","get_tag","get_latest_release","list_releases","get_release_by_tag")
     private val githubBranchWrite=setOf("push_files","create_or_update_file","create_branch")
     private val githubPrWrite=setOf("create_pull_request","pull_request_create","update_pull_request","pull_request_update")
-    private val writeIntent=Regex("""\b(?:baiki|fix|ubah|edit|modify|create|cipta|buat|buka|bukak|open|push|patch|apply|tulis|write|tambah|add|update|kemas kini|merge|delete|buang|rerun|restart|jalankan)\b""",RegexOption.IGNORE_CASE)
+    private val writeIntent=Regex("""\b(?:baiki|fix|ubah|edit|modify|create|cipta|buat|buka|bukak|open|push|patch|apply|tulis|write|tambah|add|update|kemas kini|merge|gabung|gabungkan|delete|buang|padam|remove|rerun|restart|jalankan)\b""",RegexOption.IGNORE_CASE)
     private val mergeIntent=Regex("""\b(?:merge|gabung|gabungkan)\b""",RegexOption.IGNORE_CASE)
     private val deleteIntent=Regex("""\b(?:delete|buang|padam|remove)\b""",RegexOption.IGNORE_CASE)
     private val issueIntent=Regex("""\b(?:issue|issues|isu|comment|komen)\b""",RegexOption.IGNORE_CASE)
     private fun protectedBranch(value:String):Boolean =
         value.removePrefix("refs/heads/").lowercase(java.util.Locale.ROOT) in setOf("main","master","production","release")
+    /** Advertise only operations that the current request could actually admit.
+     * The argument-level gate still runs independently before approval/execution. */
+    internal fun githubToolEligible(question:String,scope:RepositoryScope?,tool:String,inherited:Boolean):Boolean {
+        if(inherited)return scope!=null&&inheritedReadTool(tool)
+        if(tool in githubReadTools||tool in githubDiscoveryRead)return true
+        if(scope==null||!writeIntent.containsMatchIn(question))return false
+        return when {
+            tool in githubBranchWrite||tool in githubPrWrite -> true
+            tool=="delete_file" -> deleteIntent.containsMatchIn(question)
+            tool in setOf("merge_pull_request","pull_request_merge") -> mergeIntent.containsMatchIn(question)
+            tool in setOf("add_issue_comment","issue_write") -> issueIntent.containsMatchIn(question)
+            else -> false
+        }
+    }
     internal fun githubActionAllowed(question:String,scope:RepositoryScope?,tool:String,args:JSONObject,inherited:Boolean):Boolean {
-        if(inherited)return scope!=null&&scope.admits(args)&&inheritedReadTool(tool)
+        if(!githubToolEligible(question,scope,tool,inherited))return false
+        if(inherited)return scope!=null&&scope.admits(args)
         if(tool in githubReadTools||tool in githubDiscoveryRead)return scope==null||scope.admits(args)
-        if(scope==null||!scope.admits(args)||!writeIntent.containsMatchIn(question))return false
+        if(scope==null||!scope.admits(args))return false
         fun branch():Boolean {
             val name=args.opt("branch") as? String?:return false
             return name.isNotBlank()&&!protectedBranch(name)
@@ -193,10 +208,12 @@ internal object McpChatTools {
         val requested = if (explicitRequest) McpConnectorCatalog.entries.filter { entry ->
             Regex("""\b""" + Regex.escape(entry.name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)
         } else emptyList()
-        if (requested.any { entry -> registrations.none { it.id == entry.id && it.endpoint == entry.endpoint } })
+        if (requested.any { entry -> registrations.none { it.id == entry.id && it.endpoint == entry.endpoint && it.authenticated } })
             return emptyList()
         val named = if (explicitRequest) registrations.filter { row ->
             if (requested.any { it.name.equals(row.name, true) && it.id != row.id }) return@filter false
+            val official=McpConnectorCatalog.find(row.id)
+            if(official!=null&&(row.endpoint!=official.endpoint||!row.authenticated))return@filter false
             Regex("""\b""" + Regex.escape(row.name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)
         } else emptyList()
         if (named.isNotEmpty()) return contactSafeTargets(question,registrations,named.map { it.id })
@@ -341,7 +358,9 @@ internal object McpChatTools {
                 val tools = withTimeoutOrNull(minOf(22_000L,remainingExecutionMs(elapsedMs()))) { service.ensureConnected(id) }.orEmpty()
                 tools.forEach { tool ->
                     if((!inheritedRepository||entry.id=="connector-github"&&inheritedReadTool(tool.name))&&
-                        (repoScope==null||entry.id!="connector-github"||repoScope.supports(tool.inputSchema)))
+                        (entry.id!="connector-github"||
+                            githubToolEligible(question,repoScope,tool.name,inheritedRepository)&&
+                            (repoScope==null||repoScope.supports(tool.inputSchema))))
                         candidates.add(Candidate(entry,tool))
                 }
             } catch (cancelled: CancellationException) { throw cancelled }

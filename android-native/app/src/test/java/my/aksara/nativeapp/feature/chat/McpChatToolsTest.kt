@@ -107,6 +107,37 @@ class McpChatToolsTest {
         assertNull(McpChatTools.repositoryScope("Semak repo owner/name/file.kt"))
     }
 
+    @Test fun explicitRepositoryMutationsReachApprovedExecutorWithoutConnectorKeyword(){
+        val github=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(
+            "connector-github","GitHub","https://api.githubcopilot.com/mcp/",setOf("create_pull_request"),1L,authenticated=true)
+        for(q in listOf("Buka PR repo owner/project","Create branch repo owner/project",
+            "Push changes repo owner/project","Merge PR 197 repo owner/project","Gabungkan PR 197 repo owner/project",
+            "Padam fail repo owner/project")){
+            assertTrue(McpChatTools.explicitRequest(q))
+            assertTrue(McpChatTools.explicitPrivateRequest(q))
+            assertTrue(McpChatTools.admittedRequestSyntax(q))
+            assertEquals(listOf(github.id),McpChatTools.registeredTargets(q,listOf(github)))
+            assertTrue(McpChatTools.registeredTargets(q,listOf(github.copy(authenticated=false))).isEmpty())
+            assertTrue(McpChatTools.registeredTargets(q+" dan repo owner/other",listOf(github)).isEmpty())
+        }
+        assertFalse(McpChatTools.explicitRequest("Merge PR 197"))
+        assertTrue(McpChatTools.registeredTargets("Guna GitHub MCP untuk semak repo",listOf(github.copy(authenticated=false))).isEmpty())
+    }
+    @Test fun githubCatalogueNeverAdvertisesUnadmittedWrites(){
+        val read="Semak repo owner/project"
+        val fix="Fix repo owner/project"
+        val scope=requireNotNull(McpChatTools.repositoryScope(read))
+        assertTrue(McpChatTools.githubToolEligible(read,scope,"get_file_contents",false))
+        assertFalse(McpChatTools.githubToolEligible(read,scope,"push_files",false))
+        assertTrue(McpChatTools.githubToolEligible(fix,scope,"push_files",false))
+        assertFalse(McpChatTools.githubToolEligible(fix,null,"push_files",false))
+        assertFalse(McpChatTools.githubToolEligible(fix,scope,"push_files",true))
+        assertFalse(McpChatTools.githubToolEligible(fix,scope,"fork_repository",false))
+        assertFalse(McpChatTools.githubToolEligible(fix,scope,"merge_pull_request",false))
+        assertTrue(McpChatTools.githubToolEligible("Gabungkan PR 197 repo owner/project",scope,"merge_pull_request",false))
+        assertTrue(McpChatTools.githubToolEligible("Padam fail repo owner/project",scope,"delete_file",false))
+    }
+
     @Test fun exactRepositoryScopeRejectsMissingForeignAndMalformedArguments(){
         val scope=requireNotNull(McpChatTools.repositoryScope("Fix repo owner/project"))
         assertTrue(scope.admits(JSONObject("""{"owner":"OWNER","repo":"project","path":"file.kt"}""")))
