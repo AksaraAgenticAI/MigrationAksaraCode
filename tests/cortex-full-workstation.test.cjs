@@ -346,3 +346,15 @@ test('GNU tar package configure runs without root in the disposable builder',()=
   assert.match(build,/test "\$\(id -u\)" = 1000/);
   assert.doesNotMatch(build,/FORCE_UNSAFE_CONFIGURE=1/);
 });
+
+
+test('isolated tar builder restores POSIX temporary directory and probes unprivileged FIFO access',()=>{
+  const isolated=build.slice(build.indexOf('root="$work/tar-builder"'),build.indexOf('root="$runtime_root"'));
+  assert.match(isolated,/sudo chown 0:0 "\$root\/tmp"/);
+  assert.match(isolated,/sudo chmod 1777 "\$root\/tmp"/);
+  assert.match(isolated,/test -w \/tmp/);
+  assert.match(isolated,/mktemp -d \/tmp\/aksara-tar-probe\.XXXXXX/);
+  assert.match(isolated,/mkfifo "\$probe\/jobserver"/);
+  assert.match(isolated,/dpkg-buildpackage -b -us -uc -j2/);
+  assert.doesNotMatch(isolated,/DEB_BUILD_OPTIONS=.*nocheck/);
+});

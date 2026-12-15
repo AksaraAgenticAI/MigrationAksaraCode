@@ -111,6 +111,10 @@ root="$work/tar-builder"
 mkdir "$root"
 sudo tar --zstd -xf "$base" -C "$root"
 sudo mkdir -p "$root"/{proc,dev,etc,tmp,usr/sbin}
+# The Android base has private temporary-directory permissions. Restore standard
+# POSIX /tmp permissions only inside this disposable CI builder for UID 1000.
+sudo chown 0:0 "$root/tmp"
+sudo chmod 1777 "$root/tmp"
 sudo mount -t proc proc "$root/proc"; mounted+=("$root/proc")
 for name in null zero random urandom; do
   sudo touch "$root/dev/$name"
@@ -148,7 +152,7 @@ sudo chown "$(id -u):$(id -g)" "$delivery/tar-cortex-source.tar.gz"
 sudo chown -R 1000:1000 "$root/tmp/aksara-tar-build"
 sudo chroot --userspec=1000:1000 --groups=1000 "$root" /usr/bin/env -i \
   HOME=/tmp/aksara-tar-build PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-  bash -c 'test "$(id -u)" = 1000 && cd "/tmp/aksara-tar-build/$1" && export ac_cv_func_openat2=no && dpkg-buildpackage -b -us -uc -j2' _ "$(basename "$tar_source")"
+  bash -c 'set -e; test "$(id -u)" = 1000; test -w /tmp; probe="$(mktemp -d /tmp/aksara-tar-probe.XXXXXX)"; mkfifo "$probe/jobserver"; rm "$probe/jobserver"; rmdir "$probe"; cd "/tmp/aksara-tar-build/$1"; export ac_cv_func_openat2=no; dpkg-buildpackage -b -us -uc -j2' _ "$(basename "$tar_source")"
 tar_deb="$(sudo find "$root/tmp/aksara-tar-build" -maxdepth 1 -type f -name 'tar_*+aksara1_arm64.deb' -print)"
 test -f "$tar_deb"
 test "$(inside dpkg-deb -f "/tmp/aksara-tar-build/$(basename "$tar_deb")" Package)" = tar
