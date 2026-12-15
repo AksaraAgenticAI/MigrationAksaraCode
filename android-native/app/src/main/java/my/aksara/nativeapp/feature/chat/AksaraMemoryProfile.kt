@@ -198,7 +198,7 @@ internal object AksaraMemoryProfile {
         return mergeCandidate(notes,Candidate(canonicalTopic(topic),value),replace=false)
     }
     // Preference subjects are independent keys. Polarity changes replace only the same subject.
-    private val preferenceStatement=Regex("""^(?:aku|saya|i)\s+(lebih suka|prefer|suka|gemar|minat|berminat (?:dalam|dengan)|kurang gemar|kurang suka|tak suka|tidak suka|tak gemar|tidak gemar|love|like|enjoy|dislike|don't like|do not like)\s+(.+)$""",RegexOption.IGNORE_CASE)
+    private val preferenceStatement=Regex("""^(?:aku|saya|i)\s+(suka|gemar|minat|berminat (?:dalam|dengan)|kurang gemar|kurang suka|tak suka|tidak suka|tak gemar|tidak gemar|love|like|enjoy|dislike|don't like|do not like)\s+(.+)$""",RegexOption.IGNORE_CASE)
     private val compoundIdentity=Regex("""^nama (?:aku|saya)\s+(?:(?:ialah|adalah)\s+)?([\p{L}][\p{L} '-]{1,48})\s*[,;]?\s+(?:umur|berumur)\s+([0-9]{1,3})(?:\s+tahun)?\s*[,;]\s*(?:duk|duduk|tinggal(?: di)?)\s+([^,;]+)\s*[,;]\s*(?:kerja|bekerja(?: sebagai)?)\s+([^,;]+)$""",RegexOption.IGNORE_CASE)
     private fun identityCandidates(q:String):List<Candidate>{
         if(!safeNatural(q))return emptyList()
@@ -221,36 +221,8 @@ internal object AksaraMemoryProfile {
             !safeNatural("aku suka "+subject)||transient.containsMatchIn(subject)||requestValue.containsMatchIn(subject))return null
         val negative=polarity in setOf("kurang gemar","kurang suka","tak suka","tidak suka","tak gemar","tidak gemar","dislike","don't like","do not like")
         val key="Minat: "+subject.lowercase(Locale.ROOT).replace(Regex("""\s+""")," ")
-        val label=if(negative) "Kurang gemar " else if(polarity in setOf("lebih suka","prefer")) "Lebih suka " else "Suka "
+        val label=if(negative) "Kurang gemar " else "Suka "
         return Candidate(key,label+subject,preference)
-    }
-    // Conversational clauses are not always complete formal sentences. Keep
-    // extraction local and reuse the same candidate validation and canonical keys.
-    private val greetingPrefix=Regex("""^(?:hi|hai|hello|helo|salam|assalamualaikum|hey)\b[\s,!.-]+""",RegexOption.IGNORE_CASE)
-    private val introduction=Regex("""^nama(?:\s+(?:aku|saya))?\s+(?:(?:ialah|adalah)\s+)?([\p{L}][\p{L} '-]{1,48}?)\s*[,;]?\s+(?:(?:aku|saya)\s+)?(?:duk|duduk|tinggal(?: di)?|menetap(?: di)?)\s+([^,;]+)$""",RegexOption.IGNORE_CASE)
-    private val explicitSelfName=Regex("""^nama\s+(?:aku|saya)\b""",RegexOption.IGNORE_CASE)
-    private val contrast=Regex("""(?:[,;]\s*|\s+)(?:tapi|tetapi|namun|but)\s+""",RegexOption.IGNORE_CASE)
-    private val reportedSpeech=Regex("""\b(?:kata|cakap|berkata|said|says|told|watak|lakonan|roleplay)\b""",RegexOption.IGNORE_CASE)
-    private fun conversationalCandidates(input:String):List<Candidate>{
-        val raw=input.trim().trimEnd('.','!')
-        val clean=greetingPrefix.replaceFirst(raw,"").trim()
-        if(!safeNatural(clean)||transient.containsMatchIn(clean)||reportedSpeech.containsMatchIn(clean))return emptyList()
-        val intro=introduction.matchEntire(clean)
-        if(intro!=null&&(clean!=raw||explicitSelfName.containsMatchIn(clean))){
-            val name=intro.groupValues[1].trim()
-            val location=intro.groupValues[2].trim()
-            if(name.split(Regex("""\s+""")).size<=4&&location.length in 2..100&&
-                !nonFactTopic.containsMatchIn(location)&&!ownerMention.containsMatchIn(location))
-                return listOf(Candidate("Identiti",name),Candidate("Lokasi",location))
-        }
-        // Capture independently owned preference clauses, not the preceding
-        // inventory, situation, or somebody else's preference.
-        val clauses=contrast.split(clean)
-        return clauses.mapNotNull{clause->
-            val part=clause.trim().trimEnd(',',';')
-            if(rules.any{it.topic in setOf("Bahasa","Gaya jawapan")&&it.pattern.matches(part)})null
-            else preferenceCandidate(part)
-        }.takeIf{clauses.size>1||clean!=raw||Regex("""^(?:aku|saya|i)\s+(?:lebih suka|prefer)\s+""",RegexOption.IGNORE_CASE).containsMatchIn(clean)}.orEmpty()
     }
     /** Save exactly the consented answers with their topic/question, without inferring an unstated fact. */
     fun learnDiscovery(notes:String,answers:List<SaraDiscoveryAnswer>):String? {
@@ -275,7 +247,6 @@ internal object AksaraMemoryProfile {
         val clean=if(isExplicitSave(q))q.replace(explicitSavePrefix,"").replace(explicitNamedSave,"").trim()
             else correctionPrefix.replaceFirst(q,"")
         if(clean.length !in 6..2000||NativeSemanticRetrieval.isPrivate(clean))return emptyList()
-        conversationalCandidates(clean).takeIf{it.isNotEmpty()}?.let{return it.map{c->c.topic}}
         preferenceCandidate(clean)?.let{return listOf(it.topic)}
         if(unsafeAssertion.containsMatchIn(clean)||
             clean.any{it in charArrayOf('"','“','”','‘','’','[',']',96.toChar())})return emptyList()
@@ -296,10 +267,7 @@ internal object AksaraMemoryProfile {
         if(allowNatural&&!explicit){
             val clean=correctionPrefix.replaceFirst(raw,"").trim()
             identityCandidates(clean).takeIf{it.isNotEmpty()}?.let{rows->return rows.fold(notes){acc,c->mergeCandidate(acc,c)}}
-            conversationalCandidates(clean).takeIf{it.isNotEmpty()}?.let{rows->return rows.fold(notes){acc,c->mergeCandidate(acc,c)}}
-            // Preserve the dedicated language and reply-style keys.
-            if(rules.none{it.topic in setOf("Bahasa","Gaya jawapan")&&it.pattern.matches(clean)})
-                preferenceCandidate(clean)?.let{return mergeCandidate(notes,it)}
+            preferenceCandidate(clean)?.let{return mergeCandidate(notes,it)}
         }
         // Separate independent owner statements without interpreting quotations,
         // examples, code or private material as assertions.
