@@ -124,6 +124,9 @@ internal object AksaraMemoryProfile {
     // Fast parsing is an optimization, not the semantic admission policy.
     // A value headed by negation/uncertainty must not overwrite a positive
     // canonical fact. Leave it for the source-grounded semantic proposal.
+    private fun nonAssertionFrame(text:String):Boolean =
+        Regex("""^\s*(?:contoh(?:nya)?|misalnya|example|hypothetically|suppose|andaikan|kalau|jika|if)\b""",RegexOption.IGNORE_CASE)
+            .containsMatchIn(correctionPrefix.replaceFirst(text.trim(),""))
     private fun unresolvedFactValue(value:String):Boolean {
         val first=value.trim().lowercase(Locale.ROOT).substringBefore(' ').trim(',',':',';')
         return first in setOf("bukan","not","tidak","tak","mungkin","maybe","perhaps","konon","kalau","jika","if")
@@ -461,6 +464,10 @@ internal object AksaraMemoryProfile {
         val raw=question.trim().trimEnd('.','!')
         if(isManagementRequest(raw))return notes
         val explicit=isExplicitSave(raw)
+        // Clearly framed examples and conditional statements are not positive
+        // owner assertions. This is a fast-capture distinction only; never
+        // reject a conversation or LLM answer on this basis.
+        if(!explicit&&nonAssertionFrame(raw))return notes
         // Separate independent owner statements without interpreting quotations,
         // examples, code or private material as assertions.
         if(allowNatural&&!explicit&&raw.length>=8&&
