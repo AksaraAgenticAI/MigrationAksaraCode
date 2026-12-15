@@ -292,6 +292,23 @@ internal object AksaraMemoryProfile {
             facts.optJSONObject(i)?.let{it.opt("topic") is String&&it.opt("value") is String}==true
         } else obj.opt("topic") is String&&obj.opt("value") is String
     }
+    /** A JSON shape is not evidence. Every proposed value must be traceable
+     * to its own source; an empty facts array is a legitimate interpretation. */
+    internal fun groundedProposal(question:String,output:String):Boolean {
+        if(!recognizedProposal(output))return false
+        val obj=decodeProposal(output)?:return false
+        val rows=obj.optJSONArray("facts")?:org.json.JSONArray().put(obj)
+        return (0 until rows.length()).all{i->
+            val row=rows.optJSONObject(i)?:return@all false
+            val topic=row.optString("topic").trim()
+            val value=row.optString("value").trim()
+            val evidence=row.optString("evidence").trim()
+            topic.isNotBlank()&&value.isNotBlank()&&NativeMemoryIntegrity.eligibleNote(topic+" "+value)&&
+                !NativeSemanticRetrieval.blocksMemory(topic+" "+value)&&
+                if(evidence.isBlank())question.contains(topic,true)&&question.contains(value,true)
+                else question.contains(evidence,true)&&evidence.contains(value,true)
+        }
+    }
     internal fun proposalHasFacts(output:String):Boolean {
         val obj=decodeProposal(output)?:return false
         return recognizedProposal(output)&&(obj.optJSONArray("facts")?.length()?.let{it>0}

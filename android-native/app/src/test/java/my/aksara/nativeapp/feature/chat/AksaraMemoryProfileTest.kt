@@ -183,6 +183,14 @@ class AksaraMemoryProfileTest{
         assertTrue(AksaraMemoryProfile.factTopics("Contoh: nama projek aku Cedar. Warna kegemaran aku biru.").isEmpty())
         assertNull(AksaraMemoryProfile.synthesisPrompt("Contoh: nama projek aku Cedar"))
     }
+    @Test fun cooperativeProposalsRequireEvidenceFromTheirOwnSource(){
+        val q="Jenna bekerja sebagai arkitek"
+        val valid="""{"facts":[{"topic":"pekerjaan Jenna","value":"arkitek","evidence":"Jenna bekerja sebagai arkitek"}]}"""
+        assertTrue(AksaraMemoryProfile.groundedProposal(q,valid))
+        assertTrue(AksaraMemoryProfile.groundedProposal(q,"""{"facts":[]}"""))
+        assertFalse(AksaraMemoryProfile.groundedProposal(q,valid.replace("arkitek","doktor")))
+        assertFalse(AksaraMemoryProfile.groundedProposal("Mira bekerja sebagai arkitek",valid))
+    }
     @Test fun explicitSaveCanUseGroundedSemanticExtractionWithoutManagement(){
         val statement=AksaraMemoryProfile.explicitSynthesisStatement("Ingat bahawa editor eksperimen aku ialah Helix")!!
         assertEquals("editor eksperimen aku ialah Helix",statement)

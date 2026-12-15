@@ -331,6 +331,11 @@ test("owner model inference distinguishes protected material from public-topic s
  assert.throws(()=>G.validate(req({...input,question:"token LLM = abcdef"})),/not authorized/i);
  const mixed=G.validate(req({...input,skillContext:"selected guide",documentText:"notes about bank operations",documentFallbackConsent:true}));
  assert.deepEqual(mixed.providers,ids);assert.equal(mixed.skillContext,"selected guide");
+ const cooperative={question:"Extract fact: Aku minat kesihatan mental",nativeSynthesis:true,memoryProposalPool:true,nativePlan:{purpose:"chat",task:"general",effort:"low",providers:ids,format:"json",memoryProposalPool:true}};
+ assert.deepEqual(G.validate(req(cooperative)).providers,ids);
+ assert.throws(()=>G.validate(req({...cooperative,memoryNotes:"unrelated ledger"})),/cooperative memory proposal/i);
+ assert.throws(()=>G.validate(req({...cooperative,nativeSynthesis:false})),/cooperative memory proposal/i);
+ assert.throws(()=>G.validate(req({...cooperative,memoryProposalPool:false})),/cooperative memory proposal/i);
  const synthesis=G.validate(req({question:"Extract fact: Aku minat kesihatan mental",nativeSynthesis:true,memoryProposalProvider:"groq",nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"],format:"json"}}));
  assert.deepEqual(synthesis.providers,["groq"]);
  assert.throws(()=>G.validate(req({question:"Extract fact: Aku minat kesihatan mental",nativeSynthesis:true,memoryProposalProvider:"groq",nativePlan:{purpose:"chat",task:"general",effort:"low",providers:ids,format:"json"}})),/isolated memory proposal/i);

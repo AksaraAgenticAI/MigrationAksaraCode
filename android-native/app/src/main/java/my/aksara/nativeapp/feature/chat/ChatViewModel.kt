@@ -1743,54 +1743,68 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         return true
     }
-    /** Interpretation is an ordinary bounded inference on the admitted route,
-     * never a cloud memory store or a remote mutation. No history or notes. */
-    private suspend fun interpretMemoryCommand(question:String,prompt:String,planSelected:Boolean):String? {
-        val personal=withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(question)}
-        if(personal==null&&planSelected){
-            if(ChatGptTrialOwner.blocked.isNotBlank())return null
-            val input=JSONArray().put(JSONObject().put("role","developer").put("content",
-                "Interpret the explicit memory command as JSON only. You have no memory write access."))
-                .put(JSONObject().put("role","user").put("content",prompt))
-            val result=NativeInferenceScheduler.run{ChatGptTrialOwner.respondTurn(input)}.second
-            return result.text.takeIf{result.calls.isEmpty()}
+    /** One interpreter over the already activated provider routes. Proposals
+     * carry only the source statement/command, never the saved memory ledger.
+     * A paid route is selected by its existing access policy, not by failure
+     * of a free provider. Each interpretation is a separate bounded task. */
+    private suspend fun interpretMemoryCommand(question:String,prompt:String,planSelected:Boolean):String? =
+        interpretOwnerMemory(question,prompt,planSelected,management=AksaraMemoryProfile.isManagementRequest(question))
+
+    private suspend fun interpretMemoryCapture(question:String,prompt:String,answer:Message?):String? =
+        interpretOwnerMemory(question,prompt,ChatGptTrialOwner.routeSelected,answer=answer)
+
+    private suspend fun interpretOwnerMemory(question:String,prompt:String,planSelected:Boolean,
+        answer:Message?=null,management:Boolean=false):String? {
+        val app=getApplication<Application>()
+        fun authorized()=contextReadable&&savedContext.memoryEnabled&&AdaptivePoolConsent.allowed(app)&&
+            !LocalChatRoute.requested(question)&&!NativeSemanticRetrieval.blocksMemory(question)
+        if(!authorized()||prompt.length>32_000)return null
+        fun valid(text:String?):String?=text?.takeIf{
+            if(management)AksaraMemoryProfile.decodeProposal(it)!=null
+            else AksaraMemoryProfile.groundedProposal(question,it)
         }
-        val payload=WebBrainBridge.chatPayload(prompt,emptyList(),"cahaya","",false,"",emptyList())
-        // Call the personal session directly: do not switch providers when a
-        // selected personal route fails. Adaptive uses its existing transport.
-        val result=if(personal!=null){
-            val (access,credential)=personal
-            NativeInferenceScheduler.run{PersonalInferenceSession(getApplication<Application>(),access,credential).post(payload)}
-        }else api.post(BackendRoutes.CHAT,payload)
-        return result.optString("reply").takeIf{it.isNotBlank()}
-    }
-    /** Reuse the explicitly selected route that delivered the current turn.
-     * No new Adaptive recipient or unrelated fallback for memory extraction. */
-    private suspend fun interpretMemoryCapture(question:String,prompt:String,answer:Message):String? {
-        if(NativeSemanticRetrieval.blocksMemory(question))return null
-        if(answer.provider=="chatgpt_plan"&&ChatGptTrialOwner.routeSelected&&ChatGptTrialOwner.blocked.isBlank()&&
-            answer.model==ChatGptTrialOwner.chosen){
-            val input=JSONArray().put(JSONObject().put("role","developer").put("content",
-                "Extract grounded owner memory proposals as JSON only. You have no memory write access."))
-                .put(JSONObject().put("role","user").put("content",prompt))
-            val result=NativeInferenceScheduler.run{ChatGptTrialOwner.respondTurn(input)}
-            return result.second.text.takeIf{result.first==answer.model&&result.second.calls.isEmpty()}
-        }
+        suspend fun attempt(block:suspend ()->String?):String?=try{
+            if(!authorized())null else valid(block())
+        }catch(e:CancellationException){throw e}catch(_:Exception){null}
         val payload=WebBrainBridge.chatPayload(prompt,emptyList(),"cahaya","",false,"",emptyList())
             .put("nativeSynthesis",true).put("contextFallback",false)
-        val personal=withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(question)}
+        val personal=withContext(Dispatchers.IO){PersonalProviderVault(app).route(question)}
         if(personal!=null){
             val (access,credential)=personal
-            if(answer.provider!="byok_"+credential.profile.provider||answer.model!=credential.profile.model)return null
-            return NativeInferenceScheduler.run{PersonalInferenceSession(getApplication<Application>(),access,credential).post(payload)}
-                .optString("reply").takeIf{it.isNotBlank()}
+            // Never send an extraction to an unselected stored API key.
+            // Keep named paid access and call allowance under the existing vault.
+            return attempt{
+                NativeInferenceScheduler.run{PersonalInferenceSession(app,access,credential).post(payload)}
+                    .optString("reply")
+            }
         }
-        // Use the existing Adaptive gateway protocol with exactly one provider:
-        // the recipient that already received this turn. No archive or notes.
-        val provider=answer.provider?:return null
-        if(!BuildConfig.NATIVE_CORE_ENABLED||provider !in NativeRequestPolicy.memoryProposalProviders)return null
-        val result=api.post(BackendRoutes.CHAT,payload.put("memoryProposalProvider",provider))
-        return result.optString("reply").takeIf{result.optString("provider")==provider&&it.isNotBlank()}
+        if(planSelected&&ChatGptTrialOwner.routeSelected&&ChatGptTrialOwner.blocked.isBlank()){
+            val chosen=ChatGptTrialOwner.chosen
+            val result=attempt{
+                val input=JSONArray().put(JSONObject().put("role","developer").put("content",
+                    "Interpret owner memory as grounded JSON only. You have no memory write access."))
+                    .put(JSONObject().put("role","user").put("content",prompt))
+                val response=NativeInferenceScheduler.run{ChatGptTrialOwner.respondTurn(input)}
+                response.second.text.takeIf{response.first==chosen&&response.second.calls.isEmpty()}
+            }
+            if(result!=null)return result
+        }
+        if(!BuildConfig.NATIVE_CORE_ENABLED||!authorized())return null
+        // Prefer the already observed recipient when still available. A
+        // separate isolated equal-pool grant permits cooperative recovery
+        // without exporting history, notes, attachments or tool observations.
+        val provider=answer?.provider?.takeIf{it in NativeRequestPolicy.memoryProposalProviders}
+        if(provider!=null){
+            val pinned=attempt{
+                val result=api.post(BackendRoutes.CHAT,JSONObject(payload.toString()).put("memoryProposalProvider",provider))
+                result.optString("reply").takeIf{result.optString("provider")==provider}
+            }
+            if(pinned!=null)return pinned
+        }
+        return attempt{
+            val result=api.post(BackendRoutes.CHAT,JSONObject(payload.toString()).put("memoryProposalPool",true))
+            result.optString("reply").takeIf{result.optString("provider") in NativeRequestPolicy.memoryProposalProviders}
+        }
     }
     private data class OwnerCapture(val synthesis:String?=null,val failed:Boolean=false,val receipt:Boolean=false,val savedEntries:List<String> = emptyList())
 
@@ -1868,7 +1882,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             contextReadable&&savedContext.memoryEnabled&&finishedAnswer(state.value.messages,assistant.id)){
             try{
                 val delivered=state.value.messages.firstOrNull{it.id==assistant.id&&!it.incomplete}
-                val proposal:(suspend (String)->String?)?=if(delivered==null||delivered.provider=="aksara_local"||!AdaptivePoolConsent.allowed(getApplication<Application>()))null
+                val proposal:(suspend (String)->String?)?=if(delivered==null||LocalChatRoute.localUser(user)||!AdaptivePoolConsent.allowed(getApplication<Application>()))null
                     else { prompt -> interpretMemoryCapture(synthesisInput,prompt,delivered) }
                 val priorNotes=savedContext.memoryNotes
                 val synthesized=ChatPerformanceTrace.section("aksara.chat.owner_synthesis"){
@@ -1951,7 +1965,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(!current())return@launch
                 if(semantic!=null&&semantic.indexed>0&&semantic.remaining>0)continue
                 // Optional source-grounded generative enrichment remains additive.
-                val prepared=contextMaintenance.prepareDeferredMemory(archive){
+                val prepared=contextMaintenance.prepareDeferredMemory(archive,
+                    providerProposal=if(AdaptivePoolConsent.allowed(getApplication<Application>())){
+                        { question,prompt,answer -> interpretMemoryCapture(question,prompt,answer) }
+                    }else null){
                     !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch
                 }?:return@launch
                 if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
