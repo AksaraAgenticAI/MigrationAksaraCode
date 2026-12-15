@@ -1759,13 +1759,21 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val result=NativeInferenceScheduler.run{ChatGptTrialOwner.respondTurn(input)}
             return result.second.text.takeIf{result.first==answer.model&&result.second.calls.isEmpty()}
         }
-        val personal=withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(question)}?:return null
-        val (access,credential)=personal
-        if(answer.provider!="byok_"+credential.profile.provider||answer.model!=credential.profile.model)return null
         val payload=WebBrainBridge.chatPayload(prompt,emptyList(),"cahaya","",false,"",emptyList())
             .put("nativeSynthesis",true).put("contextFallback",false)
-        return NativeInferenceScheduler.run{PersonalInferenceSession(getApplication<Application>(),access,credential).post(payload)}
-            .optString("reply").takeIf{it.isNotBlank()}
+        val personal=withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(question)}
+        if(personal!=null){
+            val (access,credential)=personal
+            if(answer.provider!="byok_"+credential.profile.provider||answer.model!=credential.profile.model)return null
+            return NativeInferenceScheduler.run{PersonalInferenceSession(getApplication<Application>(),access,credential).post(payload)}
+                .optString("reply").takeIf{it.isNotBlank()}
+        }
+        // Use the existing Adaptive gateway protocol with exactly one provider:
+        // the recipient that already received this turn. No archive or notes.
+        val provider=answer.provider?:return null
+        if(!BuildConfig.NATIVE_CORE_ENABLED||provider !in NativeRequestPolicy.memoryProposalProviders)return null
+        val result=api.post(BackendRoutes.CHAT,payload.put("memoryProposalProvider",provider))
+        return result.optString("reply").takeIf{result.optString("provider")==provider&&it.isNotBlank()}
     }
     private data class OwnerCapture(val synthesis:String?=null,val failed:Boolean=false,val receipt:Boolean=false)
 

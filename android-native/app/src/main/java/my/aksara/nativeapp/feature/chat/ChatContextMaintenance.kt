@@ -65,10 +65,10 @@ internal class ChatContextMaintenance(
     suspend fun synthesizeOwnerFact(question:String,sourceAt:Long,sourceMessageId:String,
                             providerProposal:(suspend (String)->String?)?=null,isCurrentRequest:()->Boolean):Boolean {
         val before=savedContext
-        if(!before.memoryEnabled||!isCurrentRequest()||!NativeResourceGovernor.allowExtraWork(app))return false
+        if(!before.memoryEnabled||!isCurrentRequest())return false
         val prompt=AksaraMemoryProfile.synthesisPrompt(question)?:return false
-        val local=try{withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}}
-            catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null}
+        val local=if(NativeResourceGovernor.allowExtraWork(app))try{withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}}
+            catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
         if(savedContext!=before||!isCurrentRequest())return false
         val proposal=local?.takeIf{it.isNotBlank()}?:try{
             withTimeoutOrNull(15_000L){providerProposal?.invoke(prompt)}
@@ -112,12 +112,9 @@ internal class ChatContextMaintenance(
     }
 
     private fun applyDeferredProposal(before:SavedConversationContext,question:String,sourceAt:Long,sourceId:String,proposal:String):SavedConversationContext {
-        val proposed=AksaraMemoryProfile.mergeSynthesis(before.memoryNotes,question,proposal)
-        val original=before.memoryNotes.lines().toSet()
         val blocked=before.learning.factStamps.filter{it.forgotten||it.at>sourceAt}
             .map{it.topic.trim().lowercase(java.util.Locale.ROOT)}.toSet()
-        val learned=proposed.lines().filter{line->line in original||
-            NativeMemoryIntegrity.revisionTopic(line)?.trim()?.lowercase(java.util.Locale.ROOT) !in blocked}.joinToString("\n")
+        val learned=AksaraMemoryProfile.mergeSynthesis(before.memoryNotes,question,proposal,blocked)
         val next=if(learned==before.memoryNotes)before else AksaraContinuousLearning.sync(
             AksaraContinuousLearning.stampFactChanges(before,learned,sourceAt,sourceId,AksaraMemoryProfile.revisionKind(question)),"owner")
         return next.copy(learning=next.learning.copy(pendingMemorySources=next.learning.pendingMemorySources.filterNot{it==sourceId}))

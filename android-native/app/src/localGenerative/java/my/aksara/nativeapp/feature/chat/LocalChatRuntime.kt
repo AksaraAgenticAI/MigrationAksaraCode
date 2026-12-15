@@ -69,7 +69,7 @@ internal object LocalChatRuntime {
             GlobalModelExecution.run { owner.withLock {
                 if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
                 val model=manager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
-                infer(app,model,prompt,128,0f){}.answer
+                infer(app,model,prompt,(model.contextTokens/4).coerceIn(128,1024),0f){}.answer
             } }
         }
 

@@ -4,6 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraMemoryProfileTest{
+    @Test fun normalizedTopicAndGroundedUpdateKeepUnrelatedFacts(){
+        val old="[Pengetahuan pengguna] editor => Helix\n[Pengetahuan pengguna] Projek utama => Cedar"
+        val q="Editor sekarang Vim"
+        val proposal="""{"facts":[{"topic":"editor","value":"Vim","evidence":"Editor sekarang Vim","operation":"update"}]}"""
+        val updated=AksaraMemoryProfile.mergeSynthesis(old,q,proposal)
+        assertTrue(updated.contains("editor => Vim"))
+        assertTrue(updated.contains("Cedar"))
+        assertFalse(updated.contains("Helix"))
+        assertEquals(old,AksaraMemoryProfile.mergeSynthesis(old,q,proposal,setOf("editor")))
+        assertEquals(old,AksaraMemoryProfile.mergeSynthesis(old,q,proposal.replace("Vim","Invented")))
+        val negative="Aku tak suka kopi"
+        assertNotNull(AksaraMemoryProfile.synthesisPrompt(negative))
+        assertTrue(AksaraMemoryProfile.mergeSynthesis("",negative,
+            """{"facts":[{"topic":"kopi","value":"tak suka kopi","evidence":"Aku tak suka kopi","kind":"preference"}]}""").contains("tak suka kopi"))
+    }
+
     @Test fun deferredResultsAreSourceBoundAndIdempotent(){
         val proposal="""{"sources":[{"id":"u1","facts":[{"topic":"projek","value":"Orchid"}]},{"id":"other","facts":[]},{"id":"u2","facts":[]}]}"""
         val result=AksaraMemoryProfile.deferredResults(proposal,setOf("u1","u2"))

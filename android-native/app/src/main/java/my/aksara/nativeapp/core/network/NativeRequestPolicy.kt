@@ -7,6 +7,7 @@ import org.json.JSONArray
  * Server accepts only bounded enum values; no arbitrary system prompt or model identifier. */
 internal object NativeRequestPolicy {
     const val VERSION=1
+    internal val memoryProposalProviders=setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter")
     private val current=Regex("""\b(terkini|sekarang|hari ini|hari ni|latest|current|berita|carian web|cari web|cari sumber|cari di web|cari maklumat|cari online|google|web search|search web|research|penyelidikan|deep research|semak fakta|fact.check)\b""",RegexOption.IGNORE_CASE)
 
     private val technical=Regex("""\b(kod|code|kotlin|python|debug|build|compile|linux|gradle|programming|javascript|ralat|error|ujian|test)\b""",RegexOption.IGNORE_CASE)
@@ -70,17 +71,21 @@ internal object NativeRequestPolicy {
         val imageConsent=!hasSelectedSkills&&purpose=="chat"&&(out.optBoolean("imageFallbackConsent")||original.trim().startsWith("izin fallback imej:",ignoreCase=true)&&original.substringAfter(":").isNotBlank())&&!NativeSensitiveInput.detected(q)&&!out.optBoolean("nativeSynthesis")&&(format!="json"||cameraVisionSearch)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&images!=null&&images.length() in 1..3&&(0 until images.length()).all{index->images.optJSONObject(index)?.let{item->item.optString("mimeType") in setOf("image/jpeg","image/png","image/webp")&&item.optString("data").length in 4..4_800_000}==true}
         val document=out.optString("documentText")
         val documentConsent=out.optBoolean("documentFallbackConsent")&&!hasSelectedSkills&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeSensitiveInput.detected(q)&&document.isNotBlank()&&document.length<=40000&&!NativeSensitiveInput.detected(document)&&out.optString("episodicContext").isBlank()&&(images?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0
-        val providers=if(imageConsent)listOf("gemini","openrouter","groq","nararouter") else if((privateContext&&!contextFallback&&!safeContextFallback&&!documentConsent)||purpose in setOf("summary","reflection","semantic","benchmark"))listOf("gemini") else listOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter")
+        val requestedMemoryProvider=out.optString("memoryProposalProvider")
+        val pinnedMemoryProposal=requestedMemoryProvider.isNotBlank()
+        if(pinnedMemoryProposal)require(out.optBoolean("nativeSynthesis")&&purpose=="chat"&&!privateContext&&
+            requestedMemoryProvider in memoryProposalProviders){"Invalid isolated memory proposal route."}
+        val providers=if(pinnedMemoryProposal)listOf(requestedMemoryProvider) else if(imageConsent)listOf("gemini","openrouter","groq","nararouter") else if((privateContext&&!contextFallback&&!safeContextFallback&&!documentConsent)||purpose in setOf("summary","reflection","semantic","benchmark"))listOf("gemini") else listOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter")
         out.put("cameraVisionSearch", cameraVisionSearch)
         return out.put("nativeProtocol",VERSION).put("nativePlan",JSONObject()
             .put("purpose",purpose).put("task",task).put("effort",effort).put("visionSearch",cameraVisionSearch)
             .put("search",!hasSelectedSkills&&task=="research"&&(!privateContext||contextFallback)&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeCognitivePlan.deniesSearch(q))
             .put("publicQuery",if(!hasSelectedSkills&&purpose=="chat"&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0)strategy.publicQuery else JSONObject.NULL)
-            .put("depth",depth).put("coreSkills",JSONArray(coreSkills)).put("skills",JSONArray(skills)).put("domain",domain).put("format",format).put("preferredProvider",out.optString("preferredProvider").takeIf{it in providers}.orEmpty())
+            .put("depth",depth).put("coreSkills",JSONArray(coreSkills)).put("skills",JSONArray(skills)).put("domain",domain).put("format",if(pinnedMemoryProposal)"json" else format).put("preferredProvider",out.optString("preferredProvider").takeIf{it in providers}.orEmpty())
             .put("contextFallback",contextFallback).put("safeContextFallback",safeContextFallback).put("reasoning",strategy.reasoning).put("outputBudget",strategy.budget)
             .put("url",!hasSelectedSkills&&url&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeCognitivePlan.deniesSearch(q)).put("private",privateContext||purpose in setOf("summary","reflection","semantic","benchmark"))
             .put("hypothesis",purpose=="chat"&&hypothesis.containsMatchIn(q))
-            .put("verify",!out.optBoolean("calculatorOnly")&&purpose=="chat"&&!privateContext&&effort=="high"&&task in setOf("technical","critical"))
+            .put("verify",!pinnedMemoryProposal&&!out.optBoolean("calculatorOnly")&&purpose=="chat"&&!privateContext&&effort=="high"&&task in setOf("technical","critical"))
             .put("providers",JSONArray(providers)))
     }
 }
