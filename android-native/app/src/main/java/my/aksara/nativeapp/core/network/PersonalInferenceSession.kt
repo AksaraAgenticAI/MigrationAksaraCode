@@ -236,7 +236,7 @@ internal class PersonalInferenceSession(
         val (request,research)=prepare(payload,false)
         val data=PersonalInferenceWire.send(request,credential.profile.provider,longInference=!payload.optBoolean("summarize"))
         val answer=PersonalInferenceWire.parse(credential.profile,data)
-        if(credential.profile.provider=="openrouter"&&(payload.optJSONArray("media")?.length()?:0)>0&&answer.second!=modelId)
+        if(credential.profile.provider=="openrouter"&&(payload.optJSONArray("media")?.length()?:0)>0&&(data.optString("model")!=modelId||answer.second!=modelId))
             throw ApiFailure(502,"Media response model did not match the selected model.")
         return done(answer.first,answer.second,research,usage=ProviderUsage.fromProvider(credential.profile.provider,data))
     }
