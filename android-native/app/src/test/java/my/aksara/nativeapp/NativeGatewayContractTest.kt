@@ -202,6 +202,15 @@ class NativeGatewayContractTest {
         input.put("contextFallback",true).put("skillContext","selected guide")
         assertFalse(plan().getBoolean("verify"))
     }
+    @Test fun selectedSkillDoesNotDisableExplicitPublicResearch(){
+        val p=JSONObject().put("question","Cari sumber awam: sejarah Kotlin")
+            .put("equalProviderPool",true).put("contextFallback",true).put("skillContext","selected guide")
+        fun plan()=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan")
+        assertTrue(plan().getBoolean("search"))
+        assertEquals("sejarah Kotlin",plan().getString("publicQuery"))
+        p.put("question","Cari sumber awam: token = fixture")
+        assertFalse(plan().getBoolean("search"))
+    }
     @Test fun ownerModelAdmissionDoesNotUsePublicDomainVocabularyAsAVeto(){
         val p=JSONObject().put("question","Aku minat kesihatan mental").put("equalProviderPool",true)
             .put("contextFallback",true).put("memoryNotes","owner note")

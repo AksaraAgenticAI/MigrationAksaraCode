@@ -10,7 +10,7 @@ import org.json.JSONObject
 internal object ChatGptPlanRouting {
     fun eligible(question:String):Boolean{
         if(question.isBlank()||question.length>20000||question.trimStart().startsWith("/")||
-            question.startsWith("CAMERA_VISION_SEARCH:",true)||my.aksara.nativeapp.core.network.NativeSensitiveInput.protectedMaterial(question))return false
+            question.startsWith("CAMERA_VISION_SEARCH:",true)||my.aksara.nativeapp.core.network.NativeSensitiveInput.blocksOrdinaryInference(question))return false
         val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
         return !plan.optBoolean("search")&&!plan.optBoolean("url")&&NativeEpisodicMemory.request(question)==null
     }

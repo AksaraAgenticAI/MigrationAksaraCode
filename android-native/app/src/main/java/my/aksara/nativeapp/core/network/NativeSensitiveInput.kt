@@ -23,6 +23,11 @@ internal object NativeSensitiveInput {
     fun protectedMaterial(text:String):Boolean =
         credentialValue.containsMatchIn(text)||explicitSensitiveField.containsMatchIn(text)||
             credentialContext.containsMatchIn(text)||protectedValues.containsMatchIn(text)||privateFieldValue.containsMatchIn(text)
+    // A standalone definition contains no credential value. This exception is
+    // for ordinary inference only, not public tools, connector data or memory.
+    private val credentialDefinition=Regex("""^(?:apa itu|apakah maksud|what is|what are|explain|terangkan|jelaskan)\s+(?:(?:a|an)\s+)?(?:api keys?|passwords?|kata laluan|private keys?|access keys?|seed phrases?|recovery codes?|credentials?|otp|pin number)[?.!]*$""",RegexOption.IGNORE_CASE)
+    fun blocksOrdinaryInference(text:String):Boolean =
+        protectedMaterial(text)&&!credentialDefinition.matches(text.trim())
     private val contactEmail=Regex("""[\w.+-]+@[\w.-]+\.[a-z]{2,}""",RegexOption.IGNORE_CASE)
     /** Only for explicitly approved private connector exchanges; normal chat is unchanged.
      * Ordinary email addresses do not by themselves constitute credentials. */

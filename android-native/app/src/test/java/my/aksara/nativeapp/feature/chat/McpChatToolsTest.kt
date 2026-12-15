@@ -6,6 +6,21 @@ import org.junit.Test
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 
 class McpChatToolsTest {
+    @Test fun directModelWaitIsNotLimitedByGatewaySelectionBudget(){
+        assertEquals(2120000L,McpChatTools.selectionWaitMs(true,0))
+        assertEquals(30000L,McpChatTools.selectionWaitMs(false,0))
+        assertEquals(1000L,McpChatTools.selectionWaitMs(true,2119000))
+    }
+    @Test fun canonicalGithubLocatorKeepsExactRepositoryScope(){
+        val entry=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-github"))
+        val row=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,
+            setOf("get_file_contents"),1L,authorizationRevision="fixture",authenticated=true)
+        val q="Semak https://github.com/example/project/pull/2"
+        assertEquals(McpChatTools.RepositoryScope("example","project"),McpChatTools.repositoryScope(q))
+        assertEquals(listOf(entry.id),McpChatTools.registeredTargets(q,listOf(row)))
+        assertTrue(McpChatTools.registeredTargets(q+"?token=fixture",listOf(row)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets(q+" https://github.com/other/project",listOf(row)).isEmpty())
+    }
     @Test fun approvedProfileMetadataDoesNotTriggerSecretDetection(){
         val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
         val profile="""{"login":"fixture","id":362391941,"avatar_url":"https://avatars.githubusercontent.com/u/362391941?v=4","created_at":"2026-11-28T16:09:06Z"}"""
@@ -108,7 +123,7 @@ class McpChatToolsTest {
         assertFalse(McpChatTools.canReplanRead(true,0,null,0,0L))
         assertFalse(McpChatTools.canReplanRead(false,2,null,0,0L))
         assertFalse(McpChatTools.canReplanRead(false,0,1,0,0L))
-        assertFalse(McpChatTools.canReplanRead(false,0,null,0,420000L))
+        assertFalse(McpChatTools.canReplanRead(false,0,null,0,2120000L))
         assertTrue(McpChatTools.failedRead("GitHub","get_commit").getBoolean("failed"))
     }
     @Test fun resumeOnlyAdjacentPartialReadsWithMatchingExplicitScope(){
@@ -542,7 +557,7 @@ class McpChatToolsTest {
         assertFalse(McpChatTools.canSelectTool(1, 100000, 1000))
         assertFalse(McpChatTools.canSelectTool(0, 100000, 1000))
         assertFalse(McpChatTools.canSelectTool(null, 240000, 1000))
-        assertFalse(McpChatTools.canSelectTool(null, 1000, 420000))
+        assertFalse(McpChatTools.canSelectTool(null, 1000, 2120000))
     }
 
     @Test fun catalogueContainsEightUniqueHttpsReadOnlyPresets() {
@@ -668,14 +683,14 @@ class McpChatToolsTest {
     }
 
     @Test fun requestDeadlineIncludesDiscoveryAndNeverBecomesNegative(){
-        assertEquals(420000L,McpChatTools.remainingExecutionMs(0L))
-        assertEquals(1L,McpChatTools.remainingExecutionMs(419999L))
-        assertEquals(0L,McpChatTools.remainingExecutionMs(420000L))
+        assertEquals(2120000L,McpChatTools.remainingExecutionMs(0L))
+        assertEquals(1L,McpChatTools.remainingExecutionMs(2119999L))
+        assertEquals(0L,McpChatTools.remainingExecutionMs(2120000L))
         assertEquals(0L,McpChatTools.remainingExecutionMs(Long.MAX_VALUE))
     }
 
     @Test fun freshExchangeBudgetRemainsBounded(){
-        assertEquals(0L,McpChatTools.remainingExecutionMs(420001L))
-        assertEquals(30000L,McpChatTools.remainingExecutionMs(390000L))
+        assertEquals(0L,McpChatTools.remainingExecutionMs(2120001L))
+        assertEquals(30000L,McpChatTools.remainingExecutionMs(2090000L))
     }
 }

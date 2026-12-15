@@ -80,7 +80,9 @@ function validate(p){
  if(episode&&(purpose!=="chat"||!/^rujuk sesi lama:/i.test(q)))throw fail(400,"Rujukan episodik memerlukan permintaan eksplisit.");
  const ideas=Array.isArray(p.thoughtLedger)?p.thoughtLedger.slice(-8).map(x=>boundedText(x?.idea,170)).filter(Boolean):[];
  const equalPool=p.equalProviderPool===true&&n.equalProviderPool===true&&purpose==="chat"&&p.nativeSynthesis!==true;
- const modelBlocked=PROTECTED.test(q);
+ // Definition-only exception for ordinary inference; public/connector and synthesis checks are unchanged.
+ const credentialDefinition=/^(?:apa itu|apakah maksud|what is|what are|explain|terangkan|jelaskan)\s+(?:(?:a|an)\s+)?(?:api keys?|passwords?|kata laluan|private keys?|access keys?|seed phrases?|recovery codes?|credentials?|otp|pin number)[?.!]*$/i;
+ const modelBlocked=PROTECTED.test(q)&&!(equalPool&&credentialDefinition.test(q.trim()));
  const inferenceBlocked=equalPool?modelBlocked:PRIVATE.test(q);
  const privateContext=n.private===true||PRIVATE.test(q)||!!(history.length||priorImagePrompt||episode||notes||summary||doc||skillContext||ideas.length||media.length||files.length||purpose==="summary"||purpose==="reflection"||purpose==="semantic"||purpose==="benchmark");
  const visionSearch=visionSearchRequested&&purpose==="chat"&&n.visionSearch===true&&media.length>=1&&media.length<=3&&media.every(m=>["image/jpeg","image/png","image/webp"].includes(m.mimeType))&&!files.length&&!doc&&!skillContext&&!PRIVATE.test(q);

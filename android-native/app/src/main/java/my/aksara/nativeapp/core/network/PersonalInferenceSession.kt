@@ -126,7 +126,7 @@ internal class PersonalInferenceSession(
         val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,
             images=images,toolSelection=true,mcpSelection=true,mcpHistory=transcript,mcpAllowTools=allowTools)}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal tool allowance exhausted.")
-        val data=PersonalInferenceWire.send(request,profile.provider)
+        val data=PersonalInferenceWire.send(request,profile.provider,longInference=true)
         val usage=ProviderUsage.fromProvider(profile.provider,data)
         runCatching{ProviderTelemetry.observe(providerId,usage)}
         val reply=if(allowTools) {

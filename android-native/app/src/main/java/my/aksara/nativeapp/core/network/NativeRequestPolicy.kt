@@ -31,7 +31,7 @@ internal object NativeRequestPolicy {
         val webFollow=NativeCognitivePlan.requestsPreviousUrl(q)
         val pastUrl=out.optJSONArray("history")?.let{ h -> (0 until h.length()).reversed().any{ i -> h.optJSONObject(i)?.let{ it.optString("role")=="user"&&Regex("""https://[^\s<>]+""").containsMatchIn(it.optString("content")) }==true } }?:false
         val url=directUrl||webFollow&&pastUrl
-        val modelBlocked=NativeSensitiveInput.protectedMaterial(q)
+        val modelBlocked=if(modernPoolRequested)NativeSensitiveInput.blocksOrdinaryInference(q) else NativeSensitiveInput.protectedMaterial(q)
         val inferenceBlocked=if(modernPoolRequested)modelBlocked else NativeSensitiveInput.detected(q)
         val privateContext=hasSelectedSkills||NativeSensitiveInput.detected(q)||out.optString("nativeIntentImageContext").isNotBlank()||out.optString("episodicContext").isNotBlank()||out.optString("memoryNotes").isNotBlank()||
             out.optString("summary").isNotBlank()||out.optString("documentText").isNotBlank()||

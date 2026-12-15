@@ -54,6 +54,8 @@ internal object McpChatTools {
     // A fully named repository is an explicit GitHub engineering target even
     // when the user does not repeat the connector's name.
     private val repositoryReference = Regex("""\b(?:repo|repository|repositori|github)\s+([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9_.-]{1,100})(?![A-Za-z0-9_./-])""",RegexOption.IGNORE_CASE)
+    // Recognize only canonical GitHub repository locators, never arbitrary URLs or signed links.
+    private val repositoryUrl=Regex("""(?<![A-Za-z0-9./:@_-])https://github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9_.-]{1,100})(?:/(?:pull|issues)/[1-9][0-9]{0,9}|/commit/[A-Fa-f0-9]{7,40})?/?(?=$|\s|[)>])""",RegexOption.IGNORE_CASE)
     private val engineeringVerb = Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:semak|check|inspect|audit|baca|read|senaraikan|list|baiki|fix|ubah|edit|modify|create|cipta|buat|buka|open|push|patch|tulis|write|tambah|add|merge|gabung|gabungkan|delete|buang|padam|remove)\b""",RegexOption.IGNORE_CASE)
     internal data class RepositoryScope(val owner:String,val repo:String){
         fun admits(args:JSONObject):Boolean =
@@ -78,10 +80,10 @@ internal object McpChatTools {
         }
     }
     private fun repositoryReferences(question:String):List<RepositoryScope> =
-        repositoryReference.findAll(question).map{RepositoryScope(it.groupValues[1],it.groupValues[2])}
+        (repositoryReference.findAll(question)+repositoryUrl.findAll(question)).map{RepositoryScope(it.groupValues[1],it.groupValues[2])}
             .distinctBy{it.owner.lowercase(java.util.Locale.ROOT)+"/"+it.repo.lowercase(java.util.Locale.ROOT)}.toList()
     internal fun repositoryScope(question:String):RepositoryScope?=repositoryReferences(question).singleOrNull()
-    private fun repositoryEngineering(question:String):Boolean=engineeringVerb.containsMatchIn(question)&&repositoryReference.containsMatchIn(question)
+    private fun repositoryEngineering(question:String):Boolean=engineeringVerb.containsMatchIn(question)&&repositoryReferences(question).isNotEmpty()
     // Scope continuity uses a confirmed receipt from the current encrypted chat only.
     // It never replays old arguments or converts a follow-up into write authorization.
     private val followupRead=Regex("""^\s*(?:(?:tolong|please)\s+)?(?:semak|cek|check|inspect|audit|baca|read|senaraikan|list|update|status)\s+(?:semula\s+)?(?:ci\b|pr\b|pull requests?\b|build\b|workflow\b|branch\b|commit\b|log\b|logs\b|status\b|kod\b|code\b)""",RegexOption.IGNORE_CASE)
@@ -246,12 +248,14 @@ internal object McpChatTools {
 
     // Bound local observation storage, not the number of successful tool actions.
     private const val MAX_OBSERVATION_CHARS = 240000
-    // Match the existing seven-minute interactive operation watchdog; no automatic continuation.
-    private const val MAX_EXECUTION_MS = 420000L
+    // Reuse the direct inference lifecycle. Per-call gateway and provider bounds remain authoritative.
+    private const val MAX_EXECUTION_MS = my.aksara.nativeapp.core.network.ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS
     internal fun canSelectTool(remainingProviderCalls: Int?, observationChars: Int, elapsedMs: Long): Boolean =
         (remainingProviderCalls == null || remainingProviderCalls > 1) &&
             observationChars < MAX_OBSERVATION_CHARS - 12000 && elapsedMs < MAX_EXECUTION_MS
     internal fun remainingExecutionMs(elapsedMs:Long):Long = (MAX_EXECUTION_MS-elapsedMs.coerceIn(0L,MAX_EXECUTION_MS)).coerceAtLeast(0L)
+    internal fun selectionWaitMs(direct:Boolean,elapsedMs:Long):Long =
+        minOf(if(direct)MAX_EXECUTION_MS else 30_000L,remainingExecutionMs(elapsedMs))
     private const val MAX_CATALOG_CHARS = 18000
     private const val MAX_MCP_SKILL_BYTES=8000
     private const val MAX_MCP_DOCUMENT_BYTES=8000
@@ -416,15 +420,19 @@ internal object McpChatTools {
     private val denyConnector=Regex("""\b(?:jangan|tak nak|tidak mahu|do not|don't|never|without|tanpa)\s+(?:(?:kau|tolong|please|any)\s+)?(?:guna(?:kan)?|use|call|panggil|akses|access|cari|search|read|baca|semak|check|mcp|connector)\b""",RegexOption.IGNORE_CASE)
     private val mutationVeto=Regex("""\b(?:jangan|tanpa|tak nak|tidak mahu|do not|don't|never|without)\s+(?:(?:kau|any|making)\s+)?(?:ubah|edit|change|modify|write|tulis|merge|gabung|delete|padam|buang|push|create|cipta|update|kemas kini)\b""",RegexOption.IGNORE_CASE)
     private fun deniesMutation(question:String)=mutationVeto.containsMatchIn(question)
+    private fun privacyQuestion(question:String):String =
+        if(repositoryScope(question)!=null&&(engineeringVerb.containsMatchIn(question)||explicit.containsMatchIn(question)))
+            repositoryUrl.replace(question){"repo "+it.groupValues[1]+"/"+it.groupValues[2]}
+        else question
     private fun safeRequest(question: String): Boolean = question.isNotBlank() && question.length<=8000 &&
         question.none { it.isISOControl()&&it!='\n'&&it!='\r'&&it!='\t' } && !denyConnector.containsMatchIn(question) &&
         NativeMemoryIntegrity.eligibleNote(question.replace('\n',' ').replace('\r',' ').replace('\t',' ')) &&
-        (!NativeSemanticRetrieval.isPrivate(question) || (googleContactRequest(question)&&
+        (!NativeSemanticRetrieval.isPrivate(privacyQuestion(question)) || (googleContactRequest(question)&&
             !NativeSensitiveInput.connectorDetected(question)&&!Regex("https?://",RegexOption.IGNORE_CASE).containsMatchIn(question)))
     private fun contactEligible(rows:List<McpIntegrationService.ServerSummary>,ids:List<String>):Boolean =
         ids.isNotEmpty()&&ids.all{id->McpConnectorCatalog.googleEntries.any{it.id==id}&&rows.any{it.id==id&&it.authenticated}}
     private fun contactSafeTargets(question:String,rows:List<McpIntegrationService.ServerSummary>,ids:List<String>):List<String> =
-        if(NativeSemanticRetrieval.isPrivate(question)&&!contactEligible(rows,ids))emptyList() else ids
+        if(NativeSemanticRetrieval.isPrivate(privacyQuestion(question))&&!contactEligible(rows,ids))emptyList() else ids
 
     private val connectorVerb=Regex("""^\s*(?:(?:tolong|please|aku nak kau)\s+)?(?:semak|cek|check|inspect|audit|baca|read|senaraikan|list|cari|search|find|hantar|send|cipta|create|buat|update|kemas kini|ubah|edit|delete|padam|buang)\s+""",RegexOption.IGNORE_CASE)
     internal fun directConnectorCommand(question:String):Boolean {
@@ -866,7 +874,7 @@ internal object McpChatTools {
                 progress("mcp.disclosure", "running")
             }
             val response = try {
-                withTimeoutOrNull(minOf(30_000L,remainingExecutionMs(elapsedMs()))) {
+                withTimeoutOrNull(selectionWaitMs(selectWithPlan||personalRecipient!=null,elapsedMs())) {
                     val beforeDispatch={
                         check(remainingExecutionMs(elapsedMs())>0L){"Connector request deadline reached."}
                         check(disclosureStillAllowed()){"Connector authorization or Data Sharing changed before dispatch."}
