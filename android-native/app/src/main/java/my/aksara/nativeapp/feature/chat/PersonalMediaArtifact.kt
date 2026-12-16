@@ -37,7 +37,7 @@ internal object PersonalMediaArtifact {
                 require(budget>=12){"Insufficient private storage for video."}
                 PersonalVideoTarget(File.createTempFile("byok-video-",".part",context.filesDir).also{staging=it},budget)
             }else null
-            val result=if(recovery!=null)api.recoverPersonalMedia(task,recovery,target)
+            val result=if(recovery!=null)api.recoverPersonalMedia(task,recovery,target,onReceipt)
             else api.generatePersonalMedia(task,beforePost,onReceipt,image,audioInput,target)
             currentCoroutineContext().ensureActive()
             if(result is PersonalMediaResult.VideoFile){

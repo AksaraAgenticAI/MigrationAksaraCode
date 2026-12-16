@@ -387,6 +387,17 @@ class PersonalProviderContractTest {
         assertEquals("openrouter",PersonalVideoReceipt("job-abc123","a".repeat(64),"openrouter").provider)
         assertTrue(my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Animasikan gambar ini",true)!!).personalMedia!!.referenceVideo)
     }
+    @Test fun videoIdentityValidationIsSharedByGenerationAndRecovery(){
+        for(provider in listOf("gemini","openrouter")){
+            val receipt=PersonalVideoReceipt("job-abc123","a".repeat(64),provider,model="example/model")
+            fun status(id:String=receipt.operation,model:String="example/model")=
+                org.json.JSONObject().put("id",id).put("model",model)
+            PersonalMediaWire.validateVideoIdentity(receipt,status())
+            PersonalMediaWire.validateVideoIdentity(receipt,status(model=""))
+            assertTrue(runCatching{PersonalMediaWire.validateVideoIdentity(receipt,status(id="different-job"))}.isFailure)
+            assertTrue(runCatching{PersonalMediaWire.validateVideoIdentity(receipt,status(model="different-model"))}.isFailure)
+        }
+    }
     @Test fun videoRecoveryWaitsForExistingOperationAndRejectsIdentityChanges()=kotlinx.coroutines.runBlocking{
         for(provider in listOf("gemini","openrouter")){
             val receipt=PersonalVideoReceipt("job-abc123","a".repeat(64),provider,model="example/model")

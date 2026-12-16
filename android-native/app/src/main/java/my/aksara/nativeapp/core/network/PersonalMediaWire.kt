@@ -578,7 +578,7 @@ internal object PersonalMediaWire {
             val receipt=PersonalVideoReceipt(id,PersonalVideoReceipt.fingerprint(key),"openrouter",model=task.model)
             onReceipt(receipt)
             repeat((GENERATION_WAIT_MS/15000L).toInt()+1){
-                require(data.optString("id")==id){"Media operation identity changed."}
+                validateVideoIdentity(receipt,data)
                 when(data.optString("status")){
                     "completed"->return routerVideoContent(id,key,videoTarget)
                     "pending","in_progress","processing","running","queued"->{delay(15000);data=send(routerPoll(id,key))}
@@ -593,9 +593,7 @@ internal object PersonalMediaWire {
             val initialReceipt=PersonalVideoReceipt(operation,fingerprint,model=task.model)
             onReceipt(initialReceipt)
             repeat((GENERATION_WAIT_MS/15000L).toInt()+1){
-                require(data.optString("id")==operation){"Media operation identity changed."}
-                val model=data.optString("model")
-                require(model.isBlank()||model==task.model){"Media response model changed."}
+                validateVideoIdentity(initialReceipt,data)
                 when(data.optString("status")){
                     "completed"->{
                         val fileId=geminiVideoFileId(data)
@@ -606,7 +604,7 @@ internal object PersonalMediaWire {
                         // Older interactions and GET interaction may return inline video.
                         return PersonalMediaResult.Bytes(decode(task,data))
                     }
-                    "pending","in_progress","queued","running"->{delay(15000);data=send(poll(operation,key))}
+                    "pending","in_progress","processing","queued","running"->{delay(15000);data=send(poll(operation,key))}
                     else->throw IOException("Video operation did not complete. No generation replayed.")
                 }
             }
@@ -614,7 +612,7 @@ internal object PersonalMediaWire {
         }
         return PersonalMediaResult.Bytes(decode(task,data))
     }
-    suspend fun recover(task:PersonalMediaRequest,key:String,receipt:PersonalVideoReceipt,videoTarget:PersonalVideoTarget?=null):PersonalMediaResult{
+    suspend fun recover(task:PersonalMediaRequest,key:String,receipt:PersonalVideoReceipt,videoTarget:PersonalVideoTarget?=null,onReceipt:(PersonalVideoReceipt)->Unit={}):PersonalMediaResult{
         require(task.video&&task.recoveryId!=null&&PersonalProviderCatalog.validKey(key))
         require(java.security.MessageDigest.isEqual(receipt.credentialFingerprint.toByteArray(Charsets.US_ASCII),
             PersonalVideoReceipt.fingerprint(key).toByteArray(Charsets.US_ASCII))){"Activate the original media credential. No request sent."}
@@ -628,18 +626,26 @@ internal object PersonalMediaWire {
             // Persisted URI file identity avoids fetching huge inline interaction JSON again.
             receipt.fileId?.let{return@withTimeoutOrNull geminiFileContent(it,key,videoTarget,true)}
             val data=awaitVideoCompletion(receipt,{send(poll(receipt.operation,key))})
-            geminiVideoFileId(data)?.let{return@withTimeoutOrNull geminiFileContent(it,key,videoTarget,true)}
+            geminiVideoFileId(data)?.let{
+                // Persist the provider file locator before the download so process loss
+                // or a cancelled GET can resume without querying the interaction again.
+                onReceipt(receipt.copy(fileId=it))
+                return@withTimeoutOrNull geminiFileContent(it,key,videoTarget,true)
+            }
             PersonalMediaResult.Bytes(decode(task,data))
         }?:throw IOException("Video still pending or download incomplete. Recover the original operation; no generation replayed.")
+    }
+    internal fun validateVideoIdentity(receipt:PersonalVideoReceipt,data:JSONObject){
+        require(data.optString("id")==receipt.operation){"Media operation identity changed."}
+        val reported=data.optString("model")
+        require(receipt.model==null||reported.isBlank()||reported==receipt.model){"Media response model changed."}
     }
     internal suspend fun awaitVideoCompletion(receipt:PersonalVideoReceipt,readStatus:suspend ()->JSONObject,
         pause:suspend ()->Unit={delay(15000)}):JSONObject{
         while(true){
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             val data=readStatus()
-            require(data.optString("id")==receipt.operation){"Media operation identity changed."}
-            val reported=data.optString("model")
-            require(receipt.model==null||reported.isBlank()||reported==receipt.model){"Media response model changed."}
+            validateVideoIdentity(receipt,data)
             when(data.optString("status")){
                 "completed"->return data
                 "pending","in_progress","processing","running","queued"->pause()

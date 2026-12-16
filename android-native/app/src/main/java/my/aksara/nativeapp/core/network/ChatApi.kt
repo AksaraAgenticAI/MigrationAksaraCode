@@ -258,9 +258,9 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the matching provider first. No paid call was sent."}
         return NativeInferenceScheduler.run{personal.generateMedia(task,beforePost,onReceipt,image,audioInput,videoTarget)}
     }
-    internal suspend fun recoverPersonalMedia(task:PersonalMediaRequest,receipt:PersonalVideoReceipt,videoTarget:PersonalVideoTarget?=null):PersonalMediaResult{
+    internal suspend fun recoverPersonalMedia(task:PersonalMediaRequest,receipt:PersonalVideoReceipt,videoTarget:PersonalVideoTarget?=null,onReceipt:(PersonalVideoReceipt)->Unit={}):PersonalMediaResult{
         val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the original media provider."}
-        return NativeInferenceScheduler.run{personal.recoverMedia(task,receipt,videoTarget)}
+        return NativeInferenceScheduler.run{personal.recoverMedia(task,receipt,videoTarget,onReceipt)}
     }
     private fun targetOrigin(path:String):String = if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM,BackendRoutes.NATIVE_MCP)) nativeOrigin else origin
     private suspend fun request(path: String, payload: JSONObject):Request {

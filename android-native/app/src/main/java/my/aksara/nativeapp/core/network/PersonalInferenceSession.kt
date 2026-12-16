@@ -66,10 +66,10 @@ internal class PersonalInferenceSession(
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
         return credential.useKey{key->PersonalMediaWire.generate(task,key,beforePost,onReceipt,image,audioInput,videoTarget)}
     }
-    suspend fun recoverMedia(task:PersonalMediaRequest,receipt:PersonalVideoReceipt,videoTarget:PersonalVideoTarget?=null):PersonalMediaResult{
+    suspend fun recoverMedia(task:PersonalMediaRequest,receipt:PersonalVideoReceipt,videoTarget:PersonalVideoTarget?=null,onReceipt:(PersonalVideoReceipt)->Unit={}):PersonalMediaResult{
         require(task.video&&credential.profile.provider==receipt.provider){"Activate the original media provider first."}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
-        return credential.useKey{key->PersonalMediaWire.recover(task,key,receipt,videoTarget)}
+        return credential.useKey{key->PersonalMediaWire.recover(task,key,receipt,videoTarget,onReceipt)}
     }
     suspend fun post(payload:JSONObject):JSONObject {
         if(payload.optBoolean("nativeIntentOnly"))return selectNativeAction(payload)

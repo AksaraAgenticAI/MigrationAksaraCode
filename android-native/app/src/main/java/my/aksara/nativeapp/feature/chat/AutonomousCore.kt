@@ -294,7 +294,8 @@ internal object AutonomousCore {
                     val receipt=withContext(Dispatchers.IO){AutonomousJournal.videoReceipt(context,original)}
                     AutonomousJournal.write(context,id,"running",null)
                     try{
-                        val file=PersonalMediaArtifact.create(context,api,id,media,emit,recovery=receipt)
+                        val file=PersonalMediaArtifact.create(context,api,id,media,emit,recovery=receipt,
+                            onReceipt={updated->AutonomousJournal.recordVideoReceipt(context,original,updated)})
                         AutonomousJournal.write(context,id,"complete",null)
                         withContext(NonCancellable+Dispatchers.IO){runCatching{AutonomousJournal.markVideoRecovered(context,original,id)};Unit}
                         return@coroutineScope file
