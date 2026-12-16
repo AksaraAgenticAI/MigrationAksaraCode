@@ -61,7 +61,7 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
     val keyboard=LocalSoftwareKeyboardController.current
     // Keep the allocated header slot and its center; narrow only the glass and its hit area.
     Box(modifier,contentAlignment=Alignment.Center) {
-    AksaraGlassSurface(Modifier.fillMaxWidth(.88f).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.35f) {
+    AksaraGlassSurface(Modifier.fillMaxWidth(.88f).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.35f,surfaceTint=AksaraUnifiedGlass.userBubble) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(3.dp)) {
         val sharedPosition=LocalWorkspaceSelection.current
         val position by animateFloatAsState(if(linux)1f else 0f,animationSpec=if(aksaraMotionAllowed())spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="workspace selection")
