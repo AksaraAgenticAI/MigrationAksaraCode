@@ -138,7 +138,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit,onSkill:()->Unit,onMcp:(
                                 runOperation { withContext(Dispatchers.IO){service.disconnectGoogleWorkspace()};tools=emptyList();chosen=emptySet() }
                             },Modifier.fillMaxWidth(),height=34.dp,enabled=!busy)
                         }
-                        McpConnectorCatalog.googleEntries.forEach { item ->
+                        McpConnectorCatalog.offeredGoogleEntries.forEach { item ->
                             AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 14.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
                                 Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

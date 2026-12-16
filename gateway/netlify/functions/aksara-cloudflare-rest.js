@@ -73,7 +73,7 @@ function create({env=Credentials.env(),fetchFn=globalThis.fetch}={}){
      ...(Number.isSafeInteger(input?.max_completion_tokens)&&input.max_completion_tokens>0?{max_completion_tokens:input.max_completion_tokens}:{}),
      stream:input?.stream===true,
      chat_template_kwargs:input?.chat_template_kwargs||{enable_thinking:false,clear_thinking:true},
-     store:false,...(Array.isArray(input?.tools)&&input.tools.length===1&&["aksara_calculate","aksara_mcp_decision"].includes(input.tools[0]?.function?.name)?{tools:input.tools,tool_choice:input.tool_choice==="none"?"none":"required",parallel_tool_calls:false}:{}),...(input?.response_format?.type==="json_object"?{response_format:{type:"json_object"}}:{})};
+     store:false,...(Array.isArray(input?.tools)&&input.tools.length===1&&["aksara_calculate","aksara_mcp_decision","aksara_propose_native_action"].includes(input.tools[0]?.function?.name)?{tools:input.tools,tool_choice:input.tools[0]?.function?.name==="aksara_propose_native_action"?"auto":input.tool_choice==="none"?"none":"required",parallel_tool_calls:false}:{}),...(input?.response_format?.type==="json_object"?{response_format:{type:"json_object"}}:{})};
    if(!payload.messages.length)throw Object.assign(new Error("Workers AI messages required"),{status:400});
    // Keep the REST fallback inside Netlify's response budget. Streaming
    // previously waited 40s while Netlify's NDJSON route expired at 26s.

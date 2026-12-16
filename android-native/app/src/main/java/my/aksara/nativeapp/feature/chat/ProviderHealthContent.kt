@@ -32,7 +32,7 @@ import my.aksara.nativeapp.core.design.*
         opencodeEvidence=="Not Installed" && hermesEvidence=="Not Installed" -> "Not installed"
         else -> "Status unavailable"
     }
-    val agenticStatusColor=AksaraSemanticColour.status(when{agenticReadyCount==2->"Installed";agenticReadyCount==1->"Partial";else->agenticStatus})
+    val agenticStatusColor=aiModelStatusInk(when{agenticReadyCount==2->"Installed";agenticReadyCount==1->"Partial";else->agenticStatus})
     val snapshot=state.providerHealth
     val vault=remember(context){my.aksara.nativeapp.core.network.PersonalProviderVault(context)}
     var credentialRevisions by remember{mutableStateOf<Map<String,String>?>(null)}
@@ -62,10 +62,9 @@ import my.aksara.nativeapp.core.design.*
             }
             if(showAgentic) Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onExpandedChange("opencode")}.padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(R.drawable.humanistic_hermes_agent),
-                    contentDescription="Nous Research Hermes Agent",modifier=Modifier.size(ProviderListIconSize),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+                AksaraIcon("hermes-agent",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
                 AksaraText("Agentic Cortex Engine",Modifier.weight(1f),size=13f,weight=550)
-                AksaraText(uiStatusLabel(agenticStatus),size=10f,line=13f,color=aksaraMotionColor(agenticStatusColor),textAlign=androidx.compose.ui.text.style.TextAlign.End)
+                AksaraText(uiStatusLabel(agenticStatus),size=10f,line=13f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(agenticStatusColor),textAlign=androidx.compose.ui.text.style.TextAlign.End)
             }
         }else if(expandedId=="opencode"){
             agentNames.forEach { name ->
@@ -81,7 +80,7 @@ import my.aksara.nativeapp.core.design.*
                     evidence=="Unknown" -> "Status unavailable"
                     else -> evidence.takeIf { it=="Verified" || it=="Installed" } ?: "Not installed"
                 }
-                val statusColor=AksaraSemanticColour.status(evidence)
+                val statusColor=aiModelStatusInk(evidence)
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,blur=8.dp){
                     Row(
                         Modifier.fillMaxWidth().heightIn(min=47.dp).padding(horizontal=13.dp),
@@ -90,7 +89,7 @@ import my.aksara.nativeapp.core.design.*
                     ){
                         AksaraIcon(if(id=="opencode")"opencode" else "hermes-agent",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
                         AksaraText(name,Modifier.weight(1f),size=13.5f,line=17f,weight=650)
-                        AksaraText(uiStatusLabel(status),size=10f,line=13f,color=statusColor,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+                        AksaraText(uiStatusLabel(status),size=10f,line=13f,weight=AksaraTypeRole.STATUS.weight,color=statusColor,textAlign=androidx.compose.ui.text.style.TextAlign.End)
                     }
                 }
             }
@@ -98,9 +97,9 @@ import my.aksara.nativeapp.core.design.*
             val detail=currentDetail(expandedId)
             val normalized=normalizedStatus(expandedId)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                ProviderBrandIcon(expandedId,Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
+                ProviderBrandIcon(expandedId,Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary,navigationInk=true)
                 AksaraText(label(expandedId),Modifier.weight(1f),size=13f,weight=650)
-                AksaraText(providerHealthLabel(expandedId,normalized),size=10f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
+                AksaraText(providerHealthLabel(expandedId,normalized),size=10f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(aiModelStatusInk(normalized)))
             }
             if(expandedId in my.aksara.nativeapp.core.network.AdaptiveCredentialProviders.ids) {
                 key(expandedId){AdaptiveFallbackCredentialContent(expandedId,state.busy||state.providerRefreshing){
@@ -110,7 +109,7 @@ import my.aksara.nativeapp.core.design.*
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp){
                 Column(Modifier.fillMaxWidth().padding(9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
                     val summary=healthSummary(detail,normalized)
-                    AksaraText(summary,size=12f,line=16f,weight=650,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
+                    AksaraText(summary,size=12f,line=16f,weight=650,color=aksaraMotionColor(aiModelStatusInk(normalized)))
                     if(!detail?.model.isNullOrBlank()) AksaraText(detail!!.model,size=10f,line=14f)
                     if(detail!=null)ProviderTelemetryContent(expandedId,detail.connectionProbe)
                     val reason=detail?.reason.orEmpty()
@@ -138,7 +137,7 @@ import my.aksara.nativeapp.core.design.*
                                 pair.forEach{feature->
                                     Column(Modifier.weight(1f)){
                                         AksaraText(capabilityLabel(feature.id),size=10f,line=13f)
-                                        AksaraText(uiStatusLabel(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}),size=8.5f,line=11f,color=AksaraSemanticColour.status(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}))
+                                        AksaraText(uiStatusLabel(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}),size=8.5f,line=11f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(when{feature.verified->"Verified";feature.configured->"Configured";feature.supported->"Available / not enabled";else->"Unsupported"}))
                                         if(feature.verified&&feature.verifiedModel.isNotBlank())AksaraText(feature.verifiedModel,size=8f,line=10f,color=AksaraColors.muted)
                                         if(feature.execution=="shared_gateway_function")AksaraText(uiLabel("Gateway tool","Tool Gateway"),size=8f,line=10f,color=AksaraColors.muted)
                                         if(feature.execution=="zero_price_model_conditional")AksaraText(uiLabel("Free model · conditional","Model percuma · bersyarat"),size=8f,line=10f,color=AksaraColors.muted)
@@ -170,7 +169,7 @@ private fun ProviderOverviewCard(
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
         AdaptiveProviderGlyph(id,normalized,state.providerRefreshing,state.lastProvider,state.busy,Modifier.size(ProviderListIconSize))
         AksaraText(label,Modifier.weight(1f),size=13f,line=16f,weight=550)
-        AksaraText(providerHealthLabel(id,normalized),size=10f,line=13f,color=aksaraMotionColor(ProviderStatusPalette.color(normalized)))
+        AksaraText(providerHealthLabel(id,normalized),size=10f,line=13f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(aiModelStatusInk(normalized)))
     }
 }
 

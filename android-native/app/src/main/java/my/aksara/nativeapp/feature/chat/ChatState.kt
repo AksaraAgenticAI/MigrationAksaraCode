@@ -32,8 +32,11 @@ internal object ChatResponseLifecycle {
         "native_tool" -> "Running native tools"
         "semantic_intent" -> "Resolving intent · Semantic Routing"
         "connecting" -> "Connecting to backend"
+        "provider_connecting" -> "Connecting to provider..."
+        "researching" -> "Searching for information..."
         "streaming" -> "Generating response"
-        "finalizing" -> "Saving response"
+        "dreaming_memory" -> "Dreaming Memory is working..."
+        "finalizing" -> "Saving conversation"
         "reflecting" -> "Evaluating experience"
         else -> ""
     }else when(phase) {
@@ -44,8 +47,11 @@ internal object ChatResponseLifecycle {
         "native_tool" -> "Menyemak modul native"
         "semantic_intent" -> "Memahami niat · Semantic Routing"
         "connecting" -> "Menghubungi backend"
+        "provider_connecting" -> "Menghubungi provider..."
+        "researching" -> "Mencari maklumat..."
         "streaming" -> "Menjana respons"
-        "finalizing" -> "Menyimpan jawapan"
+        "dreaming_memory" -> "Dreaming Memory sedang bekerja..."
+        "finalizing" -> "Menyimpan perbualan"
         "reflecting" -> "Menilai pengalaman"
         else -> ""
     }
@@ -55,7 +61,7 @@ internal fun ChatState.visibleSaraReceipt(now: Long): String? {
     if (now >= saraReceiptUntilElapsedMs) return null
     return when (saraReceiptId) {
         "sara.di.retry.active", "sara.di.offline.local", "sara.di.cancellation.requested" ->
-            saraReceiptId.takeIf { busy && saraTurn && responsePhase != "finalizing" }
+            saraReceiptId.takeIf { busy && saraTurn && responsePhase !in setOf("finalizing","dreaming_memory") }
         else -> saraReceiptId
     }
 }

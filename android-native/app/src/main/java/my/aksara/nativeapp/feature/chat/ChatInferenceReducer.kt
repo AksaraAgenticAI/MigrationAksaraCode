@@ -12,6 +12,7 @@ internal object ChatInferenceReducer {
         // Streaming deltas do not update completion evidence or timestamps.
         // Copy the list only when a matching message actually changes; keep
         // every other Message instance and all non-message state unchanged.
+        if (event is ChatEvent.Stage) return value
         if (event is ChatEvent.Delta) {
             if (event.text.isEmpty()) return value
             var updated: MutableList<Message>? = null
@@ -29,6 +30,7 @@ internal object ChatInferenceReducer {
         val now=wallMs()
         return value.copy(messages = value.messages.map { m ->
                         if (m.id != assistantId) m else when (event) {
+                            is ChatEvent.Stage -> m
                             is ChatEvent.Delta -> m.copy(text = m.text + event.text)
                             is ChatEvent.Done -> m.copy(text = (if(nativeCoreEnabled)event.reply else AksaraIntelligenceV8.repairLegacyGuard(event.reply,event.sources)) +
                                 my.aksara.nativeapp.core.network.EvidenceIntegrity.formatSources(

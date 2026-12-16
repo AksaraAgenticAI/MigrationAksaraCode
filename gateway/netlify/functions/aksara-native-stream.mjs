@@ -59,7 +59,7 @@ export default async function(request,cloudflareAI=null,publicEvidence="",ownedP
     },streamBudget);});
     let response;
     try{response=await Promise.race([main.handler({aiBinding:cloudflareAI,publicEvidence,ownedPage,httpMethod:"POST",headers:Object.fromEntries(request.headers),body,
-      signal:abort.signal,streamDeadline,onDelta:text=>emit({type:"delta",text})}),budget]);}
+      signal:abort.signal,streamDeadline,onStage:phase=>emit({type:"stage",phase}),onDelta:text=>emit({type:"delta",text})}),budget]);}
     finally{clearTimeout(timeout);}
     if(!response)return;
     const data=JSON.parse(response.body||"{}");

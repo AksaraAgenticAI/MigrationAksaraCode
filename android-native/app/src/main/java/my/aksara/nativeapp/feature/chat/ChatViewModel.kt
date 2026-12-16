@@ -1708,6 +1708,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     personalContextLimits, personalRoute, nativeEligible, semanticResolved, episode != null,
                     episode?.cloud == true, recalled, requestId,localSemanticFactTopics,sara=saraTurn)
                 payload.put("webSearchEnabled",webSearchEnabled)
+                payload.put("nativeLifecycleEvents",true)
                 val transportInline=if(BuildConfig.NATIVE_CORE_ENABLED&&pendingOwnerSynthesis!=null&&!localOnly&&
                     !isolatedContext&&!publicOnly&&effective==null&&!hasPlugin&&episode==null&&functionExpression==null&&
                     AdaptivePoolConsent.allowed(getApplication<Application>())&&InlineMemoryFrame.eligible(payload))
@@ -1716,7 +1717,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(planFallback)mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT Plus"))})}
                 renderer = pending.startRenderer(this)
                 if (activeRequestId == requestId)
-                    mutable.update { it.copy(responsePhase = "connecting") }
+                    mutable.update { it.copy(responsePhase = if(personalSession!=null)"provider_connecting" else "connecting") }
                 inferenceStarted = android.os.SystemClock.elapsedRealtime()
                 val admissionStarted=state.value.operationStartedElapsedMs
                 emitChatTiming("preTransportMs="+(admissionStarted?.let{(inferenceStarted-it).coerceAtLeast(0L)}?:-1L))
@@ -1944,6 +1945,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val synthesisInput=pendingOwnerSynthesis
         if(synthesisInput!=null&&activeRequestId==requestId&&currentCoroutineContext().isActive&&
             contextReadable&&savedContext.memoryEnabled&&finishedAnswer(state.value.messages,assistant.id)){
+            mutable.update{it.copy(responsePhase="dreaming_memory")}
             try{
                 val delivered=state.value.messages.firstOrNull{it.id==assistant.id&&!it.incomplete}
                 val proposal:(suspend (String)->String?)?=if(delivered==null||LocalChatRoute.localUser(user)||!AdaptivePoolConsent.allowed(getApplication<Application>()))null

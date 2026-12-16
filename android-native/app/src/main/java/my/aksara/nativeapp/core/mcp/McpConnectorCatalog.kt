@@ -23,6 +23,9 @@ internal object McpConnectorCatalog {
         Entry("connector-contacts","Google Contacts","https://people.googleapis.com/mcp/v1",Authorization.GOOGLE_WORKSPACE_CLIENT)
     )
     val googleEntries get() = entries.filter { it.authorization == Authorization.GOOGLE_WORKSPACE_CLIENT }
+    // UI offering only. Existing authorized integrations remain manageable via
+    // Workspace disconnect; do not revoke grants or break Sara's task projection.
+    val offeredGoogleEntries get() = googleEntries.filterNot { it.id in setOf("connector-drive","connector-tasks","connector-chat","connector-contacts") }
     val standaloneEntries get() = entries.filter { it.authorization != Authorization.GOOGLE_WORKSPACE_CLIENT }
     fun isReserved(id:String):Boolean=id.startsWith("connector-")
     fun find(id:String):Entry?=entries.firstOrNull{it.id==id}

@@ -106,7 +106,7 @@ const checks=[
     "Adaptive provider status",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt",
     [
-      "aksaraMotionColor(ProviderStatusPalette.color(normalized))",
+      "aksaraMotionColor(aiModelStatusInk(normalized))",
       "aksaraBouncyClick{onExpandedChange",
       "AdaptiveProviderGlyph("
     ]

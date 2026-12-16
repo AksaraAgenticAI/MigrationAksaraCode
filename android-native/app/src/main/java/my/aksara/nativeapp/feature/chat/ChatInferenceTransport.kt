@@ -53,6 +53,10 @@ internal class ChatInferenceTransport(
         }
         suspend fun consumeEvent(incoming:ChatEvent){
             if (!isCurrentRequest()) return
+            if(incoming is ChatEvent.Stage){
+                if(!sawFirstDelta&&finishedEvent==null)mutable.update{it.copy(responsePhase=incoming.phase)}
+                return
+            }
             // The gateway returns a typed handoff before streaming text; execute once in this turn.
             val directive=(incoming as? ChatEvent.Done)?.nativeAction
             val event:ChatEvent=if(directive!=null){

@@ -49,7 +49,7 @@ internal object LiveExecutionIntent {
                 }
                 if(onStop!=null) WorkspaceStopControl(onStop)
             }
-            state.nativeTrace?.let{trace->AksaraText(uiLabel("Strategy: ","Strategi: ")+trace.reasoning+uiLabel(" · Effort: "," · Usaha: ")+trace.effort+" · "+trace.mode,size=10f,color=AksaraColors.muted)}
+            state.nativeTrace?.let{trace->AksaraText(uiLabel("Strategy: ","Strategi: ")+trace.reasoning+uiLabel(" · Effort: "," · Usaha: ")+trace.effort+" · "+(if(trace.mode in thinkingModeIds)thinkingModeLabel(trace.mode) else trace.mode),size=10f,color=AksaraColors.muted)}
             state.executionTools.entries.sortedBy{(_,status)->when(status){"running"->0;"unavailable","partial"->1;"queued"->2;else->3}}.take(12).forEach{(id,status)->
                 val label=when(id){
                     "autonomous.project.plan"->"Workspace · dependency plan"
