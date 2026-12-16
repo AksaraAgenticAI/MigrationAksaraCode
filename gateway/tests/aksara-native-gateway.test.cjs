@@ -766,13 +766,15 @@ test("anonymous provider health probes use bounded default budgets",()=>{
 test("Precision identity and optional emoji policy survive every native text route",()=>{
  const B=require("../netlify/functions/aksara-shared-brain");
  const M=require("../netlify/functions/aksara-adaptive-mesh");
- assert.match(B.IDENTITY,/Aksara A\.I(?!\.)/);
+ assert.match(B.IDENTITY,/Identiti tunggal aplikasi ialah Aksara,/);
+ assert.doesNotMatch(B.IDENTITY,/\bAksara A\.I\b/i);
  for(const id of M.CHAT_PROVIDERS){
   const r=G.validate(req({nativePlan:{purpose:"chat",task:"general",effort:"low",providers:[id]}}));
   const prompt=G.systemFor(r);
   assert.match(prompt,/Emoji pilihan sahaja/);
   assert.match(prompt,/tiada bilangan wajib/);
-  assert.doesNotMatch(prompt,/Dua emoji ringan|tepat dua emoji|Aksara A\.I\./i);
+  assert.match(prompt,/Identiti tunggal aplikasi ialah Aksara,/);
+  assert.doesNotMatch(prompt,/Dua emoji ringan|tepat dua emoji|\bAksara A\.I\b/i);
  }
  assert.match(B.attach("task"),/Emoji pilihan sahaja/);
 });
