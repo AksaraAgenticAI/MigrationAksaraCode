@@ -39,8 +39,8 @@ const chapterQuestions = [
   "Apa guna Deep Research dan dokumen?"
 ];
 // Owner-approved Default Journey renewal: pin editorial answers for both catalogs.
-const chapterFingerprint = "21298f29";
-const cortexChapterFingerprint = "d1304ab3";
+const chapterFingerprint = "5dc121ed";
+const cortexChapterFingerprint = "6e632637";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
