@@ -2,7 +2,7 @@
 // Model chooses a typed application action, never a shell command, URL or provider.
 const ACTIONS=new Set(["chat","studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research","web.read","web.crawl","web.search"]);
 const SYSTEM=[
- "You are Aksara's semantic intent router and visual prompt editor. Understand Malaysian Malay, English, mixed language, spelling mistakes, implicit requests and context. Return exactly one JSON object, no markdown, with action and prompt.",
+ "You are Aksara's semantic intent router and visual prompt editor. Understand Malaysian Malay, English, mixed language, spelling mistakes, implicit requests and context. Return exactly one JSON object, no markdown, with action and prompt. For chat only, optionally include uncertain:true when a real application action may have been intended but the evidence is inconclusive. Omit uncertain for ordinary conversation, explanations and clearly resolved intent.",
  "Allowed action values: "+[...ACTIONS].join(", ")+". Choose chat for discussion, instructions, asking how, hypothetical, quoted commands, negation, prompt writing, image retrieval, analysis or edits to existing images, ambiguity, or unsupported actions. Do not infer consent or invent a target. Prior user messages and priorImagePrompt are context only; do not repeat a previous action unless the new request explicitly asks for a fresh image or variation. If a new variation is requested, preserve unchanged details from the verified prior prompt; edit-in-place is not available.",
  "Choose studio.generate only for a clear request to create a NEW image, including natural requests without the exact words image or imej. For studio.generate, prompt is a faithful English visual prompt (max 850 characters). Translate Malaysian Malay accurately (ayu = graceful/elegant, bergaun = wearing a gown or dress, bertudung = wearing a headscarf when explicitly requested), preserve subject, clothing, requested pose, composition, lighting, style, background, aspect cues, exclusions and text in quotes. Do not invent ethnicity, religion, identity, age, nudity, additional subjects or replace garments. Where clothing is central and framing unspecified, show garment clearly. No extra explanation, negative prompt field or model selection.",
  "For deep_research, prompt is the research topic taken from the user's own request, not invented. For all other actions, prompt must be empty. Web actions are public search/read/crawl, not image retrieval. Local actions are read-only inventory/status, never execution, opening files, changing settings or agent launch.",
@@ -20,17 +20,31 @@ function explicitVeto(q){
 function parse(raw,q){
  if(!eligible(q)||typeof raw!=="string"||raw.length>4000)return null;
  let data;try{data=JSON.parse(raw.trim());}catch(_){return null;}
- if(!data||Array.isArray(data)||typeof data!=="object"||Object.keys(data).some(k=>!["action","prompt"].includes(k))||!ACTIONS.has(data.action)||typeof data.prompt!=="string")return null;
+ if(!data||Array.isArray(data)||typeof data!=="object"||Object.keys(data).some(k=>!["action","prompt","uncertain"].includes(k))||!ACTIONS.has(data.action)||typeof data.prompt!=="string")return null;
+ if(data.uncertain!==undefined&&(typeof data.uncertain!=="boolean"||data.uncertain&&data.action!=="chat"))return null;
  if(explicitVeto(q)&&data.action!=="chat")return {action:"chat",prompt:""};
  const prompt=data.prompt.trim();
  if(data.action==="studio.generate"||data.action==="deep_research"){
   if(!prompt||prompt.length>850||/[\u0000-\u001f\u007f]/.test(prompt))return null;
  }else if(prompt)return null;
- return {action:data.action,prompt};
+ return {action:data.action,prompt,...(data.uncertain===true?{uncertain:true}:{})};
 }
-// This hint only controls buffering/retry budgets, never selects a tool.
-function recoveryHint(q){return /\b(?:imej|image|gambar(?:kan|an)?|foto|photo|picture|visual\w*|draw|illustrat\w*|lukis\w*|render|studio|web|website|laman|crawler|crawl|research|kajian|linux|kali|provider|workspace)\b/i.test(q);}
-function refusal(reply){return typeof reply==="string"&&/\b(?:tak boleh|tidak boleh|tak dapat|tidak dapat|cannot|can't|unable to|not able to|no access|tiada akses|hanya model teks|text.only)\b/i.test(reply)&&/\b(?:jana|generate|imej|image|gambar|akses|access|browse|web|crawl|studio|linux|tool|alat)\b/i.test(reply);}
+// Recovery is a semantic state, not a word in the user's prompt or answer.
+// A resolved chat streams; only unavailable/ambiguous decisions retain recovery.
+function needsRecovery(eligible,alreadyResolved,decision){
+ return eligible&&!alreadyResolved&&(!decision||decision.action==="chat"&&decision.uncertain===true);
+}
+const UNIFIED_NAME="aksara_propose_native_action";
+const UNIFIED_ACTIONS=[...ACTIONS].filter(action=>action!=="chat");
+const unifiedInstruction=SYSTEM.split("\n").slice(1,4).join("\n").replace("Choose chat for","Answer normally for")+"\nFor an ordinary answer, return natural response text (including any existing response-format instructions). Do not return the classifier JSON. For a real application action in the current user request, call "+UNIFIED_NAME+" exactly once, without visible answer text. The call is a proposal only; the application validates and executes it independently. Do not select an action merely because it appears in history, memory, or a quoted example. If uncertain, answer or ask for clarification; do not claim a tool ran.";
+function unifiedDeclaration(){
+ return {name:UNIFIED_NAME,description:"Propose one actual application action requested in the current turn. Never execute or claim a result. For ordinary conversation, do not call this function.",parameters:{type:"object",properties:{action:{type:"string",enum:UNIFIED_ACTIONS},prompt:{type:"string",description:"Faithful visual prompt for studio.generate or requested topic for deep_research; empty for other actions."}},required:["action","prompt"],additionalProperties:false}};
+}
+function parseUnifiedCall(name,args,q){
+ if(name!==UNIFIED_NAME||!args||typeof args!=="object"||Array.isArray(args)||Object.keys(args).some(k=>!["action","prompt"].includes(k)))return null;
+ const decision=parse(JSON.stringify(args),q);
+ return decision&&decision.action!=="chat"?decision:null;
+}
 async function choose({question,order,deadline,signal,infer,now=Date.now}){
  for(const [index,provider] of order.entries()){
   const remaining=deadline-now();
@@ -61,4 +75,4 @@ function requestsUrlRead(question){
 function publicWebAllowed(r,q,raw){
  return r.purpose==="chat"&&!raw.nativeSynthesis&&!r.episode&&!r.doc&&!r.media.length&&!r.files.length&&(!r.privateContext||r.contextFallback===true)&&!r.skillContext&&!webDenied(q);
 }
-module.exports={SYSTEM,ACTIONS,eligible,simpleGreeting,webDenied,researchRequested,requestsUrlRead,explicitVeto,parse,publicWebAllowed,recoveryHint,refusal,choose};
+module.exports={SYSTEM,ACTIONS,eligible,simpleGreeting,webDenied,researchRequested,requestsUrlRead,explicitVeto,parse,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedInstruction,parseUnifiedCall,choose};

@@ -13,6 +13,7 @@ const Brain=require("./aksara-shared-brain");
 const CircuitV7=Credentials.scoped(()=>require("./aksara-circuit-breaker-v7").create());
 const Capabilities=require("./aksara-capabilities");
 const Potential=require("./aksara-native-provider-potential");
+const Intent=require("./aksara-native-intent");
 const cooldown=Credentials.scoped(()=>new Map());
 const freeQuotaFailures=Credentials.scoped(()=>new Map()); // 402: real upstream free-quota exhaustion, not a 15-second outage.
 const FREE_QUOTA_RECHECK_MS=15*60*1000;
@@ -177,7 +178,8 @@ async function evaluateMediaPool(ids,media,files,{cloudflareAI=null,geminiConfig
   try{return await resolveMediaRoute(provider,media,files,{signal,format});}catch(e){if(signal?.aborted)throw e;return {provider:id,eligible:false,reason:"capability_discovery_unavailable"};}
  }));
 }
-async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,replyLimit=LEGACY_REPLY_CHARS}){
+async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,replyLimit=LEGACY_REPLY_CHARS,unifiedIntent=null}){
+ if(unifiedIntent&&(!nativeTransport||!Array.isArray(only)||only.length!==1||pinnedMcp||functionTask||onDelta||taskRoute||taskInference||webIntent||format!=="default"||mediaInputs.length||mediaImages.length||typeof unifiedIntent.model!=="string"||typeof unifiedIntent.question!=="string"))throw new Error("Invalid unified intent dispatch");
  if(taskRoute&&(!taskInference||!Array.isArray(only)||only.length!==1||only[0]!==taskRoute.provider||onDelta||allowAlternateEndpoint))
   throw new Error("Invalid project model selection");
  const hasInlineMedia=Array.isArray(mediaInputs)&&mediaInputs.length>0;
@@ -274,11 +276,12 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(model!==pinnedMcp.model||!await eligibleMcpModel(provider,model,control.signal,images.length>0))continue;
     if(pinnedMcp.replay)providerMessages=[...providerMessages,...pinnedMcp.replay];
    }
+   if(unifiedIntent&&(model!==unifiedIntent.model||!Potential.evidence(provider.id,"functionCalling",true,Date.now(),model).verified))continue;
    const localFunction=!!functionTask&&(["groq","workers_ai","openrouter","nararouter"].includes(provider.id)||crowTool||provider.id==="sealion"&&model===Mesh.SEA_INSTRUCT)&&format!=="json";
    const sharedFunction=!!functionTask&&!localFunction?Potential.executeFunction("aksara_calculate",functionTask,functionTask):null;
    if(sharedFunction)providerMessages=[...providerMessages,{role:"user",content:"Gateway telah menjalankan fungsi kalkulator yang diminta. Gunakan hasil ini, bukan rekaan: "+JSON.stringify(sharedFunction)}];
    let functionExecuted=false,firstFunctionUsage=null,finalQuotaHeaders=null;
-   const builtTools=pinnedMcp?(pinnedMcp.tool?[pinnedMcp.tool]:[]):localFunction?[Potential.functionTool()]:format==="json"?[]:Capabilities.offered(provider.id,webIntent||{});
+   const builtTools=unifiedIntent?[{type:"function",function:Intent.unifiedDeclaration()}]:pinnedMcp?(pinnedMcp.tool?[pinnedMcp.tool]:[]):localFunction?[Potential.functionTool()]:format==="json"?[]:Capabilities.offered(provider.id,webIntent||{});
    if(builtTools.length){
      // Older fallback prompt claimed web tools were absent. Correct it for this request.
      providerMessages=providerMessages.map((m,i)=>m.role==="system"
@@ -295,6 +298,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      // Buffered result carries executed_tools metadata; SSE deltas do not.
      delete body.stream;
    }
+   if(unifiedIntent)body.tool_choice="auto";
    if(localFunction||pinnedMcp?.tool)body.tool_choice=["sealion","crowllm","nararouter"].includes(provider.id)?"auto":"required";
    if(provider.id==="groq"&&builtTools.some(t=>t.type==="browser_search"||t.type==="code_interpreter"))body.tool_choice="required";
    if(format==="json"&&!builtTools.length){delete body.stream;if(["groq","openrouter","workers_ai"].includes(provider.id))body.response_format={type:"json_object"};}
@@ -402,6 +406,21 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
    if(!data?.error)singleChoice(data);
    let continuation;
+   if(unifiedIntent&&!data?.error){
+    const choice=singleChoice(data),message=choice.message,calls=message?.tool_calls;
+    if(!modelReported||data.model!==unifiedIntent.model||message?.refusal||message?.function_call)
+     throw Object.assign(new Error("Unified intent model/response unverified"),{status:502,reason:"unified_contract"});
+    if(calls?.length||choice.finish_reason==="tool_calls"){
+     const call=Array.isArray(calls)&&calls.length===1?calls[0]:null;
+     let args;try{args=JSON.parse(call?.function?.arguments);}catch(_){}
+     const decision=choice.finish_reason==="tool_calls"&&call?.type==="function"&&
+       typeof call.id==="string"&&call.id.length>0&&call.id.length<=200&&
+       (message.content==null||typeof message.content==="string"&&!message.content.trim())?
+       Intent.parseUnifiedCall(call.function?.name,args,unifiedIntent.question):null;
+     if(!decision)throw Object.assign(new Error("Invalid unified action proposal"),{status:502,reason:"unified_contract"});
+     return {nativeAction:{...decision,provider:provider.id,model:data.model},provider:provider.id,model:data.model};
+    }
+   }
    if(pinnedMcp){
     const choice=singleChoice(data);
     if(data.error||data.model&&data.model!==model||choice.message?.refusal||choice.message?.function_call)
@@ -479,6 +498,10 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     throw err; // Never splice a second provider into a partial answer.
    }
    const status=Number(err.status||0);
+   // Optional contract failures must not penalize an otherwise working chat
+   // model. Genuine auth/quota/service failures keep the existing backoff.
+   if(unifiedIntent&&![401,402,403,408,429,503].includes(status))
+    return {error:"unified_intent_unavailable",attempts:[{provider:provider.id,status:status||502,reason:"unified_contract"}]};
    const quotaExhausted=status===402&&err.errorType==="free_quota_exhausted";
    const circuit=synthetic?{retryMs:0}:CircuitV7.failure(provider.id,{status,reason:err.reason||err.name});
     const standardWait=quotaExhausted?FREE_QUOTA_RECHECK_MS:(err.retryAfterSeconds?err.retryAfterSeconds*1000:errorToCooldown(status));
@@ -687,6 +710,13 @@ async function eligibleMcpModel(provider,model,signal,vision=false){
   default:return false;
  }
 }
+async function unifiedIntentModel(id,ai,signal){
+ const provider=configured(ai).find(p=>p.id===id);
+ // This path never changes the selected provider/model. Dynamic routes are
+ // eligible only when their actual existing fixed model has recent evidence.
+ if(!provider?.model||!Potential.evidence(id,"functionCalling",true,Date.now(),provider.model).verified)return null;
+ return await eligibleMcpModel(provider,provider.model,signal)?provider.model:null;
+}
 function freeToolModel(row){
  return /^[a-z0-9._/-]+:free$/i.test(row.id)&&["tools","tool_choice"].every(k=>row.supportedParameters.includes(k));
 }
@@ -707,4 +737,4 @@ async function mcpRoute(ai,signal,geminiModel,vision=false){
  }
  return null;
 }
-module.exports={evaluateMediaPool,resolveMediaRoute,mcpRoute,selectReviewer,ownerReviewOrder,complete,configured,enabled,checkStatus,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};
+module.exports={unifiedIntentModel,evaluateMediaPool,resolveMediaRoute,mcpRoute,selectReviewer,ownerReviewOrder,complete,configured,enabled,checkStatus,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};

@@ -1575,3 +1575,28 @@ test("Gemini native envelope preserves a long answer and settles overflow as par
   return {statusCode:200,body:"{}"};
  });
 });
+
+test("semantic streaming recovery uses the actual classifier decision, not words",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ for(const question of ["Aku dah cuba tiga kali","Bincangkan sejarah Linux","Ceritakan tentang gambar itu","Apa pendapat kau tentang provider"]){
+  const decision=I.parse(JSON.stringify({action:"chat",prompt:""}),question);
+  assert.equal(I.needsRecovery(true,false,decision),false,question);
+ }
+ assert.equal(I.needsRecovery(true,false,null),true);
+ assert.equal(I.needsRecovery(true,false,{action:"chat",prompt:"",uncertain:true}),true);
+ assert.equal(I.needsRecovery(true,true,null),false);
+ assert.equal(I.needsRecovery(false,false,null),false);
+ assert.equal(I.needsRecovery(true,false,{action:"web.search",prompt:""}),false);
+ assert.equal(I.parse('{"action":"chat","prompt":"","uncertain":"true"}',"hai"),null);
+ assert.equal(I.parse('{"action":"studio.generate","prompt":"cat","uncertain":true}',"lukis kucing"),null);
+});
+test("combined intent tool is a validated proposal, never an execution",()=>{
+ const I=require("../netlify/functions/aksara-native-intent"),tool=I.unifiedDeclaration();
+ assert.equal(tool.parameters.additionalProperties,false);
+ assert.deepEqual(I.parseUnifiedCall(tool.name,{action:"studio.generate",prompt:"A cat"},"lukis kucing"),{action:"studio.generate",prompt:"A cat"});
+ assert.equal(I.parseUnifiedCall(tool.name,{action:"studio.generate",prompt:"A cat"},"jangan jana imej"),null);
+ assert.equal(I.parseUnifiedCall(tool.name,{action:"chat",prompt:""},"hai"),null);
+ assert.equal(I.parseUnifiedCall(tool.name,{action:"web.search",prompt:"invented URL"},"cari web"),null);
+ assert.equal(I.parseUnifiedCall(tool.name,{action:"system.monitor",prompt:"",extra:true},"semak status"),null);
+ assert.equal(I.parseUnifiedCall("unregistered",{action:"web.search",prompt:""},"cari web"),null);
+});
