@@ -147,11 +147,10 @@ test("remaining embedded tool, template, terminal and notification artwork uses 
 // Physical QA regression: the bundled original must be rendered by default.
 test("default ordinary icons keep original art and protected/custom ink stays tinted",()=>{
   const design=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
-  assert.match(design,/val defaultAppearance=customize && neutralIcon && AksaraThemeState\.saraPalette==null/);
-  assert.ok(design.includes("appearance?.customIconInk!=true"));
-  assert.ok(design.includes("val defaultArtwork=defaultAppearance && !inkArtwork"));
-  assert.ok(design.includes("defaultAppearance && inkArtwork->readableAppearanceInk"));
-  assert.match(design,/val showArtwork=authoredColor \|\| defaultArtwork/);
+  assert.match(design,/authoredColor \|\| \(customize && neutralIcon && !saraPaletteActive && !customIconInk\)/);
+  assert.match(design,/val showArtwork=useOriginalHumanisticArtwork\(\s*authoredColor, customize, neutralIcon, AksaraThemeState\.saraPalette!=null,\s*appearance\?\.customIconInk==true/);
+  const renderer=design.slice(design.indexOf("@Composable fun AksaraIcon("),design.indexOf("/** Light/Dark retain"));
+  assert.doesNotMatch(renderer,/79B9EF|isInkArtwork|defaultArtwork|Color\.White/);
   assert.match(design,/val drawable=if\(showArtwork\) originalDrawable else HumanisticArtwork\.tintedIcon\(name\)/);
   assert.match(design,/colorFilter=if\(showArtwork\) null else/);
 });

@@ -1,12 +1,29 @@
 package my.aksara.nativeapp
 
 import my.aksara.nativeapp.core.design.isKnownAksaraIcon
+import my.aksara.nativeapp.core.design.useOriginalHumanisticArtwork
 import my.aksara.nativeapp.feature.chat.SettingsCategoryIcons
 import org.junit.Assert.*
 import org.junit.Test
 
 /** Regression for missing Chat & Lampiran artwork and duplicate category symbols. */
 class SettingsIconContractTest {
+    @Test fun defaultHumanisticArtworkNeverRequestsAutomaticMonochromeTint() {
+        assertTrue(useOriginalHumanisticArtwork(false, true, true, false, false))
+        assertFalse(useOriginalHumanisticArtwork(false, true, true, false, true))
+        assertFalse(useOriginalHumanisticArtwork(false, true, false, false, false))
+        assertFalse(useOriginalHumanisticArtwork(false, false, true, false, false))
+        assertFalse(useOriginalHumanisticArtwork(false, true, true, true, false))
+        for (custom in listOf(false, true)) {
+            for (neutral in listOf(false, true)) {
+                for (customize in listOf(false, true)) {
+                    for (sara in listOf(false, true)) {
+                        assertTrue(useOriginalHumanisticArtwork(true, customize, neutral, sara, custom))
+                    }
+                }
+            }
+        }
+    }
     @Test fun advancedCatalogueIconsAreDistinctAndKnown(){
         val registry=my.aksara.nativeapp.feature.chat.AksaraTechRegistry
         val icons=registry.moduleIcons

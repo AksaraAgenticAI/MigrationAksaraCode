@@ -455,8 +455,7 @@ internal object HumanisticArtwork {
         "tutorial-readiness", "tutorial-research", "tutorial-skills", "tutorial-studio", "tutorial-tests", "tutorial-thinking",
         "tutorial-today", "tutorial-voice", "tutorial-workspace"
     )
-    // Manifest category ink contains intentionally dark, transparent glyphs.
-    // Never present these unmodified against dark glass.
+    // Manifest category ink describes the source artwork; it does not select a default tint.
     private val inkArtworkIds = setOf(
         "account", "activity", "adapter", "adaptive-intelligence-pulse", "aksara-book-mark", "aksara-provider-arrow",
         "attach", "attachment-connector", "attachment-film", "attachment-folder-open", "attachment-gallery", "attachment-mcp-nodes",
