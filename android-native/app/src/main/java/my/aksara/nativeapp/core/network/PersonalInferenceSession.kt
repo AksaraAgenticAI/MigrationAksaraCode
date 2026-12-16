@@ -569,7 +569,7 @@ internal object PersonalInferenceWire{
         }
         if(finish.lowercase(java.util.Locale.ROOT) !in setOf("stop","end_turn","stop_sequence","complete","completed"))
             throw ApiFailure(502,"Personal provider did not complete a buffered response; artifact generation was not verified.")
-        if(reply.isBlank()||reply.length>100_000)throw ApiFailure(502,"Personal provider returned no usable text or exceeded the local archive limit.")
+        if(reply.isBlank()||reply.length>my.aksara.nativeapp.core.storage.SESSION_MESSAGE_MAX_CHARS)throw ApiFailure(502,"Personal provider returned no usable text or exceeded the local archive limit.")
         return reply.trim() to actualModel.takeIf{PersonalProviderCatalog.validModel(it)}.orEmpty()
     }
 }

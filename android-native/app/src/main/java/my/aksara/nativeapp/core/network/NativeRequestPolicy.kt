@@ -127,7 +127,7 @@ internal object NativeRequestPolicy {
             !NativeSensitiveInput.detected(q)&&!NativeCognitivePlan.deniesSearch(q)}
         val providerManagedOutput=purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!out.optBoolean("nativeIntentOnly")&&!out.optBoolean("calculatorOnly")&&!cameraVisionSearch
         out.put("cameraVisionSearch", cameraVisionSearch)
-        return out.put("nativeProtocol",VERSION).put("nativePlan",JSONObject()
+        return out.put("nativeProtocol",VERSION).put("nativeReplyEnvelope",2).put("nativePlan",JSONObject()
             .put("purpose",purpose).put("task",task).put("effort",effort).put("visionSearch",cameraVisionSearch)
             .put("search",isolatedPublicQuery!=null||(!hasSelectedSkills||publicSkillResearch)&&task=="research"&&(!privateContext||contextFallback)&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeCognitivePlan.deniesSearch(q))
             .put("publicQuery",isolatedPublicQuery?:JSONObject.NULL)

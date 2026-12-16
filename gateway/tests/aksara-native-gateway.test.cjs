@@ -1535,3 +1535,33 @@ test("Workers REST preserves explicit output grant and otherwise uses provider d
  assert.equal(calls[0].max_completion_tokens,8192);
  assert.equal(Object.hasOwn(calls[1],"max_completion_tokens"),false);
 });
+
+ test("native reply envelopes preserve older APK compatibility and use the real archive limit",()=>{
+ const T=require("../netlify/functions/lib/aksara-transport");
+ assert.equal(G.validate(req()).replyLimit,40000);
+ assert.equal(G.validate(req({nativeReplyEnvelope:2})).replyLimit,100000);
+ assert.equal(G.validate(req({nativeReplyEnvelope:999})).replyLimit,40000);
+ const long="x".repeat(70000);
+ assert.deepEqual(T.finalizeReply(long,100000),{reply:long,partial:false});
+ const old=T.finalizeReply(long,40000);
+ assert.equal(old.reply.length,40000);assert.equal(old.partial,true);
+ assert.match(old.reply,/jawapan belum lengkap/);
+ assert.equal(T.replyPrefix("A😀B",2),"A");
+ assert.throws(()=>T.finalizeReply(long,40000,false,"json"));
+ assert.throws(()=>T.finalizeReply("{}",100000,true,"json"));
+ });
+
+test("Gemini native envelope preserves a long answer and settles overflow as partial without retry",async()=>{
+ await Credentials.run(adaptiveEvent({gemini:adaptiveRow("synthetic-gemini-key")}),async()=>{
+  const r=G.validate(req({nativeReplyEnvelope:2}));
+  const frames=(parts,finish)=>parts.map((text,i)=>"data: "+JSON.stringify({candidates:[{content:{parts:[{text}]},...(i===parts.length-1&&finish?{finishReason:finish}:{})}]})+"\n\n").join("");
+  let calls=0;let received="";
+  const run=async(parts,finish)=>G.gemini(r,"system","question",[],{deadline:Date.now()+10000,onDelta:text=>received+=text,fetchFn:async()=>{calls++;return new Response(frames(parts,finish),{headers:{"Content-Type":"text/event-stream"}});}});
+  const complete=await run(["a".repeat(35000),"b".repeat(35000)],"STOP");
+  assert.equal(complete.reply.length,70000);assert.equal(complete.partial,false);assert.equal(received,complete.reply);
+  received="";
+  const partial=await run(["a".repeat(90000),"b".repeat(20000)],null);
+  assert.equal(calls,2);assert.equal(received.length,100000);assert.equal(partial.reply.length,100000);assert.equal(partial.partial,true);assert.match(partial.reply,/jawapan belum lengkap/);
+  return {statusCode:200,body:"{}"};
+ });
+});

@@ -60,6 +60,14 @@ class AutonomousQueueRecoveryTest {
         row.put("status","failed")
         assertNull(AutonomousJournal.recoveryArtifactId(row){true})
     }
+    @Test fun localExportCheckpointPreservesPdfPageContractAndRejectsMedia(){
+        val checkpoint=AutonomousJournal.ExportCheckpoint(AutonomousCore.Kind.PDF,"fixture",3)
+        assertEquals(checkpoint,AutonomousJournal.decodeExport(checkpoint.encode()))
+        assertEquals(null,AutonomousJournal.decodeExport(org.json.JSONObject().put("kind","TEXT").put("content","legacy")).pdfPages)
+        assertTrue(runCatching{AutonomousJournal.ExportCheckpoint(AutonomousCore.Kind.VIDEO,"fixture")}.isFailure)
+        assertTrue(runCatching{AutonomousJournal.ExportCheckpoint(AutonomousCore.Kind.TEXT,"fixture",3)}.isFailure)
+        assertTrue(runCatching{AutonomousJournal.ExportCheckpoint(AutonomousCore.Kind.PDF,"fixture",21)}.isFailure)
+    }
     @Test fun terminalAndUnstartedStatesAreNotRewrittenByOrphanArtifact(){
         assertEquals("partial",AutonomousTaskQueue.recoveryState(entry("complete"),true,true,true))
         for(state in listOf("complete","partial","failed","queued")){
@@ -73,6 +81,13 @@ class AutonomousQueueRecoveryTest {
         }
     }
 
+    @Test fun stagedExportCanResumeWithoutRepeatingOriginalAgent(){
+        val external=AutonomousTaskQueue.Entry("fixture","/agent run opencode: build a test project",1,"running")
+        assertEquals("recoverable",AutonomousTaskQueue.recoveryState(external,false,false,owned=true,exportCheckpoint=true))
+        assertEquals("unknown",AutonomousTaskQueue.recoveryState(external,false,false,owned=true))
+        assertEquals("unknown",AutonomousTaskQueue.recoveryState(external.copy(state="unknown"),false,false,owned=true,exportCheckpoint=true))
+        assertEquals("complete",AutonomousTaskQueue.recoveryState(external,true,false,owned=true,exportCheckpoint=true))
+    }
     @Test fun startedExternalAgentCannotBecomeRecoverableFromUnrelatedCheckpoint(){
         val entry=AutonomousTaskQueue.Entry("fixture","/agent run opencode: build a test project",1,"running")
         assertEquals("unknown",AutonomousTaskQueue.recoveryState(entry,false,true))

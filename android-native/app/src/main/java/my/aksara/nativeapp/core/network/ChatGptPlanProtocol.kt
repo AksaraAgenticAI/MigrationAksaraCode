@@ -184,7 +184,7 @@ internal object ChatGptPlanProtocol {
                     if(item?.optString("type")=="web_search_call"&&item.optString("status")=="in_progress"&&item.optJSONObject("action")?.optString("type")=="open_page")
                         onActivity("web.page.open","running")
                 }
-                "response.output_text.delta"->{val delta=event.optString("delta");output.append(delta);require(output.length<=40000);if(delta.isNotEmpty())onDelta(delta)}
+                "response.output_text.delta"->{val delta=event.optString("delta");output.append(delta);require(output.length<=my.aksara.nativeapp.core.storage.SESSION_MESSAGE_MAX_CHARS);if(delta.isNotEmpty())onDelta(delta)}
                 "response.completed"->{
                     onActivity("web.search","returned");onActivity("web.page.open","returned")
                     val response=event.optJSONObject("response")
@@ -243,7 +243,7 @@ internal object ChatGptPlanProtocol {
         }
         require(calls.size<=4&&calls.map{it.id}.distinct().size==calls.size)
         val text=finalText.toString().ifBlank{output.toString()}
-        require(text.length<=40000)
+        require(text.length<=my.aksara.nativeapp.core.storage.SESSION_MESSAGE_MAX_CHARS)
         if(text.isBlank()&&calls.isEmpty())throw ChatGptStreamFailure("Completed response contained no text or tool call")
         return Turn(text,items,calls,sources.map{(url,title)->title to url},web,usage)
     }

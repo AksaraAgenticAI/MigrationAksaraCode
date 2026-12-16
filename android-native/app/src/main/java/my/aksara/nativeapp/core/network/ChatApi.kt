@@ -22,6 +22,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import my.aksara.nativeapp.core.storage.ThoughtEntry
+import my.aksara.nativeapp.core.storage.SESSION_MESSAGE_MAX_CHARS
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -48,16 +49,17 @@ sealed interface ChatEvent {
         val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false) : ChatEvent
 }
 class ApiFailure(val status: Int, message: String, val retryAfter: String? = null) : IOException(message)
+internal const val NATIVE_FRAME_MAX_BYTES=1_000_000L
 object Ndjson {
     fun parse(line: String): ChatEvent? {
         if (line.isBlank()) return null
-        if (line.length > 500_000) throw IOException("Bingkai respons terlalu besar.")
+        if (line.length > NATIVE_FRAME_MAX_BYTES) throw IOException("Bingkai respons terlalu besar.")
         val item = try { JSONObject(line) } catch (e: Exception) { throw IOException("Aliran respons tidak lengkap.", e) }
         return when (item.optString("type")) {
             "delta" -> ChatEvent.Delta(item.getString("text"))
             "done" -> {
                 val reply = item.optString("reply").ifBlank { throw IOException("Jawapan pelayan kosong.") }
-                if (reply.length > 40_000) throw IOException("Jawapan melebihi had.")
+                if (reply.length > SESSION_MESSAGE_MAX_CHARS) throw IOException("Jawapan melebihi had.")
                 val refs = item.optJSONArray("sources") ?: JSONArray()
                 val urls = (0 until minOf(refs.length(),40)).mapNotNull { i ->
                     refs.optJSONObject(i)?.let { s -> s.optString("url").takeIf { uri ->
@@ -461,15 +463,15 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                     var done = false; var chars = 0
                     while (!source.exhausted()) {
                         // readUtf8LineStrict bounds a malformed or unbounded frame.
-                        val line = try { source.readUtf8LineStrict(500_000) } catch(e: java.io.EOFException) {
-                            if(source.buffer.size in 1..500_000) source.buffer.readUtf8() else throw e
+                        val line = try { source.readUtf8LineStrict(NATIVE_FRAME_MAX_BYTES) } catch(e: java.io.EOFException) {
+                            if(source.buffer.size in 1..NATIVE_FRAME_MAX_BYTES) source.buffer.readUtf8() else throw e
                         }
                         if(nativeCore && line.isNotBlank()){
                             val frame=JSONObject(line)
                             if(frame.optString("type")=="done")verifyNative(frame,BackendRoutes.STREAM,call.request())
                         }
                         val event = Ndjson.parse(line)
-                        if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > 40_000) throw IOException("Jawapan melebihi had.") }
+                        if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > SESSION_MESSAGE_MAX_CHARS) throw IOException("Jawapan melebihi had.") }
                         if(event is ChatEvent.Delta&&event.text.isNotEmpty()&&!firstFrame){firstFrame=true;emitChatTiming("firstDeltaTransportMs="+(System.nanoTime()-transportStarted)/1_000_000L)}
                         if (event != null) send(event)
                         if (event is ChatEvent.Done) { done = true; break }

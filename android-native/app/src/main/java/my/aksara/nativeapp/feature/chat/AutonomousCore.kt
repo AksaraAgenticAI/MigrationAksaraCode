@@ -336,8 +336,8 @@ internal object AutonomousCore {
             }
             val resumeId=planned.objective.takeIf{planned.agent==Agent.LOCAL&&it.startsWith("resume:")}?.removePrefix("resume:")?.trim()
             val staged=resumeId?.let{withContext(Dispatchers.IO){AutonomousJournal.staged(context,it)}}
-            val kind=staged?.first?:requireNotNull(planned.kind)
-            val pdfPages=if(kind==Kind.PDF)requestedPdfPages(planned.objective)else null
+            val kind=staged?.kind?:requireNotNull(planned.kind)
+            val pdfPages=if(kind==Kind.PDF)staged?.pdfPages?:requestedPdfPages(planned.objective)else null
             if(planned.agent==Agent.LOCAL&&NativeExecutionIntent.mediaKind(planned.objective)==kind){
                 val input=requireNotNull(planned.inlineInput){"Attach local media for native execution."}
                 AutonomousJournal.write(context,id,"running",null)
@@ -417,7 +417,7 @@ internal object AutonomousCore {
                 AutonomousJournal.write(context,id,"running",null)
                 try{
                     emit("autonomous.content","running")
-                    val content=staged?.second?:when(planned.agent){
+                    val content=staged?.content?:when(planned.agent){
                         Agent.SETUP->AutonomousRuntimeCatalog.setup(context,planned.objective,emit)
                         Agent.BENCHMARK->AutonomousRuntimeCatalog.benchmark(api,emit)
                         Agent.PYTHON->AutonomousHeadlessAgent.run(context,planned,emit)
@@ -429,7 +429,7 @@ internal object AutonomousCore {
                             "User request: "+planned.objective).reply}
                     }
                     require(content.isNotBlank()&&content.length<=100_000){"Kandungan kosong atau terlalu besar."}
-                    withContext(Dispatchers.IO){AutonomousJournal.stage(context,id,kind,content)}
+                    withContext(Dispatchers.IO){AutonomousJournal.stage(context,id,kind,content,pdfPages)}
                     emit("autonomous.content","returned")
                     emit("autonomous.export","running")
                     val output=withContext(Dispatchers.IO){AutonomousArtifacts.create(context,id,kind,content,pdfPages)}
@@ -736,8 +736,15 @@ internal object AutonomousJournal {
     private fun read(context:Context,id:String):JSONObject{
         require(valid(id)){"ID tugasan tidak sah."}
         val f=File(directory(context),id+".json")
-        require(!Files.isSymbolicLink(f.toPath())&&f.isFile&&f.length()<=262144)
-        return JSONObject(String(AtomicFile(f).readFully(),Charsets.UTF_8))
+        // AtomicFile may need to restore its legacy .bak after a crash. Check
+        // both private paths before opening, not just the missing base file.
+        val backup=File(f.path+".bak")
+        require(listOf(f,backup).all{!Files.isSymbolicLink(it.toPath())&&(!it.exists()||it.isFile&&it.length()<=262144)})
+        require(f.isFile||backup.isFile)
+        return AtomicFile(f).openRead().use{input->
+            require(input.channel.size()<=262144)
+            JSONObject(String(input.readBytes(),Charsets.UTF_8))
+        }
     }
     private fun replaceReceipt(context:Context,id:String,row:JSONObject){
         val atomic=AtomicFile(File(directory(context),id+".json"))
@@ -787,6 +794,9 @@ internal object AutonomousJournal {
         }
         return artifact
     }
+    @Synchronized fun publishedRecoveryId(context:Context,original:String):String?=runCatching{
+        reconcilePublishedVideo(context,original,read(context,original))
+    }.getOrNull()
     @Synchronized fun prepareVideoRecovery(context:Context,original:String,attempt:String):String?{
         require(valid(attempt)&&original!=attempt)
         val row=read(context,original)
@@ -831,24 +841,56 @@ internal object AutonomousJournal {
         require(AutonomousVideo.valid(s))
         return s
     }
-    fun stage(context:Context,id:String,kind:AutonomousCore.Kind,content:String){
-        require(valid(id)&&kind!=AutonomousCore.Kind.VIDEO&&content.length in 1..100_000)
+    internal data class ExportCheckpoint(val kind:AutonomousCore.Kind,val content:String,val pdfPages:Int?=null){
+        init{
+            require(kind in exportKinds&&content.length in 1..100_000)
+            require(pdfPages==null||kind==AutonomousCore.Kind.PDF&&pdfPages in 1..20)
+        }
+        fun encode()=JSONObject().put("kind",kind.name).put("content",content).apply{pdfPages?.let{put("pdfPages",it)}}
+    }
+    private val exportKinds=setOf(AutonomousCore.Kind.PDF,AutonomousCore.Kind.DOCX,AutonomousCore.Kind.REPORT,
+        AutonomousCore.Kind.CODE,AutonomousCore.Kind.TEXT,AutonomousCore.Kind.CSV,AutonomousCore.Kind.JSON,
+        AutonomousCore.Kind.HTML,AutonomousCore.Kind.XLSX,AutonomousCore.Kind.PPTX)
+    internal fun decodeExport(data:JSONObject)=ExportCheckpoint(AutonomousCore.Kind.valueOf(data.getString("kind")),
+        data.getString("content"),if(data.has("pdfPages"))data.getInt("pdfPages")else null)
+    fun stage(context:Context,id:String,kind:AutonomousCore.Kind,content:String,pdfPages:Int?=null){
+        require(valid(id))
+        val checkpoint=ExportCheckpoint(kind,content,pdfPages)
         val f=File(directory(context),id+".stage");require(!Files.isSymbolicLink(f.toPath()))
         val atomic=AtomicFile(f);val out=atomic.startWrite()
-        try{out.write(JSONObject().put("kind",kind.name).put("content",content).toString().toByteArray());atomic.finishWrite(out)}
+        try{out.write(checkpoint.encode().toString().toByteArray());atomic.finishWrite(out)}
         catch(e:Exception){atomic.failWrite(out);throw e}
     }
-    fun staged(context:Context,id:String):Pair<AutonomousCore.Kind,String>?{
+    fun staged(context:Context,id:String):ExportCheckpoint?{
         val j=read(context,id)
         require(j.getString("status") in setOf("running","failed","cancelled")){"Tugasan telah lengkap."}
         val f=File(directory(context),id+".stage")
-        if(!f.exists())return null
-        require(!Files.isSymbolicLink(f.toPath())&&f.isFile&&f.length()<=800_000)
-        val data=JSONObject(String(AtomicFile(f).readFully(),Charsets.UTF_8))
-        val kind=AutonomousCore.Kind.valueOf(data.getString("kind"))
-        val content=data.getString("content")
-        require(kind!=AutonomousCore.Kind.VIDEO&&content.length in 1..100_000)
-        return kind to content
+        val backup=File(f.path+".bak")
+        require(listOf(f,backup,File(f.path+".new")).none{Files.isSymbolicLink(it.toPath())})
+        if(!f.exists()&&!backup.exists())return null
+        val data=AtomicFile(f).openRead().use{input->
+            require(input.channel.size() in 1L..800_000L)
+            JSONObject(String(input.readBytes(),Charsets.UTF_8))
+        }
+        return decodeExport(data)
+    }
+    // Process recreation may finish a local export, never repeat the inference
+    // or external agent which produced its already persisted content.
+    internal fun automaticExport(context:Context,id:String):ExportCheckpoint?=runCatching{
+        if(read(context,id).optString("status")!="running")null else staged(context,id)
+    }.getOrNull()
+    internal suspend fun finishExport(context:Context,id:String,checkpoint:ExportCheckpoint,emit:(String,String)->Unit):File=withContext(Dispatchers.IO){
+        val existing=AutonomousArtifacts.lookup(context,id)
+        val output=if(existing!=null){require(existing.kind==checkpoint.kind);existing.file}else{
+            AutonomousArtifactIndex.cleanInterruptedExport(context,id,checkpoint.kind)
+            ensureActive()
+            emit("autonomous.export","running")
+            AutonomousArtifacts.create(context,id,checkpoint.kind,checkpoint.content,checkpoint.pdfPages)
+        }
+        write(context,id,"complete",null)
+        clearStage(context,id)
+        emit("autonomous.export","returned")
+        output
     }
     fun clearStage(context:Context,id:String){require(valid(id));AtomicFile(File(directory(context),id+".stage")).delete()}
     fun status(context:Context):String{

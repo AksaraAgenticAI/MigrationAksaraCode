@@ -315,6 +315,19 @@ internal object AksaraMemoryProfile {
                 else question.contains(evidence,true)&&evidence.contains(value,true)
         }
     }
+    /** Combine only complete, individually source-grounded slices. Keep their
+     * order so the canonical merge sees the source as one transaction. */
+    internal fun completeSourceProposal(slices:List<String>,proposals:List<String>):String? {
+        if(slices.isEmpty()||slices.size!=proposals.size)return null
+        val facts=org.json.JSONArray()
+        for(i in slices.indices){
+            if(!groundedProposal(slices[i],proposals[i]))return null
+            val obj=decodeProposal(proposals[i])?:return null
+            val rows=obj.optJSONArray("facts")?:org.json.JSONArray().put(obj)
+            for(j in 0 until rows.length())facts.put(rows.getJSONObject(j))
+        }
+        return JSONObject().put("facts",facts).toString()
+    }
     internal fun proposalHasFacts(output:String):Boolean {
         val obj=decodeProposal(output)?:return false
         return recognizedProposal(output)&&(obj.optJSONArray("facts")?.length()?.let{it>0}

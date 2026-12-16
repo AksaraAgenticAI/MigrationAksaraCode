@@ -183,6 +183,16 @@ class AksaraMemoryProfileTest{
         assertTrue(AksaraMemoryProfile.factTopics("Contoh: nama projek aku Cedar. Warna kegemaran aku biru.").isEmpty())
         assertNull(AksaraMemoryProfile.synthesisPrompt("Contoh: nama projek aku Cedar"))
     }
+    @Test fun multiSliceSourceRequiresCompleteGroundedTransaction(){
+        val slices=listOf("Jenna bekerja sebagai arkitek","Lina bekerja sebagai doktor")
+        val first="""{"facts":[{"topic":"pekerjaan Jenna","value":"arkitek","evidence":"Jenna bekerja sebagai arkitek"}]}"""
+        val second="""{"facts":[{"topic":"pekerjaan Lina","value":"doktor","evidence":"Lina bekerja sebagai doktor"}]}"""
+        assertNull(AksaraMemoryProfile.completeSourceProposal(slices,listOf(first)))
+        assertNull(AksaraMemoryProfile.completeSourceProposal(slices,listOf(first,first)))
+        val merged=AksaraMemoryProfile.completeSourceProposal(slices,listOf(first,second))!!
+        assertEquals(2,AksaraMemoryProfile.decodeProposal(merged)!!.getJSONArray("facts").length())
+        assertNotNull(AksaraMemoryProfile.completeSourceProposal(slices,listOf(first,"""{"facts":[]}""")))
+    }
     @Test fun cooperativeProposalsRequireEvidenceFromTheirOwnSource(){
         val q="Jenna bekerja sebagai arkitek"
         val valid="""{"facts":[{"topic":"pekerjaan Jenna","value":"arkitek","evidence":"Jenna bekerja sebagai arkitek"}]}"""

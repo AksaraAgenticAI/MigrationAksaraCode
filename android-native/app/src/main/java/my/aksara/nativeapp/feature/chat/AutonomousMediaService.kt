@@ -256,13 +256,14 @@ class AutonomousMediaService:Service(){
             return if(activeId()!=id&&state in setOf("queued","running","interrupted","failed","stop_requested","cancelled")&&AutonomousArtifacts.lookup(context,id)!=null)
                 if(AutonomousArtifacts.lookup(context,id)?.let{it.kind==AutonomousCore.Kind.ZIP&&AutonomousWorkspace.bundleSummary(it.file).startsWith("Projek separa siap")}==true||
                     prefs(context).getString("resume:"+id,null)?.let{AutonomousTaskQueue.isPartial(context,it)}==true)"partial" else "complete"
+            else if(activeId()!=id&&AutonomousJournal.publishedRecoveryId(context,id)!=null)"recovered"
             else if(activeId()!=id&&AutonomousJournal.hasUncertainDispatch(context,id))"unknown"
             else if(state=="stop_requested"&&activeId()!=id)"cancelled"
             else if(state in setOf("queued","running")&&activeId()!=id){
                 val project=prefs(context).getString("resume:"+id,null)
                 val recoverable=project!=null&&(if(AutonomousTaskQueue.exists(context,project))
                     AutonomousTaskQueue.canRecover(context,project) else AutonomousWorkspace.canRecover(context,project))
-                if(recoverable)"recoverable" else "interrupted"
+                if(recoverable||project==null&&AutonomousJournal.automaticExport(context,id)!=null)"recoverable" else "interrupted"
             }else if(state in setOf("complete","partial"))terminalReceipt(state,AutonomousArtifacts.lookup(context,id)!=null)else state
         }
         internal fun resumeHint(context:Context,id:String):String?{
@@ -382,9 +383,19 @@ class AutonomousMediaService:Service(){
         if(!runCatching{UUID.fromString(id).toString()==id}.getOrDefault(false))return null
         val p=prefs(this)
         if(p.getString(id,null) !in setOf("queued","running"))return null
-        val projectId=p.getString("resume:"+id,null)?:return null
+        val projectId=p.getString("resume:"+id,null)
         val app=applicationContext
         val existing=AutonomousArtifacts.lookup(app,id)?.file
+        if(projectId==null){
+            val checkpoint=if(existing==null)AutonomousJournal.automaticExport(app,id)else null
+            if(existing==null&&checkpoint==null)return null
+            val work=Work(id,false,2_100_000L,CompletableDeferred(),{emit->
+                existing?:AutonomousJournal.finishExport(app,id,requireNotNull(checkpoint),emit)
+            })
+            if(!pending.compareAndSet(null,work))return null
+            mutable.value=Snapshot(id,"queued")
+            return work
+        }
         val queueExists=AutonomousTaskQueue.exists(app,projectId)
         val queue=queueExists&&AutonomousTaskQueue.canRecover(app,projectId)
         // A paused/cancelled queue cannot fall through to a different recovery kind.
@@ -425,7 +436,7 @@ class AutonomousMediaService:Service(){
             }
             return START_NOT_STICKY
         }
-        if(job?.isActive==true)return if(current?.resumeProjectId!=null)START_REDELIVER_INTENT else START_NOT_STICKY
+        if(job?.isActive==true)return START_REDELIVER_INTENT
         val requestedId=intent?.getStringExtra(EXTRA_ID)
         val work=pending.get()?.takeIf{it.id==requestedId}
             ?:requestedId?.let{recover(it)}
@@ -479,7 +490,7 @@ class AutonomousMediaService:Service(){
             catch(e:Exception){work.result.completeExceptionally(e)}
             finally{finish(work,outcome)}
         }
-        return if(work.resumeProjectId!=null)START_REDELIVER_INTENT else START_NOT_STICKY
+        return START_REDELIVER_INTENT
     }
     private fun finish(work:Work,state:String){
         if(current?.id!=work.id)return

@@ -6,6 +6,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PersonalProviderContractTest {
+    @Test fun mediaDiscoveryDoesNotDependOnAnInventedProbeModel(){
+        val q="Jana imej taman 2048x2048 max quality"
+        assertTrue(PersonalMediaRequest.mayRequestMedia(q))
+        assertNull(PersonalMediaRequest.naturalCommand(PersonalProviderVault.Profile("openai","gpt-image-1"),q))
+        assertNotNull(PersonalMediaRequest.naturalCommand(PersonalProviderVault.Profile("openai","gpt-image-2.6-flare"),q))
+        assertTrue(PersonalMediaRequest.mayRequestMedia("Jana audio voice custom: Good morning"))
+        assertFalse(PersonalMediaRequest.mayRequestMedia("Jangan jana video taman"))
+        assertFalse(PersonalMediaRequest.mayRequestMedia("Buat prompt gambar taman"))
+        assertFalse(PersonalMediaRequest.mayRequestMedia("Terangkan gambar ini",true))
+    }
     @Test fun explicitMediaDiscoveryUsesExactRequestedModelAndContract(){
         val model="vendor/video"
         val row=PersonalProviderCatalog.Model(model,null,null,setOf("text_to_video","video_duration:8","video_resolution:1080p","video_aspect:16:9"),outputModalities=setOf("video"),mediaAdapter="openrouter_video")

@@ -40,13 +40,15 @@ internal object AutonomousTaskQueue {
     }
     fun ordered(entries:List<Entry>)=entries.filter{it.state=="queued"}.sortedByDescending{it.priority}
     private fun externalAgent(entry:Entry)=runCatching{AutonomousCore.parse(entry.command).agent in setOf(AutonomousCore.Agent.HERMES,AutonomousCore.Agent.OPENCODE,AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.PYTHON,AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.PROJECT_TEAM,AutonomousCore.Agent.SETUP)}.getOrDefault(false)
-    fun recoveryState(entry:Entry,artifactExists:Boolean,checkpointExists:Boolean,artifactPartial:Boolean=false,owned:Boolean=false):String=when{
+    fun recoveryState(entry:Entry,artifactExists:Boolean,checkpointExists:Boolean,artifactPartial:Boolean=false,owned:Boolean=false,exportCheckpoint:Boolean=false):String=when{
         entry.state in setOf("queued","failed","unknown")->entry.state
         entry.state in setOf("complete","partial")&&!artifactExists->"interrupted"
         entry.state=="partial"||artifactPartial->"partial"
         entry.state=="complete"->"complete"
         artifactExists->"complete"
         entry.state !in setOf("running","interrupted","recoverable")->entry.state
+        // Already staged output is local evidence; never invoke its original agent again.
+        exportCheckpoint->"recoverable"
         externalAgent(entry)->"unknown"
         checkpointExists->"recoverable"
         owned->"unknown"
@@ -84,7 +86,7 @@ internal object AutonomousTaskQueue {
         val q=load(c,id)
         q.routeBinding.isNotBlank()&&q.state in setOf("queued","running","paused","partial","failed")&&q.entries.any{entry->
             entry.state=="queued"||entry.state in setOf("running","interrupted","recoverable")&&
-                !externalAgent(entry)&&AutonomousWorkspace.canResume(c,entry.id)
+                (AutonomousJournal.automaticExport(c,entry.id)!=null||!externalAgent(entry)&&AutonomousWorkspace.canResume(c,entry.id))
         }
     }.getOrDefault(false)
     fun exists(c:Context,id:String)=runCatching{load(c,id);true}.getOrDefault(false)
@@ -147,7 +149,8 @@ internal object AutonomousTaskQueue {
         suspend fun change(e:Entry){update(entries=q.entries.map{if(it.id==e.id)e else it})}
         val owned=!AutonomousWorkspace.automaticRoute(route)
         suspend fun uncertain(entry:Entry):Boolean=withContext(NonCancellable+Dispatchers.IO){
-            externalAgent(entry)||owned&&!AutonomousWorkspace.canResume(c,entry.id)
+            AutonomousJournal.automaticExport(c,entry.id)==null&&
+                (externalAgent(entry)||owned&&!AutonomousWorkspace.canResume(c,entry.id))
         }
         try{
             if(resume)withContext(Dispatchers.IO){pause(c,id,false)}
@@ -155,7 +158,8 @@ internal object AutonomousTaskQueue {
                 val artifact=AutonomousArtifacts.lookup(c,e.id)
                 val partial=artifact?.file?.let{it.extension=="zip"&&AutonomousWorkspace.bundleSummary(it).startsWith("Projek separa siap")}==true
                 val checkpoint=if(resume)AutonomousWorkspace.canResume(c,e.id) else AutonomousWorkspace.canRecover(c,e.id)
-                e.copy(state=recoveryState(e,artifact!=null,checkpoint,partial,owned))
+                val export=AutonomousJournal.automaticExport(c,e.id)!=null
+                e.copy(state=recoveryState(e,artifact!=null,checkpoint,partial,owned,export))
             }}
             update("running",normalized)
             q.entries.forEach{emit("autonomous.project.step."+it.id.take(8),when(it.state){"complete"->"returned";"queued","recoverable"->"queued";else->"unavailable"})}
@@ -175,10 +179,13 @@ internal object AutonomousTaskQueue {
                 var attempt=AutonomousCore.parse(e.command)
                 require(attempt.personalMedia==null){"Premium media cannot be restored from a queue."}
                 try{
-                    if(attempt.agent !in setOf(AutonomousCore.Agent.PYTHON,AutonomousCore.Agent.LOCAL))online(c,emit)
-                    if(e.state=="recoverable"){
-                        withContext(Dispatchers.IO){AutonomousArtifactIndex.cleanInterrupted(c,e.id,"output.zip")}
-                        attempt=AutonomousCore.Task(AutonomousCore.Kind.ZIP,AutonomousCore.Agent.PROJECT_RESUME,e.id)
+                    val export=if(e.state=="recoverable")withContext(Dispatchers.IO){AutonomousJournal.automaticExport(c,e.id)}else null
+                    if(export==null){
+                        if(attempt.agent !in setOf(AutonomousCore.Agent.PYTHON,AutonomousCore.Agent.LOCAL))online(c,emit)
+                        if(e.state=="recoverable"){
+                            withContext(Dispatchers.IO){AutonomousArtifactIndex.cleanInterrupted(c,e.id,"output.zip")}
+                            attempt=AutonomousCore.Task(AutonomousCore.Kind.ZIP,AutonomousCore.Agent.PROJECT_RESUME,e.id)
+                        }
                     }
                     change(e.copy(state="running"));emit(key,"running")
                     val entryApi=api.withTaskInference(e.inferenceRoute){selected->
@@ -188,7 +195,8 @@ internal object AutonomousTaskQueue {
                         }
                     }
                     val result=withTimeout(7_200_000L){
-                        AutonomousCore.dispatch(c,entryApi,e.id,attempt){step,state->if(!step.startsWith("autonomous.project.step."))emit(step,state)}
+                        if(export!=null)AutonomousJournal.finishExport(c,e.id,export,emit)
+                        else AutonomousCore.dispatch(c,entryApi,e.id,attempt){step,state->if(!step.startsWith("autonomous.project.step."))emit(step,state)}
                     }
                     require(AutonomousArtifacts.lookup(c,e.id)!=null)
                     val partial=result.extension=="zip"&&AutonomousWorkspace.bundleSummary(result).startsWith("Projek separa siap")

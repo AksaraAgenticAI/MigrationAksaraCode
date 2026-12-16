@@ -16,6 +16,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+internal const val SESSION_MESSAGE_MAX_CHARS=100_000
+
 data class Message(
     val id: String, val role: String, val text: String,
     val at: Long = System.currentTimeMillis(), val incomplete: Boolean = false,
@@ -92,7 +94,7 @@ internal data class StreamingCheckpoint(val id:String,val at:Long,val text:Strin
             require(j.getInt("schema")==1)
             val id=j.getString("id")
             val text=j.getString("text")
-            require(id.length in 1..200&&text.length in 1..100_000)
+            require(id.length in 1..200&&text.length in 1..SESSION_MESSAGE_MAX_CHARS)
             return StreamingCheckpoint(id,j.getLong("at"),text)
         }
     }
@@ -150,7 +152,7 @@ class SessionStore(context: Context) {
     private fun readCheckpoint():StreamingCheckpoint? = if(exists(streamCheckpoint))
         runCatching{StreamingCheckpoint.decode(readEncrypted(streamCheckpoint))}.getOrNull() else null
     internal suspend fun saveStreamingCheckpoint(message:Message) = withContext(Dispatchers.IO) {
-        require(exists(file)&&message.role=="assistant"&&message.incomplete&&message.id.length in 1..200&&message.text.length in 1..100_000)
+        require(exists(file)&&message.role=="assistant"&&message.incomplete&&message.id.length in 1..200&&message.text.length in 1..SESSION_MESSAGE_MAX_CHARS)
         val previous=readCheckpoint()
         if(previous==null||previous.id!=message.id||previous.at!=message.at||
             (message.text.length>previous.text.length&&message.text.startsWith(previous.text))) {

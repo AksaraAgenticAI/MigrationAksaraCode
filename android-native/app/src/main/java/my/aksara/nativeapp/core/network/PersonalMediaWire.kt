@@ -65,21 +65,40 @@ internal data class PersonalMediaRequest(
                 (!task.routerImage||supportsRouterImageParameters(profile,task.size,task.quality,task.renderQuality))&&
                 (!task.video||task.referenceVideo||"text_to_video" in profile.mediaMethods)
         }
-        /** A local intent probe is not a model discovery or a dispatch. The
-         * placeholder profiles below are never used as request recipients.
-         * Reuse existing operation recognition for catalogue admission. */
-        fun mayRequestMedia(question:String,referenceImage:Boolean=false,referenceAudio:Boolean=false):Boolean{
-            val probes=listOf(
-                PersonalProviderVault.Profile("openai","gpt-image-1"),
-                PersonalProviderVault.Profile("gemini","lyria-3.5"),
-                PersonalProviderVault.Profile("openai","gpt-transcribe"),
-                PersonalProviderVault.Profile("openrouter","intent-probe/video",outputModalities=setOf("video"),
-                    discoveredMediaAdapter="openrouter_video",discoveredMediaReference=true,mediaMethods=setOf("text_to_video")),
-                PersonalProviderVault.Profile("openrouter","intent-probe/speech",outputModalities=setOf("audio"),
-                    discoveredMediaAdapter="openrouter_speech",mediaMethods=setOf("speech_mp3","speech_voice:default"))
-            )
-            return probes.any{naturalCommand(it,question,referenceImage,referenceAudio)!=null}
+        private enum class MediaIntent { IMAGE, EDIT, VIDEO, ANIMATE, SPEECH, MUSIC, TRANSCRIBE }
+        private data class RecognizedMedia(val kind:MediaIntent,val prompt:String,val voice:String="")
+        /** Discovery is an account-local catalogue read, not authorization to
+         * send a prompt or to generate. Recognize the operation independently
+         * of model parameters; the actual contract is checked at selection. */
+        private fun recognizeMedia(question:String,referenceImage:Boolean,referenceAudio:Boolean):RecognizedMedia? {
+            val q=question.trim()
+            if(q.length !in 1..4000||q.startsWith("/")||q.contains('\u0000'))return null
+            val normalized=q.replace(Regex("\\s+")," ")
+            if(Regex("""\b(?:jangan|do not|don't|tak nak|tidak mahu)\s+(?:jana|generate|buat|create|lukis|hasilkan|ubah|edit|sunting|animate|animasikan)\b""",RegexOption.IGNORE_CASE).containsMatchIn(normalized))return null
+            if(referenceAudio){
+                if(referenceImage)return null
+                val request=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:transkripsikan|transkripsi|transcribe|tukar\s+(?:audio|rakaman|suara)\s+(?:ini\s+)?(?:kepada|ke)\s+teks)(?:\s+(?:audio|rakaman|suara|file|fail|recording|this|ini|attached|the))*[.!?]?$""",RegexOption.IGNORE_CASE)
+                return if(request.matches(normalized))RecognizedMedia(MediaIntent.TRANSCRIBE,q)else null
+            }
+            val editing=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:ubah|sunting|edit|modify|retouch)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
+            val animation=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:animasikan|animate)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
+            val fromImage=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|render)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:video|klip|clip)\s+(?:daripada|from|using|menggunakan)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
+            if(referenceImage)return when{
+                editing->RecognizedMedia(MediaIntent.EDIT,q)
+                animation||fromImage->RecognizedMedia(MediaIntent.ANIMATE,q)
+                else->null
+            }
+            if(editing||animation||fromImage)return null
+            val music=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|cipta|generate|create|compose)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:muzik|music|lagu|song|instrumental|soundtrack)(?:\s*:\s*|\s+)(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matchEntire(q)
+            if(music!=null)return if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code)\b""",RegexOption.IGNORE_CASE).containsMatchIn(music.groupValues[1]))null else RecognizedMedia(MediaIntent.MUSIC,music.groupValues[1])
+            val speech=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|synthesize)\s+(?:audio|suara|narasi|speech|narration|voiceover)(?:\s+(?:voice|suara)\s+([A-Za-z0-9._:/@+\-]{1,200}))?\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matchEntire(q)
+            if(speech!=null)return RecognizedMedia(MediaIntent.SPEECH,speech.groupValues[2],speech.groupValues[1])
+            val video=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|render)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:video|klip|clip)(?:\s*:\s*|\s+)(.+)$""",RegexOption.IGNORE_CASE).matchEntire(normalized.trimEnd('?'))
+            if(video!=null)return if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code|skrip|script|tadi|itu|from|daripada)\b""",RegexOption.IGNORE_CASE).containsMatchIn(video.groupValues[1]))null else RecognizedMedia(MediaIntent.VIDEO,q)
+            return if(my.aksara.nativeapp.feature.chat.StudioIntent.prompt(normalized,4000)!=null)RecognizedMedia(MediaIntent.IMAGE,q)else null
         }
+        fun mayRequestMedia(question:String,referenceImage:Boolean=false,referenceAudio:Boolean=false):Boolean =
+            recognizeMedia(question,referenceImage,referenceAudio)!=null
         /** Choose from actual same-provider catalogue evidence. Never change
          * the saved chat model or assume another provider is authorized. */
         fun selectDiscoveredProfile(provider:String,models:List<PersonalProviderCatalog.Model>,question:String,
@@ -174,41 +193,33 @@ internal data class PersonalMediaRequest(
          * The caller presents exact parameters and obtains approval before dispatch. */
         fun naturalCommand(profile:PersonalProviderVault.Profile,question:String,referenceImage:Boolean=false,referenceAudio:Boolean=false):String? {
             val q=question.trim()
-            if(q.length !in 1..4000||q.startsWith("/")||q.contains('\u0000'))return null
-            val normalized=q.replace(Regex("\\s+")," ")
-            if(Regex("""\b(?:jangan|do not|don't|tak nak|tidak mahu)\s+(?:jana|generate|buat|create|lukis|hasilkan|ubah|edit|sunting|animate|animasikan)\b""",RegexOption.IGNORE_CASE).containsMatchIn(normalized))return null
-            if(referenceAudio){
-                if(referenceImage||profile.mediaAdapter !in PersonalProviderCatalog.transcriptionAdapters)return null
-                val request=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:transkripsikan|transkripsi|transcribe|tukar\s+(?:audio|rakaman|suara)\s+(?:ini\s+)?(?:kepada|ke)\s+teks)(?:\s+(?:audio|rakaman|suara|file|fail|recording|this|ini|attached|the))*[.!?]?$""",RegexOption.IGNORE_CASE)
-                if(!request.matches(normalized))return null
+            val intent=recognizeMedia(q,referenceImage,referenceAudio)?:return null
+            if(intent.kind==MediaIntent.TRANSCRIBE){
+                if(profile.mediaAdapter !in PersonalProviderCatalog.transcriptionAdapters)return null
                 return "/agent run premiumtranscribe: "+profile.provider+"/"+profile.model+" default text: "+q
             }
-            if(profile.mediaAdapter in PersonalProviderCatalog.transcriptionAdapters)return null
-            if(profile.mediaAdapter in setOf("gemini_music","openrouter_music")){
-                if(referenceImage||musicFit(profile,q)!=0)return null
-                val request=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|cipta|generate|create|compose)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:muzik|music|lagu|song|instrumental|soundtrack)(?:\s*:\s*|\s+)(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matchEntire(q)?:return null
-                if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code)\b""",RegexOption.IGNORE_CASE).containsMatchIn(request.groupValues[1]))return null
-                return "/agent run premiummusic: "+profile.provider+"/"+profile.model+" default mp3: "+request.groupValues[1]
+            if(intent.kind==MediaIntent.MUSIC){
+                if(profile.mediaAdapter !in setOf("gemini_music","openrouter_music")||musicFit(profile,q)!=0)return null
+                return "/agent run premiummusic: "+profile.provider+"/"+profile.model+" default mp3: "+intent.prompt
             }
-            if(profile.mediaAdapter in setOf("openrouter_speech","gemini_speech","openai_audio","groq_speech","mistral_speech")){
-                if(referenceImage)return null
-                val request=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|synthesize)\s+(?:audio|suara|narasi|speech|narration|voiceover)(?:\s+(?:voice|suara)\s+([A-Za-z0-9._:/@+\-]{1,200}))?\s*:\s*(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matchEntire(q)?:return null
-                val voice=request.groupValues[1].ifBlank{when(profile.mediaAdapter){
+            if(intent.kind==MediaIntent.SPEECH){
+                if(profile.mediaAdapter !in setOf("openrouter_speech","gemini_speech","openai_audio","groq_speech","mistral_speech"))return null
+                val voice=intent.voice.ifBlank{when(profile.mediaAdapter){
                     "gemini_speech"->"Kore"
                     "openai_audio"->"alloy"
                     "mistral_speech"->"gb_jane_neutral"
                     "groq_speech"->if(profile.model=="canopylabs/orpheus-v1-english")"hannah" else "noura"
                     else->profile.mediaMethods.filter{it.startsWith("speech_voice:")}.sorted().firstOrNull()?.substringAfter(':').orEmpty()
                 }}
-                if(voice.isBlank()||profile.mediaAdapter=="openrouter_speech"&&("speech_mp3" !in profile.mediaMethods||(("speech_voice:"+voice) !in profile.mediaMethods&&profile.model!="intent-probe/speech")))return null
-                if(profile.mediaAdapter=="groq_speech"&&(voice !in PersonalProviderCatalog.groqVoices(profile.model)||request.groupValues[2].codePointCount(0,request.groupValues[2].length)>200))return null
+                if(voice.isBlank()||profile.mediaAdapter=="openrouter_speech"&&("speech_mp3" !in profile.mediaMethods||("speech_voice:"+voice) !in profile.mediaMethods))return null
+                if(profile.mediaAdapter=="groq_speech"&&(voice !in PersonalProviderCatalog.groqVoices(profile.model)||intent.prompt.codePointCount(0,intent.prompt.length)>200))return null
                 val format=if(profile.provider=="openrouter")"mp3" else "wav"
-                return "/agent run premiumspeech: "+profile.provider+"/"+profile.model+" "+voice+" "+format+": "+request.groupValues[2]
+                return "/agent run premiumspeech: "+profile.provider+"/"+profile.model+" "+voice+" "+format+": "+intent.prompt
             }
-            if(profile.mediaAdapter in setOf("openai_image","gemini_image","openrouter_image")){
-                val editing=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:ubah|sunting|edit|modify|retouch)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
-                if(referenceImage&&!editing||!referenceImage&&editing||editing&&!profile.mediaReference)return null
-                if(!editing&&my.aksara.nativeapp.feature.chat.StudioIntent.prompt(normalized,4000)==null)return null
+            if(intent.kind in setOf(MediaIntent.IMAGE,MediaIntent.EDIT)){
+                if(profile.mediaAdapter !in setOf("openai_image","gemini_image","openrouter_image"))return null
+                val editing=intent.kind==MediaIntent.EDIT
+                if(editing&&!profile.mediaReference)return null
                 val size=Regex("""\b\d{1,4}[xX]\d{1,4}\b""").find(q)?.value?.lowercase(java.util.Locale.ROOT)?:when{
                     Regex("""\b(?:landscape|3:2)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1536x1024"
                     Regex("""\b(?:portrait|2:3)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1024x1536"
@@ -249,17 +260,10 @@ internal data class PersonalMediaRequest(
                 }
                 return "/agent run $mode: $model $parameters: $q"
             }
-            if(profile.mediaAdapter !in setOf("gemini_video","openrouter_video"))return null
+            if(intent.kind !in setOf(MediaIntent.VIDEO,MediaIntent.ANIMATE)||profile.mediaAdapter !in setOf("gemini_video","openrouter_video"))return null
             val router=profile.mediaAdapter=="openrouter_video"
-            val animation=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:animasikan|animate)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
-            val fromImage=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|render)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:video|klip|clip)\s+(?:daripada|from|using|menggunakan)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
-            val referenceRequested=animation||fromImage
-            if(referenceImage!=referenceRequested||referenceRequested&&!profile.mediaReference||
-                router&&!referenceRequested&&"text_to_video" !in profile.mediaMethods)return null
-            if(!referenceRequested){
-                val intent=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:jana|hasilkan|buat(?:kan)?|generate|create|render)\s+(?:(?:satu|sebuah|an?|one)\s+)?(?:video|klip|clip)(?:\s*:\s*|\s+)(.+)$""",RegexOption.IGNORE_CASE).matchEntire(normalized.trimEnd('?'))?:return null
-                if(Regex("""^(?:prompt|tutorial|panduan|cara|how to|kod|code|skrip|script|tadi|itu|from|daripada)\b""",RegexOption.IGNORE_CASE).containsMatchIn(intent.groupValues[1]))return null
-            }
+            val referenceRequested=intent.kind==MediaIntent.ANIMATE
+            if(referenceRequested&&!profile.mediaReference||router&&!referenceRequested&&"text_to_video" !in profile.mediaMethods)return null
             val seconds=Regex("""\b(\d{1,4})\s*(?:saat|detik|seconds?|secs?|s)\b""",RegexOption.IGNORE_CASE).find(q)?.groupValues?.get(1)?.toIntOrNull()?:if(router)0 else 10
             if(!router&&seconds !in 3..15)return null
             val requestedResolution=Regex("""\b(?:360p|480p|720p|768p|1080p|1k|2k|4k)\b""",RegexOption.IGNORE_CASE).find(q)?.value

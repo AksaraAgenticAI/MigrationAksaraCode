@@ -68,12 +68,11 @@ internal class ChatContextMaintenance(
         if(!before.memoryEnabled||!isCurrentRequest())return false
         val slices=AksaraMemoryProfile.synthesisSlices(question)
         if(slices.isEmpty())return false
-        var next=before
-        var complete=true
+        val proposals=mutableListOf<String>()
         for(slice in slices){
             if(savedContext!=before||!isCurrentRequest())return false
             val prompt=AksaraMemoryProfile.synthesisPrompt(slice)
-            if(prompt==null){complete=false;continue}
+            if(prompt==null)return false
             // Prefer already-authorized generative intelligence, with local
             // inference as an optional fallback rather than a prerequisite.
             val remote=try{withTimeoutOrNull(25_000L){providerProposal?.invoke(prompt)}}
@@ -84,17 +83,14 @@ internal class ChatContextMaintenance(
                     withTimeoutOrNull(4000L){LocalChatRuntime.memoryProposal(app,prompt)}
                 }catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
             if(savedContext!=before||!isCurrentRequest())return false
-            if(proposal.isNullOrBlank()||!AksaraMemoryProfile.groundedProposal(slice,proposal)){
-                complete=false
-                continue
-            }
-            // Merge against the original source, not an invented or truncated
-            // statement. A failed slice leaves the original source queued.
-            next=applyDeferredProposal(next,question,sourceAt,sourceMessageId,proposal)
+            if(proposal.isNullOrBlank()||!AksaraMemoryProfile.groundedProposal(slice,proposal))return false
+            proposals.add(proposal)
         }
-        if(!complete&&sourceMessageId in before.learning.pendingMemorySources)
-            next=next.copy(learning=next.learning.copy(pendingMemorySources=(next.learning.pendingMemorySources+sourceMessageId).distinct()))
-        if(next==before)return false
+        // A multi-slice source is a single transaction. A failed later slice
+        // must not resolve the pending ID or report an explicit save as complete.
+        val merged=AksaraMemoryProfile.completeSourceProposal(slices,proposals)?:return false
+        val next=applyDeferredProposal(before,question,sourceAt,sourceMessageId,merged)
+        if(next==before||savedContext!=before||!isCurrentRequest())return false
         return try{
             commitOwnerMemory(before,next)
             next.memoryNotes!=before.memoryNotes
@@ -161,7 +157,9 @@ internal class ChatContextMaintenance(
             // An incomplete multi-slice extraction leaves the original queue
             // entry intact; apply only a completed source transaction.
             if(completed==true){
-                for(proposal in proposals)next=applyDeferredProposal(next,source.text,source.at,source.id,proposal)
+                AksaraMemoryProfile.completeSourceProposal(slices,proposals)?.let{proposal->
+                    next=applyDeferredProposal(next,source.text,source.at,source.id,proposal)
+                }
             }
         }
         val remaining=eligible.filter{it.id in next.learning.pendingMemorySources}
