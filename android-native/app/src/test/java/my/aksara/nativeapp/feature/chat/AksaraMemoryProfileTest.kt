@@ -64,6 +64,28 @@ class AksaraMemoryProfileTest{
         assertEquals(old,AksaraMemoryProfile.mergeSynthesis(old,q,proposal.replace("arkitek","invented"),preserveExisting=true))
     }
 
+    @Test fun semanticRefinementUpdatesConfirmedIdentityAndSameSourceAttribute(){
+        val old="[Pengetahuan pengguna] Identiti => Alex\n[Pengetahuan pengguna] partner location => from Sabah\n[Pengetahuan pengguna] Projek utama => Cedar"
+        val name="Betul, aku Alex Morgan"
+        val identity="""{"facts":[{"topic":"full name","value":"Alex Morgan","evidence":"aku Alex Morgan","operation":"update"}]}"""
+        val named=AksaraMemoryProfile.mergeSynthesis(old,name,identity,preserveExisting=true)
+        assertTrue(named,named.contains("Identiti => Alex Morgan"))
+        assertFalse(named.lines().contains("[Pengetahuan pengguna] Identiti => Alex"))
+        assertTrue(named.contains("Cedar"))
+        assertEquals(old,AksaraMemoryProfile.mergeSynthesis(old,name,identity,setOf("identity"),preserveExisting=true))
+        val source="My partner lives in Penang but is from Sabah"
+        val proposal="""{"facts":[{"topic":"partner location","value":"Penang","evidence":"lives in Penang","operation":"update"},{"topic":"partner origin","value":"Sabah","evidence":"from Sabah"}]}"""
+        val refined=AksaraMemoryProfile.mergeSynthesis(named,source,proposal,preserveExisting=true,sameSourceTopics=setOf("partner location"))
+        assertTrue(refined,refined.contains("partner location => Penang"))
+        assertTrue(refined.contains("partner origin => Sabah"))
+        assertFalse(refined.contains("partner location => from Sabah"))
+        assertTrue(refined.contains("Identiti => Alex Morgan"))
+        assertTrue(refined.contains("Cedar"))
+        assertEquals(refined,AksaraMemoryProfile.mergeSynthesis(refined,source,proposal,preserveExisting=true,sameSourceTopics=setOf("partner location")))
+        val blocked=AksaraMemoryProfile.mergeSynthesis(named,source,proposal,setOf("partner location"),preserveExisting=true,sameSourceTopics=setOf("partner location"))
+        assertTrue(blocked.contains("partner location => from Sabah"))
+    }
+
     @Test fun normalizedTopicAndGroundedUpdateKeepUnrelatedFacts(){
         val old="[Pengetahuan pengguna] editor => Helix\n[Pengetahuan pengguna] Projek utama => Cedar"
         val q="Editor sekarang Vim"

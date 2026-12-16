@@ -185,6 +185,7 @@ internal class PersonalInferenceSession(
             append(brain)
             if(sara)append("\n").append(SaraRequestIdentity.instruction)
             append("\nPersonal inference through a user-selected model. Never claim that an external tool, live search, code execution or media generation happened without a verified tool result. If no current evidence is attached, explain that limit. Do not invent sources or tool results. Only Android can verify memory writes; never claim a memory was saved, updated or deleted without its explicit verified receipt.")
+            if(prepared.optString("memoryNotes").isNotBlank())append("\nSaved memory describes the user and other named entities, not the assistant. Use relevant facts naturally in your answer, maintaining the user's and assistant's distinct perspectives; do not present stored first-person statements as your own identity or replay prior answers as new text.")
             append("\nReasoning effort controls depth only, never identity or personality.")
             if(plan.optString("effort")=="high")append("\nUse rigorous reasoning; distinguish assumptions, evidence and alternatives.")
             val ids=plan.optJSONArray("coreSkills")
