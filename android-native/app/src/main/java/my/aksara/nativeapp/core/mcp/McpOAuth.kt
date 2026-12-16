@@ -196,7 +196,6 @@ internal object McpOAuth {
         val access = token.getString("access_token")
         require(access.length in 1..4096 && access.none { it.isISOControl() || it.isWhitespace() })
         val grant = grantFrom(token, flow.tokenEndpoint, flow.clientId, null).copy(resource = flow.resource)
-        val service = McpIntegrationService.get(context)
         val existing = service.registrations().firstOrNull { it.endpoint == flow.resource && it.name == flow.name && !McpPublicCatalog.isReserved(it.id) && !McpConnectorCatalog.isReserved(it.id) }
         val registration = service.registerServer(id = flow.catalogId ?: existing?.id, name = flow.name, endpoint = flow.connectionEndpoint,
             bearerToken = access, allowedTools = flow.allowedTools, oauth = grant, expectedAuthorizationEpoch = flow.authorizationEpoch)

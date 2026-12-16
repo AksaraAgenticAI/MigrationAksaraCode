@@ -28,6 +28,27 @@ class PersonalProviderContractTest {
         assertEquals("generativelanguage.googleapis.com",request.url.host)
         assertEquals("fixture-key",request.header("x-goog-api-key"))
     }
+    @Test fun imageQualityAndDimensionsFollowActualProviderContracts(){
+        val openai=PersonalMediaRequest.parse("premiumimage","gpt-image-2.6-sunburst 3840x2160 max: garden")
+        val openaiWire=okio.Buffer();PersonalMediaWire.request(openai,"fixture-key").body!!.writeTo(openaiWire)
+        val openaiJson=JSONObject(openaiWire.readUtf8())
+        assertEquals("3840x2160",openaiJson.getString("size"))
+        assertEquals("max",openaiJson.getString("quality"))
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumimage","gpt-image-2 3840x2160 max: garden")}
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumimage","gpt-image-2.6-flare 3840x3840 high: garden")}
+        assertTrue(PersonalMediaRequest.supportsOpenAiImageParameters("gpt-image-2","auto","auto"))
+        val model=PersonalProviderCatalog.openRouterImages(JSONObject("""{"data":[{"id":"vendor/image","supported_parameters":{"resolution":{"values":["1K","2K","4K"]},"aspect_ratio":{"values":["16:9","1:1"]},"quality":{"values":["high","low"]}}}]}""")).single()
+        val profile=PersonalProviderVault.Profile("openrouter",model.id,outputModalities=model.outputModalities,discoveredMediaAdapter=model.mediaAdapter,mediaMethods=model.methods)
+        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Jana imej taman 4K 16:9 high quality")!!).personalMedia!!
+        assertTrue(PersonalMediaRequest.supportsRouterImageParameters(profile,task.size,task.quality,task.renderQuality))
+        assertFalse(PersonalMediaRequest.supportsRouterImageParameters(profile,"4K","9:16","high"))
+        val routerWire=okio.Buffer();PersonalMediaWire.request(task,"fixture-key").body!!.writeTo(routerWire)
+        val routerJson=JSONObject(routerWire.readUtf8())
+        assertEquals("4K",routerJson.getString("resolution"))
+        assertEquals("16:9",routerJson.getString("aspect_ratio"))
+        assertEquals("high",routerJson.getString("quality"))
+    }
+
     @Test fun nanoBananaSendsRequestedSizeAndAspectInNativeFormat(){
         val task=PersonalMediaRequest.parse("premiumimage","gemini/gemini-nano-banana-3 4K 16:9: garden")
         val req=PersonalMediaWire.request(task,"fixture-key")

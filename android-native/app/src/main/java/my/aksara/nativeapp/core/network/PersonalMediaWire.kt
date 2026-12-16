@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 /** Explicit, single-generation media requests; never constructed by a model plan. */
 internal data class PersonalMediaRequest(
     val provider:String,val model:String,val prompt:String,val size:String,
-    val quality:String="",val seconds:Int=0,val recoveryId:String?=null,val edit:Boolean=false,val referenceVideo:Boolean=false,val routerVideo:Boolean=false,val speech:Boolean=false,val voice:String="",val music:Boolean=false,val transcription:Boolean=false
+    val quality:String="",val seconds:Int=0,val recoveryId:String?=null,val edit:Boolean=false,val referenceVideo:Boolean=false,val routerVideo:Boolean=false,val speech:Boolean=false,val voice:String="",val music:Boolean=false,val transcription:Boolean=false,val renderQuality:String="default"
 ){
     val video get()=routerVideo||provider=="gemini"&&(model=="gemini-omni-1.2-flash"||recoveryId!=null)
     val audio get()=speech||music
@@ -37,6 +37,8 @@ internal data class PersonalMediaRequest(
         else->"https://api.openai.com/v1/images/generations"
     }
     val requiresImage get()=edit||referenceVideo
+    val routerImage get()=provider=="openrouter"&&!video&&!audio&&!transcription
+    val geminiImage get()=provider=="gemini"&&!video&&!audio&&!transcription
     override fun toString()="[Personal media request redacted]"
     companion object {
         fun explicitCommand(question:String):Boolean =
@@ -116,6 +118,27 @@ internal data class PersonalMediaRequest(
             return if(profile.model.contains("clip")==short)1 else 0
         }
 
+        private val imageResolution=Regex("""(?:default|auto|512|[0-9]{1,2}(?:\.[0-9]{1,2})?K)""",RegexOption.IGNORE_CASE)
+        private val imageAspect=Regex("""(?:default|auto|[0-9]{1,2}(?:\.[0-9]{1,2})?:[0-9]{1,2}(?:\.[0-9]{1,2})?)""")
+        private val imageQuality=Regex("[a-zA-Z0-9_-]{1,24}")
+        internal fun supportsRouterImageParameters(profile:PersonalProviderVault.Profile,resolution:String,aspect:String,quality:String):Boolean {
+            fun admitted(prefix:String,value:String)=value=="default"||profile.mediaMethods.any{it.equals(prefix+value,true)}
+            return imageResolution.matches(resolution)&&imageAspect.matches(aspect)&&imageQuality.matches(quality)&&
+                admitted("image_resolution:",resolution)&&admitted("image_aspect:",aspect)&&admitted("image_quality:",quality)
+        }
+        // OpenAI Images contract: model-specific quality and dimension bounds.
+        // Unknown/earlier models retain their documented preset sizes.
+        internal fun supportsOpenAiImageParameters(model:String,size:String,quality:String):Boolean{
+            if(PersonalProviderCatalog.mediaAdapter("openai",model)!="openai_image")return false
+            val extended=Regex("""gpt-image-2\.[56]-(?:sunburst|flare)(?:-\d{8})?""").matches(model)
+            if(quality !in setOf("auto","low","medium","high")&&!(extended&&quality in setOf("xhigh","max")))return false
+            if(size in setOf("auto","1024x1024","1536x1024","1024x1536"))return true
+            if(!extended&&model!="gpt-image-2"&&model!="gpt-image-2-2026-04-21")return false
+            val dims=Regex("""(\d{1,4})x(\d{1,4})""").matchEntire(size)?:return false
+            val w=dims.groupValues[1].toInt();val h=dims.groupValues[2].toInt()
+            return w in 16..3840&&h in 16..3840&&w%16==0&&h%16==0&&maxOf(w,h)<=3*minOf(w,h)&&w.toLong()*h in 655_360L..8_294_400L
+        }
+
         internal fun supportsVideoParameters(profile:PersonalProviderVault.Profile,seconds:Int,resolution:String,aspect:String):Boolean{
             fun supports(prefix:String,value:String,default:Boolean):Boolean =
                 default||profile.mediaMethods.none{it.startsWith(prefix)}||profile.mediaMethods.any{it.equals(prefix+value,ignoreCase=true)}
@@ -163,12 +186,14 @@ internal data class PersonalMediaRequest(
                 val editing=Regex("""^(?:(?:tolong|please|aku nak(?: kau)?|saya mahu|can you|boleh kau)\s+)*(?:ubah|sunting|edit|modify|retouch)\s+(?:(?:the|this|attached)\s+)?(?:imej|gambar|image|photo|foto)\b.*$""",RegexOption.IGNORE_CASE).matches(normalized)
                 if(referenceImage&&!editing||!referenceImage&&editing||editing&&!profile.mediaReference)return null
                 if(!editing&&my.aksara.nativeapp.feature.chat.StudioIntent.prompt(normalized,4000)==null)return null
-                val size=when{
-                    Regex("""\b(?:1536x1024|landscape|3:2)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1536x1024"
-                    Regex("""\b(?:1024x1536|portrait|2:3)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1024x1536"
-                    else->"1024x1024"
+                val size=Regex("""\b\d{1,4}[xX]\d{1,4}\b""").find(q)?.value?.lowercase(java.util.Locale.ROOT)?:when{
+                    Regex("""\b(?:landscape|3:2)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1536x1024"
+                    Regex("""\b(?:portrait|2:3)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"1024x1536"
+                    else->"auto"
                 }
                 val quality=when{
+                    Regex("""\b(?:xhigh|max)\s+(?:quality|kualiti)\b|\b(?:quality|kualiti)\s*[:=]?\s*(?:xhigh|max)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->
+                        Regex("""\b(?:xhigh|max)\b""",RegexOption.IGNORE_CASE).find(q)!!.value.lowercase(java.util.Locale.ROOT)
                     Regex("""\b(?:high quality|kualiti tinggi)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"high"
                     Regex("""\b(?:medium quality|kualiti sederhana)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"medium"
                     Regex("""\b(?:low quality|kualiti rendah)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q)->"low"
@@ -179,7 +204,7 @@ internal data class PersonalMediaRequest(
                 // Do not apply OpenAI size/quality enumerations to other APIs.
                 // Their defaults and user prompt remain authoritative.
                 val parameters=when(profile.provider){
-                    "openai"->"$size $quality"
+                    "openai"->{if(!supportsOpenAiImageParameters(profile.model,size,quality))return null;"$size $quality"}
                     "gemini"->{
                         val imageSize=Regex("""\b(?:512px|1k|2k|4k|8k)\b""",RegexOption.IGNORE_CASE).find(q)?.value?.let{
                             if(it.equals("512px",true))"512px" else it.uppercase(java.util.Locale.ROOT)
@@ -189,7 +214,15 @@ internal data class PersonalMediaRequest(
                         if(imageSize !in geminiImageSizes(profile.model)||aspect !in geminiImageAspects(profile.model))return null
                         "$imageSize $aspect"
                     }
-                    else->"default default"
+                    else->{
+                        val resolution=Regex("""\b(?:512(?:px)?|[0-9]{1,2}(?:\.[0-9]{1,2})?K)\b""",RegexOption.IGNORE_CASE).find(q)?.value
+                            ?.uppercase(java.util.Locale.ROOT)?.removeSuffix("PX")?:"default"
+                        val aspect=Regex("""(?<![\d.])[0-9]{1,2}(?:\.[0-9]{1,2})?:[0-9]{1,2}(?:\.[0-9]{1,2})?(?![\d.])""").find(q)?.value
+                            ?:when(size){"1536x1024"->"3:2";"1024x1536"->"2:3";else->"default"}
+                        val render=quality.takeUnless{it=="auto"}?:"default"
+                        if(!supportsRouterImageParameters(profile,resolution,aspect,render))return null
+                        "$resolution $aspect $render"
+                    }
                 }
                 return "/agent run $mode: $model $parameters: $q"
             }
@@ -234,6 +267,8 @@ internal data class PersonalMediaRequest(
                 val match=Regex("""^\S+\s+\d+\s+\S+\s+(?:\d{1,2}:\d{1,2}|default)\s*:""").find(objective)
                     ?:throw IllegalArgumentException("Specify model, seconds, resolution, aspect ratio and prompt.")
                 match.range.last
+            }else if(mode in setOf("premiumimage","premiumedit")&&objective.startsWith("openrouter/")){
+                Regex("""^\S+\s+\S+\s+(?:default|auto|\d{1,2}(?:\.\d{1,2})?:\d{1,2}(?:\.\d{1,2})?)(?:\s+[A-Za-z0-9_-]{1,24})?\s*:""").find(objective)?.range?.last?:-1
             }else Regex("""^\S+\s+\S+\s+\S+\s*:""").find(objective)?.range?.last?:-1
             require(separator>=0){"Specify media parameters and prompt."}
             val spec=objective.substring(0,separator).trim().split(Regex("\\s+"))
@@ -278,13 +313,13 @@ internal data class PersonalMediaRequest(
                         require(spec[1] in geminiImageSizes(model)&&spec[2] in geminiImageAspects(model))
                         return PersonalMediaRequest("gemini",model,prompt,spec[1],spec[2],edit=mode=="premiumedit")
                     }
-                    if(spec.size==3&&spec[0].startsWith("openrouter/")&&spec[1]=="default"&&spec[2]=="default"){
+                    if(spec.size in 3..4&&spec[0].startsWith("openrouter/")){
                         val model=spec[0].removePrefix("openrouter/")
-                        require(PersonalProviderCatalog.validModel(model)&&model.contains('/'))
-                        return PersonalMediaRequest("openrouter",model,prompt,"default","default",edit=mode=="premiumedit")
+                        val render=spec.getOrNull(3)?:"default"
+                        require(PersonalProviderCatalog.validModel(model)&&model.contains('/')&&imageResolution.matches(spec[1])&&imageAspect.matches(spec[2])&&imageQuality.matches(render))
+                        return PersonalMediaRequest("openrouter",model,prompt,spec[1],spec[2],edit=mode=="premiumedit",renderQuality=render)
                     }
-                    require(spec.size==3&&spec[0].matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))&&
-                        spec[1] in setOf("1024x1024","1536x1024","1024x1536")&&spec[2] in setOf("auto","low","medium","high")){
+                    require(spec.size==3&&supportsOpenAiImageParameters(spec[0],spec[1],spec[2])){
                         "Use /agent run premiumimage or premiumedit: MODEL SIZE QUALITY: prompt"
                     }
                     PersonalMediaRequest("openai",spec[0],prompt,spec[1],spec[2],edit=mode=="premiumedit")
@@ -476,11 +511,16 @@ internal object PersonalMediaWire {
         if(task.provider=="openrouter"){
             require(PersonalProviderCatalog.validModel(task.model)&&task.model.contains('/')&&!task.video)
             val body=JSONObject().put("model",task.model).put("prompt",task.prompt)
+            if(task.size!="default")body.put("resolution",task.size)
+            if(task.quality!="default")body.put("aspect_ratio",task.quality)
+            if(task.renderQuality!="default")body.put("quality",task.renderQuality)
             if(image!=null)body.put("input_references",org.json.JSONArray().put(JSONObject().put("type","image_url")
                 .put("image_url",JSONObject().put("url","data:"+image.mime+";base64,"+Base64.getEncoder().encodeToString(image.bytes)))))
             return Request.Builder().url(task.endpoint).header("Authorization","Bearer "+key).header("Accept","application/json")
                 .post(body.toString().toRequestBody(jsonType)).build()
         }
+        if(task.provider=="openai"&&!task.audio&&!task.transcription)
+            require(PersonalMediaRequest.supportsOpenAiImageParameters(task.model,task.size,task.quality)){"Unsupported OpenAI image parameters."}
         if(task.edit&&image!=null){
             val extension=when(image.mime){"image/png"->"png";"image/jpeg"->"jpg";else->"webp"}
             val form=MultipartBody.Builder().setType(MultipartBody.FORM)

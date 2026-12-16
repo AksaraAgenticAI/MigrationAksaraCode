@@ -22,7 +22,7 @@ internal object PersonalProviderCatalog {
     }
     // Known wire contract, not a guess based on generic catalogue modalities.
     fun mediaAdapter(provider:String,model:String):String? = when {
-        provider=="openai"&&model.matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}"))->"openai_image"
+        provider=="openai"&&(model=="chatgpt-image-latest"||model.matches(Regex("gpt-image-[A-Za-z0-9.-]{1,100}")))->"openai_image"
         provider=="gemini"&&model=="gemini-omni-1.2-flash"->"gemini_video"
         provider=="gemini"&&model in setOf("lyria-3-clip-preview","lyria-3.5")->"gemini_music"
         provider=="openrouter"&&model in setOf("google/lyria-3-clip-preview","google/lyria-3-pro-preview","google/lyria-3-clip-preview-20260330","google/lyria-3-pro-preview-20260330")->"openrouter_music"
@@ -47,7 +47,17 @@ internal object PersonalProviderCatalog {
             if(!validModel(id)||!id.contains('/'))return@mapNotNull null
             val parameters=row.optJSONObject("supported_parameters")
             val reference=parameters?.optJSONObject("input_references")?.optInt("max",0)?.let{it>0}==true
-            Model(id,null,null,emptySet(),outputModalities=setOf("image"),mediaAdapter="openrouter_image",mediaReference=reference)
+            val methods=mutableSetOf<String>()
+            // The dedicated image catalogue describes the union of supported
+            // parameters. Forward explicit choices; OpenRouter selects a compatible endpoint.
+            for((field,prefix) in listOf("resolution" to "image_resolution:","aspect_ratio" to "image_aspect:","quality" to "image_quality:")){
+                val values=parameters?.optJSONObject(field)?.optJSONArray("values")?:continue
+                for(j in 0 until minOf(values.length(),64)){
+                    val value=values.optString(j)
+                    if(value.matches(Regex("[A-Za-z0-9.:_-]{1,24}")))methods.add(prefix+value)
+                }
+            }
+            Model(id,null,null,methods,outputModalities=setOf("image"),mediaAdapter="openrouter_image",mediaReference=reference)
         }.distinctBy{it.id}
     }
     fun openRouterVideos(response:JSONObject):List<Model>{
