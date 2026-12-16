@@ -44,7 +44,7 @@ test('compact Cortex header uses the floating engine selector instead of tabs',(
   assert.match(selector,/height\(42\.dp\)/);
   assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu" else slot\.navigationLabel/);
   assert.doesNotMatch(selector,/Text\(status/);
-  assert.match(screen,/AksaraSettingsRow\("GitHub","repo-branch"/);
+  assert.match(screen,/AksaraSettingsRow\("GitHub","github"/);
   assert.match(screen,/AksaraIcon\(icon,Modifier\.size\(16\.dp\)/);
   assert.doesNotMatch(screen,/private fun CortexRepoBranch/);
   assert.match(screen,/pulsing&&animate&&motion/);
@@ -104,7 +104,7 @@ test('simple settings and storage icon keep advanced functionality opt-in',()=>{
  assert.match(c,/openrouter\/openrouter\/free/);
  assert.match(panel,/Change Model \(Optional\)/);
  assert.match(panel,/Advanced Settings/);
- assert.match(screen,/AksaraSettingsRow\("Storage","cortex-folder"/);
+ assert.match(screen,/AksaraSettingsRow\("Storage","storage"/);
  assert.match(screen,/AksaraIcon\(icon,Modifier.size\(16.dp\)/);
  assert.doesNotMatch(screen,/private fun CortexFolderIcon/);
 });
@@ -145,7 +145,7 @@ test('locked signature terminal is installed and parsed as Bash',()=>{
 test('provider online requires successful inference; storage order and CPU are live',()=>{
  assert.match(controller,/inferenceOnline\[slot\]=result.exit==0&&result.answer.isNotBlank\(\)/);
  assert.match(screen,/nativeAgents.isOnline\(slot\) -> "Online"/);
- assert.match(screen,/AksaraSettingsRow\("GitHub","repo-branch"[\s\S]*AksaraSettingsRow\("Packages","package"[\s\S]*AksaraSettingsRow\("Doctor","activity"[\s\S]*AksaraSettingsRow\("Storage","cortex-folder"/);
+ assert.match(screen,/AksaraSettingsRow\("GitHub","github"[\s\S]*AksaraSettingsRow\("Packages","package"[\s\S]*AksaraSettingsRow\("Doctor","diagnostics"[\s\S]*AksaraSettingsRow\("Storage","storage"/);
  const storage=section(screen,'private fun CortexStorageBrowser','private fun CortexEngineLogo');
  assert.doesNotMatch(storage,/Text\("Refresh"/);
  assert.match(storage,/LaunchedEffect\(folder,resume\)/);

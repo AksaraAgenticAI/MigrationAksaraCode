@@ -15,6 +15,7 @@ def verify(path):
         assert struct.unpack_from("<H", data, 18)[0] == 183, "Not AArch64"
         manifest = json.loads(apk.read("assets/voice-model-candidates.json"))
         assert manifest["status"] == "evaluation-only"
+        assert [row["id"] for row in manifest["models"]] == ["whisper-base-q5"]
         assert all(row.get("status") == "evaluation-only" for row in manifest["models"])
         assert not any(n.endswith(("ggml-base-q5_1.bin", "ggml-small-q5_1.bin")) for n in apk.namelist())
         return {"apk": Path(path).name, "jni": entry, "bytes": len(data),

@@ -280,7 +280,7 @@ test("Cortex UI accent follows preferences without replacing status and terminal
   const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
   assert.match(c,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel,\s*color=uiTextColor\(pale\)/);
   assert.ok(c.includes('AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)'));
-  assert.ok(c.includes('AksaraSettingsRow("Storage","cortex-folder"'));
+  assert.ok(c.includes('AksaraSettingsRow("Storage","storage"'));
   const artwork=read(main+"core/design/HumanisticArtwork.kt");
    assert.match(artwork,/"cortex-folder" to "cortex-folder"/);
    assert.match(artwork,/"cortex-folder" to R\.drawable\.humanistic_cortex_folder/);
@@ -516,6 +516,8 @@ test("local inference remains gated and native speech binaries require an explic
   assert.match(speech,/if\(whisperSource!=null\)\{[\s\S]*?externalNativeBuild/);
   const manifest=JSON.parse(read("android-native/app/src/main/assets/voice-model-candidates.json"));
   assert.equal(manifest.status,"evaluation-only");
+  assert.deepEqual(manifest.models.map(row=>row.id),["whisper-base-q5"]);
+  assert.equal(manifest.models[0].file,"ggml-base-q5_1.bin");
   assert.match(gradle,/java\.srcDir\(if \(enableLocalGenerative\) "src\/localGenerative\/java" else "src\/noLocalGenerative\/java"\)/);
   for(const m of modules){
     assert.doesNotMatch(read("android-native/engine/"+m+"/build.gradle.kts"),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);
