@@ -337,15 +337,19 @@ internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = HumanisticArtwork
     val brand=authoredColor
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current && LocalAksaraColorCustomization.current
     val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk,AksaraThemeState.foreground)
-    val iconHex=LocalAksaraAppearance.current?.state?.iconHex
-    // Default presentation shows the approved artwork; selected custom ink and
-    // explicit semantic/protected colors continue to use the existing masks.
-    val defaultArtwork=customize && neutralIcon && AksaraThemeState.saraPalette==null &&
-        (iconHex.isNullOrBlank() || iconHex=="F4F7FB")
+    val appearance=LocalAksaraAppearance.current?.state
+    // The archive contains both illustrated art and intentionally dark ink.
+    // Respect custom ink and semantic colors, and never render raw dark glyphs
+    // on dark glass. The existing sky-blue preset is the default ink tone.
+    val defaultAppearance=customize && neutralIcon && AksaraThemeState.saraPalette==null &&
+        appearance?.customIconInk!=true
+    val inkArtwork=HumanisticArtwork.isInkArtwork(name)
+    val defaultArtwork=defaultAppearance && !inkArtwork
     val showArtwork=authoredColor || defaultArtwork
     val drawable=if(showArtwork) originalDrawable else HumanisticArtwork.tintedIcon(name) ?: originalDrawable
     val targetInk=when {
         brand->color
+        defaultAppearance && inkArtwork->readableAppearanceInk(Color(0xFF79B9EF),LocalAksaraSurfaceColor.current?:AksaraThemeState.background,3f)
         customize && (color==AksaraColors.foregroundInk || color==AksaraUnifiedGlass.highlightInk)->uiIconAccent()
         customize && neutralIcon->uiCustomIcon(color)
         else->color

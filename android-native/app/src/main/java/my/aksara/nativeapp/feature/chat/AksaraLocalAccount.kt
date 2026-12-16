@@ -88,7 +88,7 @@ internal class AksaraLocalAccount(context:Context) {
     val bitmap=account?.avatar
     Box(modifier.clip(CircleShape),contentAlignment=Alignment.Center) {
         if(bitmap!=null) Image(bitmap,contentDescription=null,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-        else HumanisticAsset("account",Modifier.fillMaxSize(.85f))
+        else AksaraIcon("user",Modifier.fillMaxSize(.85f),AksaraUnifiedGlass.primary)
     }
 }
 

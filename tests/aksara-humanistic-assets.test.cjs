@@ -147,8 +147,10 @@ test("remaining embedded tool, template, terminal and notification artwork uses 
 // Physical QA regression: the bundled original must be rendered by default.
 test("default ordinary icons keep original art and protected/custom ink stays tinted",()=>{
   const design=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
-  assert.match(design,/val defaultArtwork=customize && neutralIcon && AksaraThemeState\.saraPalette==null/);
-  assert.match(design,/iconHex\.isNullOrBlank\(\) \|\| iconHex=="F4F7FB"/);
+  assert.match(design,/val defaultAppearance=customize && neutralIcon && AksaraThemeState\.saraPalette==null/);
+  assert.ok(design.includes("appearance?.customIconInk!=true"));
+  assert.ok(design.includes("val defaultArtwork=defaultAppearance && !inkArtwork"));
+  assert.ok(design.includes("defaultAppearance && inkArtwork->readableAppearanceInk"));
   assert.match(design,/val showArtwork=authoredColor \|\| defaultArtwork/);
   assert.match(design,/val drawable=if\(showArtwork\) originalDrawable else HumanisticArtwork\.tintedIcon\(name\)/);
   assert.match(design,/colorFilter=if\(showArtwork\) null else/);
@@ -180,4 +182,20 @@ test("physical QA routes Cortex paste, monitor, SSH and voice model actions thro
   assert.ok(read(p+"feature/chat/AksaraScreen.kt").includes('if(message.incomplete)"retry" else "refresh"'));
   assert.ok(read(p+"feature/chat/ReactiveControls.kt").includes('if(enabled)uiIconAccent() else AksaraSemanticColour.disabled'));
   for(const id of ["ssh","system-monitor","free-fallback","model-download","retry","refresh","paste"])assert.ok(manifest.assets[id],id);
+});
+
+
+test("dark authored ink and custom white are distinct from illustrated default art",()=>{
+  const slice=registry.slice(registry.indexOf("private val inkArtworkIds"),registry.indexOf("fun isInkArtwork"));
+  const actual=[...slice.matchAll(/"([^"]+)"/g)].map(x=>x[1]).sort();
+  const expected=Object.entries(manifest.assets).filter(([,v])=>v.category==="ink").map(([id])=>id).sort();
+  assert.deepEqual(actual,expected);
+  for(const id of ["back","forward","search","account","paste","plugin"])assert.ok(actual.includes(id),id);
+  const p="android-native/app/src/main/java/my/aksara/nativeapp/";
+  const appearance=read(p+"core/design/AksaraAppearance.kt");
+  const customize=read(p+"feature/chat/AksaraCustomize.kt");
+  assert.ok(appearance.includes('putBoolean("custom_icon_ink",value.customIconInk)'));
+  assert.ok(appearance.includes('fun defaultIconArtwork(){apply(state.copy(iconHex="F4F7FB",customIconInk=false))}'));
+  assert.ok(customize.includes("customIconInk=true"));
+  assert.ok(customize.includes("onDefault=controller::defaultIconArtwork"));
 });

@@ -98,7 +98,7 @@ private fun wallpaperDisplayName(id:String):String =
         }
         "colors"->{
             AppearancePreview()
-            ColorEditor(uiLabel("Icon Color","Warna Ikon"),appearance.iconHex){controller.colors(it,controller.state.accentHex)}
+            ColorEditor(uiLabel("Icon Color","Warna Ikon"),appearance.iconHex.takeIf{appearance.customIconInk}.orEmpty(),onDefault=controller::defaultIconArtwork){controller.colors(it,controller.state.accentHex,customIconInk=true)}
             ColorEditor(uiLabel("Font Color","Warna Fon"),appearance.accentHex){controller.colors(controller.state.iconHex,it)}
         }
         "wallpaper"->{
@@ -176,9 +176,10 @@ private fun wallpaperDisplayName(id:String):String =
         }
     }
 }
-@Composable private fun ColorEditor(title:String,current:String,onApply:(String)->Boolean) {
+@Composable private fun ColorEditor(title:String,current:String,onDefault:(()->Unit)?=null,onApply:(String)->Boolean) {
     AksaraSettingsCluster {
         AksaraText(title,size=12f,weight=600)
+        if(onDefault!=null) AksaraButton(if(current.isEmpty())uiLabel("Default artwork · Selected","Karya asal · Dipilih") else uiLabel("Default artwork","Karya asal"),onDefault,Modifier.fillMaxWidth(),height=36.dp)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             appearancePresets.forEach { preset->
