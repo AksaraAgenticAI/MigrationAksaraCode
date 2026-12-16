@@ -13,6 +13,14 @@ class AutonomousQueueRecoveryTest {
         assertEquals("partial",AutonomousTaskQueue.recoveryState(entry("running"),true,true,true))
     }
 
+    @Test fun ownedQueueUncertainInferenceIsNotReplayed(){
+        assertEquals("unknown",AutonomousTaskQueue.recoveryState(entry("running"),false,false,owned=true))
+        assertEquals("unknown",AutonomousTaskQueue.recoveryState(entry("interrupted"),false,false,owned=true))
+        assertEquals("recoverable",AutonomousTaskQueue.recoveryState(entry("running"),false,true,owned=true))
+        assertEquals("complete",AutonomousTaskQueue.recoveryState(entry("running"),true,false,owned=true))
+        assertEquals("queued",AutonomousTaskQueue.recoveryState(entry("queued"),false,false,owned=true))
+    }
+
     @Test fun deletedTerminalArtifactsAreNotReportedCompleteOrAutomaticallyReplayed(){
         for(state in listOf("complete","partial")){
             assertEquals("interrupted",AutonomousTaskQueue.recoveryState(entry(state),false,false))

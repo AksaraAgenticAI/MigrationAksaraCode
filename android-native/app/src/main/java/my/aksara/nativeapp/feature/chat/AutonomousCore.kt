@@ -188,7 +188,8 @@ internal object AutonomousCore {
         val prompt="Understand the user's actual task in any language, not keywords. Return exactly JSON {\"kind\":\"VIDEO|PDF|DOCX|REPORT|CODE|TEXT|CSV|JSON|HTML|XLSX|PPTX|IMAGE|WORKSPACE|EXECUTION|UNSUPPORTED\"}. "+
             "WORKSPACE for multiple artifacts or source-backed research with a report. EXECUTION for explicit real computation, software build/test, file conversion, analysis with code, or local tools. CODE only for source without execution. VIDEO for silent procedural animation; IMAGE only if requested. Do not turn informational questions into execution. Never infer permission for unrelated files, credentials, paid services, package installation or external writes. No shell or extra keys. Request: "+task.objective
         var failure:Exception?=null
-        repeat(2){
+        val automaticRetry=withContext(Dispatchers.IO){AutonomousWorkspace.automaticRoute(api.autonomousRouteBinding())}
+        repeat(if(automaticRetry)2 else 1){
             try{
                 val reply=withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,45_000L)){AutonomousRuntimeCatalog.query(api,prompt+if(it==0)"" else "\nReturn valid single-key JSON only.").reply}
                 val planned=semanticPlan(reply,task.objective)

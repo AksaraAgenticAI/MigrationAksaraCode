@@ -171,10 +171,21 @@ internal data class TaskInferenceRoute(val provider:String,val model:String){
     }
 }
 /** Serialize the first model selection and persist its identity before delivering its result. */
-internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val persist:suspend (TaskInferenceRoute)->Unit){
+internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val persist:suspend (TaskInferenceRoute)->Unit,private val parent:TaskInferenceBinding?=null){
     private val mutex=Mutex()
     private var selected=initial
+    private suspend fun current():TaskInferenceRoute?=mutex.withLock{selected?:parent?.current()}
+    private suspend fun record(route:TaskInferenceRoute):Unit=mutex.withLock{
+        val prior=selected
+        check(prior==null||prior==route){"Task inference model changed."}
+        parent?.record(route)
+        if(prior==null){persist(route);selected=route}
+    }
     suspend fun query(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=mutex.withLock{
+        val inherited=parent?.current()
+        check(selected==null||inherited==null||selected==inherited){"Nested task inference model changed."}
+        if(selected==null&&inherited!=null){persist(inherited);selected=inherited}
+        selected?.let{parent?.record(it)}
         val request=JSONObject(payload.toString()).put("adaptiveTaskInference",true)
         selected?.let{request.put("adaptiveTaskRoute",it.encode())}
         val result=dispatch(request)
@@ -182,7 +193,7 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
         check(result.adaptiveTaskRouteVerified){"Gateway did not verify a resumable model identity."}
         val observed=TaskInferenceRoute(result.provider,result.model)
         val prior=selected
-        if(prior==null){persist(observed);selected=observed}
+        if(prior==null){parent?.record(observed);persist(observed);selected=observed}
         else check(prior==observed){"Project inference model changed; result rejected."}
         result
     }
@@ -199,7 +210,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         ChatApi(origin,client,nativeCore,nativeOrigin).also{
             it.personalSession=personalSession;it.adaptiveVault=adaptiveVault;it.adaptiveDraft=adaptiveDraft
             it.taskScoped=true
-            if(nativeCore&&personalSession==null)it.taskBinding=TaskInferenceBinding(initial,persist)
+            if(nativeCore&&personalSession==null)it.taskBinding=TaskInferenceBinding(initial,persist,taskBinding)
         }
     internal suspend fun withTaskInferencePayload(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=
         taskBinding?.query(payload,dispatch)?:dispatch(payload)

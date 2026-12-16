@@ -22,7 +22,7 @@ class AutonomousWorkspaceTest {
     @Test fun taskInferencePinsFirstVerifiedModelAndRejectsMismatch()=kotlinx.coroutines.runBlocking{
         val route=my.aksara.nativeapp.core.network.TaskInferenceRoute("groq","openai/gpt-oss-120b")
         val stored=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()
-        val binding=my.aksara.nativeapp.core.network.TaskInferenceBinding(null){stored.add(it)}
+        val binding=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{stored.add(it)})
         fun answer(model:String=route.model)=my.aksara.nativeapp.core.network.ChatEvent.Done("done",route.provider,emptyList(),model=model,adaptiveTaskRouteVerified=true)
         binding.query(org.json.JSONObject()){request->
             assertTrue(request.optBoolean("adaptiveTaskInference"))
@@ -36,6 +36,28 @@ class AutonomousWorkspaceTest {
         }
         assertTrue(runCatching{binding.query(org.json.JSONObject()){answer("another-model")}}.isFailure)
         assertEquals(listOf(route),stored)
+    }
+    @Test fun nestedQueueProjectKeepsTheSameVerifiedModel()=kotlinx.coroutines.runBlocking{
+        val route=my.aksara.nativeapp.core.network.TaskInferenceRoute("groq","openai/gpt-oss-120b")
+        val queue=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()
+        val project=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()
+        val outer=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{queue.add(it)})
+        val inner=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{project.add(it)},outer)
+        fun done()=my.aksara.nativeapp.core.network.ChatEvent.Done("done",route.provider,emptyList(),model=route.model,adaptiveTaskRouteVerified=true)
+        inner.query(org.json.JSONObject()){done()}
+        assertEquals(listOf(route),queue)
+        assertEquals(listOf(route),project)
+        outer.query(org.json.JSONObject()){request->
+            assertEquals(route,my.aksara.nativeapp.core.network.TaskInferenceRoute.decode(request.getJSONObject("adaptiveTaskRoute")))
+            done()
+        }
+        val restored=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{project.add(it)},outer)
+        restored.query(org.json.JSONObject()){request->
+            assertEquals(route,my.aksara.nativeapp.core.network.TaskInferenceRoute.decode(request.getJSONObject("adaptiveTaskRoute")))
+            done()
+        }
+        assertEquals(listOf(route,route),project)
+        assertEquals(listOf(route),queue)
     }
     private fun step(id:String,depends:List<String> = emptyList())=
         AutonomousWorkspace.Step(id,AutonomousWorkspace.Operation.REPORT,"Task "+id,depends)

@@ -7,14 +7,11 @@ class AutonomousSetupPreflightTest {
     private fun warning(command:String,linux:Boolean=false,hermes:Boolean=false,opencode:Boolean=false,python:Boolean=false,ffmpeg:Boolean=false)=
         AutonomousRuntimeCatalog.setupWarning(AutonomousCore.parse(command),linux,hermes,opencode,python,ffmpeg)
 
-    @Test fun benchmarkRequiresFullSetupByProductPolicy(){
-        val missing=warning("/agent benchmark providers")
-        assertNotNull(missing)
-        assertTrue(missing!!.contains("Aksara Linux"))
-        assertTrue(missing.contains("Hermes"))
-        assertTrue(missing.contains("OpenCode"))
-        assertNotNull(warning("/agent benchmark providers",linux=true,hermes=true))
+    @Test fun remoteBenchmarkDoesNotRequireUnrelatedLocalAgents(){
+        assertNull(warning("/agent benchmark providers"))
+        assertNull(warning("/agent benchmark providers",linux=true,hermes=true))
         assertNull(warning("/agent benchmark providers",linux=true,hermes=true,opencode=true))
+        assertNotNull(warning("/agent run team: bina kalkulator"))
     }
     @Test fun nativeDocumentsAreNotBlockedByMissingLinux(){
         assertNull(warning("/agent docx: sistem solar"))

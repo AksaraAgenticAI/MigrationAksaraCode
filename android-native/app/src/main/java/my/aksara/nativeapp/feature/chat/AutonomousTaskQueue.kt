@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.network.ChatApi
+import my.aksara.nativeapp.core.network.TaskInferenceRoute
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -12,8 +13,9 @@ import java.nio.file.Files
 
 /** User-authorized, durable queue. Never automatically repeat started external actions. */
 internal object AutonomousTaskQueue {
-    data class Entry(val id:String,val command:String,val priority:Int,val state:String="queued",val elapsed:Long=0,val error:String=""){
+    data class Entry(val id:String,val command:String,val priority:Int,val state:String="queued",val elapsed:Long=0,val error:String="",val inferenceRoute:TaskInferenceRoute?=null){
         fun json()=JSONObject().put("id",id).put("command",command).put("priority",priority).put("state",state).put("elapsed",elapsed).put("error",error)
+            .apply{inferenceRoute?.let{put("inferenceRoute",it.encode())}}
     }
     data class Queue(val id:String,val entries:List<Entry>,val state:String="queued",val routeBinding:String=""){
         fun json()=JSONObject().put("id",id).put("state",state).put("routeBinding",routeBinding).put("entries",JSONArray(entries.map{it.json()}))
@@ -38,7 +40,7 @@ internal object AutonomousTaskQueue {
     }
     fun ordered(entries:List<Entry>)=entries.filter{it.state=="queued"}.sortedByDescending{it.priority}
     private fun externalAgent(entry:Entry)=runCatching{AutonomousCore.parse(entry.command).agent in setOf(AutonomousCore.Agent.HERMES,AutonomousCore.Agent.OPENCODE,AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.PYTHON,AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.PROJECT_TEAM,AutonomousCore.Agent.SETUP)}.getOrDefault(false)
-    fun recoveryState(entry:Entry,artifactExists:Boolean,checkpointExists:Boolean,artifactPartial:Boolean=false):String=when{
+    fun recoveryState(entry:Entry,artifactExists:Boolean,checkpointExists:Boolean,artifactPartial:Boolean=false,owned:Boolean=false):String=when{
         entry.state in setOf("queued","failed","unknown")->entry.state
         entry.state in setOf("complete","partial")&&!artifactExists->"interrupted"
         entry.state=="partial"||artifactPartial->"partial"
@@ -47,6 +49,7 @@ internal object AutonomousTaskQueue {
         entry.state !in setOf("running","interrupted","recoverable")->entry.state
         externalAgent(entry)->"unknown"
         checkpointExists->"recoverable"
+        owned->"unknown"
         else->"interrupted"
     }
     @Synchronized fun save(c:Context,q:Queue){
@@ -65,7 +68,7 @@ internal object AutonomousTaskQueue {
         require(bytes.isNotEmpty())
         val j=JSONObject(String(bytes,Charsets.UTF_8));require(j.getString("id")==id)
         val a=j.getJSONArray("entries");require(a.length() in 1..64)
-        val entries=List(a.length()){i->val e=a.getJSONObject(i);Entry(e.getString("id"),e.getString("command"),e.getInt("priority"),e.getString("state"),e.optLong("elapsed"),e.optString("error"))}
+        val entries=List(a.length()){i->val e=a.getJSONObject(i);Entry(e.getString("id"),e.getString("command"),e.getInt("priority"),e.getString("state"),e.optLong("elapsed"),e.optString("error"),e.optJSONObject("inferenceRoute")?.let{TaskInferenceRoute.decode(it)})}
         require(entries.map{it.id}.distinct().size==entries.size&&entries.all{
             valid(it.id)&&it.priority in 0..2&&it.state in setOf("queued","running","recoverable","interrupted","complete","partial","failed","unknown")&&it.elapsed>=0
         })
@@ -98,7 +101,12 @@ internal object AutonomousTaskQueue {
     }
     @Synchronized private fun merge(c:Context,q:Queue):Queue{
         val latest=load(c,q.id);val known=q.entries.map{it.id}.toSet()
-        return q.copy(entries=q.entries+latest.entries.filter{it.id !in known}).also{save(c,it)}
+        val merged=q.entries.map{entry->
+            val saved=latest.entries.firstOrNull{it.id==entry.id}?.inferenceRoute
+            require(saved==null||entry.inferenceRoute==null||saved==entry.inferenceRoute){"Queue inference model changed."}
+            entry.copy(inferenceRoute=entry.inferenceRoute?:saved)
+        }
+        return q.copy(entries=merged+latest.entries.filter{it.id !in known}).also{save(c,it)}
     }
     @Synchronized private fun finishIfIdle(c:Context,id:String):Queue{
         val latest=load(c,id)
@@ -137,13 +145,17 @@ internal object AutonomousTaskQueue {
             q=withContext(NonCancellable+Dispatchers.IO){merge(c,q.copy(state=state,entries=entries))}
         }
         suspend fun change(e:Entry){update(entries=q.entries.map{if(it.id==e.id)e else it})}
+        val owned=!AutonomousWorkspace.automaticRoute(route)
+        suspend fun uncertain(entry:Entry):Boolean=withContext(NonCancellable+Dispatchers.IO){
+            externalAgent(entry)||owned&&!AutonomousWorkspace.canResume(c,entry.id)
+        }
         try{
             if(resume)withContext(Dispatchers.IO){pause(c,id,false)}
             val normalized=withContext(Dispatchers.IO){q.entries.map{e->
                 val artifact=AutonomousArtifacts.lookup(c,e.id)
                 val partial=artifact?.file?.let{it.extension=="zip"&&AutonomousWorkspace.bundleSummary(it).startsWith("Projek separa siap")}==true
                 val checkpoint=if(resume)AutonomousWorkspace.canResume(c,e.id) else AutonomousWorkspace.canRecover(c,e.id)
-                e.copy(state=recoveryState(e,artifact!=null,checkpoint,partial))
+                e.copy(state=recoveryState(e,artifact!=null,checkpoint,partial,owned))
             }}
             update("running",normalized)
             q.entries.forEach{emit("autonomous.project.step."+it.id.take(8),when(it.state){"complete"->"returned";"queued","recoverable"->"queued";else->"unavailable"})}
@@ -169,8 +181,14 @@ internal object AutonomousTaskQueue {
                         attempt=AutonomousCore.Task(AutonomousCore.Kind.ZIP,AutonomousCore.Agent.PROJECT_RESUME,e.id)
                     }
                     change(e.copy(state="running"));emit(key,"running")
+                    val entryApi=api.withTaskInference(e.inferenceRoute){selected->
+                        withContext(NonCancellable){
+                            val current=q.entries.first{it.id==e.id}
+                            change(current.copy(inferenceRoute=selected))
+                        }
+                    }
                     val result=withTimeout(7_200_000L){
-                        AutonomousCore.dispatch(c,api,e.id,attempt){step,state->if(!step.startsWith("autonomous.project.step."))emit(step,state)}
+                        AutonomousCore.dispatch(c,entryApi,e.id,attempt){step,state->if(!step.startsWith("autonomous.project.step."))emit(step,state)}
                     }
                     require(AutonomousArtifacts.lookup(c,e.id)!=null)
                     val partial=result.extension=="zip"&&AutonomousWorkspace.bundleSummary(result).startsWith("Projek separa siap")
@@ -180,7 +198,7 @@ internal object AutonomousTaskQueue {
                     // A timed-out parent must stop the entire queue, not consume another entry.
                     currentCoroutineContext().ensureActive()
                     val startedEntry=q.entries.firstOrNull{it.id==e.id}?.state=="running"
-                    if(startedEntry&&externalAgent(e)){
+                    if(startedEntry&&uncertain(e)){
                         val unknown=e.copy(state="unknown",elapsed=android.os.SystemClock.elapsedRealtime()-started,error="Outcome Unknown (timeout)")
                         update("paused",q.entries.map{if(it.id==e.id)unknown else it})
                         withContext(NonCancellable+Dispatchers.IO){pause(c,id,true)}
@@ -195,12 +213,23 @@ internal object AutonomousTaskQueue {
                     withContext(NonCancellable+Dispatchers.IO){pause(c,id,true)}
                     throw e2
                 }
-                catch(e2:Exception){change(e.copy(state="failed",elapsed=android.os.SystemClock.elapsedRealtime()-started,error=e2.javaClass.simpleName));emit(key,"unavailable")}
+                catch(e2:Exception){
+                    val running=q.entries.firstOrNull{it.id==e.id}?.state=="running"
+                    if(running&&uncertain(e)){
+                        change(e.copy(state="unknown",elapsed=android.os.SystemClock.elapsedRealtime()-started,error="Outcome Unknown"))
+                        update("paused")
+                        withContext(NonCancellable+Dispatchers.IO){pause(c,id,true)}
+                        emit(key,"partial")
+                        throw AgentOutcomeUnverified("Task outcome unknown. Inspect the provider or workspace before retrying.")
+                    }
+                    change(e.copy(state=if(running&&owned)"interrupted" else "failed",elapsed=android.os.SystemClock.elapsedRealtime()-started,error=e2.javaClass.simpleName));emit(key,"unavailable")
+                }
             }
             val report="Queue "+q.id+" · "+q.state+"\n\n"+q.entries.joinToString("\n"){e->e.id+" · "+e.state+" · "+e.elapsed+" ms"+if(e.error.isBlank())"" else " · "+e.error}+"\n\nGunakan /agent queue status dan /agent artifact: ID untuk hasil individu."
             return withContext(Dispatchers.IO){AutonomousArtifactIndex.cleanInterrupted(c,outputId,"output.txt");AutonomousArtifacts.create(c,outputId,AutonomousCore.Kind.TEXT,report)}
         }catch(e:CancellationException){
-            update("paused",q.entries.map{if(it.state=="running")it.copy(state=if(externalAgent(it))"unknown" else "interrupted")else it})
+            val interrupted=q.entries.map{if(it.state=="running")it.copy(state=if(uncertain(it))"unknown" else "interrupted")else it}
+            update("paused",interrupted)
             withContext(NonCancellable+Dispatchers.IO){pause(c,id,true)}
             throw e
         }
