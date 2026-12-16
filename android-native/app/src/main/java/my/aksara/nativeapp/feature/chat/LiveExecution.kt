@@ -93,13 +93,13 @@ internal fun liveExecutionTools(tools:Map<String,String>):List<Map.Entry<String,
         when(status){"running","processing"->0;"failed","error","unavailable","partial"->1;"queued","waiting"->2;else->3}
     }
 
-private fun friendlyExecutionName(value:String):String =
-    value.split('.','_','-').filter{it.isNotBlank()}.joinToString(" "){part->
+private fun friendlyExecutionName(value:String,sentenceCase:Boolean=false):String =
+    value.split('.','_','-').filter{it.isNotBlank()}.mapIndexed{index,part->
         when(part.lowercase()){
             "mcp","api","url","ssh","sftp","pdf","mp4","gpu","cpu","ram","sdk","json","html"->part.uppercase()
-            else->part.replaceFirstChar{it.uppercase()}
+            else->if(!sentenceCase||index==0)part.replaceFirstChar{it.uppercase()} else part
         }
-    }
+    }.joinToString(" ")
 
 internal data class LiveToolPresentation(val title:String,val subtitle:String?=null,val icon:String="activity")
 
@@ -123,7 +123,7 @@ internal fun liveMcpPresentation(id:String,identity:Pair<String,String>?,english
         "get_code_context_exa"->label("Find code context","Cari konteks kod")
         "resolve-library-id"->label("Find library","Cari pustaka")
         "query-docs"->label("Read documentation","Baca dokumentasi")
-        else->friendlyExecutionName(tool.ifBlank{rest}).ifBlank{label("Tool execution","Pelaksanaan alat")}
+        else->friendlyExecutionName(tool.ifBlank{rest},sentenceCase=true).ifBlank{label("Tool execution","Pelaksanaan alat")}
     }
     return LiveToolPresentation(name,action,if(tool=="web_search_exa")"search" else "network")
 }

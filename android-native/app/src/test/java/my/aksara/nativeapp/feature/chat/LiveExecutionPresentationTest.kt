@@ -26,6 +26,7 @@ class LiveExecutionPresentationTest {
         assertEquals("GitHub",liveMcpPresentation("mcp.connector-github.fetch_file",null,true)?.title)
         assertEquals(LiveToolPresentation("My registered server","Read document","network"),
             liveMcpPresentation("mcp.custom-server.read_document","My registered server" to "read_document",true))
+        assertEquals("Fetch PDF via API",liveMcpPresentation("mcp.custom-server.fetch_pdf_via_api",null,true)?.subtitle)
         assertNull(liveMcpPresentation("native_calculator",null,true))
     }
     @Test fun dreamingRowReflectsCurrentOwnerSynthesisOnly(){
