@@ -488,8 +488,8 @@ const val WelcomeText = "Good to see you, curious mind."
                 val message=vm.ambient.nextIsland(ambientEpoch,latestAmbientProfile,latestSaraAmbientMode)
                 if(message!=null&&ambientEligible)vm.ambient.publishIsland(message,ambientEpoch,allowSaraReminders=latestSaraAmbientMode)
                 else {
-                    vm.ambient.refreshDashboardIfDue()
-                    kotlinx.coroutines.delay(15_000L)
+                    launch { vm.ambient.refreshDashboardIfDue() }
+                    kotlinx.coroutines.delay(vm.ambient.nextCheckDelay())
                 }
             }
         }

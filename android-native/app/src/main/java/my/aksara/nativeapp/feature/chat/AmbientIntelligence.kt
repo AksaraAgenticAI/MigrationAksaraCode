@@ -264,6 +264,10 @@ internal object AmbientReadingDuration {
     fun millis(text:String):Long=(12_000L+text.trim().length*80L).coerceIn(12_000L,20_000L)
 }
 
+internal object AmbientIdleInterval {
+    fun millis(random:Random=Random.Default):Long=random.nextLong(8_000L,16_001L)
+}
+
 /** Process-owned transient state; the only persisted information is recent sentence IDs. */
 internal data class AmbientIslandPresentation(val text:String,val epoch:Long,val expiresAt:Long) {
     fun remaining(now:Long):Long=(expiresAt-now).coerceAtLeast(0L)
@@ -302,7 +306,9 @@ internal class AmbientController(private val app:Application) {
         val calendar=pendingCalendarReminder?.takeIf{it.first==text}
         if(day!=null&&(!allowSaraReminders||day.second !in dayReminders.due(ZonedDateTime.now())))return
         if(calendar!=null&&(!allowSaraReminders||!SaraCalendarProjection.undelivered(app,calendar.second)||SaraDayReminderPolicy.quiet(ZonedDateTime.now().hour)))return
-        islandMutable.value=AmbientIslandPresentation(text,epoch,now+AmbientReadingDuration.millis(text))
+        val presentation=AmbientIslandPresentation(text,epoch,now+AmbientReadingDuration.millis(text))
+        islandMutable.value=presentation
+        nextOrdinaryAt=presentation.expiresAt+AmbientIdleInterval.millis()
         day?.let{dayReminders.publish(it.second,it.third);dayReminders.markDelivered(it.second)}
         pendingDayReminder=null
         calendar?.let{SaraCalendarProjection.markDelivered(app,it.second)}
@@ -319,6 +325,9 @@ internal class AmbientController(private val app:Application) {
     private var lastIslandEpoch=0L
     private val launchSelection=AmbientLaunchSelection()
     private var lastIslandAt:Long?=null
+    private var nextOrdinaryAt=0L
+    fun nextCheckDelay(now:Long=android.os.SystemClock.elapsedRealtime()):Long =
+        (nextOrdinaryAt-now).takeIf{it>0L}?.coerceAtMost(15_000L)?:15_000L
     private var lastDashboardAttempt:Long?=null
     suspend fun refreshDashboardIfDue(){
         val elapsed=android.os.SystemClock.elapsedRealtime()
@@ -396,6 +405,13 @@ internal class AmbientController(private val app:Application) {
                     ?.optJSONObject("surfaces")?.optJSONObject("notification")
                 pendingDayReminder=Triple(dayText,due,SaraContentCatalog.localized(copy,en))
                 dayText
+            }
+            elapsed>=nextOrdinaryAt->{
+                val recent=prefs.getString("recent",null).orEmpty().split(",").filter{it.isNotBlank()}
+                AmbientSelection.islandSentence(rows,snapshot,recent)?.let{sentence->
+                    prefs.edit().putString("recent",(recent.filterNot{it==sentence.id}+sentence.id).takeLast(180).joinToString(",")).apply()
+                    AmbientSelection.render(sentence,snapshot)
+                }
             }
             else->null
         }
@@ -481,6 +497,7 @@ internal class AmbientController(private val app:Application) {
         lastIslandEpoch=AmbientAppEntry.epoch.value
         launchSelection.discardThrough(lastIslandEpoch)
         lastIslandAt=android.os.SystemClock.elapsedRealtime()
+        nextOrdinaryAt=android.os.SystemClock.elapsedRealtime()+AmbientIdleInterval.millis()
         prefs.edit().clear().apply()
     }
 }
