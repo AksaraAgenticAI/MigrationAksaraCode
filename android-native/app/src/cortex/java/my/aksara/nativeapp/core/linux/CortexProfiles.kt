@@ -49,7 +49,7 @@ import kotlinx.coroutines.*
     val data=snapshot
     if(data!=null){
         AksaraSettingsCluster{
-            AksaraSettingsRow("Free Tier","terminal",{mutate({CortexProfileVault.activate(context,slot,null)},true)},if(data.active==null)"Active" else null)
+            AksaraSettingsRow("Free Tier","free-fallback",{mutate({CortexProfileVault.activate(context,slot,null)},true)},if(data.active==null)"Active" else null)
             data.profiles.forEach{profile->
                 AksaraSettingsRow(profile.name,"user",{mutate({CortexProfileVault.activate(context,slot,profile.id)},true)},if(profile.id==data.active)"Active" else null)
                 if(profile.id==data.active){

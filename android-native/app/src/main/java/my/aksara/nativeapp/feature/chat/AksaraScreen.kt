@@ -1538,7 +1538,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         if(onSelectText!=null&&displayText.isNotBlank())add(MessageContextAction("Select text","file-text",onSelectText))
         if(!ai&&onEdit!=null)add(MessageContextAction("Edit","pencil",onEdit))
         if(!ai&&onReuse!=null)add(MessageContextAction("Reuse","repeat"){onReuse(message.text)})
-        if(ai&&onRetry!=null)add(MessageContextAction(if(message.incomplete)"Retry" else "Regenerate","refresh",onRetry))
+        if(ai&&onRetry!=null)add(MessageContextAction(if(message.incomplete)"Retry" else "Regenerate",if(message.incomplete)"retry" else "refresh",onRetry))
         if(onDetails!=null)add(MessageContextAction("Details","info",onDetails))
         if(onDelete!=null)add(MessageContextAction("Delete","trash",onDelete))
     } else emptyList()

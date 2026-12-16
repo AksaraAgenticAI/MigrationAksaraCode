@@ -90,7 +90,7 @@ import java.util.Locale
                 else if(row.installed){
                     AksaraButton(uiLabel("Use","Guna"),{owner.start(app,"speech:"+c.id,"Select"){OfflineSpeechModels.select(app,c.id)}},height=36.dp,enabled=owner.job==null&&!chatBusy)
                     AksaraButton("",{owner.start(app,"speech:"+c.id,"Delete"){OfflineSpeechModels.remove(app,c.id)}},Modifier.size(40.dp),icon="trash",height=40.dp,enabled=owner.job==null&&!chatBusy)
-                }else AksaraButton("",{owner.start(app,"speech:"+c.id,"Download"){OfflineSpeechModels.download(app,c.id,owner::report)}},Modifier.size(40.dp),icon="download",height=40.dp,enabled=owner.job==null&&!chatBusy)
+                }else AksaraButton("",{owner.start(app,"speech:"+c.id,"Download"){OfflineSpeechModels.download(app,c.id,owner::report)}},Modifier.size(40.dp),icon="model-download",height=40.dp,enabled=owner.job==null&&!chatBusy)
             }
         }
         if(problem.isNotBlank())AksaraText(problem,size=11f,color=AksaraSemanticColour.error)
@@ -115,7 +115,7 @@ import java.util.Locale
                                 null
                             }
                         }
-                    },Modifier.size(40.dp),icon=if(ready)"trash" else "download",height=40.dp,enabled=owner.job==null&&!chatBusy)
+                    },Modifier.size(40.dp),icon=if(ready)"trash" else "model-download",height=40.dp,enabled=owner.job==null&&!chatBusy)
                 }
             }
         }

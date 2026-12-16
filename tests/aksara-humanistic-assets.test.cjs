@@ -166,3 +166,18 @@ test("physical QA modal and wallpaper list preserve touch and avoid full-size bi
   assert.ok(customize.includes('AksaraSettingsRow("Liquid Glass","layers"'));
   assert.ok(customize.includes('AksaraSettingsRow("Bahasa Melayu","globe"'));
 });
+
+
+test("physical QA routes Cortex paste, monitor, SSH and voice model actions through distinct local artwork",()=>{
+  const p="android-native/app/src/main/java/my/aksara/nativeapp/";
+  const c="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
+  const screen=read(c+"CortexPreviewScreen.kt");
+  assert.equal((screen.match(/AksaraIcon\("cortex-paste",Modifier\.size\(21\.dp\)/g)||[]).length,2);
+  assert.ok(screen.includes('AksaraIcon("system-monitor",Modifier.fillMaxSize(.46f)'));
+  assert.ok(read(c+"CortexSshManager.kt").includes('AksaraSettingsRow("SSH","ssh"'));
+  assert.ok(read(c+"CortexProfiles.kt").includes('AksaraSettingsRow("Free Tier","free-fallback"'));
+  assert.ok(read(p+"feature/chat/VoiceModelsContent.kt").includes('icon="model-download"'));
+  assert.ok(read(p+"feature/chat/AksaraScreen.kt").includes('if(message.incomplete)"retry" else "refresh"'));
+  assert.ok(read(p+"feature/chat/ReactiveControls.kt").includes('if(enabled)uiIconAccent() else AksaraSemanticColour.disabled'));
+  for(const id of ["ssh","system-monitor","free-fallback","model-download","retry","refresh","paste"])assert.ok(manifest.assets[id],id);
+});

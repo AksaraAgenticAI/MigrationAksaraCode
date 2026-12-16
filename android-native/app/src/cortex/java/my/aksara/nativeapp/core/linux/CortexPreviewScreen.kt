@@ -1010,7 +1010,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     }
                     AksaraSettingsCluster {
                         AksaraSettingsRow("Ubuntu","ubuntu",{dialog="Settings:Ubuntu"},iconColor=AksaraUnifiedGlass.primary)
-                        AksaraSettingsRow("OpenCode","code",{dialog="Settings:OpenCode"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow("OpenCode","opencode",{dialog="Settings:OpenCode"},iconColor=AksaraUnifiedGlass.primary)
                         AksaraSettingsRow("Hermes","hermes-agent",{dialog="Settings:Hermes"},iconColor=AksaraUnifiedGlass.primary)
                     }
                     AksaraSettingsCluster {
@@ -1372,8 +1372,7 @@ private fun CortexCommandBar(
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
                         .semantics{contentDescription="Paste command"}.aksaraBouncyClick(enabled=enabled,onClick=onPaste),
                         contentAlignment=Alignment.Center) {
-                        Icon(painterResource(R.drawable.humanistic_paste),contentDescription=null,
-                            tint=if(enabled)uiIconAccent() else muted.copy(alpha=.45f),modifier=Modifier.size(21.dp))
+                        AksaraIcon("cortex-paste",Modifier.size(21.dp),if(enabled)uiIconAccent() else muted.copy(alpha=.45f))
                     }
                 },
                 editor={
@@ -1403,8 +1402,7 @@ private fun CortexCommandBar(
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
                 .semantics { contentDescription="Paste command" }.clickable(enabled=enabled,onClick=onPaste),
                 contentAlignment=Alignment.Center) {
-                Icon(painterResource(R.drawable.humanistic_paste),contentDescription=null,
-                    tint=if(enabled) uiIconAccent() else muted.copy(alpha=.45f),modifier=Modifier.size(21.dp))
+                AksaraIcon("cortex-paste",Modifier.size(21.dp),if(enabled)uiIconAccent() else muted.copy(alpha=.45f))
             }
             BasicTextField(value=value,onValueChange=onValueChange,
                 modifier=Modifier.weight(1f).fillMaxHeight().onFocusChanged { focused=it.isFocused },
@@ -1800,7 +1798,7 @@ private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,an
                 }
             }
         }
-        Icon(painterResource(R.drawable.humanistic_inkmask_system_monitor),contentDescription=null,tint=uiIconAccent(),modifier=Modifier.fillMaxSize(.46f))
+        AksaraIcon("system-monitor",Modifier.fillMaxSize(.46f),uiIconAccent())
     }
 }
 
