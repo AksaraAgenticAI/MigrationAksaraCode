@@ -1591,9 +1591,10 @@ private val cortexTutorials=listOf(
 @Composable
 private fun CortexTutorialLibrary() {
     val context=LocalContext.current
-    val tutorials=remember(context){cortexTutorials+CortexAdvancedTutorials.load(context)}
+    val english=uiLabel("en","ms")=="en"
+    val tutorials=remember(context,english){(if(english)cortexTutorials.map{it.englishCopy()} else cortexTutorials)+CortexAdvancedTutorials.load(context)}
     var query by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<CortexTutorial?>(null) }
+    var selected by remember(english) { mutableStateOf<CortexTutorial?>(null) }
     var copied by remember { mutableStateOf("") }
     val matches=remember(query,tutorials){tutorials.filter{query.isBlank() || it.title.contains(query,true) || it.category.contains(query,true) || it.level.contains(query,true) || it.introduction.contains(query,true) || it.steps.any{step->step.command.contains(query,true)}}}
     if(selected==null) {
@@ -1627,10 +1628,10 @@ private fun CortexTutorialLibrary() {
                             if(step.command.isNotBlank()) {
                                 Text(step.command,color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=10.sp,lineHeight=15.sp)
                                 TextButton(onClick={CortexClipboardHistory.copy(context,step.title,step.command,persist=true);copied=step.title}) {
-                                    Text(if(copied==step.title)"Copied" else "Copy command",color=uiAccent())
+                                    Text(if(copied==step.title)uiLabel("Copied","Disalin") else uiLabel("Copy command","Salin arahan"),color=uiAccent())
                                 }
                             }
-                            if(step.expected.isNotBlank()) Text("Expected: " + step.expected,color=uiTextColor(muted),fontSize=9.sp,lineHeight=14.sp)
+                            if(step.expected.isNotBlank()) Text(uiLabel("Expected: ","Jangkaan: ") + step.expected,color=uiTextColor(muted),fontSize=9.sp,lineHeight=14.sp)
                         }
                     }
                 }

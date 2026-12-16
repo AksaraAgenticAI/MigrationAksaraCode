@@ -1,6 +1,15 @@
 package my.aksara.nativeapp.feature.chat
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.shape.RoundedCornerShape
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.R
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -79,13 +88,13 @@ private fun wallpaperDisplayName(id:String):String =
     }
     when(page) {
         "themes"->AksaraSettingsCluster {
-            AksaraSettingsRow("Liquid Glass","image",{controller.theme("default")},if(appearance.theme=="default")uiLabel("Default","Lalai") else null)
+            AksaraSettingsRow("Liquid Glass","layers",{controller.theme("default")},if(appearance.theme=="default")uiLabel("Default","Lalai") else null)
             AksaraSettingsRow("Light Mode","sun",{controller.theme("light")},if(appearance.theme=="light")uiLabel("Selected","Dipilih") else null)
             AksaraSettingsRow("Dark Mode","moon",{controller.theme("dark")},if(appearance.theme=="dark")uiLabel("Selected","Dipilih") else null)
         }
         "language"->AksaraSettingsCluster {
             AksaraSettingsRow("English","language",{controller.language("en")},if(appearance.language=="en")uiLabel("Selected","Dipilih") else null)
-            AksaraSettingsRow("Bahasa Melayu","language",{controller.language("ms")},if(appearance.language=="ms")uiLabel("Selected","Dipilih") else null)
+            AksaraSettingsRow("Bahasa Melayu","globe",{controller.language("ms")},if(appearance.language=="ms")uiLabel("Selected","Dipilih") else null)
         }
         "colors"->{
             AppearancePreview()
@@ -96,9 +105,9 @@ private fun wallpaperDisplayName(id:String):String =
             AppearancePreview()
             AksaraSettingsCluster {
                 builtInWallpaperOptions.forEach { (id,title) ->
-                    AksaraSettingsRow(title,"image",{controller.wallpaper(id)},if(appearance.wallpaper==id)uiLabel("Selected","Dipilih") else null)
+                    AksaraSettingsAlignedRow(title,{controller.wallpaper(id)},value=if(appearance.wallpaper==id)uiLabel("Selected","Dipilih") else null){ WallpaperThumbnail(id,controller) }
                 }
-                if(controller.photo.isFile)AksaraSettingsRow(uiLabel("Imported Photo","Gambar Diimport"),"image",{controller.wallpaper("custom")},if(appearance.wallpaper=="custom")uiLabel("Selected","Dipilih") else null)
+                if(controller.photo.isFile)AksaraSettingsAlignedRow(uiLabel("Imported Photo","Gambar Diimport"),{controller.wallpaper("custom")},value=if(appearance.wallpaper=="custom")uiLabel("Selected","Dipilih") else null){ WallpaperThumbnail("custom",controller) }
             }
             AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="image",enabled=!importing)
             if(notice.isNotBlank()) AksaraText(notice,size=11f,color=AksaraUnifiedGlass.secondary)
@@ -119,6 +128,36 @@ private fun wallpaperDisplayName(id:String):String =
             } else AksaraButton(uiLabel("Reset to Default","Pulihkan Tetapan Asal"),{resetConfirm=true},Modifier.fillMaxWidth())
         }
     }
+}
+/** Decode list thumbnails off the UI thread, never the full wallpaper. */
+@Composable private fun WallpaperThumbnail(id:String,controller:AksaraAppearanceController) {
+    val context=LocalContext.current
+    val revision=if(id=="custom")controller.state.revision else 0L
+    val bitmap by produceState<ImageBitmap?>(null,id,revision) {
+        value=null
+        value=withContext(Dispatchers.IO) {
+            val resource=when(id) {
+                "veil_of_clouds"->R.drawable.veil_of_clouds
+                "behind_the_rose_wall"->R.drawable.behind_the_rose_wall
+                "moonlight_farewell"->R.drawable.moonlight_farewell
+                "nostalgic_horizon"->R.drawable.nostalgic_horizon
+                "the_apothecarys_rose"->R.drawable.the_apothecarys_rose
+                "the_creation_of_cat"->R.drawable.the_creation_of_cat
+                "the_opened_heavens"->R.drawable.the_opened_heavens
+                else->0
+            }
+            fun decode(options:BitmapFactory.Options)=if(id=="custom")BitmapFactory.decodeFile(controller.photo.absolutePath,options)
+                else if(resource!=0)BitmapFactory.decodeResource(context.resources,resource,options) else null
+            val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true;inScaled=false}
+            decode(bounds)
+            if(bounds.outWidth<=0||bounds.outHeight<=0)null else {
+                var sample=1
+                while(maxOf(bounds.outWidth,bounds.outHeight)/sample>128)sample*=2
+                decode(BitmapFactory.Options().apply{inSampleSize=sample;inScaled=false})?.asImageBitmap()
+            }
+        }
+    }
+    bitmap?.let { Image(it,null,Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)),contentScale=ContentScale.Crop) }
 }
 @Composable private fun AppearancePreview() {
     Box(Modifier.fillMaxWidth().height(132.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(17.dp))) {
