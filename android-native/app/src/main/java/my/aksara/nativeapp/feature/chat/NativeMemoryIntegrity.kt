@@ -48,6 +48,20 @@ internal object NativeMemoryIntegrity{
         return notes.lines().asReversed().filter{line->val k=key(line.trim());k==null||seen.add(k)}.asReversed()
             .joinToString("\n"){canonicalRow(it)}
     }
+    /** Delivery is not a storage migration. Preserve distinct legacy claims
+     * for arbitrary subjects; only known owner aliases and structured lessons
+     * have explicit latest-wins identity here. Transport deduplicates identical
+     * subject/value rows separately. Canonical storage and tombstones are unchanged. */
+    fun consolidateForDelivery(notes:String):String {
+        val seen=mutableSetOf<String>()
+        return notes.lines().asReversed().filter{line->
+            val trimmed=line.trim()
+            val topic=rawTopic(trimmed)
+            val knownOwner=topic!=null&&aliases.values.any{normalized(topic) in it}
+            val identity=if(knownOwner||trimmed.startsWith(markers[0]))key(trimmed) else null
+            identity==null||seen.add(identity)
+        }.asReversed().joinToString("\n"){canonicalRow(it)}
+    }
     fun revisionTopic(line:String):String? =rawTopic(line)?.let(::canonicalTopic)
     fun factKeys(notes:String):Set<String> = consolidate(notes).lines().mapNotNull(::revisionTopic).map(::topicKey).toSet()
     /** Preserve source provenance across aliases. A newest tombstone wins,
