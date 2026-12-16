@@ -191,7 +191,7 @@ test("App-owned native modals register with the workspace and never enable cross
   assert.match(focus,/focusRequester\(focusRequester\).focusable\(enabled=front\)/);
   assert.match(focus,/AksaraModalFocusLayer\(backdrop,progress/);
   assert.match(screen,/LocalAksaraModalRegistry provides modalRegistry/);
-  assert.match(screen,/aksaraModalForeground\(registeredFocusVisible\)/);
+  assert.match(screen,/aksaraModalForeground\(registeredFocusVisible\|\|\(!flatTheme&&saraHomeFocus>\.001f\)\)/);
   assert.match(screen,/AksaraRegisteredModalHost\(modalRegistry,workspaceBackdrop,registeredFocus\)/);
   assert.match(activity,/if\(showStorage\) AksaraNativeGlassDialog/);
   assert.doesNotMatch(activity,/storageBackdrop/);

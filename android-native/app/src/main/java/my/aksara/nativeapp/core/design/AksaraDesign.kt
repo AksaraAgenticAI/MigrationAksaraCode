@@ -238,7 +238,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
  * The Haze source remains the real scene, never a previous lens's tint. */
 @Composable fun AksaraGlassSurface(modifier: Modifier = Modifier, radius: Dp = 13.dp, blur: Dp = 2.dp,
     brush: Brush = GlassGradient, border: Color = AksaraColors.border, shape: Shape = RoundedCornerShape(radius), saturation:Float=1.1f,
-    role: LiquidGlassRole = LiquidGlassRole.Auto, bubbleTint: Color? = null, refractionScale:Float=1f, surfaceTint:Color?=null, content: @Composable BoxScope.() -> Unit) {
+    role: LiquidGlassRole = LiquidGlassRole.Auto, bubbleTint: Color? = null, refractionScale:Float=1f, surfaceTint:Color?=null, modalTintScale:Float=1f, content: @Composable BoxScope.() -> Unit) {
     val depth = LocalGlassDepth.current
     val material = if(role == LiquidGlassRole.Auto) {
         if(depth == 0) LiquidGlassRole.Floating else LiquidGlassRole.Row
@@ -296,7 +296,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
             Box(Modifier.matchParentSize().clip(shape).then(opticalLayer).hazeEffect(haze,effectStyle))
         }
         // Always draw the shared material even when backdrop sampling is unavailable.
-        val animatedTone=saraExperienceAnimatedColor(tone)
+        val animatedTone=saraExperienceAnimatedColor(if(material==LiquidGlassRole.Modal&&AksaraThemeState.isDefault&&modalTintScale!=1f)tone.copy(alpha=tone.alpha*modalTintScale.coerceIn(0f,1f)) else tone)
         Box(Modifier.matchParentSize().background(animatedTone))
         val textSurface=if(AksaraThemeState.isLight)animatedTone.compositeOver(parentSurface) else null
         // Material Text in isolated and registered UI surfaces shares the optical body default.

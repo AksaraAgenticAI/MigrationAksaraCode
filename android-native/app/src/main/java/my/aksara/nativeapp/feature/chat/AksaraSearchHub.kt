@@ -92,7 +92,7 @@ internal fun AksaraSearchHub(
     fun back(){when {confirmDelete->confirmDelete=false;choosingSession->choosingSession=false;else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
-    AksaraGlassModal(onClose = {back()}, preferredHeight = if(management)androidx.compose.ui.unit.Dp.Unspecified else 720.dp) {
+    AksaraGlassModal(onClose = {back()}, preferredHeight = if(management)androidx.compose.ui.unit.Dp.Unspecified else 720.dp,refinedWallpaperOptics=!management) {
         Column((if(management)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(16.dp)) {
             AksaraDialogHeader(
                 if(management)uiLabel("Session","Sesi") else uiLabel("Message","Mesej"),

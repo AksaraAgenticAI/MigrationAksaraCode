@@ -331,3 +331,26 @@ test("studio template art preserves authored colors and packaged icon pixels are
   assert.ok(android.includes("BitmapFactory.decodeResource"));
   assert.ok(android.includes("Color.alpha(it)==0"));
 });
+
+test("owner-scoped list icons use distinct tintable vectors without losing connector detail",()=>{
+  const p="android-native/app/src/main/java/my/aksara/nativeapp/";
+  const vector=read(p+"core/design/AksaraVectorIcons.kt");
+  const paths=new Map([...vector.matchAll(/"([^"]+)" to listOf\(([^\n]+)\)/g)].map(m=>[m[1],m[2]]));
+  const ids=["claude","deepseek","mistral","qwen","org-nous-research","org-google","org-microsoft","org-hugging-face-org","org-vercel","org-cloudflare","mcp-exa","mcp-context7","mcp-deepwiki","mcp-aws","mcp-microsoft-learn","mcp-openai-docs","mcp-hugging-face","mcp-cloudflare-docs"];
+  for(const id of ids) assert.ok(paths.has(id),id);
+  assert.equal(new Set(ids.map(id=>paths.get(id))).size,ids.length);
+  const brand=read(p+"feature/chat/ProviderBrandIcon.kt");
+  assert.match(brand,/artwork != null && navigationInk/);
+  assert.match(brand,/directAsset = true, navigationInk = true/);
+  assert.match(read(p+"feature/chat/PersonalProviderContent.kt"),/navigationInk=tab=="BYOK"/);
+  assert.match(read(p+"feature/chat/OfficialOrganizationMark.kt"),/AksaraIcon\(it,modifier,directAsset=true,navigationInk=true\)/);
+  assert.match(read(p+"feature/chat/McpAdaptiveContent.kt"),/AksaraIcon\(artwork, modifier, directAsset = true, navigationInk = true\)/);
+  assert.match(read(p+"feature/chat/AdaptiveMenuContent.kt"),/AksaraIcon\("qwen",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
+  for(const id of ["calendar","docs","sheets","slides","chat","tasks","notion"]){
+    const xml=read("android-native/app/src/main/res/drawable/connector_"+id+".xml");
+    assert.match(xml,/android:viewportWidth="24"/);
+    assert.match(xml,/android:fillColor="#00000000"/);
+    assert.match(xml,/android:strokeWidth="1.5"/);
+    assert.doesNotMatch(xml,/<gradient/);
+  }
+});
