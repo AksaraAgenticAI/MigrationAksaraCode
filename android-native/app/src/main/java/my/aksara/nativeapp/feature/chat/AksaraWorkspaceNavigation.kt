@@ -480,7 +480,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         else if(showCharacter&&!showSaraAnchor)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
                             motionEnabled=motion,description="Sara activity")
                         AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else gentleStatus?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
-                        if(display.label!="Recovery"&&elapsedText!=null)Box(Modifier.widthIn(min=48.dp),contentAlignment=Alignment.CenterStart){
+                        if(display.label!="Recovery"&&elapsedText!=null&&!(expanded&&interactive&&display.label=="Chat"&&current?.busy==true))Box(Modifier.widthIn(min=48.dp),contentAlignment=Alignment.CenterStart){
                             elapsedText?.let { AksaraText(it,Modifier.semantics{testTag="dynamic-island-timer"},size=14f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Clip,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),tabularNums=true) }
                         }
                         if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
@@ -537,6 +537,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                             }
                         }
                     }
+                    if(current?.busy==true) LiveExecutionDreamingRow(current)
                 }
             }
         }
@@ -608,6 +609,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         }
                     }
                 }
+                if(chat.busy) LiveExecutionDreamingRow(chat)
             }
         }
     }

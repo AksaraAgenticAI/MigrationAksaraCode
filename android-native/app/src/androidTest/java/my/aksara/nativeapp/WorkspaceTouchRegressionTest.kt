@@ -176,6 +176,34 @@ class WorkspaceTouchRegressionTest {
         sara.assertIsDisplayed()
         compose.runOnIdle{assertTrue(character?.anchorDetached==true)}
     }
+    @Test fun liveExecutionShowsFriendlyToolsAndLastDreamingRowWithoutFakeWaiting(){
+        var chat by mutableStateOf(ChatState(busy=true,mode="gelap",responsePhase="streaming",
+            operationStartedElapsedMs=AksaraMonotonicClock.nowMillis()-25000L,
+            executionTools=linkedMapOf("mcp.scope" to "idle","mcp.public-exa.web_search_exa" to "returned"),
+            dreamingExecutionStatus="queued"))
+        compose.setContent {
+            GlassTestHost {
+                WorkspaceExecutionDialog(listOf(WorkspaceActivity("Ubuntu","Installing")),chat,onStop={},onClose={})
+            }
+        }
+        compose.onNodeWithText("Generating response").assertIsDisplayed()
+        compose.onNodeWithText("Deep Reasoning").assertIsDisplayed()
+        compose.onNodeWithTag("live-execution-timer").assertIsDisplayed()
+        compose.onNodeWithText("Exa").assertIsDisplayed()
+        compose.onNodeWithText("Web search").assertIsDisplayed()
+        compose.onNodeWithText("mcp.scope").assertDoesNotExist()
+        compose.onNodeWithText("Strategy:",substring=true).assertDoesNotExist()
+        compose.onNodeWithText("Effort:",substring=true).assertDoesNotExist()
+        compose.onNodeWithText("Waiting").assertIsDisplayed()
+        val ubuntu=compose.onNodeWithText("Ubuntu").getUnclippedBoundsInRoot()
+        val dreaming=compose.onNodeWithText("Dreaming Memory").getUnclippedBoundsInRoot()
+        assertTrue("Dreaming must be last even with simultaneous operations",dreaming.top>=ubuntu.bottom)
+        compose.runOnIdle{chat=chat.copy(responsePhase="dreaming_memory",dreamingExecutionStatus="running")}
+        compose.onNodeWithText("Processing").assertIsDisplayed()
+        compose.onNodeWithText("Waiting").assertDoesNotExist()
+        compose.runOnIdle{chat=chat.copy(dreamingExecutionStatus=null)}
+        compose.onNodeWithText("Dreaming Memory").assertDoesNotExist()
+    }
     @Test fun dynamicIslandStatusTimerAndStopKeepSingleLineGeometry(){
         val now=36_000_001L
         compose.setContent {

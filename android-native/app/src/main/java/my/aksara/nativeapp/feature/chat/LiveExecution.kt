@@ -147,7 +147,6 @@ internal fun liveMcpPresentation(id:String,identity:Pair<String,String>?,english
     val elapsed=workspaceElapsedTimer(state.operationStartedElapsedMs,state.busy,clockNow)
     val mode=state.nativeTrace?.mode?.takeIf{it in thinkingModeIds}?:state.mode.takeIf{it in thinkingModeIds}
     val tools=liveExecutionTools(state.executionTools)
-    val dreaming=liveDreamingStatus(state,english)
     Column(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraIcon("activity",Modifier.size(19.dp),AksaraUnifiedGlass.primary)
@@ -161,71 +160,80 @@ internal fun liveMcpPresentation(id:String,identity:Pair<String,String>?,english
                 maxLines=1,softWrap=false,tabularNums=true,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))}
             if(onStop!=null) WorkspaceStopControl(onStop)
         }
-        if(tools.isNotEmpty()||dreaming!=null){
+        if(tools.isNotEmpty()){
             HorizontalDivider(color=AksaraUnifiedGlass.secondary.copy(alpha=.16f))
         }
         tools.forEach{(id,status)->
             key(id){
                 val mcp=liveMcpPresentation(id,state.executionToolNames[id],english)
                 val presentation=if(mcp!=null)mcp else {
-                val label=when(id){
-                    "autonomous.project.plan"->"Workspace · dependency plan"
-                    "autonomous.project.bundle"->"Workspace · verify & export"
-                    "autonomous.research"->"Workspace · research evidence"
-                    "autonomous.team.plan"->"Hermes · team planning"
-                    "autonomous.team.review"->"Hermes · project review"
-                    "autonomous.team.repair"->"OpenCode · project repair"
-                    "autonomous.plan"->uiLabel("Autonomous · planning","Autonomous · perancangan")
-                    "autonomous.content"->uiLabel("Autonomous · content","Autonomous · kandungan")
-                    "autonomous.hermes"->"Hermes Agent · headless"
-                    "autonomous.opencode"->"OpenCode · headless"
-                    "autonomous.export"->uiLabel("Artifact · build and verify","Artifact · bina dan sahkan fail")
-                    "autonomous.recover"->uiLabel("Autonomous · render recovery","Autonomous · pemulihan render")
-                    "autonomous.task"->uiLabel("Autonomous · task result","Autonomous · hasil tugasan")
-                    "autonomous.python"->"Linux · Python Runtime"
-                    "autonomous.scene"->uiLabel("Autonomous · visual planning","Autonomous · rancang visual")
-                    "autonomous.prepare"->uiLabel("Autonomous · scene preparation","Autonomous · sediakan scene")
-                    "autonomous.render"->"Linux · FFmpeg rendering"
-                    "autonomous.verify"->uiLabel("Autonomous · verify MP4","Autonomous · sahkan MP4")
-                    "linux.inventory"->uiLabel("Linux · inventory","Kali Linux · inventori")
-                    "linux.probe"->uiLabel("Linux · binary diagnostics","Linux · diagnostik binari")
-                    "native_web_read"->uiLabel("Read web page","Baca laman web")
-                    "native_web_crawl"->uiLabel("Crawl web pages","Teroka halaman web")
-                    "google_search"->"Google Search Grounding"
-                    "tavily_search"->"Tavily Search"
-                    "tavily_extract"->uiLabel("Tavily · read page","Tavily · baca laman")
-                    "brave_search"->"Brave Search"
-                    "browser_search"->"Groq Browser Search"
-                    "url_context"->"Gemini URL Context"
-                    "code_execution"->"Gemini Code Execution"
-                    "code_interpreter"->"Groq Code Interpreter"
-                    "native_calculator"->"Native Calculator"
-                    "native_function_calculator"->"Native Function Calling"
-                    "gateway_function_calculator"->"Gateway Function Calling"
-                    "consented_image_fallback"->uiLabel("Vision · consented fallback","Vision · fallback dengan izin")
-                    "workers_ai_rerank"->"Workers AI · reranking"
-                    "nvidia_public_embeddings"->"NVIDIA · public embeddings"
-                    "deep_research"->"Deep Research"
-                    "research.synthesis"->uiLabel("Research synthesis","Sintesis kajian")
-                    "system.monitor"->"System Monitor"
-                    "today.weather"->uiLabel("Weather","Cuaca")
-                    "today.prayer"->uiLabel("Prayer times","Waktu solat")
-                    "today.github"->"GitHub · commit"
-                    "studio.generate"->uiLabel("Studio · image generation","Studio · penjanaan imej")
-                    "provider.health"->uiLabel("Adaptive AI · provider health","Adaptive AI · kesihatan provider")
-                    "explorer.list"->uiLabel("Explorer · inventory","Explorer · inventori")
-                    "system.registry"->uiLabel("System registry","Registry sistem")
-                    else->if(id.startsWith("autonomous.project.step."))"Workspace · "+id.substringAfterLast('.') else if(id.startsWith("research.angle."))uiLabel("Research angle ","Sudut kajian ")+id.substringAfterLast('.') else friendlyExecutionName(id)
-                }
-
+                    val label=when(id){
+                        "autonomous.project.plan"->"Workspace · dependency plan"
+                        "autonomous.project.bundle"->"Workspace · verify & export"
+                        "autonomous.research"->"Workspace · research evidence"
+                        "autonomous.team.plan"->"Hermes · team planning"
+                        "autonomous.team.review"->"Hermes · project review"
+                        "autonomous.team.repair"->"OpenCode · project repair"
+                        "autonomous.plan"->uiLabel("Autonomous · planning","Autonomous · perancangan")
+                        "autonomous.content"->uiLabel("Autonomous · content","Autonomous · kandungan")
+                        "autonomous.hermes"->"Hermes Agent · headless"
+                        "autonomous.opencode"->"OpenCode · headless"
+                        "autonomous.export"->uiLabel("Artifact · build and verify","Artifact · bina dan sahkan fail")
+                        "autonomous.recover"->uiLabel("Autonomous · render recovery","Autonomous · pemulihan render")
+                        "autonomous.task"->uiLabel("Autonomous · task result","Autonomous · hasil tugasan")
+                        "autonomous.python"->"Linux · Python Runtime"
+                        "autonomous.scene"->uiLabel("Autonomous · visual planning","Autonomous · rancang visual")
+                        "autonomous.prepare"->uiLabel("Autonomous · scene preparation","Autonomous · sediakan scene")
+                        "autonomous.render"->"Linux · FFmpeg rendering"
+                        "autonomous.verify"->uiLabel("Autonomous · verify MP4","Autonomous · sahkan MP4")
+                        "linux.inventory"->uiLabel("Linux · inventory","Kali Linux · inventori")
+                        "linux.probe"->uiLabel("Linux · binary diagnostics","Linux · diagnostik binari")
+                        "native_web_read"->uiLabel("Read web page","Baca laman web")
+                        "native_web_crawl"->uiLabel("Crawl web pages","Teroka halaman web")
+                        "google_search"->"Google Search Grounding"
+                        "tavily_search"->"Tavily Search"
+                        "tavily_extract"->uiLabel("Tavily · read page","Tavily · baca laman")
+                        "brave_search"->"Brave Search"
+                        "browser_search"->"Groq Browser Search"
+                        "url_context"->"Gemini URL Context"
+                        "code_execution"->"Gemini Code Execution"
+                        "code_interpreter"->"Groq Code Interpreter"
+                        "native_calculator"->"Native Calculator"
+                        "native_function_calculator"->"Native Function Calling"
+                        "gateway_function_calculator"->"Gateway Function Calling"
+                        "consented_image_fallback"->uiLabel("Vision · consented fallback","Vision · fallback dengan izin")
+                        "workers_ai_rerank"->"Workers AI · reranking"
+                        "nvidia_public_embeddings"->"NVIDIA · public embeddings"
+                        "deep_research"->"Deep Research"
+                        "research.synthesis"->uiLabel("Research synthesis","Sintesis kajian")
+                        "system.monitor"->"System Monitor"
+                        "today.weather"->uiLabel("Weather","Cuaca")
+                        "today.prayer"->uiLabel("Prayer times","Waktu solat")
+                        "today.github"->"GitHub · commit"
+                        "studio.generate"->uiLabel("Studio · image generation","Studio · penjanaan imej")
+                        "provider.health"->uiLabel("Adaptive AI · provider health","Adaptive AI · kesihatan provider")
+                        "explorer.list"->uiLabel("Explorer · inventory","Explorer · inventori")
+                        "system.registry"->uiLabel("System registry","Registry sistem")
+                        else->if(id.startsWith("autonomous.project.step."))"Workspace · "+id.substringAfterLast('.') else if(id.startsWith("research.angle."))uiLabel("Research angle ","Sudut kajian ")+id.substringAfterLast('.') else friendlyExecutionName(id)
+                    }
                     val parts=label.split(" · ",limit=2)
                     LiveToolPresentation(parts[0],parts.getOrNull(1),if(id.startsWith("skill"))"skills" else "activity")
                 }
                 liveExecutionStatusLabel(status,english)?.let{LiveExecutionDetailRow(presentation,it,status)}
             }
         }
-        // Owner synthesis is the last request detail, only when capture actually scheduled it.
-        dreaming?.let{LiveExecutionDetailRow(LiveToolPresentation("Dreaming Memory",icon="dreaming-memory"),it,state.dreamingExecutionStatus.orEmpty())}
+    }
+}
+
+/** Last detail in both expanded surfaces, even when other workspace operations are present. */
+@Composable internal fun LiveExecutionDreamingRow(state:ChatState){
+    val english=uiLabel("en","ms")=="en"
+    val dreaming=liveDreamingStatus(state,english)?:return
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        if(liveExecutionTools(state.executionTools).isEmpty()){
+            HorizontalDivider(color=AksaraUnifiedGlass.secondary.copy(alpha=.16f))
+        }
+        LiveExecutionDetailRow(LiveToolPresentation("Dreaming Memory",icon="dreaming-memory"),dreaming,state.dreamingExecutionStatus.orEmpty())
     }
 }
 

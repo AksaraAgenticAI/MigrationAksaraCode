@@ -51,7 +51,9 @@ test("Live Execution uses shared clock and real owner scheduling, not synthetic 
  assert.match(owner,/pendingOwnerSynthesis!=null&&activeRequestId==requestId.*dreamingExecutionStatus="queued"/);
  assert.match(owner,/responsePhase="dreaming_memory",dreamingExecutionStatus="running"/);
  assert.match(owner,/busy=false,responsePhase="idle",executionTools=emptyMap\(\),executionToolNames=emptyMap\(\),dreamingExecutionStatus=null/);
- assert.ok(card.indexOf("dreaming?.let")>card.indexOf("tools.forEach"));
+ const modal=island.slice(island.indexOf("fun WorkspaceExecutionDialog("),island.indexOf("fun WorkspaceStopControl("));
+ assert.ok(modal.indexOf("LiveExecutionDreamingRow(chat)")>modal.indexOf("operations.filterNot"));
+ assert.match(live,/fun LiveExecutionDreamingRow\(state:ChatState\)/);
  const inspector=read(main+"feature/chat/NativeRequestTrace.kt");
  assert.match(inspector,/label\("Effort","Usaha"\) to effort/);
  assert.match(inspector,/label\("Strategy","Strategi"\) to reasoning/);
