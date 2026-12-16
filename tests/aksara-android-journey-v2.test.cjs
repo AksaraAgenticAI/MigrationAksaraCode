@@ -127,7 +127,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
     assert.ok(artwork.includes('"'+asset+'" to R.drawable.humanistic_'+asset.replace(/-/g,"_")));
   }
   const identity=readUi(chat+"ProviderIdentity.kt");
-  assert.match(identity,/"nararouter" to ProviderVisual\("nararouter", "NaraRouter", "network"\)/);
+  assert.match(identity,/"nararouter" to ProviderVisual\("nararouter", "NaraRouter", "nararouter"\)/);
   assert.match(readUi(chat+"ProviderConnectionStatus.kt"),/listOf\("nararouter", "openrouter", "groq", "gemini", "sealion", "workers_ai", "crowllm", "apisfreellm"\)/);
   assert.match(appGradle,/bundleHumanisticArtwork/);
   assert.match(appGradle,/res\.srcDir\(humanisticArtworkOutput\)/);

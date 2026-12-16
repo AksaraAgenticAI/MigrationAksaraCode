@@ -101,7 +101,7 @@ internal fun localModelRamGuidance(model:LocalModelCandidate):String=when(model.
                     AdaptiveMenuRoutes.LOCAL->AdaptiveAsset(R.drawable.humanistic_on_device_llm)
                     AdaptiveMenuRoutes.FREE->AdaptiveAsset(R.drawable.humanistic_free_fallback)
                     AdaptiveMenuRoutes.DREAMING->AdaptiveAsset(R.drawable.humanistic_dreaming_memory)
-                    else->AdaptiveAsset(R.drawable.humanistic_hermes_agent)
+                    else->AdaptiveAsset(R.drawable.humanistic_cortex)
                 }
                 val (name,qualifier)=AdaptiveMenuRoutes.identity(id)
                 Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){

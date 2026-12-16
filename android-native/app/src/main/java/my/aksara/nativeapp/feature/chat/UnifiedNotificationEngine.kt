@@ -61,7 +61,13 @@ internal object UnifiedNotificationEngine {
         progress?.let { builder.setProgress(it.boundedTotal, it.boundedCurrent, false) }
         if (indeterminate) builder.setProgress(0, 0, true)
         actions.forEach { action ->
-            builder.addAction(Notification.Action.Builder(action.icon, action.label, action.intent).build())
+            val artwork = when(action.icon) {
+                android.R.drawable.ic_menu_view -> my.aksara.nativeapp.R.drawable.humanistic_activity
+                android.R.drawable.ic_menu_close_clear_cancel -> my.aksara.nativeapp.R.drawable.humanistic_stop
+                android.R.drawable.ic_media_pause -> my.aksara.nativeapp.R.drawable.humanistic_pause
+                else -> action.icon
+            }
+            builder.addAction(Notification.Action.Builder(artwork, action.label, action.intent).build())
         }
         // Android owns notification tint and contrast. Keep the shared monochrome
         // Sara silhouette; never project in-app mascot colors into system UI.

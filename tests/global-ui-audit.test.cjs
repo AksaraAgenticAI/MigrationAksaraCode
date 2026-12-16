@@ -291,16 +291,19 @@ test("Neutral ink accessors retain the previous values and do not restore gold a
 
 test("All connector catalogue entries use bundled marks at the shared provider size",()=>{
   const catalog=read(main+"core/mcp/McpConnectorCatalog.kt");
-  const design=read(main+"core/design/AksaraDesign.kt");
+  const artwork=read(main+"core/design/HumanisticArtwork.kt");
   const dialog=read(main+"feature/chat/AksaraConnectorsDialog.kt");
   const ids=[...catalog.matchAll(/Entry\("connector-([a-z]+)"/g)].map(m=>m[1]);
   assert.equal(new Set(ids).size,13);
+  const targets=[];
   for(const id of [...ids,"workspace"]){
-    assert.ok(design.includes('"connector-'+id+'" -> my.aksara.nativeapp.R.drawable.connector_'+id));
-    const vector=read("android-native/app/src/main/res/drawable/connector_"+id+".xml");
-    assert.match(vector,/^<vector .*android:width="23dp" android:height="23dp"/);
-    assert.match(vector,/<path android:pathData="/);
+    const match=artwork.match(new RegExp('"connector-'+id+'" to "([^"]+)"'));
+    assert.ok(match,id);
+    const asset=match[1];
+    targets.push(asset);
+    assert.ok(artwork.includes('"'+asset+'" to R.drawable.humanistic_'+asset.replace(/-/g,"_")),id);
   }
+  assert.equal(new Set(targets).size,targets.length);
   assert.ok(dialog.includes("AksaraIcon(item.id, Modifier.size(ProviderListIconSize))"));
   const buttons = [...dialog.matchAll(/AksaraButton\((item\.name|"Google Workspace"),[^\n]+\n([^\n]+)/g)];
   assert.deepEqual(buttons.map(m=>m[1]),["item.name",'"Google Workspace"']);

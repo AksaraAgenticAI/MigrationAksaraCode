@@ -100,10 +100,10 @@ test("Cortex engine selector uses floating glass and no tab semantics",()=>{
  assert.ok(!s.includes("SessionChip"));
  const motion=read("main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt");
  assert.ok(motion.includes("pressLayer.clickable("));
- assert.ok(s.includes('R.drawable.ubuntu_cortex_mark'));
+ assert.ok(s.includes('R.drawable.humanistic_ubuntu'));
  assert.ok(selector.includes('if(slot==CortexSlot.MAIN) "Cortex Ubuntu" else slot.navigationLabel'));
- assert.ok(s.includes('R.drawable.opencode_official_mark'));
- assert.ok(s.includes('R.drawable.nous_research_mark'));
+ assert.ok(s.includes('R.drawable.humanistic_opencode'));
+ assert.ok(s.includes('R.drawable.humanistic_hermes_agent'));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
  assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),gold)'));
@@ -117,7 +117,7 @@ test("All nine source marks are built in and catalogue rows contain no decorativ
  const brands=["Anthropic","OpenAI","Nous Research","Google","Microsoft","Hugging Face","Vercel","Cloudflare","Netlify"];
  for(const name of brands){
    assert.ok(library.includes('"'+name+'"'),name);
-   assert.ok(marks.includes('"'+name+'" to listOf('),name);
+   assert.ok(marks.includes('"'+name+'" to "'),name);
  }
  assert.ok(dialog.includes("OfficialOrganizationMark(name,Modifier.size(ProviderListIconSize))"));
  assert.ok(dialog.includes("OfficialOrganizationMark(skill.organization,Modifier.size(21.dp))"));

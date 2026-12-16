@@ -64,7 +64,7 @@ test('Fixed agent slots launch native sessions only on request',()=>{
 
 test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
  assert.match(s,/private fun CortexCommandBar\(/);
- assert.match(s,/R.drawable.aksara_cortex_paste/);
+ assert.match(s,/R.drawable.humanistic_paste/);
  assert.match(s,/AksaraSendGlyph\(enabled \|\| canInterrupt\)/);
  const shared=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ReactiveControls.kt","utf8");
  assert.match(shared,/AksaraIcon\("send",modifier.size\(21.dp\)/);

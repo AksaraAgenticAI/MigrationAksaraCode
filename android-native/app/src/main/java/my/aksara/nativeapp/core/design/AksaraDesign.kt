@@ -15,7 +15,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.*
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -334,7 +333,8 @@ internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = HumanisticArtwork
 
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk) {
     val drawable = HumanisticArtwork.icon(name) ?: return
-    val brand=name.startsWith("connector-") || name in setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde","nararouter")
+    val brand=name.startsWith("connector-") || name in setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde","nararouter","chatgpt","claude","deepseek","mistral","nvidia","zai","typhoon","alibaba-cloud","qwen")
+    val authoredColor=brand || name in setOf("browser","sastera","music-player","video-editor","image-generation","cortex","dashboard","memory","ai-models","access-lock","dreaming-memory","free-fallback","on-device-llm","thinking-mode","system-monitor")
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current && LocalAksaraColorCustomization.current
     val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted)
     val targetInk=when {
@@ -350,7 +350,7 @@ internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = HumanisticArtwork
         contentDescription=null,
         modifier=modifier,
         contentScale=androidx.compose.ui.layout.ContentScale.Fit,
-        colorFilter=if(brand) null else androidx.compose.ui.graphics.ColorFilter.tint(ink)
+        colorFilter=if(authoredColor) null else androidx.compose.ui.graphics.ColorFilter.tint(ink)
     )
 }
 

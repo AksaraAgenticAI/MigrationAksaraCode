@@ -336,7 +336,7 @@ class AutonomousMediaService:Service(){
             if(work.resumeProjectId?.let{AutonomousTaskQueue.exists(this,it)}==true){
                 val paused=work.resumeProjectId?.let{AutonomousTaskQueue.paused(this,it)}==true
                 val toggle=PendingIntent.getService(this,work.id.hashCode() xor 23,Intent(this,AutonomousMediaService::class.java).setAction(if(paused)CONTINUE else PAUSE).putExtra(EXTRA_ID,work.id),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                actions+=UnifiedNotificationEngine.Action(android.R.drawable.ic_media_pause,if(paused)"Continue" else "Pause selepas tugas",toggle)
+                actions+=UnifiedNotificationEngine.Action(if(paused)my.aksara.nativeapp.R.drawable.humanistic_play else my.aksara.nativeapp.R.drawable.humanistic_pause,if(paused)"Continue" else "Pause selepas tugas",toggle)
             }
             actions+=UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_close_clear_cancel,"Stop",cancel)
         }

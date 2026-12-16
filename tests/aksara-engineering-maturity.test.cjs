@@ -36,10 +36,11 @@ test("V40 uses shared Inter for UI headers and preserves literary typography and
   assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/weight=600,[\s\S]*?family=if\(LocalAksaraMotionLocked.current\)FluidityTypography.literaryDialog else FluidityTypography.dialog/);
   assert.match(read(main+"core/design/FluidityMarkdown.kt"),/if\(terminalOutput\)my\.aksara\.nativeapp\.R\.font\.jetbrains_mono_regular/);
 });
-test("Nous mark uses original upstream artwork",()=>{
+test("Nous catalog retains provenance and uses distinct local Humanistic artwork",()=>{
   const b=fs.readFileSync(path.join(root,"android-native/app/src/main/res/drawable-nodpi/nous_research_mark.png"));
   assert.equal(require("node:crypto").createHash("sha1").update("blob "+b.length+"\0").update(b).digest("hex"),"f915fdcfd2a290f7096871643f3638dbd8a8912c");
-  assert.match(read(main+"feature/chat/OfficialOrganizationMark.kt"),/R\.drawable\.nous_research_mark/);
+  assert.match(read(main+"feature/chat/OfficialOrganizationMark.kt"),/"Nous Research" to "org-nous-research"/);
+  assert.match(read(main+"core/design/HumanisticArtwork.kt"),/"org-nous-research" to R\.drawable\.humanistic_org_nous_research/);
 });
 test("Resource-aware inference admission and release preserve cancellation",()=>{
   const s=read(main+"core/network/NativeInferenceScheduler.kt");

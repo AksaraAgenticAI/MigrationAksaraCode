@@ -905,7 +905,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         val active=(key=="Ctrl" && vm.extraCtrl)||(key=="Alt" && vm.extraAlt)
                         AksaraGlassSurface(Modifier.weight(1f).height(31.dp).aksaraBouncyClick { vm.extraKey(key) },radius=9.dp,border=if(active)uiAccent() else Color.Transparent) {
                             Box(Modifier.fillMaxSize().semantics { contentDescription=if(key=="Keyboard") "Show terminal keyboard" else key },contentAlignment=Alignment.Center){
-                                Text(if(key=="Keyboard") "⌨" else key,color=if(active)uiAccent() else pale,fontSize=10.sp,maxLines=1)
+                                val artwork=when(key){
+                                    "↑"->"up";"↓"->"down";"←"->"arrow-left";"→"->"arrow-right";"Keyboard"->"keyboard";else->null
+                                }
+                                if(artwork!=null) AksaraIcon(artwork,Modifier.size(15.dp),if(active)uiAccent() else pale)
+                                else Text(key,color=if(active)uiAccent() else pale,fontSize=10.sp,maxLines=1)
                             }
                         }
                     }
