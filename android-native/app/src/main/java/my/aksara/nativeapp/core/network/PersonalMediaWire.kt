@@ -345,11 +345,12 @@ internal data class PersonalMediaRequest(
     }
 }
 /** A private receipt binds a known provider operation to the exact credential used at dispatch. */
-internal data class PersonalVideoReceipt(val operation:String,val credentialFingerprint:String,val provider:String="gemini",val fileId:String?=null){
+internal data class PersonalVideoReceipt(val operation:String,val credentialFingerprint:String,val provider:String="gemini",val fileId:String?=null,val model:String?=null){
     init{require(provider in setOf("gemini","openrouter"));require(fileId==null||provider=="gemini"&&fileId.matches(Regex("[A-Za-z0-9_-]{1,200}")))}
     init{
         require(operation.matches(Regex("[A-Za-z0-9_-]{1,200}")))
         require(credentialFingerprint.matches(Regex("[a-f0-9]{64}")))
+        require(model==null||PersonalProviderCatalog.validModel(model))
     }
     override fun toString()="[Private video receipt redacted]"
     companion object{
@@ -574,7 +575,7 @@ internal object PersonalMediaWire {
         if(task.audio)return PersonalMediaResult.Bytes(decodeAudio(task,data))
         if(task.provider=="openrouter"&&task.video){
             val id=data.optString("id")
-            val receipt=PersonalVideoReceipt(id,PersonalVideoReceipt.fingerprint(key),"openrouter")
+            val receipt=PersonalVideoReceipt(id,PersonalVideoReceipt.fingerprint(key),"openrouter",model=task.model)
             onReceipt(receipt)
             repeat((GENERATION_WAIT_MS/15000L).toInt()+1){
                 require(data.optString("id")==id){"Media operation identity changed."}
@@ -589,7 +590,7 @@ internal object PersonalMediaWire {
         if(task.video){
             val operation=data.optString("id")
             val fingerprint=PersonalVideoReceipt.fingerprint(key)
-            val initialReceipt=PersonalVideoReceipt(operation,fingerprint)
+            val initialReceipt=PersonalVideoReceipt(operation,fingerprint,model=task.model)
             onReceipt(initialReceipt)
             repeat((GENERATION_WAIT_MS/15000L).toInt()+1){
                 require(data.optString("id")==operation){"Media operation identity changed."}
@@ -617,19 +618,34 @@ internal object PersonalMediaWire {
         require(task.video&&task.recoveryId!=null&&PersonalProviderCatalog.validKey(key))
         require(java.security.MessageDigest.isEqual(receipt.credentialFingerprint.toByteArray(Charsets.US_ASCII),
             PersonalVideoReceipt.fingerprint(key).toByteArray(Charsets.US_ASCII))){"Activate the original media credential. No request sent."}
-        if(receipt.provider=="openrouter"){
-            val data=send(routerPoll(receipt.operation,key))
-            require(data.optString("id")==receipt.operation&&data.optString("status")=="completed"){"Video completion not confirmed."}
-            return routerVideoContent(receipt.operation,key,videoTarget)
+        // Resume only read-only operations against the original provider and credential.
+        // Pending is not a failure; Stop cancels the GET/polling, never creates a new job.
+        return kotlinx.coroutines.withTimeoutOrNull(GENERATION_WAIT_MS){
+            if(receipt.provider=="openrouter"){
+                awaitVideoCompletion(receipt,{send(routerPoll(receipt.operation,key))})
+                return@withTimeoutOrNull routerVideoContent(receipt.operation,key,videoTarget)
+            }
+            // Persisted URI file identity avoids fetching huge inline interaction JSON again.
+            receipt.fileId?.let{return@withTimeoutOrNull geminiFileContent(it,key,videoTarget,true)}
+            val data=awaitVideoCompletion(receipt,{send(poll(receipt.operation,key))})
+            geminiVideoFileId(data)?.let{return@withTimeoutOrNull geminiFileContent(it,key,videoTarget,true)}
+            PersonalMediaResult.Bytes(decode(task,data))
+        }?:throw IOException("Video still pending or download incomplete. Recover the original operation; no generation replayed.")
+    }
+    internal suspend fun awaitVideoCompletion(receipt:PersonalVideoReceipt,readStatus:suspend ()->JSONObject,
+        pause:suspend ()->Unit={delay(15000)}):JSONObject{
+        while(true){
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val data=readStatus()
+            require(data.optString("id")==receipt.operation){"Media operation identity changed."}
+            val reported=data.optString("model")
+            require(receipt.model==null||reported.isBlank()||reported==receipt.model){"Media response model changed."}
+            when(data.optString("status")){
+                "completed"->return data
+                "pending","in_progress","processing","running","queued"->pause()
+                else->throw IOException("Video operation did not complete. No generation replayed.")
+            }
         }
-        // Persisted URI file identity avoids fetching huge inline interaction JSON again.
-        receipt.fileId?.let{return geminiFileContent(it,key,videoTarget,false)}
-        // Legacy receipts still use exactly one read-only interaction GET.
-        val data=send(poll(receipt.operation,key))
-        require(data.optString("id")==receipt.operation){"Media operation identity changed."}
-        require(data.optString("status")=="completed"){"Video completion not confirmed. Check the original task again later."}
-        geminiVideoFileId(data)?.let{return geminiFileContent(it,key,videoTarget,false)}
-        return PersonalMediaResult.Bytes(decode(task,data))
     }
     /** Accept only documented Google Files API locators from the final video output.
      * Reconstruct the fixed origin; never send the credential to a returned arbitrary URL. */

@@ -387,6 +387,23 @@ class PersonalProviderContractTest {
         assertEquals("openrouter",PersonalVideoReceipt("job-abc123","a".repeat(64),"openrouter").provider)
         assertTrue(my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Animasikan gambar ini",true)!!).personalMedia!!.referenceVideo)
     }
+    @Test fun videoRecoveryWaitsForExistingOperationAndRejectsIdentityChanges()=kotlinx.coroutines.runBlocking{
+        for(provider in listOf("gemini","openrouter")){
+            val receipt=PersonalVideoReceipt("job-abc123","a".repeat(64),provider,model="example/model")
+            fun status(state:String,id:String=receipt.operation,model:String="example/model")=
+                org.json.JSONObject().put("id",id).put("status",state).put("model",model)
+            val pending=mutableListOf(status("queued"),status("in_progress"),status("completed"))
+            var reads=0
+            var pauses=0
+            val completed=PersonalMediaWire.awaitVideoCompletion(receipt,{reads++;pending.removeAt(0)},{pauses++})
+            assertEquals("completed",completed.optString("status"))
+            assertEquals(3,reads)
+            assertEquals(2,pauses)
+            for(invalid in listOf(status("completed","different-job"),status("completed",model="different-model"),status("failed"))){
+                assertTrue(runCatching{PersonalMediaWire.awaitVideoCompletion(receipt,{invalid},{error("must not poll invalid status")})}.isFailure)
+            }
+        }
+    }
     @Test fun nativeGeminiAndDedicatedOpenRouterImagesReuseExistingMediaExecutor(){
         val gemini=PersonalProviderVault.Profile("gemini","gemini-3.1-flash-image")
         val model=PersonalProviderCatalog.openRouterImages(JSONObject("""{"data":[{"id":"vendor/image","supported_parameters":{"input_references":{"max":2}}}]}""")).single()
