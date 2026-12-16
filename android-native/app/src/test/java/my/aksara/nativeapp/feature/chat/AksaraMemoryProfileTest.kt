@@ -183,6 +183,16 @@ class AksaraMemoryProfileTest{
         assertTrue(AksaraMemoryProfile.factTopics("Contoh: nama projek aku Cedar. Warna kegemaran aku biru.").isEmpty())
         assertNull(AksaraMemoryProfile.synthesisPrompt("Contoh: nama projek aku Cedar"))
     }
+    @Test fun multiSliceSourceRequiresCompleteGroundedTransaction(){
+        val slices=listOf("Jenna bekerja sebagai arkitek","Lina bekerja sebagai doktor")
+        val first="""{"facts":[{"topic":"pekerjaan Jenna","value":"arkitek","evidence":"Jenna bekerja sebagai arkitek"}]}"""
+        val second="""{"facts":[{"topic":"pekerjaan Lina","value":"doktor","evidence":"Lina bekerja sebagai doktor"}]}"""
+        assertNull(AksaraMemoryProfile.completeSourceProposal(slices,listOf(first)))
+        assertNull(AksaraMemoryProfile.completeSourceProposal(slices,listOf(first,first)))
+        val merged=AksaraMemoryProfile.completeSourceProposal(slices,listOf(first,second))!!
+        assertEquals(2,AksaraMemoryProfile.decodeProposal(merged)!!.getJSONArray("facts").length())
+        assertNotNull(AksaraMemoryProfile.completeSourceProposal(slices,listOf(first,"""{"facts":[]}""")))
+    }
     @Test fun cooperativeProposalsRequireEvidenceFromTheirOwnSource(){
         val q="Jenna bekerja sebagai arkitek"
         val valid="""{"facts":[{"topic":"pekerjaan Jenna","value":"arkitek","evidence":"Jenna bekerja sebagai arkitek"}]}"""
@@ -297,7 +307,7 @@ class AksaraMemoryProfileTest{
         assertTrue(changed.contains("editor => Vim"))
         assertFalse(changed.contains("Helix"))
         assertTrue(changed.contains("Projek utama => Cedar"))
-        assertTrue(changed.contains("lokasi => Selangor"))
+        assertTrue(changed.contains("Lokasi => Selangor"))
         assertNull(AksaraMemoryProfile.applyManagement(notes,q,"""{"action":"replace","index":0,"value":"Vim"}"""))
         assertNull(AksaraMemoryProfile.applyManagement(notes,q,"""{"action":"replace","index":1,"value":"Emacs"}"""))
         val deleted=AksaraMemoryProfile.applyManagement(notes,"padam memori editor","""{"action":"delete","index":1}""")!!
@@ -337,5 +347,16 @@ class AksaraMemoryProfileTest{
         assertEquals("",AksaraMemoryProfile.learn("","ingat details ni password rahsia"))
         assertTrue(AksaraMemoryProfile.isExplicitSave("ingat details ni Mira umur 24"))
         assertFalse(AksaraMemoryProfile.isExplicitSave("ingat sesi lama: buku"))
+    }
+
+    @Test fun currentResidenceIsDurableButTemporaryPresenceIsNot(){
+        val first=AksaraMemoryProfile.learn("","Aku tinggal di Klang")
+        val corrected=AksaraMemoryProfile.learn(first,"Aku sekarang tinggal di Shah Alam")
+        assertTrue(corrected,corrected.contains("Lokasi => Shah Alam"))
+        assertFalse(corrected,corrected.contains("Lokasi => Klang"))
+        assertEquals(corrected,AksaraMemoryProfile.learn(corrected,"Aku sekarang tinggal di hotel sampai esok"))
+        assertTrue(AksaraMemoryProfile.factTopics("Aku sekarang tinggal di Shah Alam").contains("Lokasi"))
+        assertFalse(AksaraMemoryProfile.factTopics("Aku sekarang tinggal di hotel sampai esok").contains("Lokasi"))
+        assertTrue(AksaraMemoryProfile.learn(corrected,"My current residence is Penang").contains("Lokasi => Penang"))
     }
 }

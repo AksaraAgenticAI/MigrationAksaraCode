@@ -117,11 +117,11 @@ import my.aksara.nativeapp.feature.tools.*
         fluidityBackProgress(enabled=expandedProviderId.isNotBlank(),animated=aksaraMotionAllowed()){expandedProviderId=AdaptiveMenuRoutes.parent(expandedProviderId)}
         val isAgenticPanel=kind in setOf("connection","thinking")&&expandedProviderId in setOf("opencode",AdaptiveMenuRoutes.AGENTIC)
         val compactConnection=kind=="connection"
-        val wrapModal=kind in setOf("thinking","attachments","plugins","voice-permission","voice-permission-audio")||compactConnection
+        val wrapModal=kind in setOf("thinking","attachments","plugins","voice-permission","voice-permission-audio","response-details")||compactConnection
         val height=when(kind){"external-home"->245.dp;"response-details"->minOf(600.dp,h-36.dp);"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()||expandedProviderId==AdaptiveMenuRoutes.FREE||expandedProviderId==AdaptiveMenuRoutes.LOCAL) 650.dp else if(isAgenticPanel) 420.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
         val side=when(kind){"terminal"->14.dp;"voice-permission"->15.dp;else->17.dp}+4.dp
         CompositionLocalProvider(LocalBackdrop provides haze) {
-        AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight().then(if(compactConnection)Modifier.heightIn(max=height) else Modifier) else Modifier.height(height)).then(if(compactConnection && expandedProviderId.isBlank()) Modifier.adaptiveOverviewEntrance() else Modifier.aksaraModalEntrance()).then(if(passiveDialog)Modifier.aksaraMotionDismiss(closing) else Modifier).then(if(kind in setOf("attachments","plugins"))Modifier.aksaraMotionEntrance(kind,enabled=!state.busy) else Modifier).fluidityBackTransform().testTag("aksara-glass-modal").clickable(enabled=false){},
+        AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight().then(if(compactConnection||kind=="response-details")Modifier.heightIn(max=height) else Modifier) else Modifier.height(height)).then(if(compactConnection && expandedProviderId.isBlank()) Modifier.adaptiveOverviewEntrance() else Modifier.aksaraModalEntrance()).then(if(passiveDialog)Modifier.aksaraMotionDismiss(closing) else Modifier).then(if(kind in setOf("attachments","plugins"))Modifier.aksaraMotionEntrance(kind,enabled=!state.busy) else Modifier).fluidityBackTransform().testTag("aksara-glass-modal").clickable(enabled=false){},
             radius=if(kind=="voice-permission")24.dp else AksaraModalStyle.radius,blur=AksaraModalStyle.blur,
             role=LiquidGlassRole.Modal,
             border=AksaraModalStyle.border) {
@@ -180,7 +180,6 @@ import my.aksara.nativeapp.feature.tools.*
                             }
                         }
                         "response-details" -> {
-                            Spacer(Modifier.height(14.dp))
                             val answer=selectedAnswer
                             val notReported=uiLabel("Not Reported","Tidak dilaporkan")
                             val entries=listOfNotNull(
@@ -197,12 +196,14 @@ import my.aksara.nativeapp.feature.tools.*
                                     "no_external_evidence" -> uiLabel("No External Evidence","Tiada bukti luaran")
                                     else -> uiLabel("Unverified","Belum disahkan")
                                 },
-                                uiLabel("Tools Used","Alat digunakan") to answer?.toolsUsed.orEmpty().take(8).joinToString(", ").ifBlank { notReported },
+                                uiLabel("Tools Used","Alat digunakan") to answer?.toolsUsed.orEmpty().joinToString(", ").ifBlank { notReported },
                                 uiLabel("Routing Mode","Mod laluan") to (answer?.routingMode?.takeIf{it.isNotBlank()}?.let{if(it in thinkingModeIds)thinkingModeLabel(it) else it} ?: notReported),
                                 uiLabel("Thinking Target","Sasaran pemikiran") to (answer?.thinkingTarget ?: notReported),
                                 uiLabel("First Token","Token pertama") to (answer?.firstTokenMs?.let{"$it ms"} ?: notReported),
                                 uiLabel("Duration","Tempoh") to (answer?.durationMs?.let{"$it ms"} ?: notReported),
                                 uiLabel("Fallback","Laluan alternatif") to (answer?.fallbackUsed?.let{if(it)uiLabel("Yes","Ya") else uiLabel("No","Tidak")} ?: notReported),
+                                answer?.takeIf{it.incomplete}?.let{uiLabel("Response state","Keadaan respons") to uiLabel("Partial","Separa")},
+                                answer?.takeIf{it.role=="assistant"}?.let{row->UnifiedContextEngine.echoedContextMarkers(row.text).takeIf{it.isNotEmpty()}?.let{markers->uiLabel("Echoed context markers (not external evidence)","Penanda konteks diulang (bukan bukti luaran)") to markers.joinToString("\n")}},
                                 answer?.routingAdmission?.let{admission->uiLabel("Routing eligibility","Kelayakan laluan") to when(admission){
                                     "protected_context"->uiLabel("Protected context · authorized route only","Konteks terlindung · laluan dibenarkan sahaja")
                                     "consented_context"->uiLabel("Context sharing authorized","Perkongsian konteks dibenarkan")
@@ -219,7 +220,7 @@ import my.aksara.nativeapp.feature.tools.*
                             )
                             (if(answer?.role=="user")entries.take(2) else entries).forEach { (label,value) ->
                                 AksaraText(label,size=10f,color=AksaraColors.muted)
-                                AksaraText(value.take(180),size=12f,weight=600)
+                                AksaraText(value,size=12f,weight=600)
                                 Spacer(Modifier.height(9.dp))
                             }
                         }

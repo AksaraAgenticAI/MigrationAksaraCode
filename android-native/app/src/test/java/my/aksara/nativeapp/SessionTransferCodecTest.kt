@@ -40,6 +40,16 @@ class SessionTransferCodecTest {
         assertThrows(IllegalArgumentException::class.java) { SessionTransferCodec.decode(json.toString()) }
     }
 
+    @Test fun selectedSkillIdentityRoundTripsOnlyForUserTurns(){
+        val id="a".repeat(24)
+        val digest="b".repeat(64)
+        val selected=rows.map{it.copy(selectedSkillIds=listOf(id),selectedSkillDigest=digest)}
+        val imported=SessionTransferCodec.decode(SessionTransferCodec.encode(selected,listOf("a"))).messages
+        assertEquals(listOf(id),imported[0].selectedSkillIds)
+        assertEquals(digest,imported[0].selectedSkillDigest)
+        assertTrue(imported[1].selectedSkillIds.isEmpty())
+        assertNull(imported[1].selectedSkillDigest)
+    }
     @Test fun providerNamesAreSanitizedDuringImport() {
         val json=JSONObject(SessionTransferCodec.encode(rows,listOf("a")))
         json.getJSONArray("conversations").getJSONArray(0).getJSONObject(1)

@@ -99,4 +99,19 @@ function dispatchTextMetrics(messages,historyCount){
  const historyBytes=history.reduce((n,m)=>n+content(m),0),questionBytes=question.reduce((n,m)=>n+content(m),0);
  return {systemBytes,questionBytes,historyBytes,historyTurns:history.length,totalTextBytes:systemBytes+historyBytes+questionBytes,scope:"selected_route_text_only_excludes_wire_tools_media_and_internal_calls"};
 }
-module.exports={boundedText,boundedHistory,requestControl,readSSE,waitFor,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};
+// Version 2 is the Android encrypted session's 100,000 UTF-16 unit capacity.
+// Older APKs still reject replies above their original 40,000-unit envelope.
+const LEGACY_REPLY_CHARS=40000,SESSION_REPLY_CHARS=100000;
+const nativeReplyLimit=version=>version===2?SESSION_REPLY_CHARS:LEGACY_REPLY_CHARS;
+function replyPrefix(text,limit){
+ let end=Math.min(text.length,limit);
+ if(end<text.length&&end>0&&/[\uD800-\uDBFF]/.test(text[end-1]))end--;
+ return text.slice(0,end);
+}
+function finalizeReply(text,limit,partial=false,format="default"){
+ if(format==="json"&&(partial||text.length>limit))throw Object.assign(new Error("Structured reply exceeds output envelope or is incomplete"),{status:502,reason:"output_limit"});
+ if(text.length<=limit&&!partial)return {reply:text,partial:false};
+ const marker="\n\n[Had output provider atau stor sesi dicapai; jawapan belum lengkap.]";
+ return {reply:replyPrefix(text,limit-marker.length)+marker,partial:true};
+}
+module.exports={LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,boundedText,boundedHistory,requestControl,readSSE,waitFor,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};

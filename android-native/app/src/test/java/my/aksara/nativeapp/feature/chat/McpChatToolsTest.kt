@@ -6,6 +6,36 @@ import org.junit.Test
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 
 class McpChatToolsTest {
+    @Test fun directSelectionReservesCatalogueAndObservationSpaceForFullSkill(){
+        val b=my.aksara.nativeapp.core.network.McpRequestBudget
+        assertEquals(128000,b.questionChars(true))
+        assertEquals(32000,b.questionChars(false))
+        assertEquals(18000,b.catalogueChars(true,64000,1000))
+        assertEquals(0,b.catalogueChars(false,64000,1000))
+        assertEquals(24000,b.observationChars(true,64000,18000,1000))
+        assertEquals(10000,b.observationChars(false,0,18000,1000))
+    }
+    @Test fun verifiedReferenceTerminologyIsNotASecretValue(){
+        val detector=my.aksara.nativeapp.core.network.NativeSensitiveInput
+        assertFalse(detector.referenceMaterialDetected("Document how to rotate an API key and count tokens."))
+        assertTrue(detector.detected("Document how to rotate an API key and count tokens."))
+        assertTrue(detector.referenceMaterialDetected("API key: fixture-secret-value"))
+    }
+    @Test fun directModelWaitIsNotLimitedByGatewaySelectionBudget(){
+        assertEquals(2120000L,McpChatTools.selectionWaitMs(true,0))
+        assertEquals(30000L,McpChatTools.selectionWaitMs(false,0))
+        assertEquals(1000L,McpChatTools.selectionWaitMs(true,2119000))
+    }
+    @Test fun canonicalGithubLocatorKeepsExactRepositoryScope(){
+        val entry=requireNotNull(my.aksara.nativeapp.core.mcp.McpConnectorCatalog.find("connector-github"))
+        val row=my.aksara.nativeapp.core.mcp.McpIntegrationService.ServerSummary(entry.id,entry.name,entry.endpoint,
+            setOf("get_file_contents"),1L,authorizationRevision="fixture",authenticated=true)
+        val q="Semak https://github.com/example/project/pull/2"
+        assertEquals(McpChatTools.RepositoryScope("example","project"),McpChatTools.repositoryScope(q))
+        assertEquals(listOf(entry.id),McpChatTools.registeredTargets(q,listOf(row)))
+        assertTrue(McpChatTools.registeredTargets(q+"?token=fixture",listOf(row)).isEmpty())
+        assertTrue(McpChatTools.registeredTargets(q+" https://github.com/other/project",listOf(row)).isEmpty())
+    }
     @Test fun approvedProfileMetadataDoesNotTriggerSecretDetection(){
         val gate=my.aksara.nativeapp.core.network.NativeSensitiveInput
         val profile="""{"login":"fixture","id":362391941,"avatar_url":"https://avatars.githubusercontent.com/u/362391941?v=4","created_at":"2026-11-28T16:09:06Z"}"""
@@ -98,9 +128,13 @@ class McpChatToolsTest {
         val image=McpChatTools.inlineImages(item).getJSONObject(0)
         assertEquals(2,image.length())
         assertEquals("image/png",image.getString("mimeType"))
+        assertTrue(McpChatTools.explicitAttachmentEligible("Use MCP to inspect this image",true,item))
+        assertFalse(McpChatTools.explicitAttachmentEligible("Hello there",false,item))
+        assertFalse(McpChatTools.explicitAttachmentEligible("Use MCP to inspect this image",true,item.copy(sharingAuthorized=false)))
         assertFalse(McpChatTools.attachmentEligible(item.copy(sharingAuthorized=false)))
         assertFalse(McpChatTools.attachmentEligible(item.copy(receiptsJson="[{}]")))
-        assertFalse(McpChatTools.attachmentEligible(item.copy(documentText="x".repeat(8001))))
+        assertTrue(McpChatTools.attachmentEligible(item.copy(documentText="x".repeat(8001))))
+        assertFalse(McpChatTools.attachmentEligible(item.copy(documentText="x".repeat(40001))))
         assertTrue(runCatching{McpChatTools.inlineImages(item.copy(mediaJson=item.mediaJson.replace("png","jpeg")))}.isFailure)
     }
     @Test fun replanOnlyReviewedReadsWithSynthesisBudget(){
@@ -108,7 +142,7 @@ class McpChatToolsTest {
         assertFalse(McpChatTools.canReplanRead(true,0,null,0,0L))
         assertFalse(McpChatTools.canReplanRead(false,2,null,0,0L))
         assertFalse(McpChatTools.canReplanRead(false,0,1,0,0L))
-        assertFalse(McpChatTools.canReplanRead(false,0,null,0,420000L))
+        assertFalse(McpChatTools.canReplanRead(false,0,null,0,2120000L))
         assertTrue(McpChatTools.failedRead("GitHub","get_commit").getBoolean("failed"))
     }
     @Test fun resumeOnlyAdjacentPartialReadsWithMatchingExplicitScope(){
@@ -189,7 +223,8 @@ class McpChatToolsTest {
         assertNotNull(McpChatTools.nativeComposition("Semak repo owner/project dan status linux"))
         assertNull(McpChatTools.nativeComposition("status linux; Semak repo owner/project; install gcc"))
         assertTrue(McpChatTools.documentFits("A small project design note"))
-        assertFalse(McpChatTools.documentFits("x".repeat(8001)))
+        assertTrue(McpChatTools.documentFits("x".repeat(8001)))
+        assertFalse(McpChatTools.documentFits("x".repeat(40001)))
         assertFalse(McpChatTools.documentFits("password"))
         val rows=org.json.JSONArray().put(JSONObject().put("data","x".repeat(300))).put(JSONObject().put("data","new"))
         assertEquals("new",McpChatTools.observationWindow(rows,80).getJSONObject(0).getString("data"))
@@ -377,7 +412,9 @@ class McpChatToolsTest {
         assertFalse(context.has("tools"))
         assertFalse(context.has("approved"))
         assertTrue(McpChatTools.skillFits(guide))
-        assertFalse(McpChatTools.skillFits("x".repeat(8001)))
+        assertTrue(McpChatTools.skillFits("x".repeat(8001)))
+        assertTrue(McpChatTools.skillFits("x".repeat(64000)))
+        assertFalse(McpChatTools.skillFits("x".repeat(64001)))
         assertFalse(McpChatTools.guidance("Semak repo owner/project","").has("selected"))
     }
 
@@ -542,7 +579,7 @@ class McpChatToolsTest {
         assertFalse(McpChatTools.canSelectTool(1, 100000, 1000))
         assertFalse(McpChatTools.canSelectTool(0, 100000, 1000))
         assertFalse(McpChatTools.canSelectTool(null, 240000, 1000))
-        assertFalse(McpChatTools.canSelectTool(null, 1000, 420000))
+        assertFalse(McpChatTools.canSelectTool(null, 1000, 2120000))
     }
 
     @Test fun catalogueContainsEightUniqueHttpsReadOnlyPresets() {
@@ -668,14 +705,14 @@ class McpChatToolsTest {
     }
 
     @Test fun requestDeadlineIncludesDiscoveryAndNeverBecomesNegative(){
-        assertEquals(420000L,McpChatTools.remainingExecutionMs(0L))
-        assertEquals(1L,McpChatTools.remainingExecutionMs(419999L))
-        assertEquals(0L,McpChatTools.remainingExecutionMs(420000L))
+        assertEquals(2120000L,McpChatTools.remainingExecutionMs(0L))
+        assertEquals(1L,McpChatTools.remainingExecutionMs(2119999L))
+        assertEquals(0L,McpChatTools.remainingExecutionMs(2120000L))
         assertEquals(0L,McpChatTools.remainingExecutionMs(Long.MAX_VALUE))
     }
 
     @Test fun freshExchangeBudgetRemainsBounded(){
-        assertEquals(0L,McpChatTools.remainingExecutionMs(420001L))
-        assertEquals(30000L,McpChatTools.remainingExecutionMs(390000L))
+        assertEquals(0L,McpChatTools.remainingExecutionMs(2120001L))
+        assertEquals(30000L,McpChatTools.remainingExecutionMs(2090000L))
     }
 }

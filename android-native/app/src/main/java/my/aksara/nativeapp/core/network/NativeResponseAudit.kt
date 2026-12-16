@@ -10,8 +10,21 @@ internal object NativeResponseAudit {
         val prompt=a?.optJSONObject("prompt")
         fun number(label:String,obj:JSONObject?,key:String){if(obj!=null&&obj.has(key)&&!obj.isNull(key)){val n=obj.optInt(key,-1);if(n in 0..200000)put(label,n.toString())}}
         val routing=item.optJSONObject("routing")
+        val outputBudget=item.optJSONObject("outputBudget")
+        outputBudget?.optString("source")?.takeIf{it in setOf("provider_default","model_metadata","request_grant","model_and_grant","legacy_grant")}?.let{put("Output budget source",it)}
+        number("Output token limit sent",outputBudget,"tokens")
+        (item.opt("partial") as? Boolean)?.takeIf{it}?.let{put("Output incomplete","true")}
         if(routing?.optString("policy")=="observed_health_latency")put("Routing policy","observed_health_latency")
-        routing?.optString("admission")?.takeIf{it in setOf("protected_context","consented_context","standalone","consented_image","consented_document","reduced_context")}?.let{put("Routing admission",it)}
+        routing?.optString("admission")?.takeIf{it in setOf("protected_context","consented_context","standalone","consented_image","consented_document","reduced_context","native_media_capability","explicit_text_scope","authorized_maintenance")}?.let{put("Routing admission",it)}
+        val media=routing?.optJSONArray("mediaAdmission")?:item.optJSONArray("mediaAdmission")
+        if(media!=null)for(i in 0 until minOf(media.length(),32)){
+            val row=media.optJSONObject(i)?:continue
+            val id=row.optString("provider")
+            if(id !in NativeRequestPolicy.memoryProposalProviders)continue
+            val reason=row.optString("reason")
+            if(row.optBoolean("eligible"))put("Media candidate "+id,"Eligible")
+            else if(reason in setOf("not_configured","provider_owned_receipt","media_sharing_disabled","unsupported_media_container","wire_modality_unsupported","compatible_model_unverified","capability_discovery_unavailable","adapter_unavailable"))put("Media candidate "+id,reason)
+        }
         number("Intent preflight ms",routing,"intentElapsedMs")
         number("Gateway routing ms",routing,"elapsedMs")
         number("Prompt sections",prompt,"outputSections")

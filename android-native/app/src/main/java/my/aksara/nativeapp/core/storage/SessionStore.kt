@@ -16,6 +16,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+internal const val SESSION_MESSAGE_MAX_CHARS=100_000
+
 data class Message(
     val id: String, val role: String, val text: String,
     val at: Long = System.currentTimeMillis(), val incomplete: Boolean = false,
@@ -32,8 +34,19 @@ data class Message(
     val intentPreflightMs:Long?=null,
     val gatewayRoutingMs:Long?=null,
     val connectorRepository:String?=null,
-    val connectorWriteReceipts:List<String> = emptyList()
+    val connectorWriteReceipts:List<String> = emptyList(),
+    // Public bundled skill identity only, never guide text or a tool permission.
+    val selectedSkillIds:List<String> = emptyList(),
+    val selectedSkillDigest:String?=null
 )
+
+internal object SkillSelectionJournal {
+    fun validId(value:String)=value.matches(Regex("[a-f0-9]{24}"))
+    fun validDigest(value:String)=value.matches(Regex("[a-f0-9]{64}"))
+    fun ids(rows:JSONArray?):List<String> = if(rows==null||rows.length()>128)emptyList() else
+        (0 until rows.length()).map{rows.optString(it)}.takeIf{it.all(::validId)&&it.distinct().size==it.size}.orEmpty()
+    fun digest(value:String):String?=value.takeIf(::validDigest)
+}
 
 /** Local-only metadata; no connector arguments, remote content or credentials. */
 internal object ConnectorWriteJournal {
@@ -81,7 +94,7 @@ internal data class StreamingCheckpoint(val id:String,val at:Long,val text:Strin
             require(j.getInt("schema")==1)
             val id=j.getString("id")
             val text=j.getString("text")
-            require(id.length in 1..200&&text.length in 1..100_000)
+            require(id.length in 1..200&&text.length in 1..SESSION_MESSAGE_MAX_CHARS)
             return StreamingCheckpoint(id,j.getLong("at"),text)
         }
     }
@@ -139,7 +152,7 @@ class SessionStore(context: Context) {
     private fun readCheckpoint():StreamingCheckpoint? = if(exists(streamCheckpoint))
         runCatching{StreamingCheckpoint.decode(readEncrypted(streamCheckpoint))}.getOrNull() else null
     internal suspend fun saveStreamingCheckpoint(message:Message) = withContext(Dispatchers.IO) {
-        require(exists(file)&&message.role=="assistant"&&message.incomplete&&message.id.length in 1..200&&message.text.length in 1..100_000)
+        require(exists(file)&&message.role=="assistant"&&message.incomplete&&message.id.length in 1..200&&message.text.length in 1..SESSION_MESSAGE_MAX_CHARS)
         val previous=readCheckpoint()
         if(previous==null||previous.id!=message.id||previous.at!=message.at||
             (message.text.length>previous.text.length&&message.text.startsWith(previous.text))) {
@@ -186,7 +199,9 @@ class SessionStore(context: Context) {
                     v.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}"))},
                 if(it.optString("role")=="assistant")it.optJSONArray("connectorWriteReceipts")?.let{receipts->
                     (0 until minOf(receipts.length(),32)).mapNotNull{i->receipts.optString(i).takeIf(ConnectorWriteJournal::valid)}
-                }.orEmpty() else emptyList())
+                }.orEmpty() else emptyList(),
+                if(it.optString("role")=="user")SkillSelectionJournal.ids(it.optJSONArray("selectedSkillIds")) else emptyList(),
+                if(it.optString("role")=="user")SkillSelectionJournal.digest(it.optString("selectedSkillDigest")) else null)
         }
         val fromIndex = runCatching {
             if (!index.baseFile.exists()&&!File(index.baseFile.path+".bak").exists()) emptyList()
@@ -217,6 +232,8 @@ class SessionStore(context: Context) {
                 .put("routingAdmission",it.routingAdmission?:JSONObject.NULL)
                 .put("connectorRepository",if(it.role=="assistant")it.connectorRepository?:JSONObject.NULL else JSONObject.NULL)
                 .put("connectorWriteReceipts",JSONArray(if(it.role=="assistant")it.connectorWriteReceipts.filter(ConnectorWriteJournal::valid).take(32) else emptyList<String>()))
+                .put("selectedSkillIds",JSONArray(if(it.role=="user")it.selectedSkillIds.filter(SkillSelectionJournal::validId).distinct().take(128) else emptyList<String>()))
+                .put("selectedSkillDigest",if(it.role=="user")it.selectedSkillDigest?.let(SkillSelectionJournal::digest)?:JSONObject.NULL else JSONObject.NULL)
                 .put("intentPreflightMs",it.intentPreflightMs?:JSONObject.NULL).put("gatewayRoutingMs",it.gatewayRoutingMs?:JSONObject.NULL)
                 .put("failureClass",it.failureClass?:JSONObject.NULL).put("saraExperience",if(it.role=="user")it.saraExperience?:JSONObject.NULL else JSONObject.NULL)) }
         }

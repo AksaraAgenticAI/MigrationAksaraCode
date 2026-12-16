@@ -45,7 +45,8 @@ internal object AutonomousCore {
     private val auto=Regex("^"+prefix+verb+"""\s+(?:aku\s+)?(?:satu\s+|sebuah\s+)?(?:fail|artifak|artifact)\s*(?:[:,-]\s*|\s+)(.+)$""",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL))
     private val resume=Regex("^"+prefix+"""(?:sambung(?:kan)?|pulihkan|resume|ulang)\s+(?:semula\s+)?(?:tugasan|task|checkpoint)\s+(?:autonomous\s+)?(?:id\s+)?([a-f0-9-]{36})[.!]?$""",RegexOption.IGNORE_CASE)
     private val status=Regex("^"+prefix+"""(?:(?:semak|cek|check|tunjuk(?:kan)?|lihat|senaraikan)\s+)?(?:status\s+(?:tugasan\s+)?autonomous(?:\s+core)?|checkpoint\s+autonomous|tugasan\s+autonomous|autonomous\s+status)[?.!]*$""",RegexOption.IGNORE_CASE)
-    private val noRun=Regex("""(?:^|\s)(?:jangan|don't|do not|tanpa)\s+(?:guna(?:kan)?|jalankan|run|buat|jana|hermes|opencode)\b""",RegexOption.IGNORE_CASE)
+    private val noRun=Regex("^"+prefix+"""(?:jangan|don't|do not|tanpa)\s+(?:guna(?:kan)?|jalankan|run|buat|jana|hermes|opencode)\b""",RegexOption.IGNORE_CASE)
+    private val excludesAgent=Regex("""\b(?:tanpa|without|jangan|do not|don't)\s+(?:(?:guna(?:kan)?|use|jalankan|run)\s+)?(?:hermes|opencode|agentic\s+ai)\b""",RegexOption.IGNORE_CASE)
     private fun agent(name:String)=when {
         name.startsWith("hermes",true)->Agent.HERMES
         name.equals("opencode",true)->Agent.OPENCODE
@@ -128,14 +129,16 @@ internal object AutonomousCore {
         require(!noRun.containsMatchIn(q)){"Tiada pelaksanaan apabila pengguna meminta jangan jalankan."}
         resume.matchEntire(q)?.let{return Task(Kind.VIDEO,Agent.LOCAL,"resume:"+it.groupValues[1].lowercase())}
         if(q.equals("benchmark providers",true))return Task(Kind.TEXT,Agent.BENCHMARK,"providers")
-        AutonomousWorkspace.executionRoute(q)?.let{route->
+        val agentExcluded=excludesAgent.containsMatchIn(q)
+        if(agentExcluded)typed(q)?.let{return Task(it,Agent.GATEWAY,q)}
+        AutonomousWorkspace.executionRoute(q)?.takeUnless{agentExcluded}?.let{route->
             return Task(if(route==Agent.MEDIA_AGENT)Kind.VIDEO else Kind.ZIP,route,q)
         }
-        naturalAgent.matchEntire(q)?.let{
+        naturalAgent.matchEntire(q)?.takeUnless{agentExcluded}?.let{
             val objective=it.groupValues[2].trim()
             return Task(requestedKind(objective),agent(it.groupValues[1]),objective)
         }
-        trailingAgent.matchEntire(q)?.let{
+        trailingAgent.matchEntire(q)?.takeUnless{agentExcluded}?.let{
             val objective=it.groupValues[1].trim()
             if(AutonomousVideo.matches(objective)||Regex("^"+prefix+verb+"\\s+.+$",setOf(RegexOption.IGNORE_CASE,RegexOption.DOT_MATCHES_ALL)).matches(objective))
                 return Task(requestedKind(objective),agent(it.groupValues[2]),objective)
@@ -185,9 +188,10 @@ internal object AutonomousCore {
         val prompt="Understand the user's actual task in any language, not keywords. Return exactly JSON {\"kind\":\"VIDEO|PDF|DOCX|REPORT|CODE|TEXT|CSV|JSON|HTML|XLSX|PPTX|IMAGE|WORKSPACE|EXECUTION|UNSUPPORTED\"}. "+
             "WORKSPACE for multiple artifacts or source-backed research with a report. EXECUTION for explicit real computation, software build/test, file conversion, analysis with code, or local tools. CODE only for source without execution. VIDEO for silent procedural animation; IMAGE only if requested. Do not turn informational questions into execution. Never infer permission for unrelated files, credentials, paid services, package installation or external writes. No shell or extra keys. Request: "+task.objective
         var failure:Exception?=null
-        repeat(2){
+        val automaticRetry=withContext(Dispatchers.IO){AutonomousWorkspace.automaticRoute(api.autonomousRouteBinding())}
+        repeat(if(automaticRetry)2 else 1){
             try{
-                val reply=withTimeout(45_000){AutonomousRuntimeCatalog.query(api,prompt+if(it==0)"" else "\nReturn valid single-key JSON only.").reply}
+                val reply=withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,45_000L)){AutonomousRuntimeCatalog.query(api,prompt+if(it==0)"" else "\nReturn valid single-key JSON only.").reply}
                 val planned=semanticPlan(reply,task.objective)
                 emit("autonomous.plan","returned")
                 return planned.copy(inlineInput=task.inlineInput,backgroundArtifactId=task.backgroundArtifactId)
@@ -246,8 +250,8 @@ internal object AutonomousCore {
             }}
         }else null
 
-        AutonomousMediaService.runWork(context,id,task.kind==Kind.VIDEO||task.kind==Kind.ZIP||task.agent in setOf(Agent.AUTO,Agent.QUEUE,Agent.QUEUE_RESUME),progress,timeoutMs=if(task.kind==Kind.ZIP||task.agent in setOf(Agent.AUTO,Agent.SETUP,Agent.QUEUE,Agent.QUEUE_RESUME))7_200_000L else 2_100_000L,
-            resumeProjectId=if(api.usesPersonalInference())null else when(task.agent){Agent.PROJECT,Agent.QUEUE->id;Agent.PROJECT_RESUME,Agent.QUEUE_RESUME->task.objective.trim();else->null}){emit->
+        AutonomousMediaService.runWork(context,id,task.kind==Kind.VIDEO||task.kind==Kind.ZIP||task.agent in setOf(Agent.AUTO,Agent.QUEUE,Agent.QUEUE_RESUME),progress,timeoutMs=if(task.kind==Kind.ZIP||task.agent in setOf(Agent.AUTO,Agent.SETUP,Agent.QUEUE,Agent.QUEUE_RESUME))7_200_000L else if(api.usesPersonalInference())2_160_000L else 2_100_000L,
+            resumeProjectId=when(task.agent){Agent.PROJECT,Agent.QUEUE->id;Agent.PROJECT_RESUME,Agent.QUEUE_RESUME->task.objective.trim();else->null}){emit->
             dispatch(context,api,id,task,emit,scopedApproval)
         }
     }
@@ -280,24 +284,32 @@ internal object AutonomousCore {
             return coroutineScope {
             emit("autonomous.plan","running")
             val planned=if(task.agent==Agent.AUTO){
-                val response=withTimeout(45_000){AutonomousRuntimeCatalog.query(api,
+                val response=withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,45_000L)){AutonomousRuntimeCatalog.query(api,
                     "Classify the requested artifact only. Return exactly JSON {\"kind\":\"VIDEO|PDF|DOCX|REPORT|CODE|TEXT|CSV|JSON|HTML|XLSX|PPTX|UNSUPPORTED\"} with one enum value, no markdown. VIDEO is silent procedural animation; CODE is Python source, never executed. Use UNSUPPORTED when a requested action or artifact is outside this list; do not substitute a text answer. Request: "+task.objective)}
                 parsePlan(response.reply,task.objective)
             }else task
             emit("autonomous.plan","returned")
             planned.personalMedia?.let{media->
                 media.recoveryId?.let{original->
-                    val receipt=withContext(Dispatchers.IO){AutonomousJournal.videoReceipt(context,original)}
+                    val published=withContext(Dispatchers.IO){AutonomousJournal.prepareVideoRecovery(context,original,id)}
                     AutonomousJournal.write(context,id,"running",null)
                     try{
-                        val file=PersonalMediaArtifact.create(context,api,id,media,emit,recovery=receipt)
-                        AutonomousJournal.write(context,id,"complete",null)
-                        withContext(NonCancellable+Dispatchers.IO){runCatching{AutonomousJournal.markVideoRecovered(context,original,id)};Unit}
+                        val file=if(published!=null){
+                            AutonomousArtifactIndex.copyToMessage(context,published,id)
+                        }else{
+                            val receipt=withContext(Dispatchers.IO){AutonomousJournal.videoReceipt(context,original)}
+                            PersonalMediaArtifact.create(context,api,id,media,emit,recovery=receipt,
+                                onReceipt={updated->AutonomousJournal.recordVideoReceipt(context,original,updated)})
+                        }
+                        withContext(NonCancellable+Dispatchers.IO){
+                            if(published==null)AutonomousJournal.markVideoRecovered(context,original,id)
+                            AutonomousJournal.write(context,id,"complete",null)
+                        }
                         return@coroutineScope file
                     }catch(e:CancellationException){AutonomousJournal.write(context,id,"cancelled",null);throw e}
                     catch(e:Exception){AutonomousJournal.write(context,id,"failed",null);throw e}
                 }
-                AutonomousJournal.write(context,id,"running",null)
+                AutonomousJournal.beginPaid(context,id)
                 val dispatched=java.util.concurrent.atomic.AtomicBoolean(false)
                 try{
                     val file=PersonalMediaArtifact.create(context,api,id,media,emit,beforePost={
@@ -324,8 +336,8 @@ internal object AutonomousCore {
             }
             val resumeId=planned.objective.takeIf{planned.agent==Agent.LOCAL&&it.startsWith("resume:")}?.removePrefix("resume:")?.trim()
             val staged=resumeId?.let{withContext(Dispatchers.IO){AutonomousJournal.staged(context,it)}}
-            val kind=staged?.first?:requireNotNull(planned.kind)
-            val pdfPages=if(kind==Kind.PDF)requestedPdfPages(planned.objective)else null
+            val kind=staged?.kind?:requireNotNull(planned.kind)
+            val pdfPages=if(kind==Kind.PDF)staged?.pdfPages?:requestedPdfPages(planned.objective)else null
             if(planned.agent==Agent.LOCAL&&NativeExecutionIntent.mediaKind(planned.objective)==kind){
                 val input=requireNotNull(planned.inlineInput){"Attach local media for native execution."}
                 AutonomousJournal.write(context,id,"running",null)
@@ -405,19 +417,19 @@ internal object AutonomousCore {
                 AutonomousJournal.write(context,id,"running",null)
                 try{
                     emit("autonomous.content","running")
-                    val content=staged?.second?:when(planned.agent){
+                    val content=staged?.content?:when(planned.agent){
                         Agent.SETUP->AutonomousRuntimeCatalog.setup(context,planned.objective,emit)
                         Agent.BENCHMARK->AutonomousRuntimeCatalog.benchmark(api,emit)
                         Agent.PYTHON->AutonomousHeadlessAgent.run(context,planned,emit)
                         Agent.HERMES,Agent.OPENCODE,Agent.AGENTIC_AUTO->AutonomousHeadlessAgent.run(context,planned.copy(objective=AutonomousExtraFormats.instructions(kind)+planned.objective),emit,selectionTask=planned,approve=approve)
-                        else->withTimeout(90_000){AutonomousRuntimeCatalog.query(api,
+                        else->withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,90_000L)){AutonomousRuntimeCatalog.query(api,
                             "Produce the actual requested "+kind.name+" content, not instructions for making the file. "+
                             (if(kind==Kind.CODE)"Return raw Python source only, no fences. Source will NOT be executed. " else AutonomousExtraFormats.instructions(kind))+
                             (pdfPages?.let{"Use plain text with about "+(it*25)+" short lines, enough for exactly "+it+" pages; do not use page-number headers. "}?: "")+
                             "User request: "+planned.objective).reply}
                     }
                     require(content.isNotBlank()&&content.length<=100_000){"Kandungan kosong atau terlalu besar."}
-                    withContext(Dispatchers.IO){AutonomousJournal.stage(context,id,kind,content)}
+                    withContext(Dispatchers.IO){AutonomousJournal.stage(context,id,kind,content,pdfPages)}
                     emit("autonomous.content","returned")
                     emit("autonomous.export","running")
                     val output=withContext(Dispatchers.IO){AutonomousArtifacts.create(context,id,kind,content,pdfPages)}
@@ -692,7 +704,16 @@ internal object AutonomousHeadlessAgent {
 internal object AutonomousJournal {
     private fun valid(id:String)=runCatching{UUID.fromString(id).toString()==id}.getOrDefault(false)
     private fun directory(context:Context)=File(context.filesDir,"autonomous-journal").also{require(!Files.isSymbolicLink(it.toPath())&&(it.isDirectory||it.mkdir()))}
-    fun write(context:Context,id:String,status:String,spec:AutonomousVideo.Spec?){
+    internal fun mayBeginPaid(prior:String?):Boolean = prior !in setOf("unknown","complete","recovered","running")
+    @Synchronized fun beginPaid(context:Context,id:String){
+        require(valid(id))
+        val atomic=AtomicFile(File(directory(context),id+".json"))
+        // An existing unreadable checkpoint is not proof that no POST occurred.
+        val prior=if(atomic.baseFile.exists()||File(atomic.baseFile.path+".bak").exists())read(context,id).getString("status") else null
+        require(mayBeginPaid(prior)){"This task already has an active or dispatched operation. Recover or verify its outcome instead."}
+        write(context,id,"running",null)
+    }
+    @Synchronized fun write(context:Context,id:String,status:String,spec:AutonomousVideo.Spec?){
         require(valid(id))
         val data=JSONObject().put("id",id).put("status",status).put("at",System.currentTimeMillis())
         spec?.let{data.put("seconds",it.seconds).put("width",it.width).put("height",it.height).put("fps",it.fps).put("scene",AutonomousScene.encode(it.scene)).put("backgroundArtifactId",it.backgroundArtifactId?:JSONObject.NULL)}
@@ -700,11 +721,30 @@ internal object AutonomousJournal {
         val out=atomic.startWrite()
         try{out.write(data.toString().toByteArray());atomic.finishWrite(out)}catch(e:Exception){atomic.failWrite(out);throw e}
     }
+    @Synchronized fun hasUncertainDispatch(context:Context,id:String):Boolean{
+        if(!valid(id))return false
+        val f=File(directory(context),id+".json")
+        if(!f.exists()&&!File(f.path+".bak").exists())return false
+        return runCatching{
+            val row=read(context,id)
+            if(row.optString("status")!="unknown")false else {
+                reconcilePublishedVideo(context,id,row)
+                row.optString("status")=="unknown"&&AutonomousArtifacts.lookup(context,id)==null
+            }
+        }.getOrDefault(true)
+    }
     private fun read(context:Context,id:String):JSONObject{
         require(valid(id)){"ID tugasan tidak sah."}
         val f=File(directory(context),id+".json")
-        require(!Files.isSymbolicLink(f.toPath())&&f.isFile&&f.length()<=262144)
-        return JSONObject(String(AtomicFile(f).readFully(),Charsets.UTF_8))
+        // AtomicFile may need to restore its legacy .bak after a crash. Check
+        // both private paths before opening, not just the missing base file.
+        val backup=File(f.path+".bak")
+        require(listOf(f,backup).all{!Files.isSymbolicLink(it.toPath())&&(!it.exists()||it.isFile&&it.length()<=262144)})
+        require(f.isFile||backup.isFile)
+        return AtomicFile(f).openRead().use{input->
+            require(input.channel.size()<=262144)
+            JSONObject(String(input.readBytes(),Charsets.UTF_8))
+        }
     }
     private fun replaceReceipt(context:Context,id:String,row:JSONObject){
         val atomic=AtomicFile(File(directory(context),id+".json"))
@@ -717,8 +757,18 @@ internal object AutonomousJournal {
         if(row.has("videoReceipt")){
             val prior=row.getJSONObject("videoReceipt")
             require(prior.getString("operation")==receipt.operation&&prior.getString("credentialFingerprint")==receipt.credentialFingerprint&&prior.optString("provider","gemini")==receipt.provider)
+            val known=prior.optString("fileId").takeIf{it.isNotBlank()}
+            require(known==null||receipt.fileId==null||known==receipt.fileId)
+            val knownModel=prior.optString("model").takeIf{it.isNotBlank()}
+            require(knownModel==null||receipt.model==null||knownModel==receipt.model)
+            if(known==null&&receipt.fileId!=null||knownModel==null&&receipt.model!=null){
+                receipt.fileId?.let{prior.put("fileId",it)}
+                receipt.model?.let{prior.put("model",it)}
+                replaceReceipt(context,id,row)
+            }
         }else{
-            row.put("videoReceipt",JSONObject().put("operation",receipt.operation).put("credentialFingerprint",receipt.credentialFingerprint).put("provider",receipt.provider))
+            row.put("videoReceipt",JSONObject().put("operation",receipt.operation).put("credentialFingerprint",receipt.credentialFingerprint).put("provider",receipt.provider)
+                .apply{receipt.fileId?.let{put("fileId",it)};receipt.model?.let{put("model",it)}})
             replaceReceipt(context,id,row)
         }
     }
@@ -726,17 +776,64 @@ internal object AutonomousJournal {
         val row=read(context,id)
         require(row.optString("status")=="unknown"&&row.has("videoReceipt")){"No recoverable video operation receipt for this task."}
         val receipt=row.getJSONObject("videoReceipt")
-        return PersonalVideoReceipt(receipt.getString("operation"),receipt.getString("credentialFingerprint"),receipt.optString("provider","gemini"))
+        return PersonalVideoReceipt(receipt.getString("operation"),receipt.getString("credentialFingerprint"),receipt.optString("provider","gemini"),receipt.optString("fileId").takeIf{it.isNotBlank()},receipt.optString("model").takeIf{it.isNotBlank()})
+    }
+    // The original operation owns the durable link before the read-only download.
+    // A verified ready artifact wins over an interrupted local completion write.
+    internal fun recoveryArtifactId(row:JSONObject,verified:(String)->Boolean):String?{
+        val field=when(row.optString("status")){"unknown"->"recoveryAttempt";"recovered"->"recoveredArtifact";else->return null}
+        return row.optString(field).takeIf{valid(it)&&verified(it)}
+    }
+    private fun reconcilePublishedVideo(context:Context,original:String,row:JSONObject):String?{
+        val artifact=recoveryArtifactId(row){AutonomousArtifacts.lookup(context,it)?.kind==AutonomousCore.Kind.VIDEO}?:return null
+        if(row.optString("status")=="unknown"){
+            require(row.has("videoReceipt")&&artifact!=original)
+            row.remove("videoReceipt");row.remove("recoveryAttempt")
+            row.put("status","recovered").put("recoveredArtifact",artifact)
+            replaceReceipt(context,original,row)
+        }
+        return artifact
+    }
+    @Synchronized fun publishedRecoveryId(context:Context,original:String):String?=runCatching{
+        reconcilePublishedVideo(context,original,read(context,original))
+    }.getOrNull()
+    @Synchronized fun prepareVideoRecovery(context:Context,original:String,attempt:String):String?{
+        require(valid(attempt)&&original!=attempt)
+        val row=read(context,original)
+        reconcilePublishedVideo(context,original,row)?.let{return it}
+        if(row.optString("status")=="unknown"&&row.has("videoReceipt")&&AutonomousArtifacts.lookup(context,original)?.kind==AutonomousCore.Kind.VIDEO){
+            row.remove("videoReceipt");row.remove("recoveryAttempt");row.put("status","complete")
+            replaceReceipt(context,original,row);return original
+        }
+        require(row.optString("status")=="unknown"&&row.has("videoReceipt")){"No recoverable video operation receipt for this task."}
+        row.put("recoveryAttempt",attempt)
+        replaceReceipt(context,original,row)
+        return null
     }
     @Synchronized fun markVideoRecovered(context:Context,original:String,artifactId:String){
         require(valid(artifactId)&&original!=artifactId)
         val row=read(context,original)
-        require(row.optString("status")=="unknown"&&row.has("videoReceipt"))
+        if(row.optString("status")=="recovered"&&row.optString("recoveredArtifact")==artifactId)return
+        require(row.optString("status")=="unknown"&&row.has("videoReceipt")&&row.optString("recoveryAttempt")==artifactId)
         require(AutonomousArtifacts.lookup(context,artifactId)?.kind==AutonomousCore.Kind.VIDEO)
-        row.remove("videoReceipt")
+        row.remove("videoReceipt");row.remove("recoveryAttempt")
         row.put("status","recovered").put("recoveredArtifact",artifactId)
         replaceReceipt(context,original,row)
     }
+    @Synchronized fun resumeHint(context:Context,id:String):String?=runCatching{
+        val row=read(context,id)
+        val published=reconcilePublishedVideo(context,id,row)
+        when{
+            published!=null->"/agent artifact: "+published
+            row.optString("status")=="unknown"&&row.has("videoReceipt")->{
+                videoReceipt(context,id)
+                "/agent run recovervideo: "+id
+            }
+            row.optString("status") in setOf("running","failed","cancelled")&&
+                (staged(context,id)!=null||runCatching{resumeSpec(context,id)}.isSuccess)->"/agent resume: "+id
+            else->null
+        }
+    }.getOrNull()
     fun resumeSpec(context:Context,id:String):AutonomousVideo.Spec{
         val j=read(context,id)
         require(j.getString("status") in setOf("running","failed","cancelled")&&j.has("seconds")){"Tiada checkpoint yang boleh diulang; agent dan panggilan provider tidak dimainkan semula."}
@@ -744,24 +841,56 @@ internal object AutonomousJournal {
         require(AutonomousVideo.valid(s))
         return s
     }
-    fun stage(context:Context,id:String,kind:AutonomousCore.Kind,content:String){
-        require(valid(id)&&kind!=AutonomousCore.Kind.VIDEO&&content.length in 1..100_000)
+    internal data class ExportCheckpoint(val kind:AutonomousCore.Kind,val content:String,val pdfPages:Int?=null){
+        init{
+            require(kind in exportKinds&&content.length in 1..100_000)
+            require(pdfPages==null||kind==AutonomousCore.Kind.PDF&&pdfPages in 1..20)
+        }
+        fun encode()=JSONObject().put("kind",kind.name).put("content",content).apply{pdfPages?.let{put("pdfPages",it)}}
+    }
+    private val exportKinds=setOf(AutonomousCore.Kind.PDF,AutonomousCore.Kind.DOCX,AutonomousCore.Kind.REPORT,
+        AutonomousCore.Kind.CODE,AutonomousCore.Kind.TEXT,AutonomousCore.Kind.CSV,AutonomousCore.Kind.JSON,
+        AutonomousCore.Kind.HTML,AutonomousCore.Kind.XLSX,AutonomousCore.Kind.PPTX)
+    internal fun decodeExport(data:JSONObject)=ExportCheckpoint(AutonomousCore.Kind.valueOf(data.getString("kind")),
+        data.getString("content"),if(data.has("pdfPages"))data.getInt("pdfPages")else null)
+    fun stage(context:Context,id:String,kind:AutonomousCore.Kind,content:String,pdfPages:Int?=null){
+        require(valid(id))
+        val checkpoint=ExportCheckpoint(kind,content,pdfPages)
         val f=File(directory(context),id+".stage");require(!Files.isSymbolicLink(f.toPath()))
         val atomic=AtomicFile(f);val out=atomic.startWrite()
-        try{out.write(JSONObject().put("kind",kind.name).put("content",content).toString().toByteArray());atomic.finishWrite(out)}
+        try{out.write(checkpoint.encode().toString().toByteArray());atomic.finishWrite(out)}
         catch(e:Exception){atomic.failWrite(out);throw e}
     }
-    fun staged(context:Context,id:String):Pair<AutonomousCore.Kind,String>?{
+    fun staged(context:Context,id:String):ExportCheckpoint?{
         val j=read(context,id)
         require(j.getString("status") in setOf("running","failed","cancelled")){"Tugasan telah lengkap."}
         val f=File(directory(context),id+".stage")
-        if(!f.exists())return null
-        require(!Files.isSymbolicLink(f.toPath())&&f.isFile&&f.length()<=800_000)
-        val data=JSONObject(String(AtomicFile(f).readFully(),Charsets.UTF_8))
-        val kind=AutonomousCore.Kind.valueOf(data.getString("kind"))
-        val content=data.getString("content")
-        require(kind!=AutonomousCore.Kind.VIDEO&&content.length in 1..100_000)
-        return kind to content
+        val backup=File(f.path+".bak")
+        require(listOf(f,backup,File(f.path+".new")).none{Files.isSymbolicLink(it.toPath())})
+        if(!f.exists()&&!backup.exists())return null
+        val data=AtomicFile(f).openRead().use{input->
+            require(input.channel.size() in 1L..800_000L)
+            JSONObject(String(input.readBytes(),Charsets.UTF_8))
+        }
+        return decodeExport(data)
+    }
+    // Process recreation may finish a local export, never repeat the inference
+    // or external agent which produced its already persisted content.
+    internal fun automaticExport(context:Context,id:String):ExportCheckpoint?=runCatching{
+        if(read(context,id).optString("status")!="running")null else staged(context,id)
+    }.getOrNull()
+    internal suspend fun finishExport(context:Context,id:String,checkpoint:ExportCheckpoint,emit:(String,String)->Unit):File=withContext(Dispatchers.IO){
+        val existing=AutonomousArtifacts.lookup(context,id)
+        val output=if(existing!=null){require(existing.kind==checkpoint.kind);existing.file}else{
+            AutonomousArtifactIndex.cleanInterruptedExport(context,id,checkpoint.kind)
+            ensureActive()
+            emit("autonomous.export","running")
+            AutonomousArtifacts.create(context,id,checkpoint.kind,checkpoint.content,checkpoint.pdfPages)
+        }
+        write(context,id,"complete",null)
+        clearStage(context,id)
+        emit("autonomous.export","returned")
+        output
     }
     fun clearStage(context:Context,id:String){require(valid(id));AtomicFile(File(directory(context),id+".stage")).delete()}
     fun status(context:Context):String{

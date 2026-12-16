@@ -192,6 +192,29 @@ class NativeGatewayContractTest {
         payload.put("contextFallback",true)
         assertTrue(plan().getJSONArray("providers").length()>1)
     }
+    @Test fun adaptiveInputGrantsComposeWithoutGrantingUnrelatedContext(){
+        val p=JSONObject().put("question","rujuk sesi lama: Kotlin")
+            .put("equalProviderPool",true).put("contextFallback",false)
+            .put("episodicContext","prior Kotlin design").put("skillContext","selected guide")
+            .put("documentText","selected document").put("documentFallbackConsent",true)
+            .put("media",JSONArray().put(JSONObject().put("mimeType","image/png").put("data","AAAA")))
+            .put("imageFallbackConsent",true)
+        fun count()=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan").getJSONArray("providers").length()
+        assertEquals(NativeRequestPolicy.memoryProposalProviders.size,count())
+        p.put("documentFallbackConsent",false);assertEquals(0,count())
+        p.put("documentFallbackConsent",true).put("imageFallbackConsent",false);assertEquals(0,count())
+        p.put("imageFallbackConsent",true).put("memoryNotes","unapproved memory");assertEquals(0,count())
+        p.put("contextFallback",true);assertEquals(NativeRequestPolicy.memoryProposalProviders.size,count())
+        p.put("question","Analyze selected data");assertEquals(0,count())
+    }
+    @Test fun taskSynthesisUsesModernPoolInsteadOfLegacyVendorPin(){
+        val p=JSONObject().put("question","Synthesize results about public health")
+            .put("nativeSynthesis",true).put("adaptiveTaskInference",true).put("equalProviderPool",true)
+        val plan=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan")
+        assertTrue(plan.getBoolean("equalProviderPool"))
+        assertTrue(plan.getJSONArray("providers").length()>1)
+        assertFalse(plan.getBoolean("search"))
+    }
     @Test fun ownerCrossReviewUsesOnlyAuthorizedOrdinaryTextScope(){
         val input=JSONObject().put("question","Audit reka bentuk Kotlin").put("thoughtMode","gelap")
             .put("equalProviderPool",true).put("contextFallback",true).put("memoryNotes","owner note")
@@ -201,6 +224,33 @@ class NativeGatewayContractTest {
         assertFalse(plan().getBoolean("verify"))
         input.put("contextFallback",true).put("skillContext","selected guide")
         assertFalse(plan().getBoolean("verify"))
+    }
+    @Test fun selectedSkillDoesNotDisableExplicitPublicResearch(){
+        val p=JSONObject().put("question","Cari sumber awam: sejarah Kotlin")
+            .put("equalProviderPool",true).put("contextFallback",true).put("skillContext","selected guide")
+        fun plan()=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan")
+        assertTrue(plan().getBoolean("search"))
+        assertEquals("sejarah Kotlin",plan().getString("publicQuery"))
+        p.put("question","Cari sumber awam: token = fixture")
+        assertFalse(plan().getBoolean("search"))
+    }
+    @Test fun explicitPublicQueryComposesWithAuthorizedDocumentMediaAndSkill(){
+        val p=JSONObject().put("question","Cari sumber awam: sejarah Kotlin")
+            .put("equalProviderPool",true).put("contextFallback",true).put("skillContext","selected guide")
+            .put("documentText","private attachment text").put("documentFallbackConsent",true)
+            .put("media",org.json.JSONArray().put(JSONObject().put("mimeType","image/png").put("data","AAAA")))
+            .put("imageFallbackConsent",true)
+        fun plan()=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan")
+        assertEquals("sejarah Kotlin",plan().getString("publicQuery"))
+        assertTrue(plan().getBoolean("search"))
+        assertTrue(plan().getJSONArray("providers").length()>1)
+        p.put("documentFallbackConsent",false)
+        assertEquals(0,plan().getJSONArray("providers").length())
+        p.put("documentFallbackConsent",true).put("question","Cari sumber awam: token = fixture")
+        assertTrue(plan().isNull("publicQuery"))
+        assertFalse(plan().getBoolean("search"))
+        p.put("question","Cari sumber awam: sejarah Kotlin").put("nativeSynthesis",true)
+        assertTrue(plan().isNull("publicQuery"))
     }
     @Test fun ownerModelAdmissionDoesNotUsePublicDomainVocabularyAsAVeto(){
         val p=JSONObject().put("question","Aku minat kesihatan mental").put("equalProviderPool",true)
@@ -226,8 +276,7 @@ class NativeGatewayContractTest {
         assertTrue(plan(JSONObject(base.toString()).put("skillContext","selected guide").put("contextFallback",false).put("memoryNotes","")).getJSONArray("providers").length()>1)
         val media=JSONArray().put(JSONObject().put("mimeType","application/pdf").put("data","AAAA"))
         val mediaPlan=plan(JSONObject(base.toString()).put("media",media).put("imageFallbackConsent",true))
-        assertEquals(1,mediaPlan.getJSONArray("providers").length())
-        assertEquals("gemini",mediaPlan.getJSONArray("providers").getString(0))
+        assertEquals(NativeRequestPolicy.memoryProposalProviders.sorted(),(0 until mediaPlan.getJSONArray("providers").length()).map{mediaPlan.getJSONArray("providers").getString(it)})
         val summary=plan(JSONObject().put("summarize",true).put("maintenancePool",true))
         assertTrue(summary.getBoolean("maintenancePool"))
         assertTrue(summary.getJSONArray("providers").length()>1)
@@ -329,4 +378,54 @@ class NativeGatewayContractTest {
         assertEquals(1,providers(image).length())
         assertTrue(providers(image.put("imageFallbackConsent",true)).length()>1)
     }
+
+    @Test fun ordinaryFreshnessWordsAreNotResearchOrOutputRestrictions(){
+        for(question in listOf("Aku sekarang tinggal di Shah Alam","My current project is Aksara","Google Gemini ialah model AI","Apa model kau guna sekarang?","Aku suka jawapan ringkas","Terangkan apa itu objek JSON")){
+            val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
+            assertFalse(question,plan.getBoolean("search"))
+            assertEquals(question,"default",plan.getString("format"))
+        }
+        for(question in listOf("cari di web Kotlin","google Kotlin","cari maklumat Kotlin","Apa harga bitcoin sekarang?","Berita teknologi terkini","What is the latest Kotlin version?")){
+            val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
+            assertTrue(question,plan.getBoolean("search"))
+        }
+        for(question in listOf("Cari sumber Kotlin tanpa internet","Search for news, do not browse","Cari berita terkini, jangan guna web")){
+            assertFalse(question,NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan").getBoolean("search"))
+        }
+        assertEquals("concise",NativeRequestPolicy.prepare(JSONObject().put("question","Terangkan ringkas")).getJSONObject("nativePlan").getString("format"))
+    }
+
+    @Test fun incidentalSentenceCountsAndMentionedUrlsDoNotForceRoutes(){
+        for(q in listOf("Aku ada tiga ayat dalam puisi ini","My document has two sentences","Bina contoh kod dengan URL https://example.org/")){
+            val p=NativeRequestPolicy.prepare(JSONObject().put("question",q)).getJSONObject("nativePlan")
+            assertEquals(q,"default",p.getString("format"))
+            assertFalse(q,p.getBoolean("url"))
+        }
+        assertEquals("three_sentences",NativeCognitivePlan.format("Jawab 3 ayat"))
+        assertTrue(NativeRequestPolicy.prepare(JSONObject().put("question","Baca https://example.org/")).getJSONObject("nativePlan").getBoolean("url"))
+    }
+
+    @Test fun adaptiveInlineMediaAdvertisesCompatibleCandidatesWithoutPortableReceipts(){
+        for(mime in listOf("audio/mpeg","audio/wav","video/mp4","application/pdf")){
+            val p=JSONObject().put("question","Analyze attachment").put("equalProviderPool",true)
+                .put("media",JSONArray().put(JSONObject().put("mimeType",mime).put("data","AAAA")))
+            fun candidates()=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan").getJSONArray("providers").let{r->(0 until r.length()).map{r.getString(it)}}
+            assertTrue(candidates().isEmpty())
+            p.put("imageFallbackConsent",true)
+            assertEquals(NativeRequestPolicy.memoryProposalProviders.sorted(),candidates())
+            p.put("fileUploads",JSONArray().put("provider-owned-receipt"))
+            assertEquals(NativeRequestPolicy.memoryProposalProviders.sorted(),candidates())
+        }
+    }
+    @Test fun ordinaryChatDelegatesOutputBudgetButInternalWorkRemainsBounded(){
+        for(question in listOf("Apa khabar","Jawab dalam tiga ayat","Tulis dokumen panjang dengan terperinci","Audit Kotlin")){
+            val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
+            assertEquals("provider",plan.getString("outputBudgetMode"))
+            assertTrue(plan.isNull("outputBudget"))
+        }
+        val internal=NativeRequestPolicy.prepare(JSONObject().put("question","Extract user facts").put("nativeSynthesis",true)).getJSONObject("nativePlan")
+        assertEquals("bounded",internal.getString("outputBudgetMode"))
+        assertTrue(internal.getInt("outputBudget")>0)
+    }
+
 }

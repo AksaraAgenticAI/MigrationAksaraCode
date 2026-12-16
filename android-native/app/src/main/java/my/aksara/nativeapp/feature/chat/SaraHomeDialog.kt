@@ -146,8 +146,8 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                     val story=contents["06_my_story"]
                     AksaraDialogHeader(SaraContentCatalog.memoryLabel(SaraContentCatalog.localized(story?.optJSONObject("title"),english)),::back,closeModal=false)
                     // Match the canonical Memory Summary projection; never expose memory while disabled.
-                    val sections=remember(chat?.loaded,chat?.memoryEnabled,chat?.memoryNotes){
-                        if(chat?.loaded==true&&chat.memoryEnabled)AksaraMemoryProfile.sections(chat.memoryNotes) else emptyList()
+                    val sections=remember(chat?.loaded,chat?.memoryEnabled,chat?.memoryNotes,english){
+                        if(chat?.loaded==true&&chat.memoryEnabled)memoryPresentationSections(chat.memoryNotes,english) else emptyList()
                     }
                     if(chat?.loaded!=true||!chat.memoryEnabled)AksaraText(SaraContentCatalog.entry(story,"sara.story.unavailable",english,"states"))
                     else if(sections.isEmpty()&&chat.personalGoals.isEmpty())AksaraText(SaraContentCatalog.entry(story,"sara.story.empty",english,"states"))

@@ -49,7 +49,7 @@ internal object ChatAutonomousTurnRunner {
                         "knowledge"->AutonomousWorkspace.knowledge(ctx)
                         "capabilities"->AutonomousWorkspace.capabilities(ctx)
                         "projects"->AutonomousWorkspace.status(ctx)
-                        else->"Active: "+(AutonomousMediaService.activeId()?:"none")+"\n\n"+AutonomousJournal.status(ctx)+"\n\nProjects:\n"+AutonomousWorkspace.status(ctx)
+                        else->"Active: "+(AutonomousMediaService.activeId()?:"none")+"\n\n"+AutonomousMediaService.history(ctx)+"\n\n"+AutonomousJournal.status(ctx)+"\n\nProjects:\n"+AutonomousWorkspace.status(ctx)
                     }
                 } to true
             }else{
@@ -73,8 +73,10 @@ internal object ChatAutonomousTurnRunner {
                 if(naturalMediaCommand!=null){
                     val paid=requireNotNull(task.personalMedia)
                     val params=org.json.JSONObject().put("model",paid.model).put("prompt",paid.prompt)
-                        .put("size",paid.size).put(if(paid.video)"aspect_ratio" else "quality",paid.quality)
-                        .apply{if(paid.video)put("seconds",paid.seconds)
+                        .put(if(paid.routerImage||paid.video)"resolution" else if(paid.geminiImage)"image_size" else "size",paid.size)
+                        .put(if(paid.video||paid.routerImage||paid.geminiImage)"aspect_ratio" else "quality",paid.quality)
+                        .apply{if(paid.routerImage&&paid.renderQuality!="default")put("quality",paid.renderQuality)
+                            if(paid.video)put("seconds",paid.seconds)
                             if(paid.speech)put("voice",paid.voice)
                             if(paid.audio)put("response_format",paid.size)
                             if(paid.requiresImage)put("reference_image","One selected local image will be sent to this provider")

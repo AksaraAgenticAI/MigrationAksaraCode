@@ -6,6 +6,128 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PersonalProviderContractTest {
+    @Test fun mediaDiscoveryDoesNotDependOnAnInventedProbeModel(){
+        val q="Jana imej taman 2048x2048 max quality"
+        assertTrue(PersonalMediaRequest.mayRequestMedia(q))
+        assertNull(PersonalMediaRequest.naturalCommand(PersonalProviderVault.Profile("openai","gpt-image-1"),q))
+        assertNotNull(PersonalMediaRequest.naturalCommand(PersonalProviderVault.Profile("openai","gpt-image-2.6-flare"),q))
+        assertTrue(PersonalMediaRequest.mayRequestMedia("Jana audio voice custom: Good morning"))
+        assertFalse(PersonalMediaRequest.mayRequestMedia("Jangan jana video taman"))
+        assertFalse(PersonalMediaRequest.mayRequestMedia("Buat prompt gambar taman"))
+        assertFalse(PersonalMediaRequest.mayRequestMedia("Terangkan gambar ini",true))
+    }
+    @Test fun explicitMediaDiscoveryUsesExactRequestedModelAndContract(){
+        val model="vendor/video"
+        val row=PersonalProviderCatalog.Model(model,null,null,setOf("text_to_video","video_duration:8","video_resolution:1080p","video_aspect:16:9"),outputModalities=setOf("video"),mediaAdapter="openrouter_video")
+        val q="/agent run premiumvideo: openrouter/vendor/video 8 1080p 16:9: garden"
+        val task=PersonalMediaRequest.explicitRequest(q)!!
+        val selected=PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row.copy(id="vendor/other"),row),q)!!
+        assertEquals(model,selected.model)
+        assertTrue(PersonalMediaRequest.supportsRequest(selected,task))
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row.copy(id="vendor/other")),q))
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row),q.replace(" 8 "," 9 ")))
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("gemini",listOf(row),q))
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row),"/agent run recovervideo: 123e4567-e89b-12d3-a456-426614174000"))
+    }
+    @Test fun omniUsesDocumented4kUriDeliveryAndDefaultDuration(){
+        val profile=PersonalProviderVault.Profile("gemini","gemini-omni-1.2-flash")
+        val cmd=PersonalMediaRequest.naturalCommand(profile,"Jana video taman 4K")!!
+        val task=PersonalMediaRequest.parse("premiumvideo",cmd.substringAfter("premiumvideo: "))
+        assertEquals(10,task.seconds)
+        assertEquals("4k",task.size)
+        val req=PersonalMediaWire.request(task,"fixture-key")
+        val buffer=okio.Buffer();req.body!!.writeTo(buffer)
+        val format=JSONObject(buffer.readUtf8()).getJSONObject("response_format")
+        assertEquals("4k",format.getString("resolution"))
+        assertEquals("uri",format.getString("delivery"))
+    }
+    @Test fun geminiVideoLocatorCannotRedirectCredential(){
+        fun response(uri:String)=JSONObject().put("steps",org.json.JSONArray().put(JSONObject().put("type","model_output")
+            .put("content",org.json.JSONArray().put(JSONObject().put("type","video").put("mime_type","video/mp4").put("uri",uri)))))
+        assertEquals("abc-123",PersonalMediaWire.geminiVideoFileId(response("files/abc-123")))
+        assertEquals("abc-123",PersonalMediaWire.geminiVideoFileId(response("https://generativelanguage.googleapis.com/v1beta/files/abc-123:download?alt=media")))
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaWire.geminiVideoFileId(response("https://other.example/files/abc-123"))}
+        val request=PersonalMediaWire.geminiFileRequest("abc-123","fixture-key",true)
+        assertEquals("generativelanguage.googleapis.com",request.url.host)
+        assertEquals("fixture-key",request.header("x-goog-api-key"))
+    }
+    @Test fun imageQualityAndDimensionsFollowActualProviderContracts(){
+        val openai=PersonalMediaRequest.parse("premiumimage","gpt-image-2.6-sunburst 3840x2160 max: garden")
+        val openaiWire=okio.Buffer();PersonalMediaWire.request(openai,"fixture-key").body!!.writeTo(openaiWire)
+        val openaiJson=JSONObject(openaiWire.readUtf8())
+        assertEquals("3840x2160",openaiJson.getString("size"))
+        assertEquals("max",openaiJson.getString("quality"))
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumimage","gpt-image-2 3840x2160 max: garden")}
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumimage","gpt-image-2.6-flare 3840x3840 high: garden")}
+        assertTrue(PersonalMediaRequest.supportsOpenAiImageParameters("gpt-image-2","auto","auto"))
+        val model=PersonalProviderCatalog.openRouterImages(JSONObject("""{"data":[{"id":"vendor/image","supported_parameters":{"resolution":{"values":["1K","2K","4K"]},"aspect_ratio":{"values":["16:9","1:1"]},"quality":{"values":["high","low"]}}}]}""")).single()
+        val profile=PersonalProviderVault.Profile("openrouter",model.id,outputModalities=model.outputModalities,discoveredMediaAdapter=model.mediaAdapter,mediaMethods=model.methods)
+        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Jana imej taman 4K 16:9 high quality")!!).personalMedia!!
+        assertTrue(PersonalMediaRequest.supportsRouterImageParameters(profile,task.size,task.quality,task.renderQuality))
+        assertFalse(PersonalMediaRequest.supportsRouterImageParameters(profile,"4K","9:16","high"))
+        val routerWire=okio.Buffer();PersonalMediaWire.request(task,"fixture-key").body!!.writeTo(routerWire)
+        val routerJson=JSONObject(routerWire.readUtf8())
+        assertEquals("4K",routerJson.getString("resolution"))
+        assertEquals("16:9",routerJson.getString("aspect_ratio"))
+        assertEquals("high",routerJson.getString("quality"))
+    }
+
+    @Test fun nanoBananaSendsRequestedSizeAndAspectInNativeFormat(){
+        val task=PersonalMediaRequest.parse("premiumimage","gemini/gemini-nano-banana-3 4K 16:9: garden")
+        val req=PersonalMediaWire.request(task,"fixture-key")
+        val buffer=okio.Buffer();req.body!!.writeTo(buffer)
+        val format=JSONObject(buffer.readUtf8()).getJSONObject("response_format")
+        assertEquals("4K",format.getString("image_size"))
+        assertEquals("16:9",format.getString("aspect_ratio"))
+        assertThrows(IllegalArgumentException::class.java){PersonalMediaRequest.parse("premiumimage","gemini/gemini-nano-banana-2.1 8K 1:1: garden")}
+    }
+    @Test fun directMcpReplayAcceptsFullSelectedGuideWithoutGatewayCeiling(){
+        val text="Selected procedure: "+"x".repeat(64_000)
+        for(provider in PersonalProviderCatalog.providers){
+            val rows=PersonalMcpReplay(provider.id,text).requestHistory()
+            val row=rows.getJSONObject(0)
+            val actual=if(provider.id=="gemini")row.getJSONArray("parts").getJSONObject(0).getString("text") else row.getString("content")
+            assertEquals(text,actual)
+        }
+    }
+    @Test fun mistralSpeechUsesNativeWireAndExactModel(){
+        val profile=PersonalProviderVault.Profile("mistral","voxtral-mini-tts-3-0")
+        val cmd=PersonalMediaRequest.naturalCommand(profile,"Jana audio: Selamat pagi")!!
+        val task=PersonalMediaRequest.parse("premiumspeech",cmd.substringAfter("premiumspeech: "))
+        assertEquals("gb_jane_neutral",task.voice)
+        val request=PersonalMediaWire.request(task,"fixture-key")
+        assertEquals("https://api.mistral.ai/v1/audio/speech",request.url.toString())
+        val buffer=okio.Buffer()
+        request.body!!.writeTo(buffer)
+        val body=JSONObject(buffer.readUtf8())
+        assertEquals("voxtral-mini-tts-3-0",body.getString("model"))
+        assertEquals("gb_jane_neutral",body.getString("voice_id"))
+        assertEquals("wav",body.getString("response_format"))
+    }
+    @Test fun typedInputMetadataWorksAcrossProvidersAndNegativeWins(){
+        val row=JSONObject("""{"input_modalities":[{"type":"text"},{"type":"image"}],"output_modalities":[{"type":"text"}]}""")
+        for(provider in listOf("openai","anthropic","gemini","deepseek","openrouter","groq","mistral")){
+            assertTrue(PersonalProviderDiscovery.supportsModelInput(provider,"fixture-model",row,setOf("text","image")))
+        }
+        row.put("capabilities",JSONObject().put("vision",false))
+        assertFalse(PersonalProviderDiscovery.supportsModelInput("mistral","fixture-model",row,setOf("text","image")))
+    }
+    @Test fun additionalOpenAiTranscriptionModelsUseNativeEndpoint(){
+        for(model in listOf("gpt-4o-transcribe","gpt-4o-mini-transcribe")){
+            assertEquals("openai_transcription",PersonalProviderCatalog.mediaAdapter("openai",model))
+        }
+    }
+    @Test fun routerVideoUsesAdvertisedQualityAndNonDefaultAspect(){
+        val rows=PersonalProviderCatalog.openRouterVideos(JSONObject("""{"data":[{"id":"vendor/quality","required_input_modalities":["text"],"supported_durations":[8],"supported_resolutions":["720p","2K"],"supported_aspect_ratios":["1:1","21:9"]}]}"""))
+        val profile=PersonalMediaRequest.selectDiscoveredProfile("openrouter",rows,"Jana video taman 8 saat kualiti tinggi 1:1")!!
+        val cmd=PersonalMediaRequest.naturalCommand(profile,"Jana video taman 8 saat kualiti tinggi 1:1")!!
+        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(cmd).personalMedia!!
+        assertEquals("2K",task.size)
+        assertEquals("1:1",task.quality)
+        assertEquals(8,task.seconds)
+        assertNull(PersonalMediaRequest.naturalCommand(profile,"Jana video taman 8 saat 4K 1:1"))
+        assertNull(PersonalMediaRequest.naturalCommand(profile,"Jana video taman 8 saat 2K 9:16"))
+    }
     @Test fun mcpImageIsEncodedOnceOnOriginalUserTurnWithReplay(){
         val png="iVBORw0KGgo="
         val media=JSONArray().put(JSONObject().put("mimeType","image/png").put("data",png))
@@ -288,6 +410,34 @@ class PersonalProviderContractTest {
         assertEquals("openrouter",PersonalVideoReceipt("job-abc123","a".repeat(64),"openrouter").provider)
         assertTrue(my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Animasikan gambar ini",true)!!).personalMedia!!.referenceVideo)
     }
+    @Test fun videoIdentityValidationIsSharedByGenerationAndRecovery(){
+        for(provider in listOf("gemini","openrouter")){
+            val receipt=PersonalVideoReceipt("job-abc123","a".repeat(64),provider,model="example/model")
+            fun status(id:String=receipt.operation,model:String="example/model")=
+                org.json.JSONObject().put("id",id).put("model",model)
+            PersonalMediaWire.validateVideoIdentity(receipt,status())
+            PersonalMediaWire.validateVideoIdentity(receipt,status(model=""))
+            assertTrue(runCatching{PersonalMediaWire.validateVideoIdentity(receipt,status(id="different-job"))}.isFailure)
+            assertTrue(runCatching{PersonalMediaWire.validateVideoIdentity(receipt,status(model="different-model"))}.isFailure)
+        }
+    }
+    @Test fun videoRecoveryWaitsForExistingOperationAndRejectsIdentityChanges()=kotlinx.coroutines.runBlocking{
+        for(provider in listOf("gemini","openrouter")){
+            val receipt=PersonalVideoReceipt("job-abc123","a".repeat(64),provider,model="example/model")
+            fun status(state:String,id:String=receipt.operation,model:String="example/model")=
+                org.json.JSONObject().put("id",id).put("status",state).put("model",model)
+            val pending=mutableListOf(status("queued"),status("in_progress"),status("completed"))
+            var reads=0
+            var pauses=0
+            val completed=PersonalMediaWire.awaitVideoCompletion(receipt,{reads++;pending.removeAt(0)},{pauses++})
+            assertEquals("completed",completed.optString("status"))
+            assertEquals(3,reads)
+            assertEquals(2,pauses)
+            for(invalid in listOf(status("completed","different-job"),status("completed",model="different-model"),status("failed"))){
+                assertTrue(runCatching{PersonalMediaWire.awaitVideoCompletion(receipt,{invalid},{error("must not poll invalid status")})}.isFailure)
+            }
+        }
+    }
     @Test fun nativeGeminiAndDedicatedOpenRouterImagesReuseExistingMediaExecutor(){
         val gemini=PersonalProviderVault.Profile("gemini","gemini-3.1-flash-image")
         val model=PersonalProviderCatalog.openRouterImages(JSONObject("""{"data":[{"id":"vendor/image","supported_parameters":{"input_references":{"max":2}}}]}""")).single()
@@ -330,8 +480,12 @@ class PersonalProviderContractTest {
         val imageRequest=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(command).personalMedia!!
         assertEquals("gpt-image-1.5",imageRequest.model)
         assertEquals("Jana imej taman",imageRequest.prompt)
-        assertEquals("1024x1024",imageRequest.size)
-        assertEquals("low",imageRequest.quality)
+        assertEquals("auto",imageRequest.size)
+        val square=PersonalMediaRequest.naturalCommand(image,"Jana imej taman 1024x1024")!!
+        assertEquals("1024x1024",my.aksara.nativeapp.feature.chat.AutonomousCore.parse(square).personalMedia!!.size)
+        assertEquals("auto",imageRequest.quality)
+        val low=PersonalMediaRequest.naturalCommand(image,"Jana imej taman kualiti rendah")!!
+        assertEquals("low",my.aksara.nativeapp.feature.chat.AutonomousCore.parse(low).personalMedia!!.quality)
         val videoCommand=PersonalMediaRequest.naturalCommand(video,"Jana video 6 saat 720p 9:16 taman")!!
         val videoRequest=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(videoCommand).personalMedia!!
         assertEquals(6,videoRequest.seconds)
@@ -362,7 +516,7 @@ class PersonalProviderContractTest {
                 else->assertEquals("data:image/png;base64,"+png,body.getJSONArray("messages").getJSONObject(1).getJSONArray("content").getJSONObject(1).getJSONObject("image_url").getString("url"))
             }
         }
-        assertThrows(ApiFailure::class.java){PersonalInferenceWire.images("deepseek",media)}
+        assertEquals(1,PersonalInferenceWire.images("deepseek",media).size)
         assertThrows(ApiFailure::class.java){PersonalInferenceWire.images("openai",org.json.JSONArray().put(JSONObject().put("mimeType","image/jpeg").put("data",png)))}
     }
 
@@ -597,4 +751,93 @@ class PersonalProviderContractTest {
         assertTrue(models.first{it.id=="fixture"}.toolCalling)
         assertFalse(models.first{it.id=="mistral-small-2506"}.toolCalling)
     }
+
+    @Test fun extendedMediaUsesExactSelectedProviderAndTypedParts(){
+        fun row(mime:String,text:String)=JSONObject().put("mimeType",mime)
+            .put("data",java.util.Base64.getEncoder().encodeToString(text.toByteArray(Charsets.US_ASCII)))
+        val media=JSONArray().put(row("audio/wav","RIFF0000WAVE")).put(row("video/mp4","0000ftyp")).put(row("application/pdf","%PDF-1.7"))
+        val turns=JSONArray().put(JSONObject().put("role","user").put("content","Analyze all three"))
+        val profile=PersonalProviderVault.Profile("openrouter","fixture/omni")
+        val inputs=PersonalInferenceWire.inlineMedia(profile.provider,media)
+        val request=PersonalInferenceWire.request(profile,"synthetic-key","shared",turns,1000,inlineMedia=inputs)
+        val buf=okio.Buffer();request.body!!.writeTo(buf)
+        val body=JSONObject(buf.readUtf8())
+        assertEquals(profile.model,body.getString("model"))
+        val parts=body.getJSONArray("messages").getJSONObject(1).getJSONArray("content")
+        assertEquals(4,parts.length())
+        assertEquals("input_audio",parts.getJSONObject(1).getString("type"))
+        assertEquals("video_url",parts.getJSONObject(2).getString("type"))
+        assertEquals("file",parts.getJSONObject(3).getString("type"))
+        assertEquals("native",body.getJSONArray("plugins").getJSONObject(0).getJSONObject("pdf").getString("engine"))
+        assertFalse(body.getJSONObject("provider").getBoolean("allow_fallbacks"))
+        assertThrows(ApiFailure::class.java){PersonalInferenceWire.inlineMedia("deepseek",media)}
+        assertThrows(ApiFailure::class.java){PersonalInferenceWire.inlineMedia("openrouter",JSONArray().put(row("audio/wav","not audio")))}
+        val catalogue=JSONObject("""{"data":[{"id":"fixture/omni","architecture":{"input_modalities":["text","audio","video","file"],"output_modalities":["text"]}}]}""")
+        assertTrue(PersonalProviderDiscovery.supportsOpenRouterInput(catalogue,profile.model,setOf("text","audio","video","file")))
+        assertFalse(PersonalProviderDiscovery.supportsOpenRouterInput(catalogue,profile.model,setOf("image")))
+        assertFalse(PersonalProviderDiscovery.supportsOpenRouterInput(catalogue,"fixture/other",setOf("text","audio")))
+    }
+
+    @Test fun everyPersonalProviderHasAnInputWireAndOnlyCapableModelsAreAdmitted(){
+        val pdf=JSONArray().put(JSONObject().put("mimeType","application/pdf").put("data",java.util.Base64.getEncoder().encodeToString("%PDF-1.7".toByteArray())))
+        val turns=JSONArray().put(JSONObject().put("role","user").put("content","Read PDF"))
+        assertTrue(PersonalProviderCatalog.providers.all{it.input.modalities.isNotEmpty()})
+        for(id in listOf("openai","anthropic","mistral","gemini","openrouter")){
+            val input=PersonalInferenceWire.inlineMedia(id,pdf)
+            val req=PersonalInferenceWire.request(PersonalProviderVault.Profile(id,"fixture-model"),"synthetic-key","system",turns,1000,inlineMedia=input)
+            val b=okio.Buffer();req.body!!.writeTo(b)
+            val body=b.readUtf8()
+            assertTrue(id,body.contains(when(id){"anthropic"->"document";"mistral"->"document_url";"gemini"->"inlineData";else->"file_data"}))
+        }
+        for(id in listOf("deepseek","groq"))assertThrows(ApiFailure::class.java){PersonalInferenceWire.inlineMedia(id,pdf)}
+        assertTrue(PersonalProviderDiscovery.supportsModelInput("deepseek","deepseek-flash",JSONObject(),setOf("text","image")))
+        assertFalse(PersonalProviderDiscovery.supportsModelInput("deepseek","deepseek-v4-pro",JSONObject(),setOf("text","image")))
+        assertTrue(PersonalProviderDiscovery.supportsModelInput("mistral","future-model",JSONObject("""{"capabilities":{"vision":true}}"""),setOf("image")))
+        assertFalse(PersonalProviderDiscovery.supportsModelInput("openai","gpt-audio",JSONObject("""{"input_modalities":["text"]}"""),setOf("audio")))
+    }
+    @Test fun groqAndMistralTranscriptionUseSelectedAccountAndDedicatedWire(){
+        val input=PersonalAudioInput("audio/wav","RIFF0000WAVE".toByteArray())
+        val routes=listOf(Triple("groq","whisper-large-v3-turbo","https://api.groq.com/openai/v1/audio/transcriptions"),
+            Triple("mistral","voxtral-mini-transcribe-3","https://api.mistral.ai/v1/audio/transcriptions"))
+        for((id,model,url) in routes){
+            val rows=PersonalProviderCatalog.parse(id,JSONObject().put("data",JSONArray().put(JSONObject().put("id",model))))
+            val profile=PersonalMediaRequest.selectDiscoveredProfile(id,rows,"Transkripsikan audio ini",referenceAudio=true)!!
+            assertEquals(id,profile.provider)
+            assertEquals(model,profile.model)
+            val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Transkripsikan audio ini",referenceAudio=true)!!).personalMedia!!
+            assertTrue(task.transcription)
+            assertEquals(url,PersonalMediaWire.request(task,"synthetic-test-key",audioInput=input).url.toString())
+            assertNull(PersonalMediaRequest.naturalCommand(profile,"Terangkan audio ini",referenceAudio=true))
+        }
+        assertTrue(PersonalProviderDiscovery.supportsModelInput("mistral","voxtral-small-latest",JSONObject(),setOf("text","audio")))
+    }
+
+    @Test fun groqSpeechUsesActualModelVoiceAndWavContract(){
+        val model="canopylabs/orpheus-v1-english"
+        val rows=PersonalProviderCatalog.parse("groq",JSONObject().put("data",JSONArray().put(JSONObject().put("id",model))))
+        val profile=PersonalMediaRequest.selectDiscoveredProfile("groq",rows,"Generate audio: Good morning")!!
+        val task=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(PersonalMediaRequest.naturalCommand(profile,"Generate audio: Good morning")!!).personalMedia!!
+        val req=PersonalMediaWire.request(task,"synthetic-test-key")
+        assertEquals("https://api.groq.com/openai/v1/audio/speech",req.url.toString())
+        val buffer=okio.Buffer();req.body!!.writeTo(buffer)
+        val body=JSONObject(buffer.readUtf8())
+        assertEquals(model,body.getString("model"))
+        assertEquals("hannah",body.getString("voice"))
+        assertEquals("wav",body.getString("response_format"))
+        assertNull(PersonalMediaRequest.naturalCommand(profile,"Generate audio voice noura: Good morning"))
+        assertNull(PersonalMediaRequest.naturalCommand(profile,"Generate audio: "+"x".repeat(201)))
+    }
+
+    @Test fun explicitToolMetadataAppliesToAllPersonalTransports(){
+        for(provider in PersonalProviderCatalog.providers){
+            val row=JSONObject().put(if(provider.id=="gemini")"name" else "id",if(provider.id=="gemini")"models/fixture-model" else "fixture-model")
+                .put("supported_parameters",JSONArray(listOf("tools","tool_choice")))
+                .put("capabilities",JSONObject().put("function_calling",true))
+            val envelope=JSONObject().put(if(provider.id=="gemini")"models" else "data",JSONArray().put(row))
+            assertTrue(provider.id,PersonalProviderCatalog.parse(provider.id,envelope).single().toolCalling)
+            row.put("supports_function_calling",false)
+            assertFalse(provider.id,PersonalProviderCatalog.parse(provider.id,envelope).single().toolCalling)
+        }
+    }
+
 }

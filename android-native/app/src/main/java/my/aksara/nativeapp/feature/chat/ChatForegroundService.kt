@@ -65,7 +65,7 @@ class ChatForegroundService:Service(){
             startForeground(ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             lease=id
             if(wake?.isHeld==true)wake?.release()
-            wake=(getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"Aksara:Chat").apply{setReferenceCounted(false);acquire(300_000L)}
+            wake=(getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"Aksara:Chat").apply{setReferenceCounted(false);acquire(my.aksara.nativeapp.core.network.ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS)}
         }catch(_:Exception){stopSelf()}
         return START_NOT_STICKY
     }

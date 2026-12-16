@@ -3,7 +3,7 @@ const Credentials=require("./lib/adaptive-credentials");
 /* Dedicated Android inference gateway. No Web Brain, Web prompt composer, Web
  * history retrieval or Web skills. Only reuse bounded infrastructure adapters.
  * Native strategy is an untrusted, validated protocol, never an arbitrary system prompt. */
-const {boundedText,requestControl,readSSE}=require("./lib/aksara-transport");
+const {boundedText,requestControl,readSSE,nativeReplyLimit,LEGACY_REPLY_CHARS,finalizeReply,replyPrefix}=require("./lib/aksara-transport");
 const Security=require("./aksara-security-shield");
 const Upload=require("./lib/aksara-large-upload");
 const Pool=Credentials.scoped(()=>require("./lib/gemini-native-pool").createPool());
@@ -79,8 +79,12 @@ function validate(p){
  const documentName=boundedText(p.documentName,200);
  if(episode&&(purpose!=="chat"||!/^rujuk sesi lama:/i.test(q)))throw fail(400,"Rujukan episodik memerlukan permintaan eksplisit.");
  const ideas=Array.isArray(p.thoughtLedger)?p.thoughtLedger.slice(-8).map(x=>boundedText(x?.idea,170)).filter(Boolean):[];
- const equalPool=p.equalProviderPool===true&&n.equalProviderPool===true&&purpose==="chat"&&p.nativeSynthesis!==true;
- const modelBlocked=PROTECTED.test(q);
+ const taskInference=p.adaptiveTaskInference===true;
+ const modernPoolRequested=p.equalProviderPool===true&&purpose==="chat"&&(p.nativeSynthesis!==true||taskInference);
+ const equalPool=modernPoolRequested&&n.equalProviderPool===true;
+ // Definition-only exception for ordinary inference; public/connector and synthesis checks are unchanged.
+ const credentialDefinition=/^(?:apa itu|apakah maksud|what is|what are|explain|terangkan|jelaskan)\s+(?:(?:a|an)\s+)?(?:api keys?|passwords?|kata laluan|private keys?|access keys?|seed phrases?|recovery codes?|credentials?|otp|pin number)[?.!]*$/i;
+ const modelBlocked=PROTECTED.test(q)&&!(equalPool&&credentialDefinition.test(q.trim()));
  const inferenceBlocked=equalPool?modelBlocked:PRIVATE.test(q);
  const privateContext=n.private===true||PRIVATE.test(q)||!!(history.length||priorImagePrompt||episode||notes||summary||doc||skillContext||ideas.length||media.length||files.length||purpose==="summary"||purpose==="reflection"||purpose==="semantic"||purpose==="benchmark");
  const visionSearch=visionSearchRequested&&purpose==="chat"&&n.visionSearch===true&&media.length>=1&&media.length<=3&&media.every(m=>["image/jpeg","image/png","image/webp"].includes(m.mimeType))&&!files.length&&!doc&&!skillContext&&!PRIVATE.test(q);
@@ -92,26 +96,25 @@ function validate(p){
  const imageFallback=(!skillContext||equalPool)&&Potential.imageConsent({question:q,purpose,media,files,doc,episode,synthesis:p.nativeSynthesis===true,sensitive:inferenceBlocked,format:visionSearch?"default":n.format,consent:p.imageFallbackConsent===true});
  const documentFallback=p.documentFallbackConsent===true&&purpose==="chat"&&p.nativeSynthesis!==true&&!inferenceBlocked&&!episode&&(!skillContext||equalPool)&&!media.length&&!files.length&&!!doc&&typeof p.documentText==="string"&&p.documentText.length<=40000&&!(equalPool?PROTECTED.test(doc):PRIVATE.test(doc));
 
- if(p.equalProviderPool===true&&purpose==="chat"&&p.nativeSynthesis!==true&&!equalPool)throw fail(400,"Equal provider pool protocol mismatch.");
- const scopedTextGrant=equalPool&&!doc&&!media.length&&!files.length&&!modelBlocked&&
-    !!(skillContext||episode)&&(!episode||/^rujuk sesi lama:/i.test(q)&&!PROTECTED.test(episode));
- const nativeMediaGrant=equalPool&&!episode&&!!(media.length||files.length)&&
-    p.imageFallbackConsent===true&&!modelBlocked&&(!doc||!PROTECTED.test(doc));
+ if(modernPoolRequested&&!equalPool)throw fail(400,"Equal provider pool protocol mismatch.");
  const maintenancePool=p.maintenancePool===true&&n.maintenancePool===true&&["summary","reflection"].includes(purpose)&&
     !skillContext&&!doc&&!media.length&&!files.length&&!episode;
  if(p.maintenancePool===true&&!maintenancePool)throw fail(400,"Invalid maintenance pool scope.");
- const contextFallback=textContextGrant||(equalPool&&p.contextFallback===true&&n.contextFallback===true&&(imageFallback||documentFallback||scopedTextGrant||nativeMediaGrant));
+ // Independent input grants compose; none grants authority for another scope.
+ // A modern admitted request is delivered intact to its compatible provider.
+ const extraContext=!!(history.length||priorImagePrompt||episode||notes||summary||skillContext||ideas.length);
+ const ordinaryContext=!!(history.length||priorImagePrompt||notes||summary||ideas.length);
+ const fullContextConsent=p.contextFallback===true&&n.contextFallback===true;
+ const modernAdmission=equalPool&&!modelBlocked&&(!ordinaryContext||fullContextConsent)&&
+    (!episode||/^rujuk sesi lama:/i.test(q)&&!PROTECTED.test(episode))&&
+    (!doc||p.documentFallbackConsent===true&&typeof p.documentText==="string"&&p.documentText.length<=40000&&!PROTECTED.test(p.documentText))&&
+    (!(media.length||files.length)||p.imageFallbackConsent===true||imageFallback);
+ if(equalPool&&!modernAdmission)throw fail(403,"Adaptive context is not authorized for the provider pool. Enable Context Sharing or use an explicitly selected provider / local mode.");
+ const scopedTextGrant=modernAdmission&&!doc&&!media.length&&!files.length&&!!(skillContext||episode);
+ const nativeMediaGrant=modernAdmission&&!!(media.length||files.length);
+ const contextFallback=equalPool?modernAdmission&&fullContextConsent:textContextGrant;
  const safeContextFallback=!equalPool&&legacySafeContextGrant;
  const protectedRoute=privateContext&&!contextFallback&&!safeContextFallback&&!documentFallback;
- // Modern Adaptive admission has no privileged vendor. An unapproved
- // protected payload must not be sent to an arbitrary provider, even Gemini.
- // Old clients retain their previously documented transport until upgraded.
- const extraContext=!!(history.length||priorImagePrompt||episode||notes||summary||skillContext||ideas.length);
- const attachmentOnlyGrant=(imageFallback||documentFallback||nativeMediaGrant)&&!extraContext;
- const ordinaryContext=!!(history.length||priorImagePrompt||notes||summary||ideas.length);
- const scopeOnlyGrant=(scopedTextGrant||equalPool&&!!skillContext&&(imageFallback||documentFallback||nativeMediaGrant))&&!ordinaryContext;
- const standaloneGrant=equalPool&&!modelBlocked&&!extraContext&&!doc&&!media.length&&!files.length;
- if(equalPool&&(modelBlocked||privateContext&&!contextFallback&&!attachmentOnlyGrant&&!scopeOnlyGrant&&!standaloneGrant))throw fail(403,"Adaptive context is not authorized for the provider pool. Enable Context Sharing or use an explicitly selected provider / local mode.");
  const pinnedMemoryProvider=typeof p.memoryProposalProvider==="string"?p.memoryProposalProvider:"";
  const memoryProposalPool=p.memoryProposalPool===true&&n.memoryProposalPool===true;
  if((p.memoryProposalPool===true||n.memoryProposalPool===true)&&
@@ -119,23 +122,35 @@ function validate(p){
       p.nativeIntentOnly!==true&&p.contextFallback!==true&&n.contextFallback!==true&&n.format==="json"&&requested.length>0))
    throw fail(400,"Invalid cooperative memory proposal scope.");
  if(pinnedMemoryProvider&&!(purpose==="chat"&&p.nativeSynthesis===true&&!modelBlocked&&!extraContext&&!doc&&!media.length&&!files.length&&requested.length===1&&requested[0]===pinnedMemoryProvider))throw fail(400,"Invalid isolated memory proposal route.");
- const providers=pinnedMemoryProvider?[pinnedMemoryProvider]:memoryProposalPool?requested:maintenancePool?requested:equalPool?(imageFallback?requested.filter(id=>id==="gemini"||Potential.imageProvider(id)):nativeMediaGrant?requested.filter(id=>id==="gemini"):requested):purpose!=="chat"?(protectedRoute?["gemini"]:requested):imageFallback?requested.filter(id=>id==="gemini"||Potential.imageProvider(id)):protectedRoute?requested.filter(id=>id==="gemini"):requested;
+ let providers=pinnedMemoryProvider?[pinnedMemoryProvider]:memoryProposalPool?requested:maintenancePool?requested:equalPool?requested:purpose!=="chat"?(protectedRoute?["gemini"]:requested):imageFallback?requested:protectedRoute?requested.filter(id=>id==="gemini"):requested;
  if(!providers.length)throw fail(400,equalPool?"No authorized and capable Adaptive provider is available.":protectedRoute?"No authorized provider for this protected context.":"Tiada provider native dipilih.");
+ const taskRoute=p.adaptiveTaskRoute??null;
+ if(taskRoute&&!taskInference||taskInference&&(purpose!=="chat"||pinnedMemoryProvider||memoryProposalPool||maintenancePool||p.nativeIntentOnly===true||visionSearch||media.length||files.length))
+  throw fail(400,"Invalid project inference scope.");
+ if(taskRoute){
+  if(typeof taskRoute!=="object"||!providers.includes(taskRoute.provider)||typeof taskRoute.model!=="string"||!/^[A-Za-z0-9@._:/-]{1,140}$/.test(taskRoute.model)||taskRoute.provider==="gemini"&&!MODELS.has(taskRoute.model))
+   throw fail(403,"Project model is not admitted.");
+  providers=[taskRoute.provider];
+ }
  const deny=Intent.webDenied(q);
  const publicMatch=q.match(/^cari sumber awam:\s*(.+)$/i);
- const publicQuery=purpose==="chat"&&!episode&&!deny&&!media.length&&!files.length&&!doc&&!skillContext&&publicMatch&&publicMatch[1]===n.publicQuery&&n.publicQuery.length>=4&&n.publicQuery.length<=180&&!PRIVATE.test(n.publicQuery)&&!/https?:\/\//i.test(n.publicQuery)?n.publicQuery:null;
+ const publicSkillResearch=!!skillContext&&equalPool&&contextFallback&&!episode&&!doc&&!media.length&&!files.length&&!PRIVATE.test(q)&&
+    ((Intent.requestsUrlRead(q)&&!!Cap.safePublicUrl(q))||Intent.researchRequested(q));
+ // Explicit current-turn public search grants only the query, never attached/private context.
+ const publicQuery=purpose==="chat"&&p.nativeSynthesis!==true&&!deny&&!PRIVATE.test(q)&&publicMatch&&publicMatch[1].trim()===n.publicQuery&&n.publicQuery.length>=4&&n.publicQuery.length<=180&&!PRIVATE.test(n.publicQuery)&&!/https?:\/\//i.test(n.publicQuery)?n.publicQuery:null;
  // Only a public URL is extracted from user-authored turns; never forward the history to the reader.
- const webAllowed=purpose==="chat"&&!deny&&!PRIVATE.test(q)&&!episode&&!doc&&!skillContext&&!media.length&&!files.length;
- const directUrl=webAllowed?Cap.safePublicUrl(q):null;
- const followUrl=webAllowed&&!directUrl?Research.followUpUrl(q,history):null;
+ const webAllowed=purpose==="chat"&&!deny&&!PRIVATE.test(q)&&!episode&&!doc&&(!skillContext||publicSkillResearch)&&!media.length&&!files.length;
+ const directUrl=webAllowed&&Intent.requestsUrlRead(q)?Cap.safePublicUrl(q):null;
+ const followUrl=webAllowed&&!skillContext&&!directUrl?Research.followUpUrl(q,history):null;
  const crawl=webAllowed&&/\b(crawl|crawler|merayap|rayap|teroka)\b/i.test(q);
- const crawlUrl=crawl&&!directUrl&&!followUrl?history.slice(-18).reverse().filter(m=>m.role==="user").map(m=>Cap.safePublicUrl(m.content)).find(Boolean):null;
+ const crawlUrl=crawl&&!skillContext&&!directUrl&&!followUrl?history.slice(-18).reverse().filter(m=>m.role==="user").map(m=>Cap.safePublicUrl(m.content)).find(Boolean):null;
  const url=directUrl||followUrl||crawlUrl||null;
- const explicitWebSearch=webAllowed&&(!privateContext||contextFallback)&&!url&&n.task==="research"&&/\b(cari|carian|search|google|berita|terkini|latest|current|hari ini|hari ni|sekarang|semak fakta|research|penyelidikan|kajian)\b/i.test(q);
- const search=webAllowed&&(!!publicQuery||n.search===true&&!privateContext||explicitWebSearch||!!url&&n.search===true&&contextFallback);
- const previousTopic=search&&/\b(tu|itu|tadi|tersebut|dia|lagi)\b/i.test(q)?history.slice(-18).reverse().find(m=>m.role==="user"&&m.content.length<=100&&!PRIVATE.test(m.content)&&!Cap.safePublicUrl(m.content)&&!/@|https?:/i.test(m.content))?.content:"";
+ const explicitWebSearch=webAllowed&&(!privateContext||contextFallback)&&!url&&(n.task==="research"||n.search===true)&&Intent.researchRequested(q);
+ const search=!!publicQuery||webAllowed&&(explicitWebSearch||!!url&&n.search===true&&(!privateContext||contextFallback));
+ const previousTopic=search&&!skillContext&&/\b(tu|itu|tadi|tersebut|dia|lagi)\b/i.test(q)?history.slice(-18).reverse().find(m=>m.role==="user"&&m.content.length<=100&&!PRIVATE.test(m.content)&&!Cap.safePublicUrl(m.content)&&!/@|https?:/i.test(m.content))?.content:"";
  const webQuery=publicQuery||((previousTopic?previousTopic+" "+q:q).slice(0,180));
- const effort=Mesh.effort(q,n,purpose);
+ const task=n.task==="research"&&!url&&!search&&!visionSearch&&!Intent.researchRequested(q)?"general":n.task;
+ const effort=Mesh.effort(q,{...n,task},purpose);
  const reasoning=["direct","repair","continuity","analysis"].includes(n.reasoning)?n.reasoning:"direct";
  const domain=["coding","math","science","literature","philosophy","general"].includes(n.domain)?n.domain:"general";
  const format=["json","one_sentence","two_sentences","three_sentences","concise","default"].includes(n.format)?n.format:"default";
@@ -143,10 +158,11 @@ function validate(p){
  const synthesis=p.nativeSynthesis===true;
  const parity=Parity.plan(skillContext?{...n,skills:Array.isArray(n.skills)?n.skills.filter(id=>id==="document"&&(doc||files.length)):[]}:n,purpose);
  const coreSkills=CoreSkills.select(n.coreSkills,purpose,{manualGuidance:!!skillContext,document:!!(doc||files.length),media:!!media.length});
- const outputBudget=Mesh.budget(effort,format,n.outputBudget,n.depth);
+ const providerManagedOutput=purpose==="chat"&&!synthesis&&p.nativeIntentOnly!==true&&p.calculatorOnly!==true&&!visionSearch&&n.outputBudgetMode==="provider";
+ const outputBudget=providerManagedOutput?null:Mesh.budget(effort,format,n.outputBudget,n.depth);
  const reviewScope=equalPool&&contextFallback&&!modelBlocked&&!episode&&!doc&&!skillContext&&!media.length&&!files.length&&!priorImagePrompt&&!synthesis&&!search&&!url;
  const verify=n.verify===true&&(equalPool?reviewScope:!privateContext)&&purpose==="chat"&&["technical","critical"].includes(n.task);
- return {q,purpose,assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task:n.task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,visionSearch,hypothesis:n.hypothesis===true&&purpose==="chat",verify};
+ return {q,purpose,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,visionSearch,taskInference,taskRoute,hypothesis:n.hypothesis===true&&purpose==="chat",verify};
 }
 const TASK_GUIDE={
  general:"Jawab maksud sebenar pengguna secara terus. Soalan mudah tidak memerlukan esei.",
@@ -182,7 +198,7 @@ function systemParts(r){
  ({coding:"Nyatakan prasyarat, contoh minimum dan cara uji.",math:"Semak unit, andaian dan aritmetik.",science:"Bezakan teori, pemerhatian dan had eksperimen.",literature:"Utamakan diksi, bentuk dan suara penulis.",philosophy:"Bezakan premis, definisi dan bantahan."})[r.domain]||"",
  ({json:"Pulangkan JSON sah sahaja.",one_sentence:"Tepat satu ayat.",two_sentences:"Tepat dua ayat.",three_sentences:"Tepat tiga ayat.",concise:"Jawab padat tanpa pengulangan."})[r.format]||"",
  r.purpose==="chat"&&r.reasoning==="repair"?"Utamakan pembetulan terbaru. Semak andaian lama dan jelaskan hanya perkara yang perlu dibetulkan.":r.purpose==="chat"&&r.reasoning==="continuity"?"Sambung objektif dan keputusan terkini daripada sejarah; jangan mulakan semula atau meminta maklumat yang telah diberi.":r.purpose==="chat"&&r.reasoning==="analysis"?"Susun jawapan mengikut objektif, bukti, kemungkinan dan tindakan yang boleh diuji.":"" ,
- r.purpose==="chat"&&r.outputBudget<=1000?"Patuhi batas panjang dan format eksplisit pengguna (contohnya tepat tiga ayat). Jangan tambah tajuk atau penutup yang tidak diminta.":"",
+ r.purpose==="chat"&&["concise","one_sentence","two_sentences","three_sentences"].includes(r.format)?"Patuhi batas panjang dan format eksplisit pengguna (contohnya tepat tiga ayat). Jangan tambah tajuk atau penutup yang tidak diminta.":"",
  r.purpose==="chat"&&r.effort!=="low"?"Semak percanggahan dalaman, pembetulan terbaru pengguna, batas pengetahuan dan kemungkinan bias. Bezakan fakta, anggaran dan andaian. Jangan cipta keyakinan berangka. Jika bukti tidak cukup, nyatakan jurang.":"",
  r.hypothesis?"Pertimbangkan beberapa hipotesis yang munasabah dan bukti yang boleh membezakan; jangan menganggap hipotesis benar.":""];
 }
@@ -214,10 +230,10 @@ function providerFailure(configured,attempted,lastStatus,runtime,now=Date.now())
  const waits=blocked.map(row=>Math.ceil((row.until-now)/1000));
  return {status:lastStatus===429||quotaOnly?429:503,retryAfterSeconds:waits.length?Math.min(...waits):0};
 }
-function providerWindow(remaining,pending){
+function providerWindow(remaining,pending,cap=18000){
  const count=typeof pending==="number"?pending:pending?1:0;
  const reserve=count>0?Math.min(12000,Math.max(8000,count*3000)):0;
- return Math.max(1,Math.min(18000,count?Math.max(1000,remaining-reserve):remaining));
+ return Math.max(1,Math.min(cap,remaining,count?Math.max(1000,remaining-reserve):remaining));
 }
 function geminiErrorDetails(payload,header,now=Date.now()){
  const error=payload?.error||{},details=Array.isArray(error.details)?error.details:[];
@@ -235,7 +251,7 @@ function geminiErrorDetails(payload,header,now=Date.now()){
  return {reason:/^[A-Z][A-Z_0-9]{1,63}$/.test(code)?code:undefined,...(safeUpstreamReason?{upstreamReason:safeUpstreamReason}:{}),quotaKinds,retryAfterSeconds:retry>0?Math.min(3600,Math.ceil(retry)):undefined};
 }
 async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudget=18000,fetchFn=fetch}){
- let model=modelFor(r.effort);const slot=r.files.length?null:Pool.pick();
+ let model=r.taskRoute?.model||modelFor(r.effort);const slot=r.files.length?null:Pool.pick();
  const started=Date.now();
  let retried=false;
  const key=r.files.length?Credentials.env().GEMINI_API_KEY:slot?.apiKey;
@@ -253,17 +269,20 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
  if(r.geminiReplay)contents.push(...r.geminiReplay);
  const functionTask=!r.mcpNativeDecision&&tools.some(t=>t.functionDeclarations)?Potential.functionRequest(r):null;
  let functionExecuted=false;
+ const requestedOutput=r.purpose==="reflection"?500:r.purpose==="summary"?1400:r.outputBudget===null?null:r.outputBudget||2500;
+ let outputDecision=Potential.modelOutputDecision("gemini",model,requestedOutput);
  const body={systemInstruction:{parts:[{text:system}]},contents,
-  generationConfig:{maxOutputTokens:Potential.modelOutputBudget("gemini",model,r.purpose==="reflection"?500:r.purpose==="summary"?1400:r.outputBudget||2500),
+  generationConfig:{...(outputDecision.tokens===null?{}:{maxOutputTokens:outputDecision.tokens}),
   thinkingConfig:{thinkingLevel:r.effort},...(r.purpose==="reflection"||r.format==="json"&&!tools.length?{responseMimeType:"application/json"}:{})},...(tools.length?{tools}:{}),...(r.mcpNativeDecision?{toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:[MCP_DECISION_NAME]}}}:functionTask?{toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:["aksara_calculate"]}}}:{})};
  try{
   const call=()=>{
-   body.generationConfig.maxOutputTokens=Potential.modelOutputBudget("gemini",model,r.purpose==="reflection"?500:r.purpose==="summary"?1400:r.outputBudget||2500);
+   outputDecision=Potential.modelOutputDecision("gemini",model,requestedOutput);
+   if(outputDecision.tokens===null)delete body.generationConfig.maxOutputTokens;else body.generationConfig.maxOutputTokens=outputDecision.tokens;
    return fetchFn("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+(onDelta&&!functionTask?":streamGenerateContent?alt=sse":":generateContent"),{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body),signal:control.signal,redirect:"error"});
   };
   let response=await call();
   // Retry only a rejected optional thinking parameter, not quota, auth, timeouts or an answer.
-  if(!r.mcpPinned&&response.status===400&&!retried&&!control.signal.aborted){
+  if(!r.mcpPinned&&!r.taskRoute&&response.status===400&&!retried&&!control.signal.aborted){
    const detail=await response.clone().json().catch(()=>({}));
    if(/thinking(?:config|level|_config|_level| budget)|thinking level/i.test(String(detail?.error?.message||""))){
     retried=true;
@@ -273,12 +292,12 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
    }
   }
   // A rejected model ID may use one approved alternate, within the same deadline. Never retry quota or auth failures.
-  if(!r.mcpPinned&&response.status===404&&!retried&&!control.signal.aborted&&deadline-Date.now()>2500){
+  if(!r.mcpPinned&&!r.taskRoute&&response.status===404&&!retried&&!control.signal.aborted&&deadline-Date.now()>2500){
    const alternate=[Credentials.env().GEMINI_MODEL_FAST,Credentials.env().GEMINI_MODEL,Credentials.env().GEMINI_MODEL_COMPLEX,"gemini-3.1-flash-lite"].find(x=>MODELS.has(x)&&x!==model);
    if(alternate){model=alternate;retried=true;if(r.purpose!=="chat")delete body.generationConfig.thinkingConfig;response=await call();}
   }
   // One bounded retry for a pre-stream transient 503; no quota/auth retry, no key rotation, no privacy downgrade.
-  if(!r.mcpPinned&&response.status===503&&!retried&&!control.signal.aborted&&deadline-Date.now()>3500&&!response.headers?.get("retry-after")){
+  if(!r.mcpPinned&&!r.taskRoute&&response.status===503&&!retried&&!control.signal.aborted&&deadline-Date.now()>3500&&!response.headers?.get("retry-after")){
    const alternate=[Credentials.env().GEMINI_MODEL_FAST,Credentials.env().GEMINI_MODEL,Credentials.env().GEMINI_MODEL_COMPLEX].find(x=>MODELS.has(x)&&x!==model);
    if(alternate){model=alternate;if(r.purpose!=="chat")delete body.generationConfig.thinkingConfig;}
    if(response.body?.cancel)await response.body.cancel().catch(()=>{});
@@ -291,11 +310,18 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
    if(detail.retryAfterSeconds)error.retryAfterSeconds=detail.retryAfterSeconds;
    throw error;
   }
-  let data,candidate={},reply="",usageMetadata=null,firstFunctionUsage=null;
+  let data,candidate={},reply="",usageMetadata=null,firstFunctionUsage=null,localOutputLimit=false;
   const visible=c=>(c?.content?.parts||[]).filter(p=>typeof p.text==="string"&&!p.thought).map(p=>p.text).join("");
   if(onDelta&&!functionTask&&response.body&&/text\/event-stream/i.test(response.headers.get("content-type")||"")){
-   await readSSE(response.body,chunk=>{if(chunk.usageMetadata)usageMetadata=chunk.usageMetadata;const next=chunk.candidates?.[0];if(!next)return true;const reason=next.finishReason;candidate={...candidate,...next};if(!reason||reason==="FINISH_REASON_UNSPECIFIED")delete candidate.finishReason;const text=visible(next);if(text){if(!reply)control.extend(deadline-Date.now());reply+=text;if(reply.length>40000)throw fail(502,"Jawapan melebihi had.");onDelta(text);}return !candidate.finishReason;});
-   if(!candidate.finishReason)throw fail(502,"Aliran Gemini terputus.");
+   await readSSE(response.body,chunk=>{if(chunk.usageMetadata)usageMetadata=chunk.usageMetadata;const next=chunk.candidates?.[0];if(!next)return true;const reason=next.finishReason;candidate={...candidate,...next};if(!reason||reason==="FINISH_REASON_UNSPECIFIED")delete candidate.finishReason;const text=visible(next);if(text){if(!reply)control.extend(deadline-Date.now());
+    const remaining=(r.replyLimit||LEGACY_REPLY_CHARS)-reply.length;
+    if(text.length>remaining){
+     if(r.format==="json")throw fail(502,"Structured reply exceeds session envelope.");
+     const accepted=replyPrefix(text,remaining);reply+=accepted;if(accepted)onDelta(accepted);localOutputLimit=true;return false;
+    }
+    reply+=text;onDelta(text);
+   }return !candidate.finishReason;});
+   if(!candidate.finishReason&&!localOutputLimit)throw fail(502,"Aliran Gemini terputus.");
    data={candidates:[candidate],usageMetadata};
   }else{
    data=await response.json();candidate=data?.candidates?.[0]||{};
@@ -315,11 +341,13 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
    reply=r.mcpNativeDecision?JSON.stringify(parsePinnedMcpDecision(candidate)):visible(candidate);
   }
   if(!reply.trim())throw fail(502,"Jawapan Gemini kosong.");
-  if(!["STOP","MAX_TOKENS"].includes(candidate.finishReason))throw fail(502,"Gemini tidak mengesahkan jawapan lengkap.");
-  if(candidate.finishReason==="MAX_TOKENS"&&r.format!=="json")reply=reply.slice(0,39900)+"\n\n[Had output provider dicapai.]";
+  if(!localOutputLimit&&!["STOP","MAX_TOKENS"].includes(candidate.finishReason))throw fail(502,"Gemini tidak mengesahkan jawapan lengkap.");
+  if(candidate.finishReason==="MAX_TOKENS"&&r.format==="json")throw fail(502,"Provider truncated structured output.");
+  const bounded=finalizeReply(reply.trim(),r.replyLimit||LEGACY_REPLY_CHARS,localOutputLimit||candidate.finishReason==="MAX_TOKENS",r.format);
+  reply=bounded.reply;
   if(r.format==="json"&&!Potential.validJson(reply))throw fail(502,"JSON Gemini tidak sah.");
   if(slot&&r.purpose==="chat")Pool.success(slot.slot,{model,latencyMs:Date.now()-started});
-  return {reply:reply.trim(),provider:"gemini",model,data,candidate,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine("gemini",[firstFunctionUsage,data?.usageMetadata])}:{}),mediaAccepted:r.media.length+r.files.length,toolsUsed:[...(Potential.codeEvidence(candidate)?["code_execution"]:[]),...(functionExecuted?["native_function_calculator"]:[])],reasoningRequested:r.effort,reasoningParameterSent:!!body.generationConfig.thinkingConfig};
+  return {reply:reply.trim(),provider:"gemini",model,data,candidate,outputBudget:outputDecision,partial:bounded.partial,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine("gemini",[firstFunctionUsage,data?.usageMetadata])}:{}),mediaAccepted:r.media.length+r.files.length,toolsUsed:[...(Potential.codeEvidence(candidate)?["code_execution"]:[]),...(functionExecuted?["native_function_calculator"]:[])],reasoningRequested:r.effort,reasoningParameterSent:!!body.generationConfig.thinkingConfig};
  }catch(e){const error=control.signal.aborted&&!signal?.aborted&&!e.status?fail(504,"Gemini inference timeout"):e;if(slot&&!signal?.aborted&&(r.purpose==="chat"||[401,403,429].includes(error.status)))Pool.failure(slot.slot,error,{model,latencyMs:Date.now()-started});throw error;}finally{control.close();}
 }
 async function semanticRank(p,signal,fetchFn=fetch){
@@ -349,6 +377,11 @@ function cosine(a,b){
 const publicResearchCache=new Map();
 const {createHash}=require("node:crypto");
 function publicResearchKey(r){return !r.privateContext&&r.search&&!r.url&&r.q.length<=180? createHash("sha256").update(r.q.trim().toLowerCase()).digest("hex"):null;}
+function publicResearchRequest(r){
+ if(!r.publicQuery)return r;
+ // Use an allowlisted request shape instead of copying private inference state.
+ return {q:r.publicQuery,publicQuery:r.publicQuery,webQuery:r.publicQuery,search:true,url:null,crawl:false,privateContext:false};
+}
 async function nativeResearch(r,signal,deadline){
  const key=publicResearchKey(r),now=Date.now();
  if(key&&publicResearchCache.has(key)){
@@ -553,14 +586,15 @@ async function cameraVisionSearch(r,signal,deadline,searchEnabled=true,ai=null){
  const visionRequest={...r,history:[],files:[],doc:"",documentName:"",notes:"",summary:"",episode:"",ideas:[],
   purpose:"chat",task:"technical",effort:"medium",format:"json",outputBudget:500,imageFallback:false,
   search:false,url:null,publicQuery:null,webQuery:"",privateContext:true};
- const configured=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:r.imageFallback&&Potential.imageProvider(id)&&Router.configured(ai).some(p=>p.id===id));
+ const candidates=await Router.evaluateMediaPool(r.providers,r.media,[],{cloudflareAI:ai,geminiConfigured:Pool.configured().length>0,signal,format:"json"});
+ const configured=candidates.filter(row=>row.eligible).map(row=>row.provider);
  const order=r.imageFallback?Runtime.order(configured,"medium",Date.now(),r.preferred,"technical"):configured;
  let analysis=null,parsed=null;
  for(const [index,id] of order.entries()){
   if(signal?.aborted)throw new DOMException("Stopped","AbortError");
   const remaining=deadline-Date.now();if(remaining<800)break;
   try{
-   const result=id==="gemini"?await gemini(visionRequest,system,prompt,[],{signal,deadline,firstBudget:Math.min(9000,providerWindow(remaining,order.length-index-1))}):await Router.complete({system,question:prompt,history:[],mediaImages:r.media,only:[id],cloudflareAI:ai,nativeTransport:true,format:"json",maxTokens:500,reasoningLevel:"medium",task:"technical",deadline,timeoutMs:Math.min(9000,providerWindow(remaining,order.length-index-1)),signal});
+   const result=id==="gemini"?await gemini(visionRequest,system,prompt,[],{signal,deadline,firstBudget:providerWindow(Math.max(1,remaining-8000),order.length-index-1,50000)}):await Router.complete({system,question:prompt,history:[],mediaInputs:r.media,only:[id],cloudflareAI:ai,nativeTransport:true,format:"json",maxTokens:500,reasoningLevel:"medium",task:"technical",deadline,timeoutMs:providerWindow(Math.max(1,remaining-8000),order.length-index-1,50000),admittedMediaRoute:candidates.find(row=>row.provider===id),signal});
    if(!result?.reply)continue;
    const value=JSON.parse(result.reply);
    if(typeof value?.visualSummary!=="string"||typeof value?.searchQuery!=="string")continue;
@@ -795,7 +829,10 @@ async function handler(event){
   const output={reply:String(calculation.value),provider:"aksara_local",model:"native-calculator",sources:[],toolsUsed:["native_calculator"],calculation,reviewApplied:false};
   return response(200,{...output,evidenceProfile:Evidence.summarize(output)});
  }
- const control=requestControl(24500,event.signal),deadline=Date.now()+24500;
+ // Only the server-side NDJSON wrapper supplies the longer absolute deadline.
+ const extendedStream=r.purpose==="chat"&&typeof event.onDelta==="function"&&Number.isSafeInteger(event.streamDeadline);
+ const inferenceBudget=extendedStream?Math.max(1,Math.min(50000,event.streamDeadline-Date.now())):24500;
+ const control=requestControl(inferenceBudget,event.signal),deadline=Date.now()+inferenceBudget;
  let emitted=false;
  if(/^izin transkripsi groq\b/i.test(r.q)){
   try{const request=Potential.audioRequest({...r,synthesis:p.nativeSynthesis===true});if(!request)throw fail(400,"Lampirkan satu fail audio yang disokong dan taip izin transkripsi groq.");return response(200,await Potential.transcribe(request,{signal:control.signal}));}catch(e){return response(e.status||502,{error:e.status?e.message:"Transkripsi tidak berjaya. Tiada provider lain dipanggil."});}finally{control.close();}
@@ -831,14 +868,14 @@ async function handler(event){
    if(!PRIVATE.test(r.q)){control.close();return response(200,handoff(decision));}
   }
   if(decision&&!PRIVATE.test(r.q)&&flags.researchEnabled&&Intent.publicWebAllowed(r,r.q,p)){
-   if(decision.action==="web.search"&&!r.url){r.search=true;r.webQuery=r.q.slice(0,180);}
+   if(decision.action==="web.search"&&!r.url){r.search=true;r.task="research";r.webQuery=r.q.slice(0,180);}
    if(decision.action==="web.crawl"&&r.url){r.crawl=true;}
    if(["web.read","web.crawl"].includes(decision.action)&&!r.url){control.close();return response(200,{reply:"Aku perlukan URL HTTPS awam yang tepat untuk baca atau crawl laman itu. Tiada halaman dibuka lagi.",provider:"aksara_local",model:"native-intent-router",researchStatus:"target_missing",sources:[],toolsUsed:[]});}
    // URL reading uses existing SSRF-checked target extraction. Never use a model-invented URL.
   }
  }
  const intentElapsedMs=Date.now()-intentStarted;
- const emit=!recoveryEligible&&typeof event.onDelta==="function"&&!r.search&&!r.url&&r.format!=="json"&&!Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!r.imageFallback&&r.purpose==="chat"?text=>{emitted=true;event.onDelta(text);}:null;
+ const emit=!r.taskInference&&!recoveryEligible&&typeof event.onDelta==="function"&&!r.search&&!r.url&&r.format!=="json"&&!Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!r.imageFallback&&!r.nativeMediaGrant&&r.purpose==="chat"?text=>{emitted=true;event.onDelta(text);}:null;
  try{
   if(r.purpose==="chat"&&!r.url&&!r.episode&&flags.researchEnabled&&!r.media.length&&!r.files.length&&!r.doc&&!r.skillContext&&Intent.publicWebAllowed(r,r.q,p)&&Facts.classify(r.q)&&(!r.search||/^(?:(?:bagaimana|macam mana|apa|berapa) (?:keadaan )?)?(?:cuaca|suhu|waktu solat|weather)\b/i.test(r.q.trim())&&!/\b(?:dan|and|serta|kemudian|berita|news|github|search|cari|kod|code)\b/i.test(r.q))){
    const fact=await Facts.answer(r.q,{coarseLocation:p.coarseLocation,signal:control.signal});
@@ -849,7 +886,7 @@ async function handler(event){
   let research={sources:[],status:"not_requested"};
   if(flags.researchEnabled&&flags.toolExecutionEnabled&&(r.search||r.url)){
    const researchDeadline=Math.min(deadline-11000,Date.now()+9000),budget=researchDeadline-Date.now();
-   if(budget>0){const rc=requestControl(budget,control.signal);try{research=await nativeResearch(r.publicQuery?{...r,q:r.publicQuery,privateContext:false,url:null}:r,rc.signal,researchDeadline);if(!r.url&&r.search&&researchDeadline-Date.now()>1200){const publicQuery=r.publicQuery||r.webQuery||r.q;let ranked=await Potential.rerankPublic(publicQuery,research.sources,{ai,signal:rc.signal});if(!ranked.some(s=>Number.isFinite(s.rerankScore))&&researchDeadline-Date.now()>1200)ranked=await Potential.embedPublic(publicQuery,ranked,{signal:rc.signal});research={...research,sources:ranked};}}catch(_){research={sources:[],status:"research_unavailable"};}finally{rc.close();}}
+   if(budget>0){const rc=requestControl(budget,control.signal);try{research=await nativeResearch(publicResearchRequest(r),rc.signal,researchDeadline);if(!r.url&&r.search&&researchDeadline-Date.now()>1200){const publicQuery=r.publicQuery||r.webQuery||r.q;let ranked=await Potential.rerankPublic(publicQuery,research.sources,{ai,signal:rc.signal});if(!ranked.some(s=>Number.isFinite(s.rerankScore))&&researchDeadline-Date.now()>1200)ranked=await Potential.embedPublic(publicQuery,ranked,{signal:rc.signal});research={...research,sources:ranked};}}catch(_){research={sources:[],status:"research_unavailable"};}finally{rc.close();}}
   }
   if(r.crawl&&research.webReadReport&&(!research.sources.length||/\b(?:senaraikan|list)\b.{0,60}\b(?:halaman|pages|url)\b/i.test(r.q)&&!/\b(?:ringkas|analisis|terangkan|banding|summary|summari[sz]e|analyse|analyze)\b/i.test(r.q))){const report=research.webReadReport;const sources=research.sources.map(({title,url})=>({title,url}));const output={reply:WebReader.reportText(report),provider:"aksara_local",model:"native-web-crawler-v2",sources,toolsUsed:sources.length?["native_web_crawl"]:[],researchStatus:research.status,webReadReport:report,reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
   const ctx=contextFor(r,research);
@@ -879,7 +916,8 @@ async function handler(event){
   const routeStarted=Date.now();
   const inferenceDeadline=recoveryEligible&&!r.url&&!r.search?Math.max(Date.now()+1000,deadline-4000):deadline;
   const functionTask=p.nativeSynthesis!==true&&flags.toolExecutionEnabled?Potential.functionRequest(r):null;
-  const configured=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:allowed.includes(id)).filter(id=>!functionTask||id!=="gemini"||Credentials.env().AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false");
+  const mediaAdmission=r.media.length||r.files.length?await Router.evaluateMediaPool(r.providers,r.media,r.files,{cloudflareAI:ai,geminiConfigured:Pool.configured().length>0,signal:control.signal,format:r.format}):null;
+  const configured=r.providers.filter(id=>mediaAdmission?mediaAdmission.some(row=>row.provider===id&&row.eligible):id==="gemini"?Pool.configured().length>0:allowed.includes(id)).filter(id=>!functionTask||id!=="gemini"||Credentials.env().AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false");
   const order=Runtime.order(configured,r.effort,Date.now(),"",r.task).filter(id=>!functionTask||id==="gemini"||allowed.includes(id));
   // Authorized image routes use existing health/capability ordering; function requests
   // prefer real provider tool execution over gateway-only calculation.
@@ -890,17 +928,22 @@ async function handler(event){
    try{
     if(provider==="gemini"){
      dispatchMetrics=contextMetrics(system,question,actual.history);
-     answer=await gemini(actual,system,question,tools,{signal:control.signal,onDelta:emit,deadline:inferenceDeadline,firstBudget:providerWindow(inferenceDeadline-Date.now(),order.length-index-1)});
+     answer=await gemini(actual,system,question,tools,{signal:control.signal,onDelta:emit,deadline:inferenceDeadline,firstBudget:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,extendedStream?50000:18000)});
     }
     else if(allowed.includes(provider)){
-     const reduced=r.maintenancePool?actual:(r.imageFallback||r.documentFallback)&&!(r.equalPool&&(r.contextFallback||r.skillContext))?{...r,history:[],notes:"",summary:"",ideas:[],episode:"",priorImagePrompt:"",doc:r.documentFallback?r.doc:"",documentName:r.documentFallback?r.documentName:"",skillContext:"",files:[],url:null,search:false,publicQuery:null,verify:false}:r.safeContextFallback?safeFallbackContext(r):r;
-     const fallbackQuestion=r.equalPool&&(r.contextFallback||r.skillContext)?question:r.imageFallback?r.q.replace(/^izin fallback imej:\s*/i,""):r.documentFallback?contextFor(reduced,{}).question:r.safeContextFallback?contextFor(reduced,research).question:question;
-     const fallbackSystem=r.equalPool&&(r.contextFallback||r.skillContext)?system:r.imageFallback?systemFor(reduced)+"\nAnalisis imej yang dilampirkan sahaja. Sejarah dan memori tidak dihantar.":r.documentFallback?systemFor(reduced)+"\nAnalisis teks dokumen yang dibenarkan sahaja. Sejarah dan memori tidak dihantar.":r.safeContextFallback?systemFor(reduced)+"\nSebahagian konteks tidak tersedia pada laluan ini. Jangan reka ingatan; jawab soalan semasa setakat maklumat tersedia.":system;
+     const reduced=r.maintenancePool?actual:(r.imageFallback||r.nativeMediaGrant||r.documentFallback)&&!r.equalPool?{...r,history:[],notes:"",summary:"",ideas:[],episode:"",priorImagePrompt:"",doc:r.documentFallback||r.nativeMediaGrant?r.doc:"",documentName:r.documentFallback?r.documentName:"",skillContext:"",files:[],url:null,search:false,publicQuery:null,verify:false}:r.safeContextFallback?safeFallbackContext(r):r;
+     const fallbackQuestion=r.equalPool?question:r.imageFallback?r.q.replace(/^izin fallback imej:\s*/i,""):r.nativeMediaGrant?contextFor(reduced,{}).question:r.documentFallback?contextFor(reduced,{}).question:r.safeContextFallback?contextFor(reduced,research).question:question;
+     const fallbackSystem=r.equalPool?system:r.imageFallback?systemFor(reduced)+"\nAnalisis imej yang dilampirkan sahaja. Sejarah dan memori tidak dihantar.":r.nativeMediaGrant?systemFor(reduced)+"\nAnalyze the selected media and document data only. History and saved memory are not shared.":r.documentFallback?systemFor(reduced)+"\nAnalisis teks dokumen yang dibenarkan sahaja. Sejarah dan memori tidak dihantar.":r.safeContextFallback?systemFor(reduced)+"\nSebahagian konteks tidak tersedia pada laluan ini. Jangan reka ingatan; jawab soalan semasa setakat maklumat tersedia.":system;
      dispatchMetrics=contextMetrics(fallbackSystem,fallbackQuestion,reduced.history);
-     answer=await Router.complete({cloudflareAI:ai,allowAlternateEndpoint:r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:r.imageFallback?r.media:[],maxTokens:r.outputBudget,only:[provider],nativeTransport:true,observeRuntime:false,deadline:inferenceDeadline,timeoutMs:Math.min(r.effort==="high"?11000:8000,providerWindow(inferenceDeadline-Date.now(),order.length-index-1)),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&!r.safeContextFallback&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
+     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:r.taskRoute,taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],nativeTransport:true,observeRuntime:false,deadline:inferenceDeadline,timeoutMs:extendedStream?providerWindow(inferenceDeadline-Date.now(),order.length-index-1,50000):Math.min(r.effort==="high"?11000:8000,providerWindow(inferenceDeadline-Date.now(),order.length-index-1)),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&!r.safeContextFallback&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
     }
     if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
+    if(answer?.reply&&(r.media.length||r.files.length)&&answer.mediaAccepted!==r.media.length+r.files.length)throw fail(502,"Provider did not accept every selected attachment.");
     if(emitted&&!answer?.reply)throw fail(502,"Partial stream cannot be replayed on another provider.");
+    if(answer?.reply&&r.taskInference){
+     const verified=provider==="gemini"?MODELS.has(answer.model):answer.taskRouteVerified===true;
+     if(!verified||r.taskRoute&&(answer.provider!==r.taskRoute.provider||answer.model!==r.taskRoute.model))throw fail(502,"Project provider/model continuity could not be verified.");
+    }
     if(answer?.reply){if(answer.dispatchMetrics)dispatchMetrics=answer.dispatchMetrics;attempted.push({provider,status:200,latencyMs:Date.now()-started});if(r.purpose==="chat")Runtime.observe(provider,true,Date.now()-started);break;}
     const failed=answer?.attempts?.find(a=>a.provider===provider);
     if(failed){lastStatus=Number(failed.status)||503;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started});if(r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),failed.retryAfterSeconds);}}
@@ -924,7 +967,7 @@ async function handler(event){
    const restricted=r.privateContext&&r.providers.length===1;
    const details=attempted.map(a=>a.provider+" HTTP "+a.status).join(", ");
    const failure=providerFailure(configured,attempted,lastStatus,Runtime);
-   return response(failure.status,{code:failure.status===429?"NATIVE_PROVIDER_RATE_LIMIT":"NATIVE_PROVIDER_UNAVAILABLE",error:(restricted?"No additional route is authorized for this protected context. ":"Tiada provider Native berjaya. ")+(details?details+". ":failure.retryAfterSeconds?"Provider sedang cooldown. ":configured.length?"Provider tidak memberikan jawapan. ":"Provider tidak dikonfigurasi. ")+"Web Brain tidak digunakan.",attempts:attempted,recovery:Parity.recovery(failure.status,""),...(failure.retryAfterSeconds?{retryAfterSeconds:failure.retryAfterSeconds}:{})});
+   return response(failure.status,{code:failure.status===429?"NATIVE_PROVIDER_RATE_LIMIT":"NATIVE_PROVIDER_UNAVAILABLE",error:(restricted?"No additional route is authorized for this protected context. ":"Tiada provider Native berjaya. ")+(details?details+". ":failure.retryAfterSeconds?"Provider sedang cooldown. ":configured.length?"Provider tidak memberikan jawapan. ":mediaAdmission?.length?"Tiada model dan adapter media serasi yang dapat disahkan. ":"Provider tidak dikonfigurasi. ")+"Web Brain tidak digunakan.",attempts:attempted,...(mediaAdmission?{mediaAdmission:mediaAdmission.map(({provider,eligible,reason,wire,model})=>({provider,eligible,reason,wire,model:model?.id}))}:{}),recovery:Parity.recovery(failure.status,""),...(failure.retryAfterSeconds?{retryAfterSeconds:failure.retryAfterSeconds}:{})});
   }
   // Buffered text only: recover a misrouted tool request before any answer is committed.
   if(recoveryEligible&&!emitted&&!r.url&&!r.search&&Intent.refusal(answer.reply)&&deadline-Date.now()>700&&!control.signal.aborted){
@@ -978,22 +1021,27 @@ async function handler(event){
   const trace=r.url&&answer.provider==="gemini"?Cap.urlTrace(answer.data,tools,r.url):null;
   if(trace?.status==="success"){Potential.observe("gemini","urlContext",Date.now(),answer.model);used.push("url_context");if(!sources.some(x=>x.url===r.url))sources.push({title:"Halaman dibaca melalui URL Context",url:r.url});}
   let cross=null;
-  if(r.verify&&flags.reviewEnabled&&deadline-Date.now()>3500&&!control.signal.aborted&&
+  if(!r.taskInference&&r.verify&&flags.reviewEnabled&&deadline-Date.now()>3500&&!control.signal.aborted&&
       (!r.equalPool||!PROTECTED.test(answer.reply)&&!sources.length&&!used.length&&!tools.length)){
    cross=await Router.crossReview({question:r.q,reply:answer.reply,originalProvider:answer.provider,authorized:r.providers,ownerPool:r.equalPool&&r.contextFallback,task:r.task==="critical"?"critique":r.task,timeoutMs:Math.min(3000,deadline-Date.now()),signal:control.signal,cloudflareAI:ai,ownerOrder:order,
      geminiReview:order.includes("gemini")?(reviewSystem,reviewQuestion,reviewDeadline)=>gemini({purpose:"reflection",effort:"low",format:"json",history:[],media:[],files:[],outputBudget:500},reviewSystem,reviewQuestion,[],{signal:control.signal,deadline:reviewDeadline,firstBudget:Math.max(1,reviewDeadline-Date.now())}):null}).catch(()=>null);
   }
   if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
-  const output={reply:answer.reply,provider:answer.provider,model:answer.model,providerUsage:answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,fallbackUsed:attempted.length>1,routing:{policy:"observed_health_latency",equalProviderPool:r.equalPool===true,maintenancePool:r.maintenancePool===true,admission:r.maintenancePool?"authorized_maintenance":r.nativeMediaGrant&&!r.imageFallback?"native_media_capability":r.scopedTextGrant?"explicit_text_scope":r.privateContext&&!r.contextFallback&&!r.safeContextFallback&&!r.imageFallback&&!r.documentFallback?"protected_context":r.imageFallback?"consented_image":r.documentFallback?"consented_document":r.contextFallback?"consented_context":r.safeContextFallback?"reduced_context":"standalone",order,attempts:attempted,intentElapsedMs,greetingFastPath,contextMode:r.equalPool&&r.contextFallback?"full":r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":r.safeContextFallback&&answer.provider!=="gemini"?"reduced_private":"full",elapsedMs:Date.now()-routeStarted,skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:"cooldown",status:Runtime.get(id).status||0}))},acceptedCoreSkills:r.coreSkills,sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),reviewApplied:cross?.checked===true,...(cross?.checked?{crossReview:{reviewer:cross.reviewer,flagged:!!cross.flag,scope:"internal_consistency_not_fact_verification"}}:{}),...(trace?{urlTrace:trace}:{})};
+  const output={reply:answer.reply,provider:answer.provider,model:answer.model,...(r.taskInference?{adaptiveTaskRouteVerified:true}:{}),...(answer.outputBudget?{outputBudget:answer.outputBudget}:{}),...(answer.partial===true?{partial:true}:{}),providerUsage:answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,fallbackUsed:attempted.length>1,routing:{policy:"observed_health_latency",equalProviderPool:r.equalPool===true,maintenancePool:r.maintenancePool===true,admission:r.maintenancePool?"authorized_maintenance":r.nativeMediaGrant&&!r.imageFallback?"native_media_capability":r.scopedTextGrant?"explicit_text_scope":r.privateContext&&!r.contextFallback&&!r.safeContextFallback&&!r.imageFallback&&!r.documentFallback?"protected_context":r.imageFallback?"consented_image":r.documentFallback?"consented_document":r.contextFallback?"consented_context":r.safeContextFallback?"reduced_context":"standalone",order,attempts:attempted,intentElapsedMs,greetingFastPath,contextMode:r.equalPool?"full":r.nativeMediaGrant&&!r.imageFallback&&answer.provider!=="gemini"?"consented_inline_media_only":r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":r.safeContextFallback&&answer.provider!=="gemini"?"reduced_private":"full",elapsedMs:Date.now()-routeStarted,...(mediaAdmission?{mediaAdmission:mediaAdmission.map(({provider,eligible,reason,wire,model})=>({provider,eligible,reason,wire,model:model?.id}))}:{}),skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:"cooldown",status:Runtime.get(id).status||0}))},acceptedCoreSkills:r.coreSkills,sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),reviewApplied:cross?.checked===true,...(cross?.checked?{crossReview:{reviewer:cross.reviewer,flagged:!!cross.flag,scope:"internal_consistency_not_fact_verification"}}:{}),...(trace?{urlTrace:trace}:{})};
   if(r.url&&research.status!=="page-read"&&trace?.status!=="success")output.reply="Aku cuba membaca "+r.url+" tetapi kandungan belum berjaya disahkan ("+research.status+"). Aku tidak akan mereka hasil audit halaman.";
   else if(r.search&&!sources.length)output.reply="Carian belum memberikan sumber yang boleh disahkan. Maklumat semasa belum dapat dipastikan.";
   if(research.webReadReport&&(r.crawl||research.webReadReport.failed>0||research.webReadReport.pages.some(p=>p.redirects>0)))output.reply+="\n\n"+WebReader.reportText(research.webReadReport);
   if(Potential.functionRequest(r)&&!used.some(t=>["native_function_calculator","gateway_function_calculator"].includes(t)))output.reply="Function calling belum berjaya disahkan. Aku tidak akan mendakwa fungsi dijalankan.";
   else if(Potential.wantsCode(r)&&!used.some(x=>["code_execution","code_interpreter"].includes(x)))output.reply+="\n\n*Pelaksanaan kod belum dapat disahkan oleh metadata tool.*";
-  if(!(r.equalPool&&r.contextFallback)&&r.documentFallback&&answer.provider!=="gemini")output.reply+="\n\n*Laluan dokumen dengan izin: teks dokumen dan soalan semasa dihantar kepada "+answer.provider+". Sejarah dan nota memori tidak dihantar.*";
-  if(!(r.equalPool&&r.contextFallback)&&r.imageFallback&&answer.provider!=="gemini")output.reply+="\n\n*Fallback imej dengan izin: imej dan soalan semasa dihantar kepada "+answer.provider+". Sejarah, nota memori dan dokumen tidak dihantar.*";
+  if(!r.equalPool&&r.documentFallback&&answer.provider!=="gemini")output.reply+="\n\n*Laluan dokumen dengan izin: teks dokumen dan soalan semasa dihantar kepada "+answer.provider+". Sejarah dan nota memori tidak dihantar.*";
+  if(r.nativeMediaGrant&&!r.imageFallback&&answer.provider!=="gemini"&&!r.contextFallback&&!r.skillContext&&r.format!=="json")output.reply+="\n\n*Selected media and current task data were shared with "+answer.provider+". Saved history and memory were not shared.*";
+  if(!r.equalPool&&r.imageFallback&&answer.provider!=="gemini")output.reply+="\n\n*Fallback imej dengan izin: imej dan soalan semasa dihantar kepada "+answer.provider+". Sejarah, nota memori dan dokumen tidak dihantar.*";
   if(r.safeContextFallback&&answer.provider!=="gemini")output.reply+="\n\n*Fallback automatik: nota memori dan konteks terlindung tidak dihantar kepada provider ini.*";
    if(cross?.flag)output.reply+="\n\n**Semakan kedua:** "+cross.flag+" (pandangan model kedua, bukan fakta disahkan).";
+  // Evidence and notices must also fit the same archive envelope.
+  if(output.reply.length>r.replyLimit){
+   Object.assign(output,finalizeReply(output.reply,r.replyLimit,true,r.format));
+  }
   // The reply has passed route, tool and source guards above. Optional diagnostics are independent.
   return response(200,finalizeNativeDiagnostics(output,{
    evidenceProfile:()=>Evidence.summarize(output),
@@ -1015,5 +1063,5 @@ function finalizeNativeDiagnostics(output,builders){
  if(unavailable.length){result.diagnosticsStatus="partial";result.diagnosticsUnavailable=unavailable;}
  return result;
 }
-module.exports={handler:event=>Credentials.run(event,handler),handlePinnedMcp:(event,options)=>Credentials.run(event,safe=>handlePinnedMcp(safe,options)),validatePinnedMcp,parsePinnedMcpDecision,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
+module.exports={handler:event=>Credentials.run(event,handler),handlePinnedMcp:(event,options)=>Credentials.run(event,safe=>handlePinnedMcp(safe,options)),validatePinnedMcp,parsePinnedMcpDecision,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,publicResearchRequest,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
 module.exports.config={path:"/.netlify/functions/aksara-native-chat",rateLimit:{windowLimit:30,windowSize:60,aggregateBy:["ip","domain"]}};

@@ -421,10 +421,10 @@ test('Paid cloud media records uncertainty before its sole POST and does not rep
  assert.ok(generate.indexOf('beforePost()')<generate.indexOf('sendBinary(initial)'));
  assert.ok(generate.indexOf('beforePost()')<generate.indexOf('var data=send(initial)'));
  assert.equal(generate.split('beforePost()').length-1,1);
- assert.ok(session.includes('PersonalMediaWire.generate(task,key,beforePost,onReceipt,image,audioInput)'));
- assert.ok(api.includes('personal.generateMedia(task,beforePost,onReceipt,image,audioInput)'));
- assert.ok(artifact.includes('api.generatePersonalMedia(task,beforePost,onReceipt,image)'));
- assert.ok(artifact.includes('api.generatePersonalMedia(task,beforePost,onReceipt,audioInput=audioInput)'));
+ assert.ok(session.includes('PersonalMediaWire.generate(task,key,beforePost,onReceipt,image,audioInput,videoTarget)'));
+ assert.ok(api.includes('personal.generateMedia(task,beforePost,onReceipt,image,audioInput,videoTarget)'));
+ assert.ok(artifact.includes('api.generatePersonalMedia(task,beforePost,onReceipt,image,audioInput,target)'));
+ assert.ok(artifact.includes('val result=if(recovery!=null)api.recoverPersonalMedia(task,recovery,target,onReceipt)'));
  const paid=core.slice(core.indexOf('planned.personalMedia?.let'),core.indexOf('val resumeId=planned.objective'));
  assert.ok(paid.includes('AutonomousJournal.write(context,id,"unknown",null)'));
  assert.ok(paid.indexOf('AutonomousJournal.write(context,id,"unknown",null)')<paid.indexOf('dispatched.set(true)'));
@@ -496,7 +496,7 @@ test('Paid video recovery is bound to a private receipt and read-only GET',()=>{
  assert.ok(core.includes('AutonomousJournal.recordVideoReceipt(context,id,receipt)'));
  assert.ok(core.includes('AutonomousJournal.videoReceipt(context,original)'));
  assert.ok(core.includes('markVideoRecovered(context,original,id)'));
- assert.ok(artifact.includes('api.recoverPersonalMedia(task,recovery)'));
+ assert.ok(artifact.includes('api.recoverPersonalMedia(task,recovery,target,onReceipt)'));
  assert.ok(queue.includes('require(task.personalMedia==null)'));
 });
 test('Both engineering routes expose scoped workspace skills without claiming execution',()=>{
@@ -603,7 +603,7 @@ test('Explicit personal image edit uses one validated local attachment and the e
  assert.ok(runner.includes('val paidEdit=requested.personalMedia?.requiresImage==true'));
  assert.ok(input.includes('require(rows.length()==1)'));
  assert.ok(artifact.includes('personalEditImage()'));
- assert.ok(artifact.includes('finally{image?.bytes?.fill(0);audioInput?.bytes?.fill(0)}'));
+ assert.ok(artifact.includes('finally{buffered?.fill(0);image?.bytes?.fill(0);audioInput?.bytes?.fill(0);staging?.delete()}'));
  assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
 });
 

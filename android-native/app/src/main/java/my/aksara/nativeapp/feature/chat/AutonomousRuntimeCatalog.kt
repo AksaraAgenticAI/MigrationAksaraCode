@@ -50,6 +50,10 @@ internal object AutonomousRuntimeCatalog {
         val rows=NativeRuntimeBus.state.value.metrics.filterKeys{it.startsWith("autonomous.operation.")||it.startsWith("autonomous.provider.")}
         return if(rows.isEmpty())"Belum ada metrik runtime dalam proses ini." else rows.entries.sortedBy{it.key}.joinToString("\n"){(id,m)->"$id · ${m.success}/${m.calls} berjaya · ${m.lastMs} ms terakhir"}
     }
+    // Direct inference must not be cut off by old gateway-oriented planner wrappers.
+    // Parent task cancellation and the actual provider transport remain authoritative.
+    fun inferenceWait(api:ChatApi,legacyMs:Long):Long =
+        if(api.usesPersonalInference())my.aksara.nativeapp.core.network.ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else legacyMs
     suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false,publicEvidence:Boolean=false):my.aksara.nativeapp.core.network.ChatEvent.Done{
         val started=android.os.SystemClock.elapsedRealtime()
         val metric=if(api.usesPersonalInference()&&!publicEvidence)"autonomous.provider.personal" else "autonomous.provider.gateway"
@@ -63,12 +67,12 @@ internal object AutonomousRuntimeCatalog {
         catch(e:CancellationException){throw e}
         catch(e:Exception){NativeRuntimeBus.publish(metric,"unavailable",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
     }
-    /** Read-only preflight. Benchmark requires full Agentic setup by product policy,
-     * even though the remote provider probes do not technically depend on Linux. */
+    /** Read-only preflight: require only dependencies actually used by the task.
+     * Remote provider benchmarks do not execute a local Linux agent. */
     fun setupWarning(task:AutonomousCore.Task,linux:Boolean,hermes:Boolean,opencode:Boolean,python:Boolean,ffmpeg:Boolean):String? {
         if(task.personalMedia!=null)return null // Cloud media does not require a Linux/FFmpeg installation.
         val needs=when(task.agent){
-            AutonomousCore.Agent.BENCHMARK,AutonomousCore.Agent.PROJECT_TEAM->!linux||!hermes||!opencode
+            AutonomousCore.Agent.PROJECT_TEAM->!linux||!hermes||!opencode
             AutonomousCore.Agent.HERMES->!linux||!hermes
             AutonomousCore.Agent.OPENCODE->!linux||!opencode
             AutonomousCore.Agent.AGENTIC_AUTO,AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT->!linux||(!hermes&&!opencode)
@@ -82,7 +86,7 @@ internal object AutonomousRuntimeCatalog {
             append("Setup diperlukan sebelum tugasan ini boleh dimulakan. Tiada operasi execution dimulakan.\n\n")
             if(!linux)append("1. Buka Aksara Linux dan taip setuju untuk memasang distro.\n")
             when(task.agent){
-                AutonomousCore.Agent.BENCHMARK,AutonomousCore.Agent.PROJECT_TEAM->{
+                AutonomousCore.Agent.PROJECT_TEAM->{
                     if(!hermes)append("• Buka Cortex → Hermes Agent → Launch, pasang Hermes Agent dan konfigurasi provider.\n")
                     if(!opencode)append("• Buka Cortex → OpenCode → Launch, pasang OpenCode dan konfigurasi provider.\n")
                 }

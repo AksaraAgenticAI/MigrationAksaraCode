@@ -29,8 +29,19 @@ internal class McpIntegrationService(context: Context) : Closeable {
     private val lifecycleLock = Any()
     private val connecting = mutableMapOf<String, StreamableMcpClient>()
     private var closed = false
-    private var authorizationEpoch = 0L
+    private val authorizationState=appContext.getSharedPreferences("mcp-authorization-epoch",Context.MODE_PRIVATE)
+    private var authorizationEpoch = authorizationState.getLong("epoch",0L)
     fun authorizationEpoch(): Long = synchronized(lifecycleLock) { authorizationEpoch }
+    internal fun <T> withAuthorizationEpoch(expected:Long,action:()->T):T=synchronized(lifecycleLock){
+        check(!closed&&expected==authorizationEpoch){"MCP authorization was revoked."}
+        action()
+    }
+    private fun revokePendingAuthorization(){
+        val next=Math.addExact(authorizationEpoch,1L)
+        check(authorizationState.edit().putLong("epoch",next).commit()){"Could not persist authorization revocation."}
+        authorizationEpoch=next
+        McpOAuth.cancelPending(appContext)
+    }
     private val discovered = mutableMapOf<String, List<StreamableMcpClient.Tool>>()
     private val connectorReviews = mutableMapOf<String, Pair<ServerSummary, Map<String,String>>>()
     private val discoveryReports=mutableMapOf<String,StreamableMcpClient.DiscoveryReport>()
@@ -68,8 +79,7 @@ internal class McpIntegrationService(context: Context) : Closeable {
 
     fun disconnectGoogleWorkspace()=synchronized(lifecycleLock){
         check(!closed)
-        authorizationEpoch++
-        McpOAuth.cancelPending()
+        revokePendingAuthorization()
         val ids=McpConnectorCatalog.googleEntries.map{it.id}.toSet()
         ids.forEach(::disconnect)
         registry.removeMany(ids)
@@ -281,15 +291,13 @@ internal class McpIntegrationService(context: Context) : Closeable {
 
     fun clearRegistrations() = synchronized(lifecycleLock) {
         check(!closed)
-        authorizationEpoch++
-        McpOAuth.cancelPending()
+        revokePendingAuthorization()
         registry.list().forEach { row -> disconnect(row.id); registry.remove(row.id) }
     }
 
     fun removeServer(serverId: String): Boolean = synchronized(lifecycleLock) {
         check(!closed)
-        authorizationEpoch++
-        McpOAuth.cancelPending()
+        revokePendingAuthorization()
         disconnect(serverId)
         registry.remove(serverId)
     }

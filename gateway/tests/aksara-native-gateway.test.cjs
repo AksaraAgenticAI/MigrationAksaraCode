@@ -93,6 +93,18 @@ test("V5 explicit public query does not forward private history to research",()=
  assert.equal(r.publicQuery,"sejarah komputer");assert.equal(r.search,true);assert.deepEqual(r.providers,["gemini"]);assert.equal(r.outputBudget,2500);
  assert.equal(G.validate(req({question:"cari sumber awam: kata laluan",nativePlan:{...plan,publicQuery:"kata laluan"}})).publicQuery,null);
 });
+test("explicit public query composes with attachments without exporting private inference state",()=>{
+ const plan={purpose:"chat",task:"research",effort:"medium",providers:["gemini","groq"],equalProviderPool:true,contextFallback:true,publicQuery:"sejarah Kotlin"};
+ const input={question:"Cari sumber awam: sejarah Kotlin",equalProviderPool:true,contextFallback:true,nativePlan:plan,
+  history:[{role:"user",content:"private history"}],memoryNotes:"private memory",skillContext:"private guide",
+  documentText:"private attachment",documentFallbackConsent:true,media:[{mimeType:"image/png",data:"AAAA"}],imageFallbackConsent:true};
+ const r=G.validate(req(input));assert.equal(r.search,true);assert.equal(r.publicQuery,"sejarah Kotlin");
+ assert.equal(r.doc,"private attachment");assert.equal(r.skillContext,"private guide");
+ assert.deepEqual(G.publicResearchRequest(r),{q:"sejarah Kotlin",publicQuery:"sejarah Kotlin",webQuery:"sejarah Kotlin",search:true,url:null,crawl:false,privateContext:false});
+ assert.throws(()=>G.validate(req({...input,documentFallbackConsent:false})),/not authorized/i);
+ const forged=G.validate(req({...input,nativePlan:{...plan,publicQuery:"private attachment"}}));
+ assert.equal(forged.publicQuery,null);assert.equal(forged.search,false);
+});
 test("V5 observed routing and excerpt audit are not truth scores",()=>{
  const R=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();R.observe("gemini",false,10,429,1000);assert.deepEqual(R.order(["gemini","groq"],"low",1001),["groq"]);
  const E=require("../netlify/functions/aksara-native-research-v5");const refs=E.rank("komputer",[{title:"komputer",url:"https://example.org/a",extract:"komputer"},{title:"lain",url:"https://example.com/b",extract:"lain"}]);assert.equal(refs[0].title,"komputer");assert.equal(E.coverage("https://example.org/a https://fake.test/",refs).unmatchedCitations,1);
@@ -313,6 +325,23 @@ test("equal Adaptive pool admits every authorized text candidate and never grant
   assert.deepEqual(r.providers,ids,question);
  }
 });
+test("modern grants compose across archive, skills, document and media without authorizing unrelated history",()=>{
+ const ids=["gemini","groq","nararouter"];
+ const nativePlan={purpose:"chat",task:"general",effort:"low",providers:ids,equalProviderPool:true,contextFallback:true};
+ const input={question:"rujuk sesi lama: Kotlin",nativePlan,equalProviderPool:true,contextFallback:false,episodicContext:"prior Kotlin design",skillContext:"selected guide",documentText:"selected document",documentFallbackConsent:true,media:[{mimeType:"image/png",data:"AAAA"}],imageFallbackConsent:true};
+ const r=G.validate(req(input));
+ assert.deepEqual(r.providers,ids);assert.equal(r.nativeMediaGrant,true);
+ assert.equal(r.episode,input.episodicContext);assert.equal(r.doc,input.documentText);assert.equal(r.skillContext,input.skillContext);
+ assert.throws(()=>G.validate(req({...input,documentFallbackConsent:false})),/not authorized/i);
+ assert.throws(()=>G.validate(req({...input,imageFallbackConsent:false})),/not authorized/i);
+ assert.throws(()=>G.validate(req({...input,memoryNotes:"unapproved memory"})),/not authorized/i);
+ assert.deepEqual(G.validate(req({...input,memoryNotes:"approved memory",contextFallback:true})).providers,ids);
+});
+test("project synthesis retains the already admitted exact provider rather than legacy private-topic pinning",()=>{
+ const input={question:"Synthesize results about public health",nativeSynthesis:true,adaptiveTaskInference:true,equalProviderPool:true,adaptiveTaskRoute:{provider:"groq",model:"openai/gpt-oss-120b"},nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],equalProviderPool:true}};
+ const r=G.validate(req(input));assert.deepEqual(r.providers,["groq"]);assert.equal(r.search,false);
+ assert.throws(()=>G.validate(req({...input,question:"token LLM = abcdef"})),/not authorized/i);
+});
 test("owner cross-review authorizes ordinary text only and honors sharing off",()=>{
  const ids=["gemini","groq","nararouter"];
  const nativePlan={purpose:"chat",task:"critical",effort:"high",providers:ids,equalProviderPool:true,contextFallback:true,verify:true};
@@ -352,7 +381,7 @@ test("scoped Adaptive skills, archives and owner maintenance do not inherit lega
  const onlySkill=G.validate(req({...input,contextFallback:false,memoryNotes:"",history:[],skillContext:"selected guide"}));
  assert.deepEqual(onlySkill.providers,ids);assert.equal(onlySkill.notes,"");
  const media=G.validate(req({...input,media:[{mimeType:"application/pdf",data:"AAAA"}],imageFallbackConsent:true}));
- assert.deepEqual(media.providers,["gemini"]);assert.equal(media.nativeMediaGrant,true);
+ assert.deepEqual(media.providers,nativePlan.providers);assert.equal(media.nativeMediaGrant,true);
  assert.throws(()=>G.validate(req({...input,media:[{mimeType:"application/pdf",data:"AAAA"}]})),/not authorized/i);
  const summary=G.validate(req({summarize:true,maintenancePool:true,nativePlan:{purpose:"summary",task:"summary",effort:"low",providers:ids,maintenancePool:true}}));
  assert.deepEqual(summary.providers,ids);assert.equal(summary.maintenancePool,true);
@@ -459,6 +488,9 @@ test("Master reliability: first provider leaves a bounded recovery window",()=>{
  assert.equal(G.providerWindow(24000,4),12000);
  assert.equal(G.providerWindow(24000,2),16000);
  assert.equal(G.providerWindow(24000,0),18000);
+  assert.equal(G.providerWindow(48000,0,50000),48000);
+  assert.equal(G.providerWindow(48000,2,50000),40000);
+  assert.equal(G.providerWindow(800,2,50000),800);
 });
 
 test("Gemini becomes eligible after cooldown without overriding measured fast routing",()=>{
@@ -1350,4 +1382,186 @@ test("Protected multimodal MCP pins vision before disclosure and requires every 
  assert.equal(JSON.parse(result.body).mediaAccepted,1);
  assert.ok(!result.body.includes(image.data));
  assert.equal((await protectedRequest(body,{geminiCall:async()=>answer})).statusCode,503);
+});
+
+test("research hint rejects standalone freshness and vendor references even from legacy research plans",()=>{
+ const plan={purpose:"chat",task:"research",effort:"medium",providers:["gemini","groq"],search:true};
+ for(const question of ["Aku sekarang tinggal di Shah Alam","My current project is Aksara","Google Gemini ialah model AI","Apa model kau guna sekarang?","Aku suka jawapan ringkas","Terangkan apa itu objek JSON"]){
+  const r=G.validate(req({question,nativePlan:plan}));assert.equal(r.search,false,question);assert.equal(r.task,"general",question);
+ }
+ for(const question of ["cari di web Kotlin","google Kotlin","cari maklumat Kotlin","Apa harga bitcoin sekarang?","Berita teknologi terkini","What is the latest Kotlin version?"]){
+  assert.equal(G.validate(req({question,nativePlan:plan})).search,true,question);
+ }
+ for(const question of ["Cari sumber Kotlin tanpa internet","Search for news, do not browse","Cari berita terkini, jangan guna web"]){
+  assert.equal(G.validate(req({question,nativePlan:plan})).search,false,question);
+ }
+});
+
+test("code execution and URL access require actual request rather than incidental text",()=>{
+ for(const question of ["Terangkan cara run Python","Jangan jalankan kod Python","Aku belajar bagaimana execute code","Write Python code but do not run it"]){
+  const r=G.validate(req({question}));assert.deepEqual(Potential.geminiTools(r,{}, {toolExecutionEnabled:true},{}),[],question);
+ }
+ for(const question of ["jalankan Python untuk kira 37*24","Tulis kod Python dan jalankan"]){
+  assert.deepEqual(Potential.geminiTools(G.validate(req({question})),{}, {toolExecutionEnabled:true},{}),[{code_execution:{}}],question);
+ }
+ assert.equal(G.validate(req({question:"Bina contoh kod dengan URL https://example.org/"})).url,null);
+ assert.equal(G.validate(req({question:"Baca https://example.org/"})).url,"https://example.org/");
+});
+
+test("inline media requires the whole modality set and an exact current free model",()=>{
+ const media=[{mimeType:"image/png",data:"AAAA"},{mimeType:"audio/mpeg",data:"AAAA"},{mimeType:"video/mp4",data:"AAAA"},{mimeType:"application/pdf",data:"AAAA"}];
+ const wire=Potential.inlineMediaParts(media);
+ assert.deepEqual(wire.modalities,["text","image","audio","video","file"]);
+ assert.equal(wire.nativePdf,true);
+ assert.deepEqual(wire.parts.map(x=>x.type),["image_url","input_audio","video_url","file"]);
+ assert.equal(wire.parts[1].input_audio.format,"mp3");
+ assert.equal(wire.parts[2].video_url.url,"data:video/mp4;base64,AAAA");
+ assert.equal(wire.parts[3].file.file_data,"data:application/pdf;base64,AAAA");
+ assert.equal(Potential.inlineMediaParts([...media,{mimeType:"image/png",data:"AAAA"}]),null);
+ assert.equal(Potential.inlineMediaParts([{mimeType:"audio/mpeg",data:"https://example.org/audio"}]),null);
+ assert.equal(Potential.inlineMediaParts([{mimeType:"image/gif",data:"AAAA"}]),null);
+ const models=[{id:"fixture/text:free",modalities:["text"]},{id:"fixture/paid",modalities:wire.modalities},{id:"fixture/omni:free",modalities:wire.modalities}];
+ assert.equal(Potential.inlineMediaModel({status:"ready",models},wire.modalities).id,"fixture/omni:free");
+ assert.equal(Potential.inlineMediaModel({status:"stale",models},wire.modalities),null);
+ assert.equal(Potential.inlineMediaModel({status:"ready",models:models.slice(0,2)},wire.modalities),null);
+ assert.equal(Potential.inlineMediaProvider("openrouter",media,[{}],{}),false);
+ assert.equal(Potential.inlineMediaProvider("openrouter",media,[],{AKSARA_IMAGE_FALLBACK_ENABLED:"false"}),false);
+ assert.equal(Potential.inlineMediaProvider("groq",media,[],{}),false);
+});
+test("native media candidates require consent",()=>{
+ const nativePlan={purpose:"chat",task:"general",effort:"low",providers:["gemini","openrouter","groq","nararouter"],equalProviderPool:true};
+ for(const mimeType of ["audio/mpeg","video/mp4","application/pdf"]){
+  const input={nativePlan,equalProviderPool:true,media:[{mimeType,data:"AAAA"}]};
+  assert.throws(()=>G.validate(req(input)),/not authorized/i);
+  const r=G.validate(req({...input,imageFallbackConsent:true}));
+  assert.deepEqual(r.providers,nativePlan.providers);
+  assert.equal(r.nativeMediaGrant,true);
+ }
+});
+
+test("OpenRouter native inline media dispatch pins discovered model and keeps complete payload",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const Credentials=require("../netlify/functions/lib/adaptive-credentials");
+ const names=["AKSARA_FREE_FALLBACKS","AKSARA_IMAGE_FALLBACK_ENABLED"],saved=names.map(k=>process.env[k]),original=global.fetch;
+ try{
+  process.env.AKSARA_FREE_FALLBACKS="true";process.env.AKSARA_IMAGE_FALLBACK_ENABLED="true";
+  let posted=0;
+  global.fetch=async(url,opts)=>{
+   if(url.includes("/models?"))return Response.json({data:[{id:"fixture/text:free",architecture:{input_modalities:["text"],output_modalities:["text"]}},{id:"fixture/omni:free",architecture:{input_modalities:["text","audio","video","file"],output_modalities:["text"]}}]});
+   posted++;const body=JSON.parse(opts.body);
+   assert.equal(body.model,"fixture/omni:free");assert.equal(body.provider.allow_fallbacks,false);
+   assert.equal(body.plugins[0].pdf.engine,"native");assert.deepEqual(body.messages.at(-1).content.map(x=>x.type),["text","input_audio","video_url","file"]);
+   return Response.json({model:body.model,choices:[{message:{content:"fixture answer"},finish_reason:"stop"}]});
+  };
+  await Credentials.run(adaptiveEvent({openrouter:adaptiveRow("synthetic-inline-media-key")}),async()=>{
+   const result=await Router.complete({system:"fixture",history:[],question:"Analyze all selected media",only:["openrouter"],mediaInputs:[{mimeType:"audio/wav",data:"AAAA"},{mimeType:"video/mp4",data:"AAAA"},{mimeType:"application/pdf",data:"AAAA"}],deadline:Date.now()+10000});
+   assert.equal(result.reply,"fixture answer");assert.equal(result.mediaAccepted,3);assert.equal(posted,1);
+   return {statusCode:200,body:JSON.stringify(result)};
+  });
+ }finally{global.fetch=original;names.forEach((k,i)=>saved[i]===undefined?delete process.env[k]:process.env[k]=saved[i]);}
+});
+
+test("unified media admission evaluates every registered candidate and records actual wire limitations",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const ids=require("../netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS;
+ const media=[{mimeType:"audio/mpeg",data:"AAAA"}];
+ assert.deepEqual(ids.map(id=>Potential.mediaWire(id)?.wire!==undefined),ids.map(()=>true));
+ assert.equal(Potential.mediaWireAdmission("nararouter",media,[],{}).eligible,true);
+ assert.equal(Potential.mediaWireAdmission("groq",media,[],{}).reason,"wire_modality_unsupported");
+ assert.equal(Potential.mediaWireAdmission("openrouter",media,[{}],{}).reason,"provider_owned_receipt");
+ assert.equal(Potential.mediaWireAdmission("future",media,[],{}).reason,"adapter_unavailable");
+ const rows=await Router.evaluateMediaPool(ids,media,[{}],{geminiConfigured:true});
+ assert.deepEqual(rows.map(row=>row.provider),ids);
+ assert.ok(rows.filter(row=>row.eligible).every(row=>row.wire==="native_parts"));
+ const catalog={status:"metadata_ready",models:[{id:"free-a",inputModalities:["text","audio"],outputModalities:["text"]},{id:"paid-b",inputModalities:["text","audio"],outputModalities:["text"]}]};
+ assert.equal(Potential.selectedMediaModel(catalog,["free-a"],["text","audio"]).id,"free-a");
+ assert.equal(Potential.selectedMediaModel(catalog,["free-a"],["text","video"]),null);
+});
+
+test("Workers AI single image route uses native image wire without GLM-only parameters",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const Cloudflare=require("../netlify/functions/aksara-cloudflare-rest");
+ const old=process.env.AKSARA_FREE_FALLBACKS,oldMedia=process.env.AKSARA_IMAGE_FALLBACK_ENABLED;
+ process.env.AKSARA_FREE_FALLBACKS="true";process.env.AKSARA_IMAGE_FALLBACK_ENABLED="true";
+ try{
+  const media=[{mimeType:"image/png",data:"AAAA"}];
+  const provider={id:"workers_ai"};
+  const route=await Router.resolveMediaRoute(provider,media,[]);
+  assert.equal(route.model.id,Cloudflare.VISION_MODEL);
+  assert.equal((await Router.resolveMediaRoute(provider,[...media,...media],[])).eligible,false);
+  const calls=[];
+  const ai=Cloudflare.create({env:{AKSARA_FREE_FALLBACKS:"true",CLOUDFLARE_ACCOUNT_ID:"a".repeat(32),CLOUDFLARE_API_TOKEN:"synthetic-token"},fetchFn:async(url,opts)=>{calls.push([url,JSON.parse(opts.body)]);return Response.json({success:true,result:{response:"Fixture vision result"}});}});
+  await ai.run(Cloudflare.VISION_MODEL,{messages:[{role:"user",content:"Describe"}],image:"data:image/png;base64,AAAA",max_tokens:500});
+  assert.ok(calls[0][0].endsWith(Cloudflare.VISION_MODEL));
+  assert.equal(calls[0][1].image,"data:image/png;base64,AAAA");
+  assert.equal(calls[0][1].chat_template_kwargs,undefined);
+ }finally{if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;if(oldMedia===undefined)delete process.env.AKSARA_IMAGE_FALLBACK_ENABLED;else process.env.AKSARA_IMAGE_FALLBACK_ENABLED=oldMedia;}
+});
+
+test("exact model tool evidence is retained independently for each provider",()=>{
+ const P=require("../netlify/functions/aksara-native-provider-potential");
+ const now=Date.now();P.observe("groq","functionCalling",now,"fixture/vision");
+ assert.equal(P.evidence("groq","functionCalling",true,now,"fixture/vision").verified,true);
+ assert.equal(P.evidence("groq","functionCalling",true,now,"fixture/other").verified,false);
+ assert.equal(P.evidence("groq","functionCalling",true,now+1800000,"fixture/vision").verified,false);
+});
+
+test("ordinary modern chat delegates output tokens without enlarging internal budgets",()=>{
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini"],outputBudgetMode:"provider",outputBudget:null};
+ for(const format of ["default","concise","three_sentences","json"]){
+  const r=G.validate(req({question:"Explain this subject",nativePlan:{...plan,format}}));
+  assert.equal(r.outputBudget,null);
+ }
+ const internal=G.validate(req({question:"Extract a factual note",nativeSynthesis:true,nativePlan:plan}));
+ assert.ok(Number.isInteger(internal.outputBudget));
+ const legacy=G.validate(req({question:"Explain this subject",nativePlan:{...plan,outputBudgetMode:undefined,outputBudget:99999}}));
+ assert.ok(legacy.outputBudget<=4400);
+});
+test("model output policy uses exact metadata, explicit grants or provider defaults",()=>{
+ const P=require("../netlify/functions/aksara-native-provider-potential");
+ const model={id:"fixture/model",outputLimit:16384};
+ assert.deepEqual(P.modelOutputDecision("fixture","fixture/model",null,1,model),{tokens:16384,source:"model_metadata"});
+ assert.deepEqual(P.modelOutputDecision("fixture","fixture/model",3000,1,model),{tokens:3000,source:"model_and_grant"});
+ assert.deepEqual(P.modelOutputDecision("fixture","fixture/model",null,1,{...model,id:"other"}),{tokens:null,source:"provider_default"});
+ assert.deepEqual(P.modelOutputDecision("fixture","fixture/model",200,1),{tokens:200,source:"request_grant"});
+});
+test("Workers REST preserves explicit output grant and otherwise uses provider default",async()=>{
+ const Cloudflare=require("../netlify/functions/aksara-cloudflare-rest");
+ const calls=[];
+ const ai=Cloudflare.create({env:{AKSARA_FREE_FALLBACKS:"true",CLOUDFLARE_ACCOUNT_ID:"a".repeat(32),CLOUDFLARE_API_TOKEN:"synthetic-token"},fetchFn:async(url,opts)=>{calls.push(JSON.parse(opts.body));return Response.json({success:true,result:{response:"fixture"}});}});
+ const base={messages:[{role:"user",content:"fixture"}],stream:false};
+ await ai.run(Cloudflare.MODEL,{...base,max_completion_tokens:8192});
+ await ai.run(Cloudflare.MODEL,base);
+ assert.equal(calls[0].max_completion_tokens,8192);
+ assert.equal(Object.hasOwn(calls[1],"max_completion_tokens"),false);
+});
+
+ test("native reply envelopes preserve older APK compatibility and use the real archive limit",()=>{
+ const T=require("../netlify/functions/lib/aksara-transport");
+ assert.equal(G.validate(req()).replyLimit,40000);
+ assert.equal(G.validate(req({nativeReplyEnvelope:2})).replyLimit,100000);
+ assert.equal(G.validate(req({nativeReplyEnvelope:999})).replyLimit,40000);
+ const long="x".repeat(70000);
+ assert.deepEqual(T.finalizeReply(long,100000),{reply:long,partial:false});
+ const old=T.finalizeReply(long,40000);
+ assert.equal(old.reply.length,40000);assert.equal(old.partial,true);
+ assert.match(old.reply,/jawapan belum lengkap/);
+ assert.equal(T.replyPrefix("A😀B",2),"A");
+ assert.throws(()=>T.finalizeReply(long,40000,false,"json"));
+ assert.throws(()=>T.finalizeReply("{}",100000,true,"json"));
+ });
+
+test("Gemini native envelope preserves a long answer and settles overflow as partial without retry",async()=>{
+ await Credentials.run(adaptiveEvent({gemini:adaptiveRow("synthetic-gemini-key")}),async()=>{
+  const r=G.validate(req({nativeReplyEnvelope:2}));
+  const frames=(parts,finish)=>parts.map((text,i)=>"data: "+JSON.stringify({candidates:[{content:{parts:[{text}]},...(i===parts.length-1&&finish?{finishReason:finish}:{})}]})+"\n\n").join("");
+  let calls=0;let received="";
+  const run=async(parts,finish)=>G.gemini(r,"system","question",[],{deadline:Date.now()+10000,onDelta:text=>received+=text,fetchFn:async()=>{calls++;return new Response(frames(parts,finish),{headers:{"Content-Type":"text/event-stream"}});}});
+  const complete=await run(["a".repeat(35000),"b".repeat(35000)],"STOP");
+  assert.equal(complete.reply.length,70000);assert.equal(complete.partial,false);assert.equal(received,complete.reply);
+  received="";
+  const partial=await run(["a".repeat(90000),"b".repeat(20000)],null);
+  assert.equal(calls,2);assert.equal(received.length,100000);assert.equal(partial.reply.length,100000);assert.equal(partial.partial,true);assert.match(partial.reply,/jawapan belum lengkap/);
+  return {statusCode:200,body:"{}"};
+ });
 });

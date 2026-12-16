@@ -1,13 +1,106 @@
 package my.aksara.nativeapp.feature.chat
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 import java.util.zip.ZipFile
 
 class AutonomousWorkspaceTest {
+    @Test fun persistentExecutionRequiresExactRouteAndDoesNotAutoResumeOwnedCredentials(){
+        val adaptive="adaptive:"+"a".repeat(64)
+        val owned="adaptive-owned:"+"b".repeat(64)
+        val personal="personal:"+"c".repeat(64)
+        assertTrue(AutonomousWorkspace.routeMatches(adaptive,adaptive))
+        assertTrue(AutonomousWorkspace.routeMatches(personal,personal))
+        assertFalse(AutonomousWorkspace.routeMatches(personal,adaptive))
+        assertFalse(AutonomousWorkspace.routeMatches("",adaptive))
+        assertFalse(AutonomousWorkspace.routeMatches(owned,"adaptive-owned:"+"d".repeat(64)))
+        assertTrue(AutonomousWorkspace.automaticRoute(adaptive))
+        assertFalse(AutonomousWorkspace.automaticRoute(owned))
+        assertFalse(AutonomousWorkspace.automaticRoute(personal))
+    }
+    @Test fun taskInferencePinsFirstVerifiedModelAndRejectsMismatch()=kotlinx.coroutines.runBlocking{
+        val route=my.aksara.nativeapp.core.network.TaskInferenceRoute("groq","openai/gpt-oss-120b")
+        val stored=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()
+        val binding=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{stored.add(it)})
+        fun answer(model:String=route.model)=my.aksara.nativeapp.core.network.ChatEvent.Done("done",route.provider,emptyList(),model=model,adaptiveTaskRouteVerified=true)
+        binding.query(org.json.JSONObject()){request->
+            assertTrue(request.optBoolean("adaptiveTaskInference"))
+            assertFalse(request.has("adaptiveTaskRoute"))
+            answer()
+        }
+        assertEquals(listOf(route),stored)
+        binding.query(org.json.JSONObject()){request->
+            assertEquals(route,my.aksara.nativeapp.core.network.TaskInferenceRoute.decode(request.getJSONObject("adaptiveTaskRoute")))
+            answer()
+        }
+        assertTrue(runCatching{binding.query(org.json.JSONObject()){answer("another-model")}}.isFailure)
+        assertEquals(listOf(route),stored)
+    }
+    @Test fun nestedQueueProjectKeepsTheSameVerifiedModel()=kotlinx.coroutines.runBlocking{
+        val route=my.aksara.nativeapp.core.network.TaskInferenceRoute("groq","openai/gpt-oss-120b")
+        val queue=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()
+        val project=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()
+        val outer=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{queue.add(it)})
+        val inner=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{project.add(it)},outer)
+        fun done()=my.aksara.nativeapp.core.network.ChatEvent.Done("done",route.provider,emptyList(),model=route.model,adaptiveTaskRouteVerified=true)
+        inner.query(org.json.JSONObject()){done()}
+        assertEquals(listOf(route),queue)
+        assertEquals(listOf(route),project)
+        outer.query(org.json.JSONObject()){request->
+            assertEquals(route,my.aksara.nativeapp.core.network.TaskInferenceRoute.decode(request.getJSONObject("adaptiveTaskRoute")))
+            done()
+        }
+        val restored=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{project.add(it)},outer)
+        restored.query(org.json.JSONObject()){request->
+            assertEquals(route,my.aksara.nativeapp.core.network.TaskInferenceRoute.decode(request.getJSONObject("adaptiveTaskRoute")))
+            done()
+        }
+        assertEquals(listOf(route,route),project)
+        assertEquals(listOf(route),queue)
+    }
+    @Test fun siblingTasksSerializeInitialProviderSelection()=kotlinx.coroutines.runBlocking{
+        val route=my.aksara.nativeapp.core.network.TaskInferenceRoute("groq","openai/gpt-oss-120b")
+        val stored=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()
+        val parent=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{stored.add(it)})
+        val one=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{},parent)
+        val two=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{},parent)
+        val release=CompletableDeferred<Unit>()
+        fun done()=my.aksara.nativeapp.core.network.ChatEvent.Done("done",route.provider,emptyList(),model=route.model,adaptiveTaskRouteVerified=true)
+        val first=async(start=CoroutineStart.UNDISPATCHED){one.query(org.json.JSONObject()){request->
+            assertFalse(request.has("adaptiveTaskRoute"));release.await();done()
+        }}
+        val second=async(start=CoroutineStart.UNDISPATCHED){two.query(org.json.JSONObject()){request->
+            assertEquals(route,my.aksara.nativeapp.core.network.TaskInferenceRoute.decode(request.getJSONObject("adaptiveTaskRoute")))
+            done()
+        }}
+        try{assertFalse(second.isCompleted)}finally{release.complete(Unit)}
+        first.await();second.await()
+        assertEquals(listOf(route),stored)
+    }
     private fun step(id:String,depends:List<String> = emptyList())=
         AutonomousWorkspace.Step(id,AutonomousWorkspace.Operation.REPORT,"Task "+id,depends)
+
+    @Test fun ownedResumeRequiresDurableDispatchJournalAndVerifiedDependencies(){
+        val plan=AutonomousWorkspace.Plan("Paid project",listOf(step("a"),step("b",listOf("a")),step("c",listOf("b"))))
+        val rows=org.json.JSONObject()
+        val verify:(org.json.JSONObject)->Boolean={it.optString("artifactId")=="verified"}
+        assertFalse(AutonomousWorkspace.ownedCheckpointSafe(null,rows,1,verify))
+        assertFalse(AutonomousWorkspace.ownedCheckpointSafe(plan,rows,0,verify))
+        assertTrue(AutonomousWorkspace.ownedCheckpointSafe(plan,rows,1,verify))
+        rows.put("a",org.json.JSONObject().put("dispatchState","unknown"))
+        assertFalse(AutonomousWorkspace.ownedCheckpointSafe(plan,rows,1,verify))
+        rows.put("a",org.json.JSONObject().put("artifactId","verified"))
+        assertTrue(AutonomousWorkspace.ownedCheckpointSafe(plan,rows,1,verify))
+        rows.put("c",org.json.JSONObject().put("artifactId","verified"))
+        assertFalse(AutonomousWorkspace.ownedCheckpointSafe(plan,rows,1,verify))
+        rows.remove("c")
+        rows.put("b",org.json.JSONObject().put("artifactId","verified").put("fullEvidence",false))
+        assertFalse(AutonomousWorkspace.ownedCheckpointSafe(plan,rows,1,verify))
+    }
 
     @Test fun dependencyOrderAndValidation(){
         val steps=listOf(step("finish",listOf("a","b")),step("a"),step("b",listOf("a")))

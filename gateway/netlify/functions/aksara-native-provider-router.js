@@ -6,7 +6,7 @@ const Credentials=require("./lib/adaptive-credentials");
  * No automatic paid model fallback: OpenRouter uses free-only routing.
  * Groq requires explicit confirmation of an account's free tier.
  */
-const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion}=require("./lib/aksara-transport");
+const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,finalizeReply,replyPrefix}=require("./lib/aksara-transport");
 const Registry=require("./aksara-native-model-registry-v5");
 const Mesh=require("./aksara-adaptive-mesh");
 const Brain=require("./aksara-shared-brain");
@@ -78,11 +78,22 @@ async function runWorkersAI(ai,model,body,signal){
  if(!ai||typeof ai.run!=="function")throw Object.assign(Error("Workers AI binding unavailable"),{status:503});
  // The original fixed 2200-token ceiling slowed short answers: preserve
  // richer budgets for deep tasks, but don't fund long hidden reasoning on greetings.
+ if(model===require("./aksara-cloudflare-rest").VISION_MODEL){
+  const user=body.messages[body.messages.length-1],parts=user?.content;
+  const images=Array.isArray(parts)?parts.filter(p=>p?.type==="image_url"):[];
+  if(images.length!==1||parts.some(p=>!["text","image_url"].includes(p?.type))||body.tools||body.stream)
+   throw Object.assign(Error("Workers AI vision requires one inline image"),{status:400});
+  const messages=[...body.messages.slice(0,-1),{role:"user",content:parts.filter(p=>p.type==="text").map(p=>p.text).join("\n")}];
+  const result=await ai.run(model,{messages,image:images[0].image_url.url,...(Number.isSafeInteger(body.max_tokens)&&body.max_tokens>0?{max_tokens:body.max_tokens}:{}),stream:false},{signal});
+  const text=result?.response??result?.choices?.[0]?.message?.content;
+  if(typeof text!=="string"||!text.trim()||result?.model&&result.model!==model)throw Object.assign(Error("Workers AI vision response unavailable"),{status:502});
+  return Response.json({model,usage:result?.usage||null,choices:[{message:{content:text},finish_reason:result?.choices?.[0]?.finish_reason||"stop"}]});
+ }
  const effort=body.reasoning_effort==="high"?"high":body.reasoning_effort==="medium"?"medium":"low";
- const ceiling=effort==="high"?4400:effort==="medium"?1100:650;
+ // Reasoning effort does not cap visible output. Use the admitted limit unchanged, or the provider default.
  let output;
  try{output=await ai.run(model,{messages:body.messages,temperature:body.temperature,
-  max_completion_tokens:Math.min(ceiling,Math.max(320,body.max_tokens||650)),stream:!!body.stream,
+  ...(Number.isSafeInteger(body.max_tokens)&&body.max_tokens>0?{max_completion_tokens:body.max_tokens}:{}),stream:!!body.stream,
   // Cloudflare GLM model schema: enable_thinking, not reasoning_effort,
   // is the authoritative switch. Avoid hidden reasoning on lightweight turns.
   chat_template_kwargs:{enable_thinking:effort==="high",clear_thinking:true},
@@ -139,7 +150,42 @@ function blockedClassifierPrefix(text){
 function errorToCooldown(status){
  return status===429?60000:status>=500||status===408?20000:status===401||status===403||status===404?300000:15000;
 }
-async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null}){
+async function resolveMediaRoute(provider,media,files,{signal,format="default"}={}){
+ const check=Potential.mediaWireAdmission(provider.id,media,files);
+ if(!check.eligible)return {provider:provider.id,...check};
+ const {adapter,inline}=check;
+ if(adapter.wire==="native_parts")return {provider:provider.id,eligible:true,wire:adapter.wire};
+ let model=null;
+ if(adapter.catalogue==="free")model=Potential.inlineMediaModel(await freeCatalog(),inline.modalities,format);
+ else if(adapter.catalogue==="workers_vision")model=media.length===1&&inline.modalities.every(m=>["text","image"].includes(m))?{id:require("./aksara-cloudflare-rest").VISION_MODEL}:null;
+ else if(adapter.catalogue==="documented_vision")model=inline.modalities.every(m=>["text","image"].includes(m))?{id:"qwen/qwen3.8-27b"}:null;
+ else if(adapter.catalogue==="admitted_free"&&inline.modalities.every(m=>["text","image"].includes(m))){
+  const id=Registry.selectNaraModel("medium",false,false,true);if(id)model={id};
+ }else if(adapter.catalogue==="admitted_free"||adapter.catalogue==="selected_metadata"){
+  const catalog=(await Potential.discoverModels({providers:[provider],signal})).find(x=>x.id===provider.id);
+  const admitted=adapter.catalogue==="admitted_free"?Mesh.NARA_MODELS.filter(id=>Registry.naraEligible(id,false,false)):[provider.model];
+  model=Potential.selectedMediaModel(catalog,admitted,inline.modalities);
+ }
+ if(!model)return {provider:provider.id,eligible:false,reason:"compatible_model_unverified"};
+ return {provider:provider.id,eligible:true,wire:adapter.wire,model,policy:adapter.catalogue};
+}
+async function evaluateMediaPool(ids,media,files,{cloudflareAI=null,geminiConfigured=false,signal,format="default"}={}){
+ const available=configured(cloudflareAI);
+ return Promise.all(ids.map(async id=>{
+  const provider=available.find(p=>p.id===id)||(Potential.mediaWire(id)?.wire==="native_parts"&&geminiConfigured?{id}:null);
+  if(!provider)return {provider:id,eligible:false,reason:"not_configured"};
+  try{return await resolveMediaRoute(provider,media,files,{signal,format});}catch(e){if(signal?.aborted)throw e;return {provider:id,eligible:false,reason:"capability_discovery_unavailable"};}
+ }));
+}
+async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,replyLimit=LEGACY_REPLY_CHARS}){
+ if(taskRoute&&(!taskInference||!Array.isArray(only)||only.length!==1||only[0]!==taskRoute.provider||onDelta||allowAlternateEndpoint))
+  throw new Error("Invalid project model selection");
+ const hasInlineMedia=Array.isArray(mediaInputs)&&mediaInputs.length>0;
+ const inline=hasInlineMedia?Potential.inlineMediaParts(mediaInputs):null;
+ replyLimit=nativeTransport&&replyLimit===SESSION_REPLY_CHARS?SESSION_REPLY_CHARS:LEGACY_REPLY_CHARS;
+ if(!Array.isArray(mediaInputs)||hasInlineMedia&&(!inline||!nativeTransport||pinnedMcp||functionTask||mediaImages.length||
+    !Array.isArray(only)||!only.length))
+  return {error:"unsupported_media",attempts:[]};
  if(pinnedMcp&&(!Array.isArray(only)||only.length!==1||only[0]!==pinnedMcp.provider||functionTask||onDelta||history?.length||webIntent||!Array.isArray(mediaImages)||mediaImages.length>3||!nativeTransport||attachIdentity||allowAlternateEndpoint))
   throw new Error("Invalid isolated selection");
  const images=Array.isArray(mediaImages)?mediaImages.slice(0,3).filter(x=>
@@ -147,7 +193,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    typeof x.data==="string"&&x.data.length<=4800000&&/^[A-Za-z0-9+/]+={0,2}$/.test(x.data)):[];
  if(Array.isArray(mediaImages)&&mediaImages.length!==images.length)return {error:"unsupported_media",attempts:[]};
  const admittedQuestion=providerQuestion(question,nativeTransport);
- const imageContent=images.length?[
+ const imageContent=inline?[{type:"text",text:admittedQuestion},...inline.parts]:images.length?[
   {type:"text",text:admittedQuestion},
   ...images.map(x=>({type:"image_url",image_url:{url:"data:"+x.mimeType+";base64,"+x.data}}))
  ]:null;
@@ -161,14 +207,14 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
  // Rank admitted providers by observed performance.
  const ordered=rankProviders(available,task,prefer,reasoningLevel==="high",nativeTransport).filter(p=>
   (nativeTransport||p.id!=="nararouter")&&
-  (!images.length||Potential.imageProvider(p.id))&&
+  (!images.length||Potential.imageProvider(p.id))&&(!inline||Potential.mediaWireAdmission(p.id,mediaInputs,[]).eligible)&&
   (!Array.isArray(only)||only.includes(p.id)));
  // Only explicitly consented images reach allowlisted vision providers.
  for(const provider of ordered){
-  const naraModel=provider.id==="nararouter"?(pinnedMcp?
+  let naraModel=provider.id==="nararouter"?(pinnedMcp?
    (Registry.naraEligible(pinnedMcp.model,true,false)?pinnedMcp.model:null):
-   Registry.selectNaraModel(reasoningLevel,!!onDelta,!!functionTask,images.length>0)):null;
-  if(provider.id==="nararouter"&&!naraModel)continue;
+   taskRoute?(Registry.naraEligible(taskRoute.model,!!functionTask,false)?taskRoute.model:null):Registry.selectNaraModel(reasoningLevel,!!onDelta,!!functionTask,images.length>0)):null;
+  if(provider.id==="nararouter"&&!naraModel&&!inline)continue;
   if(skip.includes(provider.id)||Date.now()<(cooldown.get(provider.id)||0)||!CircuitV7.canAttempt(provider.id))continue;
   if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");
   const remaining=Math.min(deadline,firstResponseDeadline)-Date.now();if(remaining<500)break;
@@ -192,7 +238,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // Preserve medium reasoning for concept and follow-up questions. Only genuine
    // low-effort turns should be reduced to the fastest GPT-OSS setting.
    const simple=reasoningLevel!=="high"&&(!!reaction||(["conversation","general","explain"].includes(task)&&reasoningLevel==="low"));
-   const outputGrant=nativeTransport?Math.max(400,maxTokens):Math.min(reaction?500:simple?1500:6000,Math.max(400,maxTokens,reasoningLevel==="high"&&["technical","critique","hypothetical"].includes(task)?2200:0));
+   const outputGrant=nativeTransport?(maxTokens===null?null:Number.isSafeInteger(maxTokens)&&maxTokens>0?maxTokens:400):Math.min(reaction?500:simple?1500:6000,Math.max(400,maxTokens,reasoningLevel==="high"&&["technical","critique","hypothetical"].includes(task)?2200:0));
    // Keep the complete intentional personality in an identical first message.
    // Per-turn guidance has its own system message, allowing whole-message
    // prefix caching without rewriting or shortening that personality.
@@ -205,9 +251,25 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(!nativeTransport&&(provider.id==="openrouter"||provider.id==="workers_ai")){
     providerMessages=[{...providerMessages[0],content:providerMessages[0].content+freeQuality(task,reasoningLevel)},...providerMessages.slice(1)];
    }
-   const groqVision=provider.id==="groq"&&images.length>0;
+   const groqVision=provider.id==="groq"&&(images.length>0||!!inline);
    const crowTool=provider.id==="crowllm"&&(!!pinnedMcp||!!functionTask&&format!=="json"&&await Mesh.crowFree(Mesh.CROW_TOOL_MODEL,{signal:control.signal}));
-   const model=pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||provider.model;
+   // Reuse the same server-evaluated capability/model throughout this dispatch.
+   // Client JSON cannot supply this object; normal wire checks still run above.
+   const mediaRoute=inline?(admittedMediaRoute??await resolveMediaRoute(provider,mediaInputs,[],{signal:control.signal,format})):null;
+   if(inline&&mediaRoute?.provider!==provider.id)continue;
+   const mediaModel=mediaRoute?.model||null;
+   if(inline&&(!mediaRoute?.eligible||!mediaModel||control.signal.aborted))continue;
+   if(inline&&provider.id==="nararouter")naraModel=mediaModel.id;
+   let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||provider.model);
+   let taskCatalogModel=null;
+   if(taskRoute){
+    if(provider.id==="openrouter"){
+     const catalog=await freeCatalog();
+     taskCatalogModel=catalog.status==="ready"?catalog.models.find(row=>row.id===taskRoute.model&&row.id.endsWith(":free")):null;
+     if(!taskCatalogModel)continue;
+     model=taskCatalogModel.id;
+    }else if(model!==taskRoute.model)continue;
+   }
    if(pinnedMcp){
     if(model!==pinnedMcp.model||!await eligibleMcpModel(provider,model,control.signal,images.length>0))continue;
     if(pinnedMcp.replay)providerMessages=[...providerMessages,...pinnedMcp.replay];
@@ -225,8 +287,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
        :m);
    }
    const dispatchMetrics=dispatchTextMetrics(providerMessages,messages.length-2);
-   const outputLimit=nativeTransport?Potential.modelOutputBudget(provider.id,model,outputGrant):outputGrant;
-   const body={model,messages:providerMessages,temperature:0.35,max_tokens:outputLimit,...(onDelta?{stream:true}:{} )};
+   const outputDecision=nativeTransport?Potential.modelOutputDecision(provider.id,model,outputGrant,Date.now(),mediaModel):{tokens:outputGrant,source:"legacy_grant"};
+   const body={model,messages:providerMessages,temperature:0.35,...(outputDecision.tokens===null?{}:{max_tokens:outputDecision.tokens}),...(onDelta?{stream:true}:{} )};
    if(naraModel&&naraModel!==Mesh.NARA_MODELS[0])delete body.stream;
    if(builtTools.length){
      body.tools=builtTools;
@@ -237,6 +299,22 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(provider.id==="groq"&&builtTools.some(t=>t.type==="browser_search"||t.type==="code_interpreter"))body.tool_choice="required";
    if(format==="json"&&!builtTools.length){delete body.stream;if(["groq","openrouter","workers_ai"].includes(provider.id))body.response_format={type:"json_object"};}
    if(provider.id==="openrouter")openRouterBody(body,["low","medium","high"].includes(reasoningLevel)?reasoningLevel:"low");
+   if(mediaModel){
+    body.model=mediaModel.id;
+    delete body.stream;
+    if(mediaRoute.policy==="free"){
+     body.provider={allow_fallbacks:false,require_parameters:true};
+     if(!mediaModel.supportedParameters?.includes("reasoning"))delete body.reasoning;
+     if(!mediaModel.supportedParameters?.includes("response_format"))delete body.response_format;
+     if(inline.nativePdf)body.plugins=[{id:"file-parser",pdf:{engine:"native"}}];
+    }
+   }
+   if(taskCatalogModel){
+    body.model=taskCatalogModel.id;
+    body.provider={allow_fallbacks:false,require_parameters:true};
+    if(!taskCatalogModel.supportedParameters?.includes("reasoning"))delete body.reasoning;
+    if(!taskCatalogModel.supportedParameters?.includes("response_format"))delete body.response_format;
+   }
    if(pinnedMcp&&provider.id==="openrouter"){
     body.model=model;
     body.provider={allow_fallbacks:false,require_parameters:true,data_collection:"deny"};
@@ -248,9 +326,9 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    Mesh.applyBody(provider.id,body,synthetic||localFunction||format==="json"?"low":reasoningLevel);
    const send=async()=>{
-    if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,provider.model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
+    if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
     const opts={redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(pinnedMcp||provider.authMode==="anonymous"||provider.id==="nararouter"?{redirect:"error"}:{})};
-    const alternate=provider.id==="apisfreellm"&&nativeTransport&&allowAlternateEndpoint&&!synthetic&&!images.length&&!functionTask&&!history?.length&&!webIntent?.search&&!webIntent?.hasLink&&format!=="json";
+    const alternate=provider.id==="apisfreellm"&&nativeTransport&&allowAlternateEndpoint&&!synthetic&&!images.length&&!inline&&!functionTask&&!history?.length&&!webIntent?.search&&!webIntent?.hasLink&&format!=="json";
     let response;
     try{response=await fetch(provider.url,opts);}catch(e){
      if(!alternate||control.signal.aborted||!["ENOTFOUND","EAI_AGAIN","ECONNREFUSED","ENETUNREACH"].includes(e?.cause?.code))throw e;
@@ -284,7 +362,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     }
     throw e;
    }
-   let data,modelReported=false;
+   let data,modelReported=false,localOutputLimit=false;
    if(body.stream&&onDelta&&res.body&&/text\/event-stream/i.test(res.headers?.get("content-type")||"")){
     let full="",finish="",model=body.model,usage=null,started=false,sent=0;
     await readSSE(res.body,chunk=>{
@@ -299,21 +377,23 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      const choice=chunk.choices[0];if(choice?.finish_reason)finish=choice.finish_reason;
      const delta=choice?.delta?.content;
      if(typeof delta==="string"&&delta){
-      if(full.length+delta.length>40000)throw new Error("Jawapan melebihi had.");
       if(!started){control.extend(deadline-Date.now());started=true;}
-      full+=delta;
+      if(full.length+delta.length>replyLimit){
+       if(format==="json")throw new Error("Structured reply exceeds session envelope.");
+       full+=replyPrefix(delta,replyLimit-full.length);localOutputLimit=true;
+      }else full+=delta;
       // Guard classifier prefixes, but do not hold 160 characters of an ordinary answer.
       if(!blockedClassifierPrefix(full)){
        emitted=true;onDelta(full.slice(sent));sent=full.length;
       }
      }
      // Wait for trailing usage only on providers with a known usage-frame contract.
-     return !finish||!usage&&["groq","openrouter"].includes(provider.id);
+     return !localOutputLimit&&(!finish||!usage&&["groq","openrouter"].includes(provider.id));
     });
-    if(!["stop","length"].includes(finish)){if(full)throw Object.assign(new Error("Aliran AI terputus sebelum tamat."),{status:502});throw new Error("Empty response");}
+    if(!localOutputLimit&&!["stop","length"].includes(finish)){if(full)throw Object.assign(new Error("Aliran AI terputus sebelum tamat."),{status:502});throw new Error("Empty response");}
     validateChatReply(full,model);
     if(full.length>sent){emitted=true;onDelta(full.slice(sent));}
-    data={model,usage,choices:[{message:{content:full},finish_reason:finish}]};
+    data={model,usage,choices:[{message:{content:full},finish_reason:localOutputLimit?"length":finish}]};
    }else{
     control.extend(Math.min(bufferedTimeoutMs,firstResponseDeadline-Date.now()));
     data=await readBoundedJson(res);
@@ -350,6 +430,17 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    if(data?.error)throw Object.assign(new Error("Provider gateway error"),{status:Number(data.error.code)||502,reason:"gateway_error"});
    if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
+   if(mediaModel&&data?.model!==mediaModel.id)throw Object.assign(new Error("Unapproved inline media model response"),{status:502,reason:"media_model_mismatch"});
+   let taskRouteVerified=false;
+   if(taskInference){
+    const observed=data.model||body.model;
+    if(provider.id==="openrouter"){
+     const catalog=taskCatalogModel?null:await freeCatalog();
+     taskRouteVerified=modelReported&&typeof observed==="string"&&observed.endsWith(":free")&&
+       (taskCatalogModel?observed===taskCatalogModel.id:catalog?.status==="ready"&&catalog.models.some(row=>row.id===observed));
+    }else taskRouteVerified=provider.id!=="apisfreellm"&&observed===body.model;
+    if(!taskRouteVerified||taskRoute&&observed!==taskRoute.model)throw Object.assign(new Error("Project model identity unavailable"),{status:502,reason:"task_model_unverified"});
+   }
    const finalChoice=singleChoice(data);
    if(!["stop","length"].includes(finalChoice.finish_reason))throw Object.assign(new Error("Provider reply has no supported terminal reason"),{status:502,reason:"invalid_finish"});
    const reply=finalChoice.message?.content;
@@ -357,9 +448,11 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(!text.trim())throw Object.assign(new Error("Empty response"),{reason:"empty_output",finishReason:data?.choices?.[0]?.finish_reason||"",outputTokens:data?.usage?.completion_tokens});
    validateChatReply(text,data.model||body.model);
    if(format==="json"){try{JSON.parse(text);}catch(_){throw Object.assign(new Error("Invalid JSON output"),{status:502,reason:"invalid_json"});}}
-   if(text.length>40000&&format==="json")throw Object.assign(new Error("JSON reply exceeds output budget"),{status:502,reason:"response_too_large"});
+   if(finalChoice.finish_reason==="length"&&format==="json")throw Object.assign(new Error("Provider truncated structured output"),{status:502,reason:"output_limit"});
+   if(text.length>replyLimit&&format==="json")throw Object.assign(new Error("JSON reply exceeds output budget"),{status:502,reason:"response_too_large"});
    if(signal?.aborted||control.signal.aborted)throw new DOMException("Dihentikan","AbortError");
-   if(onDelta&&!emitted){emitted=true;onDelta(text.trim().slice(0,40000));}
+   const bounded=finalizeReply(text.trim(),replyLimit,finalChoice.finish_reason==="length",format);
+   if(onDelta&&!emitted){emitted=true;onDelta(bounded.reply);}
    if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");
    if(!synthetic){
    cooldown.delete(provider.id);CircuitV7.success(provider.id);
@@ -376,9 +469,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     healthCache.time=Date.now();
    }
    }
-   const finishReason=String(data?.choices?.[0]?.finish_reason||"");
-   return {...(continuation?{continuation}:{}),reply:text.trim().slice(0,40000),provider:provider.id,model:data.model||body.model,modelReported,mediaAccepted:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,partial:finishReason==="length"||text.length>40000,task,attempts,elapsedMs:Date.now()-attemptStarted,
-     reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[])]};
+   return {...(continuation?{continuation}:{}),reply:bounded.reply,provider:provider.id,model:data.model||body.model,modelReported,taskRouteVerified,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,outputBudget:outputDecision,partial:bounded.partial,task,attempts,elapsedMs:Date.now()-attemptStarted,
+     reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
   }catch(err){
    if(signal?.aborted)throw err;
    if(emitted){
@@ -493,7 +585,7 @@ async function freeCatalog(){
     return !Array.isArray(outputs)||outputs.includes("text");
    }).map(model=>({
     id:model.id.slice(0,140),
-    name:String(model.name||model.id).slice(0,140),contextLength:Number(model.context_length)||null,modalities:Array.isArray(model.architecture?.input_modalities)?model.architecture.input_modalities.filter(x=>["text","image","audio","video","file"].includes(x)):[],supportedParameters:Array.isArray(model.supported_parameters)?model.supported_parameters.filter(x=>["tools","tool_choice","reasoning","include_reasoning","response_format","structured_outputs","max_tokens"].includes(x)):[]
+    name:String(model.name||model.id).slice(0,140),contextLength:Number(model.context_length)||null,outputLimit:Potential.modelMetadata("openrouter",model).outputLimit,modalities:Array.isArray(model.architecture?.input_modalities)?model.architecture.input_modalities.filter(x=>["text","image","audio","video","file"].includes(x)):[],supportedParameters:Array.isArray(model.supported_parameters)?model.supported_parameters.filter(x=>["tools","tool_choice","reasoning","include_reasoning","response_format","structured_outputs","max_tokens"].includes(x)):[]
    })).sort((a,b)=>a.name.localeCompare(b.name,"ms"));
    const result={status:"ready",models:models.slice(0,150),total:models.length,checkedAt:Date.now()};
    freeCatalogCache.time=Date.now();freeCatalogCache.value=result;
@@ -615,4 +707,4 @@ async function mcpRoute(ai,signal,geminiModel,vision=false){
  }
  return null;
 }
-module.exports={mcpRoute,selectReviewer,ownerReviewOrder,complete,configured,enabled,checkStatus,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};
+module.exports={evaluateMediaPool,resolveMediaRoute,mcpRoute,selectReviewer,ownerReviewOrder,complete,configured,enabled,checkStatus,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};

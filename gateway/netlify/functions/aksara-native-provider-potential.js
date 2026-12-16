@@ -16,8 +16,18 @@ function observe(id,feature,now=Date.now(),model=""){
  const name=typeof model==="string"&&/^[a-zA-Z0-9._:/-]{1,140}$/.test(model)?model:"";
  const record=key=>{const old=observations.get(key);if(!old||old.at<=now)observations.set(key,{at:now,model:name});};
  record(id+":"+feature);
- // Bounded exact-model keys for the admitted Nara catalogue only; no unbounded dynamic IDs.
- if(id==="nararouter"&&Mesh.NARA_MODELS.includes(name))record(id+":"+feature+":"+name);
+ // Keep bounded recent exact-model evidence for every registered provider.
+ // Previously Groq vision+function admission checked a key that could never be written.
+ if(name){
+  const prefix=id+":"+feature+":";
+  const keys=[...observations.keys()].filter(key=>key.startsWith(prefix));
+  const exact=prefix+name;
+  if(!observations.has(exact)&&keys.length>=64){
+   keys.sort((a,b)=>observations.get(a).at-observations.get(b).at);
+   observations.delete(keys[0]);
+  }
+  record(exact);
+ }
 }
 function evidence(id,key,enabled,now=Date.now(),model=""){
  const row=observations.get(id+":"+key+(model?":"+model:""));
@@ -31,15 +41,15 @@ function manifest({env=Credentials.env(),providers=[],model="",freeModels=[]}={}
  const row=(id,features)=>({id,configured:id==="gemini"?slots>0:enabled(id),features:Object.fromEntries(Object.entries({chat:feature(true,id==="gemini"?slots>0:enabled(id),"native"),...features}).map(([key,value])=>[key,{...value,...evidence(id,key,value.configured)}]))});
  const feature=(supported,configured,execution)=>({supported,configured:!!configured,execution,verified:false});
  const naraEnabled=enabled("nararouter")&&f.aiEnabled;
- const naraFeatures={chat:feature(true,naraEnabled,"native"),reasoning:feature(true,naraEnabled,"allowlisted_model"),structuredOutput:feature(true,naraEnabled,"gateway_json_validation"),multimodal:feature(true,naraEnabled&&env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false","explicit_image_consent"),functionCalling:feature(true,naraEnabled&&f.toolExecutionEnabled,"bounded_calculator")};
+ const naraFeatures={chat:feature(true,naraEnabled,"native"),reasoning:feature(true,naraEnabled,"allowlisted_model"),structuredOutput:feature(true,naraEnabled,"gateway_json_validation"),multimodal:feature(true,naraEnabled&&env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false","model_metadata_and_wire_dependent"),functionCalling:feature(true,naraEnabled&&f.toolExecutionEnabled,"bounded_calculator")};
  const observedAt=Date.now();
  return {revision:2,scope:"configuration_and_recent_warm_instance_tool_evidence",
   modelEvidence:{nararouter:Mesh.NARA_MODELS.map(id=>({id,features:Object.fromEntries(["chat","structuredOutput","multimodal","functionCalling"].map(key=>[key,{...naraFeatures[key],...evidence("nararouter",key,naraFeatures[key].configured,observedAt,id)}]))}))},
   providers:[
-   row("gemini",{textToSpeech:feature(true,configured(env,"GEMINI_API_KEY")&&f.toolExecutionEnabled&&env.STUDIO_DISABLED!=="true","studio_wav_explicit"),chat:feature(true,slots&&f.aiEnabled,"native"),reasoning:feature(true,slots&&f.aiEnabled,"adaptive_chat"),urlContext:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"ENABLE_URL_CONTEXT",true),"native"),googleSearch:feature(true,slots&&f.researchEnabled&&f.toolExecutionEnabled&&yes(env,"AKSARA_GOOGLE_SEARCH_GROUNDING"),"isolated_public_fallback"),codeExecution:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"ENABLE_CODE_EXECUTION",true),"native_explicit"),structuredOutput:feature(true,slots,"native_json"),multimodal:feature(true,slots,"gemini_only_consent"),embeddings:feature(true,configured(env,"GEMINI_API_KEY")&&f.semanticEnabled&&yes(env,"AKSARA_NATIVE_EMBEDDINGS"),"native_semantic"),functionCalling:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"AKSARA_GEMINI_FUNCTIONS_ENABLED",true),"bounded_calculator")}),
+   row("gemini",{textToSpeech:feature(true,configured(env,"GEMINI_API_KEY")&&f.toolExecutionEnabled&&env.STUDIO_DISABLED!=="true","studio_wav_explicit"),chat:feature(true,slots&&f.aiEnabled,"native"),reasoning:feature(true,slots&&f.aiEnabled,"adaptive_chat"),urlContext:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"ENABLE_URL_CONTEXT",true),"native"),googleSearch:feature(true,slots&&f.researchEnabled&&f.toolExecutionEnabled&&yes(env,"AKSARA_GOOGLE_SEARCH_GROUNDING"),"isolated_public_fallback"),codeExecution:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"ENABLE_CODE_EXECUTION",true),"native_explicit"),structuredOutput:feature(true,slots,"native_json"),multimodal:feature(true,slots,"consented_native_media"),embeddings:feature(true,configured(env,"GEMINI_API_KEY")&&f.semanticEnabled&&yes(env,"AKSARA_NATIVE_EMBEDDINGS"),"native_semantic"),functionCalling:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"AKSARA_GEMINI_FUNCTIONS_ENABLED",true),"bounded_calculator")}),
    row("groq",{textToSpeech:feature(true,enabled("groq")&&f.toolExecutionEnabled&&env.STUDIO_DISABLED!=="true","studio_wav_explicit"),multimodal:feature(true,enabled("groq")&&env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false","explicit_image_consent"),speechToText:feature(true,enabled("groq")&&f.toolExecutionEnabled,"explicit_audio_transcription"),reasoning:feature(true,enabled("groq"),"adaptive_chat"),browserSearch:feature(true,enabled("groq")&&f.toolExecutionEnabled&&yes(env,"AKSARA_GROQ_BROWSER_ENABLED",true),"public_only"),codeExecution:feature(true,enabled("groq")&&f.toolExecutionEnabled&&yes(env,"AKSARA_GROQ_CODE_ENABLED",true),"public_explicit"),structuredOutput:feature(true,enabled("groq"),"json_object"),functionCalling:feature(true,enabled("groq")&&f.toolExecutionEnabled,"bounded_calculator")}),
-   row("workers_ai",{structuredOutput:feature(true,enabled("workers_ai"),"json_object"),imageGeneration:feature(true,configured(env,"CLOUDFLARE_ACCOUNT_ID")&&configured(env,"CLOUDFLARE_API_TOKEN")&&env.STUDIO_DISABLED!=="true","studio_explicit_selection"),reasoning:feature(true,enabled("workers_ai"),"adaptive_chat"),functionCalling:feature(true,enabled("workers_ai")&&f.toolExecutionEnabled,"bounded_calculator"),rerank:feature(true,enabled("workers_ai")&&f.toolExecutionEnabled&&yes(env,"AKSARA_WORKERS_RERANK_ENABLED"),"public_only")}),
-   row("openrouter",{reasoning:feature(true,enabled("openrouter"),"free_model_dependent"),multimodal:feature(true,enabled("openrouter"),"explicit_image_consent_free_model"),webFetch:feature(true,enabled("openrouter")&&f.toolExecutionEnabled&&yes(env,"AKSARA_OPENROUTER_FETCH_ENABLED",true),"model_dependent"),paidSearch:feature(true,enabled("openrouter")&&f.toolExecutionEnabled&&yes(env,"AKSARA_OPENROUTER_PAID_SEARCH_ENABLED"),"explicit_owner_opt_in"),structuredOutput:feature(true,enabled("openrouter"),"json_object_model_dependent"),functionCalling:feature(true,enabled("openrouter")&&f.toolExecutionEnabled,"bounded_calculator_model_dependent")})
+   row("workers_ai",{multimodal:feature(true,enabled("workers_ai")&&env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false","single_image_native_vision_license_required"),structuredOutput:feature(true,enabled("workers_ai"),"json_object"),imageGeneration:feature(true,configured(env,"CLOUDFLARE_ACCOUNT_ID")&&configured(env,"CLOUDFLARE_API_TOKEN")&&env.STUDIO_DISABLED!=="true","studio_explicit_selection"),reasoning:feature(true,enabled("workers_ai"),"adaptive_chat"),functionCalling:feature(true,enabled("workers_ai")&&f.toolExecutionEnabled,"bounded_calculator"),rerank:feature(true,enabled("workers_ai")&&f.toolExecutionEnabled&&yes(env,"AKSARA_WORKERS_RERANK_ENABLED"),"public_only")}),
+   row("openrouter",{reasoning:feature(true,enabled("openrouter"),"free_model_dependent"),multimodal:feature(true,enabled("openrouter")&&env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false","consented_inline_media_catalogue_free_model"),webFetch:feature(true,enabled("openrouter")&&f.toolExecutionEnabled&&yes(env,"AKSARA_OPENROUTER_FETCH_ENABLED",true),"model_dependent"),paidSearch:feature(true,enabled("openrouter")&&f.toolExecutionEnabled&&yes(env,"AKSARA_OPENROUTER_PAID_SEARCH_ENABLED"),"explicit_owner_opt_in"),structuredOutput:feature(true,enabled("openrouter"),"json_object_model_dependent"),functionCalling:feature(true,enabled("openrouter")&&f.toolExecutionEnabled,"bounded_calculator_model_dependent")})
    ,row("sealion",{structuredOutput:feature(true,enabled("sealion"),"gateway_json_validation"),reasoning:feature(true,enabled("sealion")&&Mesh.seaModel(env)===Mesh.SEA_REASONING,"adaptive"),functionCalling:feature(true,enabled("sealion")&&f.toolExecutionEnabled&&Mesh.seaModel(env)===Mesh.SEA_INSTRUCT,"bounded_calculator"),embeddings:feature(true,enabled("sealion")&&f.toolExecutionEnabled&&yes(env,"AKSARA_SEALION_EMBEDDINGS_ENABLED"),"public_query_only")})
    ,row("crowllm",{functionCalling:feature(true,enabled("crowllm")&&f.toolExecutionEnabled,"zero_price_model_conditional"),structuredOutput:feature(true,enabled("crowllm"),"gateway_json_validation")})
    ,row("apisfreellm",{reasoning:feature(true,enabled("apisfreellm"),"adaptive_chat"),structuredOutput:feature(true,enabled("apisfreellm"),"openai_compatible")})
@@ -50,7 +60,8 @@ function manifest({env=Credentials.env(),providers=[],model="",freeModels=[]}={}
 }
 function wantsCode(r){
  return r?.purpose==="chat"&&!r.url&&!r.search&&r.format!=="json"&&!r.media?.length&&!r.files?.length&&!r.doc&&!r.skillContext&&
- /\b(?:jalankan|run|execute|laksanakan|uji|test)\b.{0,45}\b(?:python|kod|code|script|skrip|program)\b|\b(?:python|kod|code|script|skrip)\b.{0,45}\b(?:jalankan|execute|run|uji)\b/i.test(r.q||"");
+ !/\b(?:jangan|tak nak|tidak mahu|do not|don't|never|without|tanpa)\s+(?:(?:kau|anda|please|tolong)\s+)?(?:jalankan|run|execute|laksanakan|uji|test)\b/i.test(r.q||"")&&!/^(?:(?:tolong|please|cuba|can you|could you|boleh kau)\s+)*(?:cara|bagaimana|macam mana|how|apa|what|terangkan|explain|tutorial|panduan|guide|contoh|example|describe|huraikan)\b/i.test(r.q||"")&&
+ (/^(?:(?:tolong|please|cuba|boleh(?:kah)?(?: kau)?|can you|could you|aku nak kau|saya mahu)\s+)*(?:jalankan|run|execute|laksanakan|uji|test)\b.{0,45}\b(?:python|kod|code|script|skrip|program)\b/i.test(r.q||"")||/^(?:(?:tolong|please|cuba|can you|could you|boleh kau)\s+)*(?:tulis|bina|buat|write|create|build|generate)\b.{0,100}\b(?:python|kod|code|script|skrip|program)\b.{0,120}\b(?:dan|and|then|kemudian)\s+(?:jalankan|execute|run|uji|test)\b/i.test(r.q||""));
 }
 function geminiTools(r,research,flags,env=Credentials.env()){
  if(!flags.toolExecutionEnabled)return [];
@@ -97,6 +108,62 @@ function nativeFunctionProvider(id,env=Credentials.env()){
 function imageProvider(id,env=Credentials.env()){
  return id==="openrouter"||id==="groq"&&env.GROQ_FREE_CONFIRMED==="true"||id==="nararouter"&&env.AKSARA_FREE_FALLBACKS==="true"&&configured(env,"NARA_API_KEY");
 }
+const INLINE_AUDIO_FORMATS=Object.freeze({"audio/mpeg":"mp3","audio/wav":"wav","audio/mp4":"m4a","audio/ogg":"ogg","audio/webm":"webm"});
+function inlineMediaParts(media){
+ if(!Array.isArray(media)||media.length<1||media.length>4)return null;
+ let total=0;const parts=[],modalities=new Set(["text"]);let pdfCount=0;
+ for(const row of media){
+  if(!row||typeof row.data!=="string"||row.data.length<4||row.data.length>5200000||
+     row.data.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(row.data))return null;
+  total+=row.data.length;if(total>5133332)return null;
+  const mime=row.mimeType,uri="data:"+mime+";base64,"+row.data;
+  if(["image/jpeg","image/png","image/webp"].includes(mime)){
+   modalities.add("image");parts.push({type:"image_url",image_url:{url:uri}});
+  }else if(Object.hasOwn(INLINE_AUDIO_FORMATS,mime)){
+   modalities.add("audio");parts.push({type:"input_audio",input_audio:{data:row.data,format:INLINE_AUDIO_FORMATS[mime]}});
+  }else if(["video/mp4","video/webm"].includes(mime)){
+   modalities.add("video");parts.push({type:"video_url",video_url:{url:uri}});
+  }else if(mime==="application/pdf"){
+   modalities.add("file");parts.push({type:"file",file:{filename:"attachment-"+(++pdfCount)+".pdf",file_data:uri}});
+  }else return null;
+ }
+ return {parts,modalities:[...modalities],nativePdf:pdfCount>0};
+}
+// Wire capabilities belong to existing adapters, not to an intent allowlist.
+// An unregistered/unknown wire is explicit and cannot receive private bytes.
+const MEDIA_WIRES=Object.freeze({
+ gemini:{wire:"native_parts",modalities:["text","image","audio","video","file"],receipts:true},
+ openrouter:{wire:"chat_parts",modalities:["text","image","audio","video","file"],catalogue:"free"},
+ groq:{wire:"chat_parts",modalities:["text","image"],catalogue:"documented_vision"},
+ nararouter:{wire:"chat_parts",modalities:["text","image","audio","video","file"],catalogue:"admitted_free"},
+ sealion:{wire:"chat_parts",modalities:["text","image"],catalogue:"selected_metadata"},
+ crowllm:{wire:"chat_parts",modalities:["text","image"],catalogue:"selected_metadata"},
+ workers_ai:{wire:"binding",modalities:["text","image"],catalogue:"workers_vision"},
+ apisfreellm:{wire:"chat_parts",modalities:["text"]}
+});
+function mediaWire(id){return MEDIA_WIRES[id]||null;}
+function mediaWireAdmission(id,media,files,env=Credentials.env()){
+ const adapter=mediaWire(id);
+ if(!adapter)return {eligible:false,reason:"adapter_unavailable"};
+ if(files?.length&&!adapter.receipts)return {eligible:false,reason:"provider_owned_receipt"};
+ if(!adapter.receipts&&env.AKSARA_IMAGE_FALLBACK_ENABLED==="false")return {eligible:false,reason:"media_sharing_disabled"};
+ if(adapter.receipts)return {eligible:true,adapter};
+ const inline=inlineMediaParts(media);
+ if(!inline)return {eligible:false,reason:"unsupported_media_container"};
+ if(!inline.modalities.every(m=>adapter.modalities.includes(m)))return {eligible:false,reason:"wire_modality_unsupported"};
+ return {eligible:true,adapter,inline};
+}
+function inlineMediaProvider(id,media,files,env=Credentials.env()){return mediaWireAdmission(id,media,files,env).eligible;}
+function inlineMediaModel(catalog,modalities,format="default"){
+ if(catalog?.status!=="ready"||!Array.isArray(modalities)||!modalities.length)return null;
+ const candidates=(catalog.models||[]).filter(row=>typeof row.id==="string"&&/^[a-z0-9._/~:-]+(?:\/[a-z0-9._~:-]+)+:free$/i.test(row.id)&&
+    !/(?:guard|moderation|classifier|safety)/i.test(row.id)&&Array.isArray(row.modalities)&&modalities.every(m=>row.modalities.includes(m)));
+ return (format==="json"?candidates.find(row=>row.supportedParameters?.includes("response_format")):null)||candidates[0]||null;
+}
+function selectedMediaModel(catalog,allowed,modalities){
+ if(catalog?.status!=="metadata_ready")return null;
+ return allowed.map(id=>catalog.models.find(m=>m.id===id&&modalities.every(x=>m.inputModalities?.includes(x))&&m.outputModalities?.includes("text"))).find(Boolean)||null;
+}
 function imageConsent({question,purpose,media,files,doc,episode,synthesis,sensitive,format,consent=false},env=Credentials.env()){
  return purpose==="chat"&&!synthesis&&!sensitive&&!doc&&!episode&&!files?.length&&format!=="json"&&
  (consent===true||/^izin fallback imej:\s*\S/i.test(question))&&Array.isArray(media)&&media.length>=1&&media.length<=3&&
@@ -140,19 +207,25 @@ function positiveLimit(...values){
 }
 function modelMetadata(provider,m){
  const arrays=[m.output_modalities,m.outputModalities,m.architecture?.output_modalities];
+ const inputModalities=[...new Set([m.input_modalities,m.inputModalities,m.architecture?.input_modalities].filter(Array.isArray).flat().map(x=>String(x).toLowerCase()).filter(x=>["text","image","audio","video","file"].includes(x)))];
  const outputModalities=[...new Set(arrays.filter(Array.isArray).flat().map(x=>String(x).toLowerCase()).filter(x=>["text","image","video","audio","embedding"].includes(x)))];
  return {id:String(m.name&&provider==="gemini"?m.name.replace(/^models\//,""):m.id||"").slice(0,160),
  contextLength:positiveLimit(m.inputTokenLimit,m.context_length,m.context_window,m.max_context_length,m.max_input_tokens),
  outputLimit:positiveLimit(m.outputTokenLimit,m.max_output_tokens,m.max_completion_tokens,m.max_completion_length,m.top_provider?.max_completion_tokens),
  methods:Array.isArray(m.supportedGenerationMethods)?m.supportedGenerationMethods.filter(x=>typeof x==="string").slice(0,12):[],
- outputModalities};
+ inputModalities,outputModalities};
+}
+function modelOutputDecision(provider,model,requested,now=Date.now(),exactMetadata=null){
+ const row=catalogCache.get(provider);
+ const cached=row?.status==="metadata_ready"&&now>=row.checkedAt&&now-row.checkedAt<600000?
+ row.models.find(m=>m.id===model)?.outputLimit:null;
+ const observed=positiveLimit(exactMetadata?.id===model?exactMetadata.outputLimit:null,cached);
+ const grant=requested===null?null:positiveLimit(requested)||400;
+ if(grant===null)return observed?{tokens:observed,source:"model_metadata"}:{tokens:null,source:"provider_default"};
+ return observed?{tokens:Math.min(grant,observed),source:"model_and_grant"}:{tokens:grant,source:"request_grant"};
 }
 function modelOutputBudget(provider,model,requested,now=Date.now()){
- const row=catalogCache.get(provider);
- const observed=row?.status==="metadata_ready"&&now>=row.checkedAt&&now-row.checkedAt<600000?
- row.models.find(m=>m.id===model)?.outputLimit:null;
- const grant=positiveLimit(requested)||400;
- return observed?Math.min(grant,observed):grant;
+ return modelOutputDecision(provider,model,requested,now).tokens;
 }
 async function discoverModels({env=Credentials.env(),providers=[],signal,fetchFn=fetch,now=Date.now()}={}){
  const enabled=id=>providers.some(p=>p.id===id);
@@ -230,4 +303,4 @@ function groqSources(data){
  const seen=new Set();
  return rows.flatMap(x=>{const url=Evidence.safeUrl(x.url);if(!url||seen.has(url))return [];seen.add(url);return [{url,title:String(x.title||new URL(url).hostname).slice(0,140)}];}).slice(0,6);
 }
-module.exports={modelMetadata,modelOutputBudget,evidence,nativeFunctionProvider,audioRequest,transcribe,imageProvider,groqSources,observe,embedPublic,imageConsent,discoverModels,functionTool,functionRequest,executeFunction,rerankPublic,manifest,wantsCode,geminiTools,codeEvidence,googleFallback,safePublicQuery,arithmetic,calculation,validJson};
+module.exports={mediaWire,mediaWireAdmission,selectedMediaModel,inlineMediaParts,inlineMediaProvider,inlineMediaModel,modelMetadata,modelOutputBudget,modelOutputDecision,evidence,nativeFunctionProvider,audioRequest,transcribe,imageProvider,groqSources,observe,embedPublic,imageConsent,discoverModels,functionTool,functionRequest,executeFunction,rerankPublic,manifest,wantsCode,geminiTools,codeEvidence,googleFallback,safePublicQuery,arithmetic,calculation,validJson};

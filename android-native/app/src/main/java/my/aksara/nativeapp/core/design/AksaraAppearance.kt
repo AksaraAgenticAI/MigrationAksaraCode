@@ -199,6 +199,10 @@ internal class AksaraAppearanceController(context:Context) {
         return saved
     }
 }
+/** Non-Compose system surfaces use the same persisted app language, English by default. */
+internal fun backgroundUiLabel(context:Context,english:String,malay:String):String =
+    if(context.applicationContext.getSharedPreferences("aksara_appearance_v1",Context.MODE_PRIVATE).getString("language","en")=="ms")malay else english
+
 @Composable internal fun uiLabel(english:String,malay:String):String =
     if(LocalAksaraAppearance.current?.state?.language=="ms")malay else english
 /** Presentation-only translation: never feed localized text into routing or evidence checks. */

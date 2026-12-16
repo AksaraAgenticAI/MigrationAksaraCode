@@ -329,9 +329,9 @@ internal class UnifiedContextEngine(
         val graph = graphPairs.flatten().distinctBy { it.id }
         // E5 note matches can lead back to their exact, still-eligible owner
         // sources. This is an association, not an inferred new fact or truth claim.
-        val noteRanks=memoryTopics.mapIndexed{index,topic->topic.trim().lowercase(java.util.Locale.ROOT) to index}.toMap()
+        val noteRanks=memoryTopics.mapIndexed{index,topic->NativeMemoryIntegrity.topicKey(topic) to index}.toMap()
         val associatedPairs=factStamps.asSequence().filter{!it.forgotten&&it.sourceMessageId.isNotBlank()}
-            .mapNotNull{stamp->noteRanks[stamp.topic.trim().lowercase(java.util.Locale.ROOT)]?.let{rank->
+            .mapNotNull{stamp->noteRanks[NativeMemoryIntegrity.topicKey(stamp.topic)]?.let{rank->
                 pairsBySource[hash(stamp.sourceMessageId)]?.let{pair->rank to pair}
             }}.sortedBy{it.first}.map{listOf(it.second.first,it.second.second)}
             .distinctBy{it.first().id}.toList()
@@ -619,6 +619,24 @@ internal class UnifiedContextEngine(
         private const val GRAPH_SOURCE_MARKER = "[Konteks graf pengetahuan setempat · konsep berkaitan · arkib perbualan]"
         private const val DIRECT_SOURCE_MARKER = "[Konteks sumber pengguna setempat · arkib perbualan · bukan fakta runtime semasa]"
         private const val ADJACENT_SOURCE_MARKER = "[Konteks bersebelahan dalam sesi asal · bukan pengesahan fakta baharu]"
+        private val displayMarkers=listOf(SEMANTIC_SOURCE_MARKER,GRAPH_SOURCE_MARKER,DIRECT_SOURCE_MARKER,ADJACENT_SOURCE_MARKER)
+        internal fun echoedContextMarkers(raw:String):List<String>{
+            val found=mutableListOf<String>()
+            var remaining=raw.trimStart()
+            while(true){
+                val marker=displayMarkers.firstOrNull{remaining==it||remaining.startsWith(it+"\n")||remaining.startsWith(it+"\r\n")}?:break
+                found.add(marker);remaining=remaining.removePrefix(marker).trimStart()
+            }
+            return found.distinct()
+        }
+        internal fun visibleAssistantText(raw:String):String{
+            var remaining=raw
+            while(true){
+                val candidate=remaining.trimStart()
+                val marker=displayMarkers.firstOrNull{candidate==it||candidate.startsWith(it+"\n")||candidate.startsWith(it+"\r\n")}?:return remaining
+                remaining=candidate.removePrefix(marker).trimStart()
+            }
+        }
         private const val MAX_GRAPH_CONCEPTS = 8
         private const val MAX_GRAPH_QUERY_CONCEPTS = 6
         private const val MAX_GRAPH_RESULTS = 24

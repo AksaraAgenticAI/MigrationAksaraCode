@@ -19,7 +19,10 @@ internal object AksaraMemoryProfile {
         rule("Identiti",fact,"^(?:nama (?:aku|saya)|nama pena (?:aku|saya))\\s*(?:ialah|adalah|:)\\s*(.+)$"),
         rule("Peranan",fact,"^(?:aku|saya)\\s+(?:ialah|adalah|bekerja sebagai|seorang)\\s+(.+)$"),
         rule("Umur",fact,"""^(?:aku|saya)\s+(?:berumur|berusia)\s+((?:[1-9][0-9]?|1[01][0-9]|120)\s+tahun)$"""),
-        rule("Lokasi",fact,"""^(?:aku|saya)\s+(?:tinggal|duduk|menetap)\s+di\s+(.+)$"""),
+        rule("Lokasi",fact,"""^(?:aku|saya)\s+(?:(?:kini|sekarang(?: ini| ni)?|dah|sudah)\s+)?(?:tinggal|duduk|menetap|pindah)\s+(?:di|ke)\s+(.+)$"""),
+        rule("Lokasi",fact,"""^I\s+(?:(?:now|currently)\s+)?(?:live|reside|moved)\s+(?:in|to)\s+(.+)$"""),
+        rule("Lokasi",fact,"""^(?:lokasi|tempat tinggal)\s+(?:aku|saya)(?:\s+(?:kini|sekarang(?: ini| ni)?))?\s*(?:ialah|adalah|:)\s*(.+)$"""),
+        rule("Lokasi",fact,"""^my\s+(?:current\s+)?(?:residence|place of residence)\s+is\s+(.+)$"""),
         rule("Bahasa",preference,"^(?:aku|saya)\\s+(?:lebih suka|mahu|nak)\\s+((?:bahasa|guna bahasa)\\s+.+)$"),
         rule("Gaya jawapan",preference,"^(?:aku|saya)\\s+(?:lebih suka|mahu|nak)\\s+((?:jawapan|gaya jawapan)\\s+.+)$"),
         rule("Penulisan",fact,"^(?:gaya penulisan|karya utama|workflow penulisan)\\s+(?:aku|saya)\\s*(?:ialah|adalah|:)\\s*(.+)$"),
@@ -68,7 +71,7 @@ internal object AksaraMemoryProfile {
             if(!(line.startsWith(fact)||line.startsWith(preference))||!line.contains(" => "))false
             else {
                 val topic=line.substringBefore(" => ").substringAfter("] ").trim()
-                topic.equals(target,true)||line.substringAfter(" => ").equals(target,true)
+                NativeMemoryIntegrity.topicKey(topic)==NativeMemoryIntegrity.topicKey(target)||line.substringAfter(" => ").equals(target,true)
             }
         }
         val index=matches.singleOrNull()?:return null
@@ -93,14 +96,14 @@ internal object AksaraMemoryProfile {
                 val value=(obj.opt("value") as? String)?.trim()?.takeIf(::safe)?:return null
                 val topic=rows[i].substringBefore(" => ").substringAfter("] ").trim()
                 // The owner must identify the target in their own words, not a model invention.
-                if(!sourceSpan(topic)&&!sourceSpan(rows[i].substringAfter(" => ")))return null
+                if(!NativeMemoryIntegrity.topicMentioned(question,topic)&&!sourceSpan(rows[i].substringAfter(" => ")))return null
                 rows[i]=rows[i].substringBefore(" => ")+" => "+value
             }
             "delete"->{
                 if(keys!=setOf("action","index"))return null
                 val i=index()?:return null
                 val topic=rows[i].substringBefore(" => ").substringAfter("] ").trim()
-                if(!sourceSpan(topic)&&!sourceSpan(rows[i].substringAfter(" => ")))return null
+                if(!NativeMemoryIntegrity.topicMentioned(question,topic)&&!sourceSpan(rows[i].substringAfter(" => ")))return null
                 rows.removeAt(i)
             }
             "add"->{
@@ -108,8 +111,8 @@ internal object AksaraMemoryProfile {
                 val topic=(obj.opt("topic") as? String)?.trim()?.takeIf{it.length<=80&&safe(it)}?:return null
                 val value=(obj.opt("value") as? String)?.trim()?.takeIf(::safe)?:return null
                 val marker=when(obj.optString("kind")){"fact"->fact;"preference"->preference;else->return null}
-                val key=marker+topic+" => "
-                if(rows.any{it.startsWith(key,true)})return null
+                val key=marker+NativeMemoryIntegrity.canonicalTopic(topic)+" => "
+                if(rows.any{it.startsWith(marker)&&NativeMemoryIntegrity.revisionTopic(it)?.let{t->NativeMemoryIntegrity.topicKey(t)==NativeMemoryIntegrity.topicKey(topic)}==true})return null
                 rows.add(key+value)
             }
             else->return null
@@ -157,7 +160,7 @@ internal object AksaraMemoryProfile {
             projectAttribute.matches(topic)->"Projek utama"
             topic.equals("nama",true)||topic.equals("name",true)->"Identiti"
             topic.equals("gaya penulisan",true)||topic.equals("writing style",true)->"Penulisan"
-            else->topic.lowercase(Locale.ROOT)
+            else->NativeMemoryIntegrity.canonicalTopic(topic.lowercase(Locale.ROOT))
         }
     }
     // Explicitly asserted website attributes may be stored in encrypted local
@@ -251,15 +254,18 @@ internal object AksaraMemoryProfile {
         if(c.topic.length !in 2..80||c.value.length !in 2..2000||
             listOf(c.topic,c.value).any{!NativeMemoryIntegrity.eligibleNote(it)||it.contains("=>")||it.contains('[')||it.contains(']')})return notes
             if(NativeSemanticRetrieval.blocksMemory(c.topic)||NativeSemanticRetrieval.blocksMemory(c.value)&&!isLocalWebsiteNote(c.marker+c.topic+" => "+c.value))return notes
-        val key=c.marker+c.topic+" => "
+        val canonical=NativeMemoryIntegrity.consolidate(notes)
+        val topic=NativeMemoryIntegrity.canonicalTopic(c.topic)
+        val key=c.marker+topic+" => "
         val entry=key+c.value
-        val previous=notes.lines().lastOrNull{it.startsWith(key,true)}
+        fun same(line:String)=line.startsWith(c.marker)&&NativeMemoryIntegrity.revisionTopic(line)?.let{NativeMemoryIntegrity.topicKey(it)==NativeMemoryIntegrity.topicKey(topic)}==true
+        val previous=canonical.lines().lastOrNull(::same)
         if(previous==entry||previous?.substringAfter(" => ")?.trim()?.equals(c.value.trim(),true)==true||
-            (!replace&&previous!=null))return notes
+            (!replace&&previous!=null))return canonical
         // A legacy generic Minat row can be safely replaced only if it names
         // the exact same subject. Never discard unrelated older preferences.
         val legacy=if(c.marker==preference&&c.topic.startsWith("Minat: "))preference+"Minat => "+c.topic.removePrefix("Minat: ") else null
-        val next=(notes.lines().filterNot{it.isBlank()||it.startsWith(key,true)||legacy!=null&&it.trim().equals(legacy,true)}+entry).joinToString("\n")
+        val next=(canonical.lines().filterNot{it.isBlank()||same(it)||legacy!=null&&it.trim().equals(legacy,true)}+entry).joinToString("\n")
         return NativeMemoryIntegrity.consolidate(next)
     }
     /** The optional already-selected on-device model proposes extractive facts.
@@ -308,6 +314,19 @@ internal object AksaraMemoryProfile {
                 if(evidence.isBlank())question.contains(topic,true)&&question.contains(value,true)
                 else question.contains(evidence,true)&&evidence.contains(value,true)
         }
+    }
+    /** Combine only complete, individually source-grounded slices. Keep their
+     * order so the canonical merge sees the source as one transaction. */
+    internal fun completeSourceProposal(slices:List<String>,proposals:List<String>):String? {
+        if(slices.isEmpty()||slices.size!=proposals.size)return null
+        val facts=org.json.JSONArray()
+        for(i in slices.indices){
+            if(!groundedProposal(slices[i],proposals[i]))return null
+            val obj=decodeProposal(proposals[i])?:return null
+            val rows=obj.optJSONArray("facts")?:org.json.JSONArray().put(obj)
+            for(j in 0 until rows.length())facts.put(rows.getJSONObject(j))
+        }
+        return JSONObject().put("facts",facts).toString()
     }
     internal fun proposalHasFacts(output:String):Boolean {
         val obj=decodeProposal(output)?:return false
@@ -374,18 +393,20 @@ internal object AksaraMemoryProfile {
                 NativeSemanticRetrieval.blocksMemory(topic+" "+value))continue
             val isPreference=row.optString("kind")=="preference"
             val key=if(isPreference)"Minat: "+canonicalTopic(topic).removePrefix("Minat: ") else canonicalTopic(topic)
-            if(key.lowercase(Locale.ROOT) in blockedTopics)continue
+            if(NativeMemoryIntegrity.topicKey(key) in blockedTopics.map(NativeMemoryIntegrity::topicKey))continue
             // Explicit model update proposals still need actual source evidence;
             // legacy proposals keep their add-only behavior. No inferred delete.
             val replace=row.optString("operation")=="update"&&!evidence.isNullOrBlank()&&
                 q.contains(evidence,true)&&result.lines().any{line->
-                    NativeMemoryIntegrity.revisionTopic(line)?.equals(key,true)==true&&
-                        (evidence.contains(topic,true)||evidence.contains(line.substringAfter(" => "),true))
+                    NativeMemoryIntegrity.revisionTopic(line)?.let{NativeMemoryIntegrity.topicKey(it)==NativeMemoryIntegrity.topicKey(key)}==true&&
+                        (NativeMemoryIntegrity.topicMentioned(evidence,topic)||evidence.contains(line.substringAfter(" => "),true))
                 }
             val merged=mergeCandidate(result,Candidate(key,value,if(isPreference)preference else fact),replace=replace&&!preserveExisting)
-            // Enrichment of an already captured source is additive. Even legacy
-            // key normalization must not remove or rewrite an existing note.
-            if(!preserveExisting||merged.lines().toSet().containsAll(result.lines().filter{it.isNotBlank()}))result=merged
+            // Enrichment must preserve canonical subjects and their values;
+            // migrating an equivalent label is not a destructive edit.
+            val beforeRows=NativeMemoryIntegrity.consolidate(result).lines().filter{it.isNotBlank()}.toSet()
+            val afterRows=NativeMemoryIntegrity.consolidate(merged).lines().toSet()
+            if(!preserveExisting||afterRows.containsAll(beforeRows))result=merged
         }
         return result
     }
@@ -485,11 +506,11 @@ internal object AksaraMemoryProfile {
             else if(identity.isNotEmpty())identity.map{it.topic}
             else if(!safeNatural(s))emptyList()
             else listOfNotNull(rules.firstNotNullOfOrNull{r->
-                r.pattern.matchEntire(s)?.let{if(r.prefix==fact&&!unresolvedFactValue(it.groupValues[1]))r.topic else null}
+                r.pattern.matchEntire(s)?.let{if(r.prefix==fact&&!unresolvedFactValue(it.groupValues[1])&&(r.topic!="Lokasi"||!transient.containsMatchIn(it.groupValues[1])))r.topic else null}
             }?:naturalCandidate(s)?.takeIf{it.marker==fact}?.topic)
         }.distinct()
     }
-    internal fun matchesFactTopic(text:String,topic:String):Boolean = factTopics(text).any{it.equals(topic,true)}
+    internal fun matchesFactTopic(text:String,topic:String):Boolean = factTopics(text).any{NativeMemoryIntegrity.topicKey(it)==NativeMemoryIntegrity.topicKey(topic)}
     fun learn(notes:String,question:String,allowNatural:Boolean=true):String {
         val raw=question.trim().trimEnd('.','!')
         if(isManagementRequest(raw))return notes
@@ -543,7 +564,7 @@ internal object AksaraMemoryProfile {
         }
         val (r,value)=match
         if(r.topic=="Minat")return preferenceCandidates(q).fold(notes){acc,c->mergeCandidate(acc,c)}
-        if(!explicit&&(unresolvedFactValue(value)||questionTail.containsMatchIn(value)))return notes
+        if(!explicit&&(unresolvedFactValue(value)||questionTail.containsMatchIn(value)||r.topic=="Lokasi"&&transient.containsMatchIn(value)))return notes
         if(value.length<3||value.contains('[')||value.contains(']'))return notes
         return mergeCandidate(notes,Candidate(r.topic,value,r.prefix))
     }

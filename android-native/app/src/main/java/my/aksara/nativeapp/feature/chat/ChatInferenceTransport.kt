@@ -112,7 +112,7 @@ internal class ChatInferenceTransport(
         // Release the shared inference scheduler before the native bridge makes any further network calls.
         var handoffEvent:ChatEvent.Done?=null
         var deferredDone:ChatEvent.Done?=null
-        withTimeout(ChatTransportBudget.COLLECTION_TIMEOUT_MS){
+        withTimeout(if(hasPersonalSession)ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget.COLLECTION_TIMEOUT_MS){
             events.collect { incoming ->
                 if(incoming is ChatEvent.Done && incoming.nativeAction!=null)handoffEvent=incoming
                 else if(incoming is ChatEvent.Done&&finalizeDelegated!=null)deferredDone=incoming

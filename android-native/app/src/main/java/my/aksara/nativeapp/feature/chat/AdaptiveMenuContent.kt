@@ -44,7 +44,7 @@ internal object AdaptiveMenuRoutes {
     fun isHybrid(id:String)=id in setOf(HYBRID_PRIMARY,HYBRID_PROVIDERS,HYBRID_FALLBACK)||isHybridDetail(id)
     private const val DETAIL="adaptive-free:"
     const val DREAMING="adaptive-dreaming"
-    val groups=listOf(CHATGPT,FREE,LOCAL,DREAMING,AGENTIC)
+    val groups=listOf(CHATGPT,AGENTIC,FREE,LOCAL,DREAMING)
     fun identity(id:String):Pair<String,String> = when(id){CHATGPT->"ChatGPT" to "Plus";FREE->"Aksara" to "Free Fallback";LOCAL->"Aksara" to "On-Device LLM";DREAMING->"Aksara" to "Dreaming Memory";AGENTIC->"Agentic" to "Cortex Engine";else->requireNotNull(title(id)) to ""}
     fun freeDetail(id:String)=DETAIL+id
     fun isFreeDetail(id:String)=id.startsWith(DETAIL)

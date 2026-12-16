@@ -523,8 +523,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                 }
                 if(interactive&&expanded&&active) {
                     if(current?.busy==true) {
-                        LiveExecutionCard(current)
-                        if(stop!=null)WorkspaceStopControl(stop)
+                        LiveExecutionCard(current,stop)
                     }
                     operations.filterNot{it.label=="Chat"&&current?.busy==true}.forEach { operation ->
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
@@ -550,7 +549,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         SaraCharacterSlot(SaraCharacterSurface.ANCHOR,
             if(touchPulse||greetingPulse||completedPulse)saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),completedPulse,greetingPulse||touchPulse)
             else if(visibleIdle!=null)SaraMotionState.PLAYFUL else if(idleEnabled&&motion)roamState else saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),false,false),
-            false,68.dp,54.dp,modifier=Modifier.align(Alignment.Center).offset(x=roamOffset,y=if(visibleIdle!=null)(-8).dp else 0.dp),motionEnabled=motion,description="Sara")
+            false,68.dp,54.dp,modifier=Modifier.align(Alignment.Center).offset(x=roamOffset,y=if(visibleIdle!=null)(-8).dp else 0.dp),motionEnabled=motion,description="Sara",idlePhrase=visibleIdle)
     }else if(!sharedCharacter&&showCharacter&&showSaraAnchor&&(!saraShortcutsOpen||active)){
         val destination=if(active) islandCenter?.let{target->anchorCenter?.let{target-it}} else null
         val shift=destination?:Offset.Zero
@@ -566,7 +565,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             translationX=x;translationY=y;scaleX=scale;scaleY=scale
         },width=68.dp,height=54.dp,motionEnabled=motion,description=if(active)"Sara activity" else "Sara")
     }
-    if(idleEnabled)AnimatedVisibility(visible=visibleIdle!=null,modifier=Modifier.align(Alignment.BottomCenter).offset(x=roamOffset),
+    if(idleEnabled&&!sharedCharacter)AnimatedVisibility(visible=visibleIdle!=null,modifier=Modifier.align(Alignment.BottomCenter).offset(x=roamOffset),
         enter=if(motion)fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
         exit=if(motion)fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None){
         AksaraGlassSurface(Modifier.widthIn(max=132.dp).semantics{testTag="sara-playful-idle"},radius=999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
@@ -590,16 +589,23 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     AksaraGlassModal(onClose=onClose,preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,border=Color.Transparent) {
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             AksaraDialogHeader(uiLabel("Live Execution","Pelaksanaan langsung"),onClose)
-            if(chat.busy) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){WorkspaceStopControl(onStop)}
             Column(Modifier.fillMaxWidth().heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                if(chat.busy) LiveExecutionCard(chat)
+                if(chat.busy) LiveExecutionCard(chat,onStop)
                 if(!chat.busy&&operations.isEmpty())AksaraText(uiLabel("No active activity","Tiada aktiviti aktif"),Modifier.fillMaxWidth().padding(vertical=12.dp),size=13f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                 operations.filterNot{it.label=="Chat"&&chat.busy}.forEach { operation ->
-                    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        AksaraIcon("activity",Modifier.size(17.dp),AksaraUnifiedGlass.primary)
-                        AksaraText(operation.label,Modifier.weight(1f),size=13f,weight=550)
-                        AksaraText(uiStatusLabel(operation.status),size=11f,color=AksaraUnifiedGlass.secondary)
-                        if(cancellations?.available(operation.label)==true) WorkspaceStopControl{cancellations.stop(operation.label)}
+                    Column(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            AksaraIcon("activity",Modifier.size(17.dp),AksaraUnifiedGlass.primary)
+                            AksaraText(workspaceActivityTitle(operation),Modifier.weight(1f),size=13f,weight=550)
+                            AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),size=11f,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
+                            if(cancellations?.available(operation.label)==true) WorkspaceStopControl{cancellations.stop(operation.label)}
+                        }
+                        operation.progress?.let { progress ->
+                            val description=uiLabel("${progress.percent}% complete","${progress.percent}% selesai")
+                            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(AksaraUnifiedGlass.secondary.copy(alpha=.2f)).semantics{contentDescription=description}) {
+                                Box(Modifier.fillMaxWidth((progress.percent/100f).coerceIn(0f,1f)).fillMaxHeight().clip(CircleShape).background(AksaraUnifiedGlass.primary))
+                            }
+                        }
                     }
                 }
             }
@@ -608,7 +614,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 }
 
 /** Compact glass control with red stop affordance; use only when the real operation can stop. */
-@Composable private fun WorkspaceStopControl(onStop:()->Unit){
+@Composable internal fun WorkspaceStopControl(onStop:()->Unit){
     val stopLabel=uiLabel("Stop operation","Hentikan operasi")
     Box(Modifier.size(40.dp).aksaraBouncyClick(onClick=onStop).semantics{contentDescription=stopLabel},contentAlignment=Alignment.Center){
         AksaraGlassSurface(Modifier.size(28.dp),radius=999.dp,shape=CircleShape,role=LiquidGlassRole.Floating,border=Color.Transparent){

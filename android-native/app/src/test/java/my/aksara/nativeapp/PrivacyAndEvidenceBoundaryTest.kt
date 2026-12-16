@@ -6,6 +6,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PrivacyAndEvidenceBoundaryTest {
+    @Test fun credentialDefinitionsDoNotBlockOrdinaryInference(){
+        listOf("Apa itu API key?", "Explain passwords", "What is a private key?").forEach{
+            assertFalse(it,NativeSensitiveInput.blocksOrdinaryInference(it))
+        }
+        listOf("API key = fixture", "Explain password abc123", "Apa itu API key? token = fixture").forEach{
+            assertTrue(it,NativeSensitiveInput.blocksOrdinaryInference(it))
+        }
+        assertTrue(NativeSensitiveInput.protectedMaterial("Apa itu API key?"))
+        assertTrue(NativeSensitiveInput.detected("Apa itu API key?"))
+    }
     @Test fun detectsSensitiveMarkersWithoutTreatingOrdinaryUrlsAsSecrets() {
         listOf("password fixture", "kata laluan", "API key", "seed phrase",
             "test@example.invalid", "123456", "4111 1111 1111 1111",

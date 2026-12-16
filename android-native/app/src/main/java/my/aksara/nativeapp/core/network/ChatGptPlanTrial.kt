@@ -24,7 +24,26 @@ internal object ChatGptPlanTrial {
         .retryOnConnectionFailure(false).connectTimeout(15,TimeUnit.SECONDS).readTimeout(120,TimeUnit.SECONDS)
         .callTimeout(150,TimeUnit.SECONDS).build()
     private val hostLock=Any()
-    data class Model(val slug:String,val name:String)
+    data class Model(val slug:String,val name:String,val inputModalities:Set<String>?=null,val capabilities:Map<String,Boolean> = emptyMap())
+    // Optional catalogue fields are evidence, not inferred entitlement. Keep
+    // missing fields distinct from explicit false; never derive from the slug.
+    internal fun modelCapabilities(row:JSONObject):Map<String,Boolean> = buildMap {
+        val nested=row.optJSONObject("capabilities")
+        for((feature,keys) in mapOf(
+            "reasoning" to listOf("reasoning","supports_reasoning"),
+            "function_calling" to listOf("function_calling","tool_calling","supports_function_calling"),
+            "web_search" to listOf("web_search","supports_web_search"),
+            "custom_tools" to listOf("custom_tools","supports_custom_tools")
+        )){
+            val values=keys.flatMap{key->listOf(row.opt(key),nested?.opt(key))}.filterIsInstance<Boolean>()
+            if(values.isNotEmpty())put(feature,values.all{it})
+        }
+    }
+    private fun inputModalities(row:JSONObject):Set<String>? {
+        val inputs=row.optJSONObject("architecture")?.optJSONArray("input_modalities")
+            ?:row.optJSONArray("input_modalities")?:row.optJSONArray("inputModalities")?:return null
+        return (0 until minOf(inputs.length(),32)).map{inputs.optString(it)}.filter{it in setOf("text","image","audio","video","file")}.toSet()
+    }
     class Session internal constructor(val clientId:String,val email:String,val permitted:Boolean,
         private val access:String,private val refresh:String,val expiresAt:Long,val models:List<Model>,
         val subject:String,val scopes:String,private val identityToken:String){
@@ -36,7 +55,7 @@ internal object ChatGptPlanTrial {
         internal fun registrationLabel():String="Account "+java.security.MessageDigest.getInstance("SHA-256").digest(clientId.toByteArray(Charsets.UTF_8)).take(4).joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
         internal fun encode()=JSONObject().put("clientId",clientId).put("email",email).put("subject",subject)
             .put("scope",scopes).put("access",access).put("refresh",refresh).put("idToken",identityToken)
-            .put("expiresAt",expiresAt).put("models",JSONArray().apply{models.forEach{put(JSONObject().put("slug",it.slug).put("name",it.name))}})
+            .put("expiresAt",expiresAt).put("models",JSONArray().apply{models.forEach{put(JSONObject().put("slug",it.slug).put("name",it.name).apply{it.inputModalities?.let{modalities->put("input_modalities",JSONArray(modalities.sorted()))};put("capabilities",JSONObject(it.capabilities))})}})
         override fun toString()="[SIWC session redacted]"
         companion object{
             fun decode(row:JSONObject):Session{
@@ -46,7 +65,7 @@ internal object ChatGptPlanTrial {
                 val rows=row.getJSONArray("models");require(rows.length()<=100)
                 return Session(client,row.getString("email"),ChatGptPlanProtocol.permission(scope),
                     row.getString("access"),row.getString("refresh"),row.getLong("expiresAt"),
-                    (0 until rows.length()).map{val m=rows.getJSONObject(it);Model(m.getString("slug"),m.getString("name"))},
+                    (0 until rows.length()).map{val m=rows.getJSONObject(it);Model(m.getString("slug"),m.getString("name"),inputModalities(m),modelCapabilities(m))},
                     subject,scope,row.getString("idToken"))
             }
         }
@@ -102,8 +121,11 @@ internal object ChatGptPlanTrial {
             }
         }
     private suspend fun <T> call(request:Request,read:(Response)->T):T=suspendCancellableCoroutine{cont->
-        val call=http.newCall(request)
-        if(request.url.encodedPath!="/v1/responses")call.timeout().timeout(30,TimeUnit.SECONDS)
+        val inference=request.url.encodedPath=="/v1/responses"
+        val call=(if(inference)http.newBuilder()
+            .readTimeout(ChatTransportBudget.DIRECT_INFERENCE_TIMEOUT_SECONDS,TimeUnit.SECONDS)
+            .callTimeout(ChatTransportBudget.DIRECT_INFERENCE_TIMEOUT_SECONDS,TimeUnit.SECONDS).build() else http).newCall(request)
+        if(!inference)call.timeout().timeout(30,TimeUnit.SECONDS)
         cont.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback{
             override fun onFailure(call:Call,e:java.io.IOException){if(cont.isActive)cont.resumeWithException(ChatGptStreamFailure(if(e is java.io.InterruptedIOException)"OpenAI connection timed out" else "OpenAI connection failed"))}
@@ -165,7 +187,7 @@ internal object ChatGptPlanTrial {
         call(Request.Builder().url(ChatGptPlanProtocol.RESOURCE+"/models").header("Authorization","Bearer $access").build(),::json)
             .getJSONArray("models").let{rows->(0 until minOf(rows.length(),1000)).mapNotNull{i->
                 val item=rows.getJSONObject(i)
-                if(item.optString("visibility")!="list")null else Model(item.getString("slug"),item.getString("display_name"))
+                if(item.optString("visibility")!="list")null else Model(item.getString("slug"),item.getString("display_name"),inputModalities(item),modelCapabilities(item))
             }.filter{it.slug.isNotBlank()&&it.name.isNotBlank()}.distinctBy{it.slug}.take(100)}
     /** Caller serializes refresh and atomically persists the replacement before use. */
     suspend fun renew(session:Session):Session {

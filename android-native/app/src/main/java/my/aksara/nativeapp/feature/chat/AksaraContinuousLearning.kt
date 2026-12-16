@@ -24,14 +24,14 @@ internal object AksaraContinuousLearning {
     fun stampFactChanges(previous: SavedConversationContext, notes: String,
                          now: Long = System.currentTimeMillis(), sourceMessageId:String="", changeKind:String="unspecified"): SavedConversationContext {
         fun facts(text: String) = NativeMemoryIntegrity.consolidate(text).lines()
-            .mapNotNull { line -> NativeMemoryIntegrity.revisionTopic(line)?.let{key(it) to line} }.toMap()
+            .mapNotNull { line -> NativeMemoryIntegrity.revisionTopic(line)?.let{NativeMemoryIntegrity.topicKey(it) to line} }.toMap()
         val before = facts(previous.memoryNotes)
         val after = facts(notes)
-        val stamps = previous.learning.factStamps.toMutableList()
+        val stamps = NativeMemoryIntegrity.canonicalStamps(previous.learning.factStamps).toMutableList()
         after.forEach { (topic, line) ->
             if (before[topic] != line) {
-                val prior = stamps.lastOrNull { key(it.topic) == topic }
-                stamps.removeAll { key(it.topic) == topic }
+                val prior = stamps.lastOrNull { NativeMemoryIntegrity.topicKey(it.topic) == topic }
+                stamps.removeAll { NativeMemoryIntegrity.topicKey(it.topic) == topic }
                 val history=if(prior==null||prior.forgotten||before[topic]==null)emptyList() else
                     prior.previous+FactRevision(prior.revision,prior.at,prior.sourceMessageId,
                         changeKind.takeIf{it in setOf("correction","reported_change")} ?:"unspecified")
@@ -41,8 +41,8 @@ internal object AksaraContinuousLearning {
         }
         before.forEach { (topic, line) ->
             if (topic !in after) {
-                val prior = stamps.lastOrNull { key(it.topic) == topic }
-                stamps.removeAll { key(it.topic) == topic }
+                val prior = stamps.lastOrNull { NativeMemoryIntegrity.topicKey(it.topic) == topic }
+                stamps.removeAll { NativeMemoryIntegrity.topicKey(it.topic) == topic }
                 stamps += FactStamp(NativeMemoryIntegrity.revisionTopic(line)!!,
                     (prior?.revision ?: 0) + 1, now, forgotten = true)
             }
@@ -64,7 +64,15 @@ internal object AksaraContinuousLearning {
 
     /** Restore persisted data; only a legacy record or an explicit notes edit
      * may import skills from the editable projection. */
-    fun restore(s:SavedConversationContext):SavedConversationContext {
+    fun restore(saved:SavedConversationContext):SavedConversationContext {
+        val migratedNotes=NativeMemoryIntegrity.migrateNotes(saved.memoryNotes,saved.learning.factStamps)
+        val migratedStamps=NativeMemoryIntegrity.canonicalStamps(saved.learning.factStamps)
+        val changed=migratedNotes!=saved.memoryNotes||migratedStamps!=saved.learning.factStamps
+        val s=saved.copy(memoryNotes=migratedNotes,learning=saved.learning.copy(factStamps=migratedStamps),
+            summary=if(changed)"" else saved.summary,summarizedThrough=if(changed)0 else saved.summarizedThrough,
+            thoughtLedger=if(changed)emptyList() else saved.thoughtLedger,
+            adaptiveDrafts=if(changed)emptyList() else saved.adaptiveDrafts,
+            lastReflection=if(changed)"" else saved.lastReflection)
         if(s.skillLedgerRevision==0)return sync(s)
         require(s.skillLedgerRevision==1)
         val canonical=s.learning.skills.map{key(it.topic) to it.lesson}.toMap()
@@ -92,7 +100,7 @@ internal object AksaraContinuousLearning {
         }
         val factKeys=NativeMemoryIntegrity.factKeys(s.memoryNotes)
         var l=s.learning.copy(skills=skills,evolutions=s.learning.evolutions+changes,
-            factStamps=s.learning.factStamps.filter{it.forgotten||key(it.topic) in factKeys})
+            factStamps=NativeMemoryIntegrity.canonicalStamps(s.learning.factStamps).filter{it.forgotten||NativeMemoryIntegrity.topicKey(it.topic) in factKeys})
         if(created>0)l=event(l,"skill-created: $created · $origin")
         if(changes>0)l=event(l,"skill-evolved: $changes · $origin")
         if(skills.size<old.size)l=event(l,"skill-removed: "+(old.size-skills.size))
@@ -198,17 +206,17 @@ internal object AksaraContinuousLearning {
             val topic=body.substringBefore("=>").trim()
             val value=body.substringAfter("=>","").trim()
             if(topic.length !in 2..80||topic.any{it.isISOControl()})return AksaraReflection.Command("Topik tidak sah.")
-            val lines=s.memoryNotes.lines().filterNot{it.startsWith(factMarker)&&key(it.removePrefix(factMarker).substringBefore(" => "))==key(topic)}
+            val lines=s.memoryNotes.lines().filterNot{it.startsWith(factMarker)&&NativeMemoryIntegrity.topicKey(it.removePrefix(factMarker).substringBefore(" => "))==NativeMemoryIntegrity.topicKey(topic)}
             val next=if(mode=="lupakan fakta:")lines.joinToString("\n") else{
                 if(value.length !in 3..300||value.any{it.isISOControl()}||value.contains("=>")||!NativeMemoryIntegrity.eligibleNote("$topic $value")||NativeSemanticRetrieval.isPrivate("$topic $value"))return AksaraReflection.Command("Format: ingat fakta: topik => maklumat. Jangan simpan rahsia.")
                 (lines.filter{it.isNotBlank()}+("$factMarker$topic => $value")).joinToString("\n")
             }
-            val previous=l.factStamps.firstOrNull{key(it.topic)==key(topic)}
-            val stamps=l.factStamps.filterNot{key(it.topic)==key(topic)}
-            val updated=(stamps+FactStamp(topic,(previous?.revision?:0)+1,
+            val previous=l.factStamps.firstOrNull{NativeMemoryIntegrity.topicKey(it.topic)==NativeMemoryIntegrity.topicKey(topic)}
+            val stamps=l.factStamps.filterNot{NativeMemoryIntegrity.topicKey(it.topic)==NativeMemoryIntegrity.topicKey(topic)}
+            val updated=(stamps+FactStamp(NativeMemoryIntegrity.canonicalTopic(topic),(previous?.revision?:0)+1,
                 System.currentTimeMillis(),mode=="lupakan fakta:"))
             return AksaraReflection.Command(if(mode=="lupakan fakta:")"Fakta pengguna dibuang. Topik lama disekat daripada konteks semantik semasa." else "Fakta pengguna disimpan sebagai revisi terbaru, bukan bukti disahkan.",
-                s.copy(memoryNotes=next,summary="",summarizedThrough=0,thoughtLedger=emptyList(),
+                s.copy(memoryNotes=NativeMemoryIntegrity.consolidate(next),summary="",summarizedThrough=0,thoughtLedger=emptyList(),
                     adaptiveDrafts=emptyList(),lastReflection="",
                     learning=event(l.copy(factStamps=updated),"user-knowledge-updated")))
         }

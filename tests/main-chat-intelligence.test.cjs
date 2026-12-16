@@ -40,7 +40,11 @@ test("Stale foreground stop does not terminate current chat",()=>{
 });
 test("Complete response is bounded explicitly and evidence deduplicated",()=>{
  const a=read("core/network/ChatApi.kt");
- assert.ok(a.includes("if (reply.length > 40_000)"));
+ const store=read("core/storage/SessionStore.kt");
+ assert.match(store,/SESSION_MESSAGE_MAX_CHARS\s*=\s*100_000/);
+ assert.ok(a.includes("if (reply.length > SESSION_MESSAGE_MAX_CHARS)"));
+ assert.ok(a.includes("if (chars > SESSION_MESSAGE_MAX_CHARS)"));
+ assert.ok(store.includes("text.length in 1..SESSION_MESSAGE_MAX_CHARS"));
  assert.ok(a.includes("toolNames,uniqueUrls.size"));
 });
 test("Explicit attachment filename retains the active attachment",()=>{

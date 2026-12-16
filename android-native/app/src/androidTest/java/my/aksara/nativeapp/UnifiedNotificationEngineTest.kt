@@ -23,7 +23,7 @@ class UnifiedNotificationEngineTest {
         assertEquals("Sara Personal Assistant",sara.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertEquals(64,sara.extras.getInt(Notification.EXTRA_PROGRESS))
         assertEquals(100,sara.extras.getInt(Notification.EXTRA_PROGRESS_MAX))
-        assertEquals(0xFFBB7099.toInt(),sara.color)
+        assertEquals(Notification.COLOR_DEFAULT,sara.color)
         assertEquals(R.drawable.sara_notification_status,sara.smallIcon.resId)
 
         val timed=UnifiedNotificationEngine.build(context,channel,R.drawable.aksara_icon_transparent,
@@ -37,7 +37,7 @@ class UnifiedNotificationEngineTest {
             kind=UnifiedNotificationEngine.Kind.PROGRESS,indeterminate=true,ongoing=true)
         assertTrue(cortex.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE))
         assertEquals(R.drawable.sara_notification_status,cortex.smallIcon.resId)
-        assertNotEquals(0xFFD9B579.toInt(),cortex.color)
+        assertEquals(Notification.COLOR_DEFAULT,cortex.color)
         assertNotNull(context.getSystemService(NotificationManager::class.java).getNotificationChannel(channel))
     }
 }
