@@ -17,6 +17,33 @@ import org.junit.Test
 class AttributionAndLiteUiTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
 
+    @Test fun packagedHumanisticInkArtworkDecodesInColorWithTransparentBounds() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val assets = my.aksara.nativeapp.core.design.HumanisticArtwork.inkArtworkResources()
+        assertEquals(92,assets.size)
+        assets.forEach { (id,res) ->
+            val bitmap = android.graphics.BitmapFactory.decodeResource(context.resources,res,
+                android.graphics.BitmapFactory.Options().apply { inScaled=false; inPreferredConfig=Bitmap.Config.ARGB_8888 })
+                ?: throw AssertionError("Cannot decode Humanistic artwork: $id")
+            try {
+                assertEquals(id,96,bitmap.width)
+                assertEquals(id,96,bitmap.height)
+                val pixels=IntArray(bitmap.width*bitmap.height)
+                bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height)
+                org.junit.Assert.assertTrue("$id lacks transparent bounds",pixels.any { Color.alpha(it)==0 })
+                val visible=pixels.filter { Color.alpha(it)>=192 }
+                org.junit.Assert.assertTrue("$id has no visible artwork",visible.isNotEmpty())
+                val colored=visible.count {
+                    val r=Color.red(it);val g=Color.green(it);val b=Color.blue(it)
+                    val high=maxOf(r,g,b);val low=minOf(r,g,b)
+                    high>=70 && high-low>=16 && !(b>r+35 && b>g+25)
+                }
+                org.junit.Assert.assertTrue("$id must contain colored, non-blue visible pixels",
+                    colored>=visible.size*.95)
+            } finally { bitmap.recycle() }
+        }
+    }
+
     @Test fun coldAndRestoredLaunchExposeChatImmediatelyWithoutComposeSplash() {
         compose.mainClock.autoAdvance = false
         var restored by androidx.compose.runtime.mutableStateOf(false)

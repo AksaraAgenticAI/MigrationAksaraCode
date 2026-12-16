@@ -1253,11 +1253,15 @@ const val WelcomeText = "Good to see you, curious mind."
                                 Modifier.fillMaxWidth().testTagCompat("thinking-suggestion-row").padding(horizontal=12.dp,vertical=4.dp),
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),
                                 verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                                listOf("Who am i" to "Siapa Aku?","Quote Filsafat" to "Quote Filsafat","Puisi Gaya Bebas" to "Puisi Gaya Bebas").forEach { (title,question) ->
+                                listOf(
+                                    Triple("Who am i","Siapa Aku?","person-outline"),
+                                    Triple("Quote Filsafat","Quote Filsafat","aksara-book-mark"),
+                                    Triple("Puisi Gaya Bebas","Puisi Gaya Bebas","novel")
+                                ).forEach { (title,question,artwork) ->
                                     Box(Modifier.height(37.dp)
                                         .aksaraBouncyClick { if(title=="Quote Filsafat")open("quote-library") else onJourney(question) }.padding(horizontal=11.dp),contentAlignment=Alignment.Center) {
                                         Row(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
-                                            AksaraIcon("arrow-right",Modifier.size(12.dp),AksaraUnifiedGlass.primary)
+                                            AksaraIcon(artwork,Modifier.size(12.dp),AksaraUnifiedGlass.primary)
                                             AksaraText(title,size=11.5f,line=16.1f,weight=500,color=AksaraColors.text)
                                         }
                                     }

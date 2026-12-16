@@ -277,3 +277,14 @@ test("all 92 default ink artwork files contain the approved non-monochrome color
     assert.equal(sha(chunks.get("ALPH")),a.alphaSha256,id);
   }
 });
+
+
+test("studio template art preserves authored colors and packaged icon pixels are checked on Android",()=>{
+  const studio=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/studio/StudioTemplateGallery.kt");
+  assert.ok(studio.includes("HumanisticAsset(template.artwork,Modifier.size(48.dp))"));
+  assert.doesNotMatch(studio,/HumanisticAsset\(template\.artwork,[^\n]*Color\.White/);
+  const android=read("android-native/app/src/androidTest/java/my/aksara/nativeapp/AttributionAndLiteUiTest.kt");
+  assert.ok(android.includes("packagedHumanisticInkArtworkDecodesInColorWithTransparentBounds"));
+  assert.ok(android.includes("BitmapFactory.decodeResource"));
+  assert.ok(android.includes("Color.alpha(it)==0"));
+});
