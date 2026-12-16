@@ -1745,8 +1745,13 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
    const payload=req({question,equalProviderPool:true,contextFallback:true,nativeIntentRouting:true,nativeLifecycleEvents:true,webSearchEnabled:false,
     nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"],equalProviderPool:true,contextFallback:true,search:false}});
    const event=adaptiveEvent({groq:adaptiveRow()},payload);
-   const response=await G.handler({...event,headers:{"x-nf-client-connection-ip":"unified-"+scenario},signal:abort.signal,streamDeadline:Date.now()+45000,
-    onStage:phase=>stages.push(phase),onDelta:text=>{deltas.push(text);if(scenario==="cancel")abort.abort();}});
+   const realNow=Date.now,fixedNow=realNow();
+   let response;
+   try{
+    if(scenario==="early")Date.now=()=>fixedNow;
+    response=await G.handler({...event,headers:{"x-nf-client-connection-ip":"unified-"+scenario},signal:abort.signal,streamDeadline:Date.now()+45000,
+     onStage:phase=>stages.push(phase),onDelta:text=>{deltas.push(text);if(scenario==="cancel")abort.abort();}});
+   }finally{Date.now=realNow;}
    const result=JSON.parse(response.body);
    if(scenario==="answer"){
     assert.equal(response.statusCode,200);assert.equal(calls.length,1);assert.equal(result.reply,"First second");
@@ -1756,7 +1761,7 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
     assert.equal(response.statusCode,200);assert.equal(calls.length,1);assert.equal(result.nativeAction.action,"studio.generate");assert.deepEqual(deltas,[]);
    }else if(scenario==="early"){
     assert.equal(response.statusCode,200);assert.equal(calls.length,3);assert.equal(result.reply,"Fallback answer");
-    assert.equal(result.routing.intentMode,"unified_then_legacy");assert.ok(stages.includes("semantic_intent"));
+    assert.equal(result.routing.unifiedIntentMs,0);assert.equal(result.routing.intentMode,"unified_then_legacy");assert.ok(stages.includes("semantic_intent"));
    }else{
     assert.equal(response.statusCode,scenario==="cancel"?499:502);assert.equal(calls.length,1);
     assert.equal(result.nativeAction,undefined);assert.equal(deltas.join(""),scenario==="cancel"?"First":"Visible");
