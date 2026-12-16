@@ -463,8 +463,8 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   const agenticEnd=provider.indexOf('        }else{\n            val detail=',agenticStart);
   assert.ok(agenticStart>=0 && agenticEnd>agenticStart);
   const agentic=provider.slice(agenticStart,agenticEnd);
-  assert.match(agentic,/humanistic_opencode/);
-  assert.match(agentic,/humanistic_hermes_agent/);
+  assert.match(agentic,/AksaraIcon\(if\(id=="opencode"\)"opencode" else "hermes-agent",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
+  assert.doesNotMatch(agentic,/humanistic_opencode|humanistic_hermes_agent/);
   assert.match(agentic,/AksaraText\(name/);
   assert.match(agentic,/"Installed"/);
   assert.doesNotMatch(agentic,/Agentic Software Engineering|Adaptive Agentic Intelligence|Code generation|Persistent memory|AksaraButton|Launch |Open /);

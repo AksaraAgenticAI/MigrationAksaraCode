@@ -88,12 +88,7 @@ import my.aksara.nativeapp.core.design.*
                         verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(11.dp)
                     ){
-                        androidx.compose.foundation.Image(
-                            painter=androidx.compose.ui.res.painterResource(if(id=="opencode")R.drawable.humanistic_opencode else R.drawable.humanistic_hermes_agent),
-                            contentDescription=null,
-                            modifier=Modifier.size(ProviderListIconSize),
-                            contentScale=androidx.compose.ui.layout.ContentScale.Fit
-                        )
+                        AksaraIcon(if(id=="opencode")"opencode" else "hermes-agent",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
                         AksaraText(name,Modifier.weight(1f),size=13.5f,line=17f,weight=650)
                         AksaraText(uiStatusLabel(status),size=10f,line=13f,color=statusColor,textAlign=androidx.compose.ui.text.style.TextAlign.End)
                     }

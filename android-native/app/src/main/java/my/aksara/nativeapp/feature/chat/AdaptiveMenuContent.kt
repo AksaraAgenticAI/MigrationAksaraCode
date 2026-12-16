@@ -239,8 +239,8 @@ internal object LocalModelOperationOwner {
                 .aksaraBouncyClick(enabled=idle&&row.installed){details=if(details==model.id)"" else model.id}
                 .padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                if(model.id.startsWith("qwen"))AdaptiveAsset(R.drawable.humanistic_qwen)
-                else ProviderBrandIcon("sealion",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
+                if(model.id.startsWith("qwen"))AksaraIcon("qwen",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+                else ProviderBrandIcon("sealion",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary,navigationInk=true)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
                     AksaraText(model.name,size=13f,weight=550)
                     AksaraText(localModelRamGuidance(model),size=10f,line=13f,color=AksaraUnifiedGlass.secondary)

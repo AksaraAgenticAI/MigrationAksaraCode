@@ -2,7 +2,7 @@ package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import my.aksara.nativeapp.core.design.HumanisticAsset
+import my.aksara.nativeapp.core.design.AksaraIcon
 
 /** Catalog identifiers retain their actual organization names; artwork is Aksara's own. */
 private val organizationArtwork = mapOf(
@@ -20,5 +20,5 @@ internal fun hasOfficialOrganizationMark(name:String):Boolean = name in organiza
 
 @Composable
 internal fun OfficialOrganizationMark(name:String,modifier:Modifier=Modifier) {
-    organizationArtwork[name]?.let { HumanisticAsset(it,modifier) }
+    organizationArtwork[name]?.let { AksaraIcon(it,modifier,directAsset=true,navigationInk=true) }
 }

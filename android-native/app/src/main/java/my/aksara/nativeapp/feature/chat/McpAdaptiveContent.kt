@@ -1,9 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
-import my.aksara.nativeapp.R
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
@@ -368,16 +365,16 @@ private fun McpInput(
 
 @Composable
 private fun McpProviderMark(entry: McpPublicCatalog.Entry, modifier: Modifier) {
-    val drawable = when (entry.id) {
-        "public-exa" -> R.drawable.humanistic_mcp_exa
-        "public-context7" -> R.drawable.humanistic_mcp_context7
-        "public-deepwiki" -> R.drawable.humanistic_mcp_deepwiki
-        "public-aws-knowledge" -> R.drawable.humanistic_mcp_aws
-        "public-mslearn" -> R.drawable.humanistic_mcp_microsoft_learn
-        "public-openai-docs" -> R.drawable.humanistic_mcp_openai_docs
-        "public-huggingface" -> R.drawable.humanistic_mcp_hugging_face
-        "public-cloudflare-docs" -> R.drawable.humanistic_mcp_cloudflare_docs
+    val artwork = when (entry.id) {
+        "public-exa" -> "mcp-exa"
+        "public-context7" -> "mcp-context7"
+        "public-deepwiki" -> "mcp-deepwiki"
+        "public-aws-knowledge" -> "mcp-aws"
+        "public-mslearn" -> "mcp-microsoft-learn"
+        "public-openai-docs" -> "mcp-openai-docs"
+        "public-huggingface" -> "mcp-hugging-face"
+        "public-cloudflare-docs" -> "mcp-cloudflare-docs"
         else -> error("Unknown MCP catalog brand")
     }
-    Image(painterResource(drawable), contentDescription = null, modifier = modifier, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+    AksaraIcon(artwork, modifier, directAsset = true, navigationInk = true)
 }

@@ -38,9 +38,10 @@ internal val humanisticProviderArtwork = mapOf(
 )
 
 @Composable
-internal fun ProviderBrandIcon(id: String, modifier: Modifier = Modifier, fallbackColor: Color) {
+internal fun ProviderBrandIcon(id: String, modifier: Modifier = Modifier, fallbackColor: Color, navigationInk: Boolean = false) {
     val brandId = id.removePrefix("byok_")
     val artwork = humanisticProviderArtwork[brandId]
-    if (artwork != null) HumanisticAsset(artwork, modifier)
-    else AksaraIcon(ProviderIdentity.of(id)?.icon ?: "network", modifier, fallbackColor)
+    if (artwork != null && navigationInk) AksaraIcon(artwork, modifier, fallbackColor, directAsset = true, navigationInk = true)
+    else if (artwork != null) HumanisticAsset(artwork, modifier)
+    else AksaraIcon(ProviderIdentity.of(id)?.icon ?: "network", modifier, fallbackColor, navigationInk = navigationInk)
 }

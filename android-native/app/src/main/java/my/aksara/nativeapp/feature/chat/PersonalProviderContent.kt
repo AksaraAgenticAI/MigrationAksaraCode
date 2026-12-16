@@ -160,7 +160,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!busy&&readable){
                     secret="";models=emptyList();filter="";checkedKey=false;visibleCount=8;status="";confirm=false;select(p.id);model=saved?.model.orEmpty()
                 }.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                    ProviderBrandIcon(p.id,Modifier.size(ProviderListIconSize),AksaraColors.muted)
+                    ProviderBrandIcon(p.id,Modifier.size(ProviderListIconSize),AksaraColors.muted,navigationInk=tab=="BYOK")
                     AksaraText(p.name,Modifier.weight(1f),size=13f,weight=550)
                     AksaraText(if(saved!=null) uiLabel("Saved","Disimpan") else uiLabel("Configure","Konfigurasi"),size=10f,color=AksaraUnifiedGlass.secondary)
                 }
