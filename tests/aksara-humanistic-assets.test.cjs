@@ -236,3 +236,14 @@ test("physical QA distinct account, import and message inspection actions",()=>{
  for(const id of ["person-outline","upload","inspector","image","info"])assert.ok(manifest.assets[id],id);
  assert.equal(new Set(["person-outline","upload","inspector","image","info"].map(id=>manifest.assets[id].sha256)).size,5);
 });
+
+
+test("Skills hub retains separate Skills and MCP catalog owners and connector route",()=>{
+ const sheet=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AttachmentsPopover.kt");
+ assert.ok(sheet.includes('AttachmentMenuItem("Skills","PluginHub","plugin")'));
+ assert.ok(sheet.includes('AksaraInteractionSheet("Skills",pluginMenuItems'));
+ assert.ok(sheet.includes('AttachmentMenuItem("Skills","Plugins","plugin")'));
+ assert.ok(sheet.includes('AttachmentMenuItem("MCP Plugins","McpPlugins","attachment-mcp-nodes")'));
+ assert.ok(sheet.includes('AttachmentMenuItem("Connector","Connectors","attachment-connector")'));
+ assert.ok(sheet.includes('if(item.category=="Plugins")onSkills() else onMcp()'));
+});

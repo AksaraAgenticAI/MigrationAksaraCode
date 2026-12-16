@@ -21,7 +21,7 @@ internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
 
     AttachmentMenuItem("Documents","Dokumen","attachment-folder-open"),
-    AttachmentMenuItem("Plugins","PluginHub","plugin"),
+    AttachmentMenuItem("Skills","PluginHub","plugin"),
     AttachmentMenuItem("Connector","Connectors","attachment-connector"),
     AttachmentMenuItem("Smart Clipboard","SmartClipboard","cortex-paste")
 )
@@ -55,7 +55,7 @@ internal val pluginMenuItems=listOf(
 )
 
 @Composable internal fun PluginsPopover(onDismiss:()->Unit,onSkills:()->Unit,onMcp:()->Unit){
-    AksaraInteractionSheet("Plugins",pluginMenuItems,0,onDismiss){item->
+    AksaraInteractionSheet("Skills",pluginMenuItems,0,onDismiss){item->
         if(item.category=="Plugins")onSkills() else onMcp()
     }
 }
