@@ -121,7 +121,7 @@ private const val MAX_CORTEX_SESSIONS = 3
 internal enum class CortexSlot(val label:String,val icon:String,val purpose:String) {
     MAIN("Main Session","terminal","Ubuntu · Git · Developer Toolkit"),
     OPENCODE("OpenCode","opencode","Agentic coding · Debugging · Project development"),
-    HERMES("Hermes Agent","brain","Autonomous tasks · Tools · Workflow");
+    HERMES("Hermes Agent","hermes-agent","Autonomous tasks · Tools · Workflow");
 
     // Navigation alias only. Terminal/session identity remains "Main Session".
     val navigationLabel:String get()=if(this==MAIN)"Ubuntu" else label
@@ -1202,7 +1202,7 @@ private fun CortexStorageBrowser(
         }
         when {
             loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent())
-            error!=null -> Text(error.orEmpty(),color=uiTextColor(pale),fontSize=13.sp)
+            error!=null -> Text(when(error){"Ubuntu belum dipasang."->uiLabel("Ubuntu is not installed.","Ubuntu belum dipasang.");"Storage tidak tersedia."->uiLabel("Storage unavailable.","Storage tidak tersedia.");else->error.orEmpty()},color=uiTextColor(pale),fontSize=13.sp)
             listing?.entries.isNullOrEmpty() -> Text(uiLabel("Empty folder.","Folder kosong."),color=uiTextColor(pale),fontSize=13.sp)
             else -> {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=280.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {

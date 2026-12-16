@@ -47,8 +47,8 @@ test('Cortex runtime metrics are compact, accurate and open full telemetry',()=>
 
 test('Fixed agent slots launch native sessions only on request',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
- assert.match(s,/OPENCODE\("OpenCode","code"/);
- assert.match(s,/HERMES\("Hermes Agent","brain"/);
+ assert.match(s,/OPENCODE\("OpenCode","opencode"/);
+ assert.match(s,/HERMES\("Hermes Agent","hermes-agent"/);
  assert.match(s,/CortexSlot.entries.forEach/);
  assert.match(s,/slot!=CortexSlot.MAIN && agentUsable\(slot\) && nativeAgents.isOnline\(slot\) -> "Online"/);
  assert.match(s,/slot!=CortexSlot.MAIN -> installedAgents\[slot\]\?\.let\{if\(it=="Verified"\) "Installed" else it\} \?: "Checking"/);
@@ -149,9 +149,9 @@ test('Cortex HUB owns GitHub, Packages, Doctor and Storage',()=>{
  assert.match(s,/"Cortex HUB" -> AksaraSettingsCluster/);
  for(const label of ["GitHub","Packages","Doctor","Storage"]) assert.match(s,new RegExp('AksaraSettingsRow\\("' + label + '"'));
  const settings=s.slice(s.indexOf('"Settings" -> {'),s.indexOf('"Account" -> LocalAccountSettings()'));
- assert.doesNotMatch(settings,/AksaraSettingsRow\("Storage","cortex-folder"/);
+ assert.doesNotMatch(settings,/AksaraSettingsRow\("Storage",/);
  assert.doesNotMatch(settings,/AksaraSettingsRow\("Diagnostic","activity"/);
- assert.match(s,/AksaraSettingsRow\("System Monitor","gauge"/);
+ assert.match(s,/AksaraSettingsRow\("System Monitor","system-monitor"/);
 });
 
 test('Tutorial Library replaces the command catalogue with searchable step-by-step guides',()=>{
@@ -230,8 +230,8 @@ test('Cortex top bar matches Main Chat geometry and metrics stay at the far righ
  assert.ok(sessionHeader.indexOf('Spacer(Modifier.weight(1f))') >= 0 && sessionHeader.indexOf('Spacer(Modifier.weight(1f))') < sessionHeader.indexOf('CortexCompactMetrics(runtimeMetrics)'));
  assert.match(sessionHeader,/CortexCompactMetrics\(runtimeMetrics\)/);
 });
-test('New Cortex UI uses white customizable icon and text tokens without gold accents',()=>{
- assert.match(s,/AksaraSettingsRow\("GitHub","repo-branch"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
+test('New Cortex UI uses Humanistic icon identities and customizable text tokens without gold accents',()=>{
+ assert.match(s,/AksaraSettingsRow\("GitHub","github"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
  assert.match(s,/Text\(step\.command,color=uiTextColor\(pale\)/);
  assert.match(s,/TextButton\(onClick=\{CortexClipboardHistory\.copy\(context,step\.title,step\.command,persist=true\)/);
  const history=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
