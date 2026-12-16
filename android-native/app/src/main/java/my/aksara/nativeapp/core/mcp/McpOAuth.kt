@@ -176,9 +176,12 @@ internal object McpOAuth {
         require(callback.isHierarchical && callback.scheme == "my.aksara.nativeapp.mcp" && callback.authority == null &&
             callback.path == "/oauth/callback" && callback.fragment == null) { "Invalid OAuth callback." }
         val state = callback.getQueryParameters("state").singleOrNull() ?: error("OAuth state missing.")
-        val epoch=McpIntegrationService.get(context).authorizationEpoch()
-        val flow=McpServerRegistry(context).consumePendingOAuth(state,epoch)
-        check(McpIntegrationService.get(context).authorizationEpoch()==flow.authorizationEpoch){"OAuth authorization was revoked."}
+        val service=McpIntegrationService.get(context)
+        val epoch=service.authorizationEpoch()
+        // Serialize epoch validation and single-use consumption with revocation.
+        // A stale callback must not delete a new transaction after revocation.
+        val flow=service.withAuthorizationEpoch(epoch){McpServerRegistry(context).consumePendingOAuth(state,epoch)}
+        check(service.authorizationEpoch()==flow.authorizationEpoch){"OAuth authorization was revoked."}
         require(callback.getQueryParameter("error") == null) { "OAuth authorization denied." }
         val returnedIssuer = callback.getQueryParameters("iss")
         require(returnedIssuer.isEmpty() || returnedIssuer.singleOrNull() == flow.issuer) { "OAuth issuer mismatch." }

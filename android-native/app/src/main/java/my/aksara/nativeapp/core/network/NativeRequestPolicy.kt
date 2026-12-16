@@ -7,7 +7,7 @@ import org.json.JSONArray
  * Server accepts only bounded enum values; no arbitrary system prompt or model identifier. */
 internal object NativeRequestPolicy {
     const val VERSION=1
-    internal val memoryProposalProviders=AdaptiveCredentialProviders.ids+"apisfreellm"
+    internal val memoryProposalProviders=AdaptiveCredentialProviders.chatIds
     // Advertise the complete registered chat pool. The gateway evaluates actual
     // wire compatibility, credentials, model evidence and receipt ownership.
     // Candidate membership never authorizes dispatch by itself.
