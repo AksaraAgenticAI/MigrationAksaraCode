@@ -15,8 +15,8 @@ internal object AutonomousTaskQueue {
     data class Entry(val id:String,val command:String,val priority:Int,val state:String="queued",val elapsed:Long=0,val error:String=""){
         fun json()=JSONObject().put("id",id).put("command",command).put("priority",priority).put("state",state).put("elapsed",elapsed).put("error",error)
     }
-    data class Queue(val id:String,val entries:List<Entry>,val state:String="queued"){
-        fun json()=JSONObject().put("id",id).put("state",state).put("entries",JSONArray(entries.map{it.json()}))
+    data class Queue(val id:String,val entries:List<Entry>,val state:String="queued",val routeBinding:String=""){
+        fun json()=JSONObject().put("id",id).put("state",state).put("routeBinding",routeBinding).put("entries",JSONArray(entries.map{it.json()}))
     }
     private fun valid(id:String)=runCatching{UUID.fromString(id).toString()==id}.getOrDefault(false)
     private fun folder(c:Context)=File(c.filesDir,"autonomous-queues").also{require(!Files.isSymbolicLink(it.toPath())&&(it.isDirectory||it.mkdir()))}
@@ -71,12 +71,15 @@ internal object AutonomousTaskQueue {
         })
         val state=j.getString("state")
         require(state in setOf("queued","running","paused","complete","partial","failed"))
-        return Queue(id,entries,state)
+        return Queue(id,entries,state,j.optString("routeBinding"))
     }
-    fun canRecover(c:Context,id:String)=runCatching{load(c,id).state in setOf("queued","running")&&!paused(c,id)}.getOrDefault(false)
+    fun canRecover(c:Context,id:String)=runCatching{
+        val q=load(c,id)
+        q.state in setOf("queued","running")&&!paused(c,id)&&AutonomousWorkspace.automaticRoute(q.routeBinding)&&AdaptivePoolConsent.allowed(c)
+    }.getOrDefault(false)
     fun canResume(c:Context,id:String)=runCatching{
         val q=load(c,id)
-        q.state in setOf("queued","running","paused","partial","failed")&&q.entries.any{entry->
+        q.routeBinding.isNotBlank()&&q.state in setOf("queued","running","paused","partial","failed")&&q.entries.any{entry->
             entry.state=="queued"||entry.state in setOf("running","interrupted","recoverable")&&
                 !externalAgent(entry)&&AutonomousWorkspace.canResume(c,entry.id)
         }
@@ -125,8 +128,10 @@ internal object AutonomousTaskQueue {
     suspend fun run(c:Context,api:ChatApi,outputId:String,task:AutonomousCore.Task,emit:(String,String)->Unit):File{
         val resume=task.agent==AutonomousCore.Agent.QUEUE_RESUME
         val id=if(resume)task.objective.trim()else outputId
+        val route=withContext(Dispatchers.IO){api.autonomousRouteBinding()}
         var q=withContext(Dispatchers.IO){
-            if(resume)load(c,id)else Queue(id,parse(task.objective).map{(priority,command)->Entry(UUID.randomUUID().toString(),command,priority)}).also{save(c,it)}
+            if(resume)load(c,id).also{require(AutonomousWorkspace.routeMatches(it.routeBinding,route)){"Queue provider or authorization changed. Restore the original route before resuming."}}
+            else Queue(id,parse(task.objective).map{(priority,command)->Entry(UUID.randomUUID().toString(),command,priority)},routeBinding=route).also{save(c,it)}
         }
         suspend fun update(state:String=q.state,entries:List<Entry> = q.entries){
             q=withContext(NonCancellable+Dispatchers.IO){merge(c,q.copy(state=state,entries=entries))}
@@ -154,6 +159,7 @@ internal object AutonomousTaskQueue {
                 if(e==null){q=withContext(Dispatchers.IO){finishIfIdle(c,id)};if(q.state in setOf("complete","partial"))break else continue}
                 val key="autonomous.project.step."+e.id.take(8)
                 val started=android.os.SystemClock.elapsedRealtime()
+                check(withContext(Dispatchers.IO){AutonomousWorkspace.routeMatches(q.routeBinding,api.autonomousRouteBinding())}){"Queue inference route changed."}
                 var attempt=AutonomousCore.parse(e.command)
                 require(attempt.personalMedia==null){"Premium media cannot be restored from a queue."}
                 try{

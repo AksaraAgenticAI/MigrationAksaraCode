@@ -24,8 +24,10 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** One opt-in, app-private encrypted research checkpoint. Never uploaded as history. */
-internal class ResearchCheckpoint(context:Context){
-    private val file=AtomicFile(File(context.noBackupFilesDir,"research-checkpoint-v1.enc"))
+internal class ResearchCheckpoint(context:Context,scope:String?=null){
+    init{require(scope==null||scope.matches(Regex("[a-f0-9-]{36}-[a-z][a-z0-9_-]{0,31}")))}
+    private val file=AtomicFile(File(context.noBackupFilesDir,if(scope==null)"research-checkpoint-v1.enc" else "research-project-"+scope+".enc"))
+    private val topicLimit=if(scope==null)1800 else 12000
     data class Snapshot(val topic:String,val findings:List<DeepResearchEngine.Finding>,
         val synthesis:ChatEvent.Done?,val failures:List<String>)
     private fun key():SecretKey {
@@ -51,7 +53,7 @@ internal class ResearchCheckpoint(context:Context){
     }
     private fun decode(value:JSONObject)=Ndjson.parse(value.toString()) as ChatEvent.Done
     @Synchronized fun save(snapshot:Snapshot){
-        val json=JSONObject().put("topic",snapshot.topic.take(1800))
+        val json=JSONObject().put("topic",snapshot.topic.also{require(it.length<=topicLimit)})
             .put("findings",JSONArray().apply{snapshot.findings.take(3).forEach{put(JSONObject().put("angle",it.angle).put("answer",encode(it.answer)))}})
             .put("synthesis",snapshot.synthesis?.let(::encode)?:JSONObject.NULL)
             .put("failures",JSONArray(snapshot.failures.take(8)))
@@ -78,7 +80,7 @@ internal class ResearchCheckpoint(context:Context){
             if(angle in DeepResearchEngine.angles)DeepResearchEngine.Finding(angle,decode(row.getJSONObject("answer")))else null
         }.distinctBy{it.angle}
         val failures=json.optJSONArray("failures")?:JSONArray()
-        return Snapshot(json.getString("topic").take(1800),findings,json.optJSONObject("synthesis")?.let(::decode),
+        return Snapshot(json.getString("topic").also{require(it.length<=topicLimit)},findings,json.optJSONObject("synthesis")?.let(::decode),
             (0 until minOf(failures.length(),8)).map{failures.optString(it).take(180)})
     }
     @Synchronized fun clear(){file.delete()}

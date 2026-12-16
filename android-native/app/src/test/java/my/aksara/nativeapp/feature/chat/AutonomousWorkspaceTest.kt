@@ -6,6 +6,19 @@ import java.io.File
 import java.util.zip.ZipFile
 
 class AutonomousWorkspaceTest {
+    @Test fun persistentExecutionRequiresExactRouteAndDoesNotAutoResumeOwnedCredentials(){
+        val adaptive="adaptive:"+"a".repeat(64)
+        val owned="adaptive-owned:"+"b".repeat(64)
+        val personal="personal:"+"c".repeat(64)
+        assertTrue(AutonomousWorkspace.routeMatches(adaptive,adaptive))
+        assertTrue(AutonomousWorkspace.routeMatches(personal,personal))
+        assertFalse(AutonomousWorkspace.routeMatches(personal,adaptive))
+        assertFalse(AutonomousWorkspace.routeMatches("",adaptive))
+        assertFalse(AutonomousWorkspace.routeMatches(owned,"adaptive-owned:"+"d".repeat(64)))
+        assertTrue(AutonomousWorkspace.automaticRoute(adaptive))
+        assertFalse(AutonomousWorkspace.automaticRoute(owned))
+        assertFalse(AutonomousWorkspace.automaticRoute(personal))
+    }
     private fun step(id:String,depends:List<String> = emptyList())=
         AutonomousWorkspace.Step(id,AutonomousWorkspace.Operation.REPORT,"Task "+id,depends)
 

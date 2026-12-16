@@ -32,6 +32,13 @@ internal class PersonalInferenceSession(
     private val attempts=AtomicInteger()
     val providerId="byok_"+credential.profile.provider
     val modelId=credential.profile.model
+    // Opaque grant revision, never the credential or its secret. Include policy so
+    // a resumed project cannot silently gain a different allowance or fallback.
+    internal fun autonomousBindingMaterial():String=org.json.JSONObject()
+        .put("provider",providerId).put("model",modelId).put("revision",credential.revision)
+        .put("mode",access.mode).put("publicResearch",access.publicResearch)
+        .put("billingFallback",access.billingFallback).put("transientFallback",access.transientFallback)
+        .put("outputBudget",access.outputBudget).put("maxCalls",access.maxCalls).toString()
     val publicResearchAllowed get()=access.publicResearch
     internal fun remainingInferenceCalls():Int = (access.maxCalls-attempts.get()).coerceAtLeast(0)
     internal fun billingFallbackPayload(payload:JSONObject):JSONObject? =

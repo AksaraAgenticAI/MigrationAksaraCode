@@ -250,7 +250,7 @@ internal object AutonomousCore {
         }else null
 
         AutonomousMediaService.runWork(context,id,task.kind==Kind.VIDEO||task.kind==Kind.ZIP||task.agent in setOf(Agent.AUTO,Agent.QUEUE,Agent.QUEUE_RESUME),progress,timeoutMs=if(task.kind==Kind.ZIP||task.agent in setOf(Agent.AUTO,Agent.SETUP,Agent.QUEUE,Agent.QUEUE_RESUME))7_200_000L else if(api.usesPersonalInference())2_160_000L else 2_100_000L,
-            resumeProjectId=if(api.usesPersonalInference())null else when(task.agent){Agent.PROJECT,Agent.QUEUE->id;Agent.PROJECT_RESUME,Agent.QUEUE_RESUME->task.objective.trim();else->null}){emit->
+            resumeProjectId=when(task.agent){Agent.PROJECT,Agent.QUEUE->id;Agent.PROJECT_RESUME,Agent.QUEUE_RESUME->task.objective.trim();else->null}){emit->
             dispatch(context,api,id,task,emit,scopedApproval)
         }
     }

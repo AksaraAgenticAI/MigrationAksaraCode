@@ -194,6 +194,18 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     internal fun canSharePublicResearchTopic(topic:String):Boolean =
         personalSession?.publicResearchAllowed==true&&publicResearchTopicEligible(topic)
     internal fun usesPersonalInference()=personalSession!=null
+    // Persist only the route fingerprint; no credentials or account identity in a checkpoint.
+    internal fun autonomousRouteBinding():String {
+        val personal=personalSession
+        val revisions=adaptiveDraft?.let{mapOf(it.profile.provider to it.revision)}
+            ?:adaptiveVault?.adaptiveRevisions().orEmpty()
+        val kind=if(personal!=null)"personal" else if(revisions.isEmpty())"adaptive" else "adaptive-owned"
+        val material=JSONObject().put("origin",origin).put("nativeOrigin",nativeOrigin)
+            .put("nativeCore",nativeCore).put("personal",personal?.autonomousBindingMaterial()?:JSONObject.NULL)
+            .put("adaptive",JSONObject().apply{revisions.toSortedMap().forEach{(id,revision)->put(id,revision)}})
+        return kind+":"+java.security.MessageDigest.getInstance("SHA-256").digest(material.toString().toByteArray(Charsets.UTF_8))
+            .joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
+    }
     internal suspend fun generatePersonalMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null,videoTarget:PersonalVideoTarget?=null):PersonalMediaResult{
         val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the matching provider first. No paid call was sent."}
         return NativeInferenceScheduler.run{personal.generateMedia(task,beforePost,onReceipt,image,audioInput,videoTarget)}
