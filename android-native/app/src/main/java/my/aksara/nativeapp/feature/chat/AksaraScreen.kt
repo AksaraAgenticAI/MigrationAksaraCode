@@ -3,8 +3,6 @@ package my.aksara.nativeapp.feature.chat
 import my.aksara.nativeapp.BuildConfig
 
 import android.content.Intent
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -450,8 +448,9 @@ const val WelcomeText = "Good to see you, curious mind."
     val ambientPresentation by vm.ambient.islandState.collectAsStateWithLifecycle()
     val ambientIsland=ambientPresentation?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L}?.text
     var islandHeight by remember{mutableIntStateOf(0)}
+    var reserveIslandSpace by remember{mutableStateOf(true)}
     var saraShortcutsVisible by remember{mutableStateOf(false)}
-    val islandSlotHeight=with(LocalDensity.current){islandHeight.toDp()}
+    val measuredIslandSlotHeight=with(LocalDensity.current){islandHeight.toDp()}
     val ambientUsers=remember(state.messages){AmbientProfile.activeUsers(state.messages)}
     val ambientLanguage=uiLabel("en","ms")
     val ambientProfile=remember(ambientUsers,state.archive,state.memoryEnabled,state.memoryNotes,ambientLanguage){
@@ -489,8 +488,8 @@ const val WelcomeText = "Good to see you, curious mind."
                 val message=vm.ambient.nextIsland(ambientEpoch,latestAmbientProfile,latestSaraAmbientMode)
                 if(message!=null&&ambientEligible)vm.ambient.publishIsland(message,ambientEpoch,allowSaraReminders=latestSaraAmbientMode)
                 else {
-                    vm.ambient.refreshDashboardIfDue()
-                    kotlinx.coroutines.delay(15_000L)
+                    launch { vm.ambient.refreshDashboardIfDue() }
+                    kotlinx.coroutines.delay(vm.ambient.nextCheckDelay())
                 }
             }
         }
@@ -514,6 +513,10 @@ const val WelcomeText = "Good to see you, curious mind."
     val experienceProgress by androidx.compose.animation.core.animateFloatAsState(experienceTarget,
         animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.tween(320) else androidx.compose.animation.core.snap(),label="sara-experience-crossfade")
     val experienceCrossfade=motionBudget&&aksaraAnimationsEnabled()&&kotlin.math.abs(experienceProgress-experienceTarget)>.001f
+    val islandSlotHeight by androidx.compose.animation.core.animateDpAsState(
+        if(reserveIslandSpace)measuredIslandSlotHeight else 0.dp,
+        animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),
+        label="adaptive-sara-anchor-space")
     CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
     workspaceModal()
     CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection,LocalSaraExperienceCrossfade provides experienceCrossfade){
@@ -625,7 +628,6 @@ const val WelcomeText = "Good to see you, curious mind."
         onCancelUpload = { uploadJob?.cancel() },
         onPickAttachment = ::launchAttachmentPicker,
         onCameraVision = { cameraVisionMode=CameraUltimateMode.PHOTO;cameraVisionOpen = true },
-        onRecordVideo = { cameraVisionMode=CameraUltimateMode.VIDEO;cameraVisionOpen = true },
         cameraVisionPrompt = cameraVisionPrompt,
         onCameraVisionPromptConsumed = { cameraVisionPrompt = null },
         onDismissError = { attachmentError = null; vm.dismissError() },
@@ -700,7 +702,8 @@ const val WelcomeText = "Good to see you, curious mind."
                     onActivity={islandOpen=true},onShortcutsVisibilityChange={saraShortcutsVisible=it},showCharacter=!voicePresentation,allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,
                     onTopicTalk={draft->openSaraChatLaunch(NativeLaunch(target="chat",text=draft,focusComposer=true))},
                     onMemoryReview={openSaraChatLaunch(NativeLaunch(target="memory-summary"))},
-                    onGoalSave=vm::savePersonalGoal,onGoalDelete=vm::deletePersonalGoal,onDiscoverySave=vm::saveSaraDiscovery,allowPlayfulIdle=page==chatPage&&!modalActive)
+                    onGoalSave=vm::savePersonalGoal,onGoalDelete=vm::deletePersonalGoal,onDiscoverySave=vm::saveSaraDiscovery,allowPlayfulIdle=page==chatPage&&!modalActive,
+                    onReserveSpaceChange={reserveIslandSpace=it})
             }
         }
     } else SideEffect{islandHeight=0}
@@ -792,7 +795,7 @@ const val WelcomeText = "Good to see you, curious mind."
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun AksaraScreen(state: ChatState, onSend: (String)->Boolean = {true}, onStop: ()->Unit = {}, onRefresh: ()->Unit = {},
     onJourney: (String)->Unit = { onSend(it); Unit }, onQuote:(String)->Boolean={false}, onMode: (String)->Unit = {}, onRestore: ()->Unit = {}, onRestoreSession: (String)->Unit = {}, onClear: ()->Unit = {}, attachmentName: String? = null,
-    onPickAttachment: (String)->Unit = {}, onCameraVision: ()->Unit = {}, onRecordVideo: ()->Unit = {}, cameraVisionPrompt: String? = null, onCameraVisionPromptConsumed: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
+    onPickAttachment: (String)->Unit = {}, onCameraVision: ()->Unit = {}, cameraVisionPrompt: String? = null, onCameraVisionPromptConsumed: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
     attachmentLoading: Boolean = false,
     uploadStatus: String? = null, onCancelUpload: ()->Unit = {},
     onEditAndSend: (String,String)->Boolean = {_,_->false},
@@ -1154,7 +1157,7 @@ const val WelcomeText = "Good to see you, curious mind."
             "explorer","monitor","research"->"settings"
             "library","novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
             "plugins","mcp-plugins"->"connectors"
-            "smart-clipboard"->"attachments"
+            "smart-clipboard","web-search-info"->"attachments"
             "connectors"->connectorsParent.also{connectorsParent=null}
             "connection"->connectionParent.also{connectionParent=null}
             "voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation"->voiceParent.also{voiceParent=null}
@@ -1226,8 +1229,9 @@ const val WelcomeText = "Good to see you, curious mind."
                                         onSelectText={selectionMessageId=message.id;open("message-select-text")},
                                         onListen=if(message.role=="assistant" && !message.incomplete) ({if(speech.owner==null&&!voiceHolding)listen.toggle(message.id,UnifiedContextEngine.visibleAssistantText(message.text))}) else null,
                                         onCopy={
-                                            val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            clipboard.setPrimaryClip(ClipData.newPlainText("Aksara",if(message.role=="assistant")UnifiedContextEngine.visibleAssistantText(message.text) else message.text))
+                                            my.aksara.nativeapp.core.linux.CortexClipboardHistory.copy(
+                                                context,"Aksara",if(message.role=="assistant")UnifiedContextEngine.visibleAssistantText(message.text) else message.text,persist=false
+                                            )
                                         },
                                         onReuse={draft=it.substringBefore("\n\n[Lampiran: ");editingId=null;autoFollow=true},
                                         onEdit=if(message.role=="user" && !message.incomplete &&
@@ -1429,7 +1433,8 @@ const val WelcomeText = "Good to see you, curious mind."
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
-                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCameraVision=onCameraVision,onRecordVideo=onRecordVideo,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")})
+                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCameraVision=onCameraVision,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")},onWebSearch={open("web-search-info")})
+                else if(overlay=="web-search-info") WebSearchInfoDialog(onBack={dismissOverlay()})
                 else if(overlay=="smart-clipboard") {
                     var items by remember { mutableStateOf(my.aksara.nativeapp.core.linux.CortexClipboardHistory.read(context)) }
                     AksaraGlassModal(onClose={dismissOverlay()},preferredHeight=androidx.compose.ui.unit.Dp.Unspecified){

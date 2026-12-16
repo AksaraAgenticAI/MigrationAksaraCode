@@ -11,9 +11,9 @@ internal object NativeMemoryIntegrity{
     // arbitrary semantic neighbours, named entities or project-specific fields.
     private fun normalized(raw:String)=raw.trim().replace(Regex("""\s+""")," ").lowercase(Locale.ROOT)
     private val aliases=mapOf(
-        "Identiti" to setOf("identiti","identity","nama","name","nama sendiri","own name"),
+        "Identiti" to setOf("identiti","identity","nama","name","nama sendiri","own name","full name","nama penuh"),
         "Umur" to setOf("umur","age","usia"),
-        "Lokasi" to setOf("lokasi","location","residence","place of residence","current residence","tempat tinggal","kediaman","lokasi kediaman"),
+        "Lokasi" to setOf("lokasi","location","residence","place of residence","current residence","current location","tempat tinggal","kediaman","lokasi kediaman","lokasi semasa"),
         "Peranan" to setOf("peranan","role","occupation","pekerjaan","profesion","profession","job"),
         "Projek utama" to setOf("projek utama","main project","primary project","nama projek utama","main project name"),
         "Projek peribadi" to setOf("projek peribadi","personal project","personal project name","nama projek peribadi"),

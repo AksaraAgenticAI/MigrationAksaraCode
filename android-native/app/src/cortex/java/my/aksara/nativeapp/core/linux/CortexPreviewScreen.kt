@@ -840,7 +840,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             WorkspaceHeaderIcon("settings","Settings",{dialog="Settings"})
         }
         WorkspaceIslandSlot(true)
-        AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=if(flatTheme)Color.Transparent else Color.Black.copy(alpha=.54f)) {
+        AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=24.dp,role=LiquidGlassRole.Bubble,border=Color.Transparent,bubbleTint=AksaraUnifiedGlass.assistantBubble) {
         Column(Modifier.fillMaxSize().padding(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,

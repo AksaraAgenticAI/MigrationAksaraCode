@@ -11,9 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.storage.ArtifactStaticHtml
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
@@ -78,7 +76,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
         parts.forEachIndexed { index, part -> key(index,part.language) {
             if(part.language==null) FluidityMarkdownText(part.text,size,line,resolvedColor,terminalOutput,alignEnd,onMessageLongPress)
             else {
-                val clipboard=LocalClipboardManager.current
+                val context=LocalContext.current
                 val codeBackground=if(AksaraThemeState.isLight)AksaraThemeState.secondarySurface else Color(0xD0141C24)
                 val codeLabel=if(AksaraThemeState.isLight)AksaraThemeState.secondary else Color(0xFFE5E7EA)
                 val codeInk=if(AksaraThemeState.isLight)AksaraThemeState.foreground else Color(0xFFF1F3F5)
@@ -90,7 +88,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
                             AksaraText(uiLabel("Preview","Pratonton"),Modifier.clickable{previewHtml=part.text}.padding(4.dp),size=10f,weight=500,color=codeLabel)
                             Spacer(Modifier.width(8.dp))
                         }
-                        AksaraText(uiLabel("Copy","Salin"),Modifier.clickable{clipboard.setText(AnnotatedString(part.text))}.padding(4.dp),size=10f,weight=500,color=codeLabel)
+                        AksaraText(uiLabel("Copy","Salin"),Modifier.clickable{my.aksara.nativeapp.core.linux.CortexClipboardHistory.copy(context,"Aksara code",part.text,persist=false)}.padding(4.dp),size=10f,weight=500,color=codeLabel)
                     }
                     val codeContent:@Composable ()->Unit={
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){

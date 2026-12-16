@@ -4,6 +4,7 @@ import my.aksara.nativeapp.core.design.isKnownAksaraIcon
 import my.aksara.nativeapp.core.design.useOriginalHumanisticArtwork
 import my.aksara.nativeapp.core.design.AksaraAppearance
 import my.aksara.nativeapp.core.design.HumanisticArtwork
+import my.aksara.nativeapp.core.design.AksaraVectorIcons
 import my.aksara.nativeapp.core.design.restoreIconAppearance
 import my.aksara.nativeapp.core.design.detailPreservingInkAlpha
 import my.aksara.nativeapp.core.design.navigationDetailInkAlpha
@@ -13,8 +14,8 @@ import org.junit.Test
 
 /** Regression for missing Chat & Lampiran artwork and duplicate category symbols. */
 class SettingsIconContractTest {
-    @Test fun explicitArtworkAndIdentityMarksPreserveOriginalColor() {
-        assertTrue(useOriginalHumanisticArtwork(false, true, true, false, false))
+    @Test fun ordinaryVectorsNeverRestoreArtworkAndIdentityMarksPreserveOriginalColor() {
+        assertFalse(useOriginalHumanisticArtwork(false, true, true, false, false))
         assertFalse(useOriginalHumanisticArtwork(false, true, true, false, true))
         assertFalse(useOriginalHumanisticArtwork(false, true, false, false, false))
         assertFalse(useOriginalHumanisticArtwork(false, false, true, false, false))
@@ -28,6 +29,26 @@ class SettingsIconContractTest {
                 }
             }
         }
+    }
+    @Test fun everyOrdinaryAssetAndAliasHasNonEmptyVectorGeometry() {
+        val ordinary=HumanisticArtwork.assets.keys.filterNot { HumanisticArtwork.usesAuthoredColor(it,true) }
+        assertTrue(ordinary.isNotEmpty())
+        ordinary.forEach { id ->
+            assertTrue("Missing vector: "+id,AksaraVectorIcons.hasGlyph(id))
+        }
+        HumanisticArtwork.iconAssets.keys.forEach { id ->
+            assertTrue("Unknown alias: "+id,isKnownAksaraIcon(id))
+        }
+        assertFalse(isKnownAksaraIcon("unregistered-icon"))
+        assertTrue(AksaraVectorIcons.pathData("unregistered-icon").isNotEmpty())
+        assertEquals(AksaraVectorIcons.paths.getValue("help"),AksaraVectorIcons.pathData("unregistered-icon"))
+        for(id in listOf("chatgpt","github","ubuntu","opencode","hermes-agent","btc","eth","sol","connector-gmail","connector-drive")){
+            assertTrue("Navigation vector missing: "+id,AksaraVectorIcons.hasGlyph(AksaraVectorIcons.assetId(id)))
+            assertFalse(AksaraVectorIcons.preserveIdentity(id,navigationInk=true))
+            assertTrue(AksaraVectorIcons.preserveIdentity(id))
+        }
+        assertNotEquals(AksaraVectorIcons.pathData("edit"),AksaraVectorIcons.pathData("pencil"))
+        assertNotEquals(AksaraVectorIcons.pathData("repo-branch"),AksaraVectorIcons.pathData("git-branch"))
     }
     @Test fun advancedCatalogueIconsAreDistinctAndKnown(){
         val registry=my.aksara.nativeapp.feature.chat.AksaraTechRegistry
@@ -125,20 +146,19 @@ class SettingsIconContractTest {
     @Test fun cameraVisionAndSkillPluginsFollowLockedAttachmentOrder() {
         val items = my.aksara.nativeapp.feature.chat.attachmentMenuItems
         assertEquals(
-            listOf("Camera Vision","Photos","Documents","Record Video","Connector","Web Search","Smart Clipboard"),
+            listOf("Camera Vision","Photos","Documents","Connector","Web Search","Smart Clipboard"),
             items.map { it.label }
         )
         assertEquals("camera", items[0].icon)
-        assertEquals("attachment-film",items[3].icon)
-        assertEquals("search-module",items[5].icon)
+        assertEquals("search-module",items[4].icon)
         assertEquals(items.size,items.map{it.icon}.toSet().size)
-        assertEquals("attachment-connector",items[4].icon)
-        assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork(items[4].icon))
+        assertEquals("attachment-connector",items[3].icon)
+        assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork(items[3].icon))
         assertEquals("cortex-paste",items.last().icon)
         assertEquals("CameraVision",items[0].category)
-        assertEquals("RecordVideo",items[3].category)
-        assertEquals("WebSearch",items[5].category)
-        assertEquals("Connectors",items[4].category)
+        assertFalse(items.any{it.category=="RecordVideo"})
+        assertEquals("WebSearch",items[4].category)
+        assertEquals("Connectors",items[3].category)
         assertEquals("SmartClipboard",items.last().category)
     }
 }

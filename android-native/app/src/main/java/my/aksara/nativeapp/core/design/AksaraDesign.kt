@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.res.painterResource
@@ -332,15 +333,17 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
 @Composable fun AksaraBackground(modifier: Modifier = Modifier) {
     Box(modifier.background(AksaraThemeState.background))
 }
-internal fun isKnownAksaraIcon(name: String): Boolean = HumanisticArtwork.icon(name) != null
-internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = HumanisticArtwork.uniqueIcon(name)
+internal fun isKnownAksaraIcon(name: String): Boolean =
+    AksaraVectorIcons.hasGlyph(AksaraVectorIcons.assetId(name)) || HumanisticArtwork.usesAuthoredColor(name)
+internal fun hasUniqueAksaraIconArtwork(name:String):Boolean =
+    if(HumanisticArtwork.usesAuthoredColor(name)) HumanisticArtwork.uniqueIcon(name)
+    else AksaraVectorIcons.uniqueGlyph(AksaraVectorIcons.assetId(name))
 
-/** Original artwork is an explicit option for ordinary icons, not their default.
- * Identity marks retain their colors; semantic or protected surface ink remains separate. */
+/** The restored vector UI has no ordinary bitmap artwork mode. Identity marks retain their colors. */
 internal fun useOriginalHumanisticArtwork(
     authoredColor: Boolean, customize: Boolean, neutralIcon: Boolean,
     saraPaletteActive: Boolean, customIconInk: Boolean
-): Boolean = authoredColor || (customize && neutralIcon && !saraPaletteActive && !customIconInk)
+): Boolean = authoredColor
 
 /** For older illustrated assets lacking a packaged ink mask, retain internal contours
  * in the alpha channel instead of flattening the entire painted interior to a solid blob. */
@@ -366,32 +369,10 @@ internal fun navigationDetailInkAlpha(pixel:Int):Int {
     return (alpha*strength+127)/255
 }
 
-@Composable private fun rememberHumanisticDetailMask(drawable:Int,navigationInk:Boolean=false):ImageBitmap? {
-    val resources=androidx.compose.ui.platform.LocalContext.current.resources
-    return remember(resources,drawable,navigationInk) {
-        runCatching {
-            val options=android.graphics.BitmapFactory.Options().apply {
-                inScaled=false
-                inPreferredConfig=android.graphics.Bitmap.Config.ARGB_8888
-            }
-            val source=android.graphics.BitmapFactory.decodeResource(resources,drawable,options)
-                ?: return@runCatching null
-            try {
-                val width=source.width
-                val height=source.height
-                val pixels=IntArray(width*height)
-                source.getPixels(pixels,0,width,0,0,width,height)
-                for(i in pixels.indices) pixels[i]=((if(navigationInk) navigationDetailInkAlpha(pixels[i]) else detailPreservingInkAlpha(pixels[i])) shl 24) or 0x00FFFFFF
-                android.graphics.Bitmap.createBitmap(pixels,width,height,android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
-            } finally { source.recycle() }
-        }.getOrNull()
-    }
-}
-
+/** The existing icon size belongs to the caller. Only the renderer changes. */
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk, directAsset:Boolean=false, navigationInk:Boolean=false) {
-    val originalDrawable = (if(directAsset) HumanisticArtwork.asset(name) else HumanisticArtwork.icon(name)) ?: return
-    val authoredColor=HumanisticArtwork.usesAuthoredColor(name,directAsset) && !navigationInk
-    val brand=authoredColor
+    val assetId=AksaraVectorIcons.assetId(name,directAsset)
+    val authoredColor=AksaraVectorIcons.preserveIdentity(name,directAsset,navigationInk)
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current && LocalAksaraColorCustomization.current
     val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk,AksaraThemeState.foreground)
     val appearance=LocalAksaraAppearance.current?.state
@@ -399,28 +380,37 @@ internal fun navigationDetailInkAlpha(pixel:Int):Int {
         authoredColor, customize, neutralIcon, AksaraThemeState.saraPalette!=null,
         appearance?.customIconInk!=false
     )
-    val drawable=if(showArtwork) originalDrawable else
-        (if(directAsset) HumanisticArtwork.tintedAsset(name) else HumanisticArtwork.tintedIcon(name)) ?: originalDrawable
-    val detailMask=if(!showArtwork && navigationInk && HumanisticArtwork.hasPaintedArtwork(name,directAsset))
-        rememberHumanisticDetailMask(originalDrawable,navigationInk=true)
-    else if(!showArtwork && HumanisticArtwork.needsDetailInkMask(name,directAsset))
-        rememberHumanisticDetailMask(originalDrawable) else null
+    if(showArtwork) {
+        val drawable=HumanisticArtwork.asset(assetId)
+        if(drawable!=null) {
+            Image(painterResource(drawable),contentDescription=null,modifier=modifier,contentScale=ContentScale.Fit)
+            return
+        }
+    }
     val targetInk=when {
-        brand->color
         customize && (color==AksaraColors.foregroundInk || color==AksaraUnifiedGlass.highlightInk)->uiIconAccent()
         customize && neutralIcon->uiCustomIcon(color)
         else->color
     }
-    val animatedInk=saraExperienceAnimatedColor(targetInk)
-    val ink=if(brand)targetInk else animatedInk
-    androidx.compose.foundation.Image(
-        painter=if(detailMask!=null) remember(detailMask){androidx.compose.ui.graphics.painter.BitmapPainter(detailMask)}
-            else androidx.compose.ui.res.painterResource(drawable),
-        contentDescription=null,
-        modifier=modifier,
-        contentScale=androidx.compose.ui.layout.ContentScale.Fit,
-        colorFilter=if(showArtwork) null else androidx.compose.ui.graphics.ColorFilter.tint(ink)
-    )
+    val ink=saraExperienceAnimatedColor(targetInk)
+    val drawable=AksaraVectorIcons.drawables[assetId]
+    if(drawable!=null) {
+        Image(painterResource(drawable),contentDescription=null,modifier=modifier,contentScale=ContentScale.Fit,colorFilter=ColorFilter.tint(ink))
+        return
+    }
+    val paths=remember(assetId) {
+        if(!AksaraVectorIcons.hasGlyph(assetId)) android.util.Log.w("AksaraIcon","Unregistered vector icon: "+assetId)
+        AksaraVectorIcons.pathData(assetId).map { PathParser().parsePathString(it).toPath() }
+    }
+    Canvas(modifier) {
+        val unit=minOf(size.width,size.height)/24f
+        translate((size.width-24f*unit)/2f,(size.height-24f*unit)/2f) {
+            scale(unit,unit,pivot=Offset.Zero) {
+                paths.forEach { drawPath(it,ink,style=Stroke(1.5f,cap=StrokeCap.Round,join=StrokeJoin.Round)) }
+                if(assetId=="network") listOf(Offset(5f,5.5f),Offset(19f,5f),Offset(19.3f,19f),Offset(4.8f,18.5f)).forEach { drawCircle(ink,1.55f,it) }
+            }
+        }
+    }
 }
 
 /** Light/Dark retain the pre-V2 scene optics; wallpaper mode keeps wallpaper-only focus. */

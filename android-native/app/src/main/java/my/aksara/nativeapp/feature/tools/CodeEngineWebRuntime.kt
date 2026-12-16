@@ -28,13 +28,10 @@ object CodeEngineWebRuntime {
             val bytes=context.resources.openRawResource(drawable).use{it.readBytes()}
             return "data:image/webp;base64,"+android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)
         }
-        val icons=mapOf(
-            "{{AKSARA_ICON_LOGO}}" to my.aksara.nativeapp.R.drawable.aksara_icon_transparent,
-            "{{AKSARA_ICON_BACK}}" to my.aksara.nativeapp.R.drawable.humanistic_back,
-            "{{AKSARA_ICON_PLAY}}" to my.aksara.nativeapp.R.drawable.humanistic_play,
-            "{{AKSARA_ICON_STOP}}" to my.aksara.nativeapp.R.drawable.humanistic_stop
-        )
-        val page=icons.entries.fold(html){source,(token,drawable)->source.replace(token,localArtwork(drawable))}
+        val page=html.replace("{{AKSARA_ICON_LOGO}}",localArtwork(my.aksara.nativeapp.R.drawable.aksara_icon_transparent))
+            .replace("{{AKSARA_ICON_BACK}}",AksaraVectorIcons.svgMarkup("back","action-icon back-icon"))
+            .replace("{{AKSARA_ICON_PLAY}}",AksaraVectorIcons.svgMarkup("play"))
+            .replace("{{AKSARA_ICON_STOP}}",AksaraVectorIcons.svgMarkup("stop"))
         return page.replace(scriptTag,"<script>\n"+script+"\n</script>")
     }
     fun create(context:Context,onReady:(()->Unit)?=null):WebView=WebView(context).apply {

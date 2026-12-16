@@ -6,6 +6,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SaraCharacterOwnerTest {
+    @Test fun freeSaraReleasesOnlyTheVacatedAnchorRow(){
+        val owner=SaraCharacterOwner()
+        val anchor=Offset(100f,200f)
+        owner.updateAnchorPlacement(true,Offset(300f,200f),anchor,42f)
+        assertFalse(owner.anchorDetached)
+        owner.updateAnchorPlacement(true,Offset(100f,260f),anchor,42f)
+        assertTrue(owner.anchorDetached)
+        owner.updateAnchorPlacement(true,Offset(100f,220f),anchor,42f)
+        assertFalse(owner.anchorDetached)
+        owner.updateAnchorPlacement(true,Offset(100f,300f),anchor,42f)
+        assertTrue(owner.anchorDetached)
+        owner.updateAnchorPlacement(false,Offset(100f,300f),anchor,42f)
+        assertFalse(owner.anchorDetached)
+    }
+
     @Test fun rapidHomeAndIslandHandoffsRetainOneMeasuredAnchor(){
         val owner=SaraCharacterOwner()
         val anchor=Any()

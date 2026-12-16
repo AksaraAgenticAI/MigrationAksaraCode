@@ -7,6 +7,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AmbientIntelligenceTest {
+    @Test fun ordinaryAmbientIdleIntervalStaysWithinEightToSixteenSeconds(){
+        val random=Random(19)
+        repeat(200){assertTrue(AmbientIdleInterval.millis(random) in 8_000L..16_000L)}
+    }
+
     @Test fun readingHoldIsBoundedAndLengthAware(){
         assertEquals(12_000L,AmbientReadingDuration.millis(""))
         assertTrue(AmbientReadingDuration.millis("A longer greeting")>AmbientReadingDuration.millis("Hi"))

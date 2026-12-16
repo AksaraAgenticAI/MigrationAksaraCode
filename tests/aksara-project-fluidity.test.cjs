@@ -30,7 +30,7 @@ test("optical shader scoped with IME performance fallback",()=>{
 });
 test("shared Markdown and code controls remain selectable",()=>{
   const m=read(main+"core/design/FluidityMarkdown.kt");
-  for(const token of ["Dispatchers.Default","conflate()","setParsedMarkdown","horizontalScroll","clipboard.setText","SelectionContainer","FluidityTypography.mono"])assert.ok(m.includes(token));
+  for(const token of ["Dispatchers.Default","conflate()","setParsedMarkdown","horizontalScroll","CortexClipboardHistory.copy","SelectionContainer","FluidityTypography.mono"])assert.ok(m.includes(token));
   assert.match(read(cortex+"CortexNativeAgentPanel.kt"),/FluidityMarkdown\(value,size=13f/);
 });
 test("agent header minimal and logs in settings, evidence remains independent",()=>{

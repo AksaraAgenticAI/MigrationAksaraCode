@@ -6,7 +6,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -22,7 +21,6 @@ internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
 
     AttachmentMenuItem("Documents","Dokumen","attachment-folder-open"),
-    AttachmentMenuItem("Record Video","RecordVideo","attachment-film"),
     AttachmentMenuItem("Connector","Connectors","attachment-connector"),
     AttachmentMenuItem("Web Search","WebSearch","search-module"),
     AttachmentMenuItem("Smart Clipboard","SmartClipboard","cortex-paste")
@@ -38,17 +36,13 @@ internal fun attachmentPopupPosition(anchor:IntRect,window:IntSize,popup:IntSize
 }
 
 @Composable
-internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCameraVision:()->Unit,onRecordVideo:()->Unit,onConnectors:()->Unit,onSmartClipboard:()->Unit={}) {
-    val context=LocalContext.current.applicationContext
-    var webSearchEnabled by remember(context){mutableStateOf(ChatWebSearchPreference.enabled(context))}
-    AksaraInteractionSheet("Attachment",attachmentMenuItems,3,onDismiss,webSearchEnabled=webSearchEnabled,
-        onWebSearchChange={enabled->ChatWebSearchPreference.set(context,enabled);webSearchEnabled=enabled}) { item ->
+internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCameraVision:()->Unit,onConnectors:()->Unit,onSmartClipboard:()->Unit={},onWebSearch:()->Unit={}) {
+    AksaraInteractionSheet("Attachment",attachmentMenuItems,3,onDismiss) { item ->
         when(item.category) {
             "SmartClipboard" -> onSmartClipboard()
             "Connectors" -> onConnectors()
             "CameraVision" -> { onDismiss(); onCameraVision() }
-            "RecordVideo" -> { onDismiss(); onRecordVideo() }
-            "WebSearch" -> Unit // The inline selector owns this action.
+            "WebSearch" -> onWebSearch()
             else -> { onDismiss(); onPick(item.category) }
         }
     }
@@ -84,7 +78,7 @@ internal val voiceMenuItems=listOf(
 }
 
 /** Shared modal shell; no drag handle or second blur owner. */
-@Composable private fun AksaraInteractionSheet(title:String,items:List<AttachmentMenuItem>,primaryCount:Int,onDismiss:()->Unit,webSearchEnabled:Boolean=true,onWebSearchChange:((Boolean)->Unit)?=null,onSelect:(AttachmentMenuItem)->Unit) {
+@Composable private fun AksaraInteractionSheet(title:String,items:List<AttachmentMenuItem>,primaryCount:Int,onDismiss:()->Unit,onSelect:(AttachmentMenuItem)->Unit) {
     AksaraGlassModal(onClose=onDismiss,preferredHeight=Dp.Unspecified,border=Color.Transparent,bottomAligned=true){
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraDialogHeader(title,onBack=onDismiss)
@@ -101,24 +95,29 @@ internal val voiceMenuItems=listOf(
                 }
             }
             items.drop(primaryCount).forEach{item->
-                if(item.category=="WebSearch" && onWebSearchChange!=null){
-                    Row(Modifier.fillMaxWidth().heightIn(min=44.dp).padding(horizontal=5.dp),
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)){
-                        AttachmentArtwork(item,Modifier.size(23.dp))
-                        AksaraText(uiLabel("Web Search","Carian Web"),Modifier.weight(1f),size=14f,weight=550)
-                        val on=uiLabel("On","Hidup")
-                        val off=uiLabel("Off","Mati")
-                        Box(Modifier.width(100.dp)){
-                            AksaraGlobalSelector(listOf(on,off),if(webSearchEnabled)on else off){onWebSearchChange(it==on)}
-                        }
-                    }
-                } else Row(Modifier.fillMaxWidth().heightIn(min=44.dp).semantics{role=Role.Button}
+                Row(Modifier.fillMaxWidth().heightIn(min=44.dp).semantics{role=Role.Button}
                     .aksaraBouncyClick{onSelect(item)}.padding(horizontal=5.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)){
                     AttachmentArtwork(item,Modifier.size(23.dp))
-                    AksaraText(if(item.category=="RecordVideo")uiLabel("Record Video","Rakam Video") else item.label,size=14f,weight=550)
+                    AksaraText(item.label,size=14f,weight=550)
                 }
             }
+        }
+    }
+}
+
+/** Informational child of Attachment; the normal search capability is always available. */
+@Composable internal fun WebSearchInfoDialog(onBack:()->Unit) {
+    AksaraGlassModal(onClose=onBack,preferredHeight=Dp.Unspecified,border=Color.Transparent){
+        Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),
+            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
+            AksaraDialogHeader("Web Search",onBack=onBack)
+            Spacer(Modifier.height(4.dp))
+            AksaraIcon("globe",Modifier.size(32.dp),AksaraUnifiedGlass.primary)
+            AksaraText(uiLabel("Always available","Sentiasa tersedia"),size=16f,weight=550,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            AksaraText(uiLabel("Aksara searches the web when needed\nfor relevant, up-to-date information.","Aksara mencari di web apabila perlu\nuntuk maklumat terkini dan relevan."),
+                Modifier.fillMaxWidth(),size=12f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            Spacer(Modifier.height(4.dp))
         }
     }
 }
