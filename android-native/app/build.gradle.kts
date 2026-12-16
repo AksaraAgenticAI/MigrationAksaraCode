@@ -48,14 +48,14 @@ require(aksaraPreviewSuffix == null || Regex("^\\.preview\\.p[0-9]+\\.c[a-f0-9]{
 val officialSkillsOutput = layout.buildDirectory.dir("generated/officialSkills/assets/official-skills")
 // Official skills are generated at build time from pinned upstream sources.
 // Android never contacts GitHub for skill installation.
-val providerFaviconsOutput = layout.buildDirectory.dir("generated/providerFavicons/res")
-val bundleProviderFavicons = tasks.register<Exec>("bundleProviderFavicons") {
-    val script = rootProject.file("tools/bundle_provider_favicons.py")
-    inputs.file(script)
-    outputs.dir(providerFaviconsOutput)
-    commandLine("python3", script.absolutePath, "--output", providerFaviconsOutput.get().asFile.absolutePath)
+// Local, checked-in owner-approved artwork; no favicon download or runtime network dependency.
+val humanisticArtworkArchive = rootProject.file("artwork/humanistic-android-resources.zip")
+val humanisticArtworkOutput = layout.buildDirectory.dir("generated/humanisticArtwork/res")
+val bundleHumanisticArtwork = tasks.register<org.gradle.api.tasks.Sync>("bundleHumanisticArtwork") {
+    from(zipTree(humanisticArtworkArchive))
+    into(humanisticArtworkOutput)
 }
-tasks.named("preBuild").configure { dependsOn(bundleProviderFavicons) }
+tasks.named("preBuild").configure { dependsOn(bundleHumanisticArtwork) }
 
 // E5-Small is shipped inside the APK. Artifacts are fetched only by the build,
 // pinned to an immutable upstream revision and SHA-256 verified before packaging.
@@ -331,7 +331,7 @@ android {
             }
         }
     }
-    sourceSets.getByName("main").res.srcDir(providerFaviconsOutput)
+    sourceSets.getByName("main").res.srcDir(humanisticArtworkOutput)
     sourceSets.getByName("main").assets.srcDir(e5SmallAssetsOutput)
     sourceSets.getByName("main").assets.srcDir(cameraNeuralAssets)
     sourceSets.getByName("main").assets.srcDir(cameraRawAssets)

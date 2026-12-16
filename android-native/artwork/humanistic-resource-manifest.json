@@ -1,0 +1,1261 @@
+{
+  "archiveSha256": "410e4c4118b88886cd95311b2a0943c3d0a61c4a5a2118f36ee1c695e58d2d68",
+  "source": "Aksara Humanistic Assets v2; optimized WebP derivatives; 96px or 128px",
+  "assets": {
+    "add": {
+      "resource": "humanistic_add",
+      "category": "actions",
+      "sha256": "ec1de1483c3f0b06a61f8b15558d8bdf653773adfb5da0c8f4d636325dee74d5"
+    },
+    "aksara-hub": {
+      "resource": "humanistic_aksara_hub",
+      "category": "actions",
+      "sha256": "80a62c8644a96aa276b3bee34bbe1759319c87c431641b73eeb42b564b8cebd8"
+    },
+    "archive": {
+      "resource": "humanistic_archive",
+      "category": "actions",
+      "sha256": "dae56e7a01d110203c530a805fcfbd277d9d0b925ba52080a9be062291c38f97"
+    },
+    "connect": {
+      "resource": "humanistic_connect",
+      "category": "actions",
+      "sha256": "3e9abd4c9726d7c52440276f06a28adc3af3f067c4da5b2188458aea004f4b34"
+    },
+    "copy": {
+      "resource": "humanistic_copy",
+      "category": "actions",
+      "sha256": "5b78c01e70ba486c3003e13611a673a60f2e2ae8e176702147b0acfb6569bd2b"
+    },
+    "cortex-hub": {
+      "resource": "humanistic_cortex_hub",
+      "category": "actions",
+      "sha256": "18f743391b5c824490cf77e07f6c74c566e35ddff7fa95e7b92c5b09ba4ff11a"
+    },
+    "customize": {
+      "resource": "humanistic_customize",
+      "category": "actions",
+      "sha256": "c22b40911d1656aac40b9a7ee3f613dc293aede8f73ca2a444802673bf512233"
+    },
+    "edit": {
+      "resource": "humanistic_edit",
+      "category": "actions",
+      "sha256": "66df79a6fd8bd85502ac4ceb7b478a02a419c8c395fdafe597c6fb4b6ba505ea"
+    },
+    "end-call": {
+      "resource": "humanistic_end_call",
+      "category": "actions",
+      "sha256": "5592d35a11dc55d2f55627c78da9e86de575c57fce3963f8ff0fc68f90009011"
+    },
+    "error": {
+      "resource": "humanistic_error",
+      "category": "actions",
+      "sha256": "b4765dac9ad005e05cd6438b66a6a5b7f22bf18da29da4238faebfd0e1947dfd"
+    },
+    "inspector": {
+      "resource": "humanistic_inspector",
+      "category": "actions",
+      "sha256": "8b67ce5dc973a9dbc4a05b052973e6e450ce783a97cf7559b2929229ad505e9b"
+    },
+    "model-download": {
+      "resource": "humanistic_model_download",
+      "category": "actions",
+      "sha256": "4921a20b7acd8356e58401ecb95b3c8bd8942c7537e7e5de5e90067d850d6256"
+    },
+    "more": {
+      "resource": "humanistic_more",
+      "category": "actions",
+      "sha256": "3f3aad795b5066c9d7971af9b2116e5a916f66fb71fd607330f85db2922d269e"
+    },
+    "mute": {
+      "resource": "humanistic_mute",
+      "category": "actions",
+      "sha256": "df07bdbd734c23f73b412bee44b804f1b76c4aa0b24dc0fedceee5fe63471364"
+    },
+    "network": {
+      "resource": "humanistic_network",
+      "category": "actions",
+      "sha256": "13782578dfc071753d1fab74c848cfc0a38cb25363a50e5a78f043ce9ece57c9"
+    },
+    "oauth": {
+      "resource": "humanistic_oauth",
+      "category": "actions",
+      "sha256": "e2603d5480cd308090b630900865c8f65286940f09de8096ba67c9b62d7ff3ee"
+    },
+    "offline": {
+      "resource": "humanistic_offline",
+      "category": "actions",
+      "sha256": "46642c2c445d1ba8772bde0d42953423b2b45abddf4d9776e2a2af1f19a61c60"
+    },
+    "pause": {
+      "resource": "humanistic_pause",
+      "category": "actions",
+      "sha256": "3f9e97cc7bb4fce234e049c7caefc3ae24fcf958d2ee8f3a9be059cf84d518d8"
+    },
+    "pin": {
+      "resource": "humanistic_pin",
+      "category": "actions",
+      "sha256": "3d1598ea05822918a56034405140c484dc782201bd3d533ebca4384ad9f1048f"
+    },
+    "play": {
+      "resource": "humanistic_play",
+      "category": "actions",
+      "sha256": "a20da6ad557947b49d24ab322d3b5914232c53e146fd34e52d7c671d7abd82af"
+    },
+    "react": {
+      "resource": "humanistic_react",
+      "category": "actions",
+      "sha256": "514510b728e5374a6972d843ceded5f48701a0701489d3a044553b66372c1bd7"
+    },
+    "retry": {
+      "resource": "humanistic_retry",
+      "category": "actions",
+      "sha256": "ed24e46e1d6ec692ac9371c8380427066d2b4c50c0b6fe555bc37ce8d7b80762"
+    },
+    "share": {
+      "resource": "humanistic_share",
+      "category": "actions",
+      "sha256": "de474d6bb55639e0c9211d235bf3a8523890b6af9db868ae98b24c27293952b9"
+    },
+    "speaker": {
+      "resource": "humanistic_speaker",
+      "category": "actions",
+      "sha256": "76159181f201c0f5c00ba43061741dccba67aba7b487b870c8c2c1dca78451af"
+    },
+    "star": {
+      "resource": "humanistic_star",
+      "category": "actions",
+      "sha256": "096a94666b078ea1d4d3c0964f7612c8df6c64e5a4a1c4579b0e59cf766a7e96"
+    },
+    "stop": {
+      "resource": "humanistic_stop",
+      "category": "actions",
+      "sha256": "e46e514b0c305c84f064aea28e9af9e231e7179af4e7fc8f26f409010e333803"
+    },
+    "success": {
+      "resource": "humanistic_success",
+      "category": "actions",
+      "sha256": "98b580c75afc07657a5b3c608483793a6287ef18ef0c290357ccd25c3c1b6a10"
+    },
+    "sync": {
+      "resource": "humanistic_sync",
+      "category": "actions",
+      "sha256": "d8a7c0c13b2de38a3291103c37c077269df8de490fd12ea415ece5ae9301fc9d"
+    },
+    "warning": {
+      "resource": "humanistic_warning",
+      "category": "actions",
+      "sha256": "4995a798369882d29f114b5e6fa20af77a565dede8347aec1c98b8058c729747"
+    },
+    "zip": {
+      "resource": "humanistic_zip",
+      "category": "actions",
+      "sha256": "33b6787561847ffea70123b156ee6ead1237c1aa12d9707f48c94cdd42a55902"
+    },
+    "camera-switch": {
+      "resource": "humanistic_camera_switch",
+      "category": "camera",
+      "sha256": "e88f2b42d9478d08a14f57a54f213fab970dcf91b86ce06fa5936aa25adf23ab"
+    },
+    "capture": {
+      "resource": "humanistic_capture",
+      "category": "camera",
+      "sha256": "7b63c656437b20c79a0b5ada46ae0b67926ffdb1d96a82ae5c7760a4028b8378"
+    },
+    "flash": {
+      "resource": "humanistic_flash",
+      "category": "camera",
+      "sha256": "3098244bcff0e9b4ec583d18d710af60e08699133817fbc93289ba4134db859e"
+    },
+    "grid": {
+      "resource": "humanistic_grid",
+      "category": "camera",
+      "sha256": "7413ca14ca9f9b9d7b5ba7eb73846faf7ee617cb244097dcb49946c6f237da51"
+    },
+    "timer": {
+      "resource": "humanistic_timer",
+      "category": "camera",
+      "sha256": "5cf776d7731ba76a9c03f1048e5c829526381e311c538bd25320d3c62725d713"
+    },
+    "btc": {
+      "resource": "humanistic_btc",
+      "category": "dashboard",
+      "sha256": "7a0083dbf311495f9eb69bce11feacb09a0c418a49de04358d22e57d3510b1ba"
+    },
+    "crypto-market": {
+      "resource": "humanistic_crypto_market",
+      "category": "dashboard",
+      "sha256": "8682d7fb19627bcab3299ed7b62566eadc33c825c7e4d6348b899cbd40fd600d"
+    },
+    "eth": {
+      "resource": "humanistic_eth",
+      "category": "dashboard",
+      "sha256": "5f3ade028e4e8d12cc9839561bc628433a8abea017789028d8678ee4db5ca5f0"
+    },
+    "events": {
+      "resource": "humanistic_events",
+      "category": "dashboard",
+      "sha256": "3a0124126ecaeec167538c6224f6749b6ffc5772873735a5deaf8597d963c1a8"
+    },
+    "prayer-times": {
+      "resource": "humanistic_prayer_times",
+      "category": "dashboard",
+      "sha256": "25b2d9131ebca629f9cd539942916e5498085d39c4522b96920b492c83820ee3"
+    },
+    "sol": {
+      "resource": "humanistic_sol",
+      "category": "dashboard",
+      "sha256": "09261b7866fd711607d28665a5bbccf680fb955ef3ffbf7a51645441ba50ece7"
+    },
+    "weather": {
+      "resource": "humanistic_weather",
+      "category": "dashboard",
+      "sha256": "4aebad650a1e3c2a37c353833559121d5c963e8c60904a7839e2846ed46f0110"
+    },
+    "docker": {
+      "resource": "humanistic_docker",
+      "category": "engineering",
+      "sha256": "87981605e3e8332d264623c8bb2b542d39cb94158e4f8084cceff6dc9ebcb6bd"
+    },
+    "git-branch": {
+      "resource": "humanistic_git_branch",
+      "category": "engineering",
+      "sha256": "09ed7498814660b9ff93ecb8c007574ecb7740f8e2799f0c700fa08f8b49426c"
+    },
+    "qemu": {
+      "resource": "humanistic_qemu",
+      "category": "engineering",
+      "sha256": "cc616abf2440dfad8de66cf2f9a9c91efc46364d56376d52265f7c218fddc8d7"
+    },
+    "sftp": {
+      "resource": "humanistic_sftp",
+      "category": "engineering",
+      "sha256": "171ffc9f084c2d83d33bb6cf72451028774e0935e601a5d50d14357051bd856d"
+    },
+    "ssh": {
+      "resource": "humanistic_ssh",
+      "category": "engineering",
+      "sha256": "50da789c1c04ee6edc8563c0b156e30f9cbc7201e58f28e09105cadd7a7bd76e"
+    },
+    "terminal": {
+      "resource": "humanistic_terminal",
+      "category": "engineering",
+      "sha256": "e12009fbb5d88cde6eaee57b4107f9b05cf92d5c0d24e3af6a9f69b6b7de5ac4"
+    },
+    "browser": {
+      "resource": "humanistic_browser",
+      "category": "illustrated",
+      "sha256": "9db6b16d499ab75c5d9409a7667db6cf1494de980d827b1e51b08e0ee64c1676"
+    },
+    "camera": {
+      "resource": "humanistic_camera",
+      "category": "illustrated",
+      "sha256": "47ba32ab38dd11df1e933e5afe3acdce267447081c07e006a7dc8d302ac2c2b4"
+    },
+    "chat-module": {
+      "resource": "humanistic_chat_module",
+      "category": "illustrated",
+      "sha256": "66c1c3a5853057e525b89de892805372671af9510e40b5e23f894e4688aa46a2"
+    },
+    "code-module": {
+      "resource": "humanistic_code_module",
+      "category": "illustrated",
+      "sha256": "d700af7567b877b6acd6a6563717011c616e26cfbdb233c2afad7f3506986124"
+    },
+    "connectors": {
+      "resource": "humanistic_connectors",
+      "category": "illustrated",
+      "sha256": "2d01f1ca0c27ca3b7a21d6cfca1141247ebdba45ebcf116093a98cd23f729d1d"
+    },
+    "cortex": {
+      "resource": "humanistic_cortex",
+      "category": "illustrated",
+      "sha256": "40ae40a466a4a8b1b4dc3af6ca3b604bc1aa017c5b6fbc24935f5b3c0e0633dd"
+    },
+    "dashboard": {
+      "resource": "humanistic_dashboard",
+      "category": "illustrated",
+      "sha256": "7ccf75c69854ee7a43971587e1e48c7fe3f086297c58a49299a956f2271789e0"
+    },
+    "documents": {
+      "resource": "humanistic_documents",
+      "category": "illustrated",
+      "sha256": "cf64b6694a294b947d829598c16951f7ff90b0b6396bf446d1ffda4239f87c27"
+    },
+    "image-generation": {
+      "resource": "humanistic_image_generation",
+      "category": "illustrated",
+      "sha256": "bb57a8f684dfd05e4050e1d1d6a1d8fafdc48d8ac852560b7c8a103da09451ed"
+    },
+    "live-translation": {
+      "resource": "humanistic_live_translation",
+      "category": "illustrated",
+      "sha256": "c108e5d25b78ca36c5b822141da6d550898957fa4bb57f19e4a7fd5c9df7a69b"
+    },
+    "mcp-plugins": {
+      "resource": "humanistic_mcp_plugins",
+      "category": "illustrated",
+      "sha256": "00fc334de1ae07e918e10ccacc8304b52baac12c316919a345dec11f4d47f21b"
+    },
+    "memory": {
+      "resource": "humanistic_memory",
+      "category": "illustrated",
+      "sha256": "f86dce3927f2d756c14460d5054eb8a1673c995028c82c5a66ac00a78efc54e7"
+    },
+    "music-player": {
+      "resource": "humanistic_music_player",
+      "category": "illustrated",
+      "sha256": "fcafbaaeaf76a2afa98f6fb4cfb2e53df246e3485fa5e31c905092afb269b79d"
+    },
+    "photos": {
+      "resource": "humanistic_photos",
+      "category": "illustrated",
+      "sha256": "fe2913146df23a30e71ae69abf489e2a5bcbbb74d7c9091ef93327d1a720be81"
+    },
+    "privacy": {
+      "resource": "humanistic_privacy",
+      "category": "illustrated",
+      "sha256": "f2cf0f7a8c9f99a76f6d501f593a6863434775cc60b3f61f3a9258be3b70d2a5"
+    },
+    "reading-mode": {
+      "resource": "humanistic_reading_mode",
+      "category": "illustrated",
+      "sha256": "9ed3653d4f0fa4748cb6db327f94e785dd491b6ee666060dd637e4af3ea123fb"
+    },
+    "sastera": {
+      "resource": "humanistic_sastera",
+      "category": "illustrated",
+      "sha256": "c6a4998a9ec2d8236c56291164f888e36b3c1cc227c7addd30b32c638691ed32"
+    },
+    "search-module": {
+      "resource": "humanistic_search_module",
+      "category": "illustrated",
+      "sha256": "c4675c655ccbef2f83ded0b26cb6e96b07a80f954099e92436cf7d558c91b439"
+    },
+    "settings": {
+      "resource": "humanistic_settings",
+      "category": "illustrated",
+      "sha256": "8d1a7792c7b71cf69abccbd7b3c90d7adf380afe80a58463fe506c810364d9e2"
+    },
+    "skills": {
+      "resource": "humanistic_skills",
+      "category": "illustrated",
+      "sha256": "31be65eb362beafc4c90ac822aca6ad9b703b70d9ad67b5389e24c0c2287b0e6"
+    },
+    "video-editor": {
+      "resource": "humanistic_video_editor",
+      "category": "illustrated",
+      "sha256": "7cd55d6e6b6efaaddc2875ebea548f47ce5a15d18b9d6b2366e1002872b48a84"
+    },
+    "voice": {
+      "resource": "humanistic_voice",
+      "category": "illustrated",
+      "sha256": "b040e138e1d8d16676e3e2c585e37b2817c1d94f6e139cf9424c79ad88f81698"
+    },
+    "voice-notes": {
+      "resource": "humanistic_voice_notes",
+      "category": "illustrated",
+      "sha256": "995c8c3fdbb0699fe04ae327a35cbb3ca5a37dde49331686557743ad8cdcc4b4"
+    },
+    "account": {
+      "resource": "humanistic_account",
+      "category": "ink",
+      "sha256": "fc12e3a2b76cf97b0dfcf256b3333ef35b67ea2edc480b8459382aadfb2785c0"
+    },
+    "activity": {
+      "resource": "humanistic_activity",
+      "category": "ink",
+      "sha256": "a3016c1e0843fc9c7d5a5eeef2e86637d9ca5560166bb89e80ad24d263119b72"
+    },
+    "adapter": {
+      "resource": "humanistic_adapter",
+      "category": "ink",
+      "sha256": "8d378a204dc99d81ee411cb6b76ec75c9de77b1cc667106d5e76066e9c290773"
+    },
+    "adaptive-intelligence-pulse": {
+      "resource": "humanistic_adaptive_intelligence_pulse",
+      "category": "ink",
+      "sha256": "81f05768a9da415aabda445628196e355ae65481016cfdda8c577061987d6c2a"
+    },
+    "aksara-book-mark": {
+      "resource": "humanistic_aksara_book_mark",
+      "category": "ink",
+      "sha256": "e423ad7be786c2a5b26b7730e0368aadedf794ca080099b13fd75a3a4c33b252"
+    },
+    "aksara-provider-arrow": {
+      "resource": "humanistic_aksara_provider_arrow",
+      "category": "ink",
+      "sha256": "a3c8160a622843d81582b8b067682e079e50ebb05b7e5278297ca0a44fbe351a"
+    },
+    "attach": {
+      "resource": "humanistic_attach",
+      "category": "ink",
+      "sha256": "4c42fd9856176ef1a839488f8571fee9967cdc88fa8901719d05dca5f8de5bb8"
+    },
+    "attachment-connector": {
+      "resource": "humanistic_attachment_connector",
+      "category": "ink",
+      "sha256": "e37112cf641e6e01d80c0a2e923bdff79d8d962b5dbbb6bf82893f9a082ba514"
+    },
+    "attachment-film": {
+      "resource": "humanistic_attachment_film",
+      "category": "ink",
+      "sha256": "57aa3ec9c88763a96dc2adee72e08ad8eb9accb65b7acf9e36d9c09872645794"
+    },
+    "attachment-folder-open": {
+      "resource": "humanistic_attachment_folder_open",
+      "category": "ink",
+      "sha256": "a66ddb67d21ae08cc0441d9c7d80cb039b67d726635f31be7f72e0ffbeeb079e"
+    },
+    "attachment-gallery": {
+      "resource": "humanistic_attachment_gallery",
+      "category": "ink",
+      "sha256": "27ab33effd55c825d00e3d675e32e37204625b8188b5af901617cfe0da85effb"
+    },
+    "attachment-mcp-nodes": {
+      "resource": "humanistic_attachment_mcp_nodes",
+      "category": "ink",
+      "sha256": "5cd76951d961f0e96c3f4c593578004b81f824749e2522792223b177f7939010"
+    },
+    "attachment-waveform": {
+      "resource": "humanistic_attachment_waveform",
+      "category": "ink",
+      "sha256": "b4afb54edac540ef1809da974810da6bf9ea6f18f3810bf76c46f263a3ae9a5e"
+    },
+    "back": {
+      "resource": "humanistic_back",
+      "category": "ink",
+      "sha256": "9c843ef2fd72283f630bd60743a9bcfe3d4385e258304b654857e0db40f6be91"
+    },
+    "benchmark-neural": {
+      "resource": "humanistic_benchmark_neural",
+      "category": "ink",
+      "sha256": "c2145141dc0e9aa620c7de3f52a65477522dac6cf4c97ab32f77d481fb141005"
+    },
+    "book": {
+      "resource": "humanistic_book",
+      "category": "ink",
+      "sha256": "543c9685bc8ddbc9536275c941a560c2779cfcaf8956ea93653ff0064dcc7f5c"
+    },
+    "brain": {
+      "resource": "humanistic_brain",
+      "category": "ink",
+      "sha256": "4235a482a500ae2ef21d13f2a67fdf73d7436bb52d32df65b2547d0465251867"
+    },
+    "calendar": {
+      "resource": "humanistic_calendar",
+      "category": "ink",
+      "sha256": "d84b392299c989d2a86fa7f1e86d8dee9ef75aa579304d8444713e1fd7bd4dc9"
+    },
+    "camera-ink": {
+      "resource": "humanistic_camera_ink",
+      "category": "ink",
+      "sha256": "bae33afbd5fdcf03940de48fcb29c7ae6e68bd9151973c331c413e83500e2f94"
+    },
+    "chat-module-ink": {
+      "resource": "humanistic_chat_module_ink",
+      "category": "ink",
+      "sha256": "7c703375c485e8b168976ae2f8e0337204192e700caf1e2cac69e590c3b3835f"
+    },
+    "clipboard": {
+      "resource": "humanistic_clipboard",
+      "category": "ink",
+      "sha256": "d5934aaabd2c59fef0d8684ab94a181412a9665c22e16517cd8908cd10623f13"
+    },
+    "clock": {
+      "resource": "humanistic_clock",
+      "category": "ink",
+      "sha256": "dee064f5b3e8dfb4104742a285cb7de0f945dc0bc7ede9c1cede92a0efe850d1"
+    },
+    "close": {
+      "resource": "humanistic_close",
+      "category": "ink",
+      "sha256": "ad39f6969cf33e66fca92e6f185ff89f6397a082c4a1102a67be4b73b7625cfa"
+    },
+    "code-module-ink": {
+      "resource": "humanistic_code_module_ink",
+      "category": "ink",
+      "sha256": "acf95cca4a8779122d987c3b438cec141762d42dd3b6c624ee29f06632148466"
+    },
+    "coffee": {
+      "resource": "humanistic_coffee",
+      "category": "ink",
+      "sha256": "be98969e76d3ce9e0380698c8c5155bae6372833fbb36b1a08f2f66cd23b4c3d"
+    },
+    "confirm": {
+      "resource": "humanistic_confirm",
+      "category": "ink",
+      "sha256": "554ee2a97d7e7715e5c7c93fa76d0ba24cad2950717da16994fa82be5ac2496f"
+    },
+    "cortex-enter": {
+      "resource": "humanistic_cortex_enter",
+      "category": "ink",
+      "sha256": "1e554cf8036f6df771c3df9fa4ce38b12b6619eda33bbc5b8ad6e9abf5c5f65e"
+    },
+    "cortex-folder": {
+      "resource": "humanistic_cortex_folder",
+      "category": "ink",
+      "sha256": "fc946c4519a6da969eb232eca62ccc4b0fef142c82787a4aa120995106f7336e"
+    },
+    "document-intelligence": {
+      "resource": "humanistic_document_intelligence",
+      "category": "ink",
+      "sha256": "9dea0e1e13e1c419423defdb0dfa40f8ceeaa8cc5c1ea5ac84172688ba1d85bb"
+    },
+    "down": {
+      "resource": "humanistic_down",
+      "category": "ink",
+      "sha256": "3eb0f2e91311817ee8c0ffb80c415013425b24cec04e9db85f736e84b1152bb6"
+    },
+    "download": {
+      "resource": "humanistic_download",
+      "category": "ink",
+      "sha256": "dac253dbe988e02fe0c021c0004c711a2ea46d2f47d260e3b3f24d3f8bb64b0c"
+    },
+    "external-link": {
+      "resource": "humanistic_external_link",
+      "category": "ink",
+      "sha256": "bf4a1af8a8e3473cdc8bec7115424267f0ff31dcaf3891f241da9ed56792af97"
+    },
+    "file-text": {
+      "resource": "humanistic_file_text",
+      "category": "ink",
+      "sha256": "1d4f2b8069b07f5d53e8ba6de653084e281cf67a045516c417f29f114e242056"
+    },
+    "film": {
+      "resource": "humanistic_film",
+      "category": "ink",
+      "sha256": "a000fc509dad1be3a28b6bbde238138df287d64da4bad37496091b76b401152d"
+    },
+    "flower-2": {
+      "resource": "humanistic_flower_2",
+      "category": "ink",
+      "sha256": "124b632e39419cee22f5e1d1aeb6a7778126a9ea28eaf97df9a8df3625bdd5cc"
+    },
+    "folder": {
+      "resource": "humanistic_folder",
+      "category": "ink",
+      "sha256": "08eee6f5e46d48a0cbe806b505723d0af6dbc02b2ca02d9093d4f2508d8f5530"
+    },
+    "forward": {
+      "resource": "humanistic_forward",
+      "category": "ink",
+      "sha256": "b65b1452bfc7f17b009314a112e92ff9cb2dc8e1d2ebbcee447cb4472a88f4e5"
+    },
+    "fusion-core": {
+      "resource": "humanistic_fusion_core",
+      "category": "ink",
+      "sha256": "723edf52330fa9be39080a27d0766f68656cdfd12f7326ed60ad2383baf1f5cb"
+    },
+    "gallery": {
+      "resource": "humanistic_gallery",
+      "category": "ink",
+      "sha256": "ba4831e109208e8d5320e45330da6e86ec6a2a0cd36ca7579a3570018660b075"
+    },
+    "gauge": {
+      "resource": "humanistic_gauge",
+      "category": "ink",
+      "sha256": "ce1fc8a0c94d0b9867cb6259a3dcbb4707c5c576542ca90324ee6cb1d75e2061"
+    },
+    "globe": {
+      "resource": "humanistic_globe",
+      "category": "ink",
+      "sha256": "5714b85535536c36e61e2fa0c5df5d2c38bcae9f777ea3da341dfc5ea8b4b259"
+    },
+    "headphones": {
+      "resource": "humanistic_headphones",
+      "category": "ink",
+      "sha256": "b8fdf39b12c0b0e62fb319422d2e111e36ae46a5592687074973eea183aa7438"
+    },
+    "home": {
+      "resource": "humanistic_home",
+      "category": "ink",
+      "sha256": "b5d8cc86e5f6744cf142d3dbdb073df70db26579cadfc17bae7351aeeea993d4"
+    },
+    "image": {
+      "resource": "humanistic_image",
+      "category": "ink",
+      "sha256": "9026ddf4470b43ee9f463c2305af08c3e77371940641b6168acac5725d6da879"
+    },
+    "info": {
+      "resource": "humanistic_info",
+      "category": "ink",
+      "sha256": "25b31086c6e7b8d958208864f2d0b4be9fc3ba0be1db319dfe97537bada42559"
+    },
+    "journal": {
+      "resource": "humanistic_journal",
+      "category": "ink",
+      "sha256": "a1e358e4abf9ac3a159dc1780ed2cfb1959fee102d811279996bc0c4b231e9e9"
+    },
+    "key": {
+      "resource": "humanistic_key",
+      "category": "ink",
+      "sha256": "b55b99ac8490fec75c78aa9c10049af858069e7623e02ab94b68d56a92a0c48a"
+    },
+    "keyboard": {
+      "resource": "humanistic_keyboard",
+      "category": "ink",
+      "sha256": "65da7f6927c4a674560912609b8c1ba46de8628daaeacfd90cf23bfdac8adaf0"
+    },
+    "language": {
+      "resource": "humanistic_language",
+      "category": "ink",
+      "sha256": "31fff58065f19e0574366aa8d091daa64bc0472d06b7f59c7353f95b47698b0f"
+    },
+    "layers": {
+      "resource": "humanistic_layers",
+      "category": "ink",
+      "sha256": "47c3d6f1feb6cbc7b117b5ad4b765ac911a793f377858cd386142614386efa4d"
+    },
+    "location": {
+      "resource": "humanistic_location",
+      "category": "ink",
+      "sha256": "ae86fb85509b1d0d2c2139d4a29629a4ad156b17cb9d3b56024f2dfe8683f33b"
+    },
+    "lock": {
+      "resource": "humanistic_lock",
+      "category": "ink",
+      "sha256": "e15d603076b6aefdb0497966b7feaa5dd5a78721558efd9ee9e803d91c200fae"
+    },
+    "menu": {
+      "resource": "humanistic_menu",
+      "category": "ink",
+      "sha256": "7074efb2f3abe954697644e27876536fb3ddd3254639800a281f6b00903507e1"
+    },
+    "message-circle-heart": {
+      "resource": "humanistic_message_circle_heart",
+      "category": "ink",
+      "sha256": "dfa4e9dc6f060d9beed5a793418ce0b4efdd57357cd248139383337651cf8cb5"
+    },
+    "microchip": {
+      "resource": "humanistic_microchip",
+      "category": "ink",
+      "sha256": "7cd438e98c7ef7dcd2bd29403da568b3501a61eaf8e41a71e16b63fca5a6bf55"
+    },
+    "microphone": {
+      "resource": "humanistic_microphone",
+      "category": "ink",
+      "sha256": "59b6c51d371897c69f0af4698be74a348e2bcd18ccc9a8569e40d29b2b698b87"
+    },
+    "moon": {
+      "resource": "humanistic_moon",
+      "category": "ink",
+      "sha256": "d3abee0cd0a2b2127367ef8808a5049492ccd63d5df345c8b3f3a285f9ec88a3"
+    },
+    "music": {
+      "resource": "humanistic_music",
+      "category": "ink",
+      "sha256": "4265c8a713b22c82f7b2ebad743a6e733d15b000fee12c3cb460d6d970ed5cbd"
+    },
+    "new-message": {
+      "resource": "humanistic_new_message",
+      "category": "ink",
+      "sha256": "8b2b430589d0605b936b6ea75a91341fcd64e6cb0e3212994ba40d06f9c3365e"
+    },
+    "notification": {
+      "resource": "humanistic_notification",
+      "category": "ink",
+      "sha256": "eee13b53c28ebc509f2da28725f7cb70c186b788f27141f4d21d31586a5dd47d"
+    },
+    "notification-settings": {
+      "resource": "humanistic_notification_settings",
+      "category": "ink",
+      "sha256": "f739de37b31cee95784be642c22987e9c3bdab9c9c1e3fd0910f50795d9ceeb0"
+    },
+    "novel": {
+      "resource": "humanistic_novel",
+      "category": "ink",
+      "sha256": "19c0d6b49299398caa3904c1458b318d46c3f596108bd189a1b100ac78a4c3a0"
+    },
+    "package": {
+      "resource": "humanistic_package",
+      "category": "ink",
+      "sha256": "cc723f90de70d8b7b00023496e48761d382d67dae3ef665d612751fe3e867cea"
+    },
+    "palette": {
+      "resource": "humanistic_palette",
+      "category": "ink",
+      "sha256": "c8b6525b87e5f605b033043c68fe501a119370fdee3554c816b42a78a0c2f318"
+    },
+    "paste": {
+      "resource": "humanistic_paste",
+      "category": "ink",
+      "sha256": "4ae1d12e1f60268b701c72aa0bb45d678adbbe3472728dad947cdd1e5abb0ae9"
+    },
+    "pencil": {
+      "resource": "humanistic_pencil",
+      "category": "ink",
+      "sha256": "376b498e058d7b3150a8686bc7226b81f5503d2fd0a593821d3c5306f84502e6"
+    },
+    "person-outline": {
+      "resource": "humanistic_person_outline",
+      "category": "ink",
+      "sha256": "8d732d215d4bd9b4e1bd3049b49330eb101667ad83c3cee45f68c14acbe12735"
+    },
+    "plugin": {
+      "resource": "humanistic_plugin",
+      "category": "ink",
+      "sha256": "c5343d7e7353d1ee13cb1d5d0c0169af7bf0dd7ff1dad60f6de52f81560ee759"
+    },
+    "refresh": {
+      "resource": "humanistic_refresh",
+      "category": "ink",
+      "sha256": "c9d8b0d35a46e3a84da8e4b3dd0c107e5be36bd59ce3429455b1008c867581ea"
+    },
+    "repeat": {
+      "resource": "humanistic_repeat",
+      "category": "ink",
+      "sha256": "4a112218151d39d718184827d20b065a160266a90928aedb9413ffb5eb45bf7c"
+    },
+    "repo-branch": {
+      "resource": "humanistic_repo_branch",
+      "category": "ink",
+      "sha256": "d2e87a31c70ccd2ed62bfc6791fbc3ee726cdda4acc1c64c30c4aa0f69c6c9ca"
+    },
+    "report-issue": {
+      "resource": "humanistic_report_issue",
+      "category": "ink",
+      "sha256": "09a9cd33377b2a441fb9242bf7d523a3def68b842f974f0598f890f59388af43"
+    },
+    "research": {
+      "resource": "humanistic_research",
+      "category": "ink",
+      "sha256": "3609fe9db42a1cefb6f10b0fe9d1a39e9ba6333f7599546cda390fe62864b0d5"
+    },
+    "save": {
+      "resource": "humanistic_save",
+      "category": "ink",
+      "sha256": "8a65da864e7efa05bc5c2c45e4617c96a085483953246f9ba7f544479b38e49a"
+    },
+    "search": {
+      "resource": "humanistic_search",
+      "category": "ink",
+      "sha256": "e936d3ef6cbb76c994dbecefd5896648372e48635ae4e4f84efc73852c2d56cc"
+    },
+    "send": {
+      "resource": "humanistic_send",
+      "category": "ink",
+      "sha256": "322a0eedb0d6a0847ec9b79f0b62148588acbbc36666839806f071ed17357de5"
+    },
+    "server": {
+      "resource": "humanistic_server",
+      "category": "ink",
+      "sha256": "bd09b25af9cfd5bf1b0ce5fecbc725ea9b020c8fce502a09647b12fa8fca831e"
+    },
+    "settings-ink": {
+      "resource": "humanistic_settings_ink",
+      "category": "ink",
+      "sha256": "8ff8ba064fa8f7dea5aee8bf39e29be85973641bcaf5ff1aeb7acafe13142947"
+    },
+    "shield": {
+      "resource": "humanistic_shield",
+      "category": "ink",
+      "sha256": "fb56afb1a482d048760dde95d6dbb1469e080f84dd1ca4bb5c95bb8cc414e8fb"
+    },
+    "sun": {
+      "resource": "humanistic_sun",
+      "category": "ink",
+      "sha256": "2a80c3fff1ac69b5fc827b1ab2bbe3d081c86b6c86f2b27ddaf993860ffd1816"
+    },
+    "toolchain": {
+      "resource": "humanistic_toolchain",
+      "category": "ink",
+      "sha256": "22283fcf4a12bbc27e4f03cf9434e650a46a2cbfccf4586c378e3f03177bf5f9"
+    },
+    "track-muted": {
+      "resource": "humanistic_track_muted",
+      "category": "ink",
+      "sha256": "001d28c06d04bb8a9a21241113824c58189cfb7de49122aec524bfe290a4a3d2"
+    },
+    "trash": {
+      "resource": "humanistic_trash",
+      "category": "ink",
+      "sha256": "515be6be9097368eca623177e34d6d53ad1952c87a82721028a7dabc465e61cc"
+    },
+    "undo": {
+      "resource": "humanistic_undo",
+      "category": "ink",
+      "sha256": "492c00343177428801de94c0da9e4d77935f5d9f296c4492e9d3e6d98628e875"
+    },
+    "unlock": {
+      "resource": "humanistic_unlock",
+      "category": "ink",
+      "sha256": "9fac4f5ae37e40b197a78f62087e8ca01128579c6b7e32043bff261f186c29b5"
+    },
+    "up": {
+      "resource": "humanistic_up",
+      "category": "ink",
+      "sha256": "ec72cbdc5a34056940d84f7a07b28b841affb959cf694819659c992393328348"
+    },
+    "upload": {
+      "resource": "humanistic_upload",
+      "category": "ink",
+      "sha256": "cc9bf598471764a03ad40276538578248d82b7549b3f3e7fd6b5dea0f5c078f9"
+    },
+    "utilities": {
+      "resource": "humanistic_utilities",
+      "category": "ink",
+      "sha256": "88d6d2090d1b9e8e6a3d680eb2527acc351bccf2a464043014a62ae0b278448e"
+    },
+    "video": {
+      "resource": "humanistic_video",
+      "category": "ink",
+      "sha256": "a1bad8dbc76168840256fd13f958d7a6961613e5985e898b6be023bde3fc0c9a"
+    },
+    "waveform": {
+      "resource": "humanistic_waveform",
+      "category": "ink",
+      "sha256": "2f510eafc470d957b9d7c99661bfec494d7efc732949c49b1dd5a51000c083d9"
+    },
+    "mcp-aws": {
+      "resource": "humanistic_mcp_aws",
+      "category": "mcp",
+      "sha256": "b6f4fd77f5ef3f9c866d95cf6986ef7e4835e3a9227f4deebfa14851f1bb9351"
+    },
+    "mcp-cloudflare-docs": {
+      "resource": "humanistic_mcp_cloudflare_docs",
+      "category": "mcp",
+      "sha256": "17e82d2875b448420db8bb9ed2b8fcf455e497d2dcea2be316c05258f114ac2f"
+    },
+    "mcp-context7": {
+      "resource": "humanistic_mcp_context7",
+      "category": "mcp",
+      "sha256": "a2984db4d7edade98a11fc2a4a1accc45df24560ec7b10b8ded21f9b2c48ee91"
+    },
+    "mcp-deepwiki": {
+      "resource": "humanistic_mcp_deepwiki",
+      "category": "mcp",
+      "sha256": "c300ab95973ccf290480da4fca03a821a9c946db851fbcc9f0992b7f6e07dcaa"
+    },
+    "mcp-exa": {
+      "resource": "humanistic_mcp_exa",
+      "category": "mcp",
+      "sha256": "7269c5b54bcd7802683bd725a8fd0e55cd0a9e1ea32cb2af6130af9356b022e8"
+    },
+    "mcp-hugging-face": {
+      "resource": "humanistic_mcp_hugging_face",
+      "category": "mcp",
+      "sha256": "9a2b9e417ee9eb9379c44ce3e4b1252aea415f46d5f464331d91c1e2a2b88654"
+    },
+    "mcp-microsoft-learn": {
+      "resource": "humanistic_mcp_microsoft_learn",
+      "category": "mcp",
+      "sha256": "ca80e6f5b8bd296f516769c5d752d8aff4127c6746af65cb26247f760fad12ea"
+    },
+    "mcp-openai-docs": {
+      "resource": "humanistic_mcp_openai_docs",
+      "category": "mcp",
+      "sha256": "1f2b58c62e1534753249287fb9436764b071e2a8bfa33108bdca9143831d0681"
+    },
+    "org-cloudflare": {
+      "resource": "humanistic_org_cloudflare",
+      "category": "organizations",
+      "sha256": "5aa5ad7c792eca48fbd5e233504b231c8484ee4f62360866737549cd58d9d970"
+    },
+    "org-google": {
+      "resource": "humanistic_org_google",
+      "category": "organizations",
+      "sha256": "8b98d78a930766a5c0acf9278fb7db3aa2c4efedccab6ac3bca85e1d921eb2c0"
+    },
+    "org-hugging-face-org": {
+      "resource": "humanistic_org_hugging_face_org",
+      "category": "organizations",
+      "sha256": "2c84526ac10f8e787f9f0c531c8872d369f5fb2ca50a6099a2d716d9375c4c2a"
+    },
+    "org-microsoft": {
+      "resource": "humanistic_org_microsoft",
+      "category": "organizations",
+      "sha256": "56ae70094cbfc98d52674189257a9a232fdb346a868e614cbe2594fc5fc0429e"
+    },
+    "org-nous-research": {
+      "resource": "humanistic_org_nous_research",
+      "category": "organizations",
+      "sha256": "13a029b1075827710c7cac83f8e02450b6bbfea66889106fa6c44e33ea01379f"
+    },
+    "org-vercel": {
+      "resource": "humanistic_org_vercel",
+      "category": "organizations",
+      "sha256": "838beac247e743a7ea84b662fdf8ef9f8de8e5ebd963ab16976bc7b84546aaee"
+    },
+    "ai-horde": {
+      "resource": "humanistic_ai_horde",
+      "category": "providers",
+      "sha256": "d896fd9e154913b92c8bea763f9289f834fd54c3baac2ea4c06682cb391c929f"
+    },
+    "alibaba-cloud": {
+      "resource": "humanistic_alibaba_cloud",
+      "category": "providers",
+      "sha256": "85014777457b2be7ba3a2d5c0e65ff0f16662bcff63bff4902b9049c3c5fcd70"
+    },
+    "apisfreellm": {
+      "resource": "humanistic_apisfreellm",
+      "category": "providers",
+      "sha256": "f6c974e7709129aeca348feeb54908771b8a7a166c527f2b90e0e3293ff860a1"
+    },
+    "chatgpt": {
+      "resource": "humanistic_chatgpt",
+      "category": "providers",
+      "sha256": "98958614189ebd724e2276225e390297e83245f1a427edee135d44f3c376d9d3"
+    },
+    "claude": {
+      "resource": "humanistic_claude",
+      "category": "providers",
+      "sha256": "b46b2e8c2f1e0ab1fe411eff1b5f6510aa7b17f0da8e883cb41a4a8f21bb6f2a"
+    },
+    "crowllm": {
+      "resource": "humanistic_crowllm",
+      "category": "providers",
+      "sha256": "bcd31d7e997fc62b631cb09e8375d9acdf4de38cea039f260941b6835e535094"
+    },
+    "deepseek": {
+      "resource": "humanistic_deepseek",
+      "category": "providers",
+      "sha256": "0cee0cd1e53c888846b1383c6a096dcf1dd1525a83f7d37089d4bf149281ce6f"
+    },
+    "gemini": {
+      "resource": "humanistic_gemini",
+      "category": "providers",
+      "sha256": "9036962dca24ec1000e8383d5efbf148f24eebc52c117791e321f5ca82f7dfbd"
+    },
+    "groq": {
+      "resource": "humanistic_groq",
+      "category": "providers",
+      "sha256": "2b1878cc82a0ebe2e18149b6feee4c6df57b84cfe8eac64460fb1aa46ecebe74"
+    },
+    "kilo-gateway": {
+      "resource": "humanistic_kilo_gateway",
+      "category": "providers",
+      "sha256": "0bc910ef66cb49a223d49c9c35af9e91ab3aa34cc0c5f62d889270ca110d970f"
+    },
+    "mistral": {
+      "resource": "humanistic_mistral",
+      "category": "providers",
+      "sha256": "0ed9d1ea815e2594adb88e2135c98bc515ea066aa29de26ac62d939d5ecf9009"
+    },
+    "nararouter": {
+      "resource": "humanistic_nararouter",
+      "category": "providers",
+      "sha256": "8280e79879bb86332cb34a44583e9fc18d64e1d5efb43ba1af2ef8e3027cf510"
+    },
+    "nvidia": {
+      "resource": "humanistic_nvidia",
+      "category": "providers",
+      "sha256": "e559de8d6caf953b3371b902cdf5d4e691ec345093e824a520de525671892121"
+    },
+    "openrouter": {
+      "resource": "humanistic_openrouter",
+      "category": "providers",
+      "sha256": "f97142a9eabf737b31fcad03f627142135b139995a62a8561e59b43494276465"
+    },
+    "qwen": {
+      "resource": "humanistic_qwen",
+      "category": "providers",
+      "sha256": "ec95cba16e6dd55b5ceaabeab24116f901835cdc8df6f46eb257bce97da025b2"
+    },
+    "sealion": {
+      "resource": "humanistic_sealion",
+      "category": "providers",
+      "sha256": "203f6d132eefd1db516a3847104f81de0e0468a011958f32ae6952167631b7e9"
+    },
+    "typhoon": {
+      "resource": "humanistic_typhoon",
+      "category": "providers",
+      "sha256": "2eba9c4ec4ba2bd82344755cd003c64ee5a3b870e117b1d5e291c9c9f84397e0"
+    },
+    "workers-ai": {
+      "resource": "humanistic_workers_ai",
+      "category": "providers",
+      "sha256": "7a57161b21524a7c666850db42043b44b9498f1e7e1df6bd3d2559502f4988fc"
+    },
+    "zai": {
+      "resource": "humanistic_zai",
+      "category": "providers",
+      "sha256": "cc899a4ec243b363796fa30170154eaee3ec1db28ae542af45e7790ff16bf3c2"
+    },
+    "access-lock": {
+      "resource": "humanistic_access_lock",
+      "category": "system",
+      "sha256": "4d7c48e6b706b979a9ff486e923a5e348d0e013f8a105ad90ec02c31d326853e"
+    },
+    "adaptive-routing": {
+      "resource": "humanistic_adaptive_routing",
+      "category": "system",
+      "sha256": "dd4b4e9e7ba47106941a1664341e406779d624f079aa0f9b5317cfe58345c4c5"
+    },
+    "ai-models": {
+      "resource": "humanistic_ai_models",
+      "category": "system",
+      "sha256": "5d36f12750573f72a6028cfa02b18e8427eacb6ef681e8fb39a0a71d7ec970ee"
+    },
+    "diagnostics": {
+      "resource": "humanistic_diagnostics",
+      "category": "system",
+      "sha256": "cd266e655137730dc9bb42d2d7aca6acaa1d1e6815d8152cc47153fcf03a3d8b"
+    },
+    "dreaming-memory": {
+      "resource": "humanistic_dreaming_memory",
+      "category": "system",
+      "sha256": "ad9d69140933ee85bd59ef75b3f5e84d0d6f3f8b7013a2d065ec3ad0b45c7418"
+    },
+    "free-fallback": {
+      "resource": "humanistic_free_fallback",
+      "category": "system",
+      "sha256": "ddd3f7c1729c8d462341b06c8e8592f47283fb84337d674b2c53b341b0482ce2"
+    },
+    "github": {
+      "resource": "humanistic_github",
+      "category": "system",
+      "sha256": "f1af92df5d65f58d01ecee6a50e5bc47b946f708840c215acf5e16b0ecbce679"
+    },
+    "gmail": {
+      "resource": "humanistic_gmail",
+      "category": "system",
+      "sha256": "ab8e15564c40cc523415ee2aabba96927152b1ad8895cbda929951d94395ea64"
+    },
+    "google-calendar": {
+      "resource": "humanistic_google_calendar",
+      "category": "system",
+      "sha256": "a06c565acf3df9cd5d3fdb619b97562b88d50b908cc2382635cbaa86acbcf4e7"
+    },
+    "google-chat": {
+      "resource": "humanistic_google_chat",
+      "category": "system",
+      "sha256": "4c83fe0e55c47e8a0f53e03bbe9772cad1a112f407e73d1f0fdd5ded26822623"
+    },
+    "google-contacts": {
+      "resource": "humanistic_google_contacts",
+      "category": "system",
+      "sha256": "00d467d135195ebd1b94215f224c834008135cd7cca1f85af79d8e29743bb3a7"
+    },
+    "google-docs": {
+      "resource": "humanistic_google_docs",
+      "category": "system",
+      "sha256": "155c0c869739f4d22a1900b3d78ff8c12350f8635b8f327ba9946853cbf06bc5"
+    },
+    "google-drive": {
+      "resource": "humanistic_google_drive",
+      "category": "system",
+      "sha256": "32cfd3505f9759eecf3f79c51c62336e9aa823779a239038510f6e3d231c7280"
+    },
+    "google-sheets": {
+      "resource": "humanistic_google_sheets",
+      "category": "system",
+      "sha256": "78b1ca1b9bc0b8b70f683d2dd3337c0195a0db5a62d2f36b97661d68df748f2b"
+    },
+    "google-slides": {
+      "resource": "humanistic_google_slides",
+      "category": "system",
+      "sha256": "1d6a552aee89e792bddb9c46060bd5ec7f60a23bad00d9a1dd9e67d291aab770"
+    },
+    "google-tasks": {
+      "resource": "humanistic_google_tasks",
+      "category": "system",
+      "sha256": "343bc92e3b05369a536f6fa754eae3eac7ed4594fc41e7988ebecc686420ab25"
+    },
+    "google-workspace": {
+      "resource": "humanistic_google_workspace",
+      "category": "system",
+      "sha256": "04e3982721978e927b4e505ba08adcf85b957f5fc233d39e3edc410bdf1c9341"
+    },
+    "hermes-agent": {
+      "resource": "humanistic_hermes_agent",
+      "category": "system",
+      "sha256": "fb8b4ede721d5fa2996fcf5f3c316ffcab56ebf0249418729d6e6849fbeeec46"
+    },
+    "linux": {
+      "resource": "humanistic_linux",
+      "category": "system",
+      "sha256": "d5f4f6ab27ef5d770c0b47da4280239bfeec5bf35d197d87366185aff1621e60"
+    },
+    "netlify": {
+      "resource": "humanistic_netlify",
+      "category": "system",
+      "sha256": "40f7db8380892552c9e5456a942b28cf552e7d3a0650d41356ac638675a8757b"
+    },
+    "notion": {
+      "resource": "humanistic_notion",
+      "category": "system",
+      "sha256": "624e78dceb6662b6ac86d6748a94de2a3faa9ee6326e9e1e712c2b45c82f5b41"
+    },
+    "on-device-llm": {
+      "resource": "humanistic_on_device_llm",
+      "category": "system",
+      "sha256": "25f2898a68782ac7a141cd463b24e4a53ee8464efa5d61969125a14dcaa928a5"
+    },
+    "opencode": {
+      "resource": "humanistic_opencode",
+      "category": "system",
+      "sha256": "4dda2f73fb54548bebf5f92800e3d568cabfd3184f5a958955ed126f6cd6fdff"
+    },
+    "sentry": {
+      "resource": "humanistic_sentry",
+      "category": "system",
+      "sha256": "5ad6d668beadb060593280032f02c31b41c8a9ae6ee794ad497fb57692bfb05e"
+    },
+    "storage": {
+      "resource": "humanistic_storage",
+      "category": "system",
+      "sha256": "21714adc80fe1baf58280d5470a243a3543009def940add4723e7b839101b7c4"
+    },
+    "system-monitor": {
+      "resource": "humanistic_system_monitor",
+      "category": "system",
+      "sha256": "fc2bdade10bd7dbd06b9f7be79eb50841b3e0d65d8fab6159a6ae281e1b8b652"
+    },
+    "thinking-mode": {
+      "resource": "humanistic_thinking_mode",
+      "category": "system",
+      "sha256": "d56b4dfbfc5f019a77179fd5847096f438786021259919d7c5f6371169f22c0c"
+    },
+    "ubuntu": {
+      "resource": "humanistic_ubuntu",
+      "category": "system",
+      "sha256": "8367baaa7f7ad822e306b0cd9d99f902e8abce6fdc8bf38867f0a0c57d9a1d48"
+    },
+    "features": {
+      "resource": "humanistic_features",
+      "category": "tutorial",
+      "sha256": "94d3edb6ebc32a9abce12ae016e60d9256613be1349372681c34b7648595012b"
+    },
+    "getting-started": {
+      "resource": "humanistic_getting_started",
+      "category": "tutorial",
+      "sha256": "2ebd5b4a55f576cfdc50b10f0fabf4b24f4cf926daa3bc9623d6f3ecfdfce5ef"
+    },
+    "help": {
+      "resource": "humanistic_help",
+      "category": "tutorial",
+      "sha256": "615cd13976463e2c3e6eed54f01475a615ba2339e14764cd3d962c2446443e8d"
+    },
+    "tutorial-adaptive": {
+      "resource": "humanistic_tutorial_adaptive",
+      "category": "tutorial",
+      "sha256": "d0540b968d08421cc67917c6603a839bbbe5511cce940bef19c0be0c217baffb"
+    },
+    "tutorial-agentic": {
+      "resource": "humanistic_tutorial_agentic",
+      "category": "tutorial",
+      "sha256": "55ca566ddf3a20919e6ca1d3e93119e7e884e35b069e4c24e5e3b1110bd23a03"
+    },
+    "tutorial-ai": {
+      "resource": "humanistic_tutorial_ai",
+      "category": "tutorial",
+      "sha256": "448f0337a9ff4420ce926c252735c9c04632bc79f349b812821aef7b4e165512"
+    },
+    "tutorial-audio": {
+      "resource": "humanistic_tutorial_audio",
+      "category": "tutorial",
+      "sha256": "a0c5cc974b7930410e0637ad87d7618a3cf5116d8f0c13c4c9d9b13b88a9a0fc"
+    },
+    "tutorial-autonomous": {
+      "resource": "humanistic_tutorial_autonomous",
+      "category": "tutorial",
+      "sha256": "d80d856386648addfecda0fce8d7b8ba2456f7bdfd3e4e18dfe25259e362d88d"
+    },
+    "tutorial-background": {
+      "resource": "humanistic_tutorial_background",
+      "category": "tutorial",
+      "sha256": "aa64b2453b1337ae8b9cd4e2a8e1826bd41956112b318ef99fd3abd91e9adec1"
+    },
+    "tutorial-builder": {
+      "resource": "humanistic_tutorial_builder",
+      "category": "tutorial",
+      "sha256": "22654c6a0c1b2bb5b41f8c93e28ee6c8a35020046deef6ff7a45b81ba74dbe4c"
+    },
+    "tutorial-changes": {
+      "resource": "humanistic_tutorial_changes",
+      "category": "tutorial",
+      "sha256": "14532852075ef0382b3c57c0f7939176c6c25faeff4956ad76478d4a9b1f4561"
+    },
+    "tutorial-chat": {
+      "resource": "humanistic_tutorial_chat",
+      "category": "tutorial",
+      "sha256": "23039c888c3fbc3ea3342a78ba4e8004d0413334b1581aed65885fd1beac1b00"
+    },
+    "tutorial-cortex": {
+      "resource": "humanistic_tutorial_cortex",
+      "category": "tutorial",
+      "sha256": "5ae8a59028a64eace50247648847bf758ac9b3c710c31c36d8d4931f77c99f02"
+    },
+    "tutorial-data": {
+      "resource": "humanistic_tutorial_data",
+      "category": "tutorial",
+      "sha256": "e9747743432e088b9ed61ba2a43de36b0f33d3b632c85897a15e6c1ee828cad9"
+    },
+    "tutorial-diagnostics": {
+      "resource": "humanistic_tutorial_diagnostics",
+      "category": "tutorial",
+      "sha256": "befa39661ee638420576d127e6e601036dd741d52676ee02d14e8bbf85551d57"
+    },
+    "tutorial-fix": {
+      "resource": "humanistic_tutorial_fix",
+      "category": "tutorial",
+      "sha256": "1ea27996718b65c202f96a2a13d502c33484c68199c846c4fd4af51172f8bd1e"
+    },
+    "tutorial-intelligence": {
+      "resource": "humanistic_tutorial_intelligence",
+      "category": "tutorial",
+      "sha256": "b1c53624ff2c34bcfd8cd564a152e66a4c14cd7d0f75a968930c9b03132a5f07"
+    },
+    "tutorial-literary": {
+      "resource": "humanistic_tutorial_literary",
+      "category": "tutorial",
+      "sha256": "228fbf22bf0134fc5d410014ced4659072935afb965361f8fcc923fefa18cb02"
+    },
+    "tutorial-media": {
+      "resource": "humanistic_tutorial_media",
+      "category": "tutorial",
+      "sha256": "d4fabb16589edf95f48de494bd974eed5219093d4f3539ea106b276a5d051cdb"
+    },
+    "tutorial-privacy": {
+      "resource": "humanistic_tutorial_privacy",
+      "category": "tutorial",
+      "sha256": "c5255e831e022130a664a8371a97c37adcdc5954d05b690a4e787331af20892c"
+    },
+    "tutorial-readiness": {
+      "resource": "humanistic_tutorial_readiness",
+      "category": "tutorial",
+      "sha256": "015cda660d6098d3d11260bcd685d576ae750269b2eef012b7429233233cef13"
+    },
+    "tutorial-research": {
+      "resource": "humanistic_tutorial_research",
+      "category": "tutorial",
+      "sha256": "cb054a34fcf23f3afd34aef1bc2a4ef5937084a4bb38ba48a70ca976647004b1"
+    },
+    "tutorial-skills": {
+      "resource": "humanistic_tutorial_skills",
+      "category": "tutorial",
+      "sha256": "88ae1ef5ce640d6b85c54361ce3e91a6549857b6492ea887e4b5c910a2a16957"
+    },
+    "tutorial-studio": {
+      "resource": "humanistic_tutorial_studio",
+      "category": "tutorial",
+      "sha256": "cf3bfc91818e0faaa91c8434dae531a97369a690389b5bb1208d520fe1d8ec1f"
+    },
+    "tutorial-tests": {
+      "resource": "humanistic_tutorial_tests",
+      "category": "tutorial",
+      "sha256": "34afb1e56688a3860aa7bd266cf1d3526dfa613537e3075c08f1c240d468ac3b"
+    },
+    "tutorial-thinking": {
+      "resource": "humanistic_tutorial_thinking",
+      "category": "tutorial",
+      "sha256": "9cf6ab4338afdc84fc8b8df55041c8bafe42e5748fff26d11624bd21d8438aae"
+    },
+    "tutorial-today": {
+      "resource": "humanistic_tutorial_today",
+      "category": "tutorial",
+      "sha256": "ef3eaf3be9bf795c2b9ea3edc9098458c6e9016abbe87f1ae7d4b81b97170c3f"
+    },
+    "tutorial-voice": {
+      "resource": "humanistic_tutorial_voice",
+      "category": "tutorial",
+      "sha256": "5a221b03a94b81b62cd33ef912011b61e6d4f2115b79f18bb1703aee0040db66"
+    },
+    "tutorial-workspace": {
+      "resource": "humanistic_tutorial_workspace",
+      "category": "tutorial",
+      "sha256": "5eab995bb05f44f4aee26b8dae102d45c1f0e16803c589bb33b4916f833f5d91"
+    }
+  }
+}

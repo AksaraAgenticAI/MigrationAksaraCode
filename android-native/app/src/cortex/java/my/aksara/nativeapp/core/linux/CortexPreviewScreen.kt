@@ -1041,7 +1041,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=Alignment.CenterHorizontally){
                             Box(Modifier.size(52.dp),contentAlignment=Alignment.Center){
                                 Image(
-                                    painter=painterResource(R.drawable.ubuntu_cortex_mark),
+                                    painter=painterResource(R.drawable.humanistic_ubuntu),
                                     contentDescription="Ubuntu mark",
                                     contentScale=androidx.compose.ui.layout.ContentScale.Fit,
                                     modifier=Modifier.size(42.dp)
@@ -1231,9 +1231,9 @@ private fun CortexStorageBrowser(
 @Composable
 private fun CortexEngineLogo(slot:CortexSlot,modifier:Modifier=Modifier) {
     val resource=when(slot) {
-        CortexSlot.MAIN -> R.drawable.ubuntu_cortex_mark
-        CortexSlot.OPENCODE -> R.drawable.opencode_official_mark
-        CortexSlot.HERMES -> R.drawable.nous_research_mark
+        CortexSlot.MAIN -> R.drawable.humanistic_ubuntu
+        CortexSlot.OPENCODE -> R.drawable.humanistic_opencode
+        CortexSlot.HERMES -> R.drawable.humanistic_hermes_agent
     }
     Image(
         painter=painterResource(resource),
@@ -1368,7 +1368,7 @@ private fun CortexCommandBar(
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
                         .semantics{contentDescription="Paste command"}.aksaraBouncyClick(enabled=enabled,onClick=onPaste),
                         contentAlignment=Alignment.Center) {
-                        Icon(painterResource(R.drawable.aksara_cortex_paste),contentDescription=null,
+                        Icon(painterResource(R.drawable.humanistic_paste),contentDescription=null,
                             tint=if(enabled)uiIconAccent() else muted.copy(alpha=.45f),modifier=Modifier.size(21.dp))
                     }
                 },
@@ -1399,7 +1399,7 @@ private fun CortexCommandBar(
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
                 .semantics { contentDescription="Paste command" }.clickable(enabled=enabled,onClick=onPaste),
                 contentAlignment=Alignment.Center) {
-                Icon(painterResource(R.drawable.aksara_cortex_paste),contentDescription=null,
+                Icon(painterResource(R.drawable.humanistic_paste),contentDescription=null,
                     tint=if(enabled) uiIconAccent() else muted.copy(alpha=.45f),modifier=Modifier.size(21.dp))
             }
             BasicTextField(value=value,onValueChange=onValueChange,
@@ -1795,7 +1795,7 @@ private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,an
                 }
             }
         }
-        Icon(painterResource(R.drawable.aksara_runtime_status),contentDescription=null,tint=uiIconAccent(),modifier=Modifier.fillMaxSize(.46f))
+        Icon(painterResource(R.drawable.humanistic_system_monitor),contentDescription=null,tint=uiIconAccent(),modifier=Modifier.fillMaxSize(.46f))
     }
 }
 

@@ -329,179 +329,29 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
 @Composable fun AksaraBackground(modifier: Modifier = Modifier) {
     Box(modifier.background(AksaraThemeState.background))
 }
-private val iconPaths = mapOf(
-    "flower-2" to listOf("M12 12c-4.5-1-6-4-4-6 1.5-1.5 3-1 4 1.5C13 5 14.5 4.5 16 6c2 2 .5 5-4 6Z","M12 12c-2-4-5-4-7-2-2 2 .5 5 4.5 5.5C7 18 9 21 11 20c1.5-.5 2-3 1-8Z","M12 12c2-4 5-4 7-2 2 2-.5 5-4.5 5.5C17 18 15 21 13 20c-1.5-.5-2-3-1-8Z","M12 10v4"),
-    "message-circle-heart" to listOf("M21 11.5a9 9 0 0 1-9.5 9 10 10 0 0 1-4-.9L3 21l1.4-4.5A9 9 0 1 1 21 11.5Z","M12 15.5 8.5 12a2.1 2.1 0 0 1 3.5-2.3 2.1 2.1 0 0 1 3.5 2.3Z"),
-    "coffee" to listOf("M3 9h14v5a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z","M17 10h2a2 2 0 0 1 0 4h-2","M2 21h17","M7 3v3M11 3v3M15 3v3"),
-    "heart" to listOf("M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"),
-    "server" to listOf("M3 4h18v6H3z","M3 14h18v6H3z","M7 7h.01M7 17h.01"),
-    "track-lock" to listOf("M5 10h14v11H5Z","M8 10V6a4 4 0 0 1 8 0v4","M12 14v3"),
-    "track-unlock" to listOf("M5 10h14v11H5Z","M8 10V6a4 4 0 0 1 8 0","M12 14v3"),
-    "track-muted" to listOf("M3 9h4l5-4v14l-5-4H3Z","M16 9l5 6m0-6-5 6"),
-    "fusion-core" to emptyList<String>(),
-    "headphones" to listOf("M3 14v-2a9 9 0 0 1 18 0v2","M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z","M21 14h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2z"),
-    "live-translation" to listOf("M3 5h12M9 2v3M5 5c1 6 4 9 9 11M13 5c-1 6-4 9-9 11","M13 21l4-11 4 11M15 17h4"),
-    "clipboard" to listOf("M9 4H6v18h12V4h-3","M9 2h6v5H9Z","M9 12h6m-6 4h6"),
-    "save" to listOf("M4 3h13l4 4v14H3V3Z","M7 3v7h10V3M7 21v-7h10v7"),
-    "archive" to listOf("M3 3h18v5H3Z","M5 8v13h14V8M9 12h6"),
-    "trash" to listOf("M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"),
-    "keyboard" to listOf("M3 5h18v14H3Z","M6 9h1m3 0h1m3 0h1m3 0h1M6 13h1m3 0h1m3 0h1m3 0h1M8 16h8"),
-    "cortex-folder" to listOf("M2.4 18.72V6H9.6L12.24 9.12H21.36V18.72Z"),
-    "gauge" to listOf("M4 19a9 9 0 1 1 16 0Z","M12 15l4-5M7 12l1 1M12 7v2M17 12l-1 1"),
-    "journal" to listOf("M5 3h14v18H5ZM8 7h8M8 11h8M8 15h8"),
-    "repo-branch" to listOf("M6 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM6 17a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM18 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM6 9v8M18 9c0 5-12 2-12 8"),
-    "key" to listOf("M15 3a5 5 0 1 1-3 9L4 20H2v-4l8-7a5 5 0 0 1 5-6Z","M15 7h.1"),
-    "toolchain" to listOf("M4 4l16 16M15 4l5 5-3 3-5-5ZM8 13l3 3-5 5-3-3Z"),
-    "utilities" to listOf("M14 6a5 5 0 0 0-6 6L3 17l4 4 5-5a5 5 0 0 0 6-6l-3 3-4-4Z"),
-    "package" to listOf("M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"),
-    "refresh" to listOf("M20 7a8 8 0 1 0 0 10M20 3v5h-5"),
-    "attachment-plus" to listOf("M12 5v14M5 12h14"),
-    "attachment-folder-open" to listOf("M3 19V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v2","M3 19l4-9h15l-4 9Z"),
-    "attachment-gallery" to listOf("M7 3h13a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z","M3 7v13a1 1 0 0 0 1 1h13","M6 15l5-5 3 3 2-2 5 5","M10 6a1 1 0 1 0 0 2a1 1 0 1 0 0-2Z"),
-    "attachment-film" to listOf("M4 3h16v18H4Z","M8 3v18M16 3v18M4 8h4M4 16h4M16 8h4M16 16h4M8 12h8"),
-    "attachment-waveform" to listOf("M3 12h2l2-5 3 10 3-14 3 16 2-7h3"),
-    "arrow-left" to listOf("M19 12H5m7-7-7 7 7 7"),
-    "arrow-right" to listOf("M5 12h14m-7-7 7 7-7 7"),
-    "aksara-provider-arrow" to listOf("M3.5 12h16m-6-6 6 6-6 6"),
-    "stop" to listOf("M6 6h12v12H6Z"),
-    "audio-play" to listOf("M8 5l12 7-12 7Z"),
-    "audio-pause" to listOf("M9 5v14M15 5v14"),
-    "audio-confirm" to listOf("M5 12l4 4 10-10"),
-    "new-message" to listOf("M12 4H5v15h15v-7","M12 12l7-7 2 2-7 7h-2Z"),
-    "palette" to listOf("M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4 2 2 0 0 1 0-4h3a4 4 0 0 0 4-4c0-3-4-6-9-6Z","M7 9h.2M12 6h.2M17 8h.2M6 14h.2"),
-    "globe" to listOf("M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20Z","M2 12h20","M12 2c-3 3-3 17 0 20","M12 2c3 3 3 17 0 20"),
-    "language" to listOf("M3 6h12M9 3v3M5 6c1 5 4 8 8 10M13 6c-1 5-4 9-9 12M13 21l4-11 4 11M15 17h4"),
-    "user" to listOf("M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8Z","M4 21v-2a8 8 0 0 1 16 0v2"),
-    "info" to listOf("M12 22a10 10 0 1 0 0-20a10 10 0 1 0 0 20Z","M12 11v6M12 7v.2"),
-    "microchip" to listOf("M6 6h12v12H6Z","M9 9h6v6H9Z","M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"),
-    "edit" to listOf("M4 20l4-1 12-12-3-3L5 16Z","M15 6l3 3"),
-    "copy" to listOf("M8 8h12v13H8Z","M16 8V4H4v13h4"),
-    "repeat" to listOf("M17 2l4 4-4 4","M3 11V9a3 3 0 0 1 3-3h15","M7 22l-4-4 4-4","M21 13v2a3 3 0 0 1-3 3H3"),
-    "pencil" to listOf("M4 20l4-1 12-12-3-3L5 16Z","M15 6l3 3"),
-    "git-branch" to listOf("M6 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM6 17a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM18 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM6 9v8M18 9c0 5-12 2-12 8"),
-    "menu" to listOf("M4 6h16M4 12h16M4 18h16"),
-    "search" to listOf("M10.5 3.5a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z", "m16 16 5 5"),
-    // Unique semantic identities, shared 24dp stroke treatment with all native icons.
-    "settings" to listOf("M9.5 3h5l.5 2.4 1.7 1 2.3-.8 2.5 4.3-1.8 1.6v2l1.8 1.6-2.5 4.3-2.3-.8-1.7 1-.5 2.4h-5L9 19.6l-1.7-1-2.3.8-2.5-4.3 1.8-1.6v-2L2.5 9.9 5 5.6l2.3.8 1.7-1Z", "M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0Z"),
-    "home" to listOf("m3 10 9-7 9 7", "M5 9v12h14V9", "M9 21v-8h6v8"),
-    "image" to listOf("M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z", "M8 9a1.5 1.5 0 1 0 0-3a1.5 1.5 0 1 0 0 3Z", "m3 18 6-6 4 4 3-3 5 5"),
-    "camera" to listOf("M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z", "M12 17a4 4 0 1 0 0-8a4 4 0 1 0 0 8Z"),
-    "video" to listOf("M3 6h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z", "m18 10 5-3v10l-5-3"),
-    "file-text" to listOf("M5 2h9l5 5v15H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z", "M14 2v5h5", "M7 12h8M7 16h8"),
-    "audio" to listOf("M10 5v11a4 4 0 1 1-2-3.5V7l12-3v10a4 4 0 1 1-2-3.5V4"),
-
-    "novel" to listOf("M3 5c3-1.6 6-1.6 9 .1 3-1.7 6-1.7 9-.1v14c-3-1.6-6-1.6-9 .1-3-1.7-6-1.7-9-.1Z", "M12 5v14", "M6 9h3m6 0h3M6 13h3m6 0h3"),
-    // Same 24dp single-stroke language as Home, Studio and Library. No separate icon tiles.
-    "chat" to listOf("M4 4h13a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-5 4v-4a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z", "M6 9h9M6 13h6"),
-    "research" to listOf("M5 3h10l4 4v4M15 3v4h4M5 3v18h10", "M14.5 17a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0Z", "m21 20 2 2"),
-    "activity" to listOf("M2 12h4l3-7 5 14 3-7h5"),
-    "external" to listOf("M13 4h7v7M20 4l-9 9", "M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"),
-
-    "location" to listOf(
-        "M12 22s-7.5-6.4-7.5-12a7.5 7.5 0 0 1 15 0C19.5 15.6 12 22 12 22Z",
-        "M12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z"
-    ),
-    "clock" to listOf("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18Z","M12 7v5l3 2"),
-    "aksara" to listOf("M12 2.5 20.5 7.2v9.6L12 21.5l-8.5-4.7V7.2Z", "M7.6 17.3 12 6.3l4.4 11", "M9.4 13.2h5.2"),
-    "gemini" to listOf("M12 2c1 5.3 4.7 9 10 10-5.3 1-9 4.7-10 10-1-5.3-4.7-9-10-10 5.3-1 9-4.7 10-10Z"),
-    "groq" to listOf("M5 7a2 2 0 1 1 4 0a2 2 0 1 1-4 0ZM15 17a2 2 0 1 1 4 0a2 2 0 1 1-4 0ZM8 8l8 8M17 6l-8 12"),
-    "workers_ai" to listOf("M7 18h11a4 4 0 0 0 .2-8 6 6 0 0 0-11-2A5 5 0 0 0 7 18Z"),
-    "openrouter" to listOf("M3 12h11m-4-5 5 5-5 5M16 5h5v14h-5"),
-    // Custom Aksara glyphs, not official provider trademarks. Readable at 15dp.
-    "sealion" to listOf("M3 17c4 0 4-3 8-3s4 3 10 3", "M3 21c4 0 4-3 8-3s4 3 10 3", "M7 11l2-6 3 2 3-2 2 6-5 3Z"),
-    "crowllm" to listOf("M3 8l9 4 9-6-4 11-5 3-4-5Z", "M12 12l5 5"),
-     "apisfreellm" to listOf("M4 7h16M4 12h11M4 17h16", "M17 9l3 3-3 3"),
-     "kilo" to listOf("M4 4v16m0-8 8-8m-8 8 8 8m2-8h6"),
-    "ai_horde" to listOf("M12 2l5 3v6l-5 3-5-3V5Z", "M6 12l5 3v6H5l-4-3v-4Z", "M18 12l5 2v4l-4 3h-6v-6Z"),
-    "adaptive_ai" to listOf("M2 12a10 4 0 1 0 20 0a10 4 0 1 0-20 0Z", "M7 3.34a10 4 60 1 0 10 17.32a10 4 60 1 0-10-17.32Z", "M17 3.34a10 4 120 1 0-10 17.32a10 4 120 1 0 10-17.32Z", "M12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3Z"),
-    "person-outline" to listOf("M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8Z","M4 21v-2a8 8 0 0 1 16 0v2"),
-    "sun" to listOf("M16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0Z", "M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"),
-    "moon" to listOf("M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5 8.5 8.5 0 1 0 20.5 14.3Z"),
-    "send" to listOf("m5 12 14-9-3.6 18L11 13l-6-1Z", "m11 13 8-10"),
-    "attach" to listOf("m21.4 11.6-8.9 9a6.4 6.4 0 0 1-9.1-9.1L13 1.9a4.3 4.3 0 0 1 6.1 6.1l-9.5 9.5a2.2 2.2 0 0 1-3.1-3.1l8.6-8.6"),
-    "brain" to listOf("M12 20V5a3 3 0 0 0-5.8-.9A3.7 3.7 0 0 0 3.5 9a3.4 3.4 0 0 0 .1 5.4A3.6 3.6 0 0 0 6.8 19 3 3 0 0 0 12 20Zm0 0V5a3 3 0 0 1 5.8-.9A3.7 3.7 0 0 1 20.5 9a3.4 3.4 0 0 1-.1 5.4A3.6 3.6 0 0 1 17.2 19 3 3 0 0 1 12 20Z", "M5.5 9h3l2 2.1v3.2M18.5 9h-3l-2 2.1v3.2M6.2 15.5h2.6m6.4 0h2.6"),
-    "terminal" to listOf("M5.3 4.2h13.4a2.8 2.8 0 0 1 2.8 2.8v10a2.8 2.8 0 0 1-2.8 2.8H5.3a2.8 2.8 0 0 1-2.8-2.8V7a2.8 2.8 0 0 1 2.8-2.8Z", "m7 9 3.7 3-3.7 3m6.2.4h4.2"),
-    "code" to listOf("M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z", "M10 9h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1Z", "M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"),
-    "adapter" to listOf("M9 3v5m6-5v5M7 8h10v4a5 5 0 0 1-10 0V8zm5 9v4","M5 8h14"),
-    "network" to listOf("M5 5.5 12 12l7-7M12 12l7.3 7M12 12 4.8 18.5", "m12 7.2 1.25 3.55L16.8 12l-3.55 1.25L12 16.8l-1.25-3.55L7.2 12l3.55-1.25Z"),
-    "grid" to listOf("M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z"),
-    "voice" to listOf("M3 10v4m4-7v10m5-13v16m5-13v10m4-7v4"),
-    // Connector: two interlocking service ports, not the Skill plug or MCP tree.
-    "attachment-connector" to listOf("M3 5h7a3 3 0 0 1 3 3v3H9V8H6v8h3v-3h4v3a3 3 0 0 1-3 3H3Z","M21 5h-7v3h4v8h-4v3h7Z","M10 12h7"),
-    "attachment-mcp-nodes" to listOf("M12 8v3m0 0-6 4m6-4 6 4","M9 2h6v6H9Z","M3 15h6v6H3Z","M15 15h6v6h-6Z"),
-    "plugin" to listOf("M9 3v4m6-4v4M7 7h10v3a5 5 0 0 1-5 5h0a5 5 0 0 1-5-5V7Zm5 8v6M9 7H5m10 0h4"),
-    "mic" to listOf("M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-4 0h8"),
-    "close" to listOf("m6 6 12 12M6 18 18 6"),
-    "book" to listOf("M4 5.5c3-1.5 5.5-1.5 8 .2 2.5-1.7 5-1.7 8-.2V19c-3-1.5-5.5-1.5-8 .2-2.5-1.7-5-1.7-8-.2zM12 5.7v13.5"),
-    "shield" to listOf("M12 2 4 5v6c0 5.4 3.6 9.4 8 11 4.4-1.6 8-5.6 8-11V5l-8-3Z", "m9 12 2 2 4-4"),
-    "end" to listOf("M4 8q8-7 16 0v6h-4v-4q-4-2-8 0v4H4Z"),
-    "speaker" to listOf("M4 9h4l5-4v14l-5-4H4ZM17 8a6 6 0 0 1 0 8M20 5a10 10 0 0 1 0 14"),
-    "notification-settings" to listOf("M12 3a7 7 0 0 0-7 7v4l-2 3h18l-2-3v-4a7 7 0 0 0-7-7Z","M9 20a3 3 0 0 0 6 0","M12 6v4m-2-2h4"),
-    "document-intelligence" to listOf("M5 2h9l5 5v15H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z","M14 2v5h5","M7 12h4","M7 16h4","M15 12l1.5 1.5L19 11"),
-    "benchmark-neural" to listOf("M4 19V5","M4 19h16","M8 16v-4","M12 16V8","M16 16V5","M18.5 5.5h.1"),
-    "report-issue" to listOf("M5 3h14v18H5Z","M8 8h8M8 12h5","M15.5 15.5v.2","M15.5 18v.2")
-)
-private fun connectorDrawable(name: String): Int? = when (name) {
-    "connector-github" -> my.aksara.nativeapp.R.drawable.connector_github
-    "connector-netlify" -> my.aksara.nativeapp.R.drawable.connector_netlify
-    "connector-sentry" -> my.aksara.nativeapp.R.drawable.connector_sentry
-    "connector-notion" -> my.aksara.nativeapp.R.drawable.connector_notion
-    "connector-gmail" -> my.aksara.nativeapp.R.drawable.connector_gmail
-    "connector-drive" -> my.aksara.nativeapp.R.drawable.connector_drive
-    "connector-calendar" -> my.aksara.nativeapp.R.drawable.connector_calendar
-    "connector-docs" -> my.aksara.nativeapp.R.drawable.connector_docs
-    "connector-sheets" -> my.aksara.nativeapp.R.drawable.connector_sheets
-    "connector-slides" -> my.aksara.nativeapp.R.drawable.connector_slides
-    "connector-chat" -> my.aksara.nativeapp.R.drawable.connector_chat
-    "connector-tasks" -> my.aksara.nativeapp.R.drawable.connector_tasks
-    "connector-contacts" -> my.aksara.nativeapp.R.drawable.connector_contacts
-    "connector-workspace" -> my.aksara.nativeapp.R.drawable.connector_workspace
-    else -> null
-}
-
-/** Accessible to regression tests so an unknown icon cannot silently render blank. */
-internal fun isKnownAksaraIcon(name: String): Boolean = iconPaths.containsKey(name) || connectorDrawable(name) != null || name=="voice-notes-signature" || name=="cortex-paste"
-internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = name=="voice-notes-signature" || name=="cortex-paste" || connectorDrawable(name) != null || (iconPaths[name]?.let { path ->
-    iconPaths.values.count { it==path }==1
-} ?: false)
+internal fun isKnownAksaraIcon(name: String): Boolean = HumanisticArtwork.icon(name) != null
+internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = HumanisticArtwork.uniqueIcon(name)
 
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk) {
-    val connector = connectorDrawable(name)
-    if (connector != null) {
-        val monochrome = name == "connector-github" || name == "connector-netlify" || name == "connector-sentry"
-        androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(connector),
-            contentDescription = null, // The adjacent accessible label names the connector.
-            modifier = modifier,
-            colorFilter = if (monochrome) androidx.compose.ui.graphics.ColorFilter.tint(AksaraUnifiedGlass.primary) else null
-        )
-        return
-    }
-    val paths = remember(name) { iconPaths[name].orEmpty().map { PathParser().parsePathString(it).toPath() } }
+    val drawable = HumanisticArtwork.icon(name) ?: return
+    val brand=name.startsWith("connector-") || name in setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde","nararouter")
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current && LocalAksaraColorCustomization.current
-    val brand=name in setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde")
     val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted)
     val targetInk=when {
         brand->color
-        customize && !brand && (color==AksaraColors.foregroundInk || color==AksaraUnifiedGlass.highlightInk)->uiIconAccent()
-        customize && !brand && neutralIcon->uiCustomIcon(color)
+        customize && (color==AksaraColors.foregroundInk || color==AksaraUnifiedGlass.highlightInk)->uiIconAccent()
+        customize && neutralIcon->uiCustomIcon(color)
         else->color
     }
     val animatedInk=saraExperienceAnimatedColor(targetInk)
     val ink=if(brand)targetInk else animatedInk
-    if(name=="cortex-paste") {
-        androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.aksara_cortex_paste),contentDescription=null,modifier=modifier,colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(ink))
-        return
-    }
-    if(name=="voice-notes-signature") {
-        androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.ic_voice_notes_signature),contentDescription=null,modifier=modifier,colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(ink))
-        return
-    }
-    if(name=="fusion-core") {
-        androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.ic_fusion_core),contentDescription=null,modifier=modifier,colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(ink))
-        return
-    }
-    Canvas(modifier) { scale(size.width/24f, size.height/24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, ink, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }; if(name=="network")listOf(Offset(5f,5.5f),Offset(19f,5f),Offset(19.3f,19f),Offset(4.8f,18.5f)).forEach{drawCircle(ink,1.55f,it)} } }
+    androidx.compose.foundation.Image(
+        painter=androidx.compose.ui.res.painterResource(drawable),
+        contentDescription=null,
+        modifier=modifier,
+        contentScale=androidx.compose.ui.layout.ContentScale.Fit,
+        colorFilter=if(brand) null else androidx.compose.ui.graphics.ColorFilter.tint(ink)
+    )
 }
 
 /** Light/Dark retain the pre-V2 scene optics; wallpaper mode keeps wallpaper-only focus. */

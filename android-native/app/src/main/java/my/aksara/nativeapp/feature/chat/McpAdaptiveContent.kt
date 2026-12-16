@@ -369,14 +369,14 @@ private fun McpInput(
 @Composable
 private fun McpProviderMark(entry: McpPublicCatalog.Entry, modifier: Modifier) {
     val drawable = when (entry.id) {
-        "public-exa" -> R.drawable.mcp_exa_mark
-        "public-context7" -> R.drawable.mcp_context7_mark
-        "public-deepwiki" -> R.drawable.mcp_deepwiki_mark
-        "public-aws-knowledge" -> R.drawable.mcp_aws_mark
-        "public-mslearn" -> R.drawable.mcp_mslearn_mark
-        "public-openai-docs" -> R.drawable.mcp_openai_docs_mark
-        "public-huggingface" -> R.drawable.mcp_huggingface_mark
-        "public-cloudflare-docs" -> R.drawable.mcp_cloudflare_docs_mark
+        "public-exa" -> R.drawable.humanistic_mcp_exa
+        "public-context7" -> R.drawable.humanistic_mcp_context7
+        "public-deepwiki" -> R.drawable.humanistic_mcp_deepwiki
+        "public-aws-knowledge" -> R.drawable.humanistic_mcp_aws
+        "public-mslearn" -> R.drawable.humanistic_mcp_microsoft_learn
+        "public-openai-docs" -> R.drawable.humanistic_mcp_openai_docs
+        "public-huggingface" -> R.drawable.humanistic_mcp_hugging_face
+        "public-cloudflare-docs" -> R.drawable.humanistic_mcp_cloudflare_docs
         else -> error("Unknown MCP catalog brand")
     }
     Image(painterResource(drawable), contentDescription = null, modifier = modifier, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
