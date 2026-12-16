@@ -302,7 +302,7 @@ internal object AutonomousCore {
                     }catch(e:CancellationException){AutonomousJournal.write(context,id,"cancelled",null);throw e}
                     catch(e:Exception){AutonomousJournal.write(context,id,"failed",null);throw e}
                 }
-                AutonomousJournal.write(context,id,"running",null)
+                AutonomousJournal.beginPaid(context,id)
                 val dispatched=java.util.concurrent.atomic.AtomicBoolean(false)
                 try{
                     val file=PersonalMediaArtifact.create(context,api,id,media,emit,beforePost={
@@ -697,13 +697,28 @@ internal object AutonomousHeadlessAgent {
 internal object AutonomousJournal {
     private fun valid(id:String)=runCatching{UUID.fromString(id).toString()==id}.getOrDefault(false)
     private fun directory(context:Context)=File(context.filesDir,"autonomous-journal").also{require(!Files.isSymbolicLink(it.toPath())&&(it.isDirectory||it.mkdir()))}
-    fun write(context:Context,id:String,status:String,spec:AutonomousVideo.Spec?){
+    internal fun mayBeginPaid(prior:String?):Boolean = prior !in setOf("unknown","complete","recovered","running")
+    @Synchronized fun beginPaid(context:Context,id:String){
+        require(valid(id))
+        val atomic=AtomicFile(File(directory(context),id+".json"))
+        // An existing unreadable checkpoint is not proof that no POST occurred.
+        val prior=if(atomic.baseFile.exists()||File(atomic.baseFile.path+".bak").exists())read(context,id).getString("status") else null
+        require(mayBeginPaid(prior)){"This task already has an active or dispatched operation. Recover or verify its outcome instead."}
+        write(context,id,"running",null)
+    }
+    @Synchronized fun write(context:Context,id:String,status:String,spec:AutonomousVideo.Spec?){
         require(valid(id))
         val data=JSONObject().put("id",id).put("status",status).put("at",System.currentTimeMillis())
         spec?.let{data.put("seconds",it.seconds).put("width",it.width).put("height",it.height).put("fps",it.fps).put("scene",AutonomousScene.encode(it.scene)).put("backgroundArtifactId",it.backgroundArtifactId?:JSONObject.NULL)}
         val atomic=AtomicFile(File(directory(context),id+".json"))
         val out=atomic.startWrite()
         try{out.write(data.toString().toByteArray());atomic.finishWrite(out)}catch(e:Exception){atomic.failWrite(out);throw e}
+    }
+    @Synchronized fun hasUncertainDispatch(context:Context,id:String):Boolean{
+        if(!valid(id))return false
+        val f=File(directory(context),id+".json")
+        if(!f.exists()&&!File(f.path+".bak").exists())return false
+        return runCatching{read(context,id).optString("status")=="unknown"}.getOrDefault(true)
     }
     private fun read(context:Context,id:String):JSONObject{
         require(valid(id)){"ID tugasan tidak sah."}

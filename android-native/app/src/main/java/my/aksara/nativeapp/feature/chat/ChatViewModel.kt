@@ -2109,6 +2109,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             mutable.update{it.copy(error="A connector action was recorded. Verify the remote outcome before submitting it again.")}
             return false
         }
+        if(question==original.text.trim()&&snapshot.messages.dropWhile{it.id!=userId}.drop(1).takeWhile{it.role!="user"}.any{
+                it.role=="assistant"&&AutonomousJournal.hasUncertainDispatch(getApplication<Application>(),it.id)}){
+            mutable.update{it.copy(error="The original operation outcome is unknown. Recover or verify it before retrying.")}
+            return false
+        }
         val prefix = ChatBranching.prefix(snapshot.messages, userId, includeSelected = false) ?: return false
         val originalAmbient=ambient.replyForRetry(userId)
         val replyContext=originalAmbient.takeIf{question==original.text.trim()}.orEmpty()
@@ -2123,6 +2128,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val target=state.value.messages.lastOrNull()
         if(state.value.messages.any{it.id==answerId&&it.connectorWriteReceipts.isNotEmpty()}){
             mutable.update{it.copy(error="A connector action was recorded. Verify the remote outcome before submitting it again.")}
+            return false
+        }
+        if(AutonomousJournal.hasUncertainDispatch(getApplication<Application>(),answerId)){
+            mutable.update{it.copy(error="The original operation outcome is unknown. Recover or verify it before retrying.")}
             return false
         }
         if(target?.id==answerId&&target.model=="local-philosophy-quote"){

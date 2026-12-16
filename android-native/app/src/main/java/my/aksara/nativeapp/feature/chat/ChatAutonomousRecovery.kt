@@ -12,7 +12,7 @@ internal object ChatAutonomousRecovery {
             if(artifact!=null){
                 val detail=if(artifact.kind==AutonomousCore.Kind.ZIP)AutonomousWorkspace.bundleSummary(artifact.file)+"\n" else ""
                 m.copy(text="**Aksara Autonomous · hasil tersedia**\n\n"+artifact.file.name+" · "+artifact.file.length()+" bytes\n"+detail+"Gunakan Save atau Share.",incomplete=false,provider="aksara_local",model="autonomous-workspace-v15",toolsUsed=listOf("autonomous.artifact"))
-            }else if(status in setOf("failed","cancelled","interrupted","complete","recoverable")){
+            }else if(status in setOf("failed","cancelled","interrupted","complete","recoverable","unknown")){
                 val hint=AutonomousMediaService.resumeHint(context,m.id)
                 m.copy(text="Autonomous · "+status+"\nID: "+m.id+
                     (hint?.let{"\nResume: "+it}?: "\nSemak /agent status atau /agent projects untuk checkpoint."),

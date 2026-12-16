@@ -218,11 +218,11 @@ class AutonomousMediaService:Service(){
         }
         internal fun consumeOpen(id:String){openTarget.compareAndSet(id,null)}
         internal fun activeId():String?=pending.get()?.id
-        internal fun stop(context:Context,id:String?=activeId()):Boolean {
+        @Synchronized internal fun stop(context:Context,id:String?=activeId()):Boolean {
             if(id==null||pending.get()?.id!=id)return false
             // Persist the stop intent before sending it: Android must not redeliver
             // this work as a new execution if the process dies during cancellation.
-            if(!prefs(context).edit().putString(id,"stop_requested").commit())return false
+            if(!requestStop(context,id))return false
             context.startService(Intent(context,AutonomousMediaService::class.java).setAction(CANCEL).putExtra(EXTRA_ID,id))
             return true
         }
@@ -239,11 +239,22 @@ class AutonomousMediaService:Service(){
         }
         @Volatile private var workContext:Context?=null
         private fun prefs(context:Context)=context.getSharedPreferences("autonomous_runtime_receipts",Context.MODE_PRIVATE)
+        @Synchronized private fun requestStop(context:Context,id:String):Boolean{
+            val p=prefs(context)
+            if(p.getString(id,null) in setOf("complete","partial","failed","cancelled","interrupted"))return false
+            return p.edit().putString(id,"stop_requested").commit()
+        }
+        internal fun nextReceiptState(prior:String?,requested:String):String? = when{
+            prior=="stop_requested"&&requested in setOf("queued","running")->null
+            prior=="stop_requested"&&requested in setOf("failed","interrupted")->"cancelled"
+            else->requested
+        }
         internal fun terminalReceipt(state:String,artifactExists:Boolean):String =
             if(state in setOf("complete","partial")&&!artifactExists)"interrupted" else state
         internal fun receipt(context:Context,id:String):String? {
             val state=prefs(context).getString(id,null)?:return null
             return if(state=="stop_requested"&&activeId()!=id)"cancelled"
+            else if(activeId()!=id&&AutonomousJournal.hasUncertainDispatch(context,id))"unknown"
             else if(state in setOf("queued","running")&&activeId()!=id){
                 val project=prefs(context).getString("resume:"+id,null)
                 val recoverable=project!=null&&(if(AutonomousTaskQueue.exists(context,project))
@@ -260,12 +271,13 @@ class AutonomousMediaService:Service(){
             }
             return AutonomousJournal.resumeHint(context,id)
         }
-        private fun record(context:Context,id:String,state:String){
+        @Synchronized private fun record(context:Context,id:String,state:String):Boolean{
             val p=prefs(context)
-            val edit=p.edit().putString(id,state)
-            if(state=="running")edit.putLong("started:"+id,System.currentTimeMillis())
-            if(state !in setOf("queued","running"))edit.putLong("finished:"+id,System.currentTimeMillis())
-            edit.commit()
+            val next=nextReceiptState(p.getString(id,null),state)?:return false
+            val edit=p.edit().putString(id,next)
+            if(next=="running")edit.putLong("started:"+id,System.currentTimeMillis())
+            if(next !in setOf("queued","running"))edit.putLong("finished:"+id,System.currentTimeMillis())
+            return edit.commit()
         }
         internal fun history(context:Context):String{
             val p=prefs(context)
@@ -283,7 +295,7 @@ class AutonomousMediaService:Service(){
             require(pending.compareAndSet(null,work)){"Tugasan Autonomous lain masih berjalan. Semak /agent status atau Stop."}
             try {
                 check(prefs(app).edit().putString("resume:"+id,resumeProjectId).commit()){"Task checkpoint unavailable"}
-                record(app,id,"queued")
+                check(record(app,id,"queued")){"Task was stopped or its checkpoint could not be persisted."}
                 runCatching{AutonomousRecoveryWorker.schedule(app,id)}
                 mutable.value=Snapshot(id,"queued")
                 app.startForegroundService(Intent(app,AutonomousMediaService::class.java).putExtra(EXTRA_ID,id))
@@ -393,7 +405,7 @@ class AutonomousMediaService:Service(){
         if(intent?.action==CANCEL){
             val id=intent.getStringExtra(EXTRA_ID)
             if(current?.id==id&&current!=null){
-                if(id!=null)prefs(this).edit().putString(id,"stop_requested").commit()
+                if(id!=null)requestStop(this,id)
                 job?.cancel()
             }
             else if(current==null){
@@ -440,7 +452,10 @@ class AutonomousMediaService:Service(){
             var outcome="failed"
             try{
                 if(prefs(this@AutonomousMediaService).getString(work.id,null)=="stop_requested")throw CancellationException("Stop requested")
-                record(this@AutonomousMediaService,work.id,"running")
+                if(!record(this@AutonomousMediaService,work.id,"running")){
+                    if(prefs(this@AutonomousMediaService).getString(work.id,null)=="stop_requested")throw CancellationException("Stop requested")
+                    error("Running task checkpoint could not be persisted.")
+                }
                 mutable.value=Snapshot(work.id,"running",startedAtElapsedMs=AksaraMonotonicClock.nowMillis())
                 val file=withTimeout(work.timeoutMs){work.execute{step,state->
                     val snapshot=mutable.value

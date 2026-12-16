@@ -32,7 +32,7 @@ class AutonomousRecoveryWorker(context:Context,params:WorkerParameters):Coroutin
         val context=applicationContext
         if(AutonomousMediaService.activeId()==id)return Result.retry()
         val state=AutonomousMediaService.receipt(context,id)
-        if(state !in setOf("interrupted","recoverable"))return Result.success()
+        if(state !in setOf("interrupted","recoverable","unknown"))return Result.success()
         val manager=context.getSystemService(NotificationManager::class.java)
         if(!manager.areNotificationsEnabled())return Result.success()
         UnifiedNotificationEngine.ensureChannel(context,CHANNEL,"Aksara Autonomous · Recovery",NotificationManager.IMPORTANCE_DEFAULT)

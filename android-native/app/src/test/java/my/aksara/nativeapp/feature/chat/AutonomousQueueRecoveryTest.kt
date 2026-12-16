@@ -34,6 +34,20 @@ class AutonomousQueueRecoveryTest {
         }
         assertEquals("cancelled",AutonomousMediaService.terminalReceipt("cancelled",false))
     }
+    @Test fun durableStopCannotBeOverwrittenByStartup(){
+        assertNull(AutonomousMediaService.nextReceiptState("stop_requested","queued"))
+        assertNull(AutonomousMediaService.nextReceiptState("stop_requested","running"))
+        assertEquals("cancelled",AutonomousMediaService.nextReceiptState("stop_requested","failed"))
+        assertEquals("cancelled",AutonomousMediaService.nextReceiptState("stop_requested","interrupted"))
+        assertEquals("complete",AutonomousMediaService.nextReceiptState("stop_requested","complete"))
+        assertEquals("running",AutonomousMediaService.nextReceiptState("queued","running"))
+    }
+    @Test fun paidTaskIdentityCannotBeReusedAfterDispatch(){
+        for(state in listOf("unknown","complete","recovered","running"))assertFalse(AutonomousJournal.mayBeginPaid(state))
+        assertTrue(AutonomousJournal.mayBeginPaid(null))
+        assertTrue(AutonomousJournal.mayBeginPaid("failed"))
+        assertTrue(AutonomousJournal.mayBeginPaid("cancelled"))
+    }
     @Test fun terminalAndUnstartedStatesAreNotRewrittenByOrphanArtifact(){
         assertEquals("partial",AutonomousTaskQueue.recoveryState(entry("complete"),true,true,true))
         for(state in listOf("complete","partial","failed","queued")){
