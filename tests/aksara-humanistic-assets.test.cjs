@@ -254,3 +254,26 @@ test("camera control resolves composable accessibility label before non-composab
   assert.ok(camera.includes("semantics{contentDescription=localizedLabel}"));
   assert.ok(!camera.includes("semantics{contentDescription=cameraDisplayLabel(label)}"));
 });
+
+// Check the bundled color and transparency payloads, not just renderer source.
+test("all 92 default ink artwork files contain the approved non-monochrome color planes",()=>{
+  const stored=storedEntries(archive);
+  const ink=Object.entries(manifest.assets).filter(([,a])=>a.category==="ink");
+  assert.equal(ink.length,92);
+  const palettes={"clay":"c473774645ef7bf0f3c6ce7fff9101547326d22c5ae89fc8a682753e35ac6a6c","rose":"dee449e10d719572f8ce81a3122c626d3f0df13ceaaa106ae3f3087074de6f9f","sage":"db726027b8dc565a6982ac6fdef55d15ad616271a7e0c756e1ee7ead8fe4b96a","mauve":"7e5627429c597805fbeceacfd3933ebd322f186cd3929019ae4c830d64024452","brick":"81ee3a6d290c84c18840030b48e8b557d74acccd0fc4dfd25653d65f779425b5","leaf":"a3234f855aac96305f22a9f90f0c2e5e5145e941a5d51b1abeeaaf19f36b1606"};
+  for(const [id,a] of ink){
+    const data=stored.get("drawable-nodpi/"+a.resource+".webp");
+    const chunks=new Map();
+    for(let i=12;i+8<=data.length;){
+      const name=data.toString("ascii",i,i+4),size=data.readUInt32LE(i+4);
+      assert.ok(i+8+size<=data.length,id);
+      chunks.set(name,data.subarray(i+8,i+8+size));i+=8+size+(size%2);
+    }
+    assert.ok(chunks.has("ALPH") && chunks.has("VP8 ") && chunks.has("VP8X"),id);
+    assert.equal(chunks.get("VP8X")[4],95,id);assert.equal(chunks.get("VP8X")[7],95,id);
+    assert.ok(Object.hasOwn(palettes,a.authoredPalette),id);
+    assert.equal(sha(chunks.get("VP8 ")),palettes[a.authoredPalette],id);
+    assert.equal(sha(chunks.get("VP8 ")),a.colorPlaneSha256,id);
+    assert.equal(sha(chunks.get("ALPH")),a.alphaSha256,id);
+  }
+});
