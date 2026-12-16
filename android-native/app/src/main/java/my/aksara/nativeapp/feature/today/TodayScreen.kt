@@ -381,11 +381,11 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             verticalArrangement=Arrangement.Center){
                             AksaraText(clock.format(timeFormatter),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                AksaraText(dateLabel,Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,color=todayMuted)
+                                AksaraText(dateLabel,Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,weight=600,color=todayMuted)
                             }
                             Spacer(Modifier.height(if(compact)3.dp else 6.dp))
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                AksaraText(malaysiaEvent,Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,color=todayMuted,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                AksaraText(malaysiaEvent,Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,weight=600,color=todayMuted,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -396,11 +396,11 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             if(value!=null&&permissionLocation){
                                 AksaraText(String.format(Locale.US,"%.1f°C",value.celsius),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                    AksaraText((dashboard.city?.let{if(dashboard.cityStale)it+" · "+uiLabel("Cached","Cache")else it}?:uiLabel("Current location","Lokasi semasa")).take(32),Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,color=todayMuted)
+                                    AksaraText((dashboard.city?.let{if(dashboard.cityStale)it+" · "+uiLabel("Cached","Cache")else it}?:uiLabel("Current location","Lokasi semasa")).take(32),Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,weight=600,color=todayMuted)
                                 }
                                 Spacer(Modifier.height(if(compact)3.dp else 6.dp))
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                    AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f",value.windKmh)+uiLabel(" km/h"," km/j"),Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
+                                    AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f",value.windKmh)+uiLabel(" km/h"," km/j"),Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,weight=600,color=todayMuted)
                                 }
                                 if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText(uiLabel("Stale data","Data lama"),size=9f,line=11f,color=todayGold)
                             }else{
