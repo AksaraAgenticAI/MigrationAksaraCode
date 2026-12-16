@@ -59,8 +59,8 @@ class ChatForegroundService:Service(){
                 if(sara)"Sara" else if(cortex)"Sara · Cortex" else "Sara · Aksara",activityStatus,
                 identity=if(sara)UnifiedNotificationEngine.Identity.SARA else if(cortex)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
                 kind=UnifiedNotificationEngine.Kind.PROGRESS,ongoing=true,open=open,indeterminate=true,
-                actions=listOf(UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.humanistic_activity,"View Activity",open),
-                    UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.humanistic_inkmask_stop,"Stop",stop)),immediate=true,
+                actions=listOf(UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.aksara_vector_activity,"View Activity",open),
+                    UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.aksara_vector_stop,"Stop",stop)),immediate=true,
                 startedAtWallTimeMillis=startedAtWall)
             startForeground(ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             lease=id

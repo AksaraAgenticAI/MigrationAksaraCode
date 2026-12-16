@@ -240,7 +240,7 @@ class TodayNavigationService:Service(),LocationListener {
         return my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.build(this,CHANNEL,my.aksara.nativeapp.R.drawable.sara_notification_status,
             "Aksara · Navigation",message,identity=my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Identity.AKSARA,
             kind=my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Kind.NAVIGATION,progress=progress,
-            ongoing=true,open=openPending,actions=listOf(my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.humanistic_inkmask_stop,"Hentikan",stopPending)),immediate=true)
+            ongoing=true,open=openPending,actions=listOf(my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.aksara_vector_stop,"Hentikan",stopPending)),immediate=true)
     }
 
     override fun onDestroy() {

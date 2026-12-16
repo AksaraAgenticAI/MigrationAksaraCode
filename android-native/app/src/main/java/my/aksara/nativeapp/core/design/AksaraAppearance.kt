@@ -60,7 +60,7 @@ internal data class AksaraAppearance(
     val customIconInk:Boolean=true
 )
 /** Upgrade the previous authored-artwork default once. Preserve an explicitly selected swatch,
- * and preserve an explicit Default artwork choice made after this migration. */
+ * and preserve an explicit theme-default ink choice made after this migration. */
 internal fun restoreIconAppearance(hex:String,customInk:Boolean,whiteDefaultMigrated:Boolean):Pair<String,Boolean> =
     if(!whiteDefaultMigrated && !customInk) "F4F7FB" to true else hex to customInk
 

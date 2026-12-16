@@ -78,17 +78,31 @@ test("legacy semantic icon identities resolve to separate authored resources",()
     assert.notEqual(manifest.assets[left].sha256,manifest.assets[right].sha256);
   }
 });
-test("asset rendering uses local painters without old registry vectors or build-time favicons",()=>{
+test("ordinary UI restores local vectors while protected artwork remains bundled",()=>{
   const gradle=read("android-native/app/build.gradle.kts");
   const design=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
+  const vector=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraVectorIcons.kt");
   assert.match(gradle,/from\(zipTree\(humanisticArtworkArchive\)\)/);
   assert.match(gradle,/dependsOn\(bundleHumanisticArtwork\)/);
   assert.doesNotMatch(gradle,/bundleProviderFavicons/);
-  assert.match(design,/HumanisticArtwork\.icon\(name\)/);
+  assert.match(design,/AksaraVectorIcons\.assetId\(name,directAsset\)/);
+  assert.match(design,/PathParser\(\)\.parsePathString/);
+  assert.match(design,/Stroke\(1\.5f,cap=StrokeCap\.Round,join=StrokeJoin\.Round\)/);
+  assert.match(design,/minOf\(size\.width,size\.height\)\/24f/);
+  assert.match(design,/AksaraVectorIcons\.preserveIdentity/);
   assert.match(design,/painterResource\(drawable\)/);
-  assert.doesNotMatch(design,/private val iconPaths|PathParser\(\)/);
-  assert.match(design,/HumanisticArtwork\.usesAuthoredColor\(name,directAsset\)/);
-  assert.match(design,/HumanisticArtwork\.tintedIcon\(name\)/);
+  assert.doesNotMatch(design,/rememberHumanisticDetailMask/);
+  const geometry=[...vector.matchAll(/"([^"]+)" to listOf\(([^\n]+)\)/g)];
+  const ids=new Set(geometry.map(m=>m[1]));
+  assert.equal(ids.size,geometry.length);
+  assert.equal(new Set(geometry.map(m=>m[2])).size,geometry.length);
+  for(const [,id,body] of geometry) assert.match(body,/"M/i,id);
+  for(const m of vector.matchAll(/"([^"]+)" to R\.drawable\.[a-z0-9_]+/g)) ids.add(m[1]);
+  const protectedIds=new Set([...registry.slice(registry.indexOf("private val protectedIdentityIds"),registry.indexOf("fun asset(id")).matchAll(/"([^"]+)"/g)].map(m=>m[1]));
+  for(const id of Object.keys(manifest.assets)) assert.ok(protectedIds.has(id)||ids.has(id),"missing vector: "+id);
+  for(const id of ["chatgpt","github","ubuntu","opencode","hermes-agent","btc","eth","sol","paste","voice-notes","fusion-core"]) assert.ok(ids.has(id),id);
+  assert.match(vector,/paths\[id\] \?: paths\.getValue\("help"\)/);
+  assert.match(design,/Unregistered vector icon/);
   assert.match(registry,/fun tintedAsset\(id: String\): Int\? = inkMasks\[id\] \?: asset\(id\)/);
   for(const id of ["play","pause","stop","end-call","mute","copy","timer","grid"]){
     assert.ok(manifest.inkMasks[id],id);
@@ -140,24 +154,33 @@ test("remaining embedded tool, template, terminal and notification artwork uses 
   }
   assert.match(web,/openRawResource\(drawable\)/);
   assert.match(web,/data:image\/webp;base64,/);
+  assert.match(web,/AksaraVectorIcons\.svgMarkup\("back"/);
+  assert.match(web,/AksaraVectorIcons\.svgMarkup\("play"\)/);
+  assert.match(web,/AksaraVectorIcons\.svgMarkup\("stop"\)/);
   assert.doesNotMatch(html,/▶ Run Code|■ Henti|← Bilik Antara/);
   assert.match(read(p+"feature/chat/UnifiedNotificationEngine.kt"),/R\.drawable\.sara_notification_status/);
 });
 
 // Owner-authorized physical QA regression: white swatch is default; artwork is explicit.
-test("ordinary assets follow global ink by default and retain explicit artwork or identity color",()=>{
-  const design=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
-  assert.match(design,/authoredColor \|\| \(customize && neutralIcon && !saraPaletteActive && !customIconInk\)/);
-  assert.match(design,/val showArtwork=useOriginalHumanisticArtwork\(\s*authoredColor, customize, neutralIcon, AksaraThemeState\.saraPalette!=null,\s*appearance\?\.customIconInk!=false/);
+test("ordinary vector icons follow the selected swatch and protected identity marks retain authored color",()=>{
+  const p="android-native/app/src/main/java/my/aksara/nativeapp/";
+  const design=read(p+"core/design/AksaraDesign.kt");
+  const vector=read(p+"core/design/AksaraVectorIcons.kt");
   const renderer=design.slice(design.indexOf("@Composable fun AksaraIcon("),design.indexOf("/** Light/Dark retain"));
-  assert.doesNotMatch(renderer,/79B9EF|isInkArtwork|defaultArtwork|Color\.White/);
-  assert.match(design,/val drawable=if\(showArtwork\) originalDrawable else\s*\(if\(directAsset\) HumanisticArtwork\.tintedAsset\(name\) else HumanisticArtwork\.tintedIcon\(name\)\)/);
-  assert.match(design,/HumanisticArtwork\.needsDetailInkMask\(name,directAsset\)/);
-  assert.match(design,/rememberHumanisticDetailMask\(originalDrawable\)/);
-  assert.match(registry,/in protectedIdentityIds/);
-  assert.match(design,/colorFilter=if\(showArtwork\) null else/);
+  assert.match(design,/\): Boolean = authoredColor/);
+  assert.match(renderer,/AksaraVectorIcons\.preserveIdentity\(name,directAsset,navigationInk\)/);
+  assert.match(renderer,/customize && \(color==AksaraColors\.foregroundInk \|\| color==AksaraUnifiedGlass\.highlightInk\)->uiIconAccent\(\)/);
+  assert.match(renderer,/customize && neutralIcon->uiCustomIcon\(color\)/);
+  assert.match(renderer,/drawPath\(it,ink,style=Stroke/);
+  assert.match(renderer,/ColorFilter\.tint\(ink\)/);
+  assert.match(vector,/HumanisticArtwork\.usesAuthoredColor\(name,directAsset\)/);
+  assert.match(vector,/!navigationInk \|\| !hasGlyph/);
+  assert.doesNotMatch(renderer,/tintedIcon|tintedAsset|rememberHumanisticDetailMask/);
+  const customize=read(p+"feature/chat/AksaraCustomize.kt");
+  assert.match(customize,/ColorEditor\(uiLabel\("Icon Color","Warna Ikon"\)/);
+  assert.match(customize,/ColorEditor\(uiLabel\("Font Color","Warna Fon"\)/);
+  assert.match(customize,/Theme default/);
 });
-
 
 test("physical QA modal and wallpaper list preserve touch and avoid full-size bitmap decoding",()=>{
   const modal=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraGlassModal.kt");

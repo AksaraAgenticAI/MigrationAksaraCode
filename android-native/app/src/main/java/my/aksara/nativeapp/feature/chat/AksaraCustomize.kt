@@ -179,7 +179,7 @@ private fun wallpaperDisplayName(id:String):String =
 @Composable private fun ColorEditor(title:String,current:String,onDefault:(()->Unit)?=null,onApply:(String)->Boolean) {
     AksaraSettingsCluster {
         AksaraText(title,size=12f,weight=600)
-        if(onDefault!=null) AksaraButton(if(current.isEmpty())uiLabel("Default artwork · Selected","Karya asal · Dipilih") else uiLabel("Default artwork","Karya asal"),onDefault,Modifier.fillMaxWidth(),height=36.dp)
+        if(onDefault!=null) AksaraButton(if(current.isEmpty())uiLabel("Theme default · Selected","Lalai tema · Dipilih") else uiLabel("Theme default","Lalai tema"),onDefault,Modifier.fillMaxWidth(),height=36.dp)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             appearancePresets.forEach { preset->
