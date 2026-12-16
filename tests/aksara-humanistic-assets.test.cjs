@@ -147,11 +147,10 @@ test("remaining embedded tool, template, terminal and notification artwork uses 
 // Physical QA regression: the bundled original must be rendered by default.
 test("default ordinary icons keep original art and protected/custom ink stays tinted",()=>{
   const design=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
-  assert.match(design,/val defaultAppearance=customize && neutralIcon && AksaraThemeState\.saraPalette==null/);
-  assert.ok(design.includes("appearance?.customIconInk!=true"));
-  assert.ok(design.includes("val defaultArtwork=defaultAppearance && !inkArtwork"));
-  assert.ok(design.includes("defaultAppearance && inkArtwork->readableAppearanceInk"));
-  assert.match(design,/val showArtwork=authoredColor \|\| defaultArtwork/);
+  assert.match(design,/authoredColor \|\| \(customize && neutralIcon && !saraPaletteActive && !customIconInk\)/);
+  assert.match(design,/val showArtwork=useOriginalHumanisticArtwork\(\s*authoredColor, customize, neutralIcon, AksaraThemeState\.saraPalette!=null,\s*appearance\?\.customIconInk==true/);
+  const renderer=design.slice(design.indexOf("@Composable fun AksaraIcon("),design.indexOf("/** Light/Dark retain"));
+  assert.doesNotMatch(renderer,/79B9EF|isInkArtwork|defaultArtwork|Color\.White/);
   assert.match(design,/val drawable=if\(showArtwork\) originalDrawable else HumanisticArtwork\.tintedIcon\(name\)/);
   assert.match(design,/colorFilter=if\(showArtwork\) null else/);
 });
@@ -254,4 +253,38 @@ test("camera control resolves composable accessibility label before non-composab
   assert.ok(camera.includes("val localizedLabel = cameraDisplayLabel(label)"));
   assert.ok(camera.includes("semantics{contentDescription=localizedLabel}"));
   assert.ok(!camera.includes("semantics{contentDescription=cameraDisplayLabel(label)}"));
+});
+
+// Check the bundled color and transparency payloads, not just renderer source.
+test("all 92 default ink artwork files contain the approved non-monochrome color planes",()=>{
+  const stored=storedEntries(archive);
+  const ink=Object.entries(manifest.assets).filter(([,a])=>a.category==="ink");
+  assert.equal(ink.length,92);
+  const palettes={"clay":"c473774645ef7bf0f3c6ce7fff9101547326d22c5ae89fc8a682753e35ac6a6c","rose":"dee449e10d719572f8ce81a3122c626d3f0df13ceaaa106ae3f3087074de6f9f","sage":"db726027b8dc565a6982ac6fdef55d15ad616271a7e0c756e1ee7ead8fe4b96a","mauve":"7e5627429c597805fbeceacfd3933ebd322f186cd3929019ae4c830d64024452","brick":"81ee3a6d290c84c18840030b48e8b557d74acccd0fc4dfd25653d65f779425b5","leaf":"a3234f855aac96305f22a9f90f0c2e5e5145e941a5d51b1abeeaaf19f36b1606"};
+  for(const [id,a] of ink){
+    const data=stored.get("drawable-nodpi/"+a.resource+".webp");
+    const chunks=new Map();
+    for(let i=12;i+8<=data.length;){
+      const name=data.toString("ascii",i,i+4),size=data.readUInt32LE(i+4);
+      assert.ok(i+8+size<=data.length,id);
+      chunks.set(name,data.subarray(i+8,i+8+size));i+=8+size+(size%2);
+    }
+    assert.ok(chunks.has("ALPH") && chunks.has("VP8 ") && chunks.has("VP8X"),id);
+    assert.equal(chunks.get("VP8X")[4],95,id);assert.equal(chunks.get("VP8X")[7],95,id);
+    assert.ok(Object.hasOwn(palettes,a.authoredPalette),id);
+    assert.equal(sha(chunks.get("VP8 ")),palettes[a.authoredPalette],id);
+    assert.equal(sha(chunks.get("VP8 ")),a.colorPlaneSha256,id);
+    assert.equal(sha(chunks.get("ALPH")),a.alphaSha256,id);
+  }
+});
+
+
+test("studio template art preserves authored colors and packaged icon pixels are checked on Android",()=>{
+  const studio=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/studio/StudioTemplateGallery.kt");
+  assert.ok(studio.includes("HumanisticAsset(template.artwork,Modifier.size(48.dp))"));
+  assert.doesNotMatch(studio,/HumanisticAsset\(template\.artwork,[^\n]*Color\.White/);
+  const android=read("android-native/app/src/androidTest/java/my/aksara/nativeapp/AttributionAndLiteUiTest.kt");
+  assert.ok(android.includes("packagedHumanisticInkArtworkDecodesInColorWithTransparentBounds"));
+  assert.ok(android.includes("BitmapFactory.decodeResource"));
+  assert.ok(android.includes("Color.alpha(it)==0"));
 });

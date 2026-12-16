@@ -84,8 +84,7 @@ internal fun StudioTemplateGallery(onSelect:(ImageTemplate)->Unit) {
                     Column(Modifier.fillMaxSize().padding(12.dp),
                         verticalArrangement=Arrangement.SpaceBetween) {
                         Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center) {
-                            val ink=template.artwork in setOf("home","fusion-core","person-outline","moon","book","package","layers","palette")
-                            HumanisticAsset(template.artwork,Modifier.size(48.dp),if(ink)Color.White else null)
+                            HumanisticAsset(template.artwork,Modifier.size(48.dp))
                         }
                         AksaraText(template.title,size=12.5f,weight=700,
                             color=Color.White)
