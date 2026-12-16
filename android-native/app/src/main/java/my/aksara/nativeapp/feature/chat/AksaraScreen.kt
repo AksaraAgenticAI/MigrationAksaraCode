@@ -448,8 +448,9 @@ const val WelcomeText = "Good to see you, curious mind."
     val ambientPresentation by vm.ambient.islandState.collectAsStateWithLifecycle()
     val ambientIsland=ambientPresentation?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L}?.text
     var islandHeight by remember{mutableIntStateOf(0)}
+    var reserveIslandSpace by remember{mutableStateOf(true)}
     var saraShortcutsVisible by remember{mutableStateOf(false)}
-    val islandSlotHeight=with(LocalDensity.current){islandHeight.toDp()}
+    val measuredIslandSlotHeight=with(LocalDensity.current){islandHeight.toDp()}
     val ambientUsers=remember(state.messages){AmbientProfile.activeUsers(state.messages)}
     val ambientLanguage=uiLabel("en","ms")
     val ambientProfile=remember(ambientUsers,state.archive,state.memoryEnabled,state.memoryNotes,ambientLanguage){
@@ -512,6 +513,10 @@ const val WelcomeText = "Good to see you, curious mind."
     val experienceProgress by androidx.compose.animation.core.animateFloatAsState(experienceTarget,
         animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.tween(320) else androidx.compose.animation.core.snap(),label="sara-experience-crossfade")
     val experienceCrossfade=motionBudget&&aksaraAnimationsEnabled()&&kotlin.math.abs(experienceProgress-experienceTarget)>.001f
+    val islandSlotHeight by androidx.compose.animation.core.animateDpAsState(
+        if(reserveIslandSpace)measuredIslandSlotHeight else 0.dp,
+        animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),
+        label="adaptive-sara-anchor-space")
     CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
     workspaceModal()
     CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides { islandOpen=true },LocalWorkspaceSelection provides workspaceSelection,LocalSaraExperienceCrossfade provides experienceCrossfade){
@@ -697,7 +702,8 @@ const val WelcomeText = "Good to see you, curious mind."
                     onActivity={islandOpen=true},onShortcutsVisibilityChange={saraShortcutsVisible=it},showCharacter=!voicePresentation,allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,
                     onTopicTalk={draft->openSaraChatLaunch(NativeLaunch(target="chat",text=draft,focusComposer=true))},
                     onMemoryReview={openSaraChatLaunch(NativeLaunch(target="memory-summary"))},
-                    onGoalSave=vm::savePersonalGoal,onGoalDelete=vm::deletePersonalGoal,onDiscoverySave=vm::saveSaraDiscovery,allowPlayfulIdle=page==chatPage&&!modalActive)
+                    onGoalSave=vm::savePersonalGoal,onGoalDelete=vm::deletePersonalGoal,onDiscoverySave=vm::saveSaraDiscovery,allowPlayfulIdle=page==chatPage&&!modalActive,
+                    onReserveSpaceChange={reserveIslandSpace=it})
             }
         }
     } else SideEffect{islandHeight=0}

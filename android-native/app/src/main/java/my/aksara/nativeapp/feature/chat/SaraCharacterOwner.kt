@@ -39,6 +39,12 @@ internal class SaraCharacterOwner {
     private data class Slot(val surface:SaraCharacterSurface,val presentation:SaraCharacterPresentation?=null,val geometry:SaraCharacterGeometry?=null)
     private val slots=mutableStateMapOf<Any,Slot>()
     var idleBlocked by mutableStateOf(false)
+    var anchorDetached by mutableStateOf(false)
+        private set
+    fun updateAnchorPlacement(free:Boolean,position:Offset?,anchor:Offset,halfRowPx:Float){
+        val detached=free&&position!=null&&kotlin.math.abs(position.y-anchor.y)>halfRowPx
+        if(anchorDetached!=detached)anchorDetached=detached
+    }
     var voicePickerVisible by mutableStateOf(false)
     var anchorTap by mutableStateOf<(() -> Unit)?>(null)
     fun targetSurface():SaraCharacterSurface? = slots.values.filter{it.presentation!=null&&it.geometry!=null}.maxByOrNull{it.surface.ordinal}?.surface
@@ -82,6 +88,8 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
     val density=LocalDensity.current
     val baseWidth=with(density){68.dp.toPx()}
     val baseHeight=with(density){54.dp.toPx()}
+    val anchorHalfRow=with(density){42.dp.toPx()}
+    DisposableEffect(owner){onDispose{owner.updateAnchorPlacement(false,null,Offset.Zero,0f)}}
     var previousTarget by remember{mutableStateOf<Pair<SaraCharacterPresentation,SaraCharacterGeometry>?>(null)}
     SideEffect{if(target!=null)previousTarget=target}
     val geometry=(target?:previousTarget)?.second
@@ -120,6 +128,9 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
         SaraCharacterTranslation(anchored,free,freePositionState,::bound,spec){xState,yState->
         val x by xState
         val y by yState
+        // Publish only a placement boundary crossing, not every animation frame.
+        val position=if(free)freePositionState.value else null
+        SideEffect{owner.updateAnchorPlacement(free,position,anchored,anchorHalfRow)}
         // Keep the composition and its animation state alive even during transient slot removal.
         SaraMascot(presentation?.state?:SaraMotionState.IDLE,presentation?.engaged==true,
             modifier=Modifier.graphicsLayer{translationX=x;translationY=y;scaleX=widthScale;scaleY=heightScale;alpha=if(shown)1f else 0f}
