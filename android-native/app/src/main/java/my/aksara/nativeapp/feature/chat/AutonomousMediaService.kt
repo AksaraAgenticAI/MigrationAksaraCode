@@ -27,7 +27,7 @@ internal class AutonomousRenderException(message:String,cause:Throwable?=null):E
 /** Explicit, local-only video job. Never turn model/user text into executable shell. */
 internal object AutonomousVideo {
     data class Spec(val seconds:Int,val width:Int,val height:Int,
-        val scene:AutonomousScene.Plan=AutonomousScene.Plan(AutonomousScene.Style.PROMO,"Aksara A.I."),val fps:Int=24,val backgroundArtifactId:String?=null)
+        val scene:AutonomousScene.Plan=AutonomousScene.Plan(AutonomousScene.Style.PROMO,"Aksara"),val fps:Int=24,val backgroundArtifactId:String?=null)
     private val request=Regex("""^(?:(?:aksara|tolong|please|aku\s+nak|aku\s+mahu|boleh\s+kau|boleh\s+tak|cuba)\s*[,:\s]+\s*)*(?:buat(?:kan)?|jana(?:kan)?|hasilkan|cipta(?:kan)?|bina|create|generate|render|animasikan)\s+(?:aku\s+)?(?:satu\s+|sebuah\s+)?(?:video|animasi|animation)\s+.+$""",RegexOption.IGNORE_CASE)
     fun matches(text:String):Boolean=text.length<=4000&&!text.contains('\n')&&request.matches(text.trim())
     val resolutions=listOf("720p","1080p")

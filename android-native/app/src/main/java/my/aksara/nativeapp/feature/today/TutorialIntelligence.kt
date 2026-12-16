@@ -107,10 +107,10 @@ internal object TutorialIntelligence {
     fun answer(question:String):String?{
         val q=question.trim()
         val prefix=Regex("""^(?:tutorial|panduan aksara|cara guna aksara)\s*:\s*(.*)$""",RegexOption.IGNORE_CASE).matchEntire(q)
-        val topic=prefix?.groupValues?.get(1)?:if(q.equals("tutorial aksara",true)||q.equals("aksara ai tutorial",true))"" else return null
-        if(topic.isBlank())return "**Aksara AI Tutorial · Master the Intelligence**\n\n"+TutorialRegistry.categories.joinToString("\n"){"- "+it.title}+"\n\nTaip tutorial: nama fungsi untuk panduan setempat. Tiada arahan dijalankan."
+        val topic=prefix?.groupValues?.get(1)?:if(q.equals("tutorial aksara",true)||q.equals("aksara tutorial",true)||q.equals("aksara ai tutorial",true))"" else return null
+        if(topic.isBlank())return "**Aksara Tutorial · Master the Intelligence**\n\n"+TutorialRegistry.categories.joinToString("\n"){"- "+it.title}+"\n\nTaip tutorial: nama fungsi untuk panduan setempat. Tiada arahan dijalankan."
         val hits=search(topic).take(3)
-        if(hits.isEmpty())return "Tiada panduan sepadan dalam registry. Buka Aksara AI Tutorial untuk kategori lengkap."
+        if(hits.isEmpty())return "Tiada panduan sepadan dalam registry. Buka Aksara Tutorial untuk kategori lengkap."
         return hits.joinToString("\n\n"){h->val l=h.lesson;"**"+l.title+"**\n"+l.purpose+"\n\nCara: "+l.steps+"\nEngine: "+l.engine+"\nKeperluan: "+l.requirements.joinToString{it.name}.ifBlank{"Tiada keperluan khas"}+
             (if(l.examples.isEmpty())"" else "\nContoh:\n"+l.examples.joinToString("\n"){"- "+it.text})+
             (if(l.trouble.isBlank())"" else "\nJika gagal: "+l.trouble)

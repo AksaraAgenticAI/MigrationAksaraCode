@@ -119,7 +119,9 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(today,/gestureMessage="Refreshing Data"/);
 
  const about=read("feature/chat/AksaraAboutContent.kt");
- for(const text of ["AKSARA A.I","ANTARA AKSARA DAN CODE","Built for curious minds and endless ideas.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
+ for(const text of ["AKSARA","ANTARA AKSARA DAN CODE","Built for curious minds and endless ideas.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
+ assert.match(about,/AksaraText\("AKSARA",/);
+ assert.doesNotMatch(about,/AKSARA A\.I/i);
  assert.match(about,/R\.drawable\.aksara_icon_transparent/);
 
  const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),"utf8");

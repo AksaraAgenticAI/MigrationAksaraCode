@@ -61,7 +61,7 @@ import java.util.concurrent.TimeUnit
             }
         },Modifier.fillMaxWidth())
     } else {
-        AksaraButton(uiLabel("Send to Aksara A.I.","Hantar kepada Aksara A.I."),{
+        AksaraButton(uiLabel("Send to Aksara","Hantar kepada Aksara"),{
             val q=topic.trim()
             if(tab=="wiki"&&q.length>=2)onAsk("Cari rujukan Wikipedia tentang "+q+". Nyatakan sumber dan batas bukti.")
             else if(tab=="url"){

@@ -164,7 +164,7 @@ import my.aksara.nativeapp.feature.tools.*
                         "external-home" -> {
                             val context=LocalContext.current
                             Spacer(Modifier.height(15.dp))
-                            AksaraText(uiLabel("You will leave Aksara A.I and open the main website.","Anda akan dibawa keluar dari aplikasi Aksara A.I ke laman web utama Shaiful Ridhwan."),
+                            AksaraText(uiLabel("You will leave Aksara and open the main website.","Anda akan dibawa keluar dari aplikasi Aksara ke laman web utama Shaiful Ridhwan."),
                                 size=13f,line=20f,color=AksaraColors.text)
                             Spacer(Modifier.height(18.dp))
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {

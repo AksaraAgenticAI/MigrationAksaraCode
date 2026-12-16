@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-12-14",
+  "updated": "2026-12-16",
   "policy": {
     "scope": "bundled-offline-curated",
     "memory_default": true,
@@ -14,10 +14,11 @@
       "aliases": [
         "siapa aksara",
         "aksara ai",
-        "identiti aksara"
+        "identiti aksara",
+        "apa itu aksara"
       ],
       "facts": [
-        "Aksara A.I ialah aplikasi Android native untuk perbualan, kreativiti dan kerja teknikal. Android mengurus konteks, memori, permission dan execution; model menjalankan inferens.",
+        "Nama produk ialah Aksara, aplikasi Android native standalone untuk perbualan, kreativiti, produktiviti dan kerja teknikal. Android mengurus konteks, memori, permission dan execution; model menjalankan inferens.",
         "Identiti produk tidak berubah apabila provider bertukar. Nama vendor dalam soalan bukan pemilihan provider. Provider/model sebenar mesti daripada metadata respons atau Intelligence Inspector.",
         "Sara mempunyai personaliti dan pengalaman tersendiri tetapi menggunakan pengetahuan pengguna daripada Unified Memory yang sama."
       ]
@@ -35,7 +36,8 @@
         "Chat Engine Android Native mengurus sejarah sesi, ringkasan, memory dan konteks untuk memahami soalan susulan.",
         "Model tak berkongsi memory dalaman. Aksara perlu membawa konteks relevan apabila provider bertukar.",
         "Memory jangka panjang berbeza daripada sejarah sesi dan ON secara lalai.",
-        "Dynamic Island menggunakan tempoh monotonic Ambient merentas navigasi. Undo terhad kepada giliran teks awal yang layak, membatalkan request tepat dan memadam pasangan mesej secara setempat; bukan menarik balik data yang telah dihantar kepada provider."
+        "Dynamic Island menggunakan tempoh monotonic Ambient merentas navigasi. Undo terhad kepada giliran teks awal yang layak, membatalkan request tepat dan memadam pasangan mesej secara setempat; bukan menarik balik data yang telah dihantar kepada provider.",
+        "AI Models menempatkan ChatGPT Plus, Agentic (Cortex Engine), Aksara Free Fallback, On-Device LLM, Dreaming Memory dan Thinking Mode dalam Adaptive; BYOK ialah tab berasingan."
       ]
     },
     {
@@ -54,7 +56,8 @@
         "Adaptive Free Fallback merangkumi NaraRouter, OpenRouter, Groq, Gemini, SeaLion (SEA-LION), CloudFlare, Crow-LLM (CrowLLM) dan ApisFree-LLM (APIsFreeLLM). Kilo Gateway kekal dalam Hermes; Gemini Live dan AI Horde bukan provider chat teks.",
         "Gateway menilai laluan layak, kesihatan, kuota, kemampuan dan cooldown. Protected context memerlukan izin perkongsian sebelum provider tambahan boleh menerima konteks. Ready tidak membuktikan Online.",
         "Change API Key tersedia untuk provider Adaptive yang menyokong credential; ApisFree-LLM anonymous. Credential Adaptive berasingan daripada BYOK dalam vault encrypted; Cloudflare perlu account ID dan Groq perlu pengesahan free-tier.",
-        "ChatGPT Plus ialah akses akaun pilihan; Alibaba Cloud Paid Core digugurkan. FreeAPILLM ialah endpoint alternatif APIsFreeLLM, bukan provider/kuota baharu. Susunan UI bukan bukti provider benar-benar dipilih."
+        "ChatGPT Plus ialah akses akaun pilihan; Alibaba Cloud Paid Core digugurkan. FreeAPILLM ialah endpoint alternatif APIsFreeLLM, bukan provider/kuota baharu. Susunan UI bukan bukti provider benar-benar dipilih.",
+        "Context Sharing ON secara lalai bagi pemasangan peribadi; pilihan OFF disimpan. Laluan Adaptive moden menilai provider layak tanpa keutamaan vendor, dengan permission dan capability sebenar."
       ]
     },
     {
@@ -127,7 +130,7 @@
       ],
       "facts": [
         "Liquid Glass menggunakan Light/Dark dan wallpaper focus; tiada outline putih yang tidak diperlukan. Gold accent lama bukan tema semasa.",
-        "Colors menggunakan swatch icon dan font berasingan, tanpa input HEX. Semantic status dan logo rasmi kekal; mascot Sara tidak mengambil warna global biasa.",
+        "White (F4F7FB) ialah swatch ikon biasa lalai. Aset Humanistik, font berasingan, identiti provider, Sara dan warna status semantik dikekalkan mengikut kontrak build. Veil Of Clouds ialah wallpaper lalai.",
         "Dynamic Island dan notification menggunakan status operasi sebenar; permission dan lifecycle Android mesti dihormati. Pengesahan visual dan aksesibiliti peranti diperlukan."
       ]
     },
@@ -238,7 +241,8 @@
       "facts": [
         "Unified Memory milik Android, local-first, bebas provider dan sesi. Aksara dan Sara berkongsi nota kanonik; Tell Me memerlukan persetujuan menyimpan.",
         "Memory Summary memaparkan nota yang boleh disunting; sejarah encrypted serta indeks terbitan berbeza daripada nota pengguna. Correction/forget mempunyai revision markers.",
-        "native-episodic-v1 ialah laluan retrieval arkib, bukan model generatif. Jangan dakwa penyimpanan, recall atau pemadaman berjaya tanpa bukti runtime."
+        "native-episodic-v1 ialah laluan retrieval arkib, bukan model generatif. Jangan dakwa penyimpanan, recall atau pemadaman berjaya tanpa bukti runtime.",
+        "Dreaming Memory E5 ialah laluan lalai; Hybrid menggunakan model setempat yang layak. Memory Summary membenarkan penyuntingan dan pemadaman nota kanonik dengan penyegerakan indeks; status konfigurasi bukan bukti recall atau simpan berjaya."
       ]
     },
     {
@@ -254,7 +258,8 @@
       ],
       "facts": [
         "OpenCode dan Hermes menyediakan backend kerja coding/agentic dalam workspace yang dibenarkan. Cortex Code menggunakan pilihan Local atau SSH dan sesi/approval yang terikat pada job.",
-        "API key dan memory Main Chat tidak dipindah automatik ke agent. LSP, debugger, SFTP dan port forwarding tertakluk pada laluan disokong serta bukti runtime; launcher bukan bukti execution."
+        "API key dan memory Main Chat tidak dipindah automatik ke agent. LSP, debugger, SFTP dan port forwarding tertakluk pada laluan disokong serta bukti runtime; launcher bukan bukti execution.",
+        "Agentic (Cortex Engine) berada selepas ChatGPT Plus dalam Adaptive. Ia menggunakan runtime/workspace engineering yang layak, bukan model bahasa baharu."
       ]
     },
     {
@@ -266,9 +271,10 @@
         "web crawler"
       ],
       "facts": [
-        "Web Intelligence ialah laluan yang sedang dibangunkan untuk membaca kandungan HTTPS awam, menyelesaikan URL daripada konteks chat dan melakukan crawl terkawal dalam domain yang sama.",
+        "Web Intelligence ialah laluan untuk untuk membaca kandungan HTTPS awam, menyelesaikan URL daripada konteks chat dan melakukan crawl terkawal dalam domain yang sama.",
         "Kandungan yang berjaya dibaca boleh dihantar sebagai bukti kepada provider yang menjawab. Pembaca HTML bukan browser yang menjalankan JavaScript.",
-        "Status akses web sebenar mesti disahkan melalui hasil tool. Jangan anggap PR atau nama feature sebagai bukti deployment berjaya."
+        "Status akses web sebenar mesti disahkan melalui hasil tool. Jangan anggap PR atau nama feature sebagai bukti deployment berjaya.",
+        "Web Search biasa ialah selector On/Off dalam Attachment, lalai On dan disimpan. URL reading, Deep Research, MCP dan carian visual eksplisit mempunyai laluan sendiri."
       ]
     },
     {
@@ -307,7 +313,8 @@
       ],
       "facts": [
         "CameraX dan photo picker menyerahkan gambar terpilih kepada Main Chat. Capture bergantung pada permission, lifecycle dan preview streaming.",
-        "Image understanding BYOK mempunyai adapter OpenAI, Claude, Gemini dan OpenRouter, tetapi sokongan model perlu diuji. Carian visual awam menggunakan Adaptive."
+        "Image understanding BYOK mempunyai adapter OpenAI, Claude, Gemini dan OpenRouter, tetapi sokongan model perlu diuji. Carian visual awam menggunakan Adaptive.",
+        "Record Video membuka Camera Vision dalam VIDEO mode; Photo kekal laluan kamera sedia ada. Uji capture, attach dan pemahaman pada peranti."
       ]
     },
     {
@@ -333,20 +340,24 @@
       ],
       "facts": [
         "Aksara HUB menyediakan pemain muzik dan editor video. Playback dan export bergantung pada sumber, codec, runtime dan izin.",
-        "Video prosedural melalui FFmpeg bukan penjanaan video AI fotorealistik."
+        "Video prosedural melalui FFmpeg bukan penjanaan video AI fotorealistik.",
+        "Penjanaan atau analisis media menggunakan provider dengan adapter/capability sah apabila tersedia; jenis media, kos dan bukti hasil perlu disahkan. Bukan dakwaan pariti semua provider."
       ]
     },
     {
       "id": "skills",
-      "title": "Skill Plugins",
+      "title": "Skill dan MCP",
       "aliases": [
         "skill plugins",
         "plugin skill",
-        "official skills"
+        "official skills",
+        "skill",
+        "mcp"
       ],
       "facts": [
         "Katalog skill dibundel sebagai panduan yang dipilih pengguna, bukan kuasa execution. Core playbook, learned skill dan skill agent berasingan.",
-        "MCP mempunyai endpoint policy, allowlist, schema validation dan kelulusan tool."
+        "MCP mempunyai endpoint policy, allowlist, schema validation dan kelulusan tool.",
+        "Skill dan MCP dibuka dari Connector dalam Attachment; guide yang dipilih tidak menambah permission. Katalog dan pelaksanaan kekal berasingan."
       ]
     },
     {
@@ -376,7 +387,8 @@
       ],
       "facts": [
         "Documents mengekstrak teks daripada lampiran yang disokong; E5-Small membantu ranking chunk apabila tersedia.",
-        "PDF terpilih mempunyai had 22 MiB dan OCR Latin sehingga tiga halaman pertama. Bukan indeks seluruh Library."
+        "Laluan OCR Latin legacy PDF terpilih mempunyai had 22 MiB dan tiga halaman pertama; laluan ekstrak teks/adapter dokumen lain mengikut kontrak sebenar. Bukan indeks seluruh Library.",
+        "Lampiran teks dan raw media menggunakan adapter yang layak mengikut capability, format, permission dan transport; sokongan universal belum disahkan. Had OCR legacy tidak membuktikan had semua laluan PDF."
       ]
     },
     {
@@ -390,7 +402,8 @@
       "facts": [
         "Android memiliki Unified Memory, sesi encrypted dan konteks; E5-Small, SQLite vector dan Knowledge Graph ialah indeks terbitan. Memory OFF membersihkan indeks berkaitan.",
         "Adaptive, BYOK, ChatGPT Plus, Local dan Sara menggunakan sempadan konteks serta izin sedia ada. Provider menjalankan inferens, bukan memiliki identiti atau memori Aksara.",
-        "Knowledge base ialah fakta kurasi produk, bukan status langsung. Askesis research dan kerja PR terbuka bukan kemampuan production."
+        "Knowledge base ialah fakta kurasi produk, bukan status langsung. Askesis research dan kerja PR terbuka bukan kemampuan production.",
+        "Canonical Shared Brain digunakan oleh Chat gateway, BYOK dan Voice melalui asset disegerakkan; Local menggunakan Journey dan registry fakta kurasi. Penjenamaan tidak menukar model, persona, memori atau identifier teknikal."
       ]
     },
     {
@@ -434,7 +447,8 @@
       "facts": [
         "Sara ialah pengalaman personal assistant dengan personaliti, Home, Voice dan mascot autonomi. Sara tidak menggantikan identiti Aksara.",
         "Tell Me ialah discovery sukarela; penyimpanan jawapan memerlukan persetujuan dan resit sebenar. Sara dan Aksara menggunakan Unified Memory Android yang sama.",
-        "Pergerakan bebas mascot ialah reka bentuk, bukan automatik bug. Kejayaan 35 domain tidak boleh didakwa tanpa ujian."
+        "Pergerakan bebas mascot ialah reka bentuk, bukan automatik bug. Kejayaan 35 domain tidak boleh didakwa tanpa ujian.",
+        "Sara berkongsi host dengan Dynamic Island, dock di kiri semasa status aktif dan menggunakan Unified Memory yang sama. Status dan notifikasi bukan bukti tugas berjaya."
       ]
     },
     {
@@ -448,7 +462,8 @@
       "facts": [
         "Katalog 13: GitHub, Netlify, Sentry, Notion, Gmail, Google Drive, Calendar, Docs, Sheets, Slides, Chat, Tasks dan Contacts. Connectors berada di Attachments dan Settings/Privacy, bukan Aksara HUB.",
         "Guna registry MCP dan OAuth sedia ada. Sambungan, scope, tool allowlist, data sharing dan kelulusan tindakan adalah sempadan berbeza.",
-        "Katalog bukan bukti akaun telah connected atau tool berjaya dijalankan."
+        "Katalog bukan bukti akaun telah connected atau tool berjaya dijalankan.",
+        "Directory Connector menghimpunkan Skill dan MCP, empat connector standalone serta Google Workspace. OAuth, Manage, scope dan tool execution tidak berubah."
       ]
     },
     {

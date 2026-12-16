@@ -54,7 +54,7 @@ internal object NativeEntry {
 class AksaraQuickTile : TileService(){
     override fun onStartListening(){
         super.onStartListening()
-        qsTile?.apply{label="Aksara A.I.";state=Tile.STATE_INACTIVE;updateTile()}
+        qsTile?.apply{label="Aksara";state=Tile.STATE_INACTIVE;updateTile()}
     }
     @Suppress("DEPRECATION")
     override fun onClick(){

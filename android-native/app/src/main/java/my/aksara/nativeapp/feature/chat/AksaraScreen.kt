@@ -1227,7 +1227,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                         onListen=if(message.role=="assistant" && !message.incomplete) ({if(speech.owner==null&&!voiceHolding)listen.toggle(message.id,UnifiedContextEngine.visibleAssistantText(message.text))}) else null,
                                         onCopy={
                                             val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            clipboard.setPrimaryClip(ClipData.newPlainText("Aksara A.I",if(message.role=="assistant")UnifiedContextEngine.visibleAssistantText(message.text) else message.text))
+                                            clipboard.setPrimaryClip(ClipData.newPlainText("Aksara",if(message.role=="assistant")UnifiedContextEngine.visibleAssistantText(message.text) else message.text))
                                         },
                                         onReuse={draft=it.substringBefore("\n\n[Lampiran: ");editingId=null;autoFollow=true},
                                         onEdit=if(message.role=="user" && !message.incomplete &&
@@ -1336,7 +1336,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 val canSubmit = state.loaded && (!state.busy || (editingId==null&&!hasAttachments&&AutonomousTaskQueue.isControl(draft))) && !attachmentLoading && !pluginLoading &&
                     (draft.isNotBlank() || hasAttachments) && (editingId==null || (!hasAttachments && selectedPlugins.isEmpty()))
                 val attachmentsDescription=uiLabel("Attachments","Lampiran")
-                val composerDescription=uiLabel("Write a message to Aksara A.I","Tulis mesej untuk Aksara A.I")
+                val composerDescription=uiLabel("Write a message to Aksara","Tulis mesej untuk Aksara")
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
                 AksaraGlassSurface(
@@ -1643,7 +1643,7 @@ private val CloudChatBubbleShape=androidx.compose.foundation.shape.GenericShape 
     val shape=CircleShape
     Box(Modifier.size(13.dp).clip(shape)) {
         Image(painter=painterResource(if(AksaraThemeState.theme=="dark")R.drawable.aksara_logo_dark else R.drawable.aksara_icon_transparent),
-            contentDescription=uiLabel("Aksara A.I circular avatar","Avatar bulat Aksara A.I"),modifier=Modifier.fillMaxSize(),
+            contentDescription=uiLabel("Aksara circular avatar","Avatar bulat Aksara"),modifier=Modifier.fillMaxSize(),
             contentScale=ContentScale.FillBounds)
     }
 }
