@@ -18,6 +18,7 @@ internal object NativeRequestPolicy {
     private val critical=Regex("""\b(kritik|bantah|hujah|hipotesis|andaian|bandingkan|analisis|audit|why|kenapa|bagaimana)\b""",RegexOption.IGNORE_CASE)
     fun prepare(payload:JSONObject):JSONObject{
         val out=JSONObject(payload.toString())
+        val webSearchEnabled=out.optBoolean("webSearchEnabled",true)
         // Normalize only the exact legacy app-generated prompt, including retries.
         val original=out.optString("question").let{if(it.trim()=="CAMERA_VISION_SEARCH: Cari maklumat awam berdasarkan subjek utama dalam imej ini. Kenal pasti objek atau tempat yang dapat dikenal pasti secara visual, hasilkan pertanyaan carian awam yang ringkas tanpa maklumat peribadi, kemudian bentangkan sumber yang relevan.")"CAMERA_VISION_SEARCH: Cari maklumat awam berdasarkan subjek utama dalam imej ini. Kenal pasti objek atau tempat yang dapat dikenal pasti secara visual, hasilkan pertanyaan carian awam yang ringkas tanpa butiran identiti individu, kemudian bentangkan sumber yang relevan." else it}
         if(original!=out.optString("question"))out.put("question",original)
@@ -123,13 +124,13 @@ internal object NativeRequestPolicy {
         val publicSkillResearch=hasSelectedSkills&&equalPool&&contextFallback&&!hasDocument&&!hasMedia&&episode.isBlank()&&!NativeSensitiveInput.detected(q)&&(directUrl||NativeCognitivePlan.requestsResearch(q))
         // An explicitly supplied public query is an independent grant for that query only.
         // The gateway constructs a separate research request without attachments or memory.
-        val isolatedPublicQuery=strategy.publicQuery?.takeIf{purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&
+        val isolatedPublicQuery=strategy.publicQuery?.takeIf{webSearchEnabled&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&
             !NativeSensitiveInput.detected(q)&&!NativeCognitivePlan.deniesSearch(q)}
         val providerManagedOutput=purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!out.optBoolean("nativeIntentOnly")&&!out.optBoolean("calculatorOnly")&&!cameraVisionSearch
         out.put("cameraVisionSearch", cameraVisionSearch)
         return out.put("nativeProtocol",VERSION).put("nativeReplyEnvelope",2).put("nativePlan",JSONObject()
             .put("purpose",purpose).put("task",task).put("effort",effort).put("visionSearch",cameraVisionSearch)
-            .put("search",isolatedPublicQuery!=null||(!hasSelectedSkills||publicSkillResearch)&&task=="research"&&(!privateContext||contextFallback)&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeCognitivePlan.deniesSearch(q))
+            .put("search",webSearchEnabled&&(isolatedPublicQuery!=null||(!hasSelectedSkills||publicSkillResearch)&&task=="research"&&(!privateContext||contextFallback)&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeCognitivePlan.deniesSearch(q)))
             .put("publicQuery",isolatedPublicQuery?:JSONObject.NULL)
             .put("depth",depth).put("coreSkills",JSONArray(coreSkills)).put("skills",JSONArray(skills)).put("domain",domain).put("format",if(pinnedMemoryProposal||memoryProposalPool||maintenancePool&&purpose=="reflection")"json" else format).put("preferredProvider",out.optString("preferredProvider").takeIf{it in providers}.orEmpty())
             .put("equalProviderPool",equalPool).put("maintenancePool",maintenancePool).put("memoryProposalPool",memoryProposalPool).put("contextFallback",contextFallback).put("safeContextFallback",safeContextFallback).put("reasoning",strategy.reasoning).put("outputBudgetMode",if(providerManagedOutput)"provider" else "bounded").put("outputBudget",if(providerManagedOutput)JSONObject.NULL else strategy.budget)

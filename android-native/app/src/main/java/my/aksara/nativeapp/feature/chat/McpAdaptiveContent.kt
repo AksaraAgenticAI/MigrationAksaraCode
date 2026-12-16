@@ -36,7 +36,7 @@ internal fun McpPluginsDialog(onClose: () -> Unit) {
     AksaraGlassModal(onClose = back, preferredHeight = if(customOpen) 520.dp else androidx.compose.ui.unit.Dp.Unspecified) {
         Column(Modifier.fillMaxWidth().then(if(customOpen) Modifier.fillMaxHeight() else Modifier)
             .padding(AksaraSpacing.dialogPadding), verticalArrangement = Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
-            AksaraDialogHeader(if (customOpen) uiLabel("Custom MCP","MCP tersuai") else uiLabel("MCP Plugins","Plugin MCP"), onBack = back)
+            AksaraDialogHeader(if (customOpen) uiLabel("Custom MCP","MCP tersuai") else "MCP", onBack = back)
             BoxWithConstraints(Modifier.fillMaxWidth().then(if(customOpen) Modifier.weight(1f) else Modifier)) {
                 val count=McpPublicCatalog.entries.count { it.id != "public-huggingface" }.coerceAtLeast(1)
                 val rowHeight = ((maxHeight - 36.dp - 4.dp*count) / count).coerceIn(34.dp, 44.dp)

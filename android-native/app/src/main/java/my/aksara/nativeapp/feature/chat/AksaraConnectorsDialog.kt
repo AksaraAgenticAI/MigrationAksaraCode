@@ -31,7 +31,7 @@ import my.aksara.nativeapp.core.mcp.StreamableMcpClient
 
 /** Hub and Attachments share this surface and the existing encrypted MCP registry. */
 @Composable
-internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
+internal fun AksaraConnectorsDialog(onClose: () -> Unit,onSkill:()->Unit,onMcp:()->Unit) {
     val context = LocalContext.current
     val service = remember(context) { McpIntegrationService.get(context.applicationContext) }
     val scope = rememberCoroutineScope()
@@ -152,6 +152,10 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                             }
                         }
                     } else {
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        AksaraButton(uiLabel("Skill","Kemahiran"),onSkill,Modifier.weight(1f),icon="skills",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy)
+                        AksaraButton("MCP",onMcp,Modifier.weight(1f),icon="mcp-plugins",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy)
+                    }
                     McpConnectorCatalog.standaloneEntries.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { item ->

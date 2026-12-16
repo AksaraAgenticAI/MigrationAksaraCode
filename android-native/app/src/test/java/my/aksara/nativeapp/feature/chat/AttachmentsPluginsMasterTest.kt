@@ -10,15 +10,15 @@ import org.junit.Test
 
 class AttachmentsPluginsMasterTest {
     @Test fun exactMenuOrderAndDistinctKnownGlyphs() {
-        assertEquals(listOf("Camera Vision","Photos","Documents","Skills","Connector","Smart Clipboard"),attachmentMenuItems.map{it.label})
-        assertEquals(6,attachmentMenuItems.map{it.icon}.distinct().size)
+        assertEquals(listOf("Camera Vision","Photos","Documents","Record Video","Connector","Web Search","Smart Clipboard"),attachmentMenuItems.map{it.label})
+        assertEquals(7,attachmentMenuItems.map{it.icon}.distinct().size)
         assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork("attachment-connector"))
         assertTrue((attachmentMenuItems.map{it.icon}+"attachment-plus").all{isKnownAksaraIcon(it)})
         assertEquals("CameraVision",attachmentMenuItems[0].category)
-        assertEquals("PluginHub",attachmentMenuItems[3].category)
+        assertEquals("RecordVideo",attachmentMenuItems[3].category)
+        assertEquals("WebSearch",attachmentMenuItems[5].category)
         assertEquals("Connectors",attachmentMenuItems[4].category)
         assertEquals("SmartClipboard",attachmentMenuItems.last().category)
-        assertEquals(listOf("Plugins","McpPlugins"),pluginMenuItems.map{it.category})
         assertEquals("cortex-paste",attachmentMenuItems.last().icon)
         assertArrayEquals(arrayOf("image/*", "video/*"),AttachmentSendPolicy.mimeTypes(attachmentMenuItems[1].category))
         assertTrue(AttachmentSendPolicy.mimeTypes(attachmentMenuItems[2].category).contains("audio/*"))

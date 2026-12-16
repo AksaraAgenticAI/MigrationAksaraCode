@@ -135,7 +135,7 @@ private suspend fun <T> ListenableFuture<T>.awaitCamera(context: Context): T =
 /** A single foreground-owned camera session. Video and photo use cases are mutually exclusive. */
 @OptIn(ExperimentalSessionConfig::class, ExperimentalHighSpeedVideo::class)
 @Composable
-internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, String) -> Boolean, availableAttachmentSlots: Int = 4) {
+internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, String) -> Boolean, availableAttachmentSlots: Int = 4, initialMode:CameraUltimateMode=CameraUltimateMode.PHOTO) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -143,7 +143,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     val executor = remember(context) { ContextCompat.getMainExecutor(context) }
     var permitted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var mic by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
-    var mode by remember { mutableStateOf(CameraUltimateMode.PHOTO) }
+    var mode by remember(initialMode) { mutableStateOf(initialMode) }
     var front by remember { mutableStateOf(false) }
     var canSwitch by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }

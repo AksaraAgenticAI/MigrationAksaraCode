@@ -133,11 +133,12 @@ function validate(p){
   providers=[taskRoute.provider];
  }
  const deny=Intent.webDenied(q);
+ const webSearchEnabled=p.webSearchEnabled!==false;
  const publicMatch=q.match(/^cari sumber awam:\s*(.+)$/i);
  const publicSkillResearch=!!skillContext&&equalPool&&contextFallback&&!episode&&!doc&&!media.length&&!files.length&&!PRIVATE.test(q)&&
     ((Intent.requestsUrlRead(q)&&!!Cap.safePublicUrl(q))||Intent.researchRequested(q));
  // Explicit current-turn public search grants only the query, never attached/private context.
- const publicQuery=purpose==="chat"&&p.nativeSynthesis!==true&&!deny&&!PRIVATE.test(q)&&publicMatch&&publicMatch[1].trim()===n.publicQuery&&n.publicQuery.length>=4&&n.publicQuery.length<=180&&!PRIVATE.test(n.publicQuery)&&!/https?:\/\//i.test(n.publicQuery)?n.publicQuery:null;
+ const publicQuery=webSearchEnabled&&purpose==="chat"&&p.nativeSynthesis!==true&&!deny&&!PRIVATE.test(q)&&publicMatch&&publicMatch[1].trim()===n.publicQuery&&n.publicQuery.length>=4&&n.publicQuery.length<=180&&!PRIVATE.test(n.publicQuery)&&!/https?:\/\//i.test(n.publicQuery)?n.publicQuery:null;
  // Only a public URL is extracted from user-authored turns; never forward the history to the reader.
  const webAllowed=purpose==="chat"&&!deny&&!PRIVATE.test(q)&&!episode&&!doc&&(!skillContext||publicSkillResearch)&&!media.length&&!files.length;
  const directUrl=webAllowed&&Intent.requestsUrlRead(q)?Cap.safePublicUrl(q):null;
@@ -146,7 +147,7 @@ function validate(p){
  const crawlUrl=crawl&&!skillContext&&!directUrl&&!followUrl?history.slice(-18).reverse().filter(m=>m.role==="user").map(m=>Cap.safePublicUrl(m.content)).find(Boolean):null;
  const url=directUrl||followUrl||crawlUrl||null;
  const explicitWebSearch=webAllowed&&(!privateContext||contextFallback)&&!url&&(n.task==="research"||n.search===true)&&Intent.researchRequested(q);
- const search=!!publicQuery||webAllowed&&(explicitWebSearch||!!url&&n.search===true&&(!privateContext||contextFallback));
+ const search=webSearchEnabled&&(!!publicQuery||webAllowed&&(explicitWebSearch||!!url&&n.search===true&&(!privateContext||contextFallback)));
  const previousTopic=search&&!skillContext&&/\b(tu|itu|tadi|tersebut|dia|lagi)\b/i.test(q)?history.slice(-18).reverse().find(m=>m.role==="user"&&m.content.length<=100&&!PRIVATE.test(m.content)&&!Cap.safePublicUrl(m.content)&&!/@|https?:/i.test(m.content))?.content:"";
  const webQuery=publicQuery||((previousTopic?previousTopic+" "+q:q).slice(0,180));
  const task=n.task==="research"&&!url&&!search&&!visionSearch&&!Intent.researchRequested(q)?"general":n.task;
@@ -162,7 +163,7 @@ function validate(p){
  const outputBudget=providerManagedOutput?null:Mesh.budget(effort,format,n.outputBudget,n.depth);
  const reviewScope=equalPool&&contextFallback&&!modelBlocked&&!episode&&!doc&&!skillContext&&!media.length&&!files.length&&!priorImagePrompt&&!synthesis&&!search&&!url;
  const verify=n.verify===true&&(equalPool?reviewScope:!privateContext)&&purpose==="chat"&&["technical","critical"].includes(n.task);
- return {q,purpose,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,visionSearch,taskInference,taskRoute,hypothesis:n.hypothesis===true&&purpose==="chat",verify};
+ return {q,purpose,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,webSearchEnabled,visionSearch,taskInference,taskRoute,hypothesis:n.hypothesis===true&&purpose==="chat",verify};
 }
 const TASK_GUIDE={
  general:"Jawab maksud sebenar pengguna secara terus. Soalan mudah tidak memerlukan esei.",
@@ -868,7 +869,7 @@ async function handler(event){
    if(!PRIVATE.test(r.q)){control.close();return response(200,handoff(decision));}
   }
   if(decision&&!PRIVATE.test(r.q)&&flags.researchEnabled&&Intent.publicWebAllowed(r,r.q,p)){
-   if(decision.action==="web.search"&&!r.url){r.search=true;r.task="research";r.webQuery=r.q.slice(0,180);}
+   if(r.webSearchEnabled&&decision.action==="web.search"&&!r.url){r.search=true;r.task="research";r.webQuery=r.q.slice(0,180);}
    if(decision.action==="web.crawl"&&r.url){r.crawl=true;}
    if(["web.read","web.crawl"].includes(decision.action)&&!r.url){control.close();return response(200,{reply:"Aku perlukan URL HTTPS awam yang tepat untuk baca atau crawl laman itu. Tiada halaman dibuka lagi.",provider:"aksara_local",model:"native-intent-router",researchStatus:"target_missing",sources:[],toolsUsed:[]});}
    // URL reading uses existing SSRF-checked target extraction. Never use a model-invented URL.
@@ -877,7 +878,7 @@ async function handler(event){
  const intentElapsedMs=Date.now()-intentStarted;
  const emit=!r.taskInference&&!recoveryEligible&&typeof event.onDelta==="function"&&!r.search&&!r.url&&r.format!=="json"&&!Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!r.imageFallback&&!r.nativeMediaGrant&&r.purpose==="chat"?text=>{emitted=true;event.onDelta(text);}:null;
  try{
-  if(r.purpose==="chat"&&!r.url&&!r.episode&&flags.researchEnabled&&!r.media.length&&!r.files.length&&!r.doc&&!r.skillContext&&Intent.publicWebAllowed(r,r.q,p)&&Facts.classify(r.q)&&(!r.search||/^(?:(?:bagaimana|macam mana|apa|berapa) (?:keadaan )?)?(?:cuaca|suhu|waktu solat|weather)\b/i.test(r.q.trim())&&!/\b(?:dan|and|serta|kemudian|berita|news|github|search|cari|kod|code)\b/i.test(r.q))){
+  if(r.webSearchEnabled&&r.purpose==="chat"&&!r.url&&!r.episode&&flags.researchEnabled&&!r.media.length&&!r.files.length&&!r.doc&&!r.skillContext&&Intent.publicWebAllowed(r,r.q,p)&&Facts.classify(r.q)&&(!r.search||/^(?:(?:bagaimana|macam mana|apa|berapa) (?:keadaan )?)?(?:cuaca|suhu|waktu solat|weather)\b/i.test(r.q.trim())&&!/\b(?:dan|and|serta|kemudian|berita|news|github|search|cari|kod|code)\b/i.test(r.q))){
    const fact=await Facts.answer(r.q,{coarseLocation:p.coarseLocation,signal:control.signal});
    if(fact?.reply){const output={...fact,provider:"aksara_local",model:"native-live-facts",reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
   }
@@ -974,7 +975,7 @@ async function handler(event){
    const recovered=await resolveIntent(r,ai,control.signal,Math.min(deadline,Date.now()+3800),{avoid:intentDecision?.provider||answer.provider,recovery:true}).catch(()=>null);
    if(recovered&&nativeHandoff.has(recovered.action))return response(200,handoff(recovered));
    if(recovered&&["web.read","web.crawl"].includes(recovered.action)&&Intent.publicWebAllowed(r,r.q,p)&&flags.researchEnabled)return response(200,{reply:"Aku perlukan URL HTTPS awam yang tepat untuk baca atau crawl laman itu. Tiada halaman dibuka lagi.",provider:"aksara_local",model:"native-intent-router",researchStatus:"target_missing",sources:[],toolsUsed:[]});
-   if(recovered?.action==="web.search"&&Intent.publicWebAllowed(r,r.q,p)&&flags.researchEnabled&&deadline-Date.now()>1200){
+   if(r.webSearchEnabled&&recovered?.action==="web.search"&&Intent.publicWebAllowed(r,r.q,p)&&flags.researchEnabled&&deadline-Date.now()>1200){
     const retryRoute={...r,search:true,webQuery:r.q.slice(0,180)};
     const rc=requestControl(Math.max(1,deadline-Date.now()-250),control.signal);
     try{

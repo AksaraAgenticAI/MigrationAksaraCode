@@ -537,6 +537,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     fun send(rawQuestion: String, documentText: String = "", documentName: String = "", media: JSONArray? = null,
              uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false, displayQuestion:String?=null, replaySara:Boolean?=null, selectedSkillIds:List<String> = emptyList()): Boolean {
+        val webSearchEnabled=ChatWebSearchPreference.enabled(getApplication<Application>())
         val question = SaraPersonalAssistant.route(rawQuestion) ?: rawQuestion
         if (SaraPersonalAssistant.requested(rawQuestion) && !SaraPersonalAssistant.isSara(question)) {
             if(state.value.busy)return false
@@ -1127,7 +1128,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     if(hits.isEmpty())"" else NativeEpisodicMemory.context(hits).takeUnless{NativeSemanticRetrieval.blocksMemory(it)}.orEmpty()
                 }else ""
                 val planAttachment=if(planSelected)ChatGptPlanRouting.attachmentParts(effective,planModel,planCatalogueModel?.inputModalities) else null
-                val planWeb=planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(routeQuestion,planModel,planCapabilities,planCatalogueModel!=null)
+                val planWeb=webSearchEnabled&&planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(routeQuestion,planModel,planCapabilities,planCatalogueModel!=null)
                 val compatiblePlanContext=effective==null&&documentText.isBlank()||planAttachment!=null
                 val planNative=if(planSelected&&compatiblePlanContext&&BuildConfig.NATIVE_CORE_ENABLED)
                     ChatGptPlanRouting.publicNative(routeQuestion,planModel,planCapabilities,planCatalogueModel!=null) else null
@@ -1706,6 +1707,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     effective, pluginContext, hasPlugin, semanticTopics, semanticContextEngine != null,
                     personalContextLimits, personalRoute, nativeEligible, semanticResolved, episode != null,
                     episode?.cloud == true, recalled, requestId,localSemanticFactTopics,sara=saraTurn)
+                payload.put("webSearchEnabled",webSearchEnabled)
                 val transportInline=if(BuildConfig.NATIVE_CORE_ENABLED&&pendingOwnerSynthesis!=null&&!localOnly&&
                     !isolatedContext&&!publicOnly&&effective==null&&!hasPlugin&&episode==null&&functionExpression==null&&
                     AdaptivePoolConsent.allowed(getApplication<Application>())&&InlineMemoryFrame.eligible(payload))

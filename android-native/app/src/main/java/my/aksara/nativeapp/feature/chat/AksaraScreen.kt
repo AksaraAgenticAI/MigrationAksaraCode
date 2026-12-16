@@ -135,6 +135,7 @@ const val WelcomeText = "Good to see you, curious mind."
         if(previewOwner!=null&&vm.state.value.messages.none{it.id==previewOwner})sentAttachmentPreview=null
     }
     var cameraVisionOpen by remember { mutableStateOf(false) }
+    var cameraVisionMode by remember { mutableStateOf(CameraUltimateMode.PHOTO) }
     var cameraVisionPrompt by remember { mutableStateOf<String?>(null) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
     var attachmentLoading by remember { mutableStateOf(false) }
@@ -623,7 +624,8 @@ const val WelcomeText = "Good to see you, curious mind."
         uploadStatus = uploadStatus,
         onCancelUpload = { uploadJob?.cancel() },
         onPickAttachment = ::launchAttachmentPicker,
-        onCameraVision = { cameraVisionOpen = true },
+        onCameraVision = { cameraVisionMode=CameraUltimateMode.PHOTO;cameraVisionOpen = true },
+        onRecordVideo = { cameraVisionMode=CameraUltimateMode.VIDEO;cameraVisionOpen = true },
         cameraVisionPrompt = cameraVisionPrompt,
         onCameraVisionPromptConsumed = { cameraVisionPrompt = null },
         onDismissError = { attachmentError = null; vm.dismissError() },
@@ -642,6 +644,7 @@ const val WelcomeText = "Good to see you, curious mind."
             CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
                 CameraVisionDialog(
                     onClose={ cameraVisionOpen=false },
+                    initialMode=cameraVisionMode,
                     availableAttachmentSlots=if (attachmentLoading || pendingRemoteSelection.isNotEmpty()) 0 else (4-attachments.size).coerceAtLeast(0),
                     onCaptured={ uris, prompt ->
                         if (attachmentLoading || pendingRemoteSelection.isNotEmpty() || attachments.size + uris.size > 4) {
@@ -789,7 +792,7 @@ const val WelcomeText = "Good to see you, curious mind."
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun AksaraScreen(state: ChatState, onSend: (String)->Boolean = {true}, onStop: ()->Unit = {}, onRefresh: ()->Unit = {},
     onJourney: (String)->Unit = { onSend(it); Unit }, onQuote:(String)->Boolean={false}, onMode: (String)->Unit = {}, onRestore: ()->Unit = {}, onRestoreSession: (String)->Unit = {}, onClear: ()->Unit = {}, attachmentName: String? = null,
-    onPickAttachment: (String)->Unit = {}, onCameraVision: ()->Unit = {}, cameraVisionPrompt: String? = null, onCameraVisionPromptConsumed: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
+    onPickAttachment: (String)->Unit = {}, onCameraVision: ()->Unit = {}, onRecordVideo: ()->Unit = {}, cameraVisionPrompt: String? = null, onCameraVisionPromptConsumed: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
     attachmentLoading: Boolean = false,
     uploadStatus: String? = null, onCancelUpload: ()->Unit = {},
     onEditAndSend: (String,String)->Boolean = {_,_->false},
@@ -1078,6 +1081,7 @@ const val WelcomeText = "Good to see you, curious mind."
         val value=when {
             microphoneGranted && requested=="voice-permission" -> "voice"
             microphoneGranted && requested=="voice-permission-audio" -> "voice-audio"
+            requested=="plugin-hub" -> "connectors" // Legacy internal route aliases the shared directory.
             else -> requested
         }
         focus.clearFocus(); keyboard?.hide()
@@ -1149,8 +1153,8 @@ const val WelcomeText = "Good to see you, curious mind."
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
             "library","novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
-            "plugins","mcp-plugins"->"plugin-hub"
-            "plugin-hub","smart-clipboard"->"attachments"
+            "plugins","mcp-plugins"->"connectors"
+            "smart-clipboard"->"attachments"
             "connectors"->connectorsParent.also{connectorsParent=null}
             "connection"->connectionParent.also{connectionParent=null}
             "voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation"->voiceParent.also{voiceParent=null}
@@ -1425,8 +1429,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
-                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onPlugins={open("plugin-hub")},onCameraVision=onCameraVision,onMcpPlugins={open("mcp-plugins")},onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")})
-                else if(overlay=="plugin-hub") PluginsPopover(onDismiss={dismissOverlay()},onSkills={open("plugins")},onMcp={open("mcp-plugins")})
+                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCameraVision=onCameraVision,onRecordVideo=onRecordVideo,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")})
                 else if(overlay=="smart-clipboard") {
                     var items by remember { mutableStateOf(my.aksara.nativeapp.core.linux.CortexClipboardHistory.read(context)) }
                     AksaraGlassModal(onClose={dismissOverlay()},preferredHeight=androidx.compose.ui.unit.Dp.Unspecified){
@@ -1456,7 +1459,7 @@ const val WelcomeText = "Good to see you, curious mind."
                     if(!state.busy&&editingId==null){onSelectPlugin(skill);overlay=null}
                 })
                 else if(overlay=="mcp-plugins") McpPluginsDialog(onClose={dismissOverlay()})
-                else if(overlay=="connectors") AksaraConnectorsDialog(onClose={dismissOverlay()})
+                else if(overlay=="connectors") AksaraConnectorsDialog(onClose={dismissOverlay()},onSkill={open("plugins")},onMcp={open("mcp-plugins")})
                 else if(overlay=="quote-library") QuoteFilsafatLibrary(onClose={dismissOverlay()},enabled=state.loaded&&!state.busy,onSelect={question->
                     if(onQuote(question)){overlay=null;autoFollow=true}
                 })

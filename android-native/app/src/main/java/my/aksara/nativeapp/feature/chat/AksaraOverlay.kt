@@ -286,7 +286,6 @@ import my.aksara.nativeapp.feature.tools.*
                         "attachments" -> {
                             Spacer(Modifier.height(12.dp))
                             listOf(Triple("Photos","Foto","attachment-gallery"),Triple("Documents","Dokumen","attachment-folder-open")).forEachIndexed { index,(label,category,icon) -> FeatureRow(label,"",icon,height=52.dp,motionIndex=index,animateMotion=!state.busy){onPickAttachment(category);onClose()};Spacer(Modifier.height(6.dp)) }
-                            FeatureRow("Plugins","","plugin",height=52.dp,motionIndex=2,animateMotion=!state.busy){onNavigate("plugin-hub")}
                             FeatureRow("Connector","","attachment-connector",height=52.dp,motionIndex=3,animateMotion=!state.busy){onNavigate("connectors")}
                             FeatureRow("Smart Clipboard","","cortex-paste",height=52.dp,motionIndex=4,animateMotion=!state.busy){onNavigate("smart-clipboard")}
                         }

@@ -246,14 +246,21 @@ test("physical QA distinct account, import and message inspection actions",()=>{
 });
 
 
-test("Skills hub retains separate Skills and MCP catalog owners and connector route",()=>{
- const sheet=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AttachmentsPopover.kt");
- assert.ok(sheet.includes('AttachmentMenuItem("Skills","PluginHub","plugin")'));
- assert.ok(sheet.includes('AksaraInteractionSheet("Skills",pluginMenuItems'));
- assert.ok(sheet.includes('AttachmentMenuItem("Skills","Plugins","plugin")'));
- assert.ok(sheet.includes('AttachmentMenuItem("MCP Plugins","McpPlugins","attachment-mcp-nodes")'));
+test("Connector owns separate Skill and MCP catalog routes and Attachment has distinct video and search icons",()=>{
+ const p="android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/";
+ const sheet=read(p+"AttachmentsPopover.kt");
+ const connectors=read(p+"AksaraConnectorsDialog.kt");
+ const screen=read(p+"AksaraScreen.kt");
+ assert.doesNotMatch(sheet,/PluginHub|PluginsPopover|pluginMenuItems/);
+ assert.ok(sheet.includes('AttachmentMenuItem("Record Video","RecordVideo","attachment-film")'));
+ assert.ok(sheet.includes('AttachmentMenuItem("Web Search","WebSearch","search-module")'));
  assert.ok(sheet.includes('AttachmentMenuItem("Connector","Connectors","attachment-connector")'));
- assert.ok(sheet.includes('if(item.category=="Plugins")onSkills() else onMcp()'));
+ assert.ok(connectors.includes('icon="skills"'));
+ assert.ok(connectors.includes('icon="mcp-plugins"'));
+ assert.ok(screen.includes('onSkill={open("plugins")},onMcp={open("mcp-plugins")}'));
+ assert.ok(screen.includes('"plugins","mcp-plugins"->"connectors"'));
+ assert.ok(screen.includes('cameraVisionMode=CameraUltimateMode.VIDEO'));
+ assert.ok(sheet.includes('ChatWebSearchPreference.set(context,enabled)'));
 });
 
 
