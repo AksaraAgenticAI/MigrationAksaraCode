@@ -6,6 +6,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import kotlinx.coroutines.delay
+import my.aksara.nativeapp.core.mcp.McpConnectorCatalog
+import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 import my.aksara.nativeapp.core.design.*
 
 /** Narrow, explicit intent aliases. Never execute code, remote actions or cloud memory by inference. */
@@ -36,21 +42,132 @@ internal object LiveExecutionIntent {
     }
 }
 
+/** Shared clock anchor and display format for Dynamic Island and Live Execution. */
+internal fun workspaceElapsedText(started:Long?,now:Long):String? {
+    val began=started?.takeIf{it>0}?:return null
+    val seconds=(now-began).coerceAtLeast(0L)/1000L
+    val hours=seconds/3600L
+    return if(hours>0) "%d:%02d:%02d".format(hours,seconds/60%60,seconds%60)
+        else "%02d:%02d".format(seconds/60,seconds%60)
+}
+
+@Composable internal fun workspaceElapsedTimer(started:Long?,active:Boolean,clockNow:()->Long={AksaraMonotonicClock.nowMillis()}):String? {
+    val clock by rememberUpdatedState(clockNow)
+    var now by remember(started){mutableLongStateOf(clockNow())}
+    LaunchedEffect(started,active){
+        val began=started?.takeIf{it>0}?:return@LaunchedEffect
+        while(active){
+            now=clock()
+            delay(1000L-(now-began).coerceAtLeast(0L)%1000L)
+        }
+    }
+    return workspaceElapsedText(started,now)
+}
+
+internal fun liveExecutionStatusLabel(status:String,english:Boolean):String? {
+    fun label(en:String,ms:String)=if(english)en else ms
+    return when(status){
+        "", "idle"->null
+        "queued","waiting"->label("Waiting","Menunggu")
+        "running","processing"->label("Running","Berjalan")
+        "returned"->label("Result received","Hasil diterima")
+        "completed","done"->label("Completed","Selesai")
+        "partial"->label("Partial / stale","Separa / lapuk")
+        "unavailable"->label("Unavailable","Tidak tersedia")
+        "failed","error"->label("Failed","Gagal")
+        "cancelled"->label("Cancelled","Dihentikan")
+        "deferred"->label("Deferred","Ditangguhkan")
+        "unverified"->label("Unverified","Belum disahkan")
+        else->label("Status unavailable","Status tidak tersedia")
+    }
+}
+
+internal fun liveDreamingStatus(state:ChatState,english:Boolean):String? {
+    if(!state.busy||!state.memoryEnabled)return null
+    val status=state.dreamingExecutionStatus?:return null
+    return if(status=="running")if(english)"Processing" else "Memproses" else liveExecutionStatusLabel(status,english)
+}
+
+internal fun liveExecutionTools(tools:Map<String,String>):List<Map.Entry<String,String>> =
+    tools.entries.filter{(_,status)->status.isNotBlank()&&status!="idle"}.sortedBy{(_,status)->
+        when(status){"running","processing"->0;"failed","error","unavailable","partial"->1;"queued","waiting"->2;else->3}
+    }
+
+private fun friendlyExecutionName(value:String):String =
+    value.split('.','_','-').filter{it.isNotBlank()}.joinToString(" "){part->
+        when(part.lowercase()){
+            "mcp","api","url","ssh","sftp","pdf","mp4","gpu","cpu","ram","sdk","json","html"->part.uppercase()
+            else->part.replaceFirstChar{it.uppercase()}
+        }
+    }
+
+internal data class LiveToolPresentation(val title:String,val subtitle:String?=null,val icon:String="activity")
+
+/** Names are request-owned registration metadata or pinned catalogue identities, never tool arguments. */
+internal fun liveMcpPresentation(id:String,identity:Pair<String,String>?,english:Boolean):LiveToolPresentation? {
+    fun label(en:String,ms:String)=if(english)en else ms
+    if(!id.startsWith("mcp."))return null
+    when(id){
+        "mcp.scope"->return LiveToolPresentation("MCP",label("Preparing tools","Menyediakan alat"),"network")
+        "mcp.discovery"->return LiveToolPresentation("MCP",label("Discovering tools","Mencari alat"),"network")
+        "mcp.disclosure"->return LiveToolPresentation("MCP",label("Connector data approval","Kelulusan data Connector"),"network")
+    }
+    val rest=id.removePrefix("mcp.")
+    val server=rest.substringBefore('.')
+    val tool=identity?.second?:rest.substringAfter('.', "")
+    val name=identity?.first?.takeIf{it.isNotBlank()}?:McpPublicCatalog.find(server)?.name
+        ?:McpConnectorCatalog.find(server)?.name?: "MCP"
+    val action=when(tool){
+        "web_search_exa"->label("Web search","Carian web")
+        "web_fetch_exa"->label("Read web page","Baca laman web")
+        "get_code_context_exa"->label("Find code context","Cari konteks kod")
+        "resolve-library-id"->label("Find library","Cari pustaka")
+        "query-docs"->label("Read documentation","Baca dokumentasi")
+        else->friendlyExecutionName(tool.ifBlank{rest}).ifBlank{label("Tool execution","Pelaksanaan alat")}
+    }
+    return LiveToolPresentation(name,action,if(tool=="web_search_exa")"search" else "network")
+}
+
+@Composable private fun LiveExecutionDetailRow(presentation:LiveToolPresentation,detail:String,rawStatus:String){
+    Row(Modifier.fillMaxWidth().padding(vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        AksaraIcon(presentation.icon,Modifier.size(17.dp),AksaraUnifiedGlass.primary)
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
+            AksaraText(presentation.title,size=12.5f,weight=550,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
+            presentation.subtitle?.takeIf{it.isNotBlank()}?.let{AksaraText(it,size=11f,line=15f,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))}
+        }
+        AksaraText(detail,size=11f,weight=500,color=uiExternalStatusTextColor(AksaraSemanticColour.status(rawStatus)),
+            textAlign=androidx.compose.ui.text.style.TextAlign.End)
+    }
+}
+
 /** Current request only. No percentages, simulated provider events or cross-request bus leakage. */
-@Composable internal fun LiveExecutionCard(state:ChatState,onStop:(()->Unit)?=null){
+@Composable internal fun LiveExecutionCard(state:ChatState,onStop:(()->Unit)?=null,clockNow:()->Long={AksaraMonotonicClock.nowMillis()}){
     if(!state.busy)return
-    Column(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraIcon("activity",Modifier.size(18.dp),AksaraUnifiedGlass.primary)
-                Column(Modifier.weight(1f)){
-                    val sara=state.saraTurn
-                    AksaraText(if(sara)"Sara" else uiLabel("Chat","Chat"),size=13f,weight=650,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
-                    AksaraText(ChatResponseLifecycle.label(state.responsePhase,uiLabel("en","ms")=="en").ifBlank{uiLabel("Processing request","Memproses permintaan")},size=11f,line=16f)
-                }
-                if(onStop!=null) WorkspaceStopControl(onStop)
+    val english=uiLabel("en","ms")=="en"
+    val elapsed=workspaceElapsedTimer(state.operationStartedElapsedMs,state.busy,clockNow)
+    val mode=state.nativeTrace?.mode?.takeIf{it in thinkingModeIds}?:state.mode.takeIf{it in thinkingModeIds}
+    val tools=liveExecutionTools(state.executionTools)
+    val dreaming=liveDreamingStatus(state,english)
+    Column(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraIcon("activity",Modifier.size(19.dp),AksaraUnifiedGlass.primary)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                AksaraText(chatOperationStatus(state,english),size=14f,weight=650,line=19f,
+                    color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
+                mode?.let{AksaraText(thinkingModeLabel(it),size=11.5f,weight=500,line=16f,
+                    color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))}
             }
-            state.nativeTrace?.let{trace->AksaraText(uiLabel("Strategy: ","Strategi: ")+trace.reasoning+uiLabel(" · Effort: "," · Usaha: ")+trace.effort+" · "+(if(trace.mode in thinkingModeIds)thinkingModeLabel(trace.mode) else trace.mode),size=10f,color=AksaraColors.muted)}
-            state.executionTools.entries.sortedBy{(_,status)->when(status){"running"->0;"unavailable","partial"->1;"queued"->2;else->3}}.take(12).forEach{(id,status)->
+            elapsed?.let{AksaraText(it,Modifier.semantics{testTag="live-execution-timer"},size=12f,weight=550,
+                maxLines=1,softWrap=false,tabularNums=true,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))}
+            if(onStop!=null) WorkspaceStopControl(onStop)
+        }
+        if(tools.isNotEmpty()||dreaming!=null){
+            HorizontalDivider(color=AksaraUnifiedGlass.secondary.copy(alpha=.16f))
+        }
+        tools.forEach{(id,status)->
+            key(id){
+                val mcp=liveMcpPresentation(id,state.executionToolNames[id],english)
+                val presentation=if(mcp!=null)mcp else {
                 val label=when(id){
                     "autonomous.project.plan"->"Workspace · dependency plan"
                     "autonomous.project.bundle"->"Workspace · verify & export"
@@ -98,15 +215,17 @@ internal object LiveExecutionIntent {
                     "provider.health"->uiLabel("Adaptive AI · provider health","Adaptive AI · kesihatan provider")
                     "explorer.list"->uiLabel("Explorer · inventory","Explorer · inventori")
                     "system.registry"->uiLabel("System registry","Registry sistem")
-                    else->if(id.startsWith("autonomous.project.step."))"Workspace · "+id.substringAfterLast('.') else if(id.startsWith("research.angle."))uiLabel("Research angle ","Sudut kajian ")+id.substringAfterLast('.') else id
+                    else->if(id.startsWith("autonomous.project.step."))"Workspace · "+id.substringAfterLast('.') else if(id.startsWith("research.angle."))uiLabel("Research angle ","Sudut kajian ")+id.substringAfterLast('.') else friendlyExecutionName(id)
                 }
-                val detail=when(status){"running"->uiLabel("Running","Berjalan");"returned"->uiLabel("Result received","Hasil diterima");"partial"->uiLabel("Partial / stale","Separa / lapuk");"unavailable"->uiLabel("Unavailable","Tidak tersedia");"cancelled"->uiLabel("Cancelled","Dihentikan");else->uiLabel("Waiting","Menunggu")}
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                    AksaraIcon("activity",Modifier.size(14.dp),if(status=="running")AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
-                    AksaraText(label,Modifier.weight(1f),size=10.5f,line=14f)
-                    AksaraText(detail,size=9f,color=AksaraColors.muted)
+
+                    val parts=label.split(" · ",limit=2)
+                    LiveToolPresentation(parts[0],parts.getOrNull(1),if(id.startsWith("skill"))"skills" else "activity")
                 }
+                liveExecutionStatusLabel(status,english)?.let{LiveExecutionDetailRow(presentation,it,status)}
             }
+        }
+        // Owner synthesis is the last request detail, only when capture actually scheduled it.
+        dreaming?.let{LiveExecutionDetailRow(LiveToolPresentation("Dreaming Memory",icon="dreaming-memory"),it,state.dreamingExecutionStatus.orEmpty())}
     }
 }
 

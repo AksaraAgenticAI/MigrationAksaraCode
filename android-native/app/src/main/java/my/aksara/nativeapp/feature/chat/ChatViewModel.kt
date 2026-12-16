@@ -441,6 +441,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
     private fun clearAnswerDiagnostics(value: ChatState) = value.copy(
         saraReceiptId=null,saraReceiptUntilElapsedMs=0L,saraTurn=value.busy&&value.saraTurn,
+        dreamingExecutionStatus=null,executionToolNames=emptyMap(),
         lastProvider = "", lastModel = "", lastResearchStatus = "",
         lastToolsUsed = emptyList(), lastEvidenceLevel = "not_checked",
         lastReviewApplied = null, lastRequestMs=null,lastFirstTokenMs=null,lastRetrievalMs=null,lastSemanticMatches=0,lastGraphMatches=0,lastDocumentRetrievalMs=null,lastDocumentChunks=0,lastDocumentSelectedChunks=0,nativeTrace=null
@@ -758,6 +759,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector(if(explicit&&!saraTurn)mcpAttachment else null) else null,
                         planRequired = planSelected && personalSession == null && !personalRoutePresent,
                         planRecipient = if(planMcp) ChatGptTrialOwner.session?.let { "ChatGPT Plus · "+it.registrationLabel()+" · "+ChatGptTrialOwner.chosen } else null,
+                        onToolIdentity = { id, server, tool ->
+                            if(activeRequestId==requestId)mutable.update{it.copy(executionToolNames=it.executionToolNames+(id to (server to tool)))}
+                        },
                         progress = { tool, status ->
                             if (activeRequestId == requestId) mutable.update { it.copy(responsePhase = "native_tool", executionTools = it.executionTools + (tool to status)) }
                         })
@@ -826,6 +830,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     providerProposal=if(!localOnly&&explicitMemorySave&&AdaptivePoolConsent.allowed(getApplication<Application>()))
                         { prompt -> interpretMemoryCommand(memoryQuestion,prompt,planSelected) } else null)
                 pendingOwnerSynthesis=capture.synthesis
+                if(pendingOwnerSynthesis!=null&&activeRequestId==requestId)mutable.update{it.copy(dreamingExecutionStatus="queued")}
                 memoryWriteFailed=capture.failed
                 if(explicitMemorySave){
                     val expected=AksaraMemoryProfile.learn("",memoryQuestion)
@@ -1945,7 +1950,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val synthesisInput=pendingOwnerSynthesis
         if(synthesisInput!=null&&activeRequestId==requestId&&currentCoroutineContext().isActive&&
             contextReadable&&savedContext.memoryEnabled&&finishedAnswer(state.value.messages,assistant.id)){
-            mutable.update{it.copy(responsePhase="dreaming_memory")}
+            mutable.update{it.copy(responsePhase="dreaming_memory",dreamingExecutionStatus="running")}
             try{
                 val delivered=state.value.messages.firstOrNull{it.id==assistant.id&&!it.incomplete}
                 val proposal:(suspend (String)->String?)?=if(delivered==null||LocalChatRoute.localUser(user)||!AdaptivePoolConsent.allowed(getApplication<Application>()))null
@@ -1963,7 +1968,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(synthesized){
                     derivedContext.ownerMemoryChanged(priorNotes,savedContext.memoryNotes)
                 }
-            }catch(_:CancellationException){ /* final persistence below still owns cleanup */ }
+                if(activeRequestId==requestId)mutable.update{it.copy(dreamingExecutionStatus=when{
+                    acceptedInline||synthesized->"completed"
+                    user.id in savedContext.learning.pendingMemorySources->"deferred"
+                    else->"unverified"
+                })}
+            }catch(_:CancellationException){
+                if(activeRequestId==requestId)mutable.update{it.copy(dreamingExecutionStatus="cancelled")}
+                /* final persistence below still owns cleanup */
+            }
         }
         if (activeRequestId == requestId) {
             mutable.update { value ->
@@ -1976,7 +1989,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val elapsed = (android.os.SystemClock.elapsedRealtime() - inferenceStarted)
                     .coerceIn(1L, 600_000L)
-                value.copy(responsePhase = "finalizing", executionTools = emptyMap(),
+                value.copy(responsePhase = "finalizing", executionTools = emptyMap(),executionToolNames=emptyMap(),
+                    dreamingExecutionStatus=value.dreamingExecutionStatus?.takeUnless{it=="queued"||it=="running"},
                     messages = value.messages.map { message ->
                         if (message.id != assistant.id) message else {
                             // Recovery belongs to Dynamic Island; never manufacture assistant content.
@@ -2004,7 +2018,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if(activeRequestId==requestId){
                     activeRequestId=null
                     sentUndoMutable.value=null
-                    mutable.update{it.copy(busy=false,responsePhase="idle",executionTools=emptyMap())}
+                    mutable.update{it.copy(busy=false,responsePhase="idle",executionTools=emptyMap(),executionToolNames=emptyMap(),dreamingExecutionStatus=null)}
                 }
             }
         }

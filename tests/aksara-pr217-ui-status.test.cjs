@@ -38,3 +38,21 @@ test("physical verification hotfix preserves manual Sara and data/voice boundari
  assert.match(screen,/cortexTelemetryInk\(metrics\?\.memory,metrics\?\.lowMemory==true\)/);
  assert.match(screen,/Your Engineering Workspace/);
 });
+
+test("Live Execution uses shared clock and real owner scheduling, not synthetic waiting",()=>{
+ const live=read(main+"feature/chat/LiveExecution.kt");
+ const card=live.slice(live.indexOf("fun LiveExecutionCard("),live.indexOf("fun LiveExecutionFeedback("));
+ const owner=read(main+"feature/chat/ChatViewModel.kt");
+ const island=read(main+"feature/chat/AksaraWorkspaceNavigation.kt");
+ assert.match(card,/workspaceElapsedTimer\(state.operationStartedElapsedMs,state.busy,clockNow\)/);
+ assert.match(island,/workspaceElapsedTimer\(display.startedAtElapsedMs,active,clockNow\)/);
+ assert.doesNotMatch(card,/Strategy:|Effort:/);
+ assert.match(live,/"", "idle"->null/);
+ assert.match(owner,/pendingOwnerSynthesis!=null&&activeRequestId==requestId.*dreamingExecutionStatus="queued"/);
+ assert.match(owner,/responsePhase="dreaming_memory",dreamingExecutionStatus="running"/);
+ assert.match(owner,/busy=false,responsePhase="idle",executionTools=emptyMap\(\),executionToolNames=emptyMap\(\),dreamingExecutionStatus=null/);
+ assert.ok(card.indexOf("dreaming?.let")>card.indexOf("tools.forEach"));
+ const inspector=read(main+"feature/chat/NativeRequestTrace.kt");
+ assert.match(inspector,/label\("Effort","Usaha"\) to effort/);
+ assert.match(inspector,/label\("Strategy","Strategi"\) to reasoning/);
+});
