@@ -57,8 +57,13 @@ internal data class AksaraAppearance(
     val wallpaper:String="veil_of_clouds",
     val revision:Long=0L,
     val experience:AksaraExperience=AksaraExperience.AKSARA,
-    val customIconInk:Boolean=false
+    val customIconInk:Boolean=true
 )
+/** Upgrade the previous authored-artwork default once. Preserve an explicitly selected swatch,
+ * and preserve an explicit Default artwork choice made after this migration. */
+internal fun restoreIconAppearance(hex:String,customInk:Boolean,whiteDefaultMigrated:Boolean):Pair<String,Boolean> =
+    if(!whiteDefaultMigrated && !customInk) "F4F7FB" to true else hex to customInk
+
 internal val LocalAksaraAppearance=staticCompositionLocalOf<AksaraAppearanceController?>{null}
 
 /** One decoded imported photo per app composition, not per workspace destination. */
@@ -148,17 +153,24 @@ internal class AksaraAppearanceController(context:Context) {
     private fun persistedColor(key:String):String = if(prefs.getBoolean("color_tokens_v2",false)) {
         prefs.getString(key,null)?.takeIf{appearanceColor(it)!=null} ?: "F4F7FB"
     } else migratedAppearanceHex(prefs.getString(key,null))
+    private val whiteDefaultMigrated=prefs.getBoolean("icon_default_white_v1",false)
+    private val savedIconHex=persistedColor("icon")
+    private val iconPreference=restoreIconAppearance(savedIconHex,prefs.getBoolean("custom_icon_ink",savedIconHex!="F4F7FB"),whiteDefaultMigrated)
     var state by mutableStateOf(AksaraAppearance(
         theme=prefs.getString("theme","default").takeIf{it in setOf("default","light","dark")}?:"default",
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
-        iconHex=persistedColor("icon"),
+        iconHex=iconPreference.first,
         accentHex=persistedColor("accent"),
         wallpaper=prefs.getString("wallpaper","veil_of_clouds")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"veil_of_clouds",
         experience=AksaraExperience.restore(prefs.getString("experience_mode",null)),
-        customIconInk=prefs.getBoolean("custom_icon_ink",persistedColor("icon")!="F4F7FB")
+        customIconInk=iconPreference.second
     ))
         private set
-    init { AksaraThemeState.set(state.theme); AksaraThemeState.setExperience(state.experience) }
+    init {
+        if(!whiteDefaultMigrated) prefs.edit().putBoolean("icon_default_white_v1",true)
+            .putString("icon",state.iconHex).putBoolean("custom_icon_ink",state.customIconInk).apply()
+        AksaraThemeState.set(state.theme); AksaraThemeState.setExperience(state.experience)
+    }
     private fun apply(value:AksaraAppearance) {
         prefs.edit().putBoolean("color_tokens_v2",true).putString("theme",value.theme).putString("language",value.language).putString("icon",value.iconHex)
             .putBoolean("custom_icon_ink",value.customIconInk).putString("accent",value.accentHex).putString("wallpaper",value.wallpaper).putString("experience_mode",value.experience.persistedValue).apply()

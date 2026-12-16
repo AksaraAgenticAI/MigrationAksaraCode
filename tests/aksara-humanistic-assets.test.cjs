@@ -87,7 +87,7 @@ test("asset rendering uses local painters without old registry vectors or build-
   assert.match(design,/HumanisticArtwork\.icon\(name\)/);
   assert.match(design,/painterResource\(drawable\)/);
   assert.doesNotMatch(design,/private val iconPaths|PathParser\(\)/);
-  assert.match(design,/HumanisticArtwork\.usesAuthoredColor\(name\)/);
+  assert.match(design,/HumanisticArtwork\.usesAuthoredColor\(name,directAsset\)/);
   assert.match(design,/HumanisticArtwork\.tintedIcon\(name\)/);
   assert.match(registry,/fun tintedAsset\(id: String\): Int\? = inkMasks\[id\] \?: asset\(id\)/);
   for(const id of ["play","pause","stop","end-call","mute","copy","timer","grid"]){
@@ -144,14 +144,17 @@ test("remaining embedded tool, template, terminal and notification artwork uses 
   assert.match(read(p+"feature/chat/UnifiedNotificationEngine.kt"),/R\.drawable\.sara_notification_status/);
 });
 
-// Physical QA regression: the bundled original must be rendered by default.
-test("default ordinary icons keep original art and protected/custom ink stays tinted",()=>{
+// Owner-authorized physical QA regression: white swatch is default; artwork is explicit.
+test("ordinary assets follow global ink by default and retain explicit artwork or identity color",()=>{
   const design=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
   assert.match(design,/authoredColor \|\| \(customize && neutralIcon && !saraPaletteActive && !customIconInk\)/);
-  assert.match(design,/val showArtwork=useOriginalHumanisticArtwork\(\s*authoredColor, customize, neutralIcon, AksaraThemeState\.saraPalette!=null,\s*appearance\?\.customIconInk==true/);
+  assert.match(design,/val showArtwork=useOriginalHumanisticArtwork\(\s*authoredColor, customize, neutralIcon, AksaraThemeState\.saraPalette!=null,\s*appearance\?\.customIconInk!=false/);
   const renderer=design.slice(design.indexOf("@Composable fun AksaraIcon("),design.indexOf("/** Light/Dark retain"));
   assert.doesNotMatch(renderer,/79B9EF|isInkArtwork|defaultArtwork|Color\.White/);
-  assert.match(design,/val drawable=if\(showArtwork\) originalDrawable else HumanisticArtwork\.tintedIcon\(name\)/);
+  assert.match(design,/val drawable=if\(showArtwork\) originalDrawable else\s*\(if\(directAsset\) HumanisticArtwork\.tintedAsset\(name\) else HumanisticArtwork\.tintedIcon\(name\)\)/);
+  assert.match(design,/HumanisticArtwork\.needsDetailInkMask\(name,directAsset\)/);
+  assert.match(design,/rememberHumanisticDetailMask\(originalDrawable\)/);
+  assert.match(registry,/in protectedIdentityIds/);
   assert.match(design,/colorFilter=if\(showArtwork\) null else/);
 });
 
@@ -184,7 +187,7 @@ test("physical QA routes Cortex paste, monitor, SSH and voice model actions thro
 });
 
 
-test("dark authored ink and custom white are distinct from illustrated default art",()=>{
+test("authored resources remain intact and white is the default swatch after migration",()=>{
   const slice=registry.slice(registry.indexOf("private val inkArtworkIds"),registry.indexOf("fun isInkArtwork"));
   const actual=[...slice.matchAll(/"([^"]+)"/g)].map(x=>x[1]).sort();
   const expected=Object.entries(manifest.assets).filter(([,v])=>v.category==="ink").map(([id])=>id).sort();
@@ -194,6 +197,9 @@ test("dark authored ink and custom white are distinct from illustrated default a
   const appearance=read(p+"core/design/AksaraAppearance.kt");
   const customize=read(p+"feature/chat/AksaraCustomize.kt");
   assert.ok(appearance.includes('putBoolean("custom_icon_ink",value.customIconInk)'));
+  assert.ok(appearance.includes("val customIconInk:Boolean=true"));
+  assert.ok(appearance.includes('if(!whiteDefaultMigrated && !customInk) "F4F7FB" to true'));
+  assert.ok(appearance.includes('putBoolean("icon_default_white_v1",true)'));
   assert.ok(appearance.includes('fun defaultIconArtwork(){apply(state.copy(iconHex="F4F7FB",customIconInk=false))}'));
   assert.ok(customize.includes("customIconInk=true"));
   assert.ok(customize.includes("onDefault=controller::defaultIconArtwork"));
@@ -221,7 +227,10 @@ test("post-install Cortex profiles and camera actions use existing artwork owner
   assert.ok(camera.includes('CameraControl("camera-switch"'));
   assert.ok(!camera.includes("Icon(painterResource(icon)"));
   const tutorial=read(p+"feature/today/TutorialIcons.kt");
-  assert.ok(tutorial.includes('if(artwork=="tutorial-chat") AksaraIcon'));
+  assert.ok(tutorial.includes('AksaraIcon(artwork,modifier,color,directAsset=true)'));
+  assert.ok(read(p+"feature/chat/AttachmentsPopover.kt").includes('AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,directAsset=true)'));
+  const adaptive=read(p+"feature/chat/AdaptiveMenuContent.kt");
+  for(const id of ["on-device-llm","free-fallback","dreaming-memory","cortex"]) assert.ok(adaptive.includes(`AksaraIcon("${id}",Modifier.size(ProviderListIconSize),directAsset=true)`),id);
 });
 
 

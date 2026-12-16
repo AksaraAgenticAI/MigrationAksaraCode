@@ -88,7 +88,7 @@ internal val voiceMenuItems=listOf(
         "translation"->"live-translation"
         else->null
     }
-    if(artwork!=null && artwork!="plugin") HumanisticAsset(artwork,modifier)
+    if(artwork!=null && artwork!="plugin") AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,directAsset=true)
     else AksaraIcon(item.icon,modifier,AksaraUnifiedGlass.primary)
 }
 

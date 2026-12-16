@@ -17,7 +17,7 @@ test('access lock has a distinct capture policy and shared selector',()=>{
 test('adaptive rows and memory avoid duplicate surfaces',()=>{
  const p=read('feature/chat/PersonalProviderContent.kt'),s=read('feature/chat/AksaraSettings.kt');
  assert.match(p,/if\(tab=="Adaptive"&&expandedId.isBlank\(\)&&onMode!=null\)/);
- assert.match(p,/AdaptiveAsset\(my\.aksara\.nativeapp\.R\.drawable\.humanistic_thinking_mode\)/);
+ assert.match(p,/AksaraIcon\("thinking-mode",Modifier\.size\(ProviderListIconSize\),directAsset=true\)/);
  assert.ok(fs.existsSync('android-native/artwork/humanistic-android-resources.zip'));
  assert.doesNotMatch(s,/memory entries/);
  assert.match(read('feature/chat/AksaraMemoryContent.kt'),/memory entries/);
