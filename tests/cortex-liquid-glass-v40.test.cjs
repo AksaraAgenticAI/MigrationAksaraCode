@@ -18,8 +18,13 @@ test('shared modal and fixed runtime layout',()=>{
  assert.match(s,/aksaraAnimationsEnabled\(\)/);
 });
 test('setup consent and actual extraction phases',()=>{
- assert.match(s,/Aksara Cortex akan menyediakan persekitaran Ubuntu 26.04 ARM64 terus dalam Android melalui Native ELF Loader\./);
- assert.match(s,/Tanpa PRoot/);assert.match(s,/Tanpa Root Access/);
+ assert.match(s,/uiLabel\("Your Engineering Workspace","Ruang Kerja Kejuruteraan Anda"\)/);
+ assert.match(s,/Ubuntu 26\.04 ARM64[^"\n]*Native ELF Loader without root access or PRoot\./);
+ assert.match(s,/Ubuntu 26\.04 ARM64[^"\n]*Native ELF Loader tanpa akses root atau PRoot\./);
+ assert.match(r,/workstationManifest\(context\).getLong\("payloadBytes"\)/);
+ assert.match(r,/requiredStorage\(payload, isBasic\(context\)\)/);
+ assert.match(r,/Download size: \$size/);
+ assert.match(r,/Recommended free storage: \$space/);
  assert.match(s,/text.trim\(\).equals\("setuju", true\)/);
  assert.match(r,/stage\(1\)[\s\S]*installBootstrapFromAssets[\s\S]*stage\(2\)[\s\S]*initializeFileSystem[\s\S]*stage\(3\)[\s\S]*verifyShell/);
 });

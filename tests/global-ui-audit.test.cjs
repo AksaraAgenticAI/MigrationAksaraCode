@@ -244,11 +244,17 @@ test("Global visual policy reaches real workspace backing, native text and metri
   assert.match(browser,/setBackgroundColor\(webBackdrop\)/);
 });
 
-test("Thinking Mode uses the owner-approved global palette in both ink variants",()=>{
+test("Thinking Mode follows the owner-approved neutral status palette",()=>{
   const design=read(main+"core/design/AksaraDesign.kt");
-  assert.match(design,/s=="quick thinking"->ink\(0xFFF4C5D1,0xFF90475A\)/);
-  assert.match(design,/s=="autonomous"->ink\(0xFF80CFC0,0xFF155D55\)/);
-  assert.match(design,/s=="deep reasoning"->ink\(0xFFD6B2DB,0xFF7C4282\)/);
+  const status=design.slice(design.indexOf("fun status(label:String)"),design.indexOf("val disabled get()"));
+  const thinking=read(main+"feature/chat/NativeThinkingContent.kt");
+  assert.match(status,/else->secondary/);
+  assert.doesNotMatch(status,/"quick thinking"|"autonomous"|"deep reasoning"|0xFFF4C5D1|0xFF80CFC0|0xFFD6B2DB/);
+  assert.match(status,/"failed","error","offline"/);
+  assert.match(status,/"resource restricted","rate limited","cooldown","timeout"/);
+  assert.match(thinking,/aksaraMotionColor\(AksaraSemanticColour.status\(thinkingModeLabel\(id\)\)\)/);
+  assert.match(thinking,/semantics\{selected=active==index\}/);
+  assert.match(thinking,/if\(active==index\) AksaraText\(uiLabel\("Selected","Dipilih"\)/);
 });
 
 test("retired neural overview stays removed while mounted provider glyph and vector controls remain",()=>{
