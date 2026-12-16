@@ -109,7 +109,13 @@ internal object ChatGptPlanRouting {
             !NativeSemanticRetrieval.isPrivate(question)
         require(eligible(question)||web&&publicWeb(question,model,advertised,listed)||publicNative(question,model,advertised,listed)!=null||explicitArchive){"Question is not eligible for this plan route"}
         require(selectedSkillContext.toByteArray(Charsets.UTF_8).size<=64*1024){"Selected Skill context exceeds its budget"}
-        require(selectedSkillContext.isBlank()||(!web&&!skill&&!native&&!explicitArchive)){"Selected Skill is reference data, not a tool grant"}
+        // A selected guide is reference data. An independently authorized local
+        // tool remains available; the guide cannot itself authorize the tool.
+        if(selectedSkillContext.isNotBlank()){
+            require(!web&&!explicitArchive){"Public search and historical export require isolated context."}
+            require(!skill||skillQuestion(question)&&capability(model,"custom_tools",advertised,listed)){"Skill catalogue access requires its own request and model capability."}
+            require(!native||publicNative(question,model,advertised,listed)!=null){"Native tool access requires its own authorized request."}
+        }
         val taskText=if(selectedSkillContext.isBlank())question else question+"\n\n[User-selected Skill reference data]\n"+JSONObject().put("selectedSkillContext",selectedSkillContext).toString()
         val out=JSONArray()
         fun row(role:String,text:String)=JSONObject().put("role",role).put("content",text)

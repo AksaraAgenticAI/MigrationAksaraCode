@@ -645,7 +645,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val mcpQuestion=inheritedMcpQuestion?:nativeMcpComposition?.connectorQuestion?:routeQuestion
         val resumeMcp=!saraTurn&&!localOnly&&!nativeDeterministic&&!publicOnly&&McpChatTools.resumeIntent(routeQuestion)
         val explicitMcp = !localOnly && !nativeDeterministic && !publicOnly && McpChatTools.explicitRequest(mcpQuestion)||resumeMcp
-        val mcpAttachment=effective?.takeIf{!saraTurn&&explicitMcp&&McpChatTools.attachmentEligible(it)}
+        val mcpAttachment=effective?.takeIf{!saraTurn&&
+            McpChatTools.explicitAttachmentEligible(mcpQuestion,explicitMcp,it)}
         val user = Message(UUID.randomUUID().toString(), "user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note,
             provider=if(privateModel!=null)"aksara_local" else null,model=privateModel,
             researchStatus=if(explicitMcp&&(McpChatTools.explicitPrivateRequest(mcpQuestion)||nativeMcpComposition!=null||hasPlugin||effective!=null||resumeMcp))"mcp_private_request" else null, saraExperience=saraTurn,
@@ -753,7 +754,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         attachment=if(explicit&&!saraTurn)mcpAttachment else null,
                         approve = { proposal -> if(activeRequestId==requestId)awaitMcpApproval(proposal) else false },
                         sara = saraTurn,
-                        planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector(mcpAttachment) else null,
+                        planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector(if(explicit&&!saraTurn)mcpAttachment else null) else null,
                         planRequired = planSelected && personalSession == null && !personalRoutePresent,
                         planRecipient = if(planMcp) ChatGptTrialOwner.session?.let { "ChatGPT Plus · "+it.registrationLabel()+" · "+ChatGptTrialOwner.chosen } else null,
                         progress = { tool, status ->
@@ -797,7 +798,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     val eligible=BuildConfig.NATIVE_CORE_ENABLED&&
                         (effective==null&&documentText.isBlank()||mcpAttachment!=null)&&
-                        (!hasPlugin||explicitMcp&&!saraTurn)
+                        (!hasPlugin||!saraTurn&&(explicitMcp||registeredMcp&&McpChatTools.explicitSyntax(mcpQuestion)))
                     val localRecovery=!saraTurn&&(McpChatTools.recoveryIntent(mcpQuestion)||resumeMcp&&inheritedMcpQuestion==null)
                     val selectedPersonal=if(eligible&&!localRecovery)withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(mcpQuestion)}else null
                     val scopedSession=selectedPersonal?.let{(access,credential)->PersonalInferenceSession(getApplication<Application>(),access,credential)}
@@ -1127,9 +1128,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }else ""
                 val planAttachment=if(planSelected)ChatGptPlanRouting.attachmentParts(effective,planModel,planCatalogueModel?.inputModalities) else null
                 val planWeb=planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&ChatGptPlanRouting.publicWeb(routeQuestion,planModel,planCapabilities,planCatalogueModel!=null)
-                val planNative=if(planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&BuildConfig.NATIVE_CORE_ENABLED)
+                val compatiblePlanContext=effective==null&&documentText.isBlank()||planAttachment!=null
+                val planNative=if(planSelected&&compatiblePlanContext&&BuildConfig.NATIVE_CORE_ENABLED)
                     ChatGptPlanRouting.publicNative(routeQuestion,planModel,planCapabilities,planCatalogueModel!=null) else null
-                val planSkill=planSelected&&!hasPlugin&&effective==null&&documentText.isBlank()&&BuildConfig.NATIVE_CORE_ENABLED&&
+                val planSkill=planSelected&&compatiblePlanContext&&BuildConfig.NATIVE_CORE_ENABLED&&
                     ChatGptPlanRouting.capability(planModel,"custom_tools",planCapabilities,planCatalogueModel!=null)&&ChatGptPlanRouting.skillQuestion(routeQuestion)
                 val planAdmitted=planSelected&&!publicOnly&&(planEpisode==null||explicitPlanArchive.isNotBlank())&&
                     ((ChatGptPlanRouting.eligible(question)&&(effective==null&&documentText.isBlank()||planAttachment!=null))||planWeb||planNative!=null||explicitPlanArchive.isNotBlank())&&

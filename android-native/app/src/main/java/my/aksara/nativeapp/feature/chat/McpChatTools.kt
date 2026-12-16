@@ -262,6 +262,10 @@ internal object McpChatTools {
     private const val MAX_MCP_DOCUMENT_BYTES=40_000
     internal fun documentFits(text:String):Boolean=text.isNotBlank()&&
         text.toByteArray(Charsets.UTF_8).size<=MAX_MCP_DOCUMENT_BYTES&&!NativeSensitiveInput.detected(text)
+    // An explicitly named registered connector has the same attachment admission
+    // as a built-in connector; inferred background tools must not acquire files.
+    internal fun explicitAttachmentEligible(question:String,explicit:Boolean,item:ActiveAttachment):Boolean =
+        (explicit||explicitSyntax(question))&&attachmentEligible(item)
     internal fun attachmentEligible(item:ActiveAttachment):Boolean =
         item.sharingAuthorized && item.receiptsJson=="[]" &&
             (item.documentText.isBlank()||documentFits(item.documentText)) &&
