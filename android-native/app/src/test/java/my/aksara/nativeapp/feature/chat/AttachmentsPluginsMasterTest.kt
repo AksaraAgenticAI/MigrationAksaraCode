@@ -10,7 +10,7 @@ import org.junit.Test
 
 class AttachmentsPluginsMasterTest {
     @Test fun exactMenuOrderAndDistinctKnownGlyphs() {
-        assertEquals(listOf("Camera Vision","Photos","Documents","Plugins","Connector","Smart Clipboard"),attachmentMenuItems.map{it.label})
+        assertEquals(listOf("Camera Vision","Photos","Documents","Skills","Connector","Smart Clipboard"),attachmentMenuItems.map{it.label})
         assertEquals(6,attachmentMenuItems.map{it.icon}.distinct().size)
         assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork("attachment-connector"))
         assertTrue((attachmentMenuItems.map{it.icon}+"attachment-plus").all{isKnownAksaraIcon(it)})

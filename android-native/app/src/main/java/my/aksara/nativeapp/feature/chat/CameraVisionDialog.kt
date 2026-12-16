@@ -71,8 +71,9 @@ import kotlinx.coroutines.ensureActive
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -1166,21 +1167,21 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
         Column(Modifier.fillMaxSize().displayCutoutPadding(),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                CameraControl(R.drawable.humanistic_close, "Close", !saving && !processing && !referenceBusy, ::close)
+                CameraControl("close", "Close", !saving && !processing && !referenceBusy, ::close)
                 Text("Camera Vision", color = Color.White, fontSize = 16.sp)
                 if (selected == null)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CameraControl(R.drawable.humanistic_settings_ink, "Settings", !busy) { settingsOpen = !settingsOpen; filtersOpen = false; moreModes = false }
+                        CameraControl("settings", "Settings", !busy) { settingsOpen = !settingsOpen; filtersOpen = false; moreModes = false }
                         if (!mode.isVideo) {
                             Box(contentAlignment = Alignment.Center) {
-                                CameraControl(R.drawable.humanistic_inkmask_timer, "Timer", !busy && countdown == 0) {
+                                CameraControl("timer", "Timer", !busy && countdown == 0) {
                                     timer = when (timer) { 0 -> 3; 3 -> 10; else -> 0 }
                                 }
                                 if (timer > 0) Text(timer.toString(), color = Color.White, fontSize = 9.sp,
                                     modifier = Modifier.align(Alignment.BottomEnd).background(Color.Black, CircleShape).padding(2.dp))
                             }
                         }
-                        CameraControl(R.drawable.humanistic_inkmask_flash, "Flash", camera?.cameraInfo?.hasFlashUnit() == true && streaming) {
+                        CameraControl("flash", "Flash", camera?.cameraInfo?.hasFlashUnit() == true && streaming) {
                         val target = !torch
                         camera?.cameraControl?.enableTorch(target)?.addListener({
                             torch = camera?.cameraInfo?.torchState?.value == androidx.camera.core.TorchState.ON
@@ -1763,7 +1764,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     val thumbnail=galleryThumbnail
-                    if(thumbnail==null) CameraControl(R.drawable.humanistic_gallery, "Gallery", !busy && countdown == 0, ::pick)
+                    if(thumbnail==null) CameraControl("gallery", "Gallery", !busy && countdown == 0, ::pick)
                     else Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                         .clickable(enabled=!busy&&countdown==0,role=Role.Button,onClickLabel="Gallery",onClick=::pick)) {
                         Image(thumbnail,contentDescription=uiLabel("Gallery","Galeri"),modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
@@ -1777,7 +1778,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             .background(if (red) Color(0xFFE43D45) else Color.White,
                                 if (recording != null) androidx.compose.foundation.shape.RoundedCornerShape(8.dp) else CircleShape))
                     }
-                    CameraControl(R.drawable.humanistic_inkmask_camera_switch, "Switch camera", canSwitch && !busy && countdown == 0) { front = !front }
+                    CameraControl("camera-switch", "Switch camera", canSwitch && !busy && countdown == 0) { front = !front }
                 }
                 }
 
@@ -1901,11 +1902,14 @@ private fun CameraMoreGrid(modes:List<CameraUltimateMode>,selected:CameraUltimat
 }
 
 @Composable
-private fun CameraControl(icon: Int, label: String, enabled: Boolean, action: () -> Unit) {
+private fun CameraControl(icon: String, label: String, enabled: Boolean, action: () -> Unit) {
+    val localizedLabel = cameraDisplayLabel(label)
     CameraGlassChrome(Modifier.size(48.dp).clip(CircleShape)
-        .clickable(enabled = enabled, role = Role.Button, onClick = action),radius=999.dp) {
-        Icon(painterResource(icon), contentDescription = cameraDisplayLabel(label), tint = if (enabled) Color.White else Color.Gray,
-            modifier = Modifier.align(Alignment.Center).size(24.dp))
+        .clickable(enabled = enabled, role = Role.Button, onClick = action).semantics{contentDescription=localizedLabel},radius=999.dp) {
+        // Live camera chrome keeps explicit contrast rather than adopting a wallpaper color.
+        CompositionLocalProvider(LocalAksaraColorCustomization provides false){
+            AksaraIcon(icon,Modifier.align(Alignment.Center).size(24.dp),if(enabled)Color.White else Color.Gray)
+        }
     }
 }
 

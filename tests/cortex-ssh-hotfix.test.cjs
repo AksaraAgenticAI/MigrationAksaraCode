@@ -61,7 +61,7 @@ test('SSH and legacy project views share the revision-bound file and Git control
 });
 
 test('Cortex Hub uses aligned shared rows and evidence-backed status',()=>{
- assert.match(manager,/AksaraSettingsRow\("SSH","server",open,value=uiStatusLabel\(status\)/);
+ assert.match(manager,/AksaraSettingsRow\("SSH","ssh",open,value=uiStatusLabel\(status\)/);
  assert.match(screen,/value=githubStatus/);
  assert.match(screen,/CortexPanelProbe\.github\(context,false\)/);
  assert.match(screen,/value=if\(runtimeMetrics!=null\)uiLabel\("Monitoring","Memantau"\)/);

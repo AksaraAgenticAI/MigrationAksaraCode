@@ -42,6 +42,8 @@ internal object HumanisticArtwork {
         "sync" to R.drawable.humanistic_sync,
         "warning" to R.drawable.humanistic_warning,
         "zip" to R.drawable.humanistic_zip,
+        "zoom-in" to R.drawable.humanistic_zoom_in,
+        "zoom-out" to R.drawable.humanistic_zoom_out,
         "camera-switch" to R.drawable.humanistic_camera_switch,
         "capture" to R.drawable.humanistic_capture,
         "flash" to R.drawable.humanistic_flash,
@@ -453,7 +455,27 @@ internal object HumanisticArtwork {
         "tutorial-readiness", "tutorial-research", "tutorial-skills", "tutorial-studio", "tutorial-tests", "tutorial-thinking",
         "tutorial-today", "tutorial-voice", "tutorial-workspace"
     )
-    private val forceInkIcons = setOf("voice-notes-signature", "live-translation")
+    // Manifest category ink contains intentionally dark, transparent glyphs.
+    // Never present these unmodified against dark glass.
+    private val inkArtworkIds = setOf(
+        "account", "activity", "adapter", "adaptive-intelligence-pulse", "aksara-book-mark", "aksara-provider-arrow",
+        "attach", "attachment-connector", "attachment-film", "attachment-folder-open", "attachment-gallery", "attachment-mcp-nodes",
+        "attachment-waveform", "back", "benchmark-neural", "book", "brain", "calendar",
+        "camera-ink", "chat-module-ink", "clipboard", "clock", "close", "code-module-ink",
+        "coffee", "confirm", "cortex-enter", "cortex-folder", "document-intelligence", "down",
+        "download", "external-link", "file-text", "film", "flower-2", "folder",
+        "forward", "fusion-core", "gallery", "gauge", "globe", "headphones",
+        "home", "image", "info", "journal", "key", "keyboard",
+        "language", "layers", "location", "lock", "menu", "message-circle-heart",
+        "microchip", "microphone", "moon", "music", "new-message", "notification",
+        "notification-settings", "novel", "package", "palette", "paste", "pencil",
+        "person-outline", "plugin", "refresh", "repeat", "repo-branch", "report-issue",
+        "research", "save", "search", "send", "server", "settings-ink",
+        "shield", "sun", "toolchain", "track-muted", "trash", "undo",
+        "unlock", "up", "upload", "utilities", "video", "waveform", "zoom-in", "zoom-out"
+    )
+    fun isInkArtwork(id:String):Boolean = iconAssetId(id) in inkArtworkIds || id=="tutorial-chat"
+    private val forceInkIcons = setOf("voice-notes-signature", "live-translation", "tutorial-chat")
     fun asset(id: String): Int? = assets[id]
     fun tintedAsset(id: String): Int? = inkMasks[id] ?: asset(id)
     private fun iconAssetId(id: String): String = iconAssets[id] ?: id

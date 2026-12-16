@@ -1,6 +1,6 @@
 {
-  "archiveSha256": "795f3459df6f51fc135b1640a037ec8c7ce0764548a39c340f47ae1e899ec640",
-  "source": "Aksara Humanistic Assets v2; 251 authored WebP derivatives; additional monochrome detail-preserving ink masks derived from the same originals",
+  "archiveSha256": "4fbf5ae5781f4c08913ea167757ead9b64328bc11fab02007364162b01bcc6ef",
+  "source": "Aksara Humanistic Assets v2; 253 authored WebP derivatives, including 2 timeline zoom glyphs; 3 normalized ink silhouettes; 44 detail-preserving ink masks",
   "assets": {
     "add": {
       "resource": "humanistic_add",
@@ -450,7 +450,7 @@
     "camera-ink": {
       "resource": "humanistic_camera_ink",
       "category": "ink",
-      "sha256": "bae33afbd5fdcf03940de48fcb29c7ae6e68bd9151973c331c413e83500e2f94"
+      "sha256": "7cd4576aad98d2c7ff897320b41837982ef2dee58a1cac51de6f386348bcb7bb"
     },
     "chat-module-ink": {
       "resource": "humanistic_chat_module_ink",
@@ -465,7 +465,7 @@
     "clock": {
       "resource": "humanistic_clock",
       "category": "ink",
-      "sha256": "dee064f5b3e8dfb4104742a285cb7de0f945dc0bc7ede9c1cede92a0efe850d1"
+      "sha256": "82f21d68cdcbc4c72e305eff0864571c0eb8b0a149d7625c031dc86528d85ed5"
     },
     "close": {
       "resource": "humanistic_close",
@@ -510,7 +510,7 @@
     "download": {
       "resource": "humanistic_download",
       "category": "ink",
-      "sha256": "dac253dbe988e02fe0c021c0004c711a2ea46d2f47d260e3b3f24d3f8bb64b0c"
+      "sha256": "2e5f7e92e80567f844d3a85cda026a7942b4915703b7027fd18af2170326a80c"
     },
     "external-link": {
       "resource": "humanistic_external_link",
@@ -1256,6 +1256,16 @@
       "resource": "humanistic_tutorial_workspace",
       "category": "tutorial",
       "sha256": "5eab995bb05f44f4aee26b8dae102d45c1f0e16803c589bb33b4916f833f5d91"
+    },
+    "zoom-in": {
+      "resource": "humanistic_zoom_in",
+      "category": "ink",
+      "sha256": "abd737d4db818c1b418e52bb1115f212a72e8b0b1e4e52d245f58217b3d6a362"
+    },
+    "zoom-out": {
+      "resource": "humanistic_zoom_out",
+      "category": "ink",
+      "sha256": "2036060b08542fb828757098dafd5c1c9efad3ac0a734623b7d64baa03f40bf4"
     }
   },
   "inkMasks": {

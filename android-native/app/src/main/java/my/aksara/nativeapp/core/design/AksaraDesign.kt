@@ -334,12 +334,22 @@ internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = HumanisticArtwork
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk) {
     val originalDrawable = HumanisticArtwork.icon(name) ?: return
     val authoredColor=HumanisticArtwork.usesAuthoredColor(name)
-    val drawable=if(authoredColor) originalDrawable else HumanisticArtwork.tintedIcon(name) ?: originalDrawable
     val brand=authoredColor
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current && LocalAksaraColorCustomization.current
-    val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted)
+    val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk,AksaraThemeState.foreground)
+    val appearance=LocalAksaraAppearance.current?.state
+    // The archive contains both illustrated art and intentionally dark ink.
+    // Respect custom ink and semantic colors, and never render raw dark glyphs
+    // on dark glass. The existing sky-blue preset is the default ink tone.
+    val defaultAppearance=customize && neutralIcon && AksaraThemeState.saraPalette==null &&
+        appearance?.customIconInk!=true
+    val inkArtwork=HumanisticArtwork.isInkArtwork(name)
+    val defaultArtwork=defaultAppearance && !inkArtwork
+    val showArtwork=authoredColor || defaultArtwork
+    val drawable=if(showArtwork) originalDrawable else HumanisticArtwork.tintedIcon(name) ?: originalDrawable
     val targetInk=when {
         brand->color
+        defaultAppearance && inkArtwork->readableAppearanceInk(Color(0xFF79B9EF),LocalAksaraSurfaceColor.current?:AksaraThemeState.background,3f)
         customize && (color==AksaraColors.foregroundInk || color==AksaraUnifiedGlass.highlightInk)->uiIconAccent()
         customize && neutralIcon->uiCustomIcon(color)
         else->color
@@ -351,7 +361,7 @@ internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = HumanisticArtwork
         contentDescription=null,
         modifier=modifier,
         contentScale=androidx.compose.ui.layout.ContentScale.Fit,
-        colorFilter=if(authoredColor) null else androidx.compose.ui.graphics.ColorFilter.tint(ink)
+        colorFilter=if(showArtwork) null else androidx.compose.ui.graphics.ColorFilter.tint(ink)
     )
 }
 

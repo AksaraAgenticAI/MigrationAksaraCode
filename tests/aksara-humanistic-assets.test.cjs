@@ -143,3 +143,115 @@ test("remaining embedded tool, template, terminal and notification artwork uses 
   assert.doesNotMatch(html,/▶ Run Code|■ Henti|← Bilik Antara/);
   assert.match(read(p+"feature/chat/UnifiedNotificationEngine.kt"),/R\.drawable\.sara_notification_status/);
 });
+
+// Physical QA regression: the bundled original must be rendered by default.
+test("default ordinary icons keep original art and protected/custom ink stays tinted",()=>{
+  const design=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
+  assert.match(design,/val defaultAppearance=customize && neutralIcon && AksaraThemeState\.saraPalette==null/);
+  assert.ok(design.includes("appearance?.customIconInk!=true"));
+  assert.ok(design.includes("val defaultArtwork=defaultAppearance && !inkArtwork"));
+  assert.ok(design.includes("defaultAppearance && inkArtwork->readableAppearanceInk"));
+  assert.match(design,/val showArtwork=authoredColor \|\| defaultArtwork/);
+  assert.match(design,/val drawable=if\(showArtwork\) originalDrawable else HumanisticArtwork\.tintedIcon\(name\)/);
+  assert.match(design,/colorFilter=if\(showArtwork\) null else/);
+});
+
+
+test("physical QA modal and wallpaper list preserve touch and avoid full-size bitmap decoding",()=>{
+  const modal=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraGlassModal.kt");
+  assert.ok(modal.includes("indication=null,onClick=requestClose"));
+  const customize=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt");
+  assert.ok(customize.includes("WallpaperThumbnail(id,controller)"));
+  assert.ok(customize.includes("WallpaperThumbnail(\"custom\",controller)"));
+  assert.ok(customize.includes("withContext(Dispatchers.IO)"));
+  assert.ok(customize.includes("inSampleSize=sample"));
+  assert.ok(customize.includes('AksaraSettingsRow("Liquid Glass","layers"'));
+  assert.ok(customize.includes('AksaraSettingsRow("Bahasa Melayu","globe"'));
+});
+
+
+test("physical QA routes Cortex paste, monitor, SSH and voice model actions through distinct local artwork",()=>{
+  const p="android-native/app/src/main/java/my/aksara/nativeapp/";
+  const c="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
+  const screen=read(c+"CortexPreviewScreen.kt");
+  assert.equal((screen.match(/AksaraIcon\("cortex-paste",Modifier\.size\(21\.dp\)/g)||[]).length,2);
+  assert.ok(screen.includes('AksaraIcon("system-monitor",Modifier.fillMaxSize(.46f)'));
+  assert.ok(read(c+"CortexSshManager.kt").includes('AksaraSettingsRow("SSH","ssh"'));
+  assert.ok(read(c+"CortexProfiles.kt").includes('AksaraSettingsRow("Free Tier","free-fallback"'));
+  assert.ok(read(p+"feature/chat/VoiceModelsContent.kt").includes('icon="model-download"'));
+  assert.ok(read(p+"feature/chat/AksaraScreen.kt").includes('if(message.incomplete)"retry" else "refresh"'));
+  assert.ok(read(p+"feature/chat/ReactiveControls.kt").includes('if(enabled)uiIconAccent() else AksaraSemanticColour.disabled'));
+  for(const id of ["ssh","system-monitor","free-fallback","model-download","retry","refresh","paste"])assert.ok(manifest.assets[id],id);
+});
+
+
+test("dark authored ink and custom white are distinct from illustrated default art",()=>{
+  const slice=registry.slice(registry.indexOf("private val inkArtworkIds"),registry.indexOf("fun isInkArtwork"));
+  const actual=[...slice.matchAll(/"([^"]+)"/g)].map(x=>x[1]).sort();
+  const expected=Object.entries(manifest.assets).filter(([,v])=>v.category==="ink").map(([id])=>id).sort();
+  assert.deepEqual(actual,expected);
+  for(const id of ["back","forward","search","account","paste","plugin"])assert.ok(actual.includes(id),id);
+  const p="android-native/app/src/main/java/my/aksara/nativeapp/";
+  const appearance=read(p+"core/design/AksaraAppearance.kt");
+  const customize=read(p+"feature/chat/AksaraCustomize.kt");
+  assert.ok(appearance.includes('putBoolean("custom_icon_ink",value.customIconInk)'));
+  assert.ok(appearance.includes('fun defaultIconArtwork(){apply(state.copy(iconHex="F4F7FB",customIconInk=false))}'));
+  assert.ok(customize.includes("customIconInk=true"));
+  assert.ok(customize.includes("onDefault=controller::defaultIconArtwork"));
+});
+
+
+test("timeline zoom has distinct local artwork instead of text symbols",()=>{
+  const media=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraMediaModules.kt");
+  assert.ok(media.includes('icon="zoom-in"'));
+  assert.ok(media.includes('icon="zoom-out"'));
+  assert.ok(!media.includes('MediaAction("−"'));
+  assert.ok(!media.includes('MediaAction("+"'));
+  assert.notEqual(manifest.assets["zoom-in"].sha256,manifest.assets["zoom-out"].sha256);
+});
+
+
+test("post-install Cortex profiles and camera actions use existing artwork owners",()=>{
+  const p="android-native/app/src/main/java/my/aksara/nativeapp/";
+  const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexProfiles.kt");
+  assert.ok(c.includes("ProviderBrandIcon(profile.provider"));
+  assert.ok(c.includes("ProviderBrandIcon(choice"));
+  assert.ok(!c.includes('AksaraSettingsRow(choice,"brain"'));
+  const camera=read(p+"feature/chat/CameraVisionDialog.kt");
+  assert.ok(camera.includes("LocalAksaraColorCustomization provides false"));
+  assert.ok(camera.includes('CameraControl("camera-switch"'));
+  assert.ok(!camera.includes("Icon(painterResource(icon)"));
+  const tutorial=read(p+"feature/today/TutorialIcons.kt");
+  assert.ok(tutorial.includes('if(artwork=="tutorial-chat") AksaraIcon'));
+});
+
+
+test("physical QA distinct account, import and message inspection actions",()=>{
+ const p="android-native/app/src/main/java/my/aksara/nativeapp/";
+ const c="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
+ assert.ok(read(p+"feature/chat/AksaraLocalAccount.kt").includes('uiLabel("Change Profile Picture","Ubah Gambar Profil"),"person-outline"'));
+ assert.ok(read(p+"feature/chat/AksaraCustomize.kt").includes('icon="upload",enabled=!importing'));
+ assert.ok(read(p+"feature/chat/AksaraScreen.kt").includes('MessageContextAction("Details","inspector",onDetails)'));
+ assert.ok(read(c+"CortexPreviewScreen.kt").includes('MessageContextAction("Details","inspector")'));
+ for(const id of ["person-outline","upload","inspector","image","info"])assert.ok(manifest.assets[id],id);
+ assert.equal(new Set(["person-outline","upload","inspector","image","info"].map(id=>manifest.assets[id].sha256)).size,5);
+});
+
+
+test("Skills hub retains separate Skills and MCP catalog owners and connector route",()=>{
+ const sheet=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AttachmentsPopover.kt");
+ assert.ok(sheet.includes('AttachmentMenuItem("Skills","PluginHub","plugin")'));
+ assert.ok(sheet.includes('AksaraInteractionSheet("Skills",pluginMenuItems'));
+ assert.ok(sheet.includes('AttachmentMenuItem("Skills","Plugins","plugin")'));
+ assert.ok(sheet.includes('AttachmentMenuItem("MCP Plugins","McpPlugins","attachment-mcp-nodes")'));
+ assert.ok(sheet.includes('AttachmentMenuItem("Connector","Connectors","attachment-connector")'));
+ assert.ok(sheet.includes('if(item.category=="Plugins")onSkills() else onMcp()'));
+});
+
+
+test("camera control resolves composable accessibility label before non-composable semantics",()=>{
+  const camera=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/CameraVisionDialog.kt");
+  assert.ok(camera.includes("val localizedLabel = cameraDisplayLabel(label)"));
+  assert.ok(camera.includes("semantics{contentDescription=localizedLabel}"));
+  assert.ok(!camera.includes("semantics{contentDescription=cameraDisplayLabel(label)}"));
+});

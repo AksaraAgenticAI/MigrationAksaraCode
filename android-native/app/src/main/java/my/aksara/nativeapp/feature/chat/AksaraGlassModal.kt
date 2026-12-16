@@ -57,7 +57,7 @@ internal fun AksaraGlassModal(
         Box(
             Modifier.fillMaxSize()
                 .background(AksaraModalStyle.scrim)
-                .clickable(onClick = requestClose)
+                .clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,onClick=requestClose)
         )
         CompositionLocalProvider(LocalBackdrop provides haze, LocalModalDismiss provides dismiss) {
             AksaraGlassSurface(

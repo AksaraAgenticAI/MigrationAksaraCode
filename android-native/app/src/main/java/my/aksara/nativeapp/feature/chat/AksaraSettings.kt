@@ -108,7 +108,7 @@ internal fun AksaraSettings(
                             AksaraSettingsRow(uiLabel("Notification","Notifikasi"),"notification-settings",{notice="";expanded="Notification"})
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsAlignedRow(uiLabel("Voice & Audio","Suara & Audio"),{notice="";expanded="Voice & Audio"},icon={HumanisticAsset("voice",Modifier.size(20.dp))})
+                            AksaraSettingsAlignedRow(uiLabel("Voice & Audio","Suara & Audio"),{notice="";expanded="Voice & Audio"},icon={AksaraIcon("headphones",Modifier.size(20.dp),AksaraUnifiedGlass.primary)})
                             AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat-module",{notice="";expanded="Chat & Lampiran"})
                             AksaraSettingsRow(uiLabel("Evaluation & Benchmark","Penilaian & Penanda Aras"),"benchmark-neural",{notice="";evaluationPage=true})
                         }

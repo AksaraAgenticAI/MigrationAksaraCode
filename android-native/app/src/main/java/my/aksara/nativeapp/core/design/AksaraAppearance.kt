@@ -56,7 +56,8 @@ internal data class AksaraAppearance(
     val accentHex:String="F4F7FB",
     val wallpaper:String="veil_of_clouds",
     val revision:Long=0L,
-    val experience:AksaraExperience=AksaraExperience.AKSARA
+    val experience:AksaraExperience=AksaraExperience.AKSARA,
+    val customIconInk:Boolean=false
 )
 internal val LocalAksaraAppearance=staticCompositionLocalOf<AksaraAppearanceController?>{null}
 
@@ -153,13 +154,14 @@ internal class AksaraAppearanceController(context:Context) {
         iconHex=persistedColor("icon"),
         accentHex=persistedColor("accent"),
         wallpaper=prefs.getString("wallpaper","veil_of_clouds")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"veil_of_clouds",
-        experience=AksaraExperience.restore(prefs.getString("experience_mode",null))
+        experience=AksaraExperience.restore(prefs.getString("experience_mode",null)),
+        customIconInk=prefs.getBoolean("custom_icon_ink",persistedColor("icon")!="F4F7FB")
     ))
         private set
     init { AksaraThemeState.set(state.theme); AksaraThemeState.setExperience(state.experience) }
     private fun apply(value:AksaraAppearance) {
         prefs.edit().putBoolean("color_tokens_v2",true).putString("theme",value.theme).putString("language",value.language).putString("icon",value.iconHex)
-            .putString("accent",value.accentHex).putString("wallpaper",value.wallpaper).putString("experience_mode",value.experience.persistedValue).apply()
+            .putBoolean("custom_icon_ink",value.customIconInk).putString("accent",value.accentHex).putString("wallpaper",value.wallpaper).putString("experience_mode",value.experience.persistedValue).apply()
         AksaraThemeState.set(value.theme)
         AksaraThemeState.setExperience(value.experience)
         state=value
@@ -168,11 +170,12 @@ internal class AksaraAppearanceController(context:Context) {
     /** User-selected local presentation mode, independent of provider and session. */
     fun experience(value:AksaraExperience){if(state.experience!=value)apply(state.copy(experience=value))}
     fun language(value:String){if(value in setOf("en","ms"))apply(state.copy(language=value))}
-    fun colors(icon:String,accent:String):Boolean {
+    fun colors(icon:String,accent:String,customIconInk:Boolean=state.customIconInk):Boolean {
         if(appearanceColor(icon)==null||appearanceColor(accent)==null)return false
-        apply(state.copy(iconHex=icon.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),accentHex=accent.trim().removePrefix("#").uppercase(java.util.Locale.ROOT)))
+        apply(state.copy(iconHex=icon.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),accentHex=accent.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),customIconInk=customIconInk))
         return true
     }
+    fun defaultIconArtwork(){apply(state.copy(iconHex="F4F7FB",customIconInk=false))}
     fun wallpaper(value:String) {
         if(value in builtInWallpaperIds||(value=="custom"&&photo.isFile))apply(state.copy(wallpaper=value))
     }
@@ -433,8 +436,8 @@ internal fun readableAppearanceInk(selected:Color,surface:Color,minimum:Float=4.
 @Composable internal fun uiIconAccent():Color {
     if(!LocalAksaraMotionLocked.current) AksaraThemeState.saraPalette?.let{return Color(it.primary)}
     if(LocalAksaraMotionLocked.current||!LocalAksaraColorCustomization.current)return AksaraThemeState.foreground
-    val hex=LocalAksaraAppearance.current?.state?.iconHex
-    val selected=if(hex.isNullOrBlank()||hex=="F4F7FB")null else appearanceColor(hex)
+    val appearance=LocalAksaraAppearance.current?.state
+    val selected=appearance?.takeIf{it.customIconInk}?.iconHex?.let(::appearanceColor)
     return selected?.let{readableAppearanceInk(it,LocalAksaraSurfaceColor.current?:AksaraThemeState.background,3f)}?:AksaraThemeState.foreground
 }
 

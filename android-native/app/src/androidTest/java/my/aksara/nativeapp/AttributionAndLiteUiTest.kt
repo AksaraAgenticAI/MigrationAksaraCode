@@ -114,7 +114,7 @@ class AttributionAndLiteUiTest {
         var picked = ""
         compose.setContent { AksaraScreen(ChatState(loaded = true),initialOverlay = "attachments",
             onPickAttachment = { picked = it }) }
-        listOf("Camera Vision","Photos","Documents","Plugins","Connector","Smart Clipboard").forEach {
+        listOf("Camera Vision","Photos","Documents","Skills","Connector","Smart Clipboard").forEach {
             compose.onNodeWithText(it).assertExists()
         }
         listOf("Video","Audio","Kod").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
@@ -124,8 +124,8 @@ class AttributionAndLiteUiTest {
 
     @Test fun attachmentPluginsOpenOriginalCatalogChoices() {
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
-        compose.onNodeWithText("Plugins").performClick()
-        compose.onNodeWithText("Skill Plugins").assertExists()
+        compose.onNodeWithText("Skills").performClick()
+        compose.onAllNodesWithText("Skills").assertCountEquals(2)
         compose.onNodeWithText("MCP Plugins").assertExists()
     }
 

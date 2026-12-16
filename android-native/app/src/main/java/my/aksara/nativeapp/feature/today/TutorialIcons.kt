@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import my.aksara.nativeapp.core.design.HumanisticAsset
+import my.aksara.nativeapp.core.design.AksaraIcon
 
 /** Dedicated, distinct local artwork for each tutorial category and tool. */
 internal object TutorialGlyphs {
@@ -37,5 +38,6 @@ internal object TutorialGlyphs {
 }
 @Composable internal fun TutorialIcon(id:String,modifier:Modifier,color:Color){
     val artwork=TutorialGlyphs.assets[id] ?: TutorialGlyphs.assets.getValue("start")
-    HumanisticAsset(artwork,modifier,if(artwork=="tutorial-chat")color else null)
+    if(artwork=="tutorial-chat") AksaraIcon(artwork,modifier,color)
+    else HumanisticAsset(artwork,modifier)
 }

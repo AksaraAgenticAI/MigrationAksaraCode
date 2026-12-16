@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import my.aksara.nativeapp.core.design.*
@@ -84,13 +86,13 @@ import java.util.Locale
                         AksaraText(label,size=11f,color=AksaraSemanticColour.status("Downloading"))
                     }
                 }
-                if(working&&owner.operation=="Download")AksaraButton("",owner::cancel,Modifier.size(40.dp),icon="close",height=40.dp)
+                if(working&&owner.operation=="Download")AksaraButton("",owner::cancel,Modifier.size(40.dp).semantics{contentDescription="Cancel download: "+c.name},icon="close",height=40.dp)
                 else if(!row.available)AksaraText(uiStatusLabel(row.status),size=11f,color=AksaraSemanticColour.status(row.status))
                 else if(row.selected)AksaraText(uiStatusLabel("Default"),size=11f,color=AksaraSemanticColour.status("Default"))
                 else if(row.installed){
                     AksaraButton(uiLabel("Use","Guna"),{owner.start(app,"speech:"+c.id,"Select"){OfflineSpeechModels.select(app,c.id)}},height=36.dp,enabled=owner.job==null&&!chatBusy)
-                    AksaraButton("",{owner.start(app,"speech:"+c.id,"Delete"){OfflineSpeechModels.remove(app,c.id)}},Modifier.size(40.dp),icon="trash",height=40.dp,enabled=owner.job==null&&!chatBusy)
-                }else AksaraButton("",{owner.start(app,"speech:"+c.id,"Download"){OfflineSpeechModels.download(app,c.id,owner::report)}},Modifier.size(40.dp),icon="download",height=40.dp,enabled=owner.job==null&&!chatBusy)
+                    AksaraButton("",{owner.start(app,"speech:"+c.id,"Delete"){OfflineSpeechModels.remove(app,c.id)}},Modifier.size(40.dp).semantics{contentDescription="Remove "+c.name},icon="trash",contentColor=AksaraSemanticColour.error,height=40.dp,enabled=owner.job==null&&!chatBusy)
+                }else AksaraButton("",{owner.start(app,"speech:"+c.id,"Download"){OfflineSpeechModels.download(app,c.id,owner::report)}},Modifier.size(40.dp).semantics{contentDescription="Download "+c.name},icon="model-download",height=40.dp,enabled=owner.job==null&&!chatBusy)
             }
         }
         if(problem.isNotBlank())AksaraText(problem,size=11f,color=AksaraSemanticColour.error)
@@ -115,7 +117,7 @@ import java.util.Locale
                                 null
                             }
                         }
-                    },Modifier.size(40.dp),icon=if(ready)"trash" else "download",height=40.dp,enabled=owner.job==null&&!chatBusy)
+                    },Modifier.size(40.dp).semantics{contentDescription=(if(ready)"Remove " else "Download ")+name},icon=if(ready)"trash" else "model-download",contentColor=if(ready)AksaraSemanticColour.error else AksaraColors.text,height=40.dp,enabled=owner.job==null&&!chatBusy)
                 }
             }
         }

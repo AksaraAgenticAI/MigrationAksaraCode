@@ -32,13 +32,13 @@ internal object OfflineSpeechModels {
             val id=row.getString("id")
             val bytes=row.optLong("bytes",row.optLong("estimatedBytes"))
             val artifact=if(row.getString("runtime")=="whisper.cpp"){
-                require(row.getString("repo")=="ggerganov/whisper.cpp"&&row.getString("file") in setOf("ggml-base-q5_1.bin","ggml-small-q5_1.bin"))
+                require(row.getString("repo")=="ggerganov/whisper.cpp"&&row.getString("file")=="ggml-base-q5_1.bin")
                 val revision=row.getString("revision")
                 PinnedModelStore.Artifact("https://huggingface.co/${row.getString("repo")}/resolve/$revision/${row.getString("file")}",revision,".bin",row.getString("sha256"),bytes).also{require(it.valid())}
             }else null
             Candidate(id,row.getString("name"),row.getString("tier"),bytes,artifact,row.optString("status","evaluation-only")=="approved")
         }
-        require(rows.map{it.id}==listOf("whisper-base-q5","whisper-small-q5","qwen3-asr-06b-int8"))
+        require(rows.map{it.id}==listOf("whisper-base-q5"))
         return Catalog(status=="approved",rows)
     }
     private suspend fun catalog(app:Application)=withContext(Dispatchers.IO){app.assets.open("voice-model-candidates.json").bufferedReader().use{parse(it.readText())}}
@@ -73,7 +73,7 @@ internal object OfflineSpeechModels {
         val artifact=catalog(app).candidates.firstOrNull{it.id==id}?.artifact?:return@withLock "Unavailable"
         if(PinnedModelStore.remove(root(app),artifact))null else "Removal failed"
     }
-    fun selectionRequested(app:Application):Boolean=prefs(app).getString("selected_speech","").orEmpty().isNotBlank()
+    fun selectionRequested(app:Application):Boolean=prefs(app).getString("selected_speech","")=="whisper-base-q5"
     suspend fun hasSelected(app:Application):Boolean=rows(app).any{it.selected}
     suspend fun transcribe(app:Application,file:File,language:String="ms",onPreparing:(Boolean)->Unit={},onProgress:(Int,Int)->Unit={_,_->}):String=mutex.withLock{
         val catalog=catalog(app)

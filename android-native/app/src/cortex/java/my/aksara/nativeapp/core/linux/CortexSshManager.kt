@@ -381,7 +381,7 @@ internal class CortexSshManager(
 @Composable internal fun CortexSshHubRow(manager:CortexSshManager,open:()->Unit){
     LaunchedEffect(Unit){manager.refresh()}
     val status=if(manager.checking)"Checking" else if(manager.running)"Working" else if(manager.verified.isNotEmpty())"Verified" else if(manager.profiles.none{it.remote})"Not configured" else "Not verified"
-    my.aksara.nativeapp.feature.chat.AksaraSettingsRow("SSH","server",open,value=uiStatusLabel(status),iconColor=AksaraUnifiedGlass.primary)
+    my.aksara.nativeapp.feature.chat.AksaraSettingsRow("SSH","ssh",open,value=uiStatusLabel(status),iconColor=AksaraUnifiedGlass.primary)
 }
 
 @Composable internal fun CortexSshManagerPanel(vm:CortexPreviewViewModel,onTerminal:(CortexProject,String)->Unit){

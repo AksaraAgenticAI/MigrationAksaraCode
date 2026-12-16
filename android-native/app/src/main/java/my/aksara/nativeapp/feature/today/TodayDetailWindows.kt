@@ -272,7 +272,6 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                 DetailNote(uiLabel("Next holiday: ","Cuti seterusnya: ")+localizedHolidayName(upcoming.name,locale.language=="en")+" · "+
                     upcoming.date.format(DateTimeFormatter.ofPattern("d MMM yyyy",locale)))
             }
-        if(holidays?.cached==true)AksaraText(uiLabel("Cached","Cache"),size=10f,color=AksaraSemanticColour.warning)
     }
 
 }
@@ -384,7 +383,6 @@ internal fun formatDashboardHijri(raw:String):String {
                 formatNumber(item.low)+"–"+formatNumber(item.high)+"°C • "+item.rain+uiLabel("% rain","% hujan"))
         }
     }
-    if(forecast.fromCache)AksaraText(uiLabel("Cached forecast","Ramalan cache"),size=10f,color=AksaraSemanticColour.warning)
 }
 
 private val reminders=listOf(

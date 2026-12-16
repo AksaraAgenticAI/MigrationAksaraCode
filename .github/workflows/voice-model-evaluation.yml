@@ -5,7 +5,6 @@ on:
       - 'android-native/engine/speech-local/**'
       - 'android-native/app/src/main/assets/voice-model-candidates.json'
       - '.github/workflows/voice-model-evaluation.yml'
-      - 'android-native/ci/evaluate_qwen_voice_artifacts.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -40,7 +39,7 @@ jobs:
           manifest=json.loads(pathlib.Path("android-native/app/src/main/assets/voice-model-candidates.json").read_text())
           for row in manifest["models"]:
               if row["runtime"]!="whisper.cpp": continue
-              assert row["repo"]=="ggerganov/whisper.cpp" and row["file"] in {"ggml-base-q5_1.bin","ggml-small-q5_1.bin"}
+              assert row["repo"]=="ggerganov/whisper.cpp" and row["file"]=="ggml-base-q5_1.bin"
               assert len(row["revision"])==40 and len(row["sha256"])==64
               url=f'https://huggingface.co/{row["repo"]}/resolve/{row["revision"]}/{row["file"]}'
               dest=root/row["file"]
@@ -112,18 +111,3 @@ jobs:
           name: voice-model-evaluation-report
           path: ${{ runner.temp }}/voice-report/
 
-  qwen-artifact-evaluation:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - name: Recheck pinned Qwen bytes and capture tokenizer evidence
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/qwen-evidence"
-          python3 android-native/ci/evaluate_qwen_voice_artifacts.py "$RUNNER_TEMP/qwen-evidence"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: ${{ !cancelled() }}
-        with:
-          name: qwen-voice-artifact-evidence
-          path: ${{ runner.temp }}/qwen-evidence/

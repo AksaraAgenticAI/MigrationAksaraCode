@@ -86,9 +86,9 @@ internal class AksaraLocalAccount(context:Context) {
 @Composable internal fun LocalAccountAvatar(modifier:Modifier=Modifier) {
     val account=LocalAksaraAccount.current
     val bitmap=account?.avatar
-    Box(modifier.clip(CircleShape).background(Color(0xff647582)),contentAlignment=Alignment.Center) {
+    Box(modifier.clip(CircleShape),contentAlignment=Alignment.Center) {
         if(bitmap!=null) Image(bitmap,contentDescription=null,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-        else AksaraIcon("user",Modifier.fillMaxSize(.65f),Color.White)
+        else AksaraIcon("user",Modifier.fillMaxSize(.85f),AksaraUnifiedGlass.primary)
     }
 }
 
@@ -111,7 +111,7 @@ internal class AksaraLocalAccount(context:Context) {
         LocalAccountAvatar(Modifier.size(72.dp))
         AksaraText(account.name,size=17f,weight=600)
         AksaraSettingsCluster {
-            AksaraSettingsRow(uiLabel("Change Profile Picture","Ubah Gambar Profil"),"image",{ if(!importing)picker.launch("image/*") })
+            AksaraSettingsRow(uiLabel("Change Profile Picture","Ubah Gambar Profil"),"person-outline",{ if(!importing)picker.launch("image/*") })
             AksaraSettingsRow(uiLabel("Change Display Name","Ubah Nama Paparan"),"edit",{ draft=account.name;editing=true })
         }
         if(editing) {

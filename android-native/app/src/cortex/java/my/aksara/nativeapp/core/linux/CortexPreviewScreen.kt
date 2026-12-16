@@ -120,8 +120,8 @@ private val shape = RoundedCornerShape(16.dp)
 private const val MAX_CORTEX_SESSIONS = 3
 internal enum class CortexSlot(val label:String,val icon:String,val purpose:String) {
     MAIN("Main Session","terminal","Ubuntu · Git · Developer Toolkit"),
-    OPENCODE("OpenCode","code","Agentic coding · Debugging · Project development"),
-    HERMES("Hermes Agent","brain","Autonomous tasks · Tools · Workflow");
+    OPENCODE("OpenCode","opencode","Agentic coding · Debugging · Project development"),
+    HERMES("Hermes Agent","hermes-agent","Autonomous tasks · Tools · Workflow");
 
     // Navigation alias only. Terminal/session identity remains "Main Session".
     val navigationLabel:String get()=if(this==MAIN)"Ubuntu" else label
@@ -957,7 +957,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 add(my.aksara.nativeapp.feature.chat.MessageContextAction("Delete local copy","trash"){
                     vm.nativeAgents.deleteLocalMessage(message.slot,message.cacheIndex,message.expectedTurn,message.fromUser)
                 })
-            add(my.aksara.nativeapp.feature.chat.MessageContextAction("Details","info"){selectedMessage=message;dialog="Message Details"})
+            add(my.aksara.nativeapp.feature.chat.MessageContextAction("Details","inspector"){selectedMessage=message;dialog="Message Details"})
         }
         my.aksara.nativeapp.feature.chat.MessageContextDialog(actions,onClose={selectedMessage=null;closeDialog()},
             onSelect={action->selectedMessage=null;closeDialog();action.run()})
@@ -986,11 +986,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 "Cortex HUB" -> AksaraSettingsCluster {
                     val githubStatus=CortexHubGitHubStatus(vm.status)
                     CortexSshHubRow(vm.ssh){dialogOrigin="Cortex HUB";dialog="SSH"}
-                    AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex HUB";dialog="GitHub"},value=githubStatus,iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("GitHub","github",{dialogOrigin="Cortex HUB";dialog="GitHub"},value=githubStatus,iconColor=AksaraUnifiedGlass.primary)
 
                     AksaraSettingsRow("Packages","package",{dialogOrigin="Cortex HUB";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
-                    AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex HUB";dialog="Doctor"},value=if(runtimeMetrics!=null)uiLabel("Monitoring","Memantau") else uiLabel("Checking","Menyemak"),iconColor=AksaraUnifiedGlass.primary)
-                    AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex HUB";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("Doctor","diagnostics",{dialogOrigin="Cortex HUB";dialog="Doctor"},value=if(runtimeMetrics!=null)uiLabel("Monitoring","Memantau") else uiLabel("Checking","Menyemak"),iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("Storage","storage",{dialogOrigin="Cortex HUB";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
                 }
                 "SSH" -> CortexSshManagerPanel(vm,onTerminal={target,operation->
                     if(vm.openSshTerminal(target,operation)){dialog="";dialogOrigin=""}
@@ -1009,16 +1009,16 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         AksaraSettingsRow("Keyboard","keyboard",{dialog="Settings:Keyboard"},iconColor=AksaraUnifiedGlass.primary)
                     }
                     AksaraSettingsCluster {
-                        AksaraSettingsRow("Ubuntu","terminal",{dialog="Settings:Ubuntu"},iconColor=AksaraUnifiedGlass.primary)
-                        AksaraSettingsRow("OpenCode","code",{dialog="Settings:OpenCode"},iconColor=AksaraUnifiedGlass.primary)
-                        AksaraSettingsRow("Hermes","brain",{dialog="Settings:Hermes"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow("Ubuntu","ubuntu",{dialog="Settings:Ubuntu"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow("OpenCode","opencode",{dialog="Settings:OpenCode"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow("Hermes","hermes-agent",{dialog="Settings:Hermes"},iconColor=AksaraUnifiedGlass.primary)
                     }
                     AksaraSettingsCluster {
-                        AksaraSettingsRow("System Monitor","gauge",{dialog="Settings:Runtime"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow("System Monitor","system-monitor",{dialog="Settings:Runtime"},iconColor=AksaraUnifiedGlass.primary)
                     }
                     AksaraSettingsCluster {
                         AksaraSettingsRow("Report a Problem","report-issue",{dialog="Settings:Report a Problem"},iconColor=AksaraUnifiedGlass.primary)
-                        AksaraSettingsRow(uiLabel("Privacy","Privasi"),"shield",{dialog="Settings:Privacy"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{dialog="Settings:Privacy"},iconColor=AksaraUnifiedGlass.primary)
                         AksaraSettingsRow("About Cortex","info",{dialog="Settings:About Cortex"},iconColor=AksaraUnifiedGlass.primary)
                     }
                 }
@@ -1202,7 +1202,7 @@ private fun CortexStorageBrowser(
         }
         when {
             loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent())
-            error!=null -> Text(error.orEmpty(),color=uiTextColor(pale),fontSize=13.sp)
+            error!=null -> Text(when(error){"Ubuntu belum dipasang."->uiLabel("Ubuntu is not installed.","Ubuntu belum dipasang.");"Storage tidak tersedia."->uiLabel("Storage unavailable.","Storage tidak tersedia.");else->error.orEmpty()},color=uiTextColor(pale),fontSize=13.sp)
             listing?.entries.isNullOrEmpty() -> Text(uiLabel("Empty folder.","Folder kosong."),color=uiTextColor(pale),fontSize=13.sp)
             else -> {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=280.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -1372,8 +1372,7 @@ private fun CortexCommandBar(
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
                         .semantics{contentDescription="Paste command"}.aksaraBouncyClick(enabled=enabled,onClick=onPaste),
                         contentAlignment=Alignment.Center) {
-                        Icon(painterResource(R.drawable.humanistic_paste),contentDescription=null,
-                            tint=if(enabled)uiIconAccent() else muted.copy(alpha=.45f),modifier=Modifier.size(21.dp))
+                        AksaraIcon("cortex-paste",Modifier.size(21.dp),if(enabled)uiIconAccent() else muted.copy(alpha=.45f))
                     }
                 },
                 editor={
@@ -1403,8 +1402,7 @@ private fun CortexCommandBar(
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
                 .semantics { contentDescription="Paste command" }.clickable(enabled=enabled,onClick=onPaste),
                 contentAlignment=Alignment.Center) {
-                Icon(painterResource(R.drawable.humanistic_paste),contentDescription=null,
-                    tint=if(enabled) uiIconAccent() else muted.copy(alpha=.45f),modifier=Modifier.size(21.dp))
+                AksaraIcon("cortex-paste",Modifier.size(21.dp),if(enabled)uiIconAccent() else muted.copy(alpha=.45f))
             }
             BasicTextField(value=value,onValueChange=onValueChange,
                 modifier=Modifier.weight(1f).fillMaxHeight().onFocusChanged { focused=it.isFocused },
@@ -1591,9 +1589,10 @@ private val cortexTutorials=listOf(
 @Composable
 private fun CortexTutorialLibrary() {
     val context=LocalContext.current
-    val tutorials=remember(context){cortexTutorials+CortexAdvancedTutorials.load(context)}
+    val english=uiLabel("en","ms")=="en"
+    val tutorials=remember(context,english){(if(english)cortexTutorials.map{it.englishCopy()} else cortexTutorials.map{it.malayCopy()})+CortexAdvancedTutorials.load(context,english)}
     var query by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<CortexTutorial?>(null) }
+    var selected by remember(english) { mutableStateOf<CortexTutorial?>(null) }
     var copied by remember { mutableStateOf("") }
     val matches=remember(query,tutorials){tutorials.filter{query.isBlank() || it.title.contains(query,true) || it.category.contains(query,true) || it.level.contains(query,true) || it.introduction.contains(query,true) || it.steps.any{step->step.command.contains(query,true)}}}
     if(selected==null) {
@@ -1627,10 +1626,10 @@ private fun CortexTutorialLibrary() {
                             if(step.command.isNotBlank()) {
                                 Text(step.command,color=uiTextColor(pale),fontFamily=FluidityTypography.mono,fontSize=10.sp,lineHeight=15.sp)
                                 TextButton(onClick={CortexClipboardHistory.copy(context,step.title,step.command,persist=true);copied=step.title}) {
-                                    Text(if(copied==step.title)"Copied" else "Copy command",color=uiAccent())
+                                    Text(if(copied==step.title)uiLabel("Copied","Disalin") else uiLabel("Copy command","Salin arahan"),color=uiAccent())
                                 }
                             }
-                            if(step.expected.isNotBlank()) Text("Expected: " + step.expected,color=uiTextColor(muted),fontSize=9.sp,lineHeight=14.sp)
+                            if(step.expected.isNotBlank()) Text(uiLabel("Expected: ","Jangkaan: ") + step.expected,color=uiTextColor(muted),fontSize=9.sp,lineHeight=14.sp)
                         }
                     }
                 }
@@ -1799,7 +1798,7 @@ private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,an
                 }
             }
         }
-        Icon(painterResource(R.drawable.humanistic_inkmask_system_monitor),contentDescription=null,tint=uiIconAccent(),modifier=Modifier.fillMaxSize(.46f))
+        AksaraIcon("system-monitor",Modifier.fillMaxSize(.46f),uiIconAccent())
     }
 }
 
