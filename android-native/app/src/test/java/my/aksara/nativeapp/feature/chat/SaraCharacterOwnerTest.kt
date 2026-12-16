@@ -18,6 +18,10 @@ class SaraCharacterOwnerTest {
         owner.updateAnchorPlacement(true,Offset(100f,300f),anchor,42f)
         assertTrue(owner.anchorDetached)
         owner.updateAnchorPlacement(false,Offset(100f,300f),anchor,42f)
+        assertTrue(owner.anchorDetached)
+        owner.updateAnchorPlacement(true,Offset(100f,300f),anchor,42f)
+        assertTrue(owner.anchorDetached)
+        owner.updateAnchorPlacement(false,null,anchor,42f)
         assertFalse(owner.anchorDetached)
     }
 

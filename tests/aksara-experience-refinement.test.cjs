@@ -204,3 +204,16 @@ test('Shared Sara overlay releases only a vacated workspace row while active Isl
  assert.ok(screen.includes('if(reserveIslandSpace)measuredIslandSlotHeight else 0.dp'));
  assert.ok(screen.includes('onReserveSpaceChange={reserveIslandSpace=it}'));
 });
+
+test('approved glass refinement preserves reference sheets and wraps the island without clipping',()=>{
+ const nav=read(chat+'AksaraWorkspaceNavigation.kt'),screen=read(chat+'AksaraScreen.kt'),byok=read(chat+'PersonalProviderContent.kt');
+ const modal=read(chat+'AksaraGlassModal.kt'),attachment=read(chat+'AttachmentsPopover.kt');
+ assert.match(modal,/modalTintScale = if\(refinedWallpaperOptics\) \.8f else 1f/);
+ assert.doesNotMatch(attachment,/refinedWallpaperOptics/);
+ assert.match(nav,/size=14f,weight=550,softWrap=true,color=if\(display.label/);
+ assert.doesNotMatch(nav,/surfaceTint=AksaraUnifiedGlass.userBubble/);
+ assert.match(screen,/AksaraModalFocusLayer\(workspaceBackdrop,saraHomeFocus/);
+ assert.match(byok,/if\(tab!="BYOK"\|\|usageExpanded\)/);
+ assert.match(byok,/if\(tab!="BYOK"\|\|advancedExpanded\)/);
+ assert.match(byok,/ProviderBrandIcon\(provider.id,Modifier.size\(ProviderListIconSize\),AksaraColors.muted,navigationInk=tab=="BYOK"\)/);
+});

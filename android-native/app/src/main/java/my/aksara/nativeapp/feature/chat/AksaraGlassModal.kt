@@ -39,6 +39,7 @@ internal fun AksaraGlassModal(
     border: Color = AksaraModalStyle.border,
     bottomAligned: Boolean = false,
     imeAware: Boolean = false,
+    refinedWallpaperOptics: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val margins = aksaraDeviceMargins()
@@ -77,7 +78,8 @@ internal fun AksaraGlassModal(
                 radius = AksaraModalStyle.radius,
                 blur = AksaraModalStyle.blur,
                 role = LiquidGlassRole.Modal,
-                border = border
+                border = border,
+                modalTintScale = if(refinedWallpaperOptics) .8f else 1f
             ) {
                 content()
             }
