@@ -3,8 +3,6 @@ package my.aksara.nativeapp.feature.chat
 import my.aksara.nativeapp.BuildConfig
 
 import android.content.Intent
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -1225,8 +1223,9 @@ const val WelcomeText = "Good to see you, curious mind."
                                         onSelectText={selectionMessageId=message.id;open("message-select-text")},
                                         onListen=if(message.role=="assistant" && !message.incomplete) ({if(speech.owner==null&&!voiceHolding)listen.toggle(message.id,UnifiedContextEngine.visibleAssistantText(message.text))}) else null,
                                         onCopy={
-                                            val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            clipboard.setPrimaryClip(ClipData.newPlainText("Aksara",if(message.role=="assistant")UnifiedContextEngine.visibleAssistantText(message.text) else message.text))
+                                            my.aksara.nativeapp.core.linux.CortexClipboardHistory.copy(
+                                                context,"Aksara",if(message.role=="assistant")UnifiedContextEngine.visibleAssistantText(message.text) else message.text,persist=false
+                                            )
                                         },
                                         onReuse={draft=it.substringBefore("\n\n[Lampiran: ");editingId=null;autoFollow=true},
                                         onEdit=if(message.role=="user" && !message.incomplete &&

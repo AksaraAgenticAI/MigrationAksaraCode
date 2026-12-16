@@ -168,6 +168,15 @@ test('Tutorial Library replaces the command catalogue with searchable step-by-st
  assert.doesNotMatch(library,/← Library|tutorial\.level,color=uiTextColor\(muted\)/);
  assert.match(s,/dialogOrigin=="Cortex HUB"/);
 });
+test('Main Chat message and code copies enter the shared clipboard history before replacing Android clipboard',()=>{
+ const root='android-native/app/src/main/java/my/aksara/nativeapp/';
+ const chat=fs.readFileSync(root+'feature/chat/AksaraScreen.kt','utf8');
+ const markdown=fs.readFileSync(root+'core/design/FluidityMarkdown.kt','utf8');
+ assert.match(chat,/CortexClipboardHistory\.copy\(\s*context,"Aksara",if\(message\.role=="assistant"\)UnifiedContextEngine\.visibleAssistantText\(message\.text\) else message\.text,persist=false/);
+ assert.match(markdown,/CortexClipboardHistory\.copy\(context,"Aksara code",part\.text,persist=false\)/);
+ assert.doesNotMatch(chat,/setPrimaryClip\(/);
+ assert.doesNotMatch(markdown,/clipboard\.setText\(/);
+});
 test('Smart Clipboard shares the same UI, pastes without sending and can clear',()=>{
  const shared=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/SmartClipboardContent.kt','utf8');
  const history=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
