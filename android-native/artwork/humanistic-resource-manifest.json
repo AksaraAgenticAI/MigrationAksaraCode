@@ -1,6 +1,6 @@
 {
-  "archiveSha256": "410e4c4118b88886cd95311b2a0943c3d0a61c4a5a2118f36ee1c695e58d2d68",
-  "source": "Aksara Humanistic Assets v2; optimized WebP derivatives; 96px or 128px",
+  "archiveSha256": "795f3459df6f51fc135b1640a037ec8c7ce0764548a39c340f47ae1e899ec640",
+  "source": "Aksara Humanistic Assets v2; 251 authored WebP derivatives; additional monochrome detail-preserving ink masks derived from the same originals",
   "assets": {
     "add": {
       "resource": "humanistic_add",
@@ -1256,6 +1256,228 @@
       "resource": "humanistic_tutorial_workspace",
       "category": "tutorial",
       "sha256": "5eab995bb05f44f4aee26b8dae102d45c1f0e16803c589bb33b4916f833f5d91"
+    }
+  },
+  "inkMasks": {
+    "add": {
+      "resource": "humanistic_inkmask_add",
+      "sha256": "6d9ff1b40839c6c87ba01e45a65c12a04aab252b45a4cfced0a6a89d55face56",
+      "sourceSha256": "ec1de1483c3f0b06a61f8b15558d8bdf653773adfb5da0c8f4d636325dee74d5"
+    },
+    "aksara-hub": {
+      "resource": "humanistic_inkmask_aksara_hub",
+      "sha256": "dc2c5626ef5dc067d8a1c5b429a6ced39fc40a399b4cba1ccdc7ae66859fbe5b",
+      "sourceSha256": "80a62c8644a96aa276b3bee34bbe1759319c87c431641b73eeb42b564b8cebd8"
+    },
+    "archive": {
+      "resource": "humanistic_inkmask_archive",
+      "sha256": "c4332e5acd766ae236ccfe0d8f85d9c63f6de9931cd30b4e042d0d69add11934",
+      "sourceSha256": "dae56e7a01d110203c530a805fcfbd277d9d0b925ba52080a9be062291c38f97"
+    },
+    "connect": {
+      "resource": "humanistic_inkmask_connect",
+      "sha256": "858c7e2c43dee613e4510b68310d1adaa5bbdb464127c5a27d7025510cb1a7ac",
+      "sourceSha256": "3e9abd4c9726d7c52440276f06a28adc3af3f067c4da5b2188458aea004f4b34"
+    },
+    "copy": {
+      "resource": "humanistic_inkmask_copy",
+      "sha256": "df215134e1b9b34fc61242fac98fb988181304f294c7ad5d1ec686b1238800ab",
+      "sourceSha256": "5b78c01e70ba486c3003e13611a673a60f2e2ae8e176702147b0acfb6569bd2b"
+    },
+    "cortex-hub": {
+      "resource": "humanistic_inkmask_cortex_hub",
+      "sha256": "5f8e93ba44f9259ab82ac97269f14f2f352e20706e56198cb216922801b39a2a",
+      "sourceSha256": "18f743391b5c824490cf77e07f6c74c566e35ddff7fa95e7b92c5b09ba4ff11a"
+    },
+    "customize": {
+      "resource": "humanistic_inkmask_customize",
+      "sha256": "fffa3033bedc6729d662cbacbc4d11adda432e21c8b2b553d89a01427e03f319",
+      "sourceSha256": "c22b40911d1656aac40b9a7ee3f613dc293aede8f73ca2a444802673bf512233"
+    },
+    "edit": {
+      "resource": "humanistic_inkmask_edit",
+      "sha256": "7addab96f00daa5da83e205d0067bc661afc24281f99f7019d5ed289c4167e7c",
+      "sourceSha256": "66df79a6fd8bd85502ac4ceb7b478a02a419c8c395fdafe597c6fb4b6ba505ea"
+    },
+    "end-call": {
+      "resource": "humanistic_inkmask_end_call",
+      "sha256": "7b802dca5bc32b7d81f16e096e15d6af12ac61f61e46a43ea4447947147c3051",
+      "sourceSha256": "5592d35a11dc55d2f55627c78da9e86de575c57fce3963f8ff0fc68f90009011"
+    },
+    "error": {
+      "resource": "humanistic_inkmask_error",
+      "sha256": "bdf8f8f75897a4e19d642bea8efc1fd3dd5f428489bec12577e8e24c5d113715",
+      "sourceSha256": "b4765dac9ad005e05cd6438b66a6a5b7f22bf18da29da4238faebfd0e1947dfd"
+    },
+    "inspector": {
+      "resource": "humanistic_inkmask_inspector",
+      "sha256": "9f52d34b76fe4a0192b821a83fa2cd55fba10c0d69ce953420a1af6d60f892d9",
+      "sourceSha256": "8b67ce5dc973a9dbc4a05b052973e6e450ce783a97cf7559b2929229ad505e9b"
+    },
+    "model-download": {
+      "resource": "humanistic_inkmask_model_download",
+      "sha256": "cd758da69fbe3e835a7d04c996e913d2037af61f0d7cf165efa80bb91cfa6bd8",
+      "sourceSha256": "4921a20b7acd8356e58401ecb95b3c8bd8942c7537e7e5de5e90067d850d6256"
+    },
+    "more": {
+      "resource": "humanistic_inkmask_more",
+      "sha256": "4940044e5f205266646f67d37bf1be2bf98b29a935b597270f104f0944d99822",
+      "sourceSha256": "3f3aad795b5066c9d7971af9b2116e5a916f66fb71fd607330f85db2922d269e"
+    },
+    "mute": {
+      "resource": "humanistic_inkmask_mute",
+      "sha256": "06166a0813641303938c58273c3661ebc8868efc9d77cef9acd8753761fd88e6",
+      "sourceSha256": "df07bdbd734c23f73b412bee44b804f1b76c4aa0b24dc0fedceee5fe63471364"
+    },
+    "network": {
+      "resource": "humanistic_inkmask_network",
+      "sha256": "62a2c9a9bcc41fc4de977a7c6457870a13fbc442adb367f6ae37c0a2092cc3f5",
+      "sourceSha256": "13782578dfc071753d1fab74c848cfc0a38cb25363a50e5a78f043ce9ece57c9"
+    },
+    "oauth": {
+      "resource": "humanistic_inkmask_oauth",
+      "sha256": "f316da6febd40c406b006c109c813b0bb42632d5611d7bee0f134647b042d555",
+      "sourceSha256": "e2603d5480cd308090b630900865c8f65286940f09de8096ba67c9b62d7ff3ee"
+    },
+    "offline": {
+      "resource": "humanistic_inkmask_offline",
+      "sha256": "e74a15a06d630cbb30ad49eed90b9faf4090ecde2e7500f0e529cbde0aa05062",
+      "sourceSha256": "46642c2c445d1ba8772bde0d42953423b2b45abddf4d9776e2a2af1f19a61c60"
+    },
+    "pause": {
+      "resource": "humanistic_inkmask_pause",
+      "sha256": "3f06645ef0de51ea83b36ff83cd6609212d3b21398c9caca3048d117d266b12f",
+      "sourceSha256": "3f9e97cc7bb4fce234e049c7caefc3ae24fcf958d2ee8f3a9be059cf84d518d8"
+    },
+    "pin": {
+      "resource": "humanistic_inkmask_pin",
+      "sha256": "cb73fefc8375b33a3fb1e162756450822a843411ac98ee045591c429a771e84b",
+      "sourceSha256": "3d1598ea05822918a56034405140c484dc782201bd3d533ebca4384ad9f1048f"
+    },
+    "play": {
+      "resource": "humanistic_inkmask_play",
+      "sha256": "2a6116856a341c3c88b5ad1f91b994e68fc30b55ab02d205b8ad1f0a5021aacb",
+      "sourceSha256": "a20da6ad557947b49d24ab322d3b5914232c53e146fd34e52d7c671d7abd82af"
+    },
+    "react": {
+      "resource": "humanistic_inkmask_react",
+      "sha256": "fa41acc51c1ef39ddeccbf5c57003ef0a12da97b7951354877d6b88845bfcf3a",
+      "sourceSha256": "514510b728e5374a6972d843ceded5f48701a0701489d3a044553b66372c1bd7"
+    },
+    "retry": {
+      "resource": "humanistic_inkmask_retry",
+      "sha256": "e9b0225c5e8d74a3ec10c1fd0aaa075593b76d8d7ce5181511fd6edf69792565",
+      "sourceSha256": "ed24e46e1d6ec692ac9371c8380427066d2b4c50c0b6fe555bc37ce8d7b80762"
+    },
+    "share": {
+      "resource": "humanistic_inkmask_share",
+      "sha256": "929419442dc511cdb4a4172b8fb6e2c660526c33055139f8347bd6eec7db8cb5",
+      "sourceSha256": "de474d6bb55639e0c9211d235bf3a8523890b6af9db868ae98b24c27293952b9"
+    },
+    "speaker": {
+      "resource": "humanistic_inkmask_speaker",
+      "sha256": "74612c7e4ba9d68638332636fe399fadcb628b260d7a26180da4afbab8db3fe0",
+      "sourceSha256": "76159181f201c0f5c00ba43061741dccba67aba7b487b870c8c2c1dca78451af"
+    },
+    "star": {
+      "resource": "humanistic_inkmask_star",
+      "sha256": "e429c0c618f85d22b24109711f134afb9da9017e506f6a34adb58681549f3799",
+      "sourceSha256": "096a94666b078ea1d4d3c0964f7612c8df6c64e5a4a1c4579b0e59cf766a7e96"
+    },
+    "stop": {
+      "resource": "humanistic_inkmask_stop",
+      "sha256": "9d9f691edff5494285f9925e11cc0d9c67fbf148fca005f1b5c5eeaa1386a05d",
+      "sourceSha256": "e46e514b0c305c84f064aea28e9af9e231e7179af4e7fc8f26f409010e333803"
+    },
+    "success": {
+      "resource": "humanistic_inkmask_success",
+      "sha256": "4b6fa68b6990e11ed3dfe0806f90a99907a4a1623775c48f1466912638b8ed0b",
+      "sourceSha256": "98b580c75afc07657a5b3c608483793a6287ef18ef0c290357ccd25c3c1b6a10"
+    },
+    "sync": {
+      "resource": "humanistic_inkmask_sync",
+      "sha256": "905652214c5d4d8edd5c769876736fdbb98e84530d5c4262790bccce627d0c45",
+      "sourceSha256": "d8a7c0c13b2de38a3291103c37c077269df8de490fd12ea415ece5ae9301fc9d"
+    },
+    "warning": {
+      "resource": "humanistic_inkmask_warning",
+      "sha256": "7d18cd7caa2a74ab0ac540c9e370a1091f8d2a409c55ee94e47a86bc9aba44b8",
+      "sourceSha256": "4995a798369882d29f114b5e6fa20af77a565dede8347aec1c98b8058c729747"
+    },
+    "zip": {
+      "resource": "humanistic_inkmask_zip",
+      "sha256": "a6dde88fdc18b3995363ae91de2f63b826fbe9d813118abf21643db21aa9f023",
+      "sourceSha256": "33b6787561847ffea70123b156ee6ead1237c1aa12d9707f48c94cdd42a55902"
+    },
+    "camera-switch": {
+      "resource": "humanistic_inkmask_camera_switch",
+      "sha256": "71ca3ec2787aa01b26797e4f9a324be51190b6fbba4ae36714b62fec75e83d48",
+      "sourceSha256": "e88f2b42d9478d08a14f57a54f213fab970dcf91b86ce06fa5936aa25adf23ab"
+    },
+    "capture": {
+      "resource": "humanistic_inkmask_capture",
+      "sha256": "2c0dc788334a7511a19bc9603a80fec2cc344061209f69b54127094a92e3ff3f",
+      "sourceSha256": "7b63c656437b20c79a0b5ada46ae0b67926ffdb1d96a82ae5c7760a4028b8378"
+    },
+    "flash": {
+      "resource": "humanistic_inkmask_flash",
+      "sha256": "edf3707721d507009caa7027dd1cd9979418cf667be7163c11e5ead135fc250a",
+      "sourceSha256": "3098244bcff0e9b4ec583d18d710af60e08699133817fbc93289ba4134db859e"
+    },
+    "grid": {
+      "resource": "humanistic_inkmask_grid",
+      "sha256": "e29adcaed5876506c5312fbb09ae5a8e9824b4dcdac0a3b3abb9ceb6d64c115c",
+      "sourceSha256": "7413ca14ca9f9b9d7b5ba7eb73846faf7ee617cb244097dcb49946c6f237da51"
+    },
+    "timer": {
+      "resource": "humanistic_inkmask_timer",
+      "sha256": "650a24cb9b6f033f5e871acd5d42ecfec01ffc501c20865da0c529565023a8fb",
+      "sourceSha256": "5cf776d7731ba76a9c03f1048e5c829526381e311c538bd25320d3c62725d713"
+    },
+    "docker": {
+      "resource": "humanistic_inkmask_docker",
+      "sha256": "867f45e17fcadadfe2e6243d992b6ea3901d82e08d7c5be8b1d6962fc36e74d9",
+      "sourceSha256": "87981605e3e8332d264623c8bb2b542d39cb94158e4f8084cceff6dc9ebcb6bd"
+    },
+    "git-branch": {
+      "resource": "humanistic_inkmask_git_branch",
+      "sha256": "17cab35bdbd16c5ba9fd03f8da665f256b1f4553e57ac971fb7055b3a24c1e9c",
+      "sourceSha256": "09ed7498814660b9ff93ecb8c007574ecb7740f8e2799f0c700fa08f8b49426c"
+    },
+    "qemu": {
+      "resource": "humanistic_inkmask_qemu",
+      "sha256": "77a01ec19f42f96078d2ee65978e30d1e9001e1e3ef2a5e2cfe08d3e1d145e03",
+      "sourceSha256": "cc616abf2440dfad8de66cf2f9a9c91efc46364d56376d52265f7c218fddc8d7"
+    },
+    "sftp": {
+      "resource": "humanistic_inkmask_sftp",
+      "sha256": "7c2ef5a5a0d18312bbbe27fe7d8dda543bd8ad7502203d850522096299f79aac",
+      "sourceSha256": "171ffc9f084c2d83d33bb6cf72451028774e0935e601a5d50d14357051bd856d"
+    },
+    "ssh": {
+      "resource": "humanistic_inkmask_ssh",
+      "sha256": "77fb674aa3899041b907d6b1a13a16e70fa3081c676e42992eaf9d364175fc68",
+      "sourceSha256": "50da789c1c04ee6edc8563c0b156e30f9cbc7201e58f28e09105cadd7a7bd76e"
+    },
+    "terminal": {
+      "resource": "humanistic_inkmask_terminal",
+      "sha256": "282b1de726f60280c51302c211e800314de0c32dfdfbe86aca1fbec56aeeacef",
+      "sourceSha256": "e12009fbb5d88cde6eaee57b4107f9b05cf92d5c0d24e3af6a9f69b6b7de5ac4"
+    },
+    "live-translation": {
+      "resource": "humanistic_inkmask_live_translation",
+      "sha256": "bda1b4a2a7590c689e1d2b627db5b0b1590608cb480c1470fa3c05ef095daff8",
+      "sourceSha256": "c108e5d25b78ca36c5b822141da6d550898957fa4bb57f19e4a7fd5c9df7a69b"
+    },
+    "voice-notes": {
+      "resource": "humanistic_inkmask_voice_notes",
+      "sha256": "e78f5f7912f4f7702aaced4971843752647611462e18e141a9e4357e60cebda2",
+      "sourceSha256": "995c8c3fdbb0699fe04ae327a35cbb3ca5a37dde49331686557743ad8cdcc4b4"
+    },
+    "system-monitor": {
+      "resource": "humanistic_inkmask_system_monitor",
+      "sha256": "c6ef8961f1171a7af26ef9064f44307256bb895c86cdcbc06183b41bc1c8b4b4",
+      "sourceSha256": "fc2bdade10bd7dbd06b9f7be79eb50841b3e0d65d8fab6159a6ae281e1b8b652"
     }
   }
 }

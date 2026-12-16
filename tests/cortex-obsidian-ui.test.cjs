@@ -189,7 +189,7 @@ test('Cortex Ubuntu, OpenCode and Hermes composer variants share Main Chat sizin
 test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to selector only',()=>{
  const logo=s.slice(s.indexOf('private fun CortexEngineLogo('),s.indexOf('private fun CortexEngineSelector('));
  const selector=s.slice(s.indexOf('private fun CortexEngineSelector('),s.indexOf('private fun CortexAgentSlotPreview('));
- assert.match(logo,/R\.drawable\.ubuntu_cortex_mark/);
+ assert.match(logo,/R\.drawable\.humanistic_ubuntu/);
  assert.match(selector,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
  assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
  assert.match(selector,/widthIn\(min=112\.dp,max=138\.dp\)/);
@@ -198,9 +198,9 @@ test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to s
  assert.doesNotMatch(thinking,/AksaraIcon\(\s*thinkingModeIcon\(/);
  assert.match(thinking,/AksaraText\(thinkingModeLabel\(id\),size=15f,line=19f,weight=650,color=AksaraUnifiedGlass\.primary\)/);
  assert.match(thinking,/AksaraText\(thinkingModeDescription\(id\),size=12f,line=16f,color=AksaraUnifiedGlass\.secondary\)/);
- assert.doesNotMatch(thinking,/nous_research_mark/);
+ assert.doesNotMatch(thinking,/humanistic_hermes_agent/);
  const provider=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt","utf8");
- assert.match(provider,/painterResource\(R\.drawable\.nous_research_mark\)/);
+ assert.match(provider,/painterResource\(R\.drawable\.humanistic_hermes_agent\)/);
  assert.match(provider,/Nous Research Hermes Agent/);
 });
 test('First journey prompts stand alone without glass or shadow',()=>{
@@ -278,15 +278,15 @@ test('Engine selector replaces the three tabs while preserving Ubuntu terminal i
  assert.match(s,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });
-test('Floating engine dropdown uses official logos, neutral active material and Customize text color',()=>{
+test('Floating engine dropdown uses local Humanistic artwork, neutral active material and Customize text color',()=>{
  const selector=s.slice(s.indexOf('private fun CortexEngineSelector('),s.indexOf('private fun CortexAgentSlotPreview('));
  assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
  assert.match(selector,/role=LiquidGlassRole\.Floating/);
  assert.match(selector,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
  assert.match(selector,/uiTextColor\(pale\)/);
- assert.match(s,/R\.drawable\.ubuntu_cortex_mark/);
- assert.match(s,/R\.drawable\.opencode_official_mark/);
- assert.match(s,/R\.drawable\.nous_research_mark/);
+ assert.match(s,/R\.drawable\.humanistic_ubuntu/);
+ assert.match(s,/R\.drawable\.humanistic_opencode/);
+ assert.match(s,/R\.drawable\.humanistic_hermes_agent/);
  assert.doesNotMatch(selector,/Text\([^\n]*(status|purpose|description)|uiAccent\(\)|gold|check|chevron|arrow|✓/i);
  assert.doesNotMatch(selector,/SessionChip|Role\.Tab/);
 });

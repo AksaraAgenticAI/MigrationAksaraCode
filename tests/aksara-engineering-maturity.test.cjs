@@ -261,7 +261,7 @@ test("appearance separates icon color from accent and preserves semantic status"
   assert.match(r,/if\(status==VoiceLinkState.IDLE \|\| status==VoiceLinkState.CONNECTING\) uiIconAccent\(\) else status.tone/);
   assert.match(r,/drawLine\(ink,/);
   assert.match(r,/val gold = uiIconAccent\(\)/);
-  assert.match(r,/R\.drawable\.adaptive_intelligence_pulse[\s\S]*Modifier\.size\(24\.dp\)/);
+  assert.match(r,/R\.drawable\.humanistic_adaptive_intelligence_pulse[\s\S]*Modifier\.size\(24\.dp\)/);
   assert.match(d,/neutralIcon->uiCustomIcon\(color\)/);
   assert.match(d,/LocalWorkspaceOpticsReady.current/);
   assert.match(a,/!LocalAksaraMotionLocked.current/);
@@ -461,8 +461,8 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   const agenticEnd=provider.indexOf('        }else{\n            val detail=',agenticStart);
   assert.ok(agenticStart>=0 && agenticEnd>agenticStart);
   const agentic=provider.slice(agenticStart,agenticEnd);
-  assert.match(agentic,/opencode_official_mark/);
-  assert.match(agentic,/aksara_hermes_agent/);
+  assert.match(agentic,/humanistic_opencode/);
+  assert.match(agentic,/humanistic_hermes_agent/);
   assert.match(agentic,/AksaraText\(name/);
   assert.match(agentic,/"Installed"/);
   assert.doesNotMatch(agentic,/Agentic Software Engineering|Adaptive Agentic Intelligence|Code generation|Persistent memory|AksaraButton|Launch |Open /);

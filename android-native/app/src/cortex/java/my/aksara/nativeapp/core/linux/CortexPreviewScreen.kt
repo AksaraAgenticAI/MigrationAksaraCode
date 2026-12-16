@@ -1799,7 +1799,7 @@ private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,an
                 }
             }
         }
-        Icon(painterResource(R.drawable.humanistic_system_monitor),contentDescription=null,tint=uiIconAccent(),modifier=Modifier.fillMaxSize(.46f))
+        Icon(painterResource(R.drawable.humanistic_inkmask_system_monitor),contentDescription=null,tint=uiIconAccent(),modifier=Modifier.fillMaxSize(.46f))
     }
 }
 

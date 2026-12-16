@@ -414,7 +414,7 @@ import my.aksara.nativeapp.feature.tools.*
     }
     Spacer(Modifier.height(10.dp));Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         AksaraButton(uiLabel("Run","Jalankan"),{run(language,code)},Modifier.weight(1f),icon="audio-play")
-        AksaraButton(uiLabel("■ Stop","■ Henti"),{activeJob?.cancel();output="Proses dihentikan."},Modifier.weight(1f))
+        AksaraButton(uiLabel("Stop","Henti"),{activeJob?.cancel();output="Proses dihentikan."},Modifier.weight(1f),icon="stop")
     }
     Spacer(Modifier.height(16.dp));AksaraText("TERMINAL",size=12f,weight=600)
     AksaraText(output,Modifier.fillMaxWidth().height(100.dp).verticalScroll(rememberScrollState()).padding(vertical=10.dp),size=11f,color=AksaraColors.muted)

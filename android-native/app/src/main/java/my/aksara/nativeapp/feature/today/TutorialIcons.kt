@@ -36,5 +36,6 @@ internal object TutorialGlyphs {
     )
 }
 @Composable internal fun TutorialIcon(id:String,modifier:Modifier,color:Color){
-    HumanisticAsset(TutorialGlyphs.assets[id] ?: TutorialGlyphs.assets.getValue("start"), modifier, color)
+    val artwork=TutorialGlyphs.assets[id] ?: TutorialGlyphs.assets.getValue("start")
+    HumanisticAsset(artwork,modifier,if(artwork=="tutorial-chat")color else null)
 }

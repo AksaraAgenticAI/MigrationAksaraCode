@@ -383,8 +383,84 @@ internal object HumanisticArtwork {
         "voice-notes-signature" to "voice-notes",
         "workers_ai" to "workers-ai"
     )
+    // Monochrome variants retain negative space and painted interior details when tinted.
+    private val inkMasks = mapOf(
+        "add" to R.drawable.humanistic_inkmask_add,
+        "aksara-hub" to R.drawable.humanistic_inkmask_aksara_hub,
+        "archive" to R.drawable.humanistic_inkmask_archive,
+        "connect" to R.drawable.humanistic_inkmask_connect,
+        "copy" to R.drawable.humanistic_inkmask_copy,
+        "cortex-hub" to R.drawable.humanistic_inkmask_cortex_hub,
+        "customize" to R.drawable.humanistic_inkmask_customize,
+        "edit" to R.drawable.humanistic_inkmask_edit,
+        "end-call" to R.drawable.humanistic_inkmask_end_call,
+        "error" to R.drawable.humanistic_inkmask_error,
+        "inspector" to R.drawable.humanistic_inkmask_inspector,
+        "model-download" to R.drawable.humanistic_inkmask_model_download,
+        "more" to R.drawable.humanistic_inkmask_more,
+        "mute" to R.drawable.humanistic_inkmask_mute,
+        "network" to R.drawable.humanistic_inkmask_network,
+        "oauth" to R.drawable.humanistic_inkmask_oauth,
+        "offline" to R.drawable.humanistic_inkmask_offline,
+        "pause" to R.drawable.humanistic_inkmask_pause,
+        "pin" to R.drawable.humanistic_inkmask_pin,
+        "play" to R.drawable.humanistic_inkmask_play,
+        "react" to R.drawable.humanistic_inkmask_react,
+        "retry" to R.drawable.humanistic_inkmask_retry,
+        "share" to R.drawable.humanistic_inkmask_share,
+        "speaker" to R.drawable.humanistic_inkmask_speaker,
+        "star" to R.drawable.humanistic_inkmask_star,
+        "stop" to R.drawable.humanistic_inkmask_stop,
+        "success" to R.drawable.humanistic_inkmask_success,
+        "sync" to R.drawable.humanistic_inkmask_sync,
+        "warning" to R.drawable.humanistic_inkmask_warning,
+        "zip" to R.drawable.humanistic_inkmask_zip,
+        "camera-switch" to R.drawable.humanistic_inkmask_camera_switch,
+        "capture" to R.drawable.humanistic_inkmask_capture,
+        "flash" to R.drawable.humanistic_inkmask_flash,
+        "grid" to R.drawable.humanistic_inkmask_grid,
+        "timer" to R.drawable.humanistic_inkmask_timer,
+        "docker" to R.drawable.humanistic_inkmask_docker,
+        "git-branch" to R.drawable.humanistic_inkmask_git_branch,
+        "qemu" to R.drawable.humanistic_inkmask_qemu,
+        "sftp" to R.drawable.humanistic_inkmask_sftp,
+        "ssh" to R.drawable.humanistic_inkmask_ssh,
+        "terminal" to R.drawable.humanistic_inkmask_terminal,
+        "live-translation" to R.drawable.humanistic_inkmask_live_translation,
+        "voice-notes" to R.drawable.humanistic_inkmask_voice_notes,
+        "system-monitor" to R.drawable.humanistic_inkmask_system_monitor
+    )
+    private val authoredColorIds = setOf(
+        "aksara-hub", "cortex-hub", "customize", "btc", "crypto-market", "eth",
+        "events", "prayer-times", "sol", "weather", "browser", "camera",
+        "chat-module", "code-module", "connectors", "cortex", "dashboard", "documents",
+        "image-generation", "live-translation", "mcp-plugins", "memory", "music-player", "photos",
+        "privacy", "reading-mode", "sastera", "search-module", "settings", "skills",
+        "video-editor", "voice", "voice-notes", "mcp-aws", "mcp-cloudflare-docs", "mcp-context7",
+        "mcp-deepwiki", "mcp-exa", "mcp-hugging-face", "mcp-microsoft-learn", "mcp-openai-docs", "org-cloudflare",
+        "org-google", "org-hugging-face-org", "org-microsoft", "org-nous-research", "org-vercel", "ai-horde",
+        "alibaba-cloud", "apisfreellm", "chatgpt", "claude", "crowllm", "deepseek",
+        "gemini", "groq", "kilo-gateway", "mistral", "nararouter", "nvidia",
+        "openrouter", "qwen", "sealion", "typhoon", "workers-ai", "zai",
+        "access-lock", "adaptive-routing", "ai-models", "diagnostics", "dreaming-memory", "free-fallback",
+        "github", "gmail", "google-calendar", "google-chat", "google-contacts", "google-docs",
+        "google-drive", "google-sheets", "google-slides", "google-tasks", "google-workspace", "hermes-agent",
+        "linux", "netlify", "notion", "on-device-llm", "opencode", "sentry",
+        "storage", "system-monitor", "thinking-mode", "ubuntu", "features", "getting-started",
+        "help", "tutorial-adaptive", "tutorial-agentic", "tutorial-ai", "tutorial-audio", "tutorial-autonomous",
+        "tutorial-background", "tutorial-builder", "tutorial-changes", "tutorial-chat", "tutorial-cortex", "tutorial-data",
+        "tutorial-diagnostics", "tutorial-fix", "tutorial-intelligence", "tutorial-literary", "tutorial-media", "tutorial-privacy",
+        "tutorial-readiness", "tutorial-research", "tutorial-skills", "tutorial-studio", "tutorial-tests", "tutorial-thinking",
+        "tutorial-today", "tutorial-voice", "tutorial-workspace"
+    )
+    private val forceInkIcons = setOf("voice-notes-signature", "live-translation")
     fun asset(id: String): Int? = assets[id]
-    fun icon(id: String): Int? = assets[iconAssets[id] ?: id]
+    fun tintedAsset(id: String): Int? = inkMasks[id] ?: asset(id)
+    private fun iconAssetId(id: String): String = iconAssets[id] ?: id
+    fun icon(id: String): Int? = asset(iconAssetId(id))
+    fun tintedIcon(id: String): Int? = tintedAsset(iconAssetId(id))
+    fun usesAuthoredColor(id: String): Boolean =
+        id !in forceInkIcons && iconAssetId(id) in authoredColorIds
     fun uniqueIcon(id: String): Boolean = iconAssets[id]?.let { asset ->
         iconAssets.values.count { it == asset } == 1 && assets.containsKey(asset)
     } ?: assets.containsKey(id)
@@ -392,7 +468,7 @@ internal object HumanisticArtwork {
 
 @Composable
 internal fun HumanisticAsset(id: String, modifier: Modifier = Modifier, tint: Color? = null) {
-    val drawable = HumanisticArtwork.asset(id) ?: return
+    val drawable = (if(tint==null) HumanisticArtwork.asset(id) else HumanisticArtwork.tintedAsset(id)) ?: return
     Image(painterResource(drawable), contentDescription = null, modifier = modifier,
         contentScale = ContentScale.Fit, colorFilter = tint?.let { ColorFilter.tint(it) })
 }

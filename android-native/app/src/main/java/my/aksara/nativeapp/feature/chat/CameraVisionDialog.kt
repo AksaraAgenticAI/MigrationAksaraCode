@@ -1173,14 +1173,14 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         CameraControl(R.drawable.humanistic_settings_ink, "Settings", !busy) { settingsOpen = !settingsOpen; filtersOpen = false; moreModes = false }
                         if (!mode.isVideo) {
                             Box(contentAlignment = Alignment.Center) {
-                                CameraControl(R.drawable.humanistic_timer, "Timer", !busy && countdown == 0) {
+                                CameraControl(R.drawable.humanistic_inkmask_timer, "Timer", !busy && countdown == 0) {
                                     timer = when (timer) { 0 -> 3; 3 -> 10; else -> 0 }
                                 }
                                 if (timer > 0) Text(timer.toString(), color = Color.White, fontSize = 9.sp,
                                     modifier = Modifier.align(Alignment.BottomEnd).background(Color.Black, CircleShape).padding(2.dp))
                             }
                         }
-                        CameraControl(R.drawable.humanistic_flash, "Flash", camera?.cameraInfo?.hasFlashUnit() == true && streaming) {
+                        CameraControl(R.drawable.humanistic_inkmask_flash, "Flash", camera?.cameraInfo?.hasFlashUnit() == true && streaming) {
                         val target = !torch
                         camera?.cameraControl?.enableTorch(target)?.addListener({
                             torch = camera?.cameraInfo?.torchState?.value == androidx.camera.core.TorchState.ON
@@ -1777,7 +1777,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             .background(if (red) Color(0xFFE43D45) else Color.White,
                                 if (recording != null) androidx.compose.foundation.shape.RoundedCornerShape(8.dp) else CircleShape))
                     }
-                    CameraControl(R.drawable.humanistic_camera_switch, "Switch camera", canSwitch && !busy && countdown == 0) { front = !front }
+                    CameraControl(R.drawable.humanistic_inkmask_camera_switch, "Switch camera", canSwitch && !busy && countdown == 0) { front = !front }
                 }
                 }
 

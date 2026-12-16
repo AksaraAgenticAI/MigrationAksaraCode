@@ -235,7 +235,7 @@ fun AksaraLinuxScreen(
                             Box(Modifier.size(33.dp).clip(RoundedCornerShape(10.dp))
                                 .clickable { vm.addSession() }.testTag("linux-add-session"),
                                 contentAlignment = Alignment.Center) {
-                                AksaraText("+", size = 19f, weight = 600, color = LinuxDeckCrimson)
+                                AksaraIcon("attachment-plus",Modifier.size(19.dp),LinuxDeckCrimson)
                             }
                         }
                     }
@@ -262,7 +262,7 @@ fun AksaraLinuxScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        AksaraText("●", size = 7f, color = LinuxDeckMint)
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(LinuxDeckMint))
                         AksaraText(when {
                             vm.installed -> "aksara · kali · /workspace"
                             vm.bundled -> "aksara · first-time setup"
@@ -271,10 +271,11 @@ fun AksaraLinuxScreen(
                             Modifier.weight(1f), size = 10f, color = AksaraColors.muted)
 
                     }
-                    val kaliMark = remember(context) {
-                        runCatching { context.assets.open("linux/kali-dragon.png").use {
-                            android.graphics.BitmapFactory.decodeStream(it)?.let(::trimKaliDragonPadding)
-                        } }.getOrNull()
+                    val linuxMark = remember(context) {
+                        runCatching {
+                            android.graphics.BitmapFactory.decodeResource(context.resources,
+                                my.aksara.nativeapp.R.drawable.humanistic_linux)?.let(::trimLinuxArtworkPadding)
+                        }.getOrNull()
                     }
                     Box(Modifier.fillMaxSize()) {
                     AndroidView(
@@ -297,7 +298,7 @@ fun AksaraLinuxScreen(
                         onRelease = { terminal -> vm.detach(terminal) },
                         modifier = Modifier.fillMaxSize()
                     )
-                    kaliMark?.let { mark ->
+                    linuxMark?.let { mark ->
                         val dragon = remember(mark) { mark.asImageBitmap() }
                         // Draw against the actual PTY viewport, independent of intrinsic image
                         // constraints, text history, scroll position and keyboard reflow.
@@ -447,7 +448,7 @@ fun AksaraLinuxScreen(
 }
 
 /** Remove transparent and opaque-black asset margins against the black PTY. */
-private fun trimKaliDragonPadding(bitmap: Bitmap): Bitmap {
+private fun trimLinuxArtworkPadding(bitmap: Bitmap): Bitmap {
     val width = bitmap.width
     val height = bitmap.height
     val row = IntArray(width)
@@ -551,7 +552,11 @@ private val LinuxDeckRose = Color(0xFFFFA9A9)
         .clickable(onClick = onClick)
         .padding(horizontal = 1.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center) {
-        AksaraText(label, size = if (label == "ENTER") 9f else 9.4f, weight = 600,
-            color = if (active) LinuxDeckCrimson else AksaraColors.text)
+        val artwork=when(label){
+            "←"->"arrow-left";"→"->"arrow-right";"↑"->"up";"↓"->"down";else->null
+        }
+        val ink=if(active)LinuxDeckCrimson else AksaraColors.text
+        if(artwork!=null) AksaraIcon(artwork,Modifier.size(12.dp).semantics{contentDescription=label},ink)
+        else AksaraText(label, size = if (label == "ENTER") 9f else 9.4f, weight = 600,color=ink)
     }
 }

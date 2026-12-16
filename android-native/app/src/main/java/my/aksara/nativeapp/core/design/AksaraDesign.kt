@@ -332,9 +332,10 @@ internal fun isKnownAksaraIcon(name: String): Boolean = HumanisticArtwork.icon(n
 internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = HumanisticArtwork.uniqueIcon(name)
 
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk) {
-    val drawable = HumanisticArtwork.icon(name) ?: return
-    val brand=name.startsWith("connector-") || name in setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde","nararouter","chatgpt","claude","deepseek","mistral","nvidia","zai","typhoon","alibaba-cloud","qwen")
-    val authoredColor=brand || name in setOf("browser","sastera","music-player","video-editor","image-generation","cortex","dashboard","memory","ai-models","access-lock","dreaming-memory","free-fallback","on-device-llm","thinking-mode","system-monitor")
+    val originalDrawable = HumanisticArtwork.icon(name) ?: return
+    val authoredColor=HumanisticArtwork.usesAuthoredColor(name)
+    val drawable=if(authoredColor) originalDrawable else HumanisticArtwork.tintedIcon(name) ?: originalDrawable
+    val brand=authoredColor
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current && LocalAksaraColorCustomization.current
     val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted)
     val targetInk=when {

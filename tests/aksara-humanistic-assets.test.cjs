@@ -36,7 +36,9 @@ test("owner-approved Humanistic resource archive is local, complete and byte-uni
   assert.equal(sha(archive),manifest.archiveSha256);
   const stored=storedEntries(archive);
   const assets=Object.entries(manifest.assets);
-  assert.equal(stored.size,assets.length);
+  const masks=Object.entries(manifest.inkMasks);
+  assert.equal(stored.size,assets.length+masks.length);
+  assert.equal(masks.length,44);
   assert.ok(assets.length>=251);
   const resources=new Set(), digests=new Set();
   for(const [id,a] of assets){
@@ -47,6 +49,16 @@ test("owner-approved Humanistic resource archive is local, complete and byte-uni
     assert.equal(sha(payload),a.sha256,id);
     assert.ok(!digests.has(a.sha256),id);
     digests.add(a.sha256);
+    assert.ok(registry.includes('"'+id+'" to R.drawable.'+a.resource),id);
+  }
+  for(const [id,a] of masks){
+    assert.ok(manifest.assets[id],id);
+    assert.equal(a.sourceSha256,manifest.assets[id].sha256,id);
+    assert.ok(!resources.has(a.resource),id);resources.add(a.resource);
+    const payload=stored.get("drawable-nodpi/"+a.resource+".webp");
+    assert.ok(payload,id);
+    assert.equal(sha(payload),a.sha256,id);
+    assert.ok(!digests.has(a.sha256),id);digests.add(a.sha256);
     assert.ok(registry.includes('"'+id+'" to R.drawable.'+a.resource),id);
   }
 });
@@ -75,4 +87,59 @@ test("asset rendering uses local painters without old registry vectors or build-
   assert.match(design,/HumanisticArtwork\.icon\(name\)/);
   assert.match(design,/painterResource\(drawable\)/);
   assert.doesNotMatch(design,/private val iconPaths|PathParser\(\)/);
+  assert.match(design,/HumanisticArtwork\.usesAuthoredColor\(name\)/);
+  assert.match(design,/HumanisticArtwork\.tintedIcon\(name\)/);
+  assert.match(registry,/fun tintedAsset\(id: String\): Int\? = inkMasks\[id\] \?: asset\(id\)/);
+  for(const id of ["play","pause","stop","end-call","mute","copy","timer","grid"]){
+    assert.ok(manifest.inkMasks[id],id);
+    assert.notEqual(manifest.inkMasks[id].sha256,manifest.assets[id].sha256,id);
+  }
+  assert.notEqual(manifest.inkMasks.play.sha256,manifest.inkMasks.pause.sha256);
+  assert.notEqual(manifest.inkMasks.play.sha256,manifest.inkMasks["end-call"].sha256);
+});
+
+test("every literal product icon and direct generated drawable resolves across the native source sets",()=>{
+  const aliases=registry.slice(registry.indexOf("val iconAssets = mapOf("),registry.indexOf("fun asset("));
+  const known=new Set([...Object.keys(manifest.assets),...[...aliases.matchAll(/"([^"]+)" to "([^"]+)"/g)].map(x=>x[1])]);
+  const resources=new Set([...Object.values(manifest.assets),...Object.values(manifest.inkMasks)].map(x=>x.resource));
+  function walk(dir){
+    return fs.readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
+      const p=path.join(dir,entry.name);
+      return entry.isDirectory()?walk(p):[p];
+    });
+  }
+  for(const scope of ["main","cortex","noCortex"]){
+    const dir=path.join(root,"android-native/app/src",scope);
+    for(const file of walk(dir).filter(x=>/\.(kt|java|xml)$/.test(x))){
+      const s=fs.readFileSync(file,"utf8");
+      for(const m of s.matchAll(/\b(?:AksaraIcon|HumanisticAsset)\(\s*"([a-zA-Z0-9_-]+)"/g)) assert.ok(known.has(m[1]),file+": "+m[1]);
+      for(const m of s.matchAll(/(?:R\.drawable\.|@drawable\/)(humanistic_[a-z0-9_]+)/g)) assert.ok(resources.has(m[1]),file+": "+m[1]);
+    }
+  }
+});
+test("remaining embedded tool, template, terminal and notification artwork uses the local pack",()=>{
+  const p="android-native/app/src/main/java/my/aksara/nativeapp/";
+  const studio=read(p+"feature/studio/StudioTemplateGallery.kt");
+  const ids=[...studio.matchAll(/ImageTemplate\("[^"]+","[^"]+","([^"]+)"/g)].map(x=>x[1]);
+  assert.equal(ids.length,16);
+  assert.equal(new Set(ids).size,16);
+  assert.ok(ids.every(id=>manifest.assets[id]));
+  assert.match(studio,/HumanisticAsset\(template\.artwork/);
+  assert.doesNotMatch(studio,/AksaraText\(template\.symbol/);
+  const overlay=read(p+"feature/chat/AksaraOverlay.kt");
+  assert.match(overlay,/uiLabel\("Stop","Henti"\)[^\n]*icon="stop"/);
+  const legacy=read(p+"core/linux/AksaraLinuxScreen.kt");
+  assert.match(legacy,/R\.drawable\.humanistic_linux/);
+  assert.match(legacy,/AksaraIcon\("attachment-plus"/);
+  assert.doesNotMatch(legacy,/AksaraText\("\+"/);
+  const html=read("android-native/app/src/main/assets/aksara-code-engine.html");
+  const web=read(p+"feature/tools/CodeEngineWebRuntime.kt");
+  for(const token of ["LOGO","BACK","PLAY","STOP"]){
+    assert.ok(html.includes("{{AKSARA_ICON_"+token+"}}"));
+    assert.ok(web.includes("{{AKSARA_ICON_"+token+"}}"));
+  }
+  assert.match(web,/openRawResource\(drawable\)/);
+  assert.match(web,/data:image\/webp;base64,/);
+  assert.doesNotMatch(html,/▶ Run Code|■ Henti|← Bilik Antara/);
+  assert.match(read(p+"feature/chat/UnifiedNotificationEngine.kt"),/R\.drawable\.sara_notification_status/);
 });
