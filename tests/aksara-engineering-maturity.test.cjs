@@ -85,13 +85,12 @@ test("Dashboard retains its five remaining destinations, ocean and freshness; pr
   assert.match(d,/nextPrayer\(data,now,uiLabel\("en","ms"\)=="en"\)/);
   assert.match(d,/prayerTimelineProgress\(data,now\)/);
 });
-test("Header lens is scoped and content backing is transparent with theme-aware modal tint",()=>{
+test("Header lens is scoped and Code content backing retains theme-aware translucent contrast",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"), c=read(cortex);
   const d=read(main+"core/design/AksaraDesign.kt"), f=read(main+"core/design/AksaraFluidity.kt");
   assert.match(read(main+"feature/chat/AksaraWorkspaceNavigation.kt"),/refractionScale=.35f/);
-  for(const source of [s,c]){
-    assert.match(source,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
-  }
+  assert.match(s,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
+  assert.match(c,/role=LiquidGlassRole\.Content,border=Color\.Transparent,surfaceTint=if\(flatTheme\)Color\.Transparent else Color\.Black\.copy\(alpha=\.54f\)/);
   assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
   assert.match(d,/refractionScale:Float=1f/);
   assert.match(f,/band\*0.72\*bevel\*strength/);
