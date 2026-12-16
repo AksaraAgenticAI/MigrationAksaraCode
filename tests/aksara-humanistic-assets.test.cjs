@@ -247,3 +247,11 @@ test("Skills hub retains separate Skills and MCP catalog owners and connector ro
  assert.ok(sheet.includes('AttachmentMenuItem("Connector","Connectors","attachment-connector")'));
  assert.ok(sheet.includes('if(item.category=="Plugins")onSkills() else onMcp()'));
 });
+
+
+test("camera control resolves composable accessibility label before non-composable semantics",()=>{
+  const camera=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/CameraVisionDialog.kt");
+  assert.ok(camera.includes("val localizedLabel = cameraDisplayLabel(label)"));
+  assert.ok(camera.includes("semantics{contentDescription=localizedLabel}"));
+  assert.ok(!camera.includes("semantics{contentDescription=cameraDisplayLabel(label)}"));
+});

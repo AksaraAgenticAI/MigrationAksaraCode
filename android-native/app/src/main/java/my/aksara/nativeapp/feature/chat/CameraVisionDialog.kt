@@ -1903,8 +1903,9 @@ private fun CameraMoreGrid(modes:List<CameraUltimateMode>,selected:CameraUltimat
 
 @Composable
 private fun CameraControl(icon: String, label: String, enabled: Boolean, action: () -> Unit) {
+    val localizedLabel = cameraDisplayLabel(label)
     CameraGlassChrome(Modifier.size(48.dp).clip(CircleShape)
-        .clickable(enabled = enabled, role = Role.Button, onClick = action).semantics{contentDescription=cameraDisplayLabel(label)},radius=999.dp) {
+        .clickable(enabled = enabled, role = Role.Button, onClick = action).semantics{contentDescription=localizedLabel},radius=999.dp) {
         // Live camera chrome keeps explicit contrast rather than adopting a wallpaper color.
         CompositionLocalProvider(LocalAksaraColorCustomization provides false){
             AksaraIcon(icon,Modifier.align(Alignment.Center).size(24.dp),if(enabled)Color.White else Color.Gray)
