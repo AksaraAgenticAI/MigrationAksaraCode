@@ -253,8 +253,11 @@ class AutonomousMediaService:Service(){
             if(state in setOf("complete","partial")&&!artifactExists)"interrupted" else state
         internal fun receipt(context:Context,id:String):String? {
             val state=prefs(context).getString(id,null)?:return null
-            return if(state=="stop_requested"&&activeId()!=id)"cancelled"
+            return if(activeId()!=id&&state in setOf("queued","running","interrupted","failed","stop_requested","cancelled")&&AutonomousArtifacts.lookup(context,id)!=null)
+                if(AutonomousArtifacts.lookup(context,id)?.let{it.kind==AutonomousCore.Kind.ZIP&&AutonomousWorkspace.bundleSummary(it.file).startsWith("Projek separa siap")}==true||
+                    prefs(context).getString("resume:"+id,null)?.let{AutonomousTaskQueue.isPartial(context,it)}==true)"partial" else "complete"
             else if(activeId()!=id&&AutonomousJournal.hasUncertainDispatch(context,id))"unknown"
+            else if(state=="stop_requested"&&activeId()!=id)"cancelled"
             else if(state in setOf("queued","running")&&activeId()!=id){
                 val project=prefs(context).getString("resume:"+id,null)
                 val recoverable=project!=null&&(if(AutonomousTaskQueue.exists(context,project))
@@ -264,6 +267,7 @@ class AutonomousMediaService:Service(){
         }
         internal fun resumeHint(context:Context,id:String):String?{
             if(activeId()==id)return null
+            if(AutonomousArtifacts.lookup(context,id)!=null)return null
             val project=prefs(context).getString("resume:"+id,null)
             if(project!=null){
                 if(AutonomousTaskQueue.canResume(context,project))return "/agent queue resume: "+project

@@ -48,6 +48,18 @@ class AutonomousQueueRecoveryTest {
         assertTrue(AutonomousJournal.mayBeginPaid("failed"))
         assertTrue(AutonomousJournal.mayBeginPaid("cancelled"))
     }
+    @Test fun recoveryReusesOnlyVerifiedLinkedVideoArtifacts(){
+        val id="123e4567-e89b-12d3-a456-426614174000"
+        val row=org.json.JSONObject().put("status","unknown").put("recoveryAttempt",id)
+        assertNull(AutonomousJournal.recoveryArtifactId(row){false})
+        assertEquals(id,AutonomousJournal.recoveryArtifactId(row){it==id})
+        row.put("recoveryAttempt","untrusted")
+        assertNull(AutonomousJournal.recoveryArtifactId(row){true})
+        row.put("status","recovered").put("recoveredArtifact",id)
+        assertEquals(id,AutonomousJournal.recoveryArtifactId(row){it==id})
+        row.put("status","failed")
+        assertNull(AutonomousJournal.recoveryArtifactId(row){true})
+    }
     @Test fun terminalAndUnstartedStatesAreNotRewrittenByOrphanArtifact(){
         assertEquals("partial",AutonomousTaskQueue.recoveryState(entry("complete"),true,true,true))
         for(state in listOf("complete","partial","failed","queued")){

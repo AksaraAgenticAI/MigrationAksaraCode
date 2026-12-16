@@ -291,13 +291,20 @@ internal object AutonomousCore {
             emit("autonomous.plan","returned")
             planned.personalMedia?.let{media->
                 media.recoveryId?.let{original->
-                    val receipt=withContext(Dispatchers.IO){AutonomousJournal.videoReceipt(context,original)}
+                    val published=withContext(Dispatchers.IO){AutonomousJournal.prepareVideoRecovery(context,original,id)}
                     AutonomousJournal.write(context,id,"running",null)
                     try{
-                        val file=PersonalMediaArtifact.create(context,api,id,media,emit,recovery=receipt,
-                            onReceipt={updated->AutonomousJournal.recordVideoReceipt(context,original,updated)})
-                        AutonomousJournal.write(context,id,"complete",null)
-                        withContext(NonCancellable+Dispatchers.IO){runCatching{AutonomousJournal.markVideoRecovered(context,original,id)};Unit}
+                        val file=if(published!=null){
+                            AutonomousArtifactIndex.copyToMessage(context,published,id)
+                        }else{
+                            val receipt=withContext(Dispatchers.IO){AutonomousJournal.videoReceipt(context,original)}
+                            PersonalMediaArtifact.create(context,api,id,media,emit,recovery=receipt,
+                                onReceipt={updated->AutonomousJournal.recordVideoReceipt(context,original,updated)})
+                        }
+                        withContext(NonCancellable+Dispatchers.IO){
+                            if(published==null)AutonomousJournal.markVideoRecovered(context,original,id)
+                            AutonomousJournal.write(context,id,"complete",null)
+                        }
                         return@coroutineScope file
                     }catch(e:CancellationException){AutonomousJournal.write(context,id,"cancelled",null);throw e}
                     catch(e:Exception){AutonomousJournal.write(context,id,"failed",null);throw e}
@@ -718,7 +725,13 @@ internal object AutonomousJournal {
         if(!valid(id))return false
         val f=File(directory(context),id+".json")
         if(!f.exists()&&!File(f.path+".bak").exists())return false
-        return runCatching{read(context,id).optString("status")=="unknown"}.getOrDefault(true)
+        return runCatching{
+            val row=read(context,id)
+            if(row.optString("status")!="unknown")false else {
+                reconcilePublishedVideo(context,id,row)
+                row.optString("status")=="unknown"&&AutonomousArtifacts.lookup(context,id)==null
+            }
+        }.getOrDefault(true)
     }
     private fun read(context:Context,id:String):JSONObject{
         require(valid(id)){"ID tugasan tidak sah."}
@@ -758,18 +771,50 @@ internal object AutonomousJournal {
         val receipt=row.getJSONObject("videoReceipt")
         return PersonalVideoReceipt(receipt.getString("operation"),receipt.getString("credentialFingerprint"),receipt.optString("provider","gemini"),receipt.optString("fileId").takeIf{it.isNotBlank()},receipt.optString("model").takeIf{it.isNotBlank()})
     }
+    // The original operation owns the durable link before the read-only download.
+    // A verified ready artifact wins over an interrupted local completion write.
+    internal fun recoveryArtifactId(row:JSONObject,verified:(String)->Boolean):String?{
+        val field=when(row.optString("status")){"unknown"->"recoveryAttempt";"recovered"->"recoveredArtifact";else->return null}
+        return row.optString(field).takeIf{valid(it)&&verified(it)}
+    }
+    private fun reconcilePublishedVideo(context:Context,original:String,row:JSONObject):String?{
+        val artifact=recoveryArtifactId(row){AutonomousArtifacts.lookup(context,it)?.kind==AutonomousCore.Kind.VIDEO}?:return null
+        if(row.optString("status")=="unknown"){
+            require(row.has("videoReceipt")&&artifact!=original)
+            row.remove("videoReceipt");row.remove("recoveryAttempt")
+            row.put("status","recovered").put("recoveredArtifact",artifact)
+            replaceReceipt(context,original,row)
+        }
+        return artifact
+    }
+    @Synchronized fun prepareVideoRecovery(context:Context,original:String,attempt:String):String?{
+        require(valid(attempt)&&original!=attempt)
+        val row=read(context,original)
+        reconcilePublishedVideo(context,original,row)?.let{return it}
+        if(row.optString("status")=="unknown"&&row.has("videoReceipt")&&AutonomousArtifacts.lookup(context,original)?.kind==AutonomousCore.Kind.VIDEO){
+            row.remove("videoReceipt");row.remove("recoveryAttempt");row.put("status","complete")
+            replaceReceipt(context,original,row);return original
+        }
+        require(row.optString("status")=="unknown"&&row.has("videoReceipt")){"No recoverable video operation receipt for this task."}
+        row.put("recoveryAttempt",attempt)
+        replaceReceipt(context,original,row)
+        return null
+    }
     @Synchronized fun markVideoRecovered(context:Context,original:String,artifactId:String){
         require(valid(artifactId)&&original!=artifactId)
         val row=read(context,original)
-        require(row.optString("status")=="unknown"&&row.has("videoReceipt"))
+        if(row.optString("status")=="recovered"&&row.optString("recoveredArtifact")==artifactId)return
+        require(row.optString("status")=="unknown"&&row.has("videoReceipt")&&row.optString("recoveryAttempt")==artifactId)
         require(AutonomousArtifacts.lookup(context,artifactId)?.kind==AutonomousCore.Kind.VIDEO)
-        row.remove("videoReceipt")
+        row.remove("videoReceipt");row.remove("recoveryAttempt")
         row.put("status","recovered").put("recoveredArtifact",artifactId)
         replaceReceipt(context,original,row)
     }
-    fun resumeHint(context:Context,id:String):String?=runCatching{
+    @Synchronized fun resumeHint(context:Context,id:String):String?=runCatching{
         val row=read(context,id)
+        val published=reconcilePublishedVideo(context,id,row)
         when{
+            published!=null->"/agent artifact: "+published
             row.optString("status")=="unknown"&&row.has("videoReceipt")->{
                 videoReceipt(context,id)
                 "/agent run recovervideo: "+id
