@@ -217,3 +217,10 @@ test('approved glass refinement preserves reference sheets and wraps the island 
  assert.match(byok,/if\(tab!="BYOK"\|\|advancedExpanded\)/);
  assert.match(byok,/ProviderBrandIcon\(provider.id,Modifier.size\(ProviderListIconSize\),AksaraColors.muted,navigationInk=tab=="BYOK"\)/);
 });
+
+test('About dialogs share refined wallpaper optics without changing artwork or content surfaces',()=>{
+ const settings=read(chat+'AksaraSettings.kt');
+ assert.match(settings,/refinedWallpaperOptics=\(expanded\.isBlank\(\)\|\|expanded=="Tentang Aksara"\)/);
+ const cortex=require('node:fs').readFileSync(require('node:path').join(__dirname,'../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt'),'utf8');
+ assert.match(cortex,/refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\)/);
+});
