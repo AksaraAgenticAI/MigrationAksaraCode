@@ -177,7 +177,7 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
     private val mutex=Mutex()
     // All children of a task share its dispatch lock. Otherwise siblings can
     // both observe an unbound parent and send different first-model requests.
-    private val dispatchMutex=parent?.dispatchMutex?:Mutex()
+    private val dispatchMutex:Mutex=parent?.dispatchMutex?:Mutex()
     private var selected=initial
     private suspend fun current():TaskInferenceRoute?=mutex.withLock{selected?:parent?.current()}
     private suspend fun record(route:TaskInferenceRoute):Unit=mutex.withLock{
