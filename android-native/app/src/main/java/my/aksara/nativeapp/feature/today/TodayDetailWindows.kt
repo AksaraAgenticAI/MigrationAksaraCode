@@ -153,6 +153,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                                 "crypto" -> "CoinGecko · CoinPaprika · SC Malaysia"
                                 else -> "GitHub API"
                             })
+                            if(kind=="crypto"&&(market?.cached==true||coins?.fromCache==true))DetailNote(uiLabel("Cached prices","Harga cache"))
                             if(kind=="crypto")DetailNote("SC Malaysia · sc.com.my/digital-assets · "+TodayShariahReference.checkedOn+". Asset status does not certify leveraged products or platforms. MATIC and POL require separate verification. Not investment advice or a fatwa.")
                             if(kind=="weather")DetailNote("Open-Meteo forecast; not an official METMalaysia warning.")
                             if(kind=="clock")DetailNote("Holiday dates may change; verify official announcements.")
@@ -536,7 +537,6 @@ private val reminders=listOf(
             Spacer(Modifier.height(6.dp))
         }
     }
-    if(market?.cached==true||coins?.fromCache==true)AksaraText(uiLabel("Cached prices","Harga cache"),size=10f,color=AksaraSemanticColour.warning)
 }
 
 @Composable private fun DevelopmentDetail(

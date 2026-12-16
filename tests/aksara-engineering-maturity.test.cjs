@@ -516,7 +516,8 @@ test("local inference remains gated and native speech binaries require an explic
   assert.match(speech,/providers\.gradleProperty\("aksaraWhisperSource"\)\.orNull/);
   assert.match(speech,/if\(whisperSource!=null\)\{[\s\S]*?externalNativeBuild/);
   const manifest=JSON.parse(read("android-native/app/src/main/assets/voice-model-candidates.json"));
-  assert.equal(manifest.status,"evaluation-only");
+  assert.equal(manifest.status,"approved");
+  assert.equal(manifest.models[0].status,"approved");
   assert.deepEqual(manifest.models.map(row=>row.id),["whisper-base-q5"]);
   assert.equal(manifest.models[0].file,"ggml-base-q5_1.bin");
   assert.match(gradle,/java\.srcDir\(if \(enableLocalGenerative\) "src\/localGenerative\/java" else "src\/noLocalGenerative\/java"\)/);

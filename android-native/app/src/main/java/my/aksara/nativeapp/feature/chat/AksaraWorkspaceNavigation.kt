@@ -430,8 +430,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val anchorTapEnabled=showCharacter&&showSaraAnchor&&allowInteraction&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState
     val currentAnchorTap by rememberUpdatedState<()->Unit>({if(!saraShortcutsOpen&&clockNow()>=nextSaraOpenAt){touchPulse=true;saraShortcutsOpen=true}})
     DisposableEffect(characterOwner,anchorTapEnabled){
+        characterOwner?.anchorInteractionEnabled=anchorTapEnabled
         if(anchorTapEnabled)characterOwner?.anchorTap={currentAnchorTap()}
-        onDispose{if(anchorTapEnabled)characterOwner?.anchorTap=null}
+        onDispose{if(anchorTapEnabled){characterOwner?.anchorTap=null;characterOwner?.anchorInteractionEnabled=false}}
     }
     val islandOccupiesSpace=active||activityVisibility.currentState||activityVisibility.targetState
     // The visual anchor remains measurable while freely positioned; only its

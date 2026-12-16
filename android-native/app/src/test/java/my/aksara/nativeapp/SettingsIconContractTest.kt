@@ -42,11 +42,13 @@ class SettingsIconContractTest {
         assertFalse(isKnownAksaraIcon("unregistered-icon"))
         assertTrue(AksaraVectorIcons.pathData("unregistered-icon").isNotEmpty())
         assertEquals(AksaraVectorIcons.paths.getValue("help"),AksaraVectorIcons.pathData("unregistered-icon"))
-        for(id in listOf("chatgpt","github","ubuntu","opencode","hermes-agent","btc","eth","sol","connector-gmail","connector-drive")){
+        for(id in listOf("chatgpt","github","ubuntu","opencode","hermes-agent","btc","eth","sol","connector-gmail","connector-drive","nararouter")){
             assertTrue("Navigation vector missing: "+id,AksaraVectorIcons.hasGlyph(AksaraVectorIcons.assetId(id)))
             assertFalse(AksaraVectorIcons.preserveIdentity(id,navigationInk=true))
             assertTrue(AksaraVectorIcons.preserveIdentity(id))
         }
+        for(id in listOf("history","volume","audio-play","audio-pause","audio-confirm","stop"))assertTrue("Missing audio icon: "+id,isKnownAksaraIcon(id))
+        assertNotEquals(AksaraVectorIcons.pathData("history"),AksaraVectorIcons.pathData("help"))
         assertNotEquals(AksaraVectorIcons.pathData("edit"),AksaraVectorIcons.pathData("pencil"))
         assertNotEquals(AksaraVectorIcons.pathData("repo-branch"),AksaraVectorIcons.pathData("git-branch"))
     }

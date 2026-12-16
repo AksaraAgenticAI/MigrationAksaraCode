@@ -20,3 +20,21 @@ test("scoped UI fixes preserve connector registrations and global typography",()
  assert.match(read(main+"feature/chat/AdaptiveMenuContent.kt"),/weight=AksaraTypeRole.STATUS.weight,color=statusColour/);
  assert.match(read(main+"feature/chat/PersonalProviderContent.kt"),/color=aiModelStatusInk\(thinkingModeLabel\(state.mode\)\)/);
 });
+
+test("physical verification hotfix preserves manual Sara and data/voice boundaries",()=>{
+ const owner=read(main+"feature/chat/SaraCharacterOwner.kt");
+ const free=owner.split("val free=")[1].split("\n")[0];
+ assert.match(free,/anchorInteractionEnabled/);
+ assert.doesNotMatch(free,/\bmotion\b|idleBlocked|anchorTap/);
+ assert.match(owner,/detectDragGesturesAfterLongPress/);
+ const crypto=read(main+"feature/today/TodayDetailWindows.kt");
+ assert.ok(crypto.indexOf('Cached prices')<crypto.indexOf('private fun CryptoDetail('));
+ assert.equal((crypto.match(/Cached prices/g)||[]).length,1);
+ const voice=read(main+"feature/chat/VoiceModelsContent.kt");
+ assert.doesNotMatch(voice.split("fun VoiceSpeechDiagnostics")[0],/SpeechModelReadiness\.query|AksaraText\(c\.tier/);
+ assert.match(voice,/SpeechModelReadiness\.query\(app,"en-US"\)/);
+ assert.match(read(main+"feature/chat/LocalConversationTranslation.kt"),/if\(listen.activeId=="translation"\)"stop" else "audio-play"/);
+ const screen=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+ assert.match(screen,/cortexTelemetryInk\(metrics\?\.memory,metrics\?\.lowMemory==true\)/);
+ assert.match(screen,/Your Engineering Workspace/);
+});

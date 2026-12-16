@@ -216,9 +216,10 @@ test("Migrated semantic surfaces keep raw status identity separate from localize
   assert.match(appearance,/fun uiStatusLabel\(raw:String\)/);
   assert.match(appearance,/return localizedUiStatus\(raw,uiLabel\("en","ms"\)=="ms"\)/);
   assert.match(appearance,/if\(!malay\)return raw/);
-  assert.match(design,/"active","online","connected"/);
-  assert.match(design,/"verified","completed"/);
-  assert.match(design,/s=="installed" \|\| s.startsWith\("installed ·"\)/);
+  const status=design.slice(design.indexOf("fun status(label:String)"),design.indexOf("val disabled get()"));
+  assert.match(status,/else->secondary/);
+  assert.match(status,/"failed","error","offline"/);
+  assert.match(status,/"resource restricted","rate limited","cooldown","timeout"/);
   assert.match(providers,/privateStatus get\(\) = AksaraSemanticColour.status\("Private"\)/);
   assert.match(adaptive,/AksaraText\(uiStatusLabel\(providerStatus\)/);
   assert.match(voice,/AksaraText\(uiStatusLabel\(label\),size=11f,color=AksaraSemanticColour.status\(label\)/);

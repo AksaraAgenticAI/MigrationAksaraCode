@@ -1645,13 +1645,23 @@ private fun CortexCompactMetrics(metrics:CortexMetrics?,onClick:()->Unit) {
             .padding(horizontal=4.dp,vertical=5.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)
     ) {
-        Text("APP $cpu",color=uiTextColor(pale),fontSize=8.sp,maxLines=1)
-        Text("RAM $ram",color=uiTextColor(pale),fontSize=8.sp,maxLines=1)
-        Text("DISK $disk",color=uiTextColor(pale),fontSize=8.sp,maxLines=1)
+        val weight=FontWeight(AksaraVisualPolicy.opticalWeight(450))
+        Text("APP $cpu",color=uiTextColor(cortexTelemetryInk(metrics?.cpu)),fontSize=8.sp,fontWeight=weight,maxLines=1)
+        Text("RAM $ram",color=uiTextColor(cortexTelemetryInk(metrics?.memory,metrics?.lowMemory==true)),fontSize=8.sp,fontWeight=weight,maxLines=1)
+        Text("DISK $disk",color=uiTextColor(cortexTelemetryInk(metrics?.storage)),fontSize=8.sp,fontWeight=weight,maxLines=1)
     }
 }
 
-private data class CortexMetrics(val cpu:Float?,val memory:Float?,val storage:Float?,val availableRam:Long?,val availableStorage:Long?,val thermal:String,val governor:Boolean,val uptime:Long,val sampledAt:Long)
+// Thresholds are visual bands of measured capacity, not resource admission limits.
+internal fun cortexTelemetryLevel(fraction:Float?,critical:Boolean=false):Int =
+    if(critical)3 else if(fraction==null||!fraction.isFinite())0 else if(fraction>=.95f)3 else if(fraction>=.80f)2 else 1
+private fun cortexTelemetryInk(fraction:Float?,critical:Boolean=false):Color=when(cortexTelemetryLevel(fraction,critical)){
+    3->AksaraSemanticColour.error
+    2->AksaraSemanticColour.warning
+    1->AksaraSemanticColour.success
+    else->AksaraUnifiedGlass.secondary
+}
+private data class CortexMetrics(val cpu:Float?,val memory:Float?,val storage:Float?,val availableRam:Long?,val availableStorage:Long?,val thermal:String,val governor:Boolean,val uptime:Long,val sampledAt:Long,val lowMemory:Boolean=false)
 internal fun cortexAppCpuFraction(cpuDelta:Long,elapsed:Long,cores:Int):Float? =
     if(cpuDelta<0 || elapsed<500L || cores<1)null else (cpuDelta.toDouble()/(elapsed.toDouble()*cores)).coerceIn(0.0,1.0).toFloat()
 
@@ -1684,7 +1694,7 @@ internal fun cortexAppCpuFraction(cpuDelta:Long,elapsed:Long,cores:Int):Float? =
                             memory?.availMem,disk?.availableBytes,
                             runCatching{CortexThermalLabel(context)}.getOrDefault("Unknown"),
                             NativeResourceGovernor.allowExtraWork(context),if(readySince>0)(now-readySince).coerceAtLeast(0L) else 0L,
-                            System.currentTimeMillis())
+                            System.currentTimeMillis(),memory?.lowMemory==true)
                     }
                     delay(2000)
                 }
@@ -1801,8 +1811,9 @@ private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,an
 private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:Modifier=Modifier) {
     val installing=status=="Installing"
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        Text(uiLabel("Aksara Cortex prepares an Ubuntu 26.04 ARM64 environment directly on Android using the Native ELF Loader.","Aksara Cortex akan menyediakan persekitaran Ubuntu 26.04 ARM64 terus dalam Android melalui Native ELF Loader."),color=uiTextColor(pale),fontSize=13.sp)
-        for (label in listOf(uiLabel("No PRoot","Tanpa PRoot"),uiLabel("No Root Access","Tanpa Root Access"),uiLabel("ARM64 Architecture","Seni Bina ARM64"),uiLabel("Glibc Environment","Persekitaran Glibc"),uiLabel("Android Integration","Integrasi Android"),uiLabel("Developer Toolchain","Peralatan Pembangunan"),uiLabel("OpenCode Coding Agent","Agent Coding OpenCode"),uiLabel("Hermes Autonomous Agent","Agent Autonomi Hermes"),uiLabel("Persistent Storage","Storan Kekal"),uiLabel("Background Execution","Pelaksanaan Latar")) ) {
+        Text(uiLabel("Your Engineering Workspace","Ruang Kerja Kejuruteraan Anda"),color=uiTextColor(pale),fontSize=16.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
+        Text(uiLabel("A native Ubuntu 26.04 ARM64 environment powered by Aksara Cortex, running directly on Android through the Native ELF Loader without root access or PRoot.","Persekitaran Ubuntu 26.04 ARM64 natif oleh Aksara Cortex, berjalan terus pada Android melalui Native ELF Loader tanpa akses root atau PRoot."),color=uiTextColor(pale),fontSize=13.sp)
+        for (label in listOf(uiLabel("Native ELF Execution","Pelaksanaan ELF Natif"),uiLabel("Integrated Developer Toolchain","Peralatan Pembangunan Bersepadu"),uiLabel("OpenCode & Hermes Agents","Ejen OpenCode & Hermes"),uiLabel("Intelligent Coding & Automation","Pengekodan Pintar & Automasi"),uiLabel("Local & Remote Workspaces","Ruang Kerja Tempatan & Jauh"),uiLabel("Persistent Storage","Storan Kekal"),uiLabel("Background Execution","Pelaksanaan Latar"),uiLabel("Android System Integration","Integrasi Sistem Android")) ) {
             Text("• $label",color=uiTextColor(pale),fontSize=12.sp)
         }
         HorizontalDivider(color=glassEdge)
@@ -1810,6 +1821,7 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
         val basic=remember(context){CortexPreviewRuntime.isBasic(context)}
         val english=uiLabel("en","ms")=="en"
         val notice=remember(context,english){CortexPreviewRuntime.installationNotice(context,english)}
+        Text(uiLabel("Installation","Pemasangan"),color=uiTextColor(pale),fontSize=13.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
         CortexStatusLine(uiLabel("Base RootFS","RootFS Asas"),if(basic) uiLabel("Download","Muat turun") else uiLabel("Bundled","Disertakan"))
         if(installing) {
             val steps=listOf(uiLabel("Ubuntu RootFS","Ubuntu RootFS"),uiLabel("Filesystem Configuration","Konfigurasi Sistem Fail"),uiLabel("Runtime Integrity Verification","Pengesahan Integriti Runtime"))
