@@ -177,7 +177,9 @@ async function evaluateMediaPool(ids,media,files,{cloudflareAI=null,geminiConfig
   try{return await resolveMediaRoute(provider,media,files,{signal,format});}catch(e){if(signal?.aborted)throw e;return {provider:id,eligible:false,reason:"capability_discovery_unavailable"};}
  }));
 }
-async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null}){
+async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false}){
+ if(taskRoute&&(!taskInference||!Array.isArray(only)||only.length!==1||only[0]!==taskRoute.provider||onDelta||allowAlternateEndpoint))
+  throw new Error("Invalid project model selection");
  const hasInlineMedia=Array.isArray(mediaInputs)&&mediaInputs.length>0;
  const inline=hasInlineMedia?Potential.inlineMediaParts(mediaInputs):null;
  if(!Array.isArray(mediaInputs)||hasInlineMedia&&(!inline||!nativeTransport||pinnedMcp||functionTask||mediaImages.length||
@@ -210,7 +212,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
  for(const provider of ordered){
   let naraModel=provider.id==="nararouter"?(pinnedMcp?
    (Registry.naraEligible(pinnedMcp.model,true,false)?pinnedMcp.model:null):
-   Registry.selectNaraModel(reasoningLevel,!!onDelta,!!functionTask,images.length>0)):null;
+   taskRoute?(Registry.naraEligible(taskRoute.model,!!functionTask,false)?taskRoute.model:null):Registry.selectNaraModel(reasoningLevel,!!onDelta,!!functionTask,images.length>0)):null;
   if(provider.id==="nararouter"&&!naraModel&&!inline)continue;
   if(skip.includes(provider.id)||Date.now()<(cooldown.get(provider.id)||0)||!CircuitV7.canAttempt(provider.id))continue;
   if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");
@@ -257,7 +259,16 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const mediaModel=mediaRoute?.model||null;
    if(inline&&(!mediaRoute?.eligible||!mediaModel||control.signal.aborted))continue;
    if(inline&&provider.id==="nararouter")naraModel=mediaModel.id;
-   const model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||provider.model);
+   let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||provider.model);
+   let taskCatalogModel=null;
+   if(taskRoute){
+    if(provider.id==="openrouter"){
+     const catalog=await freeCatalog();
+     taskCatalogModel=catalog.status==="ready"?catalog.models.find(row=>row.id===taskRoute.model&&row.id.endsWith(":free")):null;
+     if(!taskCatalogModel)continue;
+     model=taskCatalogModel.id;
+    }else if(model!==taskRoute.model)continue;
+   }
    if(pinnedMcp){
     if(model!==pinnedMcp.model||!await eligibleMcpModel(provider,model,control.signal,images.length>0))continue;
     if(pinnedMcp.replay)providerMessages=[...providerMessages,...pinnedMcp.replay];
@@ -296,6 +307,12 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      if(!mediaModel.supportedParameters?.includes("response_format"))delete body.response_format;
      if(inline.nativePdf)body.plugins=[{id:"file-parser",pdf:{engine:"native"}}];
     }
+   }
+   if(taskCatalogModel){
+    body.model=taskCatalogModel.id;
+    body.provider={allow_fallbacks:false,require_parameters:true};
+    if(!taskCatalogModel.supportedParameters?.includes("reasoning"))delete body.reasoning;
+    if(!taskCatalogModel.supportedParameters?.includes("response_format"))delete body.response_format;
    }
    if(pinnedMcp&&provider.id==="openrouter"){
     body.model=model;
@@ -411,6 +428,16 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(data?.error)throw Object.assign(new Error("Provider gateway error"),{status:Number(data.error.code)||502,reason:"gateway_error"});
    if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
    if(mediaModel&&data?.model!==mediaModel.id)throw Object.assign(new Error("Unapproved inline media model response"),{status:502,reason:"media_model_mismatch"});
+   let taskRouteVerified=false;
+   if(taskInference){
+    const observed=data.model||body.model;
+    if(provider.id==="openrouter"){
+     const catalog=taskCatalogModel?null:await freeCatalog();
+     taskRouteVerified=modelReported&&typeof observed==="string"&&observed.endsWith(":free")&&
+       (taskCatalogModel?observed===taskCatalogModel.id:catalog?.status==="ready"&&catalog.models.some(row=>row.id===observed));
+    }else taskRouteVerified=provider.id!=="apisfreellm"&&observed===body.model;
+    if(!taskRouteVerified||taskRoute&&observed!==taskRoute.model)throw Object.assign(new Error("Project model identity unavailable"),{status:502,reason:"task_model_unverified"});
+   }
    const finalChoice=singleChoice(data);
    if(!["stop","length"].includes(finalChoice.finish_reason))throw Object.assign(new Error("Provider reply has no supported terminal reason"),{status:502,reason:"invalid_finish"});
    const reply=finalChoice.message?.content;
@@ -439,7 +466,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    }
    const finishReason=String(data?.choices?.[0]?.finish_reason||"");
-   return {...(continuation?{continuation}:{}),reply:text.trim().slice(0,40000),provider:provider.id,model:data.model||body.model,modelReported,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,outputBudget:outputDecision,partial:finishReason==="length"||text.length>40000,task,attempts,elapsedMs:Date.now()-attemptStarted,
+   return {...(continuation?{continuation}:{}),reply:text.trim().slice(0,40000),provider:provider.id,model:data.model||body.model,modelReported,taskRouteVerified,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,outputBudget:outputDecision,partial:finishReason==="length"||text.length>40000,task,attempts,elapsedMs:Date.now()-attemptStarted,
      reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
   }catch(err){
    if(signal?.aborted)throw err;

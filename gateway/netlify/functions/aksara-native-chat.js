@@ -121,8 +121,17 @@ function validate(p){
       p.nativeIntentOnly!==true&&p.contextFallback!==true&&n.contextFallback!==true&&n.format==="json"&&requested.length>0))
    throw fail(400,"Invalid cooperative memory proposal scope.");
  if(pinnedMemoryProvider&&!(purpose==="chat"&&p.nativeSynthesis===true&&!modelBlocked&&!extraContext&&!doc&&!media.length&&!files.length&&requested.length===1&&requested[0]===pinnedMemoryProvider))throw fail(400,"Invalid isolated memory proposal route.");
- const providers=pinnedMemoryProvider?[pinnedMemoryProvider]:memoryProposalPool?requested:maintenancePool?requested:equalPool?requested:purpose!=="chat"?(protectedRoute?["gemini"]:requested):imageFallback?requested:protectedRoute?requested.filter(id=>id==="gemini"):requested;
+ let providers=pinnedMemoryProvider?[pinnedMemoryProvider]:memoryProposalPool?requested:maintenancePool?requested:equalPool?requested:purpose!=="chat"?(protectedRoute?["gemini"]:requested):imageFallback?requested:protectedRoute?requested.filter(id=>id==="gemini"):requested;
  if(!providers.length)throw fail(400,equalPool?"No authorized and capable Adaptive provider is available.":protectedRoute?"No authorized provider for this protected context.":"Tiada provider native dipilih.");
+ const taskInference=p.adaptiveTaskInference===true;
+ const taskRoute=p.adaptiveTaskRoute??null;
+ if(taskRoute&&!taskInference||taskInference&&(purpose!=="chat"||pinnedMemoryProvider||memoryProposalPool||maintenancePool||p.nativeIntentOnly===true||visionSearch||media.length||files.length))
+  throw fail(400,"Invalid project inference scope.");
+ if(taskRoute){
+  if(typeof taskRoute!=="object"||!providers.includes(taskRoute.provider)||typeof taskRoute.model!=="string"||!/^[A-Za-z0-9@._:/-]{1,140}$/.test(taskRoute.model)||taskRoute.provider==="gemini"&&!MODELS.has(taskRoute.model))
+   throw fail(403,"Project model is not admitted.");
+  providers=[taskRoute.provider];
+ }
  const deny=Intent.webDenied(q);
  const publicMatch=q.match(/^cari sumber awam:\s*(.+)$/i);
  const publicSkillResearch=!!skillContext&&equalPool&&contextFallback&&!episode&&!doc&&!media.length&&!files.length&&!PRIVATE.test(q)&&
@@ -152,7 +161,7 @@ function validate(p){
  const outputBudget=providerManagedOutput?null:Mesh.budget(effort,format,n.outputBudget,n.depth);
  const reviewScope=equalPool&&contextFallback&&!modelBlocked&&!episode&&!doc&&!skillContext&&!media.length&&!files.length&&!priorImagePrompt&&!synthesis&&!search&&!url;
  const verify=n.verify===true&&(equalPool?reviewScope:!privateContext)&&purpose==="chat"&&["technical","critical"].includes(n.task);
- return {q,purpose,assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,visionSearch,hypothesis:n.hypothesis===true&&purpose==="chat",verify};
+ return {q,purpose,assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,visionSearch,taskInference,taskRoute,hypothesis:n.hypothesis===true&&purpose==="chat",verify};
 }
 const TASK_GUIDE={
  general:"Jawab maksud sebenar pengguna secara terus. Soalan mudah tidak memerlukan esei.",
@@ -241,7 +250,7 @@ function geminiErrorDetails(payload,header,now=Date.now()){
  return {reason:/^[A-Z][A-Z_0-9]{1,63}$/.test(code)?code:undefined,...(safeUpstreamReason?{upstreamReason:safeUpstreamReason}:{}),quotaKinds,retryAfterSeconds:retry>0?Math.min(3600,Math.ceil(retry)):undefined};
 }
 async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudget=18000,fetchFn=fetch}){
- let model=modelFor(r.effort);const slot=r.files.length?null:Pool.pick();
+ let model=r.taskRoute?.model||modelFor(r.effort);const slot=r.files.length?null:Pool.pick();
  const started=Date.now();
  let retried=false;
  const key=r.files.length?Credentials.env().GEMINI_API_KEY:slot?.apiKey;
@@ -272,7 +281,7 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
   };
   let response=await call();
   // Retry only a rejected optional thinking parameter, not quota, auth, timeouts or an answer.
-  if(!r.mcpPinned&&response.status===400&&!retried&&!control.signal.aborted){
+  if(!r.mcpPinned&&!r.taskRoute&&response.status===400&&!retried&&!control.signal.aborted){
    const detail=await response.clone().json().catch(()=>({}));
    if(/thinking(?:config|level|_config|_level| budget)|thinking level/i.test(String(detail?.error?.message||""))){
     retried=true;
@@ -282,12 +291,12 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
    }
   }
   // A rejected model ID may use one approved alternate, within the same deadline. Never retry quota or auth failures.
-  if(!r.mcpPinned&&response.status===404&&!retried&&!control.signal.aborted&&deadline-Date.now()>2500){
+  if(!r.mcpPinned&&!r.taskRoute&&response.status===404&&!retried&&!control.signal.aborted&&deadline-Date.now()>2500){
    const alternate=[Credentials.env().GEMINI_MODEL_FAST,Credentials.env().GEMINI_MODEL,Credentials.env().GEMINI_MODEL_COMPLEX,"gemini-3.1-flash-lite"].find(x=>MODELS.has(x)&&x!==model);
    if(alternate){model=alternate;retried=true;if(r.purpose!=="chat")delete body.generationConfig.thinkingConfig;response=await call();}
   }
   // One bounded retry for a pre-stream transient 503; no quota/auth retry, no key rotation, no privacy downgrade.
-  if(!r.mcpPinned&&response.status===503&&!retried&&!control.signal.aborted&&deadline-Date.now()>3500&&!response.headers?.get("retry-after")){
+  if(!r.mcpPinned&&!r.taskRoute&&response.status===503&&!retried&&!control.signal.aborted&&deadline-Date.now()>3500&&!response.headers?.get("retry-after")){
    const alternate=[Credentials.env().GEMINI_MODEL_FAST,Credentials.env().GEMINI_MODEL,Credentials.env().GEMINI_MODEL_COMPLEX].find(x=>MODELS.has(x)&&x!==model);
    if(alternate){model=alternate;if(r.purpose!=="chat")delete body.generationConfig.thinkingConfig;}
    if(response.body?.cancel)await response.body.cancel().catch(()=>{});
@@ -852,7 +861,7 @@ async function handler(event){
   }
  }
  const intentElapsedMs=Date.now()-intentStarted;
- const emit=!recoveryEligible&&typeof event.onDelta==="function"&&!r.search&&!r.url&&r.format!=="json"&&!Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!r.imageFallback&&!r.nativeMediaGrant&&r.purpose==="chat"?text=>{emitted=true;event.onDelta(text);}:null;
+ const emit=!r.taskInference&&!recoveryEligible&&typeof event.onDelta==="function"&&!r.search&&!r.url&&r.format!=="json"&&!Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!r.imageFallback&&!r.nativeMediaGrant&&r.purpose==="chat"?text=>{emitted=true;event.onDelta(text);}:null;
  try{
   if(r.purpose==="chat"&&!r.url&&!r.episode&&flags.researchEnabled&&!r.media.length&&!r.files.length&&!r.doc&&!r.skillContext&&Intent.publicWebAllowed(r,r.q,p)&&Facts.classify(r.q)&&(!r.search||/^(?:(?:bagaimana|macam mana|apa|berapa) (?:keadaan )?)?(?:cuaca|suhu|waktu solat|weather)\b/i.test(r.q.trim())&&!/\b(?:dan|and|serta|kemudian|berita|news|github|search|cari|kod|code)\b/i.test(r.q))){
    const fact=await Facts.answer(r.q,{coarseLocation:p.coarseLocation,signal:control.signal});
@@ -912,11 +921,15 @@ async function handler(event){
      const fallbackQuestion=r.equalPool&&(r.contextFallback||r.skillContext)?question:r.imageFallback?r.q.replace(/^izin fallback imej:\s*/i,""):r.nativeMediaGrant?contextFor(reduced,{}).question:r.documentFallback?contextFor(reduced,{}).question:r.safeContextFallback?contextFor(reduced,research).question:question;
      const fallbackSystem=r.equalPool&&(r.contextFallback||r.skillContext)?system:r.imageFallback?systemFor(reduced)+"\nAnalisis imej yang dilampirkan sahaja. Sejarah dan memori tidak dihantar.":r.nativeMediaGrant?systemFor(reduced)+"\nAnalyze the selected media and document data only. History and saved memory are not shared.":r.documentFallback?systemFor(reduced)+"\nAnalisis teks dokumen yang dibenarkan sahaja. Sejarah dan memori tidak dihantar.":r.safeContextFallback?systemFor(reduced)+"\nSebahagian konteks tidak tersedia pada laluan ini. Jangan reka ingatan; jawab soalan semasa setakat maklumat tersedia.":system;
      dispatchMetrics=contextMetrics(fallbackSystem,fallbackQuestion,reduced.history);
-     answer=await Router.complete({cloudflareAI:ai,allowAlternateEndpoint:r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],nativeTransport:true,observeRuntime:false,deadline:inferenceDeadline,timeoutMs:extendedStream?providerWindow(inferenceDeadline-Date.now(),order.length-index-1,50000):Math.min(r.effort==="high"?11000:8000,providerWindow(inferenceDeadline-Date.now(),order.length-index-1)),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&!r.safeContextFallback&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
+     answer=await Router.complete({cloudflareAI:ai,taskRoute:r.taskRoute,taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],nativeTransport:true,observeRuntime:false,deadline:inferenceDeadline,timeoutMs:extendedStream?providerWindow(inferenceDeadline-Date.now(),order.length-index-1,50000):Math.min(r.effort==="high"?11000:8000,providerWindow(inferenceDeadline-Date.now(),order.length-index-1)),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&!r.safeContextFallback&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
     }
     if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
     if(answer?.reply&&(r.media.length||r.files.length)&&answer.mediaAccepted!==r.media.length+r.files.length)throw fail(502,"Provider did not accept every selected attachment.");
     if(emitted&&!answer?.reply)throw fail(502,"Partial stream cannot be replayed on another provider.");
+    if(answer?.reply&&r.taskInference){
+     const verified=provider==="gemini"?MODELS.has(answer.model):answer.taskRouteVerified===true;
+     if(!verified||r.taskRoute&&(answer.provider!==r.taskRoute.provider||answer.model!==r.taskRoute.model))throw fail(502,"Project provider/model continuity could not be verified.");
+    }
     if(answer?.reply){if(answer.dispatchMetrics)dispatchMetrics=answer.dispatchMetrics;attempted.push({provider,status:200,latencyMs:Date.now()-started});if(r.purpose==="chat")Runtime.observe(provider,true,Date.now()-started);break;}
     const failed=answer?.attempts?.find(a=>a.provider===provider);
     if(failed){lastStatus=Number(failed.status)||503;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started});if(r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),failed.retryAfterSeconds);}}
@@ -994,13 +1007,13 @@ async function handler(event){
   const trace=r.url&&answer.provider==="gemini"?Cap.urlTrace(answer.data,tools,r.url):null;
   if(trace?.status==="success"){Potential.observe("gemini","urlContext",Date.now(),answer.model);used.push("url_context");if(!sources.some(x=>x.url===r.url))sources.push({title:"Halaman dibaca melalui URL Context",url:r.url});}
   let cross=null;
-  if(r.verify&&flags.reviewEnabled&&deadline-Date.now()>3500&&!control.signal.aborted&&
+  if(!r.taskInference&&r.verify&&flags.reviewEnabled&&deadline-Date.now()>3500&&!control.signal.aborted&&
       (!r.equalPool||!PROTECTED.test(answer.reply)&&!sources.length&&!used.length&&!tools.length)){
    cross=await Router.crossReview({question:r.q,reply:answer.reply,originalProvider:answer.provider,authorized:r.providers,ownerPool:r.equalPool&&r.contextFallback,task:r.task==="critical"?"critique":r.task,timeoutMs:Math.min(3000,deadline-Date.now()),signal:control.signal,cloudflareAI:ai,ownerOrder:order,
      geminiReview:order.includes("gemini")?(reviewSystem,reviewQuestion,reviewDeadline)=>gemini({purpose:"reflection",effort:"low",format:"json",history:[],media:[],files:[],outputBudget:500},reviewSystem,reviewQuestion,[],{signal:control.signal,deadline:reviewDeadline,firstBudget:Math.max(1,reviewDeadline-Date.now())}):null}).catch(()=>null);
   }
   if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
-  const output={reply:answer.reply,provider:answer.provider,model:answer.model,...(answer.outputBudget?{outputBudget:answer.outputBudget}:{}),...(answer.partial===true?{partial:true}:{}),providerUsage:answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,fallbackUsed:attempted.length>1,routing:{policy:"observed_health_latency",equalProviderPool:r.equalPool===true,maintenancePool:r.maintenancePool===true,admission:r.maintenancePool?"authorized_maintenance":r.nativeMediaGrant&&!r.imageFallback?"native_media_capability":r.scopedTextGrant?"explicit_text_scope":r.privateContext&&!r.contextFallback&&!r.safeContextFallback&&!r.imageFallback&&!r.documentFallback?"protected_context":r.imageFallback?"consented_image":r.documentFallback?"consented_document":r.contextFallback?"consented_context":r.safeContextFallback?"reduced_context":"standalone",order,attempts:attempted,intentElapsedMs,greetingFastPath,contextMode:r.equalPool&&r.contextFallback?"full":r.nativeMediaGrant&&!r.imageFallback&&answer.provider!=="gemini"?"consented_inline_media_only":r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":r.safeContextFallback&&answer.provider!=="gemini"?"reduced_private":"full",elapsedMs:Date.now()-routeStarted,...(mediaAdmission?{mediaAdmission:mediaAdmission.map(({provider,eligible,reason,wire,model})=>({provider,eligible,reason,wire,model:model?.id}))}:{}),skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:"cooldown",status:Runtime.get(id).status||0}))},acceptedCoreSkills:r.coreSkills,sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),reviewApplied:cross?.checked===true,...(cross?.checked?{crossReview:{reviewer:cross.reviewer,flagged:!!cross.flag,scope:"internal_consistency_not_fact_verification"}}:{}),...(trace?{urlTrace:trace}:{})};
+  const output={reply:answer.reply,provider:answer.provider,model:answer.model,...(r.taskInference?{adaptiveTaskRouteVerified:true}:{}),...(answer.outputBudget?{outputBudget:answer.outputBudget}:{}),...(answer.partial===true?{partial:true}:{}),providerUsage:answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,fallbackUsed:attempted.length>1,routing:{policy:"observed_health_latency",equalProviderPool:r.equalPool===true,maintenancePool:r.maintenancePool===true,admission:r.maintenancePool?"authorized_maintenance":r.nativeMediaGrant&&!r.imageFallback?"native_media_capability":r.scopedTextGrant?"explicit_text_scope":r.privateContext&&!r.contextFallback&&!r.safeContextFallback&&!r.imageFallback&&!r.documentFallback?"protected_context":r.imageFallback?"consented_image":r.documentFallback?"consented_document":r.contextFallback?"consented_context":r.safeContextFallback?"reduced_context":"standalone",order,attempts:attempted,intentElapsedMs,greetingFastPath,contextMode:r.equalPool&&r.contextFallback?"full":r.nativeMediaGrant&&!r.imageFallback&&answer.provider!=="gemini"?"consented_inline_media_only":r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":r.safeContextFallback&&answer.provider!=="gemini"?"reduced_private":"full",elapsedMs:Date.now()-routeStarted,...(mediaAdmission?{mediaAdmission:mediaAdmission.map(({provider,eligible,reason,wire,model})=>({provider,eligible,reason,wire,model:model?.id}))}:{}),skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:"cooldown",status:Runtime.get(id).status||0}))},acceptedCoreSkills:r.coreSkills,sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),reviewApplied:cross?.checked===true,...(cross?.checked?{crossReview:{reviewer:cross.reviewer,flagged:!!cross.flag,scope:"internal_consistency_not_fact_verification"}}:{}),...(trace?{urlTrace:trace}:{})};
   if(answer.partial===true&&answer.provider!=="gemini"&&r.format!=="json")output.reply=output.reply.slice(0,39900)+"\n\n[Had output provider atau transport dicapai; jawapan belum lengkap.]";
   if(r.url&&research.status!=="page-read"&&trace?.status!=="success")output.reply="Aku cuba membaca "+r.url+" tetapi kandungan belum berjaya disahkan ("+research.status+"). Aku tidak akan mereka hasil audit halaman.";
   else if(r.search&&!sources.length)output.reply="Carian belum memberikan sumber yang boleh disahkan. Maklumat semasa belum dapat dipastikan.";

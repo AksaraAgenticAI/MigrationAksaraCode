@@ -19,6 +19,24 @@ class AutonomousWorkspaceTest {
         assertFalse(AutonomousWorkspace.automaticRoute(owned))
         assertFalse(AutonomousWorkspace.automaticRoute(personal))
     }
+    @Test fun taskInferencePinsFirstVerifiedModelAndRejectsMismatch()=kotlinx.coroutines.runBlocking{
+        val route=my.aksara.nativeapp.core.network.TaskInferenceRoute("groq","openai/gpt-oss-120b")
+        val stored=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()
+        val binding=my.aksara.nativeapp.core.network.TaskInferenceBinding(null){stored.add(it)}
+        fun answer(model:String=route.model)=my.aksara.nativeapp.core.network.ChatEvent.Done("done",route.provider,emptyList(),model=model,adaptiveTaskRouteVerified=true)
+        binding.query(org.json.JSONObject()){request->
+            assertTrue(request.optBoolean("adaptiveTaskInference"))
+            assertFalse(request.has("adaptiveTaskRoute"))
+            answer()
+        }
+        assertEquals(listOf(route),stored)
+        binding.query(org.json.JSONObject()){request->
+            assertEquals(route,my.aksara.nativeapp.core.network.TaskInferenceRoute.decode(request.getJSONObject("adaptiveTaskRoute")))
+            answer()
+        }
+        assertTrue(runCatching{binding.query(org.json.JSONObject()){answer("another-model")}}.isFailure)
+        assertEquals(listOf(route),stored)
+    }
     private fun step(id:String,depends:List<String> = emptyList())=
         AutonomousWorkspace.Step(id,AutonomousWorkspace.Operation.REPORT,"Task "+id,depends)
 

@@ -6,6 +6,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import my.aksara.nativeapp.core.network.ChatApi
+import my.aksara.nativeapp.core.network.TaskInferenceRoute
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -136,8 +137,21 @@ internal object AutonomousWorkspace {
         saved.matches(Regex("(?:adaptive|adaptive-owned|personal):[a-f0-9]{64}"))&&saved==current
     internal fun automaticRoute(binding:String):Boolean=binding.matches(Regex("adaptive:[a-f0-9]{64}"))
     private const val DISPATCH_JOURNAL_VERSION=1
-    private fun save(folder:File,plan:Plan?,receipts:JSONObject,state:String,input:String,route:String){
-        write(File(folder,"project.json"),JSONObject().put("plan",plan?.encode()?:JSONObject.NULL).put("receipts",receipts).put("state",state).put("updatedAt",System.currentTimeMillis()).put("input",input).put("routeBinding",route).put("dispatchJournalVersion",DISPATCH_JOURNAL_VERSION))
+    private val projectCheckpointLock=Any()
+    private fun save(folder:File,plan:Plan?,receipts:JSONObject,state:String,input:String,route:String)=synchronized(projectCheckpointLock){
+        val file=File(folder,"project.json")
+        val prior=if(file.exists()||File(file.path+".bak").exists())read(file) else null
+        if(prior!=null)require(routeMatches(prior.optString("routeBinding"),route))
+        val next=JSONObject().put("plan",plan?.encode()?:JSONObject.NULL).put("receipts",receipts).put("state",state).put("updatedAt",System.currentTimeMillis()).put("input",input).put("routeBinding",route).put("dispatchJournalVersion",DISPATCH_JOURNAL_VERSION)
+        prior?.optJSONObject("inferenceRoute")?.let{next.put("inferenceRoute",it)}
+        write(file,next)
+    }
+    private fun bindInference(folder:File,route:String,selected:TaskInferenceRoute)=synchronized(projectCheckpointLock){
+        val file=File(folder,"project.json")
+        val saved=read(file)
+        require(routeMatches(saved.optString("routeBinding"),route))
+        saved.optJSONObject("inferenceRoute")?.let{require(TaskInferenceRoute.decode(it)==selected)}
+        write(file,saved.put("inferenceRoute",selected.encode()))
     }
     private fun hash(file:File):String {
         val md=MessageDigest.getInstance("SHA-256")
@@ -318,19 +332,21 @@ internal object AutonomousWorkspace {
         val projectId=if(resume)task.objective.trim()else outputId
         val folder=withContext(Dispatchers.IO){dir(context,projectId)}
         val route=withContext(Dispatchers.IO){api.autonomousRouteBinding()}
+        val saved=if(resume)withContext(Dispatchers.IO){
+            require(canResume(context,projectId)){"No verified resumable checkpoint. An image or owned-provider operation may have already executed; unknown outcomes cannot be replayed."}
+            read(File(folder,"project.json")).also{require(routeMatches(it.optString("routeBinding"),route)){"Project provider or authorization changed. Restore the original route before resuming."}}
+        }else null
+        val projectApi=api.withTaskInference(saved?.optJSONObject("inferenceRoute")?.let{TaskInferenceRoute.decode(it)}){selected->
+            withContext(NonCancellable+Dispatchers.IO){bindInference(folder,route,selected)}
+        }
         val plan:Plan
         val receipts:JSONObject
         val input:String
-        if(resume){
+        if(saved!=null){
             emit("autonomous.project.restore","running")
             try{
-                val saved=withContext(Dispatchers.IO){
-                    require(canResume(context,projectId)){"No verified resumable checkpoint. An image or owned-provider operation may have already executed; unknown outcomes cannot be replayed."}
-                    read(File(folder,"project.json"))
-                }
-                require(routeMatches(saved.optString("routeBinding"),route)){"Project provider or authorization changed. Restore the original route before resuming."}
                 receipts=saved.getJSONObject("receipts");input=saved.optString("input","")
-                plan=saved.optJSONObject("plan")?.let{decode(it.toString())}?:plan(context,api,input,emit)
+                plan=saved.optJSONObject("plan")?.let{decode(it.toString())}?:plan(context,projectApi,input,emit)
                 withContext(Dispatchers.IO){save(folder,plan,receipts,"planned",input,route)}
                 emit("autonomous.project.restore","returned")
             }catch(e:Exception){emit("autonomous.project.restore","unavailable");throw e}
@@ -339,7 +355,7 @@ internal object AutonomousWorkspace {
             input=task.objective
             receipts=JSONObject()
             withContext(Dispatchers.IO){require(folder.mkdir());save(folder,null,receipts,"planning",input,route)}
-            plan=try{plan(context,api,input,emit)}
+            plan=try{plan(context,projectApi,input,emit)}
             catch(e:CancellationException){withContext(NonCancellable+Dispatchers.IO){save(folder,null,receipts,"cancelled",input,route)};throw e}
             catch(e:Exception){withContext(Dispatchers.IO){save(folder,null,receipts,"failed",input,route)};throw e}
             withContext(Dispatchers.IO){save(folder,plan,receipts,"planned",input,route)}
@@ -390,7 +406,7 @@ internal object AutonomousWorkspace {
                                         }
                                     }
                                 }
-                                val result=one(context,api,projectId,route,step,prerequisites,input,emit)
+                                val result=one(context,projectApi,projectId,route,step,prerequisites,input,emit)
                                 val artifact=withContext(NonCancellable+Dispatchers.IO){
                                     val found=requireNotNull(AutonomousArtifacts.lookup(context,result.artifactId))
                                     val digest=hash(found.file)

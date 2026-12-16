@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -43,7 +45,7 @@ sealed interface ChatEvent {
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
         val thoughtLedger: List<ThoughtEntry> = emptyList(),
-        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null) : ChatEvent
+        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false) : ChatEvent
 }
 class ApiFailure(val status: Int, message: String, val retryAfter: String? = null) : IOException(message)
 object Ndjson {
@@ -71,7 +73,8 @@ object Ndjson {
                     tools.optString(index).takeIf { it.isNotBlank() }?.take(70)
                 }
                 ChatEvent.Done(reply, item.optString("provider").take(64), uniqueUrls,
-                    model = item.optString("model").take(100),
+                    model = item.optString("model").take(if(item.optBoolean("adaptiveTaskRouteVerified"))140 else 100),
+                    adaptiveTaskRouteVerified = item.optBoolean("adaptiveTaskRouteVerified"),
                     researchStatus = item.optString("researchStatus").take(65),
                     toolsUsed = toolNames,
                     evidenceLevel = EvidenceIntegrity.normalizeLevel(
@@ -160,12 +163,46 @@ internal fun publicEvidencePayload(question:String):JSONObject {
         .put("contextFallback",false).put("mediaFallback",false)
 }
 
+internal data class TaskInferenceRoute(val provider:String,val model:String){
+    init{require(provider in AdaptiveCredentialProviders.chatIds&&model.length<=140&&PersonalProviderCatalog.validModel(model))}
+    fun encode()=JSONObject().put("provider",provider).put("model",model)
+    companion object {
+        fun decode(row:JSONObject)=TaskInferenceRoute(row.getString("provider"),row.getString("model"))
+    }
+}
+/** Serialize the first model selection and persist its identity before delivering its result. */
+internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val persist:suspend (TaskInferenceRoute)->Unit){
+    private val mutex=Mutex()
+    private var selected=initial
+    suspend fun query(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=mutex.withLock{
+        val request=JSONObject(payload.toString()).put("adaptiveTaskInference",true)
+        selected?.let{request.put("adaptiveTaskRoute",it.encode())}
+        val result=dispatch(request)
+        if(result.provider=="aksara_local")return@withLock result
+        check(result.adaptiveTaskRouteVerified){"Gateway did not verify a resumable model identity."}
+        val observed=TaskInferenceRoute(result.provider,result.model)
+        val prior=selected
+        if(prior==null){persist(observed);selected=observed}
+        else check(prior==observed){"Project inference model changed; result rejected."}
+        result
+    }
+}
 class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatClient,
     private val nativeCore:Boolean = my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED && origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/')),
     private val nativeOrigin:String = if(origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/'))) my.aksara.nativeapp.BuildConfig.NATIVE_API_ORIGIN else origin) {
     private var personalSession:PersonalInferenceSession?=null
     private var adaptiveVault:PersonalProviderVault?=null
     private var adaptiveDraft:PersonalProviderVault.Credential?=null
+    private var taskBinding:TaskInferenceBinding?=null
+    private var taskScoped=false
+    internal fun withTaskInference(initial:TaskInferenceRoute?,persist:suspend (TaskInferenceRoute)->Unit):ChatApi=
+        ChatApi(origin,client,nativeCore,nativeOrigin).also{
+            it.personalSession=personalSession;it.adaptiveVault=adaptiveVault;it.adaptiveDraft=adaptiveDraft
+            it.taskScoped=true
+            if(nativeCore&&personalSession==null)it.taskBinding=TaskInferenceBinding(initial,persist)
+        }
+    internal suspend fun withTaskInferencePayload(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=
+        taskBinding?.query(payload,dispatch)?:dispatch(payload)
     private class AdaptiveCredentialDispatch
     internal fun withAdaptiveDraft(provider:String,key:String,accountId:String=""):ChatApi {
         require(AdaptiveCredentialProviders.valid(provider,key,accountId))
@@ -319,6 +356,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                 try{personal.post(payload)}
                 catch(e:IOException){
                     currentCoroutineContext().ensureActive()
+                    if(taskScoped)throw e
                     val billing=e is ApiFailure&&e.status==402
                     val fallback=(if(billing)personal.billingFallbackPayload(payload) else null)
                         ?:personal.transientFallbackPayload(payload,e)?:throw e
@@ -354,6 +392,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                 personal.stream(payload).collect{event->visible=true;emit(event)}
             }catch(e:IOException){
                 currentCoroutineContext().ensureActive()
+                if(taskScoped)throw e
                 val billing=e is ApiFailure&&e.status==402
                 val fallback=(if(e is ApiFailure&&e.status==402&&!visible)personal.billingFallbackPayload(payload) else null)
                     ?: if(!visible)personal.transientFallbackPayload(payload,e) else null
