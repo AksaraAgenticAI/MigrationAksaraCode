@@ -52,6 +52,15 @@ class SettingsIconContractTest {
         assertNotEquals(AksaraVectorIcons.pathData("edit"),AksaraVectorIcons.pathData("pencil"))
         assertNotEquals(AksaraVectorIcons.pathData("repo-branch"),AksaraVectorIcons.pathData("git-branch"))
     }
+    @Test fun everyOfferedAdaptiveAndByokProviderHasTintableNavigationArtwork(){
+        val ids=my.aksara.nativeapp.feature.chat.ProviderConnectionStatus.expected+
+            my.aksara.nativeapp.core.network.PersonalProviderCatalog.providers.map{it.id}
+        ids.forEach{id->
+            val asset=checkNotNull(my.aksara.nativeapp.feature.chat.humanisticProviderArtwork[id])
+            assertTrue("Missing navigation glyph: "+id,AksaraVectorIcons.hasGlyph(asset))
+            assertFalse("Provider bypasses global icon ink: "+id,AksaraVectorIcons.preserveIdentity(asset,directAsset=true,navigationInk=true))
+        }
+    }
     @Test fun advancedCatalogueIconsAreDistinctAndKnown(){
         val registry=my.aksara.nativeapp.feature.chat.AksaraTechRegistry
         val icons=registry.moduleIcons

@@ -135,6 +135,47 @@ class WorkspaceTouchRegressionTest {
         }
         compose.runOnIdle{assertEquals(20,visibility.count{it})}
     }
+    @Test fun saraManualHoldDragSurvivesIdleBlockAndCodeAndDocksDuringOperation(){
+        var character:SaraCharacterOwner?=null
+        var code by mutableStateOf(false)
+        var active by mutableStateOf(false)
+        compose.setContent {
+            GlassTestHost {
+                val owner=remember{SaraCharacterOwner()}
+                SideEffect{character=owner;owner.idleBlocked=true}
+                CompositionLocalProvider(LocalSaraCharacterOwner provides owner,
+                    my.aksara.nativeapp.core.design.LocalAksaraMotionBudget provides false){
+                    WorkspaceLiveActivity(code,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,
+                        extra=if(active)listOf(WorkspaceActivity("Chat","Running native tools")) else emptyList())
+                    SaraCharacterLayer(owner,Modifier.fillMaxSize())
+                }
+            }
+        }
+        compose.waitUntil(5_000L){character?.anchorInteractionEnabled==true}
+        val sara=compose.onNodeWithContentDescription("Sara",useUnmergedTree=true)
+        sara.assertIsDisplayed()
+        val distance=with(compose.density){96.dp.toPx()}
+        sara.performTouchInput{
+            down(center)
+            advanceEventTime(650)
+            moveBy(androidx.compose.ui.geometry.Offset(0f,distance/2))
+            advanceEventTime(80)
+            moveBy(androidx.compose.ui.geometry.Offset(0f,distance/2))
+            advanceEventTime(120)
+            up()
+        }
+        compose.waitUntil(5_000L){character?.anchorDetached==true}
+        compose.runOnIdle{code=true}
+        compose.waitUntil(5_000L){character?.anchorInteractionEnabled==true}
+        sara.assertIsDisplayed()
+        compose.runOnIdle{active=true}
+        compose.waitUntil(5_000L){character?.targetSurface()==SaraCharacterSurface.ISLAND&&character?.anchorInteractionEnabled==false}
+        compose.onNodeWithContentDescription("Sara activity",useUnmergedTree=true).assertIsDisplayed()
+        compose.runOnIdle{active=false}
+        compose.waitUntil(5_000L){character?.targetSurface()==SaraCharacterSurface.ANCHOR&&character?.anchorInteractionEnabled==true}
+        sara.assertIsDisplayed()
+        compose.runOnIdle{assertTrue(character?.anchorDetached==true)}
+    }
     @Test fun dynamicIslandStatusTimerAndStopKeepSingleLineGeometry(){
         val now=36_000_001L
         compose.setContent {

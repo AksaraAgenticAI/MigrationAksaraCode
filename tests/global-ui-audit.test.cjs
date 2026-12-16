@@ -363,3 +363,12 @@ test("visual hotfix keeps shared wallpaper optics and six privacy sections",()=>
   assert.doesNotMatch(body,/Connector Permissions|App Permissions/);
   assert.ok(body.indexOf('uiLabel("Voice Data"')<body.indexOf("System speech recognition may use"));
 });
+
+test("literal audio and navigation icons cannot silently fall back to help",()=>{
+  const {iconRegistry,literalIconViolations}=require("../scripts/global-ui-audit.cjs");
+  const ids=iconRegistry(read(main+"core/design/AksaraVectorIcons.kt"),read(main+"core/design/HumanisticArtwork.kt"));
+  const file=main+"feature/chat/VoiceNotesContent.kt";
+  for(const id of ["history","audio-play","volume","nararouter","stop"])assert.ok(ids.has(id),id);
+  assert.deepEqual(literalIconViolations(file,'AudioControl("history", label, action)',ids),[]);
+  assert.deepEqual(literalIconViolations(file,'AksaraIcon("missing-test-icon", Modifier)',ids),["unregistered-icon:missing-test-icon"]);
+});

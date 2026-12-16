@@ -43,6 +43,7 @@ internal object OfflineSpeechModels {
     }
     private suspend fun catalog(app:Application)=withContext(Dispatchers.IO){app.assets.open("voice-model-candidates.json").bufferedReader().use{parse(it.readText())}}
     private fun available(catalog:Catalog,c:Candidate)=catalog.approved&&c.approved&&c.artifact!=null&&Build.SUPPORTED_ABIS.contains("arm64-v8a")&&WhisperNative.available()
+    private fun unavailableStatus(catalog:Catalog,c:Candidate)=if(!catalog.approved||!c.approved)"Evaluating" else "Unavailable"
     suspend fun rows(app:Application):List<Row> = mutex.withLock{
         val catalog=catalog(app)
         val selected=prefs(app).getString("selected_speech","")
@@ -50,12 +51,12 @@ internal object OfflineSpeechModels {
             val canRun=available(catalog,c)
             val file=c.artifact?.let{PinnedModelStore.file(root(app),it)}
             val installed=file?.let{f->f.canonicalFile==f.absoluteFile&&f.isFile&&f.length()==c.bytes&&c.artifact?.let{PinnedModelStore.verify(f,it)}==true}==true
-            Row(c,installed,canRun&&installed&&selected==c.id,canRun,if(!canRun)"Evaluating" else if(installed)"Installed" else "Not installed")
+            Row(c,installed,canRun&&installed&&selected==c.id,canRun,if(!canRun)unavailableStatus(catalog,c) else if(installed)"Installed" else "Not installed")
         }}
     }
     suspend fun download(app:Application,id:String,progress:(Long,Long)->Unit):String?=mutex.withLock{
         val catalog=catalog(app);val c=catalog.candidates.firstOrNull{it.id==id}?:return@withLock "Unknown model"
-        if(!available(catalog,c))return@withLock "Evaluating"
+        if(!available(catalog,c))return@withLock unavailableStatus(catalog,c)
         val artifact=c.artifact?:return@withLock "Unavailable"
         val result=PinnedModelStore.install(root(app),artifact,progress)
         if(result==PinnedModelStore.Status.INSTALLED)null else result.name
@@ -63,7 +64,7 @@ internal object OfflineSpeechModels {
     suspend fun select(app:Application,id:String):String?=mutex.withLock{
         if(id==""){return@withLock if(prefs(app).edit().remove("selected_speech").commit())null else "Selection failed"}
         val catalog=catalog(app);val c=catalog.candidates.firstOrNull{it.id==id}?:return@withLock "Unknown model"
-        if(!available(catalog,c))return@withLock "Evaluating"
+        if(!available(catalog,c))return@withLock unavailableStatus(catalog,c)
         val artifact=c.artifact?:return@withLock "Unavailable"
         if(!PinnedModelStore.verify(PinnedModelStore.file(root(app),artifact),artifact))return@withLock "Model verification failed"
         if(prefs(app).edit().putString("selected_speech",id).commit())null else "Selection failed"

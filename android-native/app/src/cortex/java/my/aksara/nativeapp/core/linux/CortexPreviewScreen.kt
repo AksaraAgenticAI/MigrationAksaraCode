@@ -1129,7 +1129,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 "Storage" -> {
                     val storage = CortexStorageStatus()
                     val granted = storage?.granted == true
-                    CortexStatusLine("Shared Storage",storage?.let{if(it.granted) "Granted" else "Not Granted"} ?: "Checking",if(granted) green else gold)
+                    CortexStatusLine("Shared Storage",storage?.let{if(it.granted) "Granted" else "Not Granted"} ?: "Checking")
                     val used = storage?.let{if(it.total>0) (1f-it.free.toFloat()/it.total).coerceIn(0f,1f) else null}
                     CortexMeter("Storage Usage",used)
                     CortexStatusLine("Available Storage",storage?.let{android.text.format.Formatter.formatFileSize(context,it.free)} ?: "Checking")
@@ -1722,15 +1722,15 @@ private fun CortexMonitor(active:Int,total:Int,status:String,readySince:Long,ove
         CortexStatusLine("Free Storage",m.availableStorage?.let{android.text.format.Formatter.formatFileSize(context,it)} ?: "—")
         CortexStatusLine("Sampled",java.text.DateFormat.getTimeInstance().format(java.util.Date(m.sampledAt)))
         CortexStatusLine("Thermal Status",m.thermal)
-        CortexStatusLine("Resource Governor",if(m.governor) "Normal" else "Restricted",if(m.governor) green else gold)
+        CortexStatusLine("Resource Governor",if(m.governor) "Normal" else "Restricted",if(m.governor) AksaraSemanticColour.success else AksaraSemanticColour.warning)
         CortexStatusLine("Runtime Uptime",if(readySince>0) android.text.format.DateUtils.formatElapsedTime(m.uptime/1000) else "—")
     }
     CortexStatusLine(uiLabel("App PSS snapshot","Bacaan PSS aplikasi"),
         appPss?.let{android.text.format.Formatter.formatFileSize(context,it)}?:uiLabel("Unavailable","Tidak tersedia"))
     HorizontalDivider(color=glassEdge)
     CortexStatusLine("Active Sessions",active.toString(),gold)
-    CortexStatusLine("Native ELF Loader",if(status=="Ready") "Verified" else status,if(status=="Ready") green else gold)
-    CortexStatusLine("Developer Overlay",when(overlayReady){true->"Verified";false->"Degraded";null->"Not Checked"},if(overlayReady==true) green else gold)
+    CortexStatusLine("Native ELF Loader",if(status=="Ready") "Verified" else status,AksaraSemanticColour.status(status))
+    CortexStatusLine("Developer Overlay",when(overlayReady){true->"Verified";false->"Degraded";null->"Not Checked"},if(overlayReady==false) AksaraSemanticColour.warning else pale)
 }
 
 @Composable
@@ -1747,7 +1747,7 @@ private fun CortexMeter(label:String,value:Float?) {
 private fun CortexStatusLine(label:String,value:String,color:Color=pale) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         AksaraText(label,Modifier.weight(1f),size=12f,color=uiTextColor(muted))
-        AksaraText(value,size=12f,color=color,maxLines=1,overflow=TextOverflow.Ellipsis)
+        AksaraText(value,size=12f,color=uiTextColor(color),maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
 
@@ -1827,7 +1827,7 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
             val steps=listOf(uiLabel("Ubuntu RootFS","Ubuntu RootFS"),uiLabel("Filesystem Configuration","Konfigurasi Sistem Fail"),uiLabel("Runtime Integrity Verification","Pengesahan Integriti Runtime"))
             steps.forEachIndexed { i,label ->
                 val n=i+1
-                CortexStatusLine(label,uiStatusLabel(when {stage>n -> "Completed";stage==n -> "Running";else->"Pending"}),if(stage>n) green else gold)
+                CortexStatusLine(label,uiStatusLabel(when {stage>n -> "Completed";stage==n -> "Running";else->"Pending"}))
             }
             if(stage==1) {
                 LinearProgressIndicator(progress={progress/100f},modifier=Modifier.fillMaxWidth(),color=uiAccent())
@@ -1899,7 +1899,7 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
         Text(group.name,color=uiAccent(),fontSize=14.sp,fontFamily=FluidityTypography.heading)
         CortexSearchField(query,{query=it})
         group.packages.filter{it.contains(query,true)}.forEach{pkg->
-            CortexStatusLine(pkg,inventory?.get(pkg) ?: if(inventory==null) "Checking" else "Missing",if(inventory?.containsKey(pkg)==true) green else muted)
+            CortexStatusLine(pkg,inventory?.get(pkg) ?: if(inventory==null) "Checking" else "Missing")
         }
         val missing=group.packages.filter{inventory?.containsKey(it)!=true}
         if(inventory!=null && missing.isNotEmpty()) CortexModalAction("Install Missing Packages","package"){command("sudo apt-get update && sudo apt-get install --no-remove -y "+missing.joinToString(" "))}
@@ -1951,9 +1951,9 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit) {
     if(runtime!="Ready"){Text(uiLabel("Initialize Ubuntu first.","Initialize Ubuntu dahulu."),color=uiTextColor(muted),fontSize=12.sp);return}
     for((key,label) in listOf("git" to "Git Runtime","gh" to "GitHub CLI","auth" to "Authentication","helper" to "Credential Helper","ssh" to "SSH Client")) {
         val value=local[key] ?: "Checking"
-        CortexStatusLine(label,value,if(value in setOf("Configured","Detected")) green else muted)
+        CortexStatusLine(label,value)
     }
-    account?.let{CortexStatusLine("GitHub Account",it,if(it=="Verification Failed") gold else green)}
+    account?.let{CortexStatusLine("GitHub Account",it,if(it=="Verification Failed") AksaraSemanticColour.error else pale)}
     if(local["gh"]=="Missing") CortexModalAction("Install GitHub CLI","package"){command("sudo apt-get update && sudo apt-get install --no-remove -y gh git")}
     if(local["gh"]=="Detected"&&local["auth"]=="Not Configured") CortexModalAction("Connect GitHub","key"){command("PATH=/usr/local/bin:/usr/bin:/bin gh auth login --hostname github.com --web --git-protocol https")}
     if(local["auth"]=="Configured"&&local["helper"]!="Configured") CortexModalAction("Setup Git Credentials","settings"){command(CortexPreviewRuntime.credentialCommand)}
@@ -2024,7 +2024,7 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
             }
         }
     }
-    if(exit!=null) CortexStatusLine("Diagnostic Result",if(exit==0) "Completed" else "Exit $exit",if(exit==0)green else gold)
+    if(exit!=null) CortexStatusLine("Diagnostic Result",if(exit==0) "Completed" else "Exit $exit",if(exit==0)pale else AksaraSemanticColour.error)
     if(running) TextButton(onClick={request=0;running=false;exit=null}){Text(uiLabel("Cancel Diagnostics","Batal Diagnostik"),color=uiAccent())}
     else {
         CortexModalAction("Run Full Diagnostics","activity"){quick=false;network=false;request++}
