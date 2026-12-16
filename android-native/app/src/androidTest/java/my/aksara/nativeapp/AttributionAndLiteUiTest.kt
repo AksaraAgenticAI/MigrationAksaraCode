@@ -141,10 +141,10 @@ class AttributionAndLiteUiTest {
         var picked = ""
         compose.setContent { AksaraScreen(ChatState(loaded = true),initialOverlay = "attachments",
             onPickAttachment = { picked = it }) }
-        listOf("Camera Vision","Photos","Documents","Record Video","Connector","Web Search","Smart Clipboard").forEach {
+        listOf("Camera Vision","Photos","Documents","Connector","Web Search","Smart Clipboard").forEach {
             compose.onNodeWithText(it).assertExists()
         }
-        listOf("Video","Audio","Kod").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        listOf("Record Video","Video","Audio","Kod").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithText("Documents").performClick()
         compose.runOnIdle { assertEquals("Dokumen",picked) }
     }
@@ -159,11 +159,10 @@ class AttributionAndLiteUiTest {
         compose.onNodeWithText("MCP Plugins").assertDoesNotExist()
     }
 
-    @Test fun attachmentRecordVideoInvokesDedicatedCameraEntry() {
-        var opened=false
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments",onRecordVideo={opened=true}) }
-        compose.onNodeWithText("Record Video").performClick()
-        compose.runOnIdle { org.junit.Assert.assertTrue(opened) }
+    @Test fun attachmentHidesDedicatedRecordVideoShortcut() {
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
+        compose.onNodeWithText("Record Video").assertDoesNotExist()
+        compose.onNodeWithText("Camera Vision").assertExists()
     }
 
     @Test fun currentWelcomeStartersAndIdleComposer() {

@@ -625,7 +625,6 @@ const val WelcomeText = "Good to see you, curious mind."
         onCancelUpload = { uploadJob?.cancel() },
         onPickAttachment = ::launchAttachmentPicker,
         onCameraVision = { cameraVisionMode=CameraUltimateMode.PHOTO;cameraVisionOpen = true },
-        onRecordVideo = { cameraVisionMode=CameraUltimateMode.VIDEO;cameraVisionOpen = true },
         cameraVisionPrompt = cameraVisionPrompt,
         onCameraVisionPromptConsumed = { cameraVisionPrompt = null },
         onDismissError = { attachmentError = null; vm.dismissError() },
@@ -792,7 +791,7 @@ const val WelcomeText = "Good to see you, curious mind."
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun AksaraScreen(state: ChatState, onSend: (String)->Boolean = {true}, onStop: ()->Unit = {}, onRefresh: ()->Unit = {},
     onJourney: (String)->Unit = { onSend(it); Unit }, onQuote:(String)->Boolean={false}, onMode: (String)->Unit = {}, onRestore: ()->Unit = {}, onRestoreSession: (String)->Unit = {}, onClear: ()->Unit = {}, attachmentName: String? = null,
-    onPickAttachment: (String)->Unit = {}, onCameraVision: ()->Unit = {}, onRecordVideo: ()->Unit = {}, cameraVisionPrompt: String? = null, onCameraVisionPromptConsumed: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
+    onPickAttachment: (String)->Unit = {}, onCameraVision: ()->Unit = {}, cameraVisionPrompt: String? = null, onCameraVisionPromptConsumed: ()->Unit = {}, onDismissError: ()->Unit = {}, onMemory: (Boolean,String)->Unit = {_,_->}, onClearAttachment: ()->Unit = {}, initialOverlay: String? = null,
     attachmentLoading: Boolean = false,
     uploadStatus: String? = null, onCancelUpload: ()->Unit = {},
     onEditAndSend: (String,String)->Boolean = {_,_->false},
@@ -1429,7 +1428,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay!!)) Modifier.imePadding() else Modifier
                 )) {
-                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCameraVision=onCameraVision,onRecordVideo=onRecordVideo,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")})
+                if(overlay=="attachments") AttachmentsPopover(onDismiss={overlay=null},onPick=onPickAttachment,onCameraVision=onCameraVision,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")})
                 else if(overlay=="smart-clipboard") {
                     var items by remember { mutableStateOf(my.aksara.nativeapp.core.linux.CortexClipboardHistory.read(context)) }
                     AksaraGlassModal(onClose={dismissOverlay()},preferredHeight=androidx.compose.ui.unit.Dp.Unspecified){

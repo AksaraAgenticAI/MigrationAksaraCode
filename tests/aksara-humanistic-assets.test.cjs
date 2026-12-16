@@ -269,13 +269,13 @@ test("physical QA distinct account, import and message inspection actions",()=>{
 });
 
 
-test("Connector owns separate Skill and MCP catalog routes and Attachment has distinct video and search icons",()=>{
+test("Connector owns separate Skill and MCP catalog routes and Attachment retains distinct connector and search icons",()=>{
  const p="android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/";
  const sheet=read(p+"AttachmentsPopover.kt");
  const connectors=read(p+"AksaraConnectorsDialog.kt");
  const screen=read(p+"AksaraScreen.kt");
  assert.doesNotMatch(sheet,/PluginHub|PluginsPopover|pluginMenuItems/);
- assert.ok(sheet.includes('AttachmentMenuItem("Record Video","RecordVideo","attachment-film")'));
+ assert.ok(!sheet.includes('AttachmentMenuItem("Record Video"'));
  assert.ok(sheet.includes('AttachmentMenuItem("Web Search","WebSearch","search-module")'));
  assert.ok(sheet.includes('AttachmentMenuItem("Connector","Connectors","attachment-connector")'));
  assert.ok(connectors.includes('icon="skills"'));

@@ -22,7 +22,6 @@ internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
 
     AttachmentMenuItem("Documents","Dokumen","attachment-folder-open"),
-    AttachmentMenuItem("Record Video","RecordVideo","attachment-film"),
     AttachmentMenuItem("Connector","Connectors","attachment-connector"),
     AttachmentMenuItem("Web Search","WebSearch","search-module"),
     AttachmentMenuItem("Smart Clipboard","SmartClipboard","cortex-paste")
@@ -38,7 +37,7 @@ internal fun attachmentPopupPosition(anchor:IntRect,window:IntSize,popup:IntSize
 }
 
 @Composable
-internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCameraVision:()->Unit,onRecordVideo:()->Unit,onConnectors:()->Unit,onSmartClipboard:()->Unit={}) {
+internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCameraVision:()->Unit,onConnectors:()->Unit,onSmartClipboard:()->Unit={}) {
     val context=LocalContext.current.applicationContext
     var webSearchEnabled by remember(context){mutableStateOf(ChatWebSearchPreference.enabled(context))}
     AksaraInteractionSheet("Attachment",attachmentMenuItems,3,onDismiss,webSearchEnabled=webSearchEnabled,
@@ -47,7 +46,6 @@ internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCamer
             "SmartClipboard" -> onSmartClipboard()
             "Connectors" -> onConnectors()
             "CameraVision" -> { onDismiss(); onCameraVision() }
-            "RecordVideo" -> { onDismiss(); onRecordVideo() }
             "WebSearch" -> Unit // The inline selector owns this action.
             else -> { onDismiss(); onPick(item.category) }
         }
@@ -116,7 +114,7 @@ internal val voiceMenuItems=listOf(
                     .aksaraBouncyClick{onSelect(item)}.padding(horizontal=5.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)){
                     AttachmentArtwork(item,Modifier.size(23.dp))
-                    AksaraText(if(item.category=="RecordVideo")uiLabel("Record Video","Rakam Video") else item.label,size=14f,weight=550)
+                    AksaraText(item.label,size=14f,weight=550)
                 }
             }
         }

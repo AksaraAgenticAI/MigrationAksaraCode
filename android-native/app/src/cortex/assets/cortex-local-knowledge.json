@@ -319,7 +319,7 @@
       "facts": [
         "CameraX dan photo picker menyerahkan gambar terpilih kepada Main Chat. Capture bergantung pada permission, lifecycle dan preview streaming.",
         "Image understanding BYOK mempunyai adapter OpenAI, Claude, Gemini dan OpenRouter, tetapi sokongan model perlu diuji. Carian visual awam menggunakan Adaptive.",
-        "Record Video membuka Camera Vision dalam VIDEO mode; Photo kekal laluan kamera sedia ada. Uji capture, attach dan pemahaman pada peranti."
+        "Attachment tidak mempunyai pintasan Record Video; rakaman video kekal pada kamera yang menyokongnya. Uji capture, attach dan pemahaman pada peranti."
       ]
     },
     {
