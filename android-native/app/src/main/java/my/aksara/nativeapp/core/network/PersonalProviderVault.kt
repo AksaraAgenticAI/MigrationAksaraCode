@@ -155,15 +155,20 @@ internal class PersonalProviderVault(context:Context) {
      * No generation is performed here; the existing approval and journal own it. */
     suspend fun routeWithMediaDiscovery(question:String,referenceImage:Boolean=false,referenceAudio:Boolean=false):Pair<Access,Credential>?{
         val ordinary=route(question,referenceImage,referenceAudio)
-        if(PersonalMediaRequest.explicitCommand(question)||!PersonalMediaRequest.mayRequestMedia(question,referenceImage,referenceAudio))
-            return ordinary
+        val explicit=PersonalMediaRequest.explicitRequest(question)
+        if(PersonalMediaRequest.explicitCommand(question)){
+            if(explicit==null||explicit.recoveryId!=null)return ordinary
+        }else if(!PersonalMediaRequest.mayRequestMedia(question,referenceImage,referenceAudio))return ordinary
         val active=synchronized(lock){
             val stored=load()
             stored.profiles.firstOrNull{it.profile.provider==stored.access.provider}
                 ?.let{stored.access to it}
         }?:return ordinary
         val (access,credential)=active
-        val compatible=PersonalMediaRequest.naturalCommand(credential.profile,question,referenceImage,referenceAudio)!=null
+        if(explicit!=null&&explicit.provider!=credential.profile.provider)return ordinary
+        val compatible=if(explicit!=null)PersonalMediaRequest.supportsRequest(credential.profile,explicit) else
+            PersonalMediaRequest.naturalCommand(credential.profile,question,referenceImage,referenceAudio)!=null
+        if(explicit!=null&&compatible)return ordinary
         if(PersonalProviderCatalog.providers.none{it.id==credential.profile.provider})return ordinary
         return credential.useKey{key->
             val models=try{PersonalProviderDiscovery.models(credential.profile.provider,key,preserveMediaVariants=true)}
@@ -174,7 +179,7 @@ internal class PersonalProviderVault(context:Context) {
             val current=synchronized(lock){
                 val stored=load()
                 stored.profiles.firstOrNull{it.profile.provider==stored.access.provider}
-                    ?.takeIf{stored.access==access&&it.profile==credential.profile}
+                    ?.takeIf{stored.access==access&&it.profile==credential.profile&&it.revision==credential.revision&&it.accountId==credential.accountId}
             }?:return@useKey null
             val same=current.useKey{now->java.security.MessageDigest.isEqual(now.toByteArray(Charsets.UTF_8),key.toByteArray(Charsets.UTF_8))}
             if(!same)return@useKey null

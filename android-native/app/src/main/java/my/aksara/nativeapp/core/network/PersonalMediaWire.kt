@@ -44,6 +44,27 @@ internal data class PersonalMediaRequest(
         fun explicitCommand(question:String):Boolean =
             Regex("""^/agent\s+run\s+(?:premiumimage|premiumedit|premiumvideo|premiumanimate|premiumspeech|premiummusic|premiumtranscribe|recovervideo)\s*:""",RegexOption.IGNORE_CASE).containsMatchIn(question.trim())
 
+        internal fun explicitRequest(question:String):PersonalMediaRequest?{
+            if(!explicitCommand(question))return null
+            val q=question.trim().replaceFirst(Regex("""^/agent\s+run\s+""",RegexOption.IGNORE_CASE),"").trim()
+            return runCatching{parse(q.substringBefore(':').trim().lowercase(java.util.Locale.ROOT),q.substringAfter(':').trim())}.getOrNull()
+        }
+        internal fun supportsRequest(profile:PersonalProviderVault.Profile,task:PersonalMediaRequest):Boolean{
+            if(task.recoveryId!=null||profile.provider!=task.provider||profile.model!=task.model)return false
+            val adapter=when{
+                task.transcription->PersonalProviderCatalog.transcriptionAdapters
+                task.speech->setOf("gemini_speech","openai_audio","openrouter_speech","groq_speech","mistral_speech")
+                task.music->setOf("gemini_music","openrouter_music")
+                task.video->setOf("gemini_video","openrouter_video")
+                else->setOf("openai_image","gemini_image","openrouter_image")
+            }
+            if(profile.mediaAdapter !in adapter||task.requiresImage&&!profile.mediaReference)return false
+            if(task.provider!="openrouter")return true
+            return (!task.speech||("speech_mp3" in profile.mediaMethods&&("speech_voice:"+task.voice) in profile.mediaMethods))&&
+                (!task.video||supportsVideoParameters(profile,task.seconds,task.size,task.quality))&&
+                (!task.routerImage||supportsRouterImageParameters(profile,task.size,task.quality,task.renderQuality))&&
+                (!task.video||task.referenceVideo||"text_to_video" in profile.mediaMethods)
+        }
         /** A local intent probe is not a model discovery or a dispatch. The
          * placeholder profiles below are never used as request recipients.
          * Reuse existing operation recognition for catalogue admission. */
@@ -64,10 +85,12 @@ internal data class PersonalMediaRequest(
         fun selectDiscoveredProfile(provider:String,models:List<PersonalProviderCatalog.Model>,question:String,
             referenceImage:Boolean=false,referenceAudio:Boolean=false,preferredModel:String?=null):PersonalProviderVault.Profile? {
             if(PersonalProviderCatalog.providers.none{it.id==provider})return null
+            val explicit=explicitRequest(question)
+            if(explicitCommand(question)&&(explicit==null||explicit.recoveryId!=null||explicit.provider!=provider))return null
             return models.asSequence().map{m->
                 PersonalProviderVault.Profile(provider,m.id,m.contextTokens,m.outputTokens,m.reasoning,m.toolCalling,
                     m.outputModalities,m.mediaAdapter,m.mediaReference,m.methods)
-            }.filter{it.mediaAdapter!=null&&naturalCommand(it,question,referenceImage,referenceAudio)!=null}
+            }.filter{if(explicit!=null)supportsRequest(it,explicit) else it.mediaAdapter!=null&&naturalCommand(it,question,referenceImage,referenceAudio)!=null}
                 .maxWithOrNull(compareBy<PersonalProviderVault.Profile>{qualityEvidence(it,question)}
                     .thenBy{musicPreference(it,question)}
                     .thenBy{it.model==preferredModel})

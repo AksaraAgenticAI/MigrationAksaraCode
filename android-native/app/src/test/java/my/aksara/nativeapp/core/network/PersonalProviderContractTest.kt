@@ -6,6 +6,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PersonalProviderContractTest {
+    @Test fun explicitMediaDiscoveryUsesExactRequestedModelAndContract(){
+        val model="vendor/video"
+        val row=PersonalProviderCatalog.Model(model,null,null,setOf("text_to_video","video_duration:8","video_resolution:1080p","video_aspect:16:9"),outputModalities=setOf("video"),mediaAdapter="openrouter_video")
+        val q="/agent run premiumvideo: openrouter/vendor/video 8 1080p 16:9: garden"
+        val task=PersonalMediaRequest.explicitRequest(q)!!
+        val selected=PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row.copy(id="vendor/other"),row),q)!!
+        assertEquals(model,selected.model)
+        assertTrue(PersonalMediaRequest.supportsRequest(selected,task))
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row.copy(id="vendor/other")),q))
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row),q.replace(" 8 "," 9 ")))
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("gemini",listOf(row),q))
+        assertNull(PersonalMediaRequest.selectDiscoveredProfile("openrouter",listOf(row),"/agent run recovervideo: 123e4567-e89b-12d3-a456-426614174000"))
+    }
     @Test fun omniUsesDocumented4kUriDeliveryAndDefaultDuration(){
         val profile=PersonalProviderVault.Profile("gemini","gemini-omni-1.2-flash")
         val cmd=PersonalMediaRequest.naturalCommand(profile,"Jana video taman 4K")!!

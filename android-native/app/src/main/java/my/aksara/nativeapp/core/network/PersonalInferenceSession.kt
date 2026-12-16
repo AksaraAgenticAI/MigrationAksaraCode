@@ -50,18 +50,8 @@ internal class PersonalInferenceSession(
         if(access.mode=="Hybrid"&&access.transientFallback&&attempts.get()==1&&HybridFallbackPolicy.reason(error)!=null)BillingFallbackPolicy.payload(payload) else null
     suspend fun generateMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null,videoTarget:PersonalVideoTarget?=null):PersonalMediaResult {
         require(task.provider==credential.profile.provider){"Activate the matching personal provider first. No media request sent."}
-        if(task.transcription)require(task.model==credential.profile.model&&credential.profile.mediaAdapter in PersonalProviderCatalog.transcriptionAdapters)
-        if(task.audio&&task.provider!="openrouter")require(task.model==credential.profile.model&&
-            credential.profile.mediaAdapter in setOf("gemini_music","gemini_speech","openai_audio","groq_speech","mistral_speech")){
-            "Select a compatible discovered audio model first. No media request sent."
-        }
-        if(task.provider=="openrouter")require(credential.profile.model==task.model&&
-            credential.profile.mediaAdapter==(if(task.transcription)"openrouter_transcription" else if(task.speech)"openrouter_speech" else if(task.music)"openrouter_music" else if(task.video)"openrouter_video" else "openrouter_image")&&
-            (!task.speech||("speech_mp3" in credential.profile.mediaMethods&&("speech_voice:"+task.voice) in credential.profile.mediaMethods))&&
-            (!task.video||PersonalMediaRequest.supportsVideoParameters(credential.profile,task.seconds,task.size,task.quality))&&
-            (!task.routerImage||PersonalMediaRequest.supportsRouterImageParameters(credential.profile,task.size,task.quality,task.renderQuality))&&
-            (!task.requiresImage||credential.profile.mediaReference)&&(!task.video||task.referenceVideo||"text_to_video" in credential.profile.mediaMethods)){
-            "Select a discovered compatible OpenRouter media model first. No media request sent."
+        require(PersonalMediaRequest.supportsRequest(credential.profile,task)){
+            "The requested model or parameters are not supported by the authorized media profile. No media request sent."
         }
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
         return credential.useKey{key->PersonalMediaWire.generate(task,key,beforePost,onReceipt,image,audioInput,videoTarget)}
