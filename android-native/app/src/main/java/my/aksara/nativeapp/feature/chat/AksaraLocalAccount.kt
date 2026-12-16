@@ -86,9 +86,9 @@ internal class AksaraLocalAccount(context:Context) {
 @Composable internal fun LocalAccountAvatar(modifier:Modifier=Modifier) {
     val account=LocalAksaraAccount.current
     val bitmap=account?.avatar
-    Box(modifier.clip(CircleShape).background(Color(0xff647582)),contentAlignment=Alignment.Center) {
+    Box(modifier.clip(CircleShape),contentAlignment=Alignment.Center) {
         if(bitmap!=null) Image(bitmap,contentDescription=null,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-        else AksaraIcon("user",Modifier.fillMaxSize(.65f),Color.White)
+        else HumanisticAsset("account",Modifier.fillMaxSize(.85f))
     }
 }
 

@@ -143,3 +143,13 @@ test("remaining embedded tool, template, terminal and notification artwork uses 
   assert.doesNotMatch(html,/▶ Run Code|■ Henti|← Bilik Antara/);
   assert.match(read(p+"feature/chat/UnifiedNotificationEngine.kt"),/R\.drawable\.sara_notification_status/);
 });
+
+// Physical QA regression: the bundled original must be rendered by default.
+test("default ordinary icons keep original art and protected/custom ink stays tinted",()=>{
+  const design=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
+  assert.match(design,/val defaultArtwork=customize && neutralIcon && AksaraThemeState\.saraPalette==null/);
+  assert.match(design,/iconHex\.isNullOrBlank\(\) \|\| iconHex=="F4F7FB"/);
+  assert.match(design,/val showArtwork=authoredColor \|\| defaultArtwork/);
+  assert.match(design,/val drawable=if\(showArtwork\) originalDrawable else HumanisticArtwork\.tintedIcon\(name\)/);
+  assert.match(design,/colorFilter=if\(showArtwork\) null else/);
+});

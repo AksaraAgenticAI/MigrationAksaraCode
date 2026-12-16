@@ -120,7 +120,7 @@ private val shape = RoundedCornerShape(16.dp)
 private const val MAX_CORTEX_SESSIONS = 3
 internal enum class CortexSlot(val label:String,val icon:String,val purpose:String) {
     MAIN("Main Session","terminal","Ubuntu · Git · Developer Toolkit"),
-    OPENCODE("OpenCode","code","Agentic coding · Debugging · Project development"),
+    OPENCODE("OpenCode","opencode","Agentic coding · Debugging · Project development"),
     HERMES("Hermes Agent","brain","Autonomous tasks · Tools · Workflow");
 
     // Navigation alias only. Terminal/session identity remains "Main Session".
@@ -986,11 +986,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 "Cortex HUB" -> AksaraSettingsCluster {
                     val githubStatus=CortexHubGitHubStatus(vm.status)
                     CortexSshHubRow(vm.ssh){dialogOrigin="Cortex HUB";dialog="SSH"}
-                    AksaraSettingsRow("GitHub","repo-branch",{dialogOrigin="Cortex HUB";dialog="GitHub"},value=githubStatus,iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("GitHub","github",{dialogOrigin="Cortex HUB";dialog="GitHub"},value=githubStatus,iconColor=AksaraUnifiedGlass.primary)
 
                     AksaraSettingsRow("Packages","package",{dialogOrigin="Cortex HUB";dialog="Packages"},iconColor=AksaraUnifiedGlass.primary)
-                    AksaraSettingsRow("Doctor","activity",{dialogOrigin="Cortex HUB";dialog="Doctor"},value=if(runtimeMetrics!=null)uiLabel("Monitoring","Memantau") else uiLabel("Checking","Menyemak"),iconColor=AksaraUnifiedGlass.primary)
-                    AksaraSettingsRow("Storage","cortex-folder",{dialogOrigin="Cortex HUB";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("Doctor","diagnostics",{dialogOrigin="Cortex HUB";dialog="Doctor"},value=if(runtimeMetrics!=null)uiLabel("Monitoring","Memantau") else uiLabel("Checking","Menyemak"),iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsRow("Storage","storage",{dialogOrigin="Cortex HUB";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary)
                 }
                 "SSH" -> CortexSshManagerPanel(vm,onTerminal={target,operation->
                     if(vm.openSshTerminal(target,operation)){dialog="";dialogOrigin=""}
@@ -1009,16 +1009,16 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         AksaraSettingsRow("Keyboard","keyboard",{dialog="Settings:Keyboard"},iconColor=AksaraUnifiedGlass.primary)
                     }
                     AksaraSettingsCluster {
-                        AksaraSettingsRow("Ubuntu","terminal",{dialog="Settings:Ubuntu"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow("Ubuntu","ubuntu",{dialog="Settings:Ubuntu"},iconColor=AksaraUnifiedGlass.primary)
                         AksaraSettingsRow("OpenCode","code",{dialog="Settings:OpenCode"},iconColor=AksaraUnifiedGlass.primary)
-                        AksaraSettingsRow("Hermes","brain",{dialog="Settings:Hermes"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow("Hermes","hermes-agent",{dialog="Settings:Hermes"},iconColor=AksaraUnifiedGlass.primary)
                     }
                     AksaraSettingsCluster {
-                        AksaraSettingsRow("System Monitor","gauge",{dialog="Settings:Runtime"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow("System Monitor","system-monitor",{dialog="Settings:Runtime"},iconColor=AksaraUnifiedGlass.primary)
                     }
                     AksaraSettingsCluster {
                         AksaraSettingsRow("Report a Problem","report-issue",{dialog="Settings:Report a Problem"},iconColor=AksaraUnifiedGlass.primary)
-                        AksaraSettingsRow(uiLabel("Privacy","Privasi"),"shield",{dialog="Settings:Privacy"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{dialog="Settings:Privacy"},iconColor=AksaraUnifiedGlass.primary)
                         AksaraSettingsRow("About Cortex","info",{dialog="Settings:About Cortex"},iconColor=AksaraUnifiedGlass.primary)
                     }
                 }

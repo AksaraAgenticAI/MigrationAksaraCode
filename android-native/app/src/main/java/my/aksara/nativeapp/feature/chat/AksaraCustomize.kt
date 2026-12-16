@@ -129,7 +129,7 @@ private fun wallpaperDisplayName(id:String):String =
             }
             AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp,role=LiquidGlassRole.Row) {
                 Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                    AksaraIcon("brain",Modifier.size(20.dp),AksaraColors.foregroundInk)
+                    AksaraIcon("adaptive_ai",Modifier.size(20.dp),AksaraColors.foregroundInk)
                     AksaraText("Adaptive AI",Modifier.weight(1f).padding(start=8.dp),size=12f,color=AksaraUnifiedGlass.primary,weight=500)
                     AksaraText(uiLabel("Ready","Sedia"),size=10f,color=AksaraUnifiedGlass.ready)
                 }

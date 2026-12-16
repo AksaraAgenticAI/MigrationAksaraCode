@@ -334,10 +334,16 @@ internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = HumanisticArtwork
 @Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk) {
     val originalDrawable = HumanisticArtwork.icon(name) ?: return
     val authoredColor=HumanisticArtwork.usesAuthoredColor(name)
-    val drawable=if(authoredColor) originalDrawable else HumanisticArtwork.tintedIcon(name) ?: originalDrawable
     val brand=authoredColor
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current && LocalAksaraColorCustomization.current
-    val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted)
+    val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk,AksaraThemeState.foreground)
+    val iconHex=LocalAksaraAppearance.current?.state?.iconHex
+    // Default presentation shows the approved artwork; selected custom ink and
+    // explicit semantic/protected colors continue to use the existing masks.
+    val defaultArtwork=customize && neutralIcon && AksaraThemeState.saraPalette==null &&
+        (iconHex.isNullOrBlank() || iconHex=="F4F7FB")
+    val showArtwork=authoredColor || defaultArtwork
+    val drawable=if(showArtwork) originalDrawable else HumanisticArtwork.tintedIcon(name) ?: originalDrawable
     val targetInk=when {
         brand->color
         customize && (color==AksaraColors.foregroundInk || color==AksaraUnifiedGlass.highlightInk)->uiIconAccent()
@@ -351,7 +357,7 @@ internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = HumanisticArtwork
         contentDescription=null,
         modifier=modifier,
         contentScale=androidx.compose.ui.layout.ContentScale.Fit,
-        colorFilter=if(authoredColor) null else androidx.compose.ui.graphics.ColorFilter.tint(ink)
+        colorFilter=if(showArtwork) null else androidx.compose.ui.graphics.ColorFilter.tint(ink)
     )
 }
 
