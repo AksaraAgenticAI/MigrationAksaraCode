@@ -424,7 +424,7 @@ test('Paid cloud media records uncertainty before its sole POST and does not rep
  assert.ok(session.includes('PersonalMediaWire.generate(task,key,beforePost,onReceipt,image,audioInput,videoTarget)'));
  assert.ok(api.includes('personal.generateMedia(task,beforePost,onReceipt,image,audioInput,videoTarget)'));
  assert.ok(artifact.includes('api.generatePersonalMedia(task,beforePost,onReceipt,image,audioInput,target)'));
- assert.ok(artifact.includes('val result=if(recovery!=null)api.recoverPersonalMedia(task,recovery,target)'));
+ assert.ok(artifact.includes('val result=if(recovery!=null)api.recoverPersonalMedia(task,recovery,target,onReceipt)'));
  const paid=core.slice(core.indexOf('planned.personalMedia?.let'),core.indexOf('val resumeId=planned.objective'));
  assert.ok(paid.includes('AutonomousJournal.write(context,id,"unknown",null)'));
  assert.ok(paid.indexOf('AutonomousJournal.write(context,id,"unknown",null)')<paid.indexOf('dispatched.set(true)'));
@@ -496,7 +496,7 @@ test('Paid video recovery is bound to a private receipt and read-only GET',()=>{
  assert.ok(core.includes('AutonomousJournal.recordVideoReceipt(context,id,receipt)'));
  assert.ok(core.includes('AutonomousJournal.videoReceipt(context,original)'));
  assert.ok(core.includes('markVideoRecovered(context,original,id)'));
- assert.ok(artifact.includes('api.recoverPersonalMedia(task,recovery,target)'));
+ assert.ok(artifact.includes('api.recoverPersonalMedia(task,recovery,target,onReceipt)'));
  assert.ok(queue.includes('require(task.personalMedia==null)'));
 });
 test('Both engineering routes expose scoped workspace skills without claiming execution',()=>{
