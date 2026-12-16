@@ -1648,9 +1648,9 @@ test("fixed-model OpenAI-compatible unified adapter validates completed function
  };
  try{
   await Credentials.run(adaptiveEvent({groq:adaptiveRow()}),async()=>{
-   assert.equal(await R.unifiedIntentModel("groq"),null);
+   assert.deepEqual(await R.unifiedIntentRoute("groq",null,undefined,"low",true),{model});
+   assert.equal(await R.unifiedIntentRoute("apisfreellm",null,undefined,"low",true),null);
    P.observe("groq","functionCalling",Date.now(),model);
-   assert.equal(await R.unifiedIntentModel("groq"),model);
    const run=()=>R.complete({system:"fixture",history:[],question,only:["groq"],deadline:Date.now()+10000,timeoutMs:8000,unifiedIntent:{model,question}});
    const answer=await run();assert.equal(answer.reply,"fixture answer");
    choice={finish_reason:"tool_calls",message:{content:null,tool_calls:[{type:"function",id:"fixture-call",function:{name:I.unifiedDeclaration().name,arguments:JSON.stringify({action:"studio.generate",prompt:"A cat"})}}]}};
@@ -1658,6 +1658,145 @@ test("fixed-model OpenAI-compatible unified adapter validates completed function
    choice.message.content="mixed text";
    const rejected=await run();assert.equal(rejected.error,"unified_intent_unavailable");
    assert.equal(count,3);
+   return {statusCode:200,body:"{}"};
+  });
+ }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
+});
+
+
+const unifiedSSE=frames=>new Response(frames.map(frame=>"data: "+JSON.stringify(frame)+"\n\n").join("")+"data: [DONE]\n\n",{headers:{"Content-Type":"text/event-stream"}});
+test("unified stream decoder distinguishes fragments, visible text, reasoning and terminal state",()=>{
+ const I=require("../netlify/functions/aksara-native-intent"),name=I.unifiedDeclaration().name;
+ const call=(args,extra={})=>({tool_calls:[{index:0,...extra,function:{arguments:args,...(extra.id?{name}:{})}}]});
+ const a=I.createUnifiedStream("lukis kucing");
+ assert.equal(a.openAI(call('{"action":"studio.generate",',{id:"call-1",type:"function"})),"");
+ assert.equal(a.openAI({reasoning_content:"hidden"}),"");
+ assert.equal(a.openAI(call('"prompt":"A cat"}')),"");
+ assert.deepEqual(a.finish("openai","tool_calls"),{action:"studio.generate",prompt:"A cat"});
+ const b=I.createUnifiedStream("terangkan astronomi");
+ assert.equal(b.gemini([{thought:true,text:"hidden"},{text:"Bintang"}]),"Bintang");
+ assert.equal(b.gemini([{text:" bersinar"}])," bersinar");
+ assert.equal(b.finish("gemini","STOP"),null);
+ const late=I.createUnifiedStream("lukis kucing");late.openAI({content:"Visible text"});
+ assert.throws(()=>late.openAI(call('{}',{id:"x",type:"function"})),/Invalid unified stream/);
+ const invalid=I.createUnifiedStream("lukis kucing");
+ invalid.openAI(call('{"action":',{id:"x",type:"function"}));
+ assert.throws(()=>invalid.finish("openai","tool_calls"),/Invalid unified stream/);
+ const partial=I.createUnifiedStream("lukis kucing");
+ assert.throws(()=>partial.gemini([{functionCall:{name,args:{},willContinue:true}}]),/Invalid unified stream/);
+ const parallel=I.createUnifiedStream("lukis kucing");
+ assert.throws(()=>parallel.openAI({tool_calls:[{index:1,id:"x",type:"function"}]}),/Invalid unified stream/);
+ const truncated=I.createUnifiedStream("terangkan astronomi");truncated.openAI({content:"Partial"});
+ assert.throws(()=>truncated.finish("openai",""),/Invalid unified stream/);
+});
+test("Gemini AUTO SSE streams visible text and dispatches only completed function proposals",async()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ const old=process.env.GEMINI_MODEL_FAST;process.env.GEMINI_MODEL_FAST="gemini-3.5-flash-lite";
+ try{
+  await Credentials.run(adaptiveEvent({gemini:adaptiveRow("synthetic-gemini-key")}),async()=>{
+   const model="gemini-3.5-flash-lite",question="lukis kucing";
+   const r={...G.validate(req({question})),unifiedIntent:{model,question}};
+   const tool=I.unifiedGeminiDeclaration(),tools=[{functionDeclarations:[tool]}];
+   const action={functionCall:{name:tool.name,args:{action:"studio.generate",prompt:"A cat"}}};
+   const frame=(parts,finishReason)=>({candidates:[{index:0,content:{parts},...(finishReason?{finishReason}:{})}]});
+   const deltas=[];let calls=0;
+   const run=frames=>G.gemini(r,"system","question",tools,{deadline:Date.now()+10000,onDelta:t=>deltas.push(t),fetchFn:async(url,opts)=>{
+    calls++;assert.match(url,/:streamGenerateContent\?alt=sse$/);
+    assert.equal(JSON.parse(opts.body).toolConfig.functionCallingConfig.mode,"AUTO");
+    return unifiedSSE(frames);
+   }});
+   const answer=await run([frame([{thought:true,text:"hidden"},{text:"Hello"}]),frame([{text:" world"}],"STOP")]);
+   assert.equal(answer.reply,"Hello world");assert.deepEqual(deltas,["Hello"," world"]);
+   deltas.length=0;
+   const proposal=await run([frame([action]),frame([],"STOP")]);
+   assert.equal(proposal.nativeAction.action,"studio.generate");assert.deepEqual(deltas,[]);
+   await assert.rejects(run([frame([{text:"Visible"}]),frame([action],"STOP")]),e=>e.status===502);
+   assert.deepEqual(deltas,["Visible"]);assert.equal(calls,3);
+   return {statusCode:200,body:"{}"};
+  });
+ }finally{if(old===undefined)delete process.env.GEMINI_MODEL_FAST;else process.env.GEMINI_MODEL_FAST=old;}
+});
+test("Main Chat default unified SSE uses one call; only pre-commit rejection may fall back",async()=>{
+ const I=require("../netlify/functions/aksara-native-intent"),model="openai/gpt-oss-120b",name=I.unifiedDeclaration().name;
+ const names=["AKSARA_FREE_FALLBACKS","AKSARA_UNIFIED_INTENT_ENABLED","AKSARA_DISABLE_AI","AKSARA_DISABLE_TOOLS","AKSARA_V5_GLOBAL_GUARD"],old=names.map(k=>process.env[k]),original=global.fetch;
+ process.env.AKSARA_FREE_FALLBACKS="true";
+ for(const key of names.slice(1))delete process.env[key];
+ const frame=(delta,finish_reason)=>({model,choices:[{index:0,delta,finish_reason:finish_reason||null}],...(finish_reason?{usage:{prompt_tokens:20,completion_tokens:5,total_tokens:25}}:{})});
+ const toolStart={tool_calls:[{index:0,id:"call-1",type:"function",function:{name,arguments:'{"action":"studio.generate",'}}]};
+ const toolEnd={tool_calls:[{index:0,function:{arguments:'"prompt":"A cat"}'}}]};
+ try{
+  for(const scenario of ["answer","action","early","late","cancel"]){
+   const calls=[],deltas=[],stages=[],abort=new AbortController();
+   global.fetch=async(url,opts)=>{
+    assert.equal(url,"https://api.groq.com/openai/v1/chat/completions");
+    const body=JSON.parse(opts.body);calls.push(body);
+    if(body.tools?.[0]?.function?.name===name){
+     assert.equal(body.stream,true);assert.equal(body.tool_choice,"auto");
+     if(scenario==="early")return Response.json({error:{message:"streaming tools unsupported"}},{status:400});
+     if(scenario==="action")return unifiedSSE([frame(toolStart),frame(toolEnd),frame({},"tool_calls")]);
+     if(scenario==="late")return unifiedSSE([frame({content:"Visible"}),frame(toolStart),frame(toolEnd),frame({},"tool_calls")]);
+     return unifiedSSE([frame({content:"First"}),frame({content:" second"}),frame({},"stop")]);
+    }
+    if(body.response_format?.type==="json_object")return Response.json({model,choices:[{index:0,message:{content:'{"action":"chat","prompt":""}'},finish_reason:"stop"}]});
+    assert.equal(body.stream,true);
+    return unifiedSSE([frame({content:"Fallback answer"}),frame({},"stop")]);
+   };
+   const question=scenario==="action"||scenario==="late"?"lukis kucing":"Ceritakan tentang astronomi.";
+   const payload=req({question,equalProviderPool:true,contextFallback:true,nativeIntentRouting:true,nativeLifecycleEvents:true,webSearchEnabled:false,
+    nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"],equalProviderPool:true,contextFallback:true,search:false}});
+   const event=adaptiveEvent({groq:adaptiveRow()},payload);
+   const response=await G.handler({...event,headers:{"x-nf-client-connection-ip":"unified-"+scenario},signal:abort.signal,streamDeadline:Date.now()+45000,
+    onStage:phase=>stages.push(phase),onDelta:text=>{deltas.push(text);if(scenario==="cancel")abort.abort();}});
+   const result=JSON.parse(response.body);
+   if(scenario==="answer"){
+    assert.equal(response.statusCode,200);assert.equal(calls.length,1);assert.equal(result.reply,"First second");
+    assert.equal(result.routing.intentMode,"unified_stream");assert.equal(result.routing.intentElapsedMs,0);
+    assert.equal(deltas.join(""),"First second");assert.ok(!stages.includes("semantic_intent"));
+   }else if(scenario==="action"){
+    assert.equal(response.statusCode,200);assert.equal(calls.length,1);assert.equal(result.nativeAction.action,"studio.generate");assert.deepEqual(deltas,[]);
+   }else if(scenario==="early"){
+    assert.equal(response.statusCode,200);assert.equal(calls.length,3);assert.equal(result.reply,"Fallback answer");
+    assert.equal(result.routing.intentMode,"unified_then_legacy");assert.ok(stages.includes("semantic_intent"));
+   }else{
+    assert.equal(response.statusCode,scenario==="cancel"?499:502);assert.equal(calls.length,1);
+    assert.equal(result.nativeAction,undefined);assert.equal(deltas.join(""),scenario==="cancel"?"First":"Visible");
+   }
+  }
+ }finally{global.fetch=original;names.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]);}
+});
+test("Cloudflare REST preserves AUTO unified tool and keeps existing calculator/MCP choice contract",async()=>{
+ const CF=require("../netlify/functions/aksara-cloudflare-rest"),I=require("../netlify/functions/aksara-native-intent");
+ const calls=[],ai=CF.create({env:{AKSARA_FREE_FALLBACKS:"true",CLOUDFLARE_ACCOUNT_ID:"a".repeat(32),CLOUDFLARE_WORKERS_AI_TOKEN:"fixture-token-12345"},
+  fetchFn:async(url,opts)=>{calls.push(JSON.parse(opts.body));assert.match(url,/\/ai\/run\/@cf\/zai-org\/glm-4.7-flash$/);return unifiedSSE([{choices:[{delta:{content:"Hello"},finish_reason:"stop"}]}]);}});
+ const run=async name=>{
+  const input={messages:[{role:"user",content:"hello"}],stream:true,tool_choice:"auto",tools:[{type:"function",function:{...I.unifiedDeclaration(),name}}]};
+  const stream=await ai.run(CF.MODEL,input);await new Response(stream).text();
+ };
+ await run(I.unifiedDeclaration().name);await run("aksara_calculate");await run("aksara_mcp_decision");
+ assert.equal(calls[0].tool_choice,"auto");assert.equal(calls[0].stream,true);
+ assert.deepEqual(calls.slice(1).map(c=>c.tool_choice),["required","required"]);
+});
+test("OpenRouter unified route keeps free auto selection and verifies catalogue tool compatibility",async()=>{
+ const I=require("../netlify/functions/aksara-native-intent"),R=require("../netlify/functions/aksara-native-provider-router");
+ const old=process.env.AKSARA_FREE_FALLBACKS,original=global.fetch;process.env.AKSARA_FREE_FALLBACKS="true";
+ const model="fixture/tool-model:free",calls=[];
+ global.fetch=async(url,opts)=>{
+  calls.push({url,method:opts.method,body:opts.body?JSON.parse(opts.body):null});
+  if(opts.method==="GET")return Response.json({data:[
+   {id:model,supported_parameters:["tools","tool_choice"],architecture:{output_modalities:["text"]}},
+   {id:"fixture/no-tools:free",supported_parameters:[]},{id:"fixture/paid",supported_parameters:["tools","tool_choice"]}]});
+  return unifiedSSE([{model,choices:[{index:0,delta:{content:"Free reply"},finish_reason:"stop"}],usage:{prompt_tokens:5,completion_tokens:2,total_tokens:7}}]);
+ };
+ try{
+  await Credentials.run(adaptiveEvent({openrouter:adaptiveRow()}),async()=>{
+   const route=await R.unifiedIntentRoute("openrouter",null,undefined,"low",true);
+   assert.deepEqual(route,{model:"openrouter/free",allowedModels:[model]});
+   const deltas=[];
+   const answer=await R.complete({system:"fixture",history:[],question:"Discuss stars",only:["openrouter"],deadline:Date.now()+10000,timeoutMs:8000,
+    unifiedIntent:{...route,question:"Discuss stars"},onDelta:t=>deltas.push(t)});
+   assert.equal(answer.reply,"Free reply");assert.equal(answer.model,model);assert.deepEqual(deltas,["Free reply"]);
+   assert.equal(calls.length,2);assert.equal(calls[1].body.model,"openrouter/free");assert.equal(calls[1].body.provider.require_parameters,true);
+   assert.equal(calls[1].body.tools[0].function.name,I.unifiedDeclaration().name);
    return {statusCode:200,body:"{}"};
   });
  }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}

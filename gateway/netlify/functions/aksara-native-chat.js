@@ -945,7 +945,7 @@ async function handler(event){
     unifiedStarted=Date.now();
     const result=provider==="gemini"?
      await gemini({...r,unifiedIntent},combinedSystem,unifiedPrompt.question,[{functionDeclarations:[Intent.unifiedGeminiDeclaration()]}],{signal:capabilityControl.signal,onDelta,deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
-     await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],nativeTransport:true,observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,Math.min(r.effort==="high"?11000:8000,attemptDeadline-Date.now())),signal:capabilityControl.signal,onDelta,reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
+     await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],nativeTransport:true,observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,streaming?attemptDeadline-Date.now():Math.min(r.effort==="high"?11000:8000,attemptDeadline-Date.now())),signal:capabilityControl.signal,onDelta,reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
     if(!capabilityControl.signal.aborted&&result?.nativeAction)intentDecision=result.nativeAction;
     else if(!capabilityControl.signal.aborted&&result?.reply)unifiedAnswer=result;
    }

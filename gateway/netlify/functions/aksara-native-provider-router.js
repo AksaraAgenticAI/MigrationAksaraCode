@@ -734,23 +734,16 @@ async function unifiedIntentRoute(id,ai,signal,effort,streaming){
  const provider=configured(ai).find(p=>p.id===id);
  if(!provider)return null;
  if(id==="openrouter"){
-  // Reuse fresh metadata, keep the free router and require compatible parameters.
-  // Do not add a model-catalogue network request to a chat turn.
-  const catalog=freeCatalogCache.value;
-  if(!catalog||catalog.status!=="ready"||Date.now()-freeCatalogCache.time>=600000)return null;
+  // The existing bounded, cached free catalogue is the capability source.
+  // On a cold process only, metadata discovery may add a round trip (no inference).
+  const catalog=await freeCatalog();
+  if(signal?.aborted||catalog.status!=="ready")return null;
   const allowedModels=catalog.models.filter(freeToolModel).map(row=>row.id);
   return allowedModels.length?{model:provider.model,allowedModels}:null;
  }
  const model=id==="nararouter"?Registry.selectNaraModel(effort,streaming,false,false):provider.model;
  if(!model||streaming&&id==="nararouter"&&model!==Mesh.NARA_MODELS[0])return null;
  return await eligibleMcpModel(provider,model,signal)?{model}:null;
-}
-async function unifiedIntentModel(id,ai,signal){
- const provider=configured(ai).find(p=>p.id===id);
- // This path never changes the selected provider/model. Dynamic routes are
- // eligible only when their actual existing fixed model has recent evidence.
- if(!provider?.model||!Potential.evidence(id,"functionCalling",true,Date.now(),provider.model).verified)return null;
- return await eligibleMcpModel(provider,provider.model,signal)?provider.model:null;
 }
 function freeToolModel(row){
  return /^[a-z0-9._/-]+:free$/i.test(row.id)&&["tools","tool_choice"].every(k=>row.supportedParameters.includes(k));
@@ -772,4 +765,4 @@ async function mcpRoute(ai,signal,geminiModel,vision=false){
  }
  return null;
 }
-module.exports={unifiedIntentRoute,unifiedIntentModel,evaluateMediaPool,resolveMediaRoute,mcpRoute,selectReviewer,ownerReviewOrder,complete,configured,enabled,checkStatus,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};
+module.exports={unifiedIntentRoute,evaluateMediaPool,resolveMediaRoute,mcpRoute,selectReviewer,ownerReviewOrder,complete,configured,enabled,checkStatus,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};
