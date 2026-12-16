@@ -292,7 +292,7 @@ test('Floating engine dropdown uses local Humanistic artwork, neutral active mat
  assert.match(registry,/"ubuntu" to R\.drawable\.humanistic_ubuntu/);
  assert.match(registry,/"opencode" to R\.drawable\.humanistic_opencode/);
  assert.match(registry,/"hermes-agent" to R\.drawable\.humanistic_hermes_agent/);
- assert.match(s,/surfaceTint=if\(flatTheme\)Color\.Transparent else Color\.Black\.copy\(alpha=\.54f\)/);
+ assert.match(s,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
  assert.doesNotMatch(selector,/Text\([^\n]*(status|purpose|description)|uiAccent\(\)|gold|check|chevron|arrow|✓/i);
  assert.doesNotMatch(selector,/SessionChip|Role\.Tab/);
 });
