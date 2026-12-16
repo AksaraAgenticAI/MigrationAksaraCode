@@ -40,7 +40,15 @@ internal val AksaraHubDestinations=listOf(
                 AksaraSettingsCluster {
                     AksaraHubDestinations.forEach{destination->
                         val label=if(destination.route=="external-home")uiLabel("Main Website","Laman Utama") else destination.title
-                        AksaraSettingsRow(label,destination.icon,{onNavigate(destination.route)},iconColor=AksaraUnifiedGlass.primary)
+                        val artwork=when(destination.route){
+                            "browser"->"browser"
+                            "literary-notice"->"sastera"
+                            "music-player"->"music-player"
+                            "video-editor"->"video-editor"
+                            "studio"->"image-generation"
+                            else->destination.icon
+                        }
+                        AksaraSettingsRow(label,artwork,{onNavigate(destination.route)},iconColor=AksaraUnifiedGlass.primary)
                     }
                 }
             }

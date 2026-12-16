@@ -8,11 +8,13 @@ const read=p=>fs.readFileSync(p,'utf8');
 
 test('Memory and reporting reuse existing actions with centered layouts and one selector',()=>{
  const settings=read(chat+'AksaraSettings.kt'),memory=read(chat+'AksaraMemoryContent.kt');
- assert.ok(settings.includes('AksaraSettingsRow(uiLabel("Privacy","Privasi"),"shield",{notice="";privacyPage=true})'));
+ assert.ok(settings.includes('AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{notice="";privacyPage=true})'));
  assert.ok(settings.includes('privacyPage->uiLabel("Privacy","Privasi")'));
  assert.ok(settings.includes('AksaraPrivacyDataControl(onErase=onErase,enabled=state.loaded&&!state.busy)'));
  assert.ok(read(chat+'AksaraPrivacyDataControl.kt').includes('AksaraCompactSelector(uiLabel("Access Lock","Kunci Akses")'));
- assert.ok(read(root+'main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt').includes('"track-lock" to listOf('));
+ const artwork=read(root+'main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt');
+ assert.ok(artwork.includes('"track-lock" to "lock"'));
+ assert.ok(artwork.includes('"lock" to R.drawable.humanistic_lock'));
  const header=read(chat+'AksaraGlassModal.kt');
  assert.match(settings,/AksaraDialogHeader\(/);
  assert.match(header,/fun AksaraDialogHeader\(/);

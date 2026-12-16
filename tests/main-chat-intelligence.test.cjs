@@ -95,16 +95,16 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  const provider=read("feature/chat/ProviderHealthContent.kt");
  assert.match(provider,/id=="ai_horde"/);
  assert.match(provider,/for Image Generation/);
- assert.match(provider,/R\.drawable\.opencode_official_mark/);
- assert.match(provider,/R\.drawable\.aksara_hermes_agent/);
- assert.match(provider,/R\.drawable\.nous_research_mark/);
+ assert.match(provider,/R\.drawable\.humanistic_opencode/);
+ assert.match(provider,/R\.drawable\.humanistic_hermes_agent/);
+ assert.match(provider,/R\.drawable\.humanistic_hermes_agent/);
  assert.match(provider,/contentDescription="Nous Research Hermes Agent",modifier=Modifier\.size\(ProviderListIconSize\)/);
  assert.match(provider,/agenticStatus/);
  assert.match(provider,/val agentNames=listOf\("Hermes Agent","OpenCode"\)/);
  const termux=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/drawable/termux_official_mark.xml"),"utf8");
  assert.match(termux,/android:fillColor="#FF000000"/);
  assert.match(provider,/modifier=Modifier\.size\(ProviderListIconSize\)/);
- assert.match(provider,/painter=androidx\.compose\.ui\.res\.painterResource\(if\(id=="opencode"\)R\.drawable\.opencode_official_mark else R\.drawable\.aksara_hermes_agent\),\s*contentDescription=null,\s*modifier=Modifier\.size\(ProviderListIconSize\)/);
+ assert.match(provider,/painter=androidx\.compose\.ui\.res\.painterResource\(if\(id=="opencode"\)R\.drawable\.humanistic_opencode else R\.drawable\.humanistic_hermes_agent\),\s*contentDescription=null,\s*modifier=Modifier\.size\(ProviderListIconSize\)/);
  const brand=read("feature/chat/ProviderBrandIcon.kt");
  assert.match(brand,/ProviderListIconSize\s*=\s*23\.dp/);
  assert.doesNotMatch(provider,/First Setup|Complete Setup/);
@@ -123,10 +123,10 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(about,/R\.drawable\.aksara_icon_transparent/);
 
  const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),"utf8");
- for(const text of ["AKSARA CORTEX","UNIFIED EXECUTION ENGINE","A native Linux environment for autonomous agents, software development and system execution on Android.","Part of the Aksara ecosystem","R.drawable.ubuntu_cortex_mark"]) assert.ok(cortex.includes(text));
+ for(const text of ["AKSARA CORTEX","UNIFIED EXECUTION ENGINE","A native Linux environment for autonomous agents, software development and system execution on Android.","Part of the Aksara ecosystem","R.drawable.humanistic_ubuntu"]) assert.ok(cortex.includes(text));
  const aboutCortex=cortex.slice(cortex.indexOf('"About Cortex" -> {'),cortex.indexOf('"Smart Clipboard" -> {'));
  assert.doesNotMatch(aboutCortex,/CortexOrbit|animate|infiniteTransition|Animatable/);
- assert.match(aboutCortex,/painterResource\(R\.drawable\.ubuntu_cortex_mark\)/);
+ assert.match(aboutCortex,/painterResource\(R\.drawable\.humanistic_ubuntu\)/);
 });
 
 

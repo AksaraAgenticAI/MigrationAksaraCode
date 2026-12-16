@@ -55,12 +55,12 @@ class ChatForegroundService:Service(){
             }
             val cortex=my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW
             val activityStatus=ChatResponseLifecycle.label(chatState.responsePhase,english=true).ifBlank{"Working"}
-            val notification=UnifiedNotificationEngine.build(this,CHANNEL,android.R.drawable.stat_sys_download,
+            val notification=UnifiedNotificationEngine.build(this,CHANNEL,my.aksara.nativeapp.R.drawable.sara_notification_status,
                 if(sara)"Sara" else if(cortex)"Sara · Cortex" else "Sara · Aksara",activityStatus,
                 identity=if(sara)UnifiedNotificationEngine.Identity.SARA else if(cortex)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
                 kind=UnifiedNotificationEngine.Kind.PROGRESS,ongoing=true,open=open,indeterminate=true,
-                actions=listOf(UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_view,"View Activity",open),
-                    UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_close_clear_cancel,"Stop",stop)),immediate=true,
+                actions=listOf(UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.humanistic_activity,"View Activity",open),
+                    UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.humanistic_inkmask_stop,"Stop",stop)),immediate=true,
                 startedAtWallTimeMillis=startedAtWall)
             startForeground(ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             lease=id

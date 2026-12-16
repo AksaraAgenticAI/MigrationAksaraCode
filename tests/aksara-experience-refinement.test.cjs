@@ -174,3 +174,24 @@ test('Quote attribution contains author and clickable source but not the work ti
  assert.match(catalog,/fun compactPhilosophyAttribution/);
  assert.match(read(chat+'AksaraScreen.kt'),/message\.model=="local-philosophy-quote"\)compactPhilosophyAttribution\(visibleMessage\)/);
 });
+
+test('root Sara playful idle glass inherits the shared workspace backdrop',()=>{
+ const screen=read(chat+'AksaraScreen.kt'),sara=read(chat+'SaraCharacterOwner.kt');
+ assert.match(sara,/if\(phrase!=null\)\s*\{[\s\S]*?AksaraGlassSurface\(/);
+ assert.match(screen,/CompositionLocalProvider\(LocalBackdrop provides workspaceBackdrop\)\s*\{\s*SaraCharacterLayer\(saraCharacterOwner,Modifier\.matchParentSize\(\),visible=!cameraVisionOpen&&!islandOpen,\s*hideIdleAnchor=[^\n]+\)\s*\}/);
+});
+
+test('Sara free motion keeps frame target reads local and gesture scope stable on layout resize',()=>{
+ const sara=read(chat+'SaraCharacterOwner.kt');
+ const root=sara.slice(sara.indexOf('internal fun SaraCharacterLayer'),sara.indexOf('private fun SaraCharacterTranslation'));
+ const motion=sara.slice(sara.indexOf('private fun SaraCharacterTranslation'));
+ assert.match(root,/SaraCharacterTranslation\(anchored,free,freePositionState,::bound,spec\)/);
+ assert.doesNotMatch(root,/animateFloatAsState\(shift\./);
+ assert.match(motion,/val position=if\(free\)freePosition\.value else null/);
+ assert.match(motion,/val movementSpec=if\(position!=null\)snap<Float>\(\) else spec/);
+ assert.match(root,/\.pointerInput\(owner,baseWidth,baseHeight\)/);
+ assert.doesNotMatch(root,/\.pointerInput\(rootSize,free\)/);
+ assert.match(root,/spring<Float>\(dampingRatio=\.78f,stiffness=380f\)/);
+ assert.match(root,/kotlin\.math\.exp\(-4\.8f\*dt\)/);
+ assert.match(root,/detectDragGesturesAfterLongPress\(/);
+});

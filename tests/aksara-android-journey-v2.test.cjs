@@ -120,23 +120,18 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   const brandIcons=readUi(chat+"ProviderBrandIcon.kt");
   assert.match(provider,/ProviderBrandIcon\(expandedId,Modifier\.size\(ProviderListIconSize\)/);
   assert.match(readUi(chat+"AdaptiveProviderGlyph.kt"),/ProviderBrandIcon\(id,Modifier\.align\(Alignment\.Center\)\.size\(ProviderListIconSize\)/);
-  const faviconBundler=fs.readFileSync(path.join(__dirname,"../android-native/tools/bundle_provider_favicons.py"),"utf8");
   const appGradle=fs.readFileSync(path.join(__dirname,"../android-native/app/build.gradle.kts"),"utf8");
-  for(const id of ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","kilo","ai_horde"]){
-    assert.match(faviconBundler,new RegExp('"'+id+'"\\s*:\\s*"https://'));
-    assert.match(brandIcons,new RegExp('provider_'+id));
+  const artwork=readUi("main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt");
+  for(const [id,asset] of Object.entries({gemini:"gemini",groq:"groq",workers_ai:"workers-ai",openrouter:"openrouter",sealion:"sealion",crowllm:"crowllm",apisfreellm:"apisfreellm",kilo:"kilo-gateway",ai_horde:"ai-horde",nararouter:"nararouter"})){
+    assert.ok(brandIcons.includes('"'+id+'" to "'+asset+'"'));
+    assert.ok(artwork.includes('"'+asset+'" to R.drawable.humanistic_'+asset.replace(/-/g,"_")));
   }
-  // Nara uses an owner-supplied brand reference traced into a bundled vector.
-  const naraVector=readUi("main/res/drawable/provider_nararouter.xml");
-  assert.match(naraVector,/<vector\b/);
-  assert.match(naraVector,/#2F81FE/);
-  assert.match(brandIcons,/painterResource\(R.drawable.provider_nararouter\)/);
-  assert.doesNotMatch(faviconBundler,/"nararouter"\s*:/);
   const identity=readUi(chat+"ProviderIdentity.kt");
-  assert.match(identity,/"nararouter" to ProviderVisual\("nararouter", "NaraRouter", "network"\)/);
+  assert.match(identity,/"nararouter" to ProviderVisual\("nararouter", "NaraRouter", "nararouter"\)/);
   assert.match(readUi(chat+"ProviderConnectionStatus.kt"),/listOf\("nararouter", "openrouter", "groq", "gemini", "sealion", "workers_ai", "crowllm", "apisfreellm"\)/);
-  assert.match(appGradle,/bundleProviderFavicons/);
-  assert.match(appGradle,/res\.srcDir\(providerFaviconsOutput\)/);
+  assert.match(appGradle,/bundleHumanisticArtwork/);
+  assert.match(appGradle,/res\.srcDir\(humanisticArtworkOutput\)/);
+  assert.doesNotMatch(appGradle,/bundleProviderFavicons/);
   assert.doesNotMatch(brandIcons,/HttpURLConnection|URL\(/);
   assert.match(brandIcons,/AksaraIcon\(ProviderIdentity\.of\(id\)\?\.icon \?\: "network", modifier, fallbackColor\)/);
 

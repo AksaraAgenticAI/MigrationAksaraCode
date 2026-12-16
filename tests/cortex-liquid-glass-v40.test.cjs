@@ -10,7 +10,7 @@ test('shared modal and fixed runtime layout',()=>{
  assert.doesNotMatch(s,/modalTint|Remove unused Go|Remove Unused Go/);
  const about=s.slice(s.indexOf('"About Cortex" -> {'),s.indexOf('"Smart Clipboard" -> {'));
  assert.ok(about.length>0,"About Cortex dialog block exists");
- assert.match(about,/painterResource\(R\.drawable\.ubuntu_cortex_mark\)/);
+ assert.match(about,/painterResource\(R\.drawable\.humanistic_ubuntu\)/);
  assert.doesNotMatch(about,/CortexOrbit|animate|infiniteTransition|Animatable/);
  assert.match(s,/FluidityTypography.heading/);
  assert.match(s,/keyboard\?\.hide\(\)/);

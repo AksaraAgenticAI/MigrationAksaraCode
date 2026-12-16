@@ -336,9 +336,9 @@ class AutonomousMediaService:Service(){
             if(work.resumeProjectId?.let{AutonomousTaskQueue.exists(this,it)}==true){
                 val paused=work.resumeProjectId?.let{AutonomousTaskQueue.paused(this,it)}==true
                 val toggle=PendingIntent.getService(this,work.id.hashCode() xor 23,Intent(this,AutonomousMediaService::class.java).setAction(if(paused)CONTINUE else PAUSE).putExtra(EXTRA_ID,work.id),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                actions+=UnifiedNotificationEngine.Action(android.R.drawable.ic_media_pause,if(paused)"Continue" else "Pause selepas tugas",toggle)
+                actions+=UnifiedNotificationEngine.Action(if(paused)my.aksara.nativeapp.R.drawable.humanistic_inkmask_play else my.aksara.nativeapp.R.drawable.humanistic_inkmask_pause,if(paused)"Continue" else "Pause selepas tugas",toggle)
             }
-            actions+=UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_close_clear_cancel,"Stop",cancel)
+            actions+=UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.humanistic_inkmask_stop,"Stop",cancel)
         }
         val steps=mutable.value?.takeIf{it.id==work.id}?.steps.orEmpty().filterKeys{it.startsWith("autonomous.project.step.")}
         val done=steps.values.count{it=="returned"}
@@ -346,7 +346,7 @@ class AutonomousMediaService:Service(){
         val startedAtWall=mutable.value?.takeIf{it.id==work.id}?.startedAtElapsedMs?.let{started->
             System.currentTimeMillis()-(AksaraMonotonicClock.nowMillis()-started).coerceAtLeast(0L)
         }
-        return UnifiedNotificationEngine.build(this,if(terminal)RESULTS else CHANNEL,android.R.drawable.stat_sys_download,
+        return UnifiedNotificationEngine.build(this,if(terminal)RESULTS else CHANNEL,my.aksara.nativeapp.R.drawable.sara_notification_status,
             "Aksara Autonomous",text,identity=if(BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
             kind=if(terminal)UnifiedNotificationEngine.Kind.RESULT else UnifiedNotificationEngine.Kind.PROGRESS,
             indeterminate=indeterminate,ongoing=!terminal,autoCancel=terminal,open=open,actions=actions,subText=subText,
@@ -445,7 +445,7 @@ class AutonomousMediaService:Service(){
                     record(this,requestedId,"interrupted")
                     channels()
                     val open=PendingIntent.getActivity(this,requestedId.hashCode(),Intent(this,MainActivity::class.java).putExtra("autonomous_open_id",requestedId),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                    runCatching{UnifiedNotificationEngine.notify(this,requestedId.hashCode(),UnifiedNotificationEngine.build(this,RESULTS,android.R.drawable.stat_sys_download,
+                    runCatching{UnifiedNotificationEngine.notify(this,requestedId.hashCode(),UnifiedNotificationEngine.build(this,RESULTS,my.aksara.nativeapp.R.drawable.sara_notification_status,
                         "Aksara Autonomous","Tugasan terganggu. Buka Aksara untuk sambung checkpoint.",identity=if(BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
                         kind=UnifiedNotificationEngine.Kind.RECOVERY,open=open))}
                 }

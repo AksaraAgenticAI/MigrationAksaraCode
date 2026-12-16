@@ -64,7 +64,7 @@ class AksaraRuntimeService : Service() {
             "Sara · Runtime",state,
             identity=UnifiedNotificationEngine.Identity.SARA,kind=UnifiedNotificationEngine.Kind.STATUS,
             ongoing=true,autoCancel=false,open=open,subText=backgroundUiLabel(this,"Background session","Sesi latar"),
-            actions=listOf(UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_close_clear_cancel,backgroundUiLabel(this,"Stop runtime","Hentikan runtime"),stop)),immediate=true)
+            actions=listOf(UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.humanistic_inkmask_stop,backgroundUiLabel(this,"Stop runtime","Hentikan runtime"),stop)),immediate=true)
     }
     private fun refresh() {
         if (instance === this) runCatching { UnifiedNotificationEngine.notify(this,ID,notification()) }

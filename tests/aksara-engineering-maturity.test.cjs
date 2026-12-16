@@ -36,10 +36,11 @@ test("V40 uses shared Inter for UI headers and preserves literary typography and
   assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/weight=600,[\s\S]*?family=if\(LocalAksaraMotionLocked.current\)FluidityTypography.literaryDialog else FluidityTypography.dialog/);
   assert.match(read(main+"core/design/FluidityMarkdown.kt"),/if\(terminalOutput\)my\.aksara\.nativeapp\.R\.font\.jetbrains_mono_regular/);
 });
-test("Nous mark uses original upstream artwork",()=>{
+test("Nous catalog retains provenance and uses distinct local Humanistic artwork",()=>{
   const b=fs.readFileSync(path.join(root,"android-native/app/src/main/res/drawable-nodpi/nous_research_mark.png"));
   assert.equal(require("node:crypto").createHash("sha1").update("blob "+b.length+"\0").update(b).digest("hex"),"f915fdcfd2a290f7096871643f3638dbd8a8912c");
-  assert.match(read(main+"feature/chat/OfficialOrganizationMark.kt"),/R\.drawable\.nous_research_mark/);
+  assert.match(read(main+"feature/chat/OfficialOrganizationMark.kt"),/"Nous Research" to "org-nous-research"/);
+  assert.match(read(main+"core/design/HumanisticArtwork.kt"),/"org-nous-research" to R\.drawable\.humanistic_org_nous_research/);
 });
 test("Resource-aware inference admission and release preserve cancellation",()=>{
   const s=read(main+"core/network/NativeInferenceScheduler.kt");
@@ -260,7 +261,7 @@ test("appearance separates icon color from accent and preserves semantic status"
   assert.match(r,/if\(status==VoiceLinkState.IDLE \|\| status==VoiceLinkState.CONNECTING\) uiIconAccent\(\) else status.tone/);
   assert.match(r,/drawLine\(ink,/);
   assert.match(r,/val gold = uiIconAccent\(\)/);
-  assert.match(r,/R\.drawable\.adaptive_intelligence_pulse[\s\S]*Modifier\.size\(24\.dp\)/);
+  assert.match(r,/R\.drawable\.humanistic_adaptive_intelligence_pulse[\s\S]*Modifier\.size\(24\.dp\)/);
   assert.match(d,/neutralIcon->uiCustomIcon\(color\)/);
   assert.match(d,/LocalWorkspaceOpticsReady.current/);
   assert.match(a,/!LocalAksaraMotionLocked.current/);
@@ -280,7 +281,9 @@ test("Cortex UI accent follows preferences without replacing status and terminal
   assert.match(c,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel,\s*color=uiTextColor\(pale\)/);
   assert.ok(c.includes('AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)'));
   assert.ok(c.includes('AksaraSettingsRow("Storage","cortex-folder"'));
-  assert.match(read(main+"core/design/AksaraDesign.kt"),/"cortex-folder" to listOf/);
+  const artwork=read(main+"core/design/HumanisticArtwork.kt");
+   assert.match(artwork,/"cortex-folder" to "cortex-folder"/);
+   assert.match(artwork,/"cortex-folder" to R\.drawable\.humanistic_cortex_folder/);
   assert.ok(c.includes('cursorBrush=SolidColor(uiTextColor(pale))'));
   assert.ok(c.includes('if(m.value.startsWith("-"))gold else green'));
   assert.match(c,/animateColorAsState\(AksaraSemanticColour\.status\(vm\.status\)/);
@@ -460,8 +463,8 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   const agenticEnd=provider.indexOf('        }else{\n            val detail=',agenticStart);
   assert.ok(agenticStart>=0 && agenticEnd>agenticStart);
   const agentic=provider.slice(agenticStart,agenticEnd);
-  assert.match(agentic,/opencode_official_mark/);
-  assert.match(agentic,/aksara_hermes_agent/);
+  assert.match(agentic,/humanistic_opencode/);
+  assert.match(agentic,/humanistic_hermes_agent/);
   assert.match(agentic,/AksaraText\(name/);
   assert.match(agentic,/"Installed"/);
   assert.doesNotMatch(agentic,/Agentic Software Engineering|Adaptive Agentic Intelligence|Code generation|Persistent memory|AksaraButton|Launch |Open /);

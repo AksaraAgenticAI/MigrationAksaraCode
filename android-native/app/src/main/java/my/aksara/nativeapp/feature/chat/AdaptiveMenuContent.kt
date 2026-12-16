@@ -97,11 +97,11 @@ internal fun localModelRamGuidance(model:LocalModelCandidate):String=when(model.
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 when(id){
                     AdaptiveMenuRoutes.CHATGPT->ProviderBrandIcon("openai",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
-                    AdaptiveMenuRoutes.ALIBABA->AdaptiveAsset(R.drawable.adaptive_alibaba_cloud)
-                    AdaptiveMenuRoutes.LOCAL->AdaptiveAsset(R.drawable.aksara_on_device)
-                    AdaptiveMenuRoutes.FREE->AdaptiveAsset(R.drawable.aksara_fallback)
-                    AdaptiveMenuRoutes.DREAMING->AdaptiveAsset(R.drawable.aksara_dreaming)
-                    else->AdaptiveAsset(R.drawable.nous_research_mark)
+                    AdaptiveMenuRoutes.ALIBABA->AdaptiveAsset(R.drawable.humanistic_alibaba_cloud)
+                    AdaptiveMenuRoutes.LOCAL->AdaptiveAsset(R.drawable.humanistic_on_device_llm)
+                    AdaptiveMenuRoutes.FREE->AdaptiveAsset(R.drawable.humanistic_free_fallback)
+                    AdaptiveMenuRoutes.DREAMING->AdaptiveAsset(R.drawable.humanistic_dreaming_memory)
+                    else->AdaptiveAsset(R.drawable.humanistic_cortex)
                 }
                 val (name,qualifier)=AdaptiveMenuRoutes.identity(id)
                 Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -239,7 +239,7 @@ internal object LocalModelOperationOwner {
                 .aksaraBouncyClick(enabled=idle&&row.installed){details=if(details==model.id)"" else model.id}
                 .padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                if(model.id.startsWith("qwen"))AdaptiveAsset(R.drawable.adaptive_qwen)
+                if(model.id.startsWith("qwen"))AdaptiveAsset(R.drawable.humanistic_qwen)
                 else ProviderBrandIcon("sealion",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
                     AksaraText(model.name,size=13f,weight=550)

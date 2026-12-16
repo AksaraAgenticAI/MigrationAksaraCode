@@ -72,6 +72,26 @@ internal val voiceMenuItems=listOf(
     AksaraInteractionSheet("Voice & Audio",voiceMenuItems,2,onDismiss) { onSelect(it.category) }
 }
 
+/** Illustrated module artwork is distinct from the small action glyphs. */
+@Composable private fun AttachmentArtwork(item:AttachmentMenuItem,modifier:Modifier){
+    val artwork=when(item.category){
+        "CameraVision"->"camera"
+        "Foto"->"photos"
+        "Dokumen"->"documents"
+        "PluginHub"->"plugin"
+        "Plugins"->"skills"
+        "McpPlugins"->"mcp-plugins"
+        "Connectors"->"connectors"
+        "voice"->"voice"
+        "notes"->"voice-notes"
+        "listen"->"reading-mode"
+        "translation"->"live-translation"
+        else->null
+    }
+    if(artwork!=null) HumanisticAsset(artwork,modifier,if(artwork=="plugin")AksaraUnifiedGlass.primary else null)
+    else AksaraIcon(item.icon,modifier,AksaraUnifiedGlass.primary)
+}
+
 /** Shared modal shell; no drag handle or second blur owner. */
 @Composable private fun AksaraInteractionSheet(title:String,items:List<AttachmentMenuItem>,primaryCount:Int,onDismiss:()->Unit,onSelect:(AttachmentMenuItem)->Unit) {
     AksaraGlassModal(onClose=onDismiss,preferredHeight=Dp.Unspecified,border=Color.Transparent,bottomAligned=true){
@@ -83,7 +103,7 @@ internal val voiceMenuItems=listOf(
                         Column(Modifier.fillMaxWidth().heightIn(min=82.dp).semantics{role=Role.Button}
                             .aksaraBouncyClick{onSelect(item)}.padding(horizontal=3.dp,vertical=10.dp),
                             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)){
-                            AksaraIcon(item.icon,Modifier.size(26.dp),AksaraUnifiedGlass.primary)
+                            AttachmentArtwork(item,Modifier.size(26.dp))
                             AksaraText(item.label,size=11f,line=15f,weight=550,textAlign=androidx.compose.ui.text.style.TextAlign.Center,maxLines=2)
                         }
                     }
@@ -93,7 +113,7 @@ internal val voiceMenuItems=listOf(
                 Row(Modifier.fillMaxWidth().heightIn(min=44.dp).semantics{role=Role.Button}
                     .aksaraBouncyClick{onSelect(item)}.padding(horizontal=5.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)){
-                    AksaraIcon(item.icon,Modifier.size(23.dp),AksaraUnifiedGlass.primary)
+                    AttachmentArtwork(item,Modifier.size(23.dp))
                     AksaraText(item.label,size=14f,weight=550)
                 }
             }

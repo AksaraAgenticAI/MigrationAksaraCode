@@ -32,7 +32,7 @@ class ModelDownloadForegroundService:Service(){
         val label=if(owner.networkWaiting)"Waiting for network" else if(progress?.percent==100)"Verifying model" else "Downloading model"
         val open=PendingIntent.getActivity(this,ID,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val cancel=PendingIntent.getService(this,lease.hashCode(),Intent(this,ModelDownloadForegroundService::class.java).setAction(CANCEL).putExtra("lease",lease),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return UnifiedNotificationEngine.build(this,CHANNEL,R.drawable.sara_notification_status,"Sara",label+(progress?.let{" · "+it.percent+"%"}?:""),identity=UnifiedNotificationEngine.Identity.SARA,kind=UnifiedNotificationEngine.Kind.PROGRESS,progress=progress,indeterminate=progress==null,ongoing=true,open=open,actions=listOf(UnifiedNotificationEngine.Action(android.R.drawable.ic_menu_close_clear_cancel,"Cancel download",cancel)),immediate=true)
+        return UnifiedNotificationEngine.build(this,CHANNEL,R.drawable.sara_notification_status,"Sara",label+(progress?.let{" · "+it.percent+"%"}?:""),identity=UnifiedNotificationEngine.Identity.SARA,kind=UnifiedNotificationEngine.Kind.PROGRESS,progress=progress,indeterminate=progress==null,ongoing=true,open=open,actions=listOf(UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.humanistic_inkmask_stop,"Cancel download",cancel)),immediate=true)
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
         val lease=intent?.getLongExtra("lease",0L)?:0L

@@ -32,19 +32,9 @@ class TutorialRegistryTest {
     @Test fun tutorialGlyphsCoverAllCategoriesAndTools(){
         val ids=TutorialRegistry.categories.map{it.icon}+tutorialTools.map{it.first}
         assertEquals(25,ids.size)
-        assertEquals(ids.toSet(),TutorialGlyphs.paths.keys)
-        assertEquals(ids.size,TutorialGlyphs.paths.values.distinct().size)
-        TutorialGlyphs.paths.values.forEach{shape->
-            shape.split("|").forEach{segment->
-                val points=segment.split(" ")
-                assertTrue(points.size>=2)
-                points.forEach{p->
-                    val xy=p.split(",").map{it.toFloat()}
-                    assertEquals(2,xy.size)
-                    assertTrue(xy.all{it in 0f..24f})
-                }
-            }
-        }
+        assertEquals(ids.toSet(),TutorialGlyphs.assets.keys)
+        assertEquals(ids.size,TutorialGlyphs.assets.values.distinct().size)
+        assertTrue(TutorialGlyphs.assets.values.all { my.aksara.nativeapp.core.design.HumanisticArtwork.asset(it) != null })
     }
     @Test fun builderSetupMatchesExecutionRoutes(){
         val need=TutorialRegistry.Need.KALI
