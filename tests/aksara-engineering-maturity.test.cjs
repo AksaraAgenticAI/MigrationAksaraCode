@@ -281,7 +281,9 @@ test("Cortex UI accent follows preferences without replacing status and terminal
   assert.match(c,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel,\s*color=uiTextColor\(pale\)/);
   assert.ok(c.includes('AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)'));
   assert.ok(c.includes('AksaraSettingsRow("Storage","cortex-folder"'));
-  assert.match(read(main+"core/design/AksaraDesign.kt"),/"cortex-folder" to listOf/);
+  const artwork=read(main+"core/design/HumanisticArtwork.kt");
+   assert.match(artwork,/"cortex-folder" to "cortex-folder"/);
+   assert.match(artwork,/"cortex-folder" to R\.drawable\.humanistic_cortex_folder/);
   assert.ok(c.includes('cursorBrush=SolidColor(uiTextColor(pale))'));
   assert.ok(c.includes('if(m.value.startsWith("-"))gold else green'));
   assert.match(c,/animateColorAsState\(AksaraSemanticColour\.status\(vm\.status\)/);

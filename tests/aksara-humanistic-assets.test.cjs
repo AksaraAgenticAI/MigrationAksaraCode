@@ -63,7 +63,7 @@ test("owner-approved Humanistic resource archive is local, complete and byte-uni
   }
 });
 test("legacy semantic icon identities resolve to separate authored resources",()=>{
-  const aliases=registry.slice(registry.indexOf("val iconAssets = mapOf("),registry.indexOf("fun asset("));
+  const aliases=registry.slice(registry.indexOf("val iconAssets = mapOf("),registry.indexOf("private val inkMasks"));
   const rows=[...aliases.matchAll(/"([^"]+)" to "([^"]+)"/g)];
   assert.ok(rows.length>=117);
   const ids=new Set(), artwork=new Set();
@@ -99,7 +99,7 @@ test("asset rendering uses local painters without old registry vectors or build-
 });
 
 test("every literal product icon and direct generated drawable resolves across the native source sets",()=>{
-  const aliases=registry.slice(registry.indexOf("val iconAssets = mapOf("),registry.indexOf("fun asset("));
+  const aliases=registry.slice(registry.indexOf("val iconAssets = mapOf("),registry.indexOf("private val inkMasks"));
   const known=new Set([...Object.keys(manifest.assets),...[...aliases.matchAll(/"([^"]+)" to "([^"]+)"/g)].map(x=>x[1])]);
   const resources=new Set([...Object.values(manifest.assets),...Object.values(manifest.inkMasks)].map(x=>x.resource));
   function walk(dir){
