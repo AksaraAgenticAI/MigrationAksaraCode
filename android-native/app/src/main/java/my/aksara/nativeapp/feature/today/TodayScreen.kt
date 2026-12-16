@@ -454,7 +454,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 Row(Modifier.weight(1f),
                                     verticalAlignment=Alignment.CenterVertically,
                                     horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                    HumanisticAsset(todayCoinArtwork(symbol),Modifier.size(13.dp))
+                                    AksaraIcon(todayCoinArtwork(symbol),Modifier.size(13.dp),AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)
                                     AksaraText(symbol,size=10.5f,line=14f,weight=600)
                                 }
                                 AksaraText(coin?.usd?.let(::money)?:"—",size=11f,line=15f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End,tabularNums=true)

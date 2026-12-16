@@ -8,7 +8,7 @@ const read=p=>fs.readFileSync(p,'utf8');
 
 test('Memory and reporting reuse existing actions with centered layouts and one selector',()=>{
  const settings=read(chat+'AksaraSettings.kt'),memory=read(chat+'AksaraMemoryContent.kt');
- assert.ok(settings.includes('AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{notice="";privacyPage=true})'));
+ assert.ok(settings.includes('AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{notice="";privacyPage=true},navigationInk=true)'));
  assert.ok(settings.includes('privacyPage->uiLabel("Privacy","Privasi")'));
  assert.ok(settings.includes('AksaraPrivacyDataControl(onErase=onErase,enabled=state.loaded&&!state.busy)'));
  assert.ok(read(chat+'AksaraPrivacyDataControl.kt').includes('AksaraCompactSelector(uiLabel("Access Lock","Kunci Akses")'));

@@ -197,7 +197,11 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
     val refinedLine=AksaraVisualPolicy.precisionLine(size,line,refinedSize)
     val contrastShadow=AksaraTypography.adaptiveShadow(resolved,androidx.compose.ui.platform.LocalDensity.current.density,
         wallpaper=optical&&AksaraThemeState.isDefault,readable=readable)
-    return AksaraTypography.style(refinedSize, refinedLine, weight, resolved,optical=optical).copy(letterSpacing = (if(optical&&tracking==0f)AksaraVisualPolicy.trackingSp(refinedSize) else tracking).sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null)
+    // Dark can share the same ink for primary and secondary; do not infer a role from identical colors.
+    val secondaryInk=ink!=AksaraUnifiedGlass.primary && ink!=AksaraColors.text &&
+        ink in setOf(AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.muted)
+    val fontWeight=if(optical) AksaraVisualPolicy.secondaryOpticalWeight(weight,secondaryInk&&!LocalAksaraPrecisionProtected.current) else weight
+    return AksaraTypography.style(refinedSize, refinedLine, weight, resolved,optical=optical).copy(fontWeight=FontWeight(fontWeight),letterSpacing = (if(optical&&tracking==0f)AksaraVisualPolicy.trackingSp(refinedSize) else tracking).sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null)
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
 // Optional screen-local outline accent; the default preserves the shared theme palette.

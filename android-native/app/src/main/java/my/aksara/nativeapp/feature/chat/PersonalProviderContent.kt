@@ -100,7 +100,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         }
         if(tab=="Adaptive"&&expandedId.isBlank()&&onMode!=null){
             Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onExpandedChange(AdaptiveMenuRoutes.THINKING)}.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                AksaraIcon("thinking-mode",Modifier.size(ProviderListIconSize),directAsset=true)
+                AksaraIcon("thinking-mode",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
                 Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
                     AksaraText(uiLabel("Thinking Mode","Mod Pemikiran"),size=13f,weight=550,maxLines=1,softWrap=false)
                     AdaptiveQualifier(uiLabel("Routing","Laluan"))
