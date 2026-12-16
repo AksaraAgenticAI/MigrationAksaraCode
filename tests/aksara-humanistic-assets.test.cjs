@@ -209,3 +209,18 @@ test("timeline zoom has distinct local artwork instead of text symbols",()=>{
   assert.ok(!media.includes('MediaAction("+"'));
   assert.notEqual(manifest.assets["zoom-in"].sha256,manifest.assets["zoom-out"].sha256);
 });
+
+
+test("post-install Cortex profiles and camera actions use existing artwork owners",()=>{
+  const p="android-native/app/src/main/java/my/aksara/nativeapp/";
+  const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexProfiles.kt");
+  assert.ok(c.includes("ProviderBrandIcon(profile.provider"));
+  assert.ok(c.includes("ProviderBrandIcon(choice"));
+  assert.ok(!c.includes('AksaraSettingsRow(choice,"brain"'));
+  const camera=read(p+"feature/chat/CameraVisionDialog.kt");
+  assert.ok(camera.includes("LocalAksaraColorCustomization provides false"));
+  assert.ok(camera.includes('CameraControl("camera-switch"'));
+  assert.ok(!camera.includes("Icon(painterResource(icon)"));
+  const tutorial=read(p+"feature/today/TutorialIcons.kt");
+  assert.ok(tutorial.includes('if(artwork=="tutorial-chat") AksaraIcon'));
+});

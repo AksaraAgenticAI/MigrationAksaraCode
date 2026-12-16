@@ -474,8 +474,8 @@ internal object HumanisticArtwork {
         "shield", "sun", "toolchain", "track-muted", "trash", "undo",
         "unlock", "up", "upload", "utilities", "video", "waveform", "zoom-in", "zoom-out"
     )
-    fun isInkArtwork(id:String):Boolean = iconAssetId(id) in inkArtworkIds
-    private val forceInkIcons = setOf("voice-notes-signature", "live-translation")
+    fun isInkArtwork(id:String):Boolean = iconAssetId(id) in inkArtworkIds || id=="tutorial-chat"
+    private val forceInkIcons = setOf("voice-notes-signature", "live-translation", "tutorial-chat")
     fun asset(id: String): Int? = assets[id]
     fun tintedAsset(id: String): Int? = inkMasks[id] ?: asset(id)
     private fun iconAssetId(id: String): String = iconAssets[id] ?: id

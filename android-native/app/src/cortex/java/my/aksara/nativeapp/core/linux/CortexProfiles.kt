@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.AksaraSettingsCluster
 import my.aksara.nativeapp.feature.chat.AksaraSettingsRow
+import my.aksara.nativeapp.feature.chat.AksaraSettingsAlignedRow
+import my.aksara.nativeapp.feature.chat.ProviderBrandIcon
 import kotlinx.coroutines.*
 
 @Composable internal fun CortexProfiles(slot:CortexSlot,canChange:()->Boolean,onActivated:(CortexProfileInfo?)->Unit,evidence:CortexProviderEvidence?=null) {
@@ -51,7 +53,7 @@ import kotlinx.coroutines.*
         AksaraSettingsCluster{
             AksaraSettingsRow("Free Tier","free-fallback",{mutate({CortexProfileVault.activate(context,slot,null)},true)},if(data.active==null)"Active" else null)
             data.profiles.forEach{profile->
-                AksaraSettingsRow(profile.name,"user",{mutate({CortexProfileVault.activate(context,slot,profile.id)},true)},if(profile.id==data.active)"Active" else null)
+                AksaraSettingsAlignedRow(profile.name,{mutate({CortexProfileVault.activate(context,slot,profile.id)},true)},value=if(profile.id==data.active)uiStatusLabel("Active") else null){ProviderBrandIcon(profile.provider,Modifier.size(20.dp),AksaraUnifiedGlass.primary)}
                 if(profile.id==data.active){
                     AksaraText(profile.provider+" · "+profile.model,size=10.5f,color=AksaraUnifiedGlass.secondary)
                     AksaraText(when(profile.provider){"anthropic"->"https://api.anthropic.com/v1";else->CortexProfileRoutes.endpoint(profile.provider)},size=10f,color=AksaraUnifiedGlass.secondary)
@@ -89,7 +91,7 @@ import kotlinx.coroutines.*
             AksaraSettingsCluster{
                 AksaraText("Provider",size=12f,weight=600)
                 CortexProfileRoutes.providers(slot).forEach{choice->
-                    AksaraSettingsRow(choice,"brain",{provider=choice;model="";key=""},if(choice==provider)"Selected" else null)
+                    AksaraSettingsAlignedRow(when(choice){"openrouter"->"OpenRouter";"anthropic"->"Anthropic Claude";"openai"->"OpenAI";else->choice},{provider=choice;model="";key=""},value=if(choice==provider)uiStatusLabel("Selected") else null){ProviderBrandIcon(choice,Modifier.size(20.dp),AksaraUnifiedGlass.primary)}
                 }
                 CortexProfileField("Profile name",name,{name=it.take(48)})
                 CortexProfileField("Model ID",model,{model=it.take(160)})
