@@ -186,7 +186,7 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
         check(selected==null||inherited==null||selected==inherited){"Nested task inference model changed."}
         if(selected==null&&inherited!=null){persist(inherited);selected=inherited}
         selected?.let{parent?.record(it)}
-        val request=JSONObject(payload.toString()).put("adaptiveTaskInference",true)
+        val request=JSONObject(payload.toString()).put("adaptiveTaskInference",true).put("equalProviderPool",true)
         selected?.let{request.put("adaptiveTaskRoute",it.encode())}
         val result=dispatch(request)
         if(result.provider=="aksara_local")return@withLock result

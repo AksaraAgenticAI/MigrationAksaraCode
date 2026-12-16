@@ -313,6 +313,23 @@ test("equal Adaptive pool admits every authorized text candidate and never grant
   assert.deepEqual(r.providers,ids,question);
  }
 });
+test("modern grants compose across archive, skills, document and media without authorizing unrelated history",()=>{
+ const ids=["gemini","groq","nararouter"];
+ const nativePlan={purpose:"chat",task:"general",effort:"low",providers:ids,equalProviderPool:true,contextFallback:true};
+ const input={question:"rujuk sesi lama: Kotlin",nativePlan,equalProviderPool:true,contextFallback:false,episodicContext:"prior Kotlin design",skillContext:"selected guide",documentText:"selected document",documentFallbackConsent:true,media:[{mimeType:"image/png",data:"AAAA"}],imageFallbackConsent:true};
+ const r=G.validate(req(input));
+ assert.deepEqual(r.providers,ids);assert.equal(r.nativeMediaGrant,true);
+ assert.equal(r.episode,input.episodicContext);assert.equal(r.doc,input.documentText);assert.equal(r.skillContext,input.skillContext);
+ assert.throws(()=>G.validate(req({...input,documentFallbackConsent:false})),/not authorized/i);
+ assert.throws(()=>G.validate(req({...input,imageFallbackConsent:false})),/not authorized/i);
+ assert.throws(()=>G.validate(req({...input,memoryNotes:"unapproved memory"})),/not authorized/i);
+ assert.deepEqual(G.validate(req({...input,memoryNotes:"approved memory",contextFallback:true})).providers,ids);
+});
+test("project synthesis retains the already admitted exact provider rather than legacy private-topic pinning",()=>{
+ const input={question:"Synthesize results about public health",nativeSynthesis:true,adaptiveTaskInference:true,equalProviderPool:true,adaptiveTaskRoute:{provider:"groq",model:"openai/gpt-oss-120b"},nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],equalProviderPool:true}};
+ const r=G.validate(req(input));assert.deepEqual(r.providers,["groq"]);assert.equal(r.search,false);
+ assert.throws(()=>G.validate(req({...input,question:"token LLM = abcdef"})),/not authorized/i);
+});
 test("owner cross-review authorizes ordinary text only and honors sharing off",()=>{
  const ids=["gemini","groq","nararouter"];
  const nativePlan={purpose:"chat",task:"critical",effort:"high",providers:ids,equalProviderPool:true,contextFallback:true,verify:true};

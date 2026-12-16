@@ -192,6 +192,29 @@ class NativeGatewayContractTest {
         payload.put("contextFallback",true)
         assertTrue(plan().getJSONArray("providers").length()>1)
     }
+    @Test fun adaptiveInputGrantsComposeWithoutGrantingUnrelatedContext(){
+        val p=JSONObject().put("question","rujuk sesi lama: Kotlin")
+            .put("equalProviderPool",true).put("contextFallback",false)
+            .put("episodicContext","prior Kotlin design").put("skillContext","selected guide")
+            .put("documentText","selected document").put("documentFallbackConsent",true)
+            .put("media",JSONArray().put(JSONObject().put("mimeType","image/png").put("data","AAAA")))
+            .put("imageFallbackConsent",true)
+        fun count()=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan").getJSONArray("providers").length()
+        assertEquals(NativeRequestPolicy.memoryProposalProviders.size,count())
+        p.put("documentFallbackConsent",false);assertEquals(0,count())
+        p.put("documentFallbackConsent",true).put("imageFallbackConsent",false);assertEquals(0,count())
+        p.put("imageFallbackConsent",true).put("memoryNotes","unapproved memory");assertEquals(0,count())
+        p.put("contextFallback",true);assertEquals(NativeRequestPolicy.memoryProposalProviders.size,count())
+        p.put("question","Analyze selected data");assertEquals(0,count())
+    }
+    @Test fun taskSynthesisUsesModernPoolInsteadOfLegacyVendorPin(){
+        val p=JSONObject().put("question","Synthesize results about public health")
+            .put("nativeSynthesis",true).put("adaptiveTaskInference",true).put("equalProviderPool",true)
+        val plan=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan")
+        assertTrue(plan.getBoolean("equalProviderPool"))
+        assertTrue(plan.getJSONArray("providers").length()>1)
+        assertFalse(plan.getBoolean("search"))
+    }
     @Test fun ownerCrossReviewUsesOnlyAuthorizedOrdinaryTextScope(){
         val input=JSONObject().put("question","Audit reka bentuk Kotlin").put("thoughtMode","gelap")
             .put("equalProviderPool",true).put("contextFallback",true).put("memoryNotes","owner note")
