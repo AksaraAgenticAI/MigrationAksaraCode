@@ -197,14 +197,19 @@ internal fun mcpWorkspaceStatus(tools:Map<String,String>,english:Boolean):String
     if(tools["mcp.disclosure"]=="queued")return if(english)"Awaiting Data Approval" else "Menunggu Kelulusan Data"
     if(tools["mcp.disclosure"]=="running")return if(english)"Processing Connector Data" else "Memproses Data Connector"
     if(tools["mcp.discovery"]=="running")return if(english)"Discovering Tools" else "Mencari Alat"
+    if(tools["mcp.scope"]=="running")return if(english)"Preparing Tools" else "Menyediakan Alat"
     val actions=tools.filterKeys{it.startsWith("mcp.")&&it!="mcp.discovery"&&it!="mcp.disclosure"}
     if(actions.values.any{it=="queued"})return if(english)"Awaiting Tool Approval" else "Menunggu Kelulusan Alat"
     if(actions.values.any{it=="running"})return if(english)"Running Connector Tool" else "Menjalankan Alat Connector"
     return null
 }
 
+internal fun chatOperationStatus(chat:ChatState,english:Boolean):String =
+    (if(chat.responsePhase=="native_tool")mcpWorkspaceStatus(chat.executionTools,english) else null)
+        ?:ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Processing request" else "Memproses permintaan"}
+
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null,english:Boolean=false,approvalPending:Boolean=false,saraExperience:Boolean=false):List<WorkspaceActivity> = buildList {
-    if(chat.busy) add(WorkspaceActivity("Chat",mcpWorkspaceStatus(chat.executionTools,english) ?: ChatResponseLifecycle.label(chat.responsePhase,english).ifBlank{if(english)"Active" else "Aktif"},if(chat.saraTurn)UnifiedNotificationEngine.Identity.SARA else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,startedAtElapsedMs=chat.operationStartedElapsedMs,saraStatusId=if(chat.saraTurn)SaraContentCatalog.chatStatusId(chat.responsePhase,approvalPending,chat.executionTools) else null))
+    if(chat.busy) add(WorkspaceActivity("Chat",chatOperationStatus(chat,english),if(chat.saraTurn)UnifiedNotificationEngine.Identity.SARA else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,startedAtElapsedMs=chat.operationStartedElapsedMs,saraStatusId=if(chat.saraTurn)SaraContentCatalog.chatStatusId(chat.responsePhase,approvalPending,chat.executionTools) else null))
     if(runtime.latest["today.navigation"]?.status=="active"){
         val percent=runtime.latest["today.navigation.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val guidance=runtime.latest["today.navigation.guidance"]?.status?.takeUnless{it=="idle"}.orEmpty()
@@ -308,7 +313,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val stop=onStop?:LocalWorkspaceStop.current
     val cancellations=LocalWorkspaceCancellation.current ?: NativeRuntimeBus.cancellations
     val operations=(extra+LocalWorkspaceActivity.current).distinctBy{it.label}.let { entries ->
-        if(current?.busy==true&&entries.none{it.label=="Chat"})listOf(WorkspaceActivity("Chat",ChatResponseLifecycle.label(current.responsePhase,uiLabel("en","ms")=="en").ifBlank{"Active"}))+entries else entries
+        if(current?.busy==true&&entries.none{it.label=="Chat"})listOf(WorkspaceActivity("Chat",chatOperationStatus(current,uiLabel("en","ms")=="en"),startedAtElapsedMs=current.operationStartedElapsedMs))+entries else entries
     }
     var expanded by remember { mutableStateOf(false) }
     val openIsland=LocalWorkspaceIslandOpen.current
@@ -430,8 +435,9 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val anchorTapEnabled=showCharacter&&showSaraAnchor&&allowInteraction&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState
     val currentAnchorTap by rememberUpdatedState<()->Unit>({if(!saraShortcutsOpen&&clockNow()>=nextSaraOpenAt){touchPulse=true;saraShortcutsOpen=true}})
     DisposableEffect(characterOwner,anchorTapEnabled){
+        characterOwner?.anchorInteractionEnabled=anchorTapEnabled
         if(anchorTapEnabled)characterOwner?.anchorTap={currentAnchorTap()}
-        onDispose{if(anchorTapEnabled)characterOwner?.anchorTap=null}
+        onDispose{if(anchorTapEnabled){characterOwner?.anchorTap=null;characterOwner?.anchorInteractionEnabled=false}}
     }
     val islandOccupiesSpace=active||activityVisibility.currentState||activityVisibility.targetState
     // The visual anchor remains measurable while freely positioned; only its
@@ -457,20 +463,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         value=if(display.saraStatusId!=null)withContext(Dispatchers.IO){SaraContentCatalog.read(context,"04_dynamic_island")}else null
     }
     val gentleStatus=display.saraStatusId?.let{SaraContentCatalog.entry(catalogue,it,uiLabel("en","ms")=="en")}?.takeIf{it.isNotBlank()}
-    var elapsedNow by remember { mutableLongStateOf(clockNow()) }
-    LaunchedEffect(active,display.label,display.startedAtElapsedMs) {
-        val began=display.startedAtElapsedMs?.takeIf{it>0} ?: return@LaunchedEffect
-        while(active) {
-            elapsedNow=clockNow()
-            delay(1000)
-        }
-    }
-    val elapsedText=display.startedAtElapsedMs?.takeIf{it>0}?.let{started->
-        val seconds=((elapsedNow-started).coerceAtLeast(0L)/1000L)
-        val hours=seconds/3600
-        if(hours>0) "%d:%02d:%02d".format(hours,seconds/60%60,seconds%60)
-        else "%02d:%02d".format(seconds/60,seconds%60)
-    }
+    val elapsedText=workspaceElapsedTimer(display.startedAtElapsedMs,active,clockNow)
     Box(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),contentAlignment=Alignment.Center) {
         AksaraGlassSurface(Modifier.fillMaxWidth()
             .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f)) else Modifier),radius=if(expanded||display.label=="Ambient"||recoveryDetails&&display.label=="Recovery"||notice!=null&&display.label!="Notice")18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
@@ -487,7 +480,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         else if(showCharacter&&!showSaraAnchor)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
                             motionEnabled=motion,description="Sara activity")
                         AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else gentleStatus?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
-                        if(display.label!="Recovery"&&elapsedText!=null)Box(Modifier.widthIn(min=48.dp),contentAlignment=Alignment.CenterStart){
+                        if(display.label!="Recovery"&&elapsedText!=null&&!(expanded&&interactive&&display.label=="Chat"&&current?.busy==true))Box(Modifier.widthIn(min=48.dp),contentAlignment=Alignment.CenterStart){
                             elapsedText?.let { AksaraText(it,Modifier.semantics{testTag="dynamic-island-timer"},size=14f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Clip,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),tabularNums=true) }
                         }
                         if(operations.size>1) AksaraText(operations.size.toString(),size=10f,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
@@ -527,7 +520,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                 }
                 if(interactive&&expanded&&active) {
                     if(current?.busy==true) {
-                        LiveExecutionCard(current,stop)
+                        LiveExecutionCard(current,stop,clockNow)
                     }
                     operations.filterNot{it.label=="Chat"&&current?.busy==true}.forEach { operation ->
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
@@ -544,6 +537,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                             }
                         }
                     }
+                    if(current?.busy==true) LiveExecutionDreamingRow(current)
                 }
             }
         }
@@ -615,6 +609,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         }
                     }
                 }
+                if(chat.busy) LiveExecutionDreamingRow(chat)
             }
         }
     }

@@ -652,7 +652,8 @@ internal object McpChatTools {
                     planRequired: Boolean = false,
                     planRecipient: String? = null, sara:Boolean=false, inheritedRepository:Boolean=false,
                     checkpointWrite:suspend (String)->Boolean = { false },
-                    skillContext:String="", attachment:ActiveAttachment?=null, selectedSkillIds:List<String> = emptyList()): ChatEvent.Done? {
+                    skillContext:String="", attachment:ActiveAttachment?=null, selectedSkillIds:List<String> = emptyList(),
+                    onToolIdentity:(String,String,String)->Unit = {_,_,_->}): ChatEvent.Done? {
         val documentContext=attachment?.documentText.orEmpty()
         val media=if(attachment==null)null else (withContext(Dispatchers.Default){
             runCatching{inlineImages(attachment)}.getOrNull()
@@ -1016,6 +1017,7 @@ internal object McpChatTools {
             val toolId = "mcp." + candidate.server.id + "." + candidate.tool.name
             val key=actionKey(candidate.server.id,candidate.tool.name,args)
             if(key in submitted){failure="Identical connector action already submitted. No automatic replay.";break}
+            onToolIdentity(toolId,candidate.server.name,candidate.tool.name)
             val scopedRead=attachment==null&&privateDialogue&&approvedScope&&sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC&&policyCurrent()&&
                 (singleNamedGoogle||singleScopedGithub&&repoScope?.admitsRead(candidate.tool.name,args)==true)&&
                 service.eligibleScopedRead(candidate.server,candidate.tool.name)

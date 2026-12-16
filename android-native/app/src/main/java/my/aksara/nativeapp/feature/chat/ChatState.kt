@@ -20,7 +20,8 @@ data class ChatState(val messages: List<Message> = emptyList(), val archive: Lis
     val lastDocumentRetrievalMs:Long?=null, val lastDocumentChunks:Int=0, val lastDocumentSelectedChunks:Int=0,
     val operationStartedElapsedMs:Long?=null, val saraTurn:Boolean=false,
     val personalGoals:List<PersonalGoal> = emptyList(), val goalStatus:String="",
-    val saraReceiptId:String?=null,val saraReceiptUntilElapsedMs:Long=0L)
+    val saraReceiptId:String?=null,val saraReceiptUntilElapsedMs:Long=0L,
+    val dreamingExecutionStatus:String?=null, val executionToolNames:Map<String,Pair<String,String>> = emptyMap())
 
 /** Real request stages only; no simulated provider connection or fake progress %. */
 internal object ChatResponseLifecycle {

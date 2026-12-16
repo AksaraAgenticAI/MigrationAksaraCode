@@ -135,6 +135,75 @@ class WorkspaceTouchRegressionTest {
         }
         compose.runOnIdle{assertEquals(20,visibility.count{it})}
     }
+    @Test fun saraManualHoldDragSurvivesIdleBlockAndCodeAndDocksDuringOperation(){
+        var character:SaraCharacterOwner?=null
+        var code by mutableStateOf(false)
+        var active by mutableStateOf(false)
+        compose.setContent {
+            GlassTestHost {
+                val owner=remember{SaraCharacterOwner()}
+                SideEffect{character=owner;owner.idleBlocked=true}
+                CompositionLocalProvider(LocalSaraCharacterOwner provides owner,
+                    my.aksara.nativeapp.core.design.LocalAksaraMotionBudget provides false){
+                    WorkspaceLiveActivity(code,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,
+                        extra=if(active)listOf(WorkspaceActivity("Chat","Running native tools")) else emptyList())
+                    SaraCharacterLayer(owner,Modifier.fillMaxSize())
+                }
+            }
+        }
+        compose.waitUntil(5_000L){character?.anchorInteractionEnabled==true}
+        val sara=compose.onNodeWithContentDescription("Sara",useUnmergedTree=true)
+        sara.assertIsDisplayed()
+        val distance=with(compose.density){96.dp.toPx()}
+        sara.performTouchInput{
+            down(center)
+            advanceEventTime(650)
+            moveBy(androidx.compose.ui.geometry.Offset(0f,distance/2))
+            advanceEventTime(80)
+            moveBy(androidx.compose.ui.geometry.Offset(0f,distance/2))
+            advanceEventTime(120)
+            up()
+        }
+        compose.waitUntil(5_000L){character?.anchorDetached==true}
+        compose.runOnIdle{code=true}
+        compose.waitUntil(5_000L){character?.anchorInteractionEnabled==true}
+        sara.assertIsDisplayed()
+        compose.runOnIdle{active=true}
+        compose.waitUntil(5_000L){character?.targetSurface()==SaraCharacterSurface.ISLAND&&character?.anchorInteractionEnabled==false}
+        compose.onNodeWithContentDescription("Sara activity",useUnmergedTree=true).assertIsDisplayed()
+        compose.runOnIdle{active=false}
+        compose.waitUntil(5_000L){character?.targetSurface()==SaraCharacterSurface.ANCHOR&&character?.anchorInteractionEnabled==true}
+        sara.assertIsDisplayed()
+        compose.runOnIdle{assertTrue(character?.anchorDetached==true)}
+    }
+    @Test fun liveExecutionShowsFriendlyToolsAndLastDreamingRowWithoutFakeWaiting(){
+        var chat by mutableStateOf(ChatState(busy=true,mode="gelap",responsePhase="streaming",
+            operationStartedElapsedMs=AksaraMonotonicClock.nowMillis()-25000L,
+            executionTools=linkedMapOf("mcp.scope" to "idle","mcp.public-exa.web_search_exa" to "returned"),
+            dreamingExecutionStatus="queued"))
+        compose.setContent {
+            GlassTestHost {
+                WorkspaceExecutionDialog(listOf(WorkspaceActivity("Ubuntu","Installing")),chat,onStop={},onClose={})
+            }
+        }
+        compose.onNodeWithText("Generating response").assertIsDisplayed()
+        compose.onNodeWithText("Deep Reasoning").assertIsDisplayed()
+        compose.onNodeWithTag("live-execution-timer").assertIsDisplayed()
+        compose.onNodeWithText("Exa").assertIsDisplayed()
+        compose.onNodeWithText("Web search").assertIsDisplayed()
+        compose.onNodeWithText("mcp.scope").assertDoesNotExist()
+        compose.onNodeWithText("Strategy:",substring=true).assertDoesNotExist()
+        compose.onNodeWithText("Effort:",substring=true).assertDoesNotExist()
+        compose.onNodeWithText("Waiting").assertIsDisplayed()
+        val ubuntu=compose.onNodeWithText("Ubuntu").getUnclippedBoundsInRoot()
+        val dreaming=compose.onNodeWithText("Dreaming Memory").getUnclippedBoundsInRoot()
+        assertTrue("Dreaming must be last even with simultaneous operations",dreaming.top>=ubuntu.bottom)
+        compose.runOnIdle{chat=chat.copy(responsePhase="dreaming_memory",dreamingExecutionStatus="running")}
+        compose.onNodeWithText("Processing").assertIsDisplayed()
+        compose.onNodeWithText("Waiting").assertDoesNotExist()
+        compose.runOnIdle{chat=chat.copy(dreamingExecutionStatus=null)}
+        compose.onNodeWithText("Dreaming Memory").assertDoesNotExist()
+    }
     @Test fun dynamicIslandStatusTimerAndStopKeepSingleLineGeometry(){
         val now=36_000_001L
         compose.setContent {

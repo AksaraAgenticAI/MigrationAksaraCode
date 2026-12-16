@@ -61,10 +61,10 @@ internal fun AksaraSettings(
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded in setOf("Audio Devices","Voice Models")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
-    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Voice & Audio","Audio Devices","Voice Models","Tentang Aksara")
+    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Voice & Audio","Audio Devices","Voice Models","Voice Diagnostics","Tentang Aksara")
     AksaraGlassModal(onClose = {back()},
         imeAware=memoryPage=="summary",
         refinedWallpaperOptics=(expanded.isBlank()||expanded=="Tentang Aksara")&&!advancedPage&&!privacyPage&&!evaluationPage,
@@ -81,6 +81,7 @@ internal fun AksaraSettings(
                             "Tentang Aksara"->uiLabel("About Aksara","Tentang Aksara")
                             "Notification"->"Notification"
                             "Voice & Audio"->uiLabel("Voice & Audio","Suara & Audio")
+                            "Voice Diagnostics"->uiLabel("Diagnostics","Diagnostik")
                             "account"->uiLabel("Account","Akaun")
                             else->expanded.ifBlank{uiLabel("Settings","Tetapan")}
                         }
@@ -187,6 +188,7 @@ internal fun AksaraSettings(
                                     }
                                 }
                                 "Voice Models" -> { VoiceModelsContent(state.busy) }
+                                "Voice Diagnostics" -> { VoiceSpeechDiagnostics(state.busy) }
                                 "Audio Devices" -> {
                                     my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
                                 }
@@ -207,6 +209,7 @@ internal fun AksaraSettings(
                                         preferences.edit().putBoolean("captions_visible",captions).apply()
                                     }
                                     my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
+                                    AksaraSettingsRow(uiLabel("Diagnostics","Diagnostik"),"diagnostics",{expanded="Voice Diagnostics"},navigationInk=true)
                                 }
                                 "Tentang Aksara" -> {
                                     AksaraAboutContent(state)

@@ -46,6 +46,7 @@ internal class SaraCharacterOwner {
         if(anchorDetached!=detached)anchorDetached=detached
     }
     var voicePickerVisible by mutableStateOf(false)
+    var anchorInteractionEnabled by mutableStateOf(false)
     var anchorTap by mutableStateOf<(() -> Unit)?>(null)
     fun targetSurface():SaraCharacterSurface? = slots.values.filter{it.presentation!=null&&it.geometry!=null}.maxByOrNull{it.surface.ordinal}?.surface
     fun register(token:Any,surface:SaraCharacterSurface){slots[token]=Slot(surface)}
@@ -101,8 +102,9 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
     val motion=shown&&lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&
         aksaraMotionAllowed()&&presentation?.motion==true
     val spec=if(motion)spring<Float>(dampingRatio=.78f,stiffness=380f) else snap()
-    // Only the idle Chat anchor can be moved. Island/Home/Voice retain their existing slot priority.
-    val free=motion&&owner.targetSurface()==SaraCharacterSurface.ANCHOR&&!owner.idleBlocked&&owner.anchorTap!=null
+    // Manual interaction is independent of decorative motion/idle eligibility. Modal and Island ownership still win.
+    val free=shown&&lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&owner.targetSurface()==SaraCharacterSurface.ANCHOR&&owner.anchorInteractionEnabled
+    val allowFling by rememberUpdatedState(aksaraAnimationsEnabled())
     val safeTop=with(density){112.dp.toPx()}+baseHeight/2f
     val safeBottom=with(density){120.dp.toPx()}+baseHeight/2f
     fun bound(p:Offset):Offset {
@@ -149,10 +151,10 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
                             onDragEnd={
                                 dragging=false
                                 val initial=tracker.calculateVelocity()
-                                fling=scope.launch{
+                                if(allowFling)fling=scope.launch{
                                     var v=Offset(initial.x.coerceIn(-2200f,2200f),initial.y.coerceIn(-2200f,2200f))
                                     var previous=withFrameNanos{it}
-                                    while(v.getDistance()>18f&&owner.targetSurface()==SaraCharacterSurface.ANCHOR&&!owner.idleBlocked){
+                                    while(v.getDistance()>18f&&owner.targetSurface()==SaraCharacterSurface.ANCHOR&&owner.anchorInteractionEnabled&&allowFling){
                                         val now=withFrameNanos{it};val dt=((now-previous)/1_000_000_000f).coerceIn(0f,.032f);previous=now
                                         val proposed=(freePosition?:break)+v*dt
                                         val next=bound(proposed);freePosition=next

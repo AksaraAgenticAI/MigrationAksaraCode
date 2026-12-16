@@ -42,13 +42,24 @@ class SettingsIconContractTest {
         assertFalse(isKnownAksaraIcon("unregistered-icon"))
         assertTrue(AksaraVectorIcons.pathData("unregistered-icon").isNotEmpty())
         assertEquals(AksaraVectorIcons.paths.getValue("help"),AksaraVectorIcons.pathData("unregistered-icon"))
-        for(id in listOf("chatgpt","github","ubuntu","opencode","hermes-agent","btc","eth","sol","connector-gmail","connector-drive")){
+        for(id in listOf("chatgpt","github","ubuntu","opencode","hermes-agent","btc","eth","sol","connector-gmail","connector-drive","nararouter")){
             assertTrue("Navigation vector missing: "+id,AksaraVectorIcons.hasGlyph(AksaraVectorIcons.assetId(id)))
             assertFalse(AksaraVectorIcons.preserveIdentity(id,navigationInk=true))
             assertTrue(AksaraVectorIcons.preserveIdentity(id))
         }
+        for(id in listOf("history","volume","audio-play","audio-pause","audio-confirm","stop"))assertTrue("Missing audio icon: "+id,isKnownAksaraIcon(id))
+        assertNotEquals(AksaraVectorIcons.pathData("history"),AksaraVectorIcons.pathData("help"))
         assertNotEquals(AksaraVectorIcons.pathData("edit"),AksaraVectorIcons.pathData("pencil"))
         assertNotEquals(AksaraVectorIcons.pathData("repo-branch"),AksaraVectorIcons.pathData("git-branch"))
+    }
+    @Test fun everyOfferedAdaptiveAndByokProviderHasTintableNavigationArtwork(){
+        val ids=my.aksara.nativeapp.feature.chat.ProviderConnectionStatus.expected+
+            my.aksara.nativeapp.core.network.PersonalProviderCatalog.providers.map{it.id}
+        ids.forEach{id->
+            val asset=checkNotNull(my.aksara.nativeapp.feature.chat.humanisticProviderArtwork[id])
+            assertTrue("Missing navigation glyph: "+id,AksaraVectorIcons.hasGlyph(asset))
+            assertFalse("Provider bypasses global icon ink: "+id,AksaraVectorIcons.preserveIdentity(asset,directAsset=true,navigationInk=true))
+        }
     }
     @Test fun advancedCatalogueIconsAreDistinctAndKnown(){
         val registry=my.aksara.nativeapp.feature.chat.AksaraTechRegistry

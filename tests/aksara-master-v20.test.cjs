@@ -15,11 +15,10 @@ test("Cortex installer preserves ordered bilingual copy, consent and compact lay
  const screen=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
  const c=screen.split("private fun CortexInitialization(")[1].split("private data class CortexPackageGroup")[0];
  const expected=[
-  ["No PRoot","Tanpa PRoot"],["No Root Access","Tanpa Root Access"],
-  ["ARM64 Architecture","Seni Bina ARM64"],["Glibc Environment","Persekitaran Glibc"],
-  ["Android Integration","Integrasi Android"],["Developer Toolchain","Peralatan Pembangunan"],
-  ["OpenCode Coding Agent","Agent Coding OpenCode"],["Hermes Autonomous Agent","Agent Autonomi Hermes"],
-  ["Persistent Storage","Storan Kekal"],["Background Execution","Pelaksanaan Latar"]
+  ["Native ELF Execution","Pelaksanaan ELF Natif"],["Integrated Developer Toolchain","Peralatan Pembangunan Bersepadu"],
+  ["OpenCode & Hermes Agents","Ejen OpenCode & Hermes"],["Intelligent Coding & Automation","Pengekodan Pintar & Automasi"],
+  ["Local & Remote Workspaces","Ruang Kerja Tempatan & Jauh"],["Persistent Storage","Storan Kekal"],
+  ["Background Execution","Pelaksanaan Latar"],["Android System Integration","Integrasi Sistem Android"]
  ];
  const list=c.split("for (label in listOf(")[1].split('Text("• $label"')[0];
  const actual=[...list.matchAll(/uiLabel\("([^"]+)","([^"]+)"\)/g)].map(m=>m.slice(1));

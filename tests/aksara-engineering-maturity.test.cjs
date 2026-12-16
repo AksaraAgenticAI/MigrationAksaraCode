@@ -16,10 +16,11 @@ test("Deep Ocean uses valid Android resource name and exact uploaded bytes", () 
   assert.deepEqual(bytes,fs.readFileSync(path.join(root,"android-native/aksara_ocean.jpg")));
   assert.match(read(main+"feature/chat/ChatWallpaper.kt"),/R\.drawable\.aksara_ocean/);
 });
-test("Cortex removes only onboarding heading, retains consent and content; quick labels use white Inter", () => {
+test("Cortex refreshed engineering onboarding retains consent and content; quick labels use white Inter", () => {
   const s = read(cortex);
   assert.doesNotMatch(s,/Text\("Cortex Initialization"/);
-  for (const text of ["Tanpa PRoot","Tanpa Root Access","Persistent Storage","Taip SETUJU untuk mula.","Awaiting Consent"]) assert.ok(s.includes(text));
+  for (const text of ["Your Engineering Workspace","Native ELF Loader without root access or PRoot","Native ELF Loader tanpa akses root atau PRoot","Native ELF Execution","Integrated Developer Toolchain","OpenCode & Hermes Agents","Local & Remote Workspaces","Persistent Storage","Background Execution","Taip SETUJU untuk mula.","Awaiting Consent"]) assert.ok(s.includes(text),text);
+  assert.match(s,/Type AGREE to begin\./);
   assert.match(s,/label in setOf\("GitHub","Packages","Doctor","Storage"\)\) uiTextColor\(pale\)/);
   assert.match(s,/fontFamily=FluidityTypography.body,fontWeight=FontWeight\(AksaraVisualPolicy\.opticalWeight\(500\)\)/);
 });
@@ -516,7 +517,8 @@ test("local inference remains gated and native speech binaries require an explic
   assert.match(speech,/providers\.gradleProperty\("aksaraWhisperSource"\)\.orNull/);
   assert.match(speech,/if\(whisperSource!=null\)\{[\s\S]*?externalNativeBuild/);
   const manifest=JSON.parse(read("android-native/app/src/main/assets/voice-model-candidates.json"));
-  assert.equal(manifest.status,"evaluation-only");
+  assert.equal(manifest.status,"approved");
+  assert.equal(manifest.models[0].status,"approved");
   assert.deepEqual(manifest.models.map(row=>row.id),["whisper-base-q5"]);
   assert.equal(manifest.models[0].file,"ggml-base-q5_1.bin");
   assert.match(gradle,/java\.srcDir\(if \(enableLocalGenerative\) "src\/localGenerative\/java" else "src\/noLocalGenerative\/java"\)/);

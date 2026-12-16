@@ -216,9 +216,10 @@ test("Migrated semantic surfaces keep raw status identity separate from localize
   assert.match(appearance,/fun uiStatusLabel\(raw:String\)/);
   assert.match(appearance,/return localizedUiStatus\(raw,uiLabel\("en","ms"\)=="ms"\)/);
   assert.match(appearance,/if\(!malay\)return raw/);
-  assert.match(design,/"active","online","connected"/);
-  assert.match(design,/"verified","completed"/);
-  assert.match(design,/s=="installed" \|\| s.startsWith\("installed ·"\)/);
+  const status=design.slice(design.indexOf("fun status(label:String)"),design.indexOf("val disabled get()"));
+  assert.match(status,/else->secondary/);
+  assert.match(status,/"failed","error","offline"/);
+  assert.match(status,/"resource restricted","rate limited","cooldown","timeout"/);
   assert.match(providers,/privateStatus get\(\) = AksaraSemanticColour.status\("Private"\)/);
   assert.match(adaptive,/AksaraText\(uiStatusLabel\(providerStatus\)/);
   assert.match(voice,/AksaraText\(uiStatusLabel\(label\),size=11f,color=AksaraSemanticColour.status\(label\)/);
@@ -243,11 +244,17 @@ test("Global visual policy reaches real workspace backing, native text and metri
   assert.match(browser,/setBackgroundColor\(webBackdrop\)/);
 });
 
-test("Thinking Mode uses the owner-approved global palette in both ink variants",()=>{
+test("Thinking Mode follows the owner-approved neutral status palette",()=>{
   const design=read(main+"core/design/AksaraDesign.kt");
-  assert.match(design,/s=="quick thinking"->ink\(0xFFF4C5D1,0xFF90475A\)/);
-  assert.match(design,/s=="autonomous"->ink\(0xFF80CFC0,0xFF155D55\)/);
-  assert.match(design,/s=="deep reasoning"->ink\(0xFFD6B2DB,0xFF7C4282\)/);
+  const status=design.slice(design.indexOf("fun status(label:String)"),design.indexOf("val disabled get()"));
+  const thinking=read(main+"feature/chat/NativeThinkingContent.kt");
+  assert.match(status,/else->secondary/);
+  assert.doesNotMatch(status,/"quick thinking"|"autonomous"|"deep reasoning"|0xFFF4C5D1|0xFF80CFC0|0xFFD6B2DB/);
+  assert.match(status,/"failed","error","offline"/);
+  assert.match(status,/"resource restricted","rate limited","cooldown","timeout"/);
+  assert.match(thinking,/aksaraMotionColor\(AksaraSemanticColour.status\(thinkingModeLabel\(id\)\)\)/);
+  assert.match(thinking,/semantics\{selected=active==index\}/);
+  assert.match(thinking,/if\(active==index\) AksaraText\(uiLabel\("Selected","Dipilih"\)/);
 });
 
 test("retired neural overview stays removed while mounted provider glyph and vector controls remain",()=>{
@@ -361,4 +368,13 @@ test("visual hotfix keeps shared wallpaper optics and six privacy sections",()=>
   assert.ok(order.every((x,i)=>x>=0&&(i===0||x>order[i-1])));
   assert.doesNotMatch(body,/Connector Permissions|App Permissions/);
   assert.ok(body.indexOf('uiLabel("Voice Data"')<body.indexOf("System speech recognition may use"));
+});
+
+test("literal audio and navigation icons cannot silently fall back to help",()=>{
+  const {iconRegistry,literalIconViolations}=require("../scripts/global-ui-audit.cjs");
+  const ids=iconRegistry(read(main+"core/design/AksaraVectorIcons.kt"),read(main+"core/design/HumanisticArtwork.kt"));
+  const file=main+"feature/chat/VoiceNotesContent.kt";
+  for(const id of ["history","audio-play","volume","nararouter","stop"])assert.ok(ids.has(id),id);
+  assert.deepEqual(literalIconViolations(file,'AudioControl("history", label, action)',ids),[]);
+  assert.deepEqual(literalIconViolations(file,'AksaraIcon("missing-test-icon", Modifier)',ids),["unregistered-icon:missing-test-icon"]);
 });
