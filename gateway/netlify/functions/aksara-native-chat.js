@@ -946,10 +946,13 @@ async function handler(event){
      const verified=provider==="gemini"?MODELS.has(answer.model):answer.taskRouteVerified===true;
      if(!verified||r.taskRoute&&(answer.provider!==r.taskRoute.provider||answer.model!==r.taskRoute.model))throw fail(502,"Project provider/model continuity could not be verified.");
     }
-    if(answer?.reply){if(answer.dispatchMetrics)dispatchMetrics=answer.dispatchMetrics;attempted.push({provider,status:200,latencyMs:Date.now()-started});if(r.purpose==="chat")Runtime.observe(provider,true,Date.now()-started);break;}
+    if(answer?.reply){if(answer.dispatchMetrics)dispatchMetrics=answer.dispatchMetrics;attempted.push({provider,status:200,latencyMs:Date.now()-started});if(r.purpose==="chat"){
+      const usage=answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage);
+      Runtime.observe(provider,true,Date.now()-started,200,Date.now(),0,{effort:r.effort,task:r.task,model:answer.model,reasoningTokens:usage?.reasoning,reasoningControlAccepted:answer.reasoningParameterSent===true});
+     }break;}
     const failed=answer?.attempts?.find(a=>a.provider===provider);
-    if(failed){lastStatus=Number(failed.status)||503;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started});if(r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),failed.retryAfterSeconds);}}
-   }catch(e){lastStatus=e.status||502;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started,...(provider==="gemini"?{...(e.geminiReason?{reason:e.geminiReason}:{}),...(e.geminiUpstreamReason?{upstreamReason:e.geminiUpstreamReason}:{}),...(e.geminiQuotaKinds?.length?{quotaKinds:e.geminiQuotaKinds}:{}),...(e.retryAfterSeconds?{retryAfterSeconds:e.retryAfterSeconds}:{})}:{})});if(!control.signal.aborted&&r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),e.retryAfterSeconds);}if(emitted||control.signal.aborted)throw e;}
+    if(failed){lastStatus=Number(failed.status)||503;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started});if(r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),failed.retryAfterSeconds,{effort:r.effort,task:r.task});}}
+   }catch(e){lastStatus=e.status||502;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started,...(provider==="gemini"?{...(e.geminiReason?{reason:e.geminiReason}:{}),...(e.geminiUpstreamReason?{upstreamReason:e.geminiUpstreamReason}:{}),...(e.geminiQuotaKinds?.length?{quotaKinds:e.geminiQuotaKinds}:{}),...(e.retryAfterSeconds?{retryAfterSeconds:e.retryAfterSeconds}:{})}:{})});if(!control.signal.aborted&&r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),e.retryAfterSeconds,{effort:r.effort,task:r.task});}if(emitted||control.signal.aborted)throw e;}
    answer=null;
   }
   if(!answer?.reply){

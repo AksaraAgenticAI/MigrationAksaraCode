@@ -1944,6 +1944,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val synthesisInput=pendingOwnerSynthesis
         if(synthesisInput!=null&&activeRequestId==requestId&&currentCoroutineContext().isActive&&
             contextReadable&&savedContext.memoryEnabled&&finishedAnswer(state.value.messages,assistant.id)){
+            mutable.update{it.copy(responsePhase="dreaming_memory")}
             try{
                 val delivered=state.value.messages.firstOrNull{it.id==assistant.id&&!it.incomplete}
                 val proposal:(suspend (String)->String?)?=if(delivered==null||LocalChatRoute.localUser(user)||!AdaptivePoolConsent.allowed(getApplication<Application>()))null
