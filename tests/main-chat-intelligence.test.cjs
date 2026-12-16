@@ -196,14 +196,21 @@ test("Veil of Clouds is the default and retired wallpapers stay removed",()=>{
 });
 
 
-test("MCP is accessible from Attachment with explicit per-call approval",()=>{
+test("MCP is accessible via Attachment and Connectors with explicit per-call approval",()=>{
  const overlay=read("feature/chat/AksaraOverlay.kt");
  const mcp=read("feature/chat/McpAdaptiveContent.kt");
  const service=read("core/mcp/McpIntegrationService.kt");
  const client=read("core/mcp/StreamableMcpClient.kt");
  const screen=read("feature/chat/AksaraScreen.kt");
  assert.doesNotMatch(overlay,/McpAdaptiveContent\(\)/);
- assert.match(screen,/onMcpPlugins=\{open\("mcp-plugins"\)\}/);
+ const connectors=read("feature/chat/AksaraConnectorsDialog.kt");
+ const attachments=read("feature/chat/AttachmentsPopover.kt");
+ assert.match(screen,/AttachmentsPopover\([^\n]*onConnectors=\{open\("connectors"\)\}/);
+ assert.match(attachments,/"Connectors" -> onConnectors\(\)/);
+ assert.match(screen,/AksaraConnectorsDialog\(onClose=\{dismissOverlay\(\)\},onSkill=\{open\("plugins"\)\},onMcp=\{open\("mcp-plugins"\)\}\)/);
+ assert.match(connectors,/AksaraButton\("MCP",onMcp,[^\n]*icon="mcp-plugins"/);
+ assert.match(screen,/"plugins","mcp-plugins"->"connectors"/);
+ assert.doesNotMatch(attachments,/AttachmentMenuItem\([^\n]*"PluginHub"/);
  assert.match(screen,/McpPluginsDialog\(onClose=/);
  assert.match(mcp,/McpIntegrationService\.get\(context\.applicationContext\)/);
  assert.match(mcp,/service\.enablePublic\(entry\.id\)/);
