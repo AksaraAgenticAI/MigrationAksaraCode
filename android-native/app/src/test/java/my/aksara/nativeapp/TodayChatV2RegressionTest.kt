@@ -52,6 +52,8 @@ class TodayChatV2RegressionTest {
         assertEquals("Menyimpan mesej",ChatResponseLifecycle.label("saving"))
         assertEquals("Menghubungi backend",ChatResponseLifecycle.label("connecting"))
         assertEquals("Connecting to backend",ChatResponseLifecycle.label("connecting",true))
+        assertEquals("Connecting to provider...",ChatResponseLifecycle.label("provider_connecting",true))
+        assertEquals("Searching for information...",ChatResponseLifecycle.label("researching",true))
         assertEquals("Generating response",ChatResponseLifecycle.label("streaming",true))
         assertEquals("Dreaming Memory is working...",ChatResponseLifecycle.label("dreaming_memory",true))
         assertEquals("Saving conversation",ChatResponseLifecycle.label("finalizing",true))

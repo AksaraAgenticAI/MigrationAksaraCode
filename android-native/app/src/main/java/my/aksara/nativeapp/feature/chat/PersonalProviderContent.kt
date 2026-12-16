@@ -105,7 +105,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     AksaraText(uiLabel("Thinking Mode","Mod Pemikiran"),size=13f,weight=550,maxLines=1,softWrap=false)
                     AdaptiveQualifier(uiLabel("Routing","Laluan"))
                 }
-                AksaraText(thinkingModeLabel(state.mode),size=AksaraTypeRole.STATUS.size,color=AksaraSemanticColour.status(thinkingModeLabel(state.mode)))
+                AksaraText(thinkingModeLabel(state.mode),size=AksaraTypeRole.STATUS.size,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(thinkingModeLabel(state.mode)))
             }
         }
     }
@@ -164,7 +164,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 }.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                     ProviderBrandIcon(p.id,Modifier.size(ProviderListIconSize),AksaraColors.muted,navigationInk=tab=="BYOK")
                     AksaraText(p.name,Modifier.weight(1f),size=13f,weight=550)
-                    AksaraText(if(saved!=null) uiLabel("Saved","Disimpan") else uiLabel("Configure","Konfigurasi"),size=10f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(if(saved!=null) uiLabel("Saved","Disimpan") else uiLabel("Configure","Konfigurasi"),size=10f,weight=AksaraTypeRole.STATUS.weight,color=AksaraUnifiedGlass.secondary)
                 }
             }
             if(showRefresh)AksaraButton(uiLabel("Refresh","Muat Semula"),{

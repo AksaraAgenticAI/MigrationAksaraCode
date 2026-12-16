@@ -78,6 +78,11 @@ internal fun localModelRamGuidance(model:LocalModelCandidate):String=when(model.
     else->model.tier
 }
 
+// Model directory status uses secondary typography, not a separate rainbow palette.
+internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
+    if(label.trim().lowercase(java.util.Locale.ROOT) in setOf("failed","error","auth error","offline","misconfigured","backend unreachable","runtime / dependency failure","timeout","rate limited","cooldown","install interrupted","interrupted","installed · degraded"))
+        AksaraSemanticColour.status(label) else AksaraUnifiedGlass.secondary
+
 @Composable internal fun AdaptiveMenuContent(state:ChatState,onOpen:(String)->Unit){
     val app=LocalContext.current.applicationContext as Application
     var localRows by remember{mutableStateOf<List<LocalModelUiRow>?>(null)}
@@ -109,8 +114,8 @@ internal fun localModelRamGuidance(model:LocalModelCandidate):String=when(model.
                     AdaptiveQualifier(qualifier)
                 }
                 val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->ChatGptTrialOwner.status;AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.DREAMING->dreamingDisplayStatus(state.memoryEnabled,localRows.orEmpty());AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
-                val statusColour=AksaraSemanticColour.status(providerStatus)
-                AksaraText(uiStatusLabel(providerStatus),size=AksaraTypeRole.STATUS.size,line=14f,color=statusColour,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+                val statusColour=aiModelStatusInk(providerStatus)
+                AksaraText(uiStatusLabel(providerStatus),size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=statusColour,textAlign=androidx.compose.ui.text.style.TextAlign.End)
             }
         }
     }
@@ -247,15 +252,15 @@ internal object LocalModelOperationOwner {
                     AksaraText(model.sizeLabel,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
                 }
                 when{
-                    working&&operation=="Download"->AksaraText(if(owner.networkWaiting)uiStatusLabel("Waiting for Network") else if(amount==null||amount.second<=0)uiStatusLabel("Downloading") else if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,color=AksaraSemanticColour.status(if(transfer==100)"Verifying" else "Downloading"))
-                    working->AksaraText(uiStatusLabel(operation),size=10f,color=AksaraSemanticColour.status(operation))
-                    row.selected->AksaraText(uiStatusLabel("Default"),size=10f,color=AksaraSemanticColour.status("Default"))
-                    row.installed->AksaraText(uiStatusLabel("Installed"),size=10f,color=AksaraSemanticColour.status("Installed"))
+                    working&&operation=="Download"->AksaraText(if(owner.networkWaiting)uiStatusLabel("Waiting for Network") else if(amount==null||amount.second<=0)uiStatusLabel("Downloading") else if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(if(transfer==100)"Verifying" else "Downloading"))
+                    working->AksaraText(uiStatusLabel(operation),size=10f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(operation))
+                    row.selected->AksaraText(uiStatusLabel("Default"),size=10f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk("Default"))
+                    row.installed->AksaraText(uiStatusLabel("Installed"),size=10f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk("Installed"))
                     else->Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){
                         AksaraButton(uiLabel("Download","Muat turun"),{
                             run(model.id,"Download"){LocalChatRuntime.download(app,model.id,owner::report)}
                         },height=34.dp,size=10f,enabled=idle&&row.available)
-                        if(!row.available)AksaraText(uiStatusLabel(row.status.ifBlank{"Unavailable"}),size=10f,color=AksaraSemanticColour.status(row.status.ifBlank{"Unavailable"}))
+                        if(!row.available)AksaraText(uiStatusLabel(row.status.ifBlank{"Unavailable"}),size=10f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(row.status.ifBlank{"Unavailable"}))
                     }
                 }
             }

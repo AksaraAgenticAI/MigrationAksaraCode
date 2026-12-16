@@ -862,8 +862,10 @@ async function handler(event){
  const intentEligible=!greetingFastPath&&p.nativeIntentRouting===true&&!p.nativeSynthesis&&flags.toolExecutionEnabled&&r.purpose==="chat"&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&Intent.eligible(r.q)&&!PRIVATE.test(r.q);
  const recoveryEligible=intentEligible&&Intent.recoveryHint(r.q)&&!Intent.explicitVeto(r.q);
  let intentDecision=null;
+ const reportStage=phase=>{if(p.nativeLifecycleEvents===true&&typeof event.onStage==="function"&&!control.signal.aborted){try{event.onStage(phase);}catch(_){/* status cannot affect inference */}}};
  const intentStarted=Date.now();
  if(intentEligible&&p.nativeIntentResolved!==true){
+  reportStage("semantic_intent");
   const decision=await resolveIntent(r,ai,control.signal,Math.min(deadline-13000,Date.now()+8500)).catch(()=>null);
   intentDecision=decision;
   if(decision&&nativeHandoff.has(decision.action)){
@@ -888,7 +890,7 @@ async function handler(event){
   let research={sources:[],status:"not_requested"};
   if(flags.researchEnabled&&flags.toolExecutionEnabled&&(r.search||r.url)){
    const researchDeadline=Math.min(deadline-11000,Date.now()+9000),budget=researchDeadline-Date.now();
-   if(budget>0){const rc=requestControl(budget,control.signal);try{research=await nativeResearch(publicResearchRequest(r),rc.signal,researchDeadline);if(!r.url&&r.search&&researchDeadline-Date.now()>1200){const publicQuery=r.publicQuery||r.webQuery||r.q;let ranked=await Potential.rerankPublic(publicQuery,research.sources,{ai,signal:rc.signal});if(!ranked.some(s=>Number.isFinite(s.rerankScore))&&researchDeadline-Date.now()>1200)ranked=await Potential.embedPublic(publicQuery,ranked,{signal:rc.signal});research={...research,sources:ranked};}}catch(_){research={sources:[],status:"research_unavailable"};}finally{rc.close();}}
+   if(budget>0){reportStage("researching");const rc=requestControl(budget,control.signal);try{research=await nativeResearch(publicResearchRequest(r),rc.signal,researchDeadline);if(!r.url&&r.search&&researchDeadline-Date.now()>1200){const publicQuery=r.publicQuery||r.webQuery||r.q;let ranked=await Potential.rerankPublic(publicQuery,research.sources,{ai,signal:rc.signal});if(!ranked.some(s=>Number.isFinite(s.rerankScore))&&researchDeadline-Date.now()>1200)ranked=await Potential.embedPublic(publicQuery,ranked,{signal:rc.signal});research={...research,sources:ranked};}}catch(_){research={sources:[],status:"research_unavailable"};}finally{rc.close();}}
   }
   if(r.crawl&&research.webReadReport&&(!research.sources.length||/\b(?:senaraikan|list)\b.{0,60}\b(?:halaman|pages|url)\b/i.test(r.q)&&!/\b(?:ringkas|analisis|terangkan|banding|summary|summari[sz]e|analyse|analyze)\b/i.test(r.q))){const report=research.webReadReport;const sources=research.sources.map(({title,url})=>({title,url}));const output={reply:WebReader.reportText(report),provider:"aksara_local",model:"native-web-crawler-v2",sources,toolsUsed:sources.length?["native_web_crawl"]:[],researchStatus:research.status,webReadReport:report,reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
   const ctx=contextFor(r,research);
@@ -927,6 +929,7 @@ async function handler(event){
   for(const [index,provider] of order.entries()){
    const started=Date.now();
    if(control.signal.aborted||inferenceDeadline-Date.now()<800)break;
+   reportStage("provider_connecting");
    try{
     if(provider==="gemini"){
      dispatchMetrics=contextMetrics(system,question,actual.history);

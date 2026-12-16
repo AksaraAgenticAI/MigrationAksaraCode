@@ -42,6 +42,7 @@ data class NativeActionDirective(val action:String,val prompt:String,val provide
 }
 sealed interface ChatEvent {
     data class Delta(val text: String) : ChatEvent
+    data class Stage(val phase:String):ChatEvent
     data class Done(val reply: String, val provider: String, val sources: List<Pair<String, String>>,
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
@@ -57,6 +58,7 @@ object Ndjson {
         val item = try { JSONObject(line) } catch (e: Exception) { throw IOException("Aliran respons tidak lengkap.", e) }
         return when (item.optString("type")) {
             "delta" -> ChatEvent.Delta(item.getString("text"))
+            "stage" -> item.optString("phase").takeIf{it in setOf("semantic_intent","provider_connecting","researching")}?.let{ChatEvent.Stage(it)}
             "done" -> {
                 val reply = item.optString("reply").ifBlank { throw IOException("Jawapan pelayan kosong.") }
                 if (reply.length > SESSION_MESSAGE_MAX_CHARS) throw IOException("Jawapan melebihi had.")
