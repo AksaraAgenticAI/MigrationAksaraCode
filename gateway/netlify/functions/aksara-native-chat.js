@@ -924,7 +924,7 @@ async function handler(event){
     reportStage("provider_connecting");
     unifiedStarted=Date.now();
     const result=provider==="gemini"?
-     await gemini({...r,unifiedIntent},combinedSystem,unifiedPrompt.question,[{functionDeclarations:[Intent.unifiedDeclaration()]}],{signal:capabilityControl.signal,deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
+     await gemini({...r,unifiedIntent},combinedSystem,unifiedPrompt.question,[{functionDeclarations:[Intent.unifiedGeminiDeclaration()]}],{signal:capabilityControl.signal,deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
      await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],nativeTransport:true,observeRuntime:false,cloudflareAI:ai,deadline:attemptDeadline,timeoutMs:Math.max(1,Math.min(r.effort==="high"?11000:8000,attemptDeadline-Date.now())),signal:capabilityControl.signal,reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
     if(!capabilityControl.signal.aborted&&result?.nativeAction)intentDecision=result.nativeAction;
     else if(!capabilityControl.signal.aborted&&result?.reply)unifiedAnswer=result;
@@ -932,14 +932,15 @@ async function handler(event){
   }catch(_){/* Unsupported/failed optional attempt: retain existing semantic preflight. */}
   finally{capabilityControl.close();if(unifiedStarted)unifiedIntentMs=Date.now()-unifiedStarted;}
  }
+ if(control.signal.aborted){control.close();return response(499,{error:"Cancelled."});}
  const intentStarted=Date.now();
  if(intentEligible&&p.nativeIntentResolved!==true&&!unifiedAnswer){
   if(!intentDecision){
    reportStage("semantic_intent");
    intentDecision=await resolveIntent(r,ai,control.signal,Math.min(deadline-13000,Date.now()+8500)).catch(()=>null);
   }
+  if(control.signal.aborted){control.close();return response(499,{error:"Cancelled."});}
   const decision=intentDecision;
-  intentDecision=decision;
   if(decision&&nativeHandoff.has(decision.action)){
    if(!PRIVATE.test(r.q)){control.close();return response(200,handoff(decision));}
   }

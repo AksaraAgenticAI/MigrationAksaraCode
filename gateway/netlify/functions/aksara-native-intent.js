@@ -40,6 +40,12 @@ const unifiedInstruction=SYSTEM.split("\n").slice(1,4).join("\n").replace("Choos
 function unifiedDeclaration(){
  return {name:UNIFIED_NAME,description:"Propose one actual application action requested in the current turn. Never execute or claim a result. For ordinary conversation, do not call this function.",parameters:{type:"object",properties:{action:{type:"string",enum:UNIFIED_ACTIONS},prompt:{type:"string",description:"Faithful visual prompt for studio.generate or requested topic for deep_research; empty for other actions."}},required:["action","prompt"],additionalProperties:false}};
 }
+// Gemini's existing pinned-tool adapter uses parametersJsonSchema rather
+// than the OpenAI-compatible function.parameters wire property.
+function unifiedGeminiDeclaration(){
+ const {name,description,parameters}=unifiedDeclaration();
+ return {name,description,parametersJsonSchema:parameters};
+}
 function parseUnifiedCall(name,args,q){
  if(name!==UNIFIED_NAME||!args||typeof args!=="object"||Array.isArray(args)||Object.keys(args).some(k=>!["action","prompt"].includes(k)))return null;
  const decision=parse(JSON.stringify(args),q);
@@ -75,4 +81,4 @@ function requestsUrlRead(question){
 function publicWebAllowed(r,q,raw){
  return r.purpose==="chat"&&!raw.nativeSynthesis&&!r.episode&&!r.doc&&!r.media.length&&!r.files.length&&(!r.privateContext||r.contextFallback===true)&&!r.skillContext&&!webDenied(q);
 }
-module.exports={SYSTEM,ACTIONS,eligible,simpleGreeting,webDenied,researchRequested,requestsUrlRead,explicitVeto,parse,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedInstruction,parseUnifiedCall,choose};
+module.exports={SYSTEM,ACTIONS,eligible,simpleGreeting,webDenied,researchRequested,requestsUrlRead,explicitVeto,parse,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedGeminiDeclaration,unifiedInstruction,parseUnifiedCall,choose};

@@ -1600,3 +1600,65 @@ test("combined intent tool is a validated proposal, never an execution",()=>{
  assert.equal(I.parseUnifiedCall(tool.name,{action:"system.monitor",prompt:"",extra:true},"semak status"),null);
  assert.equal(I.parseUnifiedCall("unregistered",{action:"web.search",prompt:""},"cari web"),null);
 });
+
+test("Gemini unified adapter uses AUTO and returns only one validated answer or action",async()=>{
+ const I=require("../netlify/functions/aksara-native-intent"),P=require("../netlify/functions/aksara-native-provider-potential");
+ const old=process.env.GEMINI_MODEL_FAST;process.env.GEMINI_MODEL_FAST="gemini-3.5-flash-lite";
+ try{
+  await Credentials.run(adaptiveEvent({gemini:adaptiveRow("synthetic-gemini-key")}),async()=>{
+   const model="gemini-3.5-flash-lite",question="lukis kucing";
+   P.observe("gemini","functionCalling",Date.now(),model);
+   const r={...G.validate(req({question})),unifiedIntent:{model,question}};
+   const tools=[{functionDeclarations:[I.unifiedGeminiDeclaration()]}];
+   const call={functionCall:{name:I.unifiedDeclaration().name,args:{action:"studio.generate",prompt:"A cat"}}};
+   let count=0;
+   const send=parts=>async(url,opts)=>{
+    count++;
+    const wire=JSON.parse(opts.body);
+    assert.match(url,/\/models\/gemini-3\.5-flash-lite:generateContent$/);
+    assert.equal(wire.toolConfig.functionCallingConfig.mode,"AUTO");
+    assert.equal(wire.tools[0].functionDeclarations[0].parametersJsonSchema.additionalProperties,false);
+    assert.equal(wire.tools[0].functionDeclarations[0].parameters,undefined);
+    return Response.json({candidates:[{finishReason:"STOP",content:{parts}}]});
+   };
+   const run=parts=>G.gemini(r,"system","question",tools,{deadline:Date.now()+10000,fetchFn:send(parts)});
+   const answer=await run([{text:"fixture answer"}]);
+   assert.equal(answer.reply,"fixture answer");
+   assert.equal(answer.nativeAction,undefined);
+   const action=await run([call]);
+   assert.equal(action.nativeAction.action,"studio.generate");
+   assert.equal(action.nativeAction.provider,"gemini");
+   assert.equal(action.reply,undefined);
+   await assert.rejects(run([{text:"mixed text"},call]),e=>e.status===502);
+   assert.equal(count,3);
+   return {statusCode:200,body:"{}"};
+  });
+ }finally{if(old===undefined)delete process.env.GEMINI_MODEL_FAST;else process.env.GEMINI_MODEL_FAST=old;}
+});
+test("fixed-model OpenAI-compatible unified adapter validates completed function proposal and preserves normal answer",async()=>{
+ const I=require("../netlify/functions/aksara-native-intent"),P=require("../netlify/functions/aksara-native-provider-potential"),R=require("../netlify/functions/aksara-native-provider-router");
+ const old=process.env.AKSARA_FREE_FALLBACKS,original=global.fetch;process.env.AKSARA_FREE_FALLBACKS="true";
+ const model="openai/gpt-oss-120b",question="lukis kucing";
+ let count=0,choice={finish_reason:"stop",message:{content:"fixture answer"}};
+ global.fetch=async(url,opts)=>{
+  count++;assert.equal(url,"https://api.groq.com/openai/v1/chat/completions");
+  const body=JSON.parse(opts.body);assert.equal(body.model,model);assert.equal(body.tool_choice,"auto");assert.equal(body.stream,undefined);
+  assert.equal(body.tools[0].function.name,I.unifiedDeclaration().name);
+  return Response.json({model,choices:[{index:0,...choice}]});
+ };
+ try{
+  await Credentials.run(adaptiveEvent({groq:adaptiveRow()}),async()=>{
+   assert.equal(await R.unifiedIntentModel("groq"),null);
+   P.observe("groq","functionCalling",Date.now(),model);
+   assert.equal(await R.unifiedIntentModel("groq"),model);
+   const run=()=>R.complete({system:"fixture",history:[],question,only:["groq"],deadline:Date.now()+10000,timeoutMs:8000,unifiedIntent:{model,question}});
+   const answer=await run();assert.equal(answer.reply,"fixture answer");
+   choice={finish_reason:"tool_calls",message:{content:null,tool_calls:[{type:"function",id:"fixture-call",function:{name:I.unifiedDeclaration().name,arguments:JSON.stringify({action:"studio.generate",prompt:"A cat"})}}]}};
+   const action=await run();assert.equal(action.nativeAction.action,"studio.generate");assert.equal(action.reply,undefined);
+   choice.message.content="mixed text";
+   const rejected=await run();assert.equal(rejected.error,"unified_intent_unavailable");
+   assert.equal(count,3);
+   return {statusCode:200,body:"{}"};
+  });
+ }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
+});

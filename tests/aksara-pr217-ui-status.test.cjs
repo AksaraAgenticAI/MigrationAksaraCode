@@ -4,7 +4,7 @@ const main="android-native/app/src/main/java/my/aksara/nativeapp/";
 test("negotiated native status frames reflect actual operation boundaries",()=>{
  const gateway=read("gateway/netlify/functions/aksara-native-chat.js");
  assert.match(gateway,/nativeLifecycleEvents===true/);
- assert.match(gateway,/reportStage\("semantic_intent"\);\s*const decision=await resolveIntent/);
+ assert.match(gateway,/reportStage\("semantic_intent"\);\s*intentDecision=await resolveIntent/);
  assert.match(gateway,/reportStage\("provider_connecting"\);\s*try/);
  assert.match(read("gateway/netlify/functions/aksara-native-stream.mjs"),/onStage:phase=>emit\(\{type:"stage",phase\}\)/);
  const transport=read(main+"feature/chat/ChatInferenceTransport.kt");
