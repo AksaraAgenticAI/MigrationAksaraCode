@@ -174,3 +174,9 @@ test('Quote attribution contains author and clickable source but not the work ti
  assert.match(catalog,/fun compactPhilosophyAttribution/);
  assert.match(read(chat+'AksaraScreen.kt'),/message\.model=="local-philosophy-quote"\)compactPhilosophyAttribution\(visibleMessage\)/);
 });
+
+test('root Sara playful idle glass inherits the shared workspace backdrop',()=>{
+ const screen=read(chat+'AksaraScreen.kt'),sara=read(chat+'SaraCharacterOwner.kt');
+ assert.match(sara,/if\(phrase!=null\)\s*\{[\s\S]*?AksaraGlassSurface\(/);
+ assert.match(screen,/CompositionLocalProvider\(LocalBackdrop provides workspaceBackdrop\)\s*\{\s*SaraCharacterLayer\(saraCharacterOwner,Modifier\.matchParentSize\(\),visible=!cameraVisionOpen&&!islandOpen,\s*hideIdleAnchor=[^\n]+\)\s*\}/);
+});

@@ -701,8 +701,11 @@ const val WelcomeText = "Good to see you, curious mind."
             }
         }
     } else SideEffect{islandHeight=0}
-    SaraCharacterLayer(saraCharacterOwner,Modifier.matchParentSize(),visible=!cameraVisionOpen&&!islandOpen,
-        hideIdleAnchor=overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||saraShortcutsVisible)
+    // The root Sara layer stays mounted across anchor/island transitions; its idle bubble needs the shared workspace backdrop.
+    CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
+        SaraCharacterLayer(saraCharacterOwner,Modifier.matchParentSize(),visible=!cameraVisionOpen&&!islandOpen,
+            hideIdleAnchor=overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()||saraShortcutsVisible)
+    }
     }
 
     }
