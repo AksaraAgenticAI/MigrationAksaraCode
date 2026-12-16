@@ -19,6 +19,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.mcp.McpConnectorCatalog
@@ -69,8 +71,12 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
     }
     fun back() {
         if (busy) { operation?.cancel(); return }
-        githubFlow?.let{flow->scope.launch{runCatching{McpOAuth.cancelGitHubDevice(context,flow)}}}
-        googleFlow?.let{ticket->scope.launch{GoogleConnectorAuthorization.cancelResolution(context,ticket)}}
+        githubFlow?.let{flow->scope.launch(start=CoroutineStart.UNDISPATCHED){
+            withContext(NonCancellable){runCatching{McpOAuth.cancelGitHubDevice(context,flow)}}
+        }}
+        googleFlow?.let{ticket->scope.launch(start=CoroutineStart.UNDISPATCHED){
+            withContext(NonCancellable){runCatching{GoogleConnectorAuthorization.cancelResolution(context,ticket)}}
+        }}
         githubFlow = null; googleFlow = null
         when {
             entry != null -> { entryId = null; tools = emptyList(); chosen = emptySet() }
@@ -196,7 +202,9 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
                                 AksaraButton(uiLabel("Cancel","Batal"), {
                                     operation?.cancel()
                                     githubFlow=null
-                                    scope.launch{McpOAuth.cancelGitHubDevice(context,flow)}
+                                    scope.launch(start=CoroutineStart.UNDISPATCHED){
+                                        withContext(NonCancellable){runCatching{McpOAuth.cancelGitHubDevice(context,flow)}}
+                                    }
                                 }, Modifier.fillMaxWidth())
                             }
                         }

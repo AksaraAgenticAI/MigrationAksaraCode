@@ -240,8 +240,11 @@ internal object McpOAuth {
         }else flow
     }
     suspend fun cancelGitHubDevice(context:Context,flow:GitHubDeviceGrant)=withContext(Dispatchers.IO){
-        McpIntegrationService.get(context).withAuthorizationEpoch(flow.epoch){
-            McpServerRegistry(context).discardGitHubDevice(flow.deviceCode)
+        val service=McpIntegrationService.get(context)
+        // Revoked transactions are already invalid; cancellation is idempotent.
+        if(service.authorizationEpoch()==flow.epoch){
+            try{service.withAuthorizationEpoch(flow.epoch){McpServerRegistry(context).discardGitHubDevice(flow.deviceCode)}}
+            catch(e:IllegalStateException){if(service.authorizationEpoch()==flow.epoch)throw e}
         }
     }
 

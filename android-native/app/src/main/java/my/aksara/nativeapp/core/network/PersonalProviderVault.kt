@@ -64,16 +64,22 @@ internal class PersonalProviderVault(context:Context) {
             val container=if(legacy)JSONObject().put("profiles",JSONArray(source)) else JSONObject(source)
             val rows=container.getJSONArray("profiles")
             require(rows.length()<=PersonalProviderCatalog.providers.size)
+            var revisionMigrated=false
             val profiles=(0 until rows.length()).map{i->
                 val item=rows.getJSONObject(i)
                 val provider=item.getString("provider")
                 PersonalProviderCatalog.provider(provider)
                 val model=item.getString("model")
                 require(PersonalProviderCatalog.validModel(model))
+                val revision=item.optString("revision").ifBlank{
+                    revisionMigrated=true
+                    java.util.UUID.randomUUID().toString()
+                }
+                require(revision.matches(Regex("[a-f0-9-]{36}")))
                 Credential(Profile(provider,model,item.optInt("contextTokens").takeIf{it>0},item.optInt("outputTokens").takeIf{it>0},item.optJSONArray("reasoning")?.let{a->(0 until minOf(a.length(),16)).map{a.optString(it)}.toSet()}.orEmpty(),item.optBoolean("toolCalling",false),
                     item.optJSONArray("outputModalities")?.let{a->(0 until minOf(a.length(),32)).map{a.optString(it)}.filter{it in setOf("text","image","video","audio","embedding")}.toSet()}.orEmpty(),
                     item.optString("mediaAdapter").takeIf{it in setOf("openrouter_image","openrouter_video","openrouter_speech","openrouter_transcription","openrouter_music")},item.optBoolean("mediaReference",false),
-                    item.optJSONArray("mediaMethods")?.let{rows->(0 until minOf(rows.length(),256)).map{rows.optString(it)}.toSet()}.orEmpty()),item.getString("secret"))
+                    item.optJSONArray("mediaMethods")?.let{rows->(0 until minOf(rows.length(),256)).map{rows.optString(it)}.toSet()}.orEmpty()),item.getString("secret"),revision=revision)
             }.also{rows->require(rows.map{it.profile.provider}.distinct().size==rows.size)}
             val a=container.optJSONObject("access")
             val access=if(a==null)Access()else Access(a.getString("mode"),a.getString("provider"),a.getInt("outputBudget"),a.getInt("maxCalls"),a.optBoolean("publicResearch",false),a.optBoolean("billingFallback",false),a.optBoolean("transientFallback",false))
@@ -88,7 +94,7 @@ internal class PersonalProviderVault(context:Context) {
                 Credential(Profile(id,"adaptive"),row.getString("secret"),account,row.getString("revision").also{require(it.matches(Regex("[a-f0-9-]{36}")))})
             }
             require(adaptive.map{it.profile.provider}.distinct().size==adaptive.size)
-            return Stored(profiles,access,adaptive)
+            return Stored(profiles,access,adaptive).also{if(revisionMigrated)persist(it)}
         }finally{plain.fill(0)}
     }
     private fun persist(stored:Stored){
@@ -109,7 +115,7 @@ internal class PersonalProviderVault(context:Context) {
         val stored=load()
         // Changing the key or selected model revokes previously granted use.
         ProviderTelemetry.clear("byok_"+provider)
-        persist(Stored(stored.profiles.filterNot{it.profile.provider==provider}+Credential(Profile(provider,model.id,model.contextTokens,model.outputTokens,model.reasoning,model.toolCalling,model.outputModalities,model.mediaAdapter,model.mediaReference,model.methods),secret),
+        persist(Stored(stored.profiles.filterNot{it.profile.provider==provider}+Credential(Profile(provider,model.id,model.contextTokens,model.outputTokens,model.reasoning,model.toolCalling,model.outputModalities,model.mediaAdapter,model.mediaReference,model.methods),secret,revision=java.util.UUID.randomUUID().toString()),
             if(stored.access.provider==provider)Access()else stored.access,stored.adaptive))
     }
     fun adaptiveRevisions():Map<String,String> = synchronized(lock){load().adaptive.associate{it.profile.provider to it.revision}}

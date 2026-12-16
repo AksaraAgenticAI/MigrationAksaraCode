@@ -30,6 +30,23 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
+      - name: Full restriction inventory for the authorized refinement audit
+        if: github.head_ref == 'aksara/post-build-intelligence-experience'
+        id: restriction-inventory
+        run: |
+          set -euo pipefail
+          node --check scripts/audit-restrictions.cjs
+          mkdir -p "$RUNNER_TEMP/restriction-inventory"
+          node scripts/audit-restrictions.cjs > "$RUNNER_TEMP/restriction-inventory/inventory.json"
+          node -e 'const r=require(process.argv[1]); if(r.eligible!==r.scanned || r.failures.length) process.exit(1); console.log(JSON.stringify({revision:r.revision,eligible:r.eligible,scanned:r.scanned,lines:r.lines,counts:r.counts,areas:r.areas},null,2))' "$RUNNER_TEMP/restriction-inventory/inventory.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload restriction inventory (candidate evidence only)
+        if: ${{ !cancelled() && (steps.restriction-inventory.outcome == 'success' || steps.restriction-inventory.outcome == 'failure') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aksara-restriction-inventory
+          path: ${{ runner.temp }}/restriction-inventory/inventory.json
+          retention-days: 7
+          if-no-files-found: error
       - name: Aksara Forge foundation validation
         run: |
           node --test forge/*.test.cjs
