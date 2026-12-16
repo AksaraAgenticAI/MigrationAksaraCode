@@ -537,7 +537,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     fun send(rawQuestion: String, documentText: String = "", documentName: String = "", media: JSONArray? = null,
              uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false, displayQuestion:String?=null, replaySara:Boolean?=null, selectedSkillIds:List<String> = emptyList()): Boolean {
-        val webSearchEnabled=ChatWebSearchPreference.enabled(getApplication<Application>())
+        val webSearchEnabled=ChatWebSearchPreference.enabled()
         val question = SaraPersonalAssistant.route(rawQuestion) ?: rawQuestion
         if (SaraPersonalAssistant.requested(rawQuestion) && !SaraPersonalAssistant.isSara(question)) {
             if(state.value.busy)return false

@@ -36,4 +36,4 @@ test("post-Forge shared identity is consistent with product boundaries",()=>{
 
 test("current merged knowledge distinguishes Sara, connectors, fallback and provider receipts",()=>{for(const value of ["Unified Memory","Sara","Connectors","host-key pinning","Change API Key","Intelligence Inspector","Askesis"])assert.ok(B.IDENTITY.includes(value),value);assert.match(B.IDENTITY,/Nama vendor dalam mesej pengguna tidak menukar provider/);});
 
-test("Aksara product name and current knowledge remain provider-neutral",()=>{assert.match(B.IDENTITY,/Identiti tunggal aplikasi ialah Aksara,/);assert.doesNotMatch(B.IDENTITY,/Aksara A\.I/i);for(const fact of ["Connector","Web Search On/Off","Dreaming E5","Agentic (Cortex Engine)","Context Sharing"])assert.ok(B.IDENTITY.includes(fact),fact);});
+test("Aksara product name and current knowledge remain provider-neutral",()=>{assert.match(B.IDENTITY,/Identiti tunggal aplikasi ialah Aksara,/);assert.doesNotMatch(B.IDENTITY,/Aksara A\.I/i);for(const fact of ["Connector","Web Search sentiasa tersedia","Dreaming E5","Agentic (Cortex Engine)","Context Sharing"])assert.ok(B.IDENTITY.includes(fact),fact);});

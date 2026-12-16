@@ -274,7 +274,7 @@
         "Web Intelligence ialah laluan untuk untuk membaca kandungan HTTPS awam, menyelesaikan URL daripada konteks chat dan melakukan crawl terkawal dalam domain yang sama.",
         "Kandungan yang berjaya dibaca boleh dihantar sebagai bukti kepada provider yang menjawab. Pembaca HTML bukan browser yang menjalankan JavaScript.",
         "Status akses web sebenar mesti disahkan melalui hasil tool. Jangan anggap PR atau nama feature sebagai bukti deployment berjaya.",
-        "Web Search biasa ialah selector On/Off dalam Attachment, lalai On dan disimpan. URL reading, Deep Research, MCP dan carian visual eksplisit mempunyai laluan sendiri."
+        "Web Search biasa sentiasa tersedia apabila diperlukan; Attachment membuka penerangan ringkas tanpa selector. URL reading, Deep Research, MCP dan carian visual eksplisit mempunyai laluan sendiri."
       ]
     },
     {

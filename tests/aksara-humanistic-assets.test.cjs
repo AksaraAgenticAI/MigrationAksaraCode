@@ -282,8 +282,12 @@ test("Connector owns separate Skill and MCP catalog routes and Attachment retain
  assert.ok(connectors.includes('icon="mcp-plugins"'));
  assert.ok(screen.includes('onSkill={open("plugins")},onMcp={open("mcp-plugins")}'));
  assert.ok(screen.includes('"plugins","mcp-plugins"->"connectors"'));
- assert.ok(screen.includes('cameraVisionMode=CameraUltimateMode.VIDEO'));
- assert.ok(sheet.includes('ChatWebSearchPreference.set(context,enabled)'));
+ assert.ok(read(p+"CameraVisionDialog.kt").includes("CameraUltimateMode.VIDEO"));
+ assert.ok(screen.includes('onWebSearch={open("web-search-info")}'));
+ assert.ok(sheet.includes('WebSearchInfoDialog'));
+ assert.ok(sheet.includes('Always available'));
+ assert.doesNotMatch(sheet,/onWebSearchChange|AksaraGlobalSelector/);
+ assert.ok(read(p+"ChatWebSearchPreference.kt").includes("fun enabled():Boolean = true"));
 });
 
 

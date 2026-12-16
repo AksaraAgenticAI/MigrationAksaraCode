@@ -159,6 +159,15 @@ class AttributionAndLiteUiTest {
         compose.onNodeWithText("MCP Plugins").assertDoesNotExist()
     }
 
+    @Test fun attachmentWebSearchOpensInformationalDialogWithoutSelector() {
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
+        compose.onNodeWithText("On").assertDoesNotExist()
+        compose.onNodeWithText("Off").assertDoesNotExist()
+        compose.onNodeWithText("Web Search").performClick()
+        compose.onNodeWithText("Always available").assertExists()
+        compose.onNodeWithText("Aksara searches the web when needed\nfor relevant, up-to-date information.").assertExists()
+    }
+
     @Test fun attachmentHidesDedicatedRecordVideoShortcut() {
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
         compose.onNodeWithText("Record Video").assertDoesNotExist()
