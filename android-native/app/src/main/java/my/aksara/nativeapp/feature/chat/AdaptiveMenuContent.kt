@@ -96,12 +96,12 @@ internal fun localModelRamGuidance(model:LocalModelCandidate):String=when(model.
             Row(Modifier.fillMaxWidth().heightIn(min=44.dp).then(if(id==AdaptiveMenuRoutes.DREAMING)Modifier else Modifier.aksaraBouncyClick{onOpen(id)}).padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 when(id){
-                    AdaptiveMenuRoutes.CHATGPT->ProviderBrandIcon("openai",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
+                    AdaptiveMenuRoutes.CHATGPT->AksaraIcon("chatgpt",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
                     AdaptiveMenuRoutes.ALIBABA->AdaptiveAsset(R.drawable.humanistic_alibaba_cloud)
-                    AdaptiveMenuRoutes.LOCAL->AksaraIcon("on-device-llm",Modifier.size(ProviderListIconSize),directAsset=true)
-                    AdaptiveMenuRoutes.FREE->AksaraIcon("free-fallback",Modifier.size(ProviderListIconSize),directAsset=true)
-                    AdaptiveMenuRoutes.DREAMING->AksaraIcon("dreaming-memory",Modifier.size(ProviderListIconSize),directAsset=true)
-                    else->AksaraIcon("cortex",Modifier.size(ProviderListIconSize),directAsset=true)
+                    AdaptiveMenuRoutes.LOCAL->AksaraIcon("on-device-llm",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+                    AdaptiveMenuRoutes.FREE->AksaraIcon("free-fallback",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+                    AdaptiveMenuRoutes.DREAMING->AksaraIcon("dreaming-memory",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+                    else->AksaraIcon("cortex",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
                 }
                 val (name,qualifier)=AdaptiveMenuRoutes.identity(id)
                 Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){

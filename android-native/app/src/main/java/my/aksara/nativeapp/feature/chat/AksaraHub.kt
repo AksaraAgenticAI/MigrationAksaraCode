@@ -48,7 +48,7 @@ internal val AksaraHubDestinations=listOf(
                             "studio"->"image-generation"
                             else->destination.icon
                         }
-                        AksaraSettingsRow(label,artwork,{onNavigate(destination.route)},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow(label,artwork,{onNavigate(destination.route)},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
                     }
                 }
             }

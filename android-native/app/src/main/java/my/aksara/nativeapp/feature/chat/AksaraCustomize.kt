@@ -32,8 +32,8 @@ import my.aksara.nativeapp.core.design.*
         Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=AksaraSpacing.settingsClusterVertical),content=content)
     }
 }
-@Composable internal fun AksaraSettingsRow(title:String,icon:String,onClick:()->Unit,value:String?=null,iconColor:Color=AksaraColors.foregroundInk) {
-    AksaraSettingsAlignedRow(title,onClick,value=value,icon={AksaraIcon(icon,Modifier.size(20.dp),iconColor)})
+@Composable internal fun AksaraSettingsRow(title:String,icon:String,onClick:()->Unit,value:String?=null,iconColor:Color=AksaraColors.foregroundInk,navigationInk:Boolean=false) {
+    AksaraSettingsAlignedRow(title,onClick,value=value,icon={AksaraIcon(icon,Modifier.size(20.dp),iconColor,navigationInk=navigationInk)})
 }
 
 /** Shared label baseline and icon column in Chat and Code settings. */

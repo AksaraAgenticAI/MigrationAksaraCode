@@ -304,7 +304,11 @@ test("All connector catalogue entries use bundled marks at the shared provider s
     assert.ok(artwork.includes('"'+asset+'" to R.drawable.humanistic_'+asset.replace(/-/g,"_")),id);
   }
   assert.equal(new Set(targets).size,targets.length);
-  assert.ok(dialog.includes("AksaraIcon(item.id, Modifier.size(ProviderListIconSize))"));
+  assert.ok(dialog.includes("AksaraIcon(item.id, Modifier.size(ProviderListIconSize),navigationInk=true)"));
+  for(const id of ["skills","mcp-plugins"]) assert.ok(dialog.includes(`icon="${id}",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy,navigationInk=true`));
+  const design=read(main+"core/design/AksaraDesign.kt");
+  assert.match(design,/iconSize:Dp\?=null, navigationInk:Boolean=false/);
+  assert.ok(design.includes("contentColor,navigationInk=navigationInk)"));
   const buttons = [...dialog.matchAll(/AksaraButton\((item\.name|"Google Workspace"),[^\n]+\n([^\n]+)/g)];
   assert.deepEqual(buttons.map(m=>m[1]),["item.name",'"Google Workspace"']);
   for(const [,label,params] of buttons){
@@ -312,6 +316,7 @@ test("All connector catalogue entries use bundled marks at the shared provider s
     assert.equal((params.match(/\biconSize\s*=/g)||[]).length,1);
     const icon=label==="item.name"?"item.id":'"connector-workspace"';
     assert.ok(params.includes("icon = "+icon+", iconSize = ProviderListIconSize"));
+    assert.ok(params.includes("navigationInk = true"));
   }
 });
 

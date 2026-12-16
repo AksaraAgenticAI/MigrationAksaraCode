@@ -79,8 +79,8 @@ internal val voiceMenuItems=listOf(
         "translation"->"live-translation"
         else->null
     }
-    if(artwork!=null && artwork!="plugin") AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,directAsset=true)
-    else AksaraIcon(item.icon,modifier,AksaraUnifiedGlass.primary)
+    if(artwork!=null && artwork!="plugin") AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)
+    else AksaraIcon(item.icon,modifier,AksaraUnifiedGlass.primary,navigationInk=true)
 }
 
 /** Shared modal shell; no drag handle or second blur owner. */

@@ -142,7 +142,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit,onSkill:()->Unit,onMcp:(
                             AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 14.dp, role = LiquidGlassRole.Row, border = Color.Transparent) {
                                 Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    AksaraIcon(item.id, Modifier.size(ProviderListIconSize))
+                                    AksaraIcon(item.id, Modifier.size(ProviderListIconSize),navigationInk=true)
                                     Column(Modifier.weight(1f)) {
                                         AksaraText(item.name, size = 13f, weight = 550)
                                         if (rows.any { it.id == item.id }) AksaraText(uiLabel("Authorized","Dibenarkan"), size = 10f, color = AksaraUnifiedGlass.secondary)
@@ -153,20 +153,20 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit,onSkill:()->Unit,onMcp:(
                         }
                     } else {
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        AksaraButton(uiLabel("Skill","Kemahiran"),onSkill,Modifier.weight(1f),icon="skills",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy)
-                        AksaraButton("MCP",onMcp,Modifier.weight(1f),icon="mcp-plugins",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy)
+                        AksaraButton(uiLabel("Skill","Kemahiran"),onSkill,Modifier.weight(1f),icon="skills",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy,navigationInk=true)
+                        AksaraButton("MCP",onMcp,Modifier.weight(1f),icon="mcp-plugins",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy,navigationInk=true)
                     }
                     McpConnectorCatalog.standaloneEntries.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { item ->
                                 AksaraButton(item.name, { entryId = item.id; tools = emptyList(); chosen = emptySet() },
-                                        Modifier.weight(1f), icon = item.id, iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy)
+                                        Modifier.weight(1f), icon = item.id, iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy, navigationInk = true)
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                     AksaraButton("Google Workspace", { workspaceOpen = true; tools = emptyList(); chosen = emptySet() },
-                            Modifier.fillMaxWidth(), icon = "connector-workspace", iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy)
+                            Modifier.fillMaxWidth(), icon = "connector-workspace", iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy, navigationInk = true)
                     }
                 } else {
                     val registration = rows.firstOrNull { it.id == selected.id }
