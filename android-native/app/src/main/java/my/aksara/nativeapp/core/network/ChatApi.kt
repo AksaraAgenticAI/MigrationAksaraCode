@@ -173,6 +173,9 @@ internal data class TaskInferenceRoute(val provider:String,val model:String){
 /** Serialize the first model selection and persist its identity before delivering its result. */
 internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val persist:suspend (TaskInferenceRoute)->Unit,private val parent:TaskInferenceBinding?=null){
     private val mutex=Mutex()
+    // All children of a task share its dispatch lock. Otherwise siblings can
+    // both observe an unbound parent and send different first-model requests.
+    private val dispatchMutex=parent?.dispatchMutex?:Mutex()
     private var selected=initial
     private suspend fun current():TaskInferenceRoute?=mutex.withLock{selected?:parent?.current()}
     private suspend fun record(route:TaskInferenceRoute):Unit=mutex.withLock{
@@ -181,7 +184,10 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
         parent?.record(route)
         if(prior==null){persist(route);selected=route}
     }
-    suspend fun query(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=mutex.withLock{
+    suspend fun query(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=dispatchMutex.withLock{
+        queryLocked(payload,dispatch)
+    }
+    private suspend fun queryLocked(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=mutex.withLock{
         val inherited=parent?.current()
         check(selected==null||inherited==null||selected==inherited){"Nested task inference model changed."}
         if(selected==null&&inherited!=null){persist(inherited);selected=inherited}

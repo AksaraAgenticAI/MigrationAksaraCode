@@ -1,5 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -58,6 +61,25 @@ class AutonomousWorkspaceTest {
         }
         assertEquals(listOf(route,route),project)
         assertEquals(listOf(route),queue)
+    }
+    @Test fun siblingTasksSerializeInitialProviderSelection()=kotlinx.coroutines.runBlocking{
+        val route=my.aksara.nativeapp.core.network.TaskInferenceRoute("groq","openai/gpt-oss-120b")
+        val stored=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()
+        val parent=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{stored.add(it)})
+        val one=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{},parent)
+        val two=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{},parent)
+        val release=CompletableDeferred<Unit>()
+        fun done()=my.aksara.nativeapp.core.network.ChatEvent.Done("done",route.provider,emptyList(),model=route.model,adaptiveTaskRouteVerified=true)
+        val first=async(start=CoroutineStart.UNDISPATCHED){one.query(org.json.JSONObject()){request->
+            assertFalse(request.has("adaptiveTaskRoute"));release.await();done()
+        }}
+        val second=async(start=CoroutineStart.UNDISPATCHED){two.query(org.json.JSONObject()){request->
+            assertEquals(route,my.aksara.nativeapp.core.network.TaskInferenceRoute.decode(request.getJSONObject("adaptiveTaskRoute")))
+            done()
+        }}
+        try{assertFalse(second.isCompleted)}finally{release.complete(Unit)}
+        first.await();second.await()
+        assertEquals(listOf(route),stored)
     }
     private fun step(id:String,depends:List<String> = emptyList())=
         AutonomousWorkspace.Step(id,AutonomousWorkspace.Operation.REPORT,"Task "+id,depends)

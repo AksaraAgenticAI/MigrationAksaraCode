@@ -93,6 +93,18 @@ test("V5 explicit public query does not forward private history to research",()=
  assert.equal(r.publicQuery,"sejarah komputer");assert.equal(r.search,true);assert.deepEqual(r.providers,["gemini"]);assert.equal(r.outputBudget,2500);
  assert.equal(G.validate(req({question:"cari sumber awam: kata laluan",nativePlan:{...plan,publicQuery:"kata laluan"}})).publicQuery,null);
 });
+test("explicit public query composes with attachments without exporting private inference state",()=>{
+ const plan={purpose:"chat",task:"research",effort:"medium",providers:["gemini","groq"],equalProviderPool:true,contextFallback:true,publicQuery:"sejarah Kotlin"};
+ const input={question:"Cari sumber awam: sejarah Kotlin",equalProviderPool:true,contextFallback:true,nativePlan:plan,
+  history:[{role:"user",content:"private history"}],memoryNotes:"private memory",skillContext:"private guide",
+  documentText:"private attachment",documentFallbackConsent:true,media:[{mimeType:"image/png",data:"AAAA"}],imageFallbackConsent:true};
+ const r=G.validate(req(input));assert.equal(r.search,true);assert.equal(r.publicQuery,"sejarah Kotlin");
+ assert.equal(r.doc,"private attachment");assert.equal(r.skillContext,"private guide");
+ assert.deepEqual(G.publicResearchRequest(r),{q:"sejarah Kotlin",publicQuery:"sejarah Kotlin",webQuery:"sejarah Kotlin",search:true,url:null,crawl:false,privateContext:false});
+ assert.throws(()=>G.validate(req({...input,documentFallbackConsent:false})),/not authorized/i);
+ const forged=G.validate(req({...input,nativePlan:{...plan,publicQuery:"private attachment"}}));
+ assert.equal(forged.publicQuery,null);assert.equal(forged.search,false);
+});
 test("V5 observed routing and excerpt audit are not truth scores",()=>{
  const R=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();R.observe("gemini",false,10,429,1000);assert.deepEqual(R.order(["gemini","groq"],"low",1001),["groq"]);
  const E=require("../netlify/functions/aksara-native-research-v5");const refs=E.rank("komputer",[{title:"komputer",url:"https://example.org/a",extract:"komputer"},{title:"lain",url:"https://example.com/b",extract:"lain"}]);assert.equal(refs[0].title,"komputer");assert.equal(E.coverage("https://example.org/a https://fake.test/",refs).unmatchedCitations,1);

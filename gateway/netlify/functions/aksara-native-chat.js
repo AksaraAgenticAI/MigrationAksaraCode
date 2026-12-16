@@ -136,7 +136,8 @@ function validate(p){
  const publicMatch=q.match(/^cari sumber awam:\s*(.+)$/i);
  const publicSkillResearch=!!skillContext&&equalPool&&contextFallback&&!episode&&!doc&&!media.length&&!files.length&&!PRIVATE.test(q)&&
     ((Intent.requestsUrlRead(q)&&!!Cap.safePublicUrl(q))||Intent.researchRequested(q));
- const publicQuery=purpose==="chat"&&!episode&&!deny&&!media.length&&!files.length&&!doc&&(!skillContext||publicSkillResearch)&&publicMatch&&publicMatch[1]===n.publicQuery&&n.publicQuery.length>=4&&n.publicQuery.length<=180&&!PRIVATE.test(n.publicQuery)&&!/https?:\/\//i.test(n.publicQuery)?n.publicQuery:null;
+ // Explicit current-turn public search grants only the query, never attached/private context.
+ const publicQuery=purpose==="chat"&&p.nativeSynthesis!==true&&!deny&&!PRIVATE.test(q)&&publicMatch&&publicMatch[1].trim()===n.publicQuery&&n.publicQuery.length>=4&&n.publicQuery.length<=180&&!PRIVATE.test(n.publicQuery)&&!/https?:\/\//i.test(n.publicQuery)?n.publicQuery:null;
  // Only a public URL is extracted from user-authored turns; never forward the history to the reader.
  const webAllowed=purpose==="chat"&&!deny&&!PRIVATE.test(q)&&!episode&&!doc&&(!skillContext||publicSkillResearch)&&!media.length&&!files.length;
  const directUrl=webAllowed&&Intent.requestsUrlRead(q)?Cap.safePublicUrl(q):null;
@@ -145,7 +146,7 @@ function validate(p){
  const crawlUrl=crawl&&!skillContext&&!directUrl&&!followUrl?history.slice(-18).reverse().filter(m=>m.role==="user").map(m=>Cap.safePublicUrl(m.content)).find(Boolean):null;
  const url=directUrl||followUrl||crawlUrl||null;
  const explicitWebSearch=webAllowed&&(!privateContext||contextFallback)&&!url&&(n.task==="research"||n.search===true)&&Intent.researchRequested(q);
- const search=webAllowed&&(!!publicQuery||explicitWebSearch||!!url&&n.search===true&&(!privateContext||contextFallback));
+ const search=!!publicQuery||webAllowed&&(explicitWebSearch||!!url&&n.search===true&&(!privateContext||contextFallback));
  const previousTopic=search&&!skillContext&&/\b(tu|itu|tadi|tersebut|dia|lagi)\b/i.test(q)?history.slice(-18).reverse().find(m=>m.role==="user"&&m.content.length<=100&&!PRIVATE.test(m.content)&&!Cap.safePublicUrl(m.content)&&!/@|https?:/i.test(m.content))?.content:"";
  const webQuery=publicQuery||((previousTopic?previousTopic+" "+q:q).slice(0,180));
  const task=n.task==="research"&&!url&&!search&&!visionSearch&&!Intent.researchRequested(q)?"general":n.task;
@@ -368,6 +369,11 @@ function cosine(a,b){
 const publicResearchCache=new Map();
 const {createHash}=require("node:crypto");
 function publicResearchKey(r){return !r.privateContext&&r.search&&!r.url&&r.q.length<=180? createHash("sha256").update(r.q.trim().toLowerCase()).digest("hex"):null;}
+function publicResearchRequest(r){
+ if(!r.publicQuery)return r;
+ // Use an allowlisted request shape instead of copying private inference state.
+ return {q:r.publicQuery,publicQuery:r.publicQuery,webQuery:r.publicQuery,search:true,url:null,crawl:false,privateContext:false};
+}
 async function nativeResearch(r,signal,deadline){
  const key=publicResearchKey(r),now=Date.now();
  if(key&&publicResearchCache.has(key)){
@@ -872,7 +878,7 @@ async function handler(event){
   let research={sources:[],status:"not_requested"};
   if(flags.researchEnabled&&flags.toolExecutionEnabled&&(r.search||r.url)){
    const researchDeadline=Math.min(deadline-11000,Date.now()+9000),budget=researchDeadline-Date.now();
-   if(budget>0){const rc=requestControl(budget,control.signal);try{research=await nativeResearch(r.publicQuery?{...r,q:r.publicQuery,privateContext:false,url:null}:r,rc.signal,researchDeadline);if(!r.url&&r.search&&researchDeadline-Date.now()>1200){const publicQuery=r.publicQuery||r.webQuery||r.q;let ranked=await Potential.rerankPublic(publicQuery,research.sources,{ai,signal:rc.signal});if(!ranked.some(s=>Number.isFinite(s.rerankScore))&&researchDeadline-Date.now()>1200)ranked=await Potential.embedPublic(publicQuery,ranked,{signal:rc.signal});research={...research,sources:ranked};}}catch(_){research={sources:[],status:"research_unavailable"};}finally{rc.close();}}
+   if(budget>0){const rc=requestControl(budget,control.signal);try{research=await nativeResearch(publicResearchRequest(r),rc.signal,researchDeadline);if(!r.url&&r.search&&researchDeadline-Date.now()>1200){const publicQuery=r.publicQuery||r.webQuery||r.q;let ranked=await Potential.rerankPublic(publicQuery,research.sources,{ai,signal:rc.signal});if(!ranked.some(s=>Number.isFinite(s.rerankScore))&&researchDeadline-Date.now()>1200)ranked=await Potential.embedPublic(publicQuery,ranked,{signal:rc.signal});research={...research,sources:ranked};}}catch(_){research={sources:[],status:"research_unavailable"};}finally{rc.close();}}
   }
   if(r.crawl&&research.webReadReport&&(!research.sources.length||/\b(?:senaraikan|list)\b.{0,60}\b(?:halaman|pages|url)\b/i.test(r.q)&&!/\b(?:ringkas|analisis|terangkan|banding|summary|summari[sz]e|analyse|analyze)\b/i.test(r.q))){const report=research.webReadReport;const sources=research.sources.map(({title,url})=>({title,url}));const output={reply:WebReader.reportText(report),provider:"aksara_local",model:"native-web-crawler-v2",sources,toolsUsed:sources.length?["native_web_crawl"]:[],researchStatus:research.status,webReadReport:report,reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
   const ctx=contextFor(r,research);
@@ -1046,5 +1052,5 @@ function finalizeNativeDiagnostics(output,builders){
  if(unavailable.length){result.diagnosticsStatus="partial";result.diagnosticsUnavailable=unavailable;}
  return result;
 }
-module.exports={handler:event=>Credentials.run(event,handler),handlePinnedMcp:(event,options)=>Credentials.run(event,safe=>handlePinnedMcp(safe,options)),validatePinnedMcp,parsePinnedMcpDecision,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
+module.exports={handler:event=>Credentials.run(event,handler),handlePinnedMcp:(event,options)=>Credentials.run(event,safe=>handlePinnedMcp(safe,options)),validatePinnedMcp,parsePinnedMcpDecision,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,publicResearchRequest,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
 module.exports.config={path:"/.netlify/functions/aksara-native-chat",rateLimit:{windowLimit:30,windowSize:60,aggregateBy:["ip","domain"]}};

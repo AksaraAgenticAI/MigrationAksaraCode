@@ -234,6 +234,24 @@ class NativeGatewayContractTest {
         p.put("question","Cari sumber awam: token = fixture")
         assertFalse(plan().getBoolean("search"))
     }
+    @Test fun explicitPublicQueryComposesWithAuthorizedDocumentMediaAndSkill(){
+        val p=JSONObject().put("question","Cari sumber awam: sejarah Kotlin")
+            .put("equalProviderPool",true).put("contextFallback",true).put("skillContext","selected guide")
+            .put("documentText","private attachment text").put("documentFallbackConsent",true)
+            .put("media",org.json.JSONArray().put(JSONObject().put("mimeType","image/png").put("data","AAAA")))
+            .put("imageFallbackConsent",true)
+        fun plan()=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan")
+        assertEquals("sejarah Kotlin",plan().getString("publicQuery"))
+        assertTrue(plan().getBoolean("search"))
+        assertTrue(plan().getJSONArray("providers").length()>1)
+        p.put("documentFallbackConsent",false)
+        assertEquals(0,plan().getJSONArray("providers").length())
+        p.put("documentFallbackConsent",true).put("question","Cari sumber awam: token = fixture")
+        assertTrue(plan().isNull("publicQuery"))
+        assertFalse(plan().getBoolean("search"))
+        p.put("question","Cari sumber awam: sejarah Kotlin").put("nativeSynthesis",true)
+        assertTrue(plan().isNull("publicQuery"))
+    }
     @Test fun ownerModelAdmissionDoesNotUsePublicDomainVocabularyAsAVeto(){
         val p=JSONObject().put("question","Aku minat kesihatan mental").put("equalProviderPool",true)
             .put("contextFallback",true).put("memoryNotes","owner note")
