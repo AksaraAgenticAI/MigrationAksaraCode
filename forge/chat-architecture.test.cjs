@@ -36,7 +36,7 @@ function ownershipErrors(sources) {
     errors.push("Erase lock order changed");
   if(!/derivedContext\.clearDerivedContext\(\)[\s\S]*?contextStore\.save\(cleared\)[\s\S]*?store\.save\(plan\.archive, plan\.starts\)/.test(sources.ChatSessionMutationCoordinator))
     errors.push("Session deletion must clear derived context before canonical archive");
-  if(!/withTimeout\(ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect[\s\S]*?\}\s*\}\s*handoffEvent\?\.let\{consumeEvent\(it\)\}/.test(sources.ChatInferenceTransport))
+  if(!/withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect[\s\S]*?\}\s*\}\s*handoffEvent\?\.let\{consumeEvent\(it\)\}/.test(sources.ChatInferenceTransport))
     errors.push("Typed handoff must execute after transport collection releases scheduler");
   return errors;
 }
@@ -50,6 +50,9 @@ test("Chat architecture guard rejects duplicate engine, detached scope and lock 
   const detached=sources();
   detached.ChatInferenceTransport+="\nprivate val scope=CoroutineScope(";
   assert.ok(ownershipErrors(detached).some(e=>e.includes("existing lifecycle scope")));
+  const nested=sources();
+  nested.ChatInferenceTransport=nested.ChatInferenceTransport.replace('        }\n        handoffEvent?.let{consumeEvent(it)}','            handoffEvent?.let{consumeEvent(it)}\n        }');
+  assert.ok(ownershipErrors(nested).some(e=>e.includes("Typed handoff")));
   const inverted=sources();
   inverted.ChatLocalEraseCoordinator=inverted.ChatLocalEraseCoordinator.replace("archiveMutex.withLock","pendingMutex.withLock");
   assert.ok(ownershipErrors(inverted).some(e=>e.includes("lock order")));

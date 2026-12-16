@@ -68,7 +68,7 @@ class LocalChatRouteTest {
             AdaptiveMenuRoutes.groups)
         assertEquals(listOf("ChatGPT Plus","Agentic Cortex Engine","Aksara Free Fallback","On-Device LLM","Aksara Dreaming Memory"),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.title(it)})
-        assertEquals(listOf("ChatGPT" to "Plus","Aksara" to "Free Fallback","Aksara" to "On-Device LLM","Aksara" to "Dreaming Memory","Agentic" to "Cortex Engine"),
+        assertEquals(listOf("ChatGPT" to "Plus","Agentic" to "Cortex Engine","Aksara" to "Free Fallback","Aksara" to "On-Device LLM","Aksara" to "Dreaming Memory"),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.identity(it)})
         assertEquals("Thinking Mode",AdaptiveMenuRoutes.title(AdaptiveMenuRoutes.THINKING))
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.THINKING))

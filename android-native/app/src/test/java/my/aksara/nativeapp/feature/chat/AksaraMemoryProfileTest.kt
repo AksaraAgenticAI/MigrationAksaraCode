@@ -297,7 +297,7 @@ class AksaraMemoryProfileTest{
         assertTrue(changed.contains("editor => Vim"))
         assertFalse(changed.contains("Helix"))
         assertTrue(changed.contains("Projek utama => Cedar"))
-        assertTrue(changed.contains("lokasi => Selangor"))
+        assertTrue(changed.contains("Lokasi => Selangor"))
         assertNull(AksaraMemoryProfile.applyManagement(notes,q,"""{"action":"replace","index":0,"value":"Vim"}"""))
         assertNull(AksaraMemoryProfile.applyManagement(notes,q,"""{"action":"replace","index":1,"value":"Emacs"}"""))
         val deleted=AksaraMemoryProfile.applyManagement(notes,"padam memori editor","""{"action":"delete","index":1}""")!!

@@ -90,7 +90,7 @@ internal object NativeCognitivePlan {
         requestedSentenceCount(question,"dua|2")->"two_sentences"
         requestedSentenceCount(question,"satu|1")->"one_sentence"
         Regex("""\b(jangan|tak nak|tak mahu)\s+(terlalu\s+)?(ringkas|pendek)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"default"
-        Regex("""^(?:(?:tolong|please|cuba)\s+)*(?:ringkaskan|singkatkan|pendekkan|rumuskan)\b|\b(?:jawab|terangkan|jelaskan|berikan jawapan|answer|explain|respond)\s+(?:(?:secara|dengan|in|very)\s+)?(?:ringkas|singkat|pendek|briefly|concisely)\b|(?:jawapan sahaja|just the answer)\s*[.!?]*$""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"concise"
+        Regex("""^(?:(?:tolong|please|cuba)\s+)*(?:ringkaskan|singkatkan|pendekkan|rumuskan)\b|\b(?:jawab|terangkan|jelaskan|berikan jawapan|answer|explain|respond)\s+(?:(?:secara|dengan|in|very)\s+)?(?:ringkas|singkat|pendek|briefly|concisely)\b|^\s*(?:jawapan (?:ringkas|singkat|pendek)|brief answer|concise answer)\s*[.!?]*$|(?:jawapan sahaja|just the answer)\s*[.!?]*$""",RegexOption.IGNORE_CASE).containsMatchIn(question)->"concise"
         else->"default"
     }
     fun depth(question:String,history:JSONArray?):String {
