@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -72,7 +73,8 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
 @Composable internal fun SaraCharacterLayer(owner:SaraCharacterOwner,modifier:Modifier=Modifier,visible:Boolean=true,hideIdleAnchor:Boolean=false){
     var center by remember{mutableStateOf(Offset.Zero)}
     var rootSize by remember{mutableStateOf(Size.Zero)}
-    var freePosition by remember{mutableStateOf<Offset?>(null)}
+    val freePositionState=remember{mutableStateOf<Offset?>(null)}
+    var freePosition by freePositionState
     var dragging by remember{mutableStateOf(false)}
     var fling by remember{mutableStateOf<Job?>(null)}
     val scope=rememberCoroutineScope()
@@ -108,21 +110,22 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
         else freePosition=freePosition?.let(::bound)
     }
     val anchored=geometry?.center?.minus(center)?:Offset.Zero
-    val shift=if(free)freePosition?.let(::bound)?:anchored else anchored
-    val movementSpec=if(free&&freePosition!=null)snap<Float>() else spec
-    val x by animateFloatAsState(shift.x,movementSpec,label="sara-root-x")
-    val y by animateFloatAsState(shift.y,movementSpec,label="sara-root-y")
     val widthScale by animateFloatAsState((geometry?.size?.width?:baseWidth)/baseWidth,spec,label="sara-root-width")
     val heightScale by animateFloatAsState((geometry?.size?.height?:baseHeight)/baseHeight,spec,label="sara-root-height")
     Box(modifier.onGloballyPositioned{c->
         center=c.positionInRoot()+Offset(c.size.width/2f,c.size.height/2f)
         rootSize=Size(c.size.width.toFloat(),c.size.height.toFloat())
     }.then(if(shown)Modifier else Modifier.clearAndSetSemantics{}),contentAlignment=Alignment.Center){
+        // Isolate per-frame drag/fling state reads from root geometry and lifecycle composition.
+        SaraCharacterTranslation(anchored,free,freePositionState,::bound,spec){xState,yState->
+        val x by xState
+        val y by yState
         // Keep the composition and its animation state alive even during transient slot removal.
         SaraMascot(presentation?.state?:SaraMotionState.IDLE,presentation?.engaged==true,
             modifier=Modifier.graphicsLayer{translationX=x;translationY=y;scaleX=widthScale;scaleY=heightScale;alpha=if(shown)1f else 0f}
                 .then(if(free)Modifier.pointerInput(owner){detectTapGestures(onTap={if(!dragging)owner.anchorTap?.invoke()})}
-                    .pointerInput(rootSize,free){
+                    // Bounds read the current rootSize state; a resize need not restart the gesture coroutine.
+                    .pointerInput(owner,baseWidth,baseHeight){
                         val tracker=VelocityTracker()
                         var cumulative=Offset.Zero
                         detectDragGesturesAfterLongPress(
@@ -162,5 +165,19 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
                 AksaraText(phrase,Modifier.padding(horizontal=10.dp,vertical=3.dp),size=12f,maxLines=1,softWrap=false,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
             }
         }
+        }
     }
+}
+
+/** Drag/fling targets update this restartable scope, not the root layout. Keep the original motion specs. */
+@Composable private fun SaraCharacterTranslation(
+    anchored:Offset,free:Boolean,freePosition:State<Offset?>,bound:(Offset)->Offset,
+    spec:AnimationSpec<Float>,content:@Composable (State<Float>,State<Float>)->Unit
+){
+    val position=if(free)freePosition.value else null
+    val shift=position?.let(bound)?:anchored
+    val movementSpec=if(position!=null)snap<Float>() else spec
+    val x=animateFloatAsState(shift.x,movementSpec,label="sara-root-x")
+    val y=animateFloatAsState(shift.y,movementSpec,label="sara-root-y")
+    content(x,y)
 }
