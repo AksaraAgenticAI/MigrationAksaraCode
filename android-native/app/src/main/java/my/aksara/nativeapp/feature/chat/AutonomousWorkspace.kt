@@ -135,8 +135,9 @@ internal object AutonomousWorkspace {
     internal fun routeMatches(saved:String,current:String):Boolean =
         saved.matches(Regex("(?:adaptive|adaptive-owned|personal):[a-f0-9]{64}"))&&saved==current
     internal fun automaticRoute(binding:String):Boolean=binding.matches(Regex("adaptive:[a-f0-9]{64}"))
+    private const val DISPATCH_JOURNAL_VERSION=1
     private fun save(folder:File,plan:Plan?,receipts:JSONObject,state:String,input:String,route:String){
-        write(File(folder,"project.json"),JSONObject().put("plan",plan?.encode()?:JSONObject.NULL).put("receipts",receipts).put("state",state).put("updatedAt",System.currentTimeMillis()).put("input",input).put("routeBinding",route))
+        write(File(folder,"project.json"),JSONObject().put("plan",plan?.encode()?:JSONObject.NULL).put("receipts",receipts).put("state",state).put("updatedAt",System.currentTimeMillis()).put("input",input).put("routeBinding",route).put("dispatchJournalVersion",DISPATCH_JOURNAL_VERSION))
     }
     private fun hash(file:File):String {
         val md=MessageDigest.getInstance("SHA-256")
@@ -169,14 +170,28 @@ internal object AutonomousWorkspace {
         val plan=decode(saved.getJSONObject("plan").toString())
         restartSafe(plan,saved.optString("state"))
     }.getOrDefault(false)
+    /** Owned/paid operations may have been accepted before transport interruption.
+     * Missing, partial or invalidated receipts are not authorization to repeat a charge. */
+    internal fun ownedCheckpointSafe(plan:Plan?,receipts:JSONObject,version:Int,verified:(JSONObject)->Boolean):Boolean{
+        if(version!=DISPATCH_JOURNAL_VERSION||plan==null)return false
+        val ids=plan.steps.map{it.id}.toSet()
+        val done=receipts.keys().asSequence().toSet()
+        return done.all{it in ids}&&plan.steps.filter{it.id in done}.all{step->
+            val row=receipts.optJSONObject(step.id)
+            row!=null&&row.optString("dispatchState")!="unknown"&&row.optBoolean("fullEvidence",true)&&
+                done.containsAll(step.dependsOn)&&verified(row)
+        }
+    }
     // A user-requested resume is distinct from automatic process recovery.
     // Completed and verified image steps may be retained; unknown image jobs are never replayed.
     fun canResume(context:Context,id:String):Boolean=runCatching{
         val saved=read(File(dir(context,id),"project.json"))
         if(saved.optString("routeBinding").isBlank())return@runCatching false
-        if(saved.optJSONObject("plan")==null)return@runCatching saved.optString("state") in setOf("planning","failed","cancelled")
-        val plan=decode(saved.getJSONObject("plan").toString())
+        val free=automaticRoute(saved.optString("routeBinding"))
+        val plan=saved.optJSONObject("plan")?.let{decode(it.toString())}
         val receipts=saved.getJSONObject("receipts")
+        if(!free&&!ownedCheckpointSafe(plan,receipts,saved.optInt("dispatchJournalVersion")){receipt(context,it)!=null})return@runCatching false
+        if(plan==null)return@runCatching free&&saved.optString("state") in setOf("planning","failed","cancelled")
         saved.optString("state") in setOf("planned","running","partial","failed","cancelled")&&
             plan.steps.filter{it.operation==Operation.IMAGE}.all{step->
                 receipts.optJSONObject(step.id)?.let{row->row.optBoolean("fullEvidence",true)&&receipt(context,row)!=null}==true
@@ -205,8 +220,10 @@ internal object AutonomousWorkspace {
         val projects=root(context).listFiles().orEmpty().filter{it.isDirectory&&!Files.isSymbolicLink(it.toPath())}.sortedByDescending{it.lastModified()}.take(20)
         val rows=projects.mapNotNull{f->runCatching{
             val j=read(File(f,"project.json"));val p=decode(j.getJSONObject("plan").toString())
-            val completed=j.getJSONObject("receipts").length()
-            f.name+" · "+(if(j.getString("state")=="running"&&AutonomousMediaService.activeId()==null)"interrupted" else j.getString("state"))+" · "+completed+"/"+p.steps.size+" · "+p.title
+            val rows=j.getJSONObject("receipts")
+            val unknown=rows.keys().asSequence().count{rows.optJSONObject(it)?.optString("dispatchState")=="unknown"}
+            val completed=rows.length()-unknown
+            f.name+" · "+(if(j.getString("state")=="running"&&AutonomousMediaService.activeId()==null)"interrupted" else j.getString("state"))+" · "+completed+"/"+p.steps.size+" · "+p.title+(if(unknown>0)" · "+unknown+" unknown provider outcome(s)" else "")
         }.getOrNull()}
         return if(rows.isEmpty())"Tiada projek tersimpan." else rows.joinToString("\n")
     }
@@ -231,6 +248,7 @@ internal object AutonomousWorkspace {
             withContext(NonCancellable+Dispatchers.IO){checkpoint.save(ResearchCheckpoint.Snapshot(topic,findings.toList(),savedSummary,emptyList()))}
         }
         val failures=mutableListOf<String>()
+        val strictOwned=!withContext(Dispatchers.IO){automaticRoute(api.autonomousRouteBinding())}
         val requestedUrls=Regex("""https?://[^\s<>]+""",RegexOption.IGNORE_CASE).findAll(topic).map{it.value.trimEnd('.',',',';',')')}.toSet()
         for(angle in DeepResearchEngine.angles){
             if(findings.any{it.angle==angle}){emit("autonomous.research.checkpoint","returned");continue}
@@ -240,14 +258,14 @@ internal object AutonomousWorkspace {
                 savedSummary=null
                 if(answer.sources.isEmpty()||answer.evidenceLevel in setOf("no_external_evidence","links_only","not_checked",""))failures+=angle+": bukti belum mencukupi"
                 persist()
-            }catch(e:TimeoutCancellationException){failures+=angle+": timeout"}
+            }catch(e:TimeoutCancellationException){if(strictOwned)throw e;failures+=angle+": timeout"}
             catch(e:CancellationException){throw e}
-            catch(_:Exception){failures+=angle+": gagal"}
+            catch(e:Exception){if(strictOwned)throw e;failures+=angle+": gagal"}
         }
         require(findings.isNotEmpty()){"Tiada hasil penyelidikan diterima."}
         val evidence=findings.joinToString("\n\n"){it.angle+"\n"+it.answer.reply.take(6500)+"\n"+it.answer.sources.joinToString("\n"){s->s.second}}.take(24000)
         val summary=savedSummary?:try{withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,150_000L)){AutonomousRuntimeCatalog.query(api,"Sintesis bukti berikut; jangan cipta sumber. "+evidence,synthesis=true)}
-            .also{savedSummary=it;persist()}}catch(e:TimeoutCancellationException){failures+="Sintesis timeout";null}catch(e:CancellationException){throw e}catch(_:Exception){failures+="Sintesis gagal";null}
+            .also{savedSummary=it;persist()}}catch(e:TimeoutCancellationException){if(strictOwned)throw e;failures+="Sintesis timeout";null}catch(e:CancellationException){throw e}catch(e:Exception){if(strictOwned)throw e;failures+="Sintesis gagal";null}
         val sourcedUrls=findings.flatMap{it.answer.sources}.map{it.second.trimEnd('/')}.toSet()
         if(requestedUrls.any{it.trimEnd('/') !in sourcedUrls})failures+="URL yang diminta belum disahkan dalam metadata sumber."
         val report=DeepResearchEngine.report(topic,findings,summary,failures,emit)
@@ -307,7 +325,7 @@ internal object AutonomousWorkspace {
             emit("autonomous.project.restore","running")
             try{
                 val saved=withContext(Dispatchers.IO){
-                    require(canResume(context,projectId)){"Project has no resumable checkpoint or an unverified image operation."}
+                    require(canResume(context,projectId)){"No verified resumable checkpoint. An image or owned-provider operation may have already executed; unknown outcomes cannot be replayed."}
                     read(File(folder,"project.json"))
                 }
                 require(routeMatches(saved.optString("routeBinding"),route)){"Project provider or authorization changed. Restore the original route before resuming."}
@@ -364,6 +382,14 @@ internal object AutonomousWorkspace {
                         async{
                             emit("autonomous.project.step."+step.id,"running")
                             try{
+                                if(!automaticRoute(route)){
+                                    withContext(Dispatchers.IO){
+                                        receiptLock.withLock{
+                                            receipts.put(step.id,JSONObject().put("dispatchState","unknown").put("startedAt",System.currentTimeMillis()))
+                                            save(folder,plan,receipts,"running",input,route)
+                                        }
+                                    }
+                                }
                                 val result=one(context,api,projectId,route,step,prerequisites,input,emit)
                                 val artifact=withContext(NonCancellable+Dispatchers.IO){
                                     val found=requireNotNull(AutonomousArtifacts.lookup(context,result.artifactId))

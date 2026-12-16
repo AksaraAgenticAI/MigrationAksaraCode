@@ -22,6 +22,24 @@ class AutonomousWorkspaceTest {
     private fun step(id:String,depends:List<String> = emptyList())=
         AutonomousWorkspace.Step(id,AutonomousWorkspace.Operation.REPORT,"Task "+id,depends)
 
+    @Test fun ownedResumeRequiresDurableDispatchJournalAndVerifiedDependencies(){
+        val plan=AutonomousWorkspace.Plan("Paid project",listOf(step("a"),step("b",listOf("a")),step("c",listOf("b"))))
+        val rows=org.json.JSONObject()
+        val verify:(org.json.JSONObject)->Boolean={it.optString("artifactId")=="verified"}
+        assertFalse(AutonomousWorkspace.ownedCheckpointSafe(null,rows,1,verify))
+        assertFalse(AutonomousWorkspace.ownedCheckpointSafe(plan,rows,0,verify))
+        assertTrue(AutonomousWorkspace.ownedCheckpointSafe(plan,rows,1,verify))
+        rows.put("a",org.json.JSONObject().put("dispatchState","unknown"))
+        assertFalse(AutonomousWorkspace.ownedCheckpointSafe(plan,rows,1,verify))
+        rows.put("a",org.json.JSONObject().put("artifactId","verified"))
+        assertTrue(AutonomousWorkspace.ownedCheckpointSafe(plan,rows,1,verify))
+        rows.put("c",org.json.JSONObject().put("artifactId","verified"))
+        assertFalse(AutonomousWorkspace.ownedCheckpointSafe(plan,rows,1,verify))
+        rows.remove("c")
+        rows.put("b",org.json.JSONObject().put("artifactId","verified").put("fullEvidence",false))
+        assertFalse(AutonomousWorkspace.ownedCheckpointSafe(plan,rows,1,verify))
+    }
+
     @Test fun dependencyOrderAndValidation(){
         val steps=listOf(step("finish",listOf("a","b")),step("a"),step("b",listOf("a")))
         val plan=AutonomousWorkspace.Plan("Project",steps)
