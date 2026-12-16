@@ -476,14 +476,30 @@ internal object HumanisticArtwork {
     fun isInkArtwork(id:String):Boolean = iconAssetId(id) in inkArtworkIds || id=="tutorial-chat"
     /** Direct asset IDs, without alias resolution, for packaged artwork validation. */
     fun inkArtworkResources(): Map<String, Int> = inkArtworkIds.associateWith { assets.getValue(it) }
-    private val forceInkIcons = setOf("voice-notes-signature", "live-translation", "tutorial-chat")
+    // Only real identity marks are exempt from the ordinary UI icon swatch.
+    // An illustrated module is still an icon, not a provider/organization logo.
+    private val protectedIdentityIds = setOf(
+        "btc", "eth", "sol", "mcp-aws", "mcp-cloudflare-docs", "mcp-context7",
+        "mcp-deepwiki", "mcp-exa", "mcp-hugging-face", "mcp-microsoft-learn", "mcp-openai-docs",
+        "org-cloudflare", "org-google", "org-hugging-face-org", "org-microsoft", "org-nous-research", "org-vercel",
+        "ai-horde", "alibaba-cloud", "apisfreellm", "chatgpt", "claude", "crowllm", "deepseek",
+        "gemini", "groq", "kilo-gateway", "mistral", "nararouter", "nvidia", "openrouter",
+        "qwen", "sealion", "typhoon", "workers-ai", "zai", "github", "gmail", "google-calendar",
+        "google-chat", "google-contacts", "google-docs", "google-drive", "google-sheets",
+        "google-slides", "google-tasks", "google-workspace", "hermes-agent", "linux", "netlify",
+        "notion", "opencode", "sentry", "ubuntu"
+    )
     fun asset(id: String): Int? = assets[id]
     fun tintedAsset(id: String): Int? = inkMasks[id] ?: asset(id)
     private fun iconAssetId(id: String): String = iconAssets[id] ?: id
     fun icon(id: String): Int? = asset(iconAssetId(id))
     fun tintedIcon(id: String): Int? = tintedAsset(iconAssetId(id))
-    fun usesAuthoredColor(id: String): Boolean =
-        id !in forceInkIcons && iconAssetId(id) in authoredColorIds
+    fun usesAuthoredColor(id: String,directAsset:Boolean=false): Boolean =
+        (if(directAsset) id else iconAssetId(id)) in protectedIdentityIds
+    fun needsDetailInkMask(id:String,directAsset:Boolean=false):Boolean {
+        val assetId=if(directAsset) id else iconAssetId(id)
+        return assetId in authoredColorIds && assetId !in inkMasks && assetId !in protectedIdentityIds
+    }
     fun uniqueIcon(id: String): Boolean = iconAssets[id]?.let { asset ->
         iconAssets.values.count { it == asset } == 1 && assets.containsKey(asset)
     } ?: assets.containsKey(id)

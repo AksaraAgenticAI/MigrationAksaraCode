@@ -134,7 +134,7 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   const hub=read(main+"feature/chat/AksaraHub.kt");
   const camera=read(main+"feature/chat/CameraVisionDialog.kt");
   const skills=read(main+"feature/chat/OfficialPluginsDialog.kt");
-  assert.ok(mcp.includes('if (customOpen) uiLabel("Custom MCP","MCP tersuai") else uiLabel("MCP Plugins","Plugin MCP")'));
+  assert.ok(mcp.includes('if (customOpen) uiLabel("Custom MCP","MCP tersuai") else "MCP"'));
   assert.match(mcp,/preferredHeight = if\(customOpen\) 520\.dp else androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
   assert.match(mcp,/if \(customOpen\) Modifier\.fillMaxHeight\(\)\.verticalScroll\(rememberScrollState\(\)\) else Modifier/);
   assert.match(mcp,/\.padding\(AksaraSpacing\.dialogPadding\)/);

@@ -87,6 +87,14 @@ test("benchmark routes only synthetic cases to the selected provider and rejects
  await assert.rejects(G.modelBenchmark({benchmarkProvider:"ai_horde"},signal,deadline,null,{geminiCall,routerCall}),/tidak disokong/);
 });
 
+test("owner Web Search preference defaults on and disables chat search without disabling explicit URL reads",()=>{
+ const nativePlan={purpose:"chat",task:"research",effort:"high",providers:["gemini"],publicQuery:"sejarah komputer",search:true};
+ const input={question:"cari sumber awam: sejarah komputer",nativePlan};
+ const on=G.validate(req(input));assert.equal(on.webSearchEnabled,true);assert.equal(on.search,true);
+ const off=G.validate(req({...input,webSearchEnabled:false}));assert.equal(off.webSearchEnabled,false);assert.equal(off.search,false);assert.equal(off.publicQuery,null);
+ const read=G.validate(req({question:"https://example.org",nativePlan:{purpose:"chat",task:"research",effort:"low",providers:["gemini"],url:true},webSearchEnabled:false}));
+ assert.equal(read.url,"https://example.org/");assert.equal(read.search,false);
+});
 test("V5 explicit public query does not forward private history to research",()=>{
  const plan={purpose:"chat",task:"research",effort:"high",providers:["gemini","groq"],publicQuery:"sejarah komputer",reasoning:"continuity",outputBudget:99999};
  const r=G.validate(req({question:"cari sumber awam: sejarah komputer",nativePlan:plan,history:[{role:"user",content:"private note"}]}));

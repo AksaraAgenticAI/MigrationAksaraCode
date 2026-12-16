@@ -2,13 +2,17 @@ package my.aksara.nativeapp
 
 import my.aksara.nativeapp.core.design.isKnownAksaraIcon
 import my.aksara.nativeapp.core.design.useOriginalHumanisticArtwork
+import my.aksara.nativeapp.core.design.AksaraAppearance
+import my.aksara.nativeapp.core.design.HumanisticArtwork
+import my.aksara.nativeapp.core.design.restoreIconAppearance
+import my.aksara.nativeapp.core.design.detailPreservingInkAlpha
 import my.aksara.nativeapp.feature.chat.SettingsCategoryIcons
 import org.junit.Assert.*
 import org.junit.Test
 
 /** Regression for missing Chat & Lampiran artwork and duplicate category symbols. */
 class SettingsIconContractTest {
-    @Test fun defaultHumanisticArtworkNeverRequestsAutomaticMonochromeTint() {
+    @Test fun explicitArtworkAndIdentityMarksPreserveOriginalColor() {
         assertTrue(useOriginalHumanisticArtwork(false, true, true, false, false))
         assertFalse(useOriginalHumanisticArtwork(false, true, true, false, true))
         assertFalse(useOriginalHumanisticArtwork(false, true, false, false, false))
@@ -33,6 +37,37 @@ class SettingsIconContractTest {
         val root=registry.groups.map{it.second}+"research"
         assertEquals(root.size,root.toSet().size)
         assertTrue(root.all{isKnownAksaraIcon(it)})
+    }
+    @Test fun whiteDefaultMigratesOldArtworkAndPreservesExplicitSwatches() {
+        assertEquals("F4F7FB",AksaraAppearance().iconHex)
+        assertTrue(AksaraAppearance().customIconInk)
+        assertEquals("F4F7FB" to true,restoreIconAppearance("F4F7FB",false,false))
+        assertEquals("EA8895" to true,restoreIconAppearance("EA8895",true,false))
+        assertEquals("F4F7FB" to false,restoreIconAppearance("F4F7FB",false,true))
+        assertEquals("79B9EF" to true,restoreIconAppearance("79B9EF",true,true))
+        assertFalse(useOriginalHumanisticArtwork(false,true,true,false,AksaraAppearance().customIconInk))
+    }
+    @Test fun ordinaryIllustrationsFollowSwatchesButIdentityMarksDoNot() {
+        for(id in listOf("customize","chat-module","privacy","adaptive_ai","dashboard","menu","search","grid","settings","attachment-plus","mic","person-outline","aksara-book-mark","novel","on-device-llm","thinking-mode")) {
+            assertTrue("Missing icon $id",isKnownAksaraIcon(id))
+            assertFalse("Ordinary icon exempted: $id",HumanisticArtwork.usesAuthoredColor(id))
+        }
+        for(id in listOf("camera","photos","documents","skills","tutorial-chat","tutorial-privacy")) {
+            assertNotNull(HumanisticArtwork.asset(id))
+            assertFalse(HumanisticArtwork.usesAuthoredColor(id,true))
+        }
+        for(id in listOf("chatgpt","gemini","github","connector-gmail","btc","eth","sol")) assertTrue(HumanisticArtwork.usesAuthoredColor(id))
+        assertFalse(HumanisticArtwork.needsDetailInkMask("customize"))
+        assertTrue(HumanisticArtwork.needsDetailInkMask("privacy"))
+        assertTrue(HumanisticArtwork.needsDetailInkMask("chat-module"))
+        assertFalse(HumanisticArtwork.needsDetailInkMask("chatgpt"))
+    }
+    @Test fun derivedInkRetainsTransparencyAndInteriorContrast() {
+        assertEquals(0,detailPreservingInkAlpha(0x00FFFFFF))
+        assertEquals(255,detailPreservingInkAlpha(0xFF000000.toInt()))
+        assertEquals(115,detailPreservingInkAlpha(0xFFFFFFFF.toInt()))
+        assertEquals(128,detailPreservingInkAlpha(0x80000000.toInt()))
+        assertTrue(detailPreservingInkAlpha(0xFF333333.toInt())>detailPreservingInkAlpha(0xFFCCCCCC.toInt()))
     }
     @Test fun consolidatedRoutesPreserveTechnicalReferences(){
         val registry=my.aksara.nativeapp.feature.chat.AksaraTechRegistry
@@ -76,16 +111,19 @@ class SettingsIconContractTest {
     @Test fun cameraVisionAndSkillPluginsFollowLockedAttachmentOrder() {
         val items = my.aksara.nativeapp.feature.chat.attachmentMenuItems
         assertEquals(
-            listOf("Camera Vision","Photos","Documents","Skills","Connector","Smart Clipboard"),
+            listOf("Camera Vision","Photos","Documents","Record Video","Connector","Web Search","Smart Clipboard"),
             items.map { it.label }
         )
         assertEquals("camera", items[0].icon)
-        assertEquals("plugin",items[3].icon)
+        assertEquals("attachment-film",items[3].icon)
+        assertEquals("search-module",items[5].icon)
+        assertEquals(items.size,items.map{it.icon}.toSet().size)
         assertEquals("attachment-connector",items[4].icon)
         assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork(items[4].icon))
         assertEquals("cortex-paste",items.last().icon)
         assertEquals("CameraVision",items[0].category)
-        assertEquals("PluginHub",items[3].category)
+        assertEquals("RecordVideo",items[3].category)
+        assertEquals("WebSearch",items[5].category)
         assertEquals("Connectors",items[4].category)
         assertEquals("SmartClipboard",items.last().category)
     }

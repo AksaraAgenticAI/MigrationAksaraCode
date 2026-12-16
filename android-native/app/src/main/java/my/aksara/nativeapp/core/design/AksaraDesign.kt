@@ -331,26 +331,62 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
 internal fun isKnownAksaraIcon(name: String): Boolean = HumanisticArtwork.icon(name) != null
 internal fun hasUniqueAksaraIconArtwork(name:String):Boolean = HumanisticArtwork.uniqueIcon(name)
 
-/** Default means the bundled artwork itself, regardless of its manifest category.
- * A custom tint, semantic ink or protected surface may still request a mask. */
+/** Original artwork is an explicit option for ordinary icons, not their default.
+ * Identity marks retain their colors; semantic or protected surface ink remains separate. */
 internal fun useOriginalHumanisticArtwork(
     authoredColor: Boolean, customize: Boolean, neutralIcon: Boolean,
     saraPaletteActive: Boolean, customIconInk: Boolean
 ): Boolean = authoredColor || (customize && neutralIcon && !saraPaletteActive && !customIconInk)
 
-@Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk) {
-    val originalDrawable = HumanisticArtwork.icon(name) ?: return
-    val authoredColor=HumanisticArtwork.usesAuthoredColor(name)
+/** For older illustrated assets lacking a packaged ink mask, retain internal contours
+ * in the alpha channel instead of flattening the entire painted interior to a solid blob. */
+internal fun detailPreservingInkAlpha(pixel:Int):Int {
+    val alpha=pixel ushr 24
+    val red=(pixel ushr 16) and 255
+    val green=(pixel ushr 8) and 255
+    val blue=pixel and 255
+    val luma=(54*red+183*green+19*blue+128) shr 8
+    val strength=255-(luma*140+127)/255
+    return (alpha*strength+127)/255
+}
+
+@Composable private fun rememberHumanisticDetailMask(drawable:Int):ImageBitmap? {
+    val resources=androidx.compose.ui.platform.LocalContext.current.resources
+    return remember(resources,drawable) {
+        runCatching {
+            val options=android.graphics.BitmapFactory.Options().apply {
+                inScaled=false
+                inPreferredConfig=android.graphics.Bitmap.Config.ARGB_8888
+            }
+            val source=android.graphics.BitmapFactory.decodeResource(resources,drawable,options)
+                ?: return@runCatching null
+            try {
+                val width=source.width
+                val height=source.height
+                val pixels=IntArray(width*height)
+                source.getPixels(pixels,0,width,0,0,width,height)
+                for(i in pixels.indices) pixels[i]=(detailPreservingInkAlpha(pixels[i]) shl 24) or 0x00FFFFFF
+                android.graphics.Bitmap.createBitmap(pixels,width,height,android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+            } finally { source.recycle() }
+        }.getOrNull()
+    }
+}
+
+@Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk, directAsset:Boolean=false) {
+    val originalDrawable = (if(directAsset) HumanisticArtwork.asset(name) else HumanisticArtwork.icon(name)) ?: return
+    val authoredColor=HumanisticArtwork.usesAuthoredColor(name,directAsset)
     val brand=authoredColor
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current && LocalAksaraColorCustomization.current
     val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk,AksaraThemeState.foreground)
     val appearance=LocalAksaraAppearance.current?.state
-    // Never substitute a palette preset for the owner's default artwork.
     val showArtwork=useOriginalHumanisticArtwork(
         authoredColor, customize, neutralIcon, AksaraThemeState.saraPalette!=null,
-        appearance?.customIconInk==true
+        appearance?.customIconInk!=false
     )
-    val drawable=if(showArtwork) originalDrawable else HumanisticArtwork.tintedIcon(name) ?: originalDrawable
+    val drawable=if(showArtwork) originalDrawable else
+        (if(directAsset) HumanisticArtwork.tintedAsset(name) else HumanisticArtwork.tintedIcon(name)) ?: originalDrawable
+    val detailMask=if(!showArtwork && HumanisticArtwork.needsDetailInkMask(name,directAsset))
+        rememberHumanisticDetailMask(originalDrawable) else null
     val targetInk=when {
         brand->color
         customize && (color==AksaraColors.foregroundInk || color==AksaraUnifiedGlass.highlightInk)->uiIconAccent()
@@ -360,7 +396,8 @@ internal fun useOriginalHumanisticArtwork(
     val animatedInk=saraExperienceAnimatedColor(targetInk)
     val ink=if(brand)targetInk else animatedInk
     androidx.compose.foundation.Image(
-        painter=androidx.compose.ui.res.painterResource(drawable),
+        painter=if(detailMask!=null) remember(detailMask){androidx.compose.ui.graphics.painter.BitmapPainter(detailMask)}
+            else androidx.compose.ui.res.painterResource(drawable),
         contentDescription=null,
         modifier=modifier,
         contentScale=androidx.compose.ui.layout.ContentScale.Fit,

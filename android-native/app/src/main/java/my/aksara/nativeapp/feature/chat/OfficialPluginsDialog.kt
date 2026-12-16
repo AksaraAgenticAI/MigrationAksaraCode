@@ -34,7 +34,7 @@ internal fun OfficialPluginsDialog(onClose:()->Unit,onSelect:(OfficialSkill)->Un
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
     AksaraGlassModal(onClose={back()},preferredHeight=if(contentFit) androidx.compose.ui.unit.Dp.Unspecified else 520.dp) {
         Column(Modifier.fillMaxWidth().then(if(contentFit) Modifier else Modifier.fillMaxHeight()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
-            AksaraDialogHeader(org?:uiLabel("Skills","Kemahiran"),onBack={back()})
+            AksaraDialogHeader(org?:uiLabel("Skill","Kemahiran"),onBack={back()})
             AksaraGlobalSearchField(query,{query=it},contentDescription=uiLabel("Search skills","Cari kemahiran"),maxLength=100)
             if(failure!=null) AksaraText(uiLabel(failure.orEmpty(),"Katalog kemahiran belum tersedia dalam binaan ini."),size=12f,color=AksaraUnifiedGlass.secondary)
             else if(directory){

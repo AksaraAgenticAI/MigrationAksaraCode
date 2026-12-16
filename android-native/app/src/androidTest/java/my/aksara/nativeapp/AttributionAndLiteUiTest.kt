@@ -141,7 +141,7 @@ class AttributionAndLiteUiTest {
         var picked = ""
         compose.setContent { AksaraScreen(ChatState(loaded = true),initialOverlay = "attachments",
             onPickAttachment = { picked = it }) }
-        listOf("Camera Vision","Photos","Documents","Skills","Connector","Smart Clipboard").forEach {
+        listOf("Camera Vision","Photos","Documents","Record Video","Connector","Web Search","Smart Clipboard").forEach {
             compose.onNodeWithText(it).assertExists()
         }
         listOf("Video","Audio","Kod").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
@@ -149,11 +149,21 @@ class AttributionAndLiteUiTest {
         compose.runOnIdle { assertEquals("Dokumen",picked) }
     }
 
-    @Test fun attachmentPluginsOpenOriginalCatalogChoices() {
+    @Test fun connectorOwnsSkillAndMcpDirectory() {
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
-        compose.onNodeWithText("Skills").performClick()
-        compose.onAllNodesWithText("Skills").assertCountEquals(2)
-        compose.onNodeWithText("MCP Plugins").assertExists()
+        compose.onNodeWithText("Skills").assertDoesNotExist()
+        compose.onNodeWithText("Connector").performClick()
+        compose.onNodeWithText("Skill").assertExists()
+        compose.onNodeWithText("MCP").assertExists()
+        compose.onNodeWithText("Google Workspace").assertExists()
+        compose.onNodeWithText("MCP Plugins").assertDoesNotExist()
+    }
+
+    @Test fun attachmentRecordVideoInvokesDedicatedCameraEntry() {
+        var opened=false
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments",onRecordVideo={opened=true}) }
+        compose.onNodeWithText("Record Video").performClick()
+        compose.runOnIdle { org.junit.Assert.assertTrue(opened) }
     }
 
     @Test fun currentWelcomeStartersAndIdleComposer() {

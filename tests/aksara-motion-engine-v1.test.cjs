@@ -83,12 +83,12 @@ const checks=[
     ]
   ],
   [
-    "Empty Plugins and navigation",
+    "Connector and clipboard navigation",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt",
     [
-      "FeatureRow(\"Plugins\",\"\",\"plugin\"",
+      "FeatureRow(\"Connector\",\"\",\"attachment-connector\"",
       "FeatureRow(\"Smart Clipboard\",\"\",\"cortex-paste\"",
-      "onNavigate(\"plugin-hub\")",
+      "onNavigate(\"connectors\")",
       "aksaraMotionEntrance(kind,enabled=!state.busy)",
       "onNavigate(\"smart-clipboard\")"
     ]

@@ -36,11 +36,12 @@ internal class ChatInferenceTransport(
         var sawFirstDelta = false
         var finishedEvent:ChatEvent.Done?=null
         var inlineProposal:String?=null
-        val newsFallbackEligible=!BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin&&AksaraPublicNews.eligible(question)
+        val webSearchEnabled=payload.optBoolean("webSearchEnabled",true)
+        val newsFallbackEligible=webSearchEnabled&&!BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin&&AksaraPublicNews.eligible(question)
         val news=if(newsFallbackEligible)AksaraPublicNews.fetch()else null
         // Explicit standalone public query plus the saved public-research grant.
         // Use only the original query, never the assembled context payload.
-        val collaborate=publicOnly&&hasPersonalSession&&api.canSharePublicResearchTopic(publicQuestion)&&publicEvidenceEligible(publicQuestion)
+        val collaborate=webSearchEnabled&&publicOnly&&hasPersonalSession&&api.canSharePublicResearchTopic(publicQuestion)&&publicEvidenceEligible(publicQuestion)
         val events=when{
             news!=null->kotlinx.coroutines.flow.flowOf<ChatEvent>(news)
             collaborate->kotlinx.coroutines.flow.flow<ChatEvent>{
