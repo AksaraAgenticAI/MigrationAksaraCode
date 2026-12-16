@@ -261,7 +261,7 @@ test("appearance separates icon color from accent and preserves semantic status"
   assert.match(r,/if\(status==VoiceLinkState.IDLE \|\| status==VoiceLinkState.CONNECTING\) uiIconAccent\(\) else status.tone/);
   assert.match(r,/drawLine\(ink,/);
   assert.match(r,/val gold = uiIconAccent\(\)/);
-  assert.match(r,/R\.drawable\.humanistic_adaptive_intelligence_pulse[\s\S]*Modifier\.size\(24\.dp\)/);
+  assert.match(r,/AksaraIcon\("adaptive-intelligence-pulse",Modifier\.size\(24\.dp\)/);
   assert.match(d,/neutralIcon->uiCustomIcon\(color\)/);
   assert.match(d,/LocalWorkspaceOpticsReady.current/);
   assert.match(a,/!LocalAksaraMotionLocked.current/);

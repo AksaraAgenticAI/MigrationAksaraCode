@@ -893,8 +893,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraText("Timeline",Modifier.weight(1f),size=14f,weight=700,color=AksaraUnifiedGlass.primary)
-            MediaAction("−",{scale=(scale/1.5f).coerceAtLeast(6f)},Modifier.width(44.dp))
-            MediaAction("+",{scale=(scale*1.5f).coerceAtMost(48f)},Modifier.width(44.dp))
+            AksaraButton("",{scale=(scale/1.5f).coerceAtLeast(6f)},Modifier.width(44.dp).semantics{contentDescription="Zoom out"},icon="zoom-out",height=40.dp)
+            AksaraButton("",{scale=(scale*1.5f).coerceAtMost(48f)},Modifier.width(44.dp).semantics{contentDescription="Zoom in"},icon="zoom-in",height=40.dp)
         }
         // A single horizontally scrolling coordinate system keeps ruler, tracks and playhead aligned.
         val projectSeconds=(timelineProject.durationUs/1_000_000f).coerceAtLeast(1f)

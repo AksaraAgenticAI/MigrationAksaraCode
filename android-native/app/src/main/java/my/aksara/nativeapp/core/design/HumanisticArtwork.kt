@@ -42,6 +42,8 @@ internal object HumanisticArtwork {
         "sync" to R.drawable.humanistic_sync,
         "warning" to R.drawable.humanistic_warning,
         "zip" to R.drawable.humanistic_zip,
+        "zoom-in" to R.drawable.humanistic_zoom_in,
+        "zoom-out" to R.drawable.humanistic_zoom_out,
         "camera-switch" to R.drawable.humanistic_camera_switch,
         "capture" to R.drawable.humanistic_capture,
         "flash" to R.drawable.humanistic_flash,
@@ -470,7 +472,7 @@ internal object HumanisticArtwork {
         "person-outline", "plugin", "refresh", "repeat", "repo-branch", "report-issue",
         "research", "save", "search", "send", "server", "settings-ink",
         "shield", "sun", "toolchain", "track-muted", "trash", "undo",
-        "unlock", "up", "upload", "utilities", "video", "waveform"
+        "unlock", "up", "upload", "utilities", "video", "waveform", "zoom-in", "zoom-out"
     )
     fun isInkArtwork(id:String):Boolean = iconAssetId(id) in inkArtworkIds
     private val forceInkIcons = setOf("voice-notes-signature", "live-translation")

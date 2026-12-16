@@ -199,3 +199,13 @@ test("dark authored ink and custom white are distinct from illustrated default a
   assert.ok(customize.includes("customIconInk=true"));
   assert.ok(customize.includes("onDefault=controller::defaultIconArtwork"));
 });
+
+
+test("timeline zoom has distinct local artwork instead of text symbols",()=>{
+  const media=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraMediaModules.kt");
+  assert.ok(media.includes('icon="zoom-in"'));
+  assert.ok(media.includes('icon="zoom-out"'));
+  assert.ok(!media.includes('MediaAction("−"'));
+  assert.ok(!media.includes('MediaAction("+"'));
+  assert.notEqual(manifest.assets["zoom-in"].sha256,manifest.assets["zoom-out"].sha256);
+});
