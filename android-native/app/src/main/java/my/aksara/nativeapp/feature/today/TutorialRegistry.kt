@@ -3,7 +3,7 @@ package my.aksara.nativeapp.feature.today
 /** Offline, source-owned documentation. Commands are examples, never auto-executed. */
 internal object TutorialRegistry {
     const val VERSION="V23"
-    const val TITLE="Aksara AI Tutorial"
+    const val TITLE="Aksara Tutorial"
     const val SUBTITLE="Master the Intelligence"
     enum class Need { NATIVE, INTERNET, KALI, FFMPEG, PYTHON, HERMES, OPENCODE, LOCATION, MIC, NOTIFICATIONS, MEMORY, STUDIO }
     enum class Route { GUIDE, CHAT, AGENT, STATUS, CONTROL, TEMPLATE }
@@ -62,7 +62,7 @@ internal object TutorialRegistry {
         )),
         Category("workspace","Project Workspace","workspace",listOf(
             l("dag","Projek native & dependency","Gabung beberapa hasil dalam satu projek.","Nyatakan semua deliverable dan susunan. DAG menyimpan langkah dan checksum; projek boleh mempunyai sehingga 32 langkah.","Autonomous Workspace",agent,listOf(e("/agent buat PDF dan PPTX tentang neuron"),e("/agent project: analisis konsep relativiti dan hasilkan PDF serta PPTX"))),
-            l("build-project","Projek Linux bebas","Bina aplikasi, simulasi atau media melalui agent.","Run project menggunakan tool terpasang. Agent meletakkan hasil di deliverables; bundle mengandungi fail dan manifest.","Agent project builder",agent+Need.KALI,listOf(e("/agent run project: bina laman web interaktif bertema Aksara AI")),"Semak README dan fail; tiada jaminan semua dependency terpasang."),
+            l("build-project","Projek Linux bebas","Bina aplikasi, simulasi atau media melalui agent.","Run project menggunakan tool terpasang. Agent meletakkan hasil di deliverables; bundle mengandungi fail dan manifest.","Agent project builder",agent+Need.KALI,listOf(e("/agent run project: bina laman web interaktif bertema Aksara")),"Semak README dan fail; tiada jaminan semua dependency terpasang."),
             l("resume-project","Checkpoint & Resume","Sambung projek native tanpa mengulang artifak yang masih sah.","Lihat ID projek, kemudian gantikan placeholder dengan UUID sebenar.","Project journal",native,listOf(e("/agent projects",Route.STATUS),e("/agent projectresume: ID_PROJEK",Route.TEMPLATE)),"Projek agent bebas tidak semestinya boleh disambung seperti DAG native. Untuk video native gunakan ID checkpoint video, bukan ID projek."),
             l("queue","Priority Queue","Susun tugasan berbilang baris; ! untuk tinggi, ~ untuk rendah.","Satu arahan setiap baris. Queue menyimpan resit hasil dan keadaan. Tambah tugas semasa queue aktif.","Queue scheduler",native,listOf(e("/agent queue:\n! buat PDF tentang neuron\nbuat PPTX tentang neuron\n~ buat CSV tentang inventori"),e("/agent queue add: buat PDF tentang sistem solar",Route.CONTROL),e("/agent queue status",Route.STATUS),e("/agent queue resume: ID_QUEUE",Route.TEMPLATE)),"Had 64 tugasan per queue; tugas yang terganggu tidak semestinya boleh dimainkan semula.")
         )),

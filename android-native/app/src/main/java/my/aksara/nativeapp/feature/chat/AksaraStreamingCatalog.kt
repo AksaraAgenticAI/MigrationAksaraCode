@@ -95,7 +95,7 @@ internal object AksaraStreamingCatalog {
             .addPathSegments("v1/tracks/search")
             .addQueryParameter("query", query)
             .addQueryParameter("limit", "25")
-            .apply { if(apiKey.isBlank()) addQueryParameter("app_name", "Aksara AI") }
+            .apply { if(apiKey.isBlank()) addQueryParameter("app_name", "Aksara") }
             .build()
         val request = Request.Builder().url(url).apply {
             if(apiKey.isNotBlank()) header("x-api-key", apiKey)
@@ -119,7 +119,7 @@ internal object AksaraStreamingCatalog {
                 .addPathSegment("stream")
                 .apply {
                     if(apiKey.isNotBlank()) addQueryParameter("api_key", apiKey)
-                    else addQueryParameter("app_name", "Aksara AI")
+                    else addQueryParameter("app_name", "Aksara")
                 }
                 .build()
                 .toString()

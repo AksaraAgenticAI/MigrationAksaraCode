@@ -64,7 +64,7 @@ class AttributionAndLiteUiTest {
 
     @Test fun systemLaunchRetainsBrandedResourcesWithoutRetiredComposeArtwork() {
         compose.setContent { my.aksara.nativeapp.feature.splash.AksaraSplashContent() }
-        compose.onNodeWithText("AKSARA A.I.").assertDoesNotExist()
+        compose.onNodeWithText("AKSARA").assertDoesNotExist()
         compose.onNodeWithText("ANTARA AKSARA DAN CODE").assertDoesNotExist()
         compose.onNodeWithTag("aksara-splash-screen").assertDoesNotExist()
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
@@ -212,7 +212,7 @@ class AttributionAndLiteUiTest {
 
     @Test fun smartComposerIdleAndTypingKeepVoiceAndConditionalSend() {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
-        val editor=compose.onNodeWithTag("input").assert(hasContentDescription("Write a message to Aksara A.I"))
+        val editor=compose.onNodeWithTag("input").assert(hasContentDescription("Write a message to Aksara"))
         compose.onNodeWithTag("thinking-glass-button").assertDoesNotExist()
         compose.onNodeWithTag("send-glass-button").assertDoesNotExist()
         compose.onNodeWithTag("voice-composer-button").assertExists()

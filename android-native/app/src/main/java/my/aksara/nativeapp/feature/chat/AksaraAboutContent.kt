@@ -20,7 +20,7 @@ import my.aksara.nativeapp.core.design.*
                 modifier=Modifier.size(38.dp),
                 contentScale=ContentScale.Fit
             )
-            AksaraText("AKSARA A.I",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraColors.foregroundInk)
+            AksaraText("AKSARA",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraColors.foregroundInk)
             AksaraText("ANTARA AKSARA DAN CODE",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
             AksaraText("Built for curious minds and endless ideas.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary)
             Spacer(Modifier.height(2.dp))

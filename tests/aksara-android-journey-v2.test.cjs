@@ -34,13 +34,13 @@ const chapterQuestions = [
   "Macam mana coding agent mengendalikan fail?",
   "Apa itu Native System Bridge?",
   "Macam mana nak tahu sesuatu tugas benar-benar selesai?",
-  "Skill Plugins tu apa sebenarnya?",
+  "Skill tu apa sebenarnya?",
   "Apa beza Skill dengan MCP?",
   "Apa guna Deep Research dan dokumen?"
 ];
 // Owner-approved Default Journey renewal: pin editorial answers for both catalogs.
-const chapterFingerprint = "3cbfe507";
-const cortexChapterFingerprint = "5933ff4b";
+const chapterFingerprint = "21298f29";
+const cortexChapterFingerprint = "d1304ab3";
 const fingerprint = str => {
   let hash = 0x811c9dc5;
   for(let index=0;index<str.length;index++) {
@@ -56,7 +56,7 @@ test("Renewed Default Journey preserves 30 linked chapters and ten extras with g
  assert.equal(fingerprint(JSON.stringify(rows.slice(2,30).map(row=>row.answer))),chapterFingerprint);
  for(const row of rows){assert.ok(row.answer.length>250,row.question);assert.ok(row.answer.includes("\n\n"),row.question);}
  assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,40);
- assert.match(rows[0].answer,/Android native/);assert.match(rows[0].answer,/Shaiful Ridhwan/);
+ assert.match(rows[0].answer,/Android native/);assert.match(rows[0].answer,/Aku \*\*Aksara\*\*/);assert.doesNotMatch(JSON.stringify(rows),/Aksara A\.I/i);assert.match(rows[0].answer,/Shaiful Ridhwan/);
  assert.doesNotMatch(JSON.stringify(rows.slice(1)),/Shaiful|The Coder Poet/i);
  assert.match(rows[1].answer,/Camera Vision/);assert.match(rows[4].answer,/Android Keystore/);
  assert.match(rows[5].answer,/Tiada fallback berbayar/);assert.match(rows[7].answer,/Gemini Live/);
@@ -188,10 +188,10 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
  assert.doesNotMatch(cortex,/\.background\(if\(fromUser\)AksaraUnifiedGlass\.userBubble/);
 });
 
-test("Shared Brain V15 matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
+test("Shared Brain V16 matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
  const brain=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-shared-brain.js"),"utf8");
  const mesh=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-adaptive-mesh.js"),"utf8");
- assert.match(brain,/const REVISION=15/);
+ assert.match(brain,/const REVISION=16/);
  const roster=mesh.match(/CHAT_PROVIDERS=Object\.freeze\(\[([^\]]+)\]\)/);
  assert.ok(roster,"Adaptive AI chat provider registry exists");
  assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
@@ -208,7 +208,7 @@ test("Gemini Live uses one canonical Android Brain and transport-only voice poli
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
  assert.match(script,/aksara-shared-brain/);
- assert.match(brain,/AKSARA SHARED BRAIN V15/);
+ assert.match(brain,/AKSARA SHARED BRAIN V16/);
  assert.match(brain,/Identiti tunggal aplikasi/);
  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);

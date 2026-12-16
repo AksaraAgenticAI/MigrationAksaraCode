@@ -43,7 +43,7 @@ class AksaraRuntimeService : Service() {
             return START_NOT_STICKY
         }
         try {
-            UnifiedNotificationEngine.ensureChannel(this,CHANNEL,backgroundUiLabel(this,"Aksara AI · Runtime","Aksara AI · Runtime"),NotificationManager.IMPORTANCE_LOW,backgroundUiLabel(this,"Visible background session for Cortex","Sesi latar yang kelihatan untuk Cortex"))
+            UnifiedNotificationEngine.ensureChannel(this,CHANNEL,backgroundUiLabel(this,"Aksara · Runtime","Aksara · Runtime"),NotificationManager.IMPORTANCE_LOW,backgroundUiLabel(this,"Visible background session for Cortex","Sesi latar yang kelihatan untuk Cortex"))
             if (Build.VERSION.SDK_INT >= 34) startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             else startForeground(ID, notification())
             instance = this

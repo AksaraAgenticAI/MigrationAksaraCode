@@ -452,6 +452,7 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
 
 test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH refinements",()=>{
   const today=read(main+"feature/today/TodayScreen.kt");
+  assert.ok(!today.includes("Aksara Tutorial"));
   assert.ok(!today.includes("Aksara AI Tutorial"));
   assert.ok(!today.includes("TutorialScreen("));
   assert.ok(!today.includes("TutorialRegistry"));

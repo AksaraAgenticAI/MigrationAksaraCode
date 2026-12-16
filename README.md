@@ -1,4 +1,4 @@
-# Aksara A.I.
+# Aksara
 
 Standalone native Android intelligence, creativity and engineering.
 

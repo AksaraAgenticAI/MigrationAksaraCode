@@ -89,7 +89,7 @@ internal object AutonomousCore {
         NativeImageResize.crop(q)?.let{it.validate();return Task(Kind.IMAGE,Agent.LOCAL,q)}
         NativeImageResize.rotation(q)?.let{return Task(Kind.IMAGE,Agent.LOCAL,q)}
         NativeImageResize.edge(q)?.let{edge->require(edge in 64..2048){"Image size must be 64–2048 px."};return Task(Kind.IMAGE,Agent.LOCAL,q)}
-        require(q.isNotBlank()){"Contoh: /agent buat PDF tentang Aksara AI · /agent guna Hermes untuk analisis · /agent status"}
+        require(q.isNotBlank()){"Contoh: /agent buat PDF tentang Aksara · /agent guna Hermes untuk analisis · /agent status"}
         require(!noRun.containsMatchIn(q)){"Tiada pelaksanaan apabila pengguna meminta jangan jalankan."}
         if(q.startsWith("queue resume:",true))return Task(Kind.TEXT,Agent.QUEUE_RESUME,q.substringAfter(":").trim())
         if(q.startsWith("queue:",true)){val body=q.substringAfter(":").trim();AutonomousTaskQueue.parse(body);return Task(Kind.TEXT,Agent.QUEUE,body)}
@@ -837,7 +837,7 @@ internal object AutonomousJournal {
     fun resumeSpec(context:Context,id:String):AutonomousVideo.Spec{
         val j=read(context,id)
         require(j.getString("status") in setOf("running","failed","cancelled")&&j.has("seconds")){"Tiada checkpoint yang boleh diulang; agent dan panggilan provider tidak dimainkan semula."}
-        val s=AutonomousVideo.Spec(j.getInt("seconds"),j.getInt("width"),j.getInt("height"),j.optJSONObject("scene")?.let(AutonomousScene::restore)?:AutonomousScene.Plan(AutonomousScene.Style.PROMO,"Aksara A.I."),j.optInt("fps",24),j.optString("backgroundArtifactId","").takeIf{it.isNotBlank()&&it!="null"})
+        val s=AutonomousVideo.Spec(j.getInt("seconds"),j.getInt("width"),j.getInt("height"),j.optJSONObject("scene")?.let(AutonomousScene::restore)?:AutonomousScene.Plan(AutonomousScene.Style.PROMO,"Aksara"),j.optInt("fps",24),j.optString("backgroundArtifactId","").takeIf{it.isNotBlank()&&it!="null"})
         require(AutonomousVideo.valid(s))
         return s
     }

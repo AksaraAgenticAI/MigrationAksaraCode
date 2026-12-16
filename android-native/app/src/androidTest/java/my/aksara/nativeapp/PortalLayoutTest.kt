@@ -42,8 +42,8 @@ class PortalLayoutTest {
 
     @Test fun chatMessagesUseTextIdentityWithoutSigilAvatar(){
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
-        compose.onNodeWithText("Aksara A.I.").assertExists()
-        compose.onAllNodesWithContentDescription("Aksara A.I.").assertCountEquals(0)
+        compose.onNodeWithText("Aksara").assertExists()
+        compose.onAllNodesWithContentDescription("Aksara").assertCountEquals(0)
     }
 
     @Test fun fiveHubDestinationsRemainReachableOnShortScreen(){

@@ -71,7 +71,7 @@ internal object AksaraIntelligenceV8 {
         val q=question.lowercase(Locale.ROOT).trim().trimEnd('?','!','.')
             .replace(Regex("\\s+")," ")
         if(q in setOf("senaraikan semua kemampuan kau sekarang","senarai kemampuan kau","apa kemampuan kau","apa kemampuan kau sekarang","apakah kemampuan kau","apakah kemampuan kau sekarang","apa yang kau boleh buat","senaraikan kemampuan aksara","senaraikan semua kemampuan aksara","what can you do","list your capabilities"))return "capabilities"
-        if(q in setOf("apa itu aksara ai llm","aksara ai llm","apakah model ai offline yang disokong oleh aksara","model ai offline","model offline aksara","senaraikan model offline","what local models are supported"))return "models"
+        if(q in setOf("apa itu aksara on-device llm","aksara on-device llm","apa itu aksara ai llm","aksara ai llm","apakah model ai offline yang disokong oleh aksara","model ai offline","model offline aksara","senaraikan model offline","what local models are supported"))return "models"
         return null
     }
 
@@ -80,9 +80,9 @@ internal object AksaraIntelligenceV8 {
     suspend fun inventory(app:android.app.Application,question:String,raw:String,state:ChatState):String? {
         val kind=inventoryIntent(question)?:return null
         if(kind=="models"){
-            val rows=try{LocalChatRuntime.models(app)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){return "Katalog model setempat tidak dapat dibaca. Semak Aksara AI LLM dalam Settings."}
+            val rows=try{LocalChatRuntime.models(app)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){return "Katalog model setempat tidak dapat dibaca. Semak Aksara On-Device LLM dalam AI Models."}
             return buildString{
-                append("**Aksara AI LLM**\nModel GGUF dimuat turun atas tindakan pengguna. Inferens local tidak mempunyai fallback cloud.\n\n")
+                append("**Aksara On-Device LLM**\nModel GGUF dimuat turun atas tindakan pengguna. Inferens local tidak mempunyai fallback cloud.\n\n")
                 rows.forEach{row->
                     append("- "+row.candidate.name+" · "+row.candidate.tier+" · "+row.candidate.sizeLabel+" · ")
                     append(when{row.selected->"Default";row.installed->"Installed";row.available->"Download";else->row.status.ifBlank{"Unavailable"}}+"\n")

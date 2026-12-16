@@ -86,7 +86,7 @@ internal object TutorialAvailability {
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
     AksaraGlassModal(onClose={back()},preferredHeight=690.dp){
         Column(Modifier.fillMaxSize().imePadding().padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-            AksaraDialogHeader(uiLabel(TutorialRegistry.TITLE,"Tutorial Aksara AI"),onBack={back()})
+            AksaraDialogHeader(uiLabel(TutorialRegistry.TITLE,"Tutorial Aksara"),onBack={back()})
             if(toolPage!=null){
                 TutorialToolPage(toolPage!!,signals,providers,{refresh++},onTry,{id->
                     val found=TutorialRegistry.categories.firstOrNull{cat->cat.lessons.any{it.id==id}}

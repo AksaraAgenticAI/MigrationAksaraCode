@@ -46,7 +46,7 @@ internal object ChatGptPlanProtocol {
         val args=linkedMapOf("client_id" to a.clientId,"ext_agent_host_id" to host,
             "response_type" to "code","redirect_uri" to a.redirect,"scope" to SCOPES,"resource" to RESOURCE,
             "state" to a.state,"nonce" to a.nonce,"code_challenge_method" to "S256","code_challenge" to challenge(a.verifier))
-        if(a.clientId==DYNAMIC)args["agent_name_hint"]="Aksara A.I"
+        if(a.clientId==DYNAMIC)args["agent_name_hint"]="Aksara"
         else if(!idHint.isNullOrBlank())args["id_token_hint"]=idHint
         if(reconsent&&a.clientId!=DYNAMIC)args["prompt"]="consent"
         return ISSUER+"/api/accounts/authorize?"+args.entries.joinToString("&"){encode(it.key)+"="+encode(it.value)}

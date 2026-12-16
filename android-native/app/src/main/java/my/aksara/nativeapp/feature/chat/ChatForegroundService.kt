@@ -45,7 +45,7 @@ class ChatForegroundService:Service(){
         }
         if(id==null||id!=active){if(active==null)stopSelf(startId);return START_NOT_STICKY}
         try{
-            UnifiedNotificationEngine.ensureChannel(this,CHANNEL,"Aksara AI · Chat",NotificationManager.IMPORTANCE_LOW)
+            UnifiedNotificationEngine.ensureChannel(this,CHANNEL,"Aksara · Chat",NotificationManager.IMPORTANCE_LOW)
             val open=PendingIntent.getActivity(this,ID,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val stop=PendingIntent.getService(this,id.hashCode(),Intent(this,ChatForegroundService::class.java).setAction(STOP).putExtra("id",id),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val chatState=ChatRuntimeOwner.model(application).state.value
