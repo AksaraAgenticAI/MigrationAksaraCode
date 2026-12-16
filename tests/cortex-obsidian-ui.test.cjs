@@ -189,7 +189,8 @@ test('Cortex Ubuntu, OpenCode and Hermes composer variants share Main Chat sizin
 test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to selector only',()=>{
  const logo=s.slice(s.indexOf('private fun CortexEngineLogo('),s.indexOf('private fun CortexEngineSelector('));
  const selector=s.slice(s.indexOf('private fun CortexEngineSelector('),s.indexOf('private fun CortexAgentSlotPreview('));
- assert.match(logo,/R\.drawable\.humanistic_ubuntu/);
+ assert.match(logo,/CortexSlot\.MAIN -> "ubuntu"/);
+ assert.match(logo,/AksaraIcon\(artwork,modifier,AksaraUnifiedGlass\.primary,navigationInk=true\)/);
  assert.match(selector,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
  assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
  assert.match(selector,/widthIn\(min=112\.dp,max=138\.dp\)/);
@@ -286,9 +287,11 @@ test('Floating engine dropdown uses local Humanistic artwork, neutral active mat
  assert.match(selector,/role=LiquidGlassRole\.Floating/);
  assert.match(selector,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
  assert.match(selector,/uiTextColor\(pale\)/);
- assert.match(s,/R\.drawable\.humanistic_ubuntu/);
- assert.match(s,/R\.drawable\.humanistic_opencode/);
- assert.match(s,/R\.drawable\.humanistic_hermes_agent/);
+ const registry=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt","utf8");
+ assert.match(registry,/"ubuntu" to R\.drawable\.humanistic_ubuntu/);
+ assert.match(registry,/"opencode" to R\.drawable\.humanistic_opencode/);
+ assert.match(registry,/"hermes-agent" to R\.drawable\.humanistic_hermes_agent/);
+ assert.match(s,/surfaceTint=if\(flatTheme\)Color\.Transparent else Color\.Black\.copy\(alpha=\.54f\)/);
  assert.doesNotMatch(selector,/Text\([^\n]*(status|purpose|description)|uiAccent\(\)|gold|check|chevron|arrow|✓/i);
  assert.doesNotMatch(selector,/SessionChip|Role\.Tab/);
 });

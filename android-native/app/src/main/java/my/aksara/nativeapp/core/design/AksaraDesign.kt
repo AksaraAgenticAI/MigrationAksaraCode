@@ -350,9 +350,21 @@ internal fun detailPreservingInkAlpha(pixel:Int):Int {
     return (alpha*strength+127)/255
 }
 
-@Composable private fun rememberHumanisticDetailMask(drawable:Int):ImageBitmap? {
+/** Small navigation illustrations need substantially greater interior separation than
+ * large artwork. Preserve source transparency while opening bright painted areas. */
+internal fun navigationDetailInkAlpha(pixel:Int):Int {
+    val alpha=pixel ushr 24
+    val red=(pixel ushr 16) and 255
+    val green=(pixel ushr 8) and 255
+    val blue=pixel and 255
+    val luma=(54*red+183*green+19*blue+128) shr 8
+    val strength=255-((luma-32).coerceIn(0,192)*255+96)/192
+    return (alpha*strength+127)/255
+}
+
+@Composable private fun rememberHumanisticDetailMask(drawable:Int,navigationInk:Boolean=false):ImageBitmap? {
     val resources=androidx.compose.ui.platform.LocalContext.current.resources
-    return remember(resources,drawable) {
+    return remember(resources,drawable,navigationInk) {
         runCatching {
             val options=android.graphics.BitmapFactory.Options().apply {
                 inScaled=false
@@ -365,16 +377,16 @@ internal fun detailPreservingInkAlpha(pixel:Int):Int {
                 val height=source.height
                 val pixels=IntArray(width*height)
                 source.getPixels(pixels,0,width,0,0,width,height)
-                for(i in pixels.indices) pixels[i]=(detailPreservingInkAlpha(pixels[i]) shl 24) or 0x00FFFFFF
+                for(i in pixels.indices) pixels[i]=((if(navigationInk) navigationDetailInkAlpha(pixels[i]) else detailPreservingInkAlpha(pixels[i])) shl 24) or 0x00FFFFFF
                 android.graphics.Bitmap.createBitmap(pixels,width,height,android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
             } finally { source.recycle() }
         }.getOrNull()
     }
 }
 
-@Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk, directAsset:Boolean=false) {
+@Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk, directAsset:Boolean=false, navigationInk:Boolean=false) {
     val originalDrawable = (if(directAsset) HumanisticArtwork.asset(name) else HumanisticArtwork.icon(name)) ?: return
-    val authoredColor=HumanisticArtwork.usesAuthoredColor(name,directAsset)
+    val authoredColor=HumanisticArtwork.usesAuthoredColor(name,directAsset) && !navigationInk
     val brand=authoredColor
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current && LocalAksaraColorCustomization.current
     val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk,AksaraThemeState.foreground)
@@ -385,7 +397,9 @@ internal fun detailPreservingInkAlpha(pixel:Int):Int {
     )
     val drawable=if(showArtwork) originalDrawable else
         (if(directAsset) HumanisticArtwork.tintedAsset(name) else HumanisticArtwork.tintedIcon(name)) ?: originalDrawable
-    val detailMask=if(!showArtwork && HumanisticArtwork.needsDetailInkMask(name,directAsset))
+    val detailMask=if(!showArtwork && navigationInk && HumanisticArtwork.hasPaintedArtwork(name,directAsset))
+        rememberHumanisticDetailMask(originalDrawable,navigationInk=true)
+    else if(!showArtwork && HumanisticArtwork.needsDetailInkMask(name,directAsset))
         rememberHumanisticDetailMask(originalDrawable) else null
     val targetInk=when {
         brand->color

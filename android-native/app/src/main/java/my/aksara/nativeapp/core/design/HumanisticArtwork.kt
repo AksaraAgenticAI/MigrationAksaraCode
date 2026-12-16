@@ -496,6 +496,8 @@ internal object HumanisticArtwork {
     fun tintedIcon(id: String): Int? = tintedAsset(iconAssetId(id))
     fun usesAuthoredColor(id: String,directAsset:Boolean=false): Boolean =
         (if(directAsset) id else iconAssetId(id)) in protectedIdentityIds
+    fun hasPaintedArtwork(id:String,directAsset:Boolean=false):Boolean =
+        (if(directAsset) id else iconAssetId(id)) in authoredColorIds
     fun needsDetailInkMask(id:String,directAsset:Boolean=false):Boolean {
         val assetId=if(directAsset) id else iconAssetId(id)
         return assetId in authoredColorIds && assetId !in inkMasks && assetId !in protectedIdentityIds

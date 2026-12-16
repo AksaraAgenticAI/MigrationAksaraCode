@@ -6,6 +6,7 @@ import my.aksara.nativeapp.core.design.AksaraAppearance
 import my.aksara.nativeapp.core.design.HumanisticArtwork
 import my.aksara.nativeapp.core.design.restoreIconAppearance
 import my.aksara.nativeapp.core.design.detailPreservingInkAlpha
+import my.aksara.nativeapp.core.design.navigationDetailInkAlpha
 import my.aksara.nativeapp.feature.chat.SettingsCategoryIcons
 import org.junit.Assert.*
 import org.junit.Test
@@ -68,6 +69,19 @@ class SettingsIconContractTest {
         assertEquals(115,detailPreservingInkAlpha(0xFFFFFFFF.toInt()))
         assertEquals(128,detailPreservingInkAlpha(0x80000000.toInt()))
         assertTrue(detailPreservingInkAlpha(0xFF333333.toInt())>detailPreservingInkAlpha(0xFFCCCCCC.toInt()))
+    }
+    @Test fun smallNavigationInkOpensInteriorHighlightsWithoutChangingOriginalArtworkPolicy() {
+        assertEquals(0,navigationDetailInkAlpha(0x00FFFFFF))
+        assertEquals(255,navigationDetailInkAlpha(0xFF000000.toInt()))
+        assertEquals(0,navigationDetailInkAlpha(0xFFFFFFFF.toInt()))
+        assertEquals(128,navigationDetailInkAlpha(0x80000000.toInt()))
+        assertTrue(navigationDetailInkAlpha(0xFF333333.toInt())>navigationDetailInkAlpha(0xFFCCCCCC.toInt()))
+        for(id in listOf("browser","photos","documents","voice","storage","github","ubuntu","opencode","hermes-agent")){
+            assertTrue(HumanisticArtwork.hasPaintedArtwork(id,true))
+        }
+        assertTrue(HumanisticArtwork.usesAuthoredColor("github"))
+        assertTrue(HumanisticArtwork.usesAuthoredColor("ubuntu"))
+        assertFalse(HumanisticArtwork.hasPaintedArtwork("attachment-film",true))
     }
     @Test fun consolidatedRoutesPreserveTechnicalReferences(){
         val registry=my.aksara.nativeapp.feature.chat.AksaraTechRegistry
