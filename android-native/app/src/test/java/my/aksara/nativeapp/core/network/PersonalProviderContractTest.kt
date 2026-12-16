@@ -480,7 +480,9 @@ class PersonalProviderContractTest {
         val imageRequest=my.aksara.nativeapp.feature.chat.AutonomousCore.parse(command).personalMedia!!
         assertEquals("gpt-image-1.5",imageRequest.model)
         assertEquals("Jana imej taman",imageRequest.prompt)
-        assertEquals("1024x1024",imageRequest.size)
+        assertEquals("auto",imageRequest.size)
+        val square=PersonalMediaRequest.naturalCommand(image,"Jana imej taman 1024x1024")!!
+        assertEquals("1024x1024",my.aksara.nativeapp.feature.chat.AutonomousCore.parse(square).personalMedia!!.size)
         assertEquals("auto",imageRequest.quality)
         val low=PersonalMediaRequest.naturalCommand(image,"Jana imej taman kualiti rendah")!!
         assertEquals("low",my.aksara.nativeapp.feature.chat.AutonomousCore.parse(low).personalMedia!!.quality)
