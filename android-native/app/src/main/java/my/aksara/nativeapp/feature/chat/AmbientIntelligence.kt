@@ -261,11 +261,11 @@ internal object AmbientContextReader {
 }
 
 internal object AmbientReadingDuration {
-    fun millis(text:String):Long=(12_000L+text.trim().length*80L).coerceIn(12_000L,20_000L)
+    fun millis(@Suppress("UNUSED_PARAMETER") text:String):Long=8_000L
 }
 
 internal object AmbientIdleInterval {
-    fun millis(random:Random=Random.Default):Long=random.nextLong(8_000L,16_001L)
+    fun millis(random:Random=Random.Default):Long=random.nextLong(20_000L,35_001L)
 }
 
 /** Process-owned transient state; the only persisted information is recent sentence IDs. */

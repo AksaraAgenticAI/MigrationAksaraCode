@@ -199,7 +199,7 @@ test('Sara free motion keeps frame target reads local and gesture scope stable o
 test('Shared Sara overlay releases only a vacated workspace row while active Island keeps measured space',()=>{
  const screen=read(chat+'AksaraScreen.kt'),nav=read(chat+'AksaraWorkspaceNavigation.kt'),sara=read(chat+'SaraCharacterOwner.kt');
  assert.ok(sara.includes('owner.updateAnchorPlacement(free,position,anchored,anchorHalfRow)'));
- assert.ok(nav.includes('onReserveSpaceChange(islandOccupiesSpace||characterOwner?.anchorDetached!=true)'));
+ assert.ok(nav.includes('onReserveSpaceChange(islandOccupiesSpace||(showCharacter&&showSaraAnchor&&characterOwner?.anchorDetached!=true))'));
  assert.ok(nav.includes('Modifier.heightIn(min=if(islandOccupiesSpace)0.dp else 84.dp)'));
  assert.ok(screen.includes('if(reserveIslandSpace)measuredIslandSlotHeight else 0.dp'));
  assert.ok(screen.includes('onReserveSpaceChange={reserveIslandSpace=it}'));

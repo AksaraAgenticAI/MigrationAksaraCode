@@ -1256,7 +1256,7 @@ private fun CortexEngineSelector(
             Modifier.height(40.dp).widthIn(min=112.dp,max=138.dp)
                 .aksaraBouncyClick(onClick={expanded=true}),
             radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,
-            border=Color.Transparent,refractionScale=.35f
+            border=Color.Transparent
         ) {
             Row(
                 Modifier.fillMaxSize().padding(horizontal=10.dp),
@@ -1287,7 +1287,7 @@ private fun CortexEngineSelector(
             AksaraGlassSurface(
                 Modifier.fillMaxWidth(),
                 radius=18.dp,blur=8.dp,role=LiquidGlassRole.Floating,
-                border=Color.Transparent,refractionScale=.35f
+                border=Color.Transparent
             ) {
                 Column(
                     Modifier.fillMaxWidth().padding(6.dp),

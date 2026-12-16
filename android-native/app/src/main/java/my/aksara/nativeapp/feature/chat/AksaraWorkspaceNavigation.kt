@@ -61,12 +61,12 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
     val keyboard=LocalSoftwareKeyboardController.current
     // Keep the allocated header slot and its center; narrow only the glass and its hit area.
     Box(modifier,contentAlignment=Alignment.Center) {
-    AksaraGlassSurface(Modifier.fillMaxWidth(.88f).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent,refractionScale=.35f,surfaceTint=AksaraUnifiedGlass.userBubble) {
+    AksaraGlassSurface(Modifier.fillMaxWidth(.88f).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(3.dp)) {
         val sharedPosition=LocalWorkspaceSelection.current
         val position by animateFloatAsState(if(linux)1f else 0f,animationSpec=if(aksaraMotionAllowed())spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="workspace selection")
         val thumbWidth=maxWidth/2
-        Box(Modifier.width(thumbWidth).fillMaxHeight().graphicsLayer { translationX=thumbWidth.toPx()*(sharedPosition?.value?:position) }.clip(CircleShape).background(AksaraThemeState.selectedSurface))
+        Box(Modifier.width(thumbWidth).fillMaxHeight().graphicsLayer { translationX=thumbWidth.toPx()*(sharedPosition?.value?:position) }.clip(CircleShape).background(if(AksaraThemeState.isDefault) AksaraThemeState.selectedSurface.copy(alpha=.09f) else AksaraThemeState.selectedSurface))
         Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
             listOf("Chat","Code").forEachIndexed { index,label ->
                 val selected=(index==1)==linux
@@ -436,7 +436,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val islandOccupiesSpace=active||activityVisibility.currentState||activityVisibility.targetState
     // The visual anchor remains measurable while freely positioned; only its
     // workspace reservation disappears. Active Island keeps its own content height.
-    SideEffect{onReserveSpaceChange(islandOccupiesSpace||characterOwner?.anchorDetached!=true)}
+    SideEffect{onReserveSpaceChange(islandOccupiesSpace||(showCharacter&&showSaraAnchor&&characterOwner?.anchorDetached!=true))}
     BoxWithConstraints(Modifier.fillMaxWidth().then(if(showSaraAnchor)Modifier.heightIn(min=if(islandOccupiesSpace)0.dp else 84.dp).onGloballyPositioned{coordinates->
         anchorCenter=coordinates.positionInRoot()+Offset(coordinates.size.width/2f,coordinates.size.height/2f)
     } else Modifier),contentAlignment=Alignment.Center) {
@@ -486,7 +486,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         })
                         else if(showCharacter&&!showSaraAnchor)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
                             motionEnabled=motion,description="Sara activity")
-                        AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else gentleStatus?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
+                        AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else gentleStatus?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
                         if(display.label!="Recovery"&&elapsedText!=null)Box(Modifier.widthIn(min=48.dp),contentAlignment=Alignment.CenterStart){
                             elapsedText?.let { AksaraText(it,Modifier.semantics{testTag="dynamic-island-timer"},size=14f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Clip,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),tabularNums=true) }
                         }

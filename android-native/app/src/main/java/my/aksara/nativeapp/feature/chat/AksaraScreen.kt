@@ -450,6 +450,7 @@ const val WelcomeText = "Good to see you, curious mind."
     var islandHeight by remember{mutableIntStateOf(0)}
     var reserveIslandSpace by remember{mutableStateOf(true)}
     var saraShortcutsVisible by remember{mutableStateOf(false)}
+    val saraHomeFocus by aksaraModalFocusProgress(saraShortcutsVisible)
     val measuredIslandSlotHeight=with(LocalDensity.current){islandHeight.toDp()}
     val ambientUsers=remember(state.messages){AmbientProfile.activeUsers(state.messages)}
     val ambientLanguage=uiLabel("en","ms")
@@ -545,7 +546,7 @@ const val WelcomeText = "Good to see you, curious mind."
       CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && motionBudget),LocalWorkspaceOpticsReady provides (destinationReady && renderBudget)) {
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
-      Box(Modifier.fillMaxSize().aksaraModalForeground(registeredFocusVisible).then(if(registeredFocusVisible)Modifier.clearAndSetSemantics{} else Modifier)) {
+      Box(Modifier.fillMaxSize().aksaraModalForeground(registeredFocusVisible||(!flatTheme&&saraHomeFocus>.001f)).then(if(registeredFocusVisible)Modifier.clearAndSetSemantics{} else Modifier)) {
       Box(Modifier.fillMaxSize().then(if(flatTheme&&islandFocusVisible)Modifier.hazeSource(islandScene,zIndex=1f) else Modifier).aksaraModalForeground(islandFocusVisible&&!flatTheme)) {
       Box(Modifier.fillMaxSize().aksaraModalForeground(dashboardFocusVisible && !flatTheme)) {
       if (page == linuxPage) {
@@ -683,6 +684,7 @@ const val WelcomeText = "Good to see you, curious mind."
       }
     }
     AksaraRegisteredModalHost(modalRegistry,workspaceBackdrop,registeredFocus)
+    if(!flatTheme) AksaraModalFocusLayer(workspaceBackdrop,saraHomeFocus,Modifier.fillMaxSize())
     // One stable presentation above the registered modal stack; native Camera owns its separate window.
     if(!cameraVisionOpen&&!islandOpen) {
         val voicePresentation=page==chatPage && !todayOpen && workspaceChatOverlay.value in setOf("voice","voice-audio","voice-fixture")

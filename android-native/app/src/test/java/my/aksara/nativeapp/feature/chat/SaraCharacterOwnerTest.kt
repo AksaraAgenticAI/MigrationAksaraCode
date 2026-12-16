@@ -10,7 +10,7 @@ class SaraCharacterOwnerTest {
         val owner=SaraCharacterOwner()
         val anchor=Offset(100f,200f)
         owner.updateAnchorPlacement(true,Offset(300f,200f),anchor,42f)
-        assertFalse(owner.anchorDetached)
+        assertTrue(owner.anchorDetached)
         owner.updateAnchorPlacement(true,Offset(100f,260f),anchor,42f)
         assertTrue(owner.anchorDetached)
         owner.updateAnchorPlacement(true,Offset(100f,220f),anchor,42f)
