@@ -109,12 +109,12 @@ internal fun AksaraSettings(
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsAlignedRow(uiLabel("Voice & Audio","Suara & Audio"),{notice="";expanded="Voice & Audio"},icon={AksaraIcon("headphones",Modifier.size(20.dp),AksaraUnifiedGlass.primary)})
-                            AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat-module",{notice="";expanded="Chat & Lampiran"})
+                            AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat-module",{notice="";expanded="Chat & Lampiran"},navigationInk=true)
                             AksaraSettingsRow(uiLabel("Evaluation & Benchmark","Penilaian & Penanda Aras"),"benchmark-neural",{notice="";evaluationPage=true})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{notice="";expanded="Report a Problem"})
-                            AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{notice="";privacyPage=true})
+                            AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{notice="";privacyPage=true},navigationInk=true)
                             AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
                         }
 

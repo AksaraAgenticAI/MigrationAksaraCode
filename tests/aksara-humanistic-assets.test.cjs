@@ -228,9 +228,9 @@ test("post-install Cortex profiles and camera actions use existing artwork owner
   assert.ok(!camera.includes("Icon(painterResource(icon)"));
   const tutorial=read(p+"feature/today/TutorialIcons.kt");
   assert.ok(tutorial.includes('AksaraIcon(artwork,modifier,color,directAsset=true)'));
-  assert.ok(read(p+"feature/chat/AttachmentsPopover.kt").includes('AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,directAsset=true)'));
+  assert.ok(read(p+"feature/chat/AttachmentsPopover.kt").includes('AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)'));
   const adaptive=read(p+"feature/chat/AdaptiveMenuContent.kt");
-  for(const id of ["on-device-llm","free-fallback","dreaming-memory","cortex"]) assert.ok(adaptive.includes(`AksaraIcon("${id}",Modifier.size(ProviderListIconSize),directAsset=true)`),id);
+  for(const id of ["chatgpt","on-device-llm","free-fallback","dreaming-memory","cortex"]) assert.ok(adaptive.includes(`AksaraIcon("${id}",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)`),id);
 });
 
 

@@ -100,10 +100,15 @@ test("Cortex engine selector uses floating glass and no tab semantics",()=>{
  assert.ok(!s.includes("SessionChip"));
  const motion=read("main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt");
  assert.ok(motion.includes("pressLayer.clickable("));
- assert.ok(s.includes('R.drawable.humanistic_ubuntu'));
+ const registry=read("main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt");
+ assert.ok(registry.includes('"ubuntu" to R.drawable.humanistic_ubuntu'));
+ assert.ok(s.includes('CortexSlot.MAIN -> "ubuntu"'));
+ assert.ok(s.includes('AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,navigationInk=true)'));
  assert.ok(selector.includes('if(slot==CortexSlot.MAIN) "Cortex Ubuntu" else slot.navigationLabel'));
- assert.ok(s.includes('R.drawable.humanistic_opencode'));
- assert.ok(s.includes('R.drawable.humanistic_hermes_agent'));
+ assert.ok(registry.includes('"opencode" to R.drawable.humanistic_opencode'));
+ assert.ok(s.includes('CortexSlot.OPENCODE -> "opencode"'));
+ assert.ok(registry.includes('"hermes-agent" to R.drawable.humanistic_hermes_agent'));
+ assert.ok(s.includes('CortexSlot.HERMES -> "hermes-agent"'));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
  assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),gold)'));

@@ -197,7 +197,11 @@ object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerT
     val refinedLine=AksaraVisualPolicy.precisionLine(size,line,refinedSize)
     val contrastShadow=AksaraTypography.adaptiveShadow(resolved,androidx.compose.ui.platform.LocalDensity.current.density,
         wallpaper=optical&&AksaraThemeState.isDefault,readable=readable)
-    return AksaraTypography.style(refinedSize, refinedLine, weight, resolved,optical=optical).copy(letterSpacing = (if(optical&&tracking==0f)AksaraVisualPolicy.trackingSp(refinedSize) else tracking).sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null)
+    // Dark can share the same ink for primary and secondary; do not infer a role from identical colors.
+    val secondaryInk=ink!=AksaraUnifiedGlass.primary && ink!=AksaraColors.text &&
+        ink in setOf(AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.muted)
+    val fontWeight=if(optical) AksaraVisualPolicy.secondaryOpticalWeight(weight,secondaryInk&&!LocalAksaraPrecisionProtected.current) else weight
+    return AksaraTypography.style(refinedSize, refinedLine, weight, resolved,optical=optical).copy(fontWeight=FontWeight(fontWeight),letterSpacing = (if(optical&&tracking==0f)AksaraVisualPolicy.trackingSp(refinedSize) else tracking).sp,fontFamily=selectedFamily,shadow=contrastShadow,textAlign=textAlign,fontFeatureSettings=if(tabularNums) "tnum" else null)
 }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
 // Optional screen-local outline accent; the default preserves the shared theme palette.
@@ -307,7 +311,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     }
 }
 @Composable fun AksaraButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: String? = null,
-    size: Float = 12f, height: Dp = 44.dp, radius: Dp = 13.dp, enabled: Boolean = true, contentColor: Color = AksaraColors.text, iconSize:Dp?=null) {
+    size: Float = 12f, height: Dp = 44.dp, radius: Dp = 13.dp, enabled: Boolean = true, contentColor: Color = AksaraColors.text, iconSize:Dp?=null, navigationInk:Boolean=false) {
     val engine=icon=="code"||icon=="terminal"
     val controlRadius=if((icon!=null && label.isEmpty()) || label in setOf("×","‹")) 999.dp else maxOf(radius,17.dp)
     val controlShape=RoundedCornerShape(controlRadius)
@@ -320,7 +324,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val neutralEdge=if(LocalAksaraMotionLocked.current)edge else uiAccent().copy(alpha=edge.alpha)
     AksaraGlassSurface(modifier.graphicsLayer { alpha=if(enabled)1f else .6f }.height(height).clip(controlShape).aksaraBouncyClick(enabled = enabled, onClick = onClick), controlRadius,blur=if(engine)8.dp else if(radius >= 100.dp) AksaraGlassTokens.capsuleBlur else 2.dp,brush=material,border=neutralEdge,shape=controlShape,saturation=if(engine)1.12f else if(icon=="brain"||icon=="sun"||icon=="moon"||icon=="send")1f else 1.1f) {
         Row(Modifier.align(Alignment.Center).padding(horizontal = if(size<10f)6.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(if(size<10f)4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) AksaraIcon(icon, Modifier.size(iconSize?:if(icon=="code")15.dp else if(icon=="terminal")17.dp else if(icon=="brain")23.dp else if(icon=="send")19.dp else if(icon=="voice"&&size<10)12.dp else if(size<10)15.dp else 18.dp), contentColor)
+            if (icon != null) AksaraIcon(icon, Modifier.size(iconSize?:if(icon=="code")15.dp else if(icon=="terminal")17.dp else if(icon=="brain")23.dp else if(icon=="send")19.dp else if(icon=="voice"&&size<10)12.dp else if(size<10)15.dp else 18.dp), contentColor,navigationInk=navigationInk)
             if (label.isNotEmpty()) AksaraText(label, size = size, line = size*1.4f, weight = 500, color = contentColor)
         }
     }
@@ -350,9 +354,21 @@ internal fun detailPreservingInkAlpha(pixel:Int):Int {
     return (alpha*strength+127)/255
 }
 
-@Composable private fun rememberHumanisticDetailMask(drawable:Int):ImageBitmap? {
+/** Small navigation illustrations need substantially greater interior separation than
+ * large artwork. Preserve source transparency while opening bright painted areas. */
+internal fun navigationDetailInkAlpha(pixel:Int):Int {
+    val alpha=pixel ushr 24
+    val red=(pixel ushr 16) and 255
+    val green=(pixel ushr 8) and 255
+    val blue=pixel and 255
+    val luma=(54*red+183*green+19*blue+128) shr 8
+    val strength=255-((luma-32).coerceIn(0,192)*255+96)/192
+    return (alpha*strength+127)/255
+}
+
+@Composable private fun rememberHumanisticDetailMask(drawable:Int,navigationInk:Boolean=false):ImageBitmap? {
     val resources=androidx.compose.ui.platform.LocalContext.current.resources
-    return remember(resources,drawable) {
+    return remember(resources,drawable,navigationInk) {
         runCatching {
             val options=android.graphics.BitmapFactory.Options().apply {
                 inScaled=false
@@ -365,16 +381,16 @@ internal fun detailPreservingInkAlpha(pixel:Int):Int {
                 val height=source.height
                 val pixels=IntArray(width*height)
                 source.getPixels(pixels,0,width,0,0,width,height)
-                for(i in pixels.indices) pixels[i]=(detailPreservingInkAlpha(pixels[i]) shl 24) or 0x00FFFFFF
+                for(i in pixels.indices) pixels[i]=((if(navigationInk) navigationDetailInkAlpha(pixels[i]) else detailPreservingInkAlpha(pixels[i])) shl 24) or 0x00FFFFFF
                 android.graphics.Bitmap.createBitmap(pixels,width,height,android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
             } finally { source.recycle() }
         }.getOrNull()
     }
 }
 
-@Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk, directAsset:Boolean=false) {
+@Composable fun AksaraIcon(name: String, modifier: Modifier = Modifier.size(20.dp), color: Color = AksaraColors.foregroundInk, directAsset:Boolean=false, navigationInk:Boolean=false) {
     val originalDrawable = (if(directAsset) HumanisticArtwork.asset(name) else HumanisticArtwork.icon(name)) ?: return
-    val authoredColor=HumanisticArtwork.usesAuthoredColor(name,directAsset)
+    val authoredColor=HumanisticArtwork.usesAuthoredColor(name,directAsset) && !navigationInk
     val brand=authoredColor
     val customize=(LocalFluidityEnabled.current || LocalAksaraAppearance.current!=null) && !LocalAksaraMotionLocked.current && LocalAksaraColorCustomization.current
     val neutralIcon=color in setOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.text,AksaraColors.muted,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk,AksaraThemeState.foreground)
@@ -385,7 +401,9 @@ internal fun detailPreservingInkAlpha(pixel:Int):Int {
     )
     val drawable=if(showArtwork) originalDrawable else
         (if(directAsset) HumanisticArtwork.tintedAsset(name) else HumanisticArtwork.tintedIcon(name)) ?: originalDrawable
-    val detailMask=if(!showArtwork && HumanisticArtwork.needsDetailInkMask(name,directAsset))
+    val detailMask=if(!showArtwork && navigationInk && HumanisticArtwork.hasPaintedArtwork(name,directAsset))
+        rememberHumanisticDetailMask(originalDrawable,navigationInk=true)
+    else if(!showArtwork && HumanisticArtwork.needsDetailInkMask(name,directAsset))
         rememberHumanisticDetailMask(originalDrawable) else null
     val targetInk=when {
         brand->color
