@@ -199,8 +199,28 @@ test('Sara free motion keeps frame target reads local and gesture scope stable o
 test('Shared Sara overlay releases only a vacated workspace row while active Island keeps measured space',()=>{
  const screen=read(chat+'AksaraScreen.kt'),nav=read(chat+'AksaraWorkspaceNavigation.kt'),sara=read(chat+'SaraCharacterOwner.kt');
  assert.ok(sara.includes('owner.updateAnchorPlacement(free,position,anchored,anchorHalfRow)'));
- assert.ok(nav.includes('onReserveSpaceChange(islandOccupiesSpace||characterOwner?.anchorDetached!=true)'));
+ assert.ok(nav.includes('onReserveSpaceChange(islandOccupiesSpace||(showCharacter&&showSaraAnchor&&characterOwner?.anchorDetached!=true))'));
  assert.ok(nav.includes('Modifier.heightIn(min=if(islandOccupiesSpace)0.dp else 84.dp)'));
  assert.ok(screen.includes('if(reserveIslandSpace)measuredIslandSlotHeight else 0.dp'));
  assert.ok(screen.includes('onReserveSpaceChange={reserveIslandSpace=it}'));
+});
+
+test('approved glass refinement preserves reference sheets and wraps the island without clipping',()=>{
+ const nav=read(chat+'AksaraWorkspaceNavigation.kt'),screen=read(chat+'AksaraScreen.kt'),byok=read(chat+'PersonalProviderContent.kt');
+ const modal=read(chat+'AksaraGlassModal.kt'),attachment=read(chat+'AttachmentsPopover.kt');
+ assert.match(modal,/modalTintScale = if\(refinedWallpaperOptics\) \.8f else 1f/);
+ assert.doesNotMatch(attachment,/refinedWallpaperOptics/);
+ assert.match(nav,/size=14f,weight=550,softWrap=true,color=if\(display.label/);
+ assert.doesNotMatch(nav,/surfaceTint=AksaraUnifiedGlass.userBubble/);
+ assert.match(screen,/AksaraModalFocusLayer\(workspaceBackdrop,saraHomeFocus/);
+ assert.match(byok,/if\(tab!="BYOK"\|\|usageExpanded\)/);
+ assert.match(byok,/if\(tab!="BYOK"\|\|advancedExpanded\)/);
+ assert.match(byok,/ProviderBrandIcon\(provider.id,Modifier.size\(ProviderListIconSize\),AksaraColors.muted,navigationInk=tab=="BYOK"\)/);
+});
+
+test('About dialogs share refined wallpaper optics without changing artwork or content surfaces',()=>{
+ const settings=read(chat+'AksaraSettings.kt');
+ assert.match(settings,/refinedWallpaperOptics=\(expanded\.isBlank\(\)\|\|expanded=="Tentang Aksara"\)/);
+ const cortex=require('node:fs').readFileSync(require('node:path').join(__dirname,'../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt'),'utf8');
+ assert.match(cortex,/refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\)/);
 });

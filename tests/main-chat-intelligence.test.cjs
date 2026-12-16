@@ -95,7 +95,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  const provider=read("feature/chat/ProviderHealthContent.kt");
  assert.match(provider,/id=="ai_horde"/);
  assert.match(provider,/for Image Generation/);
- assert.match(provider,/R\.drawable\.humanistic_opencode/);
+ assert.match(provider,/AksaraIcon\(if\(id=="opencode"\)"opencode" else "hermes-agent",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
  assert.match(provider,/R\.drawable\.humanistic_hermes_agent/);
  assert.match(provider,/R\.drawable\.humanistic_hermes_agent/);
  assert.match(provider,/contentDescription="Nous Research Hermes Agent",modifier=Modifier\.size\(ProviderListIconSize\)/);
@@ -104,7 +104,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  const termux=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/drawable/termux_official_mark.xml"),"utf8");
  assert.match(termux,/android:fillColor="#FF000000"/);
  assert.match(provider,/modifier=Modifier\.size\(ProviderListIconSize\)/);
- assert.match(provider,/painter=androidx\.compose\.ui\.res\.painterResource\(if\(id=="opencode"\)R\.drawable\.humanistic_opencode else R\.drawable\.humanistic_hermes_agent\),\s*contentDescription=null,\s*modifier=Modifier\.size\(ProviderListIconSize\)/);
+ assert.doesNotMatch(provider,/painterResource\(if\(id=="opencode"\)/);
  const brand=read("feature/chat/ProviderBrandIcon.kt");
  assert.match(brand,/ProviderListIconSize\s*=\s*23\.dp/);
  assert.doesNotMatch(provider,/First Setup|Complete Setup/);

@@ -68,7 +68,7 @@ test("Today and workspace switches use direct navigation without slide or full h
   assert.match(n,/sharedPosition\?\.value/);
   assert.match(s,/LocalWorkspaceSelection provides workspaceSelection/);
   assert.match(s,/if\(todayOpen\) TodayScreen/);
-  assert.match(n,/refractionScale=.35f/);
+  assert.doesNotMatch(n,/surfaceTint=AksaraUnifiedGlass.userBubble/);
 });
 test("Dashboard retains its five remaining destinations, ocean and freshness; prayer countdown is detail-only",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), d=read(main+"feature/today/TodayDetailWindows.kt");
@@ -88,7 +88,7 @@ test("Dashboard retains its five remaining destinations, ocean and freshness; pr
 test("Header lens is scoped and Code content shares the assistant message bubble material",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"), c=read(cortex);
   const d=read(main+"core/design/AksaraDesign.kt"), f=read(main+"core/design/AksaraFluidity.kt");
-  assert.match(read(main+"feature/chat/AksaraWorkspaceNavigation.kt"),/refractionScale=.35f/);
+  assert.doesNotMatch(read(main+"feature/chat/AksaraWorkspaceNavigation.kt"),/refractionScale=\.35f/);
   assert.match(s,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
   assert.match(c,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
   assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
@@ -100,7 +100,8 @@ test("Cortex engine selector shares floating glass press feedback and a neutral 
   const selector=s.split("private fun CortexEngineSelector(")[1].split("private fun CortexAgentSlotPreview(")[0];
   assert.match(selector,/aksaraBouncyClick\(onClick=\{expanded=true\}\)/);
   assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
-  assert.match(selector,/role=LiquidGlassRole\.Floating,[\s\S]*?border=Color\.Transparent,refractionScale=\.35f/);
+  assert.match(selector,/role=LiquidGlassRole\.Floating,[\s\S]*?border=Color\.Transparent/);
+  assert.doesNotMatch(selector,/refractionScale=\.35f/);
   assert.match(selector,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
   assert.doesNotMatch(selector,/Role\.Tab|drawLine\(|border=outline|gold/);
   assert.match(m,/val pressed by interaction\.collectIsPressedAsState\(\)/);
@@ -463,8 +464,8 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   const agenticEnd=provider.indexOf('        }else{\n            val detail=',agenticStart);
   assert.ok(agenticStart>=0 && agenticEnd>agenticStart);
   const agentic=provider.slice(agenticStart,agenticEnd);
-  assert.match(agentic,/humanistic_opencode/);
-  assert.match(agentic,/humanistic_hermes_agent/);
+  assert.match(agentic,/AksaraIcon\(if\(id=="opencode"\)"opencode" else "hermes-agent",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
+  assert.doesNotMatch(agentic,/humanistic_opencode|humanistic_hermes_agent/);
   assert.match(agentic,/AksaraText\(name/);
   assert.match(agentic,/"Installed"/);
   assert.doesNotMatch(agentic,/Agentic Software Engineering|Adaptive Agentic Intelligence|Code generation|Persistent memory|AksaraButton|Launch |Open /);

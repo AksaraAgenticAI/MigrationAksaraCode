@@ -67,6 +67,7 @@ internal fun AksaraSettings(
     val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Voice & Audio","Audio Devices","Voice Models","Tentang Aksara")
     AksaraGlassModal(onClose = {back()},
         imeAware=memoryPage=="summary",
+        refinedWallpaperOptics=(expanded.isBlank()||expanded=="Tentang Aksara")&&!advancedPage&&!privacyPage&&!evaluationPage,
         preferredHeight = when { compactDetail->androidx.compose.ui.unit.Dp.Unspecified; advancedPage->620.dp; expanded.isBlank()&&!advancedPage&&!privacyPage->570.dp; else->620.dp }) {
         Column((if(compactDetail) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding)) {
                 AksaraDialogHeader(

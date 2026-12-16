@@ -363,7 +363,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                     )
                 }
             }
-            AksaraGlassModal(onClose={if(detailWindow==null)onBack()},preferredHeight=665.dp) {
+            AksaraGlassModal(onClose={if(detailWindow==null)onBack()},preferredHeight=665.dp,refinedWallpaperOptics=true) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact=maxHeight<560.dp
             // Keep the ocean full-bleed but bound the card stack; short windows still use their available height.

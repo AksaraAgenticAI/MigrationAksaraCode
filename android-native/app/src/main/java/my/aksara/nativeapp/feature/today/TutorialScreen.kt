@@ -84,7 +84,7 @@ internal object TutorialAvailability {
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     LaunchedEffect(copied){if(copied!=null){kotlinx.coroutines.delay(1500);copied=null}}
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
-    AksaraGlassModal(onClose={back()},preferredHeight=690.dp){
+    AksaraGlassModal(onClose={back()},preferredHeight=690.dp,refinedWallpaperOptics=true){
         Column(Modifier.fillMaxSize().imePadding().padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
             AksaraDialogHeader(uiLabel(TutorialRegistry.TITLE,"Tutorial Aksara"),onBack={back()})
             if(toolPage!=null){

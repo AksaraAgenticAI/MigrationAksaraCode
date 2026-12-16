@@ -42,7 +42,7 @@ internal class SaraCharacterOwner {
     var anchorDetached by mutableStateOf(false)
         private set
     fun updateAnchorPlacement(free:Boolean,position:Offset?,anchor:Offset,halfRowPx:Float){
-        val detached=free&&position!=null&&kotlin.math.abs(position.y-anchor.y)>halfRowPx
+        val detached=if(free)position!=null&&(position-anchor).getDistance()>halfRowPx else position!=null&&anchorDetached
         if(anchorDetached!=detached)anchorDetached=detached
     }
     var voicePickerVisible by mutableStateOf(false)
@@ -114,7 +114,7 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
         return Offset(p.x.coerceIn(left,right),p.y.coerceIn(top,bottom))
     }
     LaunchedEffect(free,rootSize){
-        if(!free){fling?.cancel();dragging=false;freePosition=null}
+        if(!free){fling?.cancel();dragging=false}
         else freePosition=freePosition?.let(::bound)
     }
     val anchored=geometry?.center?.minus(center)?:Offset.Zero
@@ -129,7 +129,7 @@ internal val LocalSaraCharacterOwner=staticCompositionLocalOf<SaraCharacterOwner
         val x by xState
         val y by yState
         // Publish only a placement boundary crossing, not every animation frame.
-        val position=if(free)freePositionState.value else null
+        val position=freePositionState.value
         SideEffect{owner.updateAnchorPlacement(free,position,anchored,anchorHalfRow)}
         // Keep the composition and its animation state alive even during transient slot removal.
         SaraMascot(presentation?.state?:SaraMotionState.IDLE,presentation?.engaged==true,

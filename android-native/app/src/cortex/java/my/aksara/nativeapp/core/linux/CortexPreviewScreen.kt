@@ -1256,7 +1256,7 @@ private fun CortexEngineSelector(
             Modifier.height(40.dp).widthIn(min=112.dp,max=138.dp)
                 .aksaraBouncyClick(onClick={expanded=true}),
             radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,
-            border=Color.Transparent,refractionScale=.35f
+            border=Color.Transparent
         ) {
             Row(
                 Modifier.fillMaxSize().padding(horizontal=10.dp),
@@ -1287,7 +1287,7 @@ private fun CortexEngineSelector(
             AksaraGlassSurface(
                 Modifier.fillMaxWidth(),
                 radius=18.dp,blur=8.dp,role=LiquidGlassRole.Floating,
-                border=Color.Transparent,refractionScale=.35f
+                border=Color.Transparent
             ) {
                 Column(
                     Modifier.fillMaxWidth().padding(6.dp),
@@ -1489,7 +1489,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
         "Runtime","GitHub","Saved Output" -> 445.dp
         else -> 260.dp
     }
-    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title in setOf("SSH","Execution Environment")) {
+    AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title in setOf("SSH","Execution Environment"),refinedWallpaperOptics=title in setOf("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex")) {
         val compact=title in setOf("Settings","System Monitor","About Cortex") || title in setOf("SSH","Execution Environment")
         Column((if(compact)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
