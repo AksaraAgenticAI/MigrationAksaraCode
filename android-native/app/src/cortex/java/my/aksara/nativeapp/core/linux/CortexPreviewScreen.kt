@@ -1590,7 +1590,7 @@ private val cortexTutorials=listOf(
 private fun CortexTutorialLibrary() {
     val context=LocalContext.current
     val english=uiLabel("en","ms")=="en"
-    val tutorials=remember(context,english){(if(english)cortexTutorials.map{it.englishCopy()} else cortexTutorials)+CortexAdvancedTutorials.load(context)}
+    val tutorials=remember(context,english){(if(english)cortexTutorials.map{it.englishCopy()} else cortexTutorials)+CortexAdvancedTutorials.load(context,english)}
     var query by remember { mutableStateOf("") }
     var selected by remember(english) { mutableStateOf<CortexTutorial?>(null) }
     var copied by remember { mutableStateOf("") }

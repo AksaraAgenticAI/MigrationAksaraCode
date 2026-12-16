@@ -159,7 +159,7 @@ const checks=[
       "val selected=!automatic&&slot==selectedSlot",
       "aksaraBouncyClick{expanded=false;onAutomatic()}",
       "aksaraBouncyClick(onClick={expanded=false;onSelect(slot)})",
-      "AksaraSettingsRow(\"System Monitor\",\"gauge\",{dialog=\"Settings:Runtime\"}"
+      "AksaraSettingsRow(\"System Monitor\",\"system-monitor\",{dialog=\"Settings:Runtime\"}"
     ]
   ],
   [

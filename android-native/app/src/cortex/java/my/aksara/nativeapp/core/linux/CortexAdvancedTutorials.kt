@@ -6,11 +6,37 @@ import android.content.Context
 internal object CortexAdvancedTutorials {
     private const val asset="cortex-advanced-tutorials.tsv"
     private val expertCategories=setOf("Native ELF & ARM64","CI/CD","MCP & Agent Workflows")
-    fun load(context:Context):List<CortexTutorial> = runCatching {
+    fun load(context:Context,english:Boolean=true):List<CortexTutorial> = runCatching {
+        val localized=if(english) emptyMap() else context.assets.open("cortex-advanced-tutorials-ms.tsv").bufferedReader().useLines { lines ->
+            lines.filter(String::isNotBlank).map { it.split('\t') }.associate { fields ->
+                require(fields.size==6)
+                (fields[0] to fields[1]) to fields.drop(2)
+            }
+        }
         context.assets.open(asset).bufferedReader().useLines { lines ->
-            lines.filter(String::isNotBlank).mapNotNull(::parse).toList()
+            lines.filter(String::isNotBlank).mapNotNull { line ->
+                val tutorial=parse(line) ?: return@mapNotNull null
+                if(english) tutorial else {
+                    val translated=localized[tutorial.category to tutorial.title] ?: error("Missing tutorial localization")
+                    malayCopy(tutorial,translated)
+                }
+            }.toList()
         }
     }.getOrDefault(emptyList())
+
+    private fun malayCopy(t:CortexTutorial,fields:List<String>):CortexTutorial {
+        val (category,title,expected,recovery)=fields
+        val steps=t.steps
+        return t.copy(category=category,title=title,level=if(t.level=="Expert")"Pakar" else "Lanjutan",introduction=expected,steps=listOf(
+            steps[0].copy(title="Objektif",explanation=title+". "+expected),
+            steps[1].copy(title="Prasyarat",explanation="Gunakan sesi Cortex Ubuntu yang telah dimulakan dan alat yang diperlukan. Sesetengah alat memerlukan pemasangan dan mungkin tidak tersedia pada peranti tertentu.",expected="Laluan yang diresolusi; jika tiada, semak Packages atau Doctor."),
+            steps[2].copy(title="Skop",explanation="Sahkan direktori semasa. Gunakan projek sesuai atau fixture sementara; ganti laluan contoh sebelum menjalankan.",expected="Laluan ruang kerja sasaran dipaparkan."),
+            steps[3].copy(title="Latihan",explanation="Semak arahan sebelum menampal. Arahan rangkaian memerlukan sambungan; alat build mungkin menggunakan CPU atau mengemas kini cache sendiri.",expected=expected),
+            steps[4].copy(title="Pengesahan",explanation="Jalankan semakan bebas dan bandingkan hasil sebenar dengan latihan."),
+            steps[5].copy(title="Tafsiran",explanation="Rekod output dan kod keluar yang diperhatikan; kejayaan tidak dijamin hanya kerana arahan disenaraikan. "+expected),
+            steps[6].copy(title="Penyelesaian masalah & pemulihan",explanation=recovery)
+        ))
+    }
 
     internal fun parse(line:String):CortexTutorial? {
         val fields=line.split('\t')
