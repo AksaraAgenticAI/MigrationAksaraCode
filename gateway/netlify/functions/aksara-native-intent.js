@@ -51,6 +51,65 @@ function parseUnifiedCall(name,args,q){
  const decision=parse(JSON.stringify(args),q);
  return decision&&decision.action!=="chat"?decision:null;
 }
+
+// An answer is either visible text or one validated typed proposal. No
+// tool argument, reasoning delta or mixed/late action becomes visible text.
+function createUnifiedStream(question){
+ let mode="",id="",name="",args="",type="",geminiCall=null,finished=false;
+ const invalid=()=>{throw Object.assign(new Error("Invalid unified stream contract"),{status:502,reason:"unified_contract"});};
+ const enter=next=>{if(finished||mode&&mode!==next)invalid();mode=next;};
+ const append=(current,value,limit)=>{if(value===undefined)return current;if(typeof value!=="string"||current.length+value.length>limit)invalid();return current+value;};
+ const text=value=>{if(value===undefined||value===null||value==="")return "";if(typeof value!=="string")invalid();enter("text");return value;};
+ return {
+  openAI(delta={}){
+   if(!delta||typeof delta!=="object"||Array.isArray(delta)||delta.function_call||delta.refusal)invalid();
+   if(delta.tool_calls!==undefined&&delta.tool_calls!==null){
+    if(!Array.isArray(delta.tool_calls)||delta.tool_calls.length>1)invalid();
+    if(delta.tool_calls.length){
+     enter("tool");const call=delta.tool_calls[0];
+     if(!call||call.index!==0||call.type!==undefined&&call.type!=="function"||call.function!==undefined&&(!call.function||typeof call.function!=="object"||Array.isArray(call.function)))invalid();
+     if(call.type!==undefined)type=call.type;
+     id=append(id,call.id,200);name=append(name,call.function?.name,140);args=append(args,call.function?.arguments,4000);
+    }
+   }
+   return text(delta.content);
+  },
+  gemini(parts=[]){
+   if(!Array.isArray(parts))invalid();
+   let visible="";
+   for(const part of parts){
+    if(!part||typeof part!=="object"||Array.isArray(part))invalid();
+    if(part.functionCall!==undefined){
+     enter("tool");const call=part.functionCall;
+     // The existing Gemini AUTO wire sends a structured call. Unsupported
+     // partial-arguments extensions are rejected before dispatch.
+     if(geminiCall||part.thought||!call||typeof call!=="object"||Array.isArray(call)||call.partialArgs!==undefined||call.willContinue===true||!call.args||typeof call.args!=="object"||Array.isArray(call.args))invalid();
+     geminiCall=call;
+    }
+    if(part.executableCode||part.codeExecutionResult||part.functionResponse)invalid();
+    if(!part.thought)visible+=text(part.text);
+   }
+   return visible;
+  },
+  finish(wire,reason){
+   if(finished)invalid();finished=true;
+   if(mode==="tool"){
+    let decision;
+    if(wire==="gemini"){
+     if(reason!=="STOP"||!geminiCall)invalid();
+     decision=parseUnifiedCall(geminiCall.name,geminiCall.args,question);
+    }else{
+     if(reason!=="tool_calls"||type!=="function"||!id||!name)invalid();
+     let parsed;try{parsed=JSON.parse(args);}catch(_){invalid();}
+     decision=parseUnifiedCall(name,parsed,question);
+    }
+    if(!decision)invalid();return decision;
+   }
+   if(mode!=="text"||!(wire==="gemini"?["STOP","MAX_TOKENS"]:["stop","length"]).includes(reason))invalid();
+   return null;
+  }
+ };
+}
 async function choose({question,order,deadline,signal,infer,now=Date.now}){
  for(const [index,provider] of order.entries()){
   const remaining=deadline-now();
@@ -81,4 +140,4 @@ function requestsUrlRead(question){
 function publicWebAllowed(r,q,raw){
  return r.purpose==="chat"&&!raw.nativeSynthesis&&!r.episode&&!r.doc&&!r.media.length&&!r.files.length&&(!r.privateContext||r.contextFallback===true)&&!r.skillContext&&!webDenied(q);
 }
-module.exports={SYSTEM,ACTIONS,eligible,simpleGreeting,webDenied,researchRequested,requestsUrlRead,explicitVeto,parse,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedGeminiDeclaration,unifiedInstruction,parseUnifiedCall,choose};
+module.exports={SYSTEM,ACTIONS,eligible,simpleGreeting,webDenied,researchRequested,requestsUrlRead,explicitVeto,parse,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedGeminiDeclaration,unifiedInstruction,parseUnifiedCall,createUnifiedStream,choose};

@@ -39,6 +39,8 @@ const PROTECTED_VALUES=/[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{6}-\d{2}-\d{4}\b|\b(?:\
 const PRIVATE_FIELD_VALUE=/\b(?:nric|ssn|passport|pasport|kad pengenalan|nombor akaun|account number|nombor telefon|phone number|credit card number|nombor kad|iban|swift code|routing number|alamat rumah|home address|tarikh lahir|date of birth|birth date)(?:\s+(?:aku|saya|my))?\s*(?:[:=]|\s+(?:ialah|adalah|is)\b)\s*\S+/i;
 const PROTECTED={test:text=>{const t=String(text??"");return CREDENTIAL_VALUE.test(t)||EXPLICIT_SENSITIVE_FIELD.test(t)||CREDENTIAL_CONTEXT.test(t)||PROTECTED_VALUES.test(t)||PRIVATE_FIELD_VALUE.test(t);}};
 const recent=Credentials.scoped(()=>new Map()),rate=new Map();
+// Short pause only for failed optional unified dispatch; ordinary routing unchanged.
+const unifiedUnavailable=Credentials.scoped(()=>new Map());
 const Runtime=require("./aksara-native-runtime-v5").sharedRuntime;
 const ResearchV5=require("./aksara-native-research-v5");
 const Parity=require("./aksara-native-parity-v5");
@@ -254,7 +256,7 @@ function geminiErrorDetails(payload,header,now=Date.now()){
 }
 async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudget=18000,fetchFn=fetch}){
  let model=r.taskRoute?.model||modelFor(r.effort);const slot=r.files.length?null:Pool.pick();
- if(r.unifiedIntent&&(r.unifiedIntent.model!==model||onDelta||!Potential.evidence("gemini","functionCalling",true,Date.now(),model).verified))throw fail(502,"Unified intent model contract unavailable.");
+ if(r.unifiedIntent&&(r.unifiedIntent.model!==model||!MODELS.has(model)||Credentials.env().AKSARA_GEMINI_FUNCTIONS_ENABLED==="false"))throw fail(502,"Unified intent model contract unavailable.");
  const started=Date.now();
  let retried=false;
  const key=r.files.length?Credentials.env().GEMINI_API_KEY:slot?.apiKey;
@@ -316,7 +318,13 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
   let data,candidate={},reply="",usageMetadata=null,firstFunctionUsage=null,localOutputLimit=false;
   const visible=c=>(c?.content?.parts||[]).filter(p=>typeof p.text==="string"&&!p.thought).map(p=>p.text).join("");
   if(onDelta&&!functionTask&&response.body&&/text\/event-stream/i.test(response.headers.get("content-type")||"")){
-   await readSSE(response.body,chunk=>{if(chunk.usageMetadata)usageMetadata=chunk.usageMetadata;const next=chunk.candidates?.[0];if(!next)return true;const reason=next.finishReason;candidate={...candidate,...next};if(!reason||reason==="FINISH_REASON_UNSPECIFIED")delete candidate.finishReason;const text=visible(next);if(text){if(!reply)control.extend(deadline-Date.now());
+   const unified=r.unifiedIntent?Intent.createUnifiedStream(r.unifiedIntent.question):null;
+   await readSSE(response.body,chunk=>{
+    if(unified&&chunk.candidates!==undefined&&(!Array.isArray(chunk.candidates)||chunk.candidates.length>1||chunk.candidates.some(c=>!c||c.index!==undefined&&c.index!==0)))throw fail(502,"Invalid unified candidates.");
+    if(chunk.usageMetadata)usageMetadata=chunk.usageMetadata;
+    const next=chunk.candidates?.[0];if(!next)return true;
+    const reason=next.finishReason;candidate={...candidate,...next};if(!reason||reason==="FINISH_REASON_UNSPECIFIED")delete candidate.finishReason;
+    const text=unified?unified.gemini(next.content?.parts??[]):visible(next);if(text){if(!reply)control.extend(deadline-Date.now());
     const remaining=(r.replyLimit||LEGACY_REPLY_CHARS)-reply.length;
     if(text.length>remaining){
      if(r.format==="json")throw fail(502,"Structured reply exceeds session envelope.");
@@ -325,6 +333,11 @@ async function gemini(r,system,question,tools,{signal,onDelta,deadline,firstBudg
     reply+=text;onDelta(text);
    }return !candidate.finishReason;});
    if(!candidate.finishReason&&!localOutputLimit)throw fail(502,"Aliran Gemini terputus.");
+   if(unified){
+    if(signal?.aborted||control.signal.aborted)throw new DOMException("Stopped","AbortError");
+    const decision=unified.finish("gemini",localOutputLimit?"MAX_TOKENS":candidate.finishReason);
+    if(decision)return {nativeAction:{...decision,provider:"gemini",model},provider:"gemini",model};
+   }
    data={candidates:[candidate],usageMetadata};
   }else{
    data=await response.json();candidate=data?.candidates?.[0]||{};
@@ -897,14 +910,12 @@ async function handler(event){
   return {ctx,question,system};
  };
  // A combined call uses the provider already selected by existing ranking.
- // Current adapters validate tool calls in buffered JSON. Do not impose this
- // buffering on ordinary NDJSON clients unless the streaming trial is enabled.
- // Nonstream clients can benefit immediately on exact, observed models.
+ // Typed action and text deltas use the actual provider wire format.
+ // Default-on for compatible routes; semantic preflight remains fallback.
  const combinedAllowed=intentEligible&&p.nativeIntentResolved!==true&&r.equalPool&&!r.safeContextFallback&&!r.taskInference&&
   !r.search&&!r.url&&!r.crawl&&!r.verify&&!r.priorImagePrompt&&r.format==="default"&&
   !Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!Potential.calculation(r,flags)&&!Facts.classify(r.q)&&
-  Credentials.env().AKSARA_UNIFIED_INTENT_ENABLED!=="false"&&
-  (typeof event.onDelta!=="function"||Credentials.env().AKSARA_UNIFIED_INTENT_STREAM_TRIAL==="true");
+  Credentials.env().AKSARA_UNIFIED_INTENT_ENABLED!=="false";
  if(combinedAllowed&&deadline-Date.now()>15500){
   const configured=Router.configured(ai).map(row=>row.id);
   const candidates=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:configured.includes(id));
@@ -913,25 +924,45 @@ async function handler(event){
   // Leave the existing normal route's recovery window; no changed global timeout.
   const attemptDeadline=Math.min(deadline-13000,Date.now()+providerWindow(deadline-Date.now(),Math.max(0,unifiedOrder.length-1),extendedStream?50000:18000));
   const capabilityControl=requestControl(Math.max(1,attemptDeadline-Date.now()),control.signal);
+  const streaming=typeof event.onDelta==="function";
+  let routeKey="";
   try{
-   const model=provider==="gemini"?
-     (Credentials.env().AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false"&&Potential.evidence(provider,"functionCalling",true,Date.now(),modelFor(r.effort)).verified?modelFor(r.effort):null):
-     provider?await Router.unifiedIntentModel(provider,ai,capabilityControl.signal):null;
-   if(model&&!capabilityControl.signal.aborted&&attemptDeadline-Date.now()>=800){
+   const route=provider==="gemini"?
+     (Credentials.env().AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false"?{model:modelFor(r.effort)}:null):
+     provider?await Router.unifiedIntentRoute(provider,ai,capabilityControl.signal,r.effort,streaming):null;
+   const model=route?.model;
+   routeKey=provider+":"+model+":"+(streaming?"stream":"json");
+   if(model&&(unifiedUnavailable.get(routeKey)||0)<=Date.now()&&!capabilityControl.signal.aborted&&attemptDeadline-Date.now()>=800){
     unifiedPrompt=buildPrompt({sources:[],status:"not_requested"},null);
     const combinedSystem=unifiedPrompt.system+"\n"+Intent.unifiedInstruction;
-    const unifiedIntent={model,question:r.q};
+    const unifiedIntent={...route,question:r.q};
+    const onDelta=streaming?text=>{
+     if(control.signal.aborted||capabilityControl.signal.aborted)throw new DOMException("Stopped","AbortError");
+     if(!emitted)capabilityControl.extend(deadline-Date.now());
+     emitted=true;event.onDelta(text);
+    }:undefined;
     reportStage("provider_connecting");
     unifiedStarted=Date.now();
     const result=provider==="gemini"?
-     await gemini({...r,unifiedIntent},combinedSystem,unifiedPrompt.question,[{functionDeclarations:[Intent.unifiedGeminiDeclaration()]}],{signal:capabilityControl.signal,deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
-     await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],nativeTransport:true,observeRuntime:false,cloudflareAI:ai,deadline:attemptDeadline,timeoutMs:Math.max(1,Math.min(r.effort==="high"?11000:8000,attemptDeadline-Date.now())),signal:capabilityControl.signal,reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
+     await gemini({...r,unifiedIntent},combinedSystem,unifiedPrompt.question,[{functionDeclarations:[Intent.unifiedGeminiDeclaration()]}],{signal:capabilityControl.signal,onDelta,deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
+     await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],nativeTransport:true,observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,Math.min(r.effort==="high"?11000:8000,attemptDeadline-Date.now())),signal:capabilityControl.signal,onDelta,reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
     if(!capabilityControl.signal.aborted&&result?.nativeAction)intentDecision=result.nativeAction;
     else if(!capabilityControl.signal.aborted&&result?.reply)unifiedAnswer=result;
    }
-  }catch(_){/* Unsupported/failed optional attempt: retain existing semantic preflight. */}
-  finally{capabilityControl.close();if(unifiedStarted)unifiedIntentMs=Date.now()-unifiedStarted;}
+  }catch(_){/* Only uncommitted attempts can fall back below. */}
+  finally{
+   capabilityControl.close();
+   if(unifiedStarted){
+    unifiedIntentMs=Date.now()-unifiedStarted;
+    if(!unifiedAnswer&&!intentDecision&&!control.signal.aborted){
+     if(unifiedUnavailable.size>=128)unifiedUnavailable.delete(unifiedUnavailable.keys().next().value);
+     unifiedUnavailable.set(routeKey,Date.now()+60000);
+    }
+   }
+  }
  }
+ // Do not replay a partially visible answer or execute a late proposal.
+ if(emitted&&!unifiedAnswer){control.close();return response(event.signal?.aborted?499:502,{code:"STREAM_INTERRUPTED",error:"Aliran native terputus. Teks separa dikekalkan."});}
  if(control.signal.aborted){control.close();return response(499,{error:"Cancelled."});}
  const intentStarted=Date.now();
  if(intentEligible&&p.nativeIntentResolved!==true&&!unifiedAnswer){
@@ -1092,7 +1123,7 @@ async function handler(event){
      geminiReview:order.includes("gemini")?(reviewSystem,reviewQuestion,reviewDeadline)=>gemini({purpose:"reflection",effort:"low",format:"json",history:[],media:[],files:[],outputBudget:500},reviewSystem,reviewQuestion,[],{signal:control.signal,deadline:reviewDeadline,firstBudget:Math.max(1,reviewDeadline-Date.now())}):null}).catch(()=>null);
   }
   if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
-  const output={reply:answer.reply,provider:answer.provider,model:answer.model,...(r.taskInference?{adaptiveTaskRouteVerified:true}:{}),...(answer.outputBudget?{outputBudget:answer.outputBudget}:{}),...(answer.partial===true?{partial:true}:{}),providerUsage:answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,fallbackUsed:attempted.length>1,routing:{policy:"observed_health_latency",equalProviderPool:r.equalPool===true,maintenancePool:r.maintenancePool===true,admission:r.maintenancePool?"authorized_maintenance":r.nativeMediaGrant&&!r.imageFallback?"native_media_capability":r.scopedTextGrant?"explicit_text_scope":r.privateContext&&!r.contextFallback&&!r.safeContextFallback&&!r.imageFallback&&!r.documentFallback?"protected_context":r.imageFallback?"consented_image":r.documentFallback?"consented_document":r.contextFallback?"consented_context":r.safeContextFallback?"reduced_context":"standalone",order,attempts:attempted,intentElapsedMs,unifiedIntentMs,intentMode:unifiedAnswer?"unified_answer":unifiedIntentMs?"unified_then_legacy":p.nativeIntentResolved===true?"already_resolved":intentEligible?"semantic_preflight":"not_needed",greetingFastPath,contextMode:r.equalPool?"full":r.nativeMediaGrant&&!r.imageFallback&&answer.provider!=="gemini"?"consented_inline_media_only":r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":r.safeContextFallback&&answer.provider!=="gemini"?"reduced_private":"full",elapsedMs:Date.now()-routeStarted,...(mediaAdmission?{mediaAdmission:mediaAdmission.map(({provider,eligible,reason,wire,model})=>({provider,eligible,reason,wire,model:model?.id}))}:{}),skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:"cooldown",status:Runtime.get(id).status||0}))},acceptedCoreSkills:r.coreSkills,sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),reviewApplied:cross?.checked===true,...(cross?.checked?{crossReview:{reviewer:cross.reviewer,flagged:!!cross.flag,scope:"internal_consistency_not_fact_verification"}}:{}),...(trace?{urlTrace:trace}:{})};
+  const output={reply:answer.reply,provider:answer.provider,model:answer.model,...(r.taskInference?{adaptiveTaskRouteVerified:true}:{}),...(answer.outputBudget?{outputBudget:answer.outputBudget}:{}),...(answer.partial===true?{partial:true}:{}),providerUsage:answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,fallbackUsed:attempted.length>1,routing:{policy:"observed_health_latency",equalProviderPool:r.equalPool===true,maintenancePool:r.maintenancePool===true,admission:r.maintenancePool?"authorized_maintenance":r.nativeMediaGrant&&!r.imageFallback?"native_media_capability":r.scopedTextGrant?"explicit_text_scope":r.privateContext&&!r.contextFallback&&!r.safeContextFallback&&!r.imageFallback&&!r.documentFallback?"protected_context":r.imageFallback?"consented_image":r.documentFallback?"consented_document":r.contextFallback?"consented_context":r.safeContextFallback?"reduced_context":"standalone",order,attempts:attempted,intentElapsedMs,unifiedIntentMs,intentMode:unifiedAnswer?(emitted?"unified_stream":"unified_answer"):unifiedIntentMs?"unified_then_legacy":p.nativeIntentResolved===true?"already_resolved":intentEligible?"semantic_preflight":"not_needed",greetingFastPath,contextMode:r.equalPool?"full":r.nativeMediaGrant&&!r.imageFallback&&answer.provider!=="gemini"?"consented_inline_media_only":r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":r.safeContextFallback&&answer.provider!=="gemini"?"reduced_private":"full",elapsedMs:Date.now()-routeStarted,...(mediaAdmission?{mediaAdmission:mediaAdmission.map(({provider,eligible,reason,wire,model})=>({provider,eligible,reason,wire,model:model?.id}))}:{}),skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:"cooldown",status:Runtime.get(id).status||0}))},acceptedCoreSkills:r.coreSkills,sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),reviewApplied:cross?.checked===true,...(cross?.checked?{crossReview:{reviewer:cross.reviewer,flagged:!!cross.flag,scope:"internal_consistency_not_fact_verification"}}:{}),...(trace?{urlTrace:trace}:{})};
   if(r.url&&research.status!=="page-read"&&trace?.status!=="success")output.reply="Aku cuba membaca "+r.url+" tetapi kandungan belum berjaya disahkan ("+research.status+"). Aku tidak akan mereka hasil audit halaman.";
   else if(r.search&&!sources.length)output.reply="Carian belum memberikan sumber yang boleh disahkan. Maklumat semasa belum dapat dipastikan.";
   if(research.webReadReport&&(r.crawl||research.webReadReport.failed>0||research.webReadReport.pages.some(p=>p.redirects>0)))output.reply+="\n\n"+WebReader.reportText(research.webReadReport);

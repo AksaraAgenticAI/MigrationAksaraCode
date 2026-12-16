@@ -179,7 +179,7 @@ async function evaluateMediaPool(ids,media,files,{cloudflareAI=null,geminiConfig
  }));
 }
 async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,replyLimit=LEGACY_REPLY_CHARS,unifiedIntent=null}){
- if(unifiedIntent&&(!nativeTransport||!Array.isArray(only)||only.length!==1||pinnedMcp||functionTask||onDelta||taskRoute||taskInference||webIntent||format!=="default"||mediaInputs.length||mediaImages.length||typeof unifiedIntent.model!=="string"||typeof unifiedIntent.question!=="string"))throw new Error("Invalid unified intent dispatch");
+ if(unifiedIntent&&(!nativeTransport||!Array.isArray(only)||only.length!==1||pinnedMcp||functionTask||taskRoute||taskInference||webIntent||format!=="default"||mediaInputs.length||mediaImages.length||typeof unifiedIntent.model!=="string"||typeof unifiedIntent.question!=="string"))throw new Error("Invalid unified intent dispatch");
  if(taskRoute&&(!taskInference||!Array.isArray(only)||only.length!==1||only[0]!==taskRoute.provider||onDelta||allowAlternateEndpoint))
   throw new Error("Invalid project model selection");
  const hasInlineMedia=Array.isArray(mediaInputs)&&mediaInputs.length>0;
@@ -276,7 +276,11 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(model!==pinnedMcp.model||!await eligibleMcpModel(provider,model,control.signal,images.length>0))continue;
     if(pinnedMcp.replay)providerMessages=[...providerMessages,...pinnedMcp.replay];
    }
-   if(unifiedIntent&&(model!==unifiedIntent.model||!Potential.evidence(provider.id,"functionCalling",true,Date.now(),model).verified))continue;
+   if(unifiedIntent){
+    const dynamic=provider.id==="openrouter"&&model==="openrouter/free"&&Array.isArray(unifiedIntent.allowedModels)&&unifiedIntent.allowedModels.length>0;
+    if(model!==unifiedIntent.model||!dynamic&&!await eligibleMcpModel(provider,model,control.signal))continue;
+    if(onDelta&&provider.id==="nararouter"&&model!==Mesh.NARA_MODELS[0])continue;
+   }
    const localFunction=!!functionTask&&(["groq","workers_ai","openrouter","nararouter"].includes(provider.id)||crowTool||provider.id==="sealion"&&model===Mesh.SEA_INSTRUCT)&&format!=="json";
    const sharedFunction=!!functionTask&&!localFunction?Potential.executeFunction("aksara_calculate",functionTask,functionTask):null;
    if(sharedFunction)providerMessages=[...providerMessages,{role:"user",content:"Gateway telah menjalankan fungsi kalkulator yang diminta. Gunakan hasil ini, bukan rekaan: "+JSON.stringify(sharedFunction)}];
@@ -295,10 +299,11 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(naraModel&&naraModel!==Mesh.NARA_MODELS[0])delete body.stream;
    if(builtTools.length){
      body.tools=builtTools;
-     // Buffered result carries executed_tools metadata; SSE deltas do not.
-     delete body.stream;
+     // Existing executed-tool metadata remains buffered. Unified proposals
+     // use a separate typed SSE decoder.
+     if(!unifiedIntent)delete body.stream;
    }
-   if(unifiedIntent)body.tool_choice="auto";
+   if(unifiedIntent){body.tool_choice="auto";if(provider.id==="openrouter")body.provider={require_parameters:true};}
    if(localFunction||pinnedMcp?.tool)body.tool_choice=["sealion","crowllm","nararouter"].includes(provider.id)?"auto":"required";
    if(provider.id==="groq"&&builtTools.some(t=>t.type==="browser_search"||t.type==="code_interpreter"))body.tool_choice="required";
    if(format==="json"&&!builtTools.length){delete body.stream;if(["groq","openrouter","workers_ai"].includes(provider.id))body.response_format={type:"json_object"};}
@@ -367,10 +372,17 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     throw e;
    }
    let data,modelReported=false,localOutputLimit=false;
+   const acceptsUnifiedModel=value=>!unifiedIntent||(
+    Array.isArray(unifiedIntent.allowedModels)?unifiedIntent.allowedModels.includes(value):value===unifiedIntent.model);
+   const boundUnifiedModel=!!unifiedIntent&&provider.id==="workers_ai";
    if(body.stream&&onDelta&&res.body&&/text\/event-stream/i.test(res.headers?.get("content-type")||"")){
     let full="",finish="",model=body.model,usage=null,started=false,sent=0;
+    const unified=unifiedIntent?Intent.createUnifiedStream(unifiedIntent.question):null;
     await readSSE(res.body,chunk=>{
-     if(typeof chunk.model==="string"&&chunk.model.trim()){model=chunk.model;modelReported=true;}
+     if(typeof chunk.model==="string"&&chunk.model.trim()){
+      if(unified&&(!acceptsUnifiedModel(chunk.model)||modelReported&&chunk.model!==model))throw Object.assign(new Error("Unified stream model mismatch"),{status:502,reason:"unified_contract"});
+      model=chunk.model;modelReported=true;
+     }
      if(provider.id==="nararouter"&&model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
     if(classifierModel(model))throw Object.assign(new Error("Classifier is not a chat model"),{status:502});
      if(chunk.usage)usage=chunk.usage;
@@ -378,8 +390,10 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      if(!Array.isArray(chunk.choices)||chunk.choices.length>1||
         chunk.choices.some(c=>!c||c.index!==undefined&&c.index!==0))
        throw Object.assign(new Error("Ambiguous provider stream"),{status:502,reason:"ambiguous_choices"});
-     const choice=chunk.choices[0];if(choice?.finish_reason)finish=choice.finish_reason;
-     const delta=choice?.delta?.content;
+     const choice=chunk.choices[0];
+     if(unified&&finish&&choice&&(choice.delta?.content||choice.delta?.tool_calls?.length||choice.delta?.function_call||choice.delta?.refusal||choice.finish_reason&&choice.finish_reason!==finish))throw Object.assign(new Error("Unified stream data after terminal frame"),{status:502});
+     if(choice?.finish_reason)finish=choice.finish_reason;
+     const delta=unified&&choice?unified.openAI(choice.delta??{}):choice?.delta?.content;
      if(typeof delta==="string"&&delta){
       if(!started){control.extend(deadline-Date.now());started=true;}
       if(full.length+delta.length>replyLimit){
@@ -387,13 +401,19 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
        full+=replyPrefix(delta,replyLimit-full.length);localOutputLimit=true;
       }else full+=delta;
       // Guard classifier prefixes, but do not hold 160 characters of an ordinary answer.
-      if(!blockedClassifierPrefix(full)){
+      if((!unified||modelReported||boundUnifiedModel)&&!blockedClassifierPrefix(full)&&full.length>sent){
        emitted=true;onDelta(full.slice(sent));sent=full.length;
       }
      }
      // Wait for trailing usage only on providers with a known usage-frame contract.
      return !localOutputLimit&&(!finish||!usage&&["groq","openrouter"].includes(provider.id));
     });
+    if(unified){
+     if(!modelReported&&!boundUnifiedModel)throw Object.assign(new Error("Unified stream model unverified"),{status:502,reason:"unified_contract"});
+     if(signal?.aborted||control.signal.aborted)throw new DOMException("Dihentikan","AbortError");
+     const decision=unified.finish("openai",localOutputLimit?"length":finish);
+     if(decision)return {nativeAction:{...decision,provider:provider.id,model},provider:provider.id,model};
+    }
     if(!localOutputLimit&&!["stop","length"].includes(finish)){if(full)throw Object.assign(new Error("Aliran AI terputus sebelum tamat."),{status:502});throw new Error("Empty response");}
     validateChatReply(full,model);
     if(full.length>sent){emitted=true;onDelta(full.slice(sent));}
@@ -408,7 +428,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    let continuation;
    if(unifiedIntent&&!data?.error){
     const choice=singleChoice(data),message=choice.message,calls=message?.tool_calls;
-    if(!modelReported||data.model!==unifiedIntent.model||message?.refusal||message?.function_call)
+    if((!modelReported&&!boundUnifiedModel)||!acceptsUnifiedModel(data.model||body.model)||message?.refusal||message?.function_call)
      throw Object.assign(new Error("Unified intent model/response unverified"),{status:502,reason:"unified_contract"});
     if(calls?.length||choice.finish_reason==="tool_calls"){
      const call=Array.isArray(calls)&&calls.length===1?calls[0]:null;
@@ -418,7 +438,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
        (message.content==null||typeof message.content==="string"&&!message.content.trim())?
        Intent.parseUnifiedCall(call.function?.name,args,unifiedIntent.question):null;
      if(!decision)throw Object.assign(new Error("Invalid unified action proposal"),{status:502,reason:"unified_contract"});
-     return {nativeAction:{...decision,provider:provider.id,model:data.model},provider:provider.id,model:data.model};
+     return {nativeAction:{...decision,provider:provider.id,model:data.model||body.model},provider:provider.id,model:data.model||body.model};
     }
    }
    if(pinnedMcp){
@@ -471,7 +491,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(text.length>replyLimit&&format==="json")throw Object.assign(new Error("JSON reply exceeds output budget"),{status:502,reason:"response_too_large"});
    if(signal?.aborted||control.signal.aborted)throw new DOMException("Dihentikan","AbortError");
    const bounded=finalizeReply(text.trim(),replyLimit,finalChoice.finish_reason==="length",format);
-   if(onDelta&&!emitted){emitted=true;onDelta(bounded.reply);}
+   if(onDelta&&!emitted&&!unifiedIntent){emitted=true;onDelta(bounded.reply);}
    if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");
    if(!synthetic){
    cooldown.delete(provider.id);CircuitV7.success(provider.id);
@@ -710,6 +730,21 @@ async function eligibleMcpModel(provider,model,signal,vision=false){
   default:return false;
  }
 }
+async function unifiedIntentRoute(id,ai,signal,effort,streaming){
+ const provider=configured(ai).find(p=>p.id===id);
+ if(!provider)return null;
+ if(id==="openrouter"){
+  // Reuse fresh metadata, keep the free router and require compatible parameters.
+  // Do not add a model-catalogue network request to a chat turn.
+  const catalog=freeCatalogCache.value;
+  if(!catalog||catalog.status!=="ready"||Date.now()-freeCatalogCache.time>=600000)return null;
+  const allowedModels=catalog.models.filter(freeToolModel).map(row=>row.id);
+  return allowedModels.length?{model:provider.model,allowedModels}:null;
+ }
+ const model=id==="nararouter"?Registry.selectNaraModel(effort,streaming,false,false):provider.model;
+ if(!model||streaming&&id==="nararouter"&&model!==Mesh.NARA_MODELS[0])return null;
+ return await eligibleMcpModel(provider,model,signal)?{model}:null;
+}
 async function unifiedIntentModel(id,ai,signal){
  const provider=configured(ai).find(p=>p.id===id);
  // This path never changes the selected provider/model. Dynamic routes are
@@ -737,4 +772,4 @@ async function mcpRoute(ai,signal,geminiModel,vision=false){
  }
  return null;
 }
-module.exports={unifiedIntentModel,evaluateMediaPool,resolveMediaRoute,mcpRoute,selectReviewer,ownerReviewOrder,complete,configured,enabled,checkStatus,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};
+module.exports={unifiedIntentRoute,unifiedIntentModel,evaluateMediaPool,resolveMediaRoute,mcpRoute,selectReviewer,ownerReviewOrder,complete,configured,enabled,checkStatus,freeCatalog,rankProviders,crossReview,availability,retryAfterSeconds};
