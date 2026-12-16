@@ -1539,7 +1539,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
         if(!ai&&onEdit!=null)add(MessageContextAction("Edit","pencil",onEdit))
         if(!ai&&onReuse!=null)add(MessageContextAction("Reuse","repeat"){onReuse(message.text)})
         if(ai&&onRetry!=null)add(MessageContextAction(if(message.incomplete)"Retry" else "Regenerate",if(message.incomplete)"retry" else "refresh",onRetry))
-        if(onDetails!=null)add(MessageContextAction("Details","info",onDetails))
+        if(onDetails!=null)add(MessageContextAction("Details","inspector",onDetails))
         if(onDelete!=null)add(MessageContextAction("Delete","trash",onDelete))
     } else emptyList()
     val messageLongPress:(()->Unit)?=if(onMenu!=null&&actions.isNotEmpty())({onMenu(actions)}) else null

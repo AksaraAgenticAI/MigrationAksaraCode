@@ -957,7 +957,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 add(my.aksara.nativeapp.feature.chat.MessageContextAction("Delete local copy","trash"){
                     vm.nativeAgents.deleteLocalMessage(message.slot,message.cacheIndex,message.expectedTurn,message.fromUser)
                 })
-            add(my.aksara.nativeapp.feature.chat.MessageContextAction("Details","info"){selectedMessage=message;dialog="Message Details"})
+            add(my.aksara.nativeapp.feature.chat.MessageContextAction("Details","inspector"){selectedMessage=message;dialog="Message Details"})
         }
         my.aksara.nativeapp.feature.chat.MessageContextDialog(actions,onClose={selectedMessage=null;closeDialog()},
             onSelect={action->selectedMessage=null;closeDialog();action.run()})
@@ -1590,7 +1590,7 @@ private val cortexTutorials=listOf(
 private fun CortexTutorialLibrary() {
     val context=LocalContext.current
     val english=uiLabel("en","ms")=="en"
-    val tutorials=remember(context,english){(if(english)cortexTutorials.map{it.englishCopy()} else cortexTutorials)+CortexAdvancedTutorials.load(context,english)}
+    val tutorials=remember(context,english){(if(english)cortexTutorials.map{it.englishCopy()} else cortexTutorials.map{it.malayCopy()})+CortexAdvancedTutorials.load(context,english)}
     var query by remember { mutableStateOf("") }
     var selected by remember(english) { mutableStateOf<CortexTutorial?>(null) }
     var copied by remember { mutableStateOf("") }

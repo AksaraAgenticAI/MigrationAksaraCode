@@ -109,7 +109,7 @@ private fun wallpaperDisplayName(id:String):String =
                 }
                 if(controller.photo.isFile)AksaraSettingsAlignedRow(uiLabel("Imported Photo","Gambar Diimport"),{controller.wallpaper("custom")},value=if(appearance.wallpaper=="custom")uiLabel("Selected","Dipilih") else null){ WallpaperThumbnail("custom",controller) }
             }
-            AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="image",enabled=!importing)
+            AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!importing)
             if(notice.isNotBlank()) AksaraText(notice,size=11f,color=AksaraUnifiedGlass.secondary)
         }
         else->{

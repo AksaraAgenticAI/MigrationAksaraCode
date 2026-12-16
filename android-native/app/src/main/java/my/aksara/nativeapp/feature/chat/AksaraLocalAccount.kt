@@ -111,7 +111,7 @@ internal class AksaraLocalAccount(context:Context) {
         LocalAccountAvatar(Modifier.size(72.dp))
         AksaraText(account.name,size=17f,weight=600)
         AksaraSettingsCluster {
-            AksaraSettingsRow(uiLabel("Change Profile Picture","Ubah Gambar Profil"),"image",{ if(!importing)picker.launch("image/*") })
+            AksaraSettingsRow(uiLabel("Change Profile Picture","Ubah Gambar Profil"),"person-outline",{ if(!importing)picker.launch("image/*") })
             AksaraSettingsRow(uiLabel("Change Display Name","Ubah Nama Paparan"),"edit",{ draft=account.name;editing=true })
         }
         if(editing) {

@@ -224,3 +224,15 @@ test("post-install Cortex profiles and camera actions use existing artwork owner
   const tutorial=read(p+"feature/today/TutorialIcons.kt");
   assert.ok(tutorial.includes('if(artwork=="tutorial-chat") AksaraIcon'));
 });
+
+
+test("physical QA distinct account, import and message inspection actions",()=>{
+ const p="android-native/app/src/main/java/my/aksara/nativeapp/";
+ const c="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
+ assert.ok(read(p+"feature/chat/AksaraLocalAccount.kt").includes('uiLabel("Change Profile Picture","Ubah Gambar Profil"),"person-outline"'));
+ assert.ok(read(p+"feature/chat/AksaraCustomize.kt").includes('icon="upload",enabled=!importing'));
+ assert.ok(read(p+"feature/chat/AksaraScreen.kt").includes('MessageContextAction("Details","inspector",onDetails)'));
+ assert.ok(read(c+"CortexPreviewScreen.kt").includes('MessageContextAction("Details","inspector")'));
+ for(const id of ["person-outline","upload","inspector","image","info"])assert.ok(manifest.assets[id],id);
+ assert.equal(new Set(["person-outline","upload","inspector","image","info"].map(id=>manifest.assets[id].sha256)).size,5);
+});

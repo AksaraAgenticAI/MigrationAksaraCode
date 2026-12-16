@@ -43,7 +43,7 @@ test('Cortex advanced catalog is offline and retains copy-only execution boundar
  assert.ok(rows.every(x=>x.length===7&&x.every(Boolean)));
  const c=read(cortex+'CortexPreviewScreen.kt'),lib=read(cortex+'CortexAdvancedTutorials.kt');
  assert.ok(c.includes('CortexAdvancedTutorials.load(context,english)'));
- assert.ok(c.includes('if(english)cortexTutorials.map{it.englishCopy()} else cortexTutorials'));
+ assert.ok(c.includes('if(english)cortexTutorials.map{it.englishCopy()} else cortexTutorials.map{it.malayCopy()}'));
  const ms=read(root+'cortex/assets/cortex-advanced-tutorials-ms.tsv').trim().split('\n').map(x=>x.split('\t'));
  assert.equal(ms.length,rows.length);
  for(let i=0;i<rows.length;i++){assert.equal(ms[i].length,6);assert.deepEqual(ms[i].slice(0,2),rows[i].slice(0,2));assert.ok(ms[i].every(Boolean));}
