@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +28,14 @@ import java.time.Duration
 import my.aksara.nativeapp.core.storage.PersonalGoalDraft
 import my.aksara.nativeapp.core.storage.PersonalGoals
 
+internal data class SaraTellGroup(val id:String,val en:String,val ms:String,val icon:String,val topics:List<String>)
+internal val saraTellGroups=listOf(
+    SaraTellGroup("about","About You","Tentang Awak","person-outline",listOf("about_me","my_preferences","something_else")),
+    SaraTellGroup("life","Life & Experiences","Kehidupan & Pengalaman","sara-tell-life",listOf("my_experiences","important_moments")),
+    SaraTellGroup("interests","Interests & Passions","Minat & Kegemaran","react",listOf("my_interests","my_favourite_things")),
+    SaraTellGroup("goals","Goals & Aspirations","Matlamat & Aspirasi","sara-tell-goals",listOf("my_dreams"))
+)
+
 /** The existing shared modal host, not a second chat, memory store or task engine. */
 @Composable internal fun SaraHomeDialog(chat:ChatState?,showMascot:Boolean,onClose:()->Unit,
     onTalk:()->Unit,onTasks:()->Unit,onSchedule:()->Unit,onActivity:()->Unit,
@@ -36,6 +46,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
     val sara=appearance?.state?.experience==AksaraExperience.SARA
     var page by remember{mutableStateOf("home")}
     var topic by remember{mutableStateOf<String?>(null)}
+    var tellGroup by remember{mutableStateOf<String?>(null)}
     val contents by produceState(preloadedContents,context,preloadedContents) {
         value=if(preloadedContents.isNotEmpty())preloadedContents else withContext(Dispatchers.IO){SaraContentCatalog.homeContents(context)}
     }
@@ -71,7 +82,7 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,refinedWallpaperOptics=page=="home") {
         val dismiss=LocalModalDismiss.current
         fun finish(action:()->Unit){if(dismiss!=null)dismiss(action)else action()}
-        fun back(){if(switchTarget==null){if(page=="home")finish(onClose) else if(page=="story")page="tell_me" else {page="home";topic=null}}}
+        fun back(){if(switchTarget==null){if(page=="home")finish(onClose) else if(page=="story")page="tell_me" else if(page=="tell_me"&&tellGroup!=null){tellGroup=null;topic=null}else {page="home";topic=null;tellGroup=null}}}
         fun talk(target:AksaraExperience,draft:String?=null){
             if(switchTarget!=null)return
             switchTarget=target;homePulse=true
@@ -83,7 +94,10 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             if(page=="home"&&showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,if(homePulse||switchTarget!=null)SaraMotionState.GREETING else SaraMotionState.IDLE,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),
                 width=120.dp,height=108.dp,description="Sara")
-            if(fixed==null) {
+            if(page=="support"){
+                AksaraDialogHeader(uiLabel("Support & Helplines","Sokongan & Talian Bantuan"),::back,closeModal=false)
+                SaraSupportHelplines()
+            }else if(fixed==null) {
                 AksaraText(if(contents.isEmpty())uiLabel("Loading Sara…","Memuatkan Sara…")
                     else uiLabel("Sara's content is unavailable.","Kandungan Sara belum tersedia."),Modifier.fillMaxWidth())
             } else when(page) {
@@ -121,26 +135,47 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                     AksaraDialogHeader(fixedText("column.tell_me"),::back,closeModal=false)
                     AksaraText(fixedText("tell_me.intro"),size=16f,weight=600)
                     val tell=contents["05_tell_me"]
-                    SaraContentCatalog.rows(tell,"topics").chunked(2).forEach{pair->
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                            pair.forEach{item->
-                                val id=item.optString("id")
-                                AksaraButton(SaraContentCatalog.localized(item.optJSONObject("label"),english),{topic=id},
-                                    Modifier.weight(1f).semantics{testTag="sara-topic-"+id},height=44.dp,size=10f)
+                    if(tellGroup==null){
+                        saraTellGroups.chunked(2).forEach{pair->
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                pair.forEach{group->
+                                    val label=uiLabel(group.en,group.ms)
+                                    AksaraGlassSurface(Modifier.weight(1f).height(86.dp).aksaraMotionClick{tellGroup=group.id;topic=null}
+                                        .semantics{contentDescription=label;testTag="sara-group-"+group.id},radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+                                        Column(Modifier.align(Alignment.Center).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
+                                            AksaraIcon(group.icon,Modifier.size(22.dp),AksaraUnifiedGlass.primary)
+                                            AksaraText(label,size=12f,weight=550,textAlign=TextAlign.Center,maxLines=2)
+                                        }
+                                    }
+                                }
                             }
-                            if(pair.size==1)Spacer(Modifier.weight(1f))
+                        }
+                        val review=onMemoryReview
+                        AksaraText(uiLabel("Your memories, your control.","Memori awak, kawalan awak."),
+                            Modifier.fillMaxWidth().then(if(review!=null)Modifier.aksaraMotionClick(onClick=review) else Modifier)
+                                .padding(vertical=8.dp).semantics{testTag="sara-tell-memory-control"},
+                            size=11f,weight=500,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
+                    }else{
+                        val group=saraTellGroups.firstOrNull{it.id==tellGroup}
+                        group?.let{AksaraText(uiLabel(it.en,it.ms),size=14f,weight=600)}
+                        SaraContentCatalog.rows(tell,"topics").filter{it.optString("id") in group?.topics.orEmpty()}.forEach{item->
+                            val id=item.optString("id")
+                            AksaraButton(SaraContentCatalog.localized(item.optJSONObject("label"),english),{topic=id},
+                                Modifier.fillMaxWidth().semantics{testTag="sara-topic-"+id},height=40.dp,size=11f)
+                        }
+                        topic?.let{id->
+                            key(id){SaraDiscoverySection(tell,id,english,chat?.loaded==true&&chat.memoryEnabled&&!chat.busy,onDiscoverySave)}
+                            val label=SaraContentCatalog.localized(SaraContentCatalog.rows(tell,"topics").firstOrNull{it.optString("id")==id}?.optJSONObject("label"),english)
+                            AksaraButton(uiLabel("Chat with me","Bual dengan saya"),{
+                                talk(AksaraExperience.SARA,label.takeIf{it.isNotBlank()}?.let{saraTopicDraft(it,english)})
+                            },Modifier.fillMaxWidth(),enabled=appearance!=null&&switchTarget==null)
+                        }
+                        if(group?.id=="about"){
+                            val story=contents["06_my_story"]
+                            AksaraButton(SaraContentCatalog.memoryLabel(SaraContentCatalog.localized(story?.optJSONObject("title"),english)),{page="story"},
+                                Modifier.fillMaxWidth().semantics{testTag="sara-my-story"},height=40.dp,enabled=story!=null)
                         }
                     }
-                    topic?.let{id->
-                        key(id){SaraDiscoverySection(tell,id,english,chat?.loaded==true&&chat.memoryEnabled&&!chat.busy,onDiscoverySave)}
-                        val label=SaraContentCatalog.localized(SaraContentCatalog.rows(tell,"topics").firstOrNull{it.optString("id")==id}?.optJSONObject("label"),english)
-                        AksaraButton(uiLabel("Chat with me","Bual dengan saya"),{
-                            talk(AksaraExperience.SARA,label.takeIf{it.isNotBlank()}?.let{saraTopicDraft(it,english)})
-                        },Modifier.fillMaxWidth(),enabled=appearance!=null&&switchTarget==null)
-                    }
-                    val story=contents["06_my_story"]
-                    AksaraButton(SaraContentCatalog.memoryLabel(SaraContentCatalog.localized(story?.optJSONObject("title"),english)),{page="story"},
-                        Modifier.fillMaxWidth().semantics{testTag="sara-my-story"},height=40.dp,enabled=story!=null)
                 }
                 "story"->{
                     val story=contents["06_my_story"]
@@ -199,9 +234,63 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
                     }else AksaraText(uiLabel("A letter is unavailable right now.","Surat belum tersedia buat masa ini."))
                 }
             }
+            if(page=="home")AksaraText(uiLabel("Support & Helplines","Sokongan & Talian Bantuan"),
+                Modifier.fillMaxWidth().heightIn(min=48.dp).aksaraMotionClick{page="support"}
+                    .padding(vertical=14.dp).semantics{testTag="sara-support-entry"},
+                size=12f,weight=500,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
         }
     }
     }
+}
+
+/** Owner-selected Malaysian directory. Current official availability must be verified before release.
+ * No hours or availability promises, no location lookup and no automatic calls. */
+internal data class SaraHelpline(val id:String,val name:String,val msName:String,val number:String,val dial:String,
+    val en:String,val ms:String,val emergency:Boolean=false)
+internal val saraHelplines=listOf(
+    SaraHelpline("befrienders","Befrienders Kuala Lumpur","Befrienders Kuala Lumpur","03-7627 2929","0376272929","Emotional support","Sokongan emosi"),
+    SaraHelpline("kasih","Talian Kasih","Talian Kasih","15999","15999","Counselling & social assistance","Kaunseling & bantuan sosial"),
+    SaraHelpline("heal","Talian HEAL","Talian HEAL","15555","15555","Mental health support","Sokongan kesihatan mental"),
+    SaraHelpline("emergency","Emergency Services","Perkhidmatan Kecemasan","999","999","Immediate emergency assistance","Bantuan kecemasan segera",true)
+)
+
+@Composable private fun SaraSupportHelplines(){
+    val context=LocalContext.current
+    var dialerUnavailable by remember{mutableStateOf(false)}
+    fun dial(helpline:SaraHelpline){
+        dialerUnavailable=false
+        try{
+            context.startActivity(Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",helpline.dial,null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }catch(_:android.content.ActivityNotFoundException){dialerUnavailable=true}
+        catch(_:SecurityException){dialerUnavailable=true}
+    }
+    AksaraText(uiLabel("I'm here for you.","Saya ada untuk awak."),Modifier.fillMaxWidth(),
+        size=19f,weight=600,textAlign=TextAlign.Center)
+    AksaraText(uiLabel("You don't have to go through everything alone.","Awak tidak perlu menghadapi semuanya seorang diri."),
+        Modifier.fillMaxWidth(),size=12f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
+    listOf(saraHelplines.filterNot{it.emergency},saraHelplines.filter{it.emergency}).forEach{group->
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+            Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp)){
+                group.forEachIndexed{index,helpline->
+                    if(index>0)androidx.compose.material3.HorizontalDivider(color=AksaraUnifiedGlass.secondary.copy(alpha=.15f))
+                    Row(Modifier.fillMaxWidth().heightIn(min=68.dp).aksaraMotionClick{dial(helpline)}
+                        .padding(vertical=8.dp).semantics{testTag="sara-helpline-"+helpline.id},
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                            AksaraText(uiLabel(helpline.name,helpline.msName),size=13f,weight=600)
+                            AksaraText(uiLabel(helpline.en,helpline.ms),size=11f,color=AksaraUnifiedGlass.secondary)
+                            AksaraText(helpline.number,size=13f,weight=550,color=if(helpline.emergency)AksaraSemanticColour.error else AksaraUnifiedGlass.primary)
+                        }
+                        CompositionLocalProvider(LocalAksaraColorCustomization provides true){
+                            AksaraIcon("sara-support-phone",Modifier.size(20.dp),if(helpline.emergency)AksaraSemanticColour.error else AksaraUnifiedGlass.primary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if(dialerUnavailable)AksaraText(uiLabel("Phone app unavailable. You can dial the number manually.","Aplikasi telefon tidak tersedia. Awak boleh mendail nombor secara manual."),size=12f,color=AksaraUnifiedGlass.secondary)
+    AksaraText(uiLabel("Support services in Malaysia.","Perkhidmatan sokongan di Malaysia."),Modifier.fillMaxWidth(),size=11f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
 }
 
 /** One explicit foreground read. Never retain the fix or alert text across visits. */

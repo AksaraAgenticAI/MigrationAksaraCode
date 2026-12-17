@@ -403,7 +403,6 @@ internal class CortexSshManager(
         val fingerprint=if(add)CortexSshManager.fingerprint(publicKey) else null
         key(add){
             Column(Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-    if(vm.status!="Ready")Text("Initialize Ubuntu first.",color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
     if(manager.notice.isNotBlank())Text(manager.notice,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
     if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(!add){

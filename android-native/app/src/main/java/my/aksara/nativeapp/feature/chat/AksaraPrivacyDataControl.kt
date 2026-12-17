@@ -30,8 +30,12 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
         ConnectorSharingPolicy.Mode.LOCAL->uiLabel("Off","Mati")
     }}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)){
+        PrivacySection(""){
+            PrivacyNote(uiLabel("You control your personal data, memories and connected services. Data processing depends on the features and providers you use.","Anda mengawal data peribadi, memori dan servis yang disambungkan. Pemprosesan data bergantung pada ciri dan penyedia yang digunakan."))
+            AksaraButton(uiLabel(if(details)"Close full policy" else "Read full policy",if(details)"Tutup dasar penuh" else "Baca dasar penuh"),{details=!details},Modifier.fillMaxWidth(),height=36.dp)
+        }
         PrivacySection(uiLabel("AI Provider Privacy","Privasi Penyedia AI")){
-            PrivacyNote(uiLabel("Aksara does not control provider training, retention or remote deletion. Review the terms of your selected service. Connector access does not authorize a different provider.","Aksara tidak mengawal latihan, retensi atau pemadaman awan penyedia. Semak terma servis yang dipilih. Akses Connector tidak membenarkan penyedia lain."))
+            if(details)PrivacyNote(uiLabel("Aksara does not control provider training, retention or remote deletion. Review the terms of your selected service. Connector access does not authorize a different provider.","Aksara tidak mengawal latihan, retensi atau pemadaman awan penyedia. Semak terma servis yang dipilih. Akses Connector tidak membenarkan penyedia lain."))
             if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
                 val on=uiLabel("On","Hidup");val off=uiLabel("Off","Mati")
                 // Owner-default ON, with explicit OFF always respected.
@@ -81,10 +85,9 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
             })
             if(policyError)AksaraText(uiLabel("Could not save setting.","Tetapan gagal disimpan."),size=11f,color=AksaraSemanticColour.error)
         }
-        PrivacySection(uiLabel("Data Privacy","Privasi Data")){
+        if(details)PrivacySection(uiLabel("Data Privacy","Privasi Data")){
             PrivacyNote(uiLabel("Control how Aksara accesses and shares your data. Cloud providers process requests under their own terms.","Kawal cara Aksara mengakses dan berkongsi data. Penyedia awan memproses permintaan mengikut terma masing-masing."))
-            AksaraButton(uiLabel("Privacy Notice","Notis Privasi"),{details=!details},Modifier.fillMaxWidth(),height=36.dp)
-            if(details){
+            run {
                 PrivacyNote(uiLabel("Local account and session storage. JSON export contains plain-text session archives, not original attachments or memory. Remote retention and training are controlled by each provider.","Akaun dan sesi disimpan setempat. Eksport JSON mengandungi arkib sesi teks biasa, bukan lampiran asal atau memori. Retensi dan latihan awan dikawal penyedia masing-masing."))
                 AksaraText("ML Kit OCR",size=13f,weight=650)
                 PrivacyNote(uiLabel("Image OCR runs on-device. The SDK may contact Google for model updates and compatibility and send performance/usage metrics; images and OCR results are not sent to Google for OCR processing.","OCR imej diproses pada peranti. SDK boleh hubungi Google untuk kemas kini model dan keserasian serta menghantar metrik prestasi/penggunaan; imej dan hasil OCR tidak dihantar ke Google untuk pemprosesan OCR."))

@@ -23,8 +23,9 @@ test("Cortex installer preserves ordered bilingual copy, consent and compact lay
  const list=c.split("for (label in listOf(")[1].split('Text("• $label"')[0];
  const actual=[...list.matchAll(/uiLabel\("([^"]+)","([^"]+)"\)/g)].map(m=>m.slice(1));
  assert.deepEqual(actual,expected);
- assert.ok(c.includes('Text(uiLabel("Type AGREE to begin.","Taip SETUJU untuk mula."),color=uiAccent(),fontSize=12.sp'));
- assert.ok(c.includes('Text(uiStatusLabel("Awaiting Consent"),color=gold,fontSize=12.sp'));
+ assert.ok(c.includes('CortexModalAction(uiLabel("Agree & Install","Setuju dan pasang"),"download",onAgree)'));
+ assert.ok(screen.includes('onAgree={vm.submit("agree")}'));
+ assert.ok(c.includes('Text(uiStatusLabel("Awaiting Consent"),color=uiTextColor(muted),fontSize=12.sp'));
  assert.ok(c.includes('val english=uiLabel("en","ms")=="en"'));
  assert.ok(c.includes("CortexPreviewRuntime.installationNotice(context,english)"));
  assert.ok(screen.includes('text.trim().equals("setuju", true)||text.trim().equals("agree", true)'));

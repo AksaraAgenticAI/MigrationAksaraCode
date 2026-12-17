@@ -19,8 +19,9 @@ test("Deep Ocean uses valid Android resource name and exact uploaded bytes", () 
 test("Cortex refreshed engineering onboarding retains consent and content; quick labels use white Inter", () => {
   const s = read(cortex);
   assert.doesNotMatch(s,/Text\("Cortex Initialization"/);
-  for (const text of ["Your Engineering Workspace","Native ELF Loader without root access or PRoot","Native ELF Loader tanpa akses root atau PRoot","Native ELF Execution","Integrated Developer Toolchain","OpenCode & Hermes Agents","Local & Remote Workspaces","Persistent Storage","Background Execution","Taip SETUJU untuk mula.","Awaiting Consent"]) assert.ok(s.includes(text),text);
-  assert.match(s,/Type AGREE to begin\./);
+  for (const text of ["Your Engineering Workspace","Native ELF Loader without root access or PRoot","Native ELF Loader tanpa akses root atau PRoot","Native ELF Execution","Integrated Developer Toolchain","OpenCode & Hermes Agents","Local & Remote Workspaces","Persistent Storage","Background Execution","Setuju dan pasang","Awaiting Consent"]) assert.ok(s.includes(text),text);
+  assert.ok(s.includes("Agree & Install"));
+  assert.ok(s.includes('onAgree={vm.submit("agree")}'));
   assert.match(s,/label in setOf\("GitHub","Packages","Doctor","Storage"\)\) uiTextColor\(pale\)/);
   assert.match(s,/fontFamily=FluidityTypography.body,fontWeight=FontWeight\(AksaraVisualPolicy\.opticalWeight\(500\)\)/);
 });
