@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Verify actual APK payload and execute the packaged depth model using host ORT."""
-import hashlib, pathlib, struct, sys, tempfile, zipfile
-import numpy as np
-import onnxruntime as ort
+import argparse, hashlib, pathlib, struct, tempfile, zipfile
 MODELS={
+ "assets/camera-neural/super-resolution-10.onnx":"85f36ff88cc504a24af5e0602148bc56a8aa09a58eca8c0da2756f3e8186035e",
+ "assets/camera-raw/libraw/LibRaw-0.21.5.tar.gz":"a74a2e68303d3b9219f82318f935b28c5c4abd7f2c9f7dbf8faa4997c9038305",
  "assets/camera-neural/Depth-Anything-V2.onnx":"fcd4fe05c792a3c2dd455618e69a9b2ec123b51c20125398b7dd2c03f916cbda",
  "assets/camera-accelerator/realesrgan-x4plus.bin":"713ee713b0353afaa27976f0563a64a5043bd70b9bd8936c2e26e25ebcdbcddf",
  "assets/camera-neural/Real-ESRGAN-General-x4v3.onnx":"bea98dff749104082449888501454b85a05ace135c89249599caec7ef2dace23",
@@ -19,7 +19,11 @@ def elf_check(data,name,abi,symbols):
     assert loads and min(loads)>=16384,(name,loads)
     for symbol in symbols: assert symbol.encode()+b"\0" in data,(name,symbol)
 def main():
-    with zipfile.ZipFile(sys.argv[1]) as apk,tempfile.TemporaryDirectory() as tmp:
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk")
+    parser.add_argument("--payload-only",action="store_true",help="Verify packaged bytes and JNI without host inference dependencies")
+    args=parser.parse_args()
+    with zipfile.ZipFile(args.apk) as apk,tempfile.TemporaryDirectory() as tmp:
         root=pathlib.Path(tmp)
         files={}
         for name,expected in MODELS.items():
@@ -28,6 +32,8 @@ def main():
                 while chunk:=src.read(1024*1024): digest.update(chunk);dst.write(chunk)
             assert digest.hexdigest()==expected,name
             files[name]=path
+        for notice in ("assets/licenses/CAMERA-VISION-UPSTREAM.md","assets/camera-raw/libraw/COPYRIGHT","assets/camera-raw/libraw/LICENSE.CDDL"):
+            assert apk.getinfo(notice).file_size>0,notice
         graph=apk.read("assets/camera-accelerator/realesrgan-x4plus.param").decode().splitlines()
         assert graph[0].strip()=="7767517"
         blobs=set()
@@ -44,6 +50,12 @@ def main():
             elf_check(apk.read(accel),accel,abi,["Java_my_aksara_nativeapp_feature_chat_CameraAccelerators_openVulkan","Java_my_aksara_nativeapp_feature_chat_CameraAccelerators_tileVulkan","Java_my_aksara_nativeapp_feature_chat_CameraAccelerators_halideDetail"])
             raw=prefix+"libaksara_camera_raw.so"
             elf_check(apk.read(raw),raw,abi,["Java_my_aksara_nativeapp_feature_chat_CameraRawDeveloper_decodeNative"])
+        print("Packaged camera model/source hashes, required notices, NCNN blob graph, JNI symbols and ELF alignment passed.")
+        if args.payload_only:
+            print("Host inference not run (payload-only mode); device runtime remains unverified.")
+            return
+        import numpy as np
+        import onnxruntime as ort
         opts=ort.SessionOptions();opts.intra_op_num_threads=2;opts.inter_op_num_threads=1
         session=ort.InferenceSession(str(files["assets/camera-neural/Depth-Anything-V2.onnx"]),sess_options=opts,providers=["CPUExecutionProvider"])
         inputs=session.get_inputs();assert len(inputs)==1
