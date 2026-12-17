@@ -61,6 +61,19 @@ class SettingsIconContractTest {
             assertFalse("Provider bypasses global icon ink: "+id,AksaraVectorIcons.preserveIdentity(asset,directAsset=true,navigationInk=true))
         }
     }
+    @Test fun naraRouterUsesSharedHumanisticStrokeRatherThanSolidArtwork(){
+        val id=my.aksara.nativeapp.feature.chat.humanisticProviderArtwork.getValue("nararouter")
+        assertEquals("nararouter",id)
+        assertFalse(AksaraVectorIcons.drawables.containsKey(id))
+        assertEquals(listOf("M4.5 19.5V4.5L19.5 19.5V4.5M8.5 4.5L15.5 11.5"),AksaraVectorIcons.paths.getValue(id))
+        assertTrue(AksaraVectorIcons.uniqueGlyph(id))
+        assertFalse(AksaraVectorIcons.preserveIdentity(id,directAsset=true,navigationInk=true))
+        assertTrue(AksaraVectorIcons.preserveIdentity(id,directAsset=true))
+        val svg=AksaraVectorIcons.svgMarkup(id)
+        assertTrue(svg.contains("viewBox=\"0 0 24 24\""))
+        assertTrue(svg.contains("fill=\"none\""))
+        assertTrue(svg.contains("stroke-width=\"1.5\""))
+    }
     @Test fun advancedCatalogueIconsAreDistinctAndKnown(){
         val registry=my.aksara.nativeapp.feature.chat.AksaraTechRegistry
         val icons=registry.moduleIcons

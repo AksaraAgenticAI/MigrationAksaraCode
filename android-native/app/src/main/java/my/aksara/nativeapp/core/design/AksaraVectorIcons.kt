@@ -148,6 +148,7 @@ internal object AksaraVectorIcons {
         "offline" to listOf("M3 8a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0M10 16a3 3 0 0 1 4 0M3 3l18 18M12 21h.1"),
         "on-device-llm" to listOf("M6 2h12v20H6zM9 6h6v9H9zM10 18h4M11 9v3m2-3v3"),
         "opencode" to listOf("M3 4h18v16H3zM8 9l-3 3 3 3M16 9l3 3-3 3M13 8l-2 8"),
+        "nararouter" to listOf("M4.5 19.5V4.5L19.5 19.5V4.5M8.5 4.5L15.5 11.5"),
         "openrouter" to listOf("M3 12h11m-4-5 5 5-5 5M16 5h5v14h-5"),
         "package" to listOf("M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"),
         "palette" to listOf("M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4 2 2 0 0 1 0-4h3a4 4 0 0 0 4-4c0-3-4-6-9-6Z", "M7 9h.2M12 6h.2M17 8h.2M6 14h.2"),
@@ -242,7 +243,6 @@ internal object AksaraVectorIcons {
         "zoom-out" to listOf("M10 3a7 7 0 1 0 0 14a7 7 0 0 0 0-14ZM15 15l6 6M7 10h6")
     )
     val drawables: Map<String, Int> = mapOf(
-        "nararouter" to R.drawable.provider_nararouter,
         "paste" to R.drawable.aksara_cortex_paste,
         "fusion-core" to R.drawable.ic_fusion_core,
         "voice-notes" to R.drawable.ic_voice_notes_signature,
