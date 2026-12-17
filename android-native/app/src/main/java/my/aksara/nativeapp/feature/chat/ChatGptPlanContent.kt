@@ -47,6 +47,8 @@ internal object ChatGptTrialOwner {
         private set
     var diagnostic by mutableStateOf("")
         private set
+    var activatingModel by mutableStateOf<String?>(null)
+        private set
     private var initializing=false
     var awaitingBrowser by mutableStateOf(false)
         private set
@@ -198,17 +200,24 @@ internal object ChatGptTrialOwner {
         }
     }
     fun select(model:String){
-        if(session?.models?.none{it.slug==model}!=false||model==chosen)return
-        run(""){
-            val active=requireNotNull(session)
-            save(ChatGptPlanTransition.select(snapshot,active,model))
+        if(session?.models?.none{it.slug==model}!=false||(model==chosen&&enabled))return
+        run("testing"){
+            activatingModel=model
+            try{validateAndActivate(current(),model)}finally{activatingModel=null}
         }
     }
+    /** Diagnostic only: never enable or replace the selected route. */
     fun test(){
         val model=chosen
         if(model.isBlank()||session?.models?.none{it.slug==model}!=false)return
         run("testing"){
-            validateAndActivate(current(),model)
+            try{
+                ChatGptPlanTrial.test(current(),model)
+                diagnostic="Connection verified"
+            }catch(e:ChatGptPlanFailure){
+                if(enabled&&e.pause.isNotBlank())recordFailure(e)
+                throw e
+            }
         }
     }
     fun deactivate(){
@@ -468,11 +477,16 @@ internal object ChatGptTrialOwner {
                     Row(Modifier.fillMaxWidth().heightIn(min=38.dp).aksaraBouncyClick(enabled=idle){trial.select(model.slug)},
                         verticalAlignment=Alignment.CenterVertically){
                         AksaraText(model.name,Modifier.weight(1f),size=13f)
-                        if(trial.chosen==model.slug)AksaraText(if(trial.enabled)uiLabel("Active","Aktif") else uiLabel("Selected","Dipilih"),size=10f,color=AksaraUnifiedGlass.secondary)
+                        val modelStatus=when{
+                            trial.activatingModel==model.slug->uiLabel("Activating…","Mengaktifkan…")
+                            trial.chosen==model.slug&&trial.enabled->uiLabel("Active","Aktif")
+                            trial.chosen==model.slug&&trial.blocked.isNotBlank()->uiStatusLabel(trial.blocked)
+                            else->null
+                        }
+                        modelStatus?.let{AksaraText(it,size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.End)}
                     }
                 }
-                if(!trial.enabled&&active.models.any{it.slug==trial.chosen})
-                    AksaraButton(uiLabel("Test Connection","Uji sambungan"),{trial.test()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
+                if(trial.diagnostic.isNotBlank())AksaraText(uiStatusLabel(trial.diagnostic),size=11f,color=AksaraUnifiedGlass.secondary)
             }
             AksaraButton(uiLabel("Refresh","Segarkan"),{trial.refreshConnection()},Modifier.fillMaxWidth(),height=32.dp,enabled=!chatBusy&&!trial.inFlight&&(idle||trial.awaitingBrowser))
             AksaraButton(uiLabel("Manage Accounts","Urus akaun"),{onPage(AdaptiveMenuRoutes.CHATGPT_ACCOUNTS)},Modifier.fillMaxWidth(),height=38.dp)

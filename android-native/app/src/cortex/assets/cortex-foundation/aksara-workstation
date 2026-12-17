@@ -18,7 +18,7 @@ if [ "${1:-}" = "--full-capability" ]; then
   mkdir -p "$state"
   exec flock -n -E 75 "$state/install.lock" bash -c '
     set -euo pipefail
-    packages=(git git-lfs gh openssh-client binutils gdb patch diffutils nano default-jdk-headless python3-dev python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-lxml python3-xlsxwriter python3-typing-extensions python3-reportlab python3-pytest python3-requests python3-yaml nodejs npm gcc g++ clang rustc cargo golang-go perl ruby php-cli lua5.4 dpkg-dev cmake make ninja-build meson autoconf automake libtool pkg-config ffmpeg imagemagick sqlite3 curl wget aria2 dnsutils iproute2 iputils-ping net-tools netcat-openbsd socat traceroute whois mtr-tiny rsync procps psmisc lsof strace screen bash-completion zsh fish coreutils findutils grep sed gawk less man-db file tree ncdu zip unzip tar gzip bzip2 xz-utils jq yq shellcheck shfmt neovim micro tmux htop ripgrep gnupg openssl ca-certificates zstd)
+    packages=(git git-lfs gh openssh-client binutils gdb patch diffutils nano default-jdk-headless python3-dev python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-lxml python3-xlsxwriter python3-typing-extensions python3-reportlab python3-pytest python3-requests python3-yaml nodejs npm gcc g++ clang rustc cargo golang-go perl ruby php-cli lua5.4 dpkg-dev cmake make ninja-build meson autoconf automake libtool pkg-config ffmpeg imagemagick sqlite3 curl wget aria2 dnsutils iproute2 iputils-ping net-tools netcat-openbsd socat traceroute whois mtr-tiny rsync procps psmisc lsof strace screen bash-completion zsh fish coreutils findutils grep sed gawk less man-db file tree ncdu zip unzip tar gzip bzip2 xz-utils jq yq shellcheck shfmt vim neovim micro tmux htop ripgrep gnupg openssl ca-certificates zstd)
     sudo apt-get -o DPkg::Lock::Timeout=30 update
     sudo apt-get -s --no-install-recommends --no-remove install "${packages[@]}" > "$CORTEX_ROOT/tmp/aksara-full-capability-plan.txt"
     sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y install "${packages[@]}"
@@ -107,6 +107,16 @@ for tool in git gh readelf gdb patch diff nano java javac /usr/bin/strace python
     tool_fail=1
   fi
 done
+# Fresh sealed payloads must contain full Vim, not just an editor alias.
+# Existing installations remain usable and may repair this optional utility explicitly.
+if command -v vim >/dev/null && [ -x /usr/bin/vim.basic ] && dpkg-query -W -f='${db:Status-Abbrev}' vim | grep -E '^ii' >/dev/null && timeout 15 /usr/bin/vim.basic --version | grep -F 'VIM - Vi IMproved' >/dev/null; then
+  echo "VIM PASS"
+elif [ "${1:-}" = "--runtime" ]; then
+  echo "[MISSING] Vim (existing workspace; install vim explicitly if needed)"
+else
+  echo "TOOL FAIL full Vim package missing or not executable"
+  tool_fail=1
+fi
 # Termux-style package and Android storage compatibility entry points.
 pkg help >/dev/null
 pkg list-installed >/dev/null

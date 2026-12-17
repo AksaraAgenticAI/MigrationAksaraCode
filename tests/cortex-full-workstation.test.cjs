@@ -198,7 +198,7 @@ test('Ubuntu full-capability payload installs a safe pkg helper and capability p
   assert.match(builder,/aksara-setup-storage "\$root\/usr\/local\/bin\/aksara-setup-storage"/);
   assert.match(builder,/aksara-native "\$root\/usr\/local\/bin\/aksara-native"/);
   assert.match(caps,/check 'Native API bridge' aksara-native/);
-  for(const name of ['zsh','fish','coreutils','findutils','procps','psmisc','lsof','iproute2','iputils-ping','netcat-openbsd','socat','rsync','aria2','perl','ruby','php-cli','lua5.4','ninja-build','meson','neovim','micro','screen','git-lfs'])
+  for(const name of ['zsh','fish','coreutils','findutils','procps','psmisc','lsof','iproute2','iputils-ping','netcat-openbsd','socat','rsync','aria2','perl','ruby','php-cli','lua5.4','ninja-build','meson','vim','neovim','micro','screen','git-lfs'])
     assert.match(builder,new RegExp('\\b'+name+'\\b'));
   assert.ok(pkg.includes('--no-remove'));
   assert.ok(pkg.includes('full-upgrade|dist-upgrade'));
@@ -357,4 +357,15 @@ test('isolated tar builder restores POSIX temporary directory and probes unprivi
   assert.match(isolated,/mkfifo "\$probe\/jobserver"/);
   assert.match(isolated,/dpkg-buildpackage -b -us -uc -j2/);
   assert.doesNotMatch(isolated,/DEB_BUILD_OPTIONS=.*nocheck/);
+});
+
+
+test("Vim is provisioned in both sealed and explicit full-capability paths and checked by workstation smoke",()=>{
+  assert.match(build,/packages=\([^\n]*\bvim\b/);
+  assert.match(smoke,/packages=\([^\n]*\bvim\b/);
+  assert.match(smoke,/command -v vim/);
+  assert.match(smoke,/dpkg-query -W -f=.+ vim/);
+  assert.match(smoke,/\/usr\/bin\/vim\.basic --version/);
+  assert.match(smoke,/TOOL FAIL full Vim package missing or not executable/);
+  assert.match(smoke,/\[MISSING\] Vim \(existing workspace/);
 });

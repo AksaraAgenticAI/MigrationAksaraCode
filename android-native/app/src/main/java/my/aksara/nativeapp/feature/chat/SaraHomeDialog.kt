@@ -92,10 +92,14 @@ internal val saraTellGroups=listOf(
         BackHandler(onBack=::back)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            if(page=="home")AksaraDialogHeader("",::back,closeModal=false,onSettings={page="settings"})
             if(page=="home"&&showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,if(homePulse||switchTarget!=null)SaraMotionState.GREETING else SaraMotionState.IDLE,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),
                 width=120.dp,height=108.dp,description="Sara")
-            if(page=="support"){
-                AksaraDialogHeader(uiLabel("Support & Helplines","Sokongan & Talian Bantuan"),::back,closeModal=false)
+            if(page=="settings"){
+                AksaraDialogHeader("Sara Assistant",::back,closeModal=false)
+                SaraAssistantSettingsContent(onOpenSara={page="home"},showMascot=showMascot)
+            }else if(page=="support"){
+                AksaraDialogHeader(uiLabel("You're not alone","Awak tidak keseorangan"),::back,closeModal=false)
                 SaraSupportHelplines()
             }else if(fixed==null) {
                 AksaraText(if(contents.isEmpty())uiLabel("Loading Sara…","Memuatkan Sara…")
@@ -125,15 +129,14 @@ internal val saraTellGroups=listOf(
                     }
                 }
                 "persona"->{
-                    AksaraDialogHeader(fixedText("column.persona"),::back,closeModal=false)
+                    AksaraDialogHeader(uiLabel("Get to know Sara","Kenali Sara"),::back,closeModal=false)
                     AksaraText(fixedText("persona.intro"),Modifier.fillMaxWidth(),size=16f,weight=600,textAlign=TextAlign.Center)
                     AksaraText(fixedText("persona.body"),Modifier.fillMaxWidth(),size=14f,line=22f,textAlign=TextAlign.Center)
                     BasicText(fixedText("persona.closing"),Modifier.fillMaxWidth(),
                         style=aksaraResolvedTextStyle(13f,19f,500,saraIdentityInk(),textAlign=TextAlign.Center).copy(fontStyle=FontStyle.Italic))
                 }
                 "tell_me"->{
-                    AksaraDialogHeader(fixedText("column.tell_me"),::back,closeModal=false)
-                    AksaraText(fixedText("tell_me.intro"),size=16f,weight=600)
+                    AksaraDialogHeader(uiLabel("Tell me about you","Ceritakan tentang diri awak"),::back,closeModal=false)
                     val tell=contents["05_tell_me"]
                     if(tellGroup==null){
                         saraTellGroups.chunked(2).forEach{pair->
@@ -200,7 +203,7 @@ internal val saraTellGroups=listOf(
                     else AksaraText(uiLabel("Manage saved details in Memory Summary.","Urus butiran tersimpan dalam Ringkasan Memori."),size=11f,color=AksaraUnifiedGlass.secondary)
                 }
                 "your_day"->{
-                    AksaraDialogHeader(fixedText("column.your_day"),::back,closeModal=false)
+                    AksaraDialogHeader(uiLabel("A little care for today","Sedikit perhatian untuk hari ini"),::back,closeModal=false)
                     fun dayCopy(event:String):String {
                         val item=SaraContentCatalog.rows(contents["07_your_day"],"entries").firstOrNull{it.optString("id")==event}
                         return SaraContentCatalog.localized(item?.optJSONObject("surfaces")?.optJSONObject("your_day"),english)
@@ -225,7 +228,7 @@ internal val saraTellGroups=listOf(
                 }
                 "dear_you"->{
                     val letter=SaraContentCatalog.dearLetter(contents["08_dear_you"],time)
-                    AksaraDialogHeader(fixedText("column.dear_you"),::back,closeModal=false)
+                    AksaraDialogHeader(uiLabel("A letter for you","Sepucuk surat untuk awak"),::back,closeModal=false)
                     if(letter!=null){
                         AksaraText(fixedText("dear_you.opening"),size=16f,weight=600)
                         BasicText(SaraContentCatalog.localized(letter.optJSONObject("body"),english),Modifier.fillMaxWidth(),
@@ -264,10 +267,6 @@ internal val saraHelplines=listOf(
         }catch(_:android.content.ActivityNotFoundException){dialerUnavailable=true}
         catch(_:SecurityException){dialerUnavailable=true}
     }
-    AksaraText(uiLabel("I'm here for you.","Saya ada untuk awak."),Modifier.fillMaxWidth(),
-        size=19f,weight=600,textAlign=TextAlign.Center)
-    AksaraText(uiLabel("You don't have to go through everything alone.","Awak tidak perlu menghadapi semuanya seorang diri."),
-        Modifier.fillMaxWidth(),size=12f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
     listOf(saraHelplines.filterNot{it.emergency},saraHelplines.filter{it.emergency}).forEach{group->
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp)){
@@ -290,7 +289,6 @@ internal val saraHelplines=listOf(
         }
     }
     if(dialerUnavailable)AksaraText(uiLabel("Phone app unavailable. You can dial the number manually.","Aplikasi telefon tidak tersedia. Awak boleh mendail nombor secara manual."),size=12f,color=AksaraUnifiedGlass.secondary)
-    AksaraText(uiLabel("Support services in Malaysia.","Perkhidmatan sokongan di Malaysia."),Modifier.fillMaxWidth(),size=11f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
 }
 
 /** One explicit foreground read. Never retain the fix or alert text across visits. */
@@ -336,5 +334,24 @@ internal val saraHelplines=listOf(
         val id=if(warning.flood)"sara.day.severe_weather.flood" else "sara.day.severe_weather.active_alert"
         AksaraText(dayCopy(id),size=14f,line=20f,weight=600)
         AksaraText(warning.instructions,size=13f,line=20f)
+    }
+}
+
+
+/** Both Account and Sara Home use the same presentation preference and controls. */
+@Composable internal fun SaraAssistantSettingsContent(onOpenSara:(()->Unit)?,showMascot:Boolean=true){
+    val appearance=LocalAksaraAppearance.current ?: return
+    val modes=SaraMascotVisibility.entries
+    val labels=listOf(uiLabel("Visible","Kelihatan"),uiLabel("Minimized","Dikecilkan"),uiLabel("Hidden","Tersembunyi"))
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        if(showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,SaraMotionState.IDLE,engaged=true,width=85.dp,height=76.dp,
+            modifier=Modifier.align(Alignment.CenterHorizontally),description="Sara")
+        AksaraText("I'm here for you.",Modifier.fillMaxWidth(),size=16f,weight=600,textAlign=TextAlign.Center)
+        AksaraText(uiLabel("Mascot Visibility","Keterlihatan Maskot"),size=13f,weight=600)
+        AksaraModeSegments(labels,labels[modes.indexOf(appearance.state.saraMascotVisibility)],true){label->
+            appearance.saraMascotVisibility(modes[labels.indexOf(label)])
+        }
+        AksaraText(uiLabel("Controls Sara's appearance in Chat and Code. All other features remain active.","Mengawal paparan Sara dalam Chat dan Code. Semua fungsi lain kekal aktif."),size=11f,color=AksaraUnifiedGlass.secondary)
+        AksaraButton(uiLabel("Open Sara","Buka Sara"),{onOpenSara?.invoke()},Modifier.fillMaxWidth(),height=38.dp,enabled=onOpenSara!=null)
     }
 }

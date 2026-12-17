@@ -404,7 +404,7 @@ internal class CortexSshManager(
         key(add){
             Column(Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)) {
     if(manager.notice.isNotBlank())Text(manager.notice,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
-    if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth())
+    if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth(),color=if(AksaraThemeState.isLight)AksaraVisualPolicy.lightPrimary else Color.White,trackColor=(if(AksaraThemeState.isLight)Color.Black else Color.White).copy(alpha=.22f))
                 if(!add){
     manager.profiles.filter{it.remote}.forEach{target->
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,role=LiquidGlassRole.Row,border=Color.Transparent){

@@ -225,7 +225,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 TextButton(onClick={controller.cancel(slot)},enabled=s.status!="Cancelling",contentPadding=PaddingValues(4.dp)){Text(uiLabel("Stop","Henti"),color=agentRed,fontSize=11.sp)}
             }
             if(s.liveDetail.isNotBlank())Text(s.liveDetail,color=uiTextColor(agentMuted),fontSize=10.sp,maxLines=2)
-            LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=uiAccent())
+            LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
         }
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(5.dp)) content@{
         if(!controller.historyReady(slot)){Text(uiLabel("Loading agent history…","Memuatkan sejarah agent…"),color=uiTextColor(agentMuted),fontSize=11.sp);return@content}
@@ -255,7 +255,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(s.operation=="install"&&(busy||s.stages.isNotEmpty()||s.status=="Failed")) {
             Text(uiLabel("Native Installation Progress","Kemajuan Pemasangan Native"),color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=14.sp)
-            LinearProgressIndicator(progress={completed.toFloat()/stages.size},modifier=Modifier.fillMaxWidth(),color=uiAccent())
+            LinearProgressIndicator(progress={completed.toFloat()/stages.size},modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
             for((key,label)in stages.filterNot{it.first in setOf("compatibility","dependencies")}){
                 val value=when(s.stages[key]){"completed"->if(key in setOf("launcher","receipt"))"Verified" else "Completed";"running"->if(busy)"Running" else "Interrupted";else->if(busy)"Pending" else if(s.status=="Installed")"Skipped" else "Not Run"}
                 AgentLine(label,uiStatusLabel(value),AksaraSemanticColour.status(value))

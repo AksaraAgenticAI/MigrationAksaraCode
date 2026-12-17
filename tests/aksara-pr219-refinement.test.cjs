@@ -62,3 +62,65 @@ test("owner-selected support directory uses explicit dialer only and a registere
  assert.ok(sara.includes('if(helpline.emergency)AksaraSemanticColour.error'));
  assert.ok(sara.includes('Phone app unavailable.'));
 });
+
+
+test("refinement keeps explicit consent and uses neutral SSH progress",()=>{
+ const ssh=read("cortex/java/my/aksara/nativeapp/core/linux/CortexSshManager.kt");
+ assert.ok(cortex.includes('if(basic) AksaraText(uiLabel("Base RootFS","RootFS Asas")'));
+ assert.ok(!cortex.includes('if(basic) uiLabel("Download","Muat turun") else uiLabel("Bundled","Disertakan")'));
+ assert.ok(ssh.includes('if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth(),color=if(AksaraThemeState.isLight)AksaraVisualPolicy.lightPrimary else Color.White,trackColor='));
+});
+test("model tap validates through existing owner and diagnostic does not activate",()=>{
+ const gpt=read(chat+"ChatGptPlanContent.kt");
+ const activation=gpt.slice(gpt.indexOf("fun select(model:String)"),gpt.indexOf("fun test()"));
+ const diagnostic=gpt.slice(gpt.indexOf("fun test()"),gpt.indexOf("fun deactivate()"));
+ assert.ok(activation.includes("validateAndActivate(current(),model)"));
+ assert.ok(activation.includes("model==chosen&&enabled"));
+ assert.ok(diagnostic.includes("ChatGptPlanTrial.test(current(),model)"));
+ assert.ok(!diagnostic.includes("validateAndActivate"));
+ assert.equal((gpt.match(/AksaraButton\(uiLabel\("Test Connection"/g)||[]).length,1);
+});
+
+
+test("Sara Assistant is a shared presentation preference with a recovery route, not a capability switch",()=>{
+ const appearance=read("main/java/my/aksara/nativeapp/core/design/AksaraAppearance.kt");
+ const settings=read(chat+"AksaraSettings.kt"),account=read(chat+"AksaraLocalAccount.kt"),nav=read(chat+"AksaraWorkspaceNavigation.kt"),screen=read(chat+"AksaraScreen.kt");
+ assert.ok(appearance.includes('saraMascotVisibility:SaraMascotVisibility=SaraMascotVisibility.VISIBLE'));
+ assert.ok(appearance.includes('SaraMascotVisibility.restore(prefs.getString("sara_mascot_visibility",null))'));
+ assert.ok(appearance.includes('.putString("sara_mascot_visibility",value.saraMascotVisibility.persistedValue)'));
+ assert.ok(vectors.includes('"sara-assistant" to listOf('));
+ assert.ok(account.includes('AksaraSettingsRow("Sara Assistant","sara-assistant",open,navigationInk=true)'));
+ assert.ok(settings.includes('expanded=="sara-assistant"->expanded="account"'));
+ assert.ok(settings.includes('SaraAssistantSettingsContent(showMascot=showMascot,onOpenSara='));
+ assert.ok(sara.includes('SaraAssistantSettingsContent(onOpenSara={page="home"},showMascot=showMascot)'));
+ assert.ok(sara.includes('AksaraDialogHeader("",::back,closeModal=false,onSettings={page="settings"})'));
+ assert.ok(nav.includes('mascotVisibility!=SaraMascotVisibility.HIDDEN'));
+ assert.ok(nav.includes('if(minimized)34.dp else 68.dp'));
+ assert.ok(nav.includes('islandOccupiesSpace||standaloneIdle||(workspaceCharacter&&showSaraAnchor'));
+ assert.ok(nav.includes('if(showCharacter&&saraShortcutsOpen)SaraHomeDialog'));
+ assert.ok(nav.includes('if(saraOpenRequested&&allowInteraction&&showCharacter&&showSaraAnchor)'));
+ assert.ok(screen.includes('LocalSaraOpenRequest provides {saraOpenRequested=true}'));
+});
+
+
+test("main AI Models and detail use honest Agentic status and shared status typography",()=>{
+ const menu=read(chat+"AdaptiveMenuContent.kt"),health=read(chat+"ProviderHealthContent.kt"),gpt=read(chat+"ChatGptPlanContent.kt");
+ assert.ok(menu.includes('installed==2->"Installed";installed==1->"Partially Ready · 1/2"'));
+ assert.ok(health.includes('agenticReadyCount==2 -> "Installed"'));
+ assert.ok(gpt.includes('modelStatus?.let{AksaraText(it,size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight'));
+});
+test("support header does not repeat the old greeting or footer; dialer failure remains visible",()=>{
+ const content=sara.slice(sara.indexOf("fun SaraSupportHelplines()"),sara.indexOf("fun SaraAssistantSettingsContent("));
+ assert.ok(!content.includes("Support services in Malaysia."));
+ assert.ok(!content.includes("You don't have to go through everything alone."));
+ assert.ok(!content.includes("I'm here for you."));
+ assert.ok(content.includes("Phone app unavailable."));
+});
+test("Cortex Material progress calls specify their tracks instead of inheriting purple defaults",()=>{
+ for(const name of ["CortexArtifacts.kt","CortexNativeAgentPanel.kt","CortexPreviewScreen.kt","CortexSshManager.kt"]){
+  const content=read("cortex/java/my/aksara/nativeapp/core/linux/"+name);
+  const calls=content.split("\n").filter(line=>line.includes("LinearProgressIndicator("));
+  assert.ok(calls.length>0,name);
+  calls.forEach(line=>assert.ok(line.includes("trackColor="),name+": "+line));
+ }
+});

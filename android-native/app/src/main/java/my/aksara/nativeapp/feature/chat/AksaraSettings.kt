@@ -61,10 +61,10 @@ internal fun AksaraSettings(
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded=="sara-assistant"->expanded="account";expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
-    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Voice & Audio","Audio Devices","Voice Models","Voice Diagnostics","Tentang Aksara")
+    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Voice & Audio","Audio Devices","Voice Models","Voice Diagnostics","Tentang Aksara","sara-assistant")
     AksaraGlassModal(onClose = {back()},
         imeAware=memoryPage=="summary",
         refinedWallpaperOptics=(expanded.isBlank()||expanded=="Tentang Aksara")&&!advancedPage&&!privacyPage&&!evaluationPage,
@@ -83,6 +83,7 @@ internal fun AksaraSettings(
                             "Voice & Audio"->uiLabel("Voice & Audio","Suara & Audio")
                             "Voice Diagnostics"->uiLabel("Diagnostics","Diagnostik")
                             "account"->uiLabel("Account","Akaun")
+                            "sara-assistant"->"Sara Assistant"
                             else->expanded.ifBlank{uiLabel("Settings","Tetapan")}
                         }
                     },onBack={back()}
@@ -91,7 +92,15 @@ internal fun AksaraSettings(
                 key(expanded,privacyPage,evaluationPage,advancedPage,customizePage,memoryPage) {
                 AksaraModalPages((if(compactDetail) Modifier.fillMaxWidth() else Modifier.weight(1f)).then(if(privacyPage)Modifier.clipToBounds() else Modifier).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage,memoryPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=privacyPage || evaluationPage || expanded.isNotBlank()) {
                     if(expanded=="account") {
-                        LocalAccountSettings()
+                        LocalAccountSettings(onSaraAssistant={expanded="sara-assistant"})
+                    } else if(expanded=="sara-assistant") {
+                        val openSara=LocalSaraOpenRequest.current
+                        val dismiss=LocalModalDismiss.current
+                        val showMascot=LocalWorkspaceActivity.current.isEmpty()&&LocalWorkspaceAmbient.current==null&&LocalWorkspaceNotice.current==null&&!state.busy&&state.error==null&&state.visibleSaraReceipt(AksaraMonotonicClock.nowMillis())==null
+                        SaraAssistantSettingsContent(showMascot=showMascot,onOpenSara=openSara?.let{request->{
+                            val action:()->Unit={onClose();request()}
+                            if(dismiss!=null)dismiss(action)else action()
+                        }})
                     } else if(expanded=="customize") {
                         AksaraCustomize(customizePage,onPage={customizePage=it})
                     } else if(evaluationPage) {

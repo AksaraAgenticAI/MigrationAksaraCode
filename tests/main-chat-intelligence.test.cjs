@@ -183,14 +183,20 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
 
 });
 
-test("Veil of Clouds is the default and retired wallpapers stay removed",()=>{
+test("Whisper over a Cup is the default and retired wallpapers stay removed",()=>{
  const appearance=read("core/design/AksaraAppearance.kt");
  const customize=read("feature/chat/AksaraCustomize.kt");
- assert.match(appearance,/wallpaper:String="veil_of_clouds"/);
- assert.match(appearance,/prefs\.getString\("wallpaper","veil_of_clouds"\)/);
- assert.match(appearance,/\?:"veil_of_clouds"/);
+ assert.match(appearance,/wallpaper:String="whisper_over_a_cup"/);
+ assert.match(appearance,/prefs\.getString\("wallpaper","whisper_over_a_cup"\)/);
+ assert.match(appearance,/\?:"whisper_over_a_cup"/);
  assert.doesNotMatch(appearance,/builtInWallpaperIds=setOf\([\s\S]*?"ocean"/);
- assert.match(customize,/private val builtInWallpaperOptions=listOf\(\s*"veil_of_clouds" to "Veil of Clouds"/);
+ assert.match(customize,/private val builtInWallpaperOptions=listOf\(\s*"whisper_over_a_cup" to "Whisper over a Cup"/);
+ assert.match(customize,/"veil_of_clouds" to "Veil of Clouds"/);
+ assert.doesNotMatch(appearance,/the_opened_heavens/);
+ assert.doesNotMatch(customize,/The Opened Heavens|the_opened_heavens/);
+ const wallpaper=read("feature/chat/ChatWallpaper.kt");
+ assert.match(wallpaper,/else -> R.drawable.whisper_over_a_cup/);
+ assert.doesNotMatch(wallpaper,/the_opened_heavens/);
  assert.doesNotMatch(customize,/Twilight Butterfly Meadow|twilight_butterfly_meadow|Where Shadow Meets Light|where_shadow_meets_light/);
  assert.doesNotMatch(appearance,/"twilight_butterfly_meadow"/);
  assert.doesNotMatch(customize,/"ocean" to "Deep Ocean"/);

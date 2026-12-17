@@ -24,7 +24,7 @@ import my.aksara.nativeapp.core.design.*
     val (opencodeEvidence,hermesEvidence)=rememberAgentHealth(expandedId=="opencode")
     val agenticReadyCount=listOf(opencodeEvidence,hermesEvidence).count{it in setOf("Installed","Verified","Installed (last inference passed)")}
     val agenticStatus=when {
-        agenticReadyCount==2 -> "Installed · 2/2"
+        agenticReadyCount==2 -> "Installed"
         agenticReadyCount==1 -> "Partially Ready · 1/2"
         opencodeEvidence=="Checking" || hermesEvidence=="Checking" -> "Not checked"
         opencodeEvidence=="Interrupted" || hermesEvidence=="Interrupted" -> "Install interrupted"

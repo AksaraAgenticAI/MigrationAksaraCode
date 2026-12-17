@@ -212,7 +212,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     }
     my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={closeEditor()},title={Text(if(project==null)name else project.target.label+" · "+project.path,maxLines=4,color=accent)},
         text={Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent)
+            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent,trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
             if(error.isNotBlank())Text(error,color=Color(0xFFE07A88),fontSize=12.sp)
             val f=file
             if(f!=null||buffer!=null&&editing){
@@ -301,7 +301,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                         }
                     }
                     liveSession?.let{owned->
-                        if(!owned.ready&&!owned.finished)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent)
+                        if(!owned.ready&&!owned.finished)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent,trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
                         if(sessionKind=="debug"&&!owned.finished){
                             listOf(listOf("next" to uiLabel("Step Over","Langkah Atas"),"step" to uiLabel("Step Into","Langkah Masuk"),"finish" to uiLabel("Step Out","Langkah Keluar")),
                                 listOf("continue" to uiLabel("Continue","Teruskan"),"locals" to uiLabel("Locals","Pemboleh Ubah"),"backtrace" to uiLabel("Stack","Tindan"))).forEach{group->
@@ -327,7 +327,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                         if(owned.rows.isNotEmpty())SelectionContainer{Text(owned.rows.joinToString("\n"),fontSize=11.sp,color=AksaraUnifiedGlass.primary,modifier=Modifier.heightIn(max=120.dp).verticalScroll(rememberScrollState()))}
                         TextButton(onClick={if(owned.finished)endSession() else if(owned.ready)owned.send("close") else owned.close()}){Text(uiLabel("Close Session","Tutup Sesi"),color=accent)}
                     }
-                    if(checking||saving)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent)
+                    if(checking||saving)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent,trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
                     if(results.isNotEmpty())SelectionContainer{Text(results.joinToString("\n"),fontSize=11.sp,color=AksaraUnifiedGlass.primary,modifier=Modifier.heightIn(max=100.dp).verticalScroll(rememberScrollState()))}
                     if(!checking&&!saving&&inspectedDraft==draft&&inspectedCursor==editorValue.selection.end&&(liveSession?.ready!=false)){
                         val definition=(liveSession?.rows?:results).firstOrNull{it.startsWith("Editor buffer: Definition: ")}

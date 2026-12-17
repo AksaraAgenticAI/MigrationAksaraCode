@@ -37,7 +37,7 @@ test("Customize exposes three persistent appearance modes and preserves the orig
   assert.match(appearance, /theme:String="default"/);
   assert.match(appearance, /prefs\.getString\("theme","default"\)/);
   assert.match(appearance, /setOf\("default","light","dark"\)/);
-  assert.match(appearance, /fun reset\(\)\{apply\(AksaraAppearance\(revision=state\.revision\+1\)\)\}/);
+  assert.match(appearance, /fun reset\(\)\{apply\(AksaraAppearance\(revision=state\.revision\+1,saraMascotVisibility=state\.saraMascotVisibility\)\)\}/);
   assert.match(customize, /AksaraCustomizeTitle\("themes"\)/);
   assert.match(customize, /AksaraSettingsRow\("Liquid Glass"/);
   assert.doesNotMatch(customize, /AksaraSettingsRow\("Default Liquid Glass"/);

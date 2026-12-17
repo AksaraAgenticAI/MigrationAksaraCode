@@ -1207,7 +1207,7 @@ private fun CortexStorageBrowser(
             TextButton(onClick={runCatching { context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) }}) { Text(uiLabel("Download","Muat Turun"),color=uiAccent()) }
         }
         when {
-            loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent())
+            loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
             error!=null -> Text(when(error){"Ubuntu belum dipasang."->uiLabel("Ubuntu is not installed.","Ubuntu belum dipasang.");"Storage tidak tersedia."->uiLabel("Storage unavailable.","Storage tidak tersedia.");else->error.orEmpty()},color=uiTextColor(pale),fontSize=13.sp)
             listing?.entries.isNullOrEmpty() -> Text(uiLabel("Empty folder.","Folder kosong."),color=uiTextColor(pale),fontSize=13.sp)
             else -> {
@@ -1831,7 +1831,8 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
         val english=uiLabel("en","ms")=="en"
         val notice=remember(context,english){CortexPreviewRuntime.installationNotice(context,english)}
         Text(uiLabel("Installation","Pemasangan"),color=uiTextColor(pale),fontSize=13.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
-        CortexStatusLine(uiLabel("Base RootFS","RootFS Asas"),if(basic) uiLabel("Download","Muat turun") else uiLabel("Bundled","Disertakan"))
+        if(basic) AksaraText(uiLabel("Base RootFS","RootFS Asas"),size=12f,color=uiTextColor(muted))
+        else CortexStatusLine(uiLabel("Base RootFS","RootFS Asas"),uiLabel("Bundled","Disertakan"))
         if(installing) {
             val steps=listOf(uiLabel("Ubuntu RootFS","Ubuntu RootFS"),uiLabel("Filesystem Configuration","Konfigurasi Sistem Fail"),uiLabel("Runtime Integrity Verification","Pengesahan Integriti Runtime"))
             steps.forEachIndexed { i,label ->
@@ -1839,9 +1840,9 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
                 CortexStatusLine(label,uiStatusLabel(when {stage>n -> "Completed";stage==n -> "Running";else->"Pending"}))
             }
             if(stage==1) {
-                LinearProgressIndicator(progress={progress/100f},modifier=Modifier.fillMaxWidth(),color=uiAccent())
+                LinearProgressIndicator(progress={progress/100f},modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
                 CortexStatusLine(if(basic) uiLabel("Download / RootFS Extraction","Muat turun / Ekstrak RootFS") else uiLabel("RootFS Extraction","Ekstrak RootFS"),"$progress%")
-            } else LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent())
+            } else LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
         } else {
             Text(notice,color=uiTextColor(pale),fontSize=12.sp)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1899,7 +1900,7 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit,onRuntimeS
     val inventory=versions
     Text(uiLabel("Developer Environment","Persekitaran Pembangun"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
     if(issue) Text(uiLabel("Inventory unavailable. Reopen the dialog to retry.","Inventory tidak tersedia. Buka semula dialog untuk cuba lagi."),color=uiAccent(),fontSize=11.sp)
-    if(inventory==null&&!issue) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent())
+    if(inventory==null&&!issue) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
     if(selected==null) {
         for(group in cortexPackageGroups) {
             val count=inventory?.let{m->group.packages.count{it in m}}
@@ -2011,7 +2012,7 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
     Text(uiLabel("Runtime Health Diagnostics","Diagnostik Kesihatan Runtime"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
     if(runtime!="Ready"){CortexRuntimeRequired(runtime,recheck);return}
     val checks=lines.filter{it.startsWith("[PASS]")||it.startsWith("[FOUND]")||it.startsWith("[FAIL")||it.startsWith("[MISSING]")||it.startsWith("[AGENT]")||it.startsWith("[LIMITED]")||it.startsWith("HTTP ")}
-    if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent())
+    if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
     if(checks.isEmpty()) {
         for(label in listOf("Runtime","Developer Tools","Python Environment","Node Environment","Agent Dependencies")) CortexStatusLine(label,if(running) "Running" else "Not Tested",muted)
     } else {
@@ -2124,7 +2125,7 @@ internal fun CortexSharedWorkspace(onClose:()->Unit,onAttach:(Uri)->Unit) {
         Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             AksaraDialogHeader("Shared Workspace",onClose)
             if(error.isNotBlank())Text(error,color=uiTextColor(pale),fontSize=12.sp)
-            if(staging)LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent())
+            if(staging)LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 TextButton(onClick={artifactView=false}) { Text(uiLabel("Linux Files","Fail Linux"),color=if(!artifactView)uiAccent() else muted) }
                 TextButton(onClick={artifactView=true}) { Text(uiLabel("Chat Artifacts","Artifak Chat"),color=if(artifactView)uiAccent() else muted) }
