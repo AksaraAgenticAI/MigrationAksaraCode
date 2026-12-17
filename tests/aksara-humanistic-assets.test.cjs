@@ -114,7 +114,21 @@ test("ordinary UI restores local vectors while protected artwork remains bundled
 
 test("every literal product icon and direct generated drawable resolves across the native source sets",()=>{
   const aliases=registry.slice(registry.indexOf("val iconAssets = mapOf("),registry.indexOf("private val inkMasks"));
-  const known=new Set([...Object.keys(manifest.assets),...[...aliases.matchAll(/"([^"]+)" to "([^"]+)"/g)].map(x=>x[1])]);
+  const aliasMap=new Map([...aliases.matchAll(/"([^"]+)" to "([^"]+)"/g)].map(x=>[x[1],x[2]]));
+  const vector=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraVectorIcons.kt");
+  const vectorIds=new Set([...vector.matchAll(/"([^"]+)" to listOf\(([^\n]+)\)/g)].filter(m=>/"M/i.test(m[2])).map(m=>m[1]));
+  for(const m of vector.matchAll(/"([^"]+)" to R\.drawable\.[a-z0-9_]+/g)) vectorIds.add(m[1]);
+  const protectedIds=new Set([...registry.slice(registry.indexOf("private val protectedIdentityIds"),registry.indexOf("fun asset(id")).matchAll(/"([^"]+)"/g)].map(m=>m[1]));
+  const artworkIds=new Set(Object.keys(manifest.assets));
+  const knownIcon=id=>{
+    const resolved=aliasMap.get(id)??id;
+    return vectorIds.has(resolved)||(protectedIds.has(resolved)&&artworkIds.has(resolved));
+  };
+  for(const id of ["sara-support-phone","sara-tell-life","sara-tell-goals"]){
+    assert.ok(knownIcon(id),id);
+    assert.ok(!artworkIds.has(id),"vector-only icon must not require legacy artwork: "+id);
+  }
+  assert.ok(!knownIcon("unregistered-icon-regression-fixture"));
   const resources=new Set([...Object.values(manifest.assets),...Object.values(manifest.inkMasks)].map(x=>x.resource));
   function walk(dir){
     return fs.readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
@@ -126,7 +140,8 @@ test("every literal product icon and direct generated drawable resolves across t
     const dir=path.join(root,"android-native/app/src",scope);
     for(const file of walk(dir).filter(x=>/\.(kt|java|xml)$/.test(x))){
       const s=fs.readFileSync(file,"utf8");
-      for(const m of s.matchAll(/\b(?:AksaraIcon|HumanisticAsset)\(\s*"([a-zA-Z0-9_-]+)"/g)) assert.ok(known.has(m[1]),file+": "+m[1]);
+      for(const m of s.matchAll(/\bAksaraIcon\(\s*"([a-zA-Z0-9_-]+)"/g)) assert.ok(knownIcon(m[1]),file+": "+m[1]);
+      for(const m of s.matchAll(/\bHumanisticAsset\(\s*"([a-zA-Z0-9_-]+)"/g)) assert.ok(artworkIds.has(m[1]),file+": "+m[1]);
       for(const m of s.matchAll(/(?:R\.drawable\.|@drawable\/)(humanistic_[a-z0-9_]+)/g)) assert.ok(resources.has(m[1]),file+": "+m[1]);
     }
   }
