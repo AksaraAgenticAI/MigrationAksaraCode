@@ -248,7 +248,7 @@ fun StudioContent() {
     LaunchedEffect(bus.latest["studio.history"]?.at){
         try{records=store.list()}catch(e:CancellationException){throw e}catch(_:Exception){message="Sejarah tidak dapat dibaca."}
     }
-    DisposableEffect(Unit){onDispose{job?.cancel();enhanceJob?.cancel();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.enhance","idle")}}
+    DisposableEffect(Unit){onDispose{job?.cancel();enhanceJob?.cancel();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.enhance","idle");my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.generate","idle")}}
     fun selectModel(id:String){model=id;if(id!="klein"){ratio="1:1";seedDraft=""};prefs.edit().putString("model",model).putString("ratio",ratio).apply()}
     fun generate(replay:StudioPreview?=null,variation:Boolean=false){
         if(busy||picking>0)return
@@ -286,7 +286,8 @@ fun StudioContent() {
         preview=StudioPreview(bitmap,if(record.engine=="LOCAL")StudioEngine.LOCAL else StudioEngine.CLOUD,record.model,record.prompt,record.durationMs,record.ratio,record.quality,record.seed,record.style)
         if(studioDialog==null)studioDialog="viewer"
     }catch(e:CancellationException){throw e}catch(_:Exception){message="Imej tidak dapat dibaca."}}}
-    fun usePrompt(record:StudioRecord){prompt=record.prompt;selectModel(cloudModelId(record.model)?:"klein");ratio=if(model=="klein"&&record.ratio in StudioRules.cloudRatios)record.ratio else "1:1";quality=record.quality.takeIf{it in StudioRules.cloudQualities}?:"balanced";style=record.style;seedDraft=if(model=="klein")record.seed?.toString().orEmpty() else "";page=StudioPage.GENERATE.name}
+    fun usePrompt(record:StudioRecord){prompt=record.prompt;selectModel(cloudModelId(record.model)?:"klein");ratio=if(model=="klein"&&record.ratio in StudioRules.cloudRatios)record.ratio else "1:1";quality=record.quality.takeIf{it in StudioRules.cloudQualities}?:"balanced";style=record.style;seedDraft=if(model=="klein")record.seed?.toString().orEmpty() else "";prefs.edit().putString("ratio",ratio).putString("quality",quality).apply();page=StudioPage.GENERATE.name}
+    val enhancedDraftLabel=uiLabel("Enhanced draft","Draf perkemas")
     fun copy(value:String){(context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Studio prompt",value));message="Prompt disalin."}
     Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -333,7 +334,7 @@ fun StudioContent() {
             }
             if(enhanced!=null){
                 StudioSectionHeader("Draf diperkemas","Semak sebelum menggantikan arahan.")
-                StudioInput(enhanced.orEmpty(),{if(it.length<=1200)enhanced=it},"Draf perkemas",100.dp)
+                StudioInput(enhanced.orEmpty(),{if(it.length<=1200)enhanced=it},enhancedDraftLabel,100.dp)
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){AksaraButton(uiLabel("Cancel","Batal"),{enhanced=null},Modifier.weight(1f));AksaraButton(uiLabel("Use draft","Guna draf"),{prompt=enhanced.orEmpty();enhanced=null},Modifier.weight(1f))}
             }
             if(model=="horde"){

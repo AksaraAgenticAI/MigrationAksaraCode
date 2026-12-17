@@ -98,7 +98,7 @@ import java.util.Locale
                 val label=when{working->if(owner.operation=="Delete")"Removing" else if(owner.networkWaiting)"Waiting for Network" else "Downloading";ready->"Installed";!statusKnown->"Checking";else->"Not installed"}
                 AksaraText(uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
                 if(working&&owner.operation=="Download"){
-                    AksaraButton(uiLabel("Cancel","Batal"),owner::cancel,Modifier.widthIn(min=84.dp),height=36.dp)
+                    AksaraButton(uiLabel("Stop waiting","Henti menunggu"),owner::cancel,Modifier.widthIn(min=84.dp),height=36.dp)
                 }else if(statusKnown&&!working&&code!="en"&&(!ready||code!="ms")){
                     AksaraButton(if(ready)uiLabel("Delete","Padam") else uiLabel("Download","Muat turun"),{
                         if(owner.job==null&&!chatBusy){
@@ -137,13 +137,14 @@ import java.util.Locale
     var translation by remember { mutableStateOf<Set<String>?>(null) }
     val owner=LocalModelOperationOwner
     LaunchedEffect(chatBusy,owner.job){
+        whisper=null;translation=null
         if(!chatBusy&&owner.job==null){
             whisper=try{OfflineSpeechModels.rows(app)}catch(e:CancellationException){throw e}catch(_:Exception){null}
             translation=try{LocalVoiceTranslation.installed()}catch(e:CancellationException){throw e}catch(_:Exception){null}
         }
     }
     AksaraText(uiLabel("Speech Engine","Enjin pertuturan"),size=14f,weight=600)
-    VoiceDiagnosticRow("Android Speech",if(OfflineSpeechModels.selectionRequested(app))"Not selected" else if(runCatching{SpeechRecognizer.isRecognitionAvailable(app)||SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false))"Selected" else "Unavailable")
+    VoiceDiagnosticRow("Android Speech",if(OfflineSpeechModels.selectionRequested(app))"Not selected" else if(runCatching{SpeechRecognizer.isRecognitionAvailable(app)||SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false))"Default" else "Unavailable")
     VoiceDiagnosticRow(uiLabel("System Speech Fallback","Sandaran pertuturan sistem"),if(my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.allowed(app))"On" else "Off")
     whisper?.forEach{row->VoiceDiagnosticRow(row.candidate.name,if(row.selected)"Selected" else row.status)}
     if(whisper==null)VoiceDiagnosticRow("Whisper","Unverified")

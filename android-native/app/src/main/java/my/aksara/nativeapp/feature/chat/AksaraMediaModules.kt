@@ -213,14 +213,16 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     val countries=remember(radioCountry){
         (listOf(DEFAULT_RADIO_COUNTRY,radioCountry)+java.util.Locale.getISOCountries().map{java.util.Locale("",it).getDisplayCountry(java.util.Locale.ENGLISH)}).filter{it.isNotBlank()}.distinct().sorted()
     }
-    LaunchedEffect(musicWorkspace,radioCountry){
+    val emptyRadioMessage=uiLabel("No stations found","Tiada stesen ditemui")
+    val failedRadioMessage=uiLabel("Could not load radio stations","Stesen radio tidak dapat dimuatkan")
+    LaunchedEffect(musicWorkspace,radioCountry,emptyRadioMessage,failedRadioMessage){
         if(musicWorkspace=="Radio"){
             searching=true;searchError=null;results=emptyList()
             try{
                 results=AksaraStreamingCatalog.search(AksaraStreamProvider.RADIO_BROWSER,"",radioCountry)
-                if(results.isEmpty())searchError=uiLabel("No stations found","Tiada stesen ditemui")
+                if(results.isEmpty())searchError=emptyRadioMessage
             }catch(e:kotlinx.coroutines.CancellationException){throw e}
-            catch(_:Exception){searchError=uiLabel("Could not load radio stations","Stesen radio tidak dapat dimuatkan")}
+            catch(_:Exception){searchError=failedRadioMessage}
             finally{searching=false}
         }
     }
@@ -867,7 +869,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             MediaAction("Undo",::undo,Modifier.weight(1f),enabled=undoStack.isNotEmpty())
             MediaAction("Redo",::redo,Modifier.weight(1f),enabled=redoStack.isNotEmpty())
-            MediaAction(if(playRequested)"Pause" else "Play",{if(player.isPlaying)player.pause() else player.play()},Modifier.weight(1f),enabled=timelineProject.durationUs>0L)
+            MediaAction(if(playing)"Pause" else "Play",{if(player.isPlaying)player.pause() else player.play()},Modifier.weight(1f),enabled=timelineProject.durationUs>0L)
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){

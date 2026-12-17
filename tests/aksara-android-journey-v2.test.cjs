@@ -62,7 +62,8 @@ test("Journey navigation respects the chapter boundary and separate libraries",(
  assert.match(catalog,/if\(i<30\)"identity" else "legacy"/);
  assert.match(catalog,/if\(current.group=="legacy"\)return null/);
  assert.match(catalog,/rows.getOrNull\(index\+1\)\?\.takeIf\{it.group==current.group\}/);
- assert.match(catalog,/read\(if\(cortex\)"cortex-journey.json" else "journey.json"\)/);
+ assert.match(catalog,/assets\.open\(if\(cortex\)"cortex-journey\.json" else "journey\.json"\)/);
+ assert.match(catalog,/loadIdentityJourneys\(context,cortex\)\.toMutableList\(\)/);
 });
 test("Main Chat restore keeps inference scoped to one session and watchdog covers the HTTP budget",()=>{
  const vm=fs.readFileSync(vmPath,"utf8");
