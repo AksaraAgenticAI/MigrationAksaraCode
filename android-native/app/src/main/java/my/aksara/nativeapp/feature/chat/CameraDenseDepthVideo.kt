@@ -36,8 +36,9 @@ internal data class CameraDepthBracket(val a:Int,val b:Int,val mix:Float)
 internal object CameraDepthMath {
     fun bracket(times:List<Long>,time:Long):CameraDepthBracket {
         require(times.isNotEmpty())
-        val b=times.indexOfFirst { it>=time }
-        if(b<=0)return if(b==0) CameraDepthBracket(0,0,0f) else CameraDepthBracket(times.lastIndex,times.lastIndex,0f)
+        val b=CameraVideoTimeline.lowerBound(times.size,time){times[it]}
+        if(b==0)return CameraDepthBracket(0,0,0f)
+        if(b==times.size)return CameraDepthBracket(times.lastIndex,times.lastIndex,0f)
         return CameraDepthBracket(b-1,b,((time-times[b-1]).toDouble()/(times[b]-times[b-1]).coerceAtLeast(1)).toFloat().coerceIn(0f,1f))
     }
     fun outputDimensions(shape:LongArray):Pair<Int,Int> {
@@ -82,16 +83,17 @@ internal object CameraDenseDepthVideo {
         try {
             retriever.setDataSource(context,uri)
             val duration=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0
-            require(duration in 1000L..12_000L){"Depth Video: maksimum 12 saat."}
+            require(duration>0&&duration<=Long.MAX_VALUE/1000){"Invalid video duration"}
+            val keyBytes=CameraVideoTimeline.keyCount(duration,500L)* (MAP*MAP+128L)
+            CameraWorkingSet.requireBytes(context,keyBytes+1024L*1024*1024)
             val width=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
             val height=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
-            require(width in 1..4096 && height in 1..4096)
+            require(width>0&&height>0)
             val env=OrtEnvironment.getEnvironment()
             val keys=CameraNeuralExecution.run(env,model){session->
                 val estimator=DepthEstimator(env,session)
                 val keys=mutableListOf<CameraDepthKey>()
-                val times=((0L until duration step 500L).toList()+(duration-1)).distinct()
-                for(ms in times){
+                for(ms in CameraVideoTimeline.sampleTimes(duration,500L)){
                     currentCoroutineContext().ensureActive();guard(context)
                     val frame=retriever.getScaledFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST,INPUT,INPUT)
                         ?: error("Depth frame unavailable")
@@ -99,7 +101,7 @@ internal object CameraDenseDepthVideo {
                 }
                 keys.toList()
             }
-            require(keys.size>=2)
+            require(keys.isNotEmpty())
             DepthEffect(keys,mapOnly)
         }finally{retriever.release()}
     }
@@ -190,6 +192,8 @@ internal object CameraDenseDepthVideo {
         private val power=context.getSystemService(PowerManager::class.java)
         private val program=GlProgram(VERTEX,FRAGMENT)
         private val textures=IntArray(2)
+        private val uploadBuffer=ByteBuffer.allocateDirect(MAP*MAP*4)
+        private val quad=floatArrayOf(-1f,-1f,1f,-1f,-1f,1f,1f,1f)
         private val loaded=longArrayOf(-1,-1)
         private val times=keys.map{it.timeUs}
         private var width=1
@@ -207,7 +211,8 @@ internal object CameraDenseDepthVideo {
         }
         private fun upload(slot:Int,key:CameraDepthKey){
             if(loaded[slot]==key.timeUs)return
-            val buffer=ByteBuffer.allocateDirect(MAP*MAP*4).apply{
+            val buffer=uploadBuffer.apply{
+                clear()
                 key.pixels.forEach { p -> put(p);put(p);put(p);put(255.toByte()) }
                 position(0)
             }
@@ -230,7 +235,7 @@ internal object CameraDenseDepthVideo {
                 if(a!=null&&b!=null){upload(0,a);upload(1,b)}
                 val focus=if(a!=null&&b!=null)a.focus+(b.focus-a.focus)*k.mix else .5f
                 program.use()
-                program.setBufferAttribute("aPosition",floatArrayOf(-1f,-1f,1f,-1f,-1f,1f,1f,1f),2)
+                program.setBufferAttribute("aPosition",quad,2)
                 program.setSamplerTexIdUniform("uTexture",inputTexId,0)
                 program.setSamplerTexIdUniform("uDepthA",textures[0],1)
                 program.setSamplerTexIdUniform("uDepthB",textures[1],2)

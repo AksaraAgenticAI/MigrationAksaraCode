@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -21,8 +22,8 @@ void check(int code) {
 
 extern "C" JNIEXPORT jintArray JNICALL
 Java_my_aksara_nativeapp_feature_chat_CameraRawDeveloper_decodeNative(
-    JNIEnv* env, jobject, jstring path, jfloat ev, jboolean cameraWb) {
-    if (!path || !std::isfinite(ev) || ev < -2.0f || ev > 2.0f) {
+    JNIEnv* env, jobject, jstring path, jfloat ev, jboolean cameraWb, jlong workingBytes, jlong javaBytes) {
+    if (!path || workingBytes <= 0 || javaBytes <= 0 || !std::isfinite(ev) || ev < -2.0f || ev > 2.0f) {
         fail(env,"Invalid RAW parameters"); return nullptr;
     }
     try {
@@ -36,9 +37,15 @@ Java_my_aksara_nativeapp_feature_chat_CameraRawDeveloper_decodeNative(
         check(opened);
         const auto& sizes = processor.imgdata.sizes;
         uint64_t rawPixels = uint64_t(sizes.raw_width)*sizes.raw_height;
-        if (rawPixels == 0 || rawPixels > 64'000'000) throw std::runtime_error("RAW dimensions exceed safety limit");
+        // Full-size unpack, demosaic, RGB output, JNI array and bitmap may coexist.
+        // Reject based on the measured working set, not a fixed sensor megapixel class.
+        constexpr uint64_t reserve = 64ULL*1024*1024;
+        if (!rawPixels || rawPixels > (uint64_t(std::numeric_limits<jsize>::max())-2)/4 ||
+            rawPixels*64 + reserve > uint64_t(workingBytes) ||
+            (rawPixels+2)*4 > uint64_t(javaBytes))
+            throw std::runtime_error("Insufficient memory for full-resolution RAW");
         auto& params = processor.imgdata.params;
-        params.half_size = 1;
+        params.half_size = 0;
         params.output_bps = 8;
         params.output_color = 1;
         params.use_camera_wb = cameraWb ? 1 : 0;
@@ -55,8 +62,10 @@ Java_my_aksara_nativeapp_feature_chat_CameraRawDeveloper_decodeNative(
         if (!image || image->type != LIBRAW_IMAGE_BITMAP || image->bits != 8 || image->colors != 3)
             throw std::runtime_error("Unsupported developed RAW output");
         uint64_t count = uint64_t(image->width)*image->height;
-        if (!count || count > 16'000'000 || image->data_size < count*3)
-            throw std::runtime_error("Developed RAW dimensions exceed safety limit");
+        if (!count || count > (uint64_t(std::numeric_limits<jsize>::max())-2)/4 ||
+            count*64 + reserve > uint64_t(workingBytes) ||
+            (count+2)*4 > uint64_t(javaBytes) || image->data_size < count*3)
+            throw std::runtime_error("Developed RAW exceeds available memory or array bounds");
         jintArray result = env->NewIntArray(static_cast<jsize>(count+2));
         if (!result) return nullptr;
         const jint header[] = {image->width,image->height};

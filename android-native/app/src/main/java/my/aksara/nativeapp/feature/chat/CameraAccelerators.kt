@@ -60,7 +60,7 @@ import java.security.MessageDigest
             }
             guard()
             val vulkan=effect==CameraImageEffect.VULKAN_SR
-            val src=CameraImagePipeline.decodeFullResolution(context,uri,bytesPerPixel=if(vulkan)76L else 32L,extra=if(vulkan)512L*1024*1024 else 0L,scale=if(vulkan)4 else 1)
+            val src=CameraImagePipeline.decodeFullResolution(context,uri,bytesPerPixel=if(vulkan)76L else 16L,extra=if(vulkan)512L*1024*1024 else 0L,scale=if(vulkan)4 else 1)
             try{
                 val w=src.width;val h=src.height
                 val result=Bitmap.createBitmap(w*(if(vulkan)4 else 1),h*(if(vulkan)4 else 1),Bitmap.Config.ARGB_8888)
@@ -84,10 +84,21 @@ import java.security.MessageDigest
                             }
                         }finally{closeVulkan(handle)}
                     }else{
-                        val pixels=IntArray(w*h)
-                        src.getPixels(pixels,0,w,0,0,w,h)
-                        val out=halideDetail(pixels,w,h);check(out.size==pixels.size)
-                        result.setPixels(out,0,w,0,0,w,h)
+                        // Halide's kernel has a one-pixel halo; each tile preserves the original edge behavior.
+                        val tile=512
+                        val row=IntArray(w)
+                        for(y0 in 0 until h step tile)for(x0 in 0 until w step tile){
+                            currentCoroutineContext().ensureActive();guard()
+                            val cw=minOf(tile,w-x0);val ch=minOf(tile,h-y0)
+                            val tw=cw+2;val th=ch+2
+                            val pixels=IntArray(tw*th)
+                            for(y in 0 until th){
+                                src.getPixels(row,0,w,0,(y0+y-1).coerceIn(0,h-1),w,1)
+                                for(x in 0 until tw)pixels[y*tw+x]=row[(x0+x-1).coerceIn(0,w-1)]
+                            }
+                            val out=halideDetail(pixels,tw,th);check(out.size==pixels.size)
+                            result.setPixels(out,tw+1,tw,x0,y0,cw,ch)
+                        }
                     }
                     currentCoroutineContext().ensureActive();guard()
                     output.outputStream().use{check(result.compress(Bitmap.CompressFormat.JPEG,96,it))}

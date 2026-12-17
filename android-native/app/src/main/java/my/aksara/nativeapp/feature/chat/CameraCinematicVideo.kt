@@ -34,13 +34,33 @@ import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+internal object CameraVideoTimeline {
+    fun lowerBound(size:Int,time:Long,at:(Int)->Long):Int {
+        var lo=0;var hi=size
+        while(lo<hi){
+            val mid=lo+(hi-lo)/2
+            if(at(mid)<time)lo=mid+1 else hi=mid
+        }
+        return lo
+    }
+    fun keyCount(duration:Long,step:Long):Long {
+        require(duration>0&&duration<=Long.MAX_VALUE/1000&&step>0)
+        val last=duration-1
+        return last/step+1+if(last%step==0L)0 else 1
+    }
+    fun sampleTimes(duration:Long,step:Long):Sequence<Long> = sequence {
+        require(duration>0&&duration<=Long.MAX_VALUE/1000&&step>0)
+        for(ms in 0L until duration step step)yield(ms)
+        if((duration-1)%step!=0L)yield(duration-1)
+    }
+}
 internal data class CameraFocusKey(val timeUs: Long,val x: Float,val y: Float,val rx: Float,val ry: Float)
 internal object CameraCinematicMath {
     fun at(keys: List<CameraFocusKey>,timeUs: Long): CameraFocusKey? {
         if(keys.isEmpty()) return null
-        val end=keys.indexOfFirst { it.timeUs>=timeUs }
+        val end=CameraVideoTimeline.lowerBound(keys.size,timeUs){keys[it].timeUs}
         if(end==0) return keys.first().takeIf { it.timeUs-timeUs<=1_500_000L }
-        if(end<0) return keys.last().takeIf { timeUs-it.timeUs<=1_500_000L }
+        if(end==keys.size) return keys.last().takeIf { timeUs-it.timeUs<=1_500_000L }
         val a=keys[end-1]; val b=keys[end]
         if(b.timeUs-a.timeUs>2_000_000L) return null
         val t=((timeUs-a.timeUs).toDouble()/(b.timeUs-a.timeUs).coerceAtLeast(1L)).toFloat().coerceIn(0f,1f)
@@ -67,7 +87,7 @@ internal object CameraCinematicVideo {
             withContext(Dispatchers.Main.immediate) {
                 suspendCancellableCoroutine<Unit> { cont ->
                     val item=EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(
-                        Effects(emptyList(),listOf(Presentation.createForHeight(720),effect))).build()
+                        Effects(emptyList(),listOf(effect))).build()
                     val seq=EditedMediaItemSequence.Builder(if(hasAudio) setOf(C.TRACK_TYPE_VIDEO,C.TRACK_TYPE_AUDIO) else setOf(C.TRACK_TYPE_VIDEO)).addItem(item).build()
                     val composition=Composition.Builder(listOf(seq))
                         .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build()
@@ -98,15 +118,16 @@ internal object CameraCinematicVideo {
         try {
             retriever.setDataSource(context,uri)
             val duration=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-            require(duration in 1_000L..30_000L) { "Cinematic Focus: maksimum 30 saat." }
+            require(duration>0&&duration<=Long.MAX_VALUE/1000){"Invalid video duration"}
+            CameraWorkingSet.requireBytes(context,CameraVideoTimeline.keyCount(duration,750L)*128L+64L*1024*1024)
             val w=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
             val h=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
-            require(w in 1..4096 && h in 1..4096) { "Resolusi video tidak disokong." }
+            require(w>0&&h>0){"Invalid video dimensions"}
             val tracker=CameraRegionTracker()
             var target:Int?=null
             val keys=mutableListOf<CameraFocusKey>()
             CameraObjectVision.open(context).use { detector ->
-                for(ms in 0L until duration step 750L) {
+                for(ms in CameraVideoTimeline.sampleTimes(duration,750L)) {
                     currentCoroutineContext().ensureActive()
                     require(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
                     val ratio=minOf(1f,640f/maxOf(w,h))
