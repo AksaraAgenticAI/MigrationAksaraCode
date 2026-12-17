@@ -46,7 +46,7 @@ internal object AksaraOpenMusic {
         val root=JSONObject(response.text)
         if(root.has("error"))throw IOException("Music catalog returned an error")
         val pages=root.optJSONObject("query")?.optJSONArray("pages")
-        val tracks=if(pages==null)emptyList() else (0 until pages.length()).mapNotNull{pages.optJSONObject(it)?.let(::parseTrack)}
+        val tracks=if(pages==null)emptyList() else (0 until pages.length()).mapNotNull{pages.optJSONObject(it)}.sortedBy{it.optInt("index",Int.MAX_VALUE)}.mapNotNull(::parseTrack)
         val next=root.optJSONObject("continue")?.let{continuation->
             val offset=continuation.optString("gsroffset")
             val token=continuation.optString("continue")
@@ -67,7 +67,7 @@ internal object AksaraOpenMusic {
         val metadata=info.optJSONObject("extmetadata")?:return null
         fun field(name:String)=text(metadata.optJSONObject(name)?.optString("value").orEmpty())
         val license=field("LicenseShortName")
-        // Public-domain and CC0 recordings are sufficient for zero-setup playback.
+        // Admit only the explicitly listed open-license recordings; keep creator and source attribution.
         // Avoid accepting unidentified or non-commercial-only recordings.
         val pd=license.equals("Public domain",true)
         val cc0=license.equals("CC0",true)||license.equals("CC0 1.0",true)

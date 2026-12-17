@@ -113,3 +113,10 @@ test("Video render hot paths reuse ordered keyframes and verify requested codec"
  assert.doesNotMatch(ui,/undoStack.size>30/);
  assert.match(ui,/trimHistoryForMemory/);
 });
+
+test("Music pagination extends only the matching active queue",()=>{
+ const ui=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ assert.match(ui,/currentIds==previous.map\{"COMMONS:"\+it.id\}/);
+ assert.match(ui,/player.addMediaItems\(combined.drop\(previous.size\)/);
+ assert.match(ui,/page.next\?\.takeUnless\{it==cursor\}/);
+});

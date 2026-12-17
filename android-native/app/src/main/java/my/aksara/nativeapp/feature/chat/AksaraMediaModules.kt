@@ -251,8 +251,17 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
             musicLoading=true;musicError=null
             try{
                 val page=AksaraOpenMusic.page(activeMusicQuery,cursor)
-                musicResults=(musicResults+page.tracks).distinctBy{it.id}
-                musicCursor=page.next
+                val previous=musicResults
+                val combined=(previous+page.tracks).distinctBy{it.id}
+                // Append only when the active service queue still exactly matches this playlist.
+                controller?.let{player->
+                    val currentIds=(0 until player.mediaItemCount).map{player.getMediaItemAt(it).mediaId}
+                    if(previous.isNotEmpty()&&currentIds==previous.map{"COMMONS:"+it.id}){
+                        player.addMediaItems(combined.drop(previous.size).map{it.toMediaItem()})
+                    }
+                }
+                musicResults=combined
+                musicCursor=page.next?.takeUnless{it==cursor}
             }catch(e:kotlinx.coroutines.CancellationException){throw e}
             catch(_:Exception){musicError="Could not load more music"}
             finally{musicLoading=false}
@@ -264,7 +273,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
         try{
             val page=AksaraOpenMusic.page(activeMusicQuery)
             musicResults=page.tracks;musicCursor=page.next
-            if(musicResults.isEmpty())musicError="No playable open-license tracks returned"
+            if(musicResults.isEmpty()&&musicCursor==null)musicError="No playable open-license tracks returned"
         }catch(e:kotlinx.coroutines.CancellationException){throw e}
         catch(_:Exception){musicError="Music catalog unavailable. Retry."}
         finally{musicLoading=false}
@@ -345,7 +354,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                         }
                     }
                 }
-                if(musicCursor!=null)MediaAction("Load more",::loadMoreMusic,Modifier.fillMaxWidth(),enabled=!musicLoading)
+                if(musicCursor!=null)MediaAction(if(musicResults.isEmpty())"Find more music" else "Load more",::loadMoreMusic,Modifier.fillMaxWidth(),enabled=!musicLoading)
                 Spacer(Modifier.height(10.dp))
                 AksaraText("Local Music",size=14f,weight=650)
                 MediaAction(uiLabel("Import Local Audio","Import audio tempatan"),{picker.launch(arrayOf("audio/*"))},Modifier.fillMaxWidth())
