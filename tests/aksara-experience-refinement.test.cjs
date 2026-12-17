@@ -76,7 +76,7 @@ test('Global Search UI law enforces one fixed New Chat geometry and centered Sea
   assert.match(read(base+'feature/'+file),/AksaraGlobalSearchField\(/,file);
  }
  const music=read(base+'feature/chat/AksaraMediaModules.kt');
- assert.doesNotMatch(music.slice(music.indexOf('private fun AksaraMusicPlayer'),music.indexOf('private fun rememberAksaraMediaController')),/AksaraGlobalSearchField\(/);
+ assert.match(music.slice(music.indexOf('private fun AksaraMusicPlayer'),music.indexOf('private fun rememberAksaraMediaController')),/AksaraGlobalSearchField\(discoveryQuery/);
  const artifact=read(base+'core/storage/ArtifactPreviewWidgets.kt');
  assert.equal((artifact.match(/AksaraGlobalSearchField\(/g)||[]).length,2);
  const cortex=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');

@@ -123,11 +123,21 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     var currentMediaId by remember { mutableStateOf<String?>(null) }
     var currentMetadata by remember { mutableStateOf<MediaMetadata?>(null) }
     var playRequested by remember { mutableStateOf(false) }
+    var playbackError by remember { mutableStateOf<String?>(null) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var shuffle by remember { mutableStateOf(false) }
     var repeat by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
-    var musicWorkspace by remember { mutableStateOf("Now Playing") }
+    var musicWorkspace by remember { mutableStateOf("Discover") }
+    var discoveryQuery by remember { mutableStateOf("") }
+    var submittedQuery by remember { mutableStateOf("") }
+    var playlist by remember { mutableStateOf(AksaraOpenMusic.playlists.first()) }
+    var musicResults by remember { mutableStateOf<List<AksaraStreamTrack>>(emptyList()) }
+    var musicLoading by remember { mutableStateOf(false) }
+    var musicError by remember { mutableStateOf<String?>(null) }
+    var musicCursor by remember { mutableStateOf<CommonsCursor?>(null) }
+    var musicRefresh by remember { mutableIntStateOf(0) }
+    var musicPageJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var radioCountry by remember {
         mutableStateOf(
             context.getSharedPreferences(AKSARA_MUSIC_PREFERENCES, Context.MODE_PRIVATE)
@@ -181,6 +191,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     DisposableEffect(controller) {
         val listener=object:Player.Listener {
             override fun onEvents(player:Player,events:Player.Events) {
+                playbackError=player.playerError?.message
                 currentMediaId=player.currentMediaItem?.mediaId
                 currentMetadata=player.currentMediaItem?.mediaMetadata
                 playRequested=player.playWhenReady
@@ -196,7 +207,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
             playRequested=player.playWhenReady
             shuffle=player.shuffleModeEnabled
             repeat=player.repeatMode
-            if(localItems.isEmpty() && currentMediaId?.startsWith("RADIO_BROWSER:")!=true){
+            if(localItems.isEmpty() && currentMediaId?.startsWith("RADIO_BROWSER:")!=true && currentMediaId?.startsWith("COMMONS:")!=true){
                 localItems=(0 until player.mediaItemCount).map{player.getMediaItemAt(it)}
                 selectedNames=localItems.mapIndexed{index,item->item.mediaMetadata.title?.toString()?:"Track ${index+1}"}
             }
@@ -226,6 +237,41 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
             finally{searching=false}
         }
     }
+    val activeMusicQuery=submittedQuery.ifBlank{playlist.query}
+    fun loadMoreMusic(){
+        val cursor=musicCursor?:return
+        if(musicLoading)return
+        musicPageJob?.cancel()
+        musicPageJob=scope.launch{
+            musicLoading=true;musicError=null
+            try{
+                val page=AksaraOpenMusic.page(activeMusicQuery,cursor)
+                musicResults=(musicResults+page.tracks).distinctBy{it.id}
+                musicCursor=page.next
+            }catch(e:kotlinx.coroutines.CancellationException){throw e}
+            catch(_:Exception){musicError="Could not load more music"}
+            finally{musicLoading=false}
+        }
+    }
+    LaunchedEffect(activeMusicQuery,musicRefresh){
+        musicPageJob?.cancel()
+        musicLoading=true;musicError=null;musicCursor=null;musicResults=emptyList()
+        try{
+            val page=AksaraOpenMusic.page(activeMusicQuery)
+            musicResults=page.tracks;musicCursor=page.next
+            if(musicResults.isEmpty())musicError="No playable open-license tracks returned"
+        }catch(e:kotlinx.coroutines.CancellationException){throw e}
+        catch(_:Exception){musicError="Music catalog unavailable. Retry."}
+        finally{musicLoading=false}
+    }
+    fun playOpenMusic(index:Int){
+        if(index !in musicResults.indices)return
+        radioPlayJob?.cancel()
+        controller?.let{
+            it.setMediaItems(musicResults.map{track->track.toMediaItem()},index,0L)
+            it.prepare();it.play()
+        }
+    }
     MusicPlayerFrame(onBack) {
         AksaraGlobalSelector(listOf("Now Playing","Discover","Radio"),musicWorkspace){musicWorkspace=it}
         Spacer(Modifier.height(6.dp))
@@ -238,9 +284,11 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                         Spacer(Modifier.height(5.dp))
                         AksaraText(metadata?.artist?.toString().orEmpty(),size=12f,color=AksaraUnifiedGlass.secondary)
                         metadata?.albumTitle?.toString()?.takeIf{it.isNotBlank()}?.let { AksaraText(it,size=11f,color=AksaraUnifiedGlass.secondary) }
+                        metadata?.description?.toString()?.takeIf{it.isNotBlank()}?.let { AksaraText(it,size=10f,color=AksaraUnifiedGlass.secondary,maxLines=2) }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
+                playbackError?.let{AksaraText("Playback unavailable: "+it,size=11f,color=AksaraSemanticColour.error)}
                 val isRadio=currentMediaId?.startsWith("RADIO_BROWSER:")==true
                 Slider(value=if(duration>0)position.toFloat().coerceIn(0f,duration.toFloat()) else 0f,onValueChange={controller?.seekTo(it.toLong())},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=!isRadio&&duration>0,colors=androidx.compose.material3.SliderDefaults.colors(thumbColor=AksaraUnifiedGlass.primary,activeTrackColor=AksaraUnifiedGlass.primary,inactiveTrackColor=AksaraUnifiedGlass.secondary.copy(alpha=.3f)))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -253,16 +301,54 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                     AksaraButton("",{controller?.seekToPreviousMediaItem()},Modifier.weight(1f).semantics{contentDescription="Previous"},icon="music-previous",height=40.dp,enabled=controller!=null&&!isRadio)
                     AksaraButton("",{if(controller?.playWhenReady==true)controller.pause() else controller?.play()},Modifier.weight(1.2f).semantics{contentDescription=if(playRequested)"Pause" else "Play"},icon=if(playRequested)"audio-pause" else "audio-play",height=40.dp,enabled=controller?.currentMediaItem!=null)
                     AksaraButton("",{controller?.seekToNextMediaItem()},Modifier.weight(1f).semantics{contentDescription="Next"},icon="music-next",height=40.dp,enabled=controller!=null&&!isRadio)
-                    AksaraButton("",{controller?.repeatMode=if(repeat==Player.REPEAT_MODE_ONE)Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE},Modifier.weight(1f).semantics{contentDescription=if(repeat==Player.REPEAT_MODE_ONE)"Repeat one" else "Repeat off"},icon="repeat",height=40.dp,enabled=controller!=null&&!isRadio)
+                    AksaraButton("",{controller?.repeatMode=when(repeat){Player.REPEAT_MODE_OFF->Player.REPEAT_MODE_ALL;Player.REPEAT_MODE_ALL->Player.REPEAT_MODE_ONE;else->Player.REPEAT_MODE_OFF}},Modifier.weight(1f).semantics{contentDescription=when(repeat){Player.REPEAT_MODE_ONE->"Repeat one";Player.REPEAT_MODE_ALL->"Repeat playlist";else->"Repeat off"}},icon="repeat",height=40.dp,enabled=controller!=null&&!isRadio)
                 }
             }
             "Discover" -> {
+                AksaraGlobalSearchField(discoveryQuery,{discoveryQuery=it},contentDescription="Search music",maxLength=Int.MAX_VALUE)
+                MediaAction("Search",{submittedQuery=discoveryQuery.trim();musicRefresh++},Modifier.fillMaxWidth())
+                AksaraText("Featured Playlists",size=15f,weight=650)
+                AksaraOpenMusic.playlists.chunked(2).forEach{pair->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        pair.forEach{entry->
+                            AksaraButton(entry.title,{playlist=entry;discoveryQuery="";submittedQuery="";musicRefresh++},Modifier.weight(1f),height=48.dp)
+                        }
+                        if(pair.size==1)Spacer(Modifier.weight(1f))
+                    }
+                }
+                AksaraText(if(submittedQuery.isBlank())playlist.title else "Search results",size=14f,weight=650)
+                AksaraText("Open-license recordings · Wikimedia Commons",size=11f,color=AksaraUnifiedGlass.secondary)
+                if(musicLoading)AksaraText("Loading music…",size=12f)
+                musicError?.let{message->
+                    AksaraText(message,size=12f,color=AksaraUnifiedGlass.secondary)
+                    MediaAction("Retry",{musicRefresh++},Modifier.fillMaxWidth())
+                }
+                if(musicResults.isNotEmpty())MediaAction("Play playlist",{playOpenMusic(0)},Modifier.fillMaxWidth(),enabled=controller!=null)
+                musicResults.forEachIndexed{index,track->
+                    AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=2.dp),radius=12.dp,blur=4.dp,border=Color.Transparent,role=LiquidGlassRole.Row){
+                        Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+                            Column(Modifier.weight(1f)){
+                                AksaraText(track.title,size=13f,weight=600)
+                                AksaraText(track.artist,size=11f,color=AksaraUnifiedGlass.secondary)
+                                AksaraText(track.attribution.orEmpty(),size=10f,color=AksaraUnifiedGlass.secondary)
+                                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                    track.sourceUrl?.let{url->MediaAction("Source",{runCatching{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(url)))}})}
+                                    track.licenseUrl?.let{url->MediaAction("License",{runCatching{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(url)))}})}
+                                }
+                            }
+                            AksaraButton("",{playOpenMusic(index)},Modifier.size(40.dp).semantics{contentDescription="Play "+track.title},icon="audio-play",height=40.dp,enabled=controller!=null)
+                        }
+                    }
+                }
+                if(musicCursor!=null)MediaAction("Load more",::loadMoreMusic,Modifier.fillMaxWidth(),enabled=!musicLoading)
+                Spacer(Modifier.height(10.dp))
+                AksaraText("Local Music",size=14f,weight=650)
                 MediaAction(uiLabel("Import Local Audio","Import audio tempatan"),{picker.launch(arrayOf("audio/*"))},Modifier.fillMaxWidth())
                 selectedNames.forEachIndexed { index,name ->
                     AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=2.dp),radius=12.dp,blur=4.dp,border=Color.Transparent,role=LiquidGlassRole.Row){
                         Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
                             AksaraText(name,Modifier.weight(1f),size=13f,weight=600)
-                            AksaraButton("",{radioPlayJob?.cancel();controller?.let{if(currentMediaId?.startsWith("RADIO_BROWSER:")==true)it.setMediaItems(localItems,index,0L) else it.seekTo(index,0L);it.prepare();it.play()}},Modifier.size(40.dp).semantics{contentDescription="Play "+name},icon="audio-play",height=40.dp,enabled=controller!=null)
+                            AksaraButton("",{radioPlayJob?.cancel();controller?.let{it.setMediaItems(localItems,index,0L);it.prepare();it.play()}},Modifier.size(40.dp).semantics{contentDescription="Play "+name},icon="audio-play",height=40.dp,enabled=controller!=null)
                         }
                     }
                 }

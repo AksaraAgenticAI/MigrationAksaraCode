@@ -25,7 +25,8 @@ test("Music Player has only three workspaces and reserves Island space before it
  const source=read("AksaraMediaModules.kt");
  const music=source.slice(source.indexOf("private fun AksaraMusicPlayer"),source.indexOf("private fun rememberAksaraMediaController"));
  assert.match(music,/listOf\("Now Playing","Discover","Radio"\)/);
- assert.doesNotMatch(music,/AksaraGlobalSearchField|Add to queue|Audius|Jamendo|station availability may change/i);
+ assert.match(music,/AksaraGlobalSearchField\(discoveryQuery/);
+ assert.doesNotMatch(music,/Add to queue|Audius|Jamendo|station availability may change/i);
  assert.match(music,/WorkspaceIslandSlot\(false\)[\s\S]*AksaraDialogHeader\("Music Player"/);
  assert.match(music,/radioPlayJob\?\.cancel\(\)/);
  assert.match(music,/localItems=pendingItems/);

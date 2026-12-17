@@ -5,7 +5,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 const root=path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat");
 
-test("native streaming catalog uses Radio Browser only",()=>{
+test("native streaming catalog preserves Radio Browser and adds open-license music",()=>{
  const source=fs.readFileSync(path.join(root,"AksaraStreamingCatalog.kt"),"utf8");
  assert.match(source,/RADIO_BROWSER/);
  assert.doesNotMatch(source,/AUDIUS|JAMENDO|api\.audius\.co|api\.jamendo\.com/i);

@@ -17,7 +17,7 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 internal enum class AksaraStreamProvider(val label: String) {
-    RADIO_BROWSER("Radio Browser")
+    RADIO_BROWSER("Radio Browser"), COMMONS("Wikimedia Commons")
 }
 
 internal data class AksaraStreamTrack(
@@ -31,13 +31,15 @@ internal data class AksaraStreamTrack(
     val durationMs: Long?,
     val capability: String,
     val attribution: String?,
-    val licenseUrl: String?
+    val licenseUrl: String?,
+    val sourceUrl: String? = null
 ) {
     fun toMediaItem(): MediaItem {
         val metadata = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
             .apply {
+                attribution?.let { setDescription(it) }
                 album?.let { setAlbumTitle(it) }
                 artworkUrl?.let { setArtworkUri(Uri.parse(it)) }
             }
@@ -74,9 +76,10 @@ internal object AksaraStreamingCatalog {
         query: String,
         radioCountry: String = DEFAULT_RADIO_COUNTRY
     ): List<AksaraStreamTrack> = withContext(Dispatchers.IO) {
-        val cleanQuery = query.trim().take(300)
+        val cleanQuery = query.trim()
         when (provider) {
             AksaraStreamProvider.RADIO_BROWSER -> searchRadioBrowser(cleanQuery, radioCountry)
+            AksaraStreamProvider.COMMONS -> AksaraOpenMusic.page(cleanQuery).tracks
         }
     }
 
