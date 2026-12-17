@@ -1260,31 +1260,36 @@ const val WelcomeText = "Good to see you, curious mind."
                                 }
                             }
                             }
-                            if(state.messages.isEmpty()) FlowRow(
-                                Modifier.fillMaxWidth().testTagCompat("thinking-suggestion-row").padding(horizontal=12.dp,vertical=4.dp),
-                                horizontalArrangement=Arrangement.spacedBy(6.dp),
-                                verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                                listOf(
-                                    Triple("Who am i","Siapa Aku?","person-outline"),
-                                    Triple("Quote Filsafat","Quote Filsafat","aksara-book-mark"),
-                                    Triple("Puisi Gaya Bebas","Puisi Gaya Bebas","novel")
-                                ).forEach { (title,question,artwork) ->
-                                    Box(Modifier.height(37.dp)
-                                        .aksaraBouncyClick { if(title=="Quote Filsafat")open("quote-library") else onJourney(question) }.padding(horizontal=11.dp),contentAlignment=Alignment.Center) {
-                                        Row(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
-                                            AksaraIcon(artwork,Modifier.size(12.dp),AksaraUnifiedGlass.primary)
-                                            AksaraText(title,size=11.5f,line=16.1f,weight=500,color=AksaraColors.text)
+                            if(state.messages.isEmpty()) BoxWithConstraints(
+                                Modifier.fillMaxWidth().testTagCompat("thinking-suggestion-row").padding(horizontal=8.dp,vertical=4.dp)) {
+                                val shortcuts=listOf(
+                                    Triple("Beyond the Code","Siapa sebenarnya kau?","person-outline"),
+                                    Triple("Words of Wisdom","Words of Wisdom","aksara-book-mark"),
+                                    Triple("Puisi Gaya Bebas","Puisi Gaya Bebas","novel"))
+                                val measure=rememberTextMeasurer()
+                                val style=aksaraResolvedTextStyle(11.5f,16.1f,500,AksaraColors.text)
+                                val total=shortcuts.sumOf{measure.measure(AnnotatedString(it.first),style=style,softWrap=false,maxLines=1).size.width}
+                                val available=with(LocalDensity.current){(maxWidth-66.dp).toPx()}
+                                val fit=(available/total.coerceAtLeast(1)).coerceIn(.35f,1f)
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
+                                    shortcuts.forEach { (title,question,artwork) ->
+                                        Box(Modifier.height(37.dp)
+                                            .aksaraBouncyClick { if(title=="Words of Wisdom")open("quote-library") else onJourney(question) }.padding(horizontal=1.dp),contentAlignment=Alignment.Center) {
+                                            Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                                AksaraIcon(artwork,Modifier.size(12.dp),AksaraUnifiedGlass.primary)
+                                                AksaraText(title,size=11.5f*fit,line=16.1f*fit,weight=500,color=AksaraColors.text,maxLines=1,softWrap=false)
+                                            }
                                         }
                                     }
                                 }
                             }
-                            val nextJourney=if(state.messages.lastOrNull()?.model=="local-philosophy-quote") "Quote Filsafat" else state.nextJourney?.takeUnless{it=="Apa Itu Hybrid AI?"}
+                            val nextJourney=if(state.messages.lastOrNull()?.model=="local-philosophy-quote") "Words of Wisdom" else state.nextJourney?.takeUnless{it=="Apa Itu Hybrid AI?"}
                             if(state.messages.isNotEmpty() && (nextJourney!=null || (!autoFollow && list.canScrollForward))) Row(
                                 Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),
                                 verticalAlignment=Alignment.CenterVertically
                             ) {
-                                if(nextJourney!=null) AksaraButton(nextJourney,{if(nextJourney=="Quote Filsafat")open("quote-library") else onJourney(nextJourney)},
+                                if(nextJourney!=null) AksaraButton(nextJourney,{if(nextJourney=="Words of Wisdom")open("quote-library") else onJourney(nextJourney)},
                                     Modifier.weight(1f),icon="arrow-right",size=11f,height=37.dp,radius=999.dp,iconSize=12.dp)
                                 else Spacer(Modifier.weight(1f))
                                 if(!autoFollow && list.canScrollForward) AksaraButton(

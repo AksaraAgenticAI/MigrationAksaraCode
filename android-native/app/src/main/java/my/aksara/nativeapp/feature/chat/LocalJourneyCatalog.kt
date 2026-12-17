@@ -24,7 +24,7 @@ internal fun loadPhilosophyQuotes(context:Context):List<PhilosophyQuote>{
     return (0 until quotes.length()).map{i->
         val row=quotes.getJSONObject(i)
         val author=row.getString("author")
-        PhilosophyQuote(if(i==0)"Quote Filsafat" else "Quote Filsafat "+(i+1)+" · "+author,author,row.getString("work"),row.getString("translation"),row.getString("url"),row.getString("category"))
+        PhilosophyQuote(if(i==0)"Words of Wisdom" else "Words of Wisdom "+(i+1)+" · "+author,author,row.getString("work"),row.getString("translation"),row.getString("url"),row.getString("category"))
     }
 }
 
