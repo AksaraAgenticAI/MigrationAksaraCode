@@ -54,7 +54,7 @@ internal data class AksaraAppearance(
     val language:String="en",
     val iconHex:String="F4F7FB",
     val accentHex:String="F4F7FB",
-    val wallpaper:String="veil_of_clouds",
+    val wallpaper:String="whisper_over_a_cup",
     val revision:Long=0L,
     val experience:AksaraExperience=AksaraExperience.AKSARA,
     val customIconInk:Boolean=true
@@ -111,8 +111,8 @@ internal fun migratedAppearanceHex(raw:String?):String {
     return hex?.takeIf{it !in setOf("D6B56E","E6C58B") && appearanceColor(it)!=null} ?: "F4F7FB"
 }
 internal val builtInWallpaperIds=setOf(
-    "veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
-    "the_apothecarys_rose","the_creation_of_cat","the_opened_heavens"
+    "whisper_over_a_cup","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
+    "the_apothecarys_rose","the_creation_of_cat"
 )
 internal class AksaraAppearanceController(context:Context) {
     private val app=context.applicationContext
@@ -125,10 +125,10 @@ internal class AksaraAppearanceController(context:Context) {
             "nostalgic_horizon"->my.aksara.nativeapp.R.drawable.nostalgic_horizon
             "the_apothecarys_rose"->my.aksara.nativeapp.R.drawable.the_apothecarys_rose
             "the_creation_of_cat"->my.aksara.nativeapp.R.drawable.the_creation_of_cat
-            "the_opened_heavens"->my.aksara.nativeapp.R.drawable.the_opened_heavens
+            "whisper_over_a_cup"->my.aksara.nativeapp.R.drawable.whisper_over_a_cup
             "veil_of_clouds"->my.aksara.nativeapp.R.drawable.veil_of_clouds
             "behind_the_rose_wall"->my.aksara.nativeapp.R.drawable.behind_the_rose_wall
-            else->my.aksara.nativeapp.R.drawable.veil_of_clouds
+            else->my.aksara.nativeapp.R.drawable.whisper_over_a_cup
         }
         fun decode(options:BitmapFactory.Options):Bitmap?=if(id=="custom")BitmapFactory.decodeFile(photo.absolutePath,options)
             else BitmapFactory.decodeResource(app.resources,resource,options)
@@ -161,7 +161,7 @@ internal class AksaraAppearanceController(context:Context) {
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=iconPreference.first,
         accentHex=persistedColor("accent"),
-        wallpaper=prefs.getString("wallpaper","veil_of_clouds")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"veil_of_clouds",
+        wallpaper=prefs.getString("wallpaper","whisper_over_a_cup")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"whisper_over_a_cup",
         experience=AksaraExperience.restore(prefs.getString("experience_mode",null)),
         customIconInk=iconPreference.second
     ))

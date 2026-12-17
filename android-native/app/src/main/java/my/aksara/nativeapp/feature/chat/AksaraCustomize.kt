@@ -52,16 +52,16 @@ private val appearancePresets=listOf(
     "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
 )
 private val builtInWallpaperOptions=listOf(
+    "whisper_over_a_cup" to "Whisper over a Cup",
     "veil_of_clouds" to "Veil of Clouds",
     "behind_the_rose_wall" to "Behind The Rose Wall",
     "moonlight_farewell" to "Moonlight Farewell",
     "nostalgic_horizon" to "Nostalgic Horizon",
     "the_apothecarys_rose" to "The Apothecarys Rose",
-    "the_creation_of_cat" to "The Creation of Cat",
-    "the_opened_heavens" to "The Opened Heavens"
+    "the_creation_of_cat" to "The Creation of Cat"
 )
 private fun wallpaperDisplayName(id:String):String =
-    builtInWallpaperOptions.firstOrNull{it.first==id}?.second ?: "Veil of Clouds"
+    builtInWallpaperOptions.firstOrNull{it.first==id}?.second ?: "Whisper over a Cup"
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
     "themes"->uiLabel("Themes","Tema")
     "language"->uiLabel("App Language","Bahasa Aplikasi")
@@ -143,7 +143,7 @@ private fun wallpaperDisplayName(id:String):String =
                 "nostalgic_horizon"->R.drawable.nostalgic_horizon
                 "the_apothecarys_rose"->R.drawable.the_apothecarys_rose
                 "the_creation_of_cat"->R.drawable.the_creation_of_cat
-                "the_opened_heavens"->R.drawable.the_opened_heavens
+                "whisper_over_a_cup"->R.drawable.whisper_over_a_cup
                 else->0
             }
             fun decode(options:BitmapFactory.Options)=if(id=="custom")BitmapFactory.decodeFile(controller.photo.absolutePath,options)

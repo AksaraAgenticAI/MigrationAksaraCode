@@ -95,7 +95,7 @@ internal val saraTellGroups=listOf(
             if(page=="home"&&showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,if(homePulse||switchTarget!=null)SaraMotionState.GREETING else SaraMotionState.IDLE,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),
                 width=120.dp,height=108.dp,description="Sara")
             if(page=="support"){
-                AksaraDialogHeader(uiLabel("Support & Helplines","Sokongan & Talian Bantuan"),::back,closeModal=false)
+                AksaraDialogHeader(uiLabel("You're not alone","Awak tidak keseorangan"),::back,closeModal=false)
                 SaraSupportHelplines()
             }else if(fixed==null) {
                 AksaraText(if(contents.isEmpty())uiLabel("Loading Sara…","Memuatkan Sara…")
@@ -125,15 +125,14 @@ internal val saraTellGroups=listOf(
                     }
                 }
                 "persona"->{
-                    AksaraDialogHeader(fixedText("column.persona"),::back,closeModal=false)
+                    AksaraDialogHeader(uiLabel("Get to know Sara","Kenali Sara"),::back,closeModal=false)
                     AksaraText(fixedText("persona.intro"),Modifier.fillMaxWidth(),size=16f,weight=600,textAlign=TextAlign.Center)
                     AksaraText(fixedText("persona.body"),Modifier.fillMaxWidth(),size=14f,line=22f,textAlign=TextAlign.Center)
                     BasicText(fixedText("persona.closing"),Modifier.fillMaxWidth(),
                         style=aksaraResolvedTextStyle(13f,19f,500,saraIdentityInk(),textAlign=TextAlign.Center).copy(fontStyle=FontStyle.Italic))
                 }
                 "tell_me"->{
-                    AksaraDialogHeader(fixedText("column.tell_me"),::back,closeModal=false)
-                    AksaraText(fixedText("tell_me.intro"),size=16f,weight=600)
+                    AksaraDialogHeader(uiLabel("Tell me about you","Ceritakan tentang diri awak"),::back,closeModal=false)
                     val tell=contents["05_tell_me"]
                     if(tellGroup==null){
                         saraTellGroups.chunked(2).forEach{pair->
@@ -200,7 +199,7 @@ internal val saraTellGroups=listOf(
                     else AksaraText(uiLabel("Manage saved details in Memory Summary.","Urus butiran tersimpan dalam Ringkasan Memori."),size=11f,color=AksaraUnifiedGlass.secondary)
                 }
                 "your_day"->{
-                    AksaraDialogHeader(fixedText("column.your_day"),::back,closeModal=false)
+                    AksaraDialogHeader(uiLabel("A little care for today","Sedikit perhatian untuk hari ini"),::back,closeModal=false)
                     fun dayCopy(event:String):String {
                         val item=SaraContentCatalog.rows(contents["07_your_day"],"entries").firstOrNull{it.optString("id")==event}
                         return SaraContentCatalog.localized(item?.optJSONObject("surfaces")?.optJSONObject("your_day"),english)
@@ -225,7 +224,7 @@ internal val saraTellGroups=listOf(
                 }
                 "dear_you"->{
                     val letter=SaraContentCatalog.dearLetter(contents["08_dear_you"],time)
-                    AksaraDialogHeader(fixedText("column.dear_you"),::back,closeModal=false)
+                    AksaraDialogHeader(uiLabel("A letter for you","Sepucuk surat untuk awak"),::back,closeModal=false)
                     if(letter!=null){
                         AksaraText(fixedText("dear_you.opening"),size=16f,weight=600)
                         BasicText(SaraContentCatalog.localized(letter.optJSONObject("body"),english),Modifier.fillMaxWidth(),
@@ -290,7 +289,6 @@ internal val saraHelplines=listOf(
         }
     }
     if(dialerUnavailable)AksaraText(uiLabel("Phone app unavailable. You can dial the number manually.","Aplikasi telefon tidak tersedia. Awak boleh mendail nombor secara manual."),size=12f,color=AksaraUnifiedGlass.secondary)
-    AksaraText(uiLabel("Support services in Malaysia.","Perkhidmatan sokongan di Malaysia."),Modifier.fillMaxWidth(),size=11f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
 }
 
 /** One explicit foreground read. Never retain the fix or alert text across visits. */
