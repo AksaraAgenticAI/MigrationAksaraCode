@@ -18,7 +18,7 @@ internal object NativeIdentity {
         val q=normalizeIdentity(question)
         return when(q){
             "siapa kau","kau siapa","siapakah kau","siapa awak","awak siapa","siapakah awak","apa itu aksara","apa itu aksara ai","kenalkan diri kau","perkenalkan diri kau","who are you" ->
-                "Aku Aksara, aplikasi Android native. Adaptive AI memilih model yang sesuai, BYOK membolehkan kau guna model sendiri, dan Unified Memory membantu aku memahami konteks kau. Model boleh bertukar, tapi aku tetap Aksara."
+                "Aku Aksara, aplikasi Android native. Adaptive AI memilih model yang sesuai melalui Native Gateway atau sambungan provider langsung, BYOK membolehkan kau guna model sendiri, dan Unified Memory membantu aku memahami konteks kau. Model boleh bertukar, tapi aku tetap Aksara."
             "siapa pembangun kau","siapa yang membangunkan kau","siapa pembangun aksara","siapa pembangun aksara ai","siapa pencipta aksara","siapa pencipta aksara ai" ->
                 "Shaiful Ridhwan membangunkan Aksara dan integrasinya. Dia tak melatih model AI daripada provider lain."
             "laman rasmi aksara","web rasmi aksara" ->

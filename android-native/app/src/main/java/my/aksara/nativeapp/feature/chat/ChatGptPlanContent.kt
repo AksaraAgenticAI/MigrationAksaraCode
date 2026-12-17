@@ -110,7 +110,7 @@ internal object ChatGptTrialOwner {
         }
         job=next
         if(phase.isNotBlank()){
-            NativeRuntimeBus.cancellations.register("ChatGPT Plus",owner){next.cancel()}
+            NativeRuntimeBus.cancellations.register("ChatGPT (Codex)",owner){next.cancel()}
             NativeRuntimeBus.publish("chatgpt.plan",phase)
         }
         next.invokeOnCompletion{
@@ -120,7 +120,7 @@ internal object ChatGptTrialOwner {
                     awaitingBrowser=false
                     returnCheck?.cancel();returnCheck=null
                     status=describe()
-                    NativeRuntimeBus.cancellations.unregister("ChatGPT Plus",owner)
+                    NativeRuntimeBus.cancellations.unregister("ChatGPT (Codex)",owner)
                     NativeRuntimeBus.publish("chatgpt.plan","idle")
                 }
             }

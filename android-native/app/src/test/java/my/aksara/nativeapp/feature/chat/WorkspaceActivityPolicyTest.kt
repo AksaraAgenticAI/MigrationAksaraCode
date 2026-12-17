@@ -198,7 +198,7 @@ class WorkspaceActivityPolicyTest {
     @Test fun chatGptTrialShowsOnlyRealActiveStages(){
         for(phase in listOf("signing-in","verifying","models","testing","disconnecting")){
             val activity=activeWorkspaceOperations(ChatState(),snapshot("chatgpt.plan" to phase))
-            assertEquals("ChatGPT Plus",activity.single().label)
+            assertEquals("ChatGPT (Codex)",activity.single().label)
         }
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot("chatgpt.plan" to "idle")).isEmpty())
     }
