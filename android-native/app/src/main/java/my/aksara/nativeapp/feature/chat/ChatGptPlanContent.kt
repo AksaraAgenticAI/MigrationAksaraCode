@@ -439,6 +439,13 @@ internal object ChatGptTrialOwner {
     }
 }
 
+/** Presentation only: authentication and model activation remain independent. */
+internal fun chatGptSyncStatus(status:String):String=when(status){
+    "Not connected","Signed out"->"Not synchronized"
+    "Permission granted","Active","Connected"->"Synchronized"
+    else->status
+}
+
 @Composable internal fun ChatGptPlanContent(chatBusy:Boolean=false,page:String=AdaptiveMenuRoutes.CHATGPT,onPage:(String)->Unit={}){
     val context=LocalContext.current
     val trial=ChatGptTrialOwner
@@ -454,24 +461,24 @@ internal object ChatGptTrialOwner {
                     val sameEmail=trial.accounts.count{it.email==account.email}>1
                     val label=account.email.ifBlank{uiLabel("ChatGPT account","Akaun ChatGPT")}+if(sameEmail)" · "+account.registrationLabel() else ""
                     AksaraText(label,Modifier.weight(1f),size=12f)
-                    AksaraText(uiStatusLabel(if(selected)"Default" else if(account.hasCredentials())"Connected" else "Signed out"),size=10f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(uiStatusLabel(if(selected)"Default" else if(account.hasCredentials()&&account.permitted)"Synchronized" else "Not synchronized"),size=10f,color=AksaraUnifiedGlass.secondary)
                 }
-                if(account.hasCredentials())AksaraButton(uiLabel("Disconnect","Putuskan sambungan"),{trial.disconnect(account)},Modifier.fillMaxWidth(),height=34.dp,enabled=idle)
+                if(account.hasCredentials())AksaraButton(uiLabel("Unsynchronize","Nyahsegerak"),{trial.disconnect(account)},Modifier.fillMaxWidth(),height=34.dp,enabled=idle)
                 else AksaraButton(uiLabel("Remove local registration","Buang pendaftaran setempat"),{trial.removeSignedOut(account)},Modifier.fillMaxWidth(),height=34.dp,enabled=idle)
             }
             if(trial.accounts.size<8)AksaraButton(uiLabel("Use another account","Guna akaun lain"),{trial.signIn(context)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
         }else if(page==AdaptiveMenuRoutes.CHATGPT_DIAGNOSTICS){
-            AksaraText(uiStatusLabel(trial.status),size=12f)
+            AksaraText(uiStatusLabel(chatGptSyncStatus(trial.status)),size=12f)
             if(trial.diagnostic.isNotBlank())AksaraText(uiStatusLabel(trial.diagnostic),size=11f,color=AksaraUnifiedGlass.secondary)
             if(active?.hasCredentials()==true){
-                AksaraButton(uiLabel("Refresh Models","Segarkan model"),{trial.refreshCatalog()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&active.permitted)
+                AksaraButton(uiLabel("Resynchronize Models","Segerakkan semula model"),{trial.refreshCatalog()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&active.permitted)
                 AksaraButton(uiLabel("Test Connection","Uji sambungan"),{trial.test()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle&&active.permitted&&active.models.any{it.slug==trial.chosen})
-                AksaraButton(uiLabel("Reconnect","Sambung semula"),{trial.signIn(context,active)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
+                AksaraButton(uiLabel("Resynchronize","Segerakkan semula"),{trial.signIn(context,active)},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
                 if(trial.routeSelected)AksaraButton(uiLabel("Deactivate","Nyahaktifkan"),{trial.deactivate()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
             }
         }else{
             if(active==null||!active.hasCredentials()||!active.permitted){
-                AksaraButton(uiLabel("Continue with ChatGPT","Teruskan dengan ChatGPT"),{trial.signIn(context,active)},Modifier.fillMaxWidth(),height=40.dp,enabled=idle)
+                AksaraButton(uiLabel("Synchronize","Segerakkan"),{trial.signIn(context,active)},Modifier.fillMaxWidth(),height=40.dp,enabled=idle)
             }else{
                 active.models.forEach{model->
                     Row(Modifier.fillMaxWidth().heightIn(min=38.dp).aksaraBouncyClick(enabled=idle){trial.select(model.slug)},
@@ -488,10 +495,10 @@ internal object ChatGptTrialOwner {
                 }
                 if(trial.diagnostic.isNotBlank())AksaraText(uiStatusLabel(trial.diagnostic),size=11f,color=AksaraUnifiedGlass.secondary)
             }
-            AksaraButton(uiLabel("Refresh","Segarkan"),{trial.refreshConnection()},Modifier.fillMaxWidth(),height=32.dp,enabled=!chatBusy&&!trial.inFlight&&(idle||trial.awaitingBrowser))
+            AksaraButton(uiLabel("Resynchronize","Segerakkan semula"),{trial.refreshConnection()},Modifier.fillMaxWidth(),height=32.dp,enabled=!chatBusy&&!trial.inFlight&&(idle||trial.awaitingBrowser))
             AksaraButton(uiLabel("Manage Accounts","Urus akaun"),{onPage(AdaptiveMenuRoutes.CHATGPT_ACCOUNTS)},Modifier.fillMaxWidth(),height=38.dp)
             AksaraButton(uiLabel("Manage Usage","Urus penggunaan"),{runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://chatgpt.com/settings/usage?tab=overview")))}},Modifier.fillMaxWidth(),height=38.dp)
-            if(active?.hasCredentials()==true)AksaraButton(uiLabel("Disconnect","Putuskan sambungan"),{trial.disconnect()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
+            if(active?.hasCredentials()==true)AksaraButton(uiLabel("Unsynchronize","Nyahsegerak"),{trial.disconnect()},Modifier.fillMaxWidth(),height=38.dp,enabled=idle)
             if(trial.diagnostic.isNotBlank()||active?.hasCredentials()==true&&!trial.enabled)AksaraButton(uiLabel("Diagnostics","Diagnostik"),{onPage(AdaptiveMenuRoutes.CHATGPT_DIAGNOSTICS)},Modifier.fillMaxWidth(),height=36.dp)
         }
     }

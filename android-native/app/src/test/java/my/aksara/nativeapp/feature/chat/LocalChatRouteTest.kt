@@ -63,12 +63,19 @@ class LocalChatRouteTest {
         assertEquals(0,WebBrainBridge.summaryPayload(listOf(local),"").getJSONArray("history").length())
     }
 
+    @Test fun synchronizationLabelsPreserveQuotaAndVerificationStates(){
+        assertEquals("Not synchronized",chatGptSyncStatus("Not connected"))
+        assertEquals("Synchronized",chatGptSyncStatus("Permission granted"))
+        assertEquals("Usage limit reached",chatGptSyncStatus("Usage limit reached"))
+        assertEquals("Models not verified",chatGptSyncStatus("Models not verified"))
+    }
+
     @Test fun adaptiveMenuRoutesKeepProviderDetailBackStack(){
-        assertEquals(listOf(AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.AGENTIC,AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.LOCAL,AdaptiveMenuRoutes.DREAMING),
+        assertEquals(listOf(AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.ALIBABA,AdaptiveMenuRoutes.AGENTIC,AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.LOCAL,AdaptiveMenuRoutes.DREAMING),
             AdaptiveMenuRoutes.groups)
-        assertEquals(listOf("ChatGPT Plus","Agentic Cortex Engine","Aksara Free Fallback","On-Device LLM","Aksara Dreaming Memory"),
+        assertEquals(listOf("ChatGPT Codex","Alibaba Cloud","Agentic Cortex Engine","Aksara Free Fallback","On-Device LLM","Aksara Dreaming Memory"),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.title(it)})
-        assertEquals(listOf("ChatGPT" to "Plus","Agentic" to "Cortex Engine","Aksara" to "Free Fallback","Aksara" to "On-Device LLM","Aksara" to "Dreaming Memory"),
+        assertEquals(listOf("ChatGPT" to "Codex","Alibaba" to "Cloud","Agentic" to "Cortex Engine","Aksara" to "Free Fallback","Aksara" to "On-Device LLM","Aksara" to "Dreaming Memory"),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.identity(it)})
         assertEquals("Thinking Mode",AdaptiveMenuRoutes.title(AdaptiveMenuRoutes.THINKING))
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.THINKING))

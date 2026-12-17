@@ -44,14 +44,14 @@ internal object AdaptiveMenuRoutes {
     fun isHybrid(id:String)=id in setOf(HYBRID_PRIMARY,HYBRID_PROVIDERS,HYBRID_FALLBACK)||isHybridDetail(id)
     private const val DETAIL="adaptive-free:"
     const val DREAMING="adaptive-dreaming"
-    val groups=listOf(CHATGPT,AGENTIC,FREE,LOCAL,DREAMING)
-    fun identity(id:String):Pair<String,String> = when(id){CHATGPT->"ChatGPT" to "Plus";FREE->"Aksara" to "Free Fallback";LOCAL->"Aksara" to "On-Device LLM";DREAMING->"Aksara" to "Dreaming Memory";AGENTIC->"Agentic" to "Cortex Engine";else->requireNotNull(title(id)) to ""}
+    val groups=listOf(CHATGPT,ALIBABA,AGENTIC,FREE,LOCAL,DREAMING)
+    fun identity(id:String):Pair<String,String> = when(id){CHATGPT->"ChatGPT" to "Codex";ALIBABA->"Alibaba" to "Cloud";FREE->"Aksara" to "Free Fallback";LOCAL->"Aksara" to "On-Device LLM";DREAMING->"Aksara" to "Dreaming Memory";AGENTIC->"Agentic" to "Cortex Engine";else->requireNotNull(title(id)) to ""}
     fun freeDetail(id:String)=DETAIL+id
     fun isFreeDetail(id:String)=id.startsWith(DETAIL)
     fun detailId(id:String)=id.removePrefix(DETAIL)
     fun parent(id:String)=when{isHybridDetail(id)->HYBRID_PROVIDERS;isFreeDetail(id)->FREE;id==CHATGPT_ACCOUNTS||id==CHATGPT_DIAGNOSTICS->CHATGPT;else->""}
     fun title(id:String):String?=when(id){
-        CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS->"ChatGPT Plus"
+        CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS->"ChatGPT Codex"
         ALIBABA->"Alibaba Cloud"
         LOCAL->"On-Device LLM"
         DREAMING->"Aksara Dreaming Memory"
@@ -102,7 +102,7 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 when(id){
                     AdaptiveMenuRoutes.CHATGPT->AksaraIcon("chatgpt",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-                    AdaptiveMenuRoutes.ALIBABA->AdaptiveAsset(R.drawable.humanistic_alibaba_cloud)
+                    AdaptiveMenuRoutes.ALIBABA->AksaraIcon("alibaba-cloud-navigation",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
                     AdaptiveMenuRoutes.LOCAL->AksaraIcon("on-device-llm",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
                     AdaptiveMenuRoutes.FREE->AksaraIcon("free-fallback",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
                     AdaptiveMenuRoutes.DREAMING->AksaraIcon("dreaming-memory",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
@@ -113,7 +113,7 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
                     AksaraText(name,size=15f,weight=650,maxLines=1,softWrap=false)
                     AdaptiveQualifier(qualifier)
                 }
-                val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->ChatGptTrialOwner.status;AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.DREAMING->dreamingDisplayStatus(state.memoryEnabled,localRows.orEmpty());AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
+                val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->chatGptSyncStatus(ChatGptTrialOwner.status);AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.DREAMING->dreamingDisplayStatus(state.memoryEnabled,localRows.orEmpty());AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
                 val statusColour=aiModelStatusInk(providerStatus)
                 AksaraText(uiStatusLabel(providerStatus),size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=statusColour,textAlign=androidx.compose.ui.text.style.TextAlign.End)
             }
