@@ -78,7 +78,7 @@ internal val beyondTheCodeGroups = linkedMapOf(
             LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 val selected=chapter
                 when {
-                    selected!=null->item{NativeMarkdown(selected.answer,Modifier.fillMaxWidth())}
+                    selected!=null->item{FluidityMarkdown(selected.answer,Modifier.fillMaxWidth(),size=15f,line=23.85f,color=AksaraUnifiedGlass.primary)}
                     category==null->items(beyondTheCodeGroups.keys.toList(),key={it}){name->
                         AksaraButton(name,{category=name},Modifier.fillMaxWidth(),height=40.dp)
                     }

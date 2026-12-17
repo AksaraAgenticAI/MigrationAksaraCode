@@ -202,7 +202,7 @@ internal fun AksaraSettings(
                                     my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
                                 }
                                 "Voice & Audio" -> {
-                                    VoiceModelsContent(state.busy)
+                                    VoiceModelsContent(state.busy){
                                      var fallbackAllowed by remember{mutableStateOf(my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.allowed(context))}
                                      if(fallbackAllowed){
                                          AksaraButton(uiLabel("Revoke system speech fallback","Tarik balik sandaran pengecaman sistem"),{
@@ -218,7 +218,8 @@ internal fun AksaraSettings(
                                         preferences.edit().putBoolean("captions_visible",captions).apply()
                                     }
                                     my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
-                                    AksaraSettingsRow(uiLabel("Diagnostics","Diagnostik"),"diagnostics",{expanded="Voice Diagnostics"},navigationInk=true)
+                                    }
+                                    AksaraButton(uiLabel("Diagnostics","Diagnostik"),{expanded="Voice Diagnostics"},Modifier.fillMaxWidth(),height=36.dp)
                                 }
                                 "Tentang Aksara" -> {
                                     AksaraAboutContent(state)

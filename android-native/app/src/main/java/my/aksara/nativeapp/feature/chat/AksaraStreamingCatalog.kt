@@ -232,7 +232,7 @@ internal object AksaraStreamingCatalog {
                 id, title, country ?: "Radio Browser", null,
                 safeStreamUrl(item.optString("favicon")), safeUrl,
                 AksaraStreamProvider.RADIO_BROWSER, null,
-                "Live radio stream · station availability may change",
+                "Live radio stream",
                 "Radio Browser · $title", null
             )
         }

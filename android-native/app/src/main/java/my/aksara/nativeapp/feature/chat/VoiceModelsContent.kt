@@ -18,7 +18,7 @@ import my.aksara.nativeapp.feature.voice.OfflineSpeechModels
 import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
 import java.util.Locale
 
-@Composable internal fun VoiceModelsContent(chatBusy:Boolean){
+@Composable internal fun VoiceModelsContent(chatBusy:Boolean,speechSettings:@Composable ()->Unit={}){
     val app=LocalContext.current.applicationContext as Application
     val owner=LocalModelOperationOwner
     var tab by remember{mutableStateOf("Speech")}
@@ -74,19 +74,19 @@ import java.util.Locale
                         AksaraText(label,size=11f,color=AksaraSemanticColour.status("Downloading"))
                     }
                 }
-                if(working&&owner.operation=="Download")AksaraButton("",owner::cancel,Modifier.size(40.dp).semantics{contentDescription="Cancel download: "+c.name},icon="close",height=40.dp)
+                if(working&&owner.operation=="Download")AksaraButton(uiLabel("Cancel","Batal"),owner::cancel,Modifier.widthIn(min=84.dp),height=36.dp)
                 else if(!row.available)AksaraText(uiStatusLabel(row.status),size=11f,color=AksaraSemanticColour.status(row.status))
                 else if(row.selected)AksaraText(uiStatusLabel("Default"),size=11f,color=AksaraSemanticColour.status("Default"))
                 else if(row.installed){
                     AksaraButton(uiLabel("Use","Guna"),{owner.start(app,"speech:"+c.id,"Select"){OfflineSpeechModels.select(app,c.id)}},height=36.dp,enabled=owner.job==null&&!chatBusy)
-                    AksaraButton("",{owner.start(app,"speech:"+c.id,"Delete"){OfflineSpeechModels.remove(app,c.id)}},Modifier.size(40.dp).semantics{contentDescription="Remove "+c.name},icon="trash",contentColor=AksaraSemanticColour.error,height=40.dp,enabled=owner.job==null&&!chatBusy)
-                }else AksaraButton("",{owner.start(app,"speech:"+c.id,"Download"){OfflineSpeechModels.download(app,c.id,owner::report)}},Modifier.size(40.dp).semantics{contentDescription="Download "+c.name},icon="model-download",height=40.dp,enabled=owner.job==null&&!chatBusy)
+                    AksaraButton(uiLabel("Delete","Padam"),{owner.start(app,"speech:"+c.id,"Delete"){OfflineSpeechModels.remove(app,c.id)}},Modifier.widthIn(min=84.dp),contentColor=AksaraSemanticColour.error,height=36.dp,enabled=owner.job==null&&!chatBusy)
+                }else AksaraButton(uiLabel("Download","Muat turun"),{owner.start(app,"speech:"+c.id,"Download"){OfflineSpeechModels.download(app,c.id,owner::report)}},Modifier.widthIn(min=84.dp),height=36.dp,enabled=owner.job==null&&!chatBusy)
             }
         }
         if(problem.isNotBlank())AksaraText(problem,size=11f,color=AksaraSemanticColour.error)
         if(owner.error.isNotBlank())AksaraText(owner.error,size=11f,color=AksaraSemanticColour.error)
+        speechSettings()
     }else{
-        AksaraText(uiLabel("Translation models are separate from Android speech recognition models.","Model terjemahan berasingan daripada model pengecaman pertuturan Android."),size=11f,color=AksaraSemanticColour.secondary)
         LocalVoiceTranslation.languages.forEach{(code,name)->
             val ready=code=="en"||code in installed
             val working=owner.workingId=="translation:$code"
@@ -98,14 +98,14 @@ import java.util.Locale
                 val label=when{working->if(owner.operation=="Delete")"Removing" else if(owner.networkWaiting)"Waiting for Network" else "Downloading";ready->"Installed";!statusKnown->"Checking";else->"Not installed"}
                 AksaraText(uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
                 if(statusKnown&&!working&&code!="en"&&(!ready||code!="ms")){
-                    AksaraButton("",{
+                    AksaraButton(if(ready)uiLabel("Delete","Padam") else uiLabel("Download","Muat turun"),{
                         if(owner.job==null&&!chatBusy){
                             owner.start(app,"translation:$code",if(ready)"Delete" else "Download"){
                                 if(ready)LocalVoiceTranslation.remove(code)else LocalVoiceTranslation.download(code)
                                 null
                             }
                         }
-                    },Modifier.size(40.dp).semantics{contentDescription=(if(ready)"Remove " else "Download ")+name},icon=if(ready)"trash" else "model-download",contentColor=if(ready)AksaraSemanticColour.error else AksaraColors.text,height=40.dp,enabled=owner.job==null&&!chatBusy)
+                    },Modifier.widthIn(min=84.dp),contentColor=if(ready)AksaraSemanticColour.error else AksaraColors.text,height=36.dp,enabled=owner.job==null&&!chatBusy)
                 }
             }
         }
@@ -131,5 +131,29 @@ import java.util.Locale
             AksaraText(uiStatusLabel(rows[code]?:if(chatBusy)"Unverified" else "Checking"),size=11f,color=AksaraSemanticColour.secondary)
         }
     }
-    AksaraText(uiLabel("Offline model status is reported by Android; system speech fallback and translation models are separate.","Status model luar talian dilaporkan oleh Android; sandaran pertuturan sistem dan model terjemahan adalah berasingan."),size=11f,color=AksaraSemanticColour.secondary)
+    var whisper by remember { mutableStateOf<List<OfflineSpeechModels.Row>?>(null) }
+    var translation by remember { mutableStateOf<Set<String>?>(null) }
+    val owner=LocalModelOperationOwner
+    LaunchedEffect(chatBusy,owner.job){
+        if(!chatBusy&&owner.job==null){
+            whisper=try{OfflineSpeechModels.rows(app)}catch(e:CancellationException){throw e}catch(_:Exception){null}
+            translation=try{LocalVoiceTranslation.installed()}catch(e:CancellationException){throw e}catch(_:Exception){null}
+        }
+    }
+    AksaraText(uiLabel("Speech Engine","Enjin pertuturan"),size=14f,weight=600)
+    VoiceDiagnosticRow("Android Speech",if(OfflineSpeechModels.selectionRequested(app))"Not selected" else if(runCatching{SpeechRecognizer.isRecognitionAvailable(app)||SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false))"Selected" else "Unavailable")
+    VoiceDiagnosticRow(uiLabel("System Speech Fallback","Sandaran pertuturan sistem"),if(my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.allowed(app))"On" else "Off")
+    whisper?.forEach{row->VoiceDiagnosticRow(row.candidate.name,if(row.selected)"Selected" else row.status)}
+    if(whisper==null)VoiceDiagnosticRow("Whisper","Unverified")
+    AksaraText(uiLabel("Translation","Terjemahan"),size=14f,weight=600)
+    LocalVoiceTranslation.languages.forEach{(code,name)->
+        VoiceDiagnosticRow(name,when{code=="en"->"Installed";translation==null->"Unverified";code in translation.orEmpty()->"Installed";else->"Not installed"})
+    }
+}
+
+@Composable private fun VoiceDiagnosticRow(label:String,status:String){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+        AksaraText(label,Modifier.weight(1f),size=12f)
+        AksaraText(uiStatusLabel(status),size=11f,color=AksaraSemanticColour.status(status))
+    }
 }
