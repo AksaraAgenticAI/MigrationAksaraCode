@@ -18,7 +18,6 @@ internal class VoiceNoteStore(context:Context){
     }.sortedByDescending{it.createdAt}
     fun save(transcript:String,audio:File?):SavedVoiceNote{
         require(transcript.isNotBlank()||audio?.isFile==true)
-        require(list().size<100){"Voice Notes limit reached; delete an old note first"}
         check(root.isDirectory||root.mkdirs())
         val id=UUID.randomUUID().toString()
         val created=System.currentTimeMillis()

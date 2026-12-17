@@ -39,3 +39,25 @@ test("Voice diagnostics separates recognition, installed translation and Whisper
  assert.match(diag,/System Speech Fallback/);
  assert.doesNotMatch(source,/icon="model-download"/);
 });
+
+test("Remove duplicate local admission ceilings without weakening actual transport and file integrity",()=>{
+ const voice=path.join(main,"java/my/aksara/nativeapp/feature/voice");
+ const studio=path.join(main,"java/my/aksara/nativeapp/feature/studio");
+ const readAt=(dir,name)=>fs.readFileSync(path.join(dir,name),"utf8");
+ const translation=readAt(voice,"LocalVoiceTranslation.kt");
+ assert.doesNotMatch(translation,/text\.length\s*<=\s*20000/);
+ assert.match(translation,/client\.translate\(text\)/);
+ const notes=readAt(voice,"VoiceNoteStore.kt");
+ assert.doesNotMatch(notes,/list\(\)\.size<100/);
+ assert.match(notes,/metadata\.size<=128L\*1024\*1024/);
+ const offline=readAt(voice,"OfflineSpeechModels.kt");
+ assert.doesNotMatch(offline,/Regex\(/);
+ assert.match(offline,/PinnedModelStore\.verify\(model,artifact\)/);
+ const history=readAt(studio,"StudioHistoryStore.kt");
+ assert.doesNotMatch(history,/Regex\(/);
+ assert.match(history,/UUID\.fromString\(id\)\.toString\(\) == id/);
+ const workspace=readAt(studio,"StudioWorkspace.kt");
+ assert.doesNotMatch(workspace,/if\(it\.length<=1200\)/);
+ assert.match(workspace,/StudioInput\(prompt,\{prompt=it\}/);
+ assert.match(readAt(studio,"StudioContracts.kt"),/MAX_PROMPT = 1200/);
+});

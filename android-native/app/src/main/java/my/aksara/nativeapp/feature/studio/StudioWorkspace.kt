@@ -324,16 +324,16 @@ fun StudioContent() {
             Spacer(Modifier.height(11.dp))
             Row(verticalAlignment=Alignment.CenterVertically){AksaraText(uiLabel("Creative prompt","Arahan kreatif"),Modifier.weight(1f),size=13f,weight=650);AksaraText(prompt.length.toString()+"/1200",size=10f,color=AksaraColors.muted)}
             Spacer(Modifier.height(4.dp))
-            StudioInput(prompt,{if(it.length<=1200)prompt=it},uiLabel("What do you want to see?","Apa yang kau nak lihat?"),94.dp)
+            StudioInput(prompt,{prompt=it},uiLabel("What do you want to see?","Apa yang kau nak lihat?"),94.dp)
             Spacer(Modifier.height(7.dp))
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 AksaraButton(uiLabel("Image templates","Template Imej"),{studioDialog="templates"},Modifier.weight(1f),size=10f,height=34.dp)
                 AksaraButton(uiLabel("Prompt ideas","Idea Prompt"),{studioDialog="ideas"},Modifier.weight(1f),size=10f,height=34.dp)
-                AksaraButton(if(enhancing)uiLabel("Processing","Memproses") else uiLabel("Enhance","Perkemas"),{if(!enhancing){enhancing=true;enhanceJob=scope.launch{try{enhanced=StudioGateway.enhance(prompt)}catch(e:CancellationException){throw e}catch(e:Exception){message=e.message.orEmpty()}finally{enhancing=false}}}},Modifier.weight(1f),size=10f,height=34.dp,enabled=prompt.trim().length in 4..850&&!enhancing)
+                AksaraButton(if(enhancing)uiLabel("Processing","Memproses") else uiLabel("Enhance","Perkemas"),{if(!enhancing){enhancing=true;enhanceJob=scope.launch{try{enhanced=StudioGateway.enhance(prompt)}catch(e:CancellationException){throw e}catch(e:Exception){message=e.message.orEmpty()}finally{enhancing=false}}}},Modifier.weight(1f),size=10f,height=34.dp,enabled=prompt.isNotBlank()&&!enhancing)
             }
             if(enhanced!=null){
                 StudioSectionHeader(uiLabel("Enhanced draft","Draf diperkemas"))
-                StudioInput(enhanced.orEmpty(),{if(it.length<=1200)enhanced=it},enhancedDraftLabel,100.dp)
+                StudioInput(enhanced.orEmpty(),{enhanced=it},enhancedDraftLabel,100.dp)
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){AksaraButton(uiLabel("Cancel","Batal"),{enhanced=null},Modifier.weight(1f));AksaraButton(uiLabel("Use draft","Guna draf"),{prompt=enhanced.orEmpty();enhanced=null},Modifier.weight(1f))}
             }
             if(model=="horde"){
@@ -354,7 +354,7 @@ fun StudioContent() {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            AksaraButton(if(busy)uiLabel("Stop generation","Hentikan penjanaan") else uiLabel("Generate Image","Jana imej"),{if(busy)job?.cancel()else generate()},Modifier.fillMaxWidth(),height=47.dp,size=14f,enabled=busy||prompt.trim().length>=4&&picking==0,contentColor=AksaraSemanticColour.primary)
+            AksaraButton(if(busy)uiLabel("Stop generation","Hentikan penjanaan") else uiLabel("Generate Image","Jana imej"),{if(busy)job?.cancel()else generate()},Modifier.fillMaxWidth(),height=47.dp,size=14f,enabled=busy||prompt.isNotBlank()&&picking==0,contentColor=AksaraSemanticColour.primary)
             if(message.isNotBlank()){Spacer(Modifier.height(5.dp));AksaraText(message,size=10.5f,line=15f,color=AksaraColors.muted)}
         }
         StudioPage.GALLERY.name,StudioPage.HISTORY.name->{

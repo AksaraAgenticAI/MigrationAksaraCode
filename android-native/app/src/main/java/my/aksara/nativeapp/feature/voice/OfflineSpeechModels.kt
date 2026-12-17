@@ -82,7 +82,7 @@ internal object OfflineSpeechModels {
         val candidate=catalog.candidates.firstOrNull{it.id==id}?:error("Select an offline speech model")
         check(available(catalog,candidate))
         val artifact=candidate.artifact?:error("Model unavailable")
-        require(language.matches(Regex("[a-z]{2,3}")))
+        require(language.length in 2..3 && language.all { it in 'a'..'z' }) { "Invalid speech language code" }
         val model=PinnedModelStore.file(root(app),artifact)
         GlobalModelExecution.run{
             check(NativeResourceGovernor.allowModelWork(app,artifact.bytes*4+512L*1024*1024)){"Device resources restricted"}
