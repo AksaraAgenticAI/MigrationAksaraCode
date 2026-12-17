@@ -13,11 +13,11 @@ test("Ocean is the original packaged image",()=>{
   assert.deepEqual(a,b);
   assert.match(read(main+"feature/chat/ChatWallpaper.kt"),/if\(ocean\)/);
 });
-test("optical shader scoped with IME performance fallback",()=>{
+test("optical shader preserves one material across IME states",()=>{
   const d=read(main+"core/design/AksaraDesign.kt"),f=read(main+"core/design/AksaraFluidity.kt");
   assert.match(f,/createRuntimeShaderEffect/);
   assert.match(f,/backdrop.eval\(samplePoint\)/);
-  assert.match(d,/val useShader = optical && AksaraThemeState\.isDefault && !ime && LocalWorkspaceOpticsReady\.current && android\.os\.Build\.VERSION\.SDK_INT >= 33/);
+  assert.match(d,/val useShader = optical && AksaraThemeState\.isDefault && LocalWorkspaceOpticsReady\.current && android\.os\.Build\.VERSION\.SDK_INT >= 33/);
   assert.match(d,/val opticalShape=shape[\s\S]*?this\.shape=opticalShape;clip=true/);
   assert.doesNotMatch(f,/color\.rgb \*= half\(1\.0\)-shade/);
   assert.match(d,/ime -> 2.dp/);
@@ -76,8 +76,11 @@ test("Hermes diagnostics report evidence and do not invent per-stage timings",()
  assert.match(a,/reportedPython \?: uiLabel\("Not reported","Tidak dilaporkan"\)/);
 });
 
-test("Ocean optical material controls glare without altering wallpaper",()=>{
- assert.match(read(main+"core/design/AksaraFluidity.kt"),/glare\*0\.48/);
+test("optical lens preserves sampled RGBA instead of darkening bright wallpaper",()=>{
+ const lens=read(main+"core/design/AksaraFluidity.kt");
+ const shader=lens.split('const val SOURCE = """')[1].split('"""')[0];
+ assert.match(shader,/return backdrop\.eval\(samplePoint\);/);
+ assert.doesNotMatch(shader,/\bglare\b|\bmix\s*\(|color\.rgb\s*[*+\-]?=/);
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/role=LiquidGlassRole.Content/);
 });
 
@@ -122,6 +125,8 @@ test("glass optics are independent of optional motion resource pressure",()=>{
   assert.match(s,/val renderBudget=!keyboardOpen/);
   assert.doesNotMatch(s,/val renderBudget=motionBudget|delay\(2500\)/);
   assert.match(s,/permitted=motionBudget && renderBudget/);
+  assert.match(s,/LocalWorkspaceOpticsReady provides destinationReady/);
+  assert.doesNotMatch(s,/LocalWorkspaceOpticsReady provides[^\n]*renderBudget/);
   assert.match(s,/observeExtraWork\(context\)\.collect/);
   assert.match(c,/observeExtraWork\(context\)\.collect/);
   assert.doesNotMatch(c,/delay\(2500\)/);

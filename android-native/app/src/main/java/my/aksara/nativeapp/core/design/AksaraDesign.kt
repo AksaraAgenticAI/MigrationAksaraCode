@@ -231,9 +231,10 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val optical = material == LiquidGlassRole.Floating || material == LiquidGlassRole.Modal
     // Bubbles sample the live backdrop too, but stay on the lightweight Haze path.
     val samplesBackdrop = optical || material == LiquidGlassRole.Bubble
-    val useShader = optical && AksaraThemeState.isDefault && !ime && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
+    // IME and optional resource budgets must not switch the shared optical material.
+    val useShader = optical && AksaraThemeState.isDefault && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
     val haze = LocalBackdrop.current
-    // Do not recreate a compiled shader after each IME or workspace budget transition.
+    // Cache the compiled lens across layout and focus changes.
     val lens = remember { if(android.os.Build.VERSION.SDK_INT >= 33) lazy { FluidityLens() } else null }
     val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
     // Keep a small amount of spatial detail for refraction; never feed a 28dp blur to a lens.
