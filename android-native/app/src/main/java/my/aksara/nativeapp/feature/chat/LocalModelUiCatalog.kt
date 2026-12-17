@@ -31,14 +31,14 @@ internal object LocalModelUiCatalog {
         val status=json.getString("status")
         require(status in setOf("evaluation-only","approved"))
         val models=json.getJSONArray("models")
-        require(models.length()==3)
+        require(models.length()==1)
         val rows=(0 until models.length()).map{index->
             val row=models.getJSONObject(index)
             LocalModelCandidate(row.getString("id"),row.getString("name"),row.getString("tier"),
                 row.getString("repo"),row.getString("file"),row.getString("revision"),
                 row.getString("sha256"),row.getLong("bytes"),row.getString("license"),row.getInt("contextTokens"))
         }
-        require(rows.map{it.id}==listOf("qwen35-08b","qwen35-2b","sealion-v5-e2b"))
+        require(rows.map{it.id}==listOf("qwen35-08b"))
         require(rows.all{it.bytes in 24L..(4L*1024*1024*1024)&&
             it.contextTokens in 512..2048&&it.revision.matches(Regex("[a-f0-9]{40}"))&&
             it.sha256.matches(Regex("[a-f0-9]{64}"))&&
@@ -64,6 +64,19 @@ internal object LocalModelUiCatalog {
     /** Keep the existing persisted selection as the only authority. A damaged
      * selection or unreadable access vault must never reinterpret a private
      * default-local request as cloud input. BYOK/Hybrid stay independent. */
+    fun selectedForChat(app:Application):Boolean {
+        val marker=File(app.noBackupFilesDir,"local-models-v1/selected-model-v1")
+        if(!marker.exists())return false
+        if(adaptiveSelected(app))return true
+        // Preserve online BYOK/Hybrid selection, but an activated local model
+        // can answer ordinary messages without network access.
+        return runCatching {
+            val cm=app.getSystemService(android.net.ConnectivityManager::class.java)
+            val caps=cm?.getNetworkCapabilities(cm.activeNetwork)
+            cm!=null&&(caps==null||!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+        }.getOrDefault(false)
+    }
+
     fun adaptiveSelected(app:Application):Boolean {
         val marker=File(app.noBackupFilesDir,"local-models-v1/selected-model-v1")
         if(!marker.exists())return false

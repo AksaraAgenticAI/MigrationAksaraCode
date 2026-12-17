@@ -22,9 +22,9 @@ object AndroidLocalInference {
             thermal, Runtime.getRuntime().availableProcessors())
     }
 
-    suspend fun configure(context: Context) {
+    suspend fun configure(context: Context,chatTrial:Boolean=false) {
         val app = context.applicationContext
-        CpuLocalInferenceEngine.configure(privateModelRoot(app)) { resources(app) }
+        CpuLocalInferenceEngine.configure(privateModelRoot(app),chatTrial) { resources(app) }
     }
 
     fun modelStore(context: Context): LocalModelStore = LocalModelStore(privateModelRoot(context))

@@ -94,10 +94,20 @@ internal object LocalChatRuntime {
             } }
         }
 
-    suspend fun generate(app: Application, prompt: String, onDelta: (String) -> Unit): LocalChatRoute.Result =
+    suspend fun generate(app: Application, prompt: String,onPhase:(String)->Unit={}, onDelta: (String) -> Unit): LocalChatRoute.Result =
         GlobalModelExecution.run { owner.withLock {
-            val model = manager(app).selectedDescriptor() ?: return@withLock LocalChatRoute.Result(error = "Belum ada model setempat yang dipilih. Tiada fallback cloud.")
-            infer(app,model,prompt,128,0.7f,onDelta)
+            LocalChatTelemetry.start()
+            try{
+                val model = manager(app).selectedDescriptor()
+                val result=if(model==null)LocalChatRoute.Result(error="Activate the downloaded On-Device LLM first.")
+                    else infer(app,model,prompt,128,0.7f,chatTrial=true,onPhase=onPhase,onDelta=onDelta)
+                LocalChatTelemetry.finish(if(result.answer!=null)"Completed" else "Failed")
+                result
+            }catch(e:CancellationException){
+                LocalChatTelemetry.finish("Cancelled");throw e
+            }catch(e:Exception){
+                LocalChatTelemetry.finish("Failed");LocalChatRoute.Result(error="Local runtime failed.")
+            }
         } }
 
     /** Serialize release with every local inference; never report cleanup success on failure. */
@@ -114,22 +124,39 @@ internal object LocalChatRuntime {
 
     /** The existing native lifecycle is shared by both purposes, not duplicated. */
     private suspend fun infer(app:Application,model:LocalModelDescriptor,prompt:String,
-                              maxOutputTokens:Int,temperature:Float,onDelta:(String)->Unit):LocalChatRoute.Result {
+                              maxOutputTokens:Int,temperature:Float,chatTrial:Boolean=false,onPhase:(String)->Unit={},onDelta:(String)->Unit):LocalChatRoute.Result {
         if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" })
             return LocalChatRoute.Result(error = "Local Generative memerlukan ARM64.")
         if (!LlamaCppNative.isAvailable())
             return LocalChatRoute.Result(error = "Runtime setempat tidak tersedia.")
         return try {
             if(cleanupPending){val failed=releaseModel("retry-before-load");if(failed!=null)return LocalChatRoute.Result(error="Local model cleanup incomplete; try again.")}
-            AndroidLocalInference.configure(app)
+            AndroidLocalInference.configure(app,chatTrial)
             val snapshot=AndroidLocalInference.resources(app)
             android.util.Log.i("AksaraLocalMemory","load context="+model.contextTokens+" availableBytes="+snapshot.availableBytes+" lowMemory="+snapshot.lowMemory+" thermal="+snapshot.thermalStatus+" pssKiB="+android.os.Debug.getPss())
+            val loadStarted=android.os.SystemClock.elapsedRealtime()
+            if(chatTrial){
+                onPhase("local_loading")
+                LocalChatTelemetry.loading(snapshot.availableBytes,snapshot.thermalStatus)
+            }
             val loaded = CpuLocalInferenceEngine.loadModel(model)
             if (loaded is LocalInferenceResult.Failure)
                 return LocalChatRoute.Result(error = "Model setempat gagal dimuat: " + loaded.code.name + (loaded.message?.let{" · "+it}?:""))
             android.util.Log.i("AksaraLocalMemory","loaded pssKiB="+android.os.Debug.getPss())
+            val generationStarted=android.os.SystemClock.elapsedRealtime()
+            if(chatTrial){
+                LocalChatTelemetry.loaded(generationStarted-loadStarted,CpuLocalInferenceEngine.currentContextTokens())
+                onPhase("local_generating")
+            }
+            val first=java.util.concurrent.atomic.AtomicBoolean(false)
             val output = CpuLocalInferenceEngine.generateStreaming(
-                LocalInferenceRequest(prompt,maxOutputTokens,temperature,applyChatTemplate = true),onDelta)
+                LocalInferenceRequest(prompt,maxOutputTokens,temperature,applyChatTemplate = true)){delta->
+                    if(chatTrial&&delta.isNotEmpty()&&first.compareAndSet(false,true))
+                        LocalChatTelemetry.firstToken(android.os.SystemClock.elapsedRealtime()-generationStarted)
+                    onDelta(delta)
+                }
+            if(chatTrial&&output is LocalInferenceResult.Success)
+                LocalChatTelemetry.generated(output.value.promptTokens,output.value.generatedTokens,android.os.SystemClock.elapsedRealtime()-generationStarted)
             when (output) {
                 is LocalInferenceResult.Success -> LocalChatRoute.Result(answer = output.value.text)
                 is LocalInferenceResult.Failure -> LocalChatRoute.Result(error = "Inferens setempat gagal: " + output.code.name)

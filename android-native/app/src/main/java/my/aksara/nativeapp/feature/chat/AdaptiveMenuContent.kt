@@ -70,13 +70,7 @@ internal fun dreamingDisplayStatus(memoryEnabled:Boolean,rows:List<LocalModelUiR
     if(!memoryEnabled)"Off" else if(rows.any{it.installed&&it.selected})"Hybrid" else "Active"
 
 internal fun visibleLocalModelRows(rows:List<LocalModelUiRow>):List<LocalModelUiRow> =
-    rows.filter{it.candidate.id!="sealion-v5-e2b"||it.installed||it.selected}
-
-internal fun localModelRamGuidance(model:LocalModelCandidate):String=when(model.id){
-    "qwen35-08b"->"Low End · 6–8 GB RAM"
-    "qwen35-2b"->"Mid Range · 8–12 GB RAM"
-    else->model.tier
-}
+    rows.filter{it.candidate.id=="qwen35-08b"}
 
 // Model directory status uses secondary typography, not a separate rainbow palette.
 internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
@@ -94,7 +88,7 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
     val installed=agents.count{it in setOf("Installed","Verified","Installed (last inference passed)")}
     val verifiedFree=state.providerHealth?.providers?.count{it.id in ProviderConnectionStatus.expected&&it.status=="online"}
     val readyFree=state.providerHealth?.providers?.count{it.id in ProviderConnectionStatus.expected&&it.status=="ready"}
-    val localStatus=when{localFailed->"Unavailable";localRows==null->"Checking";localRows.orEmpty().any{it.selected}->"Default";localRows.orEmpty().any{it.installed}->"Installed";localRows.orEmpty().any{it.available}->"Not installed";else->"Unavailable"}
+    val localStatus=when{localFailed->"Unavailable";localRows==null->"Checking";localRows.orEmpty().any{it.selected}->"Active";localRows.orEmpty().any{it.installed}->"Installed";localRows.orEmpty().any{it.available}->"Not installed";else->"Unavailable"}
     val agentStatus=when{installed==2->"Installed";installed==1->"Partially Ready · 1/2";agents.any{it=="Checking"}->"Checking";agents.any{it=="Setup Required"}->"Setup required";agents.any{it=="Interrupted"}->"Interrupted";agents.all{it=="Not Installed"}->"Not installed";else->"Unverified"}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         AdaptiveMenuRoutes.groups.forEach{id->
@@ -219,11 +213,10 @@ internal object LocalModelOperationOwner {
 }
 
 /** Model weights are fetched only by a user gesture; navigation does not own the job. */
-@Composable internal fun LocalModelCatalogContent(chatBusy:Boolean,adaptiveActive:Boolean){
+@Composable internal fun LocalModelCatalogContent(chatBusy:Boolean){
     val app=LocalContext.current.applicationContext as Application
     val owner=LocalModelOperationOwner
     val rows=owner.rows
-    var details by remember{mutableStateOf("")}
     val workingId=owner.workingId
     val operation=owner.operation
     val error=owner.error
@@ -240,22 +233,22 @@ internal object LocalModelOperationOwner {
             val amount=progress
             val transfer=if(amount!=null&&amount.second>0)
                 ((amount.first*100L/amount.second).coerceIn(0L,100L)).toInt() else 0
-            Row(Modifier.fillMaxWidth().heightIn(min=54.dp)
-                .aksaraBouncyClick(enabled=idle&&row.installed){details=if(details==model.id)"" else model.id}
-                .padding(horizontal=4.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                if(model.id.startsWith("qwen"))AksaraIcon("qwen",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-                else ProviderBrandIcon("sealion",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary,navigationInk=true)
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                    AksaraText(model.name,size=13f,weight=550)
-                    AksaraText(localModelRamGuidance(model),size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
-                    AksaraText(model.sizeLabel,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
-                }
+            Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=4.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                AksaraIcon("qwen",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+                AksaraText(model.name,Modifier.weight(1f),size=13f,weight=550)
                 when{
                     working&&operation=="Download"->AksaraText(if(owner.networkWaiting)uiStatusLabel("Waiting for Network") else if(amount==null||amount.second<=0)uiStatusLabel("Downloading") else if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(if(transfer==100)"Verifying" else "Downloading"))
                     working->AksaraText(uiStatusLabel(operation),size=10f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(operation))
-                    row.selected->AksaraText(uiStatusLabel("Default"),size=10f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk("Default"))
-                    row.installed->AksaraText(uiStatusLabel("Installed"),size=10f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk("Installed"))
+                    row.installed->Box(Modifier.width(142.dp)){
+                        val active=uiLabel("Active","Aktif")
+                        val disable=uiLabel("Disable","Nyahaktif")
+                        AksaraModeSegments(listOf(active,disable),if(row.selected)active else disable,idle){choice->
+                            if(choice==active){
+                                if(!row.selected)run(model.id,"Activating"){LocalChatRuntime.activate(app,model.id)}
+                            }else run(model.id,"Deactivating"){LocalChatRuntime.deactivate(app)}
+                        }
+                    }
                     else->Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){
                         AksaraButton(uiLabel("Download","Muat turun"),{
                             run(model.id,"Download"){LocalChatRuntime.download(app,model.id,owner::report)}
@@ -266,17 +259,6 @@ internal object LocalModelOperationOwner {
             }
             if(working&&operation=="Download"){
                 AksaraButton(uiLabel("Cancel","Batal"),{owner.cancel()},Modifier.fillMaxWidth(),height=32.dp)
-            }
-            if(details==model.id&&row.installed&&!working){
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    AksaraButton(if(row.selected)"Deactivate" else "Activate",{
-                        run(model.id,if(row.selected)"Deactivating" else "Activating"){
-                            if(row.selected)LocalChatRuntime.deactivate(app) else LocalChatRuntime.activate(app,model.id)
-                        }
-                    },Modifier.weight(1f),height=32.dp,enabled=idle&&(row.selected||adaptiveActive))
-                    AksaraButton(uiLabel("Remove","Buang"),{run(model.id,"Removing"){LocalChatRuntime.remove(app,model.id)}},
-                        Modifier.weight(1f),height=32.dp,enabled=idle&&!row.selected)
-                }
             }
         }
         if(error.isNotBlank())AksaraText(error,size=10f,color=AksaraUnifiedGlass.secondary)

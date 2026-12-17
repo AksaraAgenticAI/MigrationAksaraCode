@@ -567,12 +567,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         val nativeDeterministic=NativeExecutionIntent.matches(routeQuestion)
         // Experience only selects persona; never silently switch a private local request to cloud.
-        val localOnly=LocalChatRoute.requiresLocal(forceLocal,LocalChatRoute.requested(routeQuestion),LocalModelUiCatalog.adaptiveSelected(getApplication<Application>()))
+        val localOnly=forceLocal||LocalModelUiCatalog.selectedForChat(getApplication<Application>())
+        if(LocalChatRoute.requested(routeQuestion)&&!localOnly){
+            // Retired command must not silently send a historically private prompt to cloud.
+            mutable.update{it.copy(error="Activate On-Device LLM to use local chat.")};return false
+        }
         if(nativeDeterministic&&(hasPlugin||(uploadedFiles?.length()?:0)>0)){
             mutable.update{it.copy(error="Native execution requires local attachments, without plugins or cloud receipts.")};return false
         }
         if(localOnly && !nativeDeterministic && (LocalChatRoute.question(routeQuestion).isBlank() || hasPlugin || documentText.isNotBlank() || attachmentNames.isNotEmpty() || (media?.length()?:0)>0 || (uploadedFiles?.length()?:0)>0)) {
-            mutable.update { it.copy(error="/local memerlukan soalan teks sahaja, tanpa lampiran atau plugin.") }; return false
+            mutable.update { it.copy(error="On-Device LLM currently supports text chat without attachments or plugins.") }; return false
         }
         if(hasPlugin && (AutonomousCore.isRequest(routeQuestion)||routeQuestion.trim().startsWith("/agent",true)||routeQuestion.trim().startsWith("/umum",true)||AutonomousCore.isLegacy(routeQuestion))){
             mutable.update{it.copy(error="Buang plugin aktif sebelum menggunakan arahan runtime atau /umum.")};return false
@@ -928,7 +932,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     renderer=pending.startRenderer(this)
                     checkpoint=pending.startCheckpoint(this)
                     inferenceStarted=android.os.SystemClock.elapsedRealtime()
-                    mutable.update{it.copy(responsePhase="connecting",lastProvider="aksara_local",lastModel=LocalChatRoute.MODEL)}
+                    mutable.update{it.copy(responsePhase="local_preparing",lastProvider="aksara_local",lastModel=LocalChatRoute.MODEL)}
                     // Native callback occurs on IO. Serialize delivery on the existing
                     // owning chat coroutine before publishing or persisting a delta.
                     val deltas=kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.UNLIMITED)
@@ -941,7 +945,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         try {
                             NativeInferenceScheduler.run {
-                                LocalChatRuntime.generate(getApplication<Application>(),prompt){delta->
+                                LocalChatRuntime.generate(getApplication<Application>(),prompt,onPhase={phase->
+                                    if(activeRequestId==requestId)mutable.update{it.copy(responsePhase=phase)}
+                                }){delta->
                                     deltas.trySend(delta)
                                 }
                             }

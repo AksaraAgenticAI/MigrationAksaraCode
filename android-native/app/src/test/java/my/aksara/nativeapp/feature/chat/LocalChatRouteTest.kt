@@ -5,15 +5,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LocalChatRouteTest {
-    @Test fun dreamingAndRamGuidanceAreDisplayOnly(){
+    @Test fun onlyApprovedChatModelIsVisibleAndDreamingDisplayUnchanged(){
         fun candidate(id:String)=LocalModelCandidate(id,id,"legacy","repo/model","model.gguf","revision","hash",1L,"license",2048)
         val low=LocalModelUiRow(candidate("qwen35-08b"),available=true)
         val mid=LocalModelUiRow(candidate("qwen35-2b"),available=true)
         val retired=LocalModelUiRow(candidate("sealion-v5-e2b"),available=true)
-        assertEquals(listOf(low,mid),visibleLocalModelRows(listOf(low,mid,retired)))
-        assertEquals(listOf(retired.copy(installed=true)),visibleLocalModelRows(listOf(retired.copy(installed=true))))
-        assertEquals("Low End · 6–8 GB RAM",localModelRamGuidance(low.candidate))
-        assertEquals("Mid Range · 8–12 GB RAM",localModelRamGuidance(mid.candidate))
+        assertEquals(listOf(low),visibleLocalModelRows(listOf(low,mid,retired)))
+        assertTrue(visibleLocalModelRows(listOf(retired.copy(installed=true))).isEmpty())
         assertTrue(low.available)
         assertEquals("Active",dreamingDisplayStatus(true,emptyList()))
         assertEquals("Active",dreamingDisplayStatus(true,listOf(low.copy(installed=true))))

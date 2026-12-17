@@ -70,23 +70,27 @@ internal object LocalResourceAdmission {
     private const val MIB = 1024L * 1024
     // Conservative admission heuristic, not a measured KV/scratch requirement.
     // Actual model allocation still needs native checks and physical verification.
-    fun requiredBytes(modelBytes: Long, contextTokens: Int): Long? {
+    fun requiredBytes(modelBytes: Long, contextTokens: Int, chatTrial:Boolean=false): Long? {
         if (modelBytes !in 24L..LocalModelAdmission.MAX_MODEL_BYTES || contextTokens !in 512..2048) return null
-        return modelBytes + 512 * MIB + contextTokens * 256L * 1024 + 512 * MIB
+        // Opt-in chat experiment removes the two fixed 512 MiB reserves.
+        // This remains an estimate, not measured model allocation; Android pressure,
+        // thermal checks and actual native allocation failures remain authoritative.
+        val contextReserve=contextTokens * 256L * 1024
+        return modelBytes + contextReserve + if(chatTrial)0L else 1024 * MIB
     }
     fun threads(snapshot: LocalResourceSnapshot): Int? =
         if (snapshot.lowMemory || snapshot.thermalStatus == null ||
             snapshot.thermalStatus !in 0..2 || snapshot.processors < 1) null
         else snapshot.processors.coerceIn(1, if (snapshot.thermalStatus == 2) 2 else 4)
 
-    fun admittedContext(modelBytes:Long, requestedContext:Int, snapshot:LocalResourceSnapshot):Int? {
-        if(requiredBytes(modelBytes,requestedContext)==null||threads(snapshot)==null)return null
+    fun admittedContext(modelBytes:Long, requestedContext:Int, snapshot:LocalResourceSnapshot,chatTrial:Boolean=false):Int? {
+        if(requiredBytes(modelBytes,requestedContext,chatTrial)==null||threads(snapshot)==null)return null
         val candidates=(listOf(requestedContext,1536,1024,768,512).filter{it<=requestedContext}).distinct().sortedDescending()
-        return candidates.firstOrNull{admit(modelBytes,it,snapshot)!=null}
+        return candidates.firstOrNull{admit(modelBytes,it,snapshot,chatTrial)!=null}
     }
 
-    fun admit(modelBytes: Long, contextTokens: Int, snapshot: LocalResourceSnapshot): Int? {
-        val required = requiredBytes(modelBytes, contextTokens) ?: return null
+    fun admit(modelBytes: Long, contextTokens: Int, snapshot: LocalResourceSnapshot,chatTrial:Boolean=false): Int? {
+        val required = requiredBytes(modelBytes, contextTokens,chatTrial) ?: return null
         if (snapshot.availableBytes < required) return null
         return threads(snapshot)
     }
