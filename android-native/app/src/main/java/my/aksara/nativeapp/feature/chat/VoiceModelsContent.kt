@@ -96,7 +96,7 @@ import java.util.Locale
                     AksaraText(if(code=="en")uiLabel("Built-in","Terbina dalam") else if(code=="ms")uiStatusLabel("Default")+" · ~30 MB" else "~30 MB",size=11f,color=AksaraSemanticColour.secondary)
                 }
                 val label=when{working->if(owner.operation=="Delete")"Removing" else if(owner.networkWaiting)"Waiting for Network" else "Downloading";ready->"Installed";!statusKnown->"Checking";else->"Not installed"}
-                AksaraText(uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
+                if(label!="Not installed")AksaraText(uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
                 if(working&&owner.operation=="Download"){
                     AksaraButton(uiLabel("Stop waiting","Henti menunggu"),owner::cancel,Modifier.widthIn(min=84.dp),height=36.dp)
                 }else if(statusKnown&&!working&&code!="en"&&(!ready||code!="ms")){
