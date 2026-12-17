@@ -20,3 +20,8 @@ At main baseline df5f3aa4df6ec8ac8b443904b57219557faaf077:
 - Follow consolidated source/build/regression verification and retain reversible changes.
 
 No implementation or benchmark improvement is claimed by this scope commit.
+
+## Owner refinement and first implementation batch
+- Compact simple operations by intrinsic content width, centered within the original full-width slot; long text can occupy the available width and ambient/expanded/detail presentations retain full width. Preserve existing progress/timer/stop, 14sp status, Sara owner, shared Liquid Glass and spring animation. Compact vertical padding is 4dp; wide presentation retains 8dp. No changes to actual operation state.
+- Avoid subscribing Bubble/Modal/Row/Content glass to IME changes that cannot affect their visible rendering; Floating retains its existing IME-dependent behavior. This is a source optimization, not a proven keyboard-jank fix.
+- Added Android instrumentation geometry regression for short/long/ambient, plus existing single-line timer/stop coverage. Physical frame timing and screenshot artifact root cause remain unverified. Full local checkout/build and Forge commands are not available via this connector session; required CI remains mandatory.

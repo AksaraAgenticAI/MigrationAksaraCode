@@ -227,7 +227,10 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val material = if(role == LiquidGlassRole.Auto) {
         if(depth == 0) LiquidGlassRole.Floating else LiquidGlassRole.Row
     } else role
-    val ime = LocalFluidityIme.current
+    // Only Floating has an IME-dependent visible blur/elevation branch. Bubble
+    // and Modal resolve fixed blur before that branch; Row/Content never sample.
+    // Avoid subscribing every message bubble to keyboard visibility changes.
+    val ime = material == LiquidGlassRole.Floating && LocalFluidityIme.current
     val optical = material == LiquidGlassRole.Floating || material == LiquidGlassRole.Modal
     // Bubbles sample the live backdrop too, but stay on the lightweight Haze path.
     val samplesBackdrop = optical || material == LiquidGlassRole.Bubble
