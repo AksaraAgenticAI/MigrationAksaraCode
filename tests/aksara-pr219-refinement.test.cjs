@@ -43,7 +43,22 @@ test("Cortex gates unavailable local agents and uses existing consent owner",()=
  assert.ok(!cortex.includes("Runtime is not ready."));
 });
 test("Sara support entry does not depend on loaded catalogue or inferred emotion",()=>{
- assert.ok(sara.includes('if(page=="home")AksaraButton(uiLabel("Support & Helplines"'));
+ assert.ok(sara.includes('if(page=="home")AksaraText(uiLabel("Support & Helplines"'));
  assert.ok(sara.includes('if(page=="support"){'));
  assert.ok(sara.includes('testTag="sara-support-entry"'));
+});
+
+test("owner-selected support directory uses explicit dialer only and a registered phone glyph",()=>{
+ const rows=[...sara.matchAll(/SaraHelpline\("([^"]+)","([^"]+)","([^"]+)","([^"]+)","([^"]+)"/g)];
+ assert.deepEqual(rows.map(r=>[r[1],r[4],r[5]]),[
+  ["befrienders","03-7627 2929","0376272929"],["kasih","15999","15999"],
+  ["heal","15555","15555"],["emergency","999","999"]
+ ]);
+ assert.ok(sara.includes('Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",helpline.dial,null))'));
+ assert.doesNotMatch(sara,/Intent\.ACTION_CALL/);
+ assert.ok(sara.includes("aksaraMotionClick{dial(helpline)}"));
+ assert.ok(sara.includes('AksaraIcon("sara-support-phone"'));
+ assert.ok(vectors.includes('"sara-support-phone" to listOf('));
+ assert.ok(sara.includes('if(helpline.emergency)AksaraSemanticColour.error'));
+ assert.ok(sara.includes('Phone app unavailable.'));
 });

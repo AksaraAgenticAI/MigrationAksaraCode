@@ -72,7 +72,7 @@ test('Adaptive selection stays in the named local or SSH workspace',()=>{
  assert.doesNotMatch(selector,/allowAutomatic|Text\(uiLabel\("Automatic"/);
  assert.doesNotMatch(screen,/uiLabel\("Local","Tempatan"\)/);
  assert.match(screen,/onAutomatic=vm::selectAutomaticEngineering/);
- assert.match(selector,/if\(onAutomatic!=null\)Row/);
+ assert.match(selector,/if\(onAutomatic!=null&&runtimeReady\)Row/);
  assert.match(manager,/automaticSlot\(\)\?:CortexSlot.valueOf\(EngineeringRoutePolicy.preferred\(prompt\).name\)/);
  assert.match(manager,/automaticSlots\[request.target.revision\]=request.slot/);
  assert.match(manager,/command\(listOf\("local",name,path\)\)/);

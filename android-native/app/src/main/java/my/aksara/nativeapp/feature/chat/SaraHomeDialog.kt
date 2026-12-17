@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -94,10 +96,7 @@ internal val saraTellGroups=listOf(
                 width=120.dp,height=108.dp,description="Sara")
             if(page=="support"){
                 AksaraDialogHeader(uiLabel("Support & Helplines","Sokongan & Talian Bantuan"),::back,closeModal=false)
-                AksaraText(uiLabel("You don't have to go through everything alone.","Awak tidak perlu menghadapi semuanya seorang diri."),size=14f,line=21f)
-                AksaraText(uiLabel("Malaysia","Malaysia"),size=12f,weight=550)
-                // Contact actions are intentionally not published until the official directory is verified.
-                AksaraText(uiLabel("If you are in immediate danger, contact local emergency services.","Jika awak dalam bahaya segera, hubungi perkhidmatan kecemasan tempatan."),size=13f,line=19f)
+                SaraSupportHelplines()
             }else if(fixed==null) {
                 AksaraText(if(contents.isEmpty())uiLabel("Loading Sara…","Memuatkan Sara…")
                     else uiLabel("Sara's content is unavailable.","Kandungan Sara belum tersedia."),Modifier.fillMaxWidth())
@@ -235,11 +234,63 @@ internal val saraTellGroups=listOf(
                     }else AksaraText(uiLabel("A letter is unavailable right now.","Surat belum tersedia buat masa ini."))
                 }
             }
-            if(page=="home")AksaraButton(uiLabel("Support & Helplines","Sokongan & Talian Bantuan"),{page="support"},
-                Modifier.fillMaxWidth().semantics{testTag="sara-support-entry"},height=36.dp)
+            if(page=="home")AksaraText(uiLabel("Support & Helplines","Sokongan & Talian Bantuan"),
+                Modifier.fillMaxWidth().heightIn(min=48.dp).aksaraMotionClick{page="support"}
+                    .padding(vertical=14.dp).semantics{testTag="sara-support-entry"},
+                size=12f,weight=500,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
         }
     }
     }
+}
+
+/** Owner-selected Malaysian directory. Current official availability must be verified before release.
+ * No hours or availability promises, no location lookup and no automatic calls. */
+internal data class SaraHelpline(val id:String,val name:String,val msName:String,val number:String,val dial:String,
+    val en:String,val ms:String,val emergency:Boolean=false)
+internal val saraHelplines=listOf(
+    SaraHelpline("befrienders","Befrienders Kuala Lumpur","Befrienders Kuala Lumpur","03-7627 2929","0376272929","Emotional support","Sokongan emosi"),
+    SaraHelpline("kasih","Talian Kasih","Talian Kasih","15999","15999","Counselling & social assistance","Kaunseling & bantuan sosial"),
+    SaraHelpline("heal","Talian HEAL","Talian HEAL","15555","15555","Mental health support","Sokongan kesihatan mental"),
+    SaraHelpline("emergency","Emergency Services","Perkhidmatan Kecemasan","999","999","Immediate emergency assistance","Bantuan kecemasan segera",true)
+)
+
+@Composable private fun SaraSupportHelplines(){
+    val context=LocalContext.current
+    var dialerUnavailable by remember{mutableStateOf(false)}
+    fun dial(helpline:SaraHelpline){
+        dialerUnavailable=false
+        try{
+            context.startActivity(Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",helpline.dial,null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }catch(_:android.content.ActivityNotFoundException){dialerUnavailable=true}
+        catch(_:SecurityException){dialerUnavailable=true}
+    }
+    AksaraText(uiLabel("I'm here for you.","Saya ada untuk awak."),Modifier.fillMaxWidth(),
+        size=19f,weight=600,textAlign=TextAlign.Center)
+    AksaraText(uiLabel("You don't have to go through everything alone.","Awak tidak perlu menghadapi semuanya seorang diri."),
+        Modifier.fillMaxWidth(),size=12f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
+    listOf(saraHelplines.filterNot{it.emergency},saraHelplines.filter{it.emergency}).forEach{group->
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+            Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp)){
+                group.forEachIndexed{index,helpline->
+                    if(index>0)androidx.compose.material3.HorizontalDivider(color=AksaraUnifiedGlass.secondary.copy(alpha=.15f))
+                    Row(Modifier.fillMaxWidth().heightIn(min=68.dp).aksaraMotionClick{dial(helpline)}
+                        .padding(vertical=8.dp).semantics{testTag="sara-helpline-"+helpline.id},
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                            AksaraText(uiLabel(helpline.name,helpline.msName),size=13f,weight=600)
+                            AksaraText(uiLabel(helpline.en,helpline.ms),size=11f,color=AksaraUnifiedGlass.secondary)
+                            AksaraText(helpline.number,size=13f,weight=550,color=if(helpline.emergency)AksaraSemanticColour.error else AksaraUnifiedGlass.primary)
+                        }
+                        CompositionLocalProvider(LocalAksaraColorCustomization provides true){
+                            AksaraIcon("sara-support-phone",Modifier.size(20.dp),if(helpline.emergency)AksaraSemanticColour.error else AksaraUnifiedGlass.primary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if(dialerUnavailable)AksaraText(uiLabel("Phone app unavailable. You can dial the number manually.","Aplikasi telefon tidak tersedia. Awak boleh mendail nombor secara manual."),size=12f,color=AksaraUnifiedGlass.secondary)
+    AksaraText(uiLabel("Support services in Malaysia.","Perkhidmatan sokongan di Malaysia."),Modifier.fillMaxWidth(),size=11f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
 }
 
 /** One explicit foreground read. Never retain the fix or alert text across visits. */

@@ -154,6 +154,7 @@ internal object AksaraVectorIcons {
         "palette" to listOf("M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4 2 2 0 0 1 0-4h3a4 4 0 0 0 4-4c0-3-4-6-9-6Z", "M7 9h.2M12 6h.2M17 8h.2M6 14h.2"),
         "pause" to listOf("M9 5v14M15 5v14"),
         "pencil" to listOf("M3 17l13-13 4 4L7 21l-4 1zM14 6l4 4"),
+        "sara-support-phone" to listOf("M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a14 14 0 0 1-7-7l2-2-2-5Z"),
         "sara-tell-life" to listOf("M12 6Q8 3 3 4v15q5-1 9 2q4-3 9-2V4q-5-1-9 2v15","M6 8h3M15 8h3M6 12h3M15 12h3"),
         "sara-tell-goals" to listOf("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18Z","M16 8l-2 6-6 2 2-6Z"),
         "person-outline" to listOf("M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8Z", "M4 21v-2a8 8 0 0 1 16 0v2"),
