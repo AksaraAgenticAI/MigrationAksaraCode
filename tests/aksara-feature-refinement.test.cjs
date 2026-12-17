@@ -61,3 +61,37 @@ test("Remove duplicate local admission ceilings without weakening actual transpo
  assert.match(workspace,/StudioInput\(prompt,\{prompt=it\}/);
  assert.match(readAt(studio,"StudioContracts.kt"),/MAX_PROMPT = 1200/);
 });
+
+test("English display chapter titles preserve original identity entries",()=>{
+ const source=read("QuoteFilsafatLibrary.kt");
+ const titles=source.slice(source.indexOf("internal val beyondTheCodeChapterTitles"),source.indexOf("@Composable internal fun BeyondTheCodeLibrary"));
+ const names=[...titles.matchAll(/"([^"]+)"/g)].map(m=>m[1]);
+ assert.equal(names.length,30);
+ assert.equal(new Set(names).size,30);
+ assert.match(source,/AksaraDialogHeader\(chapterTitle\?:category/);
+ assert.match(source,/FluidityMarkdown\(selected.answer/);
+});
+test("Android speech retains first attempt and local fallback is readiness checked",()=>{
+ const voice=path.join(main,"java/my/aksara/nativeapp/feature/voice");
+ const s=fs.readFileSync(path.join(voice,"AksaraSpeechInput.kt"),"utf8");
+ const m=fs.readFileSync(path.join(voice,"OfflineSpeechModels.kt"),"utf8");
+ assert.doesNotMatch(s,/selectionRequested\(app\)\)return startOffline/);
+ assert.match(s,/OfflineSpeechModels.fallbackReady\(app\)/);
+ assert.match(s,/release\(\)\s+if\(ready&&startOffline/);
+ assert.match(s,/fallbackModel=true/);
+ assert.match(s,/automatic&&SpeechFallbackConsent.allowed\(context\)/);
+ assert.match(m,/it.available&&it.installed/);
+ assert.match(s,/localRetry=purpose to language.substringBefore/);
+ const ui=read("VoiceModelsContent.kt");
+ assert.match(ui,/if\(label!="Not installed"\)AksaraText/);
+});
+test("Camera controls use stable material and share one upright analysis conversion",()=>{
+ const glass=read("CameraLiveGlass.kt"),meter=read("CameraLiveMeter.kt"),depth=read("CameraDenseDepthVideo.kt"),dialog=read("CameraVisionDialog.kt");
+ assert.match(glass,/withContext\(Dispatchers.Default\)/);
+ assert.doesNotMatch(glass,/lightBand/);
+ assert.equal((meter.match(/image\.toBitmap\(\)/g)||[]).length,1);
+ assert.match(meter,/converted\?\.recycle\(\); image.close\(\)/);
+ assert.match(depth,/allocateDirect\(3\*INPUT\*INPUT\*Float.SIZE_BYTES\)/);
+ assert.match(dialog,/listOf\("Effects","Focus","Controls"\)/);
+ assert.match(dialog,/CameraVisionSwitch\(checked=/);
+});

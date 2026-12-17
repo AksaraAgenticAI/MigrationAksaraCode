@@ -23,7 +23,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
-import java.nio.FloatBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 import kotlin.math.*
 
@@ -107,7 +107,9 @@ internal object CameraDenseDepthVideo {
         private val name=session.inputNames.single()
         private val shape=(session.inputInfo[name]?.info as? TensorInfo)?.shape ?: error("Depth input missing")
         private val nhwc=shape.contentEquals(longArrayOf(1,INPUT.toLong(),INPUT.toLong(),3))
-        private val tensorData=FloatArray(3*INPUT*INPUT)
+        private val tensorData=ByteBuffer.allocateDirect(3*INPUT*INPUT*Float.SIZE_BYTES).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        private var outputData=FloatArray(0)
+        private val central=IntArray(21*21)
         private val pixels=IntArray(INPUT*INPUT)
         private var low:Float?=null
         private var high:Float?=null
@@ -119,16 +121,18 @@ internal object CameraDenseDepthVideo {
                 resized.getPixels(pixels,0,INPUT,0,0,INPUT,INPUT)
                 for(i in pixels.indices)for(ch in 0..2){
                     val value=(pixels[i] ushr (16-8*ch) and 255)/255f
-                    tensorData[if(nhwc)i*3+ch else ch*INPUT*INPUT+i]=value
+                    tensorData.put(if(nhwc)i*3+ch else ch*INPUT*INPUT+i,value)
                 }
             }finally{if(resized!==frame)resized.recycle()}
-            OnnxTensor.createTensor(env,FloatBuffer.wrap(tensorData),shape).use{input->
+            tensorData.rewind()
+            OnnxTensor.createTensor(env,tensorData,shape).use{input->
                 session.run(mapOf(name to input)).use{output->
                     val result=output[0] as? OnnxTensor ?: error("Depth output missing")
                     val (oh,ow)=CameraDepthMath.outputDimensions((result.info as TensorInfo).shape)
                     val buffer=result.floatBuffer
                     require(buffer.remaining()==ow*oh){"Depth output contract mismatch"}
-                    val data=FloatArray(ow*oh);buffer.get(data)
+                    if(outputData.size!=ow*oh)outputData=FloatArray(ow*oh)
+                    val data=outputData;buffer.get(data)
                     val bounds=CameraDepthMath.range(data)
                     val l=low?.let{it*.7f+bounds.first*.3f}?:bounds.first
                     val u=high?.let{it*.7f+bounds.second*.3f}?:bounds.second
@@ -138,8 +142,8 @@ internal object CameraDenseDepthVideo {
                         val sy=(MAP-1-y)*oh/MAP;val sx=x*ow/MAP
                         map[y*MAP+x]=CameraDepthMath.normalized(data[sy*ow+sx],l,u).toByte()
                     }
-                    val central=ArrayList<Int>()
-                    for(y in 70..90)for(x in 70..90)central.add(map[y*MAP+x].toInt() and 255)
+                    var index=0
+                    for(y in 70..90)for(x in 70..90)central[index++]=map[y*MAP+x].toInt() and 255
                     central.sort()
                     val raw=central[central.size/2]/255f
                     val focus=prevFocus?.let{it*.65f+raw*.35f}?:raw
