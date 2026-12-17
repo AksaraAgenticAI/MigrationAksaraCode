@@ -29,7 +29,7 @@ internal object CameraNeuralMath {
 /**
  * ONNX Model Zoo ESPCN-style luminance model, 3x. No new runtime, no network access.
  * 224x224 tiles with 16-pixel context and cropped output borders.
- * Deliberately rejects large originals rather than downsampling and claiming extra resolution.
+ * Full source resolution; working-set admission accounts for both scaled output copies.
  */
 internal object CameraNeuralUpscale {
     private const val TILE = 224
@@ -44,21 +44,13 @@ internal object CameraNeuralUpscale {
         val data = context.assets.open("camera-neural/super-resolution-10.onnx").use { it.readBytes() }
         val sha = MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it.toInt() and 255) }
         check(sha == HASH) { "Camera neural model checksum mismatch." }
-        val source = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver,uri)) { decoder, info, _ ->
-            val w = info.size.width
-            val h = info.size.height
-            require(w in 1..1024 && h in 1..1024 && w.toLong()*h <= 800_000) {
-                "Neural 3x memerlukan imej resolusi rendah, maksimum 1024 piksel dan 0.8 MP."
-            }
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        }
+        val source=CameraImagePipeline.decodeFullResolution(context,uri,bytesPerPixel=84L,extra=128L*1024*1024,scale=SCALE)
         val w = source.width
         val h = source.height
         val ow = w*SCALE
         val oh = h*SCALE
         try {
-            val pixels = IntArray(w*h)
-            source.getPixels(pixels,0,w,0,0,w,h)
+            val sourceRow=IntArray(w)
             // Use platform filtered scaling for chroma; the ONNX graph predicts luminance.
             val output = Bitmap.createScaledBitmap(source,ow,oh,true).let { scaled ->
                 if (scaled.isMutable) scaled else {
@@ -71,16 +63,20 @@ internal object CameraNeuralUpscale {
                 CameraNeuralExecution.run(environment, data) { session ->
                         val input = session.inputNames.single()
                         val row = IntArray(CORE*SCALE)
-                        val patch = FloatArray(TILE*TILE)
+                        val patch = java.nio.ByteBuffer.allocateDirect(TILE*TILE*4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
                         for (y0 in 0 until h step CORE) for (x0 in 0 until w step CORE) {
                             currentCoroutineContext().ensureActive()
                             thermal()
-                            for (y in 0 until TILE) for (x in 0 until TILE) {
-                                val sy = (y0+y-BORDER).coerceIn(0,h-1)
-                                val sx = (x0+x-BORDER).coerceIn(0,w-1)
-                                patch[y*TILE+x] = CameraImageMath.luma(pixels[sy*w+sx])/255f
+                            for (y in 0 until TILE) {
+                                val sy=(y0+y-BORDER).coerceIn(0,h-1)
+                                source.getPixels(sourceRow,0,w,0,sy,w,1)
+                                for(x in 0 until TILE){
+                                    val sx=(x0+x-BORDER).coerceIn(0,w-1)
+                                    patch.put(y*TILE+x,CameraImageMath.luma(sourceRow[sx])/255f)
+                                }
                             }
-                            OnnxTensor.createTensor(environment,FloatBuffer.wrap(patch),longArrayOf(1,1,TILE.toLong(),TILE.toLong())).use { tensor ->
+                            patch.rewind()
+                            OnnxTensor.createTensor(environment,patch,longArrayOf(1,1,TILE.toLong(),TILE.toLong())).use { tensor ->
                                 session.run(mapOf(input to tensor)).use { result ->
                                     val prediction = result[0] as? OnnxTensor ?: error("Invalid neural output")
                                     val values = prediction.floatBuffer

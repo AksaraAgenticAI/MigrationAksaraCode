@@ -96,6 +96,21 @@ internal object CameraImageMath {
     }
 }
 
+/** Conservative working-set estimates, not device-class or fixed megapixel admission. */
+internal object CameraWorkingSet {
+    fun bytes(width:Int,height:Int,bytesPerPixel:Long,extra:Long=0):Long {
+        require(width in 1..32000&&height in 1..32000&&bytesPerPixel>0&&extra>=0)
+        return Math.addExact(Math.multiplyExact(width.toLong()*height,bytesPerPixel),extra)
+    }
+    fun available(context:Context):Long {
+        val mem=ActivityManager.MemoryInfo().also{context.getSystemService(ActivityManager::class.java).getMemoryInfo(it)}
+        return if(mem.lowMemory)0 else (mem.availMem-mem.threshold).coerceAtLeast(0)
+    }
+    fun requireBytes(context:Context,needed:Long){
+        require(needed>0&&needed<=available(context)){"Insufficient memory for requested resolution; original preserved"}
+        require(context.getSystemService(PowerManager::class.java).currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE){"Device too hot"}
+    }
+}
 internal object CameraImagePipeline {
     internal fun decode(context: Context, uri: Uri, maxEdge: Int, maxPixels: Long): Bitmap =
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
@@ -108,14 +123,13 @@ internal object CameraImagePipeline {
         }
 
     /** Output operations never silently resize. Refuse only when the working set exceeds measured memory. */
-    internal fun decodeFullResolution(context:Context,uri:Uri):Bitmap =
+    internal fun decodeFullResolution(context:Context,uri:Uri,bytesPerPixel:Long=16L,extra:Long=0,scale:Int=1):Bitmap =
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver,uri)){decoder,info,_->
             val w=info.size.width;val h=info.size.height
             require(w in 1..32000&&h in 1..32000){"Invalid image dimensions"}
-            val mem=ActivityManager.MemoryInfo().also{context.getSystemService(ActivityManager::class.java).getMemoryInfo(it)}
-            // Conservative allowance for decoded image, destination, decoder scratch and row buffers.
-            val needed=w.toLong()*h*16L+w*16L
-            require(!mem.lowMemory&&needed<= (mem.availMem-mem.threshold).coerceAtLeast(0L)){"Insufficient memory for full-resolution processing; original preserved"}
+            require(scale>0&&w.toLong()*scale<=65535&&h.toLong()*scale<=65535){"Output exceeds JPEG dimensions"}
+            require(w.toLong()*h*scale*scale<=Int.MAX_VALUE/4L){"Output exceeds bitmap allocation range"}
+            CameraWorkingSet.requireBytes(context,CameraWorkingSet.bytes(w,h,bytesPerPixel,extra+w*16L))
             decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
         }
 

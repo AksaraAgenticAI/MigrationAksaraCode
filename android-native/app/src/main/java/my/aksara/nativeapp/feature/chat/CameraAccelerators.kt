@@ -55,12 +55,12 @@ import java.security.MessageDigest
             val power=context.getSystemService(PowerManager::class.java)
             fun guard(){
                 val memory=ActivityManager.MemoryInfo().also{context.getSystemService(ActivityManager::class.java).getMemoryInfo(it)}
-                require(!memory.lowMemory && memory.availMem>=512L*1024*1024){"Memori tidak mencukupi."}
+                require(!memory.lowMemory){"Memori tidak mencukupi."}
                 require(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE){"Peranti terlalu panas."}
             }
             guard()
             val vulkan=effect==CameraImageEffect.VULKAN_SR
-            val src=CameraImagePipeline.decode(context,uri,if(vulkan) 1024 else 4096,if(vulkan) 500_000L else 8_000_000L)
+            val src=CameraImagePipeline.decodeFullResolution(context,uri,bytesPerPixel=if(vulkan)76L else 32L,extra=if(vulkan)512L*1024*1024 else 0L,scale=if(vulkan)4 else 1)
             try{
                 val w=src.width;val h=src.height
                 val result=Bitmap.createBitmap(w*(if(vulkan)4 else 1),h*(if(vulkan)4 else 1),Bitmap.Config.ARGB_8888)

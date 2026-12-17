@@ -101,5 +101,6 @@ test("Simple camera output effects retain original resolution with a row-local k
  assert.match(pipeline,/val bitmap = decodeFullResolution\(context, uri\)/);
  assert.match(pipeline,/CameraImageMath.transformRow\(/);
  assert.match(pipeline,/mem.availMem-mem.threshold/);
+ assert.match(pipeline,/CameraWorkingSet.requireBytes/);
  assert.doesNotMatch(pipeline,/decode\(context, uri, MAX_EDGE, MAX_PIXELS\)/);
 });
