@@ -13,24 +13,25 @@ class PortalLayoutTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
     @Test fun sasteraOpensReadOnlyLibraryDirectly(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
-        compose.onNodeWithText("Sastera").performScrollTo().performClick()
+        compose.onNodeWithText("Literature").performScrollTo().performClick()
         compose.onNodeWithText("AMARAN: KAWASAN SASTERA DILINDUNGI").assertDoesNotExist()
         compose.onNodeWithText("PERMANENT READ-ONLY · ACCESS DENIED").assertDoesNotExist()
-        compose.onNodeWithText("Perpustakaan AKSARA · Native").assertExists()
-        compose.onNodeWithText("Baca novel · Antara Cahaya dan Gelap").assertExists()
+        compose.onNodeWithText("Library").assertExists()
+        compose.waitUntil(5_000L){compose.onAllNodesWithText("TRAGEDI SESEORANG MENCINTAIMU").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("TRAGEDI SESEORANG MENCINTAIMU").assertExists()
     }
 
     @Test fun literaryLibraryCanBeClosed(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
-        compose.onNodeWithText("Sastera").performScrollTo().performClick()
-        compose.onNodeWithText("Perpustakaan AKSARA · Native").assertExists()
+        compose.onNodeWithText("Literature").performScrollTo().performClick()
+        compose.onNodeWithText("Library").assertExists()
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithText("Perpustakaan AKSARA · Native").assertDoesNotExist()
+        compose.onNodeWithText("Library").assertDoesNotExist()
     }
 
     @Test fun hubOnlyShowsFiveCurrentDestinations(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
-        listOf("Browser","Sastera","Image Generation","Music Player","Video Editor").forEach { compose.onNodeWithText(it).assertExists() }
+        listOf("Browser","Literature","Image Generation","Music Player","Video Editor").forEach { compose.onNodeWithText(it).assertExists() }
     }
 
     @Test fun attachmentChoicesFitWithoutScrollingOnStandardScreen(){
@@ -50,7 +51,7 @@ class PortalLayoutTest {
         compose.setContent { Box(Modifier.fillMaxWidth().height(360.dp)) {
             AksaraScreen(ChatState(loaded=true),initialOverlay="portal")
         }}
-        for(label in listOf("Browser","Sastera","Image Generation","Music Player","Video Editor")) {
+        for(label in listOf("Browser","Literature","Image Generation","Music Player","Video Editor")) {
             compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
         }
     }

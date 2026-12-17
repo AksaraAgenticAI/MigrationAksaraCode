@@ -25,6 +25,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 /** Navigation rows have one shared glass parent, no dividers or redundant next icons. */
 @Composable internal fun AksaraSettingsCluster(content:@Composable ColumnScope.()->Unit) {
@@ -160,17 +162,27 @@ private fun wallpaperDisplayName(id:String):String =
     bitmap?.let { Image(it,null,Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)),contentScale=ContentScale.Crop) }
 }
 @Composable private fun AppearancePreview() {
+    val previewBackdrop=remember{HazeState()}
     Box(Modifier.fillMaxWidth().height(132.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(17.dp))) {
-        ChatWallpaper(Modifier.fillMaxSize(),ocean=true)
-        Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                listOf("menu","search","grid","settings").forEach { AksaraIcon(it,Modifier.size(22.dp),AksaraColors.foregroundInk) }
-            }
-            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp,role=LiquidGlassRole.Row) {
-                Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                    AksaraIcon("adaptive_ai",Modifier.size(20.dp),AksaraColors.foregroundInk)
-                    AksaraText("Adaptive AI",Modifier.weight(1f).padding(start=8.dp),size=12f,color=AksaraUnifiedGlass.primary,weight=500)
-                    AksaraText(uiLabel("Ready","Sedia"),size=10f,color=AksaraUnifiedGlass.ready)
+        ChatWallpaper(Modifier.fillMaxSize().hazeSource(previewBackdrop),ocean=true)
+        CompositionLocalProvider(LocalBackdrop provides previewBackdrop,LocalFluidityIme provides false){
+            Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    listOf("menu","search","grid","settings").forEach { AksaraIcon(it,Modifier.size(22.dp),AksaraColors.foregroundInk) }
+                }
+                // A passive preview of the live idle composer, not a second input or voice owner.
+                AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=48.dp),radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+                    AdaptiveComposerLayout(draft="",style=AksaraTypography.style(16f,24f).copy(fontFamily=FluidityTypography.body),
+                        animate=false,inlineOnly=true,
+                        attachment={Box(Modifier.size(40.dp),contentAlignment=Alignment.Center){
+                            AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
+                        }},
+                        editor={Box(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp),contentAlignment=Alignment.Center){
+                            AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),fontSize=11f)
+                        }},
+                        actions={Box(Modifier.size(40.dp),contentAlignment=Alignment.Center){
+                            AksaraIcon("mic",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
+                        }})
                 }
             }
         }

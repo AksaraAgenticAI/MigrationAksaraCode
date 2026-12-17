@@ -170,3 +170,18 @@ test("welcome footer spacing preserves typography and Message preview uses owner
  assert.match(h,/plainMessagePreview\(session.title\), size = 12f, weight = 650/);
  assert.match(h,/plainMessagePreview\(session.messages.lastOrNull\(\)\?\.text.orEmpty\(\)\).take\(65\),\s*size = 12f, line = 16.8f, weight = 550,\s*color = AksaraColors.muted/);
 });
+
+test("appearance preview reuses the idle composer and current navigation labels",()=>{
+ const c=read(main+"feature/chat/AksaraCustomize.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),q=read(main+"feature/chat/AksaraSearchHub.kt"),h=read(main+"feature/chat/AksaraHub.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),x=read(cortex+"CortexPreviewScreen.kt");
+ const preview=c.slice(c.indexOf("fun AppearancePreview()"),c.indexOf("fun ColorEditor("));
+ assert.match(preview,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(previewBackdrop\)/);
+ assert.match(preview,/AdaptiveComposerLayout\(draft=""/);
+ assert.match(preview,/AksaraIcon\("attachment-plus"[\s\S]*AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything\.\.\."[\s\S]*AksaraIcon\("mic"/);
+ assert.doesNotMatch(preview,/Adaptive AI|BasicTextField|ComposerVoiceButton/);
+ assert.match(s,/AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
+ assert.match(q,/Triple\("About","info","settings:Tentang Aksara"\)/);
+ assert.match(x,/AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
+ assert.match(x,/else if\(title=="About Cortex"\)uiLabel\("About","Tentang"\)/);
+ assert.match(h,/HubDestination\("Literature"[^\n]*"literary-notice"\)/);
+ assert.match(o,/"library"->"Library"/);
+});

@@ -1023,7 +1023,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     AksaraSettingsCluster {
                         AksaraSettingsRow("Report a Problem","report-issue",{dialog="Settings:Report a Problem"},iconColor=AksaraUnifiedGlass.primary)
                         AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{dialog="Settings:Privacy"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-                        AksaraSettingsRow("About Cortex","info",{dialog="Settings:About Cortex"},iconColor=AksaraUnifiedGlass.primary)
+                        AksaraSettingsRow(uiLabel("About","Tentang"),"info",{dialog="Settings:About Cortex"},iconColor=AksaraUnifiedGlass.primary)
                     }
                 }
                 "Account" -> LocalAccountSettings()
@@ -1059,7 +1059,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                             }
                             AksaraText("AKSARA CORTEX",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraUnifiedGlass.primary)
                             AksaraText("UNIFIED EXECUTION ENGINE",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
-                            AksaraText("A native Linux environment for autonomous agents, software development and system execution on Android.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary)
+                            AksaraText("A native Linux environment for autonomous agents, software development and system execution on Android.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                             Spacer(Modifier.height(2.dp))
                             AksaraText("Part of the Aksara ecosystem",size=10.5f,weight=550,color=AksaraUnifiedGlass.primary)
                         }
@@ -1501,7 +1501,7 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title in setOf("SSH","Execution Environment"),refinedWallpaperOptics=title in setOf("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex")) {
         val compact=title in setOf("Settings","System Monitor","About Cortex") || title in setOf("SSH","Execution Environment")
         Column((if(compact)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
-            AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else title,onClose,size=19f)
+            AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else if(title=="About Cortex")uiLabel("About","Tentang") else title,onClose,size=19f)
             // Tutorial Library owns a bounded LazyColumn; Smart Clipboard keeps its own scroll behavior.
             val bodyModifier=when(title) {
                 "System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()

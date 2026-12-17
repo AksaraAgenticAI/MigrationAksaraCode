@@ -37,3 +37,8 @@ No implementation or benchmark improvement is claimed by this scope commit.
 ## Owner minor UI refinement
 - Main Chat welcome footer: center the original three items with up to 16dp between them, using remaining measured width on compact viewports rather than shrinking existing text further. Retain existing 11.5sp base, existing fit calculation, weight 500, icons, 4dp icon/text gap and routes. Single-line physical fit remains to be checked.
 - Message dialog recent-session preview/count: 12sp / 550 with proportional 16.8sp line height. Preserve title typography, color, search, New Chat and other routes. Added targeted source regression assertions. No physical verification claimed.
+
+## Owner-approved appearance and navigation polish
+- Shared Wallpaper/Colors preview uses the current idle composer layout, glass role, radius, attachment/mic vectors and placeholder. Local preview wallpaper is its own Haze source; no real editor, voice permission or fake operation status. Header icons and all wallpaper choices retained.
+- Main Chat and Cortex Settings rows and dialog headers display About (Tentang when Malay UI selected); existing internal routes and logos retained. Center Cortex description only, preserve all About copy.
+- Aksara HUB Literature and Library header replace Sastera and Perpustakaan AKSARA; search shortcuts follow the new names. Original titles/poem text, protected layout and routes unchanged. Updated affected source assertions and instrumentation expectations.
