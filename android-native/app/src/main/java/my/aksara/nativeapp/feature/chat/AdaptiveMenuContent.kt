@@ -95,7 +95,7 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
     val verifiedFree=state.providerHealth?.providers?.count{it.id in ProviderConnectionStatus.expected&&it.status=="online"}
     val readyFree=state.providerHealth?.providers?.count{it.id in ProviderConnectionStatus.expected&&it.status=="ready"}
     val localStatus=when{localFailed->"Unavailable";localRows==null->"Checking";localRows.orEmpty().any{it.selected}->"Default";localRows.orEmpty().any{it.installed}->"Installed";localRows.orEmpty().any{it.available}->"Not installed";else->"Unavailable"}
-    val agentStatus=when{installed>0->"Installed · $installed/2";agents.any{it=="Checking"}->"Checking";agents.any{it=="Setup Required"}->"Setup required";agents.any{it=="Interrupted"}->"Interrupted";agents.all{it=="Not Installed"}->"Not installed";else->"Unverified"}
+    val agentStatus=when{installed==2->"Installed";installed==1->"Partially Ready · 1/2";agents.any{it=="Checking"}->"Checking";agents.any{it=="Setup Required"}->"Setup required";agents.any{it=="Interrupted"}->"Interrupted";agents.all{it=="Not Installed"}->"Not installed";else->"Unverified"}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         AdaptiveMenuRoutes.groups.forEach{id->
             Row(Modifier.fillMaxWidth().heightIn(min=44.dp).then(if(id==AdaptiveMenuRoutes.DREAMING)Modifier else Modifier.aksaraBouncyClick{onOpen(id)}).padding(horizontal=4.dp),

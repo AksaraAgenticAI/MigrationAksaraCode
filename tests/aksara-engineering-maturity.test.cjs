@@ -219,7 +219,7 @@ test("New Chat stays in Search while Session management is reached through Memor
 
 test("unified dialog chrome has no optional subtitle or redundant tutorial footer",()=>{
   const m=read(main+"feature/chat/AksaraGlassModal.kt"),h=read(main+"feature/chat/AksaraHub.kt"),t=read(main+"feature/today/TutorialScreen.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
-  assert.match(m,/fun AksaraDialogHeader\(title:String,onBack:\(\)->Unit,size:Float=19f,closeModal:Boolean=true\)/);
+  assert.match(m,/fun AksaraDialogHeader\(title:String,onBack:\(\)->Unit,size:Float=19f,closeModal:Boolean=true,onSettings:\(\(\)->Unit\)\?=null\)/);
   assert.doesNotMatch(m,/subtitle:String|AksaraText\(subtitle/);
   assert.doesNotMatch(h,/subtitle=tool\.description/);
   assert.doesNotMatch(t,/subtitle=TutorialRegistry\.SUBTITLE|Panduan berdasarkan kod/);

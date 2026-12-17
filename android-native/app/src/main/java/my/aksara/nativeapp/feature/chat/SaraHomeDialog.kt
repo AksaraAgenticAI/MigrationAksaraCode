@@ -97,7 +97,7 @@ internal val saraTellGroups=listOf(
                 width=120.dp,height=108.dp,description="Sara")
             if(page=="settings"){
                 AksaraDialogHeader("Sara Assistant",::back,closeModal=false)
-                SaraAssistantSettingsContent(onOpenSara={page="home"})
+                SaraAssistantSettingsContent(onOpenSara={page="home"},showMascot=showMascot)
             }else if(page=="support"){
                 AksaraDialogHeader(uiLabel("You're not alone","Awak tidak keseorangan"),::back,closeModal=false)
                 SaraSupportHelplines()
@@ -267,10 +267,6 @@ internal val saraHelplines=listOf(
         }catch(_:android.content.ActivityNotFoundException){dialerUnavailable=true}
         catch(_:SecurityException){dialerUnavailable=true}
     }
-    AksaraText(uiLabel("I'm here for you.","Saya ada untuk awak."),Modifier.fillMaxWidth(),
-        size=19f,weight=600,textAlign=TextAlign.Center)
-    AksaraText(uiLabel("You don't have to go through everything alone.","Awak tidak perlu menghadapi semuanya seorang diri."),
-        Modifier.fillMaxWidth(),size=12f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
     listOf(saraHelplines.filterNot{it.emergency},saraHelplines.filter{it.emergency}).forEach{group->
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp)){
@@ -343,12 +339,12 @@ internal val saraHelplines=listOf(
 
 
 /** Both Account and Sara Home use the same presentation preference and controls. */
-@Composable internal fun SaraAssistantSettingsContent(onOpenSara:(()->Unit)?){
+@Composable internal fun SaraAssistantSettingsContent(onOpenSara:(()->Unit)?,showMascot:Boolean=true){
     val appearance=LocalAksaraAppearance.current ?: return
     val modes=SaraMascotVisibility.entries
     val labels=listOf(uiLabel("Visible","Kelihatan"),uiLabel("Minimized","Dikecilkan"),uiLabel("Hidden","Tersembunyi"))
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        SaraCharacterSlot(SaraCharacterSurface.HOME,SaraMotionState.IDLE,engaged=true,width=85.dp,height=76.dp,
+        if(showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,SaraMotionState.IDLE,engaged=true,width=85.dp,height=76.dp,
             modifier=Modifier.align(Alignment.CenterHorizontally),description="Sara")
         AksaraText("I'm here for you.",Modifier.fillMaxWidth(),size=16f,weight=600,textAlign=TextAlign.Center)
         AksaraText(uiLabel("Mascot Visibility","Keterlihatan Maskot"),size=13f,weight=600)

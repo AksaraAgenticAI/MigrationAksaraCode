@@ -96,7 +96,8 @@ internal fun AksaraSettings(
                     } else if(expanded=="sara-assistant") {
                         val openSara=LocalSaraOpenRequest.current
                         val dismiss=LocalModalDismiss.current
-                        SaraAssistantSettingsContent(onOpenSara=openSara?.let{request->{
+                        val showMascot=LocalWorkspaceActivity.current.isEmpty()&&LocalWorkspaceAmbient.current==null&&LocalWorkspaceNotice.current==null&&!state.busy&&state.error==null&&state.visibleSaraReceipt(AksaraMonotonicClock.nowMillis())==null
+                        SaraAssistantSettingsContent(showMascot=showMascot,onOpenSara=openSara?.let{request->{
                             val action:()->Unit={onClose();request()}
                             if(dismiss!=null)dismiss(action)else action()
                         }})

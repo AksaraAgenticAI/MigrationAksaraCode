@@ -483,7 +483,7 @@ internal object ChatGptTrialOwner {
                             trial.chosen==model.slug&&trial.blocked.isNotBlank()->uiStatusLabel(trial.blocked)
                             else->null
                         }
-                        modelStatus?.let{AksaraText(it,size=10f,color=AksaraUnifiedGlass.secondary)}
+                        modelStatus?.let{AksaraText(it,size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.End)}
                     }
                 }
                 if(trial.diagnostic.isNotBlank())AksaraText(uiStatusLabel(trial.diagnostic),size=11f,color=AksaraUnifiedGlass.secondary)

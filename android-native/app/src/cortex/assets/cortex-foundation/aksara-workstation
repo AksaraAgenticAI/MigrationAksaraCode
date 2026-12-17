@@ -101,12 +101,22 @@ else
 fi
 
 tool_fail=0
-for tool in git gh readelf gdb patch diff nano java javac /usr/bin/strace python3 node npm pnpm gcc g++ clang rustc cargo go perl ruby php lua5.4 cmake make ninja meson ffmpeg ffprobe convert sqlite3 curl aria2c dig ip tmux zsh fish rg jq yq rsync screen vim nvim micro opencode hermes pkg aksara-capabilities aksara-setup-storage aksara-native; do
+for tool in git gh readelf gdb patch diff nano java javac /usr/bin/strace python3 node npm pnpm gcc g++ clang rustc cargo go perl ruby php lua5.4 cmake make ninja meson ffmpeg ffprobe convert sqlite3 curl aria2c dig ip tmux zsh fish rg jq yq rsync screen nvim micro opencode hermes pkg aksara-capabilities aksara-setup-storage aksara-native; do
   if ! command -v "$tool" >/dev/null; then
     echo "TOOL FAIL $tool missing"
     tool_fail=1
   fi
 done
+# Fresh sealed payloads must contain full Vim, not just an editor alias.
+# Existing installations remain usable and may repair this optional utility explicitly.
+if command -v vim >/dev/null && [ -x /usr/bin/vim.basic ] && dpkg-query -W -f='${db:Status-Abbrev}' vim | grep -E '^ii' >/dev/null && timeout 15 /usr/bin/vim.basic --version | grep -F 'VIM - Vi IMproved' >/dev/null; then
+  echo "VIM PASS"
+elif [ "${1:-}" = "--runtime" ]; then
+  echo "[MISSING] Vim (existing workspace; install vim explicitly if needed)"
+else
+  echo "TOOL FAIL full Vim package missing or not executable"
+  tool_fail=1
+fi
 # Termux-style package and Android storage compatibility entry points.
 pkg help >/dev/null
 pkg list-installed >/dev/null

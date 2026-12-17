@@ -363,5 +363,9 @@ test('isolated tar builder restores POSIX temporary directory and probes unprivi
 test("Vim is provisioned in both sealed and explicit full-capability paths and checked by workstation smoke",()=>{
   assert.match(build,/packages=\([^\n]*\bvim\b/);
   assert.match(smoke,/packages=\([^\n]*\bvim\b/);
-  assert.match(smoke,/for tool in [^\n]*\bvim\b/);
+  assert.match(smoke,/command -v vim/);
+  assert.match(smoke,/dpkg-query -W -f=.+ vim/);
+  assert.match(smoke,/\/usr\/bin\/vim\.basic --version/);
+  assert.match(smoke,/TOOL FAIL full Vim package missing or not executable/);
+  assert.match(smoke,/\[MISSING\] Vim \(existing workspace/);
 });
