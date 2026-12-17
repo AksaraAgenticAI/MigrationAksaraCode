@@ -29,9 +29,9 @@ import my.aksara.nativeapp.core.storage.PersonalGoals
 internal data class SaraTellGroup(val id:String,val en:String,val ms:String,val icon:String,val topics:List<String>)
 internal val saraTellGroups=listOf(
     SaraTellGroup("about","About You","Tentang Awak","person-outline",listOf("about_me","my_preferences","something_else")),
-    SaraTellGroup("life","Life & Experiences","Kehidupan & Pengalaman","book-open",listOf("my_experiences","important_moments")),
-    SaraTellGroup("interests","Interests & Passions","Minat & Kegemaran","heart",listOf("my_interests","my_favourite_things")),
-    SaraTellGroup("goals","Goals & Aspirations","Matlamat & Aspirasi","compass",listOf("my_dreams"))
+    SaraTellGroup("life","Life & Experiences","Kehidupan & Pengalaman","sara-tell-life",listOf("my_experiences","important_moments")),
+    SaraTellGroup("interests","Interests & Passions","Minat & Kegemaran","react",listOf("my_interests","my_favourite_things")),
+    SaraTellGroup("goals","Goals & Aspirations","Matlamat & Aspirasi","sara-tell-goals",listOf("my_dreams"))
 )
 
 /** The existing shared modal host, not a second chat, memory store or task engine. */
@@ -92,8 +92,6 @@ internal val saraTellGroups=listOf(
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             if(page=="home"&&showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,if(homePulse||switchTarget!=null)SaraMotionState.GREETING else SaraMotionState.IDLE,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),
                 width=120.dp,height=108.dp,description="Sara")
-            if(page=="home")AksaraButton(uiLabel("Support & Helplines","Sokongan & Talian Bantuan"),{page="support"},
-                Modifier.fillMaxWidth().semantics{testTag="sara-support-entry"},height=36.dp)
             if(page=="support"){
                 AksaraDialogHeader(uiLabel("Support & Helplines","Sokongan & Talian Bantuan"),::back,closeModal=false)
                 AksaraText(uiLabel("You don't have to go through everything alone.","Awak tidak perlu menghadapi semuanya seorang diri."),size=14f,line=21f)
@@ -155,7 +153,7 @@ internal val saraTellGroups=listOf(
                         }
                         val review=onMemoryReview
                         AksaraText(uiLabel("Your memories, your control.","Memori awak, kawalan awak."),
-                            Modifier.fillMaxWidth().then(if(review!=null)Modifier.aksaraMotionClick(onClick={finish(review)}) else Modifier)
+                            Modifier.fillMaxWidth().then(if(review!=null)Modifier.aksaraMotionClick(onClick=review) else Modifier)
                                 .padding(vertical=8.dp).semantics{testTag="sara-tell-memory-control"},
                             size=11f,weight=500,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
                     }else{
@@ -237,6 +235,8 @@ internal val saraTellGroups=listOf(
                     }else AksaraText(uiLabel("A letter is unavailable right now.","Surat belum tersedia buat masa ini."))
                 }
             }
+            if(page=="home")AksaraButton(uiLabel("Support & Helplines","Sokongan & Talian Bantuan"),{page="support"},
+                Modifier.fillMaxWidth().semantics{testTag="sara-support-entry"},height=36.dp)
         }
     }
     }

@@ -86,6 +86,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
             if(policyError)AksaraText(uiLabel("Could not save setting.","Tetapan gagal disimpan."),size=11f,color=AksaraSemanticColour.error)
         }
         if(details)PrivacySection(uiLabel("Data Privacy","Privasi Data")){
+            PrivacyNote(uiLabel("Control how Aksara accesses and shares your data. Cloud providers process requests under their own terms.","Kawal cara Aksara mengakses dan berkongsi data. Penyedia awan memproses permintaan mengikut terma masing-masing."))
             run {
                 PrivacyNote(uiLabel("Local account and session storage. JSON export contains plain-text session archives, not original attachments or memory. Remote retention and training are controlled by each provider.","Akaun dan sesi disimpan setempat. Eksport JSON mengandungi arkib sesi teks biasa, bukan lampiran asal atau memori. Retensi dan latihan awan dikawal penyedia masing-masing."))
                 AksaraText("ML Kit OCR",size=13f,weight=650)

@@ -1,0 +1,49 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const base=path.join(__dirname,"../android-native/app/src");
+const read=p=>fs.readFileSync(path.join(base,p),"utf8");
+const chat="main/java/my/aksara/nativeapp/feature/chat/";
+const sara=read(chat+"SaraHomeDialog.kt");
+const vectors=read("main/java/my/aksara/nativeapp/core/design/AksaraVectorIcons.kt");
+const privacy=read(chat+"AksaraPrivacyDataControl.kt");
+const cortex=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+test("four Tell Me groups retain every original topic, with registered distinct icons",()=>{
+ const groups=[...sara.matchAll(/SaraTellGroup\("([^"]+)","([^"]+)","([^"]+)","([^"]+)",listOf\(([^)]+)\)\)/g)];
+ assert.equal(groups.length,4);
+ assert.equal(new Set(groups.map(g=>g[4])).size,4);
+ for(const g of groups) assert.ok(vectors.includes('"'+g[4]+'" to listOf('),g[4]);
+ const actual=groups.flatMap(g=>[...g[5].matchAll(/"([^"]+)"/g)].map(m=>m[1])).sort();
+ const catalogue=JSON.parse(read("main/assets/sara/05_tell_me.json")).content.topics.map(x=>x.id).sort();
+ assert.deepEqual(actual,catalogue);
+ assert.ok(sara.includes("saraTellGroups.chunked(2)"));
+ const footer=sara.slice(sara.indexOf('AksaraText(uiLabel("Your memories, your control."'),sara.indexOf('}else{',sara.indexOf('AksaraText(uiLabel("Your memories, your control."')));
+ assert.ok(footer.includes("onClick=review"));
+ assert.ok(footer.includes("textAlign=TextAlign.Center"));
+ assert.doesNotMatch(footer,/AksaraIcon|Manage Memory|chevron/);
+ assert.ok(sara.includes('SaraDiscoverySection(tell,id,english'));
+});
+test("privacy keeps controls and expandable disclosures",()=>{
+ assert.ok(privacy.includes("You control your personal data, memories and connected services."));
+ assert.ok(privacy.includes("Read full policy"));
+ for(const term of ["Context Sharing","Access Lock","Voice Data","Data Sharing","Delete Local Chat Data","ML Kit OCR","remote deletion"]) assert.ok(privacy.includes(term),term);
+ assert.ok(privacy.includes('if(details)PrivacySection(uiLabel("Data Privacy"'));
+});
+test("Cortex gates unavailable local agents and uses existing consent owner",()=>{
+ assert.ok(cortex.includes('slot!=CortexSlot.MAIN&&status!="Ready"'));
+ assert.ok(cortex.includes('val available=slot==CortexSlot.MAIN||runtimeReady'));
+ assert.ok(cortex.includes('Modifier.semantics{disabled()}'));
+ assert.ok(cortex.includes('onAgree={vm.submit("agree")}'));
+ assert.ok(cortex.includes('status=="Setup" && (text.trim().equals("setuju", true)||text.trim().equals("agree", true))'));
+ assert.ok(cortex.includes('"Setup"->uiLabel("Install Ubuntu"'));
+ assert.ok(cortex.includes('"Error"->uiLabel("Repair Runtime"'));
+ assert.ok(!cortex.includes("Initialize Ubuntu first."));
+ assert.ok(!cortex.includes("Runtime is not ready."));
+});
+test("Sara support entry does not depend on loaded catalogue or inferred emotion",()=>{
+ assert.ok(sara.includes('if(page=="home")AksaraButton(uiLabel("Support & Helplines"'));
+ assert.ok(sara.includes('if(page=="support"){'));
+ assert.ok(sara.includes('testTag="sara-support-entry"'));
+});

@@ -1848,7 +1848,6 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
                 Text(uiStatusLabel("Awaiting Consent"),color=uiTextColor(muted),fontSize=12.sp,maxLines=1)
             }
             CortexModalAction(uiLabel("Agree & Install","Setuju dan pasang"),"download",onAgree)
-
         }
     }
 }
