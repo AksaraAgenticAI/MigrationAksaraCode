@@ -59,7 +59,7 @@ private fun AgentMarkdown(value:String) {
 @Composable
 internal fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,status:String?=null,onMenu:((String)->Unit)?=null){
     if(value.isEmpty())return
-    val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Guest") else when(slot){CortexSlot.MAIN->"SSH Terminal";CortexSlot.OPENCODE->"OpenCode Agent";CortexSlot.HERMES->"Hermes Agent"}
+    val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Developer") else when(slot){CortexSlot.MAIN->"SSH Terminal";CortexSlot.OPENCODE->"OpenCode Agent";CortexSlot.HERMES->"Hermes Agent"}
     val bubbleShape=RoundedCornerShape(22.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=4.dp)){
         val cap=maxWidth*(if(fromUser).85f else .94f)
