@@ -96,7 +96,15 @@ test("Sara Assistant is a shared presentation preference with a recovery route, 
  assert.ok(sara.includes('AksaraDialogHeader("",::back,closeModal=false,onSettings={page="settings"})'));
  assert.ok(nav.includes('mascotVisibility!=SaraMascotVisibility.HIDDEN'));
  assert.ok(nav.includes('if(minimized)34.dp else 68.dp'));
- assert.ok(nav.includes('islandOccupiesSpace||standaloneIdle||(workspaceCharacter&&showSaraAnchor'));
+ assert.ok(nav.includes('islandOccupiesSpace||(workspaceCharacter&&showSaraAnchor'));
+ assert.ok(nav.includes('val playfulSpeechEnabled=idleEnabled&&workspaceCharacter'));
+ assert.ok(nav.includes('remember(playfulSpeechEnabled){mutableStateOf<String?>(null)}'));
+ assert.ok(nav.includes('LaunchedEffect(playfulSpeechEnabled)'));
+ assert.ok(nav.includes('if(playfulSpeechEnabled)while(true)'));
+ assert.ok(nav.includes('val visibleIdle=idlePhrase.takeIf{playfulSpeechEnabled}'));
+ assert.ok(nav.includes('if(playfulSpeechEnabled&&!sharedCharacter)AnimatedVisibility'));
+ assert.ok(!nav.includes('standaloneIdle'));
+ assert.ok(nav.includes('LaunchedEffect(idleEnabled,motion)'));
  assert.ok(nav.includes('if(showCharacter&&saraShortcutsOpen)SaraHomeDialog'));
  assert.ok(nav.includes('if(saraOpenRequested&&allowInteraction&&showCharacter&&showSaraAnchor)'));
  assert.ok(screen.includes('LocalSaraOpenRequest provides {saraOpenRequested=true}'));
