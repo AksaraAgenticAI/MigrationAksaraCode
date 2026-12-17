@@ -82,7 +82,9 @@ internal fun StudioTemplateGallery(onSelect:(ImageTemplate)->Unit) {
                             HumanisticAsset(template.artwork,Modifier.size(48.dp))
                         }
                         AksaraText(uiLabel(when(template.id){"portrait"->"Portrait";"fantasy"->"Fantasy";"literature"->"Literature";"book"->"Book Cover";"cinema"->"Cinematic";"product"->"Product";"comic"->"Comic";"architecture"->"Architecture";"cosmos"->"Cosmos";"fashion"->"Fashion";else->template.title},template.title),size=12.5f,weight=700,color=AksaraUnifiedGlass.primary)
-                        AksaraText(template.ratio,size=10.5f,color=AksaraUnifiedGlass.secondary)
+                        AksaraText(uiLabel(when(template.id){
+                            "poster"->"Editorial typography";"interior"->"Minimal 3D room";"logo"->"Brand identity";"illustration"->"Character art";"portrait"->"Studio photography";"sticker"->"Icons & stickers";"fantasy"->"Imaginary worlds";"literature"->"Poetry illustration";"book"->"Literary editorial";"wallpaper"->"Phone";"cinema"->"Film frame";"product"->"Premium campaign";"comic"->"Story panel";"architecture"->"Spatial concept";"cosmos"->"Space & science";"fashion"->"Visual editorial";else->template.subtitle.substringBefore(" · ")
+                        },template.subtitle.substringBefore(" · "))+" · "+template.ratio,size=10.5f,color=AksaraUnifiedGlass.secondary)
                     }
                 }
             }

@@ -1063,6 +1063,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val keyboard = LocalSoftwareKeyboardController.current
     val workspaceNavigation=LocalWorkspaceNavigation.current
     var connectorsParent by remember { mutableStateOf<String?>(null) }
+    var libraryFromShortcut by remember { mutableStateOf(false) }
     fun open(requested: String) {
         if(speech.owner!=null||voiceFoundation!=null)cancelSpeech()
         composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false
@@ -1074,6 +1075,7 @@ const val WelcomeText = "Good to see you, curious mind."
             else -> requested
         }
         focus.clearFocus(); keyboard?.hide()
+        if(value=="library-shortcut"){libraryFromShortcut=true;literarySearchId=-1;overlay="library";return}
         if(value.startsWith("literary-notice:")){
             literarySearchId=value.substringAfter(':').toIntOrNull()?:-1
             overlay="library"
@@ -1141,7 +1143,8 @@ const val WelcomeText = "Good to see you, curious mind."
         if(overlay in setOf("tutorial-draft","undo-draft"))pendingTutorialDraft=null
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
-            "library","novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
+            "library"->if(libraryFromShortcut){libraryFromShortcut=false;null}else "portal"
+            "novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
             "plugins","mcp-plugins"->"connectors"
             "smart-clipboard","web-search-info"->"attachments"
             "connectors"->connectorsParent.also{connectorsParent=null}
@@ -1267,7 +1270,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(itemGap,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
                                     shortcuts.forEach { (title,question,artwork) ->
                                         Box(Modifier.height(37.dp)
-                                            .aksaraBouncyClick { when(title){"Words of Wisdom"->open("quote-library");"Puisi Gaya Bebas"->open("library");"Beyond the Code"->open("beyond-the-code");else->onJourney(question)} }.padding(horizontal=1.dp),contentAlignment=Alignment.Center) {
+                                            .aksaraBouncyClick { when(title){"Words of Wisdom"->open("quote-library");"Puisi Gaya Bebas"->open("library-shortcut");"Beyond the Code"->open("beyond-the-code");else->onJourney(question)} }.padding(horizontal=1.dp),contentAlignment=Alignment.Center) {
                                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
                                                 AksaraIcon(artwork,Modifier.size(12.dp),AksaraUnifiedGlass.primary)
                                                 AksaraText(title,size=11.5f*fit,line=16.1f*fit,weight=500,color=AksaraColors.text,maxLines=1,softWrap=false)

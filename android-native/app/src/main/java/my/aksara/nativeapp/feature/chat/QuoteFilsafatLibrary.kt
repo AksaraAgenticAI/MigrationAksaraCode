@@ -64,11 +64,7 @@ internal val beyondTheCodeGroups = linkedMapOf(
     var chapter by remember{mutableStateOf<LocalJourneyEntry?>(null)}
     val entries by produceState<List<LocalJourneyEntry>?>(null,context){
         value=try{withContext(Dispatchers.IO){
-            val rows=org.json.JSONArray(context.assets.open("journey.json").bufferedReader().use{it.readText()})
-            (0 until minOf(30,rows.length())).map{ i ->
-                val row=rows.getJSONObject(i)
-                LocalJourneyEntry(row.getString("question"),row.getString("answer"),"identity")
-            }
+            loadIdentityJourneys(context,my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW).filter{it.group=="identity"}
         }}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
     }
     fun back(){when{chapter!=null->chapter=null;category!=null->category=null;else->onClose()}}
