@@ -48,6 +48,14 @@ internal val LocalSaraExperienceCrossfade=compositionLocalOf{false}
     return if(animate)color else target
 }
 
+/** Workspace mascot presentation only; never a Sara capability or execution switch. */
+internal enum class SaraMascotVisibility(val persistedValue:String) {
+    VISIBLE("visible"),MINIMIZED("minimized"),HIDDEN("hidden");
+    companion object {
+        fun restore(value:String?)=entries.firstOrNull{it.persistedValue==value}?:VISIBLE
+    }
+}
+
 /** Presentation-only state. No provider, prompt, runtime or conversation preferences. */
 internal data class AksaraAppearance(
     val theme:String="default",
@@ -57,7 +65,8 @@ internal data class AksaraAppearance(
     val wallpaper:String="whisper_over_a_cup",
     val revision:Long=0L,
     val experience:AksaraExperience=AksaraExperience.AKSARA,
-    val customIconInk:Boolean=true
+    val customIconInk:Boolean=true,
+    val saraMascotVisibility:SaraMascotVisibility=SaraMascotVisibility.VISIBLE
 )
 /** Upgrade the previous authored-artwork default once. Preserve an explicitly selected swatch,
  * and preserve an explicit theme-default ink choice made after this migration. */
@@ -163,7 +172,8 @@ internal class AksaraAppearanceController(context:Context) {
         accentHex=persistedColor("accent"),
         wallpaper=prefs.getString("wallpaper","whisper_over_a_cup")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"whisper_over_a_cup",
         experience=AksaraExperience.restore(prefs.getString("experience_mode",null)),
-        customIconInk=iconPreference.second
+        customIconInk=iconPreference.second,
+        saraMascotVisibility=SaraMascotVisibility.restore(prefs.getString("sara_mascot_visibility",null))
     ))
         private set
     init {
@@ -173,7 +183,8 @@ internal class AksaraAppearanceController(context:Context) {
     }
     private fun apply(value:AksaraAppearance) {
         prefs.edit().putBoolean("color_tokens_v2",true).putString("theme",value.theme).putString("language",value.language).putString("icon",value.iconHex)
-            .putBoolean("custom_icon_ink",value.customIconInk).putString("accent",value.accentHex).putString("wallpaper",value.wallpaper).putString("experience_mode",value.experience.persistedValue).apply()
+            .putBoolean("custom_icon_ink",value.customIconInk).putString("accent",value.accentHex).putString("wallpaper",value.wallpaper).putString("experience_mode",value.experience.persistedValue)
+            .putString("sara_mascot_visibility",value.saraMascotVisibility.persistedValue).apply()
         AksaraThemeState.set(value.theme)
         AksaraThemeState.setExperience(value.experience)
         state=value
@@ -191,7 +202,8 @@ internal class AksaraAppearanceController(context:Context) {
     fun wallpaper(value:String) {
         if(value in builtInWallpaperIds||(value=="custom"&&photo.isFile))apply(state.copy(wallpaper=value))
     }
-    fun reset(){apply(AksaraAppearance(revision=state.revision+1))}
+    fun saraMascotVisibility(value:SaraMascotVisibility){if(state.saraMascotVisibility!=value)apply(state.copy(saraMascotVisibility=value))}
+    fun reset(){apply(AksaraAppearance(revision=state.revision+1,saraMascotVisibility=state.saraMascotVisibility))}
     suspend fun importPhoto(uri:Uri):Boolean {
         val saved=withContext(Dispatchers.IO) {
             runCatching {

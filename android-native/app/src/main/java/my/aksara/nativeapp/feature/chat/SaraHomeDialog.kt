@@ -92,9 +92,13 @@ internal val saraTellGroups=listOf(
         BackHandler(onBack=::back)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            if(page=="home")AksaraDialogHeader("",::back,closeModal=false,onSettings={page="settings"})
             if(page=="home"&&showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,if(homePulse||switchTarget!=null)SaraMotionState.GREETING else SaraMotionState.IDLE,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),
                 width=120.dp,height=108.dp,description="Sara")
-            if(page=="support"){
+            if(page=="settings"){
+                AksaraDialogHeader("Sara Assistant",::back,closeModal=false)
+                SaraAssistantSettingsContent(onOpenSara={page="home"})
+            }else if(page=="support"){
                 AksaraDialogHeader(uiLabel("You're not alone","Awak tidak keseorangan"),::back,closeModal=false)
                 SaraSupportHelplines()
             }else if(fixed==null) {
@@ -334,5 +338,24 @@ internal val saraHelplines=listOf(
         val id=if(warning.flood)"sara.day.severe_weather.flood" else "sara.day.severe_weather.active_alert"
         AksaraText(dayCopy(id),size=14f,line=20f,weight=600)
         AksaraText(warning.instructions,size=13f,line=20f)
+    }
+}
+
+
+/** Both Account and Sara Home use the same presentation preference and controls. */
+@Composable internal fun SaraAssistantSettingsContent(onOpenSara:(()->Unit)?){
+    val appearance=LocalAksaraAppearance.current ?: return
+    val modes=SaraMascotVisibility.entries
+    val labels=listOf(uiLabel("Visible","Kelihatan"),uiLabel("Minimized","Dikecilkan"),uiLabel("Hidden","Tersembunyi"))
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        SaraCharacterSlot(SaraCharacterSurface.HOME,SaraMotionState.IDLE,engaged=true,width=85.dp,height=76.dp,
+            modifier=Modifier.align(Alignment.CenterHorizontally),description="Sara")
+        AksaraText("I'm here for you.",Modifier.fillMaxWidth(),size=16f,weight=600,textAlign=TextAlign.Center)
+        AksaraText(uiLabel("Mascot Visibility","Keterlihatan Maskot"),size=13f,weight=600)
+        AksaraModeSegments(labels,labels[modes.indexOf(appearance.state.saraMascotVisibility)],true){label->
+            appearance.saraMascotVisibility(modes[labels.indexOf(label)])
+        }
+        AksaraText(uiLabel("Controls Sara's appearance in Chat and Code. All other features remain active.","Mengawal paparan Sara dalam Chat dan Code. Semua fungsi lain kekal aktif."),size=11f,color=AksaraUnifiedGlass.secondary)
+        AksaraButton(uiLabel("Open Sara","Buka Sara"),{onOpenSara?.invoke()},Modifier.fillMaxWidth(),height=38.dp,enabled=onOpenSara!=null)
     }
 }

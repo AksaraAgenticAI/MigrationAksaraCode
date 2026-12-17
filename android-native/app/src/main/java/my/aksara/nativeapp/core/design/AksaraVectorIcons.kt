@@ -7,6 +7,7 @@ import my.aksara.nativeapp.R
  */
 internal object AksaraVectorIcons {
     val paths: Map<String, List<String>> = mapOf(
+        "sara-assistant" to listOf("M19.5 11.5C19.5 16 16.1 19 11.8 19H5L6.8 15.5C5.7 14.4 5 13 5 11.5C5 7.4 8.2 4.5 12.3 4.5C16.4 4.5 19.5 7.4 19.5 11.5Z","M9 12Q12.2 16 15.4 12","M20 1.5V5.5M18 3.5H22"),
         "claude" to listOf("M12 2v6m0 8v6M2 12h6m8 0h6M5 5l4 4m6 6 4 4M19 5l-4 4m-6 6-4 4M12 8l4 4-4 4-4-4Z"),
         "deepseek" to listOf("M3 13c4-5 9-6 14-2l4-4v8l-4-2c-3 6-11 7-14 0ZM6 12l2 1M9 17l3 3"),
         "mistral" to listOf("M3 20V4h4l5 6 5-6h4v16h-4V10l-5 6-5-6v10Z"),

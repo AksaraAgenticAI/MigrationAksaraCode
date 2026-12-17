@@ -68,7 +68,7 @@ test("refinement keeps explicit consent and uses neutral SSH progress",()=>{
  const ssh=read("cortex/java/my/aksara/nativeapp/core/linux/CortexSshManager.kt");
  assert.ok(cortex.includes('if(basic) AksaraText(uiLabel("Base RootFS","RootFS Asas")'));
  assert.ok(!cortex.includes('if(basic) uiLabel("Download","Muat turun") else uiLabel("Bundled","Disertakan")'));
- assert.ok(ssh.includes('if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth(),color=AksaraThemeState.foreground,trackColor='));
+ assert.ok(ssh.includes('if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth(),color=if(AksaraThemeState.isLight)AksaraVisualPolicy.lightPrimary else Color.White,trackColor='));
 });
 test("model tap validates through existing owner and diagnostic does not activate",()=>{
  const gpt=read(chat+"ChatGptPlanContent.kt");
@@ -79,4 +79,25 @@ test("model tap validates through existing owner and diagnostic does not activat
  assert.ok(diagnostic.includes("ChatGptPlanTrial.test(current(),model)"));
  assert.ok(!diagnostic.includes("validateAndActivate"));
  assert.equal((gpt.match(/AksaraButton\(uiLabel\("Test Connection"/g)||[]).length,1);
+});
+
+
+test("Sara Assistant is a shared presentation preference with a recovery route, not a capability switch",()=>{
+ const appearance=read("main/java/my/aksara/nativeapp/core/design/AksaraAppearance.kt");
+ const settings=read(chat+"AksaraSettings.kt"),account=read(chat+"AksaraLocalAccount.kt"),nav=read(chat+"AksaraWorkspaceNavigation.kt"),screen=read(chat+"AksaraScreen.kt");
+ assert.ok(appearance.includes('saraMascotVisibility:SaraMascotVisibility=SaraMascotVisibility.VISIBLE'));
+ assert.ok(appearance.includes('SaraMascotVisibility.restore(prefs.getString("sara_mascot_visibility",null))'));
+ assert.ok(appearance.includes('.putString("sara_mascot_visibility",value.saraMascotVisibility.persistedValue)'));
+ assert.ok(vectors.includes('"sara-assistant" to listOf('));
+ assert.ok(account.includes('AksaraSettingsRow("Sara Assistant","sara-assistant",open,navigationInk=true)'));
+ assert.ok(settings.includes('expanded=="sara-assistant"->expanded="account"'));
+ assert.ok(settings.includes('SaraAssistantSettingsContent(onOpenSara='));
+ assert.ok(sara.includes('SaraAssistantSettingsContent(onOpenSara={page="home"})'));
+ assert.ok(sara.includes('AksaraDialogHeader("",::back,closeModal=false,onSettings={page="settings"})'));
+ assert.ok(nav.includes('mascotVisibility!=SaraMascotVisibility.HIDDEN'));
+ assert.ok(nav.includes('if(minimized)34.dp else 68.dp'));
+ assert.ok(nav.includes('islandOccupiesSpace||standaloneIdle||(workspaceCharacter&&showSaraAnchor'));
+ assert.ok(nav.includes('if(showCharacter&&saraShortcutsOpen)SaraHomeDialog'));
+ assert.ok(nav.includes('if(saraOpenRequested&&allowInteraction&&showCharacter&&showSaraAnchor)'));
+ assert.ok(screen.includes('LocalSaraOpenRequest provides {saraOpenRequested=true}'));
 });

@@ -92,7 +92,7 @@ internal class AksaraLocalAccount(context:Context) {
     }
 }
 
-@Composable internal fun LocalAccountSettings() {
+@Composable internal fun LocalAccountSettings(onSaraAssistant:(()->Unit)?=null) {
     val account=LocalAksaraAccount.current ?: return
     val scope=rememberCoroutineScope()
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -113,6 +113,7 @@ internal class AksaraLocalAccount(context:Context) {
         AksaraSettingsCluster {
             AksaraSettingsRow(uiLabel("Change Profile Picture","Ubah Gambar Profil"),"person-outline",{ if(!importing)picker.launch("image/*") })
             AksaraSettingsRow(uiLabel("Change Display Name","Ubah Nama Paparan"),"edit",{ draft=account.name;editing=true })
+            onSaraAssistant?.let{open->AksaraSettingsRow("Sara Assistant","sara-assistant",open,navigationInk=true)}
         }
         if(editing) {
             BasicTextField(draft,{draft=it.take(64)},Modifier.fillMaxWidth().padding(8.dp),

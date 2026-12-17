@@ -132,6 +132,7 @@ internal val LocalWorkspaceIslandHeight=compositionLocalOf{0.dp}
 internal val LocalWorkspaceChatState=compositionLocalOf<ChatState?>{null}
 internal val LocalWorkspaceStop=staticCompositionLocalOf<(() -> Unit)?>{null}
 internal val LocalWorkspaceIslandOpen=staticCompositionLocalOf<(() -> Unit)?>{null}
+internal val LocalSaraOpenRequest=staticCompositionLocalOf<(() -> Unit)?>{null}
 
 /** UI callback registry only. Existing jobs remain execution owners. */
 internal class WorkspaceCancellationRegistry {
@@ -305,7 +306,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
 }
 
 /** Presentation only: existing execution state and cancellation stay authoritative. */
-@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,showSaraAnchor:Boolean=false,onTalk:()->Unit={},onTasks:()->Unit={},onSchedule:()->Unit={},onActivity:()->Unit={},onShortcutsVisibilityChange:(Boolean)->Unit={},clockNow:()->Long={AksaraMonotonicClock.nowMillis()},showCharacter:Boolean=true,allowVoiceStop:Boolean=false,onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null,onGoalSave:((my.aksara.nativeapp.core.storage.PersonalGoalDraft)->Unit)?=null,onGoalDelete:((String)->Unit)?=null,onDiscoverySave:(suspend(List<SaraDiscoveryAnswer>)->Boolean)?=null,allowPlayfulIdle:Boolean=false,onReserveSpaceChange:(Boolean)->Unit={}) {
+@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,showSaraAnchor:Boolean=false,onTalk:()->Unit={},onTasks:()->Unit={},onSchedule:()->Unit={},onActivity:()->Unit={},onShortcutsVisibilityChange:(Boolean)->Unit={},clockNow:()->Long={AksaraMonotonicClock.nowMillis()},showCharacter:Boolean=true,allowVoiceStop:Boolean=false,onTopicTalk:(String)->Unit={onTalk()},onMemoryReview:(()->Unit)?=null,onGoalSave:((my.aksara.nativeapp.core.storage.PersonalGoalDraft)->Unit)?=null,onGoalDelete:((String)->Unit)?=null,onDiscoverySave:(suspend(List<SaraDiscoveryAnswer>)->Boolean)?=null,allowPlayfulIdle:Boolean=false,onReserveSpaceChange:(Boolean)->Unit={},saraOpenRequested:Boolean=false,onSaraOpenConsumed:()->Unit={}) {
     if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
@@ -365,6 +366,15 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val activityVisibility=remember{MutableTransitionState(false)}
     activityVisibility.targetState=active
     var saraShortcutsOpen by remember { mutableStateOf(false) }
+    val mascotVisibility=LocalAksaraAppearance.current?.state?.saraMascotVisibility?:SaraMascotVisibility.VISIBLE
+    val workspaceCharacter=showCharacter&&(!showSaraAnchor||mascotVisibility!=SaraMascotVisibility.HIDDEN)
+    val minimized=showSaraAnchor&&mascotVisibility==SaraMascotVisibility.MINIMIZED
+    val anchorWidth=if(minimized)34.dp else 68.dp
+    val anchorHeight=if(minimized)27.dp else 54.dp
+    val anchorRowHeight=if(minimized)48.dp else 84.dp
+    LaunchedEffect(saraOpenRequested,allowInteraction,showCharacter,showSaraAnchor){
+        if(saraOpenRequested&&allowInteraction&&showCharacter&&showSaraAnchor){saraShortcutsOpen=true;onSaraOpenConsumed()}
+    }
     var nextSaraOpenAt by remember { mutableLongStateOf(0L) }
     var touchPulse by remember{mutableStateOf(false)}
     LaunchedEffect(touchPulse){if(touchPulse){delay(SaraMotionSpec.GREETING_SPRING_MS.toLong());touchPulse=false}}
@@ -432,7 +442,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             }
         }
     }
-    val anchorTapEnabled=showCharacter&&showSaraAnchor&&allowInteraction&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState
+    val anchorTapEnabled=workspaceCharacter&&showSaraAnchor&&allowInteraction&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState
     val currentAnchorTap by rememberUpdatedState<()->Unit>({if(!saraShortcutsOpen&&clockNow()>=nextSaraOpenAt){touchPulse=true;saraShortcutsOpen=true}})
     DisposableEffect(characterOwner,anchorTapEnabled){
         characterOwner?.anchorInteractionEnabled=anchorTapEnabled
@@ -442,15 +452,16 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val islandOccupiesSpace=active||activityVisibility.currentState||activityVisibility.targetState
     // The visual anchor remains measurable while freely positioned; only its
     // workspace reservation disappears. Active Island keeps its own content height.
-    SideEffect{onReserveSpaceChange(islandOccupiesSpace||(showCharacter&&showSaraAnchor&&characterOwner?.anchorDetached!=true))}
-    BoxWithConstraints(Modifier.fillMaxWidth().then(if(showSaraAnchor)Modifier.heightIn(min=if(islandOccupiesSpace)0.dp else 84.dp).onGloballyPositioned{coordinates->
+    val standaloneIdle=idleEnabled&&!workspaceCharacter&&idlePhrase!=null
+    SideEffect{onReserveSpaceChange(islandOccupiesSpace||standaloneIdle||(workspaceCharacter&&showSaraAnchor&&characterOwner?.anchorDetached!=true))}
+    BoxWithConstraints(Modifier.fillMaxWidth().then(if(showSaraAnchor&&workspaceCharacter)Modifier.heightIn(min=if(islandOccupiesSpace)0.dp else anchorRowHeight).onGloballyPositioned{coordinates->
         anchorCenter=coordinates.positionInRoot()+Offset(coordinates.size.width/2f,coordinates.size.height/2f)
     } else Modifier),contentAlignment=Alignment.Center) {
         val roamLimit=(maxWidth/2-72.dp).coerceAtLeast(0.dp)
         val roamOffset by androidx.compose.animation.core.animateDpAsState(if(idleEnabled&&motion)roamLimit*roamFraction else 0.dp,if(motion)spring(dampingRatio=.9f,stiffness=90f) else androidx.compose.animation.core.snap(),label="sara-roaming")
         val visibleIdle=idlePhrase.takeIf{idleEnabled}
-        if(showCharacter&&showSaraAnchor&&allowInteraction&&characterOwner?.anchorDetached!=true&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState) {
-            Box(Modifier.align(Alignment.Center).offset(x=roamOffset).size(width=92.dp,height=84.dp).aksaraMotionClick(onClick={if(!saraShortcutsOpen&&clockNow()>=nextSaraOpenAt){touchPulse=true;saraShortcutsOpen=true}}).semantics{contentDescription="Sara shortcuts";role=Role.Button;testTag="sara-shortcuts-anchor"})
+        if(workspaceCharacter&&showSaraAnchor&&allowInteraction&&characterOwner?.anchorDetached!=true&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState) {
+            Box(Modifier.align(Alignment.Center).offset(x=roamOffset).size(width=if(minimized)48.dp else 92.dp,height=anchorRowHeight).aksaraMotionClick(onClick={if(!saraShortcutsOpen&&clockNow()>=nextSaraOpenAt){touchPulse=true;saraShortcutsOpen=true}}).semantics{contentDescription="Sara shortcuts";role=Role.Button;testTag="sara-shortcuts-anchor"})
         }
     // Last label is retained only for the exit animation; no stale operation can be clicked.
     AnimatedVisibility(visibleState=activityVisibility,modifier=Modifier.align(Alignment.Center),
@@ -471,13 +482,13 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         val saraState=when(display.label){"Camera","Voice Notes","Live Translation"->SaraMotionState.WORKING;else->saraIslandMotionState(display.status)}
-                        if(showCharacter&&sharedCharacter&&active)SaraCharacterSlot(SaraCharacterSurface.ISLAND,
+                        if(workspaceCharacter&&sharedCharacter&&active)SaraCharacterSlot(SaraCharacterSurface.ISLAND,
                             SaraContentCatalog.motionForStatus(characterCatalogue,display.saraStatusId,saraState),false,32.dp,28.dp,
                             motionEnabled=motion,description="Sara activity")
-                        else if(showCharacter&&showSaraAnchor)Spacer(Modifier.size(32.dp,28.dp).onGloballyPositioned{coordinates->
+                        else if(workspaceCharacter&&showSaraAnchor)Spacer(Modifier.size(32.dp,28.dp).onGloballyPositioned{coordinates->
                             if(active)islandCenter=coordinates.positionInRoot()+Offset(coordinates.size.width/2f,coordinates.size.height/2f)
                         })
-                        else if(showCharacter&&!showSaraAnchor)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
+                        else if(workspaceCharacter&&!showSaraAnchor)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
                             motionEnabled=motion,description="Sara activity")
                         AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else gentleStatus?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
                         if(display.label!="Recovery"&&elapsedText!=null&&!(expanded&&interactive&&display.label=="Chat"&&current?.busy==true))Box(Modifier.widthIn(min=48.dp),contentAlignment=Alignment.CenterStart){
@@ -543,30 +554,30 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         }
     }
     }
-    if(sharedCharacter&&showCharacter&&showSaraAnchor){
+    if(sharedCharacter&&workspaceCharacter&&showSaraAnchor){
         // A match-parent geometry reporter cannot inflate the active Island.
         Box(Modifier.matchParentSize(),contentAlignment=Alignment.Center){
         SaraCharacterSlot(SaraCharacterSurface.ANCHOR,
             if(touchPulse||greetingPulse||completedPulse)saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),completedPulse,greetingPulse||touchPulse)
             else if(visibleIdle!=null)SaraMotionState.PLAYFUL else if(idleEnabled&&motion)roamState else saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),false,false),
-            false,68.dp,54.dp,modifier=Modifier.offset(x=roamOffset,y=if(visibleIdle!=null)(-8).dp else 0.dp),motionEnabled=motion,description="Sara",idlePhrase=visibleIdle)
+            false,anchorWidth,anchorHeight,modifier=Modifier.offset(x=roamOffset,y=if(visibleIdle!=null)(-8).dp else 0.dp),motionEnabled=motion,description="Sara",idlePhrase=visibleIdle)
         }
-    }else if(!sharedCharacter&&showCharacter&&showSaraAnchor&&(!saraShortcutsOpen||active)){
+    }else if(!sharedCharacter&&workspaceCharacter&&showSaraAnchor&&(!saraShortcutsOpen||active)){
         val destination=if(active) islandCenter?.let{target->anchorCenter?.let{target-it}} else null
         val shift=destination?:Offset.Zero
         val motionSpec=if(motion)spring<Float>(dampingRatio=.9f,stiffness=450f) else androidx.compose.animation.core.snap()
         val x by animateFloatAsState(shift.x,motionSpec,label="sara-anchor-x")
         val y by animateFloatAsState(shift.y,motionSpec,label="sara-anchor-y")
-        val scale by animateFloatAsState(if(destination!=null)32f/68f else 1f,motionSpec,label="sara-anchor-scale")
+        val scale by animateFloatAsState(if(destination!=null)32f/anchorWidth.value else 1f,motionSpec,label="sara-anchor-scale")
         val state=if(active&&primary!=null)when(primary.label){
             "Camera","Voice Notes","Live Translation"->SaraMotionState.WORKING
             else->saraIslandMotionState(primary.status)
         }else saraAnchorMotionState(lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),completedPulse,greetingPulse)
         SaraMascot(state,engaged=false,modifier=Modifier.align(Alignment.Center).graphicsLayer{
             translationX=x;translationY=y;scaleX=scale;scaleY=scale
-        },width=68.dp,height=54.dp,motionEnabled=motion,description=if(active)"Sara activity" else "Sara")
+        },width=anchorWidth,height=anchorHeight,motionEnabled=motion,description=if(active)"Sara activity" else "Sara")
     }
-    if(idleEnabled&&!sharedCharacter)AnimatedVisibility(visible=visibleIdle!=null,modifier=Modifier.align(Alignment.BottomCenter).offset(x=roamOffset),
+    if(idleEnabled&&(!sharedCharacter||!workspaceCharacter))AnimatedVisibility(visible=visibleIdle!=null,modifier=Modifier.align(Alignment.BottomCenter).offset(x=roamOffset),
         enter=if(motion)fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
         exit=if(motion)fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None){
         AksaraGlassSurface(Modifier.widthIn(max=132.dp).semantics{testTag="sara-playful-idle"},radius=999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){

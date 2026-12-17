@@ -53,11 +53,11 @@ test("native Sara replaces the renderer without removing the voice owner",()=>{
  assert.doesNotMatch(voice,/VoiceAvatarView|engine\.avatar|AndroidView\(/);
  assert.match(screen,/sharedOverlay=workspaceChatOverlay/);
  assert.match(screen,/showCharacter=!voicePresentation/);
- assert.match(island,/if\(showCharacter&&!showSaraAnchor\)SaraMascot/);
- assert.match(island,/if\(showCharacter&&showSaraAnchor\)Spacer\(Modifier\.size\(32\.dp,28\.dp\)/);
+ assert.match(island,/if\(workspaceCharacter&&!showSaraAnchor\)SaraMascot/);
+ assert.match(island,/if\(workspaceCharacter&&showSaraAnchor\)Spacer\(Modifier\.size\(32\.dp,28\.dp\)/);
  // Anchor must remain registered even while Home is opening, so one measured owner can hand off without flicker.
- assert.match(island,/if\(sharedCharacter&&showCharacter&&showSaraAnchor\)\{\s*(?:\/\/[^\n]*\n\s*)?Box\(Modifier\.matchParentSize\(\),contentAlignment=Alignment\.Center\)\{\s*SaraCharacterSlot\(SaraCharacterSurface\.ANCHOR,/);
- assert.doesNotMatch(island,/if\(sharedCharacter&&showCharacter&&showSaraAnchor&&\(!saraShortcutsOpen\|\|active\)\)/);
+ assert.match(island,/if\(sharedCharacter&&workspaceCharacter&&showSaraAnchor\)\{\s*(?:\/\/[^\n]*\n\s*)?Box\(Modifier\.matchParentSize\(\),contentAlignment=Alignment\.Center\)\{\s*SaraCharacterSlot\(SaraCharacterSurface\.ANCHOR,/);
+ assert.doesNotMatch(island,/if\(sharedCharacter&&workspaceCharacter&&showSaraAnchor&&\(!saraShortcutsOpen\|\|active\)\)/);
  assert.match(island,/preloadedContents=homeContents/);
  assert.match(island,/translationX=x;translationY=y;scaleX=scale;scaleY=scale/);
  const owner=read("feature/chat/SaraCharacterOwner.kt");
