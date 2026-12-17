@@ -54,7 +54,7 @@ private val appearancePresets=listOf(
     "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
 )
 private val builtInWallpaperOptions=listOf(
-    "where_the_ocean_breathes" to "Where the Ocean Breathes",
+    "the_quiet_between_tides" to "The Quiet Between Tides",
     "veil_of_clouds" to "Veil of Clouds",
     "behind_the_rose_wall" to "Behind The Rose Wall",
     "moonlight_farewell" to "Moonlight Farewell",
@@ -63,7 +63,7 @@ private val builtInWallpaperOptions=listOf(
     "the_creation_of_cat" to "The Creation of Cat"
 )
 private fun wallpaperDisplayName(id:String):String =
-    builtInWallpaperOptions.firstOrNull{it.first==id}?.second ?: "Where the Ocean Breathes"
+    builtInWallpaperOptions.firstOrNull{it.first==id}?.second ?: "The Quiet Between Tides"
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
     "themes"->uiLabel("Themes","Tema")
     "language"->uiLabel("App Language","Bahasa Aplikasi")
@@ -145,7 +145,7 @@ private fun wallpaperDisplayName(id:String):String =
                 "nostalgic_horizon"->R.drawable.nostalgic_horizon
                 "the_apothecarys_rose"->R.drawable.the_apothecarys_rose
                 "the_creation_of_cat"->R.drawable.the_creation_of_cat
-                "where_the_ocean_breathes"->R.drawable.where_the_ocean_breathes
+                "the_quiet_between_tides"->R.drawable.the_quiet_between_tides
                 else->0
             }
             fun decode(options:BitmapFactory.Options)=if(id=="custom")BitmapFactory.decodeFile(controller.photo.absolutePath,options)

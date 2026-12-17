@@ -62,7 +62,7 @@ internal data class AksaraAppearance(
     val language:String="en",
     val iconHex:String="F4F7FB",
     val accentHex:String="F4F7FB",
-    val wallpaper:String="where_the_ocean_breathes",
+    val wallpaper:String="the_quiet_between_tides",
     val revision:Long=0L,
     val experience:AksaraExperience=AksaraExperience.AKSARA,
     val customIconInk:Boolean=true,
@@ -120,7 +120,7 @@ internal fun migratedAppearanceHex(raw:String?):String {
     return hex?.takeIf{it !in setOf("D6B56E","E6C58B") && appearanceColor(it)!=null} ?: "F4F7FB"
 }
 internal val builtInWallpaperIds=setOf(
-    "where_the_ocean_breathes","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
+    "the_quiet_between_tides","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
     "the_apothecarys_rose","the_creation_of_cat"
 )
 internal class AksaraAppearanceController(context:Context) {
@@ -134,10 +134,10 @@ internal class AksaraAppearanceController(context:Context) {
             "nostalgic_horizon"->my.aksara.nativeapp.R.drawable.nostalgic_horizon
             "the_apothecarys_rose"->my.aksara.nativeapp.R.drawable.the_apothecarys_rose
             "the_creation_of_cat"->my.aksara.nativeapp.R.drawable.the_creation_of_cat
-            "where_the_ocean_breathes"->my.aksara.nativeapp.R.drawable.where_the_ocean_breathes
+            "the_quiet_between_tides"->my.aksara.nativeapp.R.drawable.the_quiet_between_tides
             "veil_of_clouds"->my.aksara.nativeapp.R.drawable.veil_of_clouds
             "behind_the_rose_wall"->my.aksara.nativeapp.R.drawable.behind_the_rose_wall
-            else->my.aksara.nativeapp.R.drawable.where_the_ocean_breathes
+            else->my.aksara.nativeapp.R.drawable.the_quiet_between_tides
         }
         fun decode(options:BitmapFactory.Options):Bitmap?=if(id=="custom")BitmapFactory.decodeFile(photo.absolutePath,options)
             else BitmapFactory.decodeResource(app.resources,resource,options)
@@ -170,7 +170,7 @@ internal class AksaraAppearanceController(context:Context) {
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=iconPreference.first,
         accentHex=persistedColor("accent"),
-        wallpaper=prefs.getString("wallpaper","where_the_ocean_breathes")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"where_the_ocean_breathes",
+        wallpaper=prefs.getString("wallpaper","the_quiet_between_tides")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"the_quiet_between_tides",
         experience=AksaraExperience.restore(prefs.getString("experience_mode",null)),
         customIconInk=iconPreference.second,
         saraMascotVisibility=SaraMascotVisibility.restore(prefs.getString("sara_mascot_visibility",null))
@@ -179,6 +179,10 @@ internal class AksaraAppearanceController(context:Context) {
     init {
         if(!whiteDefaultMigrated) prefs.edit().putBoolean("icon_default_white_v1",true)
             .putString("icon",state.iconHex).putBoolean("custom_icon_ink",state.customIconInk).apply()
+        // Persist the resolved default when a retired or missing wallpaper is restored.
+        // Existing supported selections and valid imported photos remain untouched.
+        if(prefs.getString("wallpaper",null)!=state.wallpaper)
+            prefs.edit().putString("wallpaper",state.wallpaper).apply()
         AksaraThemeState.set(state.theme); AksaraThemeState.setExperience(state.experience)
     }
     private fun apply(value:AksaraAppearance) {

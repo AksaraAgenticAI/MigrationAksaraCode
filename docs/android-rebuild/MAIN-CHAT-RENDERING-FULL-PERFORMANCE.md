@@ -42,3 +42,7 @@ No implementation or benchmark improvement is claimed by this scope commit.
 - Shared Wallpaper/Colors preview uses the current idle composer layout, glass role, radius, attachment/mic vectors and placeholder. Local preview wallpaper is its own Haze source; no real editor, voice permission or fake operation status. Header icons and all wallpaper choices retained.
 - Main Chat and Cortex Settings rows and dialog headers display About (Tentang when Malay UI selected); existing internal routes and logos retained. Center Cortex description only, preserve all About copy.
 - Aksara HUB Literature and Library header replace Sastera and Perpustakaan AKSARA; search shortcuts follow the new names. Original titles/poem text, protected layout and routes unchanged. Updated affected source assertions and instrumentation expectations.
+
+## Wallpaper integration and CI repair
+- Integrate main 3c8ef7ce (only incoming file is owner-uploaded the_quiet_between_tides.jpg) as merge parent. New asset first/default, remove old Where the Ocean Breathes binary and all active registry/renderer/thumbnail/palette/knowledge references. Invalid retired selections resolve to and persist the new default, valid existing choices and imported photos stay unchanged. No material or image processing changes.
+- Previous head CI run 50049212270 failed seven source assertions and one JVM test (1073 total) expecting pre-approved About/Sastera labels. Align those exact tests to the approved UI without disabling checks or altering routes. Previous SBOM passed. New CI and physical test required.

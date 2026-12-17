@@ -143,7 +143,7 @@ class SettingsIconContractTest {
         assertEquals(listOf("browser","literary-notice","music-player","video-editor","studio"),routes)
         val destinations=my.aksara.nativeapp.feature.chat.AksaraHubDestinations
         assertEquals(listOf("globe","novel","audio","video","image"),destinations.map{it.icon})
-        assertEquals(listOf("Browser","Sastera","Music Player","Video Editor","Image Generation"),destinations.map{it.title})
+        assertEquals(listOf("Browser","Literature","Music Player","Video Editor","Image Generation"),destinations.map{it.title})
         assertTrue(destinations.all{isKnownAksaraIcon(it.icon)})
     }
     @Test fun everySettingsCategoryHasADistinctDrawableIcon() {

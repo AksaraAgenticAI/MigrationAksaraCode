@@ -8,7 +8,8 @@ const read=p=>fs.readFileSync(p,'utf8');
 test('Cortex settings uses shared navigation and account, extra keys opt-in',()=>{
  const c=read(cortex+'CortexPreviewScreen.kt');
  assert.ok(c.includes('AksaraAccountEntry { dialog="Settings:Account" }'));
- for(const title of ['Keyboard','Ubuntu','OpenCode','Hermes','System Monitor','About Cortex'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
+ for(const title of ['Keyboard','Ubuntu','OpenCode','Hermes','System Monitor'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
+ assert.ok(c.includes('AksaraSettingsRow(uiLabel("About","Tentang"),"info"'));
  assert.ok(c.includes('"Cortex HUB" -> AksaraSettingsCluster'));
  for(const title of ['GitHub','Packages','Doctor','Storage'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
  assert.ok(c.includes('getBoolean("extra_keys",false)'));

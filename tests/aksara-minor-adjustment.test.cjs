@@ -16,7 +16,7 @@ test("Minor adjustment menu positions are exact", () => {
 
   const settings = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt");
   const report = settings.indexOf('AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah")');
-  const about = settings.indexOf('AksaraSettingsRow(uiLabel("About Aksara"');
+  const about = settings.indexOf('AksaraSettingsRow(uiLabel("About"');
   assert.ok(report >= 0 && about > report);
 });
 
@@ -25,7 +25,7 @@ test("Aksara Linux Settings mirrors Report a Problem before About", () => {
   const settingsStart = linux.indexOf('"Settings" -> {');
   const settingsEnd = linux.indexOf('"Account" -> LocalAccountSettings()', settingsStart);
   const settings = linux.slice(settingsStart, settingsEnd);
-  assert.ok(settings.indexOf('AksaraSettingsRow("Report a Problem"') < settings.indexOf('AksaraSettingsRow("About Cortex"'));
+  assert.ok(settings.indexOf('AksaraSettingsRow("Report a Problem"') < settings.indexOf('AksaraSettingsRow(uiLabel("About","Tentang"'));
   assert.match(linux, /"Report a Problem" -> AksaraReportIssuePage\(\)/);
 });
 
