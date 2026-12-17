@@ -69,8 +69,9 @@ internal object AdaptiveMenuRoutes {
 internal fun dreamingDisplayStatus(memoryEnabled:Boolean,rows:List<LocalModelUiRow>):String =
     if(!memoryEnabled)"Off" else if(rows.any{it.installed&&it.selected})"Hybrid" else "Active"
 
-internal fun visibleLocalModelRows(rows:List<LocalModelUiRow>):List<LocalModelUiRow> =
-    rows.filter{it.candidate.id=="qwen35-08b"}
+// Askesis remains research-only until its evaluated artifact and runtime are approved.
+internal const val ON_DEVICE_MODEL_NAME="Askesis"
+internal const val ON_DEVICE_MODEL_STATUS="Evaluating"
 
 // Model directory status uses secondary typography, not a separate rainbow palette.
 internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
@@ -80,15 +81,14 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
 @Composable internal fun AdaptiveMenuContent(state:ChatState,onOpen:(String)->Unit){
     val app=LocalContext.current.applicationContext as Application
     var localRows by remember{mutableStateOf<List<LocalModelUiRow>?>(null)}
-    var localFailed by remember{mutableStateOf(false)}
     LaunchedEffect(app){
-        try{localRows=LocalChatRuntime.models(app)}catch(e:CancellationException){throw e}catch(_:Exception){localFailed=true}
+        try{localRows=LocalChatRuntime.models(app)}catch(e:CancellationException){throw e}catch(_:Exception){localRows=emptyList()}
     }
     val agents=rememberAgentHealth(true,poll=false).toList()
     val installed=agents.count{it in setOf("Installed","Verified","Installed (last inference passed)")}
     val verifiedFree=state.providerHealth?.providers?.count{it.id in ProviderConnectionStatus.expected&&it.status=="online"}
     val readyFree=state.providerHealth?.providers?.count{it.id in ProviderConnectionStatus.expected&&it.status=="ready"}
-    val localStatus=when{localFailed->"Unavailable";localRows==null->"Checking";localRows.orEmpty().any{it.selected}->"Active";localRows.orEmpty().any{it.installed}->"Installed";localRows.orEmpty().any{it.available}->"Not installed";else->"Unavailable"}
+    val localStatus=ON_DEVICE_MODEL_STATUS
     val agentStatus=when{installed==2->"Installed";installed==1->"Partially Ready · 1/2";agents.any{it=="Checking"}->"Checking";agents.any{it=="Setup Required"}->"Setup required";agents.any{it=="Interrupted"}->"Interrupted";agents.all{it=="Not Installed"}->"Not installed";else->"Unverified"}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         AdaptiveMenuRoutes.groups.forEach{id->
@@ -212,56 +212,26 @@ internal object LocalModelOperationOwner {
     suspend fun cancelAndJoin(){job?.cancelAndJoin()}
 }
 
-/** Model weights are fetched only by a user gesture; navigation does not own the job. */
+/** Research-only model directory; never pretend an evaluated artifact is installed. */
 @Composable internal fun LocalModelCatalogContent(chatBusy:Boolean){
     val app=LocalContext.current.applicationContext as Application
     val owner=LocalModelOperationOwner
-    val rows=owner.rows
-    val workingId=owner.workingId
-    val operation=owner.operation
-    val error=owner.error
-    val progress by owner.progress.collectAsState()
     LaunchedEffect(app){owner.refresh(app)}
-    fun run(id:String,action:String,block:suspend ()->String?){
-        if(!chatBusy)owner.start(app,id,action,block)
-    }
-    val idle=workingId.isBlank()&&!chatBusy
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        visibleLocalModelRows(rows).forEach{row->
-            val model=row.candidate
-            val working=workingId==model.id
-            val amount=progress
-            val transfer=if(amount!=null&&amount.second>0)
-                ((amount.first*100L/amount.second).coerceIn(0L,100L)).toInt() else 0
-            Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=4.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraIcon("qwen",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-                AksaraText(model.name,Modifier.weight(1f),size=13f,weight=550)
-                when{
-                    working&&operation=="Download"->AksaraText(if(owner.networkWaiting)uiStatusLabel("Waiting for Network") else if(amount==null||amount.second<=0)uiStatusLabel("Downloading") else if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(if(transfer==100)"Verifying" else "Downloading"))
-                    working->AksaraText(uiStatusLabel(operation),size=10f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(operation))
-                    row.installed->Box(Modifier.width(142.dp)){
-                        val active=uiLabel("Active","Aktif")
-                        val disable=uiLabel("Disable","Nyahaktif")
-                        AksaraModeSegments(listOf(active,disable),if(row.selected)active else disable,idle){choice->
-                            if(choice==active){
-                                if(!row.selected)run(model.id,"Activating"){LocalChatRuntime.activate(app,model.id)}
-                            }else run(model.id,"Deactivating"){LocalChatRuntime.deactivate(app)}
-                        }
-                    }
-                    else->Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){
-                        AksaraButton(uiLabel("Download","Muat turun"),{
-                            run(model.id,"Download"){LocalChatRuntime.download(app,model.id,owner::report)}
-                        },height=34.dp,size=10f,enabled=idle&&row.available)
-                        if(!row.available)AksaraText(uiStatusLabel(row.status.ifBlank{"Unavailable"}),size=10f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(row.status.ifBlank{"Unavailable"}))
-                    }
-                }
-            }
-            if(working&&operation=="Download"){
-                AksaraButton(uiLabel("Cancel","Batal"),{owner.cancel()},Modifier.fillMaxWidth(),height=32.dp)
-            }
+        Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=4.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraIcon("on-device-llm",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+            AksaraText(ON_DEVICE_MODEL_NAME,Modifier.weight(1f),size=13f,weight=550)
+            AksaraText(uiStatusLabel(ON_DEVICE_MODEL_STATUS),size=AksaraTypeRole.STATUS.size,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(ON_DEVICE_MODEL_STATUS))
         }
-        if(error.isNotBlank())AksaraText(error,size=10f,color=AksaraUnifiedGlass.secondary)
+        // Existing private local selections must not silently become cloud requests.
+        // Offer an explicit opt-out only on upgraded devices with a selected legacy model.
+        if(owner.rows.any{it.selected}){
+            AksaraButton(uiLabel("Disable previous local model","Nyahaktif model setempat terdahulu"),{
+                owner.start(app,"legacy-local","Deactivating"){LocalChatRuntime.deactivate(app)}
+            },Modifier.fillMaxWidth(),height=36.dp,enabled=!chatBusy&&owner.workingId.isBlank())
+        }
+        if(owner.error.isNotBlank())AksaraText(owner.error,size=10f,color=AksaraUnifiedGlass.secondary)
     }
 }
 
