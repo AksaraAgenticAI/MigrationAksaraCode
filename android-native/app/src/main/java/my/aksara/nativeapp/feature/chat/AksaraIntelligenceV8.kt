@@ -101,7 +101,7 @@ internal object AksaraIntelligenceV8 {
             else state.capabilities.distinctBy{it.provider to it.name}.forEach{append("- "+it.provider+" · "+it.name+": "+(if(it.configured)"Configured" else "Not enabled")+"\n")}
             append("\nAdaptive AI memilih laluan berdasarkan kemampuan, konteks dan status sebenar, bukan bilangan tetap.\n")
             state.providers.filter{it.first!="backend"}.distinctBy{it.first}.forEach{(id,status)->append("- "+(ProviderIdentity.of(id)?.name?:id)+": "+status+"\n")}
-            append("\nChatGPT Plus: sambungan pilihan yang memerlukan akses sah. Alibaba Cloud Paid Core: digugurkan. Forge: infrastruktur pembangunan, bukan fungsi runtime. Pemasangan, izin, capaian dan keberhasilan sebenar perlu disahkan.")
+            append("\nChatGPT (Codex): sambungan pilihan yang memerlukan akses sah. Alibaba (Cloud): Incoming sahaja; Paid Core tidak aktif. Forge: infrastruktur pembangunan, bukan fungsi runtime. Pemasangan, izin, capaian dan keberhasilan sebenar perlu disahkan.")
         }
     }
     /** Only complete, independent registry questions may bypass provider inference as a batch. */

@@ -68,7 +68,7 @@ data class NativeRequestTrace(val task:String,val effort:String,val domain:Strin
             return NativeRequestTrace(if(web)"research" else "chat",effort?:"model default","general","default","direct",
                 turns,chars,attachment||turns>0||noteChars>0||episodeChars>0,web,1,requestId,
                 selectedNotes=notes,noteChars=noteChars,episodicChars=episodeChars,mode=mode,
-                audit=mapOf("Access mode" to "ChatGPT Plus","Requested model" to model))
+                audit=mapOf("Access mode" to "ChatGPT (Codex)","Requested model" to model))
         }
         fun from(plan:JSONObject,payload:JSONObject):NativeRequestTrace {
             val history=payload.optJSONArray("history")

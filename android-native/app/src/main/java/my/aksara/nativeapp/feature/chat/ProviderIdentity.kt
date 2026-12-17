@@ -15,7 +15,7 @@ object ProviderIdentity {
         "kilo" to ProviderVisual("kilo", "Kilo Gateway", "kilo"),
         "ai_horde" to ProviderVisual("ai_horde", "AI Horde", "ai_horde"),
         "aksara_local" to ProviderVisual("aksara_local", "Aksara Local", "aksara"),
-        "chatgpt_plan" to ProviderVisual("chatgpt_plan","ChatGPT Plus","chatgpt"),
+        "chatgpt_plan" to ProviderVisual("chatgpt_plan","ChatGPT (Codex)","chatgpt"),
         "byok_openai" to ProviderVisual("byok_openai", "OpenAI (BYOK)", "chatgpt"),
         "byok_anthropic" to ProviderVisual("byok_anthropic", "Claude (BYOK)", "claude"),
         "byok_gemini" to ProviderVisual("byok_gemini", "Gemini (BYOK)", "gemini"),

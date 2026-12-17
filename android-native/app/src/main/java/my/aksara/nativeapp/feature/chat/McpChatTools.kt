@@ -882,7 +882,7 @@ internal object McpChatTools {
                 if(decision==ConnectorSharingPolicy.Decision.ASK){
                 progress("mcp.disclosure", "queued")
                 val disclosure = Approval(java.util.UUID.randomUUID().toString(), requireNotNull(privateRecipient),
-                    if(selectWithPlan) "ChatGPT Plus" else if(adaptiveRecipient!=null) "Protected Adaptive route · no fallback" else "Direct personal provider", if(images==null)"Private connector data disclosure" else "Private connector data and ${images.length()} selected image(s)", providerQuestion, disclosure = true,requestDisclosure=sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC,
+                    if(selectWithPlan) "ChatGPT (Codex)" else if(adaptiveRecipient!=null) "Protected Adaptive route · no fallback" else "Direct personal provider", if(images==null)"Private connector data disclosure" else "Private connector data and ${images.length()} selected image(s)", providerQuestion, disclosure = true,requestDisclosure=sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC,
                     disclosureSummary="Request: "+question+"\nConnectors: "+registrations.filter{it.id in ids}.joinToString(", "){it.name}+
                         (if(singleScopedGithub&&repoScope!=null)"\nRepository: "+repoScope.owner+"/"+repoScope.repo else "")+
                         "\nReturned observations: "+boundedObservations.length()+

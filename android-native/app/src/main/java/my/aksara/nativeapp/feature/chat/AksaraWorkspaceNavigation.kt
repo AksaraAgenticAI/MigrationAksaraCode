@@ -249,11 +249,11 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     if(runtime.latest["voice.translation"]?.status=="running")add(WorkspaceActivity("Live Translation","Live Translation"))
     when(runtime.latest["chatgpt.plan"]?.status){
-        "signing-in"->add(WorkspaceActivity("ChatGPT Plus","Signing in with ChatGPT"))
-        "verifying"->add(WorkspaceActivity("ChatGPT Plus","Verifying Account"))
-        "models"->add(WorkspaceActivity("ChatGPT Plus","Checking Models"))
-        "testing"->add(WorkspaceActivity("ChatGPT Plus","Testing Connection"))
-        "disconnecting"->add(WorkspaceActivity("ChatGPT Plus","Disconnecting"))
+        "signing-in"->add(WorkspaceActivity("ChatGPT (Codex)","Synchronizing account"))
+        "verifying"->add(WorkspaceActivity("ChatGPT (Codex)","Verifying Account"))
+        "models"->add(WorkspaceActivity("ChatGPT (Codex)","Checking Models"))
+        "testing"->add(WorkspaceActivity("ChatGPT (Codex)","Testing Connection"))
+        "disconnecting"->add(WorkspaceActivity("ChatGPT (Codex)","Unsynchronizing"))
     }
     cameraActivity(runtime.latest["camera.operation"]?.status)?.let{
         add(saraCameraActivity(it,runtime.latest["camera.operation"]?.status,saraExperience))
