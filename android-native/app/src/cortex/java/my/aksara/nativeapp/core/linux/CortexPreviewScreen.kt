@@ -47,6 +47,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
@@ -355,7 +357,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     internal fun selectSlot(slot:CortexSlot) {
-        if(ssh.taskLocked)return
+        if(ssh.taskLocked || (slot!=CortexSlot.MAIN&&status!="Ready"))return
         if(selectedSlot!=slot)dismissTerminalKeyboard()
         automaticEngineering=false
         selectedSlot = slot
@@ -368,7 +370,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 
     // Automatic is a route choice, not a new agent, session store or execution owner.
     internal fun selectAutomaticEngineering(){
-        if(ssh.taskLocked)return
+        if(ssh.taskLocked||status!="Ready")return
         if(ssh.selected!=null){
             val slot=CortexSlot.entries.firstOrNull{it!=CortexSlot.MAIN&&!rawActive(it)}?:return
             selectSlot(slot)
@@ -731,6 +733,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         }
         if(target!=null){vm.selectSlot(target);navigation?.consumeSlot()}
     }
+    LaunchedEffect(vm.status){if(vm.status!="Ready"&&vm.selectedSlot!=CortexSlot.MAIN)vm.selectSlot(CortexSlot.MAIN)}
     val selectedSlot=vm.selectedSlot
     val mainSelected=selectedSlot==CortexSlot.MAIN
     val nativeState=vm.nativeAgents.state(selectedSlot)
@@ -763,6 +766,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             }
         }
     }
+    fun openRuntimeSetup(){dialog="";dialogOrigin="";vm.selectSlot(CortexSlot.MAIN);if(vm.status !in setOf("Setup","Installing","Checking"))vm.checkRuntime()}
     LaunchedEffect(selectedSlot){vm.resetExtraModifiers()}
     val transcriptStore=remember(context.applicationContext){my.aksara.nativeapp.core.storage.SessionStore(context.applicationContext)}
     val transcriptScope=rememberCoroutineScope()
@@ -846,7 +850,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,
                     onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,
                     environmentLabel=project?.name?:uiLabel("Ubuntu Home","Ubuntu Home"),
-                    onEnvironment=if(vm.ssh.taskLocked)null else { {dialog="Execution Environment"} })
+                    onEnvironment=if(vm.ssh.taskLocked)null else { {dialog="Execution Environment"} },runtimeReady=vm.status=="Ready")
                 Spacer(Modifier.weight(1f))
                 if(project==null && !mainSelected && vm.raw(selectedSlot)) {
                     Text(uiLabel("Native UI","UI Native"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
@@ -888,7 +892,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             } else {
                 Column(Modifier.weight(1f).padding(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     if(vm.status in setOf("Setup","Installing")) {
-                        CortexInitialization(vm.status,vm.initializationStage,vm.progress,Modifier.weight(1f))
+                        CortexInitialization(vm.status,vm.initializationStage,vm.progress,Modifier.weight(1f),onAgree={vm.submit("agree")})
                     } else {
                         Text("Cortex Engine · " + vm.status,color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=14.sp)
                         Text(vm.detail,color=uiTextColor(pale),fontSize=13.sp,modifier=Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()))
@@ -992,11 +996,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     AksaraSettingsRow("Doctor","diagnostics",{dialogOrigin="Cortex HUB";dialog="Doctor"},value=if(runtimeMetrics!=null)uiLabel("Monitoring","Memantau") else uiLabel("Checking","Menyemak"),iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
                     AksaraSettingsRow("Storage","storage",{dialogOrigin="Cortex HUB";dialog="Storage"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
                 }
-                "SSH" -> CortexSshManagerPanel(vm,onTerminal={target,operation->
+                "SSH" -> if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else CortexSshManagerPanel(vm,onTerminal={target,operation->
                     if(vm.openSshTerminal(target,operation)){dialog="";dialogOrigin=""}
                     else vm.ssh.report("No terminal slot available for this SSH operation.")
                 })
-                "Execution Environment" -> CortexSshEnvironmentPanel(vm){dialog=""}
+                "Execution Environment" -> if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else CortexSshEnvironmentPanel(vm){dialog=""}
                 "Project Files" -> project?.let { target->
                     Text(target.label,color=uiAccent(),fontSize=12.sp)
                     val inspector=if(mainSelected)CortexSlot.OPENCODE else selectedSlot
@@ -1032,10 +1036,12 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
                 "Ubuntu","OpenCode","Hermes" -> {
                     val slot=when(dialog.substringAfter("Settings:")){"Ubuntu"->CortexSlot.MAIN;"OpenCode"->CortexSlot.OPENCODE;else->CortexSlot.HERMES}
+                    if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else {
                     CortexProfiles(slot,canChange={!vm.busy && !vm.rawActive(slot)&&!vm.nativeAgents.isBusy(slot)&&!vm.nativeAgents.queueRunning(slot)&&vm.nativeAgents.state(slot).pending==null},onActivated={vm.nativeAgents.profileChanged(slot,it)},evidence=vm.nativeAgents.providerEvidence(slot))
                     CortexModalAction("Open "+slot.label,slot.icon){vm.selectSlot(slot);dialog=""}
                     if(slot!=CortexSlot.MAIN) CortexModalAction("Test Connection","network"){
                         vm.selectSlot(slot);dialog="";vm.requestNative(slot,"test","")
+                    }
                     }
                 }
                 "Privacy" -> my.aksara.nativeapp.feature.chat.AksaraPrivacyDataControl(onErase=onEraseLocal,enabled=privacyEnabled)
@@ -1115,7 +1121,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     }
                 }
                 "Doctor" -> {
-                    CortexDoctorPanel(vm.status,command={command(it)},recheck={dialog=if(dialogOrigin=="Cortex HUB")"Cortex HUB" else "";dialogOrigin="";vm.selectSlot(CortexSlot.MAIN);vm.checkRuntime()})
+                    CortexDoctorPanel(vm.status,command={command(it)},recheck={openRuntimeSetup()})
                     CortexModalAction("Self-Diagnostic","activity"){dialog="Self-Diagnostic"}
                     CortexModalAction("Runtime Event Journal","journal"){dialog="Runtime Event Journal"}
                 }
@@ -1148,8 +1154,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         }
                     )
                 }
-                "GitHub" -> CortexGitHubPanel(vm.status,command={command(it)})
-                "Packages" -> CortexPackagesPanel(vm.status,command={command(it)})
+                "GitHub" -> CortexGitHubPanel(vm.status,command={command(it)},onRuntimeSetup={openRuntimeSetup()})
+                "Packages" -> CortexPackagesPanel(vm.status,command={command(it)},onRuntimeSetup={openRuntimeSetup()})
                 else -> Unit
             }
     }
@@ -1248,7 +1254,7 @@ private fun CortexEngineSelector(
     modifier:Modifier=Modifier,
     automatic:Boolean=false,onAutomatic:(()->Unit)?=null,
     onSelect:(CortexSlot)->Unit,
-    environmentLabel:String="Ubuntu Home",onEnvironment:(()->Unit)?=null
+    environmentLabel:String="Ubuntu Home",onEnvironment:(()->Unit)?=null,runtimeReady:Boolean
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -1295,25 +1301,28 @@ private fun CortexEngineSelector(
                 ) {
                     CortexSlot.entries.forEach { slot ->
                         val selected=!automatic&&slot==selectedSlot
+                        val available=slot==CortexSlot.MAIN||runtimeReady
                         Row(
                             Modifier.fillMaxWidth().height(42.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if(selected) AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent)
-                                .aksaraBouncyClick(onClick={expanded=false;onSelect(slot)})
+                                .then(if(available)Modifier.aksaraBouncyClick(onClick={expanded=false;onSelect(slot)}) else Modifier.semantics{disabled()})
                                 .padding(horizontal=10.dp),
                             verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(9.dp)
                         ) {
-                            CortexEngineLogo(slot,Modifier.size(20.dp))
+                            CortexEngineLogo(slot,Modifier.size(20.dp).alpha(if(available)1f else .45f))
                             Text(
                                 if(slot==CortexSlot.MAIN) "Cortex Ubuntu" else slot.navigationLabel,
-                                color=uiTextColor(pale),
+                                color=uiTextColor(if(available)pale else muted),
                                 fontSize=12.sp,
                                 fontFamily=FluidityTypography.body,
                                 fontWeight=if(selected) FontWeight(AksaraVisualPolicy.opticalWeight(600)) else FontWeight(AksaraVisualPolicy.opticalWeight(500)),
                                 maxLines=1,
-                                overflow=TextOverflow.Ellipsis
+                                overflow=TextOverflow.Ellipsis,
+                                modifier=Modifier.weight(1f)
                             )
+                            if(!available)AksaraIcon("lock",Modifier.size(14.dp),muted)
                         }
                     }
                     if(onEnvironment!=null)Row(Modifier.fillMaxWidth().heightIn(min=42.dp).clip(RoundedCornerShape(12.dp)).aksaraBouncyClick{expanded=false;onEnvironment()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
@@ -1323,7 +1332,7 @@ private fun CortexEngineSelector(
                             Text(environmentLabel,color=uiTextColor(muted),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                         }
                     }
-                    if(onAutomatic!=null)Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if(automatic)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent).aksaraBouncyClick{expanded=false;onAutomatic()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                    if(onAutomatic!=null&&runtimeReady)Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if(automatic)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent).aksaraBouncyClick{expanded=false;onAutomatic()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
                         AksaraIcon("terminal",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
                         Text("Aksara Local",color=uiTextColor(pale),fontSize=12.sp,fontFamily=FluidityTypography.body,fontWeight=if(automatic)FontWeight(AksaraVisualPolicy.opticalWeight(600)) else FontWeight(AksaraVisualPolicy.opticalWeight(500)))
                     }
@@ -1808,7 +1817,7 @@ private fun CortexOrbit(status:String,accent:Color,modifier:Modifier=Modifier,an
 }
 
 @Composable
-private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:Modifier=Modifier) {
+private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:Modifier=Modifier,onAgree:()->Unit) {
     val installing=status=="Installing"
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
         Text(uiLabel("Your Engineering Workspace","Ruang Kerja Kejuruteraan Anda"),color=uiTextColor(pale),fontSize=16.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
@@ -1836,13 +1845,26 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
         } else {
             Text(notice,color=uiTextColor(pale),fontSize=12.sp)
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text(uiLabel("Type AGREE to begin.","Taip SETUJU untuk mula."),color=uiAccent(),fontSize=12.sp,modifier=Modifier.weight(1f))
-                Text(uiStatusLabel("Awaiting Consent"),color=gold,fontSize=12.sp,maxLines=1)
+                Text(uiStatusLabel("Awaiting Consent"),color=uiTextColor(muted),fontSize=12.sp,maxLines=1)
             }
+            CortexModalAction(uiLabel("Agree & Install","Setuju dan pasang"),"download",onAgree)
+
         }
     }
 }
 
+
+@Composable
+private fun CortexRuntimeRequired(runtime:String,onRuntimeSetup:()->Unit){
+    val label=when(runtime){
+        "Setup"->uiLabel("Install Ubuntu","Pasang Ubuntu")
+        "Error"->uiLabel("Repair Runtime","Baiki Runtime")
+        "Stopped"->uiLabel("Start Runtime","Mulakan Runtime")
+        "Installing"->uiLabel("View Installation","Lihat Pemasangan")
+        else->uiLabel("View Runtime","Lihat Runtime")
+    }
+    CortexModalAction(label,if(runtime=="Setup")"download" else "refresh",onRuntimeSetup)
+}
 
 private data class CortexPackageGroup(val name:String,val packages:List<String>,val command:String)
 private val cortexPackageGroups=listOf(
@@ -1853,7 +1875,7 @@ private val cortexPackageGroups=listOf(
 )
 
 @Composable
-private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
+private fun CortexPackagesPanel(runtime:String,command:(String)->Unit,onRuntimeSetup:()->Unit) {
     val context=LocalContext.current
     var versions by remember { mutableStateOf<Map<String,String>?>(null) }
     var selected by remember { mutableStateOf<CortexPackageGroup?>(null) }
@@ -1874,7 +1896,7 @@ private fun CortexPackagesPanel(runtime:String,command:(String)->Unit) {
             } catch(e:CancellationException){throw e} catch(_:Exception){issue=true}
         }
     }
-    if(runtime!="Ready") {Text(uiLabel("Initialize Ubuntu before managing packages.","Initialize Ubuntu sebelum mengurus packages."),color=uiTextColor(muted),fontSize=12.sp);return}
+    if(runtime!="Ready"){CortexRuntimeRequired(runtime,onRuntimeSetup);return}
     val inventory=versions
     Text(uiLabel("Developer Environment","Persekitaran Pembangun"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
     if(issue) Text(uiLabel("Inventory unavailable. Reopen the dialog to retry.","Inventory tidak tersedia. Buka semula dialog untuk cuba lagi."),color=uiAccent(),fontSize=11.sp)
@@ -1926,7 +1948,7 @@ private fun CortexHubGitHubStatus(runtime:String):String {
 }
 
 @Composable
-private fun CortexGitHubPanel(runtime:String,command:(String)->Unit) {
+private fun CortexGitHubPanel(runtime:String,command:(String)->Unit,onRuntimeSetup:()->Unit) {
     val context=LocalContext.current
     var local by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var account by remember { mutableStateOf<String?>(null) }
@@ -1948,7 +1970,7 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit) {
         }
     }
     Text(uiLabel("Connection Status","Status Sambungan"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
-    if(runtime!="Ready"){Text(uiLabel("Initialize Ubuntu first.","Initialize Ubuntu dahulu."),color=uiTextColor(muted),fontSize=12.sp);return}
+    if(runtime!="Ready"){CortexRuntimeRequired(runtime,onRuntimeSetup);return}
     for((key,label) in listOf("git" to "Git Runtime","gh" to "GitHub CLI","auth" to "Authentication","helper" to "Credential Helper","ssh" to "SSH Client")) {
         val value=local[key] ?: "Checking"
         CortexStatusLine(label,value)
@@ -1988,7 +2010,7 @@ private fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()->
         }
     }
     Text(uiLabel("Runtime Health Diagnostics","Diagnostik Kesihatan Runtime"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
-    if(runtime!="Ready"){Text(uiLabel("Runtime is not ready.","Runtime belum Ready."),color=uiTextColor(muted),fontSize=12.sp);CortexModalAction("Recheck Runtime","refresh",recheck);return}
+    if(runtime!="Ready"){CortexRuntimeRequired(runtime,recheck);return}
     val checks=lines.filter{it.startsWith("[PASS]")||it.startsWith("[FOUND]")||it.startsWith("[FAIL")||it.startsWith("[MISSING]")||it.startsWith("[AGENT]")||it.startsWith("[LIMITED]")||it.startsWith("HTTP ")}
     if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent())
     if(checks.isEmpty()) {
