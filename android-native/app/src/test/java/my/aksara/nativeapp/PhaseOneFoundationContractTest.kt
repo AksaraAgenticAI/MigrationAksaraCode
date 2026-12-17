@@ -29,6 +29,21 @@ class PhaseOneFoundationContractTest {
         assertEquals(warning,resolveAppearanceTextColor(warning,"000000"))
         AksaraThemeState.set("default")
     }
+    @Test fun liquidGlassOrdinaryTextAlwaysRendersPureWhite() {
+        AksaraThemeState.set("default")
+        val roles=listOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraUnifiedGlass.highlightInk,
+            my.aksara.nativeapp.core.design.AksaraColors.text,my.aksara.nativeapp.core.design.AksaraColors.muted,my.aksara.nativeapp.core.design.AksaraColors.foregroundInk)
+        for(role in roles) for(swatch in listOf(null,"F4F7FB","000000","79B9EF","EA8895")) {
+            assertEquals(Color.White,resolveAppearanceTextColor(role,swatch))
+            assertEquals(Color.White,my.aksara.nativeapp.core.design.liquidGlassOrdinaryTextInk(role))
+        }
+        val semantic=my.aksara.nativeapp.core.design.AksaraSemanticColour
+        for(ink in listOf(semantic.success,semantic.error,semantic.warning,semantic.information,semantic.disabled,AksaraUnifiedGlass.ready)) {
+            assertEquals(ink,resolveAppearanceTextColor(ink,"79B9EF"))
+        }
+        assertTrue(AksaraUnifiedGlass.primary!=AksaraUnifiedGlass.secondary)
+        assertTrue(AksaraUnifiedGlass.secondary!=AksaraUnifiedGlass.muted)
+    }
     @Test fun defaultLightAndDarkThemesSwitchWithoutLosingTheOriginalGlassPalette() {
         AksaraThemeState.set("default")
         assertTrue(AksaraThemeState.isDefault)

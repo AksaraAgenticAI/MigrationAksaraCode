@@ -1562,7 +1562,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
             fontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body)
         val studio=ai && message.provider=="aksara_local" && message.toolsUsed.contains("studio.generate") && message.studioImageId!=null
         val video=ai && message.provider=="aksara_local" && !message.incomplete && message.researchStatus=="native_observation" && message.toolsUsed.any{it in setOf("autonomous.video","autonomous.artifact")}
-        val accountName=LocalAksaraAccount.current?.name?:"Guest"
+        val accountName=LocalAksaraAccount.current?.name?:"Developer"
         val identityPadding=13.dp
         val identityAvatar=13.dp
         val identityGap=6.dp

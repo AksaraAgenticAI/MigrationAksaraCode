@@ -417,15 +417,17 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     var islandCenter by remember{mutableStateOf<Offset?>(null)}
     LaunchedEffect(active){if(!active)islandCenter=null}
     val idleEnabled=SaraPlayfulIdleCatalogue.eligible(allowPlayfulIdle,showCharacter&&showSaraAnchor,allowInteraction,!linux,active||saraShortcutsOpen||current?.busy==true,characterOwner?.idleBlocked==true,current?.loaded==true,lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
-    var idlePhrase by remember{mutableStateOf<String?>(null)}
+    // Playful speech requires a visible mascot, independently of ordinary Island ambient and roaming.
+    val playfulSpeechEnabled=idleEnabled&&workspaceCharacter
+    var idlePhrase by remember(playfulSpeechEnabled){mutableStateOf<String?>(null)}
     var roamFraction by remember{mutableFloatStateOf(0f)}
     var roamState by remember{mutableStateOf(SaraMotionState.IDLE)}
-    var lastIdlePhrase by remember{mutableStateOf("")}
+    var lastIdlePhrase by remember(playfulSpeechEnabled){mutableStateOf("")}
     SideEffect{idlePhrase?.let{lastIdlePhrase=it}}
     val idleCatalogue=remember{SaraPlayfulIdleCatalogue()}
-    LaunchedEffect(idleEnabled){
+    LaunchedEffect(playfulSpeechEnabled){
         idlePhrase=null
-        if(idleEnabled)while(true){
+        if(playfulSpeechEnabled)while(true){
             delay(idleCatalogue.nextInterval())
             idlePhrase=idleCatalogue.next()
             delay(SaraPlayfulIdleCatalogue.DISPLAY_MS)
@@ -452,14 +454,13 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val islandOccupiesSpace=active||activityVisibility.currentState||activityVisibility.targetState
     // The visual anchor remains measurable while freely positioned; only its
     // workspace reservation disappears. Active Island keeps its own content height.
-    val standaloneIdle=idleEnabled&&!workspaceCharacter&&idlePhrase!=null
-    SideEffect{onReserveSpaceChange(islandOccupiesSpace||standaloneIdle||(workspaceCharacter&&showSaraAnchor&&characterOwner?.anchorDetached!=true))}
+    SideEffect{onReserveSpaceChange(islandOccupiesSpace||(workspaceCharacter&&showSaraAnchor&&characterOwner?.anchorDetached!=true))}
     BoxWithConstraints(Modifier.fillMaxWidth().then(if(showSaraAnchor&&workspaceCharacter)Modifier.heightIn(min=if(islandOccupiesSpace)0.dp else anchorRowHeight).onGloballyPositioned{coordinates->
         anchorCenter=coordinates.positionInRoot()+Offset(coordinates.size.width/2f,coordinates.size.height/2f)
     } else Modifier),contentAlignment=Alignment.Center) {
         val roamLimit=(maxWidth/2-72.dp).coerceAtLeast(0.dp)
         val roamOffset by androidx.compose.animation.core.animateDpAsState(if(idleEnabled&&motion)roamLimit*roamFraction else 0.dp,if(motion)spring(dampingRatio=.9f,stiffness=90f) else androidx.compose.animation.core.snap(),label="sara-roaming")
-        val visibleIdle=idlePhrase.takeIf{idleEnabled}
+        val visibleIdle=idlePhrase.takeIf{playfulSpeechEnabled}
         if(workspaceCharacter&&showSaraAnchor&&allowInteraction&&characterOwner?.anchorDetached!=true&&!saraShortcutsOpen&&!activityVisibility.currentState&&!activityVisibility.targetState) {
             Box(Modifier.align(Alignment.Center).offset(x=roamOffset).size(width=if(minimized)48.dp else 92.dp,height=anchorRowHeight).aksaraMotionClick(onClick={if(!saraShortcutsOpen&&clockNow()>=nextSaraOpenAt){touchPulse=true;saraShortcutsOpen=true}}).semantics{contentDescription="Sara shortcuts";role=Role.Button;testTag="sara-shortcuts-anchor"})
         }
@@ -583,7 +584,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             translationX=x;translationY=y;scaleX=scale;scaleY=scale
         },width=anchorWidth,height=anchorHeight,motionEnabled=motion,description=if(active)"Sara activity" else "Sara")
     }
-    if(idleEnabled&&(!sharedCharacter||!workspaceCharacter))AnimatedVisibility(visible=visibleIdle!=null,modifier=Modifier.align(Alignment.BottomCenter).offset(x=roamOffset),
+    if(playfulSpeechEnabled&&!sharedCharacter)AnimatedVisibility(visible=visibleIdle!=null,modifier=Modifier.align(Alignment.BottomCenter).offset(x=roamOffset),
         enter=if(motion)fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
         exit=if(motion)fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None){
         AksaraGlassSurface(Modifier.widthIn(max=132.dp).semantics{testTag="sara-playful-idle"},radius=999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){

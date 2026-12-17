@@ -78,7 +78,7 @@ internal fun AksaraSearchHub(
         }
     }
     val matchingCommands=commands.filter { terms.isNotBlank() && it.first.contains(terms,ignoreCase=true) }
-    val profileName=LocalAksaraAccount.current?.name?:"Guest"
+    val profileName=LocalAksaraAccount.current?.name?:"Developer"
     val poems by produceState<List<PoemSearchHit>>(emptyList(),context,terms) {
         value=emptyList()
         if(terms.isNotBlank()) value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

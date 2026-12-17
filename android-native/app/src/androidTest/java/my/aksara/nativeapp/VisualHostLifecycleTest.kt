@@ -73,7 +73,7 @@ class VisualHostLifecycleTest {
                 }
             }
             for(theme in listOf("default","light","dark")){
-                for(name in listOf("Guest","Shaiful Ridhwan","Muhammad Shaiful Ridhwan")){
+                for(name in listOf("Developer","Shaiful Ridhwan","Muhammad Shaiful Ridhwan")){
                     compose.runOnIdle { AksaraThemeState.set(theme);account.changeName(name) }
                     compose.waitForIdle()
                     val layouts=mutableListOf<TextLayoutResult>()

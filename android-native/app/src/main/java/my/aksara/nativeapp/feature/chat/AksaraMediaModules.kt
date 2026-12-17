@@ -250,7 +250,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                                 value=radioCountry,
                                 onValueChange={ radioCountry=it },
                                 singleLine=true,
-                                textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=13.sp),
+                                textStyle=TextStyle(color=liquidGlassOrdinaryTextInk(AksaraUnifiedGlass.primary),fontSize=13.sp),
                                 modifier=Modifier.fillMaxWidth()
                             )
                         }
@@ -1041,10 +1041,10 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                 Slider(value=contrast,onValueChange={contrast=it},valueRange=-1f..1f,onValueChangeFinished={recordUndo();refreshPreview()})
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf(.5f,1f,1.5f,2f).forEach{v->MediaAction("${v}×",{recordUndo();speed=v;refreshPreview()},Modifier.weight(1f),enabled=speed!=v)}}
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent){
-                    BasicTextField(value=overlayText,onValueChange={overlayText=it},modifier=Modifier.fillMaxWidth().padding(10.dp),textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=14.sp))
+                    BasicTextField(value=overlayText,onValueChange={overlayText=it},modifier=Modifier.fillMaxWidth().padding(10.dp),textStyle=TextStyle(color=liquidGlassOrdinaryTextInk(AksaraUnifiedGlass.primary),fontSize=14.sp))
                 }
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent){
-                    BasicTextField(value=overlaySubtitle,onValueChange={overlaySubtitle=it},modifier=Modifier.fillMaxWidth().padding(10.dp),textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=13.sp))
+                    BasicTextField(value=overlaySubtitle,onValueChange={overlaySubtitle=it},modifier=Modifier.fillMaxWidth().padding(10.dp),textStyle=TextStyle(color=liquidGlassOrdinaryTextInk(AksaraUnifiedGlass.primary),fontSize=13.sp))
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Bold","Italic","Regular").forEach{v->MediaAction(v,{recordUndo();overlayStyle=v;refreshPreview()},Modifier.weight(1f),enabled=overlayStyle!=v)}}
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("Top","Center","Bottom").forEach{v->MediaAction(v,{recordUndo();overlayPosition=v;refreshPreview()},Modifier.weight(1f),enabled=overlayPosition!=v)}}
@@ -1062,7 +1062,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             }
             else -> {
                 AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,blur=4.dp,border=Color.Transparent){
-                    BasicTextField(value=projectName,onValueChange={projectName=it},modifier=Modifier.fillMaxWidth().padding(10.dp),textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=13.sp))
+                    BasicTextField(value=projectName,onValueChange={projectName=it},modifier=Modifier.fillMaxWidth().padding(10.dp),textStyle=TextStyle(color=liquidGlassOrdinaryTextInk(AksaraUnifiedGlass.primary),fontSize=13.sp))
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     MediaAction("Save project",{saveProjectPicker.launch("${projectName.ifBlank{"Aksara Project"}}.aksara.json")},Modifier.weight(1f))

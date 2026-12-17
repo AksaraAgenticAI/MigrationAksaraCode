@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
 import java.io.File
 
-internal fun localDisplayName(value:String):String = value.trim().take(64).ifBlank { "Guest" }
+internal fun localDisplayName(value:String):String = value.trim().take(64).ifBlank { "Developer" }
 
 internal val LocalAksaraAccount = staticCompositionLocalOf<AksaraLocalAccount?> { null }
 
@@ -38,7 +38,7 @@ internal class AksaraLocalAccount(context:Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("aksara_local_account_v1", Context.MODE_PRIVATE)
     private val photo = AtomicFile(File(app.filesDir,"aksara_local_avatar.jpg"))
-    var name by mutableStateOf(localDisplayName(prefs.getString("display_name","Guest") ?: "Guest"))
+    var name by mutableStateOf(localDisplayName(prefs.getString("display_name","Developer") ?: "Developer"))
         private set
     var avatar by mutableStateOf<ImageBitmap?>(null)
         private set
@@ -131,7 +131,7 @@ internal class AksaraLocalAccount(context:Context) {
 /** Shared account entry; the existing CompositionLocal is the only profile owner. */
 @Composable internal fun AksaraAccountEntry(onClick:()->Unit) {
     val account=LocalAksaraAccount.current
-    AksaraSettingsAlignedRow(uiLabel("Account","Akaun"),onClick,value=account?.name?:"Guest"){
+    AksaraSettingsAlignedRow(uiLabel("Account","Akaun"),onClick,value=account?.name?:"Developer"){
         if(account?.avatar!=null) LocalAccountAvatar(Modifier.size(20.dp))
         else AksaraIcon("user",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
     }

@@ -101,7 +101,13 @@ private fun wallpaperDisplayName(id:String):String =
         "colors"->{
             AppearancePreview()
             ColorEditor(uiLabel("Icon Color","Warna Ikon"),appearance.iconHex.takeIf{appearance.customIconInk}.orEmpty(),onDefault=controller::defaultIconArtwork){controller.colors(it,controller.state.accentHex,customIconInk=true)}
-            ColorEditor(uiLabel("Font Color","Warna Fon"),appearance.accentHex){controller.colors(controller.state.iconHex,it)}
+            if(appearance.theme=="default") AksaraSettingsCluster {
+                Row(Modifier.fillMaxWidth().heightIn(min=43.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    AksaraText(uiLabel("Font Color","Warna Fon"),Modifier.weight(1f),size=12f,weight=600)
+                    AksaraText(uiLabel("White","Putih"),size=10.5f,color=AksaraUnifiedGlass.secondary)
+                    Box(Modifier.size(20.dp).clip(CircleShape).background(Color.White))
+                }
+            } else ColorEditor(uiLabel("Font Color","Warna Fon"),appearance.accentHex){controller.colors(controller.state.iconHex,it)}
         }
         "wallpaper"->{
             AppearancePreview()
