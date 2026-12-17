@@ -1267,7 +1267,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(itemGap,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
                                     shortcuts.forEach { (title,question,artwork) ->
                                         Box(Modifier.height(37.dp)
-                                            .aksaraBouncyClick { if(title=="Words of Wisdom")open("quote-library") else onJourney(question) }.padding(horizontal=1.dp),contentAlignment=Alignment.Center) {
+                                            .aksaraBouncyClick { when(title){"Words of Wisdom"->open("quote-library");"Puisi Gaya Bebas"->open("library");"Beyond the Code"->open("beyond-the-code");else->onJourney(question)} }.padding(horizontal=1.dp),contentAlignment=Alignment.Center) {
                                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
                                                 AksaraIcon(artwork,Modifier.size(12.dp),AksaraUnifiedGlass.primary)
                                                 AksaraText(title,size=11.5f*fit,line=16.1f*fit,weight=500,color=AksaraColors.text,maxLines=1,softWrap=false)
@@ -1466,6 +1466,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 })
                 else if(overlay=="mcp-plugins") McpPluginsDialog(onClose={dismissOverlay()})
                 else if(overlay=="connectors") AksaraConnectorsDialog(onClose={dismissOverlay()},onSkill={open("plugins")},onMcp={open("mcp-plugins")})
+                else if(overlay=="beyond-the-code") BeyondTheCodeLibrary(onClose={dismissOverlay()})
                 else if(overlay=="quote-library") QuoteFilsafatLibrary(onClose={dismissOverlay()},enabled=state.loaded&&!state.busy,onSelect={question->
                     if(onQuote(question)){overlay=null;autoFollow=true}
                 })

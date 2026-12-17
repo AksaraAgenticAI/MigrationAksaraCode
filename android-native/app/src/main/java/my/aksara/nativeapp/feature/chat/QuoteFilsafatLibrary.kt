@@ -45,3 +45,51 @@ import my.aksara.nativeapp.core.design.*
         }
     }
 }
+
+
+/** Display-only grouping of the existing authored chapters; never send a chat turn. */
+internal val beyondTheCodeGroups = linkedMapOf(
+    "What is Aksara?" to listOf(0,3,23,25,26),
+    "The Developer" to listOf(1),
+    "The Coder Poet" to listOf(28),
+    "The Philosophy" to listOf(2,27),
+    "The Architecture" to (4..22).toList(),
+    "The Journey" to listOf(24),
+    "The Vision" to listOf(29)
+)
+
+@Composable internal fun BeyondTheCodeLibrary(onClose:()->Unit){
+    val context=LocalContext.current.applicationContext
+    var category by remember{mutableStateOf<String?>(null)}
+    var chapter by remember{mutableStateOf<LocalJourneyEntry?>(null)}
+    val entries by produceState<List<LocalJourneyEntry>?>(null,context){
+        value=try{withContext(Dispatchers.IO){
+            val rows=org.json.JSONArray(context.assets.open("journey.json").bufferedReader().use{it.readText()})
+            (0 until minOf(30,rows.length())).map{ i ->
+                val row=rows.getJSONObject(i)
+                LocalJourneyEntry(row.getString("question"),row.getString("answer"),"identity")
+            }
+        }}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
+    }
+    fun back(){when{chapter!=null->chapter=null;category!=null->category=null;else->onClose()}}
+    AksaraGlassModal(onClose={back()},preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,border=Color.Transparent){
+        Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraDialogHeader(chapter?.question?:category?:"Beyond the Code",onBack={back()})
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                val selected=chapter
+                when {
+                    selected!=null->item{NativeMarkdown(selected.answer,Modifier.fillMaxWidth())}
+                    category==null->items(beyondTheCodeGroups.keys.toList(),key={it}){name->
+                        AksaraButton(name,{category=name},Modifier.fillMaxWidth(),height=40.dp)
+                    }
+                    entries==null->item{AksaraText(uiLabel("Loading…","Memuatkan…"))}
+                    else->{
+                        val chapters=beyondTheCodeGroups[category].orEmpty().mapNotNull{entries?.getOrNull(it)}
+                        items(chapters,key={it.question}){row->AksaraButton(row.question,{chapter=row},Modifier.fillMaxWidth(),height=48.dp)}
+                        if(chapters.isEmpty())item{AksaraText(uiLabel("Content unavailable","Kandungan tidak tersedia"))}
+                    }
+                }
+            }
+        }
+    }
+}

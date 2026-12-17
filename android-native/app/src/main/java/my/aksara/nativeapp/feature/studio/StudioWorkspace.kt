@@ -304,8 +304,10 @@ fun StudioContent() {
                     AksaraIcon("image",Modifier.size(40.dp),AksaraUnifiedGlass.primary)
                     AksaraText(if(busy)uiLabel("Generating image…","Sedang menjana imej…") else uiLabel("Empty canvas","Kanvas kosong"),size=16f,weight=650)
                 }
-                Box(Modifier.align(Alignment.TopStart).padding(9.dp).background(AksaraThemeState.background.copy(alpha=.88f),RoundedCornerShape(8.dp)).padding(7.dp)){
-                    AksaraText((item?.model?:when(model){"klein"->"FLUX.2 Klein";"schnell"->"FLUX.1 Schnell";"horde"->"AI Horde Queue";else->"OVH Beta"})+" · "+(item?.ratio?:ratio),size=9f,color=AksaraColors.foregroundInk)
+                AksaraGlassSurface(Modifier.align(Alignment.TopStart).padding(9.dp),radius=8.dp,blur=5.dp,border=Color.Transparent,role=LiquidGlassRole.Row){
+                    Box(Modifier.padding(7.dp)){
+                    AksaraText((item?.model?:when(model){"klein"->"FLUX.2 Klein";"schnell"->"FLUX.1 Schnell";"horde"->"AI Horde Queue";else->"OVH Beta"})+" · "+(item?.ratio?:ratio),size=10f,color=AksaraUnifiedGlass.primary)
+                    }
                 }
             }
             if(preview!=null){

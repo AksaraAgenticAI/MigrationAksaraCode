@@ -66,30 +66,23 @@ internal object StudioTemplates {
 
 @Composable
 internal fun StudioTemplateGallery(onSelect:(ImageTemplate)->Unit) {
-    AksaraText("Template Imej",size=15f,weight=700,family=AksaraTypography.heading)
-    AksaraText("Pilih gaya, ubah prompt, kemudian jana dengan enjin sebenar.",
-        size=10.5f,color=AksaraColors.muted)
-    Spacer(Modifier.height(10.dp))
     var category by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("Semua") }
     val categories=listOf("Semua","Sastera","Visual","Reka bentuk")
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){categories.forEach{c->AksaraButton(c,{category=c},Modifier.weight(1f),height=32.dp,size=9f,contentColor=if(category==c)AksaraColors.foregroundInk else AksaraColors.muted)}}
+    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){categories.forEach{c->AksaraButton(when(c){"Semua"->uiLabel("All","Semua");"Sastera"->uiLabel("Literature","Sastera");"Reka bentuk"->uiLabel("Design","Reka bentuk");else->c},{category=c},Modifier.weight(1f),height=32.dp,size=9f,contentColor=if(category==c)AksaraColors.foregroundInk else AksaraColors.muted)}}
     Spacer(Modifier.height(8.dp))
     StudioTemplates.all.filter{when(category){"Sastera"->it.id in setOf("literature","book","fantasy","wallpaper");"Visual"->it.id in setOf("portrait","cinema","cosmos","fashion","illustration","comic");"Reka bentuk"->it.id in setOf("poster","logo","interior","product","architecture","sticker");else->true}}.chunked(2).forEach { row ->
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
             row.forEach { template ->
                 AksaraGlassSurface(
                     Modifier.weight(1f).height(150.dp).clickable { onSelect(template) },
-                    radius=19.dp,blur=5.dp,border=Color(240,216,188,90),
-                    brush=Brush.verticalGradient(listOf(template.top,template.bottom))) {
+                    radius=19.dp,blur=5.dp,border=Color.Transparent,role=LiquidGlassRole.Row) {
                     Column(Modifier.fillMaxSize().padding(12.dp),
                         verticalArrangement=Arrangement.SpaceBetween) {
                         Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center) {
                             HumanisticAsset(template.artwork,Modifier.size(48.dp))
                         }
-                        AksaraText(template.title,size=12.5f,weight=700,
-                            color=Color.White)
-                        AksaraText(template.subtitle+" · "+template.ratio,size=9.5f,
-                            color=Color(237,234,230,208))
+                        AksaraText(uiLabel(when(template.id){"portrait"->"Portrait";"fantasy"->"Fantasy";"literature"->"Literature";"book"->"Book Cover";"cinema"->"Cinematic";"product"->"Product";"comic"->"Comic";"architecture"->"Architecture";"cosmos"->"Cosmos";"fashion"->"Fashion";else->template.title},template.title),size=12.5f,weight=700,color=AksaraUnifiedGlass.primary)
+                        AksaraText(template.ratio,size=10.5f,color=AksaraUnifiedGlass.secondary)
                     }
                 }
             }

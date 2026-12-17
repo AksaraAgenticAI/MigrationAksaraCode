@@ -95,6 +95,7 @@ internal val saraTellGroups=listOf(
             if(page=="home")AksaraDialogHeader("",::back,closeModal=false,onSettings={page="settings"})
             if(page=="home"&&showMascot)SaraCharacterSlot(SaraCharacterSurface.HOME,if(homePulse||switchTarget!=null)SaraMotionState.GREETING else SaraMotionState.IDLE,engaged=true,modifier=Modifier.align(Alignment.CenterHorizontally),
                 width=120.dp,height=108.dp,description="Sara")
+            if(page=="home")AksaraButton(uiLabel("Support & Helplines","Sokongan & Talian Bantuan"),{page="support"},Modifier.fillMaxWidth().semantics{testTag="sara-support-entry"},height=48.dp)
             if(page=="settings"){
                 AksaraDialogHeader("Sara Assistant",::back,closeModal=false)
                 SaraAssistantSettingsContent(onOpenSara={page="home"},showMascot=showMascot)
@@ -237,10 +238,7 @@ internal val saraTellGroups=listOf(
                     }else AksaraText(uiLabel("A letter is unavailable right now.","Surat belum tersedia buat masa ini."))
                 }
             }
-            if(page=="home")AksaraText(uiLabel("Support & Helplines","Sokongan & Talian Bantuan"),
-                Modifier.fillMaxWidth().heightIn(min=48.dp).aksaraMotionClick{page="support"}
-                    .padding(vertical=14.dp).semantics{testTag="sara-support-entry"},
-                size=12f,weight=500,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
+
         }
     }
     }
@@ -272,7 +270,7 @@ internal val saraHelplines=listOf(
             Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp)){
                 group.forEachIndexed{index,helpline->
                     if(index>0)androidx.compose.material3.HorizontalDivider(color=AksaraUnifiedGlass.secondary.copy(alpha=.15f))
-                    Row(Modifier.fillMaxWidth().heightIn(min=68.dp).aksaraMotionClick{dial(helpline)}
+                    Row(Modifier.fillMaxWidth().heightIn(min=68.dp)
                         .padding(vertical=8.dp).semantics{testTag="sara-helpline-"+helpline.id},
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
@@ -280,9 +278,7 @@ internal val saraHelplines=listOf(
                             AksaraText(uiLabel(helpline.en,helpline.ms),size=11f,color=AksaraUnifiedGlass.secondary)
                             AksaraText(helpline.number,size=13f,weight=550,color=if(helpline.emergency)AksaraSemanticColour.error else AksaraUnifiedGlass.primary)
                         }
-                        CompositionLocalProvider(LocalAksaraColorCustomization provides true){
-                            AksaraIcon("sara-support-phone",Modifier.size(20.dp),if(helpline.emergency)AksaraSemanticColour.error else AksaraUnifiedGlass.primary)
-                        }
+                        AksaraButton(uiLabel("Call","Panggil"),{dial(helpline)},Modifier.widthIn(min=76.dp),height=48.dp,contentColor=if(helpline.emergency)AksaraSemanticColour.error else AksaraUnifiedGlass.primary)
                     }
                 }
             }
