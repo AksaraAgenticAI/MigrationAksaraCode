@@ -475,9 +475,15 @@ internal fun readableAppearanceInk(selected:Color,surface:Color,minimum:Float=4.
     return uiIconAccent()
 }
 
+/** Source role colors stay distinct for typography and icon routing; only ordinary rendered text is white. */
+internal fun liquidGlassOrdinaryTextInk(ink:Color):Color =
+    if(AksaraThemeState.isDefault && AksaraThemeState.saraPalette==null && ordinaryAppearanceInk(ink)) Color.White else ink
+
 /** Resolve only ordinary text roles. Keep semantic and intentionally colored ink intact. */
 internal fun resolveAppearanceTextColor(default:Color,hex:String?,surface:Color=AksaraThemeState.background):Color {
     if(!ordinaryAppearanceInk(default))return default
+    // Liquid Glass has one font ink, independent of saved Light/Dark font swatches.
+    if(AksaraThemeState.isDefault && AksaraThemeState.saraPalette==null)return liquidGlassOrdinaryTextInk(default)
     val selected=if(hex.isNullOrBlank()||hex=="F4F7FB")null else appearanceColor(hex)
     if(selected!=null)return readableAppearanceInk(selected,surface)
     if(AksaraThemeState.isLight)return default
