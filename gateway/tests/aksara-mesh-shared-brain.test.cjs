@@ -29,8 +29,8 @@ test("post-Forge shared identity is consistent with product boundaries",()=>{
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  assert.match(voice,/VOICE ADAPTIVE/);assert.doesNotMatch(voice,/MOD CAHAYA|MOD GELAP|AKSARA SHARED BRAIN/);
  assert.match(B.IDENTITY,/Forge ialah infrastruktur pembangunan/);
- assert.match(B.IDENTITY,/Alibaba Cloud Paid Core digugurkan/);
- assert.doesNotMatch(B.IDENTITY,/Alibaba Cloud ialah Incoming sahaja/);
+ assert.match(B.IDENTITY,/Alibaba \(Cloud\) ialah entri Incoming sahaja/);
+ assert.match(B.IDENTITY,/Paid Core tidak aktif/);
  assert.match(B.IDENTITY,/Chat \| Code ialah navigasi semasa/);
 });
 

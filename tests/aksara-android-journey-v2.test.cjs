@@ -49,8 +49,8 @@ test("Beyond the Code has exactly 30 distinct linked chapters in both Android va
   assert.equal(rows[1].answer,creator);
   assert.match(rows[0].answer,/Android native/);
   assert.doesNotMatch(JSON.stringify(rows.filter((_,i)=>i!==1)),/Shaiful Ridhwan|The Coder Poet/);
-  assert.doesNotMatch(JSON.stringify(rows),/Aksara A\\.I|laluan inferens|enjin inferens/i);
-  for(const row of rows){assert.ok(row.answer.length>100,row.question);assert.ok(row.answer.includes("\\n\\n"),row.question);}
+  assert.doesNotMatch(JSON.stringify(rows),/Aksara A\.I|laluan inferens|enjin inferens/i);
+  for(const row of rows){assert.ok(row.answer.length>100,row.question);assert.ok(row.answer.includes("\n\n"),row.question);}
   for(const term of ["Native ELF Loader","E5-Small","Knowledge Graph","Android Keystore","Gemini Live","OpenCode","Hermes Agent","Forge","Memory Summary","MCP"])assert.ok(JSON.stringify(rows).includes(term),term);
  }
  assert.deepEqual(main,cortex);
@@ -58,11 +58,11 @@ test("Beyond the Code has exactly 30 distinct linked chapters in both Android va
 test("Journey navigation respects the chapter boundary and separate libraries",()=>{
  const vm=fs.readFileSync(vmPath,"utf8");
  const catalog=fs.readFileSync(path.join(path.dirname(vmPath),"LocalJourneyCatalog.kt"),"utf8");
- assert.match(vm,/nextJourney=i\\?\\.let \\{ localJourneyNext\\(rows,it\\) \\}/);
- assert.match(catalog,/if\\(i<30\\)"identity" else "legacy"/);
- assert.match(catalog,/if\\(current.group=="legacy"\\)return null/);
- assert.match(catalog,/rows.getOrNull\\(index\\+1\\)\\?\\.takeIf\\{it.group==current.group\\}/);
- assert.match(catalog,/read\\(if\\(cortex\\)"cortex-journey.json" else "journey.json"\\)/);
+ assert.match(vm,/nextJourney=i\?\.let \{ localJourneyNext\(rows,it\) \}/);
+ assert.match(catalog,/if\(i<30\)"identity" else "legacy"/);
+ assert.match(catalog,/if\(current.group=="legacy"\)return null/);
+ assert.match(catalog,/rows.getOrNull\(index\+1\)\?\.takeIf\{it.group==current.group\}/);
+ assert.match(catalog,/read\(if\(cortex\)"cortex-journey.json" else "journey.json"\)/);
 });
 test("Main Chat restore keeps inference scoped to one session and watchdog covers the HTTP budget",()=>{
  const vm=fs.readFileSync(vmPath,"utf8");
