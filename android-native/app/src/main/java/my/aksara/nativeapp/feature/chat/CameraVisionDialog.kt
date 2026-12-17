@@ -1478,7 +1478,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 val developSource = if (selectedRaw) selectedOwnedFile else rawBurstFiles.lastOrNull { it.extension == "dng" }
                 if (developSource != null) {
                     Text("RAW EV ${"%.1f".format(rawEv)}", color = Color.White, fontSize = 12.sp)
-                    Slider(value=rawEv,onValueChange={rawEv=it},valueRange=-2f..2f,enabled=!saving && !processing)
+                    CameraVisionSlider(value=rawEv,onValueChange={rawEv=it},valueRange=-2f..2f,enabled=!saving && !processing)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         AksaraButton(if(rawCameraWb) "Camera WB" else "Auto WB",{rawCameraWb=!rawCameraWb},Modifier.weight(1f),enabled=!saving && !processing)
                         AksaraButton(uiLabel("Develop RAW","Proses RAW"),{
@@ -1572,7 +1572,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         val range=camera?.cameraInfo?.exposureState?.exposureCompensationRange
                         if(!manualExposure && range!=null && range.upper>range.lower) {
                             Text("Exposure  $exposure",color=Color.White)
-                            Slider(value=exposure.toFloat(),onValueChange={ value ->
+                            CameraVisionSlider(value=exposure.toFloat(),onValueChange={ value ->
                                 val next=value.toInt().coerceIn(range.lower,range.upper)
                                 exposure=next
                                 camera?.cameraControl?.setExposureCompensationIndex(next)
@@ -1811,7 +1811,14 @@ private fun CameraVisionSwitch(checked:Boolean,onCheckedChange:(Boolean)->Unit,e
 @Composable
 private fun CameraStudioSlider(label:String,value:Float,range:ClosedFloatingPointRange<Float>,enabled:Boolean,onChange:(Float)->Unit){
     Text(cameraDisplayLabel(label)+" ${"%.2f".format(value)}",color=Color.White,fontSize=12.sp)
-    Slider(value=value,onValueChange=onChange,valueRange=range,enabled=enabled,modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp),colors=androidx.compose.material3.SliderDefaults.colors(thumbColor=Color.White,activeTrackColor=Color.White,inactiveTrackColor=Color.White.copy(alpha=.25f)))
+    CameraVisionSlider(value=value,onValueChange=onChange,valueRange=range,enabled=enabled)
+}
+
+@Composable
+private fun CameraVisionSlider(value:Float,onValueChange:(Float)->Unit,valueRange:ClosedFloatingPointRange<Float>,enabled:Boolean){
+    Slider(value=value,onValueChange=onValueChange,valueRange=valueRange,enabled=enabled,
+        modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp),
+        colors=androidx.compose.material3.SliderDefaults.colors(thumbColor=Color.White,activeTrackColor=Color.White,inactiveTrackColor=Color.White.copy(alpha=.25f),disabledThumbColor=Color.LightGray,disabledActiveTrackColor=Color.LightGray.copy(alpha=.45f),disabledInactiveTrackColor=Color.LightGray.copy(alpha=.2f)))
 }
 
 /** Compact ruler dial; native Slider owns touch, keyboard and accessibility semantics. */
@@ -1865,7 +1872,7 @@ private fun CameraModeRail(modes:List<CameraUltimateMode>,mode:CameraUltimateMod
             }
         }
         BoxWithConstraints(modifier.height(48.dp)) {
-            val pageWidth=minOf(88.dp,maxWidth)
+            val pageWidth=if(modes.size>=3)maxWidth/3 else maxWidth
             HorizontalPager(state=pager,pageSize=PageSize.Fixed(pageWidth),contentPadding=PaddingValues(horizontal=(maxWidth-pageWidth)/2),
                 userScrollEnabled=enabled,modifier=Modifier.fillMaxSize()) { index ->
                 val item=modes[index]

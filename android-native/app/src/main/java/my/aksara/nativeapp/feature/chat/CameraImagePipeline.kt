@@ -74,6 +74,15 @@ internal object CameraImageMath {
             (sqrt(variance) * 100 / 127.5).roundToInt(),
             (clipped * 100).roundToInt(), if (n == 0L) 0 else (edges.toDouble() * 100 / n / 255).roundToInt())
     }
+    /** Same four-neighbor kernel, with only three source rows resident. */
+    fun transformRow(previous:IntArray?,current:IntArray,next:IntArray?,output:IntArray,effect:CameraImageEffect,low:Int,high:Int,threshold:Int){
+        require(output.size==current.size && (previous==null||previous.size==current.size) && (next==null||next.size==current.size))
+        for(x in current.indices){
+            val detail=if(previous!=null&&next!=null&&x>0&&x<current.lastIndex)
+                luma(current[x])-(luma(current[x-1])+luma(current[x+1])+luma(previous[x])+luma(next[x]))/4 else 0
+            output[x]=transform(current[x],effect,low,high,threshold,detail)
+        }
+    }
     fun transform(pixel: Int, effect: CameraImageEffect, low: Int, high: Int, threshold: Int, detail: Int = 0): Int {
         val y = luma(pixel)
         fun gray(v: Int): Int = 0xff000000.toInt() or (v shl 16) or (v shl 8) or v
@@ -88,8 +97,6 @@ internal object CameraImageMath {
 }
 
 internal object CameraImagePipeline {
-    private const val MAX_PIXELS = 8_000_000L
-    private const val MAX_EDGE = 4096
     internal fun decode(context: Context, uri: Uri, maxEdge: Int, maxPixels: Long): Bitmap =
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
             val w = info.size.width
@@ -98,6 +105,18 @@ internal object CameraImagePipeline {
             val factor = minOf(1.0, maxEdge.toDouble() / max(w, h), sqrt(maxPixels.toDouble() / (w.toLong() * h)))
             decoder.setTargetSize(max(1, (w * factor).toInt()), max(1, (h * factor).toInt()))
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+
+    /** Output operations never silently resize. Refuse only when the working set exceeds measured memory. */
+    internal fun decodeFullResolution(context:Context,uri:Uri):Bitmap =
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver,uri)){decoder,info,_->
+            val w=info.size.width;val h=info.size.height
+            require(w in 1..32000&&h in 1..32000){"Invalid image dimensions"}
+            val mem=ActivityManager.MemoryInfo().also{context.getSystemService(ActivityManager::class.java).getMemoryInfo(it)}
+            // Conservative allowance for decoded image, destination, decoder scratch and row buffers.
+            val needed=w.toLong()*h*16L+w*16L
+            require(!mem.lowMemory&&needed<= (mem.availMem-mem.threshold).coerceAtLeast(0L)){"Insufficient memory for full-resolution processing; original preserved"}
+            decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
         }
 
     suspend fun preview(context: Context, uri: Uri): Bitmap = withContext(Dispatchers.IO) { decode(context, uri, 1600, 2_560_000) }
@@ -114,7 +133,7 @@ internal object CameraImagePipeline {
         require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
         val activity = context.getSystemService(ActivityManager::class.java)
         val memory = ActivityManager.MemoryInfo().also { activity.getMemoryInfo(it) }
-        require(!memory.lowMemory && memory.availMem >= 192L * 1024 * 1024) { "Memori tersedia tidak mencukupi." }
+        require(!memory.lowMemory) { "Memori tersedia tidak mencukupi." }
         if (effect == CameraImageEffect.VULKAN_SR || effect == CameraImageEffect.HALIDE) {
             CameraAccelerators.process(context,uri,effect,destination)
             return@withContext
@@ -135,32 +154,33 @@ internal object CameraImagePipeline {
             CameraAdvancedVision.process(context, uri, effect, destination)
             return@withContext
         }
-        val bitmap = decode(context, uri, MAX_EDGE, MAX_PIXELS)
+        val bitmap = decodeFullResolution(context, uri)
         try {
             val w = bitmap.width
             val h = bitmap.height
-            val pixels = IntArray(w * h)
-            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-            val histogram = CameraImageMath.histogram(pixels)
+            val histogram=IntArray(256)
+            var previous=IntArray(w);var current=IntArray(w);var next=IntArray(w)
+            val row=IntArray(w)
+            for(y in 0 until h){
+                currentCoroutineContext().ensureActive()
+                bitmap.getPixels(current,0,w,0,y,w,1)
+                for(pixel in current)histogram[CameraImageMath.luma(pixel)]++
+            }
             val low = CameraImageMath.percentile(histogram, 0.01)
             val high = CameraImageMath.percentile(histogram, 0.99)
             val threshold = CameraImageMath.otsu(histogram)
-            val row = IntArray(w)
-            // Never overwrite source pixels: neighborhood detail uses the original array.
+            bitmap.getPixels(current,0,w,0,0,w,1)
+            if(h>1)bitmap.getPixels(next,0,w,0,1,w,1)
+            // Source pixels stay immutable; only the three rows required by the kernel are retained.
             val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             try {
                 for (y in 0 until h) {
                     currentCoroutineContext().ensureActive()
                     if (y % 128 == 0) require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
-                    for (x in 0 until w) {
-                        val i = y * w + x
-                        val detail = if (x > 0 && x < w - 1 && y > 0 && y < h - 1)
-                            CameraImageMath.luma(pixels[i]) - (CameraImageMath.luma(pixels[i - 1]) +
-                                CameraImageMath.luma(pixels[i + 1]) + CameraImageMath.luma(pixels[i - w]) +
-                                CameraImageMath.luma(pixels[i + w])) / 4 else 0
-                        row[x] = CameraImageMath.transform(pixels[i], effect, low, high, threshold, detail)
-                    }
+                    CameraImageMath.transformRow(previous.takeIf{y>0},current,next.takeIf{y<h-1},row,effect,low,high,threshold)
                     out.setPixels(row, 0, w, 0, y, w, 1)
+                    val reuse=previous;previous=current;current=next;next=reuse
+                    if(y+2<h)bitmap.getPixels(next,0,w,0,y+2,w,1)
                 }
                 destination.outputStream().use { check(out.compress(Bitmap.CompressFormat.JPEG, 96, it)) }
             } finally { out.recycle() }

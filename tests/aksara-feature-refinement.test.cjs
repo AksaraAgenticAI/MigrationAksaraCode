@@ -95,3 +95,11 @@ test("Camera controls use stable material and share one upright analysis convers
  assert.match(dialog,/listOf\("Effects","Focus","Controls"\)/);
  assert.match(dialog,/CameraVisionSwitch\(checked=/);
 });
+
+test("Simple camera output effects retain original resolution with a row-local kernel",()=>{
+ const pipeline=read("CameraImagePipeline.kt");
+ assert.match(pipeline,/val bitmap = decodeFullResolution\(context, uri\)/);
+ assert.match(pipeline,/CameraImageMath.transformRow\(/);
+ assert.match(pipeline,/mem.availMem-mem.threshold/);
+ assert.doesNotMatch(pipeline,/decode\(context, uri, MAX_EDGE, MAX_PIXELS\)/);
+});
