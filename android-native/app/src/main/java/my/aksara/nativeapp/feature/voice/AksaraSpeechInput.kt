@@ -116,7 +116,7 @@ internal class AksaraSpeechInput(private val context:Context){
                     }
                 }
                 override fun onResults(results:Bundle?){if(current()){
-                    val text=if(receivedSegments)transcript.preview(best(results)) else best(results).trim().take(20000)
+                    val text=if(receivedSegments)transcript.preview(best(results)) else best(results).trim()
                     val callback=result
                     release()
                     if(text.isNotBlank())callback?.invoke(text) else if(!allowSystemRecognition&&!speechStarted&&offerSystemRecovery(purpose,language,onResult)) Unit else error="No speech recognized"
@@ -248,7 +248,7 @@ internal class AksaraSpeechInput(private val context:Context){
                 val text=OfflineSpeechModels.transcribe(app,file,offlineLanguage)
                 if(generation==token){val callback=result;offlineJob=null;release();callback?.invoke(text)}
             }catch(e:CancellationException){throw e}
-            catch(_:Exception){if(generation==token){offlineJob=null;release();error="Offline speech recognition failed; select Android Speech to retry"}}
+            catch(e:Exception){if(generation==token){offlineJob=null;release();error=e.message?.take(160)?: "Offline speech recognition failed; select Android Speech to retry"}}
         }
         offlineJob=job;job.start()
     }

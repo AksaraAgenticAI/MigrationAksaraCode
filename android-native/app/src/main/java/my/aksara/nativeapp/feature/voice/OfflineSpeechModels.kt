@@ -108,7 +108,6 @@ internal object OfflineSpeechModels {
                     if(output.isNotEmpty())output.append('\n')
                     output.append(text)
                 }
-                check(output.length<=20000){"Transcript exceeds 20,000 characters"}
                 onProgress(index+1,chunks.size)
             }
             output.toString().trim().also{check(it.isNotBlank()){"No speech recognized"}}

@@ -14,6 +14,15 @@ class SpeechSegmentsTest {
         assertEquals(s.text(),s.preview(s.text()))
         assertEquals(s.text(),s.preview(""))
     }
+    @Test fun longConfirmedAndPartialTextIsNotSilentlyTruncated(){
+        val s=SpeechSegments()
+        val first="a".repeat(21000)
+        val second="b".repeat(2000)
+        s.add(first)
+        assertEquals(first+" "+second,s.preview(second))
+        s.add(second)
+        assertEquals(first+" "+second,s.text())
+    }
     @Test fun intentionalRepeatedSegmentsAreNotSilentlyDiscarded(){
         val s=SpeechSegments()
         s.add("helo");s.add("helo")
