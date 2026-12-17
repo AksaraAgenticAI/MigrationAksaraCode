@@ -50,11 +50,11 @@ internal object CameraGlassBudget {
         else -> PREVIEW_INTERVAL_MS
     }
 
-    fun tint(band:Int):Color=Color.Black.copy(alpha=when(band){0->.26f;1->.38f;else->.52f})
+    fun tint():Color=Color.Black.copy(alpha=.48f)
 }
 
 internal val LocalCameraGlassReady=staticCompositionLocalOf{false}
-internal val LocalCameraGlassTint=staticCompositionLocalOf{Color.Black.copy(alpha=.44f)}
+internal val LocalCameraGlassTint=staticCompositionLocalOf{CameraGlassBudget.tint()}
 
 /**
  * CameraX returns the actual displayed, transformed viewfinder via its public UI-thread API.
@@ -136,8 +136,7 @@ internal fun CameraLiveGlassSource(frame:State<CameraGlassFrame?>,backdrop:HazeS
 /** All optical treatment is delegated to the existing shared Haze / FluidityLens material. */
 @Composable
 internal fun CameraGlassChrome(modifier:Modifier=Modifier,radius:Dp,content:@Composable BoxScope.()->Unit) {
-    val ready=LocalCameraGlassReady.current
     AksaraGlassSurface(modifier,radius=radius,shape=RoundedCornerShape(radius),border=Color.Transparent,
-        role=if(ready)LiquidGlassRole.Floating else LiquidGlassRole.Row,
+        role=LiquidGlassRole.Floating,
         refractionScale=.30f,surfaceTint=LocalCameraGlassTint.current,content=content)
 }

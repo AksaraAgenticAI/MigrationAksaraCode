@@ -52,6 +52,28 @@ internal class AksaraSpeechInput(private val context:Context){
         recovery=Recovery(purpose,language,onResult)
         return false
     }
+    /** Called only after the Android recognizer has released its microphone lease. */
+    private fun offerAdaptiveRecovery(purpose:String,language:String,onResult:(String)->Unit,automatic:Boolean=true):Boolean{
+        if(!automatic||purpose=="hold")return offerSystemRecovery(purpose,language,onResult,automatic)
+        if(!VoiceCaptureOwner.lease.acquire(this)){error="Microphone is in use";return false}
+        val token=++generation
+        val app=context.applicationContext as Application
+        owner=purpose;probing=true;partial="";level=0f;stopping=false;result=onResult
+        val job=scope.launch(start=CoroutineStart.LAZY){
+            val ready=try{OfflineSpeechModels.fallbackReady(app)}
+                catch(e:CancellationException){throw e}
+                catch(_:Exception){false}
+            if(generation!=token||owner!=purpose)return@launch
+            offlineJob=null
+            release()
+            if(ready&&startOffline(app,purpose,language,onResult))return@launch
+            if(offerSystemRecovery(purpose,language,onResult))return@launch
+            if(recovery==null)error="No speech engine available for this language"
+            else error="Local speech unavailable; choose system recognition"
+        }
+        offlineJob=job;job.start()
+        return true
+    }
     fun declineSystemRecognition(purpose:String){
         if(recovery?.purpose==purpose){recovery=null;error="System recognition not selected"}
     }
@@ -70,11 +92,10 @@ internal class AksaraSpeechInput(private val context:Context){
             error="Microphone permission required";return false
         }
         val app=context.applicationContext as Application
-        if(!allowSystemRecognition&&OfflineSpeechModels.selectionRequested(app))return startOffline(app,purpose,language,onResult)
         val available=runCatching{if(allowSystemRecognition)SpeechRecognizer.isRecognitionAvailable(context)
             else SpeechRecognizer.isOnDeviceRecognitionAvailable(context)}.getOrDefault(false)
         if(!available){
-            if(!allowSystemRecognition&&offerSystemRecovery(purpose,language,onResult))return true
+            if(!allowSystemRecognition&&offerAdaptiveRecovery(purpose,language,onResult))return true
             error=if(allowSystemRecognition)"System recognition unavailable" else "On-device speech recognition is unavailable on this device"
             return false
         }
@@ -109,26 +130,26 @@ internal class AksaraSpeechInput(private val context:Context){
                 }
                 override fun onEndOfSegmentedSession(){
                     if(current()&&segmented){
-                        val text=transcript.text()
+                        val text=transcript.text().ifBlank{partial}
                         val callback=result
                         release()
                         if(text.isNotBlank())callback?.invoke(text) else error="No speech recognized"
                     }
                 }
                 override fun onResults(results:Bundle?){if(current()){
-                    val text=if(receivedSegments)transcript.preview(best(results)) else best(results).trim()
+                    val text=(if(receivedSegments)transcript.preview(best(results)) else best(results).trim()).ifBlank{partial}
                     val callback=result
                     release()
-                    if(text.isNotBlank())callback?.invoke(text) else if(!allowSystemRecognition&&!speechStarted&&offerSystemRecovery(purpose,language,onResult)) Unit else error="No speech recognized"
+                    if(text.isNotBlank())callback?.invoke(text) else if(!allowSystemRecognition&&!speechStarted&&offerAdaptiveRecovery(purpose,language,onResult)) Unit else error="No speech recognized"
                 }}
                 override fun onError(code:Int){if(current()){
                     val safeToFallback=!speechStarted&&!stopping&&partial.isBlank()
-                    val captured=if(segmented)transcript.text() else ""
+                    val captured=if(segmented)transcript.text().ifBlank{partial} else partial
                     val capturedCallback=result
                     val safeReconnect=SpeechReconnectPolicy.allowed(code,reconnects,purpose,stopping,speechStarted,partial.isNotBlank())
                     release()
                     if(captured.isNotBlank()){
-                        // Preserve confirmed segments only; never replay captured audio.
+                        // Preserve captured text; never replay audio owned by the Android recognizer.
                         error="Recognition interrupted; completed segments retained"
                         capturedCallback?.invoke(captured)
                         return
@@ -153,7 +174,7 @@ internal class AksaraSpeechInput(private val context:Context){
                         startAttempt(purpose,language.substringBefore('-'),allowSystemRecognition,reconnects,onResult)
                         return
                     }
-                    if((languageError||code==SpeechRecognizer.ERROR_SERVER_DISCONNECTED||code==SpeechRecognizer.ERROR_CLIENT||safeToFallback&&(code==SpeechRecognizer.ERROR_NO_MATCH||code==SpeechRecognizer.ERROR_SPEECH_TIMEOUT))&&!allowSystemRecognition&&offerSystemRecovery(purpose,language,onResult,automatic=safeToFallback))return
+                    if((languageError||code==SpeechRecognizer.ERROR_SERVER_DISCONNECTED||code==SpeechRecognizer.ERROR_CLIENT||safeToFallback&&(code==SpeechRecognizer.ERROR_NO_MATCH||code==SpeechRecognizer.ERROR_SPEECH_TIMEOUT))&&!allowSystemRecognition&&offerAdaptiveRecovery(purpose,language,onResult,automatic=safeToFallback))return
                     error=when(code){
                         SpeechRecognizer.ERROR_NO_MATCH,SpeechRecognizer.ERROR_SPEECH_TIMEOUT->"No speech recognized"
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS->"Microphone permission required"
@@ -180,7 +201,7 @@ internal class AksaraSpeechInput(private val context:Context){
                 if(generation!=token||owner!=purpose||started)return
                 started=true;probing=false
                 try{engine.startListening(intent);armTimeout(token,65_000L,finishFirst=purpose=="dictation")}
-                catch(_:Exception){release();if(!allowSystemRecognition&&offerSystemRecovery(purpose,language,onResult))return;error="Speech recognizer unavailable"}
+                catch(_:Exception){release();if(!allowSystemRecognition&&offerAdaptiveRecovery(purpose,language,onResult))return;error="Speech recognizer unavailable"}
             }
             if(Build.VERSION.SDK_INT>=33&&!allowSystemRecognition&&purpose!="hold"){
                 // Some OEM services cannot report support; fall back to the existing bounded recognition path.
@@ -197,7 +218,7 @@ internal class AksaraSpeechInput(private val context:Context){
                         val downloadable=support.supportedOnDeviceLanguages.any(matches)
                         if(!installed&&(pending||downloadable)){
                             val requested=!pending&&runCatching{engine.triggerModelDownload(intent)}.isSuccess
-                            release();if(offerSystemRecovery(purpose,language,onResult))return
+                            release();if(offerAdaptiveRecovery(purpose,language,onResult))return
                             error=when{pending->"Speech model download pending";requested->"Speech model requested. Retry when Android finishes.";else->"On-device language model unavailable"}
                         }else {
                             // Only enable switching when both exact/base language assets are reported installed.
@@ -213,7 +234,7 @@ internal class AksaraSpeechInput(private val context:Context){
                 })}catch(_:Exception){launchRecognition()}
             }else launchRecognition()
             return true
-        }catch(e:Exception){release();if(!allowSystemRecognition&&offerSystemRecovery(purpose,language,onResult))return true;error="Speech recognizer unavailable";return false}
+        }catch(e:Exception){release();if(!allowSystemRecognition&&offerAdaptiveRecovery(purpose,language,onResult))return true;error="Speech recognizer unavailable";return false}
     }
     private fun startOffline(app:Application,purpose:String,language:String,onResult:(String)->Unit):Boolean{
         val recorder=VoiceNoteRecorder(context,maxDurationMs=65_000)
@@ -245,7 +266,7 @@ internal class AksaraSpeechInput(private val context:Context){
         armTimeout(token,150_000L)
         val job=scope.launch(start=CoroutineStart.LAZY){
             try{
-                val text=OfflineSpeechModels.transcribe(app,file,offlineLanguage)
+                val text=OfflineSpeechModels.transcribe(app,file,offlineLanguage,fallbackModel=true)
                 if(generation==token){val callback=result;offlineJob=null;release();callback?.invoke(text)}
             }catch(e:CancellationException){throw e}
             catch(e:Exception){if(generation==token){offlineJob=null;release();error=e.message?.take(160)?: "Offline speech recognition failed; select Android Speech to retry"}}

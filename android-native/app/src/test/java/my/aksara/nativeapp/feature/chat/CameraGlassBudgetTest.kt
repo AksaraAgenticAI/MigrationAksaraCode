@@ -12,6 +12,10 @@ class CameraGlassBudgetTest {
         assertNull(CameraGlassBudget.copySize(1440,3200))
     }
 
+    @Test fun stableTintDoesNotDependOnSceneBrightness() {
+        assertEquals(.48f,CameraGlassBudget.tint().alpha,.01f)
+    }
+
     @Test fun slowReadbackAndRecordingReduceSampling() {
         assertEquals(250L,CameraGlassBudget.interval(false,10L))
         assertEquals(500L,CameraGlassBudget.interval(true,10L))
