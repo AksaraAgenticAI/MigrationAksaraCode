@@ -157,3 +157,16 @@ test("chat IME uses one tail-follow owner and reader-scoped optical state",()=>{
   assert.match(s,/if\(overflow>0\)list.scrollBy\(overflow.toFloat\(\)\)/);
   assert.doesNotMatch(s,/thinkingAnchorBottom|thinkingRootTop/);
 });
+
+test("welcome footer spacing preserves typography and Message preview uses owner-approved type",()=>{
+ const s=read(main+"feature/chat/AksaraScreen.kt"),h=read(main+"feature/chat/AksaraSearchHub.kt");
+ const footer=s.slice(s.indexOf('testTagCompat("thinking-suggestion-row")'),s.indexOf("val nextJourney="));
+ assert.match(footer,/val fit=\(available\/total.coerceAtLeast\(1\)\).coerceIn\(\.35f,1f\)/);
+ assert.match(footer,/\.coerceIn\(0.dp,16.dp\)/);
+ assert.match(footer,/Arrangement.spacedBy\(itemGap,Alignment.CenterHorizontally\)/);
+ assert.match(footer,/Arrangement.spacedBy\(4.dp\)/);
+ assert.match(footer,/AksaraText\(title,size=11.5f\*fit,line=16.1f\*fit,weight=500/);
+ assert.match(footer,/Triple\("Beyond the Code"[\s\S]*Triple\("Words of Wisdom"[\s\S]*Triple\("Puisi Gaya Bebas"/);
+ assert.match(h,/plainMessagePreview\(session.title\), size = 12f, weight = 650/);
+ assert.match(h,/plainMessagePreview\(session.messages.lastOrNull\(\)\?\.text.orEmpty\(\)\).take\(65\),\s*size = 12f, line = 16.8f, weight = 550,\s*color = AksaraColors.muted/);
+});

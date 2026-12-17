@@ -1254,7 +1254,17 @@ const val WelcomeText = "Good to see you, curious mind."
                                 val total=shortcuts.sumOf{measure.measure(AnnotatedString(it.first),style=style,softWrap=false,maxLines=1).size.width}
                                 val available=with(LocalDensity.current){(maxWidth-66.dp).toPx()}
                                 val fit=(available/total.coerceAtLeast(1)).coerceIn(.35f,1f)
-                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
+                                // Keep the existing font fit and icon dimensions. Spend only the
+                                // remaining horizontal space on the owner-approved 16dp gap.
+                                val renderedTotal=if(fit==1f)total else {
+                                    val fittedStyle=aksaraResolvedTextStyle(11.5f*fit,16.1f*fit,500,AksaraColors.text)
+                                    shortcuts.sumOf{measure.measure(AnnotatedString(it.first),style=fittedStyle,softWrap=false,maxLines=1).size.width}
+                                }
+                                val itemGap=with(LocalDensity.current){
+                                    val chrome=shortcuts.size*(12.dp.roundToPx()+4.dp.roundToPx()+2*1.dp.roundToPx())
+                                    (maxWidth.roundToPx()-chrome-renderedTotal).coerceAtLeast(0).toDp()/(shortcuts.size-1)
+                                }.coerceIn(0.dp,16.dp)
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(itemGap,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
                                     shortcuts.forEach { (title,question,artwork) ->
                                         Box(Modifier.height(37.dp)
                                             .aksaraBouncyClick { if(title=="Words of Wisdom")open("quote-library") else onJourney(question) }.padding(horizontal=1.dp),contentAlignment=Alignment.Center) {

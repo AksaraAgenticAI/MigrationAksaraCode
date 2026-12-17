@@ -161,7 +161,7 @@ internal fun AksaraSearchHub(
                                     AksaraText(
                                         session.messages.size.toString() + uiLabel(if(session.messages.size==1)" message · " else " messages · "," mesej · ") +
                                             plainMessagePreview(session.messages.lastOrNull()?.text.orEmpty()).take(65),
-                                        size = 10f, line = 14f,
+                                        size = 12f, line = 16.8f, weight = 550,
                                         color = AksaraColors.muted
                                     )
                                 }
