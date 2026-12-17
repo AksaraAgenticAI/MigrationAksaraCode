@@ -117,9 +117,10 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     val controllerState= rememberAksaraMediaController(context)
     val controller=controllerState.first
     val scope= rememberCoroutineScope()
-    var selectedNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    val restoredLocalItems=remember(context){restoreLocalMusic(context)}
+    var selectedNames by remember { mutableStateOf(restoredLocalItems.mapIndexed{index,item->item.mediaMetadata.title?.toString()?:"Track ${index+1}"}) }
     var pendingItems by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
-    var localItems by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var localItems by remember { mutableStateOf(restoredLocalItems) }
     var radioPlayJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var currentMediaId by remember { mutableStateOf<String?>(null) }
     var currentMetadata by remember { mutableStateOf<MediaMetadata?>(null) }
@@ -166,6 +167,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                 ).build()
             }
             localItems=pendingItems
+            persistLocalMusic(context,uris,selectedNames)
         }
     }
     fun playTrack(track:AksaraStreamTrack) {
@@ -216,11 +218,13 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
         }
         onDispose { controller?.removeListener(listener) }
     }
-    LaunchedEffect(controller) {
-        while(true) {
+    LaunchedEffect(controller,musicWorkspace,playRequested) {
+        if(musicWorkspace!="Now Playing")return@LaunchedEffect
+        do {
             controller?.let { position=it.currentPosition.coerceAtLeast(0);duration=it.duration.takeIf { d->d>0 }?:0L }
+            if(!playRequested||controller==null)break
             delay(500)
-        }
+        }while(true)
     }
     val countries=remember(radioCountry){
         (listOf(DEFAULT_RADIO_COUNTRY,radioCountry)+java.util.Locale.getISOCountries().map{java.util.Locale("",it).getDisplayCountry(java.util.Locale.ENGLISH)}).filter{it.isNotBlank()}.distinct().sorted()
@@ -403,7 +407,7 @@ private fun rememberAksaraMediaController(context:Context):Pair<MediaController?
     LaunchedEffect(future) {
         future.addListener({
             runCatching { controller=future.get() }
-        },Executor { command -> command.run() })
+        },androidx.core.content.ContextCompat.getMainExecutor(context))
     }
     DisposableEffect(controller) {
         val listener=object:Player.Listener {
@@ -450,23 +454,25 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         player.prepare()
         if(built.warnings.isNotEmpty())status=built.warnings.joinToString(" ")
     }
-    fun syncTimeline(){
+    fun syncTimeline(refresh:Boolean=true){
         timelineProject=timelineStore.project
+        if(!refresh)return
         runCatching{refreshPreview()}.onFailure{status="Preview timeline gagal: ${it.message?: "ralat komposisi"}"}
     }
-    suspend fun addTimelineAsset(kind:TrackKind,uri:Uri,targetTrackId:String?=null):Boolean {
+    suspend fun addTimelineAsset(kind:TrackKind,uri:Uri,targetTrackId:String?=null,refresh:Boolean=true):Boolean {
         val durationUs=if(kind==TrackKind.IMAGE||kind==TrackKind.OVERLAY||kind==TrackKind.STICKER)5_000_000L
             else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){readMediaDurationUs(context,uri)}?:return false
+        val observedCanvas=if(kind==TrackKind.VIDEO)kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){readVideoCanvas(context,uri)} else null
         val explicit=targetTrackId?.let{id->timelineStore.project.tracks.firstOrNull{it.id==id&&it.kind==kind&&!it.locked}}
         if(targetTrackId!=null&&explicit==null)return false
         val track=explicit?:timelineStore.project.tracks.lastOrNull{it.kind==kind && !it.locked}
         val trackId=track?.id?:timelineStore.addTrack("${kind.name.lowercase().replaceFirstChar{it.uppercase()}} ${timelineStore.project.tracks.count{it.kind==kind}+1}",kind)
         val startUs=timelineStore.project.tracks.firstOrNull{it.id==trackId}?.segments?.maxOfOrNull{it.timelineEndUs}?:0L
         val firstVisual=timelineStore.project.tracks.none{it.kind in setOf(TrackKind.VIDEO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)&&it.segments.isNotEmpty()}
-        val canvas=if(firstVisual&&kind==TrackKind.VIDEO)kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){readVideoCanvas(context,uri)} else null
+        val canvas=observedCanvas.takeIf{firstVisual}
         val added=timelineStore.addSegment(trackId,uri.toString(),0L,durationUs,startUs)
         if(added!=null&&canvas!=null)timelineStore.setCanvas(canvas.width,canvas.height,canvas.frameRate?:timelineStore.project.frameRate)
-        syncTimeline()
+        syncTimeline(refresh)
         return added!=null
     }
     fun addTimelineTrack(kind:TrackKind){
@@ -713,24 +719,24 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
 
     val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
         if(uris.isNotEmpty()){
-            recordUndo();val wasEmpty=clips.isEmpty()
+            recordUndo()
             uris.forEach{uri->
                 runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
                 clips.add(uri);clipNames.add(queryDisplayName(context,uri)?:"Clip ${clips.size}");clipTrims.add(null)
             }
-            if(wasEmpty)selectClip(0)
             val importedUris=uris.toList()
             val targetTrackId=importTargetTrackId
             importTargetTrackId=null;importTargetKind=null
             scope.launch{
                 var missingDuration=false
                 importedUris.forEach{uri->
-                    if(!addTimelineAsset(TrackKind.VIDEO,uri,targetTrackId)){
+                    if(!addTimelineAsset(TrackKind.VIDEO,uri,targetTrackId,refresh=false)){
                         missingDuration=true
                         val index=clips.indexOf(uri)
                         if(index>=0){clips.removeAt(index);clipNames.removeAt(index);clipTrims.removeAt(index)}
                     }
                 }
+                syncTimeline()
                 if(clips.isNotEmpty())selectClip(clips.lastIndex)
                 status=if(missingDuration)"Sebahagian klip gagal dimasukkan kerana metadata durasi tiada." else "${clips.size} klip dalam multi-track timeline"
             }
@@ -823,16 +829,21 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             val targetKind=importTargetKind?:TrackKind.IMAGE
             val targetTrackId=importTargetTrackId
             importTargetTrackId=null;importTargetKind=null
-            uris.forEach{uri->
-                runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
-                scope.launch{
-                    if(!addTimelineAsset(targetKind,uri,targetTrackId))status="Imej tidak dapat dimasukkan ke timeline."
+            scope.launch{
+                var last:Pair<String,String>?=null
+                var failed=false
+                for(uri in uris){
+                    runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+                    if(!addTimelineAsset(targetKind,uri,targetTrackId,refresh=false))failed=true
                     else{
                         val actualTrack=timelineStore.project.tracks.firstOrNull{it.id==targetTrackId}?:timelineStore.project.tracks.lastOrNull{it.kind==targetKind}
                         val added=actualTrack?.segments?.lastOrNull{it.assetUri==uri.toString()}
-                        if(actualTrack!=null&&added!=null)selectTimelineSegment(actualTrack.id,added.id)
+                        if(actualTrack!=null&&added!=null)last=actualTrack.id to added.id
                     }
                 }
+                syncTimeline()
+                last?.let{selectTimelineSegment(it.first,it.second)}
+                if(failed)status="Some images could not be imported."
             }
         }
     }
@@ -1161,6 +1172,27 @@ private data class VideoEditorSnapshot(
     val musicVolume:Float,val originalVolume:Float,val musicFadeInMs:Float,val overlaySubtitle:String,val overlayStyle:String,val overlayPosition:String,val outputCodec:String,val projectName:String,val timelineProject:VideoEditorProject,
     val selectedTrackId:String?,val selectedSegmentId:String?
 )
+
+private const val LOCAL_MUSIC_KEY="local_music_selection"
+private fun restoreLocalMusic(context:Context):List<MediaItem>{
+    return runCatching{
+        val allowed=context.contentResolver.persistedUriPermissions.filter{it.isReadPermission}.map{it.uri.toString()}.toSet()
+        val raw=context.getSharedPreferences(AKSARA_MUSIC_PREFERENCES,Context.MODE_PRIVATE).getString(LOCAL_MUSIC_KEY,"[]")?:"[]"
+        val rows=JSONArray(raw)
+        (0 until rows.length()).mapNotNull{i->
+            val row=rows.optJSONObject(i)?:return@mapNotNull null
+            val uri=row.optString("uri")
+            if(uri !in allowed)return@mapNotNull null
+            MediaItem.Builder().setUri(Uri.parse(uri)).setMediaMetadata(MediaMetadata.Builder().setTitle(row.optString("title")).build()).build()
+        }
+    }.getOrDefault(emptyList())
+}
+private fun persistLocalMusic(context:Context,uris:List<Uri>,names:List<String>){
+    val allowed=context.contentResolver.persistedUriPermissions.filter{it.isReadPermission}.map{it.uri.toString()}.toSet()
+    val rows=JSONArray()
+    uris.forEachIndexed{index,uri->if(uri.toString() in allowed)rows.put(JSONObject().put("uri",uri.toString()).put("title",names.getOrNull(index).orEmpty()))}
+    context.getSharedPreferences(AKSARA_MUSIC_PREFERENCES,Context.MODE_PRIVATE).edit().putString(LOCAL_MUSIC_KEY,rows.toString()).apply()
+}
 
 private data class VideoCanvasInfo(val width:Int,val height:Int,val frameRate:Int?)
 private fun readVideoCanvas(context:Context,uri:Uri):VideoCanvasInfo? {

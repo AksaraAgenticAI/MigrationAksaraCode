@@ -54,7 +54,7 @@ internal object AksaraOpenMusic {
         }
         CommonsPage(tracks.distinctBy{it.id},next)
     }
-    private fun text(value:String)=Html.fromHtml(value,Html.FROM_HTML_MODE_LEGACY).toString().trim()
+    private fun text(value:String)=if(value.any{it=='<'||it=='&'})Html.fromHtml(value,Html.FROM_HTML_MODE_LEGACY).toString().trim() else value.trim()
     private fun httpsHost(value:String,host:String):String? {
         val url=value.toHttpUrlOrNull()?:return null
         return url.takeIf{it.isHttps&&it.host==host&&it.username.isEmpty()&&it.password.isEmpty()&&it.fragment==null}?.toString()

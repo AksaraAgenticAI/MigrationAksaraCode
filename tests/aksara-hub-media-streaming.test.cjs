@@ -92,3 +92,12 @@ test("Video Editor uses source canvas and complete waveform interval while guard
  assert.doesNotMatch(wave,/MAX_WAVE_US/);
  assert.match(pipeline,/normalizeForMix=audioInputs>1/);
 });
+
+test("Music local selection and batch video import retain their independent lifecycle",()=>{
+ const ui=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ assert.match(ui,/restoreLocalMusic\(context\)/);
+ assert.match(ui,/persistedUriPermissions.filter\{it.isReadPermission\}/);
+ assert.match(ui,/addTimelineAsset\(TrackKind.VIDEO,uri,targetTrackId,refresh=false\)/);
+ assert.match(ui,/if\(!refresh\)return/);
+ assert.match(ui,/if\(musicWorkspace!="Now Playing"\)return@LaunchedEffect/);
+});
