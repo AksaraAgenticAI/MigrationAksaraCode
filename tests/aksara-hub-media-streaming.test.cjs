@@ -101,3 +101,15 @@ test("Music local selection and batch video import retain their independent life
  assert.match(ui,/if\(!refresh\)return/);
  assert.match(ui,/if\(musicWorkspace!="Now Playing"\)return@LaunchedEffect/);
 });
+
+test("Video render hot paths reuse ordered keyframes and verify requested codec",()=>{
+ const ui=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ const pipeline=fs.readFileSync(path.join(root,"videoeditor/VideoEditorMedia3Pipeline.kt"),"utf8");
+ const plan=fs.readFileSync(path.join(root,"videoeditor/TimelineRenderPlan.kt"),"utf8");
+ assert.match(pipeline,/val layerKeyframes=videoLayers.map/);
+ assert.match(pipeline,/TimelineRenderPlan.evaluateOrdered/);
+ assert.match(plan,/while\(lo<hi\)/);
+ assert.match(ui,/actual.mime==requestedVideoMime/);
+ assert.doesNotMatch(ui,/undoStack.size>30/);
+ assert.match(ui,/trimHistoryForMemory/);
+});

@@ -150,6 +150,7 @@ object VideoEditorMedia3Pipeline {
         // Video sequences are deliberately added first. Their order is the input order used by
         // VideoCompositorSettings for per-layer transforms and opacity keyframes.
         val sequences = videoSequences + audioSequences
+        val layerKeyframes=videoLayers.map{segment->segment.keyframes.groupBy{it.property}.mapValues{(_,frames)->frames.sortedBy{it.timeUs}}}
         val compositor = object : VideoCompositorSettings {
             override fun getOutputSize(inputSizes: List<Size>): Size = Size(project.width, project.height)
 
@@ -157,7 +158,7 @@ object VideoEditorMedia3Pipeline {
                 val segment = videoLayers.getOrNull(inputId) ?: return object : OverlaySettings {}
                 val localUs = ((presentationTimeUs - (segment.timelineStartUs / playbackRate).toLong()).coerceAtLeast(0L) * playbackRate).toLong()
                 fun value(property: KeyframeProperty, fallback: Float): Float =
-                    TimelineRenderPlan.evaluate(segment.keyframes.filter { it.property == property }, localUs, fallback)
+                    TimelineRenderPlan.evaluateOrdered(layerKeyframes[inputId][property].orEmpty(),localUs,fallback)
                 val x = value(KeyframeProperty.X, 0f).coerceIn(-1f, 1f)
                 val y = value(KeyframeProperty.Y, 0f).coerceIn(-1f, 1f)
                 val sx = value(KeyframeProperty.SCALE_X, 1f).coerceIn(0.01f, 8f)
@@ -229,19 +230,18 @@ object VideoEditorMedia3Pipeline {
         val volumeFrames = segment.keyframes.filter { it.property == KeyframeProperty.VOLUME }.sortedBy { it.timeUs }
         val gain = object : GainProvider {
             override fun getGainFactorAtSamplePosition(samplePosition: Long, sampleRate: Int): Float {
-                val timeUs = (samplePosition * 1_000_000L / sampleRate * playbackRate).toLong()
-                val base = TimelineRenderPlan.evaluate(volumeFrames, timeUs, segment.volume)
+                val timeUs = (samplePosition.toDouble() * 1_000_000.0 / sampleRate * playbackRate).toLong()
+                val base = TimelineRenderPlan.evaluateOrdered(volumeFrames,timeUs,segment.volume)
                 val fade = if (fadeInUs > 0L) (timeUs.toFloat() / fadeInUs.toFloat()).coerceIn(0f, 1f) else 1f
                 return (base * gainMultiplier * fade).coerceIn(0f, 1f)
             }
 
             override fun isUnityUntil(samplePosition: Long, sampleRate: Int): Long {
-                val timeUs = (samplePosition * 1_000_000L / sampleRate * playbackRate).toLong()
+                val timeUs = (samplePosition.toDouble() * 1_000_000.0 / sampleRate * playbackRate).toLong()
                 if (getGainFactorAtSamplePosition(samplePosition, sampleRate) != 1f) return C.TIME_UNSET
-                val nextKeyframe = volumeFrames.firstOrNull { it.timeUs > timeUs }?.timeUs
-                val nextFadeBoundary = fadeInUs.takeIf { it > timeUs }
-                val nextBoundary = listOfNotNull(nextKeyframe, nextFadeBoundary).minOrNull()
-                return nextBoundary?.let { (it / playbackRate).toLong() * sampleRate / 1_000_000L } ?: C.TIME_END_OF_SOURCE
+                // Gain may begin changing immediately between keyframes; do not skip an interpolated ramp.
+                if(volumeFrames.any{it.timeUs>timeUs}||fadeInUs>timeUs)return C.TIME_UNSET
+                return C.TIME_END_OF_SOURCE
             }
         }
         val channelMixer = ChannelMixingAudioProcessor().apply {
@@ -338,32 +338,32 @@ object VideoEditorMedia3Pipeline {
 
     private fun visualEffects(segment: TimelineSegment, settings: RenderSettings, playbackRate: Float): List<androidx.media3.common.Effect> {
         val effects = mutableListOf<androidx.media3.common.Effect>()
-        val brightnessFrames = segment.keyframes.filter { it.property == KeyframeProperty.BRIGHTNESS }
+        val brightnessFrames = segment.keyframes.filter { it.property == KeyframeProperty.BRIGHTNESS }.sortedBy{it.timeUs}
         if (brightnessFrames.isNotEmpty()) {
             effects += object : RgbMatrix {
                 override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray {
                     val localUs = (presentationTimeUs * playbackRate).toLong()
-                    val value = TimelineRenderPlan.evaluate(brightnessFrames, localUs, 0f).coerceIn(-1f, 1f)
+                    val value = TimelineRenderPlan.evaluateOrdered(brightnessFrames, localUs, 0f).coerceIn(-1f, 1f)
                     return Brightness(value).getMatrix(presentationTimeUs, useHdr)
                 }
             }
         }
-        val contrastFrames = segment.keyframes.filter { it.property == KeyframeProperty.CONTRAST }
+        val contrastFrames = segment.keyframes.filter { it.property == KeyframeProperty.CONTRAST }.sortedBy{it.timeUs}
         if (contrastFrames.isNotEmpty()) {
             effects += object : RgbMatrix {
                 override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray {
                     val localUs = (presentationTimeUs * playbackRate).toLong()
-                    val value = TimelineRenderPlan.evaluate(contrastFrames, localUs, 0f).coerceIn(-1f, 1f)
+                    val value = TimelineRenderPlan.evaluateOrdered(contrastFrames, localUs, 0f).coerceIn(-1f, 1f)
                     return Contrast(value).getMatrix(presentationTimeUs, useHdr)
                 }
             }
         }
-        val saturationFrames = segment.keyframes.filter { it.property == KeyframeProperty.SATURATION }
+        val saturationFrames = segment.keyframes.filter { it.property == KeyframeProperty.SATURATION }.sortedBy{it.timeUs}
         if (saturationFrames.isNotEmpty()) {
             effects += object : RgbMatrix {
                 override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray {
                     val localUs = (presentationTimeUs * playbackRate).toLong()
-                    val value = TimelineRenderPlan.evaluate(saturationFrames, localUs, 1f).coerceIn(0f, 2f)
+                    val value = TimelineRenderPlan.evaluateOrdered(saturationFrames, localUs, 1f).coerceIn(0f, 2f)
                     return saturationMatrix(value)
                 }
             }

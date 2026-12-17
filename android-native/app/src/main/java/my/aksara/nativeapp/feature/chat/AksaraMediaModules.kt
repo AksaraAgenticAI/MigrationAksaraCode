@@ -530,14 +530,23 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         title=overlayText,subtitle=overlaySubtitle,textStyle=overlayStyle,textPosition=overlayPosition,
         originalAudioVolume=originalVolume,musicVolume=musicVolume,musicFadeInUs=(musicFadeInMs*1000f).toLong()
     ) }
+    fun trimHistoryForMemory(){
+        val runtime=Runtime.getRuntime()
+        val headroom=runtime.maxMemory()-(runtime.totalMemory()-runtime.freeMemory())
+        val memory=android.app.ActivityManager.MemoryInfo().also{context.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it)}
+        if(memory.lowMemory||headroom<runtime.maxMemory()/10){
+            while(undoStack.size>1)undoStack.removeAt(0)
+            redoStack.clear()
+        }
+    }
     fun recordUndo(){
         undoStack.add(snapshot())
-        if(undoStack.size>30)undoStack.removeAt(0)
+        trimHistoryForMemory()
         redoStack.clear()
     }
     fun beginMotionEdit(){if(motionBefore==null)motionBefore=snapshot()}
-    fun finishMotionEdit(){motionBefore?.let{undoStack.add(it);redoStack.clear()};motionBefore=null}
-    fun finishTrimEdit(){trimBefore?.let{undoStack.add(it);redoStack.clear()};trimBefore=null}
+    fun finishMotionEdit(){motionBefore?.let{undoStack.add(it);trimHistoryForMemory();redoStack.clear()};motionBefore=null}
+    fun finishTrimEdit(){trimBefore?.let{undoStack.add(it);trimHistoryForMemory();redoStack.clear()};trimBefore=null}
     fun restoreSnapshot(value:VideoEditorSnapshot){
         clips.clear();clips.addAll(value.clips)
         clipNames.clear();clipNames.addAll(value.names)
@@ -887,11 +896,12 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             output.delete()
         }.getOrNull() ?: return
         val composition=build
+        val requestedVideoMime=if(outputCodec=="H.265")MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264
         val expectedCanvas=timelineProject.width to timelineProject.height
         val verifyOriginalCanvas=aspect=="Original"&&rotation%360==0
         status="Merender komposisi V6 yang sama seperti preview…"
         val transformer=Transformer.Builder(context)
-            .setVideoMimeType(if(outputCodec=="H.265")MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264)
+            .setVideoMimeType(requestedVideoMime)
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
             .addListener(object:Transformer.Listener{
                 override fun onCompleted(composition:Composition,exportResult:ExportResult){
@@ -900,6 +910,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                         try{
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
                             val actual=readVideoCanvas(context,Uri.fromFile(output))?:error("Exported video dimensions unavailable")
+                            check(actual.mime==requestedVideoMime){"Encoder changed requested video codec; source project preserved"}
                             if(verifyOriginalCanvas&&(actual.width!=expectedCanvas.first||actual.height!=expectedCanvas.second))error("Encoder changed output resolution; source project preserved")
                             val values=ContentValues().apply{
                                 put(MediaStore.MediaColumns.DISPLAY_NAME,"Aksara-${System.currentTimeMillis()}.mp4")
@@ -1037,7 +1048,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                                     if(target!=segment.timelineStartUs){
                                         val moved=runCatching{timelineStore.move(track.id,segment.id,target)}.getOrDefault(false)
                                         if(moved){
-                                            undoStack.add(before);if(undoStack.size>30)undoStack.removeAt(0);redoStack.clear()
+                                            undoStack.add(before);trimHistoryForMemory();redoStack.clear()
                                             syncTimeline();selectTimelineSegment(track.id,segment.id)
                                             AksaraHaptics.play(hapticView,AksaraHapticEvent.CONFIRM)
                                         }else{
@@ -1194,7 +1205,7 @@ private fun persistLocalMusic(context:Context,uris:List<Uri>,names:List<String>)
     context.getSharedPreferences(AKSARA_MUSIC_PREFERENCES,Context.MODE_PRIVATE).edit().putString(LOCAL_MUSIC_KEY,rows.toString()).apply()
 }
 
-private data class VideoCanvasInfo(val width:Int,val height:Int,val frameRate:Int?)
+private data class VideoCanvasInfo(val width:Int,val height:Int,val frameRate:Int?,val mime:String?)
 private fun readVideoCanvas(context:Context,uri:Uri):VideoCanvasInfo? {
     val retriever=MediaMetadataRetriever()
     return try{
@@ -1203,14 +1214,14 @@ private fun readVideoCanvas(context:Context,uri:Uri):VideoCanvasInfo? {
         val h=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()?:return null
         val rotated=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() in listOf(90,270)
         val extractor=android.media.MediaExtractor()
-        val fps=try{
+        val format=try{
             extractor.setDataSource(context,uri,emptyMap<String,String>())
-            (0 until extractor.trackCount).map{extractor.getTrackFormat(it)}
+            (0 until extractor.trackCount).asSequence().map{extractor.getTrackFormat(it)}
                 .firstOrNull{it.getString(android.media.MediaFormat.KEY_MIME)?.startsWith("video/")==true}
-                ?.let{format->runCatching{format.getInteger(android.media.MediaFormat.KEY_FRAME_RATE)}.getOrNull()}
-                ?.takeIf{it>0}
         }catch(_:Exception){null}finally{extractor.release()}
-        if(w>0&&h>0)VideoCanvasInfo(if(rotated)h else w,if(rotated)w else h,fps)else null
+        val fps=format?.let{runCatching{it.getInteger(android.media.MediaFormat.KEY_FRAME_RATE)}.getOrNull()}?.takeIf{it>0}
+        val mime=format?.getString(android.media.MediaFormat.KEY_MIME)
+        if(w>0&&h>0)VideoCanvasInfo(if(rotated)h else w,if(rotated)w else h,fps,mime)else null
     }catch(_:Exception){null}finally{retriever.release()}
 }
 private fun readMediaDurationUs(context:Context,uri:Uri):Long? {

@@ -149,7 +149,7 @@ class VideoEditorStore(
                 sourceStartUs = sourceStartUs,
                 sourceEndUs = sourceEndUs,
                 timelineStartUs = timelineStartUs,
-                timelineDurationUs = ((sourceEndUs - sourceStartUs) / speed).toLong(),
+                timelineDurationUs = ((sourceEndUs - sourceStartUs).toDouble() / speed).toLong(),
                 speed = speed,
                 volume = volume,
                 opacity = opacity
@@ -206,7 +206,7 @@ class VideoEditorStore(
         val segment = track.segments.firstOrNull { it.id == segmentId } ?: return false
         if (atTimelineUs <= segment.timelineStartUs || atTimelineUs >= segment.timelineEndUs) return false
         val leftDuration = atTimelineUs - segment.timelineStartUs
-        val sourceCut = segment.sourceStartUs + (leftDuration * segment.speed).toLong()
+        val sourceCut = segment.sourceStartUs + (leftDuration.toDouble() * segment.speed).toLong()
         if (sourceCut <= segment.sourceStartUs || sourceCut >= segment.sourceEndUs) return false
         val left = segment.copy(sourceEndUs = sourceCut, timelineDurationUs = leftDuration)
         val right = segment.copy(
@@ -225,8 +225,8 @@ class VideoEditorStore(
         if (track.locked) return false
         val segment = track.segments.firstOrNull { it.id == segmentId } ?: return false
         if (newStartUs < 0L || newEndUs <= newStartUs) return false
-        val sourceStart = segment.sourceStartUs + ((newStartUs - segment.timelineStartUs) * segment.speed).toLong()
-        val sourceEnd = segment.sourceStartUs + ((newEndUs - segment.timelineStartUs) * segment.speed).toLong()
+        val sourceStart = segment.sourceStartUs + ((newStartUs - segment.timelineStartUs).toDouble() * segment.speed).toLong()
+        val sourceEnd = segment.sourceStartUs + ((newEndUs - segment.timelineStartUs).toDouble() * segment.speed).toLong()
         if (sourceStart < 0L || sourceEnd <= sourceStart || sourceEnd > segment.assetDurationUs) return false
         val updated = segment.copy(
             sourceStartUs = sourceStart,
@@ -245,6 +245,7 @@ class VideoEditorStore(
         val track = project.tracks.firstOrNull { it.id == trackId } ?: return false
         val segment = track.segments.firstOrNull { it.id == segmentId } ?: return false
         if (track.locked || newTimelineStartUs < 0L) return false
+        if(newTimelineStartUs>Long.MAX_VALUE-segment.timelineDurationUs)return false
         val moved = segment.copy(timelineStartUs = newTimelineStartUs)
         val updated = track.copy(segments = track.segments.map { if (it.id == segmentId) moved else it })
         return runCatching { replaceTrack(updated) }.isSuccess
