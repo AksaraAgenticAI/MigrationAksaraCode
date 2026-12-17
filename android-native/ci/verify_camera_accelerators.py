@@ -3,7 +3,7 @@
 import argparse, hashlib, pathlib, struct, tempfile, zipfile
 MODELS={
  "assets/camera-neural/super-resolution-10.onnx":"85f36ff88cc504a24af5e0602148bc56a8aa09a58eca8c0da2756f3e8186035e",
- "assets/camera-raw/libraw/LibRaw-0.21.5.tar.gz":"a74a2e68303d3b9219f82318f935b28c5c4abd7f2c9f7dbf8faa4997c9038305",
+ "assets/camera-raw/libraw/LibRaw-0.21.5.tar.gz.bin":"a74a2e68303d3b9219f82318f935b28c5c4abd7f2c9f7dbf8faa4997c9038305",
  "assets/camera-neural/Depth-Anything-V2.onnx":"fcd4fe05c792a3c2dd455618e69a9b2ec123b51c20125398b7dd2c03f916cbda",
  "assets/camera-accelerator/realesrgan-x4plus.bin":"713ee713b0353afaa27976f0563a64a5043bd70b9bd8936c2e26e25ebcdbcddf",
  "assets/camera-neural/Real-ESRGAN-General-x4v3.onnx":"bea98dff749104082449888501454b85a05ace135c89249599caec7ef2dace23",
