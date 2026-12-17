@@ -506,7 +506,7 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     fun navigateDashboard(page:Int) = navigation.navigate(page)
     val saraTaskStatusLabel=uiLabel("Show my active tasks","Tunjukkan tugasan aktif saya")
-    // Resource pressure may reduce animation/refresh work, not the glass material.
+    // Resource pressure may reduce optional animation/refresh work, never workspace glass optics.
     val renderBudget=!keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
     FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=motionBudget && renderBudget)
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
@@ -544,7 +544,7 @@ const val WelcomeText = "Good to see you, curious mind."
           destinationReady=true
           android.util.Log.d("AksaraWorkspace","destination composed: $page")
       }
-      CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && motionBudget),LocalWorkspaceOpticsReady provides (destinationReady && renderBudget)) {
+      CompositionLocalProvider(LocalAksaraMotionBudget provides (destinationReady && motionBudget),LocalWorkspaceOpticsReady provides destinationReady) {
       // Never alpha-composite an entire Haze scene or embedded TerminalView
       // during routing. Local capsule and modal motion remain unchanged.
       Box(Modifier.fillMaxSize().aksaraModalForeground(registeredFocusVisible||(!flatTheme&&saraHomeFocus>.001f)).then(if(registeredFocusVisible)Modifier.clearAndSetSemantics{} else Modifier)) {

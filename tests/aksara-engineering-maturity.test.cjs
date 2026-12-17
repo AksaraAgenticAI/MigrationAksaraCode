@@ -60,7 +60,7 @@ test("Today and workspace switches use direct navigation without slide or full h
   assert.doesNotMatch(s,/HorizontalPager|rememberPagerState|todayEnabled/);
   assert.match(s,/val page=currentPage/);
   assert.match(s,/workspaceState.SaveableStateProvider\(page\)/);
-  assert.match(s,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
+  assert.match(s,/LocalWorkspaceOpticsReady provides destinationReady/);
   assert.match(s,/onOpenToday=\{navigateDashboard\(todayPage\)\}/);
   assert.match(top,/focus.clearFocus\(\);keyboard\?\.hide\(\);onOpenToday\(\)/);
   assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("(menu|search|grid|settings)"/g)].map(x=>x[1]),["menu","search","grid","settings"]);
@@ -311,7 +311,7 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.doesNotMatch(checkpoint,/put\("(secret|key|apiKey|prompt|answer)"/);
   assert.match(diag,/it.module in modules&&it.status in statuses/);
   assert.match(diag,/rows.count\{it.group=="poetry"\}==33/);
-  assert.match(screen,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
+  assert.match(screen,/LocalWorkspaceOpticsReady provides destinationReady/);
   assert.match(design,/val primary get\(\)=AksaraThemeState\.saraPalette\?\.let\{Color\(it\.foreground\)\} \?: if\(AksaraThemeState\.isDefault\)Color\(0xFFF4F7FB\) else AksaraThemeState\.foreground/);
   assert.match(design,/val highlightInk get\(\)=AksaraThemeState\.saraPalette\?\.let\{Color\(it\.foreground\)\} \?: if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
 });
