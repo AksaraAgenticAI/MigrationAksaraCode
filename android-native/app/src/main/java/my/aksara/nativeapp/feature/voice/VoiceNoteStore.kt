@@ -18,19 +18,19 @@ internal class VoiceNoteStore(context:Context){
     }.sortedByDescending{it.createdAt}
     fun save(transcript:String,audio:File?):SavedVoiceNote{
         require(transcript.isNotBlank()||audio?.isFile==true)
-        require(list().size<100){"Voice Notes limit reached; delete an old note first"}
-        require(root.listFiles().orEmpty().sumOf{it.length()}+(audio?.length()?:0L)<=128L*1024*1024){"Voice Notes storage limit reached"}
         check(root.isDirectory||root.mkdirs())
         val id=UUID.randomUUID().toString()
         val created=System.currentTimeMillis()
+        val metadata=JSONObject().put("createdAt",created).put("transcript",transcript).toString().toByteArray(Charsets.UTF_8)
+        require(root.listFiles().orEmpty().sumOf{it.length()}+(audio?.length()?:0L)+metadata.size<=128L*1024*1024){"Voice Notes storage limit reached"}
         val target=File(root,"$id.m4a")
         val meta=File(root,"$id.json")
         val temp=File(root,"$id.tmp")
         try{
             if(audio!=null)audio.copyTo(target,overwrite=false)
-            temp.writeText(JSONObject().put("createdAt",created).put("transcript",transcript.take(20000)).toString())
+            temp.writeBytes(metadata)
             check(temp.renameTo(meta))
-            return SavedVoiceNote(id,created,transcript.take(20000),target.isFile)
+            return SavedVoiceNote(id,created,transcript,target.isFile)
         }catch(e:Exception){target.delete();temp.delete();meta.delete();throw e}
     }
     fun audio(note:SavedVoiceNote):File?=File(root,"${note.id}.m4a").takeIf{it.isFile}

@@ -21,3 +21,16 @@ internal object StudioPromptIdeas{
         StudioPromptIdea("Fantasi","Gerbang kosmik","A monumental stone gateway on an alien desert under two moons, vast scale, cinematic atmosphere, rich believable materials")
     )
 }
+
+
+// Localize UI labels only. The authored prompts and internal category keys remain unchanged.
+internal fun studioIdeaCategoryEnglish(category:String):String=when(category){
+    "Semua"->"All";"Sastera"->"Literature";"Sinematik"->"Cinematic";"Reka bentuk"->"Design";"Fotografi"->"Photography";"Fantasi"->"Fantasy";else->category
+}
+internal fun studioIdeaTitleEnglish(title:String):String=when(title){
+    "Aksara dalam hujan"->"Aksara in the Rain";"Niraksara"->"Niraksara";"Antara waktu"->"Between Moments";
+    "Kota selepas hujan"->"City After Rain";"Orbit senyap"->"Silent Orbit";"Lembah pagi"->"Morning Valley";
+    "Poster editorial"->"Editorial Poster";"Produk premium"->"Premium Product";"Identiti geometrik"->"Geometric Identity";
+    "Potret natural"->"Natural Portrait";"Makro alam"->"Nature Macro";"Ruang minimal"->"Minimal Space";
+    "Perpustakaan bintang"->"Library of Stars";"Ratu bulan"->"Moon Queen";"Gerbang kosmik"->"Cosmic Gateway";else->title
+}

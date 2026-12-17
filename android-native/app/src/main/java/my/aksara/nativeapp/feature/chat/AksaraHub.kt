@@ -60,7 +60,7 @@ internal val AksaraHubDestinations=listOf(
  * scrollable tool content never expands the Settings directory. */
 @Composable
 internal fun AksaraUtilityPage(route:String,state:ChatState,onBack:()->Unit,onClose:()->Unit,onNavigate:(String)->Unit){
-    val tool=tools.firstOrNull{it.route==route}?:if(route=="studio-observe")HubTool("Studio Antara","Creative Intelligence","image",route)else return
+    val tool=tools.firstOrNull{it.route==route}?:if(route=="studio-observe")HubTool("Studio","Creative Intelligence","image",route)else return
     var workspace by remember(route){mutableStateOf(false)}
     fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()){if(workspace)workspace=false else onBack()}
     Box(Modifier.fillMaxSize().background(AksaraThemeState.background.copy(alpha=.82f)).safeDrawingPadding().padding(9.dp)){

@@ -43,7 +43,7 @@ test("Cortex gates unavailable local agents and uses existing consent owner",()=
  assert.ok(!cortex.includes("Runtime is not ready."));
 });
 test("Sara support entry does not depend on loaded catalogue or inferred emotion",()=>{
- assert.ok(sara.includes('if(page=="home")AksaraText(uiLabel("Support & Helplines"'));
+ assert.ok(sara.includes('if(page=="home")AksaraButton(uiLabel("Support & Helplines"'));
  assert.ok(sara.includes('if(page=="support"){'));
  assert.ok(sara.includes('testTag="sara-support-entry"'));
 });
@@ -56,8 +56,8 @@ test("owner-selected support directory uses explicit dialer only and a registere
  ]);
  assert.ok(sara.includes('Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",helpline.dial,null))'));
  assert.doesNotMatch(sara,/Intent\.ACTION_CALL/);
- assert.ok(sara.includes("aksaraMotionClick{dial(helpline)}"));
- assert.ok(sara.includes('AksaraIcon("sara-support-phone"'));
+ assert.ok(sara.includes("{dial(helpline)}"));
+ assert.ok(sara.includes('AksaraButton(uiLabel("Call","Panggil"'));
  assert.ok(vectors.includes('"sara-support-phone" to listOf('));
  assert.ok(sara.includes('if(helpline.emergency)AksaraSemanticColour.error'));
  assert.ok(sara.includes('Phone app unavailable.'));

@@ -24,7 +24,7 @@ internal object LocalVoiceTranslation {
     suspend fun remove(code:String)=modelLock.withLock{require(code!="ms"&&code!="en");manager.deleteDownloadedModel(model(code)).awaitResult();Unit}
     suspend fun translate(text:String,source:String,target:String,onDownloading:()->Unit):String=modelLock.withLock{
         require(source in languages&&target in languages&&source!=target)
-        require(text.isNotBlank()&&text.length<=20000)
+        require(text.isNotBlank())
         val client=Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build())
         try{
             val required=setOf(source,target)

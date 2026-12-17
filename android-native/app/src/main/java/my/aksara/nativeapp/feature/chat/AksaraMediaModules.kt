@@ -98,7 +98,6 @@ private fun MediaModuleFrame(title:String,onBack:()->Unit,content:@Composable Co
         AksaraGlassSurface(Modifier.fillMaxSize(),radius=22.dp,blur=7.dp,border=AksaraModalStyle.border) {
             Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=13.dp)) {
                 AksaraDialogHeader(title,onBack=onBack,size=18f)
-                if(title=="Music Player")WorkspaceIslandSlot(false)
                 Spacer(Modifier.height(12.dp))
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),content=content)
             }
@@ -116,15 +115,18 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     val context= LocalContext.current
     val controllerState= rememberAksaraMediaController(context)
     val controller=controllerState.first
-    val playing=controllerState.second
     val scope= rememberCoroutineScope()
     var selectedNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var pendingItems by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var localItems by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var radioPlayJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var currentMediaId by remember { mutableStateOf<String?>(null) }
+    var currentMetadata by remember { mutableStateOf<MediaMetadata?>(null) }
+    var playRequested by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var shuffle by remember { mutableStateOf(false) }
     var repeat by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
-    var provider by remember { mutableStateOf(AksaraStreamProvider.AUDIUS) }
     var musicWorkspace by remember { mutableStateOf("Now Playing") }
     var radioCountry by remember {
         mutableStateOf(
@@ -133,7 +135,6 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                 ?: DEFAULT_RADIO_COUNTRY
         )
     }
-    var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<AksaraStreamTrack>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
@@ -145,6 +146,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     }
     val picker= rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if(uris.isNotEmpty()) {
+            radioPlayJob?.cancel()
             uris.forEach { uri -> runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
             selectedNames=uris.mapIndexed { index,uri -> queryDisplayName(context,uri) ?: "Track ${index+1}" }
             pendingItems=uris.mapIndexed { index,uri ->
@@ -152,28 +154,21 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                     MediaMetadata.Builder().setTitle(selectedNames[index]).build()
                 ).build()
             }
+            localItems=pendingItems
         }
     }
     fun playTrack(track:AksaraStreamTrack) {
-        scope.launch {
-            val playable=runCatching {
-                AksaraStreamingCatalog.resolveRadioBrowserPlayback(track)
-            }.getOrElse { track }
+        radioPlayJob?.cancel()
+        radioPlayJob=scope.launch {
+            val playable=try { AksaraStreamingCatalog.resolveRadioBrowserPlayback(track) }
+            catch(e:kotlinx.coroutines.CancellationException){throw e}
+            catch(_:Exception){track}
+            controller?.shuffleModeEnabled=false
+            controller?.repeatMode=Player.REPEAT_MODE_OFF
             controller?.setMediaItem(playable.toMediaItem())
             controller?.prepare()
             controller?.play()
-            selectedNames=listOf(track.queueLabel())
         }
-    }
-    fun addTrack(track:AksaraStreamTrack) {
-        controller?.let { player ->
-            player.addMediaItem(track.toMediaItem())
-            if(player.mediaItemCount==1) {
-                player.prepare()
-                player.play()
-            }
-        }
-        selectedNames=selectedNames+track.queueLabel()
     }
     LaunchedEffect(controller,pendingItems) {
         if(controller!=null && pendingItems.isNotEmpty()) {
@@ -186,13 +181,27 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     DisposableEffect(controller) {
         val listener=object:Player.Listener {
             override fun onEvents(player:Player,events:Player.Events) {
+                currentMediaId=player.currentMediaItem?.mediaId
+                currentMetadata=player.currentMediaItem?.mediaMetadata
+                playRequested=player.playWhenReady
                 position=player.currentPosition.coerceAtLeast(0)
                 duration=player.duration.takeIf { it>0 } ?: 0L
                 shuffle=player.shuffleModeEnabled
                 repeat=player.repeatMode
             }
         }
-        controller?.addListener(listener)
+        controller?.let { player ->
+            currentMediaId=player.currentMediaItem?.mediaId
+            currentMetadata=player.currentMediaItem?.mediaMetadata
+            playRequested=player.playWhenReady
+            shuffle=player.shuffleModeEnabled
+            repeat=player.repeatMode
+            if(localItems.isEmpty() && currentMediaId?.startsWith("RADIO_BROWSER:")!=true){
+                localItems=(0 until player.mediaItemCount).map{player.getMediaItemAt(it)}
+                selectedNames=localItems.mapIndexed{index,item->item.mediaMetadata.title?.toString()?:"Track ${index+1}"}
+            }
+            player.addListener(listener)
+        }
         onDispose { controller?.removeListener(listener) }
     }
     LaunchedEffect(controller) {
@@ -201,17 +210,29 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
             delay(500)
         }
     }
-    MediaModuleFrame("Music Player",onBack) {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            listOf("Now Playing","Discover","Queue").forEach { page ->
-                MediaAction(page,{musicWorkspace=page},Modifier.weight(1f),enabled=musicWorkspace!=page)
-            }
+    val countries=remember(radioCountry){
+        (listOf(DEFAULT_RADIO_COUNTRY,radioCountry)+java.util.Locale.getISOCountries().map{java.util.Locale("",it).getDisplayCountry(java.util.Locale.ENGLISH)}).filter{it.isNotBlank()}.distinct().sorted()
+    }
+    val emptyRadioMessage=uiLabel("No stations found","Tiada stesen ditemui")
+    val failedRadioMessage=uiLabel("Could not load radio stations","Stesen radio tidak dapat dimuatkan")
+    LaunchedEffect(musicWorkspace,radioCountry,emptyRadioMessage,failedRadioMessage){
+        if(musicWorkspace=="Radio"){
+            searching=true;searchError=null;results=emptyList()
+            try{
+                results=AksaraStreamingCatalog.search(AksaraStreamProvider.RADIO_BROWSER,"",radioCountry)
+                if(results.isEmpty())searchError=emptyRadioMessage
+            }catch(e:kotlinx.coroutines.CancellationException){throw e}
+            catch(_:Exception){searchError=failedRadioMessage}
+            finally{searching=false}
         }
-        Spacer(Modifier.height(12.dp))
+    }
+    MusicPlayerFrame(onBack) {
+        AksaraGlobalSelector(listOf("Now Playing","Discover","Radio"),musicWorkspace){musicWorkspace=it}
+        Spacer(Modifier.height(6.dp))
         when(musicWorkspace) {
             "Now Playing" -> {
-                val metadata=controller?.currentMediaItem?.mediaMetadata
-                AksaraGlassSurface(Modifier.fillMaxWidth().height(232.dp),radius=20.dp,blur=8.dp,border=Color.Transparent) {
+                val metadata=currentMetadata
+                AksaraGlassSurface(Modifier.fillMaxWidth().height(140.dp),radius=20.dp,blur=8.dp,border=Color.Transparent) {
                     Column(Modifier.fillMaxSize().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                         AksaraText(metadata?.title?.toString()?.takeIf{it.isNotBlank()} ?: "No track selected",size=18f,weight=700,color=AksaraUnifiedGlass.primary)
                         Spacer(Modifier.height(5.dp))
@@ -219,103 +240,63 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                         metadata?.albumTitle?.toString()?.takeIf{it.isNotBlank()}?.let { AksaraText(it,size=11f,color=AksaraUnifiedGlass.secondary) }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                Slider(value=if(duration>0)position.toFloat().coerceIn(0f,duration.toFloat()) else 0f,onValueChange={controller?.seekTo(it.toLong())},valueRange=0f..duration.coerceAtLeast(1L).toFloat())
+                Spacer(Modifier.height(6.dp))
+                val isRadio=currentMediaId?.startsWith("RADIO_BROWSER:")==true
+                Slider(value=if(duration>0)position.toFloat().coerceIn(0f,duration.toFloat()) else 0f,onValueChange={controller?.seekTo(it.toLong())},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=!isRadio&&duration>0,colors=androidx.compose.material3.SliderDefaults.colors(thumbColor=AksaraUnifiedGlass.primary,activeTrackColor=AksaraUnifiedGlass.primary,inactiveTrackColor=AksaraUnifiedGlass.secondary.copy(alpha=.3f)))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                     AksaraText(formatMediaTime(position),size=10f,color=AksaraUnifiedGlass.secondary)
-                    AksaraText(formatMediaTime(duration),size=10f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(if(isRadio)"Live" else formatMediaTime(duration),size=10f,color=AksaraUnifiedGlass.secondary)
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
-                    MediaAction(if(shuffle)"Shuffle on" else "Shuffle",{controller?.shuffleModeEnabled=!shuffle},Modifier.weight(1f),enabled=controller!=null)
-                    MediaAction("Previous",{controller?.seekToPreviousMediaItem()},Modifier.weight(1f),enabled=controller!=null)
-                    MediaAction(if(playing)"Pause" else "Play",{if(playing)controller?.pause() else controller?.play()},Modifier.weight(1.2f),enabled=controller!=null)
-                    MediaAction("Next",{controller?.seekToNextMediaItem()},Modifier.weight(1f),enabled=controller!=null)
-                    MediaAction(if(repeat==Player.REPEAT_MODE_ONE)"Repeat 1" else "Repeat",{controller?.repeatMode=if(repeat==Player.REPEAT_MODE_ONE)Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE},Modifier.weight(1f),enabled=controller!=null)
+                    AksaraButton("",{controller?.shuffleModeEnabled=!shuffle},Modifier.weight(1f).semantics{contentDescription=if(shuffle)"Shuffle on" else "Shuffle off"},icon="music-shuffle",height=40.dp,enabled=controller!=null&&!isRadio)
+                    AksaraButton("",{controller?.seekToPreviousMediaItem()},Modifier.weight(1f).semantics{contentDescription="Previous"},icon="music-previous",height=40.dp,enabled=controller!=null&&!isRadio)
+                    AksaraButton("",{if(controller?.playWhenReady==true)controller.pause() else controller?.play()},Modifier.weight(1.2f).semantics{contentDescription=if(playRequested)"Pause" else "Play"},icon=if(playRequested)"audio-pause" else "audio-play",height=40.dp,enabled=controller?.currentMediaItem!=null)
+                    AksaraButton("",{controller?.seekToNextMediaItem()},Modifier.weight(1f).semantics{contentDescription="Next"},icon="music-next",height=40.dp,enabled=controller!=null&&!isRadio)
+                    AksaraButton("",{controller?.repeatMode=if(repeat==Player.REPEAT_MODE_ONE)Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE},Modifier.weight(1f).semantics{contentDescription=if(repeat==Player.REPEAT_MODE_ONE)"Repeat one" else "Repeat off"},icon="repeat",height=40.dp,enabled=controller!=null&&!isRadio)
                 }
             }
             "Discover" -> {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    AksaraStreamProvider.entries.forEach { item ->
-                        MediaAction(item.label,{provider=item;results=emptyList();searchError=null},Modifier.weight(1f),enabled=provider!=item)
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                if (provider == AksaraStreamProvider.RADIO_BROWSER) {
-                    AksaraText("RADIO COUNTRY",size=10f,weight=700,color=AksaraUnifiedGlass.secondary)
-                    AksaraGlassSurface(Modifier.fillMaxWidth().height(42.dp),radius=13.dp,blur=5.dp,border=AksaraModalStyle.border) {
-                        Box(Modifier.fillMaxSize().padding(horizontal=12.dp),contentAlignment=Alignment.CenterStart) {
-                            if (radioCountry.isBlank()) AksaraText("Malaysia",size=12f,color=AksaraUnifiedGlass.secondary)
-                            BasicTextField(
-                                value=radioCountry,
-                                onValueChange={ radioCountry=it },
-                                singleLine=true,
-                                textStyle=TextStyle(color=liquidGlassOrdinaryTextInk(AksaraUnifiedGlass.primary),fontSize=13.sp),
-                                modifier=Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                }
-                AksaraGlobalSearchField(query,{query=it},contentDescription="Search tracks, artists or stations")
-                Spacer(Modifier.height(7.dp))
-                MediaAction(
-                    if(searching) "Searching…" else if(provider==AksaraStreamProvider.RADIO_BROWSER) "Find radio stations" else "Search",
-                    {
-                        if((query.isNotBlank()||provider==AksaraStreamProvider.RADIO_BROWSER)&&!searching) scope.launch {
-                            searching=true
-                            searchError=null
-                            results=emptyList()
-                            try {
-                                results=AksaraStreamingCatalog.search(provider,query,radioCountry)
-                                if(results.isEmpty()) {
-                                    searchError=if(provider==AksaraStreamProvider.RADIO_BROWSER)
-                                        "Tiada stesen radio ditemui di ${radioCountry.trim().ifBlank { DEFAULT_RADIO_COUNTRY }}. Cuba negara lain atau semak sambungan."
-                                    else "Tiada hasil ditemui daripada ${provider.label}."
-                                }
-                            } catch(error:Exception) {
-                                searchError=if(provider==AksaraStreamProvider.RADIO_BROWSER)
-                                    "Stesen radio ${radioCountry.trim().ifBlank { DEFAULT_RADIO_COUNTRY }} tak dapat dimuatkan. Semak sambungan atau cuba negara lain."
-                                else error.message ?: "Provider tidak dapat dicapai."
-                            } finally {
-                                searching=false
-                            }
-                        }
-                    },
-                    Modifier.fillMaxWidth(),
-                    enabled=!searching&&(query.isNotBlank()||provider==AksaraStreamProvider.RADIO_BROWSER)
-                )
-                searchError?.let{AksaraText(it,size=11f,color=AksaraUnifiedGlass.secondary)}
-                results.forEach { track ->
-                    AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=3.dp),radius=14.dp,blur=4.dp,border=AksaraModalStyle.border) {
-                        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                            AksaraText(track.title,size=13f,weight=650,color=AksaraUnifiedGlass.primary)
-                            AksaraText("${track.artist} · ${track.provider.label}",size=10f,color=AksaraUnifiedGlass.secondary)
-                            AksaraText(track.capability,size=9f,color=AksaraUnifiedGlass.secondary)
-                            track.licenseUrl?.let{AksaraText(it,size=9f,color=AksaraUnifiedGlass.secondary)}
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                                MediaAction("Play",{playTrack(track)},Modifier.weight(1f),enabled=controller!=null)
-                                MediaAction("Add to queue",{addTrack(track)},Modifier.weight(1f),enabled=controller!=null)
-                            }
-                        }
-                    }
-                }
-                MediaAction("Import local audio",{picker.launch(arrayOf("audio/*"))},Modifier.fillMaxWidth())
-            }
-            else -> {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    AksaraText("Queue",size=14f,weight=700,color=AksaraUnifiedGlass.primary)
-                    MediaAction("Import audio",{picker.launch(arrayOf("audio/*"))},Modifier.width(132.dp))
-                }
+                MediaAction(uiLabel("Import Local Audio","Import audio tempatan"),{picker.launch(arrayOf("audio/*"))},Modifier.fillMaxWidth())
                 selectedNames.forEachIndexed { index,name ->
-                    AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=3.dp),radius=12.dp,blur=4.dp,border=Color.Transparent) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
-                            AksaraText(name,size=12f,color=AksaraUnifiedGlass.primary,modifier=Modifier.weight(1f))
-                            MediaAction("Play",{controller?.seekTo(index,0L);controller?.play()},Modifier.width(68.dp))
+                    AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=2.dp),radius=12.dp,blur=4.dp,border=Color.Transparent,role=LiquidGlassRole.Row){
+                        Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+                            AksaraText(name,Modifier.weight(1f),size=13f,weight=600)
+                            AksaraButton("",{radioPlayJob?.cancel();controller?.let{if(currentMediaId?.startsWith("RADIO_BROWSER:")==true)it.setMediaItems(localItems,index,0L) else it.seekTo(index,0L);it.prepare();it.play()}},Modifier.size(40.dp).semantics{contentDescription="Play "+name},icon="audio-play",height=40.dp,enabled=controller!=null)
                         }
                     }
                 }
-                if(selectedNames.isEmpty()) AksaraText("Queue empty",size=12f,color=AksaraUnifiedGlass.secondary)
+                if(selectedNames.isEmpty())AksaraText(uiLabel("No audio imported","Tiada audio diimport"),size=12f,color=AksaraUnifiedGlass.secondary)
+            }
+            "Radio" -> {
+                AksaraCompactSelector(uiLabel("Country","Negara"),countries,radioCountry){radioCountry=it}
+                if(searching)AksaraText(uiLabel("Loading stations…","Memuatkan stesen…"),size=12f)
+                searchError?.let{AksaraText(it,size=12f,color=AksaraUnifiedGlass.secondary)}
+                results.forEach { track ->
+                    val current=currentMediaId=="RADIO_BROWSER:"+track.id
+                    AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=2.dp),radius=12.dp,blur=4.dp,border=Color.Transparent,role=LiquidGlassRole.Row){
+                        Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+                            AksaraText(track.title,Modifier.weight(1f),size=13f,weight=600)
+                            AksaraButton("",{if(current){if(controller?.playWhenReady==true)controller.pause() else controller?.play()}else playTrack(track)},Modifier.size(40.dp).semantics{contentDescription=(if(current&&playRequested)"Pause " else "Play ")+track.title},icon=if(current&&playRequested)"audio-pause" else "audio-play",height=40.dp,enabled=controller!=null)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun MusicPlayerFrame(onBack:()->Unit,content:@Composable ColumnScope.()->Unit){
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(9.dp)){
+        val available=maxHeight
+        Column(Modifier.fillMaxWidth()){
+            WorkspaceIslandSlot(false)
+            AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(max=(available-LocalWorkspaceIslandHeight.current).coerceAtLeast(120.dp)),radius=22.dp,blur=7.dp,border=AksaraModalStyle.border,role=LiquidGlassRole.Modal){
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=12.dp,vertical=10.dp)){
+                    AksaraDialogHeader("Music Player",onBack=onBack,size=18f)
+                    Spacer(Modifier.height(6.dp))
+                    content()
+                }
             }
         }
     }

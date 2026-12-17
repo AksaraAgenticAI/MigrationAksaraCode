@@ -35,6 +35,7 @@ internal class StudioHistoryStore(context: Context) {
     private companion object { val mutex = Mutex() }
     private val index = File(root, "history.json")
     private fun file(id: String) = File(root, "$id.png")
+    private fun validId(id:String):Boolean = runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
     private fun parse(): List<StudioRecord> {
         if (!index.exists()&&!File(index.path+".bak").exists()) return emptyList()
         val array = JSONArray(String(android.util.AtomicFile(index).readFully(),Charsets.UTF_8))
@@ -92,7 +93,7 @@ internal class StudioHistoryStore(context: Context) {
         }
     }
     suspend fun bitmap(record: StudioRecord): Bitmap? = withContext(Dispatchers.IO) {
-        if (!record.id.matches(Regex("[a-f0-9-]{36}"))) return@withContext null
+        if (!validId(record.id)) return@withContext null
         val path=file(record.id).path
         val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
         BitmapFactory.decodeFile(path,bounds)
@@ -103,7 +104,7 @@ internal class StudioHistoryStore(context: Context) {
     }
     /** Decode persistent originals at thumbnail scale to avoid loading many full images into gallery RAM. */
     suspend fun thumbnail(record: StudioRecord, maxEdge: Int = 320): Bitmap? = withContext(Dispatchers.IO) {
-        if (!record.id.matches(Regex("[a-f0-9-]{36}"))) return@withContext null
+        if (!validId(record.id)) return@withContext null
         val path=file(record.id).path
         val edge=maxEdge.coerceIn(64,1024)
         val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
@@ -119,7 +120,7 @@ internal class StudioHistoryStore(context: Context) {
     }
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            if (!id.matches(Regex("[a-f0-9-]{36}"))) return@withLock
+            if (!validId(id)) return@withLock
             persist(parse().filterNot { it.id == id })
             file(id).delete()
             my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.history","deleted")

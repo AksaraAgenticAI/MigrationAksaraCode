@@ -218,7 +218,7 @@ test("physical QA routes Cortex paste, monitor, SSH and voice model actions thro
   assert.ok(screen.includes('AksaraIcon("system-monitor",Modifier.fillMaxSize(.46f)'));
   assert.ok(read(c+"CortexSshManager.kt").includes('AksaraSettingsRow("SSH","ssh"'));
   assert.ok(read(c+"CortexProfiles.kt").includes('AksaraSettingsRow("Free Tier","free-fallback"'));
-  assert.ok(read(p+"feature/chat/VoiceModelsContent.kt").includes('icon="model-download"'));
+  assert.ok(read(p+"feature/chat/VoiceModelsContent.kt").includes('uiLabel("Download"'));
   assert.ok(read(p+"feature/chat/AksaraScreen.kt").includes('if(message.incomplete)"retry" else "refresh"'));
   assert.ok(read(p+"feature/chat/ReactiveControls.kt").includes('if(enabled)uiIconAccent() else AksaraSemanticColour.disabled'));
   for(const id of ["ssh","system-monitor","free-fallback","model-download","retry","refresh","paste"])assert.ok(manifest.assets[id],id);

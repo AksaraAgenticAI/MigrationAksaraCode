@@ -64,7 +64,7 @@ internal fun AksaraSearchHub(
                 add(Triple("Launch OpenCode","code","launch-opencode"))
                 add(Triple("Launch Hermes","brain","launch-hermes"))
             } else add(Triple("Launch Linux","terminal","linux-page"))
-            add(Triple("Studio Antara","image","studio"))
+            add(Triple("Studio","image","studio"))
             add(Triple("Literature","book","literary-notice"))
             add(Triple("Settings","settings","settings"))
             add(Triple("Account","user","settings:account"))

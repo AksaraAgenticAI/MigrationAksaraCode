@@ -222,7 +222,9 @@ test('First journey prompts stand alone without glass or shadow',()=>{
  assert.doesNotMatch(prompts,/AksaraText\("↗"|AksaraColors\.gold/);
  assert.match(prompts,/AksaraText\(title,size=11\.5f\*fit,line=16\.1f\*fit,weight=500,color=AksaraColors\.text,maxLines=1,softWrap=false\)/);
  assert.doesNotMatch(prompts,/Modifier\.shadow|\.shadow\(/);
- assert.match(prompts,/aksaraBouncyClick \{ if\(title=="Words of Wisdom"\)open\("quote-library"\) else onJourney\(question\) \}/);
+ assert.ok(prompts.includes('"Words of Wisdom"->open("quote-library")'));
+ assert.ok(prompts.includes('"Puisi Gaya Bebas"->open("library-shortcut")'));
+ assert.ok(prompts.includes('"Beyond the Code"->open("beyond-the-code")'));
  assert.doesNotMatch(prompts,/AksaraButton|AksaraGlassSurface|border=|blur=/);
 });
 test('Cortex top bar matches Main Chat geometry and metrics stay at the far right',()=>{

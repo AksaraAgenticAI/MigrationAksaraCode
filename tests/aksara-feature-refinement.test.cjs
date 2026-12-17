@@ -1,0 +1,63 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const main=path.join(__dirname,"../android-native/app/src/main");
+const chat=path.join(main,"java/my/aksara/nativeapp/feature/chat");
+const read=(name)=>fs.readFileSync(path.join(chat,name),"utf8");
+test("Beyond the Code groups the original 30 authored chapters once and does not send messages",()=>{
+ const source=read("QuoteFilsafatLibrary.kt");
+ const block=source.slice(source.indexOf("internal val beyondTheCodeGroups"),source.indexOf("@Composable internal fun BeyondTheCodeLibrary"));
+ const names=[...block.matchAll(/"([^"]+)" to /g)].map(m=>m[1]);
+ assert.deepEqual(names,["What is Aksara?","The Developer","The Coder Poet","The Philosophy","The Architecture","The Journey","The Vision"]);
+ const indices=[...block.matchAll(/listOf\(([\d,]+)\)|\((\d+)\.\.(\d+)\)\.toList\(\)/g)].flatMap(m=>m[1]?m[1].split(",").map(Number):Array.from({length:Number(m[3])-Number(m[2])+1},(_,i)=>Number(m[2])+i));
+ assert.deepEqual(indices.sort((a,b)=>a-b),Array.from({length:30},(_,i)=>i));
+ const body=source.slice(source.indexOf("@Composable internal fun BeyondTheCodeLibrary"));
+ assert.match(body,/loadIdentityJourneys/);
+ assert.match(body,/FluidityMarkdown\(selected.answer/);
+ assert.doesNotMatch(body,/AksaraGlobalSearchField|onJourney\(|onSelect\(/);
+ const entries=JSON.parse(fs.readFileSync(path.join(main,"assets/journey.json"),"utf8")).slice(0,30);
+ assert.equal(entries.length,30);
+ assert.ok(entries.every(e=>e.question&&e.answer));
+});
+test("Music Player has only three workspaces and reserves Island space before its header",()=>{
+ const source=read("AksaraMediaModules.kt");
+ const music=source.slice(source.indexOf("private fun AksaraMusicPlayer"),source.indexOf("private fun rememberAksaraMediaController"));
+ assert.match(music,/listOf\("Now Playing","Discover","Radio"\)/);
+ assert.doesNotMatch(music,/AksaraGlobalSearchField|Add to queue|Audius|Jamendo|station availability may change/i);
+ assert.match(music,/WorkspaceIslandSlot\(false\)[\s\S]*AksaraDialogHeader\("Music Player"/);
+ assert.match(music,/radioPlayJob\?\.cancel\(\)/);
+ assert.match(music,/localItems=pendingItems/);
+});
+test("Voice diagnostics separates recognition, installed translation and Whisper readiness",()=>{
+ const source=read("VoiceModelsContent.kt");
+ const diag=source.slice(source.indexOf("fun VoiceSpeechDiagnostics"));
+ assert.match(diag,/SpeechModelReadiness.query/);
+ assert.match(diag,/OfflineSpeechModels.rows/);
+ assert.match(diag,/LocalVoiceTranslation.installed/);
+ assert.match(diag,/System Speech Fallback/);
+ assert.doesNotMatch(source,/icon="model-download"/);
+});
+
+test("Remove duplicate local admission ceilings without weakening actual transport and file integrity",()=>{
+ const voice=path.join(main,"java/my/aksara/nativeapp/feature/voice");
+ const studio=path.join(main,"java/my/aksara/nativeapp/feature/studio");
+ const readAt=(dir,name)=>fs.readFileSync(path.join(dir,name),"utf8");
+ const translation=readAt(voice,"LocalVoiceTranslation.kt");
+ assert.doesNotMatch(translation,/text\.length\s*<=\s*20000/);
+ assert.match(translation,/client\.translate\(text\)/);
+ const notes=readAt(voice,"VoiceNoteStore.kt");
+ assert.doesNotMatch(notes,/list\(\)\.size<100/);
+ assert.match(notes,/metadata\.size<=128L\*1024\*1024/);
+ const offline=readAt(voice,"OfflineSpeechModels.kt");
+ assert.doesNotMatch(offline,/Regex\(/);
+ assert.match(offline,/PinnedModelStore\.verify\(model,artifact\)/);
+ const history=readAt(studio,"StudioHistoryStore.kt");
+ assert.doesNotMatch(history,/Regex\(/);
+ assert.match(history,/UUID\.fromString\(id\)\.toString\(\) == id/);
+ const workspace=readAt(studio,"StudioWorkspace.kt");
+ assert.doesNotMatch(workspace,/if\(it\.length<=1200\)/);
+ assert.match(workspace,/StudioInput\(prompt,\{prompt=it\}/);
+ assert.match(readAt(studio,"StudioContracts.kt"),/MAX_PROMPT = 1200/);
+});
