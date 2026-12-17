@@ -32,7 +32,6 @@ import kotlin.math.abs
 
 /** Bounded local clip inspection, independent of playback, export and microphone. */
 private val previewSlots=Semaphore(2)
-private const val MAX_WAVE_US=15_000_000L
 private const val WAVE_BINS=64
 
 private suspend fun readThumbnail(context:Context,segment:TimelineSegment,kind:TrackKind):Bitmap?{
@@ -56,8 +55,8 @@ private data class AudioPeaks(val peaks:FloatArray,val observed:BooleanArray)
 private suspend fun readAudioPeaks(context:Context,segment:TimelineSegment):AudioPeaks?{
     val duration=segment.sourceEndUs-segment.sourceStartUs
     if(duration<=0)return null
-    // Long media is inspected only over a bounded prefix. Unobserved bins stay absent.
-    val end=minOf(segment.sourceEndUs,segment.sourceStartUs+MAX_WAVE_US)
+    // Inspect the full selected interval. Only 64 peak bins are retained; cancellation and stall guard remain.
+    val end=segment.sourceEndUs
     val extractor=MediaExtractor()
     var decoder:MediaCodec?=null
     try{
@@ -78,7 +77,7 @@ private suspend fun readAudioPeaks(context:Context,segment:TimelineSegment):Audi
         var encoding=AudioFormat.ENCODING_PCM_16BIT
         var inputEnded=false
         var outputEnded=false
-        val deadline=SystemClock.elapsedRealtime()+3000L
+        var deadline=SystemClock.elapsedRealtime()+3000L
         while(!outputEnded&&SystemClock.elapsedRealtime()<deadline){
             currentCoroutineContext().ensureActive()
             if(!inputEnded){
@@ -94,6 +93,7 @@ private suspend fun readAudioPeaks(context:Context,segment:TimelineSegment):Audi
                     }else{
                         codec.queueInputBuffer(input,0,count,pts,0)
                         extractor.advance()
+                        deadline=SystemClock.elapsedRealtime()+3000L
                     }
                 }
             }
@@ -104,6 +104,7 @@ private suspend fun readAudioPeaks(context:Context,segment:TimelineSegment):Audi
                 channels=f.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
                 encoding=if(f.containsKey(MediaFormat.KEY_PCM_ENCODING))f.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
             }else if(output>=0){
+                deadline=SystemClock.elapsedRealtime()+3000L
                 try{
                     val buffer=codec.getOutputBuffer(output)
                     val bytes=when(encoding){AudioFormat.ENCODING_PCM_16BIT->2;AudioFormat.ENCODING_PCM_FLOAT->4;else->0}

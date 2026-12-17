@@ -54,7 +54,7 @@ data class TimelineSegment(
     init {
         require(id.isNotBlank() && trackId.isNotBlank() && assetUri.isNotBlank())
         require(sourceStartUs >= 0L && sourceEndUs > sourceStartUs && assetDurationUs >= sourceEndUs)
-        require(timelineStartUs >= 0L && timelineDurationUs > 0L)
+        require(timelineStartUs >= 0L && timelineDurationUs > 0L && timelineStartUs<=Long.MAX_VALUE-timelineDurationUs)
         require(speed.isFinite() && speed in 0.1f..8f)
         require(volume.isFinite() && volume in 0f..4f)
         require(opacity.isFinite() && opacity in 0f..1f)
@@ -100,8 +100,8 @@ data class VideoEditorProject(
 
     init {
         require(id.isNotBlank() && name.isNotBlank())
-        require(width in 144..7680 && height in 144..7680)
-        require(frameRate in 1..120)
+        require(width>0 && height>0 && width.toLong()*height<=Int.MAX_VALUE/4L)
+        require(frameRate>0)
         require(revision >= 1)
         require(tracks.map { it.id }.distinct().size == tracks.size)
         val segmentIds = tracks.flatMap { it.segments }.map { it.id }
@@ -122,6 +122,11 @@ class VideoEditorStore(
 
     val canUndo: Boolean get() = undoHistory.isNotEmpty()
     val canRedo: Boolean get() = redoHistory.isNotEmpty()
+
+    @Synchronized
+    fun setCanvas(width:Int,height:Int,frameRate:Int){
+        commit(project.copy(width=width,height=height,frameRate=frameRate))
+    }
 
     @Synchronized
     fun addSegment(

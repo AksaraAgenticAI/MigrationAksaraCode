@@ -79,6 +79,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -254,7 +255,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
         }
     }
     LaunchedEffect(activeMusicQuery,musicRefresh){
-        musicPageJob?.cancel()
+        musicPageJob?.cancelAndJoin()
         musicLoading=true;musicError=null;musicCursor=null;musicResults=emptyList()
         try{
             val page=AksaraOpenMusic.page(activeMusicQuery)
@@ -461,7 +462,10 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         val track=explicit?:timelineStore.project.tracks.lastOrNull{it.kind==kind && !it.locked}
         val trackId=track?.id?:timelineStore.addTrack("${kind.name.lowercase().replaceFirstChar{it.uppercase()}} ${timelineStore.project.tracks.count{it.kind==kind}+1}",kind)
         val startUs=timelineStore.project.tracks.firstOrNull{it.id==trackId}?.segments?.maxOfOrNull{it.timelineEndUs}?:0L
+        val firstVisual=timelineStore.project.tracks.none{it.kind in setOf(TrackKind.VIDEO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)&&it.segments.isNotEmpty()}
+        val canvas=if(firstVisual&&kind==TrackKind.VIDEO)kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){readVideoCanvas(context,uri)} else null
         val added=timelineStore.addSegment(trackId,uri.toString(),0L,durationUs,startUs)
+        if(added!=null&&canvas!=null)timelineStore.setCanvas(canvas.width,canvas.height,canvas.frameRate?:timelineStore.project.frameRate)
         syncTimeline()
         return added!=null
     }
@@ -665,7 +669,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         val pair=selectedTimelineSegment()?:return
         val segment=pair.second
         val cutTimelineUs=(player.currentPosition.coerceAtLeast(0L)*1000L*speed).toLong()
-        if(cutTimelineUs<=segment.timelineStartUs+250_000L||cutTimelineUs>=segment.timelineEndUs-250_000L){
+        if(cutTimelineUs<=segment.timelineStartUs||cutTimelineUs>=segment.timelineEndUs){
             status="Letakkan playhead di tengah segmen sebelum Split.";return
         }
         val cutSourceUs=segment.sourceStartUs+((cutTimelineUs-segment.timelineStartUs)*segment.speed).toLong()
@@ -872,6 +876,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             output.delete()
         }.getOrNull() ?: return
         val composition=build
+        val expectedCanvas=timelineProject.width to timelineProject.height
+        val verifyOriginalCanvas=aspect=="Original"&&rotation%360==0
         status="Merender komposisi V6 yang sama seperti preview…"
         val transformer=Transformer.Builder(context)
             .setVideoMimeType(if(outputCodec=="H.265")MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264)
@@ -882,6 +888,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                     scope.launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED){
                         try{
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+                            val actual=readVideoCanvas(context,Uri.fromFile(output))?:error("Exported video dimensions unavailable")
+                            if(verifyOriginalCanvas&&(actual.width!=expectedCanvas.first||actual.height!=expectedCanvas.second))error("Encoder changed output resolution; source project preserved")
                             val values=ContentValues().apply{
                                 put(MediaStore.MediaColumns.DISPLAY_NAME,"Aksara-${System.currentTimeMillis()}.mp4")
                                 put(MediaStore.MediaColumns.MIME_TYPE,"video/mp4")
@@ -988,7 +996,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             }
             Box(Modifier.weight(1f).horizontalScroll(timelineScroll)){
                 Column(Modifier.width(timelineWidth)){
-                    val tickSeconds=kotlin.math.ceil(52f/pixelsPerSecond).toInt().coerceAtLeast(1)
+                    val tickSeconds=maxOf(1,kotlin.math.ceil(52f/pixelsPerSecond).toInt(),kotlin.math.ceil(projectSeconds/250f).toInt())
                     Box(Modifier.fillMaxWidth().height(32.dp).pointerInput(timelineProject.durationUs,speed,pixelsPerSecond){
                         detectTapGestures{point->
                             val seconds=point.x/density/pixelsPerSecond
@@ -997,7 +1005,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                             AksaraHaptics.play(hapticView,AksaraHapticEvent.SELECTION)
                         }
                     }){
-                        for(tick in 0..(projectSeconds/tickSeconds).toInt().coerceAtMost(250)){
+                        for(tick in 0..(projectSeconds/tickSeconds).toInt()){
                             AksaraText(formatMediaTime((tick.toLong()*tickSeconds*1000L/speed).toLong()),Modifier.offset(x=(tick*tickSeconds*pixelsPerSecond).dp),size=9f,color=AksaraSemanticColour.secondary,tabularNums=true)
                         }
                     }
@@ -1081,8 +1089,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             "Edit" -> if(selectedSegment!=null) {
                 AksaraText(title,size=13f,weight=650,color=AksaraUnifiedGlass.primary)
                 AksaraText("${formatMediaTime(startMs)} / ${formatMediaTime(endMs)}",size=10f,color=AksaraUnifiedGlass.secondary)
-                Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L))},onValueChangeFinished={commitSelectedTrim()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
-                Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={endMs=it.toLong().coerceAtLeast(startMs+500).coerceAtMost(duration)},onValueChangeFinished={commitSelectedTrim()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
+                Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={startMs=it.toLong().coerceAtMost((endMs-1L).coerceAtLeast(0L))},onValueChangeFinished={commitSelectedTrim()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
+                Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={endMs=it.toLong().coerceAtLeast(startMs+1L).coerceAtMost(duration)},onValueChangeFinished={commitSelectedTrim()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     MediaAction("Split",{splitSelected()},Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked)
                     MediaAction("Duplicate",{duplicateSelected()},Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked)
@@ -1135,6 +1143,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                     MediaAction("Save project",{saveProjectPicker.launch("${projectName.ifBlank{"Aksara Project"}}.aksara.json")},Modifier.weight(1f))
                     MediaAction("Load project",{loadProjectPicker.launch(arrayOf("application/json","text/json","*/*"))},Modifier.weight(1f))
                 }
+                AksaraText("Canvas · "+timelineProject.width+" × "+timelineProject.height,size=12f,color=AksaraUnifiedGlass.primary)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("H.264","H.265").forEach{v->MediaAction(v,{recordUndo();outputCodec=v},Modifier.weight(1f),enabled=outputCodec!=v)}}
                 MediaAction(if(exporting)"Exporting…" else "Export video",::exportComposition,Modifier.fillMaxWidth(),enabled=timelineProject.durationUs>0L&&!exporting)
                 AksaraText(status,size=11f,color=AksaraUnifiedGlass.secondary)
@@ -1153,6 +1162,25 @@ private data class VideoEditorSnapshot(
     val selectedTrackId:String?,val selectedSegmentId:String?
 )
 
+private data class VideoCanvasInfo(val width:Int,val height:Int,val frameRate:Int?)
+private fun readVideoCanvas(context:Context,uri:Uri):VideoCanvasInfo? {
+    val retriever=MediaMetadataRetriever()
+    return try{
+        retriever.setDataSource(context,uri)
+        val w=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()?:return null
+        val h=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()?:return null
+        val rotated=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() in listOf(90,270)
+        val extractor=android.media.MediaExtractor()
+        val fps=try{
+            extractor.setDataSource(context,uri,emptyMap<String,String>())
+            (0 until extractor.trackCount).map{extractor.getTrackFormat(it)}
+                .firstOrNull{it.getString(android.media.MediaFormat.KEY_MIME)?.startsWith("video/")==true}
+                ?.let{format->runCatching{format.getInteger(android.media.MediaFormat.KEY_FRAME_RATE)}.getOrNull()}
+                ?.takeIf{it>0}
+        }catch(_:Exception){null}finally{extractor.release()}
+        if(w>0&&h>0)VideoCanvasInfo(if(rotated)h else w,if(rotated)w else h,fps)else null
+    }catch(_:Exception){null}finally{retriever.release()}
+}
 private fun readMediaDurationUs(context:Context,uri:Uri):Long? {
     val retriever=MediaMetadataRetriever()
     return try {

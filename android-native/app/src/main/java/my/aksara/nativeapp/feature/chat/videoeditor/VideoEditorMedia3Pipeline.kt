@@ -107,6 +107,14 @@ object VideoEditorMedia3Pipeline {
                     else -> true
                 }
         }
+        val audioInputs=enabledTracks.sumOf{track->
+            when(track.kind){
+                TrackKind.AUDIO->track.segments.size
+                TrackKind.VIDEO->if(includeOriginalVideoAudio&&!track.muted&&!hasSoloAudio)track.segments.count{!context.contentResolver.getType(Uri.parse(it.assetUri)).orEmpty().startsWith("image/")} else 0
+                else->0
+            }
+        }
+        val normalizeForMix=audioInputs>1
         val videoSequences = mutableListOf<EditedMediaItemSequence>()
         val audioSequences = mutableListOf<EditedMediaItemSequence>()
         val videoLayers = mutableListOf<TimelineSegment>()
@@ -121,7 +129,7 @@ object VideoEditorMedia3Pipeline {
                         videoSequences += visualSequence(segment, isImage, playbackRate, settings)
                         videoLayers += segment
                         if (includeOriginalVideoAudio && !track.muted && !hasSoloAudio && !isImage) {
-                            audioSequences += audioSequence(segment, playbackRate, settings.originalAudioVolume, 0L)
+                            audioSequences += audioSequence(segment, playbackRate, settings.originalAudioVolume, 0L, normalizeForMix)
                         }
                     }
                     TrackKind.IMAGE, TrackKind.OVERLAY, TrackKind.STICKER -> {
@@ -130,7 +138,7 @@ object VideoEditorMedia3Pipeline {
                         videoSequences += visualSequence(segment, isImage, playbackRate, settings)
                         videoLayers += segment
                     }
-                    TrackKind.AUDIO -> audioSequences += audioSequence(segment, playbackRate, settings.musicVolume, if (segment.timelineStartUs == 0L) settings.musicFadeInUs else 0L)
+                    TrackKind.AUDIO -> audioSequences += audioSequence(segment, playbackRate, settings.musicVolume, if (segment.timelineStartUs == 0L) settings.musicFadeInUs else 0L, normalizeForMix)
                     TrackKind.TEXT -> warnings += "Track teks '${track.name}' belum mempunyai asset overlay yang boleh dirender."
                     TrackKind.EFFECT -> warnings += "Track kesan '${track.name}' belum dipetakan kepada Media3 Effect."
                 }
@@ -206,7 +214,8 @@ object VideoEditorMedia3Pipeline {
         segment: TimelineSegment,
         playbackRate: Float,
         gainMultiplier: Float,
-        fadeInUs: Long
+        fadeInUs: Long,
+        normalizeForMix:Boolean
     ): EditedMediaItemSequence {
         val mediaItem = MediaItem.Builder()
             .setUri(Uri.parse(segment.assetUri))
@@ -241,11 +250,17 @@ object VideoEditorMedia3Pipeline {
             }
         }
         val resampler = SonicAudioProcessor().apply { setOutputSampleRateHz(48_000) }
+        val needsGain=volumeFrames.isNotEmpty()||segment.volume!=1f||gainMultiplier!=1f||fadeInUs>0L
+        val processors=when{
+            normalizeForMix->listOf(ToInt16PcmAudioProcessor(),channelMixer,resampler,GainProcessor(gain))
+            needsGain->listOf(ToInt16PcmAudioProcessor(),GainProcessor(gain))
+            else->emptyList()
+        }
         val item = EditedMediaItem.Builder(mediaItem)
             .setDurationUs(segment.assetDurationUs)
             .setRemoveVideo(true)
             .setSpeed(staticSpeed(segment.speed * playbackRate))
-            .setEffects(Effects(listOf(ToInt16PcmAudioProcessor(), channelMixer, resampler, GainProcessor(gain)), emptyList()))
+            .setEffects(Effects(processors, emptyList()))
             .build()
         val sequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
         if (segment.timelineStartUs > 0L) sequence.addGap((segment.timelineStartUs / playbackRate).toLong())

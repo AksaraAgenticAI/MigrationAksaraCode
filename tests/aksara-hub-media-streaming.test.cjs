@@ -64,3 +64,31 @@ test("media modules use dedicated workspaces and a single horizontal video timel
  assert.doesNotMatch(source,/TIMELINE · \$\{clips\.size\} CLIPS/);
  assert.doesNotMatch(source,/AksaraText\("♫"/);
 });
+
+test("Discover starts with zero-setup licensed music and preserves queue source separation",()=>{
+ const ui=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ const source=fs.readFileSync(path.join(root,"AksaraOpenMusic.kt"),"utf8");
+ assert.match(ui,/var musicWorkspace by remember \{ mutableStateOf\("Discover"\) \}/);
+ assert.match(ui,/AksaraOpenMusic.page\(activeMusicQuery/);
+ assert.match(ui,/setMediaItems\(musicResults.map/);
+ assert.match(ui,/setMediaItems\(localItems,index,0L\)/);
+ assert.match(source,/commons.wikimedia.org/);
+ assert.match(source,/upload.wikimedia.org/);
+ assert.match(source,/LicenseShortName/);
+ assert.match(source,/if\(!pd&&!cc0&&!ccBy\)return null/);
+ assert.match(source,/CommonsCursor/);
+ assert.doesNotMatch(source,/Authorization|api_key|access_token/);
+});
+test("Video Editor uses source canvas and complete waveform interval while guarding export quality",()=>{
+ const ui=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ const core=fs.readFileSync(path.join(root,"videoeditor/VideoEditorTimelineCore.kt"),"utf8");
+ const wave=fs.readFileSync(path.join(root,"videoeditor/TimelineClipPreview.kt"),"utf8");
+ const pipeline=fs.readFileSync(path.join(root,"videoeditor/VideoEditorMedia3Pipeline.kt"),"utf8");
+ assert.match(ui,/timelineStore.setCanvas\(canvas.width,canvas.height/);
+ assert.match(ui,/Encoder changed output resolution/);
+ assert.doesNotMatch(ui,/segment.timelineStartUs\+250_000L|endMs-500/);
+ assert.match(core,/fun setCanvas/);
+ assert.match(wave,/val end=segment.sourceEndUs/);
+ assert.doesNotMatch(wave,/MAX_WAVE_US/);
+ assert.match(pipeline,/normalizeForMix=audioInputs>1/);
+});
