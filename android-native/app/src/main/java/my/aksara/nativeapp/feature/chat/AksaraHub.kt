@@ -24,7 +24,7 @@ internal data class HubDestination(val title:String,val description:String,val i
 internal val AksaraHubDestinations=listOf(
 
     HubDestination("Browser","Shared web browser","globe","browser"),
-    HubDestination("Sastera","Prosa, klasik dan sastera falsafah","novel","literary-notice"),
+    HubDestination("Literature","Prose, classics and philosophical literature","novel","literary-notice"),
     HubDestination("Music Player","","audio","music-player"),
     HubDestination("Video Editor","","video","video-editor"),
     HubDestination("Image Generation","FLUX · Cloudflare Workers AI","image","studio")

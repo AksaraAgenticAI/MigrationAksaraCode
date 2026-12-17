@@ -475,10 +475,16 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     }
     val gentleStatus=display.saraStatusId?.let{SaraContentCatalog.entry(catalogue,it,uiLabel("en","ms")=="en")}?.takeIf{it.isNotBlank()}
     val elapsedText=workspaceElapsedTimer(display.startedAtElapsedMs,active,clockNow)
+    // Keep ambient and detailed presentations at their original width. A simple
+    // operation takes its content's intrinsic width, bounded by the workspace.
+    // The outer slot remains full width so Sara docking and root alignment are unchanged.
+    val widePresentation=expanded||display.label=="Ambient"||recoveryDetails&&display.label=="Recovery"||notice!=null&&display.label!="Notice"
     Box(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),contentAlignment=Alignment.Center) {
-        AksaraGlassSurface(Modifier.fillMaxWidth()
-            .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f)) else Modifier),radius=if(expanded||display.label=="Ambient"||recoveryDetails&&display.label=="Recovery"||notice!=null&&display.label!="Notice")18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
-            Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        AksaraGlassSurface(Modifier
+            .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f),alignment=Alignment.Center) else Modifier)
+            .then(if(widePresentation)Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max))
+            .semantics{testTag="dynamic-island-surface"},radius=if(widePresentation)18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+            Column(Modifier.padding(horizontal=12.dp,vertical=if(widePresentation)8.dp else 4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         val saraState=when(display.label){"Camera","Voice Notes","Live Translation"->SaraMotionState.WORKING;else->saraIslandMotionState(display.status)}

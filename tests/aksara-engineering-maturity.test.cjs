@@ -156,7 +156,7 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(a,/language:String="en"/);
   assert.match(a,/iconHex:String="F4F7FB"/);
   assert.match(a,/accentHex:String="F4F7FB"/);
-  assert.match(a,/wallpaper:String="where_the_ocean_breathes"/);
+  assert.match(a,/wallpaper:String="the_quiet_between_tides"/);
   assert.doesNotMatch(a,/twilight_butterfly_meadow/);
   assert.doesNotMatch(u,/twilight_butterfly_meadow|Twilight Butterfly Meadow/);
   assert.match(a,/builtInWallpaperIds/);
@@ -270,7 +270,7 @@ test("appearance separates icon color from accent and preserves semantic status"
   assert.ok(s.includes('uiLabel("Customize","Personalisasi")'));
   assert.ok(q.includes('Triple("Customize","palette"'));
   assert.doesNotMatch(s,/AksaraSettingsRow\(uiLabel\("Aksara Engineering"/);
-  assert.ok(s.includes('AksaraSettingsRow(uiLabel("About Aksara"'));
+  assert.ok(s.includes('AksaraSettingsRow(uiLabel("About"'));
   assert.ok(s.includes('AksaraAccountEntry { expanded="account" }'));
   const account=read(main+"feature/chat/AksaraLocalAccount.kt");
   assert.match(account,/fun AksaraAccountEntry[\s\S]*LocalAksaraAccount.current[\s\S]*LocalAccountAvatar/);

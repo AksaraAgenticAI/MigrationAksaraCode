@@ -227,7 +227,10 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val material = if(role == LiquidGlassRole.Auto) {
         if(depth == 0) LiquidGlassRole.Floating else LiquidGlassRole.Row
     } else role
-    val ime = LocalFluidityIme.current
+    // Only Floating has an IME-dependent visible blur/elevation branch. Bubble
+    // and Modal resolve fixed blur before that branch; Row/Content never sample.
+    // Avoid subscribing every message bubble to keyboard visibility changes.
+    val ime = material == LiquidGlassRole.Floating && LocalFluidityIme.current
     val optical = material == LiquidGlassRole.Floating || material == LiquidGlassRole.Modal
     // Bubbles sample the live backdrop too, but stay on the lightweight Haze path.
     val samplesBackdrop = optical || material == LiquidGlassRole.Bubble
@@ -235,7 +238,7 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
     val useShader = optical && AksaraThemeState.isDefault && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
     val haze = LocalBackdrop.current
     // Cache the compiled lens across layout and focus changes.
-    val lens = remember { if(android.os.Build.VERSION.SDK_INT >= 33) lazy { FluidityLens() } else null }
+    val lens = if(optical && android.os.Build.VERSION.SDK_INT >= 33) remember { lazy { FluidityLens() } } else null
     val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
     // Keep a small amount of spatial detail for refraction; never feed a 28dp blur to a lens.
     val effectiveBlur = when {
@@ -278,7 +281,11 @@ private val LocalGlassDepth = staticCompositionLocalOf { 0 }
                 this.shape=opticalShape;clip=true
                 renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,refractionScale)
             } else Modifier
-            Box(Modifier.matchParentSize().clip(shape).then(opticalLayer).hazeEffect(haze,effectStyle))
+            // The outer surface already clips the entire bubble to the exact same
+            // shape. Sample its full rectangular bounds and clip once at the
+            // parent; keep existing Floating/Modal refraction layer geometry.
+            val samplingClip=if(material==LiquidGlassRole.Bubble)Modifier else Modifier.clip(shape)
+            Box(Modifier.matchParentSize().then(samplingClip).then(opticalLayer).hazeEffect(haze,effectStyle))
         }
         // Always draw the shared material even when backdrop sampling is unavailable.
         val animatedTone=saraExperienceAnimatedColor(if(material==LiquidGlassRole.Modal&&AksaraThemeState.isDefault&&modalTintScale!=1f)tone.copy(alpha=tone.alpha*modalTintScale.coerceIn(0f,1f)) else tone)

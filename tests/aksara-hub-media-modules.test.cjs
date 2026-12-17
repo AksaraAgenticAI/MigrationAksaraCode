@@ -8,7 +8,7 @@ const read=(p)=>fs.readFileSync(path.join(root,p),"utf8");
 
 test("Aksara Hub keeps Music Player and Video Editor and removes Video Player",()=>{
  const hub=read("main/java/my/aksara/nativeapp/feature/chat/AksaraHub.kt");
- const labels=["Browser","Sastera","Music Player","Video Editor","Image Generation"];
+ const labels=["Browser","Literature","Music Player","Video Editor","Image Generation"];
  const routes=["browser","literary-notice","music-player","video-editor","studio"];
  const destinations=hub.slice(hub.indexOf("internal val AksaraHubDestinations"),hub.indexOf("/** Use the exact Settings shell"));
  const positions=routes.map(route=>destinations.indexOf('"'+route+'"'));

@@ -65,14 +65,14 @@ internal fun AksaraSearchHub(
                 add(Triple("Launch Hermes","brain","launch-hermes"))
             } else add(Triple("Launch Linux","terminal","linux-page"))
             add(Triple("Studio Antara","image","studio"))
-            add(Triple("Novel & Perpustakaan","book","literary-notice"))
+            add(Triple("Literature","book","literary-notice"))
             add(Triple("Settings","settings","settings"))
             add(Triple("Account","user","settings:account"))
             add(Triple("Customize","palette","settings:customize"))
             add(Triple("Chat & Attachments","chat","settings:Chat & Lampiran"))
             add(Triple("Voice & Audio","voice","settings:Voice & Audio"))
             add(Triple("Memory & Privacy","shield","settings:Memori & Privasi"))
-            add(Triple("About Aksara","info","settings:Tentang Aksara"))
+            add(Triple("About","info","settings:Tentang Aksara"))
             add(Triple("Shared Workspace","file-text","explorer"))
             add(Triple("System Monitor","activity","monitor"))
         }
@@ -161,7 +161,7 @@ internal fun AksaraSearchHub(
                                     AksaraText(
                                         session.messages.size.toString() + uiLabel(if(session.messages.size==1)" message · " else " messages · "," mesej · ") +
                                             plainMessagePreview(session.messages.lastOrNull()?.text.orEmpty()).take(65),
-                                        size = 10f, line = 14f,
+                                        size = 12f, line = 16.8f, weight = 550,
                                         color = AksaraColors.muted
                                     )
                                 }

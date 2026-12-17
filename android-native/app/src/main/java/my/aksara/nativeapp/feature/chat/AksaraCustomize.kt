@@ -25,6 +25,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 /** Navigation rows have one shared glass parent, no dividers or redundant next icons. */
 @Composable internal fun AksaraSettingsCluster(content:@Composable ColumnScope.()->Unit) {
@@ -52,7 +54,7 @@ private val appearancePresets=listOf(
     "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
 )
 private val builtInWallpaperOptions=listOf(
-    "where_the_ocean_breathes" to "Where the Ocean Breathes",
+    "the_quiet_between_tides" to "The Quiet Between Tides",
     "veil_of_clouds" to "Veil of Clouds",
     "behind_the_rose_wall" to "Behind The Rose Wall",
     "moonlight_farewell" to "Moonlight Farewell",
@@ -61,7 +63,7 @@ private val builtInWallpaperOptions=listOf(
     "the_creation_of_cat" to "The Creation of Cat"
 )
 private fun wallpaperDisplayName(id:String):String =
-    builtInWallpaperOptions.firstOrNull{it.first==id}?.second ?: "Where the Ocean Breathes"
+    builtInWallpaperOptions.firstOrNull{it.first==id}?.second ?: "The Quiet Between Tides"
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
     "themes"->uiLabel("Themes","Tema")
     "language"->uiLabel("App Language","Bahasa Aplikasi")
@@ -143,7 +145,7 @@ private fun wallpaperDisplayName(id:String):String =
                 "nostalgic_horizon"->R.drawable.nostalgic_horizon
                 "the_apothecarys_rose"->R.drawable.the_apothecarys_rose
                 "the_creation_of_cat"->R.drawable.the_creation_of_cat
-                "where_the_ocean_breathes"->R.drawable.where_the_ocean_breathes
+                "the_quiet_between_tides"->R.drawable.the_quiet_between_tides
                 else->0
             }
             fun decode(options:BitmapFactory.Options)=if(id=="custom")BitmapFactory.decodeFile(controller.photo.absolutePath,options)
@@ -160,17 +162,27 @@ private fun wallpaperDisplayName(id:String):String =
     bitmap?.let { Image(it,null,Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)),contentScale=ContentScale.Crop) }
 }
 @Composable private fun AppearancePreview() {
+    val previewBackdrop=remember{HazeState()}
     Box(Modifier.fillMaxWidth().height(132.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(17.dp))) {
-        ChatWallpaper(Modifier.fillMaxSize(),ocean=true)
-        Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                listOf("menu","search","grid","settings").forEach { AksaraIcon(it,Modifier.size(22.dp),AksaraColors.foregroundInk) }
-            }
-            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=13.dp,role=LiquidGlassRole.Row) {
-                Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                    AksaraIcon("adaptive_ai",Modifier.size(20.dp),AksaraColors.foregroundInk)
-                    AksaraText("Adaptive AI",Modifier.weight(1f).padding(start=8.dp),size=12f,color=AksaraUnifiedGlass.primary,weight=500)
-                    AksaraText(uiLabel("Ready","Sedia"),size=10f,color=AksaraUnifiedGlass.ready)
+        ChatWallpaper(Modifier.fillMaxSize().hazeSource(previewBackdrop),ocean=true)
+        CompositionLocalProvider(LocalBackdrop provides previewBackdrop,LocalFluidityIme provides false){
+            Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    listOf("menu","search","grid","settings").forEach { AksaraIcon(it,Modifier.size(22.dp),AksaraColors.foregroundInk) }
+                }
+                // A passive preview of the live idle composer, not a second input or voice owner.
+                AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=48.dp),radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+                    AdaptiveComposerLayout(draft="",style=AksaraTypography.style(16f,24f).copy(fontFamily=FluidityTypography.body),
+                        animate=false,inlineOnly=true,
+                        attachment={Box(Modifier.size(40.dp),contentAlignment=Alignment.Center){
+                            AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
+                        }},
+                        editor={Box(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp),contentAlignment=Alignment.Center){
+                            AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),fontSize=11f)
+                        }},
+                        actions={Box(Modifier.size(40.dp),contentAlignment=Alignment.Center){
+                            AksaraIcon("mic",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
+                        }})
                 }
             }
         }

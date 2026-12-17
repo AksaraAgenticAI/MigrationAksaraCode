@@ -204,6 +204,34 @@ class WorkspaceTouchRegressionTest {
         compose.runOnIdle{chat=chat.copy(dreamingExecutionStatus=null)}
         compose.onNodeWithText("Dreaming Memory").assertDoesNotExist()
     }
+    @Test fun dynamicIslandFitsShortStatusAndRetainsLongAmbientWidth(){
+        var status by mutableStateOf<String?>("Working")
+        val longStatus="A longer operation status that needs all the available workspace width without hiding its content"
+        val ambient="A longer ambient message that retains the existing workspace width"
+        compose.setContent {
+            GlassTestHost {
+                androidx.compose.foundation.layout.Box(Modifier.width(320.dp)){
+                    CompositionLocalProvider(LocalWorkspaceAmbient provides ambient,
+                        my.aksara.nativeapp.core.design.LocalAksaraMotionBudget provides false){
+                        WorkspaceLiveActivity(false,forceVisible=true,showCharacter=false,
+                            extra=status?.let{listOf(WorkspaceActivity("Fixture",it))}.orEmpty())
+                    }
+                }
+            }
+        }
+        val surface=compose.onNodeWithTag("dynamic-island-surface",useUnmergedTree=true)
+        val compact=surface.getUnclippedBoundsInRoot()
+        compose.onNodeWithText("Working",useUnmergedTree=true).assertIsDisplayed()
+        compose.runOnIdle{status=longStatus}
+        val long=surface.getUnclippedBoundsInRoot()
+        assertTrue("Long status must be wider than short status",long.width>compact.width)
+        compose.runOnIdle{status=null}
+        compose.onNodeWithText(ambient,useUnmergedTree=true).assertIsDisplayed()
+        val wide=surface.getUnclippedBoundsInRoot()
+        assertTrue("Ambient keeps original full width",kotlin.math.abs(wide.width.value-296f)<1.5f)
+        assertTrue("Compact status must not fill its slot",compact.width<wide.width)
+        assertTrue("Compact capsule remains centered",kotlin.math.abs((compact.left+compact.right-wide.left-wide.right).value)<2f)
+    }
     @Test fun dynamicIslandStatusTimerAndStopKeepSingleLineGeometry(){
         val now=36_000_001L
         compose.setContent {

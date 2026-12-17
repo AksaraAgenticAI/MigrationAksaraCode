@@ -78,7 +78,7 @@ internal fun AksaraSettings(
                         advancedPage->advancedTitle?:uiLabel("Aksara Engineering","Kejuruteraan Aksara")
                         else->when(expanded){
                             "Chat & Lampiran"->when(memoryPage){"summary"->uiLabel("Memory Summary","Ringkasan Memori");"settings"->uiLabel("Memory Settings","Tetapan Memori");else->uiLabel("Chat & Attachments","Chat & Lampiran")}
-                            "Tentang Aksara"->uiLabel("About Aksara","Tentang Aksara")
+                            "Tentang Aksara"->uiLabel("About","Tentang")
                             "Notification"->"Notification"
                             "Voice & Audio"->uiLabel("Voice & Audio","Suara & Audio")
                             "Voice Diagnostics"->uiLabel("Diagnostics","Diagnostik")
@@ -126,7 +126,7 @@ internal fun AksaraSettings(
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{notice="";expanded="Report a Problem"})
                             AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{notice="";privacyPage=true},navigationInk=true)
-                            AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
+                            AksaraSettingsRow(uiLabel("About","Tentang"),"info",{notice="";expanded="Tentang Aksara"})
                         }
 
                     } else {

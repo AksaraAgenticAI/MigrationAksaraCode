@@ -11,7 +11,7 @@ class P3P4SettingsUiTest {
     @Test fun compactHubUsesSharedModalAndFiveDestinations(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
         compose.onNodeWithTag("aksara-glass-modal").assertExists()
-        listOf("Browser","Sastera","Image Generation","Music Player","Video Editor").forEach {
+        listOf("Browser","Literature","Image Generation","Music Player","Video Editor").forEach {
             compose.onNodeWithText(it).assertExists()
         }
         compose.onNodeWithText("Media Engine").assertDoesNotExist()
@@ -35,7 +35,7 @@ class P3P4SettingsUiTest {
     }
     @Test fun compactDirectoryAndProgressiveDetails(){
         compose.setContent { AksaraScreen(ChatState(loaded=true,memoryEnabled=true),initialOverlay="settings") }
-        val groups=listOf("Chat & Attachments","Voice & Audio","Memory & Privacy","Aksara Skill","Aksara Memory","About Aksara","Advanced Settings")
+        val groups=listOf("Chat & Attachments","Voice & Audio","Memory & Privacy","Aksara Skill","Aksara Memory","About","Advanced Settings")
         groups.forEach { compose.onNodeWithText(it).assertExists() }
         compose.onNodeWithText("Kecerdasan & Model").assertDoesNotExist()
         compose.onNodeWithText("Aksara Intelligence").assertDoesNotExist()

@@ -1,7 +1,7 @@
 package my.aksara.nativeapp
 
 import my.aksara.nativeapp.feature.chat.visibleMessageOverflow
-import my.aksara.nativeapp.feature.chat.imeViewportFollowDelta
+import my.aksara.nativeapp.feature.chat.settledImeBottom
 import my.aksara.nativeapp.feature.chat.overlayNeedsImeSpace
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -22,19 +22,22 @@ class KeyboardScrollPolicyTest {
         assertEquals(60,after)
     }
 
-    @Test fun animatedImeOpeningFollowsViewportWithoutJump() {
-        assertEquals(0,imeViewportFollowDelta(null,720,0,0,true))
-        assertEquals(48,imeViewportFollowDelta(720,672,0,48,true))
-        assertEquals(32,imeViewportFollowDelta(672,640,48,80,true))
+    @Test fun openingImeOnlySettlesAtTarget() {
+        assertEquals(null,settledImeBottom(0,320))
+        assertEquals(null,settledImeBottom(48,320))
+        assertEquals(null,settledImeBottom(319,320))
+        assertEquals(320,settledImeBottom(320,320))
     }
-    @Test fun animatedImeClosingFollowsViewportBackDown() {
-        assertEquals(-36,imeViewportFollowDelta(640,676,80,44,true))
-        assertEquals(-44,imeViewportFollowDelta(676,720,44,0,true))
+
+    @Test fun closingImeOnlySettlesAtZero() {
+        assertEquals(null,settledImeBottom(320,0))
+        assertEquals(null,settledImeBottom(80,0))
+        assertEquals(0,settledImeBottom(0,0))
     }
-    @Test fun manualScrollAndNonImeLayoutStayUnchanged() {
-        assertEquals(0,imeViewportFollowDelta(720,640,0,80,false))
-        assertEquals(0,imeViewportFollowDelta(640,720,0,0,true))
-        assertEquals(0,imeViewportFollowDelta(640,640,80,80,true))
+
+    @Test fun unchangedImeRemainsSettled() {
+        assertEquals(0,settledImeBottom(0,0))
+        assertEquals(320,settledImeBottom(320,320))
     }
     @Test fun editableProviderModalsRespectImeWhilePassivePortalDoesNot() {
         assertEquals(true,overlayNeedsImeSpace("thinking"))
