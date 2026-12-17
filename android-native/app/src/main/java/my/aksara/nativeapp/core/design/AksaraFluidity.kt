@@ -12,7 +12,8 @@ import my.aksara.nativeapp.R
 
 // Explicitly scoped. Literary routes retain the original typography and glass.
 internal val LocalFluidityEnabled = staticCompositionLocalOf { false }
-internal val LocalFluidityIme = staticCompositionLocalOf { false }
+// IME changes frequently. Track readers, rather than invalidating the entire provider subtree.
+internal val LocalFluidityIme = compositionLocalOf { false }
 
 @OptIn(ExperimentalTextApi::class)
 internal object FluidityTypography {

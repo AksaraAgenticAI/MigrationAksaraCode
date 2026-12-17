@@ -108,7 +108,10 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  assert.match(screen,/aksaraModalFocusProgress\(composerThinkingOpen\)/);
  assert.match(screen,/AksaraModalFocusLayer\(scene,thinkingFocus,Modifier.fillMaxSize\(\)\)/);
  assert.match(screen,/aksaraModalForeground\(\(focusVisible\|\|thinkingFocusVisible\) && !flatTheme\)/);
- assert.match(screen,/thinkingAnchorBottom=it.positionInRoot\(\).y\+it.size.height/);
+ // The popover is now anchored by its own IME-aware bottom-aligned layout.
+ // Do not require obsolete per-frame coordinate writes from the message list.
+ assert.doesNotMatch(screen,/thinkingAnchorBottom|thinkingRootTop/);
+ assert.match(screen,/BoxWithConstraints\(Modifier.fillMaxSize\(\).imePadding\(\)\)/);
  assert.match(screen,/Column\(Modifier\.align\(Alignment\.BottomCenter\)\.fillMaxWidth\(\)\.heightIn\(max=\(maxHeight-margins\.top-margins\.bottom\)/);
  assert.match(screen,/ComposerThinkingPopover\(state,onRefresh/);
 });

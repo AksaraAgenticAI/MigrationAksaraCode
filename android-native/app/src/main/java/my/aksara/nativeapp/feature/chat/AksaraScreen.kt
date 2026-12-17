@@ -33,9 +33,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
@@ -66,6 +64,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.*
@@ -76,14 +75,10 @@ internal fun visibleMessageOverflow(
     itemOffset:Int,itemHeight:Int,viewportEnd:Int,afterPadding:Int
 ):Int=(itemOffset+itemHeight-(viewportEnd-afterPadding)).coerceAtLeast(0)
 
-// Keep the last visible message in step with the animated IME viewport.
-// Positive deltas scroll up while the keyboard opens; negative deltas
-// scroll down as it closes. Avoid extra scrolling during ordinary relayouts.
-internal fun imeViewportFollowDelta(
-    previousViewportEnd:Int?, viewportEnd:Int,
-    previousImeBottom:Int, imeBottom:Int, following:Boolean
-):Int = if (following && previousViewportEnd!=null &&
-    (previousImeBottom>0 || imeBottom>0)) previousViewportEnd-viewportEnd else 0
+// During the transition, IME padding owns viewport motion. Follow the tail
+// once the animated inset reaches its target, not once per inset pixel.
+internal fun settledImeBottom(current:Int,target:Int):Int? =
+    current.takeIf{it==target}
 
 // A passive popup must not ride the keyboard's dismissal animation.
 // Editable overlays still use imePadding so search/prompt fields remain visible.
@@ -506,9 +501,12 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     fun navigateDashboard(page:Int) = navigation.navigate(page)
     val saraTaskStatusLabel=uiLabel("Show my active tasks","Tunjukkan tugasan aktif saya")
-    // Resource pressure may reduce optional animation/refresh work, never workspace glass optics.
+    // Main Chat requests foreground frame pacing even while the keyboard is
+    // animating. Android owns the final refresh rate, power and thermal policy.
+    // Preserve the existing policy for other destinations.
     val renderBudget=!keyboardOpen && !liveActivity.any { it.label in setOf("Ubuntu","OpenCode","Hermes") }
-    FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),permitted=motionBudget && renderBudget)
+    FluidityRefreshHint(active=!overlayVisible && !todayOpen && (keyboardOpen || (currentPage==chatPage && state.busy)),
+        permitted=currentPage==chatPage || (motionBudget && renderBudget))
     val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,animationSpec=if(motionBudget && aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="shared workspace selection")
     val workspaceChatState=if(attachmentError==null)state else remember(state,attachmentError){state.copy(error=attachmentError)}
     val experienceTarget=if(AksaraThemeState.experience==AksaraExperience.SARA)1f else 0f
@@ -850,8 +848,6 @@ const val WelcomeText = "Good to see you, curious mind."
             composerThinkingClosing=false
         }
     }
-    var thinkingAnchorBottom by remember { mutableFloatStateOf(0f) }
-    var thinkingRootTop by remember { mutableFloatStateOf(0f) }
     val thinkingFocus by aksaraModalFocusProgress(composerThinkingOpen)
     val modalFocus by aksaraModalFocusProgress(overlay!=null)
     val focusVisible=overlay!=null || modalFocus>.001f
@@ -1001,7 +997,11 @@ const val WelcomeText = "Good to see you, curious mind."
     // Pixel-by-pixel effect restarts caused expensive repeated LazyColumn scrolling.
     val imeDensity=LocalDensity.current
     val chatImeInsets=WindowInsets.ime
-    val hasMessages by rememberUpdatedState(state.messages.isNotEmpty())
+    val chatImeTargetInsets=WindowInsets.imeAnimationTarget
+    val hasFollowContent by rememberUpdatedState(state.messages.isNotEmpty()||ambientOpening!=null)
+    val followInputs by rememberUpdatedState(listOf(state.messages.size,state.messages.lastOrNull()?.id,
+        state.messages.lastOrNull()?.text?.length,state.busy,state.responsePhase,state.executionTools,
+        ambientOpening?.epoch,ambientOpening?.revealed,ambientOpening?.typing))
     // A single collector owns programmatic scrolling. Dragging suspends following,
     // while composer focus or returning to the bottom explicitly resumes it.
     LaunchedEffect(list) {
@@ -1021,42 +1021,25 @@ const val WelcomeText = "Good to see you, curious mind."
             }
         }
     }
-    // Avoid per-pixel scrollBy during IME animation. Each call forces LazyColumn
-    // measurement while the keyboard is resizing the viewport. Compose's
-    // imePadding already follows the keyboard; settle only after visibility flips.
-    LaunchedEffect(list, chatImeInsets, imeDensity) {
-        snapshotFlow { chatImeInsets.getBottom(imeDensity) > 0 }
-            .distinctUntilChanged()
-            .collect { opening ->
-                if (opening && autoFollow && hasMessages) {
-                    withFrameNanos { }
-                    val last = list.layoutInfo.totalItemsCount - 1
-                    if (last >= 0 && list.layoutInfo.visibleItemsInfo.none { it.index == last }) {
-                        list.scrollToItem(last)
-                    }
-                }
-            }
-    }
-    LaunchedEffect(state.messages.size, state.messages.lastOrNull()?.text?.length,
-        state.busy, state.responsePhase, state.executionTools, autoFollow,checkpointRestored,ambientOpening?.epoch,ambientOpening?.revealed,ambientOpening?.typing) {
-        if (checkpointRestored && autoFollow && (state.messages.isNotEmpty()||ambientOpening!=null)) {
+    // One tail-follow owner for IME, streaming and composer focus. During IME
+    // animation the viewport is already resized by imePadding; avoid competing
+    // scroll mutations and settle the actual overflow after the final inset.
+    LaunchedEffect(list, chatImeInsets, chatImeTargetInsets, imeDensity) {
+        snapshotFlow {
+            Triple(autoFollow&&checkpointRestored&&hasFollowContent,followInputs,
+                settledImeBottom(chatImeInsets.getBottom(imeDensity),chatImeTargetInsets.getBottom(imeDensity)))
+        }.collectLatest { (following,_,settled) ->
+            if(!following||settled==null)return@collectLatest
             withFrameNanos { }
-            val last = list.layoutInfo.totalItemsCount - 1
-            if (last >= 0) {
-                // A 100,000px scroll on every streamed token/IME transition can
-                // force excessive lazy-list measuring. Scroll only the visible delta.
-                if (list.layoutInfo.visibleItemsInfo.none { it.index == last }) {
-                    list.scrollToItem(last)
-                }
-                val visibleLast = list.layoutInfo.visibleItemsInfo.lastOrNull { it.index == last }
-                if (visibleLast != null) {
-                    val overflow = visibleMessageOverflow(
-                        visibleLast.offset,visibleLast.size,
-                        list.layoutInfo.viewportEndOffset,list.layoutInfo.afterContentPadding
-                    )
-                    if (overflow > 0) list.scrollBy(overflow.toFloat())
-                }
-            }
+            if(!autoFollow)return@collectLatest
+            val last=list.layoutInfo.totalItemsCount-1
+            if(last<0)return@collectLatest
+            if(list.layoutInfo.visibleItemsInfo.none{it.index==last})list.scrollToItem(last)
+            if(!autoFollow)return@collectLatest
+            val layout=list.layoutInfo
+            val visibleLast=layout.visibleItemsInfo.lastOrNull{it.index==last}?:return@collectLatest
+            val overflow=visibleMessageOverflow(visibleLast.offset,visibleLast.size,layout.viewportEndOffset,layout.afterContentPadding)
+            if(overflow>0)list.scrollBy(overflow.toFloat())
         }
     }
     LaunchedEffect(pendingJumpId, if(pendingJumpId==null) null else state.messages.map { it.id }) {
@@ -1196,7 +1179,7 @@ const val WelcomeText = "Good to see you, curious mind."
     CompositionLocalProvider(LocalBackdrop provides backdrop,LocalFluidityEnabled provides fluidity,LocalFluidityIme provides imeOpen) {
         // Keep the cinematic wallpaper and backdrop at a stable viewport size.
         // Only the actual content (and open overlays) follows the keyboard inset.
-        BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app").onGloballyPositioned{thinkingRootTop=it.positionInRoot().y}) {
+        BoxWithConstraints(Modifier.fillMaxSize().testTagCompat("app")) {
             val viewportHeight = maxHeight
             // Flat themes retain the foreground scene; wallpaper mode keeps it out of the optical source.
             Box(Modifier.fillMaxSize().then(if(flatTheme && (focusVisible||thinkingFocusVisible)) Modifier.hazeSource(scene,zIndex=1f) else Modifier)) {
@@ -1215,7 +1198,7 @@ const val WelcomeText = "Good to see you, curious mind."
                 Box(Modifier.weight(1f).padding(top=viewportHeight*.011f)) {
                     AksaraGlassSurface(Modifier.fillMaxSize().testTagCompat("conversation"),radius=24.dp,blur=0.dp,role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent) {
                         Column(Modifier.fillMaxSize().padding(1.dp)) {
-                            Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned{thinkingAnchorBottom=it.positionInRoot().y+it.size.height}) {
+                            Box(Modifier.weight(1f).fillMaxWidth()) {
                             LazyColumn(Modifier.fillMaxSize().aksaraModalForeground(thinkingFocusVisible).testTagCompat("messages"),state=list,contentPadding=PaddingValues(start=if(state.messages.isEmpty())17.dp else 12.dp,end=if(state.messages.isEmpty())17.dp else 12.dp,top=if(state.messages.isEmpty())14.dp else 13.dp,bottom=13.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                                 // Keep the historical leading slot so saved scroll and jump indexes remain valid.
                                 item(key="welcome-slot") {
@@ -1224,7 +1207,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                 items(state.messages,key={it.id},contentType={it.role}) { message ->
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
-                                    Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").aksaraMotionEntrance(message.id,enabled=animateMessage)) {
+                                    Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").then(if(animateMessage)Modifier.aksaraMotionEntrance(message.id,enabled=animateMessage) else Modifier)) {
                                     if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&!state.busy)) AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,sentAttachments=sentAttachmentPreviews?.takeIf{it.first==message.id}?.second.orEmpty(),onAttachArtifact=if(!state.busy)onAttachWorkspace else null,
                                         highlighted=highlightedMessageId==message.id,
                                         listening=listen.activeId==message.id,

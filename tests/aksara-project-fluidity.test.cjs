@@ -124,7 +124,7 @@ test("glass optics are independent of optional motion resource pressure",()=>{
   const c=read(cortex+"CortexPreviewScreen.kt");
   assert.match(s,/val renderBudget=!keyboardOpen/);
   assert.doesNotMatch(s,/val renderBudget=motionBudget|delay\(2500\)/);
-  assert.match(s,/permitted=motionBudget && renderBudget/);
+  assert.match(s,/permitted=currentPage==chatPage \|\| \(motionBudget && renderBudget\)/);
   assert.match(s,/LocalWorkspaceOpticsReady provides destinationReady/);
   assert.doesNotMatch(s,/LocalWorkspaceOpticsReady provides[^\n]*renderBudget/);
   assert.match(s,/observeExtraWork\(context\)\.collect/);
@@ -140,4 +140,20 @@ test("resource observers share one lifecycle and preserve fresh admission",()=>{
  assert.match(g,/SharingStarted\.WhileSubscribed\(stopTimeoutMillis=0,replayExpirationMillis=0\)/);
  assert.match(g,/replay=1\)\.also \{ sharedExtraWork=it \}/);
  assert.equal((g.match(/callbackFlow<Unit>/g)||[]).length,1);
+});
+
+
+test("chat IME uses one tail-follow owner and reader-scoped optical state",()=>{
+  const s=read(main+"feature/chat/AksaraScreen.kt"),d=read(main+"core/design/AksaraDesign.kt"),f=read(main+"core/design/AksaraFluidity.kt");
+  assert.match(f,/LocalFluidityIme = compositionLocalOf/);
+  assert.match(d,/val ime = material == LiquidGlassRole.Floating && LocalFluidityIme.current/);
+  assert.match(d,/material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur/);
+  assert.match(d,/val samplingClip=if\(material==LiquidGlassRole.Bubble\)Modifier else Modifier.clip\(shape\)/);
+  assert.match(d,/Box\(modifier\.then\(if\(elevation>0.dp\)[^\n]*\.clip\(shape\)\.then\(edge\)\)/);
+  assert.match(s,/val chatImeTargetInsets=WindowInsets.imeAnimationTarget/);
+  assert.equal((s.match(/LaunchedEffect\(list, chatImeInsets/g)||[]).length,1);
+  assert.match(s,/settledImeBottom\(chatImeInsets.getBottom\(imeDensity\),chatImeTargetInsets.getBottom\(imeDensity\)\)/);
+  assert.match(s,/if\(!following\|\|settled==null\)return@collectLatest/);
+  assert.match(s,/if\(overflow>0\)list.scrollBy\(overflow.toFloat\(\)\)/);
+  assert.doesNotMatch(s,/thinkingAnchorBottom|thinkingRootTop/);
 });
