@@ -28,6 +28,15 @@ internal object LocalChatTelemetry {
         mutable.update{it.copy(status="Generating",loadingMs=ms,contextTokens=context,
             modelLoadPssDeltaMiB=sample?.let{s->it.baselinePssMiB?.let{b->s-b}},peakSampledPssMiB=peak(it.peakSampledPssMiB,sample))}
     }
+    fun progress(stage:Int,input:Int,processed:Int){
+        mutable.update{old->when(stage){
+            0->old.copy(status="Tokenizing")
+            1->old.copy(status="Initializing context",promptTokens=input)
+            2->old.copy(status="Prefilling $processed/$input",promptTokens=input)
+            3->old.copy(status="Decoding",promptTokens=input,outputTokens=processed)
+            else->old
+        }}
+    }
     fun firstToken(ms:Long){mutable.update{it.copy(firstTokenMs=ms)}}
     fun generated(prompt:Int?,output:Int?,ms:Long){
         val sample=pss()

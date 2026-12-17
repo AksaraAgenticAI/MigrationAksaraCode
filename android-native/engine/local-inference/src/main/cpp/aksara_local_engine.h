@@ -7,6 +7,7 @@
 
 namespace aksara::local {
 enum class Status { ok, invalid_model, model_not_loaded, invalid_request, cancelled, runtime_error };
+enum class Stage { tokenize, context, prefill, decode };
 
 struct Output {
     Status status = Status::runtime_error;
@@ -27,7 +28,8 @@ public:
     Status load(const std::string& path, int context_tokens, int threads, std::atomic_bool& stop);
     Output generate(const std::string& formatted_prompt, int max_output_tokens,
                     float temperature, std::atomic_bool& stop, int threads = 0,
-                    const std::function<bool(const char*, size_t)>& on_piece = {}, bool chat_template = false);
+                    const std::function<bool(const char*, size_t)>& on_piece = {}, bool chat_template = false,
+                    const std::function<void(Stage, int, int)>& on_progress = {});
     void unload() noexcept;
 
 private:
