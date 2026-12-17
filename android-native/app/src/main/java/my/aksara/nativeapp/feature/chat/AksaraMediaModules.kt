@@ -115,7 +115,6 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     val context= LocalContext.current
     val controllerState= rememberAksaraMediaController(context)
     val controller=controllerState.first
-    val playing=controllerState.second
     val scope= rememberCoroutineScope()
     var selectedNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var pendingItems by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
@@ -248,11 +247,11 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
-                    MediaAction(if(shuffle)"Shuffle on" else "Shuffle",{controller?.shuffleModeEnabled=!shuffle},Modifier.weight(1f),enabled=controller!=null&&!isRadio)
-                    MediaAction("Previous",{controller?.seekToPreviousMediaItem()},Modifier.weight(1f),enabled=controller!=null&&!isRadio)
+                    AksaraButton("",{controller?.shuffleModeEnabled=!shuffle},Modifier.weight(1f).semantics{contentDescription=if(shuffle)"Shuffle on" else "Shuffle off"},icon="music-shuffle",height=40.dp,enabled=controller!=null&&!isRadio)
+                    AksaraButton("",{controller?.seekToPreviousMediaItem()},Modifier.weight(1f).semantics{contentDescription="Previous"},icon="music-previous",height=40.dp,enabled=controller!=null&&!isRadio)
                     AksaraButton("",{if(controller?.playWhenReady==true)controller.pause() else controller?.play()},Modifier.weight(1.2f).semantics{contentDescription=if(playRequested)"Pause" else "Play"},icon=if(playRequested)"audio-pause" else "audio-play",height=40.dp,enabled=controller?.currentMediaItem!=null)
-                    MediaAction("Next",{controller?.seekToNextMediaItem()},Modifier.weight(1f),enabled=controller!=null&&!isRadio)
-                    MediaAction(if(repeat==Player.REPEAT_MODE_ONE)"Repeat 1" else "Repeat",{controller?.repeatMode=if(repeat==Player.REPEAT_MODE_ONE)Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE},Modifier.weight(1f),enabled=controller!=null&&!isRadio)
+                    AksaraButton("",{controller?.seekToNextMediaItem()},Modifier.weight(1f).semantics{contentDescription="Next"},icon="music-next",height=40.dp,enabled=controller!=null&&!isRadio)
+                    AksaraButton("",{controller?.repeatMode=if(repeat==Player.REPEAT_MODE_ONE)Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE},Modifier.weight(1f).semantics{contentDescription=if(repeat==Player.REPEAT_MODE_ONE)"Repeat one" else "Repeat off"},icon="repeat",height=40.dp,enabled=controller!=null&&!isRadio)
                 }
             }
             "Discover" -> {

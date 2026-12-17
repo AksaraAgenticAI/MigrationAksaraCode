@@ -1,0 +1,41 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const main=path.join(__dirname,"../android-native/app/src/main");
+const chat=path.join(main,"java/my/aksara/nativeapp/feature/chat");
+const read=(name)=>fs.readFileSync(path.join(chat,name),"utf8");
+test("Beyond the Code groups the original 30 authored chapters once and does not send messages",()=>{
+ const source=read("QuoteFilsafatLibrary.kt");
+ const block=source.slice(source.indexOf("internal val beyondTheCodeGroups"),source.indexOf("@Composable internal fun BeyondTheCodeLibrary"));
+ const names=[...block.matchAll(/"([^"]+)" to /g)].map(m=>m[1]);
+ assert.deepEqual(names,["What is Aksara?","The Developer","The Coder Poet","The Philosophy","The Architecture","The Journey","The Vision"]);
+ const indices=[...block.matchAll(/listOf\(([\d,]+)\)|\((\d+)\.\.(\d+)\)\.toList\(\)/g)].flatMap(m=>m[1]?m[1].split(",").map(Number):Array.from({length:Number(m[3])-Number(m[2])+1},(_,i)=>Number(m[2])+i));
+ assert.deepEqual(indices.sort((a,b)=>a-b),Array.from({length:30},(_,i)=>i));
+ const body=source.slice(source.indexOf("@Composable internal fun BeyondTheCodeLibrary"));
+ assert.match(body,/loadIdentityJourneys/);
+ assert.match(body,/FluidityMarkdown\(selected.answer/);
+ assert.doesNotMatch(body,/AksaraGlobalSearchField|onJourney\(|onSelect\(/);
+ const entries=JSON.parse(fs.readFileSync(path.join(main,"assets/journey.json"),"utf8")).slice(0,30);
+ assert.equal(entries.length,30);
+ assert.ok(entries.every(e=>e.question&&e.answer));
+});
+test("Music Player has only three workspaces and reserves Island space before its header",()=>{
+ const source=read("AksaraMediaModules.kt");
+ const music=source.slice(source.indexOf("private fun AksaraMusicPlayer"),source.indexOf("private fun rememberAksaraMediaController"));
+ assert.match(music,/listOf\("Now Playing","Discover","Radio"\)/);
+ assert.doesNotMatch(music,/AksaraGlobalSearchField|Add to queue|Audius|Jamendo|station availability may change/i);
+ assert.match(music,/WorkspaceIslandSlot\(false\)[\s\S]*AksaraDialogHeader\("Music Player"/);
+ assert.match(music,/radioPlayJob\?\.cancel\(\)/);
+ assert.match(music,/localItems=pendingItems/);
+});
+test("Voice diagnostics separates recognition, installed translation and Whisper readiness",()=>{
+ const source=read("VoiceModelsContent.kt");
+ const diag=source.slice(source.indexOf("fun VoiceSpeechDiagnostics"));
+ assert.match(diag,/SpeechModelReadiness.query/);
+ assert.match(diag,/OfflineSpeechModels.rows/);
+ assert.match(diag,/LocalVoiceTranslation.installed/);
+ assert.match(diag,/System Speech Fallback/);
+ assert.doesNotMatch(source,/icon="model-download"/);
+});

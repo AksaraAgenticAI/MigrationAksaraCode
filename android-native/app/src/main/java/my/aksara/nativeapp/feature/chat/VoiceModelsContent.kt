@@ -97,7 +97,9 @@ import java.util.Locale
                 }
                 val label=when{working->if(owner.operation=="Delete")"Removing" else if(owner.networkWaiting)"Waiting for Network" else "Downloading";ready->"Installed";!statusKnown->"Checking";else->"Not installed"}
                 AksaraText(uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
-                if(statusKnown&&!working&&code!="en"&&(!ready||code!="ms")){
+                if(working&&owner.operation=="Download"){
+                    AksaraButton(uiLabel("Cancel","Batal"),owner::cancel,Modifier.widthIn(min=84.dp),height=36.dp)
+                }else if(statusKnown&&!working&&code!="en"&&(!ready||code!="ms")){
                     AksaraButton(if(ready)uiLabel("Delete","Padam") else uiLabel("Download","Muat turun"),{
                         if(owner.job==null&&!chatBusy){
                             owner.start(app,"translation:$code",if(ready)"Delete" else "Download"){
