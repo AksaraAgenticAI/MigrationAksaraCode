@@ -50,3 +50,5 @@ Owner-approved 2026-12-17: Ordinary status labels (including Thinking Mode, inst
 
 
 Owner-approved 2026-12-17: Default Liquid Glass ordinary rendered font ink is fixed to pure white (#FFFFFF), including primary, secondary, tertiary/muted, legacy body and ordinary status/metadata. Source role identities remain distinct to preserve the existing secondary optical weight step and icon routing. The Font Color editor displays White only in Liquid Glass; saved font selections for Light/Dark and the independent Icon Color palette are preserved. Semantic status/action colors, intentional disabled ink, protected authored/literary/Sara identity surfaces, typography, material, wallpaper and layout remain unchanged.
+
+Owner-approved 2026-12-17: Adaptive On-Device LLM directory presents Askesis · Evaluating only. No Qwen download/activation row, no unverified Askesis installation or inference claim. Preserve legacy private routing and weights; an existing selected model can be explicitly disabled on upgrade. Askesis research/runtime work remains separately owned by PR #185. Existing Dreaming and other model/provider routes are unchanged.
