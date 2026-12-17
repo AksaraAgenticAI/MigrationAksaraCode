@@ -567,12 +567,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         val nativeDeterministic=NativeExecutionIntent.matches(routeQuestion)
         // Experience only selects persona; never silently switch a private local request to cloud.
-        val localOnly=LocalChatRoute.requiresLocal(forceLocal,LocalChatRoute.requested(routeQuestion),LocalModelUiCatalog.adaptiveSelected(getApplication<Application>()))
+        val localOnly=forceLocal||LocalModelUiCatalog.selectedForChat(getApplication<Application>())
+        if(LocalChatRoute.requested(routeQuestion)&&!localOnly){
+            // Retired command must not silently send a historically private prompt to cloud.
+            mutable.update{it.copy(error="Activate On-Device LLM to use local chat.")};return false
+        }
         if(nativeDeterministic&&(hasPlugin||(uploadedFiles?.length()?:0)>0)){
             mutable.update{it.copy(error="Native execution requires local attachments, without plugins or cloud receipts.")};return false
         }
         if(localOnly && !nativeDeterministic && (LocalChatRoute.question(routeQuestion).isBlank() || hasPlugin || documentText.isNotBlank() || attachmentNames.isNotEmpty() || (media?.length()?:0)>0 || (uploadedFiles?.length()?:0)>0)) {
-            mutable.update { it.copy(error="/local memerlukan soalan teks sahaja, tanpa lampiran atau plugin.") }; return false
+            mutable.update { it.copy(error="On-Device LLM currently supports text chat without attachments or plugins.") }; return false
         }
         if(hasPlugin && (AutonomousCore.isRequest(routeQuestion)||routeQuestion.trim().startsWith("/agent",true)||routeQuestion.trim().startsWith("/umum",true)||AutonomousCore.isLegacy(routeQuestion))){
             mutable.update{it.copy(error="Buang plugin aktif sebelum menggunakan arahan runtime atau /umum.")};return false
@@ -758,7 +762,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         sara = saraTurn,
                         planSelection = if(planMcp) ChatGptTrialOwner.mcpSelector(if(explicit&&!saraTurn)mcpAttachment else null) else null,
                         planRequired = planSelected && personalSession == null && !personalRoutePresent,
-                        planRecipient = if(planMcp) ChatGptTrialOwner.session?.let { "ChatGPT Plus · "+it.registrationLabel()+" · "+ChatGptTrialOwner.chosen } else null,
+                        planRecipient = if(planMcp) ChatGptTrialOwner.session?.let { "ChatGPT (Codex) · "+it.registrationLabel()+" · "+ChatGptTrialOwner.chosen } else null,
                         onToolIdentity = { id, server, tool ->
                             if(activeRequestId==requestId)mutable.update{it.copy(executionToolNames=it.executionToolNames+(id to (server to tool)))}
                         },
@@ -928,7 +932,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     renderer=pending.startRenderer(this)
                     checkpoint=pending.startCheckpoint(this)
                     inferenceStarted=android.os.SystemClock.elapsedRealtime()
-                    mutable.update{it.copy(responsePhase="connecting",lastProvider="aksara_local",lastModel=LocalChatRoute.MODEL)}
+                    mutable.update{it.copy(responsePhase="local_preparing",lastProvider="aksara_local",lastModel=LocalChatRoute.MODEL)}
                     // Native callback occurs on IO. Serialize delivery on the existing
                     // owning chat coroutine before publishing or persisting a delta.
                     val deltas=kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.UNLIMITED)
@@ -941,7 +945,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         try {
                             NativeInferenceScheduler.run {
-                                LocalChatRuntime.generate(getApplication<Application>(),prompt){delta->
+                                LocalChatRuntime.generate(getApplication<Application>(),prompt,onPhase={phase->
+                                    if(activeRequestId==requestId)mutable.update{it.copy(responsePhase=phase)}
+                                }){delta->
                                     deltas.trySend(delta)
                                 }
                             }
@@ -1236,7 +1242,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                         check(turn.calls.isEmpty()){"Unexpected unfinished tool exchange"}
                                         val webVerified=planWeb&&turn.webCompleted&&turn.sources.isNotEmpty()
                                         val unavailable=planWeb&&!webVerified||planSkill&&!planWeb&&turn.localTools.isEmpty()
-                                        val audit=mapOf("Access mode" to "ChatGPT Plus","Reasoning request" to (effort?:"model default"))+
+                                        val audit=mapOf("Access mode" to "ChatGPT (Codex)","Reasoning request" to (effort?:"model default"))+
                                             turn.usage.mapKeys{(key,_)->"Usage "+key}.mapValues{(_,value)->value.toString()}
                                         val framed=planInline?.finish(turn.text)
                                         if(!unavailable&&turn.localTools.isEmpty()&&turn.sources.isEmpty()&&
@@ -1412,7 +1418,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             }
                             if(unified){
                                 append("\n**Account and personal routes**\n")
-                                append("- ChatGPT Plus: "+ChatGptTrialOwner.status+"; "+(if(planSelected)"selected route" else "not selected")+"; execution not tested\n")
+                                append("- ChatGPT (Codex): "+chatGptSyncStatus(ChatGptTrialOwner.status)+"; "+(if(planSelected)"selected route" else "not selected")+"; execution not tested\n")
                                 val reported=snapshot?.providers.orEmpty().map{it.id}.toSet()
                                 ProviderConnectionStatus.expected.filterNot{it in reported}.forEach{id->
                                     append("- "+(ProviderIdentity.of(id)?.name?:id)+": Not reported by gateway\n")
@@ -1719,7 +1725,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     AdaptivePoolConsent.allowed(getApplication<Application>())&&InlineMemoryFrame.eligible(payload))
                     InlineMemoryFrame()else null
                 transportInline?.let{payload.put("inlineMemoryNonce",it.nonce)}
-                if(planFallback)mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT Plus"))})}
+                if(planFallback)mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT (Codex)"))})}
                 renderer = pending.startRenderer(this)
                 if (activeRequestId == requestId)
                     mutable.update { it.copy(responsePhase = if(personalSession!=null)"provider_connecting" else "connecting") }
@@ -1745,7 +1751,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 if(turn.calls.isNotEmpty()||turn.text.isBlank())observation else observation.copy(reply=turn.text+
                                     "\n\nBerdasarkan analisis lampiran daripada "+observation.provider+".",
                                     provider="chatgpt_plan",model=model,nativeAudit=observation.nativeAudit+
-                                        mapOf("Access mode" to "ChatGPT Plus","Delegated observation provider" to observation.provider,
+                                        mapOf("Access mode" to "ChatGPT (Codex)","Delegated observation provider" to observation.provider,
                                             "Delegated observation model" to observation.model,"Raw attachment shared with ChatGPT" to "No"))
                             }catch(e:CancellationException){throw e}catch(_:Exception){observation}
                         }
@@ -1753,7 +1759,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val finished=transportOutcome.finished
                 pendingInlineProposal=transportOutcome.inlineProposal
                 if(planFallback&&finished!=null&&activeRequestId==requestId)mutable.update{v->v.copy(messages=v.messages.map{m->
-                    if(m.id==assistant.id)m.copy(fallbackUsed=true)else m},nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT Plus"))})}
+                    if(m.id==assistant.id)m.copy(fallbackUsed=true)else m},nativeTrace=v.nativeTrace?.let{trace->trace.copy(audit=trace.audit+("Fallback from" to "ChatGPT (Codex)"))})}
                 if (finished != null && semanticContextEngine != null && savedContext.memoryEnabled &&
                     contextReadable && !publicOnly && effective == null && documentText.isBlank() &&
                     !hasPlugin && episode == null && activeRequestId == requestId) {

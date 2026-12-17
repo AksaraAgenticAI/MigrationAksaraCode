@@ -59,6 +59,16 @@ class LocalModelAdmissionTest {
         assertNull(LocalResourceAdmission.admittedContext(bytes,2048,snapshot.copy(availableBytes=LocalResourceAdmission.requiredBytes(bytes,512)!!-1)))
     }
 
+    @Test fun chatTrialUsesObservedAvailableRamWithoutLegacyFixedReserve(){
+        val bytes=527502816L
+        val phone=LocalResourceSnapshot(1534L*1024*1024,false,0,8)
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,phone))
+        assertEquals(2048,LocalResourceAdmission.admittedContext(bytes,2048,phone,chatTrial=true))
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,phone.copy(lowMemory=true),chatTrial=true))
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,phone.copy(thermalStatus=3),chatTrial=true))
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,phone.copy(availableBytes=bytes),chatTrial=true))
+    }
+
     @Test fun largeModelBudgetUsesLongAndRetainsHardCeiling() {
         val bytes = 3427875808L
         val required = LocalResourceAdmission.requiredBytes(bytes,2048)!!

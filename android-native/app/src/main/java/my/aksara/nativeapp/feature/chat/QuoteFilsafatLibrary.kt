@@ -25,7 +25,7 @@ import my.aksara.nativeapp.core.design.*
     fun back(){if(category!=null){category=null;search=""}else onClose()}
     AksaraGlassModal(onClose={back()},preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraDialogHeader(category?:"Quote Filsafat",onBack={back()})
+            AksaraDialogHeader(category?:"Words of Wisdom",onBack={back()})
             AksaraGlobalSearchField(search,{search=it},contentDescription="Search quotes")
             LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(category==null&&search.isBlank()){

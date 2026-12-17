@@ -82,7 +82,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             expandedId==AdaptiveMenuRoutes.ALIBABA -> Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){
                 AksaraText(uiLabel("Incoming","Akan Datang"),size=15f,weight=600)
             }
-            expandedId==AdaptiveMenuRoutes.LOCAL -> LocalModelCatalogContent(state.busy,accessReadable&&access.mode!="BYOK")
+            expandedId==AdaptiveMenuRoutes.LOCAL -> LocalModelCatalogContent(state.busy)
             expandedId==AdaptiveMenuRoutes.FREE -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
                 expandedId="",onExpandedChange={onExpandedChange(AdaptiveMenuRoutes.freeDetail(it))},showRefresh=true,showAgentic=false)
             AdaptiveMenuRoutes.isFreeDetail(expandedId) -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),

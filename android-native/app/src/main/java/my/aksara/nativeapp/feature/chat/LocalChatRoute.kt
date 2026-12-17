@@ -5,12 +5,16 @@ import my.aksara.nativeapp.core.storage.Message
 /** Explicit private route, recognized even when the optional runtime is absent.
  * Never reinterpret this text as a cloud request or a tool command. */
 internal object LocalChatRoute {
-    private val prefix = Regex("^/local(?:\\s+|$)", RegexOption.IGNORE_CASE)
     const val MODEL = "native-generative-v1"
-    fun requested(text: String): Boolean = prefix.containsMatchIn(text.trimStart())
-    /** Persona never participates in transport admission. Existing explicit local privacy remains authoritative. */
-    fun requiresLocal(forceLocal:Boolean,explicitLocal:Boolean,adaptiveLocalSelected:Boolean):Boolean = forceLocal||explicitLocal||adaptiveLocalSelected
-    fun question(text: String): String = prefix.replaceFirst(text.trimStart(), "").trim()
+    // Historical private messages keep their privacy classification after
+    // retirement of the typed command. This is not a fresh routing trigger.
+    fun requested(text:String):Boolean {
+        val trimmed=text.trimStart()
+        return trimmed.startsWith("/local",ignoreCase=true)&&(trimmed.length==6||trimmed[6].isWhitespace())
+    }
+    fun requiresLocal(forceLocal:Boolean,explicitLocal:Boolean,adaptiveLocalSelected:Boolean):Boolean =
+        forceLocal||explicitLocal||adaptiveLocalSelected
+    fun question(text:String):String=if(requested(text))text.trimStart().drop(6).trim() else text.trim()
     private fun privateModel(model:String?)=model==MODEL||model==NativeExecutionIntent.MODEL||model==SaraGoalQuery.MODEL
     fun localUser(row: Message): Boolean = requested(SaraPersonalAssistant.request(row.text)) || privateModel(row.model)
 

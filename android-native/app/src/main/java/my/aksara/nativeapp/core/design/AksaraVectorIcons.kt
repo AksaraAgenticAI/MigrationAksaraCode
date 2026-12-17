@@ -247,6 +247,7 @@ internal object AksaraVectorIcons {
         "zoom-out" to listOf("M10 3a7 7 0 1 0 0 14a7 7 0 0 0 0-14ZM15 15l6 6M7 10h6")
     )
     val drawables: Map<String, Int> = mapOf(
+        "alibaba-cloud-navigation" to R.drawable.ic_alibaba_cloud_navigation,
         "paste" to R.drawable.aksara_cortex_paste,
         "fusion-core" to R.drawable.ic_fusion_core,
         "voice-notes" to R.drawable.ic_voice_notes_signature,

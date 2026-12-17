@@ -5,14 +5,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SaraExperiencePolicyTest {
-    @Test fun mascotVisibilityRestoresAllChoicesAndDefaultsVisible() {
+    @Test fun mascotVisibilityRestoresAllChoicesAndDefaultsHidden() {
         listOf(null,"","unknown","off").forEach {
-            assertEquals(SaraMascotVisibility.VISIBLE,SaraMascotVisibility.restore(it))
+            assertEquals(SaraMascotVisibility.HIDDEN,SaraMascotVisibility.restore(it))
         }
         SaraMascotVisibility.entries.forEach {
             assertEquals(it,SaraMascotVisibility.restore(it.persistedValue))
         }
-        assertEquals(SaraMascotVisibility.VISIBLE,AksaraAppearance().saraMascotVisibility)
+        assertEquals(SaraMascotVisibility.HIDDEN,AksaraAppearance().saraMascotVisibility)
     }
 
     @Test fun unknownPreferenceRestoresAksara() {

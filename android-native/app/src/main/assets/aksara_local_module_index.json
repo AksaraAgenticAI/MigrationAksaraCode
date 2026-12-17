@@ -3,7 +3,7 @@
   "scope": "source_inventory_only",
   "runtime_status": "not_verified",
   "knowledge_schema": 1,
-  "curated_questions": 40,
+  "curated_questions": 30,
   "modules": [
     {
       "id": "adaptive_access",

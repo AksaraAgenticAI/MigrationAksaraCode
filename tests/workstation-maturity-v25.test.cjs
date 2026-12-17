@@ -34,7 +34,7 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
 });
 test('Journey capsules and source assets retain intended scope',()=>{
  const s=read(main+'feature/chat/AksaraScreen.kt');
- for(const label of ['Who am i','Quote Filsafat','Puisi Gaya Bebas'])assert.ok(s.includes('"'+label+'"'));
+ for(const label of ['Beyond the Code','Words of Wisdom','Puisi Gaya Bebas'])assert.ok(s.includes('"'+label+'"'));
  const poems=JSON.parse(read(root+'main/assets/karya-index.json'));
  assert.equal(poems.filter(p=>p.title!=='ANTARA CAHAYA DAN GELAP').length,33);
  const c=read(cortex+'CortexNativeAgentPanel.kt');
@@ -50,7 +50,7 @@ test('new session clears old journey and uses the same capsule as next chapter',
  assert.match(vm,/generation!=journeyGeneration/);
  const s=read(main+'feature/chat/AksaraScreen.kt');
  assert.ok(s.includes('nextJourney!=null || (!autoFollow && list.canScrollForward)'));
- assert.ok(s.includes('if(nextJourney!=null) AksaraButton(nextJourney,{if(nextJourney=="Quote Filsafat")open("quote-library") else onJourney(nextJourney)}'));
+ assert.ok(s.includes('if(nextJourney!=null) AksaraButton(nextJourney,{if(nextJourney=="Words of Wisdom")open("quote-library") else onJourney(nextJourney)}'));
  assert.ok(s.includes('chat-jump-latest'));
 });
 

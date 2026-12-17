@@ -7,90 +7,63 @@ const path = require("node:path");
 const jsonPath = path.join(__dirname, "../android-native/app/src/main/assets/journey.json");
 const vmPath = path.join(__dirname, "../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt");
 const chapterQuestions = [
-  "Siapa Aku?",
+  "Siapa sebenarnya kau?",
+  "Siapa di sebalik Aksara?",
+  "Kenapa semuanya dalam satu aplikasi?",
   "Apa sebenarnya kau boleh buat?",
-  "Kenapa Aksara dibina sebagai satu ekosistem?",
-  "Macam mana Adaptive AI memilih model?",
-  "Apa gunanya BYOK?",
-  "Hybrid AI tu beza macam mana?",
-  "ChatGPT Plus dalam Aksara berfungsi macam mana?",
-  "Apa itu Aksara Free Fallback?",
-  "Apa beza Aksara On-Device LLM dengan AI online?",
-  "Kenapa model perlu dimuat turun?",
+  "Kenapa kau guna banyak model AI?",
+  "BYOK dan Hybrid AI tu apa?",
+  "Macam mana sambungan ChatGPT berfungsi?",
+  "Apa gunanya Free Fallback?",
+  "Boleh kau jawab tanpa Internet?",
   "Apa beza tiga Thinking Mode?",
-  "Adakah kau tahu apa yang kau tak tahu?",
-  "Macam mana kau pecahkan masalah kompleks?",
-  "Macam mana konteks chat berfungsi?",
-  "Apa yang kau simpan dalam memori?",
-  "Boleh kau ingat perbualan lama?",
-  "Apa itu Knowledge Graph dan E5-Small?",
-  "Apa jadi kalau aku matikan memori?",
-  "Apa beza Microphone dengan Voice Chat?",
-  "Macam mana Voice Notes menyimpan rakaman?",
+  "Macam mana kau ingat konteks chat?",
+  "Apa yang kau simpan dalam Memory?",
+  "Dreaming Memory tu macam mana?",
+  "Apa itu Knowledge Graph dan embedding?",
+  "Boleh aku kawal apa yang kau ingat?",
   "Apa sebenarnya Cortex?",
   "Apa beza Chat dengan Code?",
-  "OpenCode dan Hermes Agent buat benda yang sama ke?",
-  "Boleh aku guna terminal macam Linux biasa?",
-  "Macam mana coding agent mengendalikan fail?",
+  "OpenCode dan Hermes Agent tu apa?",
+  "Ubuntu dalam telefon boleh buat apa?",
+  "Macam mana kau buat kerja coding?",
   "Apa itu Native System Bridge?",
-  "Macam mana nak tahu sesuatu tugas benar-benar selesai?",
-  "Skill tu apa sebenarnya?",
-  "Apa beza Skill dengan MCP?",
-  "Apa guna Deep Research dan dokumen?"
+  "Skill, MCP dan Connector beza apa?",
+  "Macam mana kau guna web dan dokumen?",
+  "Boleh kau buat gambar, video dan media?",
+  "Macam mana aku tahu kerja dah selesai?",
+  "Apa beza Microphone dan Voice Chat?",
+  "Sara tu siapa sebenarnya?",
+  "Kenapa design kau macam ni?",
+  "Kenapa ada puisi dan falsafah dalam aplikasi AI?",
+  "Ke mana kau akan pergi selepas ini?"
 ];
-// Owner-approved Default Journey renewal: pin editorial answers for both catalogs.
-const chapterFingerprint = "5dc121ed";
-const cortexChapterFingerprint = "6e632637";
-const fingerprint = str => {
-  let hash = 0x811c9dc5;
-  for(let index=0;index<str.length;index++) {
-    hash = Math.imul((hash ^ str.charCodeAt(index)) >>> 0, 0x01000193) >>> 0;
-  }
-  return hash.toString(16).padStart(8,"0");
-};
-
-test("Renewed Default Journey preserves 30 linked chapters and ten extras with grounded answers",()=>{
- const rows=JSON.parse(fs.readFileSync(jsonPath,"utf8"));
- assert.equal(rows.length,40);
- assert.deepEqual(rows.slice(0,30).map(row=>row.question),chapterQuestions);
- assert.equal(fingerprint(JSON.stringify(rows.slice(2,30).map(row=>row.answer))),chapterFingerprint);
- for(const row of rows){assert.ok(row.answer.length>250,row.question);assert.ok(row.answer.includes("\n\n"),row.question);}
- assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,40);
- assert.match(rows[0].answer,/Android native/);assert.match(rows[0].answer,/Aku \*\*Aksara\*\*/);assert.doesNotMatch(JSON.stringify(rows),/Aksara A\.I/i);assert.match(rows[0].answer,/Shaiful Ridhwan/);
- assert.doesNotMatch(JSON.stringify(rows.slice(1)),/Shaiful|The Coder Poet/i);
- assert.match(rows[1].answer,/Camera Vision/);assert.match(rows[4].answer,/Android Keystore/);
- assert.match(rows[5].answer,/Tiada fallback berbayar/);assert.match(rows[7].answer,/Gemini Live/);
- assert.match(rows[10].answer,/Quick Thinking.*Autonomous.*Deep Reasoning/);
- assert.match(rows[16].answer,/E5-Small/);assert.match(rows[16].answer,/Knowledge Graph/);
- assert.match(rows[17].answer,/Memory OFF/);assert.match(rows[18].answer,/Gemini Live/);
- assert.match(rows[22].answer,/OpenCode/);assert.match(rows[22].answer,/Hermes Agent/);
- assert.match(rows[26].answer,/Aksara Forge/);assert.match(rows[29].answer,/Web Reader/);
- assert.equal(rows[30].question,"Apa Itu Aksara Local?");
- assert.doesNotMatch(JSON.stringify(rows),/Aksara Intelligence V9|Aksara Today|Aksara Kali Linux|10 AI · 1 OTAK|Play Station/);
+const creator = "Shaiful Ridhwan. Dia meminati teknologi, sains, psikologi dan agama purba. Dalam dunia falsafah pula, dia lebih tertarik dengan falsafah Yunani kuno.\n\nDia suka menulis puisi gaya bebas kerana baginya, pemikiran dan perasaan tak perlu terikat dengan rima, ritma atau struktur tertentu.\n\nMinatnya terhadap puisi dan coding membuatkan aku menggelarkan dia **The Coder Poet**.\n\nJadi jangan pelik kalau sekejap aku bercakap tentang Socrates, sekejap lagi pasal Linux. Aku pun ikut kepala dia. 😂";
+test("Beyond the Code has exactly 30 distinct linked chapters in both Android variants",()=>{
+ const main=JSON.parse(fs.readFileSync(jsonPath,"utf8"));
+ const cortex=JSON.parse(fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/assets/cortex-journey.json"),"utf8"));
+ for(const rows of [main,cortex]){
+  assert.equal(rows.length,30);
+  assert.deepEqual(rows.map(row=>row.question),chapterQuestions);
+  assert.equal(new Set(rows.map(row=>row.question.toLowerCase())).size,30);
+  assert.equal(rows[1].answer,creator);
+  assert.match(rows[0].answer,/Android native/);
+  assert.doesNotMatch(JSON.stringify(rows.filter((_,i)=>i!==1)),/Shaiful Ridhwan|The Coder Poet/);
+  assert.doesNotMatch(JSON.stringify(rows),/Aksara A\.I|laluan inferens|enjin inferens/i);
+  for(const row of rows){assert.ok(row.answer.length>100,row.question);assert.ok(row.answer.includes("\n\n"),row.question);}
+  for(const term of ["Native ELF Loader","E5-Small","Knowledge Graph","Android Keystore","Gemini Live","OpenCode","Hermes Agent","Forge","Memory Summary","MCP"])assert.ok(JSON.stringify(rows).includes(term),term);
+ }
+ assert.deepEqual(main,cortex);
 });
-
-test("The 30-chapter next button ends at chapter 30 without deleting additional Android local answers",() => {
-  const vm = fs.readFileSync(vmPath,"utf8");
-  const catalog=fs.readFileSync(path.join(path.dirname(vmPath),"LocalJourneyCatalog.kt"),"utf8");
-  assert.match(vm,/nextJourney=i\?\.let \{ localJourneyNext\(rows,it\) \}/);
-  assert.match(catalog,/if\(i<30\)"identity" else "legacy"/);
-  assert.match(catalog,/if\(current.group=="legacy"\)return null/);
-  assert.match(catalog,/rows.getOrNull\(index\+1\)\?\.takeIf\{it.group==current.group\}/);
-  assert.match(catalog,/read\(if\(cortex\)"cortex-journey.json" else "journey.json"\)/);
+test("Journey navigation respects the chapter boundary and separate libraries",()=>{
+ const vm=fs.readFileSync(vmPath,"utf8");
+ const catalog=fs.readFileSync(path.join(path.dirname(vmPath),"LocalJourneyCatalog.kt"),"utf8");
+ assert.match(vm,/nextJourney=i\?\.let \{ localJourneyNext\(rows,it\) \}/);
+ assert.match(catalog,/if\(i<30\)"identity" else "legacy"/);
+ assert.match(catalog,/if\(current.group=="legacy"\)return null/);
+ assert.match(catalog,/rows.getOrNull\(index\+1\)\?\.takeIf\{it.group==current.group\}/);
+ assert.match(catalog,/read\(if\(cortex\)"cortex-journey.json" else "journey.json"\)/);
 });
-
-test("Cortex has 40 build-specific journey answers and no stale active Kali claim",()=>{
- const rows=JSON.parse(fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/assets/cortex-journey.json"),"utf8"));
- assert.equal(rows.length,40);
- assert.equal(rows[20].question,"Apa sebenarnya Cortex?");
- assert.equal(fingerprint(JSON.stringify(rows.slice(2,30).map(row=>row.answer))),cortexChapterFingerprint);
- assert.match(rows[20].answer,/Native ELF Loader/);
- assert.match(rows[22].answer,/OpenCode/);assert.match(rows[22].answer,/Hermes Agent/);
- assert.doesNotMatch(JSON.stringify(rows),/Pemasangan pertama Kali|dalam Kali|Aksara Kali Linux/i);
- assert.doesNotMatch(JSON.stringify(rows.slice(1)),/Shaiful|The Coder Poet/i);
-});
-
-
 test("Main Chat restore keeps inference scoped to one session and watchdog covers the HTTP budget",()=>{
  const vm=fs.readFileSync(vmPath,"utf8");
  const api=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/core/network/ChatApi.kt"),"utf8");

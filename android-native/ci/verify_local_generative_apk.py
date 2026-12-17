@@ -61,7 +61,7 @@ def verify(path, enabled):
         assert catalog_bytes == catalog_source.read_bytes(), "APK catalog differs from reviewed source"
         catalog = json.loads(catalog_bytes)
         assert catalog["status"] == "approved", "Catalog is not approved"
-        assert [row["id"] for row in catalog["models"]] == ["qwen35-08b", "qwen35-2b", "sealion-v5-e2b"]
+        assert [row["id"] for row in catalog["models"]] == ["qwen35-08b"]
         assert catalog["hostAcceptance"]["modelIds"] == [row["id"] for row in catalog["models"]]
         result = {"catalog_sha256": hashlib.sha256(catalog_bytes).hexdigest(),
                   "catalog_models": [row["id"] for row in catalog["models"]],

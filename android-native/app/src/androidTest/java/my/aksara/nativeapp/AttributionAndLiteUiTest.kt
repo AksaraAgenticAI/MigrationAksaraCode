@@ -176,7 +176,7 @@ class AttributionAndLiteUiTest {
 
     @Test fun currentWelcomeStartersAndIdleComposer() {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
-        listOf("Who am i","Quote Filsafat","Puisi Gaya Bebas").forEach {
+        listOf("Beyond the Code","Words of Wisdom","Puisi Gaya Bebas").forEach {
             compose.onNodeWithText(it).assertExists()
         }
         compose.onNodeWithText("The Coder Poet").assertDoesNotExist()
