@@ -158,7 +158,7 @@ test('provider online requires successful inference; storage order and CPU are l
 
 test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  const bubble=section(panel,'internal fun CortexAgentBubble','internal fun AgentButton');
- assert.match(bubble,/if\(fromUser\)\(LocalAksaraAccount\.current\?\.name\?:"Guest"\) else when\(slot\)\{CortexSlot\.MAIN->"SSH Terminal";CortexSlot\.OPENCODE->"OpenCode Agent";CortexSlot\.HERMES->"Hermes Agent"\}/);
+ assert.match(bubble,/if\(fromUser\)\(LocalAksaraAccount\.current\?\.name\?:"Developer"\) else when\(slot\)\{CortexSlot\.MAIN->"SSH Terminal";CortexSlot\.OPENCODE->"OpenCode Agent";CortexSlot\.HERMES->"Hermes Agent"\}/);
  assert.match(bubble,/LocalAccountAvatar\(Modifier.size\(20.dp\)\)/);
  assert.match(bubble,/horizontalAlignment=Alignment.Start/);
  assert.match(bubble,/if\(fromUser\)Alignment.CenterEnd else Alignment.CenterStart/);
