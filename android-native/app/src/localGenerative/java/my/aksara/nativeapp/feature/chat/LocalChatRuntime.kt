@@ -150,7 +150,8 @@ internal object LocalChatRuntime {
             }
             val first=java.util.concurrent.atomic.AtomicBoolean(false)
             val output = CpuLocalInferenceEngine.generateStreaming(
-                LocalInferenceRequest(prompt,maxOutputTokens,temperature,applyChatTemplate = true)){delta->
+                LocalInferenceRequest(prompt,maxOutputTokens,temperature,applyChatTemplate = true),
+                onProgress={stage,input,processed->if(chatTrial)LocalChatTelemetry.progress(stage,input,processed)}){delta->
                     if(chatTrial&&delta.isNotEmpty()&&first.compareAndSet(false,true))
                         LocalChatTelemetry.firstToken(android.os.SystemClock.elapsedRealtime()-generationStarted)
                     onDelta(delta)

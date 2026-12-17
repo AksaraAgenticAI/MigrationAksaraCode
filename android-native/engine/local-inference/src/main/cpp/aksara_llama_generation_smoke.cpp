@@ -61,11 +61,19 @@ int main(int argc, char** argv) {
     if (engine.generate(argv[2], 513, 0.f, stop).status != Status::invalid_request) return 10;
     for (int i = 0; i < 2; ++i) {
         std::string streamed;
+        bool context_seen = false, prefill_complete = false, decoding_seen = false;
+        int reported_prompt = 0, reported_output = 0;
         auto out = engine.generate(argv[2], 32, 0.f, stop, 2,
             [&](const char* bytes, size_t count) {
                 streamed.append(bytes, count);
                 return true;
-            }, true);
+            }, true, [&](aksara::local::Stage stage, int input, int processed) {
+                if (stage == aksara::local::Stage::context) { context_seen = true; reported_prompt = input; }
+                if (stage == aksara::local::Stage::prefill && input > 0 && input == processed) prefill_complete = true;
+                if (stage == aksara::local::Stage::decode) { decoding_seen = true; reported_output = processed; }
+            });
+        if (!context_seen || !prefill_complete || !decoding_seen ||
+            reported_prompt != out.prompt_tokens || reported_output != out.generated_tokens) return 18;
         if (out.status != Status::ok || out.prompt_tokens <= 0 || out.generated_tokens <= 0 ||
             out.generated_tokens > 32 || out.text.empty() || streamed != out.text) {
             std::fprintf(stderr, "Inference contract failed: status=%d prompt=%d generated=%d bytes=%zu stream_bytes=%zu\n",

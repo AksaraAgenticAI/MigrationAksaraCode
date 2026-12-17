@@ -59,7 +59,8 @@ Status Engine::load(const std::string& path, int context_tokens, int threads, st
 
 Output Engine::generate(const std::string& prompt, int max_output_tokens, float temperature,
                         std::atomic_bool& stop, int threads,
-                        const std::function<bool(const char*, size_t)>& on_piece, bool chat_template) {
+                        const std::function<bool(const char*, size_t)>& on_piece, bool chat_template,
+                        const std::function<void(Stage, int, int)>& on_progress) {
     if (aborted(&stop)) return fail(Status::cancelled);
     if (!model_) return fail(Status::model_not_loaded);
     if (prompt.empty() || prompt.size() > max_prompt_bytes || prompt.find('\0') != std::string::npos ||
@@ -67,6 +68,7 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
         !std::isfinite(temperature) || temperature < 0.f || temperature > 2.f)
         return fail(Status::invalid_request);
     try {
+        if (on_progress) on_progress(Stage::tokenize, 0, 0);
         std::string formatted = prompt;
         if (chat_template) {
             const char* tmpl = llama_model_chat_template(model_.get(), nullptr);
@@ -107,6 +109,7 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
             return fail(Status::invalid_request);
         if (aborted(&stop)) return fail(Status::cancelled);
 
+        if (on_progress) on_progress(Stage::context, count, 0);
         // A new context per request: no implicit continuation or cross-session KV state.
         auto params = llama_context_default_params();
         params.n_ctx = static_cast<uint32_t>(context_tokens_);
@@ -127,12 +130,15 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
             return fail(Status::runtime_error);
         const auto batch_size = std::min<int>(128, static_cast<int>(llama_n_batch(ctx.get())));
         if (batch_size < 1) return fail(Status::runtime_error);
+        if (on_progress) on_progress(Stage::prefill, count, 0);
         for (int pos = 0; pos < count; pos += batch_size) {
             if (aborted(&stop)) return fail(Status::cancelled);
             const auto batch = llama_batch_get_one(tokens.data() + pos, std::min(batch_size, count - pos));
             if (llama_decode(ctx.get(), batch) != 0)
                 return fail(aborted(&stop) ? Status::cancelled : Status::runtime_error);
+            if (on_progress) on_progress(Stage::prefill, count, std::min(pos + batch_size, count));
         }
+        if (on_progress) on_progress(Stage::decode, count, 0);
         using Sampler = std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)>;
         Sampler sampler(temperature == 0.f ? llama_sampler_init_greedy()
             : llama_sampler_chain_init(llama_sampler_chain_default_params()), llama_sampler_free);
@@ -168,6 +174,7 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
                 return fail(Status::runtime_error);
             out.text.append(piece.data(), static_cast<size_t>(size));
             ++out.generated_tokens;
+            if (on_progress) on_progress(Stage::decode, count, out.generated_tokens);
             if (size > 0 && on_piece && !on_piece(piece.data(), static_cast<size_t>(size)))
                 return fail(Status::cancelled);
             if (i + 1 < max_output_tokens &&

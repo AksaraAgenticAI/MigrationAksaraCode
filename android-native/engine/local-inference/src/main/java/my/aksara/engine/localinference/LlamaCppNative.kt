@@ -40,4 +40,5 @@ object LlamaCppNative {
 /** JNI invokes this public method by its stable JVM name on the inference thread. */
 fun interface NativeTokenReceiver {
     fun onBytes(bytes: ByteArray): Boolean
+    fun onProgress(stage:Int,promptTokens:Int,processedTokens:Int) {}
 }

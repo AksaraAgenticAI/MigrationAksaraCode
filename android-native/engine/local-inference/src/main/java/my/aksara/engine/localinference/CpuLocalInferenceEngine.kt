@@ -82,7 +82,11 @@ object CpuLocalInferenceEngine : LocalInferenceEngine {
     override suspend fun generate(request: LocalInferenceRequest): LocalInferenceResult<LocalInferenceOutput> =
         generateStreaming(request) { }
 
-    override suspend fun generateStreaming(request: LocalInferenceRequest, onDelta: (String) -> Unit): LocalInferenceResult<LocalInferenceOutput> = lock.withLock {
+    override suspend fun generateStreaming(request: LocalInferenceRequest, onDelta: (String) -> Unit): LocalInferenceResult<LocalInferenceOutput> =
+        generateStreaming(request, { _, _, _ -> }, onDelta)
+
+    /** Native phase callbacks are observational; no prompt contents or invented timings. */
+    suspend fun generateStreaming(request: LocalInferenceRequest, onProgress:(Int,Int,Int)->Unit, onDelta:(String)->Unit): LocalInferenceResult<LocalInferenceOutput> = lock.withLock {
         if (!LlamaCppNative.isAvailable()) return@withLock failure(LocalInferenceError.RUNTIME_UNAVAILABLE)
         val loaded = active ?: return@withLock failure(LocalInferenceError.MODEL_NOT_LOADED)
         val config = configuration ?: return@withLock failure(LocalInferenceError.RUNTIME_UNAVAILABLE)
@@ -103,12 +107,15 @@ object CpuLocalInferenceEngine : LocalInferenceEngine {
             val requestJob = currentCoroutineContext()[Job]
             val bytes = nativeCall { ticket ->
                 LlamaCppNative.generate(ticket, prompt, request.maxOutputTokens, request.temperature, threads,
-                    NativeTokenReceiver { piece ->
-                        if (requestJob?.isActive == false) false
-                        else {
-                            val delta = stream.append(piece)
+                    object : NativeTokenReceiver {
+                        override fun onBytes(bytes:ByteArray):Boolean {
+                            if (requestJob?.isActive == false) return false
+                            val delta = stream.append(bytes)
                             if (delta.isNotEmpty()) onDelta(delta)
-                            true
+                            return true
+                        }
+                        override fun onProgress(stage:Int,promptTokens:Int,processedTokens:Int) {
+                            if(requestJob?.isActive != false) onProgress.invoke(stage,promptTokens,processedTokens)
                         }
                     }, request.applyChatTemplate)
             } ?: return@withLock failure(LocalInferenceError.INTERNAL)

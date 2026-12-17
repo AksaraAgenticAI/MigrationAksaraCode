@@ -19,6 +19,16 @@ class LocalChatRouteTest {
         assertEquals("Off",dreamingDisplayStatus(false,listOf(low.copy(installed=true,selected=true))))
     }
 
+    @Test fun compactLocalIdentityPreservesQuestionAndMemory(){
+        val prompt=LocalChatRoute.prompt("helo",emptyList(),"owner note",true)
+        assertTrue(prompt.startsWith(NativeIdentity.localInstruction))
+        assertTrue(NativeIdentity.localInstruction.length < NativeIdentity.planInstruction.length)
+        assertTrue(prompt.contains("Shaiful Ridhwan"))
+        assertTrue(prompt.contains("owner note"))
+        assertTrue(prompt.endsWith("helo"))
+        assertFalse(prompt.contains(NativeIdentity.planInstruction))
+    }
+
     @Test fun explicitLocalPrefixFailsClosedAcrossHistoryEvenWithoutAnswer(){
         assertTrue(LocalChatRoute.requested(" /LOCAL hello"))
         assertEquals("hello",LocalChatRoute.question(" /LOCAL hello"))
