@@ -81,7 +81,7 @@ test("Studio uses continuous lazy lists with no pagination or decorative setting
  assert.ok(s.includes("LazyColumn("));
  assert.ok(s.includes("items(found.chunked(2),key={it.first().id})"));
  assert.ok(s.includes("items(found,key={it.id})"));
- assert.ok(s.includes('StudioSectionHeader("Settings")'));
+ assert.ok(s.includes('StudioSectionHeader(uiLabel("Settings","Tetapan"))'));
  assert.ok(s.includes('StudioSectionHeader(uiLabel("Aspect ratio","Nisbah"))'));
  assert.ok(s.includes('StudioSectionHeader(uiLabel("Quality","Kualiti"))'));
  assert.ok(s.includes('StudioSectionHeader("Seed")'));
