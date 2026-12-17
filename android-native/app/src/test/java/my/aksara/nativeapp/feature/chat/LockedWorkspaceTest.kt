@@ -4,9 +4,10 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LockedWorkspaceTest {
-    @Test fun guestNameIsLanguageIndependent() {
-        assertEquals("Guest",localDisplayName(""))
-        assertEquals("Guest",localDisplayName("   "))
+    @Test fun developerNameIsLanguageIndependent() {
+        assertEquals("Developer",localDisplayName(""))
+        assertEquals("Developer",localDisplayName("   "))
+        assertEquals("Guest",localDisplayName(" Guest ")) // Explicitly saved names stay unchanged.
         assertEquals("Aksara",localDisplayName(" Aksara "))
         assertEquals(64,localDisplayName("x".repeat(100)).length)
     }
