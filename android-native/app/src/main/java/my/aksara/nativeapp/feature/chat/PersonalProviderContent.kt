@@ -337,7 +337,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             modifier=Modifier.fillMaxWidth().bringIntoViewRequester(requester).onFocusChanged{focused=it.isFocused}.padding(9.dp),singleLine=true,enabled=enabled,
             keyboardOptions=KeyboardOptions(keyboardType=if(password)KeyboardType.Password else KeyboardType.Text),
             visualTransformation=if(password)PasswordVisualTransformation() else VisualTransformation.None,
-            textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=12.sp),
+            textStyle=TextStyle(color=liquidGlassOrdinaryTextInk(AksaraUnifiedGlass.primary),fontSize=12.sp),
             decorationBox={inner->Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterStart){
                 if(password&&value.isEmpty()) AksaraText(uiLabel("Enter your API key","Masukkan kunci API"),Modifier.fillMaxWidth(),size=12f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
                 inner()
