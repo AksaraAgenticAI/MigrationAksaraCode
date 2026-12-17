@@ -366,7 +366,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val activityVisibility=remember{MutableTransitionState(false)}
     activityVisibility.targetState=active
     var saraShortcutsOpen by remember { mutableStateOf(false) }
-    val mascotVisibility=LocalAksaraAppearance.current?.state?.saraMascotVisibility?:SaraMascotVisibility.VISIBLE
+    val mascotVisibility=LocalAksaraAppearance.current?.state?.saraMascotVisibility?:SaraMascotVisibility.HIDDEN
     val workspaceCharacter=showCharacter&&(!showSaraAnchor||mascotVisibility!=SaraMascotVisibility.HIDDEN)
     val minimized=showSaraAnchor&&mascotVisibility==SaraMascotVisibility.MINIMIZED
     val anchorWidth=if(minimized)34.dp else 68.dp

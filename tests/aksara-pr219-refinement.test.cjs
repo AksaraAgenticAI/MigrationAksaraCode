@@ -85,7 +85,7 @@ test("model tap validates through existing owner and diagnostic does not activat
 test("Sara Assistant is a shared presentation preference with a recovery route, not a capability switch",()=>{
  const appearance=read("main/java/my/aksara/nativeapp/core/design/AksaraAppearance.kt");
  const settings=read(chat+"AksaraSettings.kt"),account=read(chat+"AksaraLocalAccount.kt"),nav=read(chat+"AksaraWorkspaceNavigation.kt"),screen=read(chat+"AksaraScreen.kt");
- assert.ok(appearance.includes('saraMascotVisibility:SaraMascotVisibility=SaraMascotVisibility.VISIBLE'));
+ assert.ok(appearance.includes('saraMascotVisibility:SaraMascotVisibility=SaraMascotVisibility.HIDDEN'));
  assert.ok(appearance.includes('SaraMascotVisibility.restore(prefs.getString("sara_mascot_visibility",null))'));
  assert.ok(appearance.includes('.putString("sara_mascot_visibility",value.saraMascotVisibility.persistedValue)'));
  assert.ok(vectors.includes('"sara-assistant" to listOf('));

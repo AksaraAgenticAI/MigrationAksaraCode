@@ -52,7 +52,7 @@ internal val LocalSaraExperienceCrossfade=compositionLocalOf{false}
 internal enum class SaraMascotVisibility(val persistedValue:String) {
     VISIBLE("visible"),MINIMIZED("minimized"),HIDDEN("hidden");
     companion object {
-        fun restore(value:String?)=entries.firstOrNull{it.persistedValue==value}?:VISIBLE
+        fun restore(value:String?)=entries.firstOrNull{it.persistedValue==value}?:HIDDEN
     }
 }
 
@@ -62,11 +62,11 @@ internal data class AksaraAppearance(
     val language:String="en",
     val iconHex:String="F4F7FB",
     val accentHex:String="F4F7FB",
-    val wallpaper:String="whisper_over_a_cup",
+    val wallpaper:String="where_the_ocean_breathes",
     val revision:Long=0L,
     val experience:AksaraExperience=AksaraExperience.AKSARA,
     val customIconInk:Boolean=true,
-    val saraMascotVisibility:SaraMascotVisibility=SaraMascotVisibility.VISIBLE
+    val saraMascotVisibility:SaraMascotVisibility=SaraMascotVisibility.HIDDEN
 )
 /** Upgrade the previous authored-artwork default once. Preserve an explicitly selected swatch,
  * and preserve an explicit theme-default ink choice made after this migration. */
@@ -120,7 +120,7 @@ internal fun migratedAppearanceHex(raw:String?):String {
     return hex?.takeIf{it !in setOf("D6B56E","E6C58B") && appearanceColor(it)!=null} ?: "F4F7FB"
 }
 internal val builtInWallpaperIds=setOf(
-    "whisper_over_a_cup","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
+    "where_the_ocean_breathes","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
     "the_apothecarys_rose","the_creation_of_cat"
 )
 internal class AksaraAppearanceController(context:Context) {
@@ -134,10 +134,10 @@ internal class AksaraAppearanceController(context:Context) {
             "nostalgic_horizon"->my.aksara.nativeapp.R.drawable.nostalgic_horizon
             "the_apothecarys_rose"->my.aksara.nativeapp.R.drawable.the_apothecarys_rose
             "the_creation_of_cat"->my.aksara.nativeapp.R.drawable.the_creation_of_cat
-            "whisper_over_a_cup"->my.aksara.nativeapp.R.drawable.whisper_over_a_cup
+            "where_the_ocean_breathes"->my.aksara.nativeapp.R.drawable.where_the_ocean_breathes
             "veil_of_clouds"->my.aksara.nativeapp.R.drawable.veil_of_clouds
             "behind_the_rose_wall"->my.aksara.nativeapp.R.drawable.behind_the_rose_wall
-            else->my.aksara.nativeapp.R.drawable.whisper_over_a_cup
+            else->my.aksara.nativeapp.R.drawable.where_the_ocean_breathes
         }
         fun decode(options:BitmapFactory.Options):Bitmap?=if(id=="custom")BitmapFactory.decodeFile(photo.absolutePath,options)
             else BitmapFactory.decodeResource(app.resources,resource,options)
@@ -170,7 +170,7 @@ internal class AksaraAppearanceController(context:Context) {
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=iconPreference.first,
         accentHex=persistedColor("accent"),
-        wallpaper=prefs.getString("wallpaper","whisper_over_a_cup")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"whisper_over_a_cup",
+        wallpaper=prefs.getString("wallpaper","where_the_ocean_breathes")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"where_the_ocean_breathes",
         experience=AksaraExperience.restore(prefs.getString("experience_mode",null)),
         customIconInk=iconPreference.second,
         saraMascotVisibility=SaraMascotVisibility.restore(prefs.getString("sara_mascot_visibility",null))
