@@ -113,7 +113,7 @@ object AksaraTypography {
             offset=Offset(0f,.5f*density),blurRadius=density)
     }
     fun style(size: Float = 14f, line: Float = size * 1.6f, weight: Int = 400, color: Color = AksaraColors.text, optical:Boolean=true) = TextStyle(
-        color = color, fontFamily = body, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(if(optical)AksaraVisualPolicy.opticalWeight(weight) else weight),
+        color = if(optical)liquidGlassOrdinaryTextInk(color) else color, fontFamily = body, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(if(optical)AksaraVisualPolicy.opticalWeight(weight) else weight),
         letterSpacing=(if(optical)AksaraVisualPolicy.trackingSp(size) else 0f).sp,
         textMotion=if(optical)TextMotion.Static else TextMotion.Animated,shadow=if(optical)adaptiveShadow(color) else null,
         platformStyle = PlatformTextStyle(includeFontPadding = false),lineHeightStyle=LineHeightStyle(LineHeightStyle.Alignment.Center,LineHeightStyle.Trim.None))
