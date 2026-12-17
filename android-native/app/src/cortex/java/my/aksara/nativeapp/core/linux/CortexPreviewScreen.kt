@@ -1831,7 +1831,8 @@ private fun CortexInitialization(status:String,stage:Int,progress:Int,modifier:M
         val english=uiLabel("en","ms")=="en"
         val notice=remember(context,english){CortexPreviewRuntime.installationNotice(context,english)}
         Text(uiLabel("Installation","Pemasangan"),color=uiTextColor(pale),fontSize=13.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))
-        CortexStatusLine(uiLabel("Base RootFS","RootFS Asas"),if(basic) uiLabel("Download","Muat turun") else uiLabel("Bundled","Disertakan"))
+        if(basic) AksaraText(uiLabel("Base RootFS","RootFS Asas"),size=12f,color=uiTextColor(muted))
+        else CortexStatusLine(uiLabel("Base RootFS","RootFS Asas"),uiLabel("Bundled","Disertakan"))
         if(installing) {
             val steps=listOf(uiLabel("Ubuntu RootFS","Ubuntu RootFS"),uiLabel("Filesystem Configuration","Konfigurasi Sistem Fail"),uiLabel("Runtime Integrity Verification","Pengesahan Integriti Runtime"))
             steps.forEachIndexed { i,label ->

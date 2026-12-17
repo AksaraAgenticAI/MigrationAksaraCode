@@ -62,3 +62,21 @@ test("owner-selected support directory uses explicit dialer only and a registere
  assert.ok(sara.includes('if(helpline.emergency)AksaraSemanticColour.error'));
  assert.ok(sara.includes('Phone app unavailable.'));
 });
+
+
+test("refinement keeps explicit consent and uses neutral SSH progress",()=>{
+ const ssh=read("cortex/java/my/aksara/nativeapp/core/linux/CortexSshManager.kt");
+ assert.ok(cortex.includes('if(basic) AksaraText(uiLabel("Base RootFS","RootFS Asas")'));
+ assert.ok(!cortex.includes('if(basic) uiLabel("Download","Muat turun") else uiLabel("Bundled","Disertakan")'));
+ assert.ok(ssh.includes('if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth(),color=AksaraThemeState.foreground,trackColor='));
+});
+test("model tap validates through existing owner and diagnostic does not activate",()=>{
+ const gpt=read(chat+"ChatGptPlanContent.kt");
+ const activation=gpt.slice(gpt.indexOf("fun select(model:String)"),gpt.indexOf("fun test()"));
+ const diagnostic=gpt.slice(gpt.indexOf("fun test()"),gpt.indexOf("fun deactivate()"));
+ assert.ok(activation.includes("validateAndActivate(current(),model)"));
+ assert.ok(activation.includes("model==chosen&&enabled"));
+ assert.ok(diagnostic.includes("ChatGptPlanTrial.test(current(),model)"));
+ assert.ok(!diagnostic.includes("validateAndActivate"));
+ assert.equal((gpt.match(/AksaraButton\(uiLabel\("Test Connection"/g)||[]).length,1);
+});
