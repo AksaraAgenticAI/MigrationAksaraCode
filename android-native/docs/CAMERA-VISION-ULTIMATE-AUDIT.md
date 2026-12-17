@@ -49,3 +49,17 @@ Owner-approved single PR. Base main: 0c2a86cde1108a055e6111c48c9276c23b2a5ef2.
 - Review of pinned inventory: CameraX 1.5.3, CameraX Media3 effect 1.0.0-alpha04, Media3 1.11.1, OpenCV 4.12.0, MediaPipe 0.10.32, ORT 1.31.1, ZXing 3.5.4, ARCore 1.51.0, LibRaw 0.21.5, NCNN 20260526 and Halide 21.0.0. No upstream version changes claimed: live upstream verification unavailable in this session. Retain validated pins rather than guess versions.
 - Outstanding quality constraints: advanced neural output, OpenCV/subject processing, RAW development, burst/exposure fusion, depth clip duration and driver-specific acceleration still need full-resolution/working-set review and physical validation. Do not label these as unrestricted or benchmarked.
 - No physical FPS, shutter latency, memory, temperature, dropped-frame or image-quality result asserted. Existing device comparison protocol remains mandatory.
+
+
+## Codex takeover checkpoint — 18 Dec 2026
+The owner explicitly defers dependency version modernization to Codex. Keep all current library pins and model hashes unchanged in this batch.
+
+Source implementation after the previous checkpoint:
+- Full-resolution decode for original-size photo edits, filters, OpenCV, subject effects, burst/HDR fusion, neural 3x/4x, ESRGAN Restore, Vulkan and Halide. Working-set estimates use available memory minus system threshold, output dimensions, scale and conservative algorithm scratch; no fixed output megapixel quota in those paths. Analysis previews remain bounded; they are not final output.
+- Native RAW: full-size demosaic, measured native and Java heap budget passed through JNI; same source file confinement and EV contract; retain original DNG. Device verification of demosaic, heap budget, color and cancellation still required.
+- Halide: one-pixel halo tiling preserves repeat-edge kernel without allocating whole-image JNI arrays. Neural input direct buffers and row reuse. Depth shader upload buffer reuse; logarithmic timeline lookup, fixed cadence retained for long video.
+- Cinematic and depth post-export no longer truncate supported clip duration or force 720p. Reject encoder output with changed display dimensions or missing source audio; source remains intact. Existing SDR tone mapping is still required by current effect shaders. No lossless/HDR or frame-rate parity claim.
+- Live capture size budget uses filesystem available space less a 128 MiB reserve; a storage-limit stop is surfaced. No fixed 512 MiB capture quota. Actual device/storage conditions may change.
+- Added source/JVM regression contracts for working-set arithmetic, full-resolution paths, timeline cadence, native RAW, output dimension check and Halide tile offsets.
+
+Limitations: estimates are conservative, not measured allocation guarantees. Full-resolution output can fail explicitly under actual memory/thermal/codec limits; no silent downsampling. Review on-device allocation and per-model scratch estimates, JNI cancellation, HDR/SDR semantics, long-duration export and native output quality. Full Android CI, Forge, real APK payload and paired physical benchmarks remain required. Web/upstream validation and dependency modernization belong to the next Codex session. No new versions or external binary downloads introduced by this checkpoint.

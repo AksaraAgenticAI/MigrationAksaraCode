@@ -918,8 +918,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             seconds = 0L
             try {
                 vc.targetRotation = view?.display?.rotation ?: Surface.ROTATION_0
+                // Leave space for finalization and the rest of the app, not a fixed recording-size quota.
+                val recordingBudget=(folder.usableSpace-128L*1024*1024).coerceAtLeast(0L)
+                require(recordingBudget>0){"Insufficient storage for recording"}
                 var pending = vc.output.prepareRecording(context, FileOutputOptions.Builder(file)
-                    .setFileSizeLimit(512L * 1024 * 1024).build())
+                    .setFileSizeLimit(recordingBudget).build())
                 if (!mode.isHighSpeed && mic && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                     pending = pending.withAudioEnabled()
                 recording = pending.start(executor) { event ->
@@ -930,7 +933,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         stopping = false
                         paused = false
                         if ((!event.hasError() || event.error == VideoRecordEvent.Finalize.ERROR_FILE_SIZE_LIMIT_REACHED) && file.length() > 0) {
-                            runCatching { publish(file, true) }.onFailure { file.delete(); fail("Video URI", it) }
+                            runCatching {
+                                publish(file,true)
+                                if(event.error==VideoRecordEvent.Finalize.ERROR_FILE_SIZE_LIMIT_REACHED)error="Recording stopped at available storage limit; video saved"
+                            }.onFailure { file.delete(); fail("Video URI", it) }
                         } else {
                             file.delete()
                             fail("CameraX video", IllegalStateException("Rakaman gagal (${event.error})."))

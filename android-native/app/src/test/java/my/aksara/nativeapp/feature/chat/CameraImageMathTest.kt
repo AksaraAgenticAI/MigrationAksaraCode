@@ -23,6 +23,13 @@ class CameraImageMathTest {
         assertEquals(0, result.detail)
         assertEquals(0, result.clippedPercent)
     }
+    @Test fun workingSetEstimatesUseActualResolution(){
+        assertEquals(192000000L,CameraWorkingSet.bytes(4000,3000,16L))
+        assertEquals(912001024L,CameraWorkingSet.bytes(4000,3000,76L,1024L))
+        assertEquals(768000000L,CameraWorkingSet.bytes(8000,6000,16L))
+        assertTrue(runCatching{CameraWorkingSet.bytes(0,3000,16L)}.isFailure)
+        assertTrue(runCatching{CameraWorkingSet.bytes(4000,3000,Long.MAX_VALUE)}.isFailure)
+    }
     @Test fun rowKernelIsPixelEquivalentAtEdgesAndInterior() {
         val w=7; val h=5
         val pixels=IntArray(w*h){i->0xff000000.toInt() or ((i*37 and 255) shl 16) or ((i*13 and 255) shl 8) or (i*59 and 255)}
