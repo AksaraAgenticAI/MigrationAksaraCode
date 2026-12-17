@@ -5,14 +5,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LocalChatRouteTest {
-    @Test fun onlyApprovedChatModelIsVisibleAndDreamingDisplayUnchanged(){
+    @Test fun askesisIsEvaluatingAndDreamingDisplayUnchanged(){
         fun candidate(id:String)=LocalModelCandidate(id,id,"legacy","repo/model","model.gguf","revision","hash",1L,"license",2048)
         val low=LocalModelUiRow(candidate("qwen35-08b"),available=true)
-        val mid=LocalModelUiRow(candidate("qwen35-2b"),available=true)
-        val retired=LocalModelUiRow(candidate("sealion-v5-e2b"),available=true)
-        assertEquals(listOf(low),visibleLocalModelRows(listOf(low,mid,retired)))
-        assertTrue(visibleLocalModelRows(listOf(retired.copy(installed=true))).isEmpty())
-        assertTrue(low.available)
+        assertEquals("Askesis",ON_DEVICE_MODEL_NAME)
+        assertEquals("Evaluating",ON_DEVICE_MODEL_STATUS)
+        // Existing persisted local selection and Dreaming semantics remain independent.
         assertEquals("Active",dreamingDisplayStatus(true,emptyList()))
         assertEquals("Active",dreamingDisplayStatus(true,listOf(low.copy(installed=true))))
         assertEquals("Hybrid",dreamingDisplayStatus(true,listOf(low.copy(installed=true,selected=true))))
