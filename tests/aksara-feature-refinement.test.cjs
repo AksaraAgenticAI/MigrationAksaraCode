@@ -122,3 +122,33 @@ test("Camera output paths avoid fixed megapixel and duration quotas without remo
  assert.match(read("CameraVisionDialog.kt"),/setFileSizeLimit\(recordingBudget\)/);
  assert.match(read("CameraAccelerators.kt"),/result.setPixels\(out,tw\+1,tw,x0,y0,cw,ch\)/);
 });
+
+ test("Voice and Audio shares a compact diagnostics action without auto-starting Malay on tab entry",()=>{
+ const voice=read("VoiceModelsContent.kt");
+ const settings=read("AksaraSettings.kt");
+ const voiceSettings=settings.slice(settings.indexOf('"Voice & Audio" -> {'),settings.indexOf('"Tentang Aksara" -> {',settings.indexOf('"Voice & Audio" -> {')));
+ assert.match(voiceSettings,/VoiceModelsContent\(state.busy\)/);
+ assert.match(voiceSettings,/AksaraText\(uiLabel\("Diagnostics","Diagnostik"\),Modifier.weight\(1f\)/);
+ assert.match(voiceSettings,/AksaraButton\(uiLabel\("Check","Semak"\),\{expanded="Voice Diagnostics"\}/);
+ assert.doesNotMatch(voice.slice(0,voice.indexOf("AksaraGlobalSelector")),/owner\.start|attemptedDefault/);
+ assert.match(voice,/code=="en"\|\|\(code=="ms"&&malayPackaged\)/);
+ assert.match(voice,/statusKnown&&!working&&!builtIn/);
+ assert.match(voice,/LocalVoiceTranslation\.download\(code\)/);
+});
+
+test("Bundled Malay translation uses two verified model directions without ML Kit provisioning",()=>{
+ const voiceDir=path.join(main,"java/my/aksara/nativeapp/feature/voice");
+ const bundle=fs.readFileSync(path.join(voiceDir,"BundledMalayTranslation.kt"),"utf8");
+ const translation=fs.readFileSync(path.join(voiceDir,"LocalVoiceTranslation.kt"),"utf8");
+ const ui=read("LocalConversationTranslation.kt");
+ assert.match(bundle,/TranslateKit\.loadModel\(ModelSpec/);
+ assert.match(bundle,/model\.translate\(text, false\)/);
+ assert.match(bundle,/finally \{ model\.close\(\) \}/);
+ assert.match(bundle,/digest\(file\) == entry\.sha/);
+ assert.doesNotMatch(bundle,/https?:|RemoteModelManager|downloadModelIfNeeded/);
+ assert.match(translation,/setOf\(source,target\)-setOf\("en","ms"\)/);
+ assert.match(translation,/BundledMalayTranslation\.translate\(context,text,"ms","en"\)/);
+ assert.match(translation,/BundledMalayTranslation\.translate\(context,english,"en","ms"\)/);
+ assert.match(ui,/if\(required\.isEmpty\(\)\)emptySet\(\) else required-LocalVoiceTranslation\.installed\(\)/);
+ assert.match(ui,/LocalVoiceTranslation\.prepareMalay\(context\)/);
+});

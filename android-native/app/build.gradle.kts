@@ -57,6 +57,16 @@ tasks.named("preBuild").configure { dependsOn(bundleHumanisticArtwork) }
 
 // E5-Small is shipped inside the APK. Artifacts are fetched only by the build,
 // pinned to an immutable upstream revision and SHA-256 verified before packaging.
+val malayTranslationAssets = layout.buildDirectory.dir("generated/malayTranslation/assets")
+val prepareMalayTranslationAssets = tasks.register<Exec>("prepareMalayTranslationAssets") {
+    val script = rootProject.file("tools/bundle_malay_translation.py")
+    val pins = rootProject.file("tools/malay-translation-models.json")
+    inputs.files(script, pins)
+    outputs.dir(malayTranslationAssets)
+    commandLine("python3", script.absolutePath, "--pins", pins.absolutePath, "--output", malayTranslationAssets.get().asFile.absolutePath)
+}
+tasks.named("preBuild").configure { dependsOn(prepareMalayTranslationAssets) }
+
 val e5SmallAssetsOutput = layout.buildDirectory.dir("generated/e5Small/assets")
 val prepareE5SmallAssets = tasks.register("prepareE5SmallAssets") {
     val output = e5SmallAssetsOutput.get().asFile
@@ -330,6 +340,7 @@ android {
     }
     sourceSets.getByName("main").res.srcDir(humanisticArtworkOutput)
     sourceSets.getByName("main").assets.srcDir(e5SmallAssetsOutput)
+    sourceSets.getByName("main").assets.srcDir(malayTranslationAssets)
     sourceSets.getByName("main").assets.srcDir(cameraNeuralAssets)
     sourceSets.getByName("main").assets.srcDir(cameraRawAssets)
     sourceSets.getByName("main").jniLibs.srcDir(cameraRawJni)
@@ -428,6 +439,7 @@ dependencies {
     // Bundled Latin-script OCR; no dynamic model download required.
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.duckduckgo.translatekit:translate-kit-android:0.4.2")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.metrics:metrics-performance:1.0.0")
     implementation(project(":engine:runtime"))

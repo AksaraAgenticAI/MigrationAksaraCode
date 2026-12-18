@@ -28,7 +28,7 @@ import java.util.Locale
     var speechRows by remember{mutableStateOf<List<OfflineSpeechModels.Row>>(emptyList())}
     val progress by owner.progress.collectAsState()
     val available=remember{runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false)}
-    var attemptedDefault by remember{mutableStateOf(false)}
+    val malayPackaged=remember{LocalVoiceTranslation.isMalayPackaged(app)}
     LaunchedEffect(tab,owner.job,chatBusy){
         if(tab=="Speech"&&owner.job==null){
             try{
@@ -41,10 +41,6 @@ import java.util.Locale
             try{
                 installed=LocalVoiceTranslation.installed()
                 statusKnown=true;problem=""
-                if("ms" !in installed && !attemptedDefault&&!chatBusy){
-                    attemptedDefault=true
-                    owner.start(app,"translation:ms","Download"){LocalVoiceTranslation.download("ms");null}
-                }
             }catch(e:CancellationException){throw e}
             catch(_:Exception){statusKnown=false;problem="Language models unavailable"}
         }
@@ -89,18 +85,19 @@ import java.util.Locale
         speechSettings()
     }else{
         LocalVoiceTranslation.languages.forEach{(code,name)->
-            val ready=code=="en"||code in installed
+            val builtIn=code=="en"||code=="ms"
+            val ready=code=="en"||(code=="ms"&&malayPackaged)||(!builtIn&&code in installed)
             val working=owner.workingId=="translation:$code"
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                     AksaraText(name,size=14f,weight=600)
-                    AksaraText(if(code=="en")uiLabel("Built-in","Terbina dalam") else if(code=="ms")uiStatusLabel("Default")+" · ~30 MB" else "~30 MB",size=11f,color=AksaraSemanticColour.secondary)
+                    AksaraText(if(builtIn)uiLabel("Built-in","Terbina dalam") else "~30 MB",size=11f,color=AksaraSemanticColour.secondary)
                 }
-                val label=when{working->if(owner.operation=="Delete")"Removing" else if(owner.networkWaiting)"Waiting for Network" else "Downloading";ready->"Installed";!statusKnown->"Checking";else->"Not installed"}
+                val label=when{working->if(owner.operation=="Delete")"Removing" else if(owner.networkWaiting)"Waiting for Network" else "Downloading";ready->"Installed";builtIn->"Unavailable";!statusKnown->"Checking";else->"Not installed"}
                 if(label!="Not installed")AksaraText(uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
                 if(working&&owner.operation=="Download"){
                     AksaraButton(uiLabel("Stop waiting","Henti menunggu"),owner::cancel,Modifier.widthIn(min=84.dp),height=36.dp)
-                }else if(statusKnown&&!working&&code!="en"&&(!ready||code!="ms")){
+                }else if(statusKnown&&!working&&!builtIn){
                     AksaraButton(if(ready)uiLabel("Delete","Padam") else uiLabel("Download","Muat turun"),{
                         if(owner.job==null&&!chatBusy){
                             owner.start(app,"translation:$code",if(ready)"Delete" else "Download"){
@@ -150,8 +147,10 @@ import java.util.Locale
     whisper?.forEach{row->VoiceDiagnosticRow(row.candidate.name,row.status)}
     if(whisper==null)VoiceDiagnosticRow("Whisper","Unverified")
     AksaraText(uiLabel("Translation","Terjemahan"),size=14f,weight=600)
+    val malayPackaged=remember{LocalVoiceTranslation.isMalayPackaged(app)}
+    VoiceDiagnosticRow("Bergamot (Malay / English)",if(malayPackaged)"Installed" else "Unavailable")
     LocalVoiceTranslation.languages.forEach{(code,name)->
-        VoiceDiagnosticRow(name,when{code=="en"->"Installed";translation==null->"Unverified";code in translation.orEmpty()->"Installed";else->"Not installed"})
+        VoiceDiagnosticRow(name,when{code=="en"->"Installed";code=="ms"->if(malayPackaged)"Installed" else "Unavailable";translation==null->"Unverified";code in translation.orEmpty()->"Installed";else->"Not installed"})
     }
 }
 

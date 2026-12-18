@@ -1,0 +1,6 @@
+Malay ↔ English model weights: Mozilla Firefox Translations, MPL-2.0.
+Original upstream: https://github.com/mozilla/translations
+Unmodified model sources, exact revision URLs and SHA-256: android-native/tools/malay-translation-models.json in the Aksara repository. Models are shipped as the unmodified decompressed artifacts and used locally.
+Engine: DuckDuckGo translate-kit v0.4.2, Apache-2.0; native engine and linked components have their own licenses (see THIRD_PARTY_LICENSES.md).
+Engine source: https://github.com/duckduckgo/translate-kit/tree/v0.4.2
+Mozilla model source availability: the model download URLs in the pins file and upstream training pipeline above.
