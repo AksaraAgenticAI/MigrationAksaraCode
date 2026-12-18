@@ -20,6 +20,43 @@ class AksaraMemoryProfileTest{
         assertTrue(AksaraMemoryProfile.ownerSummarySections(AksaraMemoryProfile.retainProviderResponse("",answer)).isEmpty())
         assertEquals(owner,AksaraMemoryProfile.retainProviderResponse(owner,answer.copy(provider="aksara_local")))
     }
+    @Test fun informalPlacesStaySeparateAcrossCorrectionForgetAndRestore(){
+        val first="Aku tinggal Selangor tapi kerja Penang"
+        val notes=AksaraMemoryProfile.learn("",first)
+        assertEquals(setOf("Lokasi","Tempat kerja"),AksaraMemoryProfile.factTopics(first).toSet())
+        assertTrue(notes.contains("Lokasi => Selangor"))
+        assertTrue(notes.contains("Tempat kerja => Penang"))
+        val saved=AksaraContinuousLearning.stampFactChanges(my.aksara.nativeapp.core.storage.SavedConversationContext(),notes,10,"u1")
+        val corrected=AksaraMemoryProfile.learn(notes,"Aku dah pindah ke Shah Alam")
+        assertFalse(corrected.contains("Selangor"))
+        assertTrue(corrected.contains("Lokasi => Shah Alam"))
+        assertTrue(corrected.contains("Tempat kerja => Penang"))
+        val revision=AksaraContinuousLearning.stampFactChanges(saved,corrected,20,"u2","reported_change")
+        val kept=corrected.lines().filterNot{it.contains("Lokasi =>")}.joinToString("\n")
+        val forgotten=AksaraContinuousLearning.stampFactChanges(revision,kept,30,"")
+        val stale=forgotten.copy(memoryNotes=kept+"\n[Pengetahuan pengguna] residence => Selangor")
+        val restored=AksaraContinuousLearning.restore(stale)
+        assertFalse(restored.memoryNotes.contains("Selangor"))
+        assertTrue(restored.memoryNotes.contains("Tempat kerja => Penang"))
+        assertEquals(listOf("Workplace: Penang"),memoryPresentationSections(restored.memoryNotes,true).single().entries)
+    }
+
+    @Test fun rawArchivedProviderEvidenceCannotEnterOrdinaryMemoryContext(){
+        val raw=AksaraMemoryProfile.retainProviderResponse("",Message("model-a","assistant",
+            "Salam daripada Kota Contoh",provider="groq"))
+        assertTrue(raw.contains("Kota Contoh"))
+        assertFalse(ContextPolicy.selectMemory(raw,"Kota Contoh",localOnly=true).contains("Kota Contoh"))
+        assertFalse(ContextPolicy.selectMemory(raw,"Kota Contoh").contains("Kota Contoh"))
+    }
+
+    @Test fun semanticProposalCannotSwapPlaceRolesWithinOneGroundedSource(){
+        val q="Aku tinggal Selangor tapi kerja Penang"
+        val notes=AksaraMemoryProfile.learn("",q)
+        val swapped=org.json.JSONObject().put("facts",org.json.JSONArray().put(org.json.JSONObject()
+            .put("topic","Location").put("value","Penang").put("evidence",q).put("operation","update"))).toString()
+        assertEquals(notes,AksaraMemoryProfile.mergeSynthesis(notes,q,swapped,preserveExisting=true,sameSourceTopics=setOf("Lokasi")))
+    }
+
     @Test fun longAndInterruptedProviderResponsesKeepSourceAndDeduplicate(){
         val response=(1..250).joinToString(" "){"architecture-$it evidence"}
         val partial=Message("partial-1","assistant",response,incomplete=true,provider="nararouter")

@@ -106,17 +106,8 @@ internal class ChatContextMaintenance(
         val before=savedContext
         if(!before.memoryEnabled||before.learning.pendingMemorySources.isEmpty()||!isCurrent())return null
         val byId=archive.associateBy{it.id}
-        // Provider replies use the same durable source-ID queue and encrypted
-        // store. They remain unverified data, never revisions of owner facts.
-        val providerIds=before.learning.pendingMemorySources.filter{id->byId[id]?.role=="assistant"}
-        if(providerIds.isNotEmpty()){
-            val notes=providerIds.fold(before.memoryNotes){acc,id->
-                AksaraMemoryProfile.retainProviderResponse(acc,byId.getValue(id))
-            }
-            val next=before.copy(memoryNotes=notes,learning=before.learning.copy(
-                pendingMemorySources=before.learning.pendingMemorySources.filterNot{it in providerIds}))
-            return (before to next).takeIf{isCurrent()&&savedContext==before}
-        }
+        // Old assistant IDs may still be queued. Their actual responses already
+        // live in the encrypted archive; only owner sources can enrich this summary.
         val eligible=before.learning.pendingMemorySources.mapNotNull{id->
             val row=byId[id]?.takeIf{it.role=="user"&&!it.incomplete&&it.researchStatus!="mcp_private_request"&&
                 !it.text.contains("[Lampiran:")}?:return@mapNotNull null
@@ -129,7 +120,7 @@ internal class ChatContextMaintenance(
         // facts may enter memory; tombstones and newer revisions always win.
         for(row in eligible){
             if(!isCurrent()||savedContext!=before)return null
-            val blocked=next.learning.factStamps.filter{it.forgotten||it.at>row.at}
+            val blocked=next.learning.factStamps.filter{it.forgotten||it.at>row.at||it.at==row.at&&it.sourceMessageId!=row.id}
                 .map{NativeMemoryIntegrity.topicKey(it.topic)}.toSet()
             val known=NativeMemoryIntegrity.factKeys(next.memoryNotes)
             val additions=AksaraMemoryProfile.learn("",row.text).lines().filter{entry->
@@ -209,7 +200,7 @@ internal class ChatContextMaintenance(
     }
 
     private fun applyDeferredProposal(before:SavedConversationContext,question:String,sourceAt:Long,sourceId:String,proposal:String):SavedConversationContext {
-        val blocked=before.learning.factStamps.filter{it.forgotten||it.at>sourceAt}
+        val blocked=before.learning.factStamps.filter{it.forgotten||it.at>sourceAt||it.at==sourceAt&&it.sourceMessageId!=sourceId}
             .map{NativeMemoryIntegrity.topicKey(it.topic)}.toSet()
         val sourceTopics=before.learning.factStamps.filter{!it.forgotten&&it.sourceMessageId==sourceId&&it.at<=sourceAt}
             .map{NativeMemoryIntegrity.topicKey(it.topic)}.toSet()

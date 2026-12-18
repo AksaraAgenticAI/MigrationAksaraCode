@@ -276,7 +276,8 @@ object ContextPolicy {
             .sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenByDescending{it.first})
             .filter{profileRecall||preferenceRecall||it.third>0||
                 it.second.substringBefore(" => ").removePrefix("[Pilihan pengguna] ").lowercase(Locale.ROOT) in setOf("bahasa","gaya jawapan","gaya","panjang","tahap teknikal","format")}.map{it.second}
-        val ordinary=lines.filterNot{it.startsWith(skillMarker)||it.startsWith(factMarker)||it.startsWith("[Pilihan pengguna] ")}
+        // Archived assistant snippets are evidence, not a free-form owner note.
+        val ordinary=lines.filterNot{it.startsWith(skillMarker)||it.startsWith(factMarker)||it.startsWith("[Pilihan pengguna] ")||AksaraMemoryProfile.isProviderEvidence(it)}
         val raw=ordinary.joinToString("\n")
         val selected=mutableListOf<String>()
         // Transport ceilings are not storage limits. Use the remaining model budget

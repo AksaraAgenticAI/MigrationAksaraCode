@@ -2005,16 +2005,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 check(storageReadable) { "Fail sesi asal belum dapat dibaca." }
                 persistArchive()
-                // Checkpoint the archived response ID. Idle Dreaming processes
-                // it independently and resumes safely after process restart.
-                if(contextReadable&&savedContext.memoryEnabled){
-                    val delivered=state.value.messages.firstOrNull{it.id==assistant.id&&it.role=="assistant"}
-                    if(delivered?.provider?.takeIf{it!="aksara_local"}!=null&&delivered.text.isNotBlank()&&
-                        delivered.id !in savedContext.learning.pendingMemorySources){
-                        savedContext=savedContext.copy(learning=savedContext.learning.copy(
-                            pendingMemorySources=savedContext.learning.pendingMemorySources+delivered.id))
-                    }
-                }
+                // Provider replies remain in the encrypted archive. The durable
+                // owner-source queue is populated at capture, not from assistant text.
                 persistContext()
                 mutable.update{it.copy(learning=AksaraContinuousLearning.snapshot(savedContext))}
             } catch (_: Exception) {
