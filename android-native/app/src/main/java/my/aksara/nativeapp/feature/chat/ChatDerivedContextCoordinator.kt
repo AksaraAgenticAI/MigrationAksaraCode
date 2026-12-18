@@ -35,10 +35,11 @@ internal class ChatDerivedContextCoordinator(
                 vector.getOrThrow()
                 graph.getOrThrow()
             }
+            unifiedContextEngine?.invalidateCanonicalIndex()
         }
     }
 
-    suspend fun ensureUnifiedContextEngine(): UnifiedContextEngine? =
+    suspend fun ensureUnifiedContextEngine(notifyPreparation:Boolean=true): UnifiedContextEngine? =
         embeddingInstallMutex.withLock {
             unifiedContextEngine?.let { return@withLock it }
             if (android.os.Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) return@withLock null
@@ -47,7 +48,7 @@ internal class ChatDerivedContextCoordinator(
                 .createIfInstalled(app)
             if (runtime == null) {
                 // Assets are already packaged in the APK; this only copies them locally.
-                onEmbeddingPrepare()
+                if(notifyPreparation)onEmbeddingPrepare()
                 my.aksara.nativeapp.core.embedding.E5SmallAssetInstaller(app).installIfNeeded()
                 if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
                 runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
@@ -61,6 +62,14 @@ internal class ChatDerivedContextCoordinator(
                 knowledgeGraphStore
             ).also { unifiedContextEngine = it }
         }
+
+    /** New facts do not require rebuilding all archive vectors. Replacement
+     * and deletion still erase derived data before subsequent recall. */
+    fun ownerMemoryChanged(before:String,after:String){
+        val previous=NativeMemoryIntegrity.consolidate(before).lines().filter{it.isNotBlank()}.toSet()
+        val current=NativeMemoryIntegrity.consolidate(after).lines().filter{it.isNotBlank()}.toSet()
+        if(!current.containsAll(previous))scheduleClear()
+    }
 
     fun scheduleClear() {
         indexedContextFingerprint = null
@@ -77,16 +86,69 @@ internal class ChatDerivedContextCoordinator(
 
     suspend fun recallArchive(
         archive: List<Message>, starts: List<String>, exclude: Set<String>,
-        request: NativeEpisodicMemory.Request, factStamps: List<FactStamp> = emptyList()
+        request: NativeEpisodicMemory.Request, factStamps: List<FactStamp> = emptyList(),onValidation:(Boolean)->Unit={}
     ) = withContext(Dispatchers.Default) {
         NativeEpisodicMemory.ranked(archive, starts, exclude, request, { ensureActive() }, factStamps) { topic, hits ->
             if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@ranked null
             awaitPendingClear()
             withTimeoutOrNull(1500L) {
                 val engine = ensureUnifiedContextEngine() ?: return@withTimeoutOrNull null
-                derivedIndexMutex.withLock { engine.rankArchive(topic, hits) }
+                derivedIndexMutex.withLock {
+                    onValidation(true)
+                    try{engine.rankArchive(topic,hits)}finally{onValidation(false)}
+                }
             }
         }
+    }
+
+    /** Idle E5 preparation reuses the same archive fingerprint, mutex and
+     * canonical vector namespace as foreground retrieval. No new model/store. */
+    suspend fun prepareSemanticDreaming(archive:List<Message>,notes:String,stamps:List<FactStamp>,
+        isCurrent:()->Boolean):UnifiedContextEngine.DreamingProgress? {
+        if(!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return null
+        awaitPendingClear()
+        if(!isCurrent())return null
+        return withTimeoutOrNull(12_000L){
+            val engine=ensureUnifiedContextEngine(notifyPreparation=false)?:return@withTimeoutOrNull null
+            val fingerprint=withContext(Dispatchers.Default){ChatContextFingerprint.compute(archive){ensureActive()}}
+            derivedIndexMutex.withLock {
+                if(!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return@withLock null
+                if(indexedContextFingerprint!=fingerprint){
+                    indexedContextFingerprint=null
+                    val progress=engine.prepareArchiveDreaming(archive,stamps,fingerprint){
+                        NativeResourceGovernor.allowEmbeddingWork(app)
+                    }
+                    if(!isCurrent())return@withLock null
+                    if(progress.remaining>0)return@withLock progress
+                    indexedContextFingerprint=fingerprint
+                }
+                engine.prepareSemanticDreaming(notes,true){NativeResourceGovernor.allowEmbeddingWork(app)}
+            }
+        }
+    }
+
+    // Foreground retrieval must never wait behind a cold rebuild or an erase.
+    // Canonical history/notes remain available when the optional index is not ready.
+    fun readyEngine():UnifiedContextEngine? = unifiedContextEngine.takeIf{indexClearJob?.isActive!=true}
+
+    suspend fun retrieveReady(
+        engine:UnifiedContextEngine,completed:List<Message>,semanticCorpus:List<Message>,question:String,
+        maxHistoryChars:Int,maxHistoryTurns:Int,factStamps:List<FactStamp>,memoryNotes:String,
+        semanticSessionStarts:List<String>,budgetMs:Long=1500L
+    ):UnifiedContextEngine.RetrievedContext? {
+        if(budgetMs<=0||indexClearJob?.isActive==true||!derivedIndexMutex.tryLock())return null
+        return try{
+            if(indexedContextFingerprint==null||engine!==unifiedContextEngine)return null
+            // Include the full archive identity check in the existing foreground
+            // budget, not a separate unbounded scan before admission.
+            withTimeoutOrNull(budgetMs){
+                val fingerprint=withContext(Dispatchers.Default){ChatContextFingerprint.compute(semanticCorpus){ensureActive()}}
+                if(indexedContextFingerprint!=fingerprint||engine!==unifiedContextEngine)return@withTimeoutOrNull null
+                engine.retrieve(completed,question,memoryNotes,memoryEnabled=true,
+                    maxHistoryChars=maxHistoryChars,maxHistoryTurns=maxHistoryTurns,semanticMessages=semanticCorpus,
+                    factStamps=factStamps,semanticSessionStarts=semanticSessionStarts)
+            }
+        }finally{derivedIndexMutex.unlock()}
     }
 
     suspend fun retrieve(
@@ -97,7 +159,9 @@ internal class ChatDerivedContextCoordinator(
         fingerprint: String,
         maxHistoryChars: Int,
         maxHistoryTurns: Int,
-        factStamps: List<FactStamp> = emptyList()
+        factStamps: List<FactStamp> = emptyList(),
+        memoryNotes:String="",
+        semanticSessionStarts:List<String> = emptyList()
     ): UnifiedContextEngine.RetrievedContext {
         awaitPendingClear()
         return derivedIndexMutex.withLock {
@@ -107,9 +171,10 @@ internal class ChatDerivedContextCoordinator(
             engine.rebuildIndex(semanticCorpus, memoryEnabled = true, factStamps = factStamps)
             indexedContextFingerprint = fingerprint
         }
-        engine.retrieve(completed, question, "", memoryEnabled = true,
+        engine.retrieve(completed, question, memoryNotes, memoryEnabled = true,
             maxHistoryChars = maxHistoryChars, maxHistoryTurns = maxHistoryTurns,
-            semanticMessages = semanticCorpus, factStamps = factStamps)
+            semanticMessages = semanticCorpus, factStamps = factStamps,
+            semanticSessionStarts=semanticSessionStarts)
         }
     }
 

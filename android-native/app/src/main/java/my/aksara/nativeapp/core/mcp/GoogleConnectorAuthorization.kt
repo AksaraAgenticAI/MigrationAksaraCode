@@ -49,6 +49,47 @@ internal object GoogleConnectorAuthorization {
 
     internal data class Consent(val connectorId: String, val requested: Set<String>, val epoch: Long,
         val account:McpServerRegistry.GoogleGrant?=null)
+    internal data class PendingConsent(val ticket:String,val consent:Consent,val expiresAt:Long){
+        override fun toString()="PendingGoogleConsent(<redacted>)"
+    }
+    internal fun encodePending(row:PendingConsent):ByteArray=JSONObject().put("ticket",row.ticket)
+        .put("id",row.consent.connectorId).put("scopes",org.json.JSONArray(row.consent.requested.sorted()))
+        .put("epoch",row.consent.epoch).put("expiresAt",row.expiresAt)
+        .put("account",row.consent.account?.let{JSONObject().put("subject",it.subject).put("email",it.email)
+            .put("scopes",org.json.JSONArray(it.scopes.sorted()))}?:JSONObject.NULL).toString().toByteArray(Charsets.UTF_8)
+    internal fun decodePending(bytes:ByteArray):PendingConsent {
+        val j=JSONObject(String(bytes,Charsets.UTF_8))
+        fun scopes(a:org.json.JSONArray)=(0 until a.length()).map{a.getString(it)}.toSet()
+        val id=j.getString("id");val requested=scopes(j.getJSONArray("scopes"))
+        val ticket=j.getString("ticket");val epoch=j.getLong("epoch")
+        require(ticket.matches(Regex("[a-f0-9-]{36}"))&&epoch>=0&&validScopes(id,requested))
+        val account=j.optJSONObject("account")?.let{row->
+            val subject=row.getString("subject");val email=row.getString("email")
+            require(subject.length in 1..128&&email.length in 3..320&&email.contains("@"))
+            McpServerRegistry.GoogleGrant(subject,email,scopes(row.getJSONArray("scopes")))
+        }
+        return PendingConsent(ticket,Consent(id,requested,epoch,account),j.getLong("expiresAt"))
+    }
+    internal fun pendingMatches(row:PendingConsent,ticket:String,epoch:Long,now:Long)=
+        row.ticket==ticket&&row.consent.epoch==epoch&&now<=row.expiresAt
+    suspend fun stageResolution(context:Context,consent:Consent):String=withContext(Dispatchers.IO){
+        val row=PendingConsent(java.util.UUID.randomUUID().toString(),consent,System.currentTimeMillis()+900_000L)
+        McpIntegrationService.get(context).withAuthorizationEpoch(consent.epoch){
+            McpServerRegistry(context).saveGoogleConsent(row)
+        }
+        row.ticket
+    }
+    suspend fun completeResolution(context:Context,ticket:String,result:Intent?){
+        val consent=withContext(Dispatchers.IO){
+            val service=McpIntegrationService.get(context)
+            val epoch=service.authorizationEpoch()
+            service.withAuthorizationEpoch(epoch){McpServerRegistry(context).consumeGoogleConsent(ticket,epoch)}
+        }
+        if(result!=null)persist(context,consent,fromIntent(context,result))
+    }
+    suspend fun cancelResolution(context:Context,ticket:String)=withContext(Dispatchers.IO){
+        McpServerRegistry(context).discardGoogleConsent(ticket)
+    }
     fun consent(context: Context, id: String, write: Boolean): Consent {
         require(my.aksara.nativeapp.BuildConfig.GOOGLE_MCP_ANDROID_CLIENT_ID.endsWith(".apps.googleusercontent.com")) {
             "Configure the official Google Android OAuth client."

@@ -13,24 +13,24 @@ test("Ocean is the original packaged image",()=>{
   assert.deepEqual(a,b);
   assert.match(read(main+"feature/chat/ChatWallpaper.kt"),/if\(ocean\)/);
 });
-test("optical shader scoped with IME performance fallback",()=>{
+test("optical shader preserves one material across IME states",()=>{
   const d=read(main+"core/design/AksaraDesign.kt"),f=read(main+"core/design/AksaraFluidity.kt");
   assert.match(f,/createRuntimeShaderEffect/);
   assert.match(f,/backdrop.eval\(samplePoint\)/);
-  assert.match(d,/val useShader = optical && AksaraThemeState\.isDefault && !ime && LocalWorkspaceOpticsReady\.current && android\.os\.Build\.VERSION\.SDK_INT >= 33/);
+  assert.match(d,/val useShader = optical && AksaraThemeState\.isDefault && LocalWorkspaceOpticsReady\.current && android\.os\.Build\.VERSION\.SDK_INT >= 33/);
   assert.match(d,/val opticalShape=shape[\s\S]*?this\.shape=opticalShape;clip=true/);
   assert.doesNotMatch(f,/color\.rgb \*= half\(1\.0\)-shade/);
   assert.match(d,/ime -> 2.dp/);
   assert.match(d,/optical && AksaraThemeState\.isDefault -> AksaraGlassTokens\.wallpaperOpticalBlur[\s\S]*?ime -> 2\.dp[\s\S]*?optical -> 6\.dp/);
   assert.match(d,/val wallpaperOpticalBlur = 1\.dp/);
-  assert.match(d,/val wallpaperOpticalTint = Color\(0x350A1722\)/);
+  assert.match(d,/val wallpaperOpticalTint get\(\) = AksaraThemeState\.saraPalette\?\.let\{Color\(it\.optical\)\} \?: Color\(0x350A1722\)/);
   assert.doesNotMatch(d,/!useShader && optical|if\(useShader\).*Tint/);
   assert.match(read(main+"feature/chat/AksaraScreen.kt"),/LocalAksaraMotionLocked provides false/);
   assert.match(read(main+"feature/chat/AksaraOverlay.kt"),/Sebarang akses pengubahsuaian oleh Agentic A.I. adalah DISEKAT SEPENUHNYA/);
 });
 test("shared Markdown and code controls remain selectable",()=>{
   const m=read(main+"core/design/FluidityMarkdown.kt");
-  for(const token of ["Dispatchers.Default","conflate()","setParsedMarkdown","horizontalScroll","clipboard.setText","SelectionContainer","FluidityTypography.mono"])assert.ok(m.includes(token));
+  for(const token of ["Dispatchers.Default","conflate()","setParsedMarkdown","horizontalScroll","CortexClipboardHistory.copy","SelectionContainer","FluidityTypography.mono"])assert.ok(m.includes(token));
   assert.match(read(cortex+"CortexNativeAgentPanel.kt"),/FluidityMarkdown\(value,size=13f/);
 });
 test("agent header minimal and logs in settings, evidence remains independent",()=>{
@@ -76,8 +76,11 @@ test("Hermes diagnostics report evidence and do not invent per-stage timings",()
  assert.match(a,/reportedPython \?: uiLabel\("Not reported","Tidak dilaporkan"\)/);
 });
 
-test("Ocean optical material controls glare without altering wallpaper",()=>{
- assert.match(read(main+"core/design/AksaraFluidity.kt"),/glare\*0\.48/);
+test("optical lens preserves sampled RGBA instead of darkening bright wallpaper",()=>{
+ const lens=read(main+"core/design/AksaraFluidity.kt");
+ const shader=lens.split('const val SOURCE = """')[1].split('"""')[0];
+ assert.match(shader,/return backdrop\.eval\(samplePoint\);/);
+ assert.doesNotMatch(shader,/\bglare\b|\bmix\s*\(|color\.rgb\s*[*+\-]?=/);
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/role=LiquidGlassRole.Content/);
 });
 
@@ -121,7 +124,9 @@ test("glass optics are independent of optional motion resource pressure",()=>{
   const c=read(cortex+"CortexPreviewScreen.kt");
   assert.match(s,/val renderBudget=!keyboardOpen/);
   assert.doesNotMatch(s,/val renderBudget=motionBudget|delay\(2500\)/);
-  assert.match(s,/permitted=motionBudget && renderBudget/);
+  assert.match(s,/permitted=currentPage==chatPage \|\| \(motionBudget && renderBudget\)/);
+  assert.match(s,/LocalWorkspaceOpticsReady provides destinationReady/);
+  assert.doesNotMatch(s,/LocalWorkspaceOpticsReady provides[^\n]*renderBudget/);
   assert.match(s,/observeExtraWork\(context\)\.collect/);
   assert.match(c,/observeExtraWork\(context\)\.collect/);
   assert.doesNotMatch(c,/delay\(2500\)/);
@@ -135,4 +140,48 @@ test("resource observers share one lifecycle and preserve fresh admission",()=>{
  assert.match(g,/SharingStarted\.WhileSubscribed\(stopTimeoutMillis=0,replayExpirationMillis=0\)/);
  assert.match(g,/replay=1\)\.also \{ sharedExtraWork=it \}/);
  assert.equal((g.match(/callbackFlow<Unit>/g)||[]).length,1);
+});
+
+
+test("chat IME uses one tail-follow owner and reader-scoped optical state",()=>{
+  const s=read(main+"feature/chat/AksaraScreen.kt"),d=read(main+"core/design/AksaraDesign.kt"),f=read(main+"core/design/AksaraFluidity.kt");
+  assert.match(f,/LocalFluidityIme = compositionLocalOf/);
+  assert.match(d,/val ime = material == LiquidGlassRole.Floating && LocalFluidityIme.current/);
+  assert.match(d,/material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur/);
+  assert.match(d,/val samplingClip=if\(material==LiquidGlassRole.Bubble\)Modifier else Modifier.clip\(shape\)/);
+  assert.match(d,/Box\(modifier\.then\(if\(elevation>0.dp\)[^\n]*\.clip\(shape\)\.then\(edge\)\)/);
+  assert.match(s,/val chatImeTargetInsets=WindowInsets.imeAnimationTarget/);
+  assert.equal((s.match(/LaunchedEffect\(list, chatImeInsets/g)||[]).length,1);
+  assert.match(s,/settledImeBottom\(chatImeInsets.getBottom\(imeDensity\),chatImeTargetInsets.getBottom\(imeDensity\)\)/);
+  assert.match(s,/if\(!following\|\|settled==null\)return@collectLatest/);
+  assert.match(s,/if\(overflow>0\)list.scrollBy\(overflow.toFloat\(\)\)/);
+  assert.doesNotMatch(s,/thinkingAnchorBottom|thinkingRootTop/);
+});
+
+test("welcome footer spacing preserves typography and Message preview uses owner-approved type",()=>{
+ const s=read(main+"feature/chat/AksaraScreen.kt"),h=read(main+"feature/chat/AksaraSearchHub.kt");
+ const footer=s.slice(s.indexOf('testTagCompat("thinking-suggestion-row")'),s.indexOf("val nextJourney="));
+ assert.match(footer,/val fit=\(available\/total.coerceAtLeast\(1\)\).coerceIn\(\.35f,1f\)/);
+ assert.match(footer,/\.coerceIn\(0.dp,16.dp\)/);
+ assert.match(footer,/Arrangement.spacedBy\(itemGap,Alignment.CenterHorizontally\)/);
+ assert.match(footer,/Arrangement.spacedBy\(4.dp\)/);
+ assert.match(footer,/AksaraText\(title,size=11.5f\*fit,line=16.1f\*fit,weight=500/);
+ assert.match(footer,/Triple\("Beyond the Code"[\s\S]*Triple\("Words of Wisdom"[\s\S]*Triple\("Puisi Gaya Bebas"/);
+ assert.match(h,/plainMessagePreview\(session.title\), size = 12f, weight = 650/);
+ assert.match(h,/plainMessagePreview\(session.messages.lastOrNull\(\)\?\.text.orEmpty\(\)\).take\(65\),\s*size = 12f, line = 16.8f, weight = 550,\s*color = AksaraColors.muted/);
+});
+
+test("appearance preview reuses the idle composer and current navigation labels",()=>{
+ const c=read(main+"feature/chat/AksaraCustomize.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),q=read(main+"feature/chat/AksaraSearchHub.kt"),h=read(main+"feature/chat/AksaraHub.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),x=read(cortex+"CortexPreviewScreen.kt");
+ const preview=c.slice(c.indexOf("fun AppearancePreview()"),c.indexOf("fun ColorEditor("));
+ assert.match(preview,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(previewBackdrop\)/);
+ assert.match(preview,/AdaptiveComposerLayout\(draft=""/);
+ assert.match(preview,/AksaraIcon\("attachment-plus"[\s\S]*AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything\.\.\."[\s\S]*AksaraIcon\("mic"/);
+ assert.doesNotMatch(preview,/Adaptive AI|BasicTextField|ComposerVoiceButton/);
+ assert.match(s,/AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
+ assert.match(q,/Triple\("About","info","settings:Tentang Aksara"\)/);
+ assert.match(x,/AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
+ assert.match(x,/else if\(title=="About Cortex"\)uiLabel\("About","Tentang"\)/);
+ assert.match(h,/HubDestination\("Literature"[^\n]*"literary-notice"\)/);
+ assert.match(o,/"library"->"Library"/);
 });

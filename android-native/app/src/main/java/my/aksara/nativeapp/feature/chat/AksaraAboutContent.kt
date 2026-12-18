@@ -15,14 +15,14 @@ import my.aksara.nativeapp.core.design.*
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally){
             Image(
-                painter=painterResource(R.drawable.aksara_icon_transparent),
+                painter=painterResource(if(AksaraThemeState.theme=="dark")R.drawable.aksara_logo_dark else R.drawable.aksara_icon_transparent),
                 contentDescription=null,
                 modifier=Modifier.size(38.dp),
                 contentScale=ContentScale.Fit
             )
-            AksaraText("AKSARA A.I",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraColors.foregroundInk)
+            AksaraText("AKSARA",size=19f,weight=750,family=AksaraTypography.heading,color=AksaraColors.foregroundInk)
             AksaraText("ANTARA AKSARA DAN CODE",size=9f,weight=650,tracking=1.1f,color=AksaraColors.muted)
-            AksaraText("An independent intelligence ecosystem built for conversation, creativity and computation.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary)
+            AksaraText("Built for curious minds and endless ideas.",size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary)
             Spacer(Modifier.height(2.dp))
             AksaraText("Developed by Shaiful Ridhwan",size=10.5f,weight=550,color=AksaraColors.foregroundInk)
         }

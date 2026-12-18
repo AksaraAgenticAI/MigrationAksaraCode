@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import my.aksara.nativeapp.core.storage.NativeMemoryDefaults
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
@@ -46,7 +45,7 @@ import my.aksara.nativeapp.core.design.*
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,border=AksaraModalStyle.border){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraText("Memory & skill library",size=13f,weight=650)
-            LearningBar("Memori aksara",m.memoryChars,NativeMemoryDefaults.MAX_NOTE_CHARS)
+            AksaraText("Memori Aksara: ${m.memoryChars} aksara",size=11f)
             LearningBar("Draf menunggu kelulusan",m.drafts,12)
             AksaraText("Aktif: ${m.skills} · Semak usia: ${m.stale} · Rollback: ${m.rollbacks}",size=11f)
             val votes=m.positive+m.negative

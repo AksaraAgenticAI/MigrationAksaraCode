@@ -61,7 +61,7 @@ import java.util.concurrent.TimeUnit
             }
         },Modifier.fillMaxWidth())
     } else {
-        AksaraButton(uiLabel("Send to Aksara A.I.","Hantar kepada Aksara A.I."),{
+        AksaraButton(uiLabel("Send to Aksara","Hantar kepada Aksara"),{
             val q=topic.trim()
             if(tab=="wiki"&&q.length>=2)onAsk("Cari rujukan Wikipedia tentang "+q+". Nyatakan sumber dan batas bukti.")
             else if(tab=="url"){
@@ -222,7 +222,6 @@ private object HeaderAudit {
     AksaraText(uiLabel("Advanced Android engines","Enjin lanjutan Android"),size=13f,weight=650)
     listOf(
         "Linux userland / Termux-style" to "Belum dipasang. Shell Android sandbox sedia ada boleh digunakan dalam Terminal.",
-        "Game Aksara 3D" to "Filament 3D sudah digunakan untuk avatar Voice. Game dengan rig dan input belum disatukan.",
         "Studio FLUX Cloud" to "Boleh dicapai melalui Studio native."
     ).forEach{(name,description)->
         Spacer(Modifier.height(9.dp))

@@ -5,8 +5,8 @@ import my.aksara.nativeapp.core.design.AksaraSemanticColour
 
 /** Provider evidence states: READY is not proof that an inference request succeeded. */
 internal object ProviderStatusPalette {
-    val online get() = AksaraSemanticColour.success
-    val ready get() = AksaraSemanticColour.information
+    val online get() = AksaraSemanticColour.status("Online")
+    val ready get() = AksaraSemanticColour.status("Ready")
     val waiting get() = AksaraSemanticColour.warning
     val offline get() = AksaraSemanticColour.error
     val privateStatus get() = AksaraSemanticColour.status("Private")

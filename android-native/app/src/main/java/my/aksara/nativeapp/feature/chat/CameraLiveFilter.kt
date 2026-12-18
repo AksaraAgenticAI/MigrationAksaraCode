@@ -52,7 +52,7 @@ internal enum class CameraLiveFilter(val label:String,val saturation:Float,val r
     }
 
     suspend fun save(context:Context,source:Uri,output:File)=withContext(Dispatchers.IO){
-        val input=CameraImagePipeline.decode(context,source,4096,8_000_000L)
+        val input=CameraImagePipeline.decodeFullResolution(context,source)
         try{
             currentCoroutineContext().ensureActive()
             val result=Bitmap.createBitmap(input.width,input.height,Bitmap.Config.ARGB_8888)

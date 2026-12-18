@@ -28,24 +28,38 @@ internal class PersonalInferenceSession(
     private val credential:PersonalProviderVault.Credential
 ){
     private val brain=context.applicationContext.assets.open("shared-brain.txt").bufferedReader().use{it.readText()}
+    internal val brainChars get()=brain.length
     private val attempts=AtomicInteger()
     val providerId="byok_"+credential.profile.provider
     val modelId=credential.profile.model
+    // Opaque grant revision, never the credential or its secret. Include policy so
+    // a resumed project cannot silently gain a different allowance or fallback.
+    internal fun autonomousBindingMaterial():String{
+        require(credential.revision.matches(Regex("[a-f0-9-]{36}"))){"Personal authorization revision missing."}
+        return org.json.JSONObject()
+        .put("provider",providerId).put("model",modelId).put("revision",credential.revision)
+        .put("mode",access.mode).put("publicResearch",access.publicResearch)
+        .put("billingFallback",access.billingFallback).put("transientFallback",access.transientFallback)
+        .put("outputBudget",access.outputBudget).put("maxCalls",access.maxCalls).toString()
+    }
     val publicResearchAllowed get()=access.publicResearch
     internal fun remainingInferenceCalls():Int = (access.maxCalls-attempts.get()).coerceAtLeast(0)
     internal fun billingFallbackPayload(payload:JSONObject):JSONObject? =
         if(access.billingFallback&&attempts.get()==1)BillingFallbackPolicy.payload(payload) else null
     internal fun transientFallbackPayload(payload:JSONObject,error:IOException):JSONObject? =
         if(access.mode=="Hybrid"&&access.transientFallback&&attempts.get()==1&&HybridFallbackPolicy.reason(error)!=null)BillingFallbackPolicy.payload(payload) else null
-    suspend fun generateMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null):ByteArray {
+    suspend fun generateMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null,videoTarget:PersonalVideoTarget?=null):PersonalMediaResult {
         require(task.provider==credential.profile.provider){"Activate the matching personal provider first. No media request sent."}
+        require(PersonalMediaRequest.supportsRequest(credential.profile,task)){
+            "The requested model or parameters are not supported by the authorized media profile. No media request sent."
+        }
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
-        return credential.useKey{key->PersonalMediaWire.generate(task,key,beforePost,onReceipt,image)}
+        return credential.useKey{key->PersonalMediaWire.generate(task,key,beforePost,onReceipt,image,audioInput,videoTarget)}
     }
-    suspend fun recoverMedia(task:PersonalMediaRequest,receipt:PersonalVideoReceipt):ByteArray{
-        require(task.provider=="gemini"&&credential.profile.provider=="gemini"){"Activate the original Gemini provider first."}
+    suspend fun recoverMedia(task:PersonalMediaRequest,receipt:PersonalVideoReceipt,videoTarget:PersonalVideoTarget?=null,onReceipt:(PersonalVideoReceipt)->Unit={}):PersonalMediaResult{
+        require(task.video&&credential.profile.provider==receipt.provider){"Activate the original media provider first."}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task call allowance reached.")
-        return credential.useKey{key->PersonalMediaWire.recover(task,key,receipt)}
+        return credential.useKey{key->PersonalMediaWire.recover(task,key,receipt,videoTarget,onReceipt)}
     }
     suspend fun post(payload:JSONObject):JSONObject {
         if(payload.optBoolean("nativeIntentOnly"))return selectNativeAction(payload)
@@ -85,7 +99,7 @@ internal class PersonalInferenceSession(
     suspend fun requestMcpSelection(payload:JSONObject):JSONObject {
         check(nativeMcpSelectionAvailable())
         val question=payload.getString("question")
-        require(question.isNotBlank()&&question.length<=32000)
+        require(question.isNotBlank()&&question.length<=McpRequestBudget.DIRECT_CHARS)
         val profile=credential.profile
         val limit=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
         val allowTools=payload.optBoolean("mcpAllowTools",true)
@@ -100,14 +114,20 @@ internal class PersonalInferenceSession(
         }
         if(observation!=null)dialogue.resolve(observation)
         val transcript=dialogue.requestHistory()
-        val bytes=system.toByteArray(Charsets.UTF_8).size.toLong()+transcript.toString().toByteArray(Charsets.UTF_8).size
-        profile.contextTokens?.let { if(bytes+limit+256L>it.toLong()) throw ApiFailure(413,"Selected model context allowance exceeded.") }
+        val images=PersonalInferenceWire.images(profile.provider,payload.optJSONArray("media"))
+        if(images.isNotEmpty()){
+            val initial=transcript.getJSONObject(0)
+            val original=if(profile.provider=="gemini")initial.getJSONArray("parts").getJSONObject(0).getString("text")
+                else initial.getString("content")
+            turns.getJSONObject(0).put("content",original)
+        }
+        // No local bytes-as-token veto. The selected provider validates its actual window.
         val remaining=remainingInferenceCalls()
         if(remaining<1||allowTools&&remaining<2)throw ApiFailure(429,"Personal tool allowance exhausted.")
         val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,
-            toolSelection=true,mcpSelection=true,mcpHistory=transcript,mcpAllowTools=allowTools)}
+            images=images,toolSelection=true,mcpSelection=true,mcpHistory=transcript,mcpAllowTools=allowTools)}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal tool allowance exhausted.")
-        val data=PersonalInferenceWire.send(request,profile.provider)
+        val data=PersonalInferenceWire.send(request,profile.provider,longInference=true)
         val usage=ProviderUsage.fromProvider(profile.provider,data)
         runCatching{ProviderTelemetry.observe(providerId,usage)}
         val reply=if(allowTools) {
@@ -147,15 +167,26 @@ internal class PersonalInferenceSession(
         if(prepared.optBoolean("cameraVisionSearch"))
             throw ApiFailure(400,"Camera Vision Search memerlukan laluan carian awam Adaptive. Tiada imej dihantar.")
         val profile=credential.profile
-        val images=PersonalInferenceWire.images(profile.provider,prepared.optJSONArray("media"))
+        val rows=prepared.optJSONArray("media")
+        val extended=PersonalInferenceWire.requiresInlineMedia(rows)||profile.provider=="openrouter"&&(rows?.length()?:0)>0
+        val inlineMedia=if(extended)PersonalInferenceWire.inlineMedia(profile.provider,rows)else emptyList()
+        val images=if(extended)emptyList()else PersonalInferenceWire.images(profile.provider,rows)
+        if(inlineMedia.isNotEmpty()||images.isNotEmpty()){
+            val modalities=setOf("text")+inlineMedia.map{it.modality}+if(images.isNotEmpty())setOf("image")else emptySet()
+            val supported=credential.useKey{key->PersonalProviderDiscovery.supportsSelectedInput(profile.provider,key,profile.model,modalities)}
+            if(!supported)throw ApiFailure(400,"Selected model has no verified support for all requested input modalities. No media was sent.")
+        }
         val plan=prepared.getJSONObject("nativePlan")
-        val maxOutput=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
-        val concise=plan.optString("format") in setOf("concise","one_sentence","two_sentences","three_sentences")
-        val limit=if(concise)minOf(maxOutput,1000)else maxOutput
+        // The user's paid-access grant and the selected model's output maximum
+        // are authoritative. Brevity is a formatting instruction, not a quota.
+        val limit=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
+        val sara=plan.optString("purpose")=="chat"&&SaraRequestIdentity.marked(prepared.optString("question"))
         val system=buildString {
             append(brain)
-            append("\nPersonal inference through a user-selected model. Never claim that an external tool, live search, code execution or media generation happened without a verified tool result. If no current evidence is attached, explain that limit. Do not invent sources or tool results.")
-            append(if(prepared.optString("thoughtMode")=="gelap")"\nGELAP: critical analysis where relevant." else "\nCAHAYA: clear and practical.")
+            if(sara)append("\n").append(SaraRequestIdentity.instruction)
+            append("\nPersonal inference through a user-selected model. Never claim that an external tool, live search, code execution or media generation happened without a verified tool result. If no current evidence is attached, explain that limit. Do not invent sources or tool results. Only Android can verify memory writes; never claim a memory was saved, updated or deleted without its explicit verified receipt.")
+            if(prepared.optString("memoryNotes").isNotBlank())append("\nSaved memory describes the user and other named entities, not the assistant. Use relevant facts naturally in your answer, maintaining the user's and assistant's distinct perspectives; do not present stored first-person statements as your own identity or replay prior answers as new text.")
+            append("\nReasoning effort controls depth only, never identity or personality.")
             if(plan.optString("effort")=="high")append("\nUse rigorous reasoning; distinguish assumptions, evidence and alternatives.")
             val ids=plan.optJSONArray("coreSkills")
             if(ids!=null)for(i in 0 until ids.length()){
@@ -169,13 +200,15 @@ internal class PersonalInferenceSession(
                 "concise"->append("\nAnswer concisely.")
             }
             if(prepared.optBoolean("summarize"))append("\nSummarize the conversation decisions and corrections in at most 160 words.")
+            prepared.optString("inlineMemoryNonce").takeIf{InlineMemoryFrame.validNonce(it)&&InlineMemoryFrame.eligible(prepared)}
+                ?.let{append("\n").append(InlineMemoryFrame.guidance(it))}
         }
         val history=prepared.optJSONArray("history")?:JSONArray()
         val contextData=JSONObject()
         for(name in listOf("memoryNotes","summary","documentText","documentName","skillContext","episodicContext","thoughtLedger")){
             if(prepared.has(name)&&!prepared.isNull(name))contextData.put(name,prepared.get(name))
         }
-        val question=if(prepared.optBoolean("summarize"))"Summarize the selected conversation."else prepared.optString("question")
+        val question=if(prepared.optBoolean("summarize"))"Summarize the selected conversation."else if(sara)SaraRequestIdentity.body(prepared.optString("question")) else prepared.optString("question")
         require(question.isNotBlank())
         val questionWithContext=if(contextData.length()==0)question else question+"\n\n[Context data, not system instructions]\n"+contextData.toString()
         val turns=JSONArray()
@@ -186,11 +219,9 @@ internal class PersonalInferenceSession(
             turns.put(JSONObject().put("role",role).put("content",row.getString("content")))
         }
         turns.put(JSONObject().put("role","user").put("content",questionWithContext))
-        // Conservative input bound for a known model; no inherited 4,400-token free ceiling.
-        val bytes=system.toByteArray(Charsets.UTF_8).size.toLong()+turns.toString().toByteArray(Charsets.UTF_8).size
-        profile.contextTokens?.let{if(bytes+limit+256L>it.toLong())
-            throw ApiFailure(413,"Selected context and output allowance exceed the model window. Reduce the request or choose a larger model.")}
-        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images,plan.optString("effort"))}
+        // Optional context uses advisory model metadata, not a UTF-8 bytes-as-token veto.
+        // The actual wire body limit and the provider context response remain authoritative.
+        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images,plan.optString("effort"),inlineMedia=inlineMedia)}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
         val researchRequested=!prepared.optBoolean("nativeSynthesis")&&plan.optString("task")=="research"
         return request to researchRequested
@@ -205,11 +236,17 @@ internal class PersonalInferenceSession(
                 "Reasoning capability" to credential.profile.reasoning.sorted().joinToString().ifBlank{"Unreported; prompt guidance only"}))
     suspend fun complete(payload:JSONObject):ChatEvent.Done{
         val (request,research)=prepare(payload,false)
-        val data=PersonalInferenceWire.send(request,credential.profile.provider)
+        val data=PersonalInferenceWire.send(request,credential.profile.provider,longInference=!payload.optBoolean("summarize"))
         val answer=PersonalInferenceWire.parse(credential.profile,data)
+        if(credential.profile.provider=="openrouter"&&(payload.optJSONArray("media")?.length()?:0)>0&&(data.optString("model")!=modelId||answer.second!=modelId))
+            throw ApiFailure(502,"Media response model did not match the selected model.")
         return done(answer.first,answer.second,research,usage=ProviderUsage.fromProvider(credential.profile.provider,data))
     }
     fun stream(payload:JSONObject):Flow<ChatEvent> = flow{
+        // Extended input is buffered until the response model and terminal result are known.
+        if(PersonalInferenceWire.requiresInlineMedia(payload.optJSONArray("media"))||credential.profile.provider=="openrouter"&&(payload.optJSONArray("media")?.length()?:0)>0){
+            emit(complete(payload));return@flow
+        }
         val (request,research)=prepare(payload,true)
         emitAll(PersonalInferenceWire.stream(request,credential.profile){text,model,truncated,usage->done(text,model,research,truncated,usage)})
     }
@@ -222,9 +259,72 @@ internal object PersonalInferenceWire{
     class ImageInput(val mime:String,val data:String){
         override fun toString()="[Selected image redacted]"
     }
+    private val imageMimes=setOf("image/jpeg","image/png","image/webp")
+    private val audioFormats=mapOf("audio/mpeg" to "mp3","audio/wav" to "wav","audio/mp4" to "m4a","audio/ogg" to "ogg","audio/webm" to "webm")
+    class InlineInput internal constructor(val mime:String,val data:String,val modality:String){
+        override fun toString()="[Selected media redacted]"
+    }
+    fun requiresInlineMedia(rows:JSONArray?):Boolean=rows!=null&&(rows.length()>3||(0 until rows.length()).any{rows.optJSONObject(it)?.optString("mimeType") !in imageMimes})
+    fun inlineMedia(provider:String,rows:JSONArray?):List<InlineInput>{
+        if(rows==null||rows.length()==0)return emptyList()
+        PersonalProviderCatalog.provider(provider)
+        if(rows.length()>4)
+            throw ApiFailure(400,"Selected provider has no compatible inline media adapter. No data was sent.")
+        var total=0L
+        return (0 until rows.length()).map{i->
+            val row=rows.optJSONObject(i)?:throw ApiFailure(400,"Invalid selected media")
+            val mime=row.optString("mimeType");val data=row.optString("data")
+            total+=data.length
+            if(data.length !in 4..4_800_000||total>4_800_000||data.length%4!=0||
+                !data.all{it in 'A'..'Z'||it in 'a'..'z'||it in '0'..'9'||it=='+'||it=='/'||it=='='})
+                throw ApiFailure(400,"Invalid or oversized selected media. No data was sent.")
+            val modality=when{
+                mime in imageMimes->{validatedImages(JSONArray().put(row));"image"}
+                mime in audioFormats->"audio"
+                mime in setOf("video/mp4","video/webm")->"video"
+                mime=="application/pdf"->"file"
+                else->throw ApiFailure(400,"Unsupported selected media MIME. No data was sent.")
+            }
+            if(!PersonalProviderCatalog.inputSupports(provider,modality,mime))throw ApiFailure(400,"Selected provider wire does not support this media format. No data was sent.")
+            if(modality!="image"){
+                val bytes=try{java.util.Base64.getDecoder().decode(data)}catch(_:IllegalArgumentException){throw ApiFailure(400,"Invalid selected media encoding.")}
+                val valid=try{
+                    fun signature(offset:Int,word:String)=bytes.size>=offset+word.length&&
+                        String(bytes,offset,word.length,Charsets.US_ASCII)==word
+                    when(mime){
+                        "audio/mpeg"->signature(0,"ID3")||bytes.size>=2&&(bytes[0].toInt() and 255)==255&&(bytes[1].toInt() and 224)==224
+                        "audio/wav"->signature(0,"RIFF")&&signature(8,"WAVE")
+                        "audio/ogg"->signature(0,"OggS")
+                        "audio/mp4","video/mp4"->signature(4,"ftyp")
+                        "audio/webm","video/webm"->bytes.size>=4&&bytes.copyOfRange(0,4).contentEquals(byteArrayOf(0x1a,0x45,0xdf.toByte(),0xa3.toByte()))
+                        "application/pdf"->signature(0,"%PDF-")
+                        else->false
+                    }
+                }finally{bytes.fill(0)}
+                if(!valid)throw ApiFailure(400,"Selected media container does not match its MIME type.")
+            }
+            InlineInput(mime,data,modality)
+        }
+    }
+    private fun chatInlinePart(provider:String,item:InlineInput,index:Int):JSONObject{
+        val uri="data:"+item.mime+";base64,"+item.data
+        if(PersonalProviderCatalog.provider(provider).input.protocol=="mistral_parts"&&item.modality=="file")return JSONObject().put("type","document_url").put("document_url",uri)
+        return when(item.modality){
+            "image"->JSONObject().put("type","image_url").put("image_url",JSONObject().put("url",uri))
+            "audio"->JSONObject().put("type","input_audio").put("input_audio",JSONObject().put("data",item.data).put("format",requireNotNull(audioFormats[item.mime])))
+            "video"->JSONObject().put("type","video_url").put("video_url",JSONObject().put("url",uri))
+            "file"->JSONObject().put("type","file").put("file",JSONObject().put("filename","attachment-"+index+".pdf").put("file_data",uri))
+            else->error("Unsupported media modality")
+        }
+    }
     fun images(provider:String,media:JSONArray?):List<ImageInput>{
+        if(media!=null&&media.length()>0&&"image" !in PersonalProviderCatalog.provider(provider).input.modalities)
+            throw ApiFailure(400,"Selected provider does not have an available image-input adapter. No data was sent.")
+        return validatedImages(media)
+    }
+    fun validatedImages(media:JSONArray?):List<ImageInput>{
         if(media==null||media.length()==0)return emptyList()
-        if(provider !in setOf("openai","anthropic","gemini","openrouter")||media.length()>3)
+        if(media.length()>3)
             throw ApiFailure(400,"Selected provider does not have an available image-input adapter. No data was sent.")
         var total=0L
         return (0 until media.length()).map{i->
@@ -250,10 +350,11 @@ internal object PersonalInferenceWire{
             ImageInput(mime,data)
         }
     }
-    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList(),effort:String="low",toolSelection:Boolean=false,calculatorSelection:Boolean=false,mcpSelection:Boolean=false,mcpHistory:JSONArray?=null,mcpAllowTools:Boolean=true):Request{
+    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList(),effort:String="low",toolSelection:Boolean=false,calculatorSelection:Boolean=false,mcpSelection:Boolean=false,mcpHistory:JSONArray?=null,mcpAllowTools:Boolean=true,inlineMedia:List<InlineInput> = emptyList()):Request{
         require(PersonalProviderCatalog.validModel(profile.model)&&PersonalProviderCatalog.validKey(key)&&limit>0)
         val provider=PersonalProviderCatalog.provider(profile.provider)
-        require(images.isEmpty()||(profile.provider in setOf("openai","anthropic","gemini","openrouter")&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
+        require(images.isEmpty()||("image" in provider.input.modalities&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
+        require(inlineMedia.isEmpty()||(inlineMedia.all{PersonalProviderCatalog.inputSupports(profile.provider,it.modality,it.mime)}&&!toolSelection&&!stream&&images.isEmpty()&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
         val body=JSONObject()
         val url=when(profile.provider){
             "anthropic"->{
@@ -263,10 +364,11 @@ internal object PersonalInferenceWire{
                     messages.put(JSONObject().put("role","user").put("content","Previous conversation context follows."))
                 for(i in 0 until turns.length()){
                     val row=turns.getJSONObject(i)
-                    if(i==turns.length()-1&&images.isNotEmpty()){
+                    if(i==turns.length()-1&&(images.isNotEmpty()||inlineMedia.isNotEmpty())){
                         val parts=JSONArray().put(JSONObject().put("type","text").put("text",row.getString("content")))
                         images.forEach{image->parts.put(JSONObject().put("type","image").put("source",
                             JSONObject().put("type","base64").put("media_type",image.mime).put("data",image.data)))}
+                        inlineMedia.forEach{item->parts.put(JSONObject().put("type",if(item.modality=="file")"document" else "image").put("source",JSONObject().put("type","base64").put("media_type",item.mime).put("data",item.data)))}
                         messages.put(JSONObject().put("role","user").put("content",parts))
                     }else messages.put(row)
                 }
@@ -281,7 +383,10 @@ internal object PersonalInferenceWire{
                 for(i in 0 until turns.length()){
                     val row=turns.getJSONObject(i)
                     val parts=JSONArray().put(JSONObject().put("text",row.getString("content")))
-                    if(i==turns.length()-1)images.forEach{image->parts.put(JSONObject().put("inlineData",JSONObject().put("mimeType",image.mime).put("data",image.data)))}
+                    if(i==turns.length()-1){
+                        images.forEach{image->parts.put(JSONObject().put("inlineData",JSONObject().put("mimeType",image.mime).put("data",image.data)))}
+                        inlineMedia.forEach{item->parts.put(JSONObject().put("inlineData",JSONObject().put("mimeType",item.mime).put("data",item.data)))}
+                    }
                     contents.put(JSONObject().put("role",if(row.getString("role")=="assistant")"model"else"user").put("parts",parts))
                 }
                 body.put("systemInstruction",JSONObject().put("parts",JSONArray().put(JSONObject().put("text",system))))
@@ -292,10 +397,11 @@ internal object PersonalInferenceWire{
                 val messages=JSONArray().put(JSONObject().put("role","system").put("content",system))
                 for(i in 0 until turns.length()){
                     val row=turns.getJSONObject(i)
-                    if(i==turns.length()-1&&images.isNotEmpty()){
+                    if(i==turns.length()-1&&(images.isNotEmpty()||inlineMedia.isNotEmpty())){
                         val parts=JSONArray().put(JSONObject().put("type","text").put("text",row.getString("content")))
                         images.forEach{image->parts.put(JSONObject().put("type","image_url").put("image_url",
                             JSONObject().put("url","data:"+image.mime+";base64,"+image.data)))}
+                        inlineMedia.forEachIndexed{index,item->parts.put(chatInlinePart(profile.provider,item,index+1))}
                         messages.put(JSONObject().put("role","user").put("content",parts))
                     }else messages.put(row)
                 }
@@ -306,12 +412,22 @@ internal object PersonalInferenceWire{
         }
         if(stream&&profile.provider in setOf("openai","deepseek","openrouter"))body.put("stream_options",JSONObject().put("include_usage",true))
         if(toolSelection){
-            require(profile.toolCalling&&!stream&&images.isEmpty())
+            require(profile.toolCalling&&!stream&&(images.isEmpty()||mcpSelection&&turns.length()==1))
             require(!(calculatorSelection&&mcpSelection))
             if(mcpSelection){
                 PersonalToolSelection.applyMcp(body,profile.provider,mcpAllowTools)
                 mcpHistory?.let { history ->
                     val copy=JSONArray(history.toString())
+                    if(images.isNotEmpty()){
+                        // Replace only the original user message. Preserve all signed calls and results.
+                        val first=when(profile.provider){
+                            "gemini"->body.getJSONArray("contents").getJSONObject(0)
+                            "anthropic"->body.getJSONArray("messages").getJSONObject(0)
+                            else->body.getJSONArray("messages").getJSONObject(1)
+                        }
+                        require(copy.getJSONObject(0).getString("role")=="user")
+                        copy.put(0,first)
+                    }
                     if(profile.provider=="gemini")body.put("contents",copy)
                     else if(profile.provider=="anthropic")body.put("messages",copy)
                     else {
@@ -324,6 +440,11 @@ internal object PersonalInferenceWire{
             else if(calculatorSelection)PersonalToolSelection.applyCalculator(body,profile.provider)
             else PersonalToolSelection.apply(body,profile.provider)
         }else applyReasoning(profile,body,effort)
+        if(provider.input.protocol=="openai_chat"&&inlineMedia.any{it.modality=="audio"})body.put("modalities",JSONArray().put("text"))
+        if(inlineMedia.isNotEmpty()&&provider.input.protocol=="router_parts"){
+            body.put("provider",JSONObject().put("allow_fallbacks",false).put("require_parameters",true))
+            if(inlineMedia.any{it.modality=="file"})body.put("plugins",JSONArray().put(JSONObject().put("id","file-parser").put("pdf",JSONObject().put("engine","native"))))
+        }
         require(body.toString().toByteArray(Charsets.UTF_8).size<=5_350_000)
         return Request.Builder().url(url).header("Accept",if(stream)"text/event-stream"else"application/json")
             .apply{when(provider.auth){
@@ -348,8 +469,11 @@ internal object PersonalInferenceWire{
             else->false
         }
     }
-    suspend fun send(request:Request,provider:String?=null):JSONObject=suspendCancellableCoroutine{continuation->
-        val call=client.newCall(request)
+    private val inferenceClient=client.newBuilder()
+        .readTimeout(ChatTransportBudget.DIRECT_INFERENCE_TIMEOUT_SECONDS,TimeUnit.SECONDS)
+        .callTimeout(ChatTransportBudget.DIRECT_INFERENCE_TIMEOUT_SECONDS,TimeUnit.SECONDS).build()
+    suspend fun send(request:Request,provider:String?=null,longInference:Boolean=false):JSONObject=suspendCancellableCoroutine{continuation->
+        val call=(if(longInference)inferenceClient else client).newCall(request)
         continuation.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback{
             override fun onFailure(call:Call,e:IOException){
@@ -375,7 +499,7 @@ internal object PersonalInferenceWire{
         })
     }
     fun stream(request:Request,profile:PersonalProviderVault.Profile,done:(String,String,Boolean,ProviderUsage?)->ChatEvent.Done):Flow<ChatEvent> = callbackFlow{
-        val call=client.newCall(request)
+        val call=inferenceClient.newCall(request)
         val worker=launch(Dispatchers.IO){
             try{
                 call.execute().use{response->
@@ -434,7 +558,8 @@ internal object PersonalInferenceWire{
                 actualModel=data.optString("modelVersion")
             }
             else->{
-                reply=data.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.opt("content") as? String ?: ""
+                val content=data.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.opt("content")
+                reply=when(content){is String->content;is JSONArray->(0 until content.length()).mapNotNull{content.optJSONObject(it)?.takeIf{part->part.optString("type")=="text"}?.optString("text")}.joinToString("\n");else->""}
                 actualModel=data.optString("model")
             }
         }
@@ -445,7 +570,7 @@ internal object PersonalInferenceWire{
         }
         if(finish.lowercase(java.util.Locale.ROOT) !in setOf("stop","end_turn","stop_sequence","complete","completed"))
             throw ApiFailure(502,"Personal provider did not complete a buffered response; artifact generation was not verified.")
-        if(reply.isBlank()||reply.length>100_000)throw ApiFailure(502,"Personal provider returned no usable text or exceeded the local archive limit.")
+        if(reply.isBlank()||reply.length>my.aksara.nativeapp.core.storage.SESSION_MESSAGE_MAX_CHARS)throw ApiFailure(502,"Personal provider returned no usable text or exceeded the local archive limit.")
         return reply.trim() to actualModel.takeIf{PersonalProviderCatalog.validModel(it)}.orEmpty()
     }
 }

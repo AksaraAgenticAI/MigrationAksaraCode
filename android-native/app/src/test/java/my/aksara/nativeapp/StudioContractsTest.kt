@@ -33,6 +33,8 @@ class StudioContractsTest {
         val templates=my.aksara.nativeapp.feature.studio.StudioTemplates.all
         assertEquals(16,templates.size)
         assertEquals(16,templates.map{it.id}.distinct().size)
+        assertEquals(16,templates.map{it.artwork}.distinct().size)
+        assertTrue(templates.all{my.aksara.nativeapp.core.design.HumanisticArtwork.asset(it.artwork)!=null})
         templates.forEach{StudioRules.cloud("klein",it.ratio,"balanced",null);StudioRules.prompt(it.prompt)}
         assertEquals(15,my.aksara.nativeapp.feature.studio.StudioPromptIdeas.all.size)
         my.aksara.nativeapp.feature.studio.StudioPromptIdeas.all.forEach{StudioRules.prompt(it.prompt)}

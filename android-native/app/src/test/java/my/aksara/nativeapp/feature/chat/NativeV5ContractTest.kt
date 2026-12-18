@@ -10,6 +10,10 @@ class NativeV5ContractTest{
   requireNotNull(identity)
   assertFalse(identity.contains("Shaiful Ridhwan"))
   assertTrue(identity.contains("BYOK"))
+  assertTrue(identity.startsWith("Aku Aksara,"))
+  assertFalse(identity.contains("Aksara A.I",ignoreCase=true))
+  assertEquals(identity,NativeIdentity.answer("Apa itu Aksara?"))
+  assertEquals(NativeIdentity.answer("Siapa pembangun Aksara A.I.?"),NativeIdentity.answer("Siapa pembangun Aksara?"))
   assertTrue(NativeIdentity.answer("Siapa pembangun Aksara A.I.?").orEmpty().contains("Shaiful Ridhwan"))
   assertTrue(identity.contains("Native Gateway"))
   for(q in listOf("Sape ko?","Kau siapa?","Apa itu Aksara A.I.?","Apa itu Aksara AI","Who are you?","Siapa pembangun Aksara A.I.?")){

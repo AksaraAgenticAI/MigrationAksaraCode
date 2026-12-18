@@ -1,7 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.net.Uri
-import my.aksara.nativeapp.BuildConfig
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import kotlinx.coroutines.Dispatchers
@@ -18,9 +17,7 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 internal enum class AksaraStreamProvider(val label: String) {
-    AUDIUS("Audius"),
-    JAMENDO("Jamendo"),
-    RADIO_BROWSER("Radio Browser")
+    RADIO_BROWSER("Radio Browser"), CCMIXTER("ccMixter"), ARCHIVE("Internet Archive"), OPENVERSE("Openverse"), INCOMPETECH("Incompetech")
 }
 
 internal data class AksaraStreamTrack(
@@ -34,13 +31,15 @@ internal data class AksaraStreamTrack(
     val durationMs: Long?,
     val capability: String,
     val attribution: String?,
-    val licenseUrl: String?
+    val licenseUrl: String?,
+    val sourceUrl: String? = null
 ) {
     fun toMediaItem(): MediaItem {
         val metadata = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
             .apply {
+                attribution?.let { setDescription(it) }
                 album?.let { setAlbumTitle(it) }
                 artworkUrl?.let { setArtworkUri(Uri.parse(it)) }
             }
@@ -77,95 +76,10 @@ internal object AksaraStreamingCatalog {
         query: String,
         radioCountry: String = DEFAULT_RADIO_COUNTRY
     ): List<AksaraStreamTrack> = withContext(Dispatchers.IO) {
-        val cleanQuery = query.trim().take(300)
+        val cleanQuery = query.trim()
         when (provider) {
-            AksaraStreamProvider.AUDIUS -> if (cleanQuery.isBlank()) emptyList() else searchAudius(cleanQuery)
-            AksaraStreamProvider.JAMENDO -> if (cleanQuery.isBlank()) emptyList() else searchJamendo(cleanQuery)
             AksaraStreamProvider.RADIO_BROWSER -> searchRadioBrowser(cleanQuery, radioCountry)
-        }
-    }
-
-    private suspend fun searchAudius(query: String): List<AksaraStreamTrack> {
-        // Audius public client API key is optional for public read endpoints.
-        // Never package an API secret or an authenticated bearer token here.
-        val apiKey = BuildConfig.AUDIUS_API_KEY
-        val url = HttpUrl.Builder()
-            .scheme("https")
-            .host("api.audius.co")
-            .addPathSegments("v1/tracks/search")
-            .addQueryParameter("query", query)
-            .addQueryParameter("limit", "25")
-            .apply { if(apiKey.isBlank()) addQueryParameter("app_name", "Aksara AI") }
-            .build()
-        val request = Request.Builder().url(url).apply {
-            if(apiKey.isNotBlank()) header("x-api-key", apiKey)
-        }.get().build()
-        val root = executeJson(request)
-        val data = root.optJSONArray("data") ?: return emptyList()
-        return (0 until data.length()).mapNotNull { index ->
-            val item = data.optJSONObject(index) ?: return@mapNotNull null
-            val id = item.optString("id").takeIf(String::isNotBlank) ?: return@mapNotNull null
-            val title = item.optString("title").takeIf(String::isNotBlank) ?: "Untitled track"
-            val user = item.optJSONObject("user")
-            val artist = user?.optString("name")?.takeIf(String::isNotBlank) ?: "Audius artist"
-            val artwork = item.optJSONObject("artwork")
-            val artworkUrl = artwork?.optString("480x480")?.takeIf(String::isNotBlank)
-                ?: artwork?.optString("150x150")?.takeIf(String::isNotBlank)
-            val streamUrl = HttpUrl.Builder()
-                .scheme("https")
-                .host("api.audius.co")
-                .addPathSegments("v1/tracks")
-                .addPathSegment(id)
-                .addPathSegment("stream")
-                .apply {
-                    if(apiKey.isNotBlank()) addQueryParameter("api_key", apiKey)
-                    else addQueryParameter("app_name", "Aksara AI")
-                }
-                .build()
-                .toString()
-            val duration = item.optLong("duration", 0L).takeIf { it > 0L }?.times(1000L)
-            AksaraStreamTrack(
-                id, title, artist, item.optString("album_name").takeIf(String::isNotBlank),
-                artworkUrl?.let(::safeStreamUrl), streamUrl, AksaraStreamProvider.AUDIUS, duration,
-                "Provider stream · access checked on playback",
-                "Audius · $artist", null
-            )
-        }
-    }
-
-    private suspend fun searchJamendo(query: String): List<AksaraStreamTrack> {
-        val clientId = BuildConfig.JAMENDO_CLIENT_ID
-        if (clientId.isBlank()) {
-            throw IOException("Jamendo belum dikonfigurasi. Tambah JAMENDO_CLIENT_ID pada environment/Gradle properties.")
-        }
-        val url = HttpUrl.Builder()
-            .scheme("https")
-            .host("api.jamendo.com")
-            .addPathSegments("v3.0/tracks")
-            .addQueryParameter("client_id", clientId)
-            .addQueryParameter("format", "json")
-            .addQueryParameter("limit", "25")
-            .addQueryParameter("search", query)
-            .addQueryParameter("audioformat", "mp32")
-            .addQueryParameter("include", "licenses,musicinfo")
-            .build()
-        val root = executeJson(Request.Builder().url(url).get().build())
-        val data = root.optJSONArray("results") ?: return emptyList()
-        return (0 until data.length()).mapNotNull { index ->
-            val item = data.optJSONObject(index) ?: return@mapNotNull null
-            val id = item.optString("id").takeIf(String::isNotBlank) ?: return@mapNotNull null
-            val streamUrl = safeStreamUrl(item.optString("audio")) ?: return@mapNotNull null
-            val title = item.optString("name").takeIf(String::isNotBlank) ?: "Untitled track"
-            val artist = item.optString("artist_name").takeIf(String::isNotBlank) ?: "Jamendo artist"
-            val license = item.optString("license_ccurl").takeIf(String::isNotBlank)
-            AksaraStreamTrack(
-                id, title, artist, item.optString("album_name").takeIf(String::isNotBlank),
-                safeStreamUrl(item.optString("image")), streamUrl,
-                AksaraStreamProvider.JAMENDO,
-                item.optLong("duration", 0L).takeIf { it > 0L }?.times(1000L),
-                "Jamendo stream · license shown when supplied",
-                "Jamendo · $artist", license
-            )
+            else -> AksaraOpenMusic.page(cleanQuery).tracks
         }
     }
 
@@ -232,7 +146,7 @@ internal object AksaraStreamingCatalog {
                 id, title, country ?: "Radio Browser", null,
                 safeStreamUrl(item.optString("favicon")), safeUrl,
                 AksaraStreamProvider.RADIO_BROWSER, null,
-                "Live radio stream · station availability may change",
+                "Live radio stream",
                 "Radio Browser · $title", null
             )
         }

@@ -122,8 +122,14 @@ test("Camera live optical source is isolated from capture, bounded and uses shar
   assert.match(glass,/NativeResourceGovernor\.allowExtraWork\(context\)/);
   assert.match(glass,/MAX_COPY_EDGE=480/);
   assert.match(glass,/Image\(sample\.image,contentDescription=null,modifier=modifier\.hazeSource\(backdrop\)/);
-  assert.match(glass,/AksaraGlassSurface\(modifier/);
-  assert.match(glass,/role=if\(ready\)LiquidGlassRole\.Floating else LiquidGlassRole\.Row/);
+  assert.match(glass,/Box\(modifier\.clip\(shape\)\)/);
+  assert.match(glass,/hazeEffect\(haze,style\)/);
+  assert.match(glass,/fun tint\(\):Color=Color\.Black\.copy\(alpha=\.24f\)/);
+  const chrome=glass.slice(glass.indexOf("internal fun CameraGlassChrome"));
+  assert.doesNotMatch(chrome,/AksaraGlassSurface\(|Modifier\.shadow|refractionScale/);
+  assert.match(camera,/Modifier\.align\(Alignment\.CenterStart\).*CameraControl\("close"/);
+  assert.match(camera,/CameraGlassChrome\(Modifier\.size\(40\.dp\)/);
+  assert.doesNotMatch(glass,/lightBand|role=if\(ready\)/);
   assert.doesNotMatch(glass,/PixelCopy|ImageAnalysis\.Builder|ImageCapture\.Builder|VideoCapture\.withOutput|RuntimeShader/);
 });
 
@@ -134,7 +140,7 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   const hub=read(main+"feature/chat/AksaraHub.kt");
   const camera=read(main+"feature/chat/CameraVisionDialog.kt");
   const skills=read(main+"feature/chat/OfficialPluginsDialog.kt");
-  assert.ok(mcp.includes('if (customOpen) uiLabel("Custom MCP","MCP tersuai") else uiLabel("MCP Plugins","Plugin MCP")'));
+  assert.ok(mcp.includes('if (customOpen) uiLabel("Custom MCP","MCP tersuai") else "MCP"'));
   assert.match(mcp,/preferredHeight = if\(customOpen\) 520\.dp else androidx\.compose\.ui\.unit\.Dp\.Unspecified/);
   assert.match(mcp,/if \(customOpen\) Modifier\.fillMaxHeight\(\)\.verticalScroll\(rememberScrollState\(\)\) else Modifier/);
   assert.match(mcp,/\.padding\(AksaraSpacing\.dialogPadding\)/);
@@ -150,7 +156,14 @@ test("Post-release refinement keeps fixed directories, direct setup and shared p
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Summary","Ringkasan Memori"\)/);
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Memory Settings","Tetapan Memori"\)/);
   assert.match(settings,/MemoryNavigationRow\(uiLabel\("Clear Memory","Kosongkan Memori"\),\{confirmClearMemory=true\},enabled=canEdit,destructive=true\)/);
-  assert.match(settings,/if\(confirmClearMemory\)\{[\s\S]*?onMemory\(false,""\)/);
+  assert.match(settings,/if\(confirmClearMemory\)\{[\s\S]*?onClearMemory\(\);confirmClearMemory=false/);
+  const screen=read(main+"feature/chat/AksaraScreen.kt");
+  const overlay=read(main+"feature/chat/AksaraOverlay.kt");
+  const memoryOwner=read(main+"feature/chat/ChatViewModel.kt");
+  assert.match(screen,/onClearMemory=vm::clearMemory/);
+  assert.match(overlay,/onClearMemory=onClearMemory/);
+  assert.match(memoryOwner,/fun clearMemory\(\) = setMemoryInternal\(false,"",true\)/);
+  assert.match(memoryOwner,/personalGoals=if\(clearGoals\)emptyList\(\) else savedContext\.personalGoals/);
   assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)on else off,enabled=canEdit\)/);
   assert.ok(glyph.includes('Modifier.align(Alignment.Center).size(ProviderListIconSize)'));
   assert.ok(hub.includes('Arrangement.spacedBy(6.dp),enabled=false'));
@@ -184,7 +197,7 @@ test("App-owned native modals register with the workspace and never enable cross
   assert.match(focus,/focusRequester\(focusRequester\).focusable\(enabled=front\)/);
   assert.match(focus,/AksaraModalFocusLayer\(backdrop,progress/);
   assert.match(screen,/LocalAksaraModalRegistry provides modalRegistry/);
-  assert.match(screen,/aksaraModalForeground\(registeredFocusVisible\)/);
+  assert.match(screen,/aksaraModalForeground\(registeredFocusVisible\|\|\(!flatTheme&&saraHomeFocus>\.001f\)\)/);
   assert.match(screen,/AksaraRegisteredModalHost\(modalRegistry,workspaceBackdrop,registeredFocus\)/);
   assert.match(activity,/if\(showStorage\) AksaraNativeGlassDialog/);
   assert.doesNotMatch(activity,/storageBackdrop/);
@@ -209,9 +222,10 @@ test("Migrated semantic surfaces keep raw status identity separate from localize
   assert.match(appearance,/fun uiStatusLabel\(raw:String\)/);
   assert.match(appearance,/return localizedUiStatus\(raw,uiLabel\("en","ms"\)=="ms"\)/);
   assert.match(appearance,/if\(!malay\)return raw/);
-  assert.match(design,/"active","online","connected"/);
-  assert.match(design,/"verified","completed"/);
-  assert.match(design,/s=="installed" \|\| s.startsWith\("installed ·"\)/);
+  const status=design.slice(design.indexOf("fun status(label:String)"),design.indexOf("val disabled get()"));
+  assert.match(status,/else->secondary/);
+  assert.match(status,/"failed","error","offline"/);
+  assert.match(status,/"resource restricted","rate limited","cooldown","timeout"/);
   assert.match(providers,/privateStatus get\(\) = AksaraSemanticColour.status\("Private"\)/);
   assert.match(adaptive,/AksaraText\(uiStatusLabel\(providerStatus\)/);
   assert.match(voice,/AksaraText\(uiStatusLabel\(label\),size=11f,color=AksaraSemanticColour.status\(label\)/);
@@ -236,11 +250,17 @@ test("Global visual policy reaches real workspace backing, native text and metri
   assert.match(browser,/setBackgroundColor\(webBackdrop\)/);
 });
 
-test("Thinking Mode uses the owner-approved global palette in both ink variants",()=>{
+test("Thinking Mode follows the owner-approved neutral status palette",()=>{
   const design=read(main+"core/design/AksaraDesign.kt");
-  assert.match(design,/s=="quick thinking"->ink\(0xFFF4C5D1,0xFF90475A\)/);
-  assert.match(design,/s=="autonomous"->ink\(0xFF80CFC0,0xFF155D55\)/);
-  assert.match(design,/s=="deep reasoning"->ink\(0xFFD6B2DB,0xFF7C4282\)/);
+  const status=design.slice(design.indexOf("fun status(label:String)"),design.indexOf("val disabled get()"));
+  const thinking=read(main+"feature/chat/NativeThinkingContent.kt");
+  assert.match(status,/else->secondary/);
+  assert.doesNotMatch(status,/"quick thinking"|"autonomous"|"deep reasoning"|0xFFF4C5D1|0xFF80CFC0|0xFFD6B2DB/);
+  assert.match(status,/"failed","error","offline"/);
+  assert.match(status,/"resource restricted","rate limited","cooldown","timeout"/);
+  assert.match(thinking,/aksaraMotionColor\(AksaraSemanticColour.status\(thinkingModeLabel\(id\)\)\)/);
+  assert.match(thinking,/semantics\{selected=active==index\}/);
+  assert.match(thinking,/if\(active==index\) AksaraText\(uiLabel\("Selected","Dipilih"\)/);
 });
 
 test("retired neural overview stays removed while mounted provider glyph and vector controls remain",()=>{
@@ -277,24 +297,31 @@ test("Full tracked Android UI passes every existing pattern gate, including unch
 test("Neutral ink accessors retain the previous values and do not restore gold aliases",()=>{
  const design=read(main+"core/design/AksaraDesign.kt");
  assert.match(design,/val foregroundInk get\(\)=AksaraThemeState\.foreground/);
- assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
+ assert.match(design,/val highlightInk get\(\)=AksaraThemeState\.saraPalette\?\.let\{Color\(it\.foreground\)\} \?: if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
  assert.doesNotMatch(design,/\bval gold get\(|\bval accent get\(/);
  assert.match(design,/color==AksaraColors\.foregroundInk \|\| color==AksaraUnifiedGlass\.highlightInk/);
 });
 
 test("All connector catalogue entries use bundled marks at the shared provider size",()=>{
   const catalog=read(main+"core/mcp/McpConnectorCatalog.kt");
-  const design=read(main+"core/design/AksaraDesign.kt");
+  const artwork=read(main+"core/design/HumanisticArtwork.kt");
   const dialog=read(main+"feature/chat/AksaraConnectorsDialog.kt");
   const ids=[...catalog.matchAll(/Entry\("connector-([a-z]+)"/g)].map(m=>m[1]);
   assert.equal(new Set(ids).size,13);
+  const targets=[];
   for(const id of [...ids,"workspace"]){
-    assert.ok(design.includes('"connector-'+id+'" -> my.aksara.nativeapp.R.drawable.connector_'+id));
-    const vector=read("android-native/app/src/main/res/drawable/connector_"+id+".xml");
-    assert.match(vector,/^<vector .*android:width="23dp" android:height="23dp"/);
-    assert.match(vector,/<path android:pathData="/);
+    const match=artwork.match(new RegExp('"connector-'+id+'" to "([^"]+)"'));
+    assert.ok(match,id);
+    const asset=match[1];
+    targets.push(asset);
+    assert.ok(artwork.includes('"'+asset+'" to R.drawable.humanistic_'+asset.replace(/-/g,"_")),id);
   }
-  assert.ok(dialog.includes("AksaraIcon(item.id, Modifier.size(ProviderListIconSize))"));
+  assert.equal(new Set(targets).size,targets.length);
+  assert.ok(dialog.includes("AksaraIcon(item.id, Modifier.size(ProviderListIconSize),navigationInk=true)"));
+  for(const id of ["skills","mcp-plugins"]) assert.ok(dialog.includes(`icon="${id}",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy,navigationInk=true`));
+  const design=read(main+"core/design/AksaraDesign.kt");
+  assert.match(design,/iconSize:Dp\?=null, navigationInk:Boolean=false/);
+  assert.ok(design.includes("contentColor,navigationInk=navigationInk)"));
   const buttons = [...dialog.matchAll(/AksaraButton\((item\.name|"Google Workspace"),[^\n]+\n([^\n]+)/g)];
   assert.deepEqual(buttons.map(m=>m[1]),["item.name",'"Google Workspace"']);
   for(const [,label,params] of buttons){
@@ -302,6 +329,7 @@ test("All connector catalogue entries use bundled marks at the shared provider s
     assert.equal((params.match(/\biconSize\s*=/g)||[]).length,1);
     const icon=label==="item.name"?"item.id":'"connector-workspace"';
     assert.ok(params.includes("icon = "+icon+", iconSize = ProviderListIconSize"));
+    assert.ok(params.includes("navigationInk = true"));
   }
 });
 
@@ -321,7 +349,7 @@ test("post-176 refinement reuses the global selector and retains privacy control
   assert.ok(privacy.includes("SpeechFallbackConsent.set(context,choice==on)"));
   assert.ok(privacy.includes("activity.setVaultEnabled(choice==on)"));
   assert.ok(privacy.includes("activity::lockVault"));
-  assert.ok(design.includes("val wallpaperOpticalTint = Color(0x350A1722)"));
+  assert.ok(design.includes("val wallpaperOpticalTint get() = AksaraThemeState.saraPalette?.let{Color(it.optical)} ?: Color(0x350A1722)"));
   assert.ok(design.includes("val wallpaperOpticalBlur = 1.dp"));
   assert.ok(!design.includes("Color(0x550A1722)"));
   assert.ok(design.includes("const val modalFlatOpacity = .97f"));
@@ -346,4 +374,13 @@ test("visual hotfix keeps shared wallpaper optics and six privacy sections",()=>
   assert.ok(order.every((x,i)=>x>=0&&(i===0||x>order[i-1])));
   assert.doesNotMatch(body,/Connector Permissions|App Permissions/);
   assert.ok(body.indexOf('uiLabel("Voice Data"')<body.indexOf("System speech recognition may use"));
+});
+
+test("literal audio and navigation icons cannot silently fall back to help",()=>{
+  const {iconRegistry,literalIconViolations}=require("../scripts/global-ui-audit.cjs");
+  const ids=iconRegistry(read(main+"core/design/AksaraVectorIcons.kt"),read(main+"core/design/HumanisticArtwork.kt"));
+  const file=main+"feature/chat/VoiceNotesContent.kt";
+  for(const id of ["history","audio-play","volume","nararouter","stop"])assert.ok(ids.has(id),id);
+  assert.deepEqual(literalIconViolations(file,'AudioControl("history", label, action)',ids),[]);
+  assert.deepEqual(literalIconViolations(file,'AksaraIcon("missing-test-icon", Modifier)',ids),["unregistered-icon:missing-test-icon"]);
 });

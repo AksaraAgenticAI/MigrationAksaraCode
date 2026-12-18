@@ -64,21 +64,21 @@ internal fun AksaraSearchHub(
                 add(Triple("Launch OpenCode","code","launch-opencode"))
                 add(Triple("Launch Hermes","brain","launch-hermes"))
             } else add(Triple("Launch Linux","terminal","linux-page"))
-            add(Triple("Studio Antara","image","studio"))
-            add(Triple("Novel & Perpustakaan","book","literary-notice"))
+            add(Triple("Studio","image","studio"))
+            add(Triple("Literature","book","literary-notice"))
             add(Triple("Settings","settings","settings"))
             add(Triple("Account","user","settings:account"))
             add(Triple("Customize","palette","settings:customize"))
             add(Triple("Chat & Attachments","chat","settings:Chat & Lampiran"))
             add(Triple("Voice & Audio","voice","settings:Voice & Audio"))
             add(Triple("Memory & Privacy","shield","settings:Memori & Privasi"))
-            add(Triple("About Aksara","info","settings:Tentang Aksara"))
+            add(Triple("About","info","settings:Tentang Aksara"))
             add(Triple("Shared Workspace","file-text","explorer"))
             add(Triple("System Monitor","activity","monitor"))
         }
     }
     val matchingCommands=commands.filter { terms.isNotBlank() && it.first.contains(terms,ignoreCase=true) }
-    val profileName=LocalAksaraAccount.current?.name?:"Guest"
+    val profileName=LocalAksaraAccount.current?.name?:"Developer"
     val poems by produceState<List<PoemSearchHit>>(emptyList(),context,terms) {
         value=emptyList()
         if(terms.isNotBlank()) value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -92,7 +92,7 @@ internal fun AksaraSearchHub(
     fun back(){when {confirmDelete->confirmDelete=false;choosingSession->choosingSession=false;else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
-    AksaraGlassModal(onClose = {back()}, preferredHeight = if(management)androidx.compose.ui.unit.Dp.Unspecified else 720.dp) {
+    AksaraGlassModal(onClose = {back()}, preferredHeight = if(management)androidx.compose.ui.unit.Dp.Unspecified else 720.dp,refinedWallpaperOptics=!management) {
         Column((if(management)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(16.dp)) {
             AksaraDialogHeader(
                 if(management)uiLabel("Session","Sesi") else uiLabel("Message","Mesej"),
@@ -161,7 +161,7 @@ internal fun AksaraSearchHub(
                                     AksaraText(
                                         session.messages.size.toString() + uiLabel(if(session.messages.size==1)" message · " else " messages · "," mesej · ") +
                                             plainMessagePreview(session.messages.lastOrNull()?.text.orEmpty()).take(65),
-                                        size = 10f, line = 14f,
+                                        size = 12f, line = 16.8f, weight = 550,
                                         color = AksaraColors.muted
                                     )
                                 }

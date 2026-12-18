@@ -68,4 +68,17 @@ class NativeRuntimeOrchestratorTest {
         assertEquals(40,s.metrics.getValue("today.crypto").success)
         NativeRuntimeBus.reset()
     }
+
+    @Test fun runtimeSignalsPreserveActualStartAcrossActivePhasesAndClearOnTerminal(){
+        NativeRuntimeBus.reset()
+        try {
+            NativeRuntimeBus.publish("cortex.agent.hermes", "starting")
+            val started = NativeRuntimeBus.state.value.latest.getValue("cortex.agent.hermes").startedAtElapsedMs
+            assertTrue(started > 0)
+            NativeRuntimeBus.publish("cortex.agent.hermes", "running")
+            assertEquals(started, NativeRuntimeBus.state.value.latest.getValue("cortex.agent.hermes").startedAtElapsedMs)
+            NativeRuntimeBus.publish("cortex.agent.hermes", "ok")
+            assertEquals(0L, NativeRuntimeBus.state.value.latest.getValue("cortex.agent.hermes").startedAtElapsedMs)
+        } finally { NativeRuntimeBus.reset() }
+    }
 }

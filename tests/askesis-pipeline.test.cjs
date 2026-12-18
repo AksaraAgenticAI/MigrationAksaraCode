@@ -32,3 +32,23 @@ test('Askesis UI owns fixed local argv and one shared resource-aware job',()=>{
  assert.match(c,/cortex.askesis.operation","idle"/);
  assert.match(s,/askesis.pause\(\)/);
 });
+
+test('Askesis is the only downloadable chat candidate and cannot auto-activate Dreaming',()=>{
+ const src='android-native/app/src/';
+ const path='java/my/aksara/nativeapp/feature/chat/';
+ const catalog=JSON.parse(fs.readFileSync(src+'main/assets/local-model-candidates.json','utf8'));
+ assert.equal(catalog.status,'evaluation-only');
+ assert.equal(catalog.hostAcceptance,undefined);
+ assert.deepEqual(catalog.models.map(row=>row.id),['askesis-135m']);
+ assert.equal(catalog.models[0].sha256,'2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d');
+ assert.equal(catalog.models[0].bytes,105454432);
+ const runtime=fs.readFileSync(src+'localGenerative/'+path+'LocalChatRuntime.kt','utf8');
+ assert.match(runtime,/manager\(app\)\.download\(modelId,onProgress\)/);
+ assert.match(runtime,/manager\(app\)\.select\(modelId\)/);
+ assert.equal((runtime.match(/legacyMemoryManager\(app\)\.installedDescriptorForMemory/g)||[]).length,2);
+ const chat=fs.readFileSync(src+'main/'+path+'ChatViewModel.kt','utf8');
+ assert.match(chat,/requiresLocal\(forceLocal,LocalChatRoute.requested\(routeQuestion\),\s*LocalModelUiCatalog.selectedForChat/);
+ const ui=fs.readFileSync(src+'main/'+path+'AdaptiveMenuContent.kt','utf8');
+ assert.match(ui,/owner.start\(app,id,"Download"\)\{LocalChatRuntime.download/);
+ assert.match(ui,/AksaraGlobalSelector\(listOf\(active,disable\)/);
+});

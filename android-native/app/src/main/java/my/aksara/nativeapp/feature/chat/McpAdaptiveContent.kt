@@ -1,9 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
-import my.aksara.nativeapp.R
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
@@ -36,7 +33,7 @@ internal fun McpPluginsDialog(onClose: () -> Unit) {
     AksaraGlassModal(onClose = back, preferredHeight = if(customOpen) 520.dp else androidx.compose.ui.unit.Dp.Unspecified) {
         Column(Modifier.fillMaxWidth().then(if(customOpen) Modifier.fillMaxHeight() else Modifier)
             .padding(AksaraSpacing.dialogPadding), verticalArrangement = Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
-            AksaraDialogHeader(if (customOpen) uiLabel("Custom MCP","MCP tersuai") else uiLabel("MCP Plugins","Plugin MCP"), onBack = back)
+            AksaraDialogHeader(if (customOpen) uiLabel("Custom MCP","MCP tersuai") else "MCP", onBack = back)
             BoxWithConstraints(Modifier.fillMaxWidth().then(if(customOpen) Modifier.weight(1f) else Modifier)) {
                 val count=McpPublicCatalog.entries.count { it.id != "public-huggingface" }.coerceAtLeast(1)
                 val rowHeight = ((maxHeight - 36.dp - 4.dp*count) / count).coerceIn(34.dp, 44.dp)
@@ -368,16 +365,16 @@ private fun McpInput(
 
 @Composable
 private fun McpProviderMark(entry: McpPublicCatalog.Entry, modifier: Modifier) {
-    val drawable = when (entry.id) {
-        "public-exa" -> R.drawable.mcp_exa_mark
-        "public-context7" -> R.drawable.mcp_context7_mark
-        "public-deepwiki" -> R.drawable.mcp_deepwiki_mark
-        "public-aws-knowledge" -> R.drawable.mcp_aws_mark
-        "public-mslearn" -> R.drawable.mcp_mslearn_mark
-        "public-openai-docs" -> R.drawable.mcp_openai_docs_mark
-        "public-huggingface" -> R.drawable.mcp_huggingface_mark
-        "public-cloudflare-docs" -> R.drawable.mcp_cloudflare_docs_mark
+    val artwork = when (entry.id) {
+        "public-exa" -> "mcp-exa"
+        "public-context7" -> "mcp-context7"
+        "public-deepwiki" -> "mcp-deepwiki"
+        "public-aws-knowledge" -> "mcp-aws"
+        "public-mslearn" -> "mcp-microsoft-learn"
+        "public-openai-docs" -> "mcp-openai-docs"
+        "public-huggingface" -> "mcp-hugging-face"
+        "public-cloudflare-docs" -> "mcp-cloudflare-docs"
         else -> error("Unknown MCP catalog brand")
     }
-    Image(painterResource(drawable), contentDescription = null, modifier = modifier, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+    AksaraIcon(artwork, modifier, directAsset = true, navigationInk = true)
 }

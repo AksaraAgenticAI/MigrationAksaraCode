@@ -19,7 +19,6 @@ import javax.crypto.spec.GCMParameterSpec
 data class ThoughtEntry(val idea:String, val status:String)
 internal object NativeMemoryDefaults {
     const val ENABLED = true
-    const val MAX_NOTE_CHARS = 32_000
     // Respect a recorded choice; only absent settings inherit the owner default.
     fun enabled(obj:JSONObject):Boolean = if(!obj.has("memoryEnabled")) ENABLED else obj.optBoolean("memoryEnabled",false)
 }
@@ -34,7 +33,8 @@ data class SavedConversationContext(
     val lastReflection:String = "",
     val learning:LearningLedger = LearningLedger(),
     // 0 = legacy editable notes; 1 = structured ledger is authoritative on load.
-    val skillLedgerRevision:Int = 0
+    val skillLedgerRevision:Int = 0,
+    val personalGoals:List<PersonalGoal> = emptyList()
 ) {
     /** Only remove session-owned derived state, never the owner's learning or notes. */
     internal fun withoutRemovedSession(removedIds:Set<String>):SavedConversationContext =
@@ -71,12 +71,22 @@ class SessionContextStore(context:Context) {
                 "Ledger kemahiran tidak lengkap; fail asal dikekalkan."
             }
         }
+        val goalRows=if(obj.has("personalGoals"))obj.getJSONArray("personalGoals") else JSONArray()
+        require(goalRows.length()<=PersonalGoals.MAX_GOALS)
+        val goals=PersonalGoals.validate(List(goalRows.length()){index->
+            val row=goalRows.getJSONObject(index)
+            PersonalGoal(row.getString("id"),row.getString("title"),row.getInt("progress"),
+                row.getString("evidence"),row.getString("reviewDate"),row.getLong("updatedAt"),
+                if(row.isNull("completedAt"))null else row.getLong("completedAt"),
+                if(row.isNull("milestoneAt"))null else row.getLong("milestoneAt"))
+        })
         SavedConversationContext(
+            personalGoals=goals,
             sessionFirstId=obj.optString("sessionFirstId").take(120),
             summary=obj.optString("summary").take(4000),
             summarizedThrough=obj.optInt("summarizedThrough",0).coerceAtLeast(0),
             memoryEnabled=NativeMemoryDefaults.enabled(obj),
-            memoryNotes=obj.optString("memoryNotes").take(NativeMemoryDefaults.MAX_NOTE_CHARS),
+            memoryNotes=obj.optString("memoryNotes"),
             adaptiveDrafts=(obj.optJSONArray("adaptiveDrafts") ?: JSONArray()).let { rows ->
                 (0 until minOf(rows.length(),12)).mapNotNull { i -> (rows.opt(i) as? String)?.take(600) }
             },
@@ -95,16 +105,23 @@ class SessionContextStore(context:Context) {
             .put("summary",data.summary.take(4000))
             .put("summarizedThrough",data.summarizedThrough.coerceAtLeast(0))
             .put("memoryEnabled",data.memoryEnabled)
-            .put("memoryNotes",data.memoryNotes.take(NativeMemoryDefaults.MAX_NOTE_CHARS))
+            .put("memoryNotes",data.memoryNotes)
             .put("adaptiveDrafts",JSONArray().apply { data.adaptiveDrafts.takeLast(12).forEach { put(it.take(600)) } })
             .put("lastReflection",data.lastReflection.take(400))
             .put("learning",data.learning.encode())
             .put("skillLedgerRevision",data.skillLedgerRevision)
+            .put("personalGoals",JSONArray().apply { PersonalGoals.validate(data.personalGoals).forEach { goal ->
+                put(JSONObject().put("id",goal.id).put("title",goal.title).put("progress",goal.progress)
+                    .put("evidence",goal.evidence).put("reviewDate",goal.reviewDate).put("updatedAt",goal.updatedAt)
+                    .put("completedAt",goal.completedAt?:JSONObject.NULL).put("milestoneAt",goal.milestoneAt?:JSONObject.NULL))
+            } })
             .put("thoughtLedger",JSONArray().apply { data.thoughtLedger.takeLast(12).forEach {
                 put(JSONObject().put("idea",it.idea.take(170)).put("status",it.status.take(35)))
             } })
         val cipher=Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE,key()) }
         val bytes=byteArrayOf(1)+cipher.iv+cipher.doFinal(obj.toString().toByteArray(Charsets.UTF_8))
+        val available=file.baseFile.parentFile?.usableSpace?:Long.MAX_VALUE
+        require(available>=bytes.size.toLong()) { "Insufficient storage for encrypted memory; previous record retained." }
         val stream=file.startWrite()
         try{stream.write(bytes);file.finishWrite(stream)}
         catch(e:Exception){file.failWrite(stream);throw e}

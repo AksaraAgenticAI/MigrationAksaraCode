@@ -11,18 +11,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import my.aksara.nativeapp.core.storage.ArtifactStaticHtml
+import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import androidx.compose.ui.viewinterop.AndroidView
 import io.noties.markwon.Markwon
 import io.noties.markwon.SoftBreakAddsNewLinePlugin
 import io.noties.markwon.ext.tables.TablePlugin
+import io.noties.markwon.inlineparser.MarkwonInlineParserPlugin
+import io.noties.markwon.ext.latex.JLatexMathPlugin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
+
+/** Formatting-only HTML compatibility; no executable HTML, attributes or remote resources. */
+private val codeOrTag=Regex("""(?ms)^(\x60{3,}|~{3,})[^\n]*\n.*?(?:^\1[ \t]*(?:\n|$)|\z)|(\x60+).*?\2|(?<!\\)<(i|em|b|strong)>([^<>\n]+)</\3>""",RegexOption.IGNORE_CASE)
+internal fun normalizeSafeInlineMarkdown(source:String):String {
+    if(!source.contains('<'))return source
+    return codeOrTag.replace(source){match->
+        val tag=match.groups[3]?.value?.lowercase()
+        if(tag==null)match.value else {
+            val marker=if(tag=="i"||tag=="em")"*" else "**"
+            marker+match.groups[4]!!.value+marker
+        }
+    }
+}
+internal fun markdownPresentationNeeded(value:String):Boolean =
+    value.any{it in "*_#`|["}||chatMathCandidate(value)||normalizeSafeInlineMarkdown(value)!=value||
+        Regex("""(?m)^\s*(?:[-+>]\s|\d+[.)]\s)""").containsMatchIn(value)
 
 private data class MarkdownSegment(val text:String,val language:String?=null)
 
@@ -47,6 +65,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
 @Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraUnifiedGlass.primary,terminalOutput:Boolean=false,alignEnd:Boolean=false,onMessageLongPress:(()->Unit)?=null) {
     val resolvedColor=uiTextColor(color)
     val latestSource=rememberUpdatedState(value)
+    var previewHtml by remember { mutableStateOf<String?>(null) }
     var parts by remember { mutableStateOf(listOf(MarkdownSegment(value))) }
     LaunchedEffect(Unit) {
         snapshotFlow { latestSource.value }.conflate().collect { source ->
@@ -57,7 +76,7 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
         parts.forEachIndexed { index, part -> key(index,part.language) {
             if(part.language==null) FluidityMarkdownText(part.text,size,line,resolvedColor,terminalOutput,alignEnd,onMessageLongPress)
             else {
-                val clipboard=LocalClipboardManager.current
+                val context=LocalContext.current
                 val codeBackground=if(AksaraThemeState.isLight)AksaraThemeState.secondarySurface else Color(0xD0141C24)
                 val codeLabel=if(AksaraThemeState.isLight)AksaraThemeState.secondary else Color(0xFFE5E7EA)
                 val codeInk=if(AksaraThemeState.isLight)AksaraThemeState.foreground else Color(0xFFF1F3F5)
@@ -65,7 +84,11 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         AksaraText(part.language,size=10f,color=codeLabel,weight=500)
                         Spacer(Modifier.weight(1f))
-                        AksaraText("Copy",Modifier.clickable{clipboard.setText(AnnotatedString(part.text))}.padding(4.dp),size=10f,weight=500,color=codeLabel)
+                        if(!terminalOutput && part.language.lowercase() in setOf("html","htm") && part.text.isNotBlank()) {
+                            AksaraText(uiLabel("Preview","Pratonton"),Modifier.clickable{previewHtml=part.text}.padding(4.dp),size=10f,weight=500,color=codeLabel)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        AksaraText(uiLabel("Copy","Salin"),Modifier.clickable{my.aksara.nativeapp.core.linux.CortexClipboardHistory.copy(context,"Aksara code",part.text,persist=false)}.padding(4.dp),size=10f,weight=500,color=codeLabel)
                     }
                     val codeContent:@Composable ()->Unit={
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
@@ -77,23 +100,39 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
             }
         } }
     }
+    previewHtml?.let { html ->
+        AksaraNativeGlassDialog(onDismissRequest={previewHtml=null}) {
+            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=27.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
+                Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    AksaraDialogHeader(uiLabel("HTML Preview","Pratonton HTML"),onBack={previewHtml=null})
+                    ArtifactStaticHtml(html, previewModifier=Modifier.fillMaxWidth().heightIn(max=420.dp).height(420.dp))
+                }
+            }
+        }
+    }
 }
 
 /** Conflated parsing off the main thread; UI application stays on the main thread
  * and uses Markwon.setParsedMarkdown, preserving span and plugin lifecycle. */
 @Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,terminalOutput:Boolean,alignEnd:Boolean,onMessageLongPress:(()->Unit)?) {
     val context=LocalContext.current
-    val renderer=remember(context){Markwon.builder(context).usePlugin(SoftBreakAddsNewLinePlugin.create()).usePlugin(TablePlugin.create(context)).build()}
+    val fluidity=LocalFluidityEnabled.current
+    val renderer=remember(context,size,terminalOutput){
+        val builder=Markwon.builder(context).usePlugin(SoftBreakAddsNewLinePlugin.create()).usePlugin(TablePlugin.create(context))
+        if(!terminalOutput)builder.usePlugin(MarkwonInlineParserPlugin.create())
+            .usePlugin(JLatexMathPlugin.create(size*context.resources.displayMetrics.scaledDensity){latex->latex.inlinesEnabled(true)})
+        builder.build()
+    }
     val latest=rememberUpdatedState(value)
     var parsed by remember(renderer){mutableStateOf<Spanned?>(null)}
     LaunchedEffect(renderer){
         snapshotFlow{latest.value}.conflate().collect { source ->
-            parsed=withContext(Dispatchers.Default){runCatching{renderer.toMarkdown(source)}.getOrNull()}
+            parsed=withContext(Dispatchers.Default){runCatching{renderer.toMarkdown(normalizeSafeInlineMarkdown(if(terminalOutput)source else normalizeChatMath(source)))}.getOrNull()}
         }
     }
     AndroidView(modifier=Modifier.fillMaxWidth(),factory={ctx->android.widget.TextView(ctx).apply{
         gravity=if(alignEnd)android.view.Gravity.END else android.view.Gravity.START
-        typeface=ctx.resources.getFont(if(terminalOutput)my.aksara.nativeapp.R.font.jetbrains_mono_regular else my.aksara.nativeapp.R.font.inter_variable)
+        typeface=ctx.resources.getFont(if(terminalOutput)my.aksara.nativeapp.R.font.jetbrains_mono_regular else if(fluidity)my.aksara.nativeapp.R.font.inter_variable else my.aksara.nativeapp.R.font.dm_sans)
         if(!terminalOutput)fontVariationSettings=AksaraVisualPolicy.nativeBodyAxes
         paint.isSubpixelText=true
         includeFontPadding=false

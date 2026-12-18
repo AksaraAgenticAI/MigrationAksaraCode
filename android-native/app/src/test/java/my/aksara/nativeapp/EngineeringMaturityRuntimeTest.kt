@@ -38,4 +38,21 @@ class EngineeringMaturityRuntimeTest {
             }
         } finally { NativeInferenceScheduler.configure{2} }
     }
+    @Test fun queuedForegroundWinsBeforeMaintenance()=runBlocking {
+        NativeInferenceScheduler.configure{1}
+        try{
+            val entered=kotlinx.coroutines.CompletableDeferred<Unit>()
+            val release=kotlinx.coroutines.CompletableDeferred<Unit>()
+            val order=mutableListOf<String>()
+            val first=launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED){
+                NativeInferenceScheduler.run{entered.complete(Unit);release.await()}
+            }
+            entered.await()
+            val maintenance=launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED){NativeInferenceScheduler.runMaintenance{order.add("maintenance")}}
+            val chat=launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED){NativeInferenceScheduler.run{order.add("chat")}}
+            release.complete(Unit)
+            withTimeout(2000){first.join();chat.join();maintenance.join()}
+            assertEquals(listOf("chat","maintenance"),order)
+        }finally{NativeInferenceScheduler.configure{2}}
+    }
 }

@@ -38,6 +38,8 @@ Status Engine::load(const std::string& path, int context_tokens, int threads, st
         std::call_once(backend_once, [] { llama_backend_init(); });
         auto params = llama_model_default_params();
         params.n_gpu_layers = 0;
+        // Keep the pinned backend's allocation policy; its public model parameters
+        // do not expose mmap/mlock switches. Explicit unload remains authoritative.
         params.progress_callback = loading;
         params.progress_callback_user_data = &stop;
         Model next(llama_model_load_from_file(path.c_str(), params), llama_model_free);
@@ -57,7 +59,8 @@ Status Engine::load(const std::string& path, int context_tokens, int threads, st
 
 Output Engine::generate(const std::string& prompt, int max_output_tokens, float temperature,
                         std::atomic_bool& stop, int threads,
-                        const std::function<bool(const char*, size_t)>& on_piece, bool chat_template) {
+                        const std::function<bool(const char*, size_t)>& on_piece, bool chat_template,
+                        const std::function<void(Stage, int, int)>& on_progress) {
     if (aborted(&stop)) return fail(Status::cancelled);
     if (!model_) return fail(Status::model_not_loaded);
     if (prompt.empty() || prompt.size() > max_prompt_bytes || prompt.find('\0') != std::string::npos ||
@@ -65,6 +68,7 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
         !std::isfinite(temperature) || temperature < 0.f || temperature > 2.f)
         return fail(Status::invalid_request);
     try {
+        if (on_progress) on_progress(Stage::tokenize, 0, 0);
         std::string formatted = prompt;
         if (chat_template) {
             const char* tmpl = llama_model_chat_template(model_.get(), nullptr);
@@ -105,6 +109,7 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
             return fail(Status::invalid_request);
         if (aborted(&stop)) return fail(Status::cancelled);
 
+        if (on_progress) on_progress(Stage::context, count, 0);
         // A new context per request: no implicit continuation or cross-session KV state.
         auto params = llama_context_default_params();
         params.n_ctx = static_cast<uint32_t>(context_tokens_);
@@ -125,12 +130,15 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
             return fail(Status::runtime_error);
         const auto batch_size = std::min<int>(128, static_cast<int>(llama_n_batch(ctx.get())));
         if (batch_size < 1) return fail(Status::runtime_error);
+        if (on_progress) on_progress(Stage::prefill, count, 0);
         for (int pos = 0; pos < count; pos += batch_size) {
             if (aborted(&stop)) return fail(Status::cancelled);
             const auto batch = llama_batch_get_one(tokens.data() + pos, std::min(batch_size, count - pos));
             if (llama_decode(ctx.get(), batch) != 0)
                 return fail(aborted(&stop) ? Status::cancelled : Status::runtime_error);
+            if (on_progress) on_progress(Stage::prefill, count, std::min(pos + batch_size, count));
         }
+        if (on_progress) on_progress(Stage::decode, count, 0);
         using Sampler = std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)>;
         Sampler sampler(temperature == 0.f ? llama_sampler_init_greedy()
             : llama_sampler_chain_init(llama_sampler_chain_default_params()), llama_sampler_free);
@@ -149,12 +157,12 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
 
         Output out;
         out.prompt_tokens = count;
+        std::vector<char> piece(256);
         for (int i = 0; i < max_output_tokens; ++i) {
             if (aborted(&stop)) return fail(Status::cancelled);
             llama_token token = llama_sampler_sample(sampler.get(), ctx.get(), -1);
             if (token < 0) return fail(Status::runtime_error);
             if (llama_vocab_is_eog(vocab, token)) break;
-            std::vector<char> piece(256);
             int size = llama_token_to_piece(vocab, token, piece.data(), static_cast<int32_t>(piece.size()), 0, false);
             if (size < 0) {
                 if (size < -max_output_bytes) return fail(Status::runtime_error);
@@ -166,6 +174,7 @@ Output Engine::generate(const std::string& prompt, int max_output_tokens, float 
                 return fail(Status::runtime_error);
             out.text.append(piece.data(), static_cast<size_t>(size));
             ++out.generated_tokens;
+            if (on_progress) on_progress(Stage::decode, count, out.generated_tokens);
             if (size > 0 && on_piece && !on_piece(piece.data(), static_cast<size_t>(size)))
                 return fail(Status::cancelled);
             if (i + 1 < max_output_tokens &&

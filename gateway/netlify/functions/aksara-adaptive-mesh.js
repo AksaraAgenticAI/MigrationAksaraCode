@@ -29,14 +29,11 @@ function applyBody(id,body,level){
  if(id==="sealion"&&(!body.model||body.model===SEA_REASONING))body.chat_template_kwargs={thinking_mode:level==="high"?"on":"off"};
  return body;
 }
-function prior(id,level,task){
- const table=level==="high"?["gemini","groq","workers_ai","sealion","apisfreellm","nararouter","crowllm","openrouter"]:level==="medium"?["gemini","groq","sealion","workers_ai","apisfreellm","nararouter","crowllm","openrouter"]:["groq","gemini","workers_ai","apisfreellm","nararouter","sealion","crowllm","openrouter"];
- const i=table.indexOf(id);return (i<0?table.length:i)*4;
-}
 // A :free suffix alone is not evidence of a zero price. Fail closed on unknown
 // metadata, nonzero token ratios, fixed-price models or inaccessible pricing.
 const CROW_TOOL_MODEL="caw/glm-5.3-flash:free";
 const priceCache=new Map();
+let pricePending=null;
 function crowZeroPrice(payload,model){
  const list=Array.isArray(payload)?payload:Array.isArray(payload?.data)?payload.data:Array.isArray(payload?.data?.models)?payload.data.models:[];
  const row=list.find(r=>(r.model_name||r.model||r.id)===model);
@@ -49,11 +46,25 @@ function crowZeroPrice(payload,model){
 async function crowFree(model,{fetchFn=fetch,signal,now=Date.now()}={}){
  if(![NEW_PROVIDERS.find(p=>p.id==="crowllm").model,CROW_TOOL_MODEL].includes(model))return false;
  const old=priceCache.get(model);if(old&&now>=old.at&&now-old.at<60000)return old.allowed;
- let allowed=false;
- try{
-  const response=await fetchFn("https://crowllm.com/api/pricing",{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(2500)]):AbortSignal.timeout(2500),redirect:"error"});
-  if(response.ok)allowed=crowZeroPrice(await response.json(),model);
- }catch(_){}
- priceCache.set(model,{at:now,allowed});return allowed;
+ if(signal?.aborted)return false;
+ // One public price document supplies both known aliases. Coalesce concurrent
+ // callers; a single cancelled chat cannot cancel another caller's lookup.
+ if(!pricePending){
+  const pending=(async()=>{
+   try{
+    const response=await fetchFn("https://crowllm.com/api/pricing",{signal:AbortSignal.timeout(2500),redirect:"error"});
+    if(!response.ok)return null;
+    return await response.json();
+   }catch(_){return null;}
+  })();
+  pricePending=pending;
+  pending.then(payload=>{
+   for(const id of [NEW_PROVIDERS.find(p=>p.id==="crowllm").model,CROW_TOOL_MODEL])
+    priceCache.set(id,{at:now,allowed:crowZeroPrice(payload,id)});
+   if(pricePending===pending)pricePending=null;
+  });
+ }
+ await pricePending;
+ return !signal?.aborted&&priceCache.get(model)?.allowed===true;
 }
-module.exports={NARA_MODELS,CROW_TOOL_MODEL,SEA_REASONING,SEA_INSTRUCT,seaModel,CHAT_PROVIDERS,NEW_PROVIDERS,effort,budget,applyBody,prior,crowZeroPrice,crowFree};
+module.exports={NARA_MODELS,CROW_TOOL_MODEL,SEA_REASONING,SEA_INSTRUCT,seaModel,CHAT_PROVIDERS,NEW_PROVIDERS,effort,budget,applyBody,crowZeroPrice,crowFree};

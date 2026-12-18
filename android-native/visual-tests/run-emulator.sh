@@ -5,7 +5,7 @@ mkdir -p "$out/android" "$out/performance"
 finish_evidence() {
   adb pull /sdcard/Android/data/my.aksara.nativeapp/files/visual/. "$out/android/" >/dev/null 2>&1 || true
   adb logcat -d -b crash > "$out/performance/crashes.txt" || true
-  adb logcat -d -s AndroidRuntime SQLiteLog Filament > "$out/performance/runtime-errors.txt" || true
+  adb logcat -d -s AndroidRuntime SQLiteLog > "$out/performance/runtime-errors.txt" || true
 }
 trap finish_evidence EXIT
 adb shell settings put global window_animation_scale 0

@@ -2,9 +2,9 @@ AKSARA ANDROID THIRD-PARTY LICENSE TEXTS
 Generated from the resolved Android CycloneDX SBOM. Preserve the license text and the associated upstream package attribution.
 This file is an attribution bundle, not legal advice or legal clearance.
 
-Resolved components: 264
+Resolved components: 256
 Distinct embedded license texts: 8
-Upstream terms references without embedded text: 18
+Upstream terms references without embedded text: 19
 
 ==============================================================================
 LICENSE: Apache-2.0
@@ -22,11 +22,9 @@ USED BY:
 - animation-core-android 1.8.3 | pkg:maven/androidx.compose.animation/animation-core-android@1.8.3?type=aar
 - annotation 1.7.3 | pkg:maven/org.jetbrains.compose.annotation-internal/annotation@1.7.3?type=pom
 - annotation 1.8.1 | pkg:maven/androidx.annotation/annotation@1.8.1?type=pom
-- annotation 1.9.0 | pkg:maven/androidx.annotation/annotation@1.9.0?type=pom
 - annotation 1.9.1 | pkg:maven/androidx.annotation/annotation@1.9.1?type=pom
 - annotation-experimental 1.4.1 | pkg:maven/androidx.annotation/annotation-experimental@1.4.1?type=aar
 - annotation-jvm 1.8.1 | pkg:maven/androidx.annotation/annotation-jvm@1.8.1?type=jar
-- annotation-jvm 1.9.0 | pkg:maven/androidx.annotation/annotation-jvm@1.9.0?type=jar
 - annotation-jvm 1.9.1 | pkg:maven/androidx.annotation/annotation-jvm@1.9.1?type=jar
 - annotations 13.0 | pkg:maven/org.jetbrains/annotations@13.0?type=jar
 - annotations 23.0.0 | pkg:maven/org.jetbrains/annotations@23.0.0?type=jar
@@ -68,11 +66,10 @@ USED BY:
 - emoji2-views-helper 1.4.0 | pkg:maven/androidx.emoji2/emoji2-views-helper@1.4.0?type=aar
 - error_prone_annotations 2.28.0 | pkg:maven/com.google.errorprone/error_prone_annotations@2.28.0?type=jar
 - exifinterface 1.4.2 | pkg:maven/androidx.exifinterface/exifinterface@1.4.2?type=aar
+- ext-latex 4.6.2 | pkg:maven/io.noties.markwon/ext-latex@4.6.2?type=aar
 - ext-tables 4.6.2 | pkg:maven/io.noties.markwon/ext-tables@4.6.2?type=aar
 - failureaccess 1.0.2 | pkg:maven/com.google.guava/failureaccess@1.0.2?type=jar
 - featurecombinationquery 1.5.3 | pkg:maven/androidx.camera.featurecombinationquery/featurecombinationquery@1.5.3?type=aar
-- filament-android 1.56.0 | pkg:maven/com.google.android.filament/filament-android@1.56.0?type=aar
-- filament-utils-android 1.56.0 | pkg:maven/com.google.android.filament/filament-utils-android@1.56.0?type=aar
 - firebase-annotations 16.0.0 | pkg:maven/com.google.firebase/firebase-annotations@16.0.0?type=jar
 - firebase-components 16.1.0 | pkg:maven/com.google.firebase/firebase-components@16.1.0?type=aar
 - firebase-encoders 17.0.0 | pkg:maven/com.google.firebase/firebase-encoders@17.0.0?type=jar
@@ -87,12 +84,12 @@ USED BY:
 - foundation-layout 1.8.3 | pkg:maven/androidx.compose.foundation/foundation-layout@1.8.3?type=pom
 - foundation-layout-android 1.8.3 | pkg:maven/androidx.compose.foundation/foundation-layout-android@1.8.3?type=aar
 - fragment 1.8.9 | pkg:maven/androidx.fragment/fragment@1.8.9?type=aar
-- gltfio-android 1.56.0 | pkg:maven/com.google.android.filament/gltfio-android@1.56.0?type=aar
 - graphics-path 1.0.1 | pkg:maven/androidx.graphics/graphics-path@1.0.1?type=aar
 - gson 2.10.1 | pkg:maven/com.google.code.gson/gson@2.10.1?type=jar
 - guava 33.3.1-android | pkg:maven/com.google.guava/guava@33.3.1-android?type=jar
 - haze 1.5.4 | pkg:maven/dev.chrisbanes.haze/haze@1.5.4?type=pom
 - haze-android 1.5.4 | pkg:maven/dev.chrisbanes.haze/haze-android@1.5.4?type=aar
+- inline-parser 4.6.2 | pkg:maven/io.noties.markwon/inline-parser@4.6.2?type=aar
 - interpolator 1.0.0 | pkg:maven/androidx.interpolator/interpolator@1.0.0?type=aar
 - j2objc-annotations 3.0.0 | pkg:maven/com.google.j2objc/j2objc-annotations@3.0.0?type=jar
 - javax.inject 1 | pkg:maven/javax.inject/javax.inject@1?type=jar
@@ -103,17 +100,11 @@ USED BY:
 - kotlin-stdlib-common 2.1.21 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-common@2.1.21?type=pom
 - kotlin-stdlib-common 2.2.10 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-common@2.2.10?type=pom
 - kotlin-stdlib-jdk7 1.9.10 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk7@1.9.10?type=jar
-- kotlin-stdlib-jdk7 2.0.21 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk7@2.0.21?type=jar
 - kotlin-stdlib-jdk8 1.9.10 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk8@1.9.10?type=jar
-- kotlin-stdlib-jdk8 2.0.21 | pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk8@2.0.21?type=jar
 - kotlinx-coroutines-android 1.10.2 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-android@1.10.2?type=jar
-- kotlinx-coroutines-android 1.9.0 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-android@1.9.0?type=jar
 - kotlinx-coroutines-bom 1.10.2 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-bom@1.10.2?type=pom
-- kotlinx-coroutines-bom 1.9.0 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-bom@1.9.0?type=pom
 - kotlinx-coroutines-core 1.10.2 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core@1.10.2?type=pom
-- kotlinx-coroutines-core 1.9.0 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core@1.9.0?type=pom
 - kotlinx-coroutines-core-jvm 1.10.2 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm@1.10.2?type=jar
-- kotlinx-coroutines-core-jvm 1.9.0 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm@1.9.0?type=jar
 - kotlinx-coroutines-guava 1.10.2 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-guava@1.10.2?type=jar
 - kotlinx-coroutines-play-services 1.10.2 | pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-play-services@1.10.2?type=jar
 - kotlinx-serialization-bom 1.7.3 | pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-bom@1.7.3?type=pom
@@ -202,6 +193,7 @@ USED BY:
 - timber 5.0.1 | pkg:maven/com.jakewharton.timber/timber@5.0.1?type=aar
 - tracing 1.2.0 | pkg:maven/androidx.tracing/tracing@1.2.0?type=aar
 - tracing-ktx 1.2.0 | pkg:maven/androidx.tracing/tracing-ktx@1.2.0?type=aar
+- translate-kit-android 0.4.2 | pkg:maven/com.duckduckgo.translatekit/translate-kit-android@0.4.2?type=aar
 - transport-api 3.0.0 | pkg:maven/com.google.android.datatransport/transport-api@3.0.0?type=aar
 - transport-backend-cct 3.1.0 | pkg:maven/com.google.android.datatransport/transport-backend-cct@3.1.0?type=aar
 - transport-runtime 3.1.0 | pkg:maven/com.google.android.datatransport/transport-runtime@3.1.0?type=aar
@@ -470,7 +462,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 LICENSE: MIT (Aksara-owned)
 USED BY:
 - app unspecified | pkg:maven/AksaraNative/app@unspecified?project_path=%3Aapp
-- avatar unspecified | pkg:maven/AksaraNative.engine/avatar@unspecified?project_path=%3Aengine%3Aavatar
 - engine unspecified | pkg:maven/AksaraNative/engine@unspecified?project_path=%3Aengine
 - knowledge-graph unspecified | pkg:maven/AksaraNative.engine/knowledge-graph@unspecified?project_path=%3Aengine%3Aknowledge-graph
 - local-inference unspecified | pkg:maven/AksaraNative.engine/local-inference@unspecified?project_path=%3Aengine%3Alocal-inference
@@ -907,6 +898,13 @@ UPSTREAM TERMS REFERENCE: Android Software Development Kit License
 PACKAGE: image 1.0.0-beta1
 PACKAGE URL: pkg:maven/com.google.android.odml/image@1.0.0-beta1?type=aar
 OFFICIAL SOURCE: https://developer.android.com/studio/terms.html
+The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
+
+==============================================================================
+UPSTREAM TERMS REFERENCE: GNU General Public License, version 2
+PACKAGE: jlatexmath-android 0.2.0
+PACKAGE URL: pkg:maven/ru.noties/jlatexmath-android@0.2.0?type=aar
+OFFICIAL SOURCE: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 The CycloneDX metadata does not embed the full terms text. Review the current upstream terms before distribution.
 
 ==============================================================================

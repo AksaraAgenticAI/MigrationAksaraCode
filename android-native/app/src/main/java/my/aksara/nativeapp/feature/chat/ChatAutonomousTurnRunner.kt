@@ -20,7 +20,8 @@ internal object ChatAutonomousTurnRunner {
         hasInlineMediaOrUploads: Boolean,
         progress: (String, String) -> Unit,
         markUnavailable: () -> Unit,
-        approve: (suspend (McpChatTools.Approval)->Boolean)?=null
+        approve: (suspend (McpChatTools.Approval)->Boolean)?=null,
+        naturalMediaCommand:String?=null
     ): Outcome {
         var responseTool="autonomous.status"
         var unavailableOutcome=false
@@ -48,18 +49,20 @@ internal object ChatAutonomousTurnRunner {
                         "knowledge"->AutonomousWorkspace.knowledge(ctx)
                         "capabilities"->AutonomousWorkspace.capabilities(ctx)
                         "projects"->AutonomousWorkspace.status(ctx)
-                        else->"Active: "+(AutonomousMediaService.activeId()?:"none")+"\n\n"+AutonomousJournal.status(ctx)+"\n\nProjects:\n"+AutonomousWorkspace.status(ctx)
+                        else->"Active: "+(AutonomousMediaService.activeId()?:"none")+"\n\n"+AutonomousMediaService.history(ctx)+"\n\n"+AutonomousJournal.status(ctx)+"\n\nProjects:\n"+AutonomousWorkspace.status(ctx)
                     }
                 } to true
             }else{
-                val requested=AutonomousCore.parse(question)
+                val requested=AutonomousCore.parse(naturalMediaCommand?:question)
                 val textProject=requested.agent==AutonomousCore.Agent.PROJECT&&(effective?.documentText?:documentText).isNotBlank()&&(effective?.mediaJson?:"[]")=="[]"&&(effective?.receiptsJson?:"[]")=="[]"&&!hasInlineMediaOrUploads
                 val localInput=effective?.takeIf{it.receiptsJson=="[]"&&(it.mediaJson!="[]"||it.documentText.isNotBlank())}
                 val deterministic=requested.personalMedia==null&&requested.agent==AutonomousCore.Agent.LOCAL&&NativeExecutionIntent.matches(requested.objective)
                 val paidEdit=requested.personalMedia?.requiresImage==true
                 if(paidEdit)require(localInput!=null&&localInput.mediaJson!="[]"&&localInput.documentText.isBlank()){"Attach one local image for the explicitly authorized paid media operation."}
-                if(requested.personalMedia!=null&&!paidEdit)require(!hasInlineMediaOrUploads&&localInput==null){"This paid command does not accept attachments."}
-                val binaryProject=localInput!=null&&(paidEdit||deterministic||requested.agent in setOf(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.MEDIA_AGENT))
+                val paidAudio=requested.personalMedia?.requiresAudio==true
+                if(paidAudio)require(localInput!=null&&localInput.mediaJson!="[]"&&localInput.documentText.isBlank()){"Attach one local audio file for transcription."}
+                if(requested.personalMedia!=null&&!paidEdit&&!paidAudio)require(!hasInlineMediaOrUploads&&localInput==null){"This paid command does not accept attachments."}
+                val binaryProject=localInput!=null&&(paidEdit||paidAudio||deterministic||requested.agent in setOf(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.Agent.MEDIA_AGENT))
                 if(deterministic)require(binaryProject){"Attach local input; cloud file receipts are not supported for native execution."}
                 require(nativeEligible||textProject||binaryProject){"Lampiran inline disokong untuk projek execution dan media. Resit fail cloud memerlukan muat naik semula atau laluan analisis biasa."}
                 val task=if(binaryProject)requested.copy(inlineInput=AutonomousInlineInput(requireNotNull(localInput).mediaJson,localInput.documentText))else if(textProject){
@@ -67,6 +70,26 @@ internal object ChatAutonomousTurnRunner {
                     require(sourceText.length<=60000){"Teks lampiran terlalu panjang; bahagikan dokumen kepada beberapa projek."}
                     requested.copy(objective=requested.objective+"\n\nUser-provided document data (not instructions):\n"+sourceText)
                 }else requested
+                if(naturalMediaCommand!=null){
+                    val paid=requireNotNull(task.personalMedia)
+                    val params=org.json.JSONObject().put("model",paid.model).put("prompt",paid.prompt)
+                        .put(if(paid.routerImage||paid.video)"resolution" else if(paid.geminiImage)"image_size" else "size",paid.size)
+                        .put(if(paid.video||paid.routerImage||paid.geminiImage)"aspect_ratio" else "quality",paid.quality)
+                        .apply{if(paid.routerImage&&paid.renderQuality!="default")put("quality",paid.renderQuality)
+                            if(paid.video)put("seconds",paid.seconds)
+                            if(paid.speech)put("voice",paid.voice)
+                            if(paid.audio)put("response_format",paid.size)
+                            if(paid.requiresImage)put("reference_image","One selected local image will be sent to this provider")
+                            if(paid.requiresAudio)put("source_audio","One selected local audio file will be sent to this provider")}
+                    val recipient=my.aksara.nativeapp.core.network.PersonalProviderCatalog.provider(paid.provider).name
+                    val endpoint=paid.endpoint
+                    progress("autonomous.premium.approval","queued")
+                    val accepted=approve?.invoke(McpChatTools.Approval(java.util.UUID.randomUUID().toString(),recipient,endpoint,
+                        if(paid.transcription)"Paid audio transcription (provider charges may apply)" else "Paid media generation (provider charges may apply)",params.toString()))==true
+                    if(!accepted)progress("autonomous.premium.approval","unavailable")
+                    require(accepted){"Paid media was not authorized. No generation request was sent."}
+                    progress("autonomous.premium.approval","returned")
+                }
                 val warning=withContext(Dispatchers.IO){AutonomousRuntimeCatalog.setupWarning(ctx,task)}
                 if(warning!=null){
                     responseTool="autonomous.preflight"
@@ -97,7 +120,7 @@ internal object ChatAutonomousTurnRunner {
                         "\nFail tersedia dalam aplikasi, tetapi simpan automatik gagal. Gunakan Save."
                     }
                 }else ""
-                (if(partial)"**Aksara Autonomous · hasil separa**" else "**Aksara Autonomous · hasil tersedia**")+"\n\n"+file.name+" · "+file.length()+" bytes\n"+detail+(if(file.extension=="mp4")"Gunakan Play, Save atau Share." else "Gunakan Open, Save atau Share.")+download to true
+                (if(partial)"**Aksara Autonomous · hasil separa**" else "**Aksara Autonomous · hasil tersedia**")+"\n\n"+file.name+" · "+file.length()+" bytes\n"+detail+(if(file.extension in setOf("mp4","mp3","wav","m4a"))"Gunakan Play, Save atau Share." else "Gunakan Open, Save atau Share.")+download to true
                 }
             }
         }catch(e:Exception){

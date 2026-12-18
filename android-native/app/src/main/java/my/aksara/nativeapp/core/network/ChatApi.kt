@@ -14,12 +14,15 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import my.aksara.nativeapp.core.storage.ThoughtEntry
+import my.aksara.nativeapp.core.storage.SESSION_MESSAGE_MAX_CHARS
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -39,23 +42,26 @@ data class NativeActionDirective(val action:String,val prompt:String,val provide
 }
 sealed interface ChatEvent {
     data class Delta(val text: String) : ChatEvent
+    data class Stage(val phase:String):ChatEvent
     data class Done(val reply: String, val provider: String, val sources: List<Pair<String, String>>,
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
         val thoughtLedger: List<ThoughtEntry> = emptyList(),
-        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null) : ChatEvent
+        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false,val partial:Boolean=false) : ChatEvent
 }
 class ApiFailure(val status: Int, message: String, val retryAfter: String? = null) : IOException(message)
+internal const val NATIVE_FRAME_MAX_BYTES=1_000_000L
 object Ndjson {
     fun parse(line: String): ChatEvent? {
         if (line.isBlank()) return null
-        if (line.length > 500_000) throw IOException("Bingkai respons terlalu besar.")
+        if (line.length > NATIVE_FRAME_MAX_BYTES) throw IOException("Bingkai respons terlalu besar.")
         val item = try { JSONObject(line) } catch (e: Exception) { throw IOException("Aliran respons tidak lengkap.", e) }
         return when (item.optString("type")) {
             "delta" -> ChatEvent.Delta(item.getString("text"))
+            "stage" -> item.optString("phase").takeIf{it in setOf("semantic_intent","provider_connecting","researching")}?.let{ChatEvent.Stage(it)}
             "done" -> {
                 val reply = item.optString("reply").ifBlank { throw IOException("Jawapan pelayan kosong.") }
-                if (reply.length > 40_000) throw IOException("Jawapan melebihi had.")
+                if (reply.length > SESSION_MESSAGE_MAX_CHARS) throw IOException("Jawapan melebihi had.")
                 val refs = item.optJSONArray("sources") ?: JSONArray()
                 val urls = (0 until minOf(refs.length(),40)).mapNotNull { i ->
                     refs.optJSONObject(i)?.let { s -> s.optString("url").takeIf { uri ->
@@ -71,7 +77,9 @@ object Ndjson {
                     tools.optString(index).takeIf { it.isNotBlank() }?.take(70)
                 }
                 ChatEvent.Done(reply, item.optString("provider").take(64), uniqueUrls,
-                    model = item.optString("model").take(100),
+                    model = item.optString("model").take(if(item.optBoolean("adaptiveTaskRouteVerified"))140 else 100),
+                    adaptiveTaskRouteVerified = item.optBoolean("adaptiveTaskRouteVerified"),
+                    partial = item.optBoolean("partial"),
                     researchStatus = item.optString("researchStatus").take(65),
                     toolsUsed = toolNames,
                     evidenceLevel = EvidenceIntegrity.normalizeLevel(
@@ -108,8 +116,39 @@ private fun retryAfter(response: Response, payload: JSONObject): String? =
 internal object ChatTransportBudget {
     const val CALL_TIMEOUT_SECONDS = 170L
     const val COLLECTION_TIMEOUT_MS = (CALL_TIMEOUT_SECONDS + 20L) * 1000L
+    // Long direct inference is distinct from connection setup and short gateway requests.
+    const val DIRECT_INFERENCE_TIMEOUT_SECONDS = 35L * 60L
+    const val DIRECT_COLLECTION_TIMEOUT_MS = (DIRECT_INFERENCE_TIMEOUT_SECONDS + 20L) * 1000L
+}
+/** Diagnostics are best-effort and must never change HTTP or inference results.
+ * The Android logger may be unavailable in a host JVM or fail independently of transport. */
+internal fun emitChatTiming(message:String, sink:(String)->Unit={ value ->
+    android.util.Log.d("AksaraChatTiming",value)
+}) {
+    try { sink(message) } catch (_:RuntimeException) {
+        // Preserve the request, including status, redirect policy and cancellation.
+    }
+}
+private class ChatConnectionTiming:EventListener(){
+    private val start=System.nanoTime()
+    private var dnsStart=0L;private var dnsMs=0L
+    private var connectStart=0L;private var connectMs=0L
+    private var tlsStart=0L;private var tlsMs=0L
+    private var requestEnd=0L
+    private fun elapsed(since:Long)=if(since==0L)0L else (System.nanoTime()-since)/1_000_000L
+    override fun dnsStart(call:Call,domainName:String){dnsStart=System.nanoTime()}
+    override fun dnsEnd(call:Call,domainName:String,inetAddressList:List<java.net.InetAddress>){dnsMs+=elapsed(dnsStart)}
+    override fun connectStart(call:Call,inetSocketAddress:java.net.InetSocketAddress,proxy:java.net.Proxy){connectStart=System.nanoTime()}
+    override fun secureConnectStart(call:Call){tlsStart=System.nanoTime()}
+    override fun secureConnectEnd(call:Call,handshake:Handshake?){tlsMs+=elapsed(tlsStart)}
+    override fun connectEnd(call:Call,inetSocketAddress:java.net.InetSocketAddress,proxy:java.net.Proxy,protocol:Protocol?){connectMs+=elapsed(connectStart)}
+    override fun requestBodyEnd(call:Call,byteCount:Long){requestEnd=System.nanoTime()}
+    override fun responseHeadersEnd(call:Call,response:Response){
+        emitChatTiming("headersMs="+elapsed(start)+" dnsMs="+dnsMs+" connectMs="+connectMs+" tlsMs="+tlsMs+" afterRequestMs="+elapsed(requestEnd)+" newConnection="+(connectStart!=0L))
+    }
 }
 private val sharedChatClient = OkHttpClient.Builder()
+    .eventListenerFactory{ChatConnectionTiming()}
     .connectTimeout(20, TimeUnit.SECONDS).readTimeout(165, TimeUnit.SECONDS).callTimeout(ChatTransportBudget.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
 
@@ -129,12 +168,63 @@ internal fun publicEvidencePayload(question:String):JSONObject {
         .put("contextFallback",false).put("mediaFallback",false)
 }
 
+internal data class TaskInferenceRoute(val provider:String,val model:String){
+    init{require(provider in AdaptiveCredentialProviders.chatIds&&model.length<=140&&PersonalProviderCatalog.validModel(model))}
+    fun encode()=JSONObject().put("provider",provider).put("model",model)
+    companion object {
+        fun decode(row:JSONObject)=TaskInferenceRoute(row.getString("provider"),row.getString("model"))
+    }
+}
+/** Serialize the first model selection and persist its identity before delivering its result. */
+internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val persist:suspend (TaskInferenceRoute)->Unit,private val parent:TaskInferenceBinding?=null){
+    private val mutex=Mutex()
+    // All children of a task share its dispatch lock. Otherwise siblings can
+    // both observe an unbound parent and send different first-model requests.
+    private val dispatchMutex:Mutex=parent?.dispatchMutex?:Mutex()
+    private var selected=initial
+    private suspend fun current():TaskInferenceRoute?=mutex.withLock{selected?:parent?.current()}
+    private suspend fun record(route:TaskInferenceRoute):Unit=mutex.withLock{
+        val prior=selected
+        check(prior==null||prior==route){"Task inference model changed."}
+        parent?.record(route)
+        if(prior==null){persist(route);selected=route}
+    }
+    suspend fun query(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=dispatchMutex.withLock{
+        queryLocked(payload,dispatch)
+    }
+    private suspend fun queryLocked(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=mutex.withLock{
+        val inherited=parent?.current()
+        check(selected==null||inherited==null||selected==inherited){"Nested task inference model changed."}
+        if(selected==null&&inherited!=null){persist(inherited);selected=inherited}
+        selected?.let{parent?.record(it)}
+        val request=JSONObject(payload.toString()).put("adaptiveTaskInference",true).put("equalProviderPool",true)
+        selected?.let{request.put("adaptiveTaskRoute",it.encode())}
+        val result=dispatch(request)
+        if(result.provider=="aksara_local")return@withLock result
+        check(result.adaptiveTaskRouteVerified){"Gateway did not verify a resumable model identity."}
+        val observed=TaskInferenceRoute(result.provider,result.model)
+        val prior=selected
+        if(prior==null){parent?.record(observed);persist(observed);selected=observed}
+        else check(prior==observed){"Project inference model changed; result rejected."}
+        result
+    }
+}
 class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatClient,
     private val nativeCore:Boolean = my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED && origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/')),
     private val nativeOrigin:String = if(origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/'))) my.aksara.nativeapp.BuildConfig.NATIVE_API_ORIGIN else origin) {
     private var personalSession:PersonalInferenceSession?=null
     private var adaptiveVault:PersonalProviderVault?=null
     private var adaptiveDraft:PersonalProviderVault.Credential?=null
+    private var taskBinding:TaskInferenceBinding?=null
+    private var taskScoped=false
+    internal fun withTaskInference(initial:TaskInferenceRoute?,persist:suspend (TaskInferenceRoute)->Unit):ChatApi=
+        ChatApi(origin,client,nativeCore,nativeOrigin).also{
+            it.personalSession=personalSession;it.adaptiveVault=adaptiveVault;it.adaptiveDraft=adaptiveDraft
+            it.taskScoped=true
+            if(nativeCore&&personalSession==null)it.taskBinding=TaskInferenceBinding(initial,persist,taskBinding)
+        }
+    internal suspend fun withTaskInferencePayload(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=
+        taskBinding?.query(payload,dispatch)?:dispatch(payload)
     private class AdaptiveCredentialDispatch
     internal fun withAdaptiveDraft(provider:String,key:String,accountId:String=""):ChatApi {
         require(AdaptiveCredentialProviders.valid(provider,key,accountId))
@@ -163,13 +253,25 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     internal fun canSharePublicResearchTopic(topic:String):Boolean =
         personalSession?.publicResearchAllowed==true&&publicResearchTopicEligible(topic)
     internal fun usesPersonalInference()=personalSession!=null
-    internal suspend fun generatePersonalMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null):ByteArray{
-        val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the matching provider first. No paid call was sent."}
-        return NativeInferenceScheduler.run{personal.generateMedia(task,beforePost,onReceipt,image)}
+    // Persist only the route fingerprint; no credentials or account identity in a checkpoint.
+    internal fun autonomousRouteBinding():String {
+        val personal=personalSession
+        val revisions=adaptiveDraft?.let{mapOf(it.profile.provider to it.revision)}
+            ?:adaptiveVault?.adaptiveRevisions().orEmpty()
+        val kind=if(personal!=null)"personal" else if(revisions.isEmpty())"adaptive" else "adaptive-owned"
+        val material=JSONObject().put("origin",origin).put("nativeOrigin",nativeOrigin)
+            .put("nativeCore",nativeCore).put("personal",personal?.autonomousBindingMaterial()?:JSONObject.NULL)
+            .put("adaptive",JSONObject().apply{revisions.toSortedMap().forEach{(id,revision)->put(id,revision)}})
+        return kind+":"+java.security.MessageDigest.getInstance("SHA-256").digest(material.toString().toByteArray(Charsets.UTF_8))
+            .joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
     }
-    internal suspend fun recoverPersonalMedia(task:PersonalMediaRequest,receipt:PersonalVideoReceipt):ByteArray{
-        val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the original Gemini provider."}
-        return NativeInferenceScheduler.run{personal.recoverMedia(task,receipt)}
+    internal suspend fun generatePersonalMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null,videoTarget:PersonalVideoTarget?=null):PersonalMediaResult{
+        val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the matching provider first. No paid call was sent."}
+        return NativeInferenceScheduler.run{personal.generateMedia(task,beforePost,onReceipt,image,audioInput,videoTarget)}
+    }
+    internal suspend fun recoverPersonalMedia(task:PersonalMediaRequest,receipt:PersonalVideoReceipt,videoTarget:PersonalVideoTarget?=null,onReceipt:(PersonalVideoReceipt)->Unit={}):PersonalMediaResult{
+        val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the original media provider."}
+        return NativeInferenceScheduler.run{personal.recoverMedia(task,receipt,videoTarget,onReceipt)}
     }
     private fun targetOrigin(path:String):String = if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM,BackendRoutes.NATIVE_MCP)) nativeOrigin else origin
     private suspend fun request(path: String, payload: JSONObject):Request {
@@ -190,6 +292,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                     rows.put(credential.profile.provider,JSONObject().put("key",key).put("accountId",credential.accountId).put("revision",credential.revision))
                 } }
                 body.put("adaptiveCredentials",rows)
+                body.put("adaptiveRuntimeContinuity",true)
                 adaptiveDispatch=true
             }
         }
@@ -217,26 +320,28 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     }
 
     /** Resolve a single recipient before disclosure. No user or connector data in discovery. */
-    internal suspend fun adaptiveMcpRoute(): AdaptiveMcpRoute? {
+    internal suspend fun adaptiveMcpRoute(vision:Boolean=false): AdaptiveMcpRoute? {
         if (!nativeCore || personalSession != null) return null
-        val result = postRaw(BackendRoutes.NATIVE_MCP, JSONObject().put("nativeMcpProtocol", 2).put("discover", true))
+        val result = postRaw(BackendRoutes.NATIVE_MCP, JSONObject().put("nativeMcpProtocol", 2).put("discover", true).apply{if(vision)put("vision",true)})
         check(result.optInt("nativeProtocol") == 1 && result.optInt("nativeMcpProtocol") == 2)
         val provider = result.getString("provider")
         val model = result.getString("model")
         require(provider in setOf("gemini", "groq", "workers_ai", "openrouter", "sealion", "crowllm", "nararouter"))
         require(Regex("[@a-zA-Z0-9_./:-]{1,140}").matches(model))
+        require(!vision||result.optBoolean("vision"))
         return AdaptiveMcpRoute(provider, model, nativeOrigin)
     }
 
     internal suspend fun postAdaptiveMcpSelection(
         route: AdaptiveMcpRoute, question: String, allowContact: Boolean, beforeDispatch: () -> Unit,
-        nativeDecision: Boolean, continuation: JSONObject?
+        nativeDecision: Boolean, continuation: JSONObject?, media:JSONArray?=null
     ): JSONObject {
         check(nativeCore && personalSession == null && route.origin == nativeOrigin)
         require(question.isNotBlank() && question.length <= 32000 &&
-            !(if (allowContact) NativeSensitiveInput.connectorDetected(question) else NativeSensitiveInput.detected(question)))
+            !NativeSensitiveInput.connectorPayloadDetected(question,allowContact))
         val payload = JSONObject().put("nativeMcpProtocol", 2).put("recipient", route.provider)
             .put("model", route.model).put("disclosureApproved", true).put("question", question)
+        if(media!=null)payload.put("media",media)
         if (nativeDecision) payload.put("nativeDecision", true)
         if (continuation != null) {
             require(continuation.getString("provider") == route.provider && continuation.getString("model") == route.model)
@@ -247,7 +352,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             postRaw(BackendRoutes.NATIVE_MCP, payload).also { result ->
                 check(result.optInt("nativeProtocol") == 1 && result.optInt("nativeMcpProtocol") == 2 &&
                     result.optString("provider") == route.provider && result.optString("model") == route.model &&
-                    result.optBoolean("nativeDecision") == nativeDecision && !result.optBoolean("reviewApplied") &&
+                    (media==null||result.optInt("mediaAccepted")==media.length()) && result.optBoolean("nativeDecision") == nativeDecision && !result.optBoolean("reviewApplied") &&
                     result.getJSONArray("toolsUsed").length() == 0) { "Protected MCP gateway protocol or recipient mismatch." }
             }
         }
@@ -274,6 +379,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                 try{personal.post(payload)}
                 catch(e:IOException){
                     currentCoroutineContext().ensureActive()
+                    if(taskScoped)throw e
                     val billing=e is ApiFailure&&e.status==402
                     val fallback=(if(billing)personal.billingFallbackPayload(payload) else null)
                         ?:personal.transientFallbackPayload(payload,e)?:throw e
@@ -281,7 +387,9 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                 }
             }
         val scheduled=nativeCore&&BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT&&!payload.optBoolean("providerStatus")&&!payload.optBoolean("probe")
-        return if(scheduled)NativeInferenceScheduler.run{postRaw(path,payload)}else postRaw(path,payload)
+        val maintenance=payload.optBoolean("maintenancePool")||payload.has("semanticQuery")||payload.optBoolean("memoryProposalPool")||payload.optString("memoryProposalProvider").isNotBlank()
+        return if(scheduled&&maintenance)NativeInferenceScheduler.runMaintenance{postRaw(path,payload)}
+        else if(scheduled)NativeInferenceScheduler.run{postRaw(path,payload)}else postRaw(path,payload)
     }
     private suspend fun postRaw(path: String, payload: JSONObject): JSONObject {
         val prepared=request(path,payload)
@@ -306,9 +414,10 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         flow<ChatEvent>{NativeInferenceScheduler.run{
             var visible=false
             try{
-                personal.stream(payload).collect{event->visible=true;emit(event)}
+                personal.stream(payload).collect{event->if(event is ChatEvent.Done||event is ChatEvent.Delta&&event.text.isNotEmpty())visible=true;emit(event)}
             }catch(e:IOException){
                 currentCoroutineContext().ensureActive()
+                if(taskScoped)throw e
                 val billing=e is ApiFailure&&e.status==402
                 val fallback=(if(e is ApiFailure&&e.status==402&&!visible)personal.billingFallbackPayload(payload) else null)
                     ?: if(!visible)personal.transientFallbackPayload(payload,e) else null
@@ -333,6 +442,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val work = launchSafely(
             onError = { close(BackendNetworkErrors.translate(it,targetOrigin(BackendRoutes.STREAM))) },
             block = {
+                val transportStarted=System.nanoTime()
+                var firstFrame=false
                 val response = call.execute()
                 response.use { res ->
                     if (res.code in listOf(404, 405, 501)) {
@@ -358,15 +469,16 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                     var done = false; var chars = 0
                     while (!source.exhausted()) {
                         // readUtf8LineStrict bounds a malformed or unbounded frame.
-                        val line = try { source.readUtf8LineStrict(500_000) } catch(e: java.io.EOFException) {
-                            if(source.buffer.size in 1..500_000) source.buffer.readUtf8() else throw e
+                        val line = try { source.readUtf8LineStrict(NATIVE_FRAME_MAX_BYTES) } catch(e: java.io.EOFException) {
+                            if(source.buffer.size in 1..NATIVE_FRAME_MAX_BYTES) source.buffer.readUtf8() else throw e
                         }
                         if(nativeCore && line.isNotBlank()){
                             val frame=JSONObject(line)
                             if(frame.optString("type")=="done")verifyNative(frame,BackendRoutes.STREAM,call.request())
                         }
                         val event = Ndjson.parse(line)
-                        if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > 40_000) throw IOException("Jawapan melebihi had.") }
+                        if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > SESSION_MESSAGE_MAX_CHARS) throw IOException("Jawapan melebihi had.") }
+                        if(event is ChatEvent.Delta&&event.text.isNotEmpty()&&!firstFrame){firstFrame=true;emitChatTiming("firstDeltaTransportMs="+(System.nanoTime()-transportStarted)/1_000_000L)}
                         if (event != null) send(event)
                         if (event is ChatEvent.Done) { done = true; break }
                     }

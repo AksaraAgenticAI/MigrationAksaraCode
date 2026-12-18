@@ -63,6 +63,8 @@ class LocalModelManagerTest {
             assertTrue(manager.select("bigger") is LocalInferenceResult.Success)
             val small=manager.install("fixture",{_,_->}){ByteArrayInputStream(bytes)} as LocalInferenceResult.Success
             assertEquals(small.value,manager.installedDescriptorForMemory())
+            assertEquals(large.value,manager.installedDescriptorForMemory(setOf(small.value.expectedSha256)))
+            assertNull(manager.installedDescriptorForMemory(setOf(small.value.expectedSha256,large.value.expectedSha256)))
             assertEquals(large.value,manager.selectedDescriptor())
             assertTrue(manager.remove("fixture") is LocalInferenceResult.Success)
             assertEquals(large.value,manager.installedDescriptorForMemory())

@@ -16,10 +16,12 @@ test("Deep Ocean uses valid Android resource name and exact uploaded bytes", () 
   assert.deepEqual(bytes,fs.readFileSync(path.join(root,"android-native/aksara_ocean.jpg")));
   assert.match(read(main+"feature/chat/ChatWallpaper.kt"),/R\.drawable\.aksara_ocean/);
 });
-test("Cortex removes only onboarding heading, retains consent and content; quick labels use white Inter", () => {
+test("Cortex refreshed engineering onboarding retains consent and content; quick labels use white Inter", () => {
   const s = read(cortex);
   assert.doesNotMatch(s,/Text\("Cortex Initialization"/);
-  for (const text of ["Tanpa PRoot","Tanpa Root Access","Persistent Storage","Taip SETUJU untuk mula.","Awaiting Consent"]) assert.ok(s.includes(text));
+  for (const text of ["Your Engineering Workspace","Native ELF Loader without root access or PRoot","Native ELF Loader tanpa akses root atau PRoot","Native ELF Execution","Integrated Developer Toolchain","OpenCode & Hermes Agents","Local & Remote Workspaces","Persistent Storage","Background Execution","Setuju dan pasang","Awaiting Consent"]) assert.ok(s.includes(text),text);
+  assert.ok(s.includes("Agree & Install"));
+  assert.ok(s.includes('onAgree={vm.submit("agree")}'));
   assert.match(s,/label in setOf\("GitHub","Packages","Doctor","Storage"\)\) uiTextColor\(pale\)/);
   assert.match(s,/fontFamily=FluidityTypography.body,fontWeight=FontWeight\(AksaraVisualPolicy\.opticalWeight\(500\)\)/);
 });
@@ -36,10 +38,11 @@ test("V40 uses shared Inter for UI headers and preserves literary typography and
   assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/weight=600,[\s\S]*?family=if\(LocalAksaraMotionLocked.current\)FluidityTypography.literaryDialog else FluidityTypography.dialog/);
   assert.match(read(main+"core/design/FluidityMarkdown.kt"),/if\(terminalOutput\)my\.aksara\.nativeapp\.R\.font\.jetbrains_mono_regular/);
 });
-test("Nous mark uses original upstream artwork",()=>{
+test("Nous catalog retains provenance and uses distinct local Humanistic artwork",()=>{
   const b=fs.readFileSync(path.join(root,"android-native/app/src/main/res/drawable-nodpi/nous_research_mark.png"));
   assert.equal(require("node:crypto").createHash("sha1").update("blob "+b.length+"\0").update(b).digest("hex"),"f915fdcfd2a290f7096871643f3638dbd8a8912c");
-  assert.match(read(main+"feature/chat/OfficialOrganizationMark.kt"),/R\.drawable\.nous_research_mark/);
+  assert.match(read(main+"feature/chat/OfficialOrganizationMark.kt"),/"Nous Research" to "org-nous-research"/);
+  assert.match(read(main+"core/design/HumanisticArtwork.kt"),/"org-nous-research" to R\.drawable\.humanistic_org_nous_research/);
 });
 test("Resource-aware inference admission and release preserve cancellation",()=>{
   const s=read(main+"core/network/NativeInferenceScheduler.kt");
@@ -57,7 +60,7 @@ test("Today and workspace switches use direct navigation without slide or full h
   assert.doesNotMatch(s,/HorizontalPager|rememberPagerState|todayEnabled/);
   assert.match(s,/val page=currentPage/);
   assert.match(s,/workspaceState.SaveableStateProvider\(page\)/);
-  assert.match(s,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
+  assert.match(s,/LocalWorkspaceOpticsReady provides destinationReady/);
   assert.match(s,/onOpenToday=\{navigateDashboard\(todayPage\)\}/);
   assert.match(top,/focus.clearFocus\(\);keyboard\?\.hide\(\);onOpenToday\(\)/);
   assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("(menu|search|grid|settings)"/g)].map(x=>x[1]),["menu","search","grid","settings"]);
@@ -67,7 +70,7 @@ test("Today and workspace switches use direct navigation without slide or full h
   assert.match(n,/sharedPosition\?\.value/);
   assert.match(s,/LocalWorkspaceSelection provides workspaceSelection/);
   assert.match(s,/if\(todayOpen\) TodayScreen/);
-  assert.match(n,/refractionScale=.35f/);
+  assert.doesNotMatch(n,/surfaceTint=AksaraUnifiedGlass.userBubble/);
 });
 test("Dashboard retains its five remaining destinations, ocean and freshness; prayer countdown is detail-only",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), d=read(main+"feature/today/TodayDetailWindows.kt");
@@ -84,13 +87,12 @@ test("Dashboard retains its five remaining destinations, ocean and freshness; pr
   assert.match(d,/nextPrayer\(data,now,uiLabel\("en","ms"\)=="en"\)/);
   assert.match(d,/prayerTimelineProgress\(data,now\)/);
 });
-test("Header lens is scoped and content backing is transparent with theme-aware modal tint",()=>{
+test("Header lens is scoped and Code content shares the assistant message bubble material",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"), c=read(cortex);
   const d=read(main+"core/design/AksaraDesign.kt"), f=read(main+"core/design/AksaraFluidity.kt");
-  assert.match(read(main+"feature/chat/AksaraWorkspaceNavigation.kt"),/refractionScale=.35f/);
-  for(const source of [s,c]){
-    assert.match(source,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
-  }
+  assert.doesNotMatch(read(main+"feature/chat/AksaraWorkspaceNavigation.kt"),/refractionScale=\.35f/);
+  assert.match(s,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
+  assert.match(c,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
   assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
   assert.match(d,/refractionScale:Float=1f/);
   assert.match(f,/band\*0.72\*bevel\*strength/);
@@ -100,7 +102,8 @@ test("Cortex engine selector shares floating glass press feedback and a neutral 
   const selector=s.split("private fun CortexEngineSelector(")[1].split("private fun CortexAgentSlotPreview(")[0];
   assert.match(selector,/aksaraBouncyClick\(onClick=\{expanded=true\}\)/);
   assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
-  assert.match(selector,/role=LiquidGlassRole\.Floating,[\s\S]*?border=Color\.Transparent,refractionScale=\.35f/);
+  assert.match(selector,/role=LiquidGlassRole\.Floating,[\s\S]*?border=Color\.Transparent/);
+  assert.doesNotMatch(selector,/refractionScale=\.35f/);
   assert.match(selector,/AksaraUnifiedGlass\.primary\.copy\(alpha=\.15f\)/);
   assert.doesNotMatch(selector,/Role\.Tab|drawLine\(|border=outline|gold/);
   assert.match(m,/val pressed by interaction\.collectIsPressedAsState\(\)/);
@@ -153,7 +156,7 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(a,/language:String="en"/);
   assert.match(a,/iconHex:String="F4F7FB"/);
   assert.match(a,/accentHex:String="F4F7FB"/);
-  assert.match(a,/wallpaper:String="behind_the_rose_wall"/);
+  assert.match(a,/wallpaper:String="the_quiet_between_tides"/);
   assert.doesNotMatch(a,/twilight_butterfly_meadow/);
   assert.doesNotMatch(u,/twilight_butterfly_meadow|Twilight Butterfly Meadow/);
   assert.match(a,/builtInWallpaperIds/);
@@ -216,7 +219,7 @@ test("New Chat stays in Search while Session management is reached through Memor
 
 test("unified dialog chrome has no optional subtitle or redundant tutorial footer",()=>{
   const m=read(main+"feature/chat/AksaraGlassModal.kt"),h=read(main+"feature/chat/AksaraHub.kt"),t=read(main+"feature/today/TutorialScreen.kt"),o=read(main+"feature/chat/AksaraOverlay.kt");
-  assert.match(m,/fun AksaraDialogHeader\(title:String,onBack:\(\)->Unit,size:Float=19f,closeModal:Boolean=true\)/);
+  assert.match(m,/fun AksaraDialogHeader\(title:String,onBack:\(\)->Unit,size:Float=19f,closeModal:Boolean=true,onSettings:\(\(\)->Unit\)\?=null\)/);
   assert.doesNotMatch(m,/subtitle:String|AksaraText\(subtitle/);
   assert.doesNotMatch(h,/subtitle=tool\.description/);
   assert.doesNotMatch(t,/subtitle=TutorialRegistry\.SUBTITLE|Panduan berdasarkan kod/);
@@ -260,14 +263,14 @@ test("appearance separates icon color from accent and preserves semantic status"
   assert.match(r,/if\(status==VoiceLinkState.IDLE \|\| status==VoiceLinkState.CONNECTING\) uiIconAccent\(\) else status.tone/);
   assert.match(r,/drawLine\(ink,/);
   assert.match(r,/val gold = uiIconAccent\(\)/);
-  assert.match(r,/R\.drawable\.adaptive_intelligence_pulse[\s\S]*Modifier\.size\(24\.dp\)/);
+  assert.match(r,/AksaraIcon\("adaptive-intelligence-pulse",Modifier\.size\(24\.dp\)/);
   assert.match(d,/neutralIcon->uiCustomIcon\(color\)/);
   assert.match(d,/LocalWorkspaceOpticsReady.current/);
   assert.match(a,/!LocalAksaraMotionLocked.current/);
   assert.ok(s.includes('uiLabel("Customize","Personalisasi")'));
   assert.ok(q.includes('Triple("Customize","palette"'));
   assert.doesNotMatch(s,/AksaraSettingsRow\(uiLabel\("Aksara Engineering"/);
-  assert.ok(s.includes('AksaraSettingsRow(uiLabel("About Aksara"'));
+  assert.ok(s.includes('AksaraSettingsRow(uiLabel("About"'));
   assert.ok(s.includes('AksaraAccountEntry { expanded="account" }'));
   const account=read(main+"feature/chat/AksaraLocalAccount.kt");
   assert.match(account,/fun AksaraAccountEntry[\s\S]*LocalAksaraAccount.current[\s\S]*LocalAccountAvatar/);
@@ -279,8 +282,10 @@ test("Cortex UI accent follows preferences without replacing status and terminal
   const c=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
   assert.match(c,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else if\(selectedSlot==CortexSlot\.OPENCODE\) "OpenCode-ZEN" else selectedSlot\.navigationLabel,\s*color=uiTextColor\(pale\)/);
   assert.ok(c.includes('AksaraIcon(icon,Modifier.size(16.dp),if(enabled) gold else muted)'));
-  assert.ok(c.includes('AksaraSettingsRow("Storage","cortex-folder"'));
-  assert.match(read(main+"core/design/AksaraDesign.kt"),/"cortex-folder" to listOf/);
+  assert.ok(c.includes('AksaraSettingsRow("Storage","storage"'));
+  const artwork=read(main+"core/design/HumanisticArtwork.kt");
+   assert.match(artwork,/"cortex-folder" to "cortex-folder"/);
+   assert.match(artwork,/"cortex-folder" to R\.drawable\.humanistic_cortex_folder/);
   assert.ok(c.includes('cursorBrush=SolidColor(uiTextColor(pale))'));
   assert.ok(c.includes('if(m.value.startsWith("-"))gold else green'));
   assert.match(c,/animateColorAsState\(AksaraSemanticColour\.status\(vm\.status\)/);
@@ -306,9 +311,9 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.doesNotMatch(checkpoint,/put\("(secret|key|apiKey|prompt|answer)"/);
   assert.match(diag,/it.module in modules&&it.status in statuses/);
   assert.match(diag,/rows.count\{it.group=="poetry"\}==33/);
-  assert.match(screen,/LocalWorkspaceOpticsReady provides \(destinationReady && renderBudget\)/);
-  assert.match(design,/val primary get\(\)=if\(AksaraThemeState\.isDefault\)Color\(0xFFF4F7FB\) else AksaraThemeState\.foreground/);
-  assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
+  assert.match(screen,/LocalWorkspaceOpticsReady provides destinationReady/);
+  assert.match(design,/val primary get\(\)=AksaraThemeState\.saraPalette\?\.let\{Color\(it\.foreground\)\} \?: if\(AksaraThemeState\.isDefault\)Color\(0xFFF4F7FB\) else AksaraThemeState\.foreground/);
+  assert.match(design,/val highlightInk get\(\)=AksaraThemeState\.saraPalette\?\.let\{Color\(it\.foreground\)\} \?: if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
 });
 
 test("Composer preserves one editor, focus-driven Main Chat and Cortex measured geometry",()=>{
@@ -369,7 +374,8 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(layout,/val draft=currentDraft.value/);
  assert.match(layout,/fontSize:Float=11f/);
  assert.match(layout,/AksaraTypography.style\(refinedSize,AksaraVisualPolicy.precisionLine\(fontSize,18f,refinedSize\)/);
- assert.match(chat,/AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything\.\.\.","Tanya Aksara Apa Sahaja\.\.\."\),fontSize=11f\)/);
+ assert.match(chat,/AksaraComposerPlaceholder\(\s*if\(AksaraThemeState\.experience==AksaraExperience\.SARA\)uiLabel\("Talk to me\.\.\.","Ceritakan pada saya\.\.\."\) else uiLabel\("Ask Aksara Anything\.\.\.","Tanya Aksara Apa Sahaja\.\.\."\),fontSize=11f\)/);
+ assert.doesNotMatch(chat,/SaraAssistantToggle|saraMode|Ask Sara anything/);
  const composer=chat.slice(chat.indexOf('testTagCompat("composer-form")'),chat.indexOf("AksaraModalFocusLayer(scene,modalFocus"));
  assert.ok(composer.indexOf("attachment={")<composer.indexOf("editor={"));
  assert.ok(composer.indexOf("ComposerThinkingLabel(")<composer.indexOf("editor={"));
@@ -379,7 +385,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.doesNotMatch(composer,/ReactiveThinkingButton\(/);
  assert.equal((c.match(/AksaraComposerPlaceholder\(placeholder,fontSize=12f\)/g)||[]).length,2);
  assert.match(layout,/minHeight=measuredHeight,maxHeight=editorH/);
- assert.match(c,/adaptive=remote!=null\|\|nativeSelected/);
+ assert.match(c,/adaptive=project!=null\|\|nativeSelected/);
  assert.equal((c.match(/heightIn\(min=48\.dp,max=164\.dp\)/g)||[]).length,1);
  assert.match(c,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
  assert.match(c,/enabled=enabled,singleLine=true/);
@@ -390,7 +396,7 @@ test("Phase II shares bounded adaptive message and composer geometry without cha
  assert.match(md,/SoftBreakAddsNewLinePlugin.create\(\)/);
  assert.match(search,/plainMessagePreview\(session.messages.lastOrNull/);
  assert.doesNotMatch(chat,/Message\("welcome-expanded","assistant",WelcomeText/);
- assert.match(c,/onInterrupt=\{if\(remote!=null\)vm\.ssh\.cancel\(\) else vm\.interrupt\(\)\}/);
+ assert.match(c,/onInterrupt=\{if\(project!=null\)vm\.ssh\.cancel\(\) else vm\.interrupt\(\)\}/);
 });
 
 test("Phase III keeps verified prayer dates and shared runtime samples; voice bypasses redundant disclosure",()=>{
@@ -409,7 +415,7 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.match(chat,/microphoneGranted && requested=="voice-permission" -> "voice"/);
  assert.match(voice,/onClose=endSession/);
  assert.match(voice,/if\(!ended\)\{ended=true;closeLive\(\);my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish\("voice.live","idle"\);latestClose\(\)\}/);
- assert.match(voice,/RegisterWorkspaceCancellation\("Voice",!ended&&state.phase in setOf\("connecting","reconnecting","listening","thinking","speaking"\),endSession\)/);
+ assert.match(voice,/RegisterWorkspaceCancellation\("Voice",!ended&&state.phase in setOf\("connecting","reconnecting","listening","thinking","speaking","paused"\),endSession\)/);
  assert.match(screen,/val runtimeMetrics=rememberCortexMetrics\(vm.readySince\)/);
  assert.match(screen,/CortexCompactMetrics\(runtimeMetrics\)/);
  assert.match(screen,/App CPU excludes Linux child processes/);
@@ -449,6 +455,7 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
 
 test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH refinements",()=>{
   const today=read(main+"feature/today/TodayScreen.kt");
+  assert.ok(!today.includes("Aksara Tutorial"));
   assert.ok(!today.includes("Aksara AI Tutorial"));
   assert.ok(!today.includes("TutorialScreen("));
   assert.ok(!today.includes("TutorialRegistry"));
@@ -459,8 +466,8 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   const agenticEnd=provider.indexOf('        }else{\n            val detail=',agenticStart);
   assert.ok(agenticStart>=0 && agenticEnd>agenticStart);
   const agentic=provider.slice(agenticStart,agenticEnd);
-  assert.match(agentic,/opencode_official_mark/);
-  assert.match(agentic,/aksara_hermes_agent/);
+  assert.match(agentic,/AksaraIcon\(if\(id=="opencode"\)"opencode" else "hermes-agent",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
+  assert.doesNotMatch(agentic,/humanistic_opencode|humanistic_hermes_agent/);
   assert.match(agentic,/AksaraText\(name/);
   assert.match(agentic,/"Installed"/);
   assert.doesNotMatch(agentic,/Agentic Software Engineering|Adaptive Agentic Intelligence|Code generation|Persistent memory|AksaraButton|Launch |Open /);
@@ -470,7 +477,7 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.match(agentic,/evidence=="Setup Required" -> "Setup required"/);
   assert.match(agentic,/evidence=="Degraded" -> "Installed · Degraded"/);
   assert.match(agentic,/evidence=="Installed \(last inference passed\)" -> "Verified"/);
-  assert.match(agentic,/val statusColor=AksaraSemanticColour.status\(evidence\)/);
+  assert.match(agentic,/val statusColor=aiModelStatusInk\(evidence\)/);
   assert.match(agentic,/heightIn\(min=47\.dp\)/);
   assert.doesNotMatch(agentic,/heightIn\(min=52\.dp\)|padding\(horizontal=13\.dp,vertical=9\.dp\)/);
   assert.doesNotMatch(provider,/androidx\.compose\.animation\.core|foundation\.border|foundation\.clickable|foundation\.background/);
@@ -498,7 +505,8 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
 
 // The app exposes the speech contract; the native Whisper library remains opt-in.
 test("local inference remains gated and native speech binaries require an explicit source pin",()=>{
-  const modules=["runtime","voice","knowledge-graph","avatar"];
+  const modules=["runtime","voice","knowledge-graph"];
+  assert.ok(!fs.existsSync(path.join(__dirname,"../android-native/engine/avatar")),"retired avatar module must not remain");
   const gradle=read("android-native/app/build.gradle.kts");
   for(const m of modules)assert.ok(gradle.includes('project(":engine:'+m+'")'),m);
   assert.match(gradle,/val enableLocalGenerative = providers\.gradleProperty\("aksaraLocalGenerative"\)\.orNull != "false"/);
@@ -510,7 +518,10 @@ test("local inference remains gated and native speech binaries require an explic
   assert.match(speech,/providers\.gradleProperty\("aksaraWhisperSource"\)\.orNull/);
   assert.match(speech,/if\(whisperSource!=null\)\{[\s\S]*?externalNativeBuild/);
   const manifest=JSON.parse(read("android-native/app/src/main/assets/voice-model-candidates.json"));
-  assert.equal(manifest.status,"evaluation-only");
+  assert.equal(manifest.status,"approved");
+  assert.equal(manifest.models[0].status,"approved");
+  assert.deepEqual(manifest.models.map(row=>row.id),["whisper-base-q5"]);
+  assert.equal(manifest.models[0].file,"ggml-base-q5_1.bin");
   assert.match(gradle,/java\.srcDir\(if \(enableLocalGenerative\) "src\/localGenerative\/java" else "src\/noLocalGenerative\/java"\)/);
   for(const m of modules){
     assert.doesNotMatch(read("android-native/engine/"+m+"/build.gradle.kts"),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);

@@ -149,6 +149,9 @@ def run(argv):
     requested=None
     last_scan=time.monotonic()
     try:
+        # Short tooling commands can finish before the first process-tree polling interval.
+        try:child.wait(timeout=.15)
+        except subprocess.TimeoutExpired:pass
         while child.poll() is None:
             if interrupted[0] is not None or os.getppid()!=parent:
                 requested=interrupted[0] or signal.SIGTERM

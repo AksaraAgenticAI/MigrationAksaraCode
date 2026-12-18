@@ -21,6 +21,9 @@ internal object AksaraVisualPolicy {
         600->650
         else->requested.coerceIn(1,1000)
     }
+    /** One 50-unit optical weight step for secondary UI ink; no size or line-height change. */
+    fun secondaryOpticalWeight(requested:Int,secondary:Boolean):Int =
+        (opticalWeight(requested)+if(secondary)50 else 0).coerceAtMost(1000)
     /** One bounded precision pass over existing UI sizes; never rescale reading/terminal text. */
     fun precisionSize(size:Float,protected:Boolean=false):Float = when {
         protected || size<9f || size>=15f -> size

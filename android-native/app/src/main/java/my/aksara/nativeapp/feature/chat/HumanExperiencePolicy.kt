@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import my.aksara.nativeapp.core.design.uiLabel
 
 /** No raw prompt or credential data in ephemeral presentation state. */
-internal enum class WorkspaceNoticeKind { SESSION_RESTORED, RESPONSE_RECOVERED, RESPONSE_STOPPED, RESPONSE_INTERRUPTED, MESSAGE_REMOVED, UNDO_UNAVAILABLE, ARCHIVE_EXPORTED, ARCHIVE_IMPORTED, AUDIO_UNAVAILABLE, ATTACHMENTS_PENDING, DRAFT_SAVE_FAILED, SESSION_BUSY, SESSION_DELETED, SESSION_DELETE_FAILED, MCP_AUTH_REQUIRED, MCP_CONNECTION_FAILED, MCP_CONNECTED, DIAGNOSTIC_EXPIRED, BROWSER_UNAVAILABLE }
+internal enum class WorkspaceNoticeKind { SESSION_RESTORED, RESPONSE_RECOVERED, RESPONSE_STOPPED, RESPONSE_INTERRUPTED, MESSAGE_REMOVED, UNDO_UNAVAILABLE, ARCHIVE_EXPORTED, ARCHIVE_IMPORTED, AUDIO_UNAVAILABLE, ATTACHMENTS_PENDING, DRAFT_SAVE_FAILED, SESSION_BUSY, SESSION_DELETED, SESSION_DELETE_FAILED, MCP_AUTH_REQUIRED, MCP_CONNECTION_FAILED, MCP_CONNECTED, DIAGNOSTIC_EXPIRED, BROWSER_UNAVAILABLE, CALENDAR_UNAVAILABLE }
 internal data class WorkspaceNotice(val kind:WorkspaceNoticeKind,val expiresAt:Long){
     fun remaining(now:Long):Long=(expiresAt-now).coerceAtLeast(0L)
 }
@@ -28,7 +28,10 @@ internal data class WorkspaceNotice(val kind:WorkspaceNoticeKind,val expiresAt:L
     WorkspaceNoticeKind.MCP_CONNECTED->uiLabel("MCP connected","MCP disambungkan")
     WorkspaceNoticeKind.DIAGNOSTIC_EXPIRED->uiLabel("Diagnostic expired","Diagnostik tamat tempoh")
     WorkspaceNoticeKind.BROWSER_UNAVAILABLE->uiLabel("Browser unavailable","Pelayar tidak tersedia")
+    WorkspaceNoticeKind.CALENDAR_UNAVAILABLE->uiLabel("No calendar app is available.","Tiada aplikasi kalendar tersedia.")
 }
+
+internal fun undoDraftNeedsConfirmation(draft:String,editing:Boolean,recalled:String):Boolean = editing || (draft.isNotBlank()&&draft!=recalled)
 
 /** The offer expires independently of rendering. The VM must separately match its active request ID. */
 internal data class SentTurnUndo(val requestId:String,val userId:String,val assistantId:String,val expiresAt:Long){

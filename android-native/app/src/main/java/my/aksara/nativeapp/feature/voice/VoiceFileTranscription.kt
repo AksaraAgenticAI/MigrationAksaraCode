@@ -38,6 +38,6 @@ internal object VoiceFileTranscription {
         val response=withTimeout(40_000L){ChatApi(BuildConfig.API_ORIGIN).post(BackendRoutes.CHAT,request)}
         val tools=response.optJSONArray("toolsUsed")?:JSONArray()
         check(response.optString("provider")=="groq"&&(0 until tools.length()).any{tools.optString(it)=="audio_transcription"})
-        return response.optString("reply").trim().take(20000).also{check(it.isNotBlank())}
+        return response.optString("reply").trim().also{check(it.isNotBlank())}
     }
 }

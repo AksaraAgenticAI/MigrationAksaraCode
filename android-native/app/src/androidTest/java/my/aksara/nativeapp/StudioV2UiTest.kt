@@ -10,24 +10,24 @@ class StudioV2UiTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
     @Test fun cloudOnlyCanvasAndPages(){
         compose.setContent{AksaraScreen(ChatState(loaded=true),initialOverlay="studio")}
-        compose.onNodeWithText("STUDIO ANTARA  V3").assertExists()
-        compose.onNodeWithText("Kanvas kosong").assertExists()
+        compose.onNodeWithText("Studio").assertExists()
+        compose.onNodeWithText("Empty canvas").assertExists()
         compose.onNodeWithText("Local · Tiada runtime").assertDoesNotExist()
-        compose.onNodeWithText("Galeri").performClick()
-        compose.onNodeWithText("Galeri Studio").assertExists()
-        compose.onNodeWithText("Sejarah").performClick()
-        compose.onNodeWithText("Sejarah penjanaan").assertExists()
-        compose.onNodeWithText("Kawalan").performClick()
-        compose.onNodeWithText("Kawalan kreatif").assertExists()
+        compose.onNodeWithText("Gallery").performClick()
+        compose.onNodeWithText("Studio Gallery").assertExists()
+        compose.onNodeWithText("History").performClick()
+        compose.onNodeWithText("Generation History").assertExists()
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Aspect ratio").assertExists()
         compose.onNodeWithText("FLUX.2 Klein").assertExists()
     }
     @Test fun templatesAndIdeasAreEditable(){
         compose.setContent{AksaraScreen(ChatState(loaded=true),initialOverlay="studio")}
-        compose.onNodeWithText("Template Imej").performScrollTo().performClick()
+        compose.onNodeWithText("Image templates").performScrollTo().performClick()
         compose.onNodeWithText("Poster").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Apa yang kau nak lihat?").assertTextContains("editorial poster",substring=true)
-        compose.onNodeWithText("Idea Prompt").performScrollTo().performClick()
-        compose.onNodeWithText("Aksara dalam hujan").performClick()
-        compose.onNodeWithContentDescription("Apa yang kau nak lihat?").assertTextContains("manuscript",substring=true)
+        compose.onNodeWithContentDescription("What do you want to see?").assertTextContains("editorial poster",substring=true)
+        compose.onNodeWithText("Prompt ideas").performScrollTo().performClick()
+        compose.onNodeWithText("Aksara in the Rain").performClick()
+        compose.onNodeWithContentDescription("What do you want to see?").assertTextContains("manuscript",substring=true)
     }
 }

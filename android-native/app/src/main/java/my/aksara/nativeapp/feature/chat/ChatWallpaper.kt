@@ -27,17 +27,24 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
 /** Restore the original cinematic Chat background, retaining full-bleed feathering and text contrast. */
 @Composable internal fun ChatWallpaper(modifier: Modifier = Modifier, ocean: Boolean = false) {
     // Keep the source modifier on one layout node when the inner wallpaper changes kind.
-    Box(modifier){ChatWallpaperContent(Modifier.fillMaxSize(),ocean)}
+    Box(modifier){
+        ChatWallpaperContent(Modifier.fillMaxSize(),ocean)
+        if(AksaraThemeState.isDefault) {
+            val optical=saraExperienceAnimatedColor(AksaraThemeState.saraPalette?.let{Color(it.optical)}?:Color.Transparent)
+            Box(Modifier.matchParentSize().background(optical))
+        }
+    }
 }
 
 @Composable private fun ChatWallpaperContent(modifier:Modifier,ocean:Boolean){
     val appearance=LocalAksaraAppearance.current
-    val requestedWallpaper=appearance?.state?.wallpaper ?: "behind_the_rose_wall"
-    var lastBuiltIn by remember{mutableStateOf(requestedWallpaper.takeUnless{it=="custom"}?:"behind_the_rose_wall")}
+    val requestedWallpaper=appearance?.state?.wallpaper ?: "the_quiet_between_tides"
+    var lastBuiltIn by remember{mutableStateOf(requestedWallpaper.takeUnless{it=="custom"}?:"the_quiet_between_tides")}
     if(requestedWallpaper!="custom")SideEffect{lastBuiltIn=requestedWallpaper}
     val selectedTheme=LocalAksaraAppearance.current?.state?.theme ?: AksaraThemeState.theme
     if(selectedTheme=="light"||selectedTheme=="dark") {
-        Box(modifier.background(if(selectedTheme=="light")AksaraVisualPolicy.lightBackground else Color.Black))
+        val background=saraExperienceAnimatedColor(AksaraThemeState.saraPalette?.let{Color(it.background)} ?: if(selectedTheme=="light")AksaraVisualPolicy.lightBackground else Color.Black)
+        Box(modifier.background(background))
         return
     }
     if(ocean && !LocalAksaraMotionLocked.current) {
@@ -67,10 +74,9 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
             "nostalgic_horizon" -> R.drawable.nostalgic_horizon
             "the_apothecarys_rose" -> R.drawable.the_apothecarys_rose
             "the_creation_of_cat" -> R.drawable.the_creation_of_cat
-            "the_opened_heavens" -> R.drawable.the_opened_heavens
-            "where_shadow_meets_light" -> R.drawable.where_shadow_meets_light
+            "the_quiet_between_tides" -> R.drawable.the_quiet_between_tides
             "veil_of_clouds" -> R.drawable.veil_of_clouds
-            else -> R.drawable.behind_the_rose_wall
+            else -> R.drawable.the_quiet_between_tides
         }
         Image(painterResource(resource),null,modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         return

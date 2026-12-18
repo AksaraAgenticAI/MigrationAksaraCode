@@ -25,6 +25,45 @@ class ChatGptPlanTransitionTest {
             assertSame(error,result.exceptionOrNull());assertTrue(before.enabled);assertEquals("luna",before.model)
         }
     }
+    @Test fun modelPreferencePersistsWhileQuotaBlocksInference()=runBlocking{
+        val a=account("oaiapp_first")
+        val before=ChatGptPlanVault.Snapshot(listOf(a),a.clientId,"luna",false,"Usage limit reached")
+        val chosen=ChatGptPlanTransition.select(before,a,"sol")
+        assertEquals("sol",chosen.model);assertFalse(chosen.enabled);assertEquals("Usage limit reached",chosen.blocked)
+        val after=ChatGptPlanTransition.validate(chosen,a,"sol"){_,model->assertEquals("sol",model)}
+        assertEquals("sol",after.model);assertTrue(after.enabled);assertEquals("",after.blocked)
+    }
+    @Test fun refreshNeverSilentlySelectsFirstModelOrClearsQuota(){
+        val a=account("oaiapp_first")
+        val before=ChatGptPlanVault.Snapshot(listOf(a),a.clientId,"luna",false,"Usage limit reached")
+        assertEquals("Usage limit reached",ChatGptPlanTransition.refresh(before,a).blocked)
+        val first=ChatGptPlanVault.Snapshot(listOf(a),a.clientId)
+        assertEquals("",ChatGptPlanTransition.refresh(first,a).model)
+        val reduced=ChatGptPlanTrial.Session(a.clientId,"same@example.invalid",true,"access","refresh",Long.MAX_VALUE,
+            listOf(models.first()),"subject-${a.clientId}",ChatGptPlanProtocol.SCOPES,"fixture-id")
+        val absent=ChatGptPlanTransition.refresh(before,reduced)
+        assertEquals("luna",absent.model);assertFalse(absent.enabled);assertEquals("Selected model unavailable",absent.blocked)
+    }
+    @Test fun stagingAndCatalogueRefreshNeverActivateAnotherAccount(){
+        val a=account("oaiapp_first");val b=account("oaiapp_second")
+        val before=ChatGptPlanVault.Snapshot(listOf(a),a.clientId,"luna",true)
+        val staged=ChatGptPlanTransition.authorized(before,b,false)
+        val after=ChatGptPlanTransition.authorizationCatalogue(staged,b)
+        assertEquals(a.clientId,after.selected);assertEquals("luna",after.model);assertTrue(after.enabled)
+        assertEquals(2,after.accounts.size)
+        val switched=ChatGptPlanTransition.authorized(after,b,true)
+        assertEquals(b.clientId,switched.selected);assertEquals("",switched.model);assertFalse(switched.enabled)
+    }
+    @Test fun terminalRefreshAndReauthorizationPreservePreferenceButRequireProbe(){
+        val a=account("oaiapp_first")
+        val before=ChatGptPlanVault.Snapshot(listOf(a),a.clientId,"luna",true)
+        val expired=ChatGptPlanTransition.terminalRefresh(before)
+        assertFalse(expired.enabled);assertFalse(expired.active!!.hasCredentials())
+        assertEquals("luna",expired.model);assertEquals("Sign in again",expired.blocked)
+        val renewed=ChatGptPlanTransition.authorized(expired,a,true)
+        val ready=ChatGptPlanTransition.authorizationCatalogue(renewed,a)
+        assertFalse(ready.enabled);assertEquals("luna",ready.model);assertEquals("Model not verified",ready.blocked)
+    }
     @Test fun sameEmailRegistrationsRemainDistinctAndStageDoesNotSwitch()=runBlocking{
         val a=account("oaiapp_first");val b=account("oaiapp_second")
         val before=ChatGptPlanVault.Snapshot(listOf(a),a.clientId,"luna",true)

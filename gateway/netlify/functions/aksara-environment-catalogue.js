@@ -14,8 +14,6 @@ const rows=[
  ["Web Intelligence","AKSARA_GROQ_BROWSER_ENABLED","true","native + web","Groq Browser Search"],
  ["Web Intelligence","AKSARA_OPENROUTER_FETCH_ENABLED","true","native + web","OpenRouter web fetch"],
  ["Web Intelligence","AKSARA_OPENROUTER_PAID_SEARCH_ENABLED","false","native + web","Carian berbayar OpenRouter"],
- ["Web Intelligence","AKSARA_TAVILY_ENABLED","false","native + web","Tavily Search dan Extract"],
- ["Web Intelligence","AKSARA_WEB_SEARCH_ENABLED","false","native + web","Brave Search"],
  ["Tools & Intelligence","AKSARA_DISABLE_AI","false","native + web","True mematikan inferens"],
  ["Tools & Intelligence","AKSARA_DISABLE_TOOLS","false","native + web","True mematikan tools"],
  ["Tools & Intelligence","ENABLE_CODE_EXECUTION","true","native + web","Gemini Code Execution"],
@@ -33,7 +31,6 @@ const rows=[
  ["Tools & Intelligence","ENABLE_PUBLIC_WORKS","true","web","Indeks karya awam"],
  ["Tools & Intelligence","AKSARA_PROMPT_OPTIMIZE","false","web","Pengoptimuman prompt"],
  ["Runtime & Budget","AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE","true","native","Probe sintetik semasa Refresh"],
- ["Runtime & Budget","AKSARA_TAVILY_LOCAL_BUDGET_ENABLED","false","native + web","Had kredit tambahan oleh pemilik"],
  ["Runtime & Budget","AKSARA_SHARED_CHAT_BUDGET","false","web","Bajet chat bersama"],
  ["Runtime & Budget","AKSARA_V6_TELEMETRY","false","web","Telemetri V6"],
  ["Runtime & Budget","AKSARA_V5_GLOBAL_GUARD","false","native + web","Kawalan kuota bersama"],
@@ -55,7 +52,6 @@ function readValue(env,key,defaultValue,allowed){
  return {value:"invalid",source:"invalid"};
 }
 const budgets=[
- ["Runtime & Budget","AKSARA_TAVILY_MONTHLY_CREDITS","auto",0,100000,"native + web","Had kredit bulanan Tavily"],
  ["Runtime & Budget","AKSARA_CHAT_DAILY_REQUESTS","800",0,100000,"web","Bajet chat harian"],
  ["Agent & Bot","AKSARA_TELEGRAM_PUBLIC_DAILY","100",1,10000,"telegram","Kuota harian public bot"],
  ["Agent & Bot","AKSARA_TELEGRAM_PUBLIC_USER_DAILY","10",1,1000,"telegram","Kuota harian setiap pengguna"]

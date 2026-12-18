@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -22,6 +23,41 @@ internal class ChatSessionPersistence(
 ) {
     suspend fun persistContext() {
         if (contextReadable()) contextMutex.withLock { ChatPerformanceTrace.section("aksara.chat.context_save") { contextStore.save(savedContext()) } }
+    }
+    /** The acknowledgement boundary for an owner-memory transaction. */
+    suspend fun persistVerifiedMemory(expected:SavedConversationContext) = contextMutex.withLock {
+        check(contextReadable()&&savedContext()==expected&&expected.memoryEnabled) { "Memory transaction is no longer current." }
+        ChatPerformanceTrace.section("aksara.chat.memory_commit") {
+            contextStore.save(expected)
+            val actual=contextStore.load()
+            check(actual.memoryEnabled&&actual.memoryNotes==expected.memoryNotes&&
+                actual.learning.factStamps==expected.learning.factStamps&&contextReadable()&&savedContext()==expected) {
+                "Memory transaction could not be verified."
+            }
+        }
+    }
+    /** Shared owner-memory transaction: persist before publishing. */
+    suspend fun commitOwnerMemory(before:SavedConversationContext,next:SavedConversationContext,
+                                  publish:(SavedConversationContext)->Unit) = withContext(NonCancellable) {
+        contextMutex.withLock {
+            check(contextReadable()&&savedContext()==before&&before.memoryEnabled&&next.memoryEnabled) {
+                "Memory changed before commit."
+            }
+            ChatPerformanceTrace.section("aksara.chat.memory_commit") {
+                contextStore.save(next)
+                val actual=contextStore.load()
+                check(actual.memoryEnabled==next.memoryEnabled&&actual.memoryNotes==next.memoryNotes&&
+                    actual.learning.factStamps==next.learning.factStamps&&actual.learning.skills==next.learning.skills&&
+                    actual.learning.pendingMemorySources==next.learning.pendingMemorySources) {
+                    "Committed memory differs from the encrypted record."
+                }
+            }
+            // Publish the committed record, not a speculative candidate. Owner edits
+            // are excluded by the existing busy/archiveMutation lifecycle.
+            publish(next)
+            mutable.update{it.copy(memoryNotes=next.memoryNotes,learning=AksaraContinuousLearning.snapshot(next),
+                summaryStatus=if(before.summary.isNotBlank()&&next.summary.isBlank())"not_requested" else it.summaryStatus)}
+        }
     }
     suspend fun persistArchive() = archiveMutex.withLock {
         check(storageReadable()) { "Fail sesi asal belum dapat dibaca." }

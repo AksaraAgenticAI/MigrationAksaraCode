@@ -6,8 +6,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProviderStatusPaletteTest {
-    @Test fun semanticStatusColorsNeverConfuseReadyWithOnline() {
-        assertNotEquals(ProviderStatusPalette.online, ProviderStatusPalette.ready)
+    @Test fun ordinaryProviderStatusUsesNeutralInkWhileFailuresStaySemantic() {
+        assertEquals(ProviderStatusPalette.online, ProviderStatusPalette.ready)
         assertNotEquals(ProviderStatusPalette.ready, ProviderStatusPalette.offline)
         assertNotEquals(ProviderStatusPalette.offline, ProviderStatusPalette.unknown)
         assertEquals(ProviderStatusPalette.online, ProviderStatusPalette.color("Online"))
@@ -24,9 +24,11 @@ class ProviderStatusPaletteTest {
             ProviderStatusPalette.summary(listOf("backend" to "Backend unreachable")))
     }
 
-    @Test fun evidenceAndReasoningStatesHaveDistinctSemanticInk(){
-        val states=listOf("Online","Ready","Verified","Installed","Default","Private","Degraded","Evaluating","Outcome Unknown","Interrupted","Downloading","Quick Thinking","Autonomous","Deep Reasoning","Failed","Unverified","Configured")
-        assertEquals(states.size,states.map{AksaraSemanticColour.status(it)}.toSet().size)
+    @Test fun ordinaryLabelsShareInkAndRetainSemanticExceptions(){
+        val states=listOf("Online","Ready","Verified","Installed","Not installed","Default","Active","Private","Evaluating","Downloading","Quick Thinking","Autonomous","Deep Reasoning","Unverified","Configured")
+        assertTrue(states.all{AksaraSemanticColour.status(it)==AksaraSemanticColour.secondary})
+        assertEquals(AksaraSemanticColour.error,AksaraSemanticColour.status("Failed"))
+        assertEquals(AksaraSemanticColour.warning,AksaraSemanticColour.status("Resource restricted"))
         assertEquals(AksaraSemanticColour.status("Private"),ProviderStatusPalette.color("Private"))
         assertEquals(AksaraSemanticColour.status("Degraded"),ProviderStatusPalette.color("Degraded"))
         assertEquals(AksaraSemanticColour.status("Unavailable"),ProviderStatusPalette.color("Unavailable"))

@@ -83,14 +83,14 @@ const checks=[
     ]
   ],
   [
-    "Empty Plugins and navigation",
+    "Connector and clipboard navigation",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraOverlay.kt",
     [
-      "FeatureRow(\"Skill Plugins\",\"\",\"plugin\"",
-      "FeatureRow(\"MCP Plugins\",\"\",\"attachment-mcp-nodes\"",
-      "onNavigate(\"plugins\")",
+      "FeatureRow(\"Connector\",\"\",\"attachment-connector\"",
+      "FeatureRow(\"Smart Clipboard\",\"\",\"cortex-paste\"",
+      "onNavigate(\"connectors\")",
       "aksaraMotionEntrance(kind,enabled=!state.busy)",
-      "onNavigate(\"mcp-plugins\")"
+      "onNavigate(\"smart-clipboard\")"
     ]
   ],
   [
@@ -106,7 +106,7 @@ const checks=[
     "Adaptive provider status",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt",
     [
-      "aksaraMotionColor(ProviderStatusPalette.color(normalized))",
+      "aksaraMotionColor(aiModelStatusInk(normalized))",
       "aksaraBouncyClick{onExpandedChange",
       "AdaptiveProviderGlyph("
     ]
@@ -125,11 +125,14 @@ const checks=[
     "Voice real microphone level",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt",
     [
-      "state.micLevel.toFloat().coerceIn(0f,1f)",
-      "state.phase==\"listening\"",
-      "val audioMotion=aksaraMotionAllowed()&&!preview&&state.ready&&state.mic&&state.phase==\"listening\"",
+      "state.micLevel.coerceIn(0f,1f)",
+      "(state.playbackLevel * state.volume).coerceIn(0f,1f)",
+      "state.phase==\"listening\" && state.mic && (!state.pushToTalk || state.talkHeld) && state.capturingAudio",
+      "state.phase==\"speaking\" && state.speaker && state.volume>0f && state.playbackWriting",
+      "state.phase==\"paused\" -> SaraMotionState.INTERRUPTED",
+      "val audioMotion=aksaraMotionAllowed()&&!preview",
       "if(audioMotion)tween(95) else snap()",
-      "scaleY=1f+.18f*micPulse",
+      "motionEnabled=audioMotion,audioLevel=measuredLevel",
       "aksaraModalEntrance()"
     ]
   ],
@@ -152,11 +155,12 @@ const checks=[
     "Cortex engine selector and runtime navigation",
     "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt",
     [
-      'CortexEngineSelector(selectedSlot,automatic=vm.automaticEngineering,onAutomatic={if(!vm.ssh.taskLocked){vm.chooseSsh(null);vm.selectAutomaticEngineering()}},onAskesis={dialogOrigin="";dialog="Aksara Askesis"},onSelect=vm::selectSlot)',
-      'CortexSelectorItem("Cortex Ubuntu",!automatic&&selectedSlot==CortexSlot.MAIN',
-      'CortexSelectorItem("Aksara Local",automatic,{expanded=false;onAutomatic()})',
-      "aksaraBouncyClick(onClick=open)",
-      "AksaraSettingsRow(\"System Monitor\",\"gauge\",{dialog=\"Settings:Runtime\"}"
+      "onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,",
+      "val selected=!automatic&&slot==selectedSlot",
+      'CortexSelectorItem("Aksara Askesis",false',
+      "aksaraBouncyClick{expanded=false;onAutomatic()}",
+      "aksaraBouncyClick(onClick={expanded=false;onSelect(slot)})",
+      "AksaraSettingsRow(\"System Monitor\",\"system-monitor\",{dialog=\"Settings:Runtime\"}"
     ]
   ],
   [
@@ -174,6 +178,13 @@ const checks=[
 for(const [name,file,needles] of checks) test(name,()=>{
   const source=fs.readFileSync(path.join(__dirname,"..",file),"utf8");
   for(const needle of needles)assert.ok(source.includes(needle),`${file}: missing ${needle}`);
+});
+
+test("Voice motion uses actual capture, playback and interruption owners",()=>{
+  const source=fs.readFileSync(path.join(__dirname,"..","android-native/engine/voice/src/main/java/my/aksara/engine/voice/LiveVoiceClient.kt"),"utf8");
+  for(const needle of ["input.read(frame, 0, frameBytes, AudioRecord.READ_BLOCKING)","VoiceAudioPolicy.rms(frame,n)","socket?.send(packet)==true","val capturing=sent && VoiceAudioPolicy.captureAllowed","playback.write(bytes, offset, bytes.size - offset, AudioTrack.WRITE_BLOCKING)","VoiceAudioPolicy.rms(bytes,count)","capturingAudio=enabled&&it.capturingAudio","playbackWriting=enabled&&it.playbackWriting","micLevel=0f,capturingAudio=false","playbackWriting=false,playbackLevel=0f"]) assert.ok(source.includes(needle),needle);
+  const mascot=fs.readFileSync(path.join(__dirname,"..","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/SaraMascot.kt"),"utf8");
+  assert.match(mascot,/audioLevel\.coerceIn\(0f, 1f\)/);
 });
 
 test("Thinking selection does not resurrect retired icon or slider",()=>{
@@ -201,7 +212,12 @@ test("performance work preserves canonical fingerprint and avoids idle ambient p
  const base="android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/";
  const source=p=>fs.readFileSync(path.join(__dirname,"..",base+p),"utf8");
  const vm=source("ChatViewModel.kt"),screen=source("AksaraScreen.kt"),fp=source("ChatContextFingerprint.kt");
- assert.match(vm,/private suspend fun contextFingerprint[\s\S]*?withContext\(Dispatchers.Default\)[\s\S]*?ChatContextFingerprint.compute\(messages\) \{ ensureActive\(\) \}/);
+ const coordinator=source("ChatDerivedContextCoordinator.kt");
+ const ready=coordinator.slice(coordinator.indexOf("suspend fun retrieveReady("),coordinator.indexOf("suspend fun retrieve("));
+ assert.match(ready,/!derivedIndexMutex\.tryLock\(\)/);
+ assert.match(ready,/withTimeoutOrNull\(budgetMs\)[\s\S]*?withContext\(Dispatchers.Default\)[\s\S]*?ChatContextFingerprint\.compute\(semanticCorpus\)\s*\{\s*ensureActive\(\)\s*\}[\s\S]*?indexedContextFingerprint!=fingerprint[\s\S]*?engine\.retrieve\(/);
+ assert.match(vm,/foregroundRecallStarted/);
+ assert.match(vm,/withTimeoutOrNull\(remaining\)\{NativeSemanticRetrieval\.rank/);
  assert.match(fp,/messages.forEach \{ row ->\s*checkActive\(\)/);
  assert.match(screen,/if\(!ambientEligible\)\{snapshotFlow \{ ambientEligible \}.first \{ it \};continue\}/);
  assert.doesNotMatch(screen,/if\(!ambientEligible\)\{kotlinx.coroutines.delay\(1000L\)/);

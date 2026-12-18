@@ -269,7 +269,14 @@ private fun AksaraBrowserScreen(
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
                         factory = { viewContext ->
-                            WebView(viewContext).apply {
+                            // Default web content theme is light, independently of app chrome.
+                            val lightConfiguration=android.content.res.Configuration(viewContext.resources.configuration).apply{
+                                uiMode=(uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                                    android.content.res.Configuration.UI_MODE_NIGHT_NO
+                            }
+                            val lightContext=android.view.ContextThemeWrapper(
+                                viewContext.createConfigurationContext(lightConfiguration),android.R.style.Theme_Material_Light_NoActionBar)
+                            WebView(lightContext).apply {
                                 setBackgroundColor(webBackdrop)
                                 setLayerType(View.LAYER_TYPE_HARDWARE, null)
                                 isFocusable = true
@@ -292,6 +299,7 @@ private fun AksaraBrowserScreen(
                                 settings.loadsImagesAutomatically = true
                                 settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
                                 settings.textZoom = 100
+                                if(android.os.Build.VERSION.SDK_INT>=33)settings.isAlgorithmicDarkeningAllowed=false
     
                                 CookieManager.getInstance().setAcceptCookie(true)
                                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)

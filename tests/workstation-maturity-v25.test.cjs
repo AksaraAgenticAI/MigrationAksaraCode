@@ -8,7 +8,8 @@ const read=p=>fs.readFileSync(p,'utf8');
 test('Cortex settings uses shared navigation and account, extra keys opt-in',()=>{
  const c=read(cortex+'CortexPreviewScreen.kt');
  assert.ok(c.includes('AksaraAccountEntry { dialog="Settings:Account" }'));
- for(const title of ['Keyboard','Ubuntu','OpenCode','Hermes','System Monitor','About Cortex'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
+ for(const title of ['Keyboard','Ubuntu','OpenCode','Hermes','System Monitor'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
+ assert.ok(c.includes('AksaraSettingsRow(uiLabel("About","Tentang"),"info"'));
  assert.ok(c.includes('"Cortex HUB" -> AksaraSettingsCluster'));
  for(const title of ['GitHub','Packages','Doctor','Storage'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
  assert.ok(c.includes('getBoolean("extra_keys",false)'));
@@ -20,18 +21,23 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  assert.ok(c.includes('KeyCharacterMap.VIRTUAL_KEYBOARD'));
  assert.ok(c.includes('"Account" -> LocalAccountSettings()'));
  assert.ok(c.includes('"System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()'));
- assert.ok(c.includes('val compact=title in setOf("Settings","System Monitor","About Cortex")'));
+ assert.ok(c.includes('val compact=runtimeEmpty || title in setOf("Settings","System Monitor","About Cortex")'));
+ assert.ok(c.includes('runtimeEmpty=vm.status=="Setup"&&dialog.substringAfter("Settings:") in setOf("Ubuntu","OpenCode","Hermes","Packages","GitHub","SSH","Doctor")'));
+ assert.ok(c.includes('val preferred = if(runtimeEmpty) androidx.compose.ui.unit.Dp.Unspecified'));
  assert.ok(c.includes('"Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified'));
  assert.ok(c.includes('"Cortex HUB" -> Modifier.weight(1f,fill=false)'));
  assert.ok(c.includes('"Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()'));
  assert.ok(c.includes('else -> Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())'));
- assert.ok(c.includes('clipboardItems.forEachIndexed { index,item ->'));
+ const shared=read(main+'feature/chat/SmartClipboardContent.kt');
+ const history=read(main+'core/linux/CortexClipboardHistory.kt');
+ assert.ok(c.includes('SmartClipboardContent(clipboardItems,selectedSlot.label'));
+ assert.ok(shared.includes('items.forEachIndexed{index,item->'));
  assert.ok(c.includes('setInput(item);closeDialog()'));
- assert.ok(c.includes('remove("clipboard_history")'));
+ assert.ok(history.includes('remove("clipboard_history")'));
 });
 test('Journey capsules and source assets retain intended scope',()=>{
  const s=read(main+'feature/chat/AksaraScreen.kt');
- for(const label of ['Who am i','Quote Filsafat','Puisi Gaya Bebas'])assert.ok(s.includes('"'+label+'"'));
+ for(const label of ['Beyond the Code','Words of Wisdom','Puisi Gaya Bebas'])assert.ok(s.includes('"'+label+'"'));
  const poems=JSON.parse(read(root+'main/assets/karya-index.json'));
  assert.equal(poems.filter(p=>p.title!=='ANTARA CAHAYA DAN GELAP').length,33);
  const c=read(cortex+'CortexNativeAgentPanel.kt');
@@ -47,7 +53,7 @@ test('new session clears old journey and uses the same capsule as next chapter',
  assert.match(vm,/generation!=journeyGeneration/);
  const s=read(main+'feature/chat/AksaraScreen.kt');
  assert.ok(s.includes('nextJourney!=null || (!autoFollow && list.canScrollForward)'));
- assert.ok(s.includes('if(nextJourney!=null) AksaraButton(nextJourney,{if(nextJourney=="Quote Filsafat")open("quote-library") else onJourney(nextJourney)}'));
+ assert.ok(s.includes('if(nextJourney!=null) AksaraButton(nextJourney,{if(nextJourney=="Words of Wisdom")open("quote-library") else onJourney(nextJourney)}'));
  assert.ok(s.includes('chat-jump-latest'));
 });
 

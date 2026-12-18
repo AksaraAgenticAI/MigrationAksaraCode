@@ -29,22 +29,23 @@ test('quick doctor avoids network and build tasks, marks presence-only checks',(
   const quick=section(probe,'private val QUICK_LOCAL','private val GITHUB_LOCAL');
   assert.doesNotMatch(quick,/curl |apt-get update|gcc -c|--network|--repair/);
   assert.match(quick,/present \(not execution tested\)/);
+  assert.match(quick,/\[FOUND\]/);
   assert.doesNotMatch(quick,/\$(?:CORTEX_ROOT|label|tool|failed)/);
   assert.ok(quick.length<1500);
   assert.match(doctor,/\[MISSING\].*failed=1/);
 });
 test('compact Cortex header uses the floating engine selector instead of tabs',()=>{
   assert.doesNotMatch(screen,/CortexTriNode\(slot,health/);
-  assert.match(screen,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,onAutomatic=\{if\(!vm\.ssh\.taskLocked\)\{vm\.chooseSsh\(null\);vm\.selectAutomaticEngineering\(\)\}\},onAskesis=\{dialogOrigin="";dialog="Aksara Askesis"\},onSelect=vm::selectSlot\)/);
+  assert.match(screen,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,\s+onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,\s+onAskesis=.+,\s+environmentLabel=/);
   assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
   assert.doesNotMatch(screen,/SessionChip|selectableGroup\(\)/);
   const selector=section(screen,'private fun CortexEngineSelector','private fun CortexAgentSlotPreview');
+  assert.match(selector,/CortexSlot.entries.forEach/);
   assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
   assert.match(selector,/height\(42\.dp\)/);
-  assert.match(selector,/CortexSelectorItem\("Cortex Ubuntu"[\s\S]*?onSelect\(CortexSlot\.MAIN\)/);
   assert.match(selector,/CortexSelectorItem\("Aksara Askesis"[\s\S]*?onAskesis\(\)/);
   assert.doesNotMatch(selector,/Text\(status/);
-  assert.match(screen,/AksaraSettingsRow\("GitHub","repo-branch"/);
+  assert.match(screen,/AksaraSettingsRow\("GitHub","github"/);
   assert.match(screen,/AksaraIcon\(icon,Modifier\.size\(16\.dp\)/);
   assert.doesNotMatch(screen,/private fun CortexRepoBranch/);
   assert.match(screen,/pulsing&&animate&&motion/);
@@ -104,7 +105,7 @@ test('simple settings and storage icon keep advanced functionality opt-in',()=>{
  assert.match(c,/openrouter\/openrouter\/free/);
  assert.match(panel,/Change Model \(Optional\)/);
  assert.match(panel,/Advanced Settings/);
- assert.match(screen,/AksaraSettingsRow\("Storage","cortex-folder"/);
+ assert.match(screen,/AksaraSettingsRow\("Storage","storage"/);
  assert.match(screen,/AksaraIcon\(icon,Modifier.size\(16.dp\)/);
  assert.doesNotMatch(screen,/private fun CortexFolderIcon/);
 });
@@ -145,7 +146,7 @@ test('locked signature terminal is installed and parsed as Bash',()=>{
 test('provider online requires successful inference; storage order and CPU are live',()=>{
  assert.match(controller,/inferenceOnline\[slot\]=result.exit==0&&result.answer.isNotBlank\(\)/);
  assert.match(screen,/nativeAgents.isOnline\(slot\) -> "Online"/);
- assert.match(screen,/AksaraSettingsRow\("GitHub","repo-branch"[\s\S]*AksaraSettingsRow\("Packages","package"[\s\S]*AksaraSettingsRow\("Doctor","activity"[\s\S]*AksaraSettingsRow\("Storage","cortex-folder"/);
+ assert.match(screen,/AksaraSettingsRow\("GitHub","github"[\s\S]*AksaraSettingsRow\("Packages","package"[\s\S]*AksaraSettingsRow\("Doctor","diagnostics"[\s\S]*AksaraSettingsRow\("Storage","storage"/);
  const storage=section(screen,'private fun CortexStorageBrowser','private fun CortexEngineLogo');
  assert.doesNotMatch(storage,/Text\("Refresh"/);
  assert.match(storage,/LaunchedEffect\(folder,resume\)/);
@@ -158,7 +159,7 @@ test('provider online requires successful inference; storage order and CPU are l
 
 test('Cortex Agent Chat uses aligned bubbles for current and saved turns',()=>{
  const bubble=section(panel,'internal fun CortexAgentBubble','internal fun AgentButton');
- assert.match(bubble,/if\(fromUser\)\(LocalAksaraAccount\.current\?\.name\?:"Guest"\) else when\(slot\)\{CortexSlot\.MAIN->"SSH Terminal";CortexSlot\.OPENCODE->"OpenCode Agent";CortexSlot\.HERMES->"Hermes Agent"\}/);
+ assert.match(bubble,/if\(fromUser\)\(LocalAksaraAccount\.current\?\.name\?:"Developer"\) else when\(slot\)\{CortexSlot\.MAIN->"SSH Terminal";CortexSlot\.OPENCODE->"OpenCode Agent";CortexSlot\.HERMES->"Hermes Agent"\}/);
  assert.match(bubble,/LocalAccountAvatar\(Modifier.size\(20.dp\)\)/);
  assert.match(bubble,/horizontalAlignment=Alignment.Start/);
  assert.match(bubble,/if\(fromUser\)Alignment.CenterEnd else Alignment.CenterStart/);
@@ -414,10 +415,17 @@ test('Paid cloud media records uncertainty before its sole POST and does not rep
  const artifact=read(root+'feature/chat/PersonalMediaArtifact.kt');
  const core=read(root+'feature/chat/AutonomousCore.kt');
  assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
- assert.ok(wire.includes('val initial=request(task,key,image)'));
- assert.ok(session.includes('PersonalMediaWire.generate(task,key,beforePost,onReceipt,image)'));
- assert.ok(api.includes('personal.generateMedia(task,beforePost,onReceipt,image)'));
- assert.ok(artifact.includes('api.generatePersonalMedia(task,beforePost,onReceipt,image)'));
+ assert.ok(wire.includes('val initial=request(task,key,image,audioInput)'));
+ const generate=wire.slice(wire.indexOf('suspend fun generate('),wire.indexOf('suspend fun recover('));
+ assert.ok(generate.indexOf('beforePost()')>=0);
+ assert.ok(generate.indexOf('beforePost()')<generate.indexOf('sendRouterMusic(initial)'));
+ assert.ok(generate.indexOf('beforePost()')<generate.indexOf('sendBinary(initial)'));
+ assert.ok(generate.indexOf('beforePost()')<generate.indexOf('var data=send(initial)'));
+ assert.equal(generate.split('beforePost()').length-1,1);
+ assert.ok(session.includes('PersonalMediaWire.generate(task,key,beforePost,onReceipt,image,audioInput,videoTarget)'));
+ assert.ok(api.includes('personal.generateMedia(task,beforePost,onReceipt,image,audioInput,videoTarget)'));
+ assert.ok(artifact.includes('api.generatePersonalMedia(task,beforePost,onReceipt,image,audioInput,target)'));
+ assert.ok(artifact.includes('val result=if(recovery!=null)api.recoverPersonalMedia(task,recovery,target,onReceipt)'));
  const paid=core.slice(core.indexOf('planned.personalMedia?.let'),core.indexOf('val resumeId=planned.objective'));
  assert.ok(paid.includes('AutonomousJournal.write(context,id,"unknown",null)'));
  assert.ok(paid.indexOf('AutonomousJournal.write(context,id,"unknown",null)')<paid.indexOf('dispatched.set(true)'));
@@ -489,14 +497,17 @@ test('Paid video recovery is bound to a private receipt and read-only GET',()=>{
  assert.ok(core.includes('AutonomousJournal.recordVideoReceipt(context,id,receipt)'));
  assert.ok(core.includes('AutonomousJournal.videoReceipt(context,original)'));
  assert.ok(core.includes('markVideoRecovered(context,original,id)'));
- assert.ok(artifact.includes('api.recoverPersonalMedia(task,recovery)'));
+ assert.ok(artifact.includes('api.recoverPersonalMedia(task,recovery,target,onReceipt)'));
  assert.ok(queue.includes('require(task.personalMedia==null)'));
 });
 test('Both engineering routes expose scoped workspace skills without claiming execution',()=>{
  assert.ok(panel.includes('controller.inspect(slot,"workspace-skills")'));
- assert.ok(engine.includes('root.canonicalFile!=root.absoluteFile'));
- assert.ok(engine.includes('discovery does not prove loading or execution'));
- assert.ok(engine.includes('scanned++<5000'));
+ assert.ok(panel.includes('controller.inspect(slot,"project-skills",project=request)'));
+ const skills=section(engine,'"workspace-skills","project-skills"->','"project-files","project-read"->');
+ assert.ok(skills.includes('directory.resolve() == directory'));
+ assert.ok(skills.includes('Discovery does not establish loading or execution'));
+ assert.ok(skills.includes('remaining = 5000'));
+ assert.ok(skills.includes('child.is_dir(follow_symlinks=False)'));
 });
 
 test('Attach is limited to a verified owned executable and never a user supplied PID',()=>{
@@ -587,13 +598,13 @@ test('Explicit personal image edit uses one validated local attachment and the e
  const artifact=read(root+'feature/chat/PersonalMediaArtifact.kt');
  const input=read(root+'feature/chat/AutonomousInlineInput.kt');
  assert.ok(wire.includes('https://api.openai.com/v1/images/edits'));
- assert.ok(wire.includes('require(task.requiresImage==(image!=null)'));
+ assert.ok(wire.includes('task.requiresImage==(image!=null)'));
  assert.ok(wire.includes('.addFormDataPart("image","input."+extension'));
  assert.ok(wire.includes('image.bytes.toRequestBody'));
  assert.ok(runner.includes('val paidEdit=requested.personalMedia?.requiresImage==true'));
  assert.ok(input.includes('require(rows.length()==1)'));
  assert.ok(artifact.includes('personalEditImage()'));
- assert.ok(artifact.includes('finally{image?.bytes?.fill(0)}'));
+ assert.ok(artifact.includes('finally{buffered?.fill(0);image?.bytes?.fill(0);audioInput?.bytes?.fill(0);staging?.delete()}'));
  assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
 });
 
@@ -612,7 +623,7 @@ test('Gemini reference image generation shares paid single-post and image input 
  assert.ok(wire.includes('referenceVideo=mode=="premiumanimate"'));
  assert.ok(wire.includes('Base64.getEncoder().encodeToString(image.bytes)'));
  assert.ok(wire.includes('val requiresImage get()=edit||referenceVideo'));
- assert.ok(wire.includes('require(task.requiresImage==(image!=null)'));
+ assert.ok(wire.includes('task.requiresImage==(image!=null)'));
  assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
 });
 

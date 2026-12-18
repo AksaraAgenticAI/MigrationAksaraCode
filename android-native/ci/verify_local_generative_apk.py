@@ -60,9 +60,14 @@ def verify(path, enabled):
         catalog_source = Path(__file__).resolve().parents[1] / "app/src/main/assets/local-model-candidates.json"
         assert catalog_bytes == catalog_source.read_bytes(), "APK catalog differs from reviewed source"
         catalog = json.loads(catalog_bytes)
-        assert catalog["status"] == "approved", "Catalog is not approved"
-        assert [row["id"] for row in catalog["models"]] == ["qwen35-08b", "qwen35-2b", "sealion-v5-e2b"]
-        assert catalog["hostAcceptance"]["modelIds"] == [row["id"] for row in catalog["models"]]
+        assert catalog["status"] == "evaluation-only", "Askesis must remain evaluation-only"
+        assert [row["id"] for row in catalog["models"]] == ["askesis-135m"], "Unexpected chat model"
+        model = catalog["models"][0]
+        assert model["revision"] == "c6f2d396a5faa22c9722908d47e8da81a5d8cebc"
+        assert model["sha256"] == "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
+        assert model["bytes"] == 105454432 and model["license"] == "Apache-2.0"
+        assert "hostAcceptance" not in catalog, "Do not inherit old model acceptance"
+        assert catalog["legacyMemory"]["id"] == "qwen35-08b", "Legacy on-disk memory compatibility changed"
         result = {"catalog_sha256": hashlib.sha256(catalog_bytes).hexdigest(),
                   "catalog_models": [row["id"] for row in catalog["models"]],
                   "enabled": enabled, "apk_sha256": hashlib.file_digest(open(path, "rb"), "sha256").hexdigest(),

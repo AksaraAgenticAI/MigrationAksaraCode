@@ -48,6 +48,27 @@ class LocalModelAdmissionTest {
         assertNull(LocalResourceAdmission.requiredBytes(bytes,4096))
     }
 
+    @Test fun reducedContextNeverBypassesMemoryOrThermalAdmission() {
+        val bytes=400L*1024*1024
+        val required=LocalResourceAdmission.requiredBytes(bytes,1024)!!
+        val snapshot=LocalResourceSnapshot(required,false,0,8)
+        assertEquals(1024,LocalResourceAdmission.admittedContext(bytes,2048,snapshot))
+        assertEquals(1024,LocalResourceAdmission.admittedContext(bytes,1024,snapshot))
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,snapshot.copy(lowMemory=true)))
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,snapshot.copy(thermalStatus=3)))
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,snapshot.copy(availableBytes=LocalResourceAdmission.requiredBytes(bytes,512)!!-1)))
+    }
+
+    @Test fun chatTrialUsesObservedAvailableRamWithoutLegacyFixedReserve(){
+        val bytes=527502816L
+        val phone=LocalResourceSnapshot(1534L*1024*1024,false,0,8)
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,phone))
+        assertEquals(2048,LocalResourceAdmission.admittedContext(bytes,2048,phone,chatTrial=true))
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,phone.copy(lowMemory=true),chatTrial=true))
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,phone.copy(thermalStatus=3),chatTrial=true))
+        assertNull(LocalResourceAdmission.admittedContext(bytes,2048,phone.copy(availableBytes=bytes),chatTrial=true))
+    }
+
     @Test fun largeModelBudgetUsesLongAndRetainsHardCeiling() {
         val bytes = 3427875808L
         val required = LocalResourceAdmission.requiredBytes(bytes,2048)!!

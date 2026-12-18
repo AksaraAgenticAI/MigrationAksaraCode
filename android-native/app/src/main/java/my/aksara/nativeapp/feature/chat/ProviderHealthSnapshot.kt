@@ -143,7 +143,7 @@ internal object ProviderHealthParser {
             ProviderCapabilityGroup(id,items,if(id=="openrouter"&&catalogue?.optString("status") in setOf("ready","stale"))catalogue?.optInt("total") else catalogCount)
         }.distinctBy{it.id}
         val shared=capabilityRoot?.optJSONObject("shared")
-        val sharedTools=listOf("nativeRead","nativeCrawl","calculator","tavily","brave","workersRest").mapNotNull { key ->
+        val sharedTools=listOf("nativeRead","nativeCrawl","calculator","workersRest").mapNotNull { key ->
             if(shared?.has(key)==true)key to shared.optBoolean(key) else null
         }.toMap()
         val envRoot=response.optJSONObject("environmentCatalogue")

@@ -14,7 +14,7 @@ data class NativeRequestTrace(val task:String,val effort:String,val domain:Strin
         val none=label("None","Tiada")
         fun number(n:Long?)=n?.toString()?:unknown
         fun bool(v:Boolean)=if(v)label("Yes","Ya") else label("No","Tidak")
-        val displayMode=when(mode){"cahaya"->label("Autonomous","Autonomi");"gelap"->label("Deep Reasoning","Penaakulan Mendalam");else->mode}
+        val displayMode=when(mode){"cahaya"->label("Quick Thinking","Pemikiran Pantas");"adaptive"->label("Autonomous","Autonomi");"gelap"->label("Deep Reasoning","Penaakulan Mendalam");else->mode}
         return listOf(
             label("Request mode","Mod permintaan") to displayMode,
             label("Target output budget","Bajet output sasaran") to (outputBudget.takeIf{it>0}?.toString()?:unknown),
@@ -68,13 +68,13 @@ data class NativeRequestTrace(val task:String,val effort:String,val domain:Strin
             return NativeRequestTrace(if(web)"research" else "chat",effort?:"model default","general","default","direct",
                 turns,chars,attachment||turns>0||noteChars>0||episodeChars>0,web,1,requestId,
                 selectedNotes=notes,noteChars=noteChars,episodicChars=episodeChars,mode=mode,
-                audit=mapOf("Access mode" to "ChatGPT Plus","Requested model" to model))
+                audit=mapOf("Access mode" to "ChatGPT (Codex)","Requested model" to model))
         }
         fun from(plan:JSONObject,payload:JSONObject):NativeRequestTrace {
             val history=payload.optJSONArray("history")
             return NativeRequestTrace(plan.optString("task"),plan.optString("effort"),plan.optString("domain"),plan.optString("format"),plan.optString("reasoning"),
                 history?.length()?:0,(0 until (history?.length()?:0)).sumOf{history?.optJSONObject(it)?.optString("content")?.length?:0},
-                plan.optBoolean("private"),plan.optBoolean("search"),plan.optJSONArray("providers")?.length()?:0,selectedNotes=payload.optString("memoryNotes").lines().count{it.isNotBlank()},noteChars=payload.optString("memoryNotes").length,summaryChars=payload.optString("summary").length,episodicChars=payload.optString("episodicContext").length,depth=plan.optString("depth","normal"),skills=(plan.optJSONArray("skills")?:org.json.JSONArray()).let{a->(0 until minOf(a.length(),2)).map{a.optString(it)}},mode=payload.optString("thoughtMode","cahaya"),outputBudget=plan.optInt("outputBudget"),coreSkills=(plan.optJSONArray("coreSkills")?:org.json.JSONArray()).let{a->(0 until minOf(a.length(),4)).map{a.optString(it)}})
+                plan.optBoolean("private"),plan.optBoolean("search"),plan.optJSONArray("providers")?.length()?:0,selectedNotes=payload.optString("memoryNotes").lines().count{it.isNotBlank()},noteChars=payload.optString("memoryNotes").length,summaryChars=payload.optString("summary").length,episodicChars=payload.optString("episodicContext").length,audit=mapOf("Context sharing" to if(plan.optBoolean("contextFallback"))"Authorized" else if(payload.optBoolean("contextFallback"))"Requested; current route restricted" else "Off / not granted","Routing admission" to when{plan.optBoolean("equalProviderPool")&&(plan.optJSONArray("providers")?.length()?:0)==0->"No authorized context recipient";plan.optBoolean("equalProviderPool")->"Equal provider pool; dynamic ranking";plan.optBoolean("private")&&!plan.optBoolean("contextFallback")&&(plan.optJSONArray("providers")?.length()?:0)==1->"Legacy or explicitly scoped route";else->"Eligible providers ranked by gateway"}),depth=plan.optString("depth","normal"),skills=(plan.optJSONArray("skills")?:org.json.JSONArray()).let{a->(0 until minOf(a.length(),2)).map{a.optString(it)}},mode=payload.optString("thoughtMode","cahaya"),outputBudget=plan.optInt("outputBudget"),coreSkills=(plan.optJSONArray("coreSkills")?:org.json.JSONArray()).let{a->(0 until minOf(a.length(),4)).map{a.optString(it)}})
         }
         fun report(state:ChatState):String=buildString {
             append("AKSARA Native diagnostics\n")

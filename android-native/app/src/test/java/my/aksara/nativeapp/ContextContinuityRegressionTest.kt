@@ -41,6 +41,15 @@ class ContextContinuityRegressionTest {
         assertTrue(ContextPolicy.sessionRecall(rows,"apa mesej pertama aku")!!.endsWith("DeepSeek mana mu"))
     }
 
+    @Test fun selectedContextBudgetDoesNotChargeCurrentQuestionTwice(){
+        val rows=listOf(user(1,"alpha ".repeat(180)),assistant(1,"beta ".repeat(180)),user(2,"recent"),assistant(2,"answer"))
+        val question="alpha ".repeat(300)
+        val payload=WebBrainBridge.chatPayload(question,rows,"cahaya","",false,"",emptyList(),
+            personalContextLimits=PersonalContextBudget.Limits(4500,24))
+        val history=payload.getJSONArray("history")
+        assertEquals(4,history.length())
+        assertTrue(ContextPolicy.selectHistory(rows,question,0,24).isEmpty())
+    }
     @Test fun onlyExactPublicIdentityMayEnterCloudHistory(){
         val q="siapa kau"
         val identity=Message("identity","assistant",NativeIdentity.answer(q)!!,provider="aksara_local",model="native-identity-v2")
@@ -92,12 +101,14 @@ class ContextContinuityRegressionTest {
     }
 
     @Test fun explicitCloudArchiveRecallDoesNotSharePrivatePairs() {
-        val rows=listOf(user(1,"alpha project token"),assistant(1,"private value"),
+        val rows=listOf(user(1,"alpha project token = fixture-only"),assistant(1,"private value"),
             user(2,"alpha design"),assistant(2,"public design discussion"))
         assertEquals(2,NativeEpisodicMemory.retrieve(rows,listOf("u1"),emptySet(),"alpha").size)
         val cloud=NativeEpisodicMemory.retrieve(rows,listOf("u1"),emptySet(),"alpha",cloud=true)
         assertEquals(1,cloud.size)
         assertEquals("alpha design",cloud.single().user)
+        val ordinary = listOf(user(3,"alpha project token budget"),assistant(3,"Token count discussion"))
+        assertEquals("alpha project token budget",NativeEpisodicMemory.retrieve(ordinary,listOf("u3"),emptySet(),"alpha",cloud=true).single().user)
     }
 
     @Test fun longRecentExchangeCannotCrowdOutRelevantEarlierCorrection(){
@@ -119,14 +130,14 @@ class ContextContinuityRegressionTest {
         }
         val relevant = listOf(
             user(601,"alpha design").copy(at=601),assistant(601,"alpha design"),
-            user(602,"alpha project token").copy(at=602),assistant(602,"private value"),
+            user(602,"alpha project token = fixture-only").copy(at=602),assistant(602,"private value"),
             user(603,"alpha local").copy(at=603),assistant(603,"local result").copy(provider="aksara_local"),
             user(604,"alpha planning").copy(at=604),assistant(604,"alpha planning")
         )
         val rows = irrelevant + relevant
         val starts = listOf("u1")
         val local = NativeEpisodicMemory.retrieve(rows,starts,emptySet(),"alpha")
-        assertEquals(listOf("alpha planning","alpha design","alpha project token"),local.map{it.user})
+        assertEquals(listOf("alpha planning","alpha design","alpha project token = fixture-only"),local.map{it.user})
         val cloud = NativeEpisodicMemory.retrieve(rows,starts,emptySet(),"alpha",cloud=true)
         assertEquals(listOf("alpha planning","alpha design"),cloud.map{it.user})
         var checks = 0

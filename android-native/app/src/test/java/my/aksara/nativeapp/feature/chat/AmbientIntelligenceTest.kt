@@ -7,10 +7,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AmbientIntelligenceTest {
-    @Test fun readingHoldIsBoundedAndLengthAware(){
-        assertEquals(12_000L,AmbientReadingDuration.millis(""))
-        assertTrue(AmbientReadingDuration.millis("A longer greeting")>AmbientReadingDuration.millis("Hi"))
-        assertEquals(20_000L,AmbientReadingDuration.millis("a".repeat(200)))
+    @Test fun ordinaryAmbientIdleIntervalStaysWithinTwentyToThirtyFiveSeconds(){
+        val random=Random(19)
+        repeat(200){assertTrue(AmbientIdleInterval.millis(random) in 20_000L..35_000L)}
+    }
+
+    @Test fun readingHoldIsEightSeconds(){
+        assertEquals(8_000L,AmbientReadingDuration.millis(""))
+        assertEquals(8_000L,AmbientReadingDuration.millis("A longer greeting"))
+        assertEquals(8_000L,AmbientReadingDuration.millis("a".repeat(200)))
     }
     private val snapshot=AmbientSnapshot(ZonedDateTime.parse("2026-12-08T13:00:00+08:00[Asia/Kuala_Lumpur]"),null,null,null,false,false)
 

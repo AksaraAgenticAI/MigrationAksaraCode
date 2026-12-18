@@ -53,7 +53,7 @@ inside(){ sudo chroot "$root" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/u
 # shipped Cortex sources remain unchanged for normal runtime package management.
 apt_snapshot=20261207T000000Z
 sudo tee "$root/tmp/aksara-snapshot.sources" >/dev/null <<EOF
-Types: deb
+Types: deb deb-src
 URIs: https://snapshot.ubuntu.com/ubuntu/$apt_snapshot/
 Suites: resolute resolute-updates resolute-backports resolute-security
 Components: main restricted universe multiverse
@@ -85,7 +85,7 @@ sudo python3 scripts/install-cortex-dev-overlay.py "$root" "$overlay"
 inside dpkg-query -W libc6-dev libc-dev-bin libcrypt-dev linux-libc-dev rpcsvc-proto
 inside apt-get update
 # Developer, data/document, media, network and terminal tooling. No recommends/GUI/browser download.
-packages=(git git-lfs gh openssh-client python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-lxml python3-xlsxwriter python3-typing-extensions python3-reportlab python3-pytest python3-requests python3-yaml nodejs npm gcc g++ clang rustc cargo golang-go perl ruby php-cli lua5.4 dpkg-dev cmake make ninja-build meson autoconf automake libtool pkg-config ffmpeg imagemagick sqlite3 curl wget aria2 dnsutils iproute2 iputils-ping net-tools netcat-openbsd socat traceroute whois mtr-tiny rsync procps psmisc lsof screen bash-completion zsh fish coreutils findutils grep sed gawk less man-db file tree ncdu zip unzip tar gzip bzip2 xz-utils jq yq shellcheck shfmt neovim micro tmux htop ripgrep gnupg openssl ca-certificates zstd)
+packages=(git git-lfs gh openssh-client binutils gdb patch diffutils nano default-jdk-headless python3-dev python3 python3-venv python3-pip python3-numpy python3-scipy python3-pandas python3-pil python3-matplotlib python3-docx python3-openpyxl python3-lxml python3-xlsxwriter python3-typing-extensions python3-reportlab python3-pytest python3-requests python3-yaml nodejs npm gcc g++ clang rustc cargo golang-go perl ruby php-cli lua5.4 dpkg-dev cmake make ninja-build meson autoconf automake libtool pkg-config ffmpeg imagemagick sqlite3 curl wget aria2 dnsutils iproute2 iputils-ping net-tools netcat-openbsd socat traceroute whois mtr-tiny rsync procps psmisc lsof strace screen bash-completion zsh fish coreutils findutils grep sed gawk less man-db file tree ncdu zip unzip tar gzip bzip2 xz-utils jq yq shellcheck shfmt vim neovim micro tmux htop ripgrep gnupg openssl ca-certificates zstd)
 # Retry the same signed snapshot once on transient transport failure. Never advance to a live index.
 if ! inside apt-get -s install --no-remove --no-install-recommends "${packages[@]}" > "$delivery/apt-plan.txt"; then
   inside apt-get update
@@ -96,6 +96,86 @@ if ! inside apt-get install --no-remove --no-install-recommends -y "${packages[@
   inside apt-get update
   inside apt-get install --no-remove --no-install-recommends -y "${packages[@]}"
 fi
+# Rebuild the exact reviewed Ubuntu tar in a separate disposable CI chroot.
+# Ubuntu build-dep can select uutils in place of GNU coreutils. That solver
+# decision must never modify the runtime root. Transfer only the rebuilt deb.
+tar_version="$(inside dpkg-query -W -f='${Version}' tar)"
+test "$tar_version" = 1.35+dfsg-4ubuntu0.4
+gnu_before="$(inside dpkg-query -W -f='${Version}' coreutils-from-gnu)"
+test -n "$gnu_before"
+inside /usr/bin/ls --version | grep -F 'GNU coreutils'
+inside apt-get --no-remove --no-install-recommends -y install libseccomp2
+runtime_root="$root"
+runtime_mount_count=${#mounted[@]}
+root="$work/tar-builder"
+mkdir "$root"
+sudo tar --zstd -xf "$base" -C "$root"
+sudo mkdir -p "$root"/{proc,dev,etc,tmp,usr/sbin}
+# The Android base has private temporary-directory permissions. Restore standard
+# POSIX /tmp permissions only inside this disposable CI builder for UID 1000.
+sudo chown 0:0 "$root/tmp"
+sudo chmod 1777 "$root/tmp"
+sudo mount -t proc proc "$root/proc"; mounted+=("$root/proc")
+for name in null zero random urandom; do
+  sudo touch "$root/dev/$name"
+  sudo mount --bind "/dev/$name" "$root/dev/$name"
+  mounted+=("$root/dev/$name")
+done
+sudo rm -f "$root/etc/resolv.conf" "$root/usr/sbin/policy-rc.d"
+sudo cp -L /etc/resolv.conf "$root/etc/resolv.conf"
+printf '#!/bin/sh\nexit 101\n' | sudo tee "$root/usr/sbin/policy-rc.d" >/dev/null
+sudo chmod 755 "$root/usr/sbin/policy-rc.d"
+sudo cp "$runtime_root/tmp/aksara-snapshot.sources" "$runtime_root/tmp/aksara-snapshot.conf" "$root/tmp/"
+sudo find "$root/var/lib/apt/lists" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+inside apt-mark hold libc6 libc-bin
+sudo python3 scripts/install-cortex-dev-overlay.py "$root" "$overlay"
+test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
+inside apt-get update
+# Only the observed provider substitution is permitted in the disposable
+# builder. Unknown removals stop the build; runtime installs remain --no-remove.
+inside apt-get -s --no-install-recommends build-dep "tar=$tar_version" > "$delivery/tar-build-dep-plan.txt"
+awk '$1=="Remv" && $2!="coreutils-from-gnu" {bad=1} END {exit bad}' "$delivery/tar-build-dep-plan.txt"
+inside apt-get --no-install-recommends -y build-dep "tar=$tar_version"
+inside apt-get --no-remove --no-install-recommends -y install fakeroot
+test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
+sudo mkdir -p "$root/tmp/aksara-tar-build"
+sudo install -m 644 scripts/patch-cortex-tar-source.py "$root/tmp/aksara-tar-build/patch-cortex-tar-source.py"
+sudo install -m 644 scripts/test-cortex-tar.py "$root/tmp/aksara-tar-build/test-cortex-tar.py"
+inside bash -c 'cd /tmp/aksara-tar-build && apt-get source "tar=$1"' _ "$tar_version"
+tar_source="$(sudo find "$root/tmp/aksara-tar-build" -maxdepth 1 -type d -name 'tar-1.35*' -print)"
+test -d "$tar_source"
+sudo python3 scripts/patch-cortex-tar-source.py "$tar_source" "$tar_version"
+sudo tar -C "$root/tmp/aksara-tar-build" -czf "$delivery/tar-cortex-source.tar.gz" "$(basename "$tar_source")" patch-cortex-tar-source.py test-cortex-tar.py
+sudo chown "$(id -u):$(id -g)" "$delivery/tar-cortex-source.tar.gz"
+# GNU tar configure explicitly refuses root. Compile as an unprivileged
+# numeric UID in the isolated builder; fakeroot is build-only.
+sudo chown -R 1000:1000 "$root/tmp/aksara-tar-build"
+sudo chroot --userspec=1000:1000 --groups=1000 "$root" /usr/bin/env -i \
+  HOME=/tmp/aksara-tar-build PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+  bash -c 'set -e; test "$(id -u)" = 1000; test -w /tmp; probe="$(mktemp -d /tmp/aksara-tar-probe.XXXXXX)"; mkfifo "$probe/jobserver"; rm "$probe/jobserver"; rmdir "$probe"; cd "/tmp/aksara-tar-build/$1"; export ac_cv_func_openat2=no; dpkg-buildpackage -b -us -uc -j2' _ "$(basename "$tar_source")"
+tar_deb="$(sudo find "$root/tmp/aksara-tar-build" -maxdepth 1 -type f -name 'tar_*+aksara1_arm64.deb' -print)"
+test -f "$tar_deb"
+test "$(inside dpkg-deb -f "/tmp/aksara-tar-build/$(basename "$tar_deb")" Package)" = tar
+test "$(inside dpkg-deb -f "/tmp/aksara-tar-build/$(basename "$tar_deb")" Architecture)" = arm64
+test "$(inside dpkg-deb -f "/tmp/aksara-tar-build/$(basename "$tar_deb")" Version)" = "$tar_version+aksara1"
+sudo mkdir -p "$runtime_root/tmp/aksara-tar-build"
+sudo install -m 644 "$tar_deb" "$runtime_root/tmp/aksara-tar-build/tar.deb"
+sudo install -m 644 scripts/test-cortex-tar.py "$runtime_root/tmp/aksara-tar-build/test-cortex-tar.py"
+while ((${#mounted[@]} > runtime_mount_count)); do
+  i=$((${#mounted[@]}-1))
+  sudo umount "${mounted[i]}"
+  unset 'mounted[i]'
+done
+sudo rm -rf -- "$root"
+root="$runtime_root"
+inside dpkg -i /tmp/aksara-tar-build/tar.deb
+test "$(inside dpkg-query -W -f='${Version}' tar)" = "$tar_version+aksara1"
+test "$(inside dpkg-query -W -f='${Version}' coreutils-from-gnu)" = "$gnu_before"
+inside /usr/bin/ls --version | grep -F 'GNU coreutils'
+test "$(inside dpkg-query -W -f='${Version}' libc6)" = "$libc_before"
+inside python3 /tmp/aksara-tar-build/test-cortex-tar.py > "$delivery/tar-compatibility-smoke.txt"
+grep -qx CORTEX_TAR_COMPAT_OK "$delivery/tar-compatibility-smoke.txt"
+sudo rm -rf "$root/tmp/aksara-tar-build"
 # Evidence must name the requested immutable archive, not a silently retained
 # live mirror or stale list. The release files are authenticated by APT above.
 inside apt-get indextargets --format '$(URI)' > "$delivery/apt-index-uris.txt"
@@ -499,6 +579,12 @@ for name in null zero random urandom; do
 done
 sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/final-archive-smoke.txt"
 grep -qx WORKSTATION_LOCAL_OK "$delivery/final-archive-smoke.txt"
+# Repeat the ENOSYS workload against the actual sealed/re-extracted tar.
+# This fixture lives only in the disposable QA root, not in the shipped archive.
+sudo install -m 644 scripts/test-cortex-tar.py "$root/tmp/test-cortex-tar.py"
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin python3 /tmp/test-cortex-tar.py > "$delivery/final-tar-compatibility-smoke.txt"
+grep -qx CORTEX_TAR_COMPAT_OK "$delivery/final-tar-compatibility-smoke.txt"
+sudo rm -f "$root/tmp/test-cortex-tar.py"
 # Simulate the owner-device missing module on the disposable re-extracted tree.
 # The shipped archive remains immutable. A repair must succeed without networking.
 sudo rm -rf -- "$root$python_site/pptx" "$root$python_site/python_pptx-1.0.2.dist-info"
@@ -515,7 +601,9 @@ grep -qx 'PPTX ROUNDTRIP PASS' "$delivery/offline-repair-smoke.txt"
 grep -q 'PNPM repair: attempting bundled package' "$delivery/offline-repair-smoke.txt"
 grep -qx WORKSTATION_LOCAL_OK "$delivery/offline-repair-smoke.txt"
 bytes="$(stat -c %s "$delivery/bootstrap-arm64.tar.zst")"
-test "$bytes" -lt 1800000000 || { echo "Workstation payload too large for single APK budget: $bytes"; exit 1; }
+# Online payload is independent of APK size. Keep 47,483,648 bytes below the
+# GitHub release asset ceiling (2 GiB); larger payloads require segmented delivery.
+test "$bytes" -lt 2100000000 || { echo "Workstation exceeds online single-asset budget: $bytes; segmented delivery required"; exit 1; }
 python3 - "$delivery" "$bytes" "$pin" "$apt_snapshot" "$gh_commit" "$pnpm_expected" "$base" "$overlay" "$out/cortex-licenses/upstream-apk.sha256" "$work/opencode" <<'PY'
 import json, pathlib, sys, hashlib
 d=pathlib.Path(sys.argv[1])

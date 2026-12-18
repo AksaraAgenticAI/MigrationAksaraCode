@@ -11,6 +11,13 @@ class GlobalVisualPolicyTest {
         assertTrue(p.nativeBodyAxes.contains("'wght' 450"))
         assertEquals(0f,p.trackingSp(11f),.001f)
     }
+    @Test fun secondaryInkAddsOnlyOneOpticalWeightStep(){
+        val p=AksaraVisualPolicy
+        assertEquals(500,p.secondaryOpticalWeight(400,true))
+        assertEquals(600,p.secondaryOpticalWeight(500,true))
+        assertEquals(450,p.secondaryOpticalWeight(400,false))
+        assertEquals(1000,p.secondaryOpticalWeight(1000,true))
+    }
     @Test fun precisionSizeHasOneBoundedPassAndPreservesProtectedText(){
         val p=AksaraVisualPolicy
         val base=listOf(9f,10f,10.5f,11f,11.5f,12f,12.5f,13f,13.5f,14f,15f,16f,19f)

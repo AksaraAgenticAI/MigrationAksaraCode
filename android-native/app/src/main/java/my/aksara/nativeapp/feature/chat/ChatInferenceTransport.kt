@@ -21,7 +21,7 @@ internal class ChatInferenceTransport(
         get() = readContext()
         set(value) = writeContext(value)
 
-    data class Outcome(val finished: ChatEvent.Done?, val usedNewsFallback: Boolean)
+    data class Outcome(val finished: ChatEvent.Done?, val usedNewsFallback: Boolean,val inlineProposal:String?=null)
 
     suspend fun collect(
         api: ChatApi, nativeBridge: AksaraNativeSystemBridge, payload: JSONObject,
@@ -30,15 +30,18 @@ internal class ChatInferenceTransport(
         hasPlugin: Boolean, nativeEligible: Boolean, semanticResolved: Boolean,
         hasEpisode: Boolean, assistantId: String, pending: ChatStreamCoordinator,
         isCurrentRequest: () -> Boolean, elapsedMs: () -> Long,
+        inlineMemory:my.aksara.nativeapp.core.network.InlineMemoryFrame?=null,
         finalizeDelegated: (suspend (ChatEvent.Done)->ChatEvent.Done)? = null
     ): Outcome {
         var sawFirstDelta = false
         var finishedEvent:ChatEvent.Done?=null
-        val newsFallbackEligible=!BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin&&AksaraPublicNews.eligible(question)
+        var inlineProposal:String?=null
+        val webSearchEnabled=payload.optBoolean("webSearchEnabled",true)
+        val newsFallbackEligible=webSearchEnabled&&!BuildConfig.NATIVE_CORE_ENABLED&&effective==null && documentText.isBlank() && !hasPlugin&&AksaraPublicNews.eligible(question)
         val news=if(newsFallbackEligible)AksaraPublicNews.fetch()else null
         // Explicit standalone public query plus the saved public-research grant.
         // Use only the original query, never the assembled context payload.
-        val collaborate=publicOnly&&hasPersonalSession&&api.canSharePublicResearchTopic(publicQuestion)&&publicEvidenceEligible(publicQuestion)
+        val collaborate=webSearchEnabled&&publicOnly&&hasPersonalSession&&api.canSharePublicResearchTopic(publicQuestion)&&publicEvidenceEligible(publicQuestion)
         val events=when{
             news!=null->kotlinx.coroutines.flow.flowOf<ChatEvent>(news)
             collaborate->kotlinx.coroutines.flow.flow<ChatEvent>{
@@ -50,6 +53,10 @@ internal class ChatInferenceTransport(
         }
         suspend fun consumeEvent(incoming:ChatEvent){
             if (!isCurrentRequest()) return
+            if(incoming is ChatEvent.Stage){
+                if(!sawFirstDelta&&finishedEvent==null)mutable.update{it.copy(responsePhase=incoming.phase)}
+                return
+            }
             // The gateway returns a typed handoff before streaming text; execute once in this turn.
             val directive=(incoming as? ChatEvent.Done)?.nativeAction
             val event:ChatEvent=if(directive!=null){
@@ -74,9 +81,21 @@ internal class ChatInferenceTransport(
                     if(!isCurrentRequest())return
                     actual.copy(nativeAudit=actual.nativeAudit+mapOf("Semantic route" to directive.action,"Intent model" to (directive.provider+" · "+directive.model)))
                 }
-            }else incoming
+            }else when(incoming){
+                is ChatEvent.Delta->ChatEvent.Delta(inlineMemory?.delta(incoming.text)?:incoming.text)
+                is ChatEvent.Done->{
+                    val framed=inlineMemory?.finish(incoming.reply)
+                    if(framed==null)incoming else {
+                        if(!incoming.partial&&incoming.provider!="aksara_local"&&incoming.sources.isEmpty()&&incoming.toolsUsed.isEmpty()&&
+                            incoming.researchStatus in setOf("","not_requested")&&framed.reply.isNotBlank())
+                            inlineProposal=framed.proposal
+                        incoming.copy(reply=framed.reply)
+                    }
+                }
+                else->incoming
+            }
             if (event is ChatEvent.Delta) {
-                if (!sawFirstDelta) {
+                if (!sawFirstDelta && event.text.isNotEmpty()) {
                     sawFirstDelta = true
                     mutable.update { it.copy(responsePhase = "streaming",lastFirstTokenMs=elapsedMs()) }
                 }
@@ -85,7 +104,7 @@ internal class ChatInferenceTransport(
             }
             pending.flush()
 
-            if(event is ChatEvent.Done){finishedEvent=event;if(BuildConfig.NATIVE_CORE_ENABLED && event.researchStatus!="native_unavailable")runCatching{NativeEcosystemBridge.chatCompleted()}}
+            if(event is ChatEvent.Done){finishedEvent=event;if(BuildConfig.NATIVE_CORE_ENABLED && !event.partial&&event.researchStatus!="native_unavailable")runCatching{NativeEcosystemBridge.chatCompleted()}}
             if(!publicOnly && savedContext.memoryEnabled && event is ChatEvent.Done && event.thoughtLedger.isNotEmpty()) {
                 savedContext = savedContext.copy(thoughtLedger = ContextPolicy.mergeThoughtLedger(savedContext.thoughtLedger,event.thoughtLedger))
             }
@@ -98,7 +117,7 @@ internal class ChatInferenceTransport(
         // Release the shared inference scheduler before the native bridge makes any further network calls.
         var handoffEvent:ChatEvent.Done?=null
         var deferredDone:ChatEvent.Done?=null
-        withTimeout(ChatTransportBudget.COLLECTION_TIMEOUT_MS){
+        withTimeout(if(hasPersonalSession)ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget.COLLECTION_TIMEOUT_MS){
             events.collect { incoming ->
                 if(incoming is ChatEvent.Done && incoming.nativeAction!=null)handoffEvent=incoming
                 else if(incoming is ChatEvent.Done&&finalizeDelegated!=null)deferredDone=incoming
@@ -108,6 +127,6 @@ internal class ChatInferenceTransport(
         handoffEvent?.let{consumeEvent(it)}
         // Provider transport is fully collected before invoking another model; no nested scheduler lock.
         deferredDone?.let{done->if(isCurrentRequest())consumeEvent(requireNotNull(finalizeDelegated)(done))}
-        return Outcome(finishedEvent, news != null)
+        return Outcome(finishedEvent, news != null,inlineProposal)
     }
 }

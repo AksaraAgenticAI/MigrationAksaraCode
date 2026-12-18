@@ -98,8 +98,9 @@ Java_my_aksara_engine_localinference_LlamaCppNative_nativeGenerate(
         jclass cls = env->GetObjectClass(receiver);
         if (!cls) return nullptr;
         jmethodID method = env->GetMethodID(cls, "onBytes", "([B)Z");
+        jmethodID progress = method ? env->GetMethodID(cls, "onProgress", "(III)V") : nullptr;
         env->DeleteLocalRef(cls);
-        if (!method) return nullptr;
+        if (!method || !progress) return nullptr;
         auto callback = [&](const char* data, size_t count) -> bool {
             if (stop.load() || env->ExceptionCheck() || count == 0 || count > 65536) return false;
             auto bytes = env->NewByteArray(static_cast<jsize>(count));
@@ -109,7 +110,11 @@ Java_my_aksara_engine_localinference_LlamaCppNative_nativeGenerate(
             env->DeleteLocalRef(bytes);
             return keep && !env->ExceptionCheck();
         };
-        const auto result = engine.generate(value, max_output, temperature, stop, threads, callback, chat_template == JNI_TRUE);
+        auto progress_callback = [&](aksara::local::Stage stage, int input, int processed) {
+            if (!env->ExceptionCheck() && !stop.load())
+                env->CallVoidMethod(receiver, progress, static_cast<jint>(stage), static_cast<jint>(input), static_cast<jint>(processed));
+        };
+        const auto result = engine.generate(value, max_output, temperature, stop, threads, callback, chat_template == JNI_TRUE, progress_callback);
         if (env->ExceptionCheck()) return nullptr;
         return encode(env, result);
     } catch (...) { return nullptr; }

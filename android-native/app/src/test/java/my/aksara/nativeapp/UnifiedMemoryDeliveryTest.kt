@@ -7,6 +7,46 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class UnifiedMemoryDeliveryTest {
+    @Test fun localWebsiteMemoryCannotEnterCloudPayload(){
+        val notes=AksaraMemoryProfile.learn("","Laman web aku ialah https://example.org")
+        assertTrue(notes.contains("https://example.org"))
+        val q="Apakah laman web aku?"
+        assertFalse(WebBrainBridge.chatPayload(q,emptyList(),"adaptive","",true,notes,emptyList()).getString("memoryNotes").contains("https://example.org"))
+        assertTrue(ContextPolicy.selectMemory(notes,q,localOnly=true).contains("https://example.org"))
+    }
+    @Test fun semanticAdmissionAndLocalTransportDoNotDependOnArchiveSizeOrSixHundredCharacters(){
+        val notes=(1..20).joinToString("\n"){"[Pengetahuan pengguna] subject $it => value $it"}
+        assertTrue(ContextPolicy.canRankHistory("What is my subject?",0,notes))
+        assertTrue(ContextPolicy.canRankHistory("Explain ".repeat(100),0,notes))
+        assertEquals(notes,LocalChatRoute.selectedNotes(notes))
+        assertTrue(LocalChatRoute.prompt("What is my subject?",emptyList(),notes,true).contains("value 20"))
+        assertFalse(LocalChatRoute.prompt("What is my subject?",emptyList(),notes,false).contains("value 20"))
+    }
+    @Test fun ordinaryPersonalProjectLabelDoesNotSuppressMemoryDelivery(){
+        val notes="[Pengetahuan pengguna] Projek utama => Project Nebula\n[Pengetahuan pengguna] warna kegemaran => hijau zamrud"
+        val single="Apakah nama projek peribadi aku?"
+        val combined="Apakah warna kegemaran aku dan apakah nama projek peribadi aku?"
+        assertFalse(NativeSemanticRetrieval.isPrivate(single))
+        assertFalse(NativeSemanticRetrieval.isPrivate(combined))
+        for(secret in listOf("password","api key","nombor telefon","maklumat peribadi","secret","123456")){
+            assertTrue(NativeSemanticRetrieval.isPrivate("projek peribadi "+secret))
+        }
+        assertTrue(ContextPolicy.selectMemory(notes,single).contains("Project Nebula"))
+        val selected=ContextPolicy.selectMemory(notes,combined)
+        assertTrue(selected.contains("Project Nebula"))
+        assertTrue(selected.contains("hijau zamrud"))
+        assertEquals("",ContextPolicy.selectMemory(notes,combined,enabled=false))
+        val payload=WebBrainBridge.chatPayload(combined,emptyList(),"adaptive","",true,notes,emptyList())
+        assertTrue(payload.getString("memoryNotes").contains("Project Nebula"))
+        assertTrue(payload.getString("memoryNotes").contains("hijau zamrud"))
+        val plan=ChatGptPlanRouting.input(combined,emptyList(),selected,true,"adaptive").toString()
+        assertTrue(plan.contains("Project Nebula"))
+        assertTrue(plan.contains("hijau zamrud"))
+        val local=LocalChatRoute.prompt(combined,emptyList(),selected,true)
+        assertTrue(local.contains("Project Nebula"))
+        assertTrue(local.contains("hijau zamrud"))
+    }
+
     @Test fun physicalBaselineNaturalCaptureAndCorrectionAcrossPayloads(){
         val notes=AksaraMemoryProfile.learn("","nama projek aku jennacyclone")
         val question="apa nama projek aku"
@@ -44,6 +84,15 @@ class UnifiedMemoryDeliveryTest {
         assertFalse(wire.toString().contains("Invented"))
     }
 
+    @Test fun semanticRecallUsesCommittedSourceEvenWithoutParserMatch(){
+        val notes="[Pengetahuan pengguna] Projek utama => Orchid"
+        val source=Message("source","user","Orchid memang projek tu")
+        val stamps=listOf(my.aksara.nativeapp.core.storage.FactStamp("Projek utama",1,1,sourceMessageId="source"))
+        val hints=ContextPolicy.semanticFactTopics(notes,listOf(source),stamps)
+        assertEquals(listOf("projek utama"),hints)
+        assertTrue(ContextPolicy.selectMemory(notes,"What am I developing?",semanticFactTopics=hints).contains("Orchid"))
+        assertTrue(ContextPolicy.semanticFactTopics(notes,listOf(source.copy(role="assistant")),stamps).isEmpty())
+    }
     @Test fun lateNotesSurviveSelectionAndCorrection() {
         val original = (1..250).joinToString("\n") { "An unrelated ordinary entry number $it" }
         assertTrue(original.length > 8000)

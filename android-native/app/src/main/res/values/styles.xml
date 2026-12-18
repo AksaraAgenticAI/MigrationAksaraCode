@@ -10,7 +10,7 @@
     </style>
     <style name="Theme.Aksara.Launch" parent="Theme.Aksara">
         <item name="android:windowSplashScreenBackground">@color/aksara_launch_midnight</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/aksara_icon_transparent</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/aksara_launch_logo_inset</item>
         <item name="android:windowSplashScreenAnimationDuration">650</item>
         <item name="android:windowBackground">@color/aksara_launch_midnight</item>
     </style>

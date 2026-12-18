@@ -171,6 +171,7 @@ test('Cortex GitHub uses a guest browser path and a persistent projects folder w
   assert.ok(!screen.includes('Clone with: gh repo clone OWNER/REPO'));
   assert.ok(screen.includes('Open Projects Folder'));
   assert.ok(screen.includes('CortexModalAction("Open Projects Folder","cortex-folder")'));
-  const design = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt', 'utf8');
-  assert.match(design, /"cortex-folder" to listOf\(/);
+  const artwork = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt', 'utf8');
+  assert.match(artwork, /"cortex-folder" to "cortex-folder"/);
+  assert.match(artwork, /"cortex-folder" to R\.drawable\.humanistic_cortex_folder/);
 });

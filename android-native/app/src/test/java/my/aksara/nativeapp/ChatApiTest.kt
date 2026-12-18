@@ -11,6 +11,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ChatApiTest {
+    @Test fun nativeReplyUsesArchiveEnvelopeRatherThanLegacyLimit(){
+        val text="x".repeat(70_000)
+        val frame=JSONObject().put("type","done").put("reply",text)
+        assertEquals(text,(Ndjson.parse(frame.toString()) as ChatEvent.Done).reply)
+        frame.put("reply","x".repeat(100_001))
+        assertThrows(java.io.IOException::class.java){Ndjson.parse(frame.toString())}
+        assertEquals(2,NativeRequestPolicy.prepare(JSONObject().put("question","fixture")).getInt("nativeReplyEnvelope"))
+    }
+    @Test fun timingDiagnosticsCannotAbortTransport(){
+        val captured=mutableListOf<String>()
+        emitChatTiming("headersMs=12"){captured.add(it)}
+        assertEquals(listOf("headersMs=12"),captured)
+        emitChatTiming("firstDeltaTransportMs=15"){throw IllegalStateException("logger unavailable")}
+        emitChatTiming("headersMs=12") // Android Log is unmocked on the host JVM.
+    }
+
     private suspend fun awaitNetworkCleanup(client: OkHttpClient) {
         // The socket dispatcher can finish just after the cancelled collector.
         // Require cleanup within a strict deadline rather than on the same tick.

@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
 import java.io.File
 
-internal fun localDisplayName(value:String):String = value.trim().take(64).ifBlank { "Guest" }
+internal fun localDisplayName(value:String):String = value.trim().take(64).ifBlank { "Developer" }
 
 internal val LocalAksaraAccount = staticCompositionLocalOf<AksaraLocalAccount?> { null }
 
@@ -38,7 +38,7 @@ internal class AksaraLocalAccount(context:Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("aksara_local_account_v1", Context.MODE_PRIVATE)
     private val photo = AtomicFile(File(app.filesDir,"aksara_local_avatar.jpg"))
-    var name by mutableStateOf(localDisplayName(prefs.getString("display_name","Guest") ?: "Guest"))
+    var name by mutableStateOf(localDisplayName(prefs.getString("display_name","Developer") ?: "Developer"))
         private set
     var avatar by mutableStateOf<ImageBitmap?>(null)
         private set
@@ -86,13 +86,13 @@ internal class AksaraLocalAccount(context:Context) {
 @Composable internal fun LocalAccountAvatar(modifier:Modifier=Modifier) {
     val account=LocalAksaraAccount.current
     val bitmap=account?.avatar
-    Box(modifier.clip(CircleShape).background(Color(0xff647582)),contentAlignment=Alignment.Center) {
+    Box(modifier.clip(CircleShape),contentAlignment=Alignment.Center) {
         if(bitmap!=null) Image(bitmap,contentDescription=null,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-        else AksaraIcon("user",Modifier.fillMaxSize(.65f),Color.White)
+        else AksaraIcon("user",Modifier.fillMaxSize(.85f),AksaraUnifiedGlass.primary)
     }
 }
 
-@Composable internal fun LocalAccountSettings() {
+@Composable internal fun LocalAccountSettings(onSaraAssistant:(()->Unit)?=null) {
     val account=LocalAksaraAccount.current ?: return
     val scope=rememberCoroutineScope()
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -111,8 +111,9 @@ internal class AksaraLocalAccount(context:Context) {
         LocalAccountAvatar(Modifier.size(72.dp))
         AksaraText(account.name,size=17f,weight=600)
         AksaraSettingsCluster {
-            AksaraSettingsRow(uiLabel("Change Profile Picture","Ubah Gambar Profil"),"image",{ if(!importing)picker.launch("image/*") })
+            AksaraSettingsRow(uiLabel("Change Profile Picture","Ubah Gambar Profil"),"person-outline",{ if(!importing)picker.launch("image/*") })
             AksaraSettingsRow(uiLabel("Change Display Name","Ubah Nama Paparan"),"edit",{ draft=account.name;editing=true })
+            onSaraAssistant?.let{open->AksaraSettingsRow("Sara Assistant","sara-assistant",open,navigationInk=true)}
         }
         if(editing) {
             BasicTextField(draft,{draft=it.take(64)},Modifier.fillMaxWidth().padding(8.dp),
@@ -130,7 +131,7 @@ internal class AksaraLocalAccount(context:Context) {
 /** Shared account entry; the existing CompositionLocal is the only profile owner. */
 @Composable internal fun AksaraAccountEntry(onClick:()->Unit) {
     val account=LocalAksaraAccount.current
-    AksaraSettingsAlignedRow(uiLabel("Account","Akaun"),onClick,value=account?.name?:"Guest"){
+    AksaraSettingsAlignedRow(uiLabel("Account","Akaun"),onClick,value=account?.name?:"Developer"){
         if(account?.avatar!=null) LocalAccountAvatar(Modifier.size(20.dp))
         else AksaraIcon("user",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
     }

@@ -53,13 +53,14 @@ import java.util.Locale
         task?.cancel();task=null;speech.cancel();listen.stop();status=""
     }
     fun translate(text:String,fromRight:Boolean){
+        if(automatic)speech.cancel() // Release the microphone before opposite-side playback.
         val generation=++epoch
         silentRetries=0;original=text;translation="";target=if(fromRight)leftCode else rightCode;error=null;status="Translating"
         val source=if(fromRight)rightCode else leftCode
         val outputLanguage=target
         task=scope.launch{
             try{
-                val answer=LocalVoiceTranslation.translate(text,source,outputLanguage){status="Preparing language model"}
+                val answer=LocalVoiceTranslation.translate(context,text,source,outputLanguage){status="Preparing language model"}
                 if(epoch!=generation)return@launch
                 translation=answer;status=""
                 if(automatic){
@@ -78,12 +79,14 @@ import java.util.Locale
         if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){automatic=false;return}
         error=null;status="";capturingFromRight=fromRight
         val source=if(fromRight)rightCode else leftCode
-        val required=setOf(leftCode,rightCode)-"en"
+        val required=LocalVoiceTranslation.requiredDownloads(leftCode,rightCode)
+        val usesMalay="ms" in setOf(leftCode,rightCode)
         val app=context.applicationContext as android.app.Application
         val generation=++epoch
         task=scope.launch{
             try{
-                val missing=required-LocalVoiceTranslation.installed()
+                if(usesMalay){status="Preparing language model";LocalVoiceTranslation.prepareMalay(context)}
+                val missing=if(required.isEmpty())emptySet() else required-LocalVoiceTranslation.installed()
                 for(code in missing){
                     status="Preparing language model"
                     LocalModelOperationOwner.provision(app,"translation:$code"){LocalVoiceTranslation.download(code);null}
@@ -156,7 +159,14 @@ import java.util.Locale
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraText(uiLabel("Translation","Terjemahan"),size=12f,weight=550,color=AksaraSemanticColour.secondary)
             AksaraText(translation,size=16f,weight=550)
-            if(translation.isNotBlank())AksaraText(uiLabel("Powered by Google Translate","Dikuasakan oleh Google Translate"),size=10f,color=AksaraSemanticColour.secondary)
+            if(translation.isNotBlank()){
+                val attribution=when{
+                    setOf(leftCode,rightCode)==setOf("ms","en")->"Bergamot"
+                    "ms" in setOf(leftCode,rightCode)->"Bergamot · Google Translate"
+                    else->"Google Translate"
+                }
+                AksaraText(uiLabel("Powered by","Dikuasakan oleh")+" "+attribution,size=10f,color=AksaraSemanticColour.secondary)
+            }
         }
     }
     if(status.isNotBlank())AksaraText(uiStatusLabel(status),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.information,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
@@ -168,7 +178,7 @@ import java.util.Locale
         val capturing=speech.owner=="translation"
         AudioControl(if(capturing)"audio-confirm" else "mic",if(capturing)uiLabel("Done","Selesai") else uiLabel("Speak","Cakap")+" · "+left,
             {if(capturing)speech.finish() else request(false)},enabled=if(capturing)!speech.stopping else !busy&&!automatic&&speech.recoveryPurpose==null,diameter=52.dp,emphasized=true)
-        AudioControl(if(listen.activeId=="translation")"stop" else "volume",uiLabel("Read aloud","Baca kuat"),{listen.toggle("translation",translation,voiceLocale(target),localOnly=true)},enabled=translation.isNotBlank()&&speech.owner==null&&task?.isActive!=true&&!automatic)
+        AudioControl(if(listen.activeId=="translation")"stop" else "audio-play",if(listen.activeId=="translation")uiLabel("Stop playback","Henti audio") else uiLabel("Read aloud","Baca kuat"),{listen.toggle("translation",translation,voiceLocale(target),localOnly=true)},enabled=translation.isNotBlank()&&speech.owner==null&&task?.isActive!=true&&!automatic)
     }
     if(busy||automatic||speech.recoveryPurpose=="translation")AksaraButton(uiLabel("Stop","Henti"),::stop,Modifier.fillMaxWidth(),height=36.dp)
     else AksaraButton(uiLabel("Auto Conversation","Perbualan Automatik"),{automatic=true;request(false)},Modifier.fillMaxWidth(),height=36.dp)

@@ -25,11 +25,12 @@
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
-    <application android:extractNativeLibs="true" android:label="Aksara A.I" android:theme="@style/Theme.Aksara" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@drawable/aksara_icon_transparent" android:roundIcon="@drawable/aksara_icon_transparent" android:supportsRtl="true">
+    <application android:extractNativeLibs="true" android:label="Aksara" android:theme="@style/Theme.Aksara" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:supportsRtl="true">
         <meta-data android:name="com.google.ar.core" android:value="optional" />
         <activity android:name=".feature.chat.CameraSpatialActivity" android:exported="false" android:screenOrientation="portrait" android:hardwareAccelerated="true" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.autonomous.files" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/autonomous_file_paths" /></provider>
         <service android:name=".feature.chat.AksaraMediaSessionService" android:exported="true" android:foregroundServiceType="mediaPlayback"><intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter></service>
+        <service android:name=".feature.chat.ModelDownloadForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <service android:name=".feature.chat.ChatForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <service android:name=".feature.chat.AutonomousMediaService" android:exported="false" android:foregroundServiceType="mediaProcessing|dataSync" android:stopWithTask="false" />
         <service android:name=".feature.today.TodayNavigationService" android:exported="false" android:foregroundServiceType="location" android:stopWithTask="false" />
@@ -42,7 +43,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".feature.browser.AksaraBrowserActivity" android:exported="false" android:theme="@style/Theme.Aksara" />
-        <service android:name=".AksaraQuickTile" android:label="Aksara A.I" android:icon="@drawable/aksara_icon_transparent" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>
+        <service android:name=".AksaraQuickTile" android:label="Aksara" android:icon="@drawable/aksara_icon_transparent" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>
         <receiver android:name=".AksaraTodayWidget" android:label="Aksara Today" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_today_widget_info" /></receiver>
         <receiver android:name=".AksaraClockWidget" android:label="Aksara Jam" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_clock_widget_info" /></receiver>
         <receiver android:name=".AksaraWeatherWidget" android:label="Aksara Cuaca" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/aksara_weather_widget_info" /></receiver>

@@ -49,7 +49,7 @@ import my.aksara.nativeapp.feature.tools.*
     onEraseLocal:suspend()->Boolean={false},
     onJumpToMessage:(String)->Unit={},
     onVoiceState:(String,Boolean)->Unit={_,_->},
-    selectedAnswer:Message?=null, selectedAttachmentNames:String?=null,onNewMessage:()->Unit=onClear,literarySearchId:Int=-1,onAttachWorkspace:(android.net.Uri)->Unit={}) {
+    selectedAnswer:Message?=null, selectedAttachmentNames:String?=null,onNewMessage:()->Unit=onClear,literarySearchId:Int=-1,onAttachWorkspace:(android.net.Uri)->Unit={},onClearMemory:()->Unit={onMemory(false,"")}) {
     // Shared browser is a native full-screen surface, launched directly from Aksara Hub.
     if(kind=="browser") {
         val context=LocalContext.current
@@ -79,7 +79,7 @@ import my.aksara.nativeapp.feature.tools.*
     if(kind=="settings" || kind.startsWith("settings:")){
         AksaraSettings(state,composerDraft,onClose,onRefresh,onMode,onMemory,
             onExportSessions,onImportSessions,onSaveDraft,onRemoveDraft,onUseDraft,
-            onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""),onAdaptive={onNavigate("connection")},onSessions={onNavigate("memory-session-manager")},onConnectors={onNavigate("connectors")})
+            onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""),onAdaptive={onNavigate("connection")},onSessions={onNavigate("memory-session-manager")},onConnectors={onNavigate("connectors")},onClearMemory=onClearMemory)
         return
     }
     if(kind=="explorer" && my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW) {
@@ -117,11 +117,11 @@ import my.aksara.nativeapp.feature.tools.*
         fluidityBackProgress(enabled=expandedProviderId.isNotBlank(),animated=aksaraMotionAllowed()){expandedProviderId=AdaptiveMenuRoutes.parent(expandedProviderId)}
         val isAgenticPanel=kind in setOf("connection","thinking")&&expandedProviderId in setOf("opencode",AdaptiveMenuRoutes.AGENTIC)
         val compactConnection=kind=="connection"
-        val wrapModal=kind in setOf("thinking","attachments","plugins","voice-permission","voice-permission-audio")||compactConnection
+        val wrapModal=kind in setOf("thinking","attachments","plugins","voice-permission","voice-permission-audio","response-details")||compactConnection
         val height=when(kind){"external-home"->245.dp;"response-details"->minOf(600.dp,h-36.dp);"context-status"->345.dp;"connection"->minOf(if(expandedProviderId.isBlank()||expandedProviderId==AdaptiveMenuRoutes.FREE||expandedProviderId==AdaptiveMenuRoutes.LOCAL) 650.dp else if(isAgenticPanel) 420.dp else 315.dp,h-36.dp);"code"->minOf(740.dp,h-28.dp);"terminal"->minOf(650.dp,h*.82f);"literary-notice"->minOf(350.dp,h-32.dp);"thinking"->minOf(if(state.nativeTrace==null)370.dp else 470.dp,h-36.dp);"attachments"->minOf(310.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio"->minOf(800.dp,h-24.dp);"library"->minOf(710.dp,h-32.dp);"novel"->minOf(750.dp,h-32.dp);"knowledge"->minOf(550.dp,h-36.dp);"metrics"->minOf(640.dp,h-36.dp);"security"->minOf(540.dp,h-36.dp);"engines"->minOf(520.dp,h-36.dp);else->minOf(650.dp,h-60.dp)}
         val side=when(kind){"terminal"->14.dp;"voice-permission"->15.dp;else->17.dp}+4.dp
         CompositionLocalProvider(LocalBackdrop provides haze) {
-        AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight().then(if(compactConnection)Modifier.heightIn(max=height) else Modifier) else Modifier.height(height)).then(if(compactConnection && expandedProviderId.isBlank()) Modifier.adaptiveOverviewEntrance() else Modifier.aksaraModalEntrance()).then(if(passiveDialog)Modifier.aksaraMotionDismiss(closing) else Modifier).then(if(kind in setOf("attachments","plugins"))Modifier.aksaraMotionEntrance(kind,enabled=!state.busy) else Modifier).fluidityBackTransform().testTag("aksara-glass-modal").clickable(enabled=false){},
+        AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight().then(if(compactConnection||kind=="response-details")Modifier.heightIn(max=height) else Modifier) else Modifier.height(height)).then(if(compactConnection && expandedProviderId.isBlank()) Modifier.adaptiveOverviewEntrance() else Modifier.aksaraModalEntrance()).then(if(passiveDialog)Modifier.aksaraMotionDismiss(closing) else Modifier).then(if(kind in setOf("attachments","plugins"))Modifier.aksaraMotionEntrance(kind,enabled=!state.busy) else Modifier).fluidityBackTransform().testTag("aksara-glass-modal").clickable(enabled=false){},
             radius=if(kind=="voice-permission")24.dp else AksaraModalStyle.radius,blur=AksaraModalStyle.blur,
             role=LiquidGlassRole.Modal,
             border=AksaraModalStyle.border) {
@@ -139,7 +139,7 @@ import my.aksara.nativeapp.feature.tools.*
                         AksaraButton(uiLabel("Enable Microphone","Aktifkan Mikrofon"),{onNavigate(if(kind=="voice-permission-audio")"voice-audio" else "voice")},Modifier.weight(.63f))
                     }
                 } else {
-                    val title=when(kind){"external-home"->"Buka Laman Utama?";"response-details"->"Butiran Jawapan";"context-status"->"Konteks Sesi";"connection"->"AI Models";"code"->"Code Engine · Runtime Health";"terminal"->"AKSARA Terminal";"literary-notice"->"AMARAN: KAWASAN SASTERA DILINDUNGI";"thinking"->"AI Models";"attachments"->"Attachments";"plugins"->"Plugins";"sessions"->"Sesi & Sejarah";"knowledge"->"Pusat Pengetahuan & Rujukan";"studio"->"Studio Antara";"library"->"Perpustakaan AKSARA";"novel"->"Baca Novel";"security"->"Security Lab";"metrics"->"Prestasi A.I."; "engines"->"Native Engines";else->kind}
+                    val title=when(kind){"external-home"->"Buka Laman Utama?";"response-details"->"Butiran Jawapan";"context-status"->"Konteks Sesi";"connection"->"AI Models";"code"->"Code Engine · Runtime Health";"terminal"->"AKSARA Terminal";"literary-notice"->"AMARAN: KAWASAN SASTERA DILINDUNGI";"thinking"->"AI Models";"attachments"->"Attachments";"plugins"->"Plugins";"sessions"->"Sesi & Sejarah";"knowledge"->"Pusat Pengetahuan & Rujukan";"studio"->"Studio";"library"->"Library";"novel"->"Baca Novel";"security"->"Security Lab";"metrics"->"Prestasi A.I."; "engines"->"Native Engines";else->kind}
                     if(kind=="literary-notice") {
                         // Preserve literary layout and dismissal; use the shared visual typography.
                         Row(Modifier.fillMaxWidth(),verticalAlignment=if(kind=="literary-notice")Alignment.CenterVertically else Alignment.Top,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -164,7 +164,7 @@ import my.aksara.nativeapp.feature.tools.*
                         "external-home" -> {
                             val context=LocalContext.current
                             Spacer(Modifier.height(15.dp))
-                            AksaraText(uiLabel("You will leave Aksara A.I and open the main website.","Anda akan dibawa keluar dari aplikasi Aksara A.I ke laman web utama Shaiful Ridhwan."),
+                            AksaraText(uiLabel("You will leave Aksara and open the main website.","Anda akan dibawa keluar dari aplikasi Aksara ke laman web utama Shaiful Ridhwan."),
                                 size=13f,line=20f,color=AksaraColors.text)
                             Spacer(Modifier.height(18.dp))
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
@@ -180,13 +180,12 @@ import my.aksara.nativeapp.feature.tools.*
                             }
                         }
                         "response-details" -> {
-                            Spacer(Modifier.height(14.dp))
                             val answer=selectedAnswer
                             val notReported=uiLabel("Not Reported","Tidak dilaporkan")
                             val entries=listOfNotNull(
                                 answer?.let{uiLabel("Role","Peranan") to if(it.role=="user")uiLabel("Sent","Dihantar") else uiLabel("Received","Diterima")},
                                 answer?.let{uiLabel("Timestamp","Masa") to java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm",java.util.Locale.ENGLISH).withZone(java.time.ZoneId.of("Asia/Kuala_Lumpur")).format(java.time.Instant.ofEpochMilli(it.at))},
-                                uiLabel("Provider","Penyedia") to (answer?.provider?.takeIf { it.isNotBlank() }?.let{if(it.equals("gemini",true))"Gemini" else it} ?: notReported),
+                                uiLabel("Provider","Penyedia") to (answer?.provider?.let{ProviderIdentity.displayName(it) ?: it.takeIf{raw->raw.isNotBlank()}} ?: notReported),
                                 uiLabel("Model","Model") to (answer?.model?.takeIf { it.isNotBlank() } ?: notReported),
                                 uiLabel("Research Status","Status kajian") to (answer?.researchStatus?.takeIf { it.isNotBlank() }?.let{if(it=="not_requested")uiLabel("Not Requested","Tidak diminta") else it.replace('_',' ')} ?: notReported),
                                 uiLabel("Source Level","Tahap sumber") to when(answer?.evidenceLevel) {
@@ -197,16 +196,31 @@ import my.aksara.nativeapp.feature.tools.*
                                     "no_external_evidence" -> uiLabel("No External Evidence","Tiada bukti luaran")
                                     else -> uiLabel("Unverified","Belum disahkan")
                                 },
-                                uiLabel("Tools Used","Alat digunakan") to answer?.toolsUsed.orEmpty().take(8).joinToString(", ").ifBlank { notReported },
+                                uiLabel("Tools Used","Alat digunakan") to answer?.toolsUsed.orEmpty().joinToString(", ").ifBlank { notReported },
                                 uiLabel("Routing Mode","Mod laluan") to (answer?.routingMode?.takeIf{it.isNotBlank()}?.let{if(it in thinkingModeIds)thinkingModeLabel(it) else it} ?: notReported),
                                 uiLabel("Thinking Target","Sasaran pemikiran") to (answer?.thinkingTarget ?: notReported),
                                 uiLabel("First Token","Token pertama") to (answer?.firstTokenMs?.let{"$it ms"} ?: notReported),
                                 uiLabel("Duration","Tempoh") to (answer?.durationMs?.let{"$it ms"} ?: notReported),
-                                uiLabel("Fallback","Laluan alternatif") to (answer?.fallbackUsed?.let{if(it)uiLabel("Yes","Ya") else uiLabel("No","Tidak")} ?: notReported)
+                                uiLabel("Fallback","Laluan alternatif") to (answer?.fallbackUsed?.let{if(it)uiLabel("Yes","Ya") else uiLabel("No","Tidak")} ?: notReported),
+                                answer?.takeIf{it.incomplete}?.let{uiLabel("Response state","Keadaan respons") to uiLabel("Partial","Separa")},
+                                answer?.takeIf{it.role=="assistant"}?.let{row->UnifiedContextEngine.echoedContextMarkers(row.text).takeIf{it.isNotEmpty()}?.let{markers->uiLabel("Echoed context markers (not external evidence)","Penanda konteks diulang (bukan bukti luaran)") to markers.joinToString("\n")}},
+                                answer?.routingAdmission?.let{admission->uiLabel("Routing eligibility","Kelayakan laluan") to when(admission){
+                                    "protected_context"->uiLabel("Protected context · authorized route only","Konteks terlindung · laluan dibenarkan sahaja")
+                                    "consented_context"->uiLabel("Context sharing authorized","Perkongsian konteks dibenarkan")
+                                    "standalone"->uiLabel("Standalone request","Permintaan tersendiri")
+                                    else->admission.replace('_',' ')
+                                }},
+                                answer?.intentPreflightMs?.let{uiLabel("Intent preflight","Semakan niat") to "$it ms"},
+                                answer?.gatewayRoutingMs?.let{uiLabel("Gateway routing","Laluan Gateway") to "$it ms"},
+                                answer?.providerUsage?.input?.let{uiLabel("Input tokens","Token input") to it.toString()},
+                                answer?.providerUsage?.output?.let{uiLabel("Output tokens","Token output") to it.toString()},
+                                answer?.providerUsage?.total?.let{uiLabel("Total tokens","Jumlah token") to it.toString()},
+                                answer?.providerUsage?.reasoning?.let{uiLabel("Reasoning tokens","Token penaakulan") to it.toString()},
+                                answer?.providerUsage?.cachedInput?.let{uiLabel("Cached input tokens","Token input cache") to it.toString()}
                             )
                             (if(answer?.role=="user")entries.take(2) else entries).forEach { (label,value) ->
                                 AksaraText(label,size=10f,color=AksaraColors.muted)
-                                AksaraText(value.take(180),size=12f,weight=600)
+                                AksaraText(value,size=12f,weight=600)
                                 Spacer(Modifier.height(9.dp))
                             }
                         }
@@ -272,8 +286,8 @@ import my.aksara.nativeapp.feature.tools.*
                         "attachments" -> {
                             Spacer(Modifier.height(12.dp))
                             listOf(Triple("Photos","Foto","attachment-gallery"),Triple("Documents","Dokumen","attachment-folder-open")).forEachIndexed { index,(label,category,icon) -> FeatureRow(label,"",icon,height=52.dp,motionIndex=index,animateMotion=!state.busy){onPickAttachment(category);onClose()};Spacer(Modifier.height(6.dp)) }
-                            FeatureRow("Skill Plugins","","plugin",height=52.dp,motionIndex=2,animateMotion=!state.busy){onNavigate("plugins")}
-                            FeatureRow("MCP Plugins","","attachment-mcp-nodes",height=52.dp,motionIndex=3,animateMotion=!state.busy){onNavigate("mcp-plugins")}
+                            FeatureRow("Connector","","attachment-connector",height=52.dp,motionIndex=3,animateMotion=!state.busy){onNavigate("connectors")}
+                            FeatureRow("Smart Clipboard","","cortex-paste",height=52.dp,motionIndex=4,animateMotion=!state.busy){onNavigate("smart-clipboard")}
                         }
                         "plugins" -> {
                             Spacer(Modifier.height(112.dp).aksaraMotionEntrance("plugins",enabled=!state.busy))
@@ -398,8 +412,8 @@ import my.aksara.nativeapp.feature.tools.*
         BasicTextField(code,{code=it},Modifier.fillMaxSize().padding(12.dp),textStyle=AksaraTypography.style(12f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace))
     }
     Spacer(Modifier.height(10.dp));Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        AksaraButton(uiLabel("▶ Run","▶ Jalankan"),{run(language,code)},Modifier.weight(1f))
-        AksaraButton(uiLabel("■ Stop","■ Henti"),{activeJob?.cancel();output="Proses dihentikan."},Modifier.weight(1f))
+        AksaraButton(uiLabel("Run","Jalankan"),{run(language,code)},Modifier.weight(1f),icon="audio-play")
+        AksaraButton(uiLabel("Stop","Henti"),{activeJob?.cancel();output="Proses dihentikan."},Modifier.weight(1f),icon="stop")
     }
     Spacer(Modifier.height(16.dp));AksaraText("TERMINAL",size=12f,weight=600)
     AksaraText(output,Modifier.fillMaxWidth().height(100.dp).verticalScroll(rememberScrollState()).padding(vertical=10.dp),size=11f,color=AksaraColors.muted)

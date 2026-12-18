@@ -48,7 +48,10 @@ class WebBrainBridgeTest {
         assertEquals(1, enabled.getJSONArray("thoughtLedger").length())
         val protected = WebBrainBridge.chatPayload("Lagi", rows, "cahaya", "",
             true, "Nota peribadi", emptyList())
-        assertEquals("", protected.getString("memoryNotes"))
+        assertEquals("Nota peribadi", protected.getString("memoryNotes"))
+        val credential = WebBrainBridge.chatPayload("Lagi", rows, "cahaya", "",
+            true, "token = fixture-only", emptyList())
+        assertEquals("", credential.getString("memoryNotes"))
         assertEquals(2, enabled.getJSONArray("history").length())
         assertFalse(enabled.toString().contains("Separuh"))
     }
@@ -105,6 +108,23 @@ class WebBrainBridgeTest {
         val fixed = WebBrainBridge.chatPayload("sambung",rows,"cahaya","",false,"",emptyList(),historyAlreadySelected=true)
         assertEquals("cahaya",fixed.getString("thoughtMode"))
         assertEquals(plain.getJSONArray("history").toString(),fixed.getJSONArray("history").toString())
+    }
+
+    @Test fun adaptiveModeUsesSelectedHistoryEvenWhenMemoryConsumesTransportRoom() {
+        val rows = listOf(row("1","user","Question"),row("2","assistant","Answer"))
+        val plain = WebBrainBridge.chatPayload("sambung",rows,"adaptive","",false,"",emptyList(),historyAlreadySelected=true)
+        val bounded = WebBrainBridge.chatPayload("sambung",rows,"adaptive","",true,"x".repeat(290),emptyList(),
+            historyAlreadySelected=true,personalContextLimits=my.aksara.nativeapp.core.network.PersonalContextBudget.Limits(300,24))
+        assertEquals(0,bounded.getJSONArray("history").length())
+        assertEquals(plain.getString("thoughtMode"),bounded.getString("thoughtMode"))
+    }
+
+    @Test fun profileRecallDoesNotSpendDeliveryBudgetOnExactDuplicateNotes() {
+        val notes = "Nota projek biasa\nNota projek biasa\n[Pengetahuan pengguna] projek satu => Kotlin\n[Pengetahuan pengguna] projek dua => Kotlin"
+        val selected = my.aksara.nativeapp.feature.chat.ContextPolicy.selectMemory(notes,"ringkasan memori")
+        assertEquals(1,selected.lines().count { it == "Nota projek biasa" })
+        assertTrue(selected.contains("projek satu => Kotlin"))
+        assertTrue(selected.contains("projek dua => Kotlin"))
     }
 
     @Test fun transportWindowRespectsBackend24MessageCapWithoutLosingRecentTurns() {

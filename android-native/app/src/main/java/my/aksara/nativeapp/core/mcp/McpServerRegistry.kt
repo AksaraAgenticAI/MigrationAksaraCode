@@ -30,7 +30,8 @@ internal class McpServerRegistry(context: Context) {
         val createdAt: Long,
         val oauth: OAuthGrant? = null,
         // Opaque grant identity: rotate on re-registration, preserve on token refresh.
-        val authorizationRevision: String = ""
+        val authorizationRevision: String = "",
+        val approvedFingerprints: Map<String,String> = emptyMap()
     ) {
         override fun toString(): String =
             "Registration(id=$id, name=$name, endpoint=$endpoint, bearerToken=<redacted>, " +
@@ -40,6 +41,72 @@ internal class McpServerRegistry(context: Context) {
     private val lock = registryLock
     private val file = AtomicFile(File(context.applicationContext.noBackupFilesDir, "mcp-servers-v1.enc"))
     private val registryCipher = McpRegistryCipher(::key)
+    private val pendingOAuth=AtomicFile(File(context.applicationContext.noBackupFilesDir,"mcp-oauth-pending-v1.enc"))
+
+    private val googleConsent=AtomicFile(File(context.applicationContext.noBackupFilesDir,"mcp-google-consent-v1.enc"))
+    private fun readGoogleConsent():GoogleConnectorAuthorization.PendingConsent? =
+        if(googleConsent.baseFile.exists()||File(googleConsent.baseFile.path+".bak").exists())
+            GoogleConnectorAuthorization.decodePending(registryCipher.decrypt(googleConsent.readFully())) else null
+    fun saveGoogleConsent(row:GoogleConnectorAuthorization.PendingConsent)=synchronized(lock){
+        val bytes=registryCipher.encrypt(GoogleConnectorAuthorization.encodePending(row))
+        val stream=googleConsent.startWrite()
+        try{stream.write(bytes);googleConsent.finishWrite(stream)}
+        catch(e:Exception){googleConsent.failWrite(stream);throw e}
+    }
+    fun clearGoogleConsent()=synchronized(lock){googleConsent.delete()}
+    fun discardGoogleConsent(ticket:String)=synchronized(lock){
+        if(readGoogleConsent()?.ticket==ticket)googleConsent.delete()
+    }
+    fun consumeGoogleConsent(ticket:String,epoch:Long):GoogleConnectorAuthorization.Consent=synchronized(lock){
+        val row=readGoogleConsent()?:error("No pending Google authorization.")
+        require(GoogleConnectorAuthorization.pendingMatches(row,ticket,epoch,System.currentTimeMillis())){"Google authorization expired or changed."}
+        googleConsent.delete()
+        check(!googleConsent.baseFile.exists()&&!File(googleConsent.baseFile.path+".bak").exists())
+        row.consent
+    }
+    private val githubDevice=AtomicFile(File(context.applicationContext.noBackupFilesDir,"mcp-github-device-v1.enc"))
+    fun saveGitHubDevice(flow:McpOAuth.GitHubDeviceGrant)=synchronized(lock){
+        val bytes=registryCipher.encrypt(McpOAuth.encodeGitHubDevice(flow))
+        val stream=githubDevice.startWrite()
+        try{stream.write(bytes);githubDevice.finishWrite(stream)}
+        catch(e:Exception){githubDevice.failWrite(stream);throw e}
+    }
+    fun readGitHubDevice():McpOAuth.GitHubDeviceGrant?=synchronized(lock){
+        if(!githubDevice.baseFile.exists()&&!File(githubDevice.baseFile.path+".bak").exists())return@synchronized null
+        val data=registryCipher.decrypt(githubDevice.readFully())
+        try{McpOAuth.decodeGitHubDevice(data,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime())}
+        catch(e:IllegalArgumentException){githubDevice.delete();null}
+    }
+    fun clearGitHubDevice()=synchronized(lock){githubDevice.delete()}
+    fun discardGitHubDevice(deviceCode:String)=synchronized(lock){
+        if(readGitHubDevice()?.deviceCode==deviceCode)githubDevice.delete()
+    }
+    fun savePendingOAuth(flow:McpOAuth.Pending)=synchronized(lock){
+        val data=registryCipher.encrypt(McpOAuth.encodePending(flow))
+        val stream=pendingOAuth.startWrite()
+        try{stream.write(data);pendingOAuth.finishWrite(stream)}
+        catch(e:Exception){pendingOAuth.failWrite(stream);throw e}
+    }
+    private fun readPendingOAuth():McpOAuth.Pending? =
+        if(pendingOAuth.baseFile.exists()||File(pendingOAuth.baseFile.path+".bak").exists())
+            McpOAuth.decodePending(registryCipher.decrypt(pendingOAuth.readFully())) else null
+    fun clearPendingOAuth()=synchronized(lock){pendingOAuth.delete()}
+    fun discardPendingOAuth(state:String)=synchronized(lock){
+        if(readPendingOAuth()?.state==state)pendingOAuth.delete()
+    }
+    fun consumePendingOAuth(state:String,epoch:Long):McpOAuth.Pending=synchronized(lock){
+        val flow=readPendingOAuth()?:error("No active OAuth request.")
+        val now=System.currentTimeMillis()
+        if(now>flow.deadline||flow.authorizationEpoch!=epoch){
+            pendingOAuth.delete()
+            error("OAuth authorization expired or revoked.")
+        }
+        require(McpOAuth.matchesPending(flow,state,epoch,now)){"OAuth state invalid."}
+        // Consume before token exchange. A callback cannot submit the same code twice.
+        pendingOAuth.delete()
+        check(!pendingOAuth.baseFile.exists()&&!File(pendingOAuth.baseFile.path+".bak").exists())
+        flow
+    }
 
     fun list(): List<Registration> = synchronized(lock) {
         if (!exists()) emptyList() else McpServerRegistryCodec.decode(decrypt(file.readFully()))
@@ -58,7 +125,7 @@ internal class McpServerRegistry(context: Context) {
         val normalizedName = name.trim()
         require(normalizedName.length in 1..64)
         require(bearerToken == null || bearerToken.length in 1..4096)
-        require(allowedTools.size <= 64 && allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
+        require(allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
         val current = list().toMutableList()
         val stableId = id ?: UUID.randomUUID().toString()
         require(stableId.matches(Regex("[A-Za-z0-9_-]{1,64}")))
@@ -94,7 +161,7 @@ internal class McpServerRegistry(context: Context) {
     }
 
     fun createClient(id: String): StreamableMcpClient? = list().firstOrNull { it.id == id }?.let {
-        StreamableMcpClient(it.endpoint, it.bearerToken, it.allowedTools)
+        StreamableMcpClient(it.endpoint, it.bearerToken, it.allowedTools, approvedFingerprints=it.approvedFingerprints)
     }
 
     private fun exists() = file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()
@@ -149,6 +216,7 @@ internal object McpServerRegistryCodec {
                 .put("tools", JSONArray(row.allowedTools.sorted()))
                 .put("createdAt", row.createdAt)
                 .put("authorizationRevision", row.authorizationRevision)
+                .put("approvedFingerprints", JSONObject().apply{row.approvedFingerprints.toSortedMap().forEach{(name,digest)->put(name,digest)}})
                 .put("oauth", row.oauth?.let { grant -> JSONObject().put("tokenEndpoint", grant.tokenEndpoint)
                     .put("clientId", grant.clientId).put("refreshToken", grant.refreshToken ?: JSONObject.NULL)
                     .put("expiresAt", grant.expiresAt ?: JSONObject.NULL).put("resource", grant.resource ?: JSONObject.NULL)
@@ -167,7 +235,6 @@ internal object McpServerRegistryCodec {
         val rows = (0 until array.length()).map { index ->
             val row = array.getJSONObject(index)
             val tools = row.getJSONArray("tools")
-            require(tools.length() <= 64)
             McpServerRegistry.Registration(
                 id = row.getString("id"),
                 name = row.getString("name"),
@@ -185,7 +252,10 @@ internal object McpServerRegistryCodec {
                         McpServerRegistry.GoogleGrant(g.getString("subject"),g.getString("email"),
                             (0 until scopes.length()).map{scopes.getString(it)}.toSet())
                     }) },
-                authorizationRevision = row.optString("authorizationRevision", "")
+                authorizationRevision = row.optString("authorizationRevision", ""),
+                approvedFingerprints = row.optJSONObject("approvedFingerprints")?.let{digests->
+                    digests.keys().asSequence().associateWith{digests.getString(it)}
+                }.orEmpty()
             ).also(::validate)
         }
         require(rows.map { it.id }.distinct().size == rows.size)
@@ -200,8 +270,7 @@ internal object McpServerRegistryCodec {
         val uri = McpEndpointPolicy.validate(row.endpoint, allowLocalDevelopment = false)
         require(uri.scheme == "https")
         require(row.bearerToken == null || row.bearerToken.length in 1..4096)
-        require(row.allowedTools.size <= 64 &&
-            row.allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
+        require(row.allowedTools.all { it.matches(Regex("[A-Za-z0-9_.-]{1,96}")) })
         row.oauth?.let { grant ->
             require(row.bearerToken != null)
             McpEndpointPolicy.validate(grant.tokenEndpoint, false)
@@ -224,6 +293,7 @@ internal object McpServerRegistryCodec {
             McpConnectorCatalog.requireRegistration(row.id, row.name, row.endpoint, row.bearerToken != null,
                 row.oauth != null, row.allowedTools)
         }
+        require(row.approvedFingerprints.keys.all{it in row.allowedTools}&&row.approvedFingerprints.values.all{it.matches(Regex("[a-f0-9]{64}"))})
         require(row.createdAt > 0)
         require(row.authorizationRevision.isEmpty() ||
             row.authorizationRevision.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")))

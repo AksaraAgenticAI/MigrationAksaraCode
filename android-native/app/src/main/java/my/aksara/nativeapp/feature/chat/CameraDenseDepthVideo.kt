@@ -23,7 +23,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
-import java.nio.FloatBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 import kotlin.math.*
 
@@ -36,8 +36,9 @@ internal data class CameraDepthBracket(val a:Int,val b:Int,val mix:Float)
 internal object CameraDepthMath {
     fun bracket(times:List<Long>,time:Long):CameraDepthBracket {
         require(times.isNotEmpty())
-        val b=times.indexOfFirst { it>=time }
-        if(b<=0)return if(b==0) CameraDepthBracket(0,0,0f) else CameraDepthBracket(times.lastIndex,times.lastIndex,0f)
+        val b=CameraVideoTimeline.lowerBound(times.size,time){times[it]}
+        if(b==0)return CameraDepthBracket(0,0,0f)
+        if(b==times.size)return CameraDepthBracket(times.lastIndex,times.lastIndex,0f)
         return CameraDepthBracket(b-1,b,((time-times[b-1]).toDouble()/(times[b]-times[b-1]).coerceAtLeast(1)).toFloat().coerceIn(0f,1f))
     }
     fun outputDimensions(shape:LongArray):Pair<Int,Int> {
@@ -82,16 +83,17 @@ internal object CameraDenseDepthVideo {
         try {
             retriever.setDataSource(context,uri)
             val duration=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0
-            require(duration in 1000L..12_000L){"Depth Video: maksimum 12 saat."}
+            require(duration>0&&duration<=Long.MAX_VALUE/1000){"Invalid video duration"}
+            val keyBytes=CameraVideoTimeline.keyCount(duration,500L)* (MAP*MAP+128L)
+            CameraWorkingSet.requireBytes(context,keyBytes+1024L*1024*1024)
             val width=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
             val height=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
-            require(width in 1..4096 && height in 1..4096)
+            require(width>0&&height>0)
             val env=OrtEnvironment.getEnvironment()
             val keys=CameraNeuralExecution.run(env,model){session->
                 val estimator=DepthEstimator(env,session)
                 val keys=mutableListOf<CameraDepthKey>()
-                val times=((0L until duration step 500L).toList()+(duration-1)).distinct()
-                for(ms in times){
+                for(ms in CameraVideoTimeline.sampleTimes(duration,500L)){
                     currentCoroutineContext().ensureActive();guard(context)
                     val frame=retriever.getScaledFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST,INPUT,INPUT)
                         ?: error("Depth frame unavailable")
@@ -99,7 +101,7 @@ internal object CameraDenseDepthVideo {
                 }
                 keys.toList()
             }
-            require(keys.size>=2)
+            require(keys.isNotEmpty())
             DepthEffect(keys,mapOnly)
         }finally{retriever.release()}
     }
@@ -107,7 +109,9 @@ internal object CameraDenseDepthVideo {
         private val name=session.inputNames.single()
         private val shape=(session.inputInfo[name]?.info as? TensorInfo)?.shape ?: error("Depth input missing")
         private val nhwc=shape.contentEquals(longArrayOf(1,INPUT.toLong(),INPUT.toLong(),3))
-        private val tensorData=FloatArray(3*INPUT*INPUT)
+        private val tensorData=ByteBuffer.allocateDirect(3*INPUT*INPUT*Float.SIZE_BYTES).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        private var outputData=FloatArray(0)
+        private val central=IntArray(21*21)
         private val pixels=IntArray(INPUT*INPUT)
         private var low:Float?=null
         private var high:Float?=null
@@ -119,16 +123,18 @@ internal object CameraDenseDepthVideo {
                 resized.getPixels(pixels,0,INPUT,0,0,INPUT,INPUT)
                 for(i in pixels.indices)for(ch in 0..2){
                     val value=(pixels[i] ushr (16-8*ch) and 255)/255f
-                    tensorData[if(nhwc)i*3+ch else ch*INPUT*INPUT+i]=value
+                    tensorData.put(if(nhwc)i*3+ch else ch*INPUT*INPUT+i,value)
                 }
             }finally{if(resized!==frame)resized.recycle()}
-            OnnxTensor.createTensor(env,FloatBuffer.wrap(tensorData),shape).use{input->
+            tensorData.rewind()
+            OnnxTensor.createTensor(env,tensorData,shape).use{input->
                 session.run(mapOf(name to input)).use{output->
                     val result=output[0] as? OnnxTensor ?: error("Depth output missing")
                     val (oh,ow)=CameraDepthMath.outputDimensions((result.info as TensorInfo).shape)
                     val buffer=result.floatBuffer
                     require(buffer.remaining()==ow*oh){"Depth output contract mismatch"}
-                    val data=FloatArray(ow*oh);buffer.get(data)
+                    if(outputData.size!=ow*oh)outputData=FloatArray(ow*oh)
+                    val data=outputData;buffer.get(data)
                     val bounds=CameraDepthMath.range(data)
                     val l=low?.let{it*.7f+bounds.first*.3f}?:bounds.first
                     val u=high?.let{it*.7f+bounds.second*.3f}?:bounds.second
@@ -138,8 +144,8 @@ internal object CameraDenseDepthVideo {
                         val sy=(MAP-1-y)*oh/MAP;val sx=x*ow/MAP
                         map[y*MAP+x]=CameraDepthMath.normalized(data[sy*ow+sx],l,u).toByte()
                     }
-                    val central=ArrayList<Int>()
-                    for(y in 70..90)for(x in 70..90)central.add(map[y*MAP+x].toInt() and 255)
+                    var index=0
+                    for(y in 70..90)for(x in 70..90)central[index++]=map[y*MAP+x].toInt() and 255
                     central.sort()
                     val raw=central[central.size/2]/255f
                     val focus=prevFocus?.let{it*.65f+raw*.35f}?:raw
@@ -186,6 +192,8 @@ internal object CameraDenseDepthVideo {
         private val power=context.getSystemService(PowerManager::class.java)
         private val program=GlProgram(VERTEX,FRAGMENT)
         private val textures=IntArray(2)
+        private val uploadBuffer=ByteBuffer.allocateDirect(MAP*MAP*4)
+        private val quad=floatArrayOf(-1f,-1f,1f,-1f,-1f,1f,1f,1f)
         private val loaded=longArrayOf(-1,-1)
         private val times=keys.map{it.timeUs}
         private var width=1
@@ -203,7 +211,8 @@ internal object CameraDenseDepthVideo {
         }
         private fun upload(slot:Int,key:CameraDepthKey){
             if(loaded[slot]==key.timeUs)return
-            val buffer=ByteBuffer.allocateDirect(MAP*MAP*4).apply{
+            val buffer=uploadBuffer.apply{
+                clear()
                 key.pixels.forEach { p -> put(p);put(p);put(p);put(255.toByte()) }
                 position(0)
             }
@@ -226,7 +235,7 @@ internal object CameraDenseDepthVideo {
                 if(a!=null&&b!=null){upload(0,a);upload(1,b)}
                 val focus=if(a!=null&&b!=null)a.focus+(b.focus-a.focus)*k.mix else .5f
                 program.use()
-                program.setBufferAttribute("aPosition",floatArrayOf(-1f,-1f,1f,-1f,-1f,1f,1f,1f),2)
+                program.setBufferAttribute("aPosition",quad,2)
                 program.setSamplerTexIdUniform("uTexture",inputTexId,0)
                 program.setSamplerTexIdUniform("uDepthA",textures[0],1)
                 program.setSamplerTexIdUniform("uDepthB",textures[1],2)

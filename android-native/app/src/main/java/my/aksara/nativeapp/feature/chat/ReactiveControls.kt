@@ -82,7 +82,7 @@ internal fun ReactiveThinkingButton(
         stateDescription = thinkingModeLabel(mode) + if(processing) " · Memproses" else " · Sedia"
         testTag = "thinking-glass-button"
     },contentAlignment=Alignment.Center) {
-        androidx.compose.foundation.Image(painter=androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.adaptive_intelligence_pulse),contentDescription=null,modifier=Modifier.size(24.dp).graphicsLayer{alpha=if(processing).85f+.15f*pulse else 1f})
+        AksaraIcon("adaptive-intelligence-pulse",Modifier.size(24.dp).graphicsLayer{alpha=if(processing).85f+.15f*pulse else 1f},AksaraUnifiedGlass.primary)
     }
 }
 
@@ -98,7 +98,7 @@ internal fun ReactiveSendButton(enabled: Boolean, controlSize:Dp, onClick: () ->
 
 /** Shared Send glyph. Keep individual composer touch targets and execution paths. */
 @Composable internal fun AksaraSendGlyph(enabled:Boolean,modifier:Modifier=Modifier) {
-    AksaraIcon("send",modifier.size(21.dp),if(enabled)uiIconAccent() else AksaraUnifiedGlass.secondary)
+    AksaraIcon("send",modifier.size(21.dp),if(enabled)uiIconAccent() else AksaraSemanticColour.disabled)
 }
 
 @Composable

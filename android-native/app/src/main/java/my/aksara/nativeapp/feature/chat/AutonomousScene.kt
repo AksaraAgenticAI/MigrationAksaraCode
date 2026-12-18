@@ -56,7 +56,7 @@ internal object AutonomousScene {
     internal fun promotionRequested(text:String):Boolean {
         val q=text.lowercase()
         return Regex("""\b(?:promosi|promo|iklan|advertisement|promotional)\b""").containsMatchIn(q)&&
-            Regex("""\baksara\s+a\.?i\.?\b""").containsMatchIn(q)&&
+            Regex("""\baksara\b""").containsMatchIn(q)&&
             !Regex("""\b(?:bukan|tanpa|jangan|not|no|without)\s+(?:video\s+)?(?:promosi|promo|iklan|advertisement|promotional)\b""").containsMatchIn(q)
     }
     fun known(text:String):Plan? {
@@ -83,7 +83,7 @@ internal object AutonomousScene {
         }
         return Plan(style,when(style){
             Style.NEURON->"Neural signals";Style.SOLAR->"Sistem suria";Style.WAVE->"Gelombang sinus"
-            Style.PARTICLES->if(has("""\baksara\s+a\.?i\.?\b"""))"Aksara A.I. · Abstract motion" else "Particle motion";Style.NETWORK->"Network motion";Style.PROJECTILE->"Gerakan projektil";Style.PENDULUM->"Bandul";Style.GEOMETRY3D->"Kubus 3D";else->"Aksara A.I."
+            Style.PARTICLES->if(has("""\baksara\b"""))"Aksara · Abstract motion" else "Particle motion";Style.NETWORK->"Network motion";Style.PROJECTILE->"Gerakan projektil";Style.PENDULUM->"Bandul";Style.GEOMETRY3D->"Kubus 3D";else->"Aksara"
         })
     }
     fun decode(raw:String,allowPromo:Boolean=false):Plan {
@@ -113,7 +113,7 @@ internal object AutonomousScene {
         .put("labels",org.json.JSONArray(plan.labels)).put("values",org.json.JSONArray(plan.values))
         .put("elements",org.json.JSONArray(plan.elements.map{it.encode()}))
     fun restore(json:JSONObject):Plan {
-        if(json.getString("style")=="PROMO")return Plan(Style.PROMO,"Aksara A.I.")
+        if(json.getString("style")=="PROMO")return Plan(Style.PROMO,"Aksara")
         return decode(json.toString())
     }
 
@@ -199,7 +199,7 @@ internal object AutonomousScene {
                         circle(canvas,x,y,10f,fade(if(i%3==0)gold else aqua,36));circle(canvas,x,y,3.5f,if(i%3==0)gold else aqua)}
                 }
                 Style.TEXT,Style.PROMO->{
-                    val lines=if(plan.style==Style.PROMO)listOf("AKSARA A.I.","Adaptive Intelligence","Kali Linux • Agentic AI","Antara Aksara dan Code")else plan.labels
+                    val lines=if(plan.style==Style.PROMO)listOf("AKSARA","Adaptive Intelligence","Chat • Code","Antara Aksara dan Code")else plan.labels
                     val q=progress*lines.size;val i=q.toInt().coerceIn(lines.indices)
                     val a=(sin((q-i)*PI)*255).toInt().coerceIn(0,255)
                     text(canvas,lines[i],500f,340f,62f,fade(aqua,max(40,a)))

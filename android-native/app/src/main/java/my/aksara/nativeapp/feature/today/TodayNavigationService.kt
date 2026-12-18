@@ -61,6 +61,7 @@ class TodayNavigationService:Service(),LocationListener {
     private var locationManager:LocationManager?=null
     private var voice:TodayNavigationVoice?=null
     private var route:TodayRoute?=null
+    private var routeTotalMetres:Double?=null
     private var lastIndex=0
     private var lastAnnounced=-1
     private var lastNotification=0L
@@ -76,9 +77,8 @@ class TodayNavigationService:Service(),LocationListener {
 
     override fun onCreate() {
         super.onCreate()
-        val manager=getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL,
-            "AKSARA • Panduan navigasi",NotificationManager.IMPORTANCE_LOW))
+        my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.ensureChannel(this,CHANNEL,
+            "Aksara · Navigation",NotificationManager.IMPORTANCE_LOW)
     }
 
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
@@ -103,6 +103,7 @@ class TodayNavigationService:Service(),LocationListener {
             return START_NOT_STICKY
         }
         route=saved
+        routeTotalMetres=saved.points.zipWithNext().sumOf{(a,b)->TodayNavigationMath.distanceMetres(a,b)}.takeIf{it.isFinite()&&it>0.0}
         try {
             val notification=notification("Mencari isyarat GPS…")
             if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q) {
@@ -130,6 +131,7 @@ class TodayNavigationService:Service(),LocationListener {
                 message="Navigasi aktif • berfungsi ketika skrin terkunci",
                 voiceAvailable=voice?.isMalayReady()==true,
                 offline=saved.provider.contains("offline",ignoreCase=true))
+            my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("today.navigation","active")
             voice?.speakMalay("Panduan navigasi dimulakan.")
         } catch(error:Exception) {
             TodayNavigationSession.state.value=TodayNavigationState(
@@ -185,6 +187,7 @@ class TodayNavigationService:Service(),LocationListener {
                     withContext(Dispatchers.Main) {
                         revised.onSuccess { updated ->
                             route=updated
+                            routeTotalMetres=updated.points.zipWithNext().sumOf{(a,b)->TodayNavigationMath.distanceMetres(a,b)}.takeIf{it.isFinite()&&it>0.0}
                             TodaySavedRoute.save(this@TodayNavigationService,updated)
                             lastIndex=0
                             lastAnnounced=-1
@@ -209,16 +212,24 @@ class TodayNavigationService:Service(),LocationListener {
             active=true,progress=progress,latitude=location.latitude,
             longitude=location.longitude,message=message,
             voiceAvailable=voice?.isMalayReady()==true)
+        navigationProgress(progress)?.let{my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("today.navigation.progress",it.percent.toString())}
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("today.navigation.guidance",if(rerouting)"Rerouting" else message.take(80))
         if(now-lastNotification>4_000L) {
             lastNotification=now
-            (getSystemService(NotificationManager::class.java))
-                .notify(NOTIFICATION_ID,notification(
+            my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.notify(this,NOTIFICATION_ID,notification(
                     String.format(Locale.US,"Baki %.1f km • %s",
-                        progress.remainingMetres/1000.0,message)))
+                        progress.remainingMetres/1000.0,message),navigationProgress(progress)))
         }
     }
 
-    private fun notification(message:String):Notification {
+    private fun navigationProgress(progress:TodayNavProgress):my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Progress? {
+        val total=routeTotalMetres?:return null
+        if(!total.isFinite()||total<=0.0)return null
+        val completed=(total-progress.remainingMetres).coerceIn(0.0,total)
+        return my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Progress((completed*1000/total).toInt(),1000)
+    }
+
+    private fun notification(message:String,progress:my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Progress?=null):Notification {
         val open=Intent(this,my.aksara.nativeapp.MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val openPending=PendingIntent.getActivity(this,0,open,
@@ -226,18 +237,10 @@ class TodayNavigationService:Service(),LocationListener {
         val stopIntent=Intent(this,TodayNavigationService::class.java).setAction(STOP)
         val stopPending=PendingIntent.getService(this,1,stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this,CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("AKSARA • Navigasi aktif")
-            .setContentText(message.take(180))
-            .setStyle(Notification.BigTextStyle().bigText(message.take(180)))
-            .setContentIntent(openPending)
-            .addAction(Notification.Action.Builder(
-                android.R.drawable.ic_menu_close_clear_cancel,"Hentikan",stopPending).build())
-            .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .setCategory(Notification.CATEGORY_NAVIGATION)
-            .build()
+        return my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.build(this,CHANNEL,my.aksara.nativeapp.R.drawable.sara_notification_status,
+            "Aksara · Navigation",message,identity=my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Identity.AKSARA,
+            kind=my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Kind.NAVIGATION,progress=progress,
+            ongoing=true,open=openPending,actions=listOf(my.aksara.nativeapp.feature.chat.UnifiedNotificationEngine.Action(my.aksara.nativeapp.R.drawable.aksara_vector_stop,"Hentikan",stopPending)),immediate=true)
     }
 
     override fun onDestroy() {
@@ -247,6 +250,9 @@ class TodayNavigationService:Service(),LocationListener {
         voice=null
         isRunning=false
         TodayNavigationSession.state.value=TodayNavigationSession.state.value.copy(active=false)
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("today.navigation","idle")
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("today.navigation.progress","idle")
+        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("today.navigation.guidance","idle")
         super.onDestroy()
     }
 }

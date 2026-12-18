@@ -1,53 +1,31 @@
 {
   "schema": 1,
-  "status": "approved",
+  "status": "evaluation-only",
   "runtimePin": "171527522610996f5f0acf12334e185156ca8f44",
   "models": [
     {
-      "id": "qwen35-08b",
-      "name": "Qwen 3.5 0.8B",
-      "tier": "Low End · 4–8 GB RAM",
-      "repo": "lmstudio-community/Qwen3.5-0.8B-GGUF",
-      "file": "Qwen3.5-0.8B-Q4_K_M.gguf",
-      "revision": "7925ccdc665d4efdb1034791e6b553e11128e6f8",
-      "sha256": "f5b14da98939b60bbe1019a964eba656407e1e0b64f1fe3003ff6d650e93bfec",
-      "bytes": 527502816,
+      "id": "askesis-135m",
+      "name": "Askesis",
+      "tier": "Evaluation",
+      "repo": "bartowski/SmolLM2-135M-Instruct-GGUF",
+      "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+      "revision": "c6f2d396a5faa22c9722908d47e8da81a5d8cebc",
+      "sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+      "bytes": 105454432,
       "license": "Apache-2.0",
-      "contextTokens": 2048
-    },
-    {
-      "id": "qwen35-2b",
-      "name": "Qwen 3.5 2B",
-      "tier": "Mid Range · 6–8 GB RAM",
-      "repo": "lmstudio-community/Qwen3.5-2B-GGUF",
-      "file": "Qwen3.5-2B-Q4_K_M.gguf",
-      "revision": "56333c501c47bc68882166afadf207cb14b2275e",
-      "sha256": "0bfe35afc9f05b7fac3fa04925e051ac7939a42a8a17ea11afc99701bea826cc",
-      "bytes": 1270808032,
-      "license": "Apache-2.0",
-      "contextTokens": 2048
-    },
-    {
-      "id": "sealion-v5-e2b",
-      "name": "SEA-LION v5 E2B",
-      "tier": "Flagship · 8–12 GB RAM",
-      "repo": "aisingapore/Gemma-SEA-LION-v5-E2B-GGUF",
-      "file": "Gemma-SEA-LION-v5-E2B-Q4_K_M.gguf",
-      "revision": "159dcc2fe2b9d998339dd36fc5721abe2f28c3a5",
-      "sha256": "f526c36f5df7733c3bc346ba19ca2b25c6a5d34bb972a8e200699d45504fd76e",
-      "bytes": 3427875808,
-      "license": "MIT",
       "contextTokens": 2048
     }
   ],
-  "hostAcceptance": {
-    "head": "16f15d0c0284ed8fafd6bfbf873e645d9459c25d",
-    "runId": 48242959044,
-    "scope": "CPU host lifecycle/streaming/cancellation/reload",
-    "modelIds": [
-      "qwen35-08b",
-      "qwen35-2b",
-      "sealion-v5-e2b"
-    ]
+  "legacyMemory": {
+    "id": "qwen35-08b",
+    "name": "Qwen 3.5 0.8B",
+    "tier": "Low End \u00b7 4\u20138 GB RAM",
+    "repo": "lmstudio-community/Qwen3.5-0.8B-GGUF",
+    "file": "Qwen3.5-0.8B-Q4_K_M.gguf",
+    "revision": "7925ccdc665d4efdb1034791e6b553e11128e6f8",
+    "sha256": "f5b14da98939b60bbe1019a964eba656407e1e0b64f1fe3003ff6d650e93bfec",
+    "bytes": 527502816,
+    "license": "Apache-2.0",
+    "contextTokens": 2048
   }
 }

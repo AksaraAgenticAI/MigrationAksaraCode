@@ -8,6 +8,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class McpConnectorCatalogTest {
+    @Test fun approvedSchemaFingerprintSurvivesRegistryAndIgnoresObjectKeyOrder(){
+        val client=my.aksara.nativeapp.core.mcp.StreamableMcpClient
+        val tool=my.aksara.nativeapp.core.mcp.StreamableMcpClient.Tool("lookup","Read fixture",
+            org.json.JSONObject("""{"type":"object","properties":{}}"""))
+        val digest=client.toolFingerprint(tool)
+        assertEquals(digest,client.toolFingerprint(tool.copy(inputSchema=org.json.JSONObject("""{"properties":{},"type":"object"}"""))))
+        val row=McpServerRegistry.Registration("custom-fixture","Fixture","https://example.com/mcp",null,
+            setOf("lookup"),1L,approvedFingerprints=mapOf("lookup" to digest))
+        assertEquals(row,McpServerRegistryCodec.decode(McpServerRegistryCodec.encode(listOf(row))).single())
+        assertFalse(digest==client.toolFingerprint(tool.copy(description="Change fixture")))
+        assertThrows(IllegalArgumentException::class.java){McpServerRegistryCodec.encode(listOf(row.copy(allowedTools=emptySet())))}
+    }
+
     @Test fun officialCatalogPreservesOwnerOrderAndUniquePinnedHttpsEndpoints() {
         val entries=McpConnectorCatalog.entries
         assertEquals(listOf("GitHub","Netlify","Sentry","Notion","Gmail","Google Drive","Google Calendar",

@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0",
+  "review_status": "founder_review_pending",
+  "content": {
+    "entries": [
+      {
+        "id": "sara.fixed.home.greeting",
+        "text": {
+          "en": "I'm here for you.",
+          "ms-MY": "Saya ada di sini untuk awak."
+        },
+        "en_locked": true,
+        "ms_MY_status": "proposed"
+      },
+      {
+        "id": "sara.fixed.persona.intro",
+        "text": {
+          "en": "Hello, I'm Sara.",
+          "ms-MY": "Hai, saya Sara."
+        },
+        "en_locked": true,
+        "ms_MY_status": "proposed"
+      },
+      {
+        "id": "sara.fixed.persona.body",
+        "text": {
+          "en": "I'm the gentle side of Aksara. I'm here to listen, remember what matters to you, and make your everyday life a little easier.",
+          "ms-MY": "Saya sisi lembut Aksara. Saya ada di sini untuk mendengar, mengingati perkara yang bermakna bagi awak dan memudahkan sedikit hari-hari awak."
+        },
+        "en_locked": true,
+        "ms_MY_status": "proposed"
+      },
+      {
+        "id": "sara.fixed.persona.closing",
+        "text": {
+          "en": "One little moment at a time.",
+          "ms-MY": "Satu detik kecil pada satu masa."
+        },
+        "en_locked": true,
+        "ms_MY_status": "proposed"
+      },
+      {
+        "id": "sara.fixed.column.persona",
+        "text": {
+          "en": "Persona",
+          "ms-MY": "Persona"
+        },
+        "en_locked": true,
+        "ms_MY_status": "proposed"
+      },
+      {
+        "id": "sara.fixed.column.tell_me",
+        "text": {
+          "en": "Tell Me",
+          "ms-MY": "Ceritakan"
+        },
+        "en_locked": true,
+        "ms_MY_status": "proposed"
+      },
+      {
+        "id": "sara.fixed.column.your_day",
+        "text": {
+          "en": "Your Day",
+          "ms-MY": "Hari Awak"
+        },
+        "en_locked": true,
+        "ms_MY_status": "proposed"
+      },
+      {
+        "id": "sara.fixed.column.dear_you",
+        "text": {
+          "en": "Dear You",
+          "ms-MY": "Buat Awak"
+        },
+        "en_locked": true,
+        "ms_MY_status": "proposed"
+      },
+      {
+        "id": "sara.fixed.tell_me.intro",
+        "text": {
+          "en": "Tell me about you.",
+          "ms-MY": "Ceritakan tentang diri awak."
+        },
+        "en_locked": true,
+        "ms_MY_status": "proposed"
+      },
+      {
+        "id": "sara.fixed.dear_you.opening",
+        "text": {
+          "en": "Dear You,",
+          "ms-MY": "Buat awak,"
+        },
+        "en_locked": true,
+        "ms_MY_status": "proposed"
+      },
+      {
+        "id": "sara.fixed.dear_you.signature",
+        "text": {
+          "en": "With warmth, Sara ♡",
+          "ms-MY": "Dengan penuh kehangatan, Sara ♡"
+        },
+        "en_locked": true,
+        "ms_MY_status": "proposed"
+      }
+    ],
+    "column_order": [
+      "sara.fixed.column.persona",
+      "sara.fixed.column.tell_me",
+      "sara.fixed.column.your_day",
+      "sara.fixed.column.dear_you"
+    ],
+    "signature_style": {
+      "alignment": "right",
+      "color_token": "pink",
+      "decorative_heart": true
+    },
+    "column_icons": {
+      "sara.fixed.column.persona": "flower-2",
+      "sara.fixed.column.tell_me": "message-circle-heart",
+      "sara.fixed.column.your_day": "coffee",
+      "sara.fixed.column.dear_you": "heart"
+    }
+  }
+}

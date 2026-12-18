@@ -1,7 +1,21 @@
 "use strict";
-// Request-local credential selection only. No persistence, secret-derived IDs or global env mutation.
+// Credentials and ordinary state remain request-local. Explicitly opted-in numeric routing observations may survive in an isolated, process-local cache.
 const {AsyncLocalStorage}=require("node:async_hooks");
 const context=new AsyncLocalStorage();
+const {createHmac,randomBytes}=require("node:crypto");
+// Never persist, return or log this keyed partition. A revision alone is not authentication.
+const partitionKey=randomBytes(32), retained=new Map(), RETENTION_MS=30*60*1000, MAX_PARTITIONS=128;
+function observationPartition(rows){
+ const now=Date.now();
+ for(const [id,entry] of retained)if(now-entry.at>=RETENTION_MS)retained.delete(id);
+ const material=Object.keys(rows).sort().map(id=>[id,rows[id].revision,rows[id].accountId||"",rows[id].key]);
+ const id=createHmac("sha256",partitionKey).update(JSON.stringify(material)).digest("hex");
+ let entry=retained.get(id);
+ if(!entry){entry={at:now,states:new Map()};}
+ retained.delete(id);entry.at=now;retained.set(id,entry);
+ while(retained.size>MAX_PARTITIONS)retained.delete(retained.keys().next().value);
+ return entry.states;
+}
 const names=Object.freeze({gemini:"GEMINI_API_KEY",groq:"GROQ_API_KEY",workers_ai:"CLOUDFLARE_WORKERS_AI_TOKEN",openrouter:"OPENROUTER_API_KEY",sealion:"SEALION_API_KEY",crowllm:"CROWLLM_API_KEY",nararouter:"NARA_API_KEY"});
 const validKey=value=>typeof value==="string"&&/^[\x21-\x7e]{8,4096}$/.test(value);
 function parse(rows){
@@ -24,12 +38,13 @@ function revision(id){return context.getStore()?.revisions[id]||"default";}
 function env(){return context.getStore()?.env||process.env;}
 // Same existing adapters and state factories, with isolated ephemeral observations for personal requests.
 // Requests without personal credentials retain their original warm-instance state.
-function scoped(factory){
+function scoped(factory,{observations=false}={}){
  const fallback=factory(),slot=Symbol();
  const target=()=>{
   const store=context.getStore();if(!store)return fallback;
-  if(!store.states.has(slot))store.states.set(slot,factory());
-  return store.states.get(slot);
+  const states=observations&&store.observations?store.observations:store.states;
+  if(!states.has(slot))states.set(slot,factory());
+  return states.get(slot);
  };
  return new Proxy(fallback,{
   get(_,key){const value=target()[key];return typeof value==="function"?value.bind(target()):value;},
@@ -46,8 +61,10 @@ async function run(event,handler){
  }
  const rows=payload.adaptiveCredentials;
  delete payload.adaptiveCredentials;
+ const continuity=payload.adaptiveRuntimeContinuity===true;
+ delete payload.adaptiveRuntimeContinuity;
  if(!Object.keys(overrides).length)return handler({...event,body:JSON.stringify(payload)});
- return context.run({env:Object.assign(Object.create(process.env),overrides),revisions:Object.fromEntries(Object.entries(rows).map(([id,row])=>[id,row.revision])),states:new Map()},async()=>{
+ return context.run({env:Object.assign(Object.create(process.env),overrides),revisions:Object.fromEntries(Object.entries(rows).map(([id,row])=>[id,row.revision])),states:new Map(),observations:continuity?observationPartition(rows):null},async()=>{
   const secrets=Object.values(rows).map(row=>row.key).sort((a,b)=>b.length-a.length);
   const redact=text=>secrets.reduce((value,key)=>value.split(key).join("[redacted]"),text);
   const scrub=value=>typeof value==="string"?redact(value):Array.isArray(value)?value.map(scrub):value&&typeof value==="object"?

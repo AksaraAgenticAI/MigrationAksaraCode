@@ -36,7 +36,17 @@ internal object AutonomousArtifactIndex {
         }finally{if(!ok){out.delete();File(dir,"ready.json").delete();dir.delete()}}
     }
     fun cleanInterrupted(context:Context,id:String,filename:String){
-        require(UUID.fromString(id).toString()==id&&filename in setOf("output.zip","output.txt"))
+        require(filename in setOf("output.zip","output.txt"))
+        cleanUnpublished(context,id,filename)
+    }
+    internal fun cleanInterruptedExport(context:Context,id:String,kind:AutonomousCore.Kind){
+        require(kind in setOf(AutonomousCore.Kind.PDF,AutonomousCore.Kind.DOCX,AutonomousCore.Kind.REPORT,
+            AutonomousCore.Kind.CODE,AutonomousCore.Kind.TEXT,AutonomousCore.Kind.CSV,AutonomousCore.Kind.JSON,
+            AutonomousCore.Kind.HTML,AutonomousCore.Kind.XLSX,AutonomousCore.Kind.PPTX))
+        cleanUnpublished(context,id,kind.nameOnDisk)
+    }
+    private fun cleanUnpublished(context:Context,id:String,filename:String){
+        require(UUID.fromString(id).toString()==id)
         val base=File(context.filesDir,"autonomous-artifacts");require(!Files.isSymbolicLink(base.toPath()))
         val dir=File(base,id);if(!dir.exists())return
         require(dir.isDirectory&&!Files.isSymbolicLink(dir.toPath())&&AutonomousArtifacts.lookup(context,id)==null)

@@ -12,7 +12,8 @@ import my.aksara.nativeapp.R
 
 // Explicitly scoped. Literary routes retain the original typography and glass.
 internal val LocalFluidityEnabled = staticCompositionLocalOf { false }
-internal val LocalFluidityIme = staticCompositionLocalOf { false }
+// IME changes frequently. Track readers, rather than invalidating the entire provider subtree.
+internal val LocalFluidityIme = compositionLocalOf { false }
 
 @OptIn(ExperimentalTextApi::class)
 internal object FluidityTypography {
@@ -74,17 +75,10 @@ internal class FluidityLens {
                 float2 direction = normal;
                 float bevel = falloff*falloff;
                 float2 samplePoint = clamp(p-direction*band*0.72*bevel*strength, float2(0.5),extent-float2(0.5));
-                half4 color = backdrop.eval(samplePoint);
-                // Directional edge highlight, based on the sampled material luminance.
-                half light = dot(color.rgb,half3(0.2126,0.7152,0.0722));
-                // Limit glare under text on bright ocean pixels. Preserve alpha.
-                half glare = half(smoothstep(0.42,0.88,float(light)));
-                color.rgb = mix(color.rgb,half3(0.035,0.055,0.085)*color.a,glare*0.48);
-                // Keep the glass edge defined by refraction and sampled scene detail only.
-                // The previous directional specular term mixed pure white into the rim,
-                // producing a persistent hairline on bright wallpapers and modal edges.
-                // No directional decorative rim. The Compose surface owns clipping.
-                return color;
+                // Refraction only: preserve sampled scene RGBA on every wallpaper.
+                // The shared Compose material owns tint; the lens must not darken
+                // bright pixels or introduce a decorative rim.
+                return backdrop.eval(samplePoint);
             }
         """
     }

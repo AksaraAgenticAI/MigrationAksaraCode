@@ -3,7 +3,7 @@ package my.aksara.nativeapp.feature.today
 /** Offline, source-owned documentation. Commands are examples, never auto-executed. */
 internal object TutorialRegistry {
     const val VERSION="V23"
-    const val TITLE="Aksara AI Tutorial"
+    const val TITLE="Aksara Tutorial"
     const val SUBTITLE="Master the Intelligence"
     enum class Need { NATIVE, INTERNET, KALI, FFMPEG, PYTHON, HERMES, OPENCODE, LOCATION, MIC, NOTIFICATIONS, MEMORY, STUDIO }
     enum class Route { GUIDE, CHAT, AGENT, STATUS, CONTROL, TEMPLATE }
@@ -62,7 +62,7 @@ internal object TutorialRegistry {
         )),
         Category("workspace","Project Workspace","workspace",listOf(
             l("dag","Projek native & dependency","Gabung beberapa hasil dalam satu projek.","Nyatakan semua deliverable dan susunan. DAG menyimpan langkah dan checksum; projek boleh mempunyai sehingga 32 langkah.","Autonomous Workspace",agent,listOf(e("/agent buat PDF dan PPTX tentang neuron"),e("/agent project: analisis konsep relativiti dan hasilkan PDF serta PPTX"))),
-            l("build-project","Projek Linux bebas","Bina aplikasi, simulasi atau media melalui agent.","Run project menggunakan tool terpasang. Agent meletakkan hasil di deliverables; bundle mengandungi fail dan manifest.","Agent project builder",agent+Need.KALI,listOf(e("/agent run project: bina laman web interaktif bertema Aksara AI")),"Semak README dan fail; tiada jaminan semua dependency terpasang."),
+            l("build-project","Projek Linux bebas","Bina aplikasi, simulasi atau media melalui agent.","Run project menggunakan tool terpasang. Agent meletakkan hasil di deliverables; bundle mengandungi fail dan manifest.","Agent project builder",agent+Need.KALI,listOf(e("/agent run project: bina laman web interaktif bertema Aksara")),"Semak README dan fail; tiada jaminan semua dependency terpasang."),
             l("resume-project","Checkpoint & Resume","Sambung projek native tanpa mengulang artifak yang masih sah.","Lihat ID projek, kemudian gantikan placeholder dengan UUID sebenar.","Project journal",native,listOf(e("/agent projects",Route.STATUS),e("/agent projectresume: ID_PROJEK",Route.TEMPLATE)),"Projek agent bebas tidak semestinya boleh disambung seperti DAG native. Untuk video native gunakan ID checkpoint video, bukan ID projek."),
             l("queue","Priority Queue","Susun tugasan berbilang baris; ! untuk tinggi, ~ untuk rendah.","Satu arahan setiap baris. Queue menyimpan resit hasil dan keadaan. Tambah tugas semasa queue aktif.","Queue scheduler",native,listOf(e("/agent queue:\n! buat PDF tentang neuron\nbuat PPTX tentang neuron\n~ buat CSV tentang inventori"),e("/agent queue add: buat PDF tentang sistem solar",Route.CONTROL),e("/agent queue status",Route.STATUS),e("/agent queue resume: ID_QUEUE",Route.TEMPLATE)),"Had 64 tugasan per queue; tugas yang terganggu tidak semestinya boleh dimainkan semula.")
         )),
@@ -79,7 +79,7 @@ internal object TutorialRegistry {
             l("studio-video","Studio → Video","Imej Studio boleh menjadi dependency latar video native.","Minta projek imej dan video menggunakan imej itu sebagai latar; kedua-dua hasil perlu disahkan.","Studio + Canvas + FFmpeg",media+Need.INTERNET+Need.STUDIO,listOf(e("/agent project: hasilkan imej galaksi dan video animasi neuron 10 saat menggunakan imej itu sebagai latar")),"Bergantung pada gateway Studio, planner dan renderer.")
         )),
         Category("audio","Studio Audio","audio",listOf(
-            l("tts","Text-to-Speech","Tukar teks pendek kepada WAV.","Buka Studio Audio · TTS, pilih provider dan bahasa, Jana audio, Main dan Simpan WAV.","Gemini / Groq TTS",cloud,trouble="UI semasa 200 aksara; Bahasa Melayu menggunakan Gemini, pilihan Groq terhad.")
+            l("tts","Text-to-Speech","Jana audio pertuturan atau muzik melalui provider yang dikonfigurasi.","Buka Studio Audio atau gunakan arahan media berparameter dalam Chat. Permintaan provider berbayar memerlukan kelulusan pengguna.","Gemini / Groq TTS / BYOK media",cloud,listOf(e("/agent run premiumspeech: openai/gpt-audio-1.5 alloy wav: Selamat datang ke Aksara"),e("/agent run premiummusic: openrouter/google/lyria-3-clip-preview default mp3: Melodi piano santai")))
         )),
         Category("media","Media & Animation","media",listOf(
             l("animation","Dynamic Animation","Jana animasi sebenar: neuron, suria, gelombang, partikel, bandul, projektil dan kubus 3D.","Nyatakan subjek dan tempoh. Renderer senyap; 1–300 saat, 24/30 FPS, 720p/1080p, 16:9/9:16.","Canvas + Kali FFmpeg",media,listOf(e("/agent buat video animasi neuron 10 saat"),e("/agent buat video sistem suria 15 saat 9:16"),e("/agent buat video kubus 3D 10 saat"),e("/agent buat video carta bar: A=10, B=20"),e("/agent resume: ID_VIDEO",Route.TEMPLATE)),"Mulakan 720p 10 saat; 1080p/30 FPS memerlukan lebih banyak sumber daripada 720p/24 FPS."),
@@ -152,5 +152,6 @@ internal object TutorialRegistry {
     }
     val lessons get()=categories.flatMap{it.lessons}
     data class Hit(val category:Category,val lesson:Lesson)
-    fun search(query:String):List<Hit> = TutorialIntelligence.search(query)
+    fun categoriesForLanguage(english:Boolean):List<Category> = if(english)categories.map(TutorialEnglish::category) else categories
+    fun search(query:String,english:Boolean=false):List<Hit> = TutorialIntelligence.search(query,english)
 }

@@ -16,7 +16,8 @@ internal object McpArgumentSchema {
         "type","properties","required","additionalProperties","items","enum","const",
         "minimum","maximum","exclusiveMinimum","exclusiveMaximum","minLength","maxLength",
         "minItems","maxItems","minProperties","maxProperties","anyOf","oneOf","allOf",
-        "description","title","\$schema","default","examples","deprecated","readOnly","writeOnly","\$comment"
+        "description","title","\$schema","default","examples","deprecated","readOnly","writeOnly","\$comment",
+        "format","uniqueItems","multipleOf"
     )
     private class Budget {
         private var remaining=MAX_VALIDATION_STEPS
@@ -24,15 +25,72 @@ internal object McpArgumentSchema {
         fun check(){require(remaining>=0){"MCP schema validation budget exceeded."}}
     }
 
-    fun validateSchema(schema:JSONObject){
+    fun validateSchema(schema:JSONObject){ normalizedSchema(schema) }
+
+    /** Resolve only local JSON Pointer references in the original document.
+     * No network lookup, recursive schema expansion or executable annotations. */
+    private fun normalizedSchema(schema:JSONObject):JSONObject{
         require(schema.toString().length<=MAX_SCHEMA_CHARS)
-        validateSchemaNode(schema,0,Budget())
-        require(declaredTypes(schema)==setOf("object")){"MCP tool input schema must declare an object at its root."}
+        val budget=Budget()
+        fun pointer(ref:String):JSONObject{
+            require(ref.startsWith("#/\$defs/")||ref.startsWith("#/definitions/")){"Only local schema definitions are supported."}
+            var value:Any=schema
+            ref.removePrefix("#/").split('/').forEach{part->
+                val key=part.replace("~1","/").replace("~0","~")
+                value=(value as? JSONObject)?.get(key)?:error("Invalid schema pointer.")
+            }
+            return value as? JSONObject?:error("Invalid schema definition.")
+        }
+        fun expand(node:JSONObject,depth:Int,active:Set<String>):JSONObject{
+            budget.step();require(depth<=MAX_DEPTH)
+            val ref=node.opt("\$ref")
+            if(ref!=null){
+                require(ref is String&&ref !in active){"Recursive or invalid schema reference."}
+                val target=expand(pointer(ref),depth+1,active+ref)
+                val siblings=node.keys().asSequence().filter{it !in setOf("\$ref","\$defs","definitions")}.toList()
+                // Annotation siblings do not alter validation. Conjoin validation siblings
+                // rather than silently dropping constraints.
+                val annotations=setOf("description","title","default","examples","deprecated","readOnly","writeOnly","\$comment","format")
+                if(siblings.all{it in annotations}){
+                    siblings.forEach{target.put(it,node.get(it))}
+                    return target
+                }
+                val rest=JSONObject()
+                siblings.forEach{rest.put(it,node.get(it))}
+                return JSONObject().put("allOf",JSONArray().put(target).put(expand(rest,depth+1,active))).apply {
+                    // A reference to an object with validation siblings still has an object root.
+                    if(declaredTypes(target)==setOf("object")||declaredTypes(rest)==setOf("object"))put("type","object")
+                }
+            }
+            val out=JSONObject()
+            node.keys().asSequence().filter{it!="\$defs"&&it!="definitions"}.forEach{key->
+                val value=node.get(key)
+                when{
+                    key=="properties"&&value is JSONObject->{
+                        val properties=JSONObject()
+                        value.keys().asSequence().forEach{name->properties.put(name,expand(value.getJSONObject(name),depth+1,active))}
+                        out.put(key,properties)
+                    }
+                    key in setOf("items","additionalProperties")&&value is JSONObject->out.put(key,expand(value,depth+1,active))
+                    key in compositions&&value is JSONArray->{
+                        val items=JSONArray()
+                        for(i in 0 until value.length())items.put(expand(value.getJSONObject(i),depth+1,active))
+                        out.put(key,items)
+                    }
+                    else->out.put(key,value)
+                }
+            }
+            return out
+        }
+        val result=expand(schema,0,emptySet())
+        require(result.toString().length<=MAX_SCHEMA_CHARS)
+        validateSchemaNode(result,0,Budget())
+        require(declaredTypes(result)==setOf("object")){"MCP tool input schema must declare an object at its root."}
+        return result
     }
 
     fun fromFields(schema:JSONObject,fields:Map<String,String>):JSONObject {
-        validateSchema(schema)
-        val properties=schema.optJSONObject("properties")?:JSONObject()
+        val properties=normalizedSchema(schema).optJSONObject("properties")?:JSONObject()
         val result=JSONObject()
         fields.forEach{(key,value)->
             if(value.isNotBlank()){
@@ -63,10 +121,10 @@ internal object McpArgumentSchema {
 
     fun validate(arguments:JSONObject,schema:JSONObject){
         require(arguments.toString().length<=MAX_ARGUMENT_CHARS)
-        validateSchema(schema)
+        val normalized=normalizedSchema(schema)
         validateShape(arguments,0)
         val budget=Budget()
-        validateValue(arguments,schema,0,budget)
+        validateValue(arguments,normalized,0,budget)
         budget.check()
     }
 
@@ -89,7 +147,7 @@ internal object McpArgumentSchema {
         require(depth<=MAX_DEPTH){"MCP input schema is nested too deeply."}
         require(schema.keys().asSequence().all{it in keywords}){"MCP tool schema uses an unsupported constraint."}
         val declared=declaredTypes(schema)
-        if(declared.isEmpty())require(schema.has("enum")||schema.has("const")||compositions.any{schema.has(it)}){"MCP schema type is missing."}
+        // Nested schemas may omit type; validate applicable constraints against the instance.
         if(schema.has("properties"))require(schema.opt("properties") is JSONObject)
         if(schema.has("required"))require(schema.opt("required") is JSONArray)
         if(schema.has("items"))require(schema.opt("items") is JSONObject)
@@ -119,6 +177,13 @@ internal object McpArgumentSchema {
             for(i in 0 until values.length())validateShape(values.get(i),0)
         }
         if(schema.has("const"))validateShape(schema.get("const"),0)
+        if(schema.has("uniqueItems"))require(schema.opt("uniqueItems") is Boolean)
+        if(schema.has("multipleOf")){
+            val n=schema.get("multipleOf")
+            require(n is Number&&n.toDouble().isFinite()&&decimal(n)>BigDecimal.ZERO)
+        }
+        // JSON Schema format is an annotation in the supported dialect.
+        if(schema.has("format"))require(schema.opt("format") is String)
         for(key in compositions)if(schema.has(key)){
             val alternatives=schema.getJSONArray(key)
             require(alternatives.length() in 1..MAX_ALTERNATIVES)
@@ -185,11 +250,16 @@ internal object McpArgumentSchema {
             }
             is JSONArray->{
                 checkSize(value.length(),schema,"minItems","maxItems")
+                if(schema.optBoolean("uniqueItems"))for(i in 0 until value.length())for(j in 0 until i){
+                    budget.step()
+                    require(!equalJson(value.get(i),value.get(j))){"MCP array contains duplicate values."}
+                }
                 schema.optJSONObject("items")?.let{item->for(i in 0 until value.length())validateValue(value.get(i),item,depth+1,budget)}
             }
             is String->checkSize(value.codePointCount(0,value.length),schema,"minLength","maxLength")
             is Number->{
                 val n=decimal(value)
+                if(schema.has("multipleOf"))require(n.remainder(decimal(schema.get("multipleOf") as Number)).compareTo(BigDecimal.ZERO)==0)
                 if(schema.has("minimum"))require(n>=decimal(schema.get("minimum") as Number))
                 if(schema.has("maximum"))require(n<=decimal(schema.get("maximum") as Number))
                 if(schema.has("exclusiveMinimum"))require(n>decimal(schema.get("exclusiveMinimum") as Number))

@@ -45,16 +45,16 @@ def generate():
     corpus = json.loads((ASSETS / "aksara_local_knowledge_v2.json").read_text())
     journey = json.loads((ASSETS / "journey.json").read_text())
     assert corpus["schema_version"] == 1
-    assert len(journey) >= 30
     assert len({x["question"] for x in journey}) == len(journey)
-    assert len(journey) == 40
-    assert "Shaiful Ridhwan" in journey[0]["answer"]
-    assert all("shaiful" not in (row["question"] + row["answer"]).lower() for row in journey[1:])
+    assert len(journey) == 30
+    assert "Shaiful Ridhwan" in journey[1]["answer"]
+    assert all("shaiful" not in (row["question"] + row["answer"]).lower() for i, row in enumerate(journey) if i != 1)
     cortex = APP.parent / "cortex/assets"
     cortex_journey = json.loads((cortex / "cortex-journey.json").read_text())
     cortex_corpus = json.loads((cortex / "cortex-local-knowledge.json").read_text())
-    assert len(cortex_journey) == 40
-    assert all("shaiful" not in (row["question"] + row["answer"]).lower() for row in cortex_journey[1:])
+    assert len(cortex_journey) == 30
+    assert cortex_journey == journey
+    assert all("shaiful" not in (row["question"] + row["answer"]).lower() for i, row in enumerate(cortex_journey) if i != 1)
     assert {e["id"] for e in corpus["entries"]} == {e["id"] for e in cortex_corpus["entries"]}
     ids = [e["id"] for e in corpus["entries"]]
     assert len(ids) == len(set(ids))

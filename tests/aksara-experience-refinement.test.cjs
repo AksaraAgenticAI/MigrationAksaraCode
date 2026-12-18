@@ -4,11 +4,11 @@ const fs=require('node:fs');
 const root='android-native/app/src/main/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const chat='java/my/aksara/nativeapp/feature/chat/';
-test('philosophy catalog has exactly 100 unique sourced renderings in approved categories',()=>{
+test('philosophy catalog has exactly 350 unique sourced renderings in approved categories',()=>{
  const rows=JSON.parse(read('assets/philosophy-journey.json'));
- assert.equal(rows.length,100);
- assert.equal(new Set(rows.map(q=>q.translation)).size,100);
- assert.deepEqual(Object.fromEntries([...new Set(rows.map(q=>q.category))].map(k=>[k,rows.filter(q=>q.category===k).length])),{'Stoicism':20,'Classical Philosophy':15,'Existentialism':20,'Absurdism':10,'Eastern Philosophy':20,'Modern Philosophy':15});
+ assert.equal(rows.length,350);
+ assert.equal(new Set(rows.map(q=>q.translation)).size,350);
+ assert.deepEqual(Object.fromEntries([...new Set(rows.map(q=>q.category))].map(k=>[k,rows.filter(q=>q.category===k).length])),{'Stoicism':55,'Classical Philosophy':45,'Existentialism':55,'Absurdism':40,'Eastern Philosophy':55,'Modern Philosophy':50,'Philosophy of Love':50});
  for(const q of rows){assert.ok(q.author&&q.work&&q.translation);assert.match(q.url,/^https:\/\//);}
 });
 test('quote selection creates assistant-only local receipt and retains session boundary',()=>{
@@ -26,7 +26,15 @@ test('existing Adaptive selector is shared with memory and voice',()=>{
  assert.match(settings,/AksaraGlobalSelector\(listOf\(on,off\),if\(state\.memoryEnabled\)/);
  assert.doesNotMatch(settings,/AksaraGlobalSelector\(VoiceLanguageStyles/);
  const voice=read(chat+"../voice/VoiceScreen.kt");
- assert.match(voice,/AksaraGlobalSelector\(VoiceLanguageStyles,style,vertical=true\)/);
+ assert.doesNotMatch(voice,/AksaraGlobalSelector\(VoicePersonalities/);
+ assert.match(voice,/AksaraText\("Sara",Modifier.fillMaxWidth\(\)/);
+ assert.match(voice,/AksaraGlobalSelector\(VoiceSpokenLanguages\.map\{spokenLanguageLabels\.getValue\(it\)\},spokenLanguageLabels\.getValue\(restoreVoiceSpokenLanguage\(spokenLanguage\)\),vertical=true\)/);
+ const voiceOwner=read(chat+"../voice/VoiceContent.kt");
+ assert.match(voiceOwner,/VoicePersonalities=listOf\("Sara"\)/);
+ assert.match(voiceOwner,/VoiceSpokenLanguages=listOf\("auto","ms-MY","en"\)/);
+ assert.match(voiceOwner,/voiceSpokenLanguageInstruction\(spokenLanguage\)/);
+ assert.match(voiceOwner,/putString\("spoken_language",next\)/);
+ assert.doesNotMatch(settings,/import .*VoiceLanguageStyles/);
 });
 
 test('specialized selectors share selection styles and retain disabled options',()=>{
@@ -64,9 +72,11 @@ test('Global Search UI law enforces one fixed New Chat geometry and centered Sea
  assert.match(component,/AksaraText\("Search",Modifier.align\(Alignment.Center\)/);
  assert.match(component,/else Spacer\(Modifier.size\(18\.dp\)\)/);
  assert.doesNotMatch(component,/placeholder:|height: Dp/);
- for(const file of ['chat/AksaraSearchHub.kt','chat/QuoteFilsafatLibrary.kt','chat/OfficialPluginsDialog.kt','chat/AksaraNativeCapabilities.kt','chat/AksaraMediaModules.kt','chat/AksaraOverlay.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TutorialScreen.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
+ for(const file of ['chat/AksaraSearchHub.kt','chat/QuoteFilsafatLibrary.kt','chat/OfficialPluginsDialog.kt','chat/AksaraNativeCapabilities.kt','chat/AksaraOverlay.kt','library/LibraryContent.kt','studio/StudioWorkspace.kt','today/TutorialScreen.kt','today/TodayMap.kt','today/TodayDetailWindows.kt']){
   assert.match(read(base+'feature/'+file),/AksaraGlobalSearchField\(/,file);
  }
+ const music=read(base+'feature/chat/AksaraMediaModules.kt');
+ assert.match(music.slice(music.indexOf('private fun AksaraMusicPlayer'),music.indexOf('private fun rememberAksaraMediaController')),/AksaraGlobalSearchField\(discoveryQuery/);
  const artifact=read(base+'core/storage/ArtifactPreviewWidgets.kt');
  assert.equal((artifact.match(/AksaraGlobalSearchField\(/g)||[]).length,2);
  const cortex=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt','utf8');
@@ -100,7 +110,10 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  assert.match(screen,/aksaraModalFocusProgress\(composerThinkingOpen\)/);
  assert.match(screen,/AksaraModalFocusLayer\(scene,thinkingFocus,Modifier.fillMaxSize\(\)\)/);
  assert.match(screen,/aksaraModalForeground\(\(focusVisible\|\|thinkingFocusVisible\) && !flatTheme\)/);
- assert.match(screen,/thinkingAnchorBottom=it.positionInRoot\(\).y\+it.size.height/);
+ // The popover is now anchored by its own IME-aware bottom-aligned layout.
+ // Do not require obsolete per-frame coordinate writes from the message list.
+ assert.doesNotMatch(screen,/thinkingAnchorBottom|thinkingRootTop/);
+ assert.match(screen,/BoxWithConstraints\(Modifier.fillMaxSize\(\).imePadding\(\)\)/);
  assert.match(screen,/Column\(Modifier\.align\(Alignment\.BottomCenter\)\.fillMaxWidth\(\)\.heightIn\(max=\(maxHeight-margins\.top-margins\.bottom\)/);
  assert.match(screen,/ComposerThinkingPopover\(state,onRefresh/);
 });
@@ -122,8 +135,8 @@ test('Approved UI label removals and compact voice selectors remain enforced',()
 
 test('Quote continuation is visible for restored and newly selected quote messages without creating fake turns',()=>{
  const screen=read(chat+'AksaraScreen.kt');
- assert.match(screen,/state.messages.lastOrNull\(\)\?\.model=="local-philosophy-quote"\) "Quote Filsafat" else state.nextJourney/);
- assert.match(screen,/if\(nextJourney=="Quote Filsafat"\)open\("quote-library"\) else onJourney\(nextJourney\)/);
+ assert.match(screen,/state.messages.lastOrNull\(\)\?\.model=="local-philosophy-quote"\) "Words of Wisdom" else state.nextJourney/);
+ assert.match(screen,/if\(nextJourney=="Words of Wisdom"\)open\("quote-library"\) else onJourney\(nextJourney\)/);
 });
 test('Settings shares a single icon column and label baseline across account, Adaptive and regular entries',()=>{
  const settings=read(chat+'AksaraCustomize.kt'),account=read(chat+'AksaraLocalAccount.kt'),adaptive=read(chat+'ReactiveControls.kt');
@@ -164,5 +177,81 @@ test('Quote attribution contains author and clickable source but not the work ti
  assert.doesNotMatch(catalog,/author\+" · "\+work/);
  assert.match(catalog,/val work:String/);
  assert.match(catalog,/fun compactPhilosophyAttribution/);
- assert.match(read(chat+'AksaraScreen.kt'),/message\.model=="local-philosophy-quote"\)compactPhilosophyAttribution\(message\.text\)/);
+ assert.match(read(chat+'AksaraScreen.kt'),/message\.model=="local-philosophy-quote"\)compactPhilosophyAttribution\(visibleMessage\)/);
+});
+
+test('root Sara playful idle glass inherits the shared workspace backdrop',()=>{
+ const screen=read(chat+'AksaraScreen.kt'),sara=read(chat+'SaraCharacterOwner.kt');
+ assert.match(sara,/if\(phrase!=null\)\s*\{[\s\S]*?AksaraGlassSurface\(/);
+ assert.match(screen,/CompositionLocalProvider\(LocalBackdrop provides workspaceBackdrop\)\s*\{\s*SaraCharacterLayer\(saraCharacterOwner,Modifier\.matchParentSize\(\),visible=!cameraVisionOpen&&!islandOpen,\s*hideIdleAnchor=[^\n]+\)\s*\}/);
+});
+
+test('Sara free motion keeps frame target reads local and gesture scope stable on layout resize',()=>{
+ const sara=read(chat+'SaraCharacterOwner.kt');
+ const root=sara.slice(sara.indexOf('internal fun SaraCharacterLayer'),sara.indexOf('private fun SaraCharacterTranslation'));
+ const motion=sara.slice(sara.indexOf('private fun SaraCharacterTranslation'));
+ assert.match(root,/SaraCharacterTranslation\(anchored,free,freePositionState,::bound,spec\)/);
+ assert.doesNotMatch(root,/animateFloatAsState\(shift\./);
+ assert.match(motion,/val position=if\(free\)freePosition\.value else null/);
+ assert.match(motion,/val movementSpec=if\(position!=null\)snap<Float>\(\) else spec/);
+ assert.match(root,/\.pointerInput\(owner,baseWidth,baseHeight\)/);
+ assert.doesNotMatch(root,/\.pointerInput\(rootSize,free\)/);
+ assert.match(root,/spring<Float>\(dampingRatio=\.78f,stiffness=380f\)/);
+ assert.match(root,/kotlin\.math\.exp\(-4\.8f\*dt\)/);
+ assert.match(root,/detectDragGesturesAfterLongPress\(/);
+});
+
+test('Shared Sara overlay releases only a vacated workspace row while active Island keeps measured space',()=>{
+ const screen=read(chat+'AksaraScreen.kt'),nav=read(chat+'AksaraWorkspaceNavigation.kt'),sara=read(chat+'SaraCharacterOwner.kt');
+ assert.ok(sara.includes('owner.updateAnchorPlacement(free,position,anchored,anchorHalfRow)'));
+ assert.ok(nav.includes('onReserveSpaceChange(islandOccupiesSpace||(workspaceCharacter&&showSaraAnchor&&characterOwner?.anchorDetached!=true))'));
+ assert.ok(nav.includes('Modifier.heightIn(min=if(islandOccupiesSpace)0.dp else anchorRowHeight)'));
+ assert.ok(nav.includes('val anchorRowHeight=if(minimized)48.dp else 84.dp'));
+ assert.ok(nav.includes('if(showSaraAnchor&&workspaceCharacter)Modifier.heightIn'));
+ assert.ok(screen.includes('if(reserveIslandSpace)measuredIslandSlotHeight else 0.dp'));
+ assert.ok(screen.includes('onReserveSpaceChange={reserveIslandSpace=it}'));
+});
+
+test('approved glass refinement preserves reference sheets and wraps the island without clipping',()=>{
+ const nav=read(chat+'AksaraWorkspaceNavigation.kt'),screen=read(chat+'AksaraScreen.kt'),byok=read(chat+'PersonalProviderContent.kt');
+ const modal=read(chat+'AksaraGlassModal.kt'),attachment=read(chat+'AttachmentsPopover.kt');
+ assert.match(modal,/modalTintScale = if\(refinedWallpaperOptics\) \.8f else 1f/);
+ assert.doesNotMatch(attachment,/refinedWallpaperOptics/);
+ assert.match(nav,/size=14f,weight=550,softWrap=true,color=if\(display.label/);
+ assert.doesNotMatch(nav,/surfaceTint=AksaraUnifiedGlass.userBubble/);
+ assert.match(screen,/AksaraModalFocusLayer\(workspaceBackdrop,saraHomeFocus/);
+ assert.match(byok,/if\(tab!="BYOK"\|\|usageExpanded\)/);
+ assert.match(byok,/if\(tab!="BYOK"\|\|advancedExpanded\)/);
+ assert.match(byok,/ProviderBrandIcon\(provider.id,Modifier.size\(ProviderListIconSize\),AksaraColors.muted,navigationInk=tab=="BYOK"\)/);
+});
+
+test('About dialogs share refined wallpaper optics without changing artwork or content surfaces',()=>{
+ const settings=read(chat+'AksaraSettings.kt');
+ assert.match(settings,/refinedWallpaperOptics=\(expanded\.isBlank\(\)\|\|expanded=="Tentang Aksara"\)/);
+ const cortex=require('node:fs').readFileSync(require('node:path').join(__dirname,'../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt'),'utf8');
+ assert.match(cortex,/refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\)/);
+});
+
+test('Literature directory keeps authored library routes and restores Gutenberg with user initiated offline reading',()=>{
+ const screen=read(chat+'AksaraScreen.kt'),library=read(chat+'GutenbergLibrary.kt');
+ for(const route of ['"Puisi Gaya Bebas" to "library"','"Words of Wisdom" to "quote-library"','"Project Gutenberg" to "gutenberg"'])assert.ok(library.includes(route));
+ assert.ok(screen.includes('overlay=="literature") LiteratureDirectory'));
+ assert.ok(screen.includes('overlay=="gutenberg") GutenbergLibrary'));
+ assert.ok(screen.includes('literatureChild&&overlay in setOf("library","quote-library","gutenberg")'));
+ assert.ok(!library.includes('"Beyond the Code" to "beyond-the-code"'));
+ assert.ok(screen.includes('"Beyond the Code"->open("beyond-the-code")'));
+ assert.ok(library.includes('listOf("Discover","Downloaded")'));
+ assert.ok(library.includes('https://www.gutenberg.org/ebooks/search/?query='));
+ assert.ok(library.includes('https://www.gutenberg.org/cache/epub/'));
+ assert.ok(library.includes('temporary.renameTo(destination)'));
+ assert.ok(library.includes('ensureActive()'));
+ assert.ok(library.includes('getSharedPreferences("gutenberg_reader"'));
+ assert.ok(screen.includes('NativeMarkdown(quoteFooter,Modifier.fillMaxWidth(),alignEnd=true'));
+});
+
+test('Speech diagnostics matches compact selector and Gutenberg uses compact title and action rows',()=>{
+ const settings=read(chat+'AksaraSettings.kt'),g=read(chat+'GutenbergLibrary.kt');
+ assert.ok(settings.includes('AksaraCompactAction(uiLabel("Diagnostics","Diagnostik"),uiLabel("Check","Semak"))'));
+ assert.ok(g.includes('if(tab=="Discover") AksaraGlobalSearchField'));
+ assert.ok(g.includes('if(current.author.isNotBlank())'));
 });

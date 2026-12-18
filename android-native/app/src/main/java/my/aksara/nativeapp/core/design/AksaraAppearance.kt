@@ -20,17 +20,40 @@ internal object AksaraThemeState {
     var textDensity by mutableStateOf(1f)
     var theme by mutableStateOf("default")
         private set
+    private var currentExperience by mutableStateOf(AksaraExperience.AKSARA)
+    val experience:AksaraExperience get()=currentExperience
+    val saraPalette:SaraExperiencePalette? get()=if(experience==AksaraExperience.SARA)SaraExperiencePalette.forTheme(theme) else null
     val isLight:Boolean get()=theme=="light"
     val isDefault:Boolean get()=theme=="default"
-    val background:Color get()=when(theme){"light"->AksaraVisualPolicy.lightBackground;"dark"->Color.Black;else->Color(0xFF080C17)}
-    val surface:Color get()=if(isLight)AksaraVisualPolicy.lightSurface else background
-    val secondarySurface:Color get()=if(isLight)AksaraVisualPolicy.lightSecondarySurface else if(isDefault)Color(0x0DFFFFFF) else Color(0xFF101010)
-    val selectedSurface:Color get()=if(isLight)AksaraVisualPolicy.lightSelectedSurface else foreground.copy(alpha=.15f)
-    val foreground:Color get()=when(theme){"light"->AksaraVisualPolicy.lightPrimary;"dark"->Color.White;else->Color(0xFFF4F7FB)}
-    val secondary:Color get()=when(theme){"default"->Color(0xFFD6DEE8);"light"->AksaraVisualPolicy.lightSecondary;"dark"->foreground;else->foreground}
-    val muted:Color get()=when(theme){"default"->Color(0xFFAEB9C7);"light"->AksaraVisualPolicy.lightMuted;"dark"->foreground;else->foreground}
-    val edge:Color get()=when(theme){"default"->Color.White.copy(alpha=.17f);"light"->Color.Black.copy(alpha=.14f);else->Color.White.copy(alpha=.18f)}
+    val background:Color get()=saraPalette?.let{Color(it.background)} ?: when(theme){"light"->AksaraVisualPolicy.lightBackground;"dark"->Color.Black;else->Color(0xFF080C17)}
+    val surface:Color get()=saraPalette?.let{Color(it.surface)} ?: if(isLight)AksaraVisualPolicy.lightSurface else background
+    val secondarySurface:Color get()=saraPalette?.let{Color(it.row)} ?: if(isLight)AksaraVisualPolicy.lightSecondarySurface else if(isDefault)Color(0x0DFFFFFF) else Color(0xFF101010)
+    val selectedSurface:Color get()=saraPalette?.let{Color(it.selected)} ?: if(isLight)AksaraVisualPolicy.lightSelectedSurface else foreground.copy(alpha=.15f)
+    val foreground:Color get()=saraPalette?.let{Color(it.foreground)} ?: when(theme){"light"->AksaraVisualPolicy.lightPrimary;"dark"->Color.White;else->Color(0xFFF4F7FB)}
+    val secondary:Color get()=saraPalette?.let{Color(it.secondary)} ?: when(theme){"default"->Color(0xFFD6DEE8);"light"->AksaraVisualPolicy.lightSecondary;"dark"->foreground;else->foreground}
+    val muted:Color get()=saraPalette?.let{Color(it.muted)} ?: when(theme){"default"->Color(0xFFAEB9C7);"light"->AksaraVisualPolicy.lightMuted;"dark"->foreground;else->foreground}
+    val edge:Color get()=saraPalette?.let{Color(it.accent).copy(alpha=.18f)} ?: when(theme){"default"->Color.White.copy(alpha=.17f);"light"->Color.Black.copy(alpha=.14f);else->Color.White.copy(alpha=.18f)}
     fun set(value:String){theme=value.takeIf{it in setOf("default","light","dark")}?:"default"}
+    fun setExperience(value:AksaraExperience){currentExperience=value}
+}
+
+/** One workspace-owned transition gate; endpoint palette tokens stay unchanged.
+ * Interpolate only the painted roles, never provider identity or whole Haze scenes. */
+internal val LocalSaraExperienceCrossfade=compositionLocalOf{false}
+@Composable internal fun saraExperienceAnimatedColor(target:Color):Color {
+    val animate=LocalSaraExperienceCrossfade.current&&aksaraMotionAllowed()
+    val color by androidx.compose.animation.animateColorAsState(target,
+        animationSpec=if(animate)androidx.compose.animation.core.tween(260) else androidx.compose.animation.core.snap(),
+        label="sara-experience-color")
+    return if(animate)color else target
+}
+
+/** Workspace mascot presentation only; never a Sara capability or execution switch. */
+internal enum class SaraMascotVisibility(val persistedValue:String) {
+    VISIBLE("visible"),MINIMIZED("minimized"),HIDDEN("hidden");
+    companion object {
+        fun restore(value:String?)=entries.firstOrNull{it.persistedValue==value}?:HIDDEN
+    }
 }
 
 /** Presentation-only state. No provider, prompt, runtime or conversation preferences. */
@@ -39,9 +62,17 @@ internal data class AksaraAppearance(
     val language:String="en",
     val iconHex:String="F4F7FB",
     val accentHex:String="F4F7FB",
-    val wallpaper:String="behind_the_rose_wall",
-    val revision:Long=0L
+    val wallpaper:String="the_quiet_between_tides",
+    val revision:Long=0L,
+    val experience:AksaraExperience=AksaraExperience.AKSARA,
+    val customIconInk:Boolean=true,
+    val saraMascotVisibility:SaraMascotVisibility=SaraMascotVisibility.HIDDEN
 )
+/** Upgrade the previous authored-artwork default once. Preserve an explicitly selected swatch,
+ * and preserve an explicit theme-default ink choice made after this migration. */
+internal fun restoreIconAppearance(hex:String,customInk:Boolean,whiteDefaultMigrated:Boolean):Pair<String,Boolean> =
+    if(!whiteDefaultMigrated && !customInk) "F4F7FB" to true else hex to customInk
+
 internal val LocalAksaraAppearance=staticCompositionLocalOf<AksaraAppearanceController?>{null}
 
 /** One decoded imported photo per app composition, not per workspace destination. */
@@ -89,9 +120,8 @@ internal fun migratedAppearanceHex(raw:String?):String {
     return hex?.takeIf{it !in setOf("D6B56E","E6C58B") && appearanceColor(it)!=null} ?: "F4F7FB"
 }
 internal val builtInWallpaperIds=setOf(
-    "behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
-    "the_apothecarys_rose","the_creation_of_cat","the_opened_heavens",
-    "veil_of_clouds","where_shadow_meets_light"
+    "the_quiet_between_tides","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
+    "the_apothecarys_rose","the_creation_of_cat"
 )
 internal class AksaraAppearanceController(context:Context) {
     private val app=context.applicationContext
@@ -104,10 +134,10 @@ internal class AksaraAppearanceController(context:Context) {
             "nostalgic_horizon"->my.aksara.nativeapp.R.drawable.nostalgic_horizon
             "the_apothecarys_rose"->my.aksara.nativeapp.R.drawable.the_apothecarys_rose
             "the_creation_of_cat"->my.aksara.nativeapp.R.drawable.the_creation_of_cat
-            "the_opened_heavens"->my.aksara.nativeapp.R.drawable.the_opened_heavens
+            "the_quiet_between_tides"->my.aksara.nativeapp.R.drawable.the_quiet_between_tides
             "veil_of_clouds"->my.aksara.nativeapp.R.drawable.veil_of_clouds
-            "where_shadow_meets_light"->my.aksara.nativeapp.R.drawable.where_shadow_meets_light
-            else->my.aksara.nativeapp.R.drawable.behind_the_rose_wall
+            "behind_the_rose_wall"->my.aksara.nativeapp.R.drawable.behind_the_rose_wall
+            else->my.aksara.nativeapp.R.drawable.the_quiet_between_tides
         }
         fun decode(options:BitmapFactory.Options):Bitmap?=if(id=="custom")BitmapFactory.decodeFile(photo.absolutePath,options)
             else BitmapFactory.decodeResource(app.resources,resource,options)
@@ -132,32 +162,52 @@ internal class AksaraAppearanceController(context:Context) {
     private fun persistedColor(key:String):String = if(prefs.getBoolean("color_tokens_v2",false)) {
         prefs.getString(key,null)?.takeIf{appearanceColor(it)!=null} ?: "F4F7FB"
     } else migratedAppearanceHex(prefs.getString(key,null))
+    private val whiteDefaultMigrated=prefs.getBoolean("icon_default_white_v1",false)
+    private val savedIconHex=persistedColor("icon")
+    private val iconPreference=restoreIconAppearance(savedIconHex,prefs.getBoolean("custom_icon_ink",savedIconHex!="F4F7FB"),whiteDefaultMigrated)
     var state by mutableStateOf(AksaraAppearance(
         theme=prefs.getString("theme","default").takeIf{it in setOf("default","light","dark")}?:"default",
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
-        iconHex=persistedColor("icon"),
+        iconHex=iconPreference.first,
         accentHex=persistedColor("accent"),
-        wallpaper=prefs.getString("wallpaper","behind_the_rose_wall")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"behind_the_rose_wall"
+        wallpaper=prefs.getString("wallpaper","the_quiet_between_tides")?.takeIf{it in builtInWallpaperIds || (it=="custom"&&photo.isFile)}?:"the_quiet_between_tides",
+        experience=AksaraExperience.restore(prefs.getString("experience_mode",null)),
+        customIconInk=iconPreference.second,
+        saraMascotVisibility=SaraMascotVisibility.restore(prefs.getString("sara_mascot_visibility",null))
     ))
         private set
-    init { AksaraThemeState.set(state.theme) }
+    init {
+        if(!whiteDefaultMigrated) prefs.edit().putBoolean("icon_default_white_v1",true)
+            .putString("icon",state.iconHex).putBoolean("custom_icon_ink",state.customIconInk).apply()
+        // Persist the resolved default when a retired or missing wallpaper is restored.
+        // Existing supported selections and valid imported photos remain untouched.
+        if(prefs.getString("wallpaper",null)!=state.wallpaper)
+            prefs.edit().putString("wallpaper",state.wallpaper).apply()
+        AksaraThemeState.set(state.theme); AksaraThemeState.setExperience(state.experience)
+    }
     private fun apply(value:AksaraAppearance) {
         prefs.edit().putBoolean("color_tokens_v2",true).putString("theme",value.theme).putString("language",value.language).putString("icon",value.iconHex)
-            .putString("accent",value.accentHex).putString("wallpaper",value.wallpaper).apply()
+            .putBoolean("custom_icon_ink",value.customIconInk).putString("accent",value.accentHex).putString("wallpaper",value.wallpaper).putString("experience_mode",value.experience.persistedValue)
+            .putString("sara_mascot_visibility",value.saraMascotVisibility.persistedValue).apply()
         AksaraThemeState.set(value.theme)
+        AksaraThemeState.setExperience(value.experience)
         state=value
     }
     fun theme(value:String){if(value in setOf("default","light","dark"))apply(state.copy(theme=value))}
+    /** User-selected local presentation mode, independent of provider and session. */
+    fun experience(value:AksaraExperience){if(state.experience!=value)apply(state.copy(experience=value))}
     fun language(value:String){if(value in setOf("en","ms"))apply(state.copy(language=value))}
-    fun colors(icon:String,accent:String):Boolean {
+    fun colors(icon:String,accent:String,customIconInk:Boolean=state.customIconInk):Boolean {
         if(appearanceColor(icon)==null||appearanceColor(accent)==null)return false
-        apply(state.copy(iconHex=icon.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),accentHex=accent.trim().removePrefix("#").uppercase(java.util.Locale.ROOT)))
+        apply(state.copy(iconHex=icon.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),accentHex=accent.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),customIconInk=customIconInk))
         return true
     }
+    fun defaultIconArtwork(){apply(state.copy(iconHex="F4F7FB",customIconInk=false))}
     fun wallpaper(value:String) {
         if(value in builtInWallpaperIds||(value=="custom"&&photo.isFile))apply(state.copy(wallpaper=value))
     }
-    fun reset(){apply(AksaraAppearance(revision=state.revision+1))}
+    fun saraMascotVisibility(value:SaraMascotVisibility){if(state.saraMascotVisibility!=value)apply(state.copy(saraMascotVisibility=value))}
+    fun reset(){apply(AksaraAppearance(revision=state.revision+1,saraMascotVisibility=state.saraMascotVisibility))}
     suspend fun importPhoto(uri:Uri):Boolean {
         val saved=withContext(Dispatchers.IO) {
             runCatching {
@@ -180,6 +230,10 @@ internal class AksaraAppearanceController(context:Context) {
         return saved
     }
 }
+/** Non-Compose system surfaces use the same persisted app language, English by default. */
+internal fun backgroundUiLabel(context:Context,english:String,malay:String):String =
+    if(context.applicationContext.getSharedPreferences("aksara_appearance_v1",Context.MODE_PRIVATE).getString("language","en")=="ms")malay else english
+
 @Composable internal fun uiLabel(english:String,malay:String):String =
     if(LocalAksaraAppearance.current?.state?.language=="ms")malay else english
 /** Presentation-only translation: never feed localized text into routing or evidence checks. */
@@ -385,35 +439,72 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
     return if(parts.size==2)localized+" · "+parts[1] else localized+if(parts[0].endsWith("…"))"…" else ""
 }
 
+/** Explicitly protected content (Sara home, literary surfaces) keeps its own identity. */
+internal val LocalAksaraColorCustomization=staticCompositionLocalOf{true}
+private fun ordinaryAppearanceInk(color:Color):Boolean = color in listOf(
+    AksaraColors.text,AksaraColors.foregroundInk,AksaraColors.muted,
+    AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraUnifiedGlass.highlightInk
+)
+
+/** Preserve hue when possible, while keeping foreground ink readable on the active theme. */
+internal fun readableAppearanceInk(selected:Color,surface:Color,minimum:Float=4.5f):Color {
+    if(AksaraVisualPolicy.contrastRatio(selected,surface)>=minimum)return selected
+    val target=if(AksaraVisualPolicy.contrastRatio(Color.Black,surface)>=AksaraVisualPolicy.contrastRatio(Color.White,surface))Color.Black else Color.White
+    for(step in 1..20){
+        val candidate=androidx.compose.ui.graphics.lerp(selected,target,step/20f)
+        if(AksaraVisualPolicy.contrastRatio(candidate,surface)>=minimum)return candidate
+    }
+    return target
+}
 @Composable internal fun uiAccent():Color {
-    if(LocalAksaraMotionLocked.current)return AksaraThemeState.foreground
-    val hex=LocalAksaraAppearance.current?.state?.accentHex
-    return if(hex.isNullOrBlank()||hex=="F4F7FB")AksaraThemeState.foreground else appearanceColor(hex)?:AksaraThemeState.foreground
+    if(!LocalAksaraMotionLocked.current) AksaraThemeState.saraPalette?.let{return Color(it.primary)}
+    // Decorative chrome is independent of the font swatch.
+    return AksaraThemeState.foreground
 }
 @Composable internal fun uiIconAccent():Color {
-    if(LocalAksaraMotionLocked.current)return AksaraThemeState.foreground
-    val hex=LocalAksaraAppearance.current?.state?.iconHex
-    return if(hex.isNullOrBlank()||hex=="F4F7FB")AksaraThemeState.foreground else appearanceColor(hex)?:AksaraThemeState.foreground
+    if(!LocalAksaraMotionLocked.current) AksaraThemeState.saraPalette?.let{return Color(it.primary)}
+    if(LocalAksaraMotionLocked.current||!LocalAksaraColorCustomization.current)return AksaraThemeState.foreground
+    val appearance=LocalAksaraAppearance.current?.state
+    val selected=appearance?.takeIf{it.customIconInk}?.iconHex?.let(::appearanceColor)
+    return selected?.let{readableAppearanceInk(it,LocalAksaraSurfaceColor.current?:AksaraThemeState.background,3f)}?:AksaraThemeState.foreground
 }
 
-/** Preserve brand/status colors while keeping the normal icon system monochrome. */
+/** Preserve brand/status colors while keeping ordinary icons on the selected ink. */
 @Composable internal fun uiCustomIcon(default:Color):Color {
-    val hex=LocalAksaraAppearance.current?.state?.iconHex
-    return if(!LocalAksaraMotionLocked.current && hex!=null && hex!="F4F7FB") appearanceColor(hex)?:default
-        else if(default==AksaraColors.foregroundInk||default==AksaraUnifiedGlass.highlightInk||default==AksaraUnifiedGlass.primary||default==AksaraUnifiedGlass.secondary||default==AksaraUnifiedGlass.muted) AksaraThemeState.foreground
-        else default
+    if(!ordinaryAppearanceInk(default)||LocalAksaraMotionLocked.current||!LocalAksaraColorCustomization.current)return default
+    return uiIconAccent()
 }
 
-/** Resolve text roles to the selected black/white theme; semantic status text remains intact. */
-internal fun resolveAppearanceTextColor(default:Color,hex:String?):Color = if(AksaraThemeState.isLight) default else when(default) {
-    AksaraUnifiedGlass.primary,AksaraColors.text,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk -> AksaraThemeState.foreground
-    AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraColors.muted -> AksaraThemeState.secondary
-    else -> default
-}
-@Composable internal fun uiTextColor(default:Color):Color =
-    if(LocalAksaraMotionLocked.current)default else resolveAppearanceTextColor(default,null).let { ink ->
-        if(AksaraThemeState.isLight)AksaraVisualPolicy.readableNeutralInk(ink,LocalAksaraSurfaceColor.current ?: AksaraThemeState.background) else ink
+/** Source role colors stay distinct for typography and icon routing; only ordinary rendered text is white. */
+internal fun liquidGlassOrdinaryTextInk(ink:Color):Color =
+    if(AksaraThemeState.isDefault && AksaraThemeState.saraPalette==null && ordinaryAppearanceInk(ink)) Color.White else ink
+
+/** Resolve only ordinary text roles. Keep semantic and intentionally colored ink intact. */
+internal fun resolveAppearanceTextColor(default:Color,hex:String?,surface:Color=AksaraThemeState.background):Color {
+    if(!ordinaryAppearanceInk(default))return default
+    // Liquid Glass has one font ink, independent of saved Light/Dark font swatches.
+    if(AksaraThemeState.isDefault && AksaraThemeState.saraPalette==null)return liquidGlassOrdinaryTextInk(default)
+    val selected=if(hex.isNullOrBlank()||hex=="F4F7FB")null else appearanceColor(hex)
+    if(selected!=null)return readableAppearanceInk(selected,surface)
+    if(AksaraThemeState.isLight)return default
+    return when(default) {
+        AksaraUnifiedGlass.primary,AksaraColors.text,AksaraColors.foregroundInk,AksaraUnifiedGlass.highlightInk -> AksaraThemeState.foreground
+        else -> AksaraThemeState.secondary
     }
+}
+@Composable internal fun uiTextColor(default:Color):Color {
+    val surface=LocalAksaraSurfaceColor.current?:AksaraThemeState.background
+    val hex=LocalAksaraAppearance.current?.state?.accentHex
+    val target=if(LocalAksaraMotionLocked.current)default else
+        resolveAppearanceTextColor(default,if(LocalAksaraColorCustomization.current&&AksaraThemeState.saraPalette==null)hex else null,surface).let { ink ->
+            if(AksaraThemeState.isLight)AksaraVisualPolicy.readableNeutralInk(ink,surface) else ink
+        }
+    return saraExperienceAnimatedColor(target)
+}
+/** External status belongs to the workspace, not Sara's internal character palette. */
+@Composable internal fun uiExternalStatusTextColor(default:Color):Color =
+    resolveAppearanceTextColor(default,LocalAksaraAppearance.current?.state?.accentHex,
+        LocalAksaraSurfaceColor.current?:AksaraThemeState.background)
 
 /** Optical shaders are deferred during the initial frames of a workspace transition. */
 internal val LocalWorkspaceOpticsReady=staticCompositionLocalOf { true }

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "skills": [
     {
       "id": "root-audit",
@@ -17,7 +17,8 @@
         "AGENTS.md",
         "android-native/settings.gradle.kts",
         "docs/android-rebuild/master-root-repair.md"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "ui-device",
@@ -32,6 +33,9 @@
         "docs/GLOBAL_UI_DESIGN_CONTRACT.md",
         "scripts/global-ui-audit.cjs",
         "tests/global-ui-audit.test.cjs"
+      ],
+      "dependsOn": [
+        "validation"
       ]
     },
     {
@@ -47,7 +51,8 @@
         "docs/P2-LOCAL-INTELLIGENCE-INTEGRATION.md",
         "docs/android-rebuild/P1-UNIFIED-INTELLIGENCE-IMPLEMENTATION.md",
         "tests/main-chat-intelligence.test.cjs"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "runtime-security",
@@ -64,7 +69,8 @@
         "docs/P0-FOUNDATION-AUDIT.md",
         "docs/android-rebuild/cortex-runtime-continuity.md",
         ".github/workflows/android-sbom.yml"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "validation",
@@ -80,7 +86,8 @@
         ".github/workflows/android-source-check.yml",
         "android-native/ci/performance-contracts.py",
         "docs/android-rebuild/TESTING.md"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "research-product",
@@ -96,7 +103,8 @@
       "refs": [
         "docs/video-editor/OPEN_SOURCE_EVALUATION.md",
         "docs/CI-PIPELINE-AUDIT.md"
-      ]
+      ],
+      "dependsOn": []
     }
   ],
   "routes": [

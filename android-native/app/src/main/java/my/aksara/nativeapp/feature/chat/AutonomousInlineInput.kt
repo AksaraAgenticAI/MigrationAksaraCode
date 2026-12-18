@@ -34,6 +34,17 @@ internal class AutonomousInlineInput(private val json:String,private val documen
         try{return my.aksara.nativeapp.core.network.PersonalImageInput(mime,bytes)}
         catch(e:Exception){bytes.fill(0);throw e}
     }
+    fun personalAudioInput():my.aksara.nativeapp.core.network.PersonalAudioInput{
+        require(documentText.isBlank()&&json.length in 2..4_800_100){"Attach one audio file only."}
+        val rows=JSONArray(json)
+        require(rows.length()==1)
+        val row=rows.getJSONObject(0)
+        val encoded=row.getString("data")
+        require(encoded.length in 1..4_800_010)
+        val bytes=Base64.decode(encoded,Base64.DEFAULT)
+        try{return my.aksara.nativeapp.core.network.PersonalAudioInput(row.getString("mimeType"),bytes)}
+        catch(e:Exception){bytes.fill(0);throw e}
+    }
     fun extractedDocument():String {
         require(json=="[]"&&documentText.isNotBlank()&&documentText.length<=100_000){"Attach extracted text (up to 100,000 characters), without binary inputs."}
         return documentText

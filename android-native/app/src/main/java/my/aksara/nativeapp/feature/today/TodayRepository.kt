@@ -44,7 +44,7 @@ internal data class TodayFeed<T>(
 internal data class TodayWeather(
     val celsius:Double,val code:Int,val windKmh:Double,val rainChance:Int?,
     val feelsLike:Double?=null,val humidity:Int?=null,
-    val rainNext3Hours:Int?=null, val temperatureTrend3Hours:Double?=null
+    val rainNext3Hours:Int?=null, val temperatureTrend3Hours:Double?=null,val maxTemperatureNext3Hours:Double?=null
 )
 internal data class TodayPrayer(val zone:String,val hijri:String,val times:List<Pair<String,String>>,val nextDaySubuh:String?=null,val date:LocalDate?=null,val source:String="JAKIM e-Solat")
 internal data class TodayCoin(val symbol:String,val usd:Double,val change24h:Double,val updatedAt:String)
@@ -136,7 +136,7 @@ internal object TodayParsers {
             now.optDouble("wind_speed_10m",0.0),rain,
             now.optDouble("apparent_temperature",Double.NaN).takeIf { it.isFinite() },
             now.optInt("relative_humidity_2m",-1).takeIf { it in 0..100 },
-            shortRain,trend
+            shortRain,trend,tempHours?.let{array->(0 until minOf(3,array.length())).mapNotNull{i->array.optDouble(i,Double.NaN).takeIf{it.isFinite()&&it in -90.0..65.0}}.maxOrNull()}
         )
     }
 
@@ -408,6 +408,18 @@ internal class TodayRepository(context:Context) {
                 || it.startsWith("prayer-v3:") || it.startsWith("prayer-zone:")
         }
         prefs.edit().apply { keys.forEach { remove(it) } }.apply()
+    }
+
+    /** Called only after explicit disclosure consent. No coordinate or alert response cache here. */
+    suspend fun officialWarnings(context:Context):List<OfficialWeatherWarning> = withContext(Dispatchers.IO){
+        val fix=requireNotNull(todayLocation(context))
+        fun authorized()=hasTodayLocationPermission(context)&&System.currentTimeMillis()-fix.time in 0L..600_000L&&
+            fix.hasAccuracy()&&fix.accuracy in 1f..4900f
+        require(authorized())
+        val point=String.format(Locale.US,"%.3f,%.3f",fix.latitude,fix.longitude)
+        val payload=request("https://api.weather.gov/alerts/active?point="+point)
+        require(authorized())
+        OfficialWeatherWarning.parse(payload,fix.latitude,fix.longitude,fix.accuracy.toDouble()+90,java.time.Instant.now())
     }
 
     suspend fun weather(location:Location,force:Boolean=false):TodayFeed<TodayWeather> {

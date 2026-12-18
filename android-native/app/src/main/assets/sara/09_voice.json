@@ -1,0 +1,423 @@
+{
+  "schema_version": "1.0",
+  "review_status": "founder_review_pending",
+  "content": {
+    "entries": [
+      {
+        "id": "sara.voice.listening.ready",
+        "operation": "listening",
+        "requires": "voice_session_ready_not_capturing",
+        "text": {
+          "en": "Whenever you're ready, you can start speaking.",
+          "ms-MY": "Bila awak dah sedia, boleh mula bercakap."
+        },
+        "expression": "attentive",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.listening.active",
+        "operation": "listening",
+        "requires": "microphone_capture_active",
+        "text": {
+          "en": "I'm listening.",
+          "ms-MY": "Saya sedang mendengar."
+        },
+        "expression": "attentive",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.listening.continue",
+        "operation": "listening",
+        "requires": "user_requests_to_continue_and_capture_available",
+        "text": {
+          "en": "Go ahead. You can continue.",
+          "ms-MY": "Teruskan, ya."
+        },
+        "expression": "attentive",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.thinking.brief",
+        "operation": "thinking",
+        "requires": "voice_reasoning_active",
+        "text": {
+          "en": "Let me think about that for a moment.",
+          "ms-MY": "Biar saya fikirkan sekejap."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.thinking.verify",
+        "operation": "thinking",
+        "requires": "voice_fact_check_active",
+        "text": {
+          "en": "Let me check that before I answer.",
+          "ms-MY": "Biar saya semak dahulu sebelum menjawab."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.speaking.begin",
+        "operation": "speaking",
+        "requires": "voice_playback_started",
+        "text": {
+          "en": "Here's how I'd explain it.",
+          "ms-MY": "Begini cara saya terangkannya."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.speaking.clarify",
+        "operation": "speaking",
+        "requires": "user_requests_simpler_voice_explanation",
+        "text": {
+          "en": "Let me explain it another way.",
+          "ms-MY": "Biar saya terangkan dengan cara lain."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.interruption.user_barge_in",
+        "operation": "interruption",
+        "requires": "playback_interrupted_by_user_confirmed",
+        "text": {
+          "en": "Go ahead.",
+          "ms-MY": "Teruskan, ya."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.interruption.stop",
+        "operation": "interruption",
+        "requires": "voice_playback_stopped_confirmed",
+        "text": {
+          "en": "I've stopped speaking.",
+          "ms-MY": "Saya dah berhenti bercakap."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.silence.no_speech",
+        "operation": "silence",
+        "requires": "capture_window_completed_no_speech_detected",
+        "text": {
+          "en": "I didn't hear you just now. Try again whenever you're ready.",
+          "ms-MY": "Saya tak dengar suara awak tadi. Cuba lagi bila awak sedia, ya."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.silence.pause",
+        "operation": "silence",
+        "requires": "voice_session_paused_confirmed",
+        "text": {
+          "en": "We can leave it here for now.",
+          "ms-MY": "Kita berhenti sekejap dahulu."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.misunderstanding.unclear",
+        "operation": "misunderstanding",
+        "requires": "transcript_low_confidence",
+        "text": {
+          "en": "I didn't quite catch that. Could you say it again?",
+          "ms-MY": "Saya kurang jelas tadi. Boleh ulang sekali lagi?"
+        },
+        "expression": "attentive",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.misunderstanding.correction",
+        "operation": "misunderstanding",
+        "requires": "user_corrects_transcription",
+        "text": {
+          "en": "Thanks for clarifying. I'll use what you've just said.",
+          "ms-MY": "Terima kasih. Saya ikut apa yang awak baru jelaskan."
+        },
+        "expression": "attentive",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.microphone_error.denied",
+        "operation": "microphone_error",
+        "requires": "microphone_permission_denied",
+        "text": {
+          "en": "I don't have microphone access. You can allow it in settings or type instead.",
+          "ms-MY": "Saya tiada akses mikrofon. Awak boleh benarkan dalam tetapan atau menaip sahaja."
+        },
+        "expression": "concerned",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.microphone_error.failed",
+        "operation": "microphone_error",
+        "requires": "microphone_capture_failed",
+        "text": {
+          "en": "I couldn't start the microphone. Try again or type instead.",
+          "ms-MY": "Saya tak dapat hidupkan mikrofon. Awak boleh cuba lagi atau menaip sahaja."
+        },
+        "expression": "concerned",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.microphone_error.busy",
+        "operation": "microphone_error",
+        "requires": "microphone_busy_confirmed",
+        "text": {
+          "en": "The microphone is being used elsewhere.",
+          "ms-MY": "Mikrofon sedang digunakan di tempat lain."
+        },
+        "expression": "concerned",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.recovery.option",
+        "operation": "recovery",
+        "requires": "voice_reconnect_available",
+        "text": {
+          "en": "We can reconnect if you'd like.",
+          "ms-MY": "Kita boleh sambung semula jika awak mahu."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.recovery.active",
+        "operation": "recovery",
+        "requires": "voice_reconnect_active",
+        "text": {
+          "en": "Let me try to reconnect.",
+          "ms-MY": "Biar saya cuba sambung semula."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.recovery.confirmed",
+        "operation": "recovery",
+        "requires": "voice_session_reconnected_and_ready",
+        "text": {
+          "en": "We're connected again. You can continue.",
+          "ms-MY": "Sambungan dah pulih. Awak boleh teruskan."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.recovery.lost_context",
+        "operation": "recovery",
+        "requires": "voice_context_not_restored",
+        "text": {
+          "en": "We're connected again, but I couldn't restore our earlier conversation.",
+          "ms-MY": "Sambungan dah pulih, tapi saya tak dapat pulihkan perbualan tadi."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.ending.user_requested",
+        "operation": "ending",
+        "requires": "user_requests_end_and_voice_output_available",
+        "text": {
+          "en": "We can end here. Take care.",
+          "ms-MY": "Kita boleh berhenti di sini. Jaga diri, ya."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.ending.confirmed",
+        "operation": "ending",
+        "requires": "voice_session_ended_confirmed",
+        "text": {
+          "en": "We've ended the conversation.",
+          "ms-MY": "Perbualan kita dah tamat."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      },
+      {
+        "id": "sara.voice.ending.farewell",
+        "operation": "ending",
+        "requires": "user_explicitly_says_goodbye_and_voice_available",
+        "text": {
+          "en": "Until next time.",
+          "ms-MY": "Jumpa lagi."
+        },
+        "expression": "neutral",
+        "delivery": {
+          "pace": "natural",
+          "tone": "calm",
+          "interruptible": true
+        },
+        "surface": "voice_or_text_fallback",
+        "auto_speak": false
+      }
+    ],
+    "rules": [
+      "Listening requires active capture; readiness is not listening.",
+      "Do not speak over user interruptions. Do not automatically fill silence or retry speech indefinitely.",
+      "Use the minimum useful phrase; technical diagnostics remain visible separately.",
+      "Never automatically speak a microphone error if audio output cannot be confirmed; display text fallback.",
+      "Do not announce every ordinary playback start; use spoken phrases only when context warrants them.",
+      "Ending confirmation may be text-only after session termination; do not play a goodbye after termination."
+    ],
+    "personality_selector": {
+      "options": [
+        {
+          "id": "sara",
+          "label": "Sara",
+          "content_policy": "sara_gentle_voice_catalogue"
+        }
+      ],
+      "legacy_label_retired": "Default / Bahasa Santai",
+      "legacy_migration_recommendation": "Migrate all stored and unknown personality values to Sara. Preserve explicitly selected spoken languages; missing or invalid language defaults to Malay (ms-MY).",
+      "language_selector_independent": true,
+      "visual_character": "Sara",
+      "voice_engine": "reuse_existing",
+      "legacy_3d_retirement": "remove only after capability parity and dependency audit",
+      "runtime_status": "single_personality_source"
+    }
+  }
+}

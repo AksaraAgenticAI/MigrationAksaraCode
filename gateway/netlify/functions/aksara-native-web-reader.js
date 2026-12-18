@@ -2,7 +2,7 @@
 // Public HTTPS only; DNS is re-resolved and pinned on each redirect.
 const https=require("node:https");
 const dns=require("node:dns").promises;
-const Tavily=require("./aksara-tavily");
+const PublicUrl=require("./aksara-public-url");
 const MAX_BYTES=384*1024,MAX_PAGES=6,MAX_DEPTH=3,MAX_REDIRECTS=2;
 function publicIp(ip){
  const a=String(ip).split(".").map(Number);
@@ -10,7 +10,7 @@ function publicIp(ip){
  const [x,y,z]=a;
  return x>0&&x<224&&x!==10&&x!==127&&!(x===100&&y>=64&&y<=127)&&!(x===169&&y===254)&&!(x===172&&y>=16&&y<=31)&&!(x===192&&(y===0||y===168||y===88&&z===99))&&!(x===198&&(y===18||y===19||y===51&&z===100))&&!(x===203&&y===0&&z===113);
 }
-function safeTarget(value){const safe=Tavily.safeUrl(value);if(!safe)return null;const u=new URL(safe);return u.search?null:u.href;}
+function safeTarget(value){const safe=PublicUrl.safeUrl(value);if(!safe)return null;const u=new URL(safe);return u.search?null:u.href;}
 function decode(s){return String(s||"").replace(/&(?:nbsp|amp|lt|gt|quot|apos|#39|#x[0-9a-f]{1,6}|#[0-9]{1,7});/gi,m=>{
  const t=m.toLowerCase(),map={"&nbsp;":" ","&amp;":"&","&lt;":"<","&gt;":">","&quot;":'"',"&apos;":"'","&#39;":"'"};
  if(map[t]!==undefined)return map[t];const n=t.startsWith("&#x")?parseInt(t.slice(3,-1),16):Number(t.slice(2,-1));return n>0&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):" ";

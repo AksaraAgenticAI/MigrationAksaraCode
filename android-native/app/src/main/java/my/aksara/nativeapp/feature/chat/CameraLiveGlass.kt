@@ -6,6 +6,12 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.HazeStyle
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -20,6 +26,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -27,7 +34,7 @@ import my.aksara.nativeapp.core.design.*
 import kotlin.math.roundToInt
 
 /** UI-only preview copy, never an ImageCapture, VideoCapture or ML input. */
-internal data class CameraGlassFrame(val image:ImageBitmap,val lightBand:Int)
+internal data class CameraGlassFrame(val image:ImageBitmap)
 
 internal object CameraGlassBudget {
     const val MAX_VIEW_PIXELS=3_500_000L
@@ -50,11 +57,11 @@ internal object CameraGlassBudget {
         else -> PREVIEW_INTERVAL_MS
     }
 
-    fun tint(band:Int):Color=Color.Black.copy(alpha=when(band){0->.26f;1->.38f;else->.52f})
+    fun tint():Color=Color.Black.copy(alpha=.24f)
 }
 
 internal val LocalCameraGlassReady=staticCompositionLocalOf{false}
-internal val LocalCameraGlassTint=staticCompositionLocalOf{Color.Black.copy(alpha=.44f)}
+internal val LocalCameraGlassTint=staticCompositionLocalOf{CameraGlassBudget.tint()}
 
 /**
  * CameraX returns the actual displayed, transformed viewfinder via its public UI-thread API.
@@ -98,30 +105,24 @@ internal fun rememberCameraGlassFrame(
     return frame
 }
 
-private fun readCameraGlassFrame(source:PreviewView):CameraGlassFrame? {
+private suspend fun readCameraGlassFrame(source:PreviewView):CameraGlassFrame? {
+    // CameraX requires readback on Main; scaling and allocation are not UI work.
     val raw=try { source.bitmap } catch(_:RuntimeException){null} ?: return null
-    val target=CameraGlassBudget.copySize(raw.width,raw.height)
-    if(target==null){raw.recycle();return null}
-    var small=raw
+    var small:Bitmap?=null
     var published=false
     try {
-        small=Bitmap.createScaledBitmap(raw,target.first,target.second,true)
-        // Quantize luminance to avoid recomposing chrome for every small lighting change.
-        var sum=0
-        val points=listOf(.15f to .15f,.85f to .15f,.5f to .5f,.15f to .85f,.85f to .85f)
-        for((x,y) in points) {
-            val pixel=small.getPixel((x*(small.width-1)).roundToInt(),(y*(small.height-1)).roundToInt())
-            sum+=(android.graphics.Color.red(pixel)*.2126f+android.graphics.Color.green(pixel)*.7152f+android.graphics.Color.blue(pixel)*.0722f).roundToInt()
+        val target=CameraGlassBudget.copySize(raw.width,raw.height) ?: return null
+        withContext(Dispatchers.Default) {
+            small=Bitmap.createScaledBitmap(raw,target.first,target.second,true)
         }
-        val light=sum/points.size
-        val result=CameraGlassFrame(small.asImageBitmap(),if(light<75)0 else if(light<155)1 else 2)
+        val result=CameraGlassFrame(requireNotNull(small).asImageBitmap())
         published=true
         return result
-    } catch(_:RuntimeException) { return null }
+    } catch(e:CancellationException){throw e}
+    catch(_:RuntimeException) { return null }
     finally {
         if(small!==raw)raw.recycle()
-        // Published snapshots are immutable and reclaimed normally after Compose/Haze releases them.
-        if(!published)small.recycle()
+        if(!published)small?.recycle()
     }
 }
 
@@ -133,11 +134,16 @@ internal fun CameraLiveGlassSource(frame:State<CameraGlassFrame?>,backdrop:HazeS
     }
 }
 
-/** All optical treatment is delegated to the existing shared Haze / FluidityLens material. */
+/** Camera-local Haze material, independent of the global optical lens and elevation. */
 @Composable
 internal fun CameraGlassChrome(modifier:Modifier=Modifier,radius:Dp,content:@Composable BoxScope.()->Unit) {
-    val ready=LocalCameraGlassReady.current
-    AksaraGlassSurface(modifier,radius=radius,shape=RoundedCornerShape(radius),border=Color.Transparent,
-        role=if(ready)LiquidGlassRole.Floating else LiquidGlassRole.Row,
-        refractionScale=.30f,surfaceTint=LocalCameraGlassTint.current,content=content)
+    // Camera-local single clipped glass material: no Floating elevation or extra refractive rim.
+    val shape=RoundedCornerShape(radius)
+    val haze=LocalBackdrop.current
+    val style=remember{HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=4.dp,noiseFactor=0f)}
+    Box(modifier.clip(shape)){
+        if(LocalCameraGlassReady.current)Box(Modifier.matchParentSize().hazeEffect(haze,style))
+        Box(Modifier.matchParentSize().background(LocalCameraGlassTint.current))
+        content()
+    }
 }

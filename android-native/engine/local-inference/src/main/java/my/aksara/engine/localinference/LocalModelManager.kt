@@ -73,10 +73,10 @@ class LocalModelManager(private val root: File, private val catalog: LocalModelC
      * Reuse a user-installed approved model without activating it for chat.
      * The native engine still verifies the entire artifact before every load.
      * Selection, download and removal state are not modified here. */
-    suspend fun installedDescriptorForMemory(): LocalModelDescriptor? = lock.withLock {
+    suspend fun installedDescriptorForMemory(excludedSha256:Set<String> = emptySet()): LocalModelDescriptor? = lock.withLock {
         withContext(Dispatchers.IO) {
             try {
-                catalog.available().filter(::present)
+                catalog.available().filter{it.sha256.lowercase(Locale.ROOT) !in excludedSha256 && present(it)}
                     .minWithOrNull(compareBy<LocalModelManifest> { it.bytes }.thenBy { it.modelId })
                     ?.let(::descriptor)
             } catch (_: java.io.IOException) { null }

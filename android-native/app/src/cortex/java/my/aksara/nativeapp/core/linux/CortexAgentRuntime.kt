@@ -17,13 +17,21 @@ internal object CortexAgentRuntime {
         return dir
     }
     fun detected(context:Context,id:String):Boolean = health(context,id) in setOf("Installed","Setup Required","Verified")
-    fun health(context:Context,id:String):String {
+    fun health(context:Context,id:String):String = health(context,id,verifyScripts=true)
+    fun healthSnapshot(context:Context):Map<String,String> {
+        val agents=listOf("opencode","hermes")
+        if(!installed(context))return agents.associateWith{"Not Installed"}
+        try { CortexPreviewRuntime.prepareAgentScripts(context) }
+        catch(_:Exception){return agents.associateWith{"Unknown"}}
+        return agents.associateWith{health(context,it,verifyScripts=false)}
+    }
+    private fun health(context:Context,id:String,verifyScripts:Boolean):String {
         if(!installed(context))return "Not Installed"
         if (id !in setOf("opencode","hermes")) return "Unknown"
         var process: Process? = null
         val log = runCatching { File.createTempFile("cortex-health-", ".txt",context.cacheDir) }.getOrNull() ?: return "Unknown"
         return try {
-            val running = builder(context, home(context), listOf("bash","/usr/local/bin/aksara-agents","health",id))
+            val running = builder(context, home(context), listOf("bash","/usr/local/bin/aksara-agents","health",id),verifyScripts)
                 .redirectErrorStream(true).redirectOutput(log).start()
             process = running
             running.outputStream.close()
@@ -37,13 +45,16 @@ internal object CortexAgentRuntime {
                 "Installed (last inference passed)" -> "Verified"
                 else -> "Unknown"
             }
-        } catch (_: Exception) { "Unknown" }
+        } catch (interrupted:InterruptedException) { throw interrupted }
+        catch (_: Exception) { "Unknown" }
         finally { process?.takeIf { it.isAlive }?.destroyForcibly(); log.delete() }
     }
-    fun builder(context:Context,folder:File,command:List<String>):ProcessBuilder {
+    fun builder(context:Context,folder:File,command:List<String>):ProcessBuilder =
+        builder(context,folder,command,verifyScripts=true)
+    private fun builder(context:Context,folder:File,command:List<String>,verifyScripts:Boolean):ProcessBuilder {
         require(installed(context) && command.isNotEmpty() && folder.isDirectory)
         val scriptIndex=command.indexOf("/usr/local/bin/aksara-agents")
-        if(scriptIndex>=0) CortexPreviewRuntime.prepareAgentScripts(context)
+        if(scriptIndex>=0&&verifyScripts) CortexPreviewRuntime.prepareAgentScripts(context)
         val projectIndex=command.indexOf("/usr/local/bin/aksara-workspace")
         val hermesAppIdentity=scriptIndex>=0&&command.getOrNull(scriptIndex+2)=="hermes" ||
             (projectIndex>=0&&command.getOrNull(projectIndex+1)=="turn"&&command.getOrNull(projectIndex+4)=="hermes")

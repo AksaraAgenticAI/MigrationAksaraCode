@@ -10,13 +10,13 @@ import kotlinx.coroutines.sync.withLock
  * packaged in Main Chat; its caller must own the private root and model approval. */
 object CpuLocalInferenceEngine : LocalInferenceEngine {
     private val lock = Mutex()
-    private data class Configuration(val root: File, val resources: () -> LocalResourceSnapshot)
+    private data class Configuration(val root: File, val resources: () -> LocalResourceSnapshot,val chatTrial:Boolean)
     private var configuration: Configuration? = null
     private var active: Pair<Long, Int>? = null
 
-    suspend fun configure(privateModelRoot: File, resources: () -> LocalResourceSnapshot) = lock.withLock {
+    suspend fun configure(privateModelRoot: File,chatTrial:Boolean=false, resources: () -> LocalResourceSnapshot) = lock.withLock {
         check(active == null) { "Unload the model before changing the private root." }
-        configuration = Configuration(privateModelRoot.canonicalFile, resources)
+        configuration = Configuration(privateModelRoot.canonicalFile, resources,chatTrial)
     }
 
     override fun capabilities() = LocalInferenceCapabilities(
@@ -55,26 +55,38 @@ object CpuLocalInferenceEngine : LocalInferenceEngine {
             LocalModelAdmission.verify(config.root, model) { ensureActive() }
         } ?: return@withLock failure(LocalInferenceError.INVALID_MODEL)
         // Native replacement unloads the previous model before allocating another.
-        val threads = LocalResourceAdmission.admit(verified.bytes, model.contextTokens, config.resources())
-            ?: return@withLock failure(LocalInferenceError.INSUFFICIENT_MEMORY)
+        val resourceSnapshot=config.resources()
+        val context = LocalResourceAdmission.admittedContext(verified.bytes, model.contextTokens, resourceSnapshot,config.chatTrial)
+            ?: return@withLock LocalInferenceResult.Failure(LocalInferenceError.INSUFFICIENT_MEMORY,
+                "Available RAM: "+resourceSnapshot.availableBytes/1048576L+" MiB; estimated required: "+(LocalResourceAdmission.requiredBytes(verified.bytes,model.contextTokens,config.chatTrial)?:0L)/1048576L+" MiB; low memory: "+resourceSnapshot.lowMemory+"; thermal: "+resourceSnapshot.thermalStatus)
+        val threads=LocalResourceAdmission.admit(verified.bytes,context,resourceSnapshot,config.chatTrial)?:return@withLock failure(LocalInferenceError.INSUFFICIENT_MEMORY)
         active = null
         try {
             val result = status(nativeCall { LlamaCppNative.load(it,
-                verified.file.path.toByteArray(Charsets.UTF_8), model.contextTokens, threads) })
-            if (result is LocalInferenceResult.Success) active = verified.bytes to model.contextTokens
+                verified.file.path.toByteArray(Charsets.UTF_8), context, threads) })
+            if (result is LocalInferenceResult.Success) {
+                active = verified.bytes to context
+                android.util.Log.i("AksaraLocalMemory","admittedContext="+context+" requestedContext="+model.contextTokens)
+            }
             result
         } catch (e: CancellationException) {
             // If native finished load just before cancellation, retire that model too.
-            withContext(NonCancellable) { nativeCall { LlamaCppNative.unload(it) } }
+            withContext(NonCancellable) { runCatching { nativeCall { LlamaCppNative.unload(it) } } }
             throw e
         } catch (e: LinkageError) { failure(LocalInferenceError.RUNTIME_UNAVAILABLE) }
           catch (e: Exception) { failure(LocalInferenceError.INTERNAL) }
     }
 
+    suspend fun currentContextTokens():Int?=lock.withLock{active?.second}
+
     override suspend fun generate(request: LocalInferenceRequest): LocalInferenceResult<LocalInferenceOutput> =
         generateStreaming(request) { }
 
-    override suspend fun generateStreaming(request: LocalInferenceRequest, onDelta: (String) -> Unit): LocalInferenceResult<LocalInferenceOutput> = lock.withLock {
+    override suspend fun generateStreaming(request: LocalInferenceRequest, onDelta: (String) -> Unit): LocalInferenceResult<LocalInferenceOutput> =
+        generateStreaming(request, { _, _, _ -> }, onDelta)
+
+    /** Native phase callbacks are observational; no prompt contents or invented timings. */
+    suspend fun generateStreaming(request: LocalInferenceRequest, onProgress:(Int,Int,Int)->Unit, onDelta:(String)->Unit): LocalInferenceResult<LocalInferenceOutput> = lock.withLock {
         if (!LlamaCppNative.isAvailable()) return@withLock failure(LocalInferenceError.RUNTIME_UNAVAILABLE)
         val loaded = active ?: return@withLock failure(LocalInferenceError.MODEL_NOT_LOADED)
         val config = configuration ?: return@withLock failure(LocalInferenceError.RUNTIME_UNAVAILABLE)
@@ -85,7 +97,7 @@ object CpuLocalInferenceEngine : LocalInferenceEngine {
         // Fresh pressure check: model weights are already resident/mapped, but
         // still reserve space for the new per-request context and Android.
         val snapshot = config.resources()
-        val contextReserve = (LocalResourceAdmission.requiredBytes(loaded.first, loaded.second)
+        val contextReserve = (LocalResourceAdmission.requiredBytes(loaded.first, loaded.second,config.chatTrial)
             ?: return@withLock failure(LocalInferenceError.INVALID_MODEL)) - loaded.first
         val threads = LocalResourceAdmission.threads(snapshot)
         if (threads == null || snapshot.availableBytes < contextReserve)
@@ -95,12 +107,15 @@ object CpuLocalInferenceEngine : LocalInferenceEngine {
             val requestJob = currentCoroutineContext()[Job]
             val bytes = nativeCall { ticket ->
                 LlamaCppNative.generate(ticket, prompt, request.maxOutputTokens, request.temperature, threads,
-                    NativeTokenReceiver { piece ->
-                        if (requestJob?.isActive == false) false
-                        else {
-                            val delta = stream.append(piece)
+                    object : NativeTokenReceiver {
+                        override fun onBytes(bytes:ByteArray):Boolean {
+                            if (requestJob?.isActive == false) return false
+                            val delta = stream.append(bytes)
                             if (delta.isNotEmpty()) onDelta(delta)
-                            true
+                            return true
+                        }
+                        override fun onProgress(stage:Int,promptTokens:Int,processedTokens:Int) {
+                            if(requestJob?.isActive != false) onProgress.invoke(stage,promptTokens,processedTokens)
                         }
                     }, request.applyChatTemplate)
             } ?: return@withLock failure(LocalInferenceError.INTERNAL)

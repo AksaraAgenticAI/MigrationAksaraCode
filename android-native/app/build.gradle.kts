@@ -13,12 +13,11 @@ plugins {
 }
 // Studio V3 is Cloud-only.
 // Linux preview is an isolated debug APK. Production remains targetSdk 35.
-// Dedicated gateway accepted by live protocol and auxiliary probes. Legacy is explicit build-time rollback only.
-val aksaraDedicatedGateway = providers.gradleProperty("aksaraDedicatedGateway").orNull?.let { it.toBooleanStrict() } ?: true
+// Standalone Android: reject legacy website rollback explicitly.
+require(providers.gradleProperty("aksaraDedicatedGateway").orNull?.toBooleanStrict() != false) { "Aksara requires its dedicated gateway." }
+require(providers.gradleProperty("aksaraNativeCore").orNull?.toBooleanStrict() != false) { "Aksara requires Native Core." }
 val dedicatedGatewayOrigin = "https://aksara-native-gateway.netlify.app"
 fun quotedBuildConfig(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-val audiusApiKey = providers.gradleProperty("audiusApiKey").orElse(providers.environmentVariable("AUDIUS_API_KEY")).getOrElse("")
-val jamendoClientId = providers.gradleProperty("jamendoClientId").orElse(providers.environmentVariable("JAMENDO_CLIENT_ID")).getOrElse("")
 // Public OAuth client identifiers only. Never include a client secret in the APK.
 val connectorGitHubClientId = providers.gradleProperty("connectorGitHubClientId").orElse(providers.environmentVariable("AKSARA_GITHUB_MCP_CLIENT_ID")).getOrElse("")
 val connectorGoogleClientId = providers.gradleProperty("connectorGoogleClientId").orElse(providers.environmentVariable("AKSARA_GOOGLE_MCP_ANDROID_CLIENT_ID")).getOrElse("")
@@ -47,17 +46,27 @@ require(aksaraPreviewSuffix == null || Regex("^\\.preview\\.p[0-9]+\\.c[a-f0-9]{
 val officialSkillsOutput = layout.buildDirectory.dir("generated/officialSkills/assets/official-skills")
 // Official skills are generated at build time from pinned upstream sources.
 // Android never contacts GitHub for skill installation.
-val providerFaviconsOutput = layout.buildDirectory.dir("generated/providerFavicons/res")
-val bundleProviderFavicons = tasks.register<Exec>("bundleProviderFavicons") {
-    val script = rootProject.file("tools/bundle_provider_favicons.py")
-    inputs.file(script)
-    outputs.dir(providerFaviconsOutput)
-    commandLine("python3", script.absolutePath, "--output", providerFaviconsOutput.get().asFile.absolutePath)
+// Local, checked-in owner-approved artwork; no favicon download or runtime network dependency.
+val humanisticArtworkArchive = rootProject.file("artwork/humanistic-android-resources.zip")
+val humanisticArtworkOutput = layout.buildDirectory.dir("generated/humanisticArtwork/res")
+val bundleHumanisticArtwork = tasks.register<org.gradle.api.tasks.Sync>("bundleHumanisticArtwork") {
+    from(zipTree(humanisticArtworkArchive))
+    into(humanisticArtworkOutput)
 }
-tasks.named("preBuild").configure { dependsOn(bundleProviderFavicons) }
+tasks.named("preBuild").configure { dependsOn(bundleHumanisticArtwork) }
 
 // E5-Small is shipped inside the APK. Artifacts are fetched only by the build,
 // pinned to an immutable upstream revision and SHA-256 verified before packaging.
+val malayTranslationAssets = layout.buildDirectory.dir("generated/malayTranslation/assets")
+val prepareMalayTranslationAssets = tasks.register<Exec>("prepareMalayTranslationAssets") {
+    val script = rootProject.file("tools/bundle_malay_translation.py")
+    val pins = rootProject.file("tools/malay-translation-models.json")
+    inputs.files(script, pins)
+    outputs.dir(malayTranslationAssets)
+    commandLine("python3", script.absolutePath, "--pins", pins.absolutePath, "--output", malayTranslationAssets.get().asFile.absolutePath)
+}
+tasks.named("preBuild").configure { dependsOn(prepareMalayTranslationAssets) }
+
 val e5SmallAssetsOutput = layout.buildDirectory.dir("generated/e5Small/assets")
 val prepareE5SmallAssets = tasks.register("prepareE5SmallAssets") {
     val output = e5SmallAssetsOutput.get().asFile
@@ -293,17 +302,15 @@ android {
             else -> 35
         }
         versionCode = if (stableCortex) (providers.environmentVariable("AKSARA_CORTEX_VERSION_CODE").orNull?.toIntOrNull() ?: error("Stable Cortex version code required")) else 5
-        versionName = if (enableCortexPreview) "Aksara-AI-Beta-Cortex-Engine" else "Aksara-AI-Beta-Kali-Linux"
+        versionName = if (enableCortexPreview) "Aksara-Beta-Cortex-Engine" else "Aksara-Beta-Kali-Linux"
         buildConfigField("boolean", "CORTEX_PREVIEW", enableCortexPreview.toString())
-        buildConfigField("String", "AUDIUS_API_KEY", quotedBuildConfig(audiusApiKey))
-        buildConfigField("String", "JAMENDO_CLIENT_ID", quotedBuildConfig(jamendoClientId))
+        buildConfigField("String", "BUILD_RUN_NUMBER", quotedBuildConfig(providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.takeIf { it.isNotBlank() && it.all(Char::isDigit) }.orEmpty()))
         buildConfigField("String", "GITHUB_MCP_CLIENT_ID", quotedBuildConfig(connectorGitHubClientId))
         buildConfigField("String", "GOOGLE_MCP_ANDROID_CLIENT_ID", quotedBuildConfig(connectorGoogleClientId))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "API_ORIGIN", "\""+(if (aksaraDedicatedGateway) dedicatedGatewayOrigin else "https://shaifulridhwan-penulispuisigayabebas.netlify.app")+"\"")
-        buildConfigField("String", "NATIVE_API_ORIGIN", "\""+(if (aksaraDedicatedGateway) dedicatedGatewayOrigin else "https://native-gateway--shaifulridhwan-penulispuisigayabebas.netlify.app")+"\"")
-        // Activate only the owner QA build after its live gateway preflight passes.
-        buildConfigField("boolean", "NATIVE_CORE_ENABLED", (aksaraDedicatedGateway || providers.gradleProperty("aksaraNativeCore").orNull == "true").toString())
+        buildConfigField("String", "API_ORIGIN", quotedBuildConfig(dedicatedGatewayOrigin))
+        buildConfigField("String", "NATIVE_API_ORIGIN", quotedBuildConfig(dedicatedGatewayOrigin))
+        buildConfigField("boolean", "NATIVE_CORE_ENABLED", "true")
         buildConfigField("String", "WEB_REFERENCE_COMMIT", "\"f482b8ed393fe0eb4277ae3eaf3938f1593489c4\"")
         // Only display a source commit when CI supplies a verified 40-hex PR head.
         // An ordinary local build leaves this unknown; never imply APK matches GitHub.
@@ -327,12 +334,13 @@ android {
                 applicationIdSuffix = ".cortex"
             } else if (aksaraPreviewSuffix != null) {
                 applicationIdSuffix = aksaraPreviewSuffix
-                versionNameSuffix = "-preview-" + aksaraPreviewSuffix.removePrefix(".").replace('.', '-')
+                versionNameSuffix = "-" + aksaraPreviewSuffix.removePrefix(".").replace('.', '-')
             }
         }
     }
-    sourceSets.getByName("main").res.srcDir(providerFaviconsOutput)
+    sourceSets.getByName("main").res.srcDir(humanisticArtworkOutput)
     sourceSets.getByName("main").assets.srcDir(e5SmallAssetsOutput)
+    sourceSets.getByName("main").assets.srcDir(malayTranslationAssets)
     sourceSets.getByName("main").assets.srcDir(cameraNeuralAssets)
     sourceSets.getByName("main").assets.srcDir(cameraRawAssets)
     sourceSets.getByName("main").jniLibs.srcDir(cameraRawJni)
@@ -431,6 +439,7 @@ dependencies {
     // Bundled Latin-script OCR; no dynamic model download required.
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.duckduckgo.translatekit:translate-kit-android:0.4.2")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.metrics:metrics-performance:1.0.0")
     implementation(project(":engine:runtime"))
@@ -438,7 +447,6 @@ dependencies {
     implementation(project(":engine:speech-local"))
     if (enableLocalGenerative) implementation(project(":engine:local-inference"))
     implementation(project(":engine:voice"))
-    implementation(project(":engine:avatar"))
     val composeBom = platform("androidx.compose:compose-bom:2025.06.01")
     implementation(composeBom); androidTestImplementation(composeBom)
     implementation("androidx.activity:activity-compose:1.10.1")
@@ -485,6 +493,8 @@ dependencies {
     implementation("org.maplibre.gl:android-sdk-opengl:13.7.1")
     implementation("io.noties.markwon:core:4.6.2")
     implementation("io.noties.markwon:ext-tables:4.6.2")
+    implementation("io.noties.markwon:inline-parser:4.6.2")
+    implementation("io.noties.markwon:ext-latex:4.6.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.json:json:20250517")

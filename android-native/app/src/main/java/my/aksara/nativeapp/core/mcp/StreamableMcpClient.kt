@@ -32,10 +32,16 @@ internal class StreamableMcpClient(
     private val allowedTools: Set<String>,
     client: OkHttpClient? = null,
     allowLocalDevelopment: Boolean = my.aksara.nativeapp.BuildConfig.DEBUG,
-    private val discoveryOnly: Boolean = false
+    private val discoveryOnly: Boolean = false,
+    private val approvedFingerprints: Map<String,String> = emptyMap()
 ) : Closeable {
     data class Tool(val name: String, val description: String, val inputSchema: JSONObject)
-    data class ToolResult(val content: JSONArray, val isError: Boolean)
+    /** Counts only; never retain server error bodies or credentials in diagnostics. */
+    data class DiscoveryReport(val advertised:Int=0,val compatible:Int=0,val unapproved:Int=0,
+                               val changed:Int=0,val unsupported:Int=0,val executable:Int=0)
+    @Volatile var discoveryReport=DiscoveryReport()
+        private set
+    data class ToolResult(val content: JSONArray, val isError: Boolean, val structuredContent:JSONObject?=null)
 
     private val googleStateless = McpConnectorCatalog.googleEntries.any { it.endpoint == endpoint }
     private val uri = McpEndpointPolicy.validate(endpoint, allowLocalDevelopment)
@@ -51,7 +57,7 @@ internal class StreamableMcpClient(
     private val activeCalls = ConcurrentHashMap.newKeySet<okhttp3.Call>()
 
     init {
-        require(allowedTools.size <= 64 && allowedTools.all {
+        require(allowedTools.all {
             it.matches(Regex("[A-Za-z0-9_.-]{1,96}"))
         })
         require(bearerToken == null || bearerToken.length in 1..4096)
@@ -85,29 +91,34 @@ internal class StreamableMcpClient(
             val parsed = linkedMapOf<String, Tool>()
             var cursor: String? = null
             val seenCursors = mutableSetOf<String>()
-            var pages = 0
-            var totalListed = 0
+            var catalogBytes = 0L
+            var advertised=0;var compatible=0;var unapproved=0;var changed=0;var unsupported=0
+            val catalogBudget = (Runtime.getRuntime().maxMemory()/32).coerceIn(1_000_000L,16_000_000L)
             do {
-                require(++pages <= MAX_TOOL_PAGES) { "MCP tool pagination limit reached." }
                 val params = JSONObject()
                 cursor?.let { params.put("cursor", it) }
                 val page = rpc("tools/list", params).optJSONObject("result")
                     ?: error("MCP tools/list response is invalid.")
                 val listed = page.optJSONArray("tools") ?: JSONArray()
-                totalListed += listed.length()
-                require(totalListed <= MAX_TOOLS) {
-                    "MCP server returned too many tools."
-                }
+                catalogBytes += page.toString().toByteArray(Charsets.UTF_8).size
+                require(catalogBytes <= catalogBudget) { "MCP catalog exceeds the available discovery memory budget." }
                 for (i in 0 until listed.length()) {
-                    val row = listed.optJSONObject(i) ?: continue
-                    val name = row.optString("name")
-                    if (!name.matches(Regex("[A-Za-z0-9_.-]{1,96}"))) continue
-                    if (!discoveryOnly && name !in allowedTools) continue
-                    val schema = row.optJSONObject("inputSchema") ?: continue
-                    // Unsupported schemas fail closed per tool, not for the entire server.
-                    if (runCatching { McpArgumentSchema.validateSchema(schema) }.isFailure) continue
+                    advertised++
+                    val row = listed.optJSONObject(i)
+                    val name = row?.optString("name").orEmpty()
+                    val schema = row?.optJSONObject("inputSchema")
+                    if(!name.matches(Regex("[A-Za-z0-9_.-]{1,96}"))||schema==null||
+                        runCatching{McpArgumentSchema.validateSchema(schema)}.isFailure){
+                        unsupported++;continue
+                    }
+                    compatible++
+                    if(!discoveryOnly&&name !in allowedTools){unapproved++;continue}
+                    val tool=Tool(name,row!!.optString("description").take(1000),schema)
+                    if(!discoveryOnly&&approvedFingerprints[name]?.let{it!=toolFingerprint(tool)}==true){
+                        changed++;continue
+                    }
                     require(name !in parsed) { "MCP server returned a duplicate tool name." }
-                    parsed[name] = Tool(name, row.optString("description").take(1000), schema)
+                    parsed[name] = tool
                 }
                 cursor = page.optString("nextCursor").takeIf { it.isNotBlank() && it != "null" }
                 if (cursor != null) require(cursor!!.length <= 1024) { "MCP pagination cursor is too long." }
@@ -115,7 +126,11 @@ internal class StreamableMcpClient(
                     "MCP server repeated a pagination cursor."
                 }
             } while (cursor != null)
-            require(parsed.isNotEmpty() || allowedTools.isEmpty()) { "No compatible allowed MCP tools found." }
+            discoveryReport=DiscoveryReport(advertised,compatible,unapproved,changed,unsupported,
+                if(discoveryOnly)0 else parsed.size)
+            require(parsed.isNotEmpty() || allowedTools.isEmpty()) {
+                "No approved compatible MCP tools available (advertised=$advertised, incompatible=$unsupported, changed=$changed)."
+            }
             discoveredTools = parsed
             parsed.values.toList()
         }
@@ -152,7 +167,7 @@ internal class StreamableMcpClient(
                 result.optJSONObject("structuredContent")?.let { structured ->
                     if (content.length() == 0) content.put(JSONObject().put("type", "text").put("text", structured.toString()))
                 }
-                ToolResult(content, result.optBoolean("isError"))
+                ToolResult(content, result.optBoolean("isError"), result.optJSONObject("structuredContent"))
             }
         }
 
@@ -182,6 +197,7 @@ internal class StreamableMcpClient(
             .header("Content-Type", "application/json")
             .apply {
                 bearerToken?.let { header("Authorization", "Bearer $it") }
+                if(endpoint==McpConnectorCatalog.find("connector-github")?.endpoint) header("X-MCP-Toolsets","all")
                 if(!googleStateless)sessionId?.let { header("Mcp-Session-Id", it) }
                 if(googleStateless){
                     header("Mcp-Method",payload.getString("method"))
@@ -295,12 +311,24 @@ internal class StreamableMcpClient(
     }
 
     companion object {
-        internal fun toolMatchesApproval(expected:Tool,actual:Tool):Boolean = expected.name==actual.name&&
-            expected.description==actual.description&&expected.inputSchema.toString()==actual.inputSchema.toString()
+        private fun canonicalJson(value:Any?):String=when(value){
+            is JSONObject->value.keys().asSequence().sorted().joinToString(",", "{", "}"){
+                JSONObject.quote(it)+":"+canonicalJson(value.get(it))}
+            is JSONArray->(0 until value.length()).joinToString(",", "[", "]"){canonicalJson(value.get(it))}
+            is String->JSONObject.quote(value)
+            null,JSONObject.NULL->"null"
+            else->value.toString()
+        }
+        internal fun toolFingerprint(tool:Tool):String{
+            val bytes=canonicalJson(JSONObject().put("name",tool.name).put("description",tool.description)
+                .put("schema",tool.inputSchema)).toByteArray(Charsets.UTF_8)
+            return java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+                .joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
+        }
+        internal fun toolMatchesApproval(expected:Tool,actual:Tool):Boolean =
+            toolFingerprint(expected)==toolFingerprint(actual)
         private const val PREFERRED_PROTOCOL_VERSION = "2025-11-25"
         private val SUPPORTED_PROTOCOL_VERSIONS = setOf("2025-03-26", "2025-06-18", "2025-11-25")
-        private const val MAX_TOOLS = 128
-        private const val MAX_TOOL_PAGES = 16
         private const val MAX_RESPONSE_BYTES = 1_000_000
     }
 }

@@ -1,70 +1,47 @@
 package my.aksara.nativeapp.feature.chat
 
-import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.AksaraIcon
+import my.aksara.nativeapp.core.design.HumanisticAsset
 
 /** Standard optical size shared with MCP and Skill organization rows. */
 internal val ProviderListIconSize = 23.dp
 
-/**
- * Provider favicon assets are bundled into the APK by the Gradle build task.
- * No provider icon network requests occur while the app is running.
- * Missing assets use the existing native provider glyph.
- */
+/** Custom, bundled artwork. Provider IDs and provenance are unchanged. */
+internal val humanisticProviderArtwork = mapOf(
+    "chatgpt_plan" to "chatgpt",
+    "openai" to "chatgpt",
+    "anthropic" to "claude",
+    "claude" to "claude",
+    "deepseek" to "deepseek",
+    "mistral" to "mistral",
+    "gemini" to "gemini",
+    "groq" to "groq",
+    "workers_ai" to "workers-ai",
+    "openrouter" to "openrouter",
+    "sealion" to "sealion",
+    "crowllm" to "crowllm",
+    "apisfreellm" to "apisfreellm",
+    "kilo" to "kilo-gateway",
+    "ai_horde" to "ai-horde",
+    "nararouter" to "nararouter",
+    "nvidia" to "nvidia",
+    "zai" to "zai",
+    "typhoon" to "typhoon",
+    "alibaba" to "alibaba-cloud",
+    "alibaba_cloud" to "alibaba-cloud",
+    "qwen" to "qwen",
+    "aksara_local" to "on-device-llm"
+)
+
 @Composable
-internal fun ProviderBrandIcon(id: String, modifier: Modifier = Modifier, fallbackColor: Color) {
-    val brandId=if(id=="chatgpt_plan")"openai" else id.removePrefix("byok_")
-    if(brandId=="nararouter"){
-        Image(painterResource(R.drawable.provider_nararouter),contentDescription=null,modifier=modifier,contentScale=ContentScale.Fit)
-        return
-    }
-    val drawable = when (brandId) {
-        "openai" -> R.drawable.provider_openai
-        "anthropic" -> R.drawable.provider_anthropic
-        "deepseek" -> R.drawable.provider_deepseek
-        "mistral" -> R.drawable.provider_mistral
-        "gemini" -> R.drawable.provider_gemini
-        "groq" -> R.drawable.provider_groq
-        "workers_ai" -> R.drawable.provider_workers_ai
-        "openrouter" -> R.drawable.provider_openrouter
-        "sealion" -> R.drawable.provider_sealion
-        "crowllm" -> R.drawable.provider_crowllm
-        "apisfreellm" -> R.drawable.provider_apisfreellm
-        "kilo" -> R.drawable.provider_kilo
-        "ai_horde" -> R.drawable.provider_ai_horde
-        else -> 0
-    }
-    val available = when (brandId) {
-        "openai" -> R.bool.provider_favicon_openai
-        "anthropic" -> R.bool.provider_favicon_anthropic
-        "deepseek" -> R.bool.provider_favicon_deepseek
-        "mistral" -> R.bool.provider_favicon_mistral
-        "gemini" -> R.bool.provider_favicon_gemini
-        "groq" -> R.bool.provider_favicon_groq
-        "workers_ai" -> R.bool.provider_favicon_workers_ai
-        "openrouter" -> R.bool.provider_favicon_openrouter
-        "sealion" -> R.bool.provider_favicon_sealion
-        "crowllm" -> R.bool.provider_favicon_crowllm
-        "apisfreellm" -> R.bool.provider_favicon_apisfreellm
-        "kilo" -> R.bool.provider_favicon_kilo
-        "ai_horde" -> R.bool.provider_favicon_ai_horde
-        else -> 0
-    }
-    if (drawable != 0 && available != 0 && androidx.compose.ui.platform.LocalContext.current.resources.getBoolean(available)) {
-        Image(
-            painter = painterResource(drawable),
-            contentDescription = null,
-            modifier = modifier,
-            contentScale = ContentScale.Fit
-        )
-    } else {
-        AksaraIcon(ProviderIdentity.of(id)?.icon ?: "network", modifier, fallbackColor)
-    }
+internal fun ProviderBrandIcon(id: String, modifier: Modifier = Modifier, fallbackColor: Color, navigationInk: Boolean = false) {
+    val brandId = id.removePrefix("byok_")
+    val artwork = humanisticProviderArtwork[brandId]
+    if (artwork != null && navigationInk) AksaraIcon(artwork, modifier, fallbackColor, directAsset = true, navigationInk = true)
+    else if (artwork != null) HumanisticAsset(artwork, modifier)
+    else AksaraIcon(ProviderIdentity.of(id)?.icon ?: "network", modifier, fallbackColor, navigationInk = navigationInk)
 }

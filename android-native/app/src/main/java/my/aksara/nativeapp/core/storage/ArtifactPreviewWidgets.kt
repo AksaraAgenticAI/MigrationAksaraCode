@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.design.AksaraGlobalSearchField
+import my.aksara.nativeapp.core.design.uiLabel
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -66,11 +67,11 @@ import java.nio.file.LinkOption
     }
 }
 
-@Composable internal fun ArtifactStaticHtml(raw:String){
+@Composable internal fun ArtifactStaticHtml(raw:String, previewModifier:Modifier=Modifier.fillMaxWidth().height(260.dp)){
     var interactive by remember(raw){mutableStateOf(false)}
     Column{
-    TextButton(onClick={interactive=!interactive}){Text(if(interactive)"Stop interactive preview" else "Enable local interactivity",fontSize=11.sp)}
-    if(interactive)Text("Local scripts enabled; network and file access blocked.",fontSize=10.sp)
+    TextButton(onClick={interactive=!interactive}){Text(if(interactive)uiLabel("Stop interactive preview","Hentikan pratonton interaktif") else uiLabel("Enable local interactivity","Aktifkan interaksi setempat"),fontSize=11.sp)}
+    if(interactive)Text(uiLabel("Local scripts enabled; network and file access blocked.","Skrip setempat aktif; akses rangkaian dan fail disekat."),fontSize=10.sp)
     key(raw,interactive){AndroidView(factory={ctx->WebView(ctx).apply{
         settings.javaScriptEnabled=false
         if(interactive)settings.javaScriptEnabled=true
@@ -79,6 +80,9 @@ import java.nio.file.LinkOption
         settings.blockNetworkLoads=true
         settings.domStorageEnabled=false
         settings.javaScriptCanOpenWindowsAutomatically=false
+        settings.setSupportMultipleWindows(false)
+        settings.setGeolocationEnabled(false)
+        settings.mediaPlaybackRequiresUserGesture=true
         webViewClient=object:WebViewClient(){
             override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest)=true
         }
@@ -86,7 +90,7 @@ import java.nio.file.LinkOption
         settings.allowUniversalAccessFromFileURLs=false
         val scripts=if(interactive)" script-src 'unsafe-inline';" else ""
         loadDataWithBaseURL(null,"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none';"+scripts+" style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'\">"+raw,"text/html","UTF-8",null)
-    }},modifier=Modifier.fillMaxWidth().height(260.dp),onRelease={it.stopLoading();it.destroy()})}
+    }},modifier=previewModifier,onRelease={it.stopLoading();it.destroy()})}
     }
 }
 

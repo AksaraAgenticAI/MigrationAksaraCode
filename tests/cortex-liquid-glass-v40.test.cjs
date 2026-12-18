@@ -10,7 +10,7 @@ test('shared modal and fixed runtime layout',()=>{
  assert.doesNotMatch(s,/modalTint|Remove unused Go|Remove Unused Go/);
  const about=s.slice(s.indexOf('"About Cortex" -> {'),s.indexOf('"Smart Clipboard" -> {'));
  assert.ok(about.length>0,"About Cortex dialog block exists");
- assert.match(about,/painterResource\(R\.drawable\.ubuntu_cortex_mark\)/);
+ assert.match(about,/painterResource\(R\.drawable\.humanistic_ubuntu\)/);
  assert.doesNotMatch(about,/CortexOrbit|animate|infiniteTransition|Animatable/);
  assert.match(s,/FluidityTypography.heading/);
  assert.match(s,/keyboard\?\.hide\(\)/);
@@ -18,8 +18,13 @@ test('shared modal and fixed runtime layout',()=>{
  assert.match(s,/aksaraAnimationsEnabled\(\)/);
 });
 test('setup consent and actual extraction phases',()=>{
- assert.match(s,/Aksara Cortex akan menyediakan persekitaran Ubuntu 26.04 ARM64 terus dalam Android melalui Native ELF Loader\./);
- assert.match(s,/Tanpa PRoot/);assert.match(s,/Tanpa Root Access/);
+ assert.match(s,/uiLabel\("Your Engineering Workspace","Ruang Kerja Kejuruteraan Anda"\)/);
+ assert.match(s,/Ubuntu 26\.04 ARM64[^"\n]*Native ELF Loader without root access or PRoot\./);
+ assert.match(s,/Ubuntu 26\.04 ARM64[^"\n]*Native ELF Loader tanpa akses root atau PRoot\./);
+ assert.match(r,/workstationManifest\(context\).getLong\("payloadBytes"\)/);
+ assert.match(r,/requiredStorage\(payload, isBasic\(context\)\)/);
+ assert.match(r,/Download size: \$size/);
+ assert.match(r,/Recommended free storage: \$space/);
  assert.match(s,/text.trim\(\).equals\("setuju", true\)/);
  assert.match(r,/stage\(1\)[\s\S]*installBootstrapFromAssets[\s\S]*stage\(2\)[\s\S]*initializeFileSystem[\s\S]*stage\(3\)[\s\S]*verifyShell/);
 });
@@ -36,7 +41,8 @@ test('diagnostics and runtime are grounded in measured values',()=>{
  assert.match(s,/CortexPanelProbe.doctor\(context,network\)/);
  assert.doesNotMatch(s,/Device Test Required/);
  assert.match(s,/val grouped=checks.groupBy/);
- assert.match(s,/not execution tested/);
+ assert.match(s,/val presenceOnly=entries\.all\{it\.startsWith\("\[FOUND\]"\)\}/);
+ assert.match(s,/android\.os\.Debug\.getMemoryInfo\(it\)/);
  assert.match(s,/Limited \/ observed/);
  assert.match(s,/CortexPanelProbe.quickDoctor\(context\)/);
  assert.doesNotMatch(s,/CortexStatusLine\("Linux Child CPU"/);

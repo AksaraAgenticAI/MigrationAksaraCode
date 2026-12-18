@@ -24,7 +24,15 @@ object CodeEngineWebRuntime {
         val script=context.assets.open("aksara-code-runtime.js").bufferedReader().use { it.readText() }
         require(html.contains(scriptTag)){"Versi runtime HTML dan JavaScript tidak sepadan."}
         require(!script.contains("</script>",ignoreCase=true)){"Runtime tidak selamat untuk diselitkan."}
-        return html.replace(scriptTag,"<script>\n"+script+"\n</script>")
+        fun localArtwork(drawable:Int):String {
+            val bytes=context.resources.openRawResource(drawable).use{it.readBytes()}
+            return "data:image/webp;base64,"+android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)
+        }
+        val page=html.replace("{{AKSARA_ICON_LOGO}}",localArtwork(my.aksara.nativeapp.R.drawable.aksara_icon_transparent))
+            .replace("{{AKSARA_ICON_BACK}}",AksaraVectorIcons.svgMarkup("back","action-icon back-icon"))
+            .replace("{{AKSARA_ICON_PLAY}}",AksaraVectorIcons.svgMarkup("play"))
+            .replace("{{AKSARA_ICON_STOP}}",AksaraVectorIcons.svgMarkup("stop"))
+        return page.replace(scriptTag,"<script>\n"+script+"\n</script>")
     }
     fun create(context:Context,onReady:(()->Unit)?=null):WebView=WebView(context).apply {
         settings.apply {

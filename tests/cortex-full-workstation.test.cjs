@@ -7,7 +7,7 @@ const build=read('android-native/scripts/build-cortex-workstation.sh');
 const wf=read('.github/workflows/aksara-cortex-preview.yml');
 const runtime=read(root+'java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt');
 const smoke=read(root+'assets/cortex-foundation/aksara-workstation');
-test('workstation uses arm64 sealed payload, network-isolated checks, edition-aware APK budget',()=>{
+test('workstation uses arm64 sealed payload, network-isolated checks, online APK budget',()=>{
   assert.match(build,/scripts\.bundles\.native/);
   assert.match(build,/sha256sum -c/);
   assert.match(build,/unshare --net/);
@@ -16,19 +16,21 @@ test('workstation uses arm64 sealed payload, network-isolated checks, edition-aw
   assert.match(wf,/ubuntu-24\.04-arm/);
   assert.match(wf,/integration\/cortex-full-workstation/);
   assert.match(wf,/payloadSha256/);
-  assert.match(wf,/os\.path\.getsize\(sys\.argv\[1\]\) < \(4000000000 if full else 2147483648\)/);
+  assert.match(wf,/os\.path\.getsize\(sys\.argv\[1\]\) < 1000000000/);
   assert.match(wf,/APK exceeds distribution budget/);
 });
-test('Basic-only is the default and Full remains explicitly opt-in',()=>{
-  assert.ok(wf.includes("AKSARA_BUILD_FULL: ${{ vars.AKSARA_BUILD_FULL == 'true' && 'true' || 'false' }}"));
-  assert.ok(wf.includes('edition+=(-PaksaraCortexBasic=true)'));
-  assert.ok(wf.includes("if: env.AKSARA_BUILD_FULL == 'true'"));
+test('single online APK delivers the entire verified workstation without a Full build toggle',()=>{
+  assert.doesNotMatch(wf,/AKSARA_BUILD_FULL/);
+  assert.ok(wf.includes('-PaksaraCortexBasic=true'));
   assert.ok(wf.includes("(out/p.name).unlink(missing_ok=True)"));
-  assert.ok(wf.includes("assert ('assets/bootstrap-arm64.tar.zst' in names)==full"));
-  assert.ok(wf.includes("assert ('assets/workstation-download.json' in names)==(not full)"));
+  assert.ok(wf.includes("assert 'assets/bootstrap-arm64.tar.zst' not in names"));
+  assert.ok(wf.includes("assert 'assets/workstation-download.json' in names"));
   assert.ok(wf.includes('--allow-external-workstation'));
-  assert.ok(wf.includes('--publication-mode delivery/Aksara-Basic-arm64.apk delivery/Aksara-Full-arm64.apk workstation-payload/bootstrap-arm64.tar.zst "$AKSARA_BUILD_FULL"'));
-  assert.ok(wf.includes('if [[ "$mode" == dual ]]; then'));
+  assert.ok(wf.includes('--release-tag delivery/Aksara-Basic-arm64.apk workstation-payload/bootstrap-arm64.tar.zst'));
+  assert.ok(wf.includes('apks=(Aksara-Basic-arm64.apk)'));
+  assert.ok(wf.includes('test ! -e delivery/Aksara-Full-arm64.apk'));
+  assert.doesNotMatch(wf,/cp .*Aksara-Full-arm64.apk/);
+  assert.doesNotMatch(wf,/Build Basic APK from the same verified workstation/);
 });
 test('fresh initialization checks actual local execution before a durable receipt',()=>{
   assert.match(runtime,/val fresh=!installed\(context\)\s+if \(fresh\)/);
@@ -152,11 +154,14 @@ test('Cortex configures requested toolsets once through profile YAML and verifie
   assert.doesNotMatch(build,/for name in video video_gen x_search stt kanban context_engine a2a/);
   assert.doesNotMatch(build,/Hermes toolset not enabled/);
 });
-test('Android excludes only incompatible CUDA accelerator before sealing and retains APK budget',()=>{
+test('Android excludes only incompatible CUDA accelerator before sealing and retains online payload budget',()=>{
   assert.match(build,/name != "llamacpp-cuda"/);
   assert.match(build,/zstd -T2 -19/);
   assert.match(build,/rootfs-size\.txt/);
-  assert.match(build,/1800000000/);
+  assert.match(build,/test "\$bytes" -lt 2100000000/);
+  assert.doesNotMatch(build,/test "\$bytes" -lt 1800000000/);
+  assert.ok(2100000000 < 2 ** 31);
+  assert.match(wf,/manifest\['payloadBytes'\] < 2147483648/);
 });
 
 test('PPTX uses the active apt Python site and a checksum-verified repair asset',()=>{
@@ -194,7 +199,7 @@ test('Ubuntu full-capability payload installs a safe pkg helper and capability p
   assert.match(builder,/aksara-setup-storage "\$root\/usr\/local\/bin\/aksara-setup-storage"/);
   assert.match(builder,/aksara-native "\$root\/usr\/local\/bin\/aksara-native"/);
   assert.match(caps,/check 'Native API bridge' aksara-native/);
-  for(const name of ['zsh','fish','coreutils','findutils','procps','psmisc','lsof','iproute2','iputils-ping','netcat-openbsd','socat','rsync','aria2','perl','ruby','php-cli','lua5.4','ninja-build','meson','neovim','micro','screen','git-lfs'])
+  for(const name of ['zsh','fish','coreutils','findutils','procps','psmisc','lsof','iproute2','iputils-ping','netcat-openbsd','socat','rsync','aria2','perl','ruby','php-cli','lua5.4','ninja-build','meson','vim','neovim','micro','screen','git-lfs'])
     assert.match(builder,new RegExp('\\b'+name+'\\b'));
   assert.ok(pkg.includes('--no-remove'));
   assert.ok(pkg.includes('full-upgrade|dist-upgrade'));
@@ -294,6 +299,74 @@ test('Hermes bytecode uses canonical installed path and retains isolated compila
 
 test('Final Cortex APK verifies the approved native inference payload before publication',()=>{
   assert.ok(wf.includes('python3 android-native/ci/verify_local_generative_apk.py "$apk" --enabled > delivery/local-generative-apk.json'));
-  assert.ok(wf.includes('python3 ci/verify_local_generative_apk.py "$apk" --enabled > ../delivery/basic-local-generative-apk.json'));
-  assert.ok(wf.includes('SOURCE-COMMIT.txt local-generative-apk.json basic-local-generative-apk.json'));
+  assert.ok(wf.includes('SOURCE-COMMIT.txt local-generative-apk.json'));
+  assert.ok(wf.includes('cp "$apk" delivery/Aksara-Basic-arm64.apk'));
+  assert.doesNotMatch(wf,/basic-local-generative-apk\.json/);
+});
+
+test('Cortex rebuilds the pinned security-patched tar source and requires ENOSYS workload evidence',()=>{
+  assert.match(build,/Types: deb deb-src/);
+  assert.match(build,/1\.35\+dfsg-4ubuntu0\.4/);
+  assert.match(build,/ac_cv_func_openat2=no/);
+  assert.match(build,/dpkg-buildpackage -b -us -uc/);
+  assert.match(build,/CORTEX_TAR_COMPAT_OK/);
+  assert.match(wf,/tar-cortex-source\.tar\.gz tar-compatibility-smoke\.txt/);
+  const probe=read('android-native/scripts/test-cortex-tar.py');
+  assert.match(probe,/seccomp_rule_add/);
+  assert.match(probe,/errno\.ENOSYS/);
+  assert.match(probe,/\/usr\/bin\/dpkg-deb/);
+  assert.match(probe,/sentinel\.read_text\(\) == "UNCHANGED"/);
+});
+
+test('tar build dependencies cannot replace GNU coreutils in the delivered root',()=>{
+  assert.match(build,/runtime_root="\$root"/);
+  assert.match(build,/root="\$work\/tar-builder"/);
+  assert.match(build,/apt-get -s --no-install-recommends build-dep/);
+  assert.match(build,/Remv.*coreutils-from-gnu/);
+  assert.ok(build.indexOf('root="$work/tar-builder"') < build.indexOf('apt-get --no-install-recommends -y build-dep'));
+  assert.ok(build.indexOf('root="$runtime_root"') < build.indexOf('inside dpkg -i /tmp/aksara-tar-build/tar.deb'));
+  assert.match(build,/coreutils-from-gnu\)" = "\$gnu_before"/);
+  assert.match(build,/apt-get install --no-remove --no-install-recommends/);
+  assert.match(build,/CORTEX_TAR_COMPAT_OK/);
+});
+
+test('tar builder hotfix runs cold QA without release publication and verifies the sealed archive',()=>{
+  const branches=wf.match(/branches: \[([^\n]+)\]/)[1].split(',').map(s=>s.trim());
+  const release=wf.slice(wf.indexOf('  release-apk:')).split('runs-on:')[0];
+  for(const branch of ['fix/cortex-tar-builder-isolation','fix/cortex-tar-unprivileged-builder']){
+    assert.ok(branches.includes(branch),branch);
+    assert.ok(!release.includes(branch),branch);
+  }
+  assert.match(build,/final-tar-compatibility-smoke\.txt/);
+  assert.match(wf,/final-tar-compatibility-smoke\.txt > WORKSTATION-SHA256SUMS/);
+});
+
+test('GNU tar package configure runs without root in the disposable builder',()=>{
+  assert.match(build,/install fakeroot/);
+  assert.match(build,/chroot --userspec=1000:1000 --groups=1000/);
+  assert.match(build,/test "\$\(id -u\)" = 1000/);
+  assert.doesNotMatch(build,/FORCE_UNSAFE_CONFIGURE=1/);
+});
+
+
+test('isolated tar builder restores POSIX temporary directory and probes unprivileged FIFO access',()=>{
+  const isolated=build.slice(build.indexOf('root="$work/tar-builder"'),build.indexOf('root="$runtime_root"'));
+  assert.match(isolated,/sudo chown 0:0 "\$root\/tmp"/);
+  assert.match(isolated,/sudo chmod 1777 "\$root\/tmp"/);
+  assert.match(isolated,/test -w \/tmp/);
+  assert.match(isolated,/mktemp -d \/tmp\/aksara-tar-probe\.XXXXXX/);
+  assert.match(isolated,/mkfifo "\$probe\/jobserver"/);
+  assert.match(isolated,/dpkg-buildpackage -b -us -uc -j2/);
+  assert.doesNotMatch(isolated,/DEB_BUILD_OPTIONS=.*nocheck/);
+});
+
+
+test("Vim is provisioned in both sealed and explicit full-capability paths and checked by workstation smoke",()=>{
+  assert.match(build,/packages=\([^\n]*\bvim\b/);
+  assert.match(smoke,/packages=\([^\n]*\bvim\b/);
+  assert.match(smoke,/command -v vim/);
+  assert.match(smoke,/dpkg-query -W -f=.+ vim/);
+  assert.match(smoke,/\/usr\/bin\/vim\.basic --version/);
+  assert.match(smoke,/TOOL FAIL full Vim package missing or not executable/);
+  assert.match(smoke,/\[MISSING\] Vim \(existing workspace/);
 });

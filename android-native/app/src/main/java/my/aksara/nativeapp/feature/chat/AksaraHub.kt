@@ -24,7 +24,7 @@ internal data class HubDestination(val title:String,val description:String,val i
 internal val AksaraHubDestinations=listOf(
 
     HubDestination("Browser","Shared web browser","globe","browser"),
-    HubDestination("Sastera","Prosa, klasik dan sastera falsafah","novel","literary-notice"),
+    HubDestination("Literature","Prose, classics and philosophical literature","novel","literary-notice"),
     HubDestination("Music Player","","audio","music-player"),
     HubDestination("Video Editor","","video","video-editor"),
     HubDestination("Image Generation","FLUX · Cloudflare Workers AI","image","studio")
@@ -32,7 +32,7 @@ internal val AksaraHubDestinations=listOf(
 
 /** Use the exact Settings shell and directory cards instead of stretching tiles. */
 @Composable internal fun AksaraHub(onClose:()->Unit,onNavigate:(String)->Unit){
-    AksaraGlassModal(onClose=onClose,preferredHeight=androidx.compose.ui.unit.Dp.Unspecified){
+    AksaraGlassModal(onClose=onClose,preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,refinedWallpaperOptics=true){
         Box(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding)){
             AksaraModalPages(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp),enabled=false){
                 AksaraDialogHeader("Aksara HUB",onClose)
@@ -40,7 +40,15 @@ internal val AksaraHubDestinations=listOf(
                 AksaraSettingsCluster {
                     AksaraHubDestinations.forEach{destination->
                         val label=if(destination.route=="external-home")uiLabel("Main Website","Laman Utama") else destination.title
-                        AksaraSettingsRow(label,destination.icon,{onNavigate(destination.route)},iconColor=AksaraUnifiedGlass.primary)
+                        val artwork=when(destination.route){
+                            "browser"->"browser"
+                            "literary-notice"->"sastera"
+                            "music-player"->"music-player"
+                            "video-editor"->"video-editor"
+                            "studio"->"image-generation"
+                            else->destination.icon
+                        }
+                        AksaraSettingsRow(label,artwork,{onNavigate(destination.route)},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
                     }
                 }
             }
@@ -52,7 +60,7 @@ internal val AksaraHubDestinations=listOf(
  * scrollable tool content never expands the Settings directory. */
 @Composable
 internal fun AksaraUtilityPage(route:String,state:ChatState,onBack:()->Unit,onClose:()->Unit,onNavigate:(String)->Unit){
-    val tool=tools.firstOrNull{it.route==route}?:if(route=="studio-observe")HubTool("Studio Antara","Creative Intelligence","image",route)else return
+    val tool=tools.firstOrNull{it.route==route}?:if(route=="studio-observe")HubTool("Studio","Creative Intelligence","image",route)else return
     var workspace by remember(route){mutableStateOf(false)}
     fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()){if(workspace)workspace=false else onBack()}
     Box(Modifier.fillMaxSize().background(AksaraThemeState.background.copy(alpha=.82f)).safeDrawingPadding().padding(9.dp)){

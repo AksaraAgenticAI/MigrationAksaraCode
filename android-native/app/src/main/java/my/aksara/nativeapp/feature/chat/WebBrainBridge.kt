@@ -68,12 +68,22 @@ internal object WebBrainBridge {
         // Attach only the visible greeting as request-local assistant context, never to ChatState.
         val transportHistory = ambientHistory(recent,ambientReply,
             personalContextLimits?.chars ?: 60_000,personalContextLimits?.turns ?: 24)
-        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled,semanticFactTopics=semanticFactTopics)
-        val serializedHistory = safeHistory(transportHistory)
+        // Allocate selected memory before history, not only what history leaves.
+        val memoryRoom=personalContextLimits?.chars
+        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled,semanticFactTopics=semanticFactTopics,availableChars=memoryRoom)
+        val boundedHistory=personalContextLimits?.let{limit->
+            val room=(limit.chars-notes.length).coerceAtLeast(0)
+            if(transportHistory.sumOf{it.text.length}<=room)transportHistory else {
+                // Keep relevance, continuity and both ends of long messages
+                // when notes consume some of the shared context allowance.
+                ContextPolicy.selectHistory(transportHistory,question,room,limit.turns)
+            }
+        }?:transportHistory
+        val serializedHistory = safeHistory(boundedHistory)
         // Fixed modes ignore history. Adaptive mode uses the pre-greeting history;
         // reuse its already filtered JSON only when the same list is transported.
         val modeHistory = if(thoughtMode!="adaptive") null
-            else if(transportHistory === recent) serializedHistory else safeHistory(recent)
+            else if(boundedHistory === recent) serializedHistory else safeHistory(recent)
         val result = JSONObject()
             // Preserve the on-screen user turn; opt-in writing stages affect only inference.
             .put("question", WritingWorkflow.forInference(question))

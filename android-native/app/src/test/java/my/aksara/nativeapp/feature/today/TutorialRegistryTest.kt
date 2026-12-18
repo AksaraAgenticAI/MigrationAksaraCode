@@ -7,6 +7,17 @@ import my.aksara.nativeapp.feature.chat.AutonomousVideo
 import my.aksara.nativeapp.feature.chat.AutonomousTaskQueue
 
 class TutorialRegistryTest {
+    @Test fun tutorialLocaleKeepsAllExecutionContracts(){
+        val malay=TutorialRegistry.categoriesForLanguage(false).flatMap{it.lessons}
+        val english=TutorialRegistry.categoriesForLanguage(true).flatMap{it.lessons}
+        assertEquals(malay.map{it.id}.toSet(),TutorialEnglish.lessonIds)
+        assertEquals(malay.map{it.id},english.map{it.id})
+        assertEquals(malay.map{it.examples},english.map{it.examples})
+        assertEquals(malay.map{it.requirements},english.map{it.requirements})
+        assertEquals("Aksara navigation",english.first{it.id=="navigation"}.title)
+        assertTrue(english.all{it.purpose.isNotBlank()&&it.steps.isNotBlank()})
+        assertTrue(TutorialRegistry.search("Aksara navigation",true).any{it.lesson.id=="navigation"})
+    }
     @Test fun registryIntegrity(){
         val categories=TutorialRegistry.categories
         val lessons=TutorialRegistry.lessons
@@ -21,19 +32,9 @@ class TutorialRegistryTest {
     @Test fun tutorialGlyphsCoverAllCategoriesAndTools(){
         val ids=TutorialRegistry.categories.map{it.icon}+tutorialTools.map{it.first}
         assertEquals(25,ids.size)
-        assertEquals(ids.toSet(),TutorialGlyphs.paths.keys)
-        assertEquals(ids.size,TutorialGlyphs.paths.values.distinct().size)
-        TutorialGlyphs.paths.values.forEach{shape->
-            shape.split("|").forEach{segment->
-                val points=segment.split(" ")
-                assertTrue(points.size>=2)
-                points.forEach{p->
-                    val xy=p.split(",").map{it.toFloat()}
-                    assertEquals(2,xy.size)
-                    assertTrue(xy.all{it in 0f..24f})
-                }
-            }
-        }
+        assertEquals(ids.toSet(),TutorialGlyphs.assets.keys)
+        assertEquals(ids.size,TutorialGlyphs.assets.values.distinct().size)
+        assertTrue(TutorialGlyphs.assets.values.all { my.aksara.nativeapp.core.design.HumanisticArtwork.asset(it) != null })
     }
     @Test fun builderSetupMatchesExecutionRoutes(){
         val need=TutorialRegistry.Need.KALI

@@ -24,11 +24,11 @@ internal fun AdaptiveProviderGlyph(id: String, status: String, refreshing: Boole
         Canvas(Modifier.fillMaxSize()) {
             if(refreshing || selected || status.equals("online",true)) {
                 val p = phase.value
-                val color = if(refreshing) AksaraUnifiedGlass.primary else ProviderStatusPalette.color(status)
+                val color = if(refreshing) AksaraUnifiedGlass.primary else aiModelStatusInk(status)
                 drawCircle(color.copy(alpha=if(refreshing) .10f+.22f*(1f-p) else if(selected) .21f else .06f+.05f*(.5f+.5f*sin(breathing.value*2*Math.PI).toFloat())),size.minDimension*.49f)
                 if(refreshing) drawArc(color.copy(alpha=.8f),p*360f,105f,false,style=Stroke(width=size.minDimension*.055f))
             }
         }
-        ProviderBrandIcon(id,Modifier.align(Alignment.Center).size(ProviderListIconSize),AksaraUnifiedGlass.primary)
+        ProviderBrandIcon(id,Modifier.align(Alignment.Center).size(ProviderListIconSize),AksaraUnifiedGlass.primary,navigationInk=true)
     }
 }

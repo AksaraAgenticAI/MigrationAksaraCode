@@ -5,6 +5,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LocalChatRouteTest {
+    @Test fun askesisIsEvaluatingAndDreamingDisplayUnchanged(){
+        assertEquals("Askesis",ON_DEVICE_MODEL_NAME)
+        assertEquals("Evaluating",ON_DEVICE_MODEL_STATUS)
+        assertEquals("askesis-135m",LocalModelUiCatalog.ASKESIS_ID)
+        assertEquals("Active",dreamingDisplayStatus(true,false))
+        assertEquals("Hybrid",dreamingDisplayStatus(true,true))
+        assertEquals("Off",dreamingDisplayStatus(false,true))
+    }
+
+    @Test fun explicitLocalCommandDoesNotDependOnConnectivityOrSelection(){
+        assertTrue(LocalChatRoute.requiresLocal(false,LocalChatRoute.requested(" /LOCAL hi"),false))
+        assertTrue(LocalChatRoute.requiresLocal(false,false,true))
+        assertTrue(LocalChatRoute.requiresLocal(true,false,false))
+        assertFalse(LocalChatRoute.requiresLocal(false,LocalChatRoute.requested("/localhost"),false))
+        assertFalse(LocalChatRoute.requiresLocal(false,false,false))
+    }
+
+    @Test fun compactLocalIdentityPreservesQuestionAndMemory(){
+        val prompt=LocalChatRoute.prompt("helo",emptyList(),"owner note",true)
+        assertTrue(prompt.startsWith(NativeIdentity.localInstruction))
+        assertTrue(NativeIdentity.localInstruction.length < NativeIdentity.planInstruction.length)
+        assertTrue(prompt.contains("Shaiful Ridhwan"))
+        assertTrue(prompt.contains("owner note"))
+        assertTrue(prompt.endsWith("helo"))
+        assertFalse(prompt.contains(NativeIdentity.planInstruction))
+    }
+
     @Test fun explicitLocalPrefixFailsClosedAcrossHistoryEvenWithoutAnswer(){
         assertTrue(LocalChatRoute.requested(" /LOCAL hello"))
         assertEquals("hello",LocalChatRoute.question(" /LOCAL hello"))
@@ -47,12 +74,19 @@ class LocalChatRouteTest {
         assertEquals(0,WebBrainBridge.summaryPayload(listOf(local),"").getJSONArray("history").length())
     }
 
+    @Test fun synchronizationLabelsPreserveQuotaAndVerificationStates(){
+        assertEquals("Not synchronized",chatGptSyncStatus("Not connected"))
+        assertEquals("Synchronized",chatGptSyncStatus("Permission granted"))
+        assertEquals("Usage limit reached",chatGptSyncStatus("Usage limit reached"))
+        assertEquals("Models not verified",chatGptSyncStatus("Models not verified"))
+    }
+
     @Test fun adaptiveMenuRoutesKeepProviderDetailBackStack(){
-        assertEquals(listOf(AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.LOCAL,AdaptiveMenuRoutes.AGENTIC),
+        assertEquals(listOf(AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.ALIBABA,AdaptiveMenuRoutes.AGENTIC,AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.LOCAL,AdaptiveMenuRoutes.DREAMING),
             AdaptiveMenuRoutes.groups)
-        assertEquals(listOf("ChatGPT Plus","Aksara Free Fallback","Aksara On-Device LLM","Agentic Cortex Engine"),
+        assertEquals(listOf("ChatGPT Codex","Alibaba Cloud","Agentic Cortex Engine","Aksara Free Fallback","On-Device LLM","Aksara Dreaming Memory"),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.title(it)})
-        assertEquals(listOf("ChatGPT" to "Plus","Aksara" to "Free Fallback","Aksara" to "On-Device LLM","Agentic" to "Cortex Engine"),
+        assertEquals(listOf("ChatGPT" to "Codex","Alibaba" to "Cloud","Agentic" to "Cortex Engine","Aksara" to "Free Fallback","Aksara" to "On-Device LLM","Aksara" to "Dreaming Memory"),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.identity(it)})
         assertEquals("Thinking Mode",AdaptiveMenuRoutes.title(AdaptiveMenuRoutes.THINKING))
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.THINKING))

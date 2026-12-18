@@ -21,6 +21,40 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 class McpSecurityProtocolTest {
+    @Test fun googleConsentRestoresExactScopesAndRejectsOtherTicketOrEpoch(){
+        val g=my.aksara.nativeapp.core.mcp.GoogleConnectorAuthorization
+        val consent=my.aksara.nativeapp.core.mcp.GoogleConnectorAuthorization.Consent("connector-gmail",g.scopes("connector-gmail",true),9L)
+        val row=my.aksara.nativeapp.core.mcp.GoogleConnectorAuthorization.PendingConsent("00000000-0000-4000-8000-000000000001",consent,10000L)
+        val restored=g.decodePending(g.encodePending(row))
+        assertEquals(row,restored)
+        assertTrue(g.pendingMatches(restored,row.ticket,9L,9999L))
+        assertFalse(g.pendingMatches(restored,row.ticket,10L,9999L))
+        assertFalse(g.pendingMatches(restored,row.ticket,9L,10001L))
+        assertFalse(g.pendingMatches(restored,"other",9L,9999L))
+    }
+    @Test fun githubDeviceRecoveryPreservesExpiryAndAccountEpoch(){
+        val oauth=my.aksara.nativeapp.core.mcp.McpOAuth
+        val flow=my.aksara.nativeapp.core.mcp.McpOAuth.GitHubDeviceGrant("ABCD-1234","device-code","client",3000L,5L,7L,10000L)
+        val restored=oauth.decodeGitHubDevice(oauth.encodeGitHubDevice(flow),4000L,1000L)
+        assertEquals(7000L,restored.deadline)
+        assertEquals(7L,restored.epoch)
+        assertEquals(flow.deviceCode,restored.deviceCode)
+        assertFalse(restored.toString().contains(flow.deviceCode))
+        assertThrows(IllegalArgumentException::class.java){oauth.decodeGitHubDevice(oauth.encodeGitHubDevice(flow),10000L,1000L)}
+    }
+    @Test fun pendingOAuthRoundTripRetainsStateAndRevocationBinding(){
+        val oauth=my.aksara.nativeapp.core.mcp.McpOAuth
+        val flow=my.aksara.nativeapp.core.mcp.McpOAuth.Pending("Example","https://example.com/mcp",
+            "https://example.com","https://example.com/token","client",oauth.verifier(),oauth.verifier(),
+            setOf("lookup"),2000L,null,"https://example.com/mcp",7L)
+        val restored=oauth.decodePending(oauth.encodePending(flow))
+        assertEquals(flow,restored)
+        assertTrue(oauth.matchesPending(restored,flow.state,7L,1999L))
+        assertFalse(oauth.matchesPending(restored,flow.state,8L,1999L))
+        assertFalse(oauth.matchesPending(restored,flow.state,7L,2001L))
+        assertFalse(oauth.matchesPending(restored,oauth.verifier(),7L,1999L))
+        assertFalse(restored.toString().contains(flow.verifier))
+    }
     @Test fun liveSseReturnsMatchingEventWithoutReadingUntilEof() {
         val prefix = "data: {\"jsonrpc\":\"2.0\",\"id\":8,\"result\":{}}\n\n" +
             "data: {\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"ok\":true}}\n\n"

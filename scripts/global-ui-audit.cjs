@@ -47,19 +47,36 @@ function audit(base){
   }
   return {checked,failures};
 }
+// Check literal icon calls against the same local registry used by the renderer.
+function iconRegistry(vectors,artwork){
+  const ids=new Set([...vectors.matchAll(/^\s*"([^"]+)"\s+to\s+(?:listOf\(|R\.drawable\.)/gm)].map(m=>m[1]));
+  const assets=artwork.split("val assets = mapOf(")[1]?.split("\n    )")[0]||"";
+  for(const m of assets.matchAll(/"([^"]+)"\s+to\s+R\.drawable\./g))ids.add(m[1]);
+  const aliases=artwork.split("val iconAssets = mapOf(")[1]?.split("\n    )")[0]||"";
+  for(const m of aliases.matchAll(/"([^"]+)"\s+to\s+"([^"]+)"/g))if(ids.has(m[2]))ids.add(m[1]);
+  return ids;
+}
+function literalIconViolations(file,line,ids){
+  if(!androidUi.test(file)||/^\s*(?:\/\/|\*|import )/.test(line))return [];
+  return [...line.matchAll(/\b(?:AksaraIcon|AudioControl)\s*\(\s*"([a-zA-Z0-9_-]+)"/g)]
+    .filter(m=>!ids.has(m[1])).map(m=>"unregistered-icon:"+m[1]);
+}
 // Whole checkout, not only new diff lines. Use tracked immutable source, including
 // unchanged legacy paths, so a clean PR cannot conceal earlier violations.
 function auditTracked(){
   const files=git("ls-tree","-r","--name-only","-z","HEAD").split("\0").filter(file=>androidUi.test(file));
   if(!files.length)throw Error("No tracked Android UI source found");
   const failures=[];
+  const design="android-native/app/src/main/java/my/aksara/nativeapp/core/design/";
+  const ids=iconRegistry(git("show","HEAD:"+design+"AksaraVectorIcons.kt"),git("show","HEAD:"+design+"HumanisticArtwork.kt"));
+  if(!ids.size)throw Error("Empty icon registry");
   for(const file of files){
     const content=git("show","HEAD:"+file);
-    content.split("\n").forEach((line,i)=>{for(const rule of violations(file,line))failures.push({file,line:i+1,rule});});
+    content.split("\n").forEach((line,i)=>{for(const rule of [...violations(file,line),...literalIconViolations(file,line,ids)])failures.push({file,line:i+1,rule});});
   }
   return {checked:files.length,failures};
 }
-module.exports={violations,audit,auditTracked};
+module.exports={violations,audit,auditTracked,iconRegistry,literalIconViolations};
 if(require.main===module){
   const base=process.env.UI_AUDIT_BASE;
   if(!base||/^0+$/.test(base)){

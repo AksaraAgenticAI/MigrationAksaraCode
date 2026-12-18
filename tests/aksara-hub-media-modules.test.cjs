@@ -8,7 +8,7 @@ const read=(p)=>fs.readFileSync(path.join(root,p),"utf8");
 
 test("Aksara Hub keeps Music Player and Video Editor and removes Video Player",()=>{
  const hub=read("main/java/my/aksara/nativeapp/feature/chat/AksaraHub.kt");
- const labels=["Browser","Sastera","Music Player","Video Editor","Image Generation"];
+ const labels=["Browser","Literature","Music Player","Video Editor","Image Generation"];
  const routes=["browser","literary-notice","music-player","video-editor","studio"];
  const destinations=hub.slice(hub.indexOf("internal val AksaraHubDestinations"),hub.indexOf("/** Use the exact Settings shell"));
  const positions=routes.map(route=>destinations.indexOf('"'+route+'"'));
@@ -34,7 +34,7 @@ test("Media modules route through the existing Aksara overlay and Liquid Glass s
  assert.match(overlay,/AksaraMediaModuleScreen\(kind,onBack=onClose\)/);
  assert.match(modules,/AksaraGlassSurface/);
  assert.match(modules,/AksaraDialogHeader/);
- assert.match(modules,/MediaModuleFrame\("Music Player",onBack\)/);
+ assert.match(modules,/MusicPlayerFrame\(onBack,/);
  assert.match(modules,/MediaModuleFrame\("Video Editor",onBack\)/);
  assert.doesNotMatch(modules,/Streaming catalog · Local files · Background playback|Timeline Pro · Effects · Speed · Keyframed Motion · Export/);
  assert.match(modules,/ActivityResultContracts\.OpenMultipleDocuments/);
@@ -91,7 +91,8 @@ test("Media3 playback, background session and offline Transformer export are wir
  assert.match(modules,/VideoEditorProjectJson\.encode\(timelineProject\)/);
  assert.match(modules,/VideoEditorProjectJson\.decode\(savedTimeline\)/);
  assert.match(modules,/assetDurationUs/);
- assert.match(modules,/addTimelineAsset\(TrackKind\.VIDEO,uri,targetTrackId\)/);
+ assert.match(modules,/addTimelineAsset\(TrackKind\.VIDEO,uri,targetTrackId,refresh=false\)/);
+ assert.match(modules,/syncTimeline\(refresh\)/);
  assert.match(modules,/imagePicker\.launch\(arrayOf\("image\/\*"\)\)/);
  assert.match(modules,/timelineStore\.trim/);
  assert.match(modules,/timelineStore\.split/);

@@ -23,6 +23,17 @@ class ChatGptPlanRoutingTest {
         assertTrue(input.contains("a quiet morning"))
         assertTrue(input.contains("careful"))
     }
+    @Test fun selectedAttachmentCanUseRelevantOwnerContextWithoutOldPrivateTurns(){
+        val history=listOf(row("1","user","my password"),row("2","assistant","excluded-secret-turn"),
+            row("3","user","Aku minat kesihatan mental"),row("4","assistant","ordinary interest"))
+        val attachments=org.json.JSONArray().put(org.json.JSONObject().put("type","input_text").put("text","selected document"))
+        val input=ChatGptPlanRouting.input("Analisis dokumen ini",history,
+            "[Pengetahuan pengguna] Projek => Orchid",true,"adaptive",attachments=attachments).toString()
+        assertTrue(input.contains("ordinary interest"))
+        assertTrue(input.contains("Orchid"))
+        assertTrue(input.contains("selected document"))
+        assertFalse(input.contains("excluded-secret-turn"))
+    }
     @Test fun identityAndLocalToolPrivacyArePreserved(){
         val history=listOf(row("1","user","device status"),row("2","assistant","local-device-marker").copy(provider="aksara_local"),
             row("3","user","Ingat kod ujian aku: AKSARA-7291."),row("4","assistant","Baik, kod itu diterima."),
@@ -40,10 +51,25 @@ class ChatGptPlanRoutingTest {
         assertEquals(NativeEpisodicMemory.Request("kod ujian",false),NativeEpisodicMemory.request(natural))
         assertFalse(ChatGptPlanRouting.eligible(natural))
     }
+    @Test fun selectedSemanticHistoryIsDeliveredEvenWhenOutsideCurrentSession(){
+        val current=listOf(row("1","user","current question"),row("2","assistant","current answer"))
+        val archived=listOf(row("3","user","earlier-session-marker "+"x".repeat(17_000)),
+            row("4","assistant","earlier-session-answer"))
+        val selected=archived+current
+        val payload=ChatGptPlanRouting.input("Sambung projek Kotlin",current,"",true,"adaptive",selectedHistory=selected)
+        val text=payload.toString()
+        assertTrue(text.contains("earlier-session-marker"))
+        assertTrue(text.contains("earlier-session-answer"))
+        assertTrue(text.contains("x".repeat(17_000)))
+        assertFalse(ChatGptPlanRouting.input("Sambung projek Kotlin",current,"",false,"adaptive",selectedHistory=selected).toString().contains("earlier-session-marker"))
+        val sensitive=listOf(row("5","user","my password"),row("6","assistant","excluded-answer"))
+        assertFalse(ChatGptPlanRouting.input("Sambung projek Kotlin",current,"",true,"adaptive",selectedHistory=sensitive+selected).toString().contains("excluded-answer"))
+    }
     @Test fun disabledMemoryHasNoHistoryOrNotes(){
         val input=ChatGptPlanRouting.input("Write a poem",listOf(row("1","user","hidden-note")),"other-note",false,"cahaya").toString()
         assertFalse(input.contains("hidden-note"));assertFalse(input.contains("other-note"))
-        assertTrue(input.contains("concisely"))
+        assertTrue(input.contains("adapt answer length to the user request"))
+        assertFalse(input.contains("Answer concisely."))
     }
 
     @Test fun modelCapabilityAndReasoningAreConservative(){
@@ -91,6 +117,9 @@ class ChatGptPlanRoutingTest {
         for(provider in listOf("groq","openrouter","nararouter"))assertNotNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis video ini","A bird flies over a lake.",provider,model))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis video ini","A bird flies over a lake.","unknown",model))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Analisis video ini","A bird flies over a lake.","gemini",model))
+        assertNotNull(ChatGptPlanRouting.delegatedAttachment("Analisis video ini","A bird flies over a lake.","gemini",model,selectedRouteAuthorized=true))
+        assertNull(ChatGptPlanRouting.delegatedAttachment("Jangan gunakan ChatGPT","A bird flies over a lake.","gemini",model,selectedRouteAuthorized=true))
+        assertNull(ChatGptPlanRouting.delegatedAttachment("Analisis video ini","my password is secret","gemini",model,selectedRouteAuthorized=true))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Jangan gunakan ChatGPT","A bird flies over a lake.","gemini",model))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis","my password is secret","gemini",model))
     }
@@ -109,4 +138,38 @@ class ChatGptPlanRoutingTest {
         assertNull(ChatGptNativeDelegation.index(call,2,setOf(0)))
         assertNull(ChatGptNativeDelegation.index(call.copy(input="{\"index\":0,\"command\":\"bad\"}"),2,emptySet()))
     }
+    @Test fun selectedSkillTravelsAsUserReferenceWithoutToolGrant(){
+        val context="fixture-selected-skill"
+        val payload=ChatGptPlanRouting.input("Write a poem",emptyList(),"",false,"adaptive",selectedSkillContext=context)
+        assertFalse(payload.getJSONObject(0).getString("content").contains(context))
+        assertTrue(payload.getJSONObject(payload.length()-1).getString("content").contains(context))
+        assertTrue(runCatching{ChatGptPlanRouting.input("Write a poem",emptyList(),"",false,"adaptive",skill=true,selectedSkillContext=context)}.isFailure)
+        assertTrue(runCatching{ChatGptPlanRouting.input("Write a poem",emptyList(),"",false,"adaptive",selectedSkillContext="x".repeat(65537))}.isFailure)
+    }
+    @Test fun selectedSkillCanAccompanyIndependentCatalogueTool(){
+        val model="gpt-6.2-sol"
+        val q="Senaraikan skill Aksara yang tersedia"
+        val context="fixture-selected-guide"
+        val input=ChatGptPlanRouting.input(q,emptyList(),"",false,"adaptive",model=model,skill=true,selectedSkillContext=context)
+        assertTrue(input.getJSONObject(input.length()-1).getString("content").contains(context))
+        assertTrue(runCatching{ChatGptPlanRouting.input(q,emptyList(),"",false,"adaptive",model=model,skill=true,selectedSkillContext=context,advertised=mapOf("custom_tools" to false))}.isFailure)
+        assertTrue(runCatching{ChatGptPlanRouting.input("cari web berita terkini",emptyList(),"",false,"adaptive",model=model,web=true,selectedSkillContext=context)}.isFailure)
+    }
+    @Test fun perCapabilityMetadataOverridesLegacyAndAllowsNewCatalogueModels(){
+        val future="new-account-model"
+        val caps=mapOf("reasoning" to true,"function_calling" to false,"web_search" to true)
+        assertEquals("high",ChatGptPlanRouting.effort(future,"gelap","Explain rain",caps))
+        assertFalse(ChatGptPlanRouting.capability(future,"function_calling",caps,true))
+        assertFalse(ChatGptPlanRouting.capability("gpt-6.2-sol","web_search",mapOf("web_search" to false),true))
+        assertTrue(ChatGptPlanRouting.publicWeb("cari web berita terkini",future,caps,true))
+        assertTrue(ChatGptPlanRouting.capability(future,"function_calling",emptyMap(),true))
+        assertFalse(ChatGptPlanRouting.capability(future,"reasoning",emptyMap(),true))
+        assertFalse(ChatGptPlanRouting.capability(future,"function_calling"))
+        val input=ChatGptPlanRouting.input("cari web berita terkini",emptyList(),"",false,"adaptive",web=true,model=future,advertised=caps,listed=true)
+        assertTrue(input.toString().contains("Use web search"))
+        val row=org.json.JSONObject("""{"capabilities":{"function_calling":false,"reasoning":true},"supports_function_calling":true}""")
+        assertEquals(mapOf("function_calling" to false,"reasoning" to true),my.aksara.nativeapp.core.network.ChatGptPlanTrial.modelCapabilities(row))
+        assertNotNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis video ini","A bird flies over a lake.","groq",future,listed=true))
+    }
+
 }

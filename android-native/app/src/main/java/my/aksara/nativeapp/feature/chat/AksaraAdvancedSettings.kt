@@ -54,12 +54,12 @@ internal object AksaraTechRegistry {
             listOf("feature/chat/ContextPolicy.kt", "feature/chat/SessionTimeline.kt", "feature/chat/ChatViewModel.kt"),
             "Pemilihan topik bukan vector embedding. Arkib tersulit sedia ada menyokong ingatan episodik atas permintaan; cloud hanya melalui rujukan eksplisit."),
         AksaraTechModule("router", SYSTEM, "Adaptive AI Orchestration", "Provider routing & provenance",
-            if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED) "Android menggunakan Native Gateway berasingan; keputusan konteks dan pemilihan provider bermula di Native Core." else "Android menggunakan Web Gateway lama; Native Core belum diaktifkan.",
+            "Aksara menggunakan Native Gateway khusus; Native Core mengurus konteks dan laluan inferens.",
             listOf("Chat request", "Backend orchestration", "Provider result", "Metadata display"),
             listOf("core/network/ChatApi.kt", "feature/chat/ProviderIdentity.kt"),
             "Status konfigurasi bukan bukti provider online. Polisi fallback sebenar milik backend."),
-        AksaraTechModule("thinking", SYSTEM, "Thinking & Verification", "CAHAYA / GELAP, evidence dan review",
-            "Cahaya dan Gelap memilih strategi Native, effort, bajet dan verifikasi mengikut tugas. Metadata hasil sebenar dibezakan daripada sasaran planner.",
+        AksaraTechModule("thinking", SYSTEM, "Thinking & Verification", "Quick Thinking · Autonomous · Deep Reasoning",
+            "Thinking Mode memilih strategi dan kedalaman, bukan identiti. Metadata hasil sebenar dibezakan daripada sasaran planner.",
             listOf("Thinking mode", "Model & tools", "Evidence metadata", "Paparan jawapan"),
             listOf("feature/chat/AksaraSettings.kt", "feature/chat/P3Intelligence.kt", "core/network/EvidenceIntegrity.kt"),
             "Planner setempat hanyalah pratonton. Semakan jawapan bukan jaminan kebenaran."),
@@ -77,7 +77,7 @@ internal object AksaraTechRegistry {
             "Sesi Live menggunakan token backend dan laluan audio Android yang tersedia.",
             listOf("Microphone consent", "Live session", "Duplex audio", "Recovery"),
             listOf("feature/voice/VoiceScreen.kt", "feature/voice/VoiceContent.kt", "core/network/BackendRoutes.kt"),
-            "Bluetooth, volum dan reconnect memerlukan QA pada peranti fizikal."),
+            "Bluetooth, volume dan reconnect: Not confirmed."),
         AksaraTechModule("studio", CAPABILITIES, "Studio Antara", "Cloud image generation",
             "Studio menggunakan endpoint backend untuk jana imej dan penambahbaikan prompt.",
             listOf("Prompt", "Studio backend", "Image provider", "Preview"),
@@ -317,21 +317,11 @@ internal fun localizedTechModule(module:AksaraTechModule,malay:Boolean):AksaraTe
 }
 
 @Composable private fun AdvancedModelRouting(state:ChatState){
-    val context=LocalContext.current
-    val routingPrefs=remember(context){context.getSharedPreferences("aksara_native_routing",android.content.Context.MODE_PRIVATE)}
-    var contextFallback by rememberSaveable { mutableStateOf(routingPrefs.getBoolean("context_fallback",false)) }
     AdvancedFact(uiLabel("Last response model","Model respons terakhir"),state.lastModel.ifBlank{uiLabel("Not reported","Belum dilaporkan")})
     AksaraText(uiLabel("Models are selected automatically according to task, quota and provider health.","Model dipilih automatik mengikut tugasan, kuota dan kesihatan provider."),size=10.5f,color=AksaraColors.muted)
     AdvancedFact(uiLabel("Last provider","Provider terakhir"),state.lastProvider.ifBlank{uiLabel("Unverified","Belum disahkan")})
     AdvancedFact("Gateway",if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED)"Android Native" else "Web Gateway")
     AdvancedHeading(uiLabel("Adaptive routing","Routing Adaptive"))
-    if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
-        AksaraText(uiLabel("Automatic routing stays available for eligible standalone requests. Enable context sharing only if additional eligible providers may receive selected conversation context. Attachment sharing still requires its own approval. Existing explicit choices are preserved.","Routing automatik kekal tersedia untuk permintaan tersendiri yang layak. Aktifkan perkongsian konteks hanya jika provider tambahan yang layak boleh menerima konteks perbualan terpilih. Perkongsian lampiran masih memerlukan kelulusan sendiri. Pilihan eksplisit sedia ada dikekalkan."),size=11f,line=16f,color=AksaraColors.muted)
-        AksaraButton(uiLabel(if(contextFallback)"Context sharing: On" else "Context sharing: Off",if(contextFallback)"Perkongsian konteks: On" else "Perkongsian konteks: Off"),{
-            contextFallback=!contextFallback
-            routingPrefs.edit().putBoolean("context_fallback",contextFallback).apply()
-        },Modifier.fillMaxWidth(),height=38.dp,size=11f,enabled=!state.busy)
-    }
     AksaraText(uiLabel("For live diagnostics, type uji adaptive ai aksara in Chat.","Untuk diagnostik langsung, taip uji adaptive ai aksara dalam Chat."),size=10.5f,color=AksaraColors.muted)
     state.providers.forEach { (id,status) -> AdvancedFact(id,uiStatusLabel(status)) }
 }

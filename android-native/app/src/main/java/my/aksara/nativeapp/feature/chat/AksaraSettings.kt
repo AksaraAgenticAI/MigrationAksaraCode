@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
-import my.aksara.nativeapp.feature.voice.VoiceLanguageStyles
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
@@ -44,29 +43,31 @@ internal fun AksaraSettings(
     onUseDraft:(String)->Unit,
     onErase:suspend()->Boolean,
     onVoice:()->Unit,
-    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={},onSessions:()->Unit={},onConnectors:()->Unit={}
+    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={},onSessions:()->Unit={},onConnectors:()->Unit={},onClearMemory:()->Unit={onMemory(false,"")}
 ) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
-    var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"engineering","privacy","Privacy"->"";"Memori & Privasi"->"Chat & Lampiran";else->initialSection}) }
+    var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"engineering","privacy","Privacy"->"";"Memori & Privasi","memory-summary"->"Chat & Lampiran";else->initialSection}) }
     var customizePage by rememberSaveable { mutableStateOf("") }
     var advancedPage by rememberSaveable(initialSection) { mutableStateOf(initialSection=="engineering") }
     var advancedTitle by remember { mutableStateOf<String?>(null) }
     var advancedBack by remember { mutableStateOf<(() -> Unit)?>(null) }
     var privacyPage by rememberSaveable(initialSection) { mutableStateOf(initialSection in setOf("privacy","Privacy")) }
-    var memoryPage by rememberSaveable { mutableStateOf("") }
+    var memoryPage by rememberSaveable(initialSection) { mutableStateOf(if(initialSection=="memory-summary")"summary" else "") }
     var confirmClearMemory by remember { mutableStateOf(false) }
     var evaluationPage by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded in setOf("Audio Devices","Voice Models")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";evaluationPage->evaluationPage=false;memoryPage.isNotBlank()->{memoryPage="";confirmClearMemory=false};privacyPage->privacyPage=false;advancedPage->{if(advancedBack!=null)advancedBack?.invoke() else advancedPage=false};expanded=="sara-assistant"->expanded="account";expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded.isNotBlank()->expanded="";else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=!advancedPage,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
-    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Voice & Audio","Audio Devices","Voice Models","Tentang Aksara")
+    val compactDetail=!advancedPage&&!privacyPage&&!evaluationPage&&expanded in setOf("Chat & Lampiran","Voice & Audio","Audio Devices","Voice Models","Voice Diagnostics","Tentang Aksara","sara-assistant")
     AksaraGlassModal(onClose = {back()},
+        imeAware=memoryPage=="summary",
+        refinedWallpaperOptics=(expanded.isBlank()||expanded=="Tentang Aksara")&&!advancedPage&&!privacyPage&&!evaluationPage,
         preferredHeight = when { compactDetail->androidx.compose.ui.unit.Dp.Unspecified; advancedPage->620.dp; expanded.isBlank()&&!advancedPage&&!privacyPage->570.dp; else->620.dp }) {
         Column((if(compactDetail) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding)) {
                 AksaraDialogHeader(
@@ -77,10 +78,12 @@ internal fun AksaraSettings(
                         advancedPage->advancedTitle?:uiLabel("Aksara Engineering","Kejuruteraan Aksara")
                         else->when(expanded){
                             "Chat & Lampiran"->when(memoryPage){"summary"->uiLabel("Memory Summary","Ringkasan Memori");"settings"->uiLabel("Memory Settings","Tetapan Memori");else->uiLabel("Chat & Attachments","Chat & Lampiran")}
-                            "Tentang Aksara"->uiLabel("About Aksara","Tentang Aksara")
+                            "Tentang Aksara"->uiLabel("About","Tentang")
                             "Notification"->"Notification"
                             "Voice & Audio"->uiLabel("Voice & Audio","Suara & Audio")
+                            "Voice Diagnostics"->uiLabel("Diagnostics","Diagnostik")
                             "account"->uiLabel("Account","Akaun")
+                            "sara-assistant"->"Sara Assistant"
                             else->expanded.ifBlank{uiLabel("Settings","Tetapan")}
                         }
                     },onBack={back()}
@@ -89,7 +92,15 @@ internal fun AksaraSettings(
                 key(expanded,privacyPage,evaluationPage,advancedPage,customizePage,memoryPage) {
                 AksaraModalPages((if(compactDetail) Modifier.fillMaxWidth() else Modifier.weight(1f)).then(if(privacyPage)Modifier.clipToBounds() else Modifier).aksaraMotionEntrance(listOf(expanded,privacyPage,advancedPage,customizePage,memoryPage),enabled=!state.busy),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap), enabled=privacyPage || evaluationPage || expanded.isNotBlank()) {
                     if(expanded=="account") {
-                        LocalAccountSettings()
+                        LocalAccountSettings(onSaraAssistant={expanded="sara-assistant"})
+                    } else if(expanded=="sara-assistant") {
+                        val openSara=LocalSaraOpenRequest.current
+                        val dismiss=LocalModalDismiss.current
+                        val showMascot=LocalWorkspaceActivity.current.isEmpty()&&LocalWorkspaceAmbient.current==null&&LocalWorkspaceNotice.current==null&&!state.busy&&state.error==null&&state.visibleSaraReceipt(AksaraMonotonicClock.nowMillis())==null
+                        SaraAssistantSettingsContent(showMascot=showMascot,onOpenSara=openSara?.let{request->{
+                            val action:()->Unit={onClose();request()}
+                            if(dismiss!=null)dismiss(action)else action()
+                        }})
                     } else if(expanded=="customize") {
                         AksaraCustomize(customizePage,onPage={customizePage=it})
                     } else if(evaluationPage) {
@@ -104,18 +115,18 @@ internal fun AksaraSettings(
                             AdaptiveEntryRow(state,showStatus=true,onClick=onAdaptive)
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"palette",{expanded="customize";customizePage=""})
+                            AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"customize",{expanded="customize";customizePage=""})
                             AksaraSettingsRow(uiLabel("Notification","Notifikasi"),"notification-settings",{notice="";expanded="Notification"})
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsRow(uiLabel("Voice & Audio","Suara & Audio"),"voice",{notice="";expanded="Voice & Audio"})
-                            AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat",{notice="";expanded="Chat & Lampiran"})
+                            AksaraSettingsAlignedRow(uiLabel("Voice & Audio","Suara & Audio"),{notice="";expanded="Voice & Audio"},icon={AksaraIcon("headphones",Modifier.size(20.dp),AksaraUnifiedGlass.primary)})
+                            AksaraSettingsRow(uiLabel("Chat & Attachments","Chat & Lampiran"),"chat-module",{notice="";expanded="Chat & Lampiran"},navigationInk=true)
                             AksaraSettingsRow(uiLabel("Evaluation & Benchmark","Penilaian & Penanda Aras"),"benchmark-neural",{notice="";evaluationPage=true})
                         }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{notice="";expanded="Report a Problem"})
-                            AksaraSettingsRow(uiLabel("Privacy","Privasi"),"shield",{notice="";privacyPage=true})
-                            AksaraSettingsRow(uiLabel("About Aksara","Tentang Aksara"),"info",{notice="";expanded="Tentang Aksara"})
+                            AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{notice="";privacyPage=true},navigationInk=true)
+                            AksaraSettingsRow(uiLabel("About","Tentang"),"info",{notice="";expanded="Tentang Aksara"})
                         }
 
                     } else {
@@ -135,17 +146,16 @@ internal fun AksaraSettings(
                                             AksaraGlobalSelector(listOf(on,off),if(state.memoryEnabled)on else off,enabled=canEdit){choice->onMemory(choice==on,state.memoryNotes)}
                                         }
                                         else->{
-                                    AksaraModuleObservatory("chat",state)
                                     AksaraSettingsCluster {
                                             MemoryNavigationRow(uiLabel("Memory Summary","Ringkasan Memori"),{memoryPage="summary"})
                                             MemoryNavigationRow(uiLabel("Memory Settings","Tetapan Memori"),{memoryPage="settings"})
                                             MemoryNavigationRow(uiLabel("Session","Sesi"),onSessions,enabled=canEdit)
                                             MemoryNavigationRow(uiLabel("Clear Memory","Kosongkan Memori"),{confirmClearMemory=true},enabled=canEdit,destructive=true)
                                             if(confirmClearMemory){
-                                                AksaraText(uiLabel("Turn memory off and clear saved notes and learned skills? Chat history is retained.","Matikan memori dan kosongkan nota serta kemahiran tersimpan? Sejarah chat dikekalkan."),size=11f)
+                                                AksaraText(uiLabel("Turn memory off and clear saved notes, goals and learned skills? Chat history is retained.","Matikan memori dan kosongkan nota, matlamat serta kemahiran tersimpan? Sejarah chat dikekalkan."),size=11f)
                                                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                                     AksaraButton(uiLabel("Cancel","Batal"),{confirmClearMemory=false},Modifier.weight(1f),height=36.dp)
-                                                    AksaraButton(uiLabel("Clear","Kosongkan"),{onMemory(false,"");confirmClearMemory=false},Modifier.weight(1f),height=36.dp,enabled=canEdit)
+                                                    AksaraButton(uiLabel("Clear","Kosongkan"),{onClearMemory();confirmClearMemory=false},Modifier.weight(1f),height=36.dp,enabled=canEdit)
                                                 }
                                             }
                                     }
@@ -187,11 +197,12 @@ internal fun AksaraSettings(
                                     }
                                 }
                                 "Voice Models" -> { VoiceModelsContent(state.busy) }
+                                "Voice Diagnostics" -> { VoiceSpeechDiagnostics(state.busy) }
                                 "Audio Devices" -> {
                                     my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
                                 }
                                 "Voice & Audio" -> {
-                                    VoiceModelsContent(state.busy)
+                                    VoiceModelsContent(state.busy){
                                      var fallbackAllowed by remember{mutableStateOf(my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.allowed(context))}
                                      if(fallbackAllowed){
                                          AksaraButton(uiLabel("Revoke system speech fallback","Tarik balik sandaran pengecaman sistem"),{
@@ -207,6 +218,8 @@ internal fun AksaraSettings(
                                         preferences.edit().putBoolean("captions_visible",captions).apply()
                                     }
                                     my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
+                                    }
+                                    AksaraCompactAction(uiLabel("Diagnostics","Diagnostik"),uiLabel("Check","Semak")){expanded="Voice Diagnostics"}
                                 }
                                 "Tentang Aksara" -> {
                                     AksaraAboutContent(state)
@@ -347,6 +360,24 @@ private fun AksaraEvaluationBenchmark(state:ChatState) {
     SettingsFact("Indexed chunks",state.lastDocumentChunks.toString())
     SettingsFact("Selected chunks",state.lastDocumentSelectedChunks.toString())
     SettingsFact("Local retrieval",state.lastDocumentRetrievalMs?.let { "$it ms" } ?: "Not measured")
+    Spacer(Modifier.height(8.dp))
+    SettingsLabel("On-Device LLM")
+    val local by LocalChatTelemetry.state.collectAsState()
+    fun measured(value:Any?,unit:String="")=value?.let{"$it$unit"}?:"Not measured"
+    SettingsFact("Model","Qwen 3.5 0.8B")
+    SettingsFact("Runtime","llama.cpp")
+    SettingsFact("Execution",local.status)
+    SettingsFact("Available RAM at load",measured(local.availableRamMiB," MiB"))
+    SettingsFact("Model-load PSS delta",measured(local.modelLoadPssDeltaMiB," MiB"))
+    SettingsFact("Peak sampled app PSS",measured(local.peakSampledPssMiB," MiB"))
+    SettingsFact("Model loading time",measured(local.loadingMs," ms"))
+    SettingsFact("First-token latency",measured(local.firstTokenMs," ms"))
+    val rate=local.generationMs?.takeIf{it>0}?.let{ms->local.outputTokens?.let{tokens->tokens*1000.0/ms}}
+    SettingsFact("Output tokens/s (end-to-end)",rate?.let{String.format(java.util.Locale.ROOT,"%.2f",it)}?:"Not measured")
+    SettingsFact("Context window",measured(local.contextTokens," tokens"))
+    SettingsFact("Input tokens",measured(local.promptTokens))
+    SettingsFact("Output tokens",measured(local.outputTokens))
+    SettingsFact("Thermal status at load",measured(local.thermal))
     Spacer(Modifier.height(8.dp))
     SettingsLabel("Benchmark history")
     SettingsFact("Samples",benchmarkRows.size.toString())

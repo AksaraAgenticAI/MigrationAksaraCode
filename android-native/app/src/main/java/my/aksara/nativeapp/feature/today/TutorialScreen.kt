@@ -76,15 +76,17 @@ internal object TutorialAvailability {
     val signals by produceState<Map<TutorialRegistry.Need,TutorialAvailability.Signal>>(emptyMap(),refresh,memoryEnabled){
         value=withContext(Dispatchers.IO){TutorialAvailability.snapshot(context.applicationContext,memoryEnabled)}
     }
-    val category=TutorialRegistry.categories.firstOrNull{it.id==categoryId}
-    val lesson=TutorialRegistry.lessons.firstOrNull{it.id==lessonId}
+    val english=uiLabel("en","ms")=="en"
+    val localizedCategories=TutorialRegistry.categoriesForLanguage(english)
+    val category=localizedCategories.firstOrNull{it.id==categoryId}
+    val lesson=localizedCategories.flatMap{it.lessons}.firstOrNull{it.id==lessonId}
     fun back(){when{toolPage!=null->toolPage=null;lessonId!=null->lessonId=null;categoryId!=null->categoryId=null;query.isNotBlank()->query="";else->onClose()}}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     LaunchedEffect(copied){if(copied!=null){kotlinx.coroutines.delay(1500);copied=null}}
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
-    AksaraGlassModal(onClose={back()},preferredHeight=690.dp){
+    AksaraGlassModal(onClose={back()},preferredHeight=690.dp,refinedWallpaperOptics=true){
         Column(Modifier.fillMaxSize().imePadding().padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-            AksaraDialogHeader(TutorialRegistry.TITLE,onBack={back()})
+            AksaraDialogHeader(uiLabel(TutorialRegistry.TITLE,"Tutorial Aksara"),onBack={back()})
             if(toolPage!=null){
                 TutorialToolPage(toolPage!!,signals,providers,{refresh++},onTry,{id->
                     val found=TutorialRegistry.categories.firstOrNull{cat->cat.lessons.any{it.id==id}}
@@ -105,7 +107,7 @@ internal object TutorialAvailability {
                                     AksaraGlassSurface(Modifier.weight(1f).height(36.dp).aksaraBouncyClick{toolPage=id},radius=12.dp){
                                         Row(Modifier.fillMaxSize().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                             TutorialIcon(id,Modifier.size(17.dp),uiIconAccent())
-                                            AksaraText(label,Modifier.weight(1f),size=10f,line=12f)
+                                            AksaraText(tutorialToolLabel(id,label,english),Modifier.weight(1f),size=10f,line=12f)
                                         }
                                     }
                                 }
@@ -113,11 +115,11 @@ internal object TutorialAvailability {
                             }}
                         }
                     }
-                    items(TutorialRegistry.categories,key={it.id}){item->
+                    items(localizedCategories,key={it.id}){item->
                         TutorialRow(item.title,item.lessons.size.toString()+uiLabel(" guides"," panduan"),item.id){categoryId=item.id}
                     }
                 }else{
-                    val hits=remember(query){TutorialRegistry.search(query)}
+                    val hits=remember(query,english){TutorialRegistry.search(query,english)}
                     if(hits.isEmpty())AksaraText(uiLabel("No matches. Try another keyword.","Tiada padanan. Cuba kata kunci lain."),Modifier.weight(1f),size=12f,color=AksaraColors.muted)
                     else LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
                         items(hits,key={it.lesson.id}){hit->TutorialRow(hit.lesson.title,hit.category.title,hit.category.id){categoryId=hit.category.id;lessonId=hit.lesson.id}}
@@ -141,7 +143,7 @@ internal object TutorialAvailability {
                         }else{
                             lesson.requirements.forEach{need->
                                 val signal=signals[need]
-                                AksaraText((signal?.label?:need.name)+" · "+when(signal?.available){true->uiLabel("Detected / permitted","dikesan / diizinkan");false->uiLabel("Unavailable","belum tersedia");null->uiLabel("Unverified","belum disahkan")},size=11f,line=16f,color=AksaraColors.muted)
+                                AksaraText(tutorialSignalLabel(signal?.label?:need.name,english)+" · "+when(signal?.available){true->uiLabel("Detected / permitted","dikesan / diizinkan");false->uiLabel("Unavailable","belum tersedia");null->uiLabel("Unverified","belum disahkan")},size=11f,line=16f,color=AksaraColors.muted)
                             }
                             AksaraText(uiLabel("Detection is not an execution test, provider access check or quota guarantee.","Pengesanan bukan ujian pelaksanaan, akses provider atau jaminan kuota."),size=10f,color=AksaraColors.muted)
                         }

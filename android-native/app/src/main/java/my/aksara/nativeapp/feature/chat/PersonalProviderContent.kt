@@ -82,7 +82,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             expandedId==AdaptiveMenuRoutes.ALIBABA -> Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){
                 AksaraText(uiLabel("Incoming","Akan Datang"),size=15f,weight=600)
             }
-            expandedId==AdaptiveMenuRoutes.LOCAL -> LocalModelCatalogContent(state.busy,accessReadable&&access.mode!="BYOK")
+            expandedId==AdaptiveMenuRoutes.LOCAL -> LocalModelCatalogContent(state.busy)
             expandedId==AdaptiveMenuRoutes.FREE -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
                 expandedId="",onExpandedChange={onExpandedChange(AdaptiveMenuRoutes.freeDetail(it))},showRefresh=true,showAgentic=false)
             AdaptiveMenuRoutes.isFreeDetail(expandedId) -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
@@ -100,12 +100,12 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         }
         if(tab=="Adaptive"&&expandedId.isBlank()&&onMode!=null){
             Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!state.busy){onExpandedChange(AdaptiveMenuRoutes.THINKING)}.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                AksaraIcon("gauge",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
+                AksaraIcon("thinking-mode",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
                 Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
                     AksaraText(uiLabel("Thinking Mode","Mod Pemikiran"),size=13f,weight=550,maxLines=1,softWrap=false)
                     AdaptiveQualifier(uiLabel("Routing","Laluan"))
                 }
-                AksaraText(thinkingModeLabel(state.mode),size=AksaraTypeRole.STATUS.size,color=AksaraSemanticColour.status(thinkingModeLabel(state.mode)))
+                AksaraText(thinkingModeLabel(state.mode),size=AksaraTypeRole.STATUS.size,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(thinkingModeLabel(state.mode)))
             }
         }
     }
@@ -118,6 +118,8 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     var profiles by remember{mutableStateOf<List<PersonalProviderVault.Profile>>(emptyList())}
     var localSelected by remember{mutableStateOf("")}
     val selected=hybridSelection?:localSelected
+    var usageExpanded by remember(selected,tab){mutableStateOf(false)}
+    var advancedExpanded by remember(selected,tab){mutableStateOf(false)}
     fun select(id:String){if(hybridSelection!=null)onHybridSelection(id)else localSelected=id}
     var secret by remember{mutableStateOf("")}
     var models by remember{mutableStateOf<List<PersonalProviderCatalog.Model>>(emptyList())}
@@ -160,9 +162,9 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(enabled=!busy&&readable){
                     secret="";models=emptyList();filter="";checkedKey=false;visibleCount=8;status="";confirm=false;select(p.id);model=saved?.model.orEmpty()
                 }.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                    ProviderBrandIcon(p.id,Modifier.size(ProviderListIconSize),AksaraColors.muted)
+                    ProviderBrandIcon(p.id,Modifier.size(ProviderListIconSize),AksaraColors.muted,navigationInk=tab=="BYOK")
                     AksaraText(p.name,Modifier.weight(1f),size=13f,weight=550)
-                    AksaraText(if(saved!=null) uiLabel("Saved","Disimpan") else uiLabel("Configure","Konfigurasi"),size=10f,color=AksaraUnifiedGlass.secondary)
+                    AksaraText(if(saved!=null) uiLabel("Saved","Disimpan") else uiLabel("Configure","Konfigurasi"),size=10f,weight=AksaraTypeRole.STATUS.weight,color=AksaraUnifiedGlass.secondary)
                 }
             }
             if(showRefresh)AksaraButton(uiLabel("Refresh","Muat Semula"),{
@@ -179,14 +181,17 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             val provider=PersonalProviderCatalog.provider(selected)
             val saved=profiles.firstOrNull{it.provider==selected}
             Row(verticalAlignment=Alignment.CenterVertically){
-                ProviderBrandIcon(provider.id,Modifier.size(ProviderListIconSize),AksaraColors.muted)
+                ProviderBrandIcon(provider.id,Modifier.size(ProviderListIconSize),AksaraColors.muted,navigationInk=tab=="BYOK")
                 Spacer(Modifier.width(6.dp))
                 AksaraText(provider.name,Modifier.weight(1f),size=13f,weight=650)
             }
             PersonalProviderField("API Key",secret,{
                 secret=it;models=emptyList();checkedKey=false;model="";status="";confirm=false
             },password=true,enabled=!busy)
-            if(saved!=null&&secret.isBlank())AksaraText(uiLabel("Saved key","Kunci disimpan"),size=10f,color=AksaraColors.muted)
+            if(saved!=null&&secret.isBlank()){
+                AksaraText(uiLabel("Saved key","Kunci disimpan"),size=10f,color=AksaraColors.muted)
+                if(tab=="BYOK"&&saved.model.isNotBlank()) AksaraText(uiLabel("Model: ","Model: ")+saved.model,size=11f,color=AksaraUnifiedGlass.secondary)
+            }
             AksaraButton(uiLabel("Verify Connection","Sahkan sambungan"),{
                 val id=selected;val draft=secret
                 working=true;status="";models=emptyList();checkedKey=false
@@ -238,6 +243,8 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 }
             },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&checkedKey&&models.any{it.id==model})
             if(saved!=null&&secret.isBlank()&&!checkedKey){
+                if(tab=="BYOK") AksaraButton(uiLabel("Usage & Balance","Penggunaan & Baki"),{usageExpanded=!usageExpanded},Modifier.fillMaxWidth(),height=36.dp,icon=if(usageExpanded)"close" else "add")
+                if(tab!="BYOK"||usageExpanded){
                 ProviderTelemetryContent("byok_"+selected)
                 if(selected in setOf("deepseek","openrouter"))AksaraButton(uiLabel("Refresh Balance","Muat Semula Baki"),{
                     val id=selected;working=true
@@ -247,6 +254,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                         finally{working=false}
                     }
                 },Modifier.fillMaxWidth(),height=32.dp,enabled=!busy)
+                }
                 if(access.mode=="Hybrid"&&access.provider==selected)AksaraButton(uiLabel("Revoke automatic access","Batalkan akses automatik"),{
                     working=true
                     scope.launch{
@@ -256,6 +264,8 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                         finally{working=false}
                     }
                 },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
+                if(tab=="BYOK") AksaraButton(uiLabel("Advanced Settings","Tetapan Lanjutan"),{advancedExpanded=!advancedExpanded},Modifier.fillMaxWidth(),height=36.dp,icon=if(advancedExpanded)"close" else "add")
+                if(tab!="BYOK"||advancedExpanded){
                 PersonalProviderField("Output token allowance",budget,{budget=it.filter(Char::isDigit).take(6);confirm=false},enabled=!busy)
                 PersonalProviderField("Maximum model calls per task",calls,{calls=it.filter(Char::isDigit).take(2);confirm=false},enabled=!busy)
                 AksaraButton(uiLabel("Public Research: ","Kajian Awam: ")+if(publicResearch)uiLabel("On","Aktif") else uiLabel("Off","Tidak Aktif"),{
@@ -267,6 +277,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 AksaraButton(uiLabel("Fallback: ","Laluan sandaran: ")+if(billingFallback)uiLabel("On","Aktif") else uiLabel("Off","Tidak Aktif"),{
                     billingFallback=!billingFallback;confirm=false
                 },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
+                }
                 val allowedBudget=budget.toIntOrNull()?.takeIf{it in 1..131072}
                 val allowedCalls=calls.toIntOrNull()?.takeIf{it in 1..20}
                 if(confirm){
@@ -274,7 +285,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     if(provider.id=="openai"||provider.id=="gemini")AksaraText(uiLabel("Premium media requires an explicit /agent run premiumimage, premiumedit, premiumvideo or premiumanimate command. Generation charges are separate from text tokens; cancelling locally may not cancel billing.","Media premium memerlukan arahan eksplisit /agent run premiumimage, premiumedit, premiumvideo atau premiumanimate. Caj penjanaan berasingan daripada token teks; pembatalan tempatan mungkin tidak membatalkan caj."),size=10f,color=AksaraColors.muted)
                     if(saved.toolCalling&&(allowedCalls?:0)>=2)AksaraText(uiLabel("Explicit supported native tool requests may use one additional model call for selection, within the per-task allowance.","Permintaan tool native yang disokong secara eksplisit boleh menggunakan satu panggilan model tambahan untuk pemilihan, dalam had setiap tugasan."),size=10f,color=AksaraColors.muted)
                     if(publicResearch)AksaraText(uiLabel("Explicit public research topics may be sent to built-in Gateway search providers for evidence; synthesis uses your personal model. Do not include confidential information.","Topik kajian awam eksplisit mungkin dihantar kepada provider carian Gateway untuk bukti; sintesis menggunakan model peribadi. Jangan sertakan maklumat sulit."),size=10f,color=AksaraColors.muted)
-                    if(billingFallback)AksaraText(if(automaticAccess)uiLabel("Before output, HTTP 402, 429, 502, 503, 504 or connection failure or timeout may route eligible text to Adaptive. The first request may still incur charges. Protected context stays local.","Sebelum output, HTTP 402, 429, 502, 503, 504 atau kegagalan sambungan atau had masa boleh menghalakan teks yang layak kepada Adaptive. Permintaan pertama mungkin masih dikenakan caj. Konteks terlindung kekal tempatan.") else uiLabel("On HTTP 402 before output, eligible text and bounded non-sensitive history may go to Adaptive. Memory notes, attachments and protected context stay local.","Pada HTTP 402 sebelum output, teks layak dan sejarah tidak sensitif terhad mungkin dihantar kepada Adaptive. Nota memori, lampiran dan konteks terlindung kekal tempatan."),size=10f,color=AksaraColors.muted)
+                    if(billingFallback)AksaraText(if(automaticAccess)uiLabel("Before output, HTTP 402, 429, 502, 503, 504 or connection failure or timeout may route eligible text and bounded complete non-sensitive history to Adaptive. The first request may still incur charges. Memory notes, attachments and protected context stay local.","Sebelum output, HTTP 402, 429, 502, 503, 504 atau kegagalan sambungan atau had masa boleh menghalakan teks yang layak dan sejarah lengkap tidak sensitif yang terhad kepada Adaptive. Permintaan pertama mungkin masih dikenakan caj. Nota memori, lampiran dan konteks terlindung kekal tempatan.") else uiLabel("On HTTP 402 before output, eligible text and bounded non-sensitive history may go to Adaptive. Memory notes, attachments and protected context stay local.","Pada HTTP 402 sebelum output, teks layak dan sejarah tidak sensitif terhad mungkin dihantar kepada Adaptive. Nota memori, lampiran dan konteks terlindung kekal tempatan."),size=10f,color=AksaraColors.muted)
                     if(automaticAccess)AksaraText(uiLabel("Personal calls are allowed on deep or high-effort requests; other requests use Adaptive and its existing context-sharing policy.","Panggilan peribadi dibenarkan untuk permintaan mendalam atau usaha tinggi; permintaan lain menggunakan Adaptive dan polisi perkongsian konteks sedia ada."),size=10f,color=AksaraColors.muted)
                 }
                 AksaraButton(if(confirm)uiLabel("Confirm","Sahkan") else if(automaticAccess)uiLabel("Use with Adaptive","Guna dengan Adaptive") else uiLabel("Use BYOK","Guna BYOK"),{
@@ -326,7 +337,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             modifier=Modifier.fillMaxWidth().bringIntoViewRequester(requester).onFocusChanged{focused=it.isFocused}.padding(9.dp),singleLine=true,enabled=enabled,
             keyboardOptions=KeyboardOptions(keyboardType=if(password)KeyboardType.Password else KeyboardType.Text),
             visualTransformation=if(password)PasswordVisualTransformation() else VisualTransformation.None,
-            textStyle=TextStyle(color=AksaraUnifiedGlass.primary,fontSize=12.sp),
+            textStyle=TextStyle(color=liquidGlassOrdinaryTextInk(AksaraUnifiedGlass.primary),fontSize=12.sp),
             decorationBox={inner->Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterStart){
                 if(password&&value.isEmpty()) AksaraText(uiLabel("Enter your API key","Masukkan kunci API"),Modifier.fillMaxWidth(),size=12f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
                 inner()

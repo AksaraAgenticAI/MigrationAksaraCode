@@ -20,6 +20,16 @@ class AttachmentContinuityTest {
         assertTrue(AttachmentContinuity.references("Apa kandungan fail tadi?",listOf("lain-lain.bin")))
         assertFalse(AttachmentContinuity.references("Berapakah cuaca di Johor?",listOf("lagu.mp3")))
     }
+    @Test fun staleAttachmentHintsDoNotPreemptOrdinaryChat() {
+        val names=listOf("old.pdf")
+        assertFalse(AttachmentContinuity.shouldReuse("Apa itu fail PDF?",names,false))
+        assertFalse(AttachmentContinuity.explicitReference("Apa itu fail PDF?",names))
+        assertTrue(AttachmentContinuity.explicitReference("Rumuskan pdf tadi",names))
+        assertTrue(AttachmentContinuity.explicitReference("Read old.pdf",names))
+        assertFalse(AttachmentContinuity.shouldReuse("Jangan guna fail tadi",names,true))
+        assertTrue(AttachmentContinuity.shouldReuse("bagi full lirik",listOf("lagu.mp3"),true))
+        assertFalse(AttachmentContinuity.shouldReuse("bagi full lirik",listOf("lagu.mp3"),false))
+    }
     @Test fun rejectsExpiredGeminiReceiptsButKeepsInlineMedia() {
         val base=1000L
         assertTrue(AttachmentContinuity.receiptValid(retained("lagu.mp3",base,"[\"signedReceipt\"]"),

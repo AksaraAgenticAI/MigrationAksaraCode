@@ -5,6 +5,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AksaraContinuousLearningTest {
+    @Test fun revisionsPreserveProvenanceButForgetRemovesPriorReferences(){
+        val a=AksaraContinuousLearning.stampFactChanges(SavedConversationContext(summary="unrelated"),
+            "[Pengetahuan pengguna] Projek utama => Cedar",10,"u1")
+        assertEquals("unrelated",a.summary)
+        val b=AksaraContinuousLearning.stampFactChanges(a,"[Pengetahuan pengguna] Projek utama => Orchid",20,"u2","reported_change")
+        val stamp=b.learning.factStamps.single()
+        assertEquals("u1",stamp.previous.single().sourceMessageId)
+        assertEquals("reported_change",stamp.previous.single().supersededBy)
+        assertEquals(b.learning.factStamps,LearningLedger.decode(b.learning.encode()).factStamps)
+        val c=AksaraContinuousLearning.stampFactChanges(b,"",30,"u3")
+        assertTrue(c.learning.factStamps.single().forgotten)
+        assertTrue(c.learning.factStamps.single().previous.isEmpty())
+    }
     @Test fun ownerFactCorrectionAdvancesTimestampAndRevision() {
         val first = AksaraContinuousLearning.stampFactChanges(SavedConversationContext(),
             "[Pengetahuan pengguna] Aksara architecture => old design", 10)
@@ -64,12 +77,14 @@ class AksaraContinuousLearningTest {
         assertEquals(4,edited.learning.skills.single().revision)
         assertTrue(edited.learning.skills.single().retired)
     }
-    @Test fun legacyOverflowRemainsEditableAndIsNotSilentlyPromoted(){
+    @Test fun legacyOverflowMigratesWithoutDroppingSkills(){
         val notes=(1..41).joinToString("\n"){"[Kemahiran Aksara] Topik $it => uji prosedur"}
         val restored=AksaraContinuousLearning.restore(SavedConversationContext(memoryNotes=notes))
-        assertEquals(0,restored.skillLedgerRevision)
+        assertEquals(1,restored.skillLedgerRevision)
         assertEquals(notes,restored.memoryNotes)
-        assertFalse(AksaraContinuousLearning.canRepresentNotes(notes))
+        assertEquals(41,restored.learning.skills.size)
+        assertEquals(41,my.aksara.nativeapp.core.storage.LearningLedger.decode(restored.learning.encode()).skills.size)
+        assertTrue(AksaraContinuousLearning.canRepresentNotes(notes))
     }
     @Test fun noLearningWhenOffAndRateLimit(){
         val s=SavedConversationContext(memoryEnabled=false)

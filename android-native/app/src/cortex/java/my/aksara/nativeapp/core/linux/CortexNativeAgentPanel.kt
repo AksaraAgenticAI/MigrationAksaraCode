@@ -1,5 +1,9 @@
 package my.aksara.nativeapp.core.linux
 
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,7 +59,7 @@ private fun AgentMarkdown(value:String) {
 @Composable
 internal fun CortexAgentBubble(slot:CortexSlot,value:String,fromUser:Boolean,status:String?=null,onMenu:((String)->Unit)?=null){
     if(value.isEmpty())return
-    val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Guest") else when(slot){CortexSlot.MAIN->"SSH Terminal";CortexSlot.OPENCODE->"OpenCode Agent";CortexSlot.HERMES->"Hermes Agent"}
+    val name=if(fromUser)(LocalAksaraAccount.current?.name?:"Developer") else when(slot){CortexSlot.MAIN->"SSH Terminal";CortexSlot.OPENCODE->"OpenCode Agent";CortexSlot.HERMES->"Hermes Agent"}
     val bubbleShape=RoundedCornerShape(22.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=4.dp)){
         val cap=maxWidth*(if(fromUser).85f else .94f)
@@ -133,12 +137,16 @@ private fun CortexArtifactCard(entry:CortexPreviewRuntime.StorageEntry,onOpen:()
 }
 
 @Composable
-internal fun AgentField(label:String,value:String,limit:Int=160,onValue:(String)->Unit) {
+internal fun AgentField(label:String,value:String,limit:Int=160,placeholder:String=uiLabel("Default / Empty","Lalai / Kosong"),onValue:(String)->Unit) {
+    val requester=remember{BringIntoViewRequester()}
+    var focused by remember{mutableStateOf(false)}
+    val keyboardInset=WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(focused,keyboardInset){if(focused)requester.bringIntoView()}
     Text(label,color=uiTextColor(agentMuted),fontSize=11.sp)
     BasicTextField(value=value,onValueChange={onValue(it.take(limit))},singleLine=true,
         textStyle=AksaraTypography.style(size=12f,color=uiTextColor(agentText)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(uiAccent()),
-        modifier=Modifier.fillMaxWidth().border(1.dp,agentEdge,RoundedCornerShape(10.dp)).padding(9.dp),
-        decorationBox={inner->Box{if(value.isEmpty())Text(uiLabel("Default / Empty","Lalai / Kosong"),color=uiTextColor(agentMuted),fontSize=12.sp);inner()}})
+        modifier=Modifier.fillMaxWidth().bringIntoViewRequester(requester).onFocusChanged{focused=it.isFocused}.background(AksaraUnifiedGlass.primary.copy(alpha=.06f),RoundedCornerShape(10.dp)).padding(9.dp),
+        decorationBox={inner->Box{if(value.isEmpty())Text(placeholder,color=uiTextColor(agentMuted),fontSize=12.sp);inner()}})
 }
 
 @Composable
@@ -217,7 +225,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
                 TextButton(onClick={controller.cancel(slot)},enabled=s.status!="Cancelling",contentPadding=PaddingValues(4.dp)){Text(uiLabel("Stop","Henti"),color=agentRed,fontSize=11.sp)}
             }
             if(s.liveDetail.isNotBlank())Text(s.liveDetail,color=uiTextColor(agentMuted),fontSize=10.sp,maxLines=2)
-            LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=uiAccent())
+            LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
         }
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(5.dp)) content@{
         if(!controller.historyReady(slot)){Text(uiLabel("Loading agent history…","Memuatkan sejarah agent…"),color=uiTextColor(agentMuted),fontSize=11.sp);return@content}
@@ -247,7 +255,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         }
         if(s.operation=="install"&&(busy||s.stages.isNotEmpty()||s.status=="Failed")) {
             Text(uiLabel("Native Installation Progress","Kemajuan Pemasangan Native"),color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=14.sp)
-            LinearProgressIndicator(progress={completed.toFloat()/stages.size},modifier=Modifier.fillMaxWidth(),color=uiAccent())
+            LinearProgressIndicator(progress={completed.toFloat()/stages.size},modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
             for((key,label)in stages.filterNot{it.first in setOf("compatibility","dependencies")}){
                 val value=when(s.stages[key]){"completed"->if(key in setOf("launcher","receipt"))"Verified" else "Completed";"running"->if(busy)"Running" else "Interrupted";else->if(busy)"Pending" else if(s.status=="Installed")"Skipped" else "Not Run"}
                 AgentLine(label,uiStatusLabel(value),AksaraSemanticColour.status(value))
@@ -572,9 +580,6 @@ private fun ProjectTools(slot:CortexSlot,vm:CortexPreviewViewModel){
     var shellMode by remember(slot){mutableStateOf(false)}
     var targets by remember(slot){mutableStateOf(emptyList<CortexProject>())}
     var selected by remember(slot){mutableStateOf<CortexProject?>(null)}
-    var buffer by remember(slot){mutableStateOf<CortexProjectBuffer?>(null)}
-    var files by remember(slot){mutableStateOf(emptyList<String>())}
-    var path by remember(slot){mutableStateOf("")}
     var status by remember(slot){mutableStateOf("")}
     var session by remember(slot){mutableStateOf("")}
     var prompt by remember(slot){mutableStateOf("")}
@@ -586,7 +591,7 @@ private fun ProjectTools(slot:CortexSlot,vm:CortexPreviewViewModel){
     val done=uiLabel("Completed","Selesai")
     fun result(rows:List<String>)=if(rows.isEmpty())empty else rows.joinToString("\n").take(12000)
     fun select(target:CortexProject?){
-        selected=target;shellMode=false;files=emptyList();status="";session="";prompt="";path="";confirm=false
+        selected=target;shellMode=false;status="";session="";prompt="";confirm=false
     }
     AgentButton(uiLabel("Local and SSH Projects","Projek Tempatan dan SSH"),!busy){
         select(null)
@@ -609,32 +614,7 @@ private fun ProjectTools(slot:CortexSlot,vm:CortexPreviewViewModel){
         AgentButton(uiLabel("Interactive Agent","Agent Interaktif")+" · "+slot.label+" · "+target.name,!busy){
             vm.launchAgent(slot,"agent",project=target)
         }
-        AgentButton(uiLabel("Browse Source","Semak Sumber"),!busy){
-            if(!controller.inspect(slot,"project-files",project=request){rows->
-                files=rows.filter{CortexArtifacts.sourceSuffix(it)!=null}
-                status=if(files.isEmpty())result(rows) else ""
-            })status=unavailable
-        }
-        if(files.isNotEmpty())Column(Modifier.heightIn(max=180.dp).verticalScroll(rememberScrollState())){
-            files.forEach{entry->AgentButton(entry,!busy){path=entry;files=emptyList()}}
-        }
-        AgentField(uiLabel("Project file","Fail projek"),path){path=it}
-        fun openSource(relative:String,position:Pair<Int,Int>?=null){
-            val open=request.copy(path=relative)
-            if(!controller.inspect(slot,"project-read",project=open){rows->
-                val data=rows.singleOrNull()?.takeIf{it.startsWith("source:")}
-                val source=data?.let{runCatching{String(java.util.Base64.getDecoder().decode(it.removePrefix("source:")),Charsets.UTF_8)}.getOrNull()}
-                val offset=if(position==null)0 else source?.let{CortexArtifacts.sourceOffset(it,position.first,position.second)}
-                if(source==null||offset==null)status=unavailable
-                else{status="";path=relative;buffer=CortexProjectBuffer(open,slot,source,offset)}
-            })status=unavailable
-        }
-        AgentButton(uiLabel("Open Source Editor","Buka Editor Sumber"),!busy&&CortexArtifacts.sourceSuffix(path)!=null){
-            openSource(path)
-        }
-        listOf("changes" to uiLabel("Git Status","Status Git"),"diff" to uiLabel("Git Diff","Perbezaan Git")).forEach{(kind,label)->
-            AgentButton(label,!busy){if(!controller.inspect(slot,kind,project=request){status=result(it)})status=unavailable}
-        }
+        CortexProjectFiles(slot,vm,target)
         AgentButton(if(shellMode)uiLabel("Switch to Agent","Tukar ke Agent") else uiLabel("Switch to Shell Command","Tukar ke Arahan Shell"),!busy){
             shellMode=!shellMode;prompt="";confirm=false
         }
@@ -657,8 +637,8 @@ private fun ProjectTools(slot:CortexSlot,vm:CortexPreviewViewModel){
                 if(shellMode){
                     if(!controller.inspect(slot,"project-shell",project=request.copy(prompt=prompt)){status=result(it)})status=unavailable
                 }else if(!controller.inspect(slot,"project-turn",project=request.copy(prompt=prompt,session=session,progress={event,n->status=event+" · "+tools+" "+n})){rows->
-                    val event=runCatching{org.json.JSONObject(rows.last())}.getOrNull()
-                    if(event!=null&&event.optString("type")=="result"){
+                    val event=CortexNativeAgentEngine.projectResult(rows,session)
+                    if(event!=null){
                         session=event.optString("session")
                         status=done+" · "+tools+" "+event.optInt("tools")+"\n"+event.optString("answer")
                     }else status=unavailable
@@ -666,11 +646,65 @@ private fun ProjectTools(slot:CortexSlot,vm:CortexPreviewViewModel){
             }
             AgentButton(uiLabel("Cancel","Batal")){confirm=false}
         }
-        buffer?.let{open->
-            key(open){
-                CortexArtifactPreview(open.request.path,vm,onClose={buffer=null},onExport={},buffer=open,
-                    onDefinition={file,line,column->openSource(file,line to column)})
+    }
+    if(status.isNotBlank())SelectionContainer{Text(status,color=uiTextColor(agentText),fontSize=12.sp)}
+}
+
+@Composable
+internal fun CortexProjectFiles(slot:CortexSlot,vm:CortexPreviewViewModel,target:CortexProject){
+    val controller=vm.nativeAgents
+    val busy=controller.isBusy(slot)
+    val request=CortexProjectRequest(target)
+    var buffer by remember(slot,target.revision){mutableStateOf<CortexProjectBuffer?>(null)}
+    var files by remember(slot,target.revision){mutableStateOf(emptyList<String>())}
+    var path by remember(slot,target.revision){mutableStateOf("")}
+    var status by remember(slot,target.revision){mutableStateOf("")}
+    var showWorkloads by remember(slot,target.revision){mutableStateOf(false)}
+    val unavailable=uiLabel("Operation unverified. Check the profile and connection before retrying.","Operasi belum disahkan. Semak profil dan sambungan sebelum mencuba lagi.")
+    val empty=uiLabel("No entries","Tiada entri")
+    fun result(rows:List<String>)=if(rows.isEmpty())empty else rows.joinToString("\n").take(12000)
+    AgentButton(uiLabel("Browse Source","Semak Sumber"),!busy){
+        if(!controller.inspect(slot,"project-files",project=request){rows->
+            files=rows.filter{CortexArtifacts.sourceSuffix(it)!=null}
+            status=if(files.isEmpty())result(rows) else ""
+        })status=unavailable
+    }
+    if(files.isNotEmpty())Column(Modifier.heightIn(max=180.dp).verticalScroll(rememberScrollState())){
+        files.forEach{entry->AgentButton(entry,!busy){path=entry;files=emptyList()}}
+    }
+    AgentField(uiLabel("Project file","Fail projek"),path){path=it}
+    fun openSource(relative:String,position:Pair<Int,Int>?=null){
+        val open=request.copy(path=relative)
+        if(!controller.inspect(slot,"project-read",project=open){rows->
+            val data=rows.singleOrNull()?.takeIf{it.startsWith("source:")}
+            val source=data?.let{runCatching{String(java.util.Base64.getDecoder().decode(it.removePrefix("source:")),Charsets.UTF_8)}.getOrNull()}
+            val offset=if(position==null)0 else source?.let{CortexArtifacts.sourceOffset(it,position.first,position.second)}
+            if(source==null||offset==null)status=unavailable
+            else{status="";path=relative;buffer=CortexProjectBuffer(open,slot,source,offset)}
+        })status=unavailable
+    }
+    AgentButton(uiLabel("Open Source Editor","Buka Editor Sumber"),!busy&&CortexArtifacts.sourceSuffix(path)!=null){
+        openSource(path)
+    }
+    listOf("changes" to uiLabel("Git Status","Status Git"),"diff" to uiLabel("Git Diff","Perbezaan Git")).forEach{(kind,label)->
+        AgentButton(label,!busy){if(!controller.inspect(slot,kind,project=request){status=result(it)})status=unavailable}
+    }
+    AgentButton(uiLabel("Workspace Skills","Skill Ruang Kerja"),!busy){
+        if(!controller.inspect(slot,"project-skills",project=request){status=result(it)})status=unavailable
+    }
+    AgentButton("Verify Toolchain",!busy){showWorkloads=!showWorkloads}
+    if(showWorkloads){
+        CortexNativeAgentEngine.projectWorkloads.forEach{tool->
+            AgentButton(tool,!busy){
+                status=""
+                if(!controller.inspect(slot,"project-verify",project=request.copy(path=tool)){status=result(it)})status=unavailable
             }
+        }
+    }
+    buffer?.let{open->
+        key(open){
+            CortexArtifactPreview(open.request.path,vm,onClose={buffer=null},onExport={},buffer=open,
+                onDefinition={file,line,column->openSource(file,line to column)})
         }
     }
     if(status.isNotBlank())SelectionContainer{Text(status,color=uiTextColor(agentText),fontSize=12.sp)}

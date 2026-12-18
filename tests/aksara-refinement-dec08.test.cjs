@@ -8,11 +8,13 @@ const read=p=>fs.readFileSync(p,'utf8');
 
 test('Memory and reporting reuse existing actions with centered layouts and one selector',()=>{
  const settings=read(chat+'AksaraSettings.kt'),memory=read(chat+'AksaraMemoryContent.kt');
- assert.ok(settings.includes('AksaraSettingsRow(uiLabel("Privacy","Privasi"),"shield",{notice="";privacyPage=true})'));
+ assert.ok(settings.includes('AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{notice="";privacyPage=true},navigationInk=true)'));
  assert.ok(settings.includes('privacyPage->uiLabel("Privacy","Privasi")'));
  assert.ok(settings.includes('AksaraPrivacyDataControl(onErase=onErase,enabled=state.loaded&&!state.busy)'));
  assert.ok(read(chat+'AksaraPrivacyDataControl.kt').includes('AksaraCompactSelector(uiLabel("Access Lock","Kunci Akses")'));
- assert.ok(read(root+'main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt').includes('"track-lock" to listOf('));
+ const artwork=read(root+'main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt');
+ assert.ok(artwork.includes('"track-lock" to "lock"'));
+ assert.ok(artwork.includes('"lock" to R.drawable.humanistic_lock'));
  const header=read(chat+'AksaraGlassModal.kt');
  assert.match(settings,/AksaraDialogHeader\(/);
  assert.match(header,/fun AksaraDialogHeader\(/);
@@ -40,19 +42,25 @@ test('Cortex advanced catalog is offline and retains copy-only execution boundar
  assert.equal(new Set(rows.map(x=>x.slice(0,2).join(':'))).size,150);
  assert.ok(rows.every(x=>x.length===7&&x.every(Boolean)));
  const c=read(cortex+'CortexPreviewScreen.kt'),lib=read(cortex+'CortexAdvancedTutorials.kt');
- assert.ok(c.includes('cortexTutorials+CortexAdvancedTutorials.load(context)'));
+ assert.ok(c.includes('CortexAdvancedTutorials.load(context,english)'));
+ assert.ok(c.includes('if(english)cortexTutorials.map{it.englishCopy()} else cortexTutorials.map{it.malayCopy()}'));
+ const ms=read(root+'cortex/assets/cortex-advanced-tutorials-ms.tsv').trim().split('\n').map(x=>x.split('\t'));
+ assert.equal(ms.length,rows.length);
+ for(let i=0;i<rows.length;i++){assert.equal(ms[i].length,6);assert.deepEqual(ms[i].slice(0,2),rows[i].slice(0,2));assert.ok(ms[i].every(Boolean));}
+ assert.ok(lib.includes('malayCopy(tutorial,translated)'));
  assert.ok(c.includes('CortexClipboardHistory.copy(context,step.title,step.command,persist=true)'));
  assert.ok(lib.includes('context.assets.open(asset)'));
  assert.ok(!lib.includes('ProcessBuilder'));
 });
 test('Clipboard stores explicit tutorial copies; no auto-send, bounded history',()=>{
- const c=read(cortex+'CortexPreviewScreen.kt'),h=read(cortex+'CortexClipboardHistory.kt');
+ const c=read(cortex+'CortexPreviewScreen.kt'),h=read(root+'main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt');
  assert.ok(h.includes('const val LIMIT=100'));
  assert.ok(h.includes('.filter(::eligible).distinct().take(LIMIT)'));
  assert.ok(h.includes('if(persist&&eligible(text))'));
  assert.ok(c.includes('CortexClipboardHistory.copy(getApplication<Application>(), "Aksara Cortex", text, persist=false)'));
  assert.ok(c.includes('setInput(item);closeDialog()'));
- assert.ok(c.includes('CortexClipboardHistory.clear()'));
+ assert.ok(c.includes('CortexClipboardHistory.clear(context)'));
+  assert.ok(h.includes('remove("clipboard_history")'));
 });
 test('Ambient greeting remains route-independent and never writes session or memory rows',()=>{
  const a=read(chat+'AmbientIntelligence.kt'),s=read(chat+'AksaraScreen.kt');
@@ -65,7 +73,7 @@ test('Ambient greeting remains route-independent and never writes session or mem
  assert.ok(a.includes('if(islandMutable.value==expected&&expected.remaining(now)==0L)islandMutable.value=null'));
  assert.ok(s.includes('LaunchedEffect(ambientPresentation)'));
  assert.ok(s.includes('vm.ambient.expireIsland(event)'));
- assert.ok(s.includes('if(message!=null&&ambientEligible)vm.ambient.publishIsland(message,ambientEpoch)'));
+ assert.ok(s.includes('if(message!=null&&ambientEligible)vm.ambient.publishIsland(message,ambientEpoch,allowSaraReminders=latestSaraAmbientMode)'));
  assert.ok(!s.includes('vm.ambient.freezeVisible(ambientEpoch)'));
  assert.ok(!s.includes('opening?.let{vm.ambient.consume(it.epoch)}'));
  assert.ok(!a.includes('SessionStore'));

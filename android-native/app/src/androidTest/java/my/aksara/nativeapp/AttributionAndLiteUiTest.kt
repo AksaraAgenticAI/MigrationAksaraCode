@@ -17,6 +17,33 @@ import org.junit.Test
 class AttributionAndLiteUiTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
 
+    @Test fun packagedHumanisticInkArtworkDecodesInColorWithTransparentBounds() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val assets = my.aksara.nativeapp.core.design.HumanisticArtwork.inkArtworkResources()
+        assertEquals(92,assets.size)
+        assets.forEach { (id,res) ->
+            val bitmap = android.graphics.BitmapFactory.decodeResource(context.resources,res,
+                android.graphics.BitmapFactory.Options().apply { inScaled=false; inPreferredConfig=Bitmap.Config.ARGB_8888 })
+                ?: throw AssertionError("Cannot decode Humanistic artwork: $id")
+            try {
+                assertEquals(id,96,bitmap.width)
+                assertEquals(id,96,bitmap.height)
+                val pixels=IntArray(bitmap.width*bitmap.height)
+                bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height)
+                org.junit.Assert.assertTrue("$id lacks transparent bounds",pixels.any { Color.alpha(it)==0 })
+                val visible=pixels.filter { Color.alpha(it)>=192 }
+                org.junit.Assert.assertTrue("$id has no visible artwork",visible.isNotEmpty())
+                val colored=visible.count {
+                    val r=Color.red(it);val g=Color.green(it);val b=Color.blue(it)
+                    val high=maxOf(r,g,b);val low=minOf(r,g,b)
+                    high>=70 && high-low>=16 && !(b>r+35 && b>g+25)
+                }
+                org.junit.Assert.assertTrue("$id must contain colored, non-blue visible pixels",
+                    colored>=visible.size*.95)
+            } finally { bitmap.recycle() }
+        }
+    }
+
     @Test fun coldAndRestoredLaunchExposeChatImmediatelyWithoutComposeSplash() {
         compose.mainClock.autoAdvance = false
         var restored by androidx.compose.runtime.mutableStateOf(false)
@@ -37,7 +64,7 @@ class AttributionAndLiteUiTest {
 
     @Test fun systemLaunchRetainsBrandedResourcesWithoutRetiredComposeArtwork() {
         compose.setContent { my.aksara.nativeapp.feature.splash.AksaraSplashContent() }
-        compose.onNodeWithText("AKSARA A.I.").assertDoesNotExist()
+        compose.onNodeWithText("AKSARA").assertDoesNotExist()
         compose.onNodeWithText("ANTARA AKSARA DAN CODE").assertDoesNotExist()
         compose.onNodeWithTag("aksara-splash-screen").assertDoesNotExist()
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
@@ -47,7 +74,7 @@ class AttributionAndLiteUiTest {
         org.junit.Assert.assertTrue(theme.resolveAttribute(android.R.attr.windowSplashScreenBackground,color,true))
         assertEquals(context.getColor(R.color.aksara_launch_midnight),color.data)
         org.junit.Assert.assertTrue(theme.resolveAttribute(android.R.attr.windowSplashScreenAnimatedIcon,icon,true))
-        assertEquals(R.drawable.aksara_icon_transparent,icon.resourceId)
+        assertEquals(R.drawable.aksara_launch_logo_inset,icon.resourceId)
     }
 
     @Test fun actualProviderIsAttachedToIndividualMessage() {
@@ -114,17 +141,42 @@ class AttributionAndLiteUiTest {
         var picked = ""
         compose.setContent { AksaraScreen(ChatState(loaded = true),initialOverlay = "attachments",
             onPickAttachment = { picked = it }) }
-        listOf("Camera Vision","Photos","Documents","Skill Plugins","MCP Plugins").forEach {
+        listOf("Camera Vision","Photos","Documents","Connector","Web Search","Smart Clipboard").forEach {
             compose.onNodeWithText(it).assertExists()
         }
-        listOf("Video","Audio","Kod").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        listOf("Record Video","Video","Audio","Kod").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithText("Documents").performClick()
         compose.runOnIdle { assertEquals("Dokumen",picked) }
     }
 
+    @Test fun connectorOwnsSkillAndMcpDirectory() {
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
+        compose.onNodeWithText("Skills").assertDoesNotExist()
+        compose.onNodeWithText("Connector").performClick()
+        compose.onNodeWithText("Skill").assertExists()
+        compose.onNodeWithText("MCP").assertExists()
+        compose.onNodeWithText("Google Workspace").assertExists()
+        compose.onNodeWithText("MCP Plugins").assertDoesNotExist()
+    }
+
+    @Test fun attachmentWebSearchOpensInformationalDialogWithoutSelector() {
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
+        compose.onNodeWithText("On").assertDoesNotExist()
+        compose.onNodeWithText("Off").assertDoesNotExist()
+        compose.onNodeWithText("Web Search").performClick()
+        compose.onNodeWithText("Always available").assertExists()
+        compose.onNodeWithText("Aksara searches the web when needed\nfor relevant, up-to-date information.").assertExists()
+    }
+
+    @Test fun attachmentHidesDedicatedRecordVideoShortcut() {
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
+        compose.onNodeWithText("Record Video").assertDoesNotExist()
+        compose.onNodeWithText("Camera Vision").assertExists()
+    }
+
     @Test fun currentWelcomeStartersAndIdleComposer() {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
-        listOf("Who am i","Quote Filsafat","Puisi Gaya Bebas").forEach {
+        listOf("Beyond the Code","Words of Wisdom","Puisi Gaya Bebas").forEach {
             compose.onNodeWithText(it).assertExists()
         }
         compose.onNodeWithText("The Coder Poet").assertDoesNotExist()
@@ -168,7 +220,7 @@ class AttributionAndLiteUiTest {
 
     @Test fun smartComposerIdleAndTypingKeepVoiceAndConditionalSend() {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }
-        val editor=compose.onNodeWithTag("input").assert(hasContentDescription("Write a message to Aksara A.I"))
+        val editor=compose.onNodeWithTag("input").assert(hasContentDescription("Write a message to Aksara"))
         compose.onNodeWithTag("thinking-glass-button").assertDoesNotExist()
         compose.onNodeWithTag("send-glass-button").assertDoesNotExist()
         compose.onNodeWithTag("voice-composer-button").assertExists()

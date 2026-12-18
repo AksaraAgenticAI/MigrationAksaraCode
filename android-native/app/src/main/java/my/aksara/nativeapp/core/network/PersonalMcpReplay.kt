@@ -8,13 +8,26 @@ import org.json.JSONObject
  * Native response blocks are replayed unchanged to preserve opaque thinking signatures.
  * Only a validated selection and the actual, separately approved tool result may advance it.
  */
+/** Request serialization ceilings, not model token limits. The gateway's
+ * existing protocol remains separate from direct provider inference. */
+internal object McpRequestBudget {
+    const val GATEWAY_CHARS=32_000
+    const val DIRECT_CHARS=128_000
+    const val REPLAY_CHARS=240_000
+    fun questionChars(direct:Boolean)=if(direct)DIRECT_CHARS else GATEWAY_CHARS
+    fun catalogueChars(direct:Boolean,contextChars:Int,requestChars:Int):Int =
+        minOf(18_000,(questionChars(direct)-3_000-contextChars-requestChars-10_000).coerceAtLeast(0))
+    fun observationChars(direct:Boolean,contextChars:Int,catalogueChars:Int,requestChars:Int):Int =
+        (questionChars(direct)-3_000-contextChars-catalogueChars-requestChars).coerceIn(0,if(direct)24_000 else 10_000)
+}
+
 internal class PersonalMcpReplay(private val provider:String,question:String){
     private val history=JSONArray()
     private var pending:String?=null
     private val ids=mutableSetOf<String>()
     init{
         require(provider in setOf("gemini","anthropic","openrouter","openai","deepseek","groq","mistral"))
-        require(question.isNotBlank()&&question.length<=32000)
+        require(question.isNotBlank()&&question.length<=McpRequestBudget.DIRECT_CHARS)
         if(provider=="gemini")history.put(JSONObject().put("role","user")
             .put("parts",JSONArray().put(JSONObject().put("text",question))))
         else history.put(JSONObject().put("role","user").put("content",question))
@@ -22,7 +35,7 @@ internal class PersonalMcpReplay(private val provider:String,question:String){
 
     fun requestHistory():JSONArray{
         check(pending==null){"MCP result missing for the pending provider call."}
-        require(history.toString().length<=240000){"MCP replay context limit reached."}
+        require(history.toString().length<=McpRequestBudget.REPLAY_CHARS){"MCP replay context limit reached."}
         return JSONArray(history.toString())
     }
 

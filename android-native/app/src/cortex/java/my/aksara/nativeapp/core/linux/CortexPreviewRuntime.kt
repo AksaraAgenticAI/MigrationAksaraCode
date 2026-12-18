@@ -109,15 +109,22 @@ internal object CortexPreviewRuntime {
         val payload = runCatching { workstationManifest(context).getLong("payloadBytes") }.getOrDefault(0L)
         val size = if (payload > 0) String.format(java.util.Locale.US, "%.2f GiB", payload / 1073741824.0) else ""
         val space = if (payload > 0) String.format(java.util.Locale.US, "%.2f GiB", requiredStorage(payload, isBasic(context)) / 1073741824.0) else ""
-        if(english){
-            val suffix=if(space.isNotEmpty()) " Recommended free storage: $space." else ""
-            return if(isBasic(context)) "Ubuntu Workstation, OpenCode and Hermes will be downloaded"+(if(size.isNotEmpty()) " ($size)" else "")+". Internet connection required."+suffix
-            else "Ubuntu Workstation, OpenCode and Hermes are bundled. Installation does not require Internet."+suffix
-        }
-        val suffix = if (space.isNotEmpty()) " Ruang kosong disyorkan: " + space + "." else ""
-        return if (isBasic(context)) "Ubuntu Workstation, OpenCode dan Hermes akan dimuat turun" +
-            (if (size.isNotEmpty()) " (" + size + ")" else "") + ". Internet diperlukan." + suffix
-        else "Ubuntu Workstation, OpenCode dan Hermes telah disertakan. Pemasangan tidak memerlukan internet." + suffix
+        val basic=isBasic(context)
+        return buildList {
+            if(english){
+                if(basic){
+                    if(size.isNotEmpty())add("Download size: $size")
+                    add("Internet connection required.")
+                }else add("Ubuntu Workstation, OpenCode and Hermes are bundled. Installation does not require Internet.")
+                if(space.isNotEmpty())add("Recommended free storage: $space.")
+            }else{
+                if(basic){
+                    if(size.isNotEmpty())add("Saiz muat turun: $size")
+                    add("Internet diperlukan.")
+                }else add("Ubuntu Workstation, OpenCode dan Hermes telah disertakan. Pemasangan tidak memerlukan internet.")
+                if(space.isNotEmpty())add("Ruang kosong disyorkan: $space.")
+            }
+        }.joinToString("\n")
     }
 
     private fun requiredStorage(payload: Long, basic: Boolean): Long =

@@ -8,14 +8,15 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 test("Minor adjustment menu positions are exact", () => {
   const attachments = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AttachmentsPopover.kt");
-  assert.ok(attachments.indexOf('AttachmentMenuItem("Plugins"') < attachments.indexOf('AttachmentMenuItem("Photos"'));
+  const rootMenu=attachments.slice(attachments.indexOf('internal val attachmentMenuItems'),attachments.indexOf('/** Anchored'));
+  assert.deepEqual([...rootMenu.matchAll(/AttachmentMenuItem\("([^"]+)"/g)].map(m=>m[1]),['Camera Vision','Photos','Documents','Connector','Web Search','Smart Clipboard']);
 
   const hub = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraHub.kt");
-  assert.ok(hub.indexOf('HubDestination("Sastera"') < hub.indexOf('HubDestination("Image Generation"'));
+  assert.ok(hub.indexOf('HubDestination("Literature"') < hub.indexOf('HubDestination("Image Generation"'));
 
   const settings = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt");
   const report = settings.indexOf('AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah")');
-  const about = settings.indexOf('AksaraSettingsRow(uiLabel("About Aksara"');
+  const about = settings.indexOf('AksaraSettingsRow(uiLabel("About"');
   assert.ok(report >= 0 && about > report);
 });
 
@@ -24,7 +25,7 @@ test("Aksara Linux Settings mirrors Report a Problem before About", () => {
   const settingsStart = linux.indexOf('"Settings" -> {');
   const settingsEnd = linux.indexOf('"Account" -> LocalAccountSettings()', settingsStart);
   const settings = linux.slice(settingsStart, settingsEnd);
-  assert.ok(settings.indexOf('AksaraSettingsRow("Report a Problem"') < settings.indexOf('AksaraSettingsRow("About Cortex"'));
+  assert.ok(settings.indexOf('AksaraSettingsRow("Report a Problem"') < settings.indexOf('AksaraSettingsRow(uiLabel("About","Tentang"'));
   assert.match(linux, /"Report a Problem" -> AksaraReportIssuePage\(\)/);
 });
 
@@ -36,7 +37,7 @@ test("Customize exposes three persistent appearance modes and preserves the orig
   assert.match(appearance, /theme:String="default"/);
   assert.match(appearance, /prefs\.getString\("theme","default"\)/);
   assert.match(appearance, /setOf\("default","light","dark"\)/);
-  assert.match(appearance, /fun reset\(\)\{apply\(AksaraAppearance\(revision=state\.revision\+1\)\)\}/);
+  assert.match(appearance, /fun reset\(\)\{apply\(AksaraAppearance\(revision=state\.revision\+1,saraMascotVisibility=state\.saraMascotVisibility\)\)\}/);
   assert.match(customize, /AksaraCustomizeTitle\("themes"\)/);
   assert.match(customize, /AksaraSettingsRow\("Liquid Glass"/);
   assert.doesNotMatch(customize, /AksaraSettingsRow\("Default Liquid Glass"/);
@@ -59,7 +60,7 @@ test("Main chat uses a contextual menu and retains provider provenance", () => {
   assert.match(overlay,/answer\?\.provider/);
   for (const label of ["Copy","Reuse","Edit","Listen","Regenerate","Details","Delete"]) assert.ok(bubble.includes('"' + label + '"'),label);
   assert.doesNotMatch(bubble,/MessageContextAction\("Branch"/);
-  assert.match(bubble, /bubbleTint=AksaraUnifiedGlass.chatBubble/);
+  assert.match(bubble, /bubbleTint=if\(ai\)AksaraUnifiedGlass\.assistantBubble else AksaraUnifiedGlass\.userBubble/);
   assert.match(bubble, /val messageLongPress:\(\(\)->Unit\)\?=if\(onMenu!=null&&actions\.isNotEmpty\(\)\)\(\{onMenu\(actions\)\}\) else null/);
   assert.match(bubble, /onLongClick=messageLongPress/);
   assert.match(bubble, /NativeMarkdown\(displayText,Modifier\.fillMaxWidth\(\),onMessageLongPress=messageLongPress\)/);
@@ -85,7 +86,7 @@ test("Search and New Chat foregrounds follow the selected theme", () => {
 test("Theme switching restores original Liquid Glass materials and refreshes theme-bound surfaces", () => {
   const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
   const voice = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
-  assert.match(design, /remember\(icon,AksaraThemeState\.theme\)/);
+  assert.match(design, /remember\(icon,AksaraThemeState\.theme,AksaraThemeState\.experience\)/);
   assert.match(design, /LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint/);
   assert.match(voice, /ChatWallpaper\(Modifier\.fillMaxSize\(\)\.hazeSource\(voiceBackdrop\),ocean=true\)/);
   assert.match(voice, /val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);

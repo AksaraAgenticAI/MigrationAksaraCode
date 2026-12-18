@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 class NativeBackendNetworkTest {
     @Test fun androidDnsAndRealProductionProviderHealth()=runBlocking {
         val hostname=java.net.URI(BackendRoutes.configuredOrigin).host
-        assertEquals("shaifulridhwan-penulispuisigayabebas.netlify.app",hostname)
+        assertEquals("aksara-native-gateway.netlify.app",hostname)
         assertTrue("Emulator cannot resolve production Netlify",InetAddress.getAllByName(hostname).isNotEmpty())
         val response=withTimeout(65000) {
             ChatApi(BackendRoutes.configuredOrigin).post(BackendRoutes.CHAT,JSONObject().put("providerStatus",true))

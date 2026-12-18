@@ -24,8 +24,10 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** One opt-in, app-private encrypted research checkpoint. Never uploaded as history. */
-internal class ResearchCheckpoint(context:Context){
-    private val file=AtomicFile(File(context.noBackupFilesDir,"research-checkpoint-v1.enc"))
+internal class ResearchCheckpoint(context:Context,scope:String?=null){
+    init{require(scope==null||scope.matches(Regex("[a-f0-9-]{36}-[a-z][a-z0-9_-]{0,31}")))}
+    private val file=AtomicFile(File(context.noBackupFilesDir,if(scope==null)"research-checkpoint-v1.enc" else "research-project-"+scope+".enc"))
+    private val topicLimit=if(scope==null)1800 else 12000
     data class Snapshot(val topic:String,val findings:List<DeepResearchEngine.Finding>,
         val synthesis:ChatEvent.Done?,val failures:List<String>)
     private fun key():SecretKey {
@@ -51,7 +53,7 @@ internal class ResearchCheckpoint(context:Context){
     }
     private fun decode(value:JSONObject)=Ndjson.parse(value.toString()) as ChatEvent.Done
     @Synchronized fun save(snapshot:Snapshot){
-        val json=JSONObject().put("topic",snapshot.topic.take(1800))
+        val json=JSONObject().put("topic",snapshot.topic.also{require(it.length<=topicLimit)})
             .put("findings",JSONArray().apply{snapshot.findings.take(3).forEach{put(JSONObject().put("angle",it.angle).put("answer",encode(it.answer)))}})
             .put("synthesis",snapshot.synthesis?.let(::encode)?:JSONObject.NULL)
             .put("failures",JSONArray(snapshot.failures.take(8)))
@@ -78,7 +80,7 @@ internal class ResearchCheckpoint(context:Context){
             if(angle in DeepResearchEngine.angles)DeepResearchEngine.Finding(angle,decode(row.getJSONObject("answer")))else null
         }.distinctBy{it.angle}
         val failures=json.optJSONArray("failures")?:JSONArray()
-        return Snapshot(json.getString("topic").take(1800),findings,json.optJSONObject("synthesis")?.let(::decode),
+        return Snapshot(json.getString("topic").also{require(it.length<=topicLimit)},findings,json.optJSONObject("synthesis")?.let(::decode),
             (0 until minOf(failures.length(),8)).map{failures.optString(it).take(180)})
     }
     @Synchronized fun clear(){file.delete()}
@@ -91,16 +93,15 @@ internal object ResearchNotifications {
         val manager=context.getSystemService(NotificationManager::class.java)?:return false
         return manager.areNotificationsEnabled()&&(Build.VERSION.SDK_INT<33||context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
     }
-    fun status(context:Context,text:String,ongoing:Boolean){
+    fun status(context:Context,text:String,ongoing:Boolean,progress:UnifiedNotificationEngine.Progress?=null){
         if(!allowed(context))return
-        val manager=context.getSystemService(NotificationManager::class.java)?:return
-        manager.createNotificationChannel(NotificationChannel(CHANNEL,"Aksara Deep Research",NotificationManager.IMPORTANCE_LOW))
+        UnifiedNotificationEngine.ensureChannel(context,CHANNEL,"Aksara Deep Research",NotificationManager.IMPORTANCE_LOW)
         val pending=PendingIntent.getActivity(context,336,NativeEntry.intent(context,"settings"),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification=Notification.Builder(context,CHANNEL).setSmallIcon(R.drawable.aksara_icon_transparent)
-            .setContentTitle("Aksara Deep Research").setContentText(text.take(100))
-            .setContentIntent(pending).setOnlyAlertOnce(true).setOngoing(ongoing)
-            .setAutoCancel(!ongoing).setVisibility(Notification.VISIBILITY_PRIVATE).build()
-        manager.notify(ID,notification)
+        val notification=UnifiedNotificationEngine.build(context,CHANNEL,R.drawable.aksara_icon_transparent,
+            "Aksara Deep Research",text,identity=if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
+            kind=if(ongoing)UnifiedNotificationEngine.Kind.PROGRESS else UnifiedNotificationEngine.Kind.RESULT,
+            progress=progress,indeterminate=ongoing&&progress==null,ongoing=ongoing,autoCancel=!ongoing,open=pending)
+        UnifiedNotificationEngine.notify(context,ID,notification)
     }
-    fun clear(context:Context){context.getSystemService(NotificationManager::class.java)?.cancel(ID)}
+    fun clear(context:Context){UnifiedNotificationEngine.cancel(context,ID)}
 }

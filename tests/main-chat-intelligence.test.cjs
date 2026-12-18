@@ -40,7 +40,11 @@ test("Stale foreground stop does not terminate current chat",()=>{
 });
 test("Complete response is bounded explicitly and evidence deduplicated",()=>{
  const a=read("core/network/ChatApi.kt");
- assert.ok(a.includes("if (reply.length > 40_000)"));
+ const store=read("core/storage/SessionStore.kt");
+ assert.match(store,/SESSION_MESSAGE_MAX_CHARS\s*=\s*100_000/);
+ assert.ok(a.includes("if (reply.length > SESSION_MESSAGE_MAX_CHARS)"));
+ assert.ok(a.includes("if (chars > SESSION_MESSAGE_MAX_CHARS)"));
+ assert.ok(store.includes("text.length in 1..SESSION_MESSAGE_MAX_CHARS"));
  assert.ok(a.includes("toolNames,uniqueUrls.size"));
 });
 test("Explicit attachment filename retains the active attachment",()=>{
@@ -91,16 +95,15 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  const provider=read("feature/chat/ProviderHealthContent.kt");
  assert.match(provider,/id=="ai_horde"/);
  assert.match(provider,/for Image Generation/);
- assert.match(provider,/R\.drawable\.opencode_official_mark/);
- assert.match(provider,/R\.drawable\.aksara_hermes_agent/);
- assert.match(provider,/R\.drawable\.nous_research_mark/);
- assert.match(provider,/contentDescription="Nous Research Hermes Agent",modifier=Modifier\.size\(ProviderListIconSize\)/);
+ assert.match(provider,/AksaraIcon\(if\(id=="opencode"\)"opencode" else "hermes-agent",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
+ assert.match(provider,/AksaraIcon\("hermes-agent",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
+ assert.doesNotMatch(provider,/R\.drawable\.humanistic_hermes_agent/);
  assert.match(provider,/agenticStatus/);
  assert.match(provider,/val agentNames=listOf\("Hermes Agent","OpenCode"\)/);
  const termux=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/res/drawable/termux_official_mark.xml"),"utf8");
  assert.match(termux,/android:fillColor="#FF000000"/);
- assert.match(provider,/modifier=Modifier\.size\(ProviderListIconSize\)/);
- assert.match(provider,/painter=androidx\.compose\.ui\.res\.painterResource\(if\(id=="opencode"\)R\.drawable\.opencode_official_mark else R\.drawable\.aksara_hermes_agent\),\s*contentDescription=null,\s*modifier=Modifier\.size\(ProviderListIconSize\)/);
+ assert.match(provider,/Modifier\.size\(ProviderListIconSize\)/);
+ assert.doesNotMatch(provider,/painterResource\(if\(id=="opencode"\)/);
  const brand=read("feature/chat/ProviderBrandIcon.kt");
  assert.match(brand,/ProviderListIconSize\s*=\s*23\.dp/);
  assert.doesNotMatch(provider,/First Setup|Complete Setup/);
@@ -115,14 +118,16 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(today,/gestureMessage="Refreshing Data"/);
 
  const about=read("feature/chat/AksaraAboutContent.kt");
- for(const text of ["AKSARA A.I","ANTARA AKSARA DAN CODE","An independent intelligence ecosystem built for conversation, creativity and computation.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
+ for(const text of ["AKSARA","ANTARA AKSARA DAN CODE","Built for curious minds and endless ideas.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
+ assert.match(about,/AksaraText\("AKSARA",/);
+ assert.doesNotMatch(about,/AKSARA A\.I/i);
  assert.match(about,/R\.drawable\.aksara_icon_transparent/);
 
  const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),"utf8");
- for(const text of ["AKSARA CORTEX","UNIFIED EXECUTION ENGINE","A native Linux environment for autonomous agents, software development and system execution on Android.","Part of the Aksara ecosystem","R.drawable.ubuntu_cortex_mark"]) assert.ok(cortex.includes(text));
+ for(const text of ["AKSARA CORTEX","UNIFIED EXECUTION ENGINE","A native Linux environment for autonomous agents, software development and system execution on Android.","Part of the Aksara ecosystem","R.drawable.humanistic_ubuntu"]) assert.ok(cortex.includes(text));
  const aboutCortex=cortex.slice(cortex.indexOf('"About Cortex" -> {'),cortex.indexOf('"Smart Clipboard" -> {'));
  assert.doesNotMatch(aboutCortex,/CortexOrbit|animate|infiniteTransition|Animatable/);
- assert.match(aboutCortex,/painterResource\(R\.drawable\.ubuntu_cortex_mark\)/);
+ assert.match(aboutCortex,/painterResource\(R\.drawable\.humanistic_ubuntu\)/);
 });
 
 
@@ -149,7 +154,7 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
  assert.match(today,/AksaraText\(uiLabel\("Release APK: ","APK keluaran: "\)\+releaseLabel,\s*size=9\.5f,line=13f,color=ciColor\)/);
 
  const hub=read("feature/chat/AksaraHub.kt");
- for(const label of ["HubDestination(\"Sastera\"","HubDestination(\"Image Generation\""]) assert.ok(hub.includes(label));
+ for(const label of ["HubDestination(\"Literature\"","HubDestination(\"Image Generation\""]) assert.ok(hub.includes(label));
  const overlay=read("feature/chat/AksaraOverlay.kt");
  assert.doesNotMatch(overlay,/FeatureRow\("Game •/);
 
@@ -178,28 +183,46 @@ test("Locked Main Chat, Dashboard, Hub and Adaptive AI refinements stay within t
 
 });
 
-test("Behind The Rose Wall is the default and Twilight Butterfly Meadow is retired",()=>{
+test("The Quiet Between Tides is the default and retired wallpapers stay removed",()=>{
  const appearance=read("core/design/AksaraAppearance.kt");
  const customize=read("feature/chat/AksaraCustomize.kt");
- assert.match(appearance,/wallpaper:String="behind_the_rose_wall"/);
- assert.match(appearance,/prefs\.getString\("wallpaper","behind_the_rose_wall"\)/);
- assert.match(appearance,/\?:"behind_the_rose_wall"/);
+ assert.match(appearance,/wallpaper:String="the_quiet_between_tides"/);
+ assert.match(appearance,/prefs\.getString\("wallpaper","the_quiet_between_tides"\)/);
+ assert.match(appearance,/\?:"the_quiet_between_tides"/);
  assert.doesNotMatch(appearance,/builtInWallpaperIds=setOf\([\s\S]*?"ocean"/);
- assert.match(customize,/private val builtInWallpaperOptions=listOf\([\s\S]*?"behind_the_rose_wall" to "Behind The Rose Wall"/);
- assert.doesNotMatch(customize,/Twilight Butterfly Meadow|twilight_butterfly_meadow/);
+ assert.match(customize,/private val builtInWallpaperOptions=listOf\(\s*"the_quiet_between_tides" to "The Quiet Between Tides"/);
+ assert.match(customize,/"veil_of_clouds" to "Veil of Clouds"/);
+ assert.doesNotMatch(appearance,/the_opened_heavens|whisper_over_a_cup/);
+ assert.doesNotMatch(customize,/The Opened Heavens|the_opened_heavens|Whisper over a Cup|whisper_over_a_cup/);
+ const wallpaper=read("feature/chat/ChatWallpaper.kt");
+ assert.match(wallpaper,/else -> R.drawable.the_quiet_between_tides/);
+ assert.doesNotMatch(wallpaper,/the_opened_heavens|where_the_ocean_breathes/);
+ assert.doesNotMatch(appearance,/where_the_ocean_breathes/);
+ assert.doesNotMatch(customize,/where_the_ocean_breathes|Where the Ocean Breathes/);
+ assert.match(appearance,/prefs.getString\("wallpaper",null\)!=state.wallpaper/);
+ assert.ok(fs.existsSync(path.join(__dirname,"../android-native/app/src/main/res/drawable-nodpi/the_quiet_between_tides.jpg")));
+ assert.ok(!fs.existsSync(path.join(__dirname,"../android-native/app/src/main/res/drawable-nodpi/where_the_ocean_breathes.jpg")));
+ assert.doesNotMatch(customize,/Twilight Butterfly Meadow|twilight_butterfly_meadow|Where Shadow Meets Light|where_shadow_meets_light/);
  assert.doesNotMatch(appearance,/"twilight_butterfly_meadow"/);
  assert.doesNotMatch(customize,/"ocean" to "Deep Ocean"/);
 });
 
 
-test("MCP is accessible from Attachment with explicit per-call approval",()=>{
+test("MCP is accessible via Attachment and Connectors with explicit per-call approval",()=>{
  const overlay=read("feature/chat/AksaraOverlay.kt");
  const mcp=read("feature/chat/McpAdaptiveContent.kt");
  const service=read("core/mcp/McpIntegrationService.kt");
  const client=read("core/mcp/StreamableMcpClient.kt");
  const screen=read("feature/chat/AksaraScreen.kt");
  assert.doesNotMatch(overlay,/McpAdaptiveContent\(\)/);
- assert.match(screen,/onMcpPlugins=\{open\("mcp-plugins"\)\}/);
+ const connectors=read("feature/chat/AksaraConnectorsDialog.kt");
+ const attachments=read("feature/chat/AttachmentsPopover.kt");
+ assert.match(screen,/AttachmentsPopover\([^\n]*onConnectors=\{open\("connectors"\)\}/);
+ assert.match(attachments,/"Connectors" -> onConnectors\(\)/);
+ assert.match(screen,/AksaraConnectorsDialog\(onClose=\{dismissOverlay\(\)\},onSkill=\{open\("plugins"\)\},onMcp=\{open\("mcp-plugins"\)\}\)/);
+ assert.match(connectors,/AksaraButton\("MCP",onMcp,[^\n]*icon="mcp-plugins"/);
+ assert.match(screen,/"plugins","mcp-plugins"->"connectors"/);
+ assert.doesNotMatch(attachments,/AttachmentMenuItem\([^\n]*"PluginHub"/);
  assert.match(screen,/McpPluginsDialog\(onClose=/);
  assert.match(mcp,/McpIntegrationService\.get\(context\.applicationContext\)/);
  assert.match(mcp,/service\.enablePublic\(entry\.id\)/);
@@ -259,15 +282,18 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
  assert.match(api,/e.status===402|e.status==402/);
  assert.match(api,/!visible\)personal.billingFallbackPayload\(payload\)/);
  assert.match(wire,/access.billingFallback&&attempts.get\(\)==1/);
- assert.match(vm,/PersonalProviderVault\(getApplication<Application>\(\)\)\.route\(if\(publicOnly\)publicQuestion else question\)/);
+ assert.match(vm,/val vault=PersonalProviderVault\(getApplication<Application>\(\)\)/);
+ assert.match(vm,/!publicOnly&&!localOnly&&!hasPlugin/);
+ assert.match(vm,/vault\.routeWithMediaDiscovery\(routeQuestion,referenceMedia,referenceAudio\)/);
+ assert.match(vm,/else vault\.route\(if\(publicOnly\)publicQuestion else routeQuestion,referenceMedia,referenceAudio\)/);
  const transport=read("feature/chat/ChatInferenceTransport.kt");
  assert.match(vm,/publicOnly, personalSession != null, effective/);
  assert.match(transport,/publicOnly&&hasPersonalSession&&api.canSharePublicResearchTopic\(publicQuestion\)&&publicEvidenceEligible\(publicQuestion\)/);
  assert.match(transport,/DeepResearchEngine.collaboratePublic\(api,publicQuestion\)/);
- assert.match(vm,/SemanticNativeActions.personalCandidate\(question\)!=null/);
- assert.match(vm,/SemanticNativeActions.personalPlan\(it,question\)/);
- assert.match(vm,/hasPersonalSession = personalSession != null/);
- assert.match(read("feature/chat/ChatContextMaintenance.kt"),/!hasPersonalSession&&AksaraReflection.eligible/);
+ assert.match(vm,/SemanticNativeActions.personalCandidate\(routeQuestion\)!=null/);
+ assert.match(vm,/SemanticNativeActions.personalPlan\(it,routeQuestion\)/);
+ assert.match(vm,/contextMaintenance\.review\(api,question,finished,previous,user,assistant,payload,\s*hasPersonalSession\s*=\s*personalSession\s*!=\s*null,isCurrentRequest=current\)/);
+ assert.match(read("feature/chat/ChatContextMaintenance.kt"),/!hasPersonalSession&&AdaptivePoolConsent\.allowed\(app\)&&AksaraReflection\.eligible/);
  assert.match(wire,/followRedirects\(false\)\.followSslRedirects\(false\)/);
  assert.doesNotMatch(wire,/BackendRoutes|API_ORIGIN|aksara-native-gateway\.netlify\.app/);
 });

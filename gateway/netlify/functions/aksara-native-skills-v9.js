@@ -461,7 +461,7 @@ const rows=[
     "id": "s077",
     "domain": "Multimodal",
     "title": "Image Generation",
-    "guide": "Gunakan Studio hanya melalui laluan tersedia; jangan reka output."
+    "guide": "Gunakan laluan penjanaan imej provider atau tool yang tersedia dan dibenarkan; Studio ialah satu pilihan, bukan laluan wajib. Bezakan hasil sebenar daripada cadangan."
   },
   {
     "id": "s078",

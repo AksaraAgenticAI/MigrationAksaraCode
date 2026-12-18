@@ -24,6 +24,18 @@ internal object AttachmentContinuity {
     private val video = Regex("""(?i)\b(?:video|klip|rakaman|scene|adegan)\b""")
     private val timecode = Regex("""(?i)\b(?:minit|saat|detik|timestamp|timecode)\s*(?:ke[- ]?)?\d{1,3}\b|\b\d{1,2}:\d{2}\b""")
     private val document = Regex("""(?i)\b(?:dokumen|pdf|docx|word|csv|json|teks|buku|halaman|perenggan|jadual|document|spreadsheet)\b""")
+    private val explicit = Regex("""(?i)\b(?:(?:lampiran|fail|file|attachment|dokumen|pdf|gambar|foto|imej|audio|lagu|video|rakaman|klip)\s+(?:tadi|itu|ini|ni|tersebut|sebelum ini|yang (?:aku|saya) (?:dah )?hantar)|(?:that|previous|uploaded)\s+(?:file|attachment|document|image|audio|video)|(?:file|attachment|document|image|audio|video)\s+(?:I sent|I uploaded))\b""")
+    private val denyReuse = Regex("""(?i)\b(?:(?:tanpa|abaikan|jangan guna|jangan gunakan|jangan baca|jangan hantar)\s+(?:lampiran|fail|file|dokumen|pdf|gambar|audio|video)|(?:without|ignore|do not use|don't use)\s+(?:the |that |previous )?(?:file|attachment|document|image|audio|video))\b""")
+    fun explicitReference(question:String,names:List<String>):Boolean =
+        names.isNotEmpty() && !denyReuse.containsMatchIn(question) &&
+            (names.any { it.isNotBlank() && question.contains(it,ignoreCase=true) } || explicit.containsMatchIn(question))
+
+    // Generic modality terms are only weak hints in the immediate attachment exchange.
+    // They cannot reopen an older attachment or block ordinary chat after a restore.
+    fun shouldReuse(question:String,names:List<String>,immediate:Boolean):Boolean =
+        !denyReuse.containsMatchIn(question) && (explicitReference(question,names) ||
+            immediate && references(question,names))
+
     fun references(question: String, names: List<String>): Boolean {
         val text = question.trim()
         if (text.isBlank()) return false

@@ -58,11 +58,11 @@ private val malaysiaZone=ZoneId.of("Asia/Kuala_Lumpur")
     else -> uiLabel("Weather conditions","Keadaan cuaca")
 }
 
-private fun todayCoinGlyph(symbol:String):String=when(symbol.uppercase(Locale.US)) {
-    "BTC" -> "₿"
-    "ETH" -> "Ξ"
-    "SOL" -> "◎"
-    else -> "●"
+private fun todayCoinArtwork(symbol:String):String=when(symbol.uppercase(Locale.US)) {
+    "BTC" -> "btc"
+    "ETH" -> "eth"
+    "SOL" -> "sol"
+    else -> "crypto-market"
 }
 
 private fun money(value:Double):String=NumberFormat.getCurrencyInstance(Locale.US).apply {
@@ -363,7 +363,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                     )
                 }
             }
-            AksaraGlassModal(onClose={if(detailWindow==null)onBack()},preferredHeight=665.dp) {
+            AksaraGlassModal(onClose={if(detailWindow==null)onBack()},preferredHeight=665.dp,refinedWallpaperOptics=true) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact=maxHeight<560.dp
             // Keep the ocean full-bleed but bound the card stack; short windows still use their available height.
@@ -381,11 +381,11 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             verticalArrangement=Arrangement.Center){
                             AksaraText(clock.format(timeFormatter),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                AksaraText(dateLabel,Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,color=todayMuted)
+                                AksaraText(dateLabel,Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,weight=600,color=todayMuted)
                             }
                             Spacer(Modifier.height(if(compact)3.dp else 6.dp))
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                AksaraText(malaysiaEvent,Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,color=todayMuted,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                AksaraText(malaysiaEvent,Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,weight=600,color=todayMuted,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -396,11 +396,11 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                             if(value!=null&&permissionLocation){
                                 AksaraText(String.format(Locale.US,"%.1f°C",value.celsius),size=if(compact)25f else 33f,line=if(compact)29f else 37f,weight=650)
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                    AksaraText((dashboard.city?.let{if(dashboard.cityStale)it+" · "+uiLabel("Cached","Cache")else it}?:uiLabel("Current location","Lokasi semasa")).take(32),Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,color=todayMuted)
+                                    AksaraText((dashboard.city?.let{if(dashboard.cityStale)it+" · "+uiLabel("Cached","Cache")else it}?:uiLabel("Current location","Lokasi semasa")).take(32),Modifier.weight(1f),size=if(compact)9f else 10.2f,line=if(compact)12f else 14f,weight=600,color=todayMuted)
                                 }
                                 Spacer(Modifier.height(if(compact)3.dp else 6.dp))
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                    AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f",value.windKmh)+uiLabel(" km/h"," km/j"),Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,color=todayMuted)
+                                    AksaraText(todayCondition(value.code)+" · "+String.format(Locale.US,"%.0f",value.windKmh)+uiLabel(" km/h"," km/j"),Modifier.weight(1f),size=if(compact)8f else 9.2f,line=12f,weight=600,color=todayMuted)
                                 }
                                 if(dashboard.weather?.freshness==TodayFreshness.STALE) AksaraText(uiLabel("Stale data","Data lama"),size=9f,line=11f,color=todayGold)
                             }else{
@@ -454,8 +454,7 @@ internal fun shouldShowTodayLocationIntro(active:Boolean,permissionGranted:Boole
                                 Row(Modifier.weight(1f),
                                     verticalAlignment=Alignment.CenterVertically,
                                     horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                    AksaraText(todayCoinGlyph(symbol),size=13f,
-                                        line=16f,weight=700,color=todayGold)
+                                    AksaraIcon(todayCoinArtwork(symbol),Modifier.size(13.dp),AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)
                                     AksaraText(symbol,size=10.5f,line=14f,weight=600)
                                 }
                                 AksaraText(coin?.usd?.let(::money)?:"—",size=11f,line=15f,weight=600,textAlign=androidx.compose.ui.text.style.TextAlign.End,tabularNums=true)

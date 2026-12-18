@@ -46,7 +46,7 @@ internal object ChatGptPlanProtocol {
         val args=linkedMapOf("client_id" to a.clientId,"ext_agent_host_id" to host,
             "response_type" to "code","redirect_uri" to a.redirect,"scope" to SCOPES,"resource" to RESOURCE,
             "state" to a.state,"nonce" to a.nonce,"code_challenge_method" to "S256","code_challenge" to challenge(a.verifier))
-        if(a.clientId==DYNAMIC)args["agent_name_hint"]="Aksara A.I"
+        if(a.clientId==DYNAMIC)args["agent_name_hint"]="Aksara"
         else if(!idHint.isNullOrBlank())args["id_token_hint"]=idHint
         if(reconsent&&a.clientId!=DYNAMIC)args["prompt"]="consent"
         return ISSUER+"/api/accounts/authorize?"+args.entries.joinToString("&"){encode(it.key)+"="+encode(it.value)}
@@ -161,7 +161,10 @@ internal object ChatGptPlanProtocol {
         return ToolCall(id,namespace,name,type,value)
     }
 
-    fun completedTurn(lines:Sequence<String>,onDelta:(String)->Unit={}):Turn {
+    fun completedTurn(lines:Sequence<String>,onDelta:(String)->Unit={}):Turn =
+        completedTurnObserved(lines,onDelta)
+    /** Only typed, provider-reported live web events; no prompt-derived progress. */
+    fun completedTurnObserved(lines:Sequence<String>,onDelta:(String)->Unit={},onActivity:(String,String)->Unit={_,_->}):Turn {
         val output=StringBuilder()
         var completed=false
         var items=JSONArray()
@@ -174,8 +177,16 @@ internal object ChatGptPlanProtocol {
             require(++events<=100000&&data.length<=262144)
             val event=JSONObject(data)
             when(event.optString("type")){
-                "response.output_text.delta"->{val delta=event.optString("delta");output.append(delta);require(output.length<=40000);if(delta.isNotEmpty())onDelta(delta)}
+                "response.web_search_call.searching"->onActivity("web.search","running")
+                "response.web_search_call.completed"->{onActivity("web.search","returned");onActivity("web.page.open","returned")}
+                "response.output_item.added"->{
+                    val item=event.optJSONObject("item")
+                    if(item?.optString("type")=="web_search_call"&&item.optString("status")=="in_progress"&&item.optJSONObject("action")?.optString("type")=="open_page")
+                        onActivity("web.page.open","running")
+                }
+                "response.output_text.delta"->{val delta=event.optString("delta");output.append(delta);require(output.length<=my.aksara.nativeapp.core.storage.SESSION_MESSAGE_MAX_CHARS);if(delta.isNotEmpty())onDelta(delta)}
                 "response.completed"->{
+                    onActivity("web.search","returned");onActivity("web.page.open","returned")
                     val response=event.optJSONObject("response")
                     require(response==null||response.optString("status","completed")=="completed")
                     items=response?.optJSONArray("output")?:JSONArray()
@@ -232,7 +243,7 @@ internal object ChatGptPlanProtocol {
         }
         require(calls.size<=4&&calls.map{it.id}.distinct().size==calls.size)
         val text=finalText.toString().ifBlank{output.toString()}
-        require(text.length<=40000)
+        require(text.length<=my.aksara.nativeapp.core.storage.SESSION_MESSAGE_MAX_CHARS)
         if(text.isBlank()&&calls.isEmpty())throw ChatGptStreamFailure("Completed response contained no text or tool call")
         return Turn(text,items,calls,sources.map{(url,title)->title to url},web,usage)
     }

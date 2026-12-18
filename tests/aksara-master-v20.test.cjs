@@ -15,17 +15,17 @@ test("Cortex installer preserves ordered bilingual copy, consent and compact lay
  const screen=read("cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
  const c=screen.split("private fun CortexInitialization(")[1].split("private data class CortexPackageGroup")[0];
  const expected=[
-  ["No PRoot","Tanpa PRoot"],["No Root Access","Tanpa Root Access"],
-  ["ARM64 Architecture","Seni Bina ARM64"],["Glibc Environment","Persekitaran Glibc"],
-  ["Android Integration","Integrasi Android"],["Developer Toolchain","Peralatan Pembangunan"],
-  ["OpenCode Coding Agent","Agent Coding OpenCode"],["Hermes Autonomous Agent","Agent Autonomi Hermes"],
-  ["Persistent Storage","Storan Kekal"],["Background Execution","Pelaksanaan Latar"]
+  ["Native ELF Execution","Pelaksanaan ELF Natif"],["Integrated Developer Toolchain","Peralatan Pembangunan Bersepadu"],
+  ["OpenCode & Hermes Agents","Ejen OpenCode & Hermes"],["Intelligent Coding & Automation","Pengekodan Pintar & Automasi"],
+  ["Local & Remote Workspaces","Ruang Kerja Tempatan & Jauh"],["Persistent Storage","Storan Kekal"],
+  ["Background Execution","Pelaksanaan Latar"],["Android System Integration","Integrasi Sistem Android"]
  ];
  const list=c.split("for (label in listOf(")[1].split('Text("• $label"')[0];
  const actual=[...list.matchAll(/uiLabel\("([^"]+)","([^"]+)"\)/g)].map(m=>m.slice(1));
  assert.deepEqual(actual,expected);
- assert.ok(c.includes('Text(uiLabel("Type AGREE to begin.","Taip SETUJU untuk mula."),color=uiAccent(),fontSize=12.sp'));
- assert.ok(c.includes('Text(uiStatusLabel("Awaiting Consent"),color=gold,fontSize=12.sp'));
+ assert.ok(c.includes('CortexModalAction(uiLabel("Agree & Install","Setuju dan pasang"),"download",onAgree)'));
+ assert.ok(screen.includes('onAgree={vm.submit("agree")}'));
+ assert.ok(c.includes('Text(uiStatusLabel("Awaiting Consent"),color=uiTextColor(muted),fontSize=12.sp'));
  assert.ok(c.includes('val english=uiLabel("en","ms")=="en"'));
  assert.ok(c.includes("CortexPreviewRuntime.installationNotice(context,english)"));
  assert.ok(screen.includes('text.trim().equals("setuju", true)||text.trim().equals("agree", true)'));
@@ -81,7 +81,7 @@ test("Studio uses continuous lazy lists with no pagination or decorative setting
  assert.ok(s.includes("LazyColumn("));
  assert.ok(s.includes("items(found.chunked(2),key={it.first().id})"));
  assert.ok(s.includes("items(found,key={it.id})"));
- assert.ok(s.includes('StudioSectionHeader("Settings")'));
+ assert.ok(s.includes('StudioSectionHeader(uiLabel("Settings","Tetapan"))'));
  assert.ok(s.includes('StudioSectionHeader(uiLabel("Aspect ratio","Nisbah"))'));
  assert.ok(s.includes('StudioSectionHeader(uiLabel("Quality","Kualiti"))'));
  assert.ok(s.includes('StudioSectionHeader("Seed")'));
@@ -100,11 +100,16 @@ test("Cortex engine selector uses floating glass and no tab semantics",()=>{
  assert.ok(!s.includes("SessionChip"));
  const motion=read("main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt");
  assert.ok(motion.includes("pressLayer.clickable("));
- assert.ok(s.includes('R.drawable.ubuntu_cortex_mark'));
- assert.ok(selector.includes('CortexSelectorItem("Cortex Ubuntu",!automatic&&selectedSlot==CortexSlot.MAIN'));
+ const registry=read("main/java/my/aksara/nativeapp/core/design/HumanisticArtwork.kt");
+ assert.ok(registry.includes('"ubuntu" to R.drawable.humanistic_ubuntu'));
+ assert.ok(s.includes('CortexSlot.MAIN -> "ubuntu"'));
+ assert.ok(s.includes('AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,navigationInk=true)'));
+ assert.ok(selector.includes('if(slot==CortexSlot.MAIN) "Cortex Ubuntu" else slot.navigationLabel'));
+ assert.ok(registry.includes('"opencode" to R.drawable.humanistic_opencode'));
+ assert.ok(s.includes('CortexSlot.OPENCODE -> "opencode"'));
+ assert.ok(registry.includes('"hermes-agent" to R.drawable.humanistic_hermes_agent'));
+ assert.ok(s.includes('CortexSlot.HERMES -> "hermes-agent"'));
  assert.ok(selector.includes('CortexSelectorItem("Aksara Askesis",false'));
- assert.ok(s.includes('R.drawable.opencode_official_mark'));
- assert.ok(s.includes('R.drawable.nous_research_mark'));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
  assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),gold)'));
@@ -118,7 +123,7 @@ test("All nine source marks are built in and catalogue rows contain no decorativ
  const brands=["Anthropic","OpenAI","Nous Research","Google","Microsoft","Hugging Face","Vercel","Cloudflare","Netlify"];
  for(const name of brands){
    assert.ok(library.includes('"'+name+'"'),name);
-   assert.ok(marks.includes('"'+name+'" to listOf('),name);
+   assert.ok(marks.includes('"'+name+'" to "'),name);
  }
  assert.ok(dialog.includes("OfficialOrganizationMark(name,Modifier.size(ProviderListIconSize))"));
  assert.ok(dialog.includes("OfficialOrganizationMark(skill.organization,Modifier.size(21.dp))"));

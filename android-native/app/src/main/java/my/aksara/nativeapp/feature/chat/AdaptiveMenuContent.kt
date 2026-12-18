@@ -43,16 +43,18 @@ internal object AdaptiveMenuRoutes {
     fun hybridProvider(id:String)=id.removePrefix(HYBRID_DETAIL)
     fun isHybrid(id:String)=id in setOf(HYBRID_PRIMARY,HYBRID_PROVIDERS,HYBRID_FALLBACK)||isHybridDetail(id)
     private const val DETAIL="adaptive-free:"
-    val groups=listOf(CHATGPT,FREE,LOCAL,AGENTIC)
-    fun identity(id:String):Pair<String,String> = when(id){CHATGPT->"ChatGPT" to "Plus";FREE->"Aksara" to "Free Fallback";LOCAL->"Aksara" to "On-Device LLM";AGENTIC->"Agentic" to "Cortex Engine";else->requireNotNull(title(id)) to ""}
+    const val DREAMING="adaptive-dreaming"
+    val groups=listOf(CHATGPT,ALIBABA,AGENTIC,FREE,LOCAL,DREAMING)
+    fun identity(id:String):Pair<String,String> = when(id){CHATGPT->"ChatGPT" to "Codex";ALIBABA->"Alibaba" to "Cloud";FREE->"Aksara" to "Free Fallback";LOCAL->"Aksara" to "On-Device LLM";DREAMING->"Aksara" to "Dreaming Memory";AGENTIC->"Agentic" to "Cortex Engine";else->requireNotNull(title(id)) to ""}
     fun freeDetail(id:String)=DETAIL+id
     fun isFreeDetail(id:String)=id.startsWith(DETAIL)
     fun detailId(id:String)=id.removePrefix(DETAIL)
     fun parent(id:String)=when{isHybridDetail(id)->HYBRID_PROVIDERS;isFreeDetail(id)->FREE;id==CHATGPT_ACCOUNTS||id==CHATGPT_DIAGNOSTICS->CHATGPT;else->""}
     fun title(id:String):String?=when(id){
-        CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS->"ChatGPT Plus"
+        CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS->"ChatGPT Codex"
         ALIBABA->"Alibaba Cloud"
-        LOCAL->"Aksara On-Device LLM"
+        LOCAL->"On-Device LLM"
+        DREAMING->"Aksara Dreaming Memory"
         THINKING->"Thinking Mode"
         FREE->"Aksara Free Fallback"
         AGENTIC->"Agentic Cortex Engine"
@@ -64,39 +66,50 @@ internal object AdaptiveMenuRoutes {
     Image(painterResource(drawable),contentDescription=null,modifier=modifier,contentScale=ContentScale.Fit)
 }
 
+internal fun dreamingDisplayStatus(memoryEnabled:Boolean,legacyMemorySelected:Boolean):String =
+    if(!memoryEnabled)"Off" else if(legacyMemorySelected)"Hybrid" else "Active"
+
+// Askesis remains an explicit, on-device evaluation with no automatic activation.
+internal const val ON_DEVICE_MODEL_NAME="Askesis"
+internal const val ON_DEVICE_MODEL_STATUS="Evaluating"
+
+// Model directory status uses secondary typography, not a separate rainbow palette.
+internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
+    if(label.trim().lowercase(java.util.Locale.ROOT) in setOf("failed","error","auth error","offline","misconfigured","backend unreachable","runtime / dependency failure","timeout","rate limited","cooldown","install interrupted","interrupted","installed · degraded"))
+        AksaraSemanticColour.status(label) else AksaraUnifiedGlass.secondary
+
 @Composable internal fun AdaptiveMenuContent(state:ChatState,onOpen:(String)->Unit){
     val app=LocalContext.current.applicationContext as Application
-    var localRows by remember{mutableStateOf<List<LocalModelUiRow>?>(null)}
-    var localFailed by remember{mutableStateOf(false)}
+    var legacyMemorySelected by remember{mutableStateOf(false)}
     LaunchedEffect(app){
-        try{localRows=LocalChatRuntime.models(app)}catch(e:CancellationException){throw e}catch(_:Exception){localFailed=true}
+        try{legacyMemorySelected=LocalChatRuntime.legacyMemorySelected(app)}catch(e:CancellationException){throw e}catch(_:Exception){legacyMemorySelected=false}
     }
     val agents=rememberAgentHealth(true,poll=false).toList()
     val installed=agents.count{it in setOf("Installed","Verified","Installed (last inference passed)")}
     val verifiedFree=state.providerHealth?.providers?.count{it.id in ProviderConnectionStatus.expected&&it.status=="online"}
     val readyFree=state.providerHealth?.providers?.count{it.id in ProviderConnectionStatus.expected&&it.status=="ready"}
-    val localStatus=when{localFailed->"Unavailable";localRows==null->"Checking";localRows.orEmpty().any{it.selected}->"Default";localRows.orEmpty().any{it.installed}->"Installed";localRows.orEmpty().any{it.available}->"Not installed";else->"Unavailable"}
-    val agentStatus=when{installed>0->"Installed · $installed/2";agents.any{it=="Checking"}->"Checking";agents.any{it=="Setup Required"}->"Setup required";agents.any{it=="Interrupted"}->"Interrupted";agents.all{it=="Not Installed"}->"Not installed";else->"Unverified"}
+    val localStatus=ON_DEVICE_MODEL_STATUS
+    val agentStatus=when{installed==2->"Installed";installed==1->"Partially Ready · 1/2";agents.any{it=="Checking"}->"Checking";agents.any{it=="Setup Required"}->"Setup required";agents.any{it=="Interrupted"}->"Interrupted";agents.all{it=="Not Installed"}->"Not installed";else->"Unverified"}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         AdaptiveMenuRoutes.groups.forEach{id->
-            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onOpen(id)}.padding(horizontal=4.dp),
+            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).then(if(id==AdaptiveMenuRoutes.DREAMING)Modifier else Modifier.aksaraBouncyClick{onOpen(id)}).padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 when(id){
-                    AdaptiveMenuRoutes.CHATGPT->ProviderBrandIcon("openai",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
-                    AdaptiveMenuRoutes.ALIBABA->AdaptiveAsset(R.drawable.adaptive_alibaba_cloud)
-                    AdaptiveMenuRoutes.LOCAL->AdaptiveAsset(R.drawable.aksara_icon_transparent)
-                    AdaptiveMenuRoutes.FREE->Icon(painterResource(R.drawable.adaptive_unified_intelligence),
-                        contentDescription=null,modifier=Modifier.size(ProviderListIconSize),tint=AksaraUnifiedGlass.primary)
-                    else->AdaptiveAsset(R.drawable.nous_research_mark)
+                    AdaptiveMenuRoutes.CHATGPT->AksaraIcon("chatgpt",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+                    AdaptiveMenuRoutes.ALIBABA->AksaraIcon("alibaba-cloud-navigation",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+                    AdaptiveMenuRoutes.LOCAL->AksaraIcon("on-device-llm",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+                    AdaptiveMenuRoutes.FREE->AksaraIcon("free-fallback",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+                    AdaptiveMenuRoutes.DREAMING->AksaraIcon("dreaming-memory",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+                    else->AksaraIcon("cortex",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
                 }
                 val (name,qualifier)=AdaptiveMenuRoutes.identity(id)
                 Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
                     AksaraText(name,size=15f,weight=650,maxLines=1,softWrap=false)
                     AdaptiveQualifier(qualifier)
                 }
-                val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->ChatGptTrialOwner.status;AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
-                val statusColour=AksaraSemanticColour.status(providerStatus)
-                AksaraText(uiStatusLabel(providerStatus),size=AksaraTypeRole.STATUS.size,line=14f,color=statusColour,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+                val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->chatGptSyncStatus(ChatGptTrialOwner.status);AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.DREAMING->dreamingDisplayStatus(state.memoryEnabled,legacyMemorySelected);AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
+                val statusColour=aiModelStatusInk(providerStatus)
+                AksaraText(uiStatusLabel(providerStatus),size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=statusColour,textAlign=androidx.compose.ui.text.style.TextAlign.End)
             }
         }
     }
@@ -110,6 +123,7 @@ internal object LocalModelOperationOwner {
     var operation by mutableStateOf("");private set
     var error by mutableStateOf("");private set
     var job by mutableStateOf<Job?>(null);private set
+    var downloadLease by mutableStateOf(0L);private set
     val progress=MutableStateFlow<Pair<Long,Long>?>(null)
     var networkWaiting by mutableStateOf(false);private set
     private fun networkAllowed(app:Application):Boolean=runCatching{
@@ -178,10 +192,12 @@ internal object LocalModelOperationOwner {
                     NativeRuntimeBus.publish("model.operation","idle")
                     NativeRuntimeBus.publish("model.progress","idle")
                     workingId="";operation="";progress.value=null;networkWaiting=false;job=null
+                    if(action=="Download")downloadLease=0L
                     refresh(app)
                 }
             }
         }
+        if(action=="Download"){downloadLease=android.os.SystemClock.elapsedRealtimeNanos();ModelDownloadForegroundService.start(app,downloadLease)}
         next.start()
         return next
     }
@@ -196,68 +212,61 @@ internal object LocalModelOperationOwner {
     suspend fun cancelAndJoin(){job?.cancelAndJoin()}
 }
 
-/** Model weights are fetched only by a user gesture; navigation does not own the job. */
-@Composable internal fun LocalModelCatalogContent(chatBusy:Boolean,adaptiveActive:Boolean){
+/** Research-only model directory; never pretend an evaluated artifact is installed. */
+@Composable internal fun LocalModelCatalogContent(chatBusy:Boolean){
     val app=LocalContext.current.applicationContext as Application
     val owner=LocalModelOperationOwner
-    val rows=owner.rows
-    var details by remember{mutableStateOf("")}
-    val workingId=owner.workingId
-    val operation=owner.operation
-    val error=owner.error
-    val progress by owner.progress.collectAsState()
     LaunchedEffect(app){owner.refresh(app)}
-    fun run(id:String,action:String,block:suspend ()->String?){
-        if(!chatBusy)owner.start(app,id,action,block)
-    }
-    val idle=workingId.isBlank()&&!chatBusy
+    val model=owner.rows.firstOrNull{it.candidate.id==LocalModelUiCatalog.ASKESIS_ID}
+    val idle=!chatBusy&&owner.workingId.isBlank()
+    val active=uiLabel("Active","Aktif")
+    val disable=uiLabel("Disable","Nyahaktif")
+    var expanded by remember{mutableStateOf(false)}
+    LaunchedEffect(idle){if(!idle)expanded=false}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        rows.forEach{row->
-            val model=row.candidate
-            val working=workingId==model.id
-            val amount=progress
-            val transfer=if(amount!=null&&amount.second>0)
-                ((amount.first*100L/amount.second).coerceIn(0L,100L)).toInt() else 0
-            Row(Modifier.fillMaxWidth().heightIn(min=54.dp)
-                .aksaraBouncyClick(enabled=idle&&row.installed){details=if(details==model.id)"" else model.id}
-                .padding(horizontal=4.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                if(model.id.startsWith("qwen"))AdaptiveAsset(R.drawable.adaptive_qwen)
-                else ProviderBrandIcon("sealion",Modifier.size(ProviderListIconSize),AksaraUnifiedGlass.primary)
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                    AksaraText(model.name,size=13f,weight=550)
-                    AksaraText(model.tier,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
-                    AksaraText(model.sizeLabel,size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
-                }
-                when{
-                    working&&operation=="Download"->AksaraText(if(owner.networkWaiting)uiStatusLabel("Waiting for Network") else if(amount==null||amount.second<=0)uiStatusLabel("Downloading") else if(transfer==100)uiStatusLabel("Verifying") else "$transfer%",size=10f,color=AksaraSemanticColour.status(if(transfer==100)"Verifying" else "Downloading"))
-                    working->AksaraText(uiStatusLabel(operation),size=10f,color=AksaraSemanticColour.status(operation))
-                    row.selected->AksaraText(uiStatusLabel("Default"),size=10f,color=AksaraSemanticColour.status("Default"))
-                    row.installed->AksaraText(uiStatusLabel("Installed"),size=10f,color=AksaraSemanticColour.status("Installed"))
-                    else->Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){
-                        AksaraButton(uiLabel("Download","Muat turun"),{
-                            run(model.id,"Download"){LocalChatRuntime.download(app,model.id,owner::report)}
-                        },height=34.dp,size=10f,enabled=idle&&row.available)
-                        if(!row.available)AksaraText(uiStatusLabel(row.status.ifBlank{"Unavailable"}),size=10f,color=AksaraSemanticColour.status(row.status.ifBlank{"Unavailable"}))
-                    }
-                }
+        Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=4.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            AksaraIcon("qwen",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+            Column(Modifier.weight(1f)){
+                AksaraText(ON_DEVICE_MODEL_NAME,size=13f,weight=550)
+                AksaraText(uiStatusLabel(ON_DEVICE_MODEL_STATUS),size=AksaraTypeRole.STATUS.size,
+                    weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(ON_DEVICE_MODEL_STATUS))
             }
-            if(working&&operation=="Download"){
-                AksaraButton(uiLabel("Cancel","Batal"),{owner.cancel()},Modifier.fillMaxWidth(),height=32.dp)
-            }
-            if(details==model.id&&row.installed&&!working){
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    AksaraButton(if(row.selected)"Deactivate" else "Activate",{
-                        run(model.id,if(row.selected)"Deactivating" else "Activating"){
-                            if(row.selected)LocalChatRuntime.deactivate(app) else LocalChatRuntime.activate(app,model.id)
-                        }
-                    },Modifier.weight(1f),height=32.dp,enabled=idle&&(row.selected||adaptiveActive))
-                    AksaraButton(uiLabel("Remove","Buang"),{run(model.id,"Removing"){LocalChatRuntime.remove(app,model.id)}},
-                        Modifier.weight(1f),height=32.dp,enabled=idle&&!row.selected)
+            if(model?.available==true){
+                val id=model.candidate.id
+                if(model.installed)AksaraCompactControl(if(model.selected)active else disable,idle){expanded=!expanded}
+                else AksaraCompactControl(uiLabel("Download","Muat turun"),idle){
+                    owner.start(app,id,"Download"){LocalChatRuntime.download(app,id,owner::report)}
                 }
             }
         }
-        if(error.isNotBlank())AksaraText(error,size=10f,color=AksaraUnifiedGlass.secondary)
+        if(expanded&&idle&&model?.available==true&&model.installed){
+            AksaraGlobalSelector(listOf(active,disable),if(model.selected)active else disable,vertical=true){choice->
+                expanded=false
+                if(choice==active&&!model.selected)
+                    owner.start(app,model.candidate.id,"Activating"){LocalChatRuntime.activate(app,model.candidate.id)}
+                if(choice==disable&&model.selected)
+                    owner.start(app,model.candidate.id,"Deactivating"){LocalChatRuntime.deactivate(app)}
+            }
+        }
+        // Preserve fail-closed routing across upgrade until the owner explicitly
+        // replaces the legacy selection or clears the stale marker.
+        if(model?.available==true&&!model.selected&&LocalModelUiCatalog.hasSelectionMarker(app)){
+            AksaraButton(uiLabel("Disable previous local model","Nyahaktif model setempat terdahulu"),{
+                owner.start(app,"legacy-local","Deactivating"){LocalChatRuntime.deactivate(app)}
+            },Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
+        }
+        if(owner.workingId==model?.candidate?.id&&owner.operation=="Download"){
+            val transfer by owner.progress.collectAsState()
+            val progress=transfer
+            val status=when{
+                owner.networkWaiting->uiLabel("Waiting for network","Menunggu rangkaian")
+                progress!=null&&progress.second>0->"${(progress.first*100/progress.second).coerceIn(0,100)}%"
+                else->uiLabel("Downloading","Memuat turun")
+            }
+            AksaraText(status,size=10f,color=AksaraUnifiedGlass.secondary)
+        }
+        if(owner.error.isNotBlank())AksaraText(owner.error,size=10f,color=AksaraUnifiedGlass.secondary)
     }
 }
 

@@ -5,6 +5,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CortexRefinementTest {
+    @Test fun telemetryUsesMeasuredCapacityAndRealLowMemorySignal(){
+        assertEquals(0,cortexTelemetryLevel(null))
+        assertEquals(0,cortexTelemetryLevel(Float.NaN))
+        assertEquals(1,cortexTelemetryLevel(0f))
+        assertEquals(1,cortexTelemetryLevel(.79f))
+        assertEquals(2,cortexTelemetryLevel(.80f))
+        assertEquals(3,cortexTelemetryLevel(.95f))
+        assertEquals(3,cortexTelemetryLevel(.3f,true))
+        assertEquals(3,cortexTelemetryLevel(null,true))
+        assertEquals(.25f,requireNotNull(cortexAppCpuFraction(1000,1000,4)),.0001f)
+    }
     @Test fun catalogHas150UniqueLessonsIn25Categories() {
         val file=listOf(File("src/cortex/assets/cortex-advanced-tutorials.tsv"),File("app/src/cortex/assets/cortex-advanced-tutorials.tsv"),File("android-native/app/src/cortex/assets/cortex-advanced-tutorials.tsv")).first{it.isFile}
         val tutorials=file.readLines().filter(String::isNotBlank).map{requireNotNull(CortexAdvancedTutorials.parse(it))}
