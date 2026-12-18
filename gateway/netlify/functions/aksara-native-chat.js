@@ -407,9 +407,11 @@ const publicResearchCache=new Map();
 const {createHash}=require("node:crypto");
 function publicResearchKey(r){return !r.privateContext&&r.search&&!r.url&&r.q.length<=180? createHash("sha256").update(r.q.trim().toLowerCase()).digest("hex"):null;}
 function publicResearchRequest(r){
- if(!r.publicQuery)return r;
- // Use an allowlisted request shape instead of copying private inference state.
- return {q:r.publicQuery,publicQuery:r.publicQuery,webQuery:r.publicQuery,search:true,url:null,crawl:false,privateContext:false};
+ // Use an allowlisted shape for every public tool path. Keep contextual
+ // queries out of the shared cache unless explicitly isolated by the user.
+ if(r.publicQuery)return {q:r.publicQuery,publicQuery:r.publicQuery,webQuery:r.publicQuery,search:true,url:null,crawl:false,privateContext:false};
+ const query=r.webQuery||r.q;
+ return {q:query,webQuery:query,search:r.search===true,url:r.url||null,crawl:r.crawl===true,privateContext:r.privateContext===true};
 }
 // Isolated public-only tool execution. Provider text alone is not a receipt.
 async function nativeResearch(r,signal,deadline,ai,authorized=r.providers||[]){
@@ -596,22 +598,25 @@ async function probeProviders(ai,{force=false,target=""}={}){
  try{return await healthProbes.pending;}finally{healthProbes.pending=null;}
 }
 async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false}={}){
- if(!Intent.eligible(r.q)||r.purpose!=="chat"||r.episode||r.doc||r.skillContext||r.media.length||r.files.length)return null;
+ const scope=Intent.intentScope(r);
+ if(!Intent.eligible(r.q)||scope==="none")return null;
  const available=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:Router.configured(ai).some(p=>p.id===id));
  const ranked=Runtime.order(available,"low",Date.now(),"","general");
  const order=avoid?[...ranked.filter(id=>id!==avoid),...ranked.filter(id=>id===avoid)]:ranked;
- const reduced={...r,purpose:"intent",history:[],media:[],files:[],format:"json",effort:"low",outputBudget:1000};
+ const reduced={...r,purpose:"intent",history:[],media:[],files:[],notes:"",summary:"",doc:"",skillContext:"",episode:"",ideas:[],priorImagePrompt:"",format:"json",effort:"low",outputBudget:1000};
+ const intentSystem=Intent.SYSTEM+(scope==="public-web"?"\nFor this isolated classification, choose only chat or a public web action based on the user request. A selected guide is not supplied; never infer its contents.":"");
  // Only bounded user-authored context permitted by the selected provider policy. No saved notes, observations or attachments.
  const prior=r.history.filter(m=>m.role==="user"&&!PublicQuery.hasPrivateMaterial(m.content)).slice(-8).map(m=>m.content);
  const intentQuestion=provider=>JSON.stringify({request:r.q,priorUserMessages:!r.equalPool&&provider==="gemini"||r.contextFallback?prior:[],priorImagePrompt:!r.equalPool&&provider==="gemini"||r.contextFallback?r.priorImagePrompt||"":"",priorResearchStatus:r.priorResearchStatus||"",reviewMissedAction:recovery});
- return Intent.choose({question:r.q,order,deadline,signal,infer:async(provider,budget)=>{
+ const decision=await Intent.choose({question:r.q,order,deadline,signal,infer:async(provider,budget)=>{
   const rc=requestControl(budget,signal);
   const question=intentQuestion(provider);
   try{
-   return provider==="gemini"?await gemini(reduced,Intent.SYSTEM,question,[],{signal:rc.signal,deadline:Date.now()+budget,firstBudget:budget}):
-    await Router.complete({system:Intent.SYSTEM,question,history:[],maxTokens:1000,only:[provider],nativeTransport:true,attachIdentity:false,cloudflareAI:ai,deadline:Date.now()+budget,timeoutMs:budget,signal:rc.signal,reasoningLevel:"low",format:"json",task:"general"});
+   return provider==="gemini"?await gemini(reduced,intentSystem,question,[],{signal:rc.signal,deadline:Date.now()+budget,firstBudget:budget}):
+    await Router.complete({system:intentSystem,question,history:[],maxTokens:1000,only:[provider],nativeTransport:true,attachIdentity:false,cloudflareAI:ai,deadline:Date.now()+budget,timeoutMs:budget,signal:rc.signal,reasoningLevel:"low",format:"json",task:"general"});
   }finally{rc.close();}
  }});
+ return Intent.scopedDecision(scope,decision);
 }
 const nativeHandoff=new Set(["studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research"]);
 function handoff(decision){return {reply:"Laluan modul native dikenal pasti; pelaksanaan belum disahkan.",provider:"aksara_local",model:"native-intent-router",researchStatus:"native_action_pending",sources:[],toolsUsed:[],nativeAction:decision};}
@@ -899,7 +904,7 @@ async function handler(event){
  // All ordinary eligible unresolved native chats can be reasoned about by the model before inference.
  // Native clients explicitly opt in to typed handoffs; legacy clients still get normal replies.
  const greetingFastPath=Intent.simpleGreeting(r.q)&&!r.search&&!r.url&&!r.verify&&r.format==="default"&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&!r.priorImagePrompt;
- const intentEligible=!greetingFastPath&&p.nativeIntentRouting===true&&!p.nativeSynthesis&&flags.toolExecutionEnabled&&r.purpose==="chat"&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&Intent.eligible(r.q)&&!(r.semanticWeb?PublicQuery.hasPrivateMaterial(r.q):PRIVATE.test(r.q));
+ const intentEligible=!greetingFastPath&&p.nativeIntentRouting===true&&!p.nativeSynthesis&&flags.toolExecutionEnabled&&Intent.intentScope(r)!=="none"&&Intent.eligible(r.q)&&!(r.semanticWeb?PublicQuery.hasPrivateMaterial(r.q):PRIVATE.test(r.q));
  let intentDecision=null,unifiedAnswer=null,unifiedPrompt=null,unifiedOrder=null,unifiedStarted=0,unifiedIntentMs=0,unifiedAttempted=false;
  const reportStage=phase=>{if(p.nativeLifecycleEvents===true&&typeof event.onStage==="function"&&!control.signal.aborted){try{event.onStage(phase);}catch(_){/* status cannot affect inference */}}};
  // Single prompt owner, same history, memory and tool policies.
@@ -928,7 +933,7 @@ async function handler(event){
  // A combined call uses the provider already selected by existing ranking.
  // Typed action and text deltas use the actual provider wire format.
  // Default-on for compatible routes; semantic preflight remains fallback.
- const combinedAllowed=intentEligible&&!r.priorResearchStatus&&p.nativeIntentResolved!==true&&r.equalPool&&!r.safeContextFallback&&!r.taskInference&&
+ const combinedAllowed=intentEligible&&!r.skillContext&&!r.priorResearchStatus&&p.nativeIntentResolved!==true&&r.equalPool&&!r.safeContextFallback&&!r.taskInference&&
   !r.search&&!r.url&&!r.crawl&&!r.verify&&!r.priorImagePrompt&&r.format==="default"&&
   !Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!Potential.calculation(r,flags)&&!Facts.classify(r.q)&&
   Credentials.env().AKSARA_UNIFIED_INTENT_ENABLED!=="false";
@@ -1111,7 +1116,7 @@ async function handler(event){
     const retryRoute={...r,search:true,webQuery:recovered.prompt||r.q};
     const rc=requestControl(Math.max(1,deadline-Date.now()-250),control.signal);
     try{
-     const found=await nativeResearch(retryRoute,rc.signal,deadline-250,ai,r.providers);
+     const found=await nativeResearch(publicResearchRequest(retryRoute),rc.signal,deadline-250,ai,r.providers);
      const refs=(found.sources||[]).filter(x=>Evidence.safeUrl(x.url)).slice(0,5);
      if(refs.length&&found.groundedSummary){const output={reply:found.groundedSummary,provider:found.researchProvider||"aksara_local",model:"native-intent-recovery",sources:refs.map(({title,url})=>({title,url})),toolsUsed:found.tool?[found.tool]:[],researchStatus:found.status,fallbackUsed:true,routing:{researchProvider:found.researchProvider||null,researchAttempts:found.researchAttempts||[]},reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
      if(refs.length){

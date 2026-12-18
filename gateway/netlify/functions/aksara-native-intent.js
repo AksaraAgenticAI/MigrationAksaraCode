@@ -141,7 +141,20 @@ function requestsUrlRead(question){
  const q=String(question||"").trim();
  return !webDenied(q)&&(/^https:\/\/[^\s<>]+$/i.test(q)||/^(?:(?:tolong|please|cuba|boleh(?:kah)?(?: kau)?|can you|could you|aku nak kau)\s+)*(?:buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check|crawl|crawler|rayap|merayap|teroka|open|read|visit|inspect|summari[sz]e|ringkaskan|compare|bandingkan|explain|terangkan|what|apa|apakah)\b/i.test(q));
 }
-function publicWebAllowed(r,q,raw){
- return r.purpose==="chat"&&!raw.nativeSynthesis&&!r.episode&&!r.doc&&!r.media.length&&!r.files.length&&(!r.privateContext||r.contextFallback===true)&&!r.skillContext&&!webDenied(q);
+// Selected Skill content is an inference scope, not a public search payload.
+// Modern requests may resolve a standalone public action from the user turn
+// without giving the intent classifier or search tool the selected guide.
+function intentScope(r){
+ if(r.purpose!=="chat"||r.episode||r.doc||r.media.length||r.files.length)return "none";
+ if(!r.skillContext)return "ordinary";
+ return r.semanticWeb===true&&r.contextFallback===true?"public-web":"none";
 }
-module.exports={SYSTEM,ACTIONS,eligible,simpleGreeting,webDenied,researchRequested,requestsUrlRead,explicitVeto,parse,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedGeminiDeclaration,unifiedInstruction,parseUnifiedCall,createUnifiedStream,choose};
+function publicWebAllowed(r,q,raw){
+ return intentScope(r)!=="none"&&!raw.nativeSynthesis&&(!r.privateContext||r.contextFallback===true)&&!webDenied(q);
+}
+function scopedDecision(scope,decision){
+ if(!decision||scope==="ordinary")return decision;
+ if(scope==="public-web"&&["web.search","web.read","web.crawl","chat"].includes(decision.action))return decision;
+ return {action:"chat",prompt:""};
+}
+module.exports={SYSTEM,ACTIONS,eligible,simpleGreeting,webDenied,researchRequested,requestsUrlRead,explicitVeto,parse,intentScope,scopedDecision,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedGeminiDeclaration,unifiedInstruction,parseUnifiedCall,createUnifiedStream,choose};

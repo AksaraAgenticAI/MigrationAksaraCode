@@ -1854,3 +1854,23 @@ test("research execution skips chat-only routes and rejects text without receipt
   });
  }finally{Router.configured=old.configured;Router.complete=old.complete;Runtime.order=old.order;P.googleFallback=old.google;if(old.flag===undefined)delete process.env.AKSARA_GOOGLE_SEARCH_GROUNDING;else process.env.AKSARA_GOOGLE_SEARCH_GROUNDING=old.flag;}
 });
+
+
+test("selected Skill does not veto modern isolated public research or authorize unrelated actions",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["groq"],equalProviderPool:true,contextFallback:true};
+ const input={question:"Cuba semak semula topik itu",nativeIntentRouting:true,equalProviderPool:true,contextFallback:true,skillContext:"PRIVATE_GUIDE",memoryNotes:"PRIVATE_MEMORY",history:[{role:"user",content:"Kotlin releases"}],nativePlan:plan};
+ const raw=req(input),r=G.validate(raw);
+ assert.equal(r.semanticWeb,true);assert.equal(r.search,false);
+ assert.equal(I.intentScope(r),"public-web");assert.equal(I.publicWebAllowed(r,r.q,raw),true);
+ const proposed={action:"web.search",prompt:"Kotlin releases"};
+ assert.deepEqual(I.scopedDecision(I.intentScope(r),proposed),proposed);
+ assert.deepEqual(I.scopedDecision(I.intentScope(r),{action:"studio.generate",prompt:"A cat"}),{action:"chat",prompt:""});
+ assert.equal(I.publicWebAllowed({...r,semanticWeb:false},r.q,raw),false);
+ assert.equal(I.publicWebAllowed({...r,contextFallback:false},r.q,raw),false);
+ assert.equal(I.publicWebAllowed({...r,doc:"private document"},r.q,raw),false);
+ assert.equal(I.publicWebAllowed(r,"tanpa web",raw),false);
+ const isolated=G.publicResearchRequest({...r,search:true,webQuery:proposed.prompt});
+ assert.deepEqual(isolated,{q:"Kotlin releases",webQuery:"Kotlin releases",search:true,url:null,crawl:false,privateContext:true});
+ assert.equal(JSON.stringify(isolated).includes("PRIVATE_"),false);
+});
