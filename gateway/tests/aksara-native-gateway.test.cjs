@@ -1926,3 +1926,32 @@ test("Ranking values first visible latency and does not reward reasoning token c
  R.observe("b",true,1000,200,1000,0,{effort:"high",task:"general",firstTokenMs:800,reasoningTokens:400});
  assert.equal(R.order(["a","b"],"high",1001,"","general")[0],"a");
 });
+
+
+test("Text-only unified intent framing preserves ordinary streaming and validates a complete hidden proposal",()=>{
+ const I=require("../netlify/functions/aksara-native-intent"),nonce="a".repeat(32),marker="[[AKSARA_ACTION_"+nonce+"]]";
+ let f=I.createTextProposal("Explain rain",nonce);
+ assert.equal(f.delta("["),"");assert.equal(f.delta("ordinary text"),"[ordinary text");
+ assert.deepEqual(f.finish("[ordinary text"),{decision:null,tail:""});
+ f=I.createTextProposal("lukis kucing",nonce);
+ const raw=marker+'{"action":"studio.generate","prompt":"A cat"}';
+ for(const part of [raw.slice(0,9),raw.slice(9,40),raw.slice(40)])assert.equal(f.delta(part),"");
+ assert.equal(f.finish(raw).decision.action,"studio.generate");
+ assert.throws(()=>I.createTextProposal("lukis kucing",nonce).finish(raw,true));
+ assert.throws(()=>I.createTextProposal("jangan lukis kucing",nonce).finish(raw));
+ f=I.createTextProposal("lukis kucing",nonce);assert.equal(f.delta("visible"),"visible");assert.throws(()=>f.finish(raw));
+});
+test("APIsFreeLLM ordinary Adaptive text uses one semantic-capable answer call without fake native tools",async()=>{
+ const original=global.fetch,old=process.env.AKSARA_FREE_FALLBACKS;process.env.AKSARA_FREE_FALLBACKS="true";let calls=0;
+ global.fetch=async(url,opts)=>{
+  calls++;assert.equal(url,"https://api.apisfreellm.com/v1/chat/completions");
+  const body=JSON.parse(opts.body);assert.equal(body.tools,undefined);
+  assert.ok(body.messages[0].content.includes("AKSARA_ACTION_"));
+  return Response.json({model:"free-ai",choices:[{index:0,message:{content:"Natural answer"},finish_reason:"stop"}]});
+ };
+ try{
+  const payload=req({question:"Ceritakan tentang hujan.",equalProviderPool:true,contextFallback:true,nativeIntentRouting:true,webSearchEnabled:false,nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["apisfreellm"],equalProviderPool:true,contextFallback:true,search:false}});
+  const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("synthetic-text-proposal-key")},payload),headers:{"x-nf-client-connection-ip":"text-unified-fixture"},streamDeadline:Date.now()+45000,onDelta:()=>{}});
+  assert.equal(response.statusCode,200);assert.equal(calls,1);assert.equal(JSON.parse(response.body).reply,"Natural answer");
+ }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
+});

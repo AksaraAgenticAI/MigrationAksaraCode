@@ -905,7 +905,7 @@ async function handler(event){
  // Native clients explicitly opt in to typed handoffs; legacy clients still get normal replies.
  const greetingFastPath=Intent.simpleGreeting(r.q)&&!r.search&&!r.url&&!r.verify&&r.format==="default"&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&!r.priorImagePrompt;
  const intentEligible=!greetingFastPath&&p.nativeIntentRouting===true&&!p.nativeSynthesis&&flags.toolExecutionEnabled&&Intent.intentScope(r)!=="none"&&Intent.eligible(r.q)&&!(r.semanticWeb?PublicQuery.hasPrivateMaterial(r.q):PRIVATE.test(r.q));
- let intentDecision=null,unifiedAnswer=null,unifiedPrompt=null,unifiedOrder=null,unifiedStarted=0,unifiedIntentMs=0,unifiedAttempted=false;
+ let intentDecision=null,unifiedAnswer=null,unifiedPrompt=null,unifiedOrder=null,unifiedStarted=0,unifiedIntentMs=0,unifiedAttempted=false,unifiedText=false;
  const reportStage=phase=>{if(p.nativeLifecycleEvents===true&&typeof event.onStage==="function"&&!control.signal.aborted){try{event.onStage(phase);}catch(_){/* status cannot affect inference */}}};
  // Single prompt owner, same history, memory and tool policies.
  const buildPrompt=(research,calculation)=>{
@@ -953,24 +953,36 @@ async function handler(event){
      provider?await Router.unifiedIntentRoute(provider,ai,capabilityControl.signal,r.effort,streaming):null;
    const model=route?.model;
    routeKey=provider+":"+model+":"+(streaming?"stream":"json");
-   if(model&&(unifiedUnavailable.get(routeKey)||0)<=Date.now()&&!capabilityControl.signal.aborted&&attemptDeadline-Date.now()>=800){
+   const nativeUnified=!!model&&(unifiedUnavailable.get(routeKey)||0)<=Date.now();
+   if(provider&&!capabilityControl.signal.aborted&&attemptDeadline-Date.now()>=800){
     unifiedPrompt=buildPrompt({sources:[],status:"not_requested"},null);
-    const combinedSystem=unifiedPrompt.system+"\n"+Intent.unifiedInstruction;
-    const unifiedIntent={...route,question:r.q};
+    const frame=nativeUnified?null:Intent.createTextProposal(r.q);
+    unifiedText=!!frame;
+    if(frame)routeKey=provider+":text-proposal:"+(streaming?"stream":"json");
+    const combinedSystem=unifiedPrompt.system+"\n"+(frame?frame.instruction:Intent.unifiedInstruction);
+    const unifiedIntent=nativeUnified?{...route,question:r.q}:null;
     const onDelta=streaming?text=>{
      if(control.signal.aborted||capabilityControl.signal.aborted)throw new DOMException("Stopped","AbortError");
+     const visible=frame?frame.delta(text):text;
+     if(!visible)return;
      if(!emitted)capabilityControl.extend(deadline-Date.now());
      if(firstVisibleAt===null)firstVisibleAt=Date.now();
-     emitted=true;event.onDelta(text);
+     emitted=true;event.onDelta(visible);
     }:undefined;
     reportStage("provider_connecting");
     unifiedAttempted=true;
     unifiedStarted=Date.now();
     const result=provider==="gemini"?
-     await gemini({...r,unifiedIntent},combinedSystem,unifiedPrompt.question,[{functionDeclarations:[Intent.unifiedGeminiDeclaration()]}],{signal:capabilityControl.signal,onDelta,deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
-     await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],nativeTransport:true,observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,streaming?attemptDeadline-Date.now():attemptDeadline-Date.now()),signal:capabilityControl.signal,onDelta,reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
+     await gemini({...r,unifiedIntent},combinedSystem,unifiedPrompt.question,nativeUnified?[{functionDeclarations:[Intent.unifiedGeminiDeclaration()]}]:[],{signal:capabilityControl.signal,onDelta,deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
+     await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],nativeTransport:true,observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,attemptDeadline-Date.now()),signal:capabilityControl.signal,onDelta,reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
     if(!capabilityControl.signal.aborted&&result?.nativeAction)intentDecision=result.nativeAction;
-    else if(!capabilityControl.signal.aborted&&result?.reply)unifiedAnswer=result;
+    else if(!capabilityControl.signal.aborted&&result?.reply){
+     if(frame){
+      const completed=frame.finish(result.reply,result.partial===true);
+      if(completed.decision){if(emitted)throw fail(502,"Mixed action and visible answer");intentDecision={...completed.decision,provider:result.provider,model:result.model};}
+      else {if(streaming&&completed.tail){if(firstVisibleAt===null)firstVisibleAt=Date.now();emitted=true;event.onDelta(completed.tail);}unifiedAnswer=result;}
+     }else unifiedAnswer=result;
+    }
    }
   }catch(_){/* Only uncommitted attempts can fall back below. */}
   finally{
@@ -1165,7 +1177,7 @@ async function handler(event){
      geminiReview:order.includes("gemini")?(reviewSystem,reviewQuestion,reviewDeadline)=>gemini({purpose:"reflection",effort:"low",format:"json",history:[],media:[],files:[],outputBudget:500},reviewSystem,reviewQuestion,[],{signal:control.signal,deadline:reviewDeadline,firstBudget:Math.max(1,reviewDeadline-Date.now())}):null}).catch(()=>null);
   }
   if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
-  const output={reply:answer.reply,provider:answer.provider,model:answer.model,...(r.taskInference?{adaptiveTaskRouteVerified:true}:{}),...(answer.outputBudget?{outputBudget:answer.outputBudget}:{}),...(answer.partial===true?{partial:true}:{}),providerUsage:answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,fallbackUsed:attempted.length>1||(research.researchAttempts||[]).length>1,routing:{policy:"observed_health_latency",equalProviderPool:r.equalPool===true,maintenancePool:r.maintenancePool===true,admission:r.maintenancePool?"authorized_maintenance":r.nativeMediaGrant&&!r.imageFallback?"native_media_capability":r.scopedTextGrant?"explicit_text_scope":r.privateContext&&!r.contextFallback&&!r.safeContextFallback&&!r.imageFallback&&!r.documentFallback?"protected_context":r.imageFallback?"consented_image":r.documentFallback?"consented_document":r.contextFallback?"consented_context":r.safeContextFallback?"reduced_context":"standalone",order,attempts:attempted,researchAttempts:research.researchAttempts||[],researchProvider:research.researchProvider||null,intentElapsedMs,unifiedIntentMs,intentMode:unifiedAnswer?(emitted?"unified_stream":"unified_answer"):unifiedAttempted?"unified_then_legacy":p.nativeIntentResolved===true?"already_resolved":intentEligible?"semantic_preflight":"not_needed",greetingFastPath,contextMode:r.equalPool?"full":r.nativeMediaGrant&&!r.imageFallback&&answer.provider!=="gemini"?"consented_inline_media_only":r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":r.safeContextFallback&&answer.provider!=="gemini"?"reduced_private":"full",elapsedMs:Date.now()-routeStarted,...(mediaAdmission?{mediaAdmission:mediaAdmission.map(({provider,eligible,reason,wire,model})=>({provider,eligible,reason,wire,model:model?.id}))}:{}),skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:Runtime.get(id).until>Date.now()?"cooldown":"not_admitted_for_task",status:Runtime.get(id).status||0}))},acceptedCoreSkills:r.coreSkills,sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),reviewApplied:cross?.checked===true,...(cross?.checked?{crossReview:{reviewer:cross.reviewer,flagged:!!cross.flag,scope:"internal_consistency_not_fact_verification"}}:{}),...(trace?{urlTrace:trace}:{})};
+  const output={reply:answer.reply,provider:answer.provider,model:answer.model,...(r.taskInference?{adaptiveTaskRouteVerified:true}:{}),...(answer.outputBudget?{outputBudget:answer.outputBudget}:{}),...(answer.partial===true?{partial:true}:{}),providerUsage:answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,fallbackUsed:attempted.length>1||(research.researchAttempts||[]).length>1,routing:{policy:"observed_health_latency",equalProviderPool:r.equalPool===true,maintenancePool:r.maintenancePool===true,admission:r.maintenancePool?"authorized_maintenance":r.nativeMediaGrant&&!r.imageFallback?"native_media_capability":r.scopedTextGrant?"explicit_text_scope":r.privateContext&&!r.contextFallback&&!r.safeContextFallback&&!r.imageFallback&&!r.documentFallback?"protected_context":r.imageFallback?"consented_image":r.documentFallback?"consented_document":r.contextFallback?"consented_context":r.safeContextFallback?"reduced_context":"standalone",order,attempts:attempted,researchAttempts:research.researchAttempts||[],researchProvider:research.researchProvider||null,intentElapsedMs,unifiedIntentMs,intentMode:unifiedAnswer?(unifiedText?(emitted?"unified_text_stream":"unified_text_answer"):(emitted?"unified_stream":"unified_answer")):unifiedAttempted?"unified_then_legacy":p.nativeIntentResolved===true?"already_resolved":intentEligible?"semantic_preflight":"not_needed",greetingFastPath,contextMode:r.equalPool?"full":r.nativeMediaGrant&&!r.imageFallback&&answer.provider!=="gemini"?"consented_inline_media_only":r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":r.safeContextFallback&&answer.provider!=="gemini"?"reduced_private":"full",elapsedMs:Date.now()-routeStarted,...(mediaAdmission?{mediaAdmission:mediaAdmission.map(({provider,eligible,reason,wire,model})=>({provider,eligible,reason,wire,model:model?.id}))}:{}),skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:Runtime.get(id).until>Date.now()?"cooldown":"not_admitted_for_task",status:Runtime.get(id).status||0}))},acceptedCoreSkills:r.coreSkills,sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),reviewApplied:cross?.checked===true,...(cross?.checked?{crossReview:{reviewer:cross.reviewer,flagged:!!cross.flag,scope:"internal_consistency_not_fact_verification"}}:{}),...(trace?{urlTrace:trace}:{})};
   if(r.url&&research.status!=="page-read"&&trace?.status!=="success")output.reply="Aku cuba membaca "+r.url+" tetapi kandungan belum berjaya disahkan ("+research.status+"). Aku tidak akan mereka hasil audit halaman.";
   else if(r.search&&!sources.length)output.reply="Carian belum memberikan sumber yang boleh disahkan. Maklumat semasa belum dapat dipastikan.";
   if(research.webReadReport&&(r.crawl||research.webReadReport.failed>0||research.webReadReport.pages.some(p=>p.redirects>0)))output.reply+="\n\n"+WebReader.reportText(research.webReadReport);
