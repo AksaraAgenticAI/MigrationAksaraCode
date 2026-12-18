@@ -89,6 +89,11 @@ for name in sara-light.png sara-dark.png sara-home-light.png sara-home-dark.png 
   remote="/sdcard/Android/data/my.aksara.nativeapp/files/sara-visual-evidence/$name"
   if adb -s emulator-5554 shell test -f "$remote"; then a pull "$remote" "$out/sara/$name"; fi
 done
+mkdir -p "$out/askesis"
+for theme in light dark; do
+  a pull "/sdcard/Android/data/my.aksara.nativeapp/files/askesis-ui-evidence/askesis-$theme.png" "$out/askesis/askesis-$theme.png"
+  test -s "$out/askesis/askesis-$theme.png"
+done
 python3 - "$out" <<'PY'
 import hashlib, json, pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
@@ -116,6 +121,10 @@ result = {"schema": 1, "commit": report["commit"], "status": "capture-and-device
 def hashes(names):
     return {name: hashlib.sha256((root/"sara"/name).read_bytes()).hexdigest()
             for name in names if (root/"sara"/name).is_file()}
+result["askesisThemeCaptures"] = {
+    theme: hashlib.sha256((root/"askesis"/("askesis-"+theme+".png")).read_bytes()).hexdigest()
+    for theme in ("light", "dark")
+}
 result["saraMascotThemeCaptures"] = hashes(("sara-light.png", "sara-dark.png"))
 result["saraHomeThemeCaptures"] = hashes(("sara-home-light.png", "sara-home-dark.png"))
 result["saraIslandThemeCaptures"] = hashes(("sara-island-light.png", "sara-island-dark.png"))
