@@ -89,7 +89,7 @@ jobs:
           if grep -E 'NEEDED.*(libggml|libwhisper|libllama)' "$RUNNER_TEMP/voice-report/dependencies.txt"; then exit 1; fi
           sha256sum "$lib" > "$RUNNER_TEMP/voice-report/native-sha256.txt"
           cp .native-src/whisper.cpp/LICENSE "$RUNNER_TEMP/voice-report/WHISPER-LICENSE.txt"
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
       - name: Verify opt-in Android speech library packaging
         working-directory: android-native
         run: |
