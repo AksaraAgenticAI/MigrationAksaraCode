@@ -278,7 +278,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
             musicCursor=page.next
             if(musicResults.isEmpty()&&musicCursor==null)musicError="No playable open-license tracks returned"
         }catch(e:kotlinx.coroutines.CancellationException){throw e}
-        catch(_:Exception){musicError="Music catalog unavailable. Retry."}
+        catch(_:Exception){musicError=if(musicResults.isEmpty())"Music catalog unavailable. Retry." else "Showing saved catalog · Retry to refresh"}
         finally{musicLoading=false}
     }
     LaunchedEffect(discoveryQuery){delay(650);submittedQuery=discoveryQuery.trim()}
@@ -362,10 +362,9 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                             AksaraText(track.artist,size=11f,color=AksaraUnifiedGlass.secondary,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         AksaraButton("",{playOpenMusic(index)},Modifier.size(40.dp).semantics{contentDescription="Play "+track.title},icon="audio-play",height=40.dp,enabled=controller!=null)
-                        AksaraButton("",{trackInfo=track},Modifier.size(40.dp).semantics{contentDescription="Track information"},icon="info",height=40.dp)
+                        AksaraButton("",{trackInfo=if(trackInfo==track)null else track},Modifier.size(40.dp).semantics{contentDescription="Track information"},icon="info",height=40.dp)
                     }
-                }
-                trackInfo?.let{track->
+                    if(trackInfo==track){
                     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,role=LiquidGlassRole.Row){
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                             AksaraText(track.title,size=14f,weight=650)

@@ -106,11 +106,13 @@ internal object AksaraOpenMusic {
     }
     suspend fun page(query:String,cursor:MusicCursor?=null):MusicPage=withContext(Dispatchers.IO){
         val n=cursor?.page?:1
-        suspend fun attempt(block:suspend()->List<AksaraStreamTrack>)=try{block()}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
+        suspend fun attempt(block:suspend()->List<AksaraStreamTrack>):List<AksaraStreamTrack>?=try{block()}catch(e:CancellationException){throw e}catch(_:Exception){null}
         val primary=async{attempt{mixter(query,n)}}
         val secondary=async{attempt{archive(query,n)}}
-        val main=unique(primary.await()+secondary.await())
-        val combined=unique(main+attempt{openverse(query,n)})
+        val extra=async{attempt{openverse(query,n)}}
+        val results=listOf(primary.await(),secondary.await(),extra.await())
+        if(results.all{it==null})throw IOException("Music sources unavailable")
+        val combined=unique(results.filterNotNull().flatten())
         MusicPage(combined,if(combined.isEmpty())null else MusicCursor(n+1))
     }
     // Cache only license/metadata-validated records; playback has not been verified by this cache.

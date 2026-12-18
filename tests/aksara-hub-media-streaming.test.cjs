@@ -129,7 +129,7 @@ test("Music discovery replaces the old catalog, keeps attribution and one search
  assert.match(ui,/LaunchedEffect\(discoveryQuery\)\{delay\(650\)/);
  assert.doesNotMatch(ui,/MediaAction\("Search",\{submittedQuery/);
  assert.match(ui,/miniPlayer=\{/);
- assert.match(ui,/trackInfo\?\.let/);
+ assert.match(ui,/if\(trackInfo==track\)/);
  assert.match(ui,/track\.licenseUrl/);
  assert.match(source,/fun cached\(/);
  assert.match(source,/fun store\(/);

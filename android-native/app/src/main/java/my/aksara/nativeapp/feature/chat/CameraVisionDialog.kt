@@ -1613,10 +1613,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         Text(profile.summary, color = Color.LightGray, fontSize = 11.sp)
                         if (profile.focusMax > 0f) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AksaraButton(if (manualFocus) "Auto AF" else "Manual AF", {
+                                CameraTextControl(if (manualFocus) "Auto AF" else "Manual AF", {
                                     configurePro(manualExposure, !manualFocus, whiteBalance)
                                 }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
-                                if (manualFocus) AksaraButton(uiLabel("Apply focus","Terapkan fokus"), {
+                                if (manualFocus) CameraTextControl(uiLabel("Apply focus","Terapkan fokus"), {
                                     configurePro(manualExposure, true, whiteBalance)
                                 }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
                             }
@@ -1640,10 +1640,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         }
                         if (profile.manual && profile.isoMin < profile.isoMax && profile.shutterMin < profile.shutterMax) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AksaraButton(if (manualExposure) "Auto AE" else "Manual AE", {
+                                CameraTextControl(if (manualExposure) "Auto AE" else "Manual AE", {
                                     configurePro(!manualExposure, manualFocus, whiteBalance)
                                 }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
-                                if (manualExposure) AksaraButton(uiLabel("Apply","Terapkan"), {
+                                if (manualExposure) CameraTextControl(uiLabel("Apply","Terapkan"), {
                                     configurePro(manualExposure, manualFocus, whiteBalance)
                                 }, Modifier.weight(1f), enabled = !busy && !manualUpdating)
                             }
@@ -1923,6 +1923,12 @@ private fun CameraMoreGrid(modes:List<CameraUltimateMode>,selected:CameraUltimat
     }
 }
 
+@Composable
+private fun CameraTextControl(label:String,action:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true){
+    CameraGlassChrome(modifier.heightIn(min=40.dp).clickable(enabled=enabled,role=Role.Button,onClick=action),radius=16.dp){
+        Text(label,modifier=Modifier.align(Alignment.Center).padding(horizontal=8.dp,vertical=8.dp),color=if(enabled)Color.White else Color.Gray,fontSize=12.sp)
+    }
+}
 @Composable
 private fun CameraControl(icon: String, label: String, enabled: Boolean, action: () -> Unit) {
     val localizedLabel = cameraDisplayLabel(label)
