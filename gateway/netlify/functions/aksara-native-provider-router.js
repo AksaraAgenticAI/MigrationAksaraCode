@@ -181,7 +181,7 @@ async function evaluateMediaPool(ids,media,files,{cloudflareAI=null,geminiConfig
   try{return await resolveMediaRoute(provider,media,files,{signal,format});}catch(e){if(signal?.aborted)throw e;return {provider:id,eligible:false,reason:"capability_discovery_unavailable"};}
  }));
 }
-async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,replyLimit=LEGACY_REPLY_CHARS,unifiedIntent=null}){
+async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,onAccepted,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,replyLimit=LEGACY_REPLY_CHARS,unifiedIntent=null}){
  if(unifiedIntent&&(!nativeTransport||!Array.isArray(only)||only.length!==1||pinnedMcp||functionTask||taskRoute||taskInference||webIntent||format!=="default"||mediaInputs.length||mediaImages.length||typeof unifiedIntent.model!=="string"||typeof unifiedIntent.question!=="string"))throw new Error("Invalid unified intent dispatch");
  if(taskRoute&&(!taskInference||!Array.isArray(only)||only.length!==1||only[0]!==taskRoute.provider||onDelta||allowAlternateEndpoint))
   throw new Error("Invalid project model selection");
@@ -385,6 +385,10 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     }
     throw e;
    }
+   // HTTP 200 establishes provider admission. Give accepted streaming
+   // inference the full infrastructure window; timeoutMs bounds connection,
+   // not the model's reasoning or response length.
+   if(body.stream&&onDelta){control.extend(deadline-Date.now());onAccepted?.();}
    let data,modelReported=false,localOutputLimit=false,verifiedStreaming=false;
    const acceptsUnifiedModel=value=>!unifiedIntent||(
     Array.isArray(unifiedIntent.allowedModels)?unifiedIntent.allowedModels.includes(value):value===unifiedIntent.model);

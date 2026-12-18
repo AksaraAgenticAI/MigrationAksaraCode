@@ -203,6 +203,8 @@ async function rerankPublic(q,sources,{ai,env=Credentials.env(),signal}={}){
 // Metadata-only discovery, manual health refresh, fixed provider endpoints.
 // Never promote a discovered model to paid inference or claim it is operational.
 const catalogCache=Credentials.scoped(()=>new Map());
+const catalogPending=Credentials.scoped(()=>new Map());
+const catalogFailures=Credentials.scoped(()=>new Map());
 function positiveLimit(...values){
  for(const v of values){const n=Number(v);if(Number.isSafeInteger(n)&&n>0)return n;}
  return null;
@@ -218,7 +220,7 @@ function modelMetadata(provider,m){
  inputModalities,outputModalities};
 }
 function modelOutputDecision(provider,model,requested,now=Date.now(),exactMetadata=null){
- const row=catalogCache.get(provider);
+ const row=catalogCache.get(provider)?.row;
  const cached=row?.status==="metadata_ready"&&now>=row.checkedAt&&now-row.checkedAt<600000?
  row.models.find(m=>m.id===model)?.outputLimit:null;
  const observed=positiveLimit(exactMetadata?.id===model?exactMetadata.outputLimit:null,cached);
@@ -238,17 +240,30 @@ async function discoverModels({env=Credentials.env(),providers=[],signal,fetchFn
   ...require("./aksara-adaptive-mesh").NEW_PROVIDERS.map(p=>({id:p.id,key:enabled(p.id)?env[p.key]:null,url:p.url.replace(/\/chat\/completions$/,"/models")}))
  ];
  return Promise.all(specs.filter(s=>s.key).map(async spec=>{
-  const old=catalogCache.get(spec.id);
-  if(old&&now-old.checkedAt<600000)return old;
-  const timeout=signal?AbortSignal.any([signal,AbortSignal.timeout(3000)]):AbortSignal.timeout(3000);
-  try{
-   const response=await fetchFn(spec.url,{headers:spec.id==="gemini"?{"x-goog-api-key":spec.key}:{Authorization:"Bearer "+String(spec.key).trim()},signal:timeout,redirect:"error",cache:"no-store"});
-   if(!response.ok)return {id:spec.id,status:"metadata_rejected",http:response.status,models:[]};
-   const data=await response.json(),list=spec.id==="gemini"?data.models:data.data;
-   if(!Array.isArray(list))throw Error("catalog");
-   const models=list.filter(m=>m&&typeof m==="object").map(m=>modelMetadata(spec.id,m)).filter(m=>/^[a-z0-9@._/:-]+$/i.test(m.id)).slice(0,150);
-   const row={id:spec.id,status:"metadata_ready",models,checkedAt:now};catalogCache.set(spec.id,row);return row;
-  }catch(_){return old?{...old,status:"metadata_stale"}:{id:spec.id,status:"metadata_unavailable",models:[]};}
+  const fingerprint=require("node:crypto").createHash("sha256").update(String(spec.key)).digest("hex");
+  const oldEntry=catalogCache.get(spec.id);
+  const old=oldEntry?.fingerprint===fingerprint?oldEntry.row:null;
+  if(old&&now>=old.checkedAt&&now-old.checkedAt<600000)return old;
+  if(signal?.aborted)return {id:spec.id,status:"metadata_unavailable",models:[]};
+  const failure=catalogFailures.get(spec.id);
+  if(failure?.fingerprint===fingerprint&&now>=failure.at&&now-failure.at<30000)return failure.row;
+  const pendingKey=spec.id+":"+fingerprint;
+  if(catalogPending.has(pendingKey))return catalogPending.get(pendingKey);
+  // Coalesce discovery across callers. One cancelled chat cannot invalidate
+  // metadata requested by another; each lookup still has a short bound.
+  const pending=(async()=>{
+   const unavailable=()=>old?{...old,status:"metadata_stale"}:{id:spec.id,status:"metadata_unavailable",models:[]};
+   try{
+    const response=await fetchFn(spec.url,{headers:spec.id==="gemini"?{"x-goog-api-key":spec.key}:{Authorization:"Bearer "+String(spec.key).trim()},signal:AbortSignal.timeout(3000),redirect:"error",cache:"no-store"});
+    if(!response.ok){const row={id:spec.id,status:"metadata_rejected",http:response.status,models:[]};catalogFailures.set(spec.id,{fingerprint,at:now,row});return row;}
+    const data=await response.json(),list=spec.id==="gemini"?data.models:data.data;
+    if(!Array.isArray(list))throw Error("catalog");
+    const models=list.filter(m=>m&&typeof m==="object").map(m=>modelMetadata(spec.id,m)).filter(m=>/^[a-z0-9@._/:-]+$/i.test(m.id)).slice(0,150);
+    const row={id:spec.id,status:"metadata_ready",models,checkedAt:now};catalogCache.set(spec.id,{fingerprint,row});catalogFailures.delete(spec.id);return row;
+   }catch(_){const row=unavailable();catalogFailures.set(spec.id,{fingerprint,at:now,row});return row;}
+  })();
+  catalogPending.set(pendingKey,pending);
+  try{return await pending;}finally{if(catalogPending.get(pendingKey)===pending)catalogPending.delete(pendingKey);}
  }));
 }
 async function embedPublic(q,sources,options={}){

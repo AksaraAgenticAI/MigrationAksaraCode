@@ -8,6 +8,7 @@ internal class SpeechSegments {
         val clean=segment.trim()
         if(clean.isBlank())return
         if(confirmed.isBlank()){confirmed=clean;return}
+        if(clean.equals(confirmed,true)&&clean.contains(' ').not()){confirmed+=" "+clean;return}
         if(clean.equals(confirmed,true)||clean.startsWith(confirmed+" ",true)){confirmed=clean;return}
         val prior=confirmed.split(Regex("""\s+"""));val incoming=clean.split(Regex("""\s+"""))
         // Android services may repeat the previous segment's tail. Retain an

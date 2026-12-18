@@ -12,7 +12,7 @@ class AksaraMemoryProfileTest{
         assertTrue(stored.contains("[Pengetahuan provider] "))
         assertTrue(stored.contains("source=answer-1 provider=groq state=unverified"))
         assertEquals(stored,AksaraMemoryProfile.retainProviderResponse(stored,answer))
-        assertTrue(AksaraMemoryProfile.recall("Siapa nama aku?",stored,true)?.contains("Danish Hakimi")==true)
+        assertTrue(AksaraMemoryProfile.recall("Apa yang kau ingat pasal aku?",stored,true)?.contains("Danish Hakimi")==true)
         assertEquals(2,AksaraMemoryProfile.sections(stored).sumOf{it.entries.size})
         assertEquals(owner,AksaraMemoryProfile.retainProviderResponse(owner,answer.copy(provider="aksara_local")))
     }

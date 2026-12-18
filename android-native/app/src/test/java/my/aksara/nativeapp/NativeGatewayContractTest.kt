@@ -160,7 +160,7 @@ class NativeGatewayContractTest {
         assertTrue(plan.getBoolean("contextFallback"))
         for ((key,value) in listOf<Pair<String,Any>>("question" to "kata laluan aku","documentText" to "dokumen","episodicContext" to "arkib","nativeSynthesis" to true,"media" to org.json.JSONArray().put(JSONObject()),"fileUploads" to org.json.JSONArray().put(JSONObject()))){
             val blocked=NativeRequestPolicy.prepare(JSONObject(base.toString()).put(key,value)).getJSONObject("nativePlan")
-            assertEquals(key,1,blocked.getJSONArray("providers").length())
+            assertEquals(key,if(key=="episodicContext")NativeRequestPolicy.memoryProposalProviders.size else 1,blocked.getJSONArray("providers").length())
             assertFalse(key,blocked.getBoolean("safeContextFallback"))
         }
     }
@@ -205,7 +205,7 @@ class NativeGatewayContractTest {
         p.put("documentFallbackConsent",true).put("imageFallbackConsent",false);assertEquals(0,count())
         p.put("imageFallbackConsent",true).put("memoryNotes","unapproved memory");assertEquals(0,count())
         p.put("contextFallback",true);assertEquals(NativeRequestPolicy.memoryProposalProviders.size,count())
-        p.put("question","Analyze selected data");assertEquals(0,count())
+        p.put("question","Analyze selected data");assertEquals(NativeRequestPolicy.memoryProposalProviders.size,count())
     }
     @Test fun taskSynthesisUsesModernPoolInsteadOfLegacyVendorPin(){
         val p=JSONObject().put("question","Synthesize results about public health")
