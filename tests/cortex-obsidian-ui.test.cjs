@@ -172,7 +172,7 @@ test('Main Chat message and code copies enter the shared clipboard history befor
  const root='android-native/app/src/main/java/my/aksara/nativeapp/';
  const chat=fs.readFileSync(root+'feature/chat/AksaraScreen.kt','utf8');
  const markdown=fs.readFileSync(root+'core/design/FluidityMarkdown.kt','utf8');
- assert.match(chat,/CortexClipboardHistory\.copy\(\s*context,"Aksara",if\(message\.role=="assistant"\)UnifiedContextEngine\.visibleAssistantText\(message\.text\) else message\.text,persist=false/);
+ assert.match(chat,/CortexClipboardHistory\.copy\(\s*context,"Aksara",if\(message\.role=="assistant"\)UnifiedContextEngine\.visibleAssistantText\(message\.text,streaming=message\.incomplete\) else message\.text,persist=false/);
  assert.match(markdown,/CortexClipboardHistory\.copy\(context,"Aksara code",part\.text,persist=false\)/);
  assert.doesNotMatch(chat,/setPrimaryClip\(/);
  assert.doesNotMatch(markdown,/clipboard\.setText\(/);

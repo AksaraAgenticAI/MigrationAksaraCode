@@ -202,10 +202,12 @@ test("native analysis computes bounded text properties and evidence links, not t
  assert.deepEqual(A.prompt(["x","x"," y "]).stats,{inputSections:3,outputSections:2,duplicates:1,characters:3});
 });
 
-test("V5.7 episodic references cannot leave protected Gemini route",()=>{
+test("Explicitly shared legacy episodic reference uses all requested recipients; sharing off keeps the legacy boundary",()=>{
  const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,search:true,verify:true};
  const r=G.validate(req({question:"rujuk sesi lama: Kotlin",episodicContext:"private archive",history:[{role:"user",content:"Kotlin"}],contextFallback:true,nativePlan:plan}));
- assert.deepEqual(r.providers,["gemini"]);assert.equal(r.search,false);assert.equal(r.verify,false);
+ assert.deepEqual(r.providers,["gemini","groq"]);assert.equal(r.search,false);assert.equal(r.verify,false);
+ assert.equal(r.episode,"private archive");assert.deepEqual(r.history,[{role:"user",content:"Kotlin"}]);
+ assert.deepEqual(G.validate(req({question:"rujuk sesi lama: Kotlin",episodicContext:"private archive",contextFallback:false,nativePlan:plan})).providers,["gemini"]);
  assert.match(G.contextFor(r,{}).question,/NATIVE_EPISODIC/);
  assert.throws(()=>G.validate(req({episodicContext:"private archive"})));
 });
@@ -808,10 +810,11 @@ test("keyless and keyed free provider health use their own verification reasons 
  assert.equal(limited.status,"offline");assert.equal(limited.reason,"probe_rate_limit");assert.equal(limited.http,429);assert.equal(limited.retryAfterSeconds,60);
 });
 
-test("manual Skill Plugins are separate from documents and cannot grant fallback or tools",()=>{
+test("manual Skill Plugins cannot grant tools or sharing by themselves; explicit legacy sharing uses the negotiated pool",()=>{
  const plan={purpose:"chat",task:"technical",effort:"low",providers:["gemini","groq"],contextFallback:true,safeContextFallback:true,coreSkills:["s001","s022","s073"],skills:["document","debug"],search:true};
  const r=G.validate(req({question:"code review",skillContext:"SELECTED-ONLY",nativePlan:plan,contextFallback:true}));
- assert.equal(r.doc,"");assert.equal(r.skillContext,"SELECTED-ONLY");assert.equal(r.privateContext,true);assert.deepEqual(r.providers,["gemini"]);assert.deepEqual(r.coreSkills,["s001"]);assert.equal(r.search,false);
+ assert.equal(r.doc,"");assert.equal(r.skillContext,"SELECTED-ONLY");assert.equal(r.privateContext,true);assert.deepEqual(r.providers,["gemini","groq"]);assert.deepEqual(r.coreSkills,["s001"]);assert.equal(r.search,false);
+ const noGrant=G.validate(req({question:"code review",skillContext:"SELECTED-ONLY",nativePlan:plan,contextFallback:false}));assert.deepEqual(noGrant.providers,["gemini"]);assert.equal(noGrant.contextFallback,false);assert.equal(noGrant.search,false);
  const ctx=G.contextFor(r,{});assert.equal(ctx.docProfile.characters,0);assert.match(ctx.question,/BEGIN_UNTRUSTED_SELECTED_SKILLS/);assert.doesNotMatch(G.systemFor(r),/SELECTED-ONLY/);
  const document=G.validate(req({documentText:"document data",skillContext:"guide",nativePlan:plan}));assert.equal(document.doc,"document data");assert.deepEqual(document.coreSkills,["s001","s073"]);
  assert.throws(()=>G.validate(req({skillContext:"x".repeat(64001)})));
@@ -1897,4 +1900,73 @@ test("selected Skill public intent classifier receives only authorized user turn
    return {statusCode:200,body:"{}"};
   });
  }finally{Router.configured=old.configured;Router.complete=old.complete;Runtime.order=old.order;}
+});
+
+
+test("Adaptive routing continuity retains numeric evidence only within the same opted-in credential partition",async()=>{
+ const runtime=require("../netlify/functions/aksara-native-runtime-v5").sharedRuntime;
+ const local=Credentials.scoped(()=>new Map());
+ const call=(key,revision,action)=>Credentials.run(adaptiveEvent({groq:{...adaptiveRow(key),revision}},{adaptiveRuntimeContinuity:true}),async event=>{
+  assert.equal(JSON.parse(event.body).adaptiveRuntimeContinuity,undefined);
+  await action();return {statusCode:200,body:"{}"};
+ });
+ const key="synthetic-continuity-one",rev="a2345678-1234-1234-1234-123456789abc";
+ await call(key,rev,()=>{runtime.observe("groq",false,1,429);local.set("private","not retained");});
+ await call(key,rev,()=>{assert.equal(runtime.get("groq").status,429);assert.equal(local.get("private"),undefined);});
+ await call("synthetic-continuity-two",rev,()=>assert.equal(runtime.get("groq").at,0));
+ await call(key,adaptiveRevision,()=>assert.equal(runtime.get("groq").at,0));
+});
+test("Owned Adaptive credentials do not require the shared free fallback switch",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const old=process.env.AKSARA_FREE_FALLBACKS;process.env.AKSARA_FREE_FALLBACKS="false";
+ try{await Credentials.run(adaptiveEvent({groq:adaptiveRow()}),async()=>{
+  assert.deepEqual(Router.configured().map(x=>x.id),["groq"]);return {statusCode:200,body:"{}"};
+ });}finally{if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
+});
+test("Ranking values first visible latency and does not reward reasoning token count",()=>{
+ const R=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
+ R.observe("a",true,10000,200,1000,0,{effort:"high",task:"general",firstTokenMs:100,reasoningTokens:0});
+ R.observe("b",true,1000,200,1000,0,{effort:"high",task:"general",firstTokenMs:800,reasoningTokens:400});
+ assert.equal(R.order(["a","b"],"high",1001,"","general")[0],"a");
+});
+
+
+test("Text-only unified intent framing preserves ordinary streaming and validates a complete hidden proposal",()=>{
+ const I=require("../netlify/functions/aksara-native-intent"),nonce="a".repeat(32),marker="[[AKSARA_ACTION_"+nonce+"]]";
+ let f=I.createTextProposal("Explain rain",nonce);
+ assert.equal(f.delta("["),"");assert.equal(f.delta("ordinary text"),"[ordinary text");
+ assert.deepEqual(f.finish("[ordinary text"),{decision:null,tail:""});
+ f=I.createTextProposal("lukis kucing",nonce);
+ const raw=marker+'{"action":"studio.generate","prompt":"A cat"}';
+ for(const part of [raw.slice(0,9),raw.slice(9,40),raw.slice(40)])assert.equal(f.delta(part),"");
+ assert.equal(f.finish(raw).decision.action,"studio.generate");
+ assert.throws(()=>I.createTextProposal("lukis kucing",nonce).finish(raw,true));
+ assert.throws(()=>I.createTextProposal("jangan lukis kucing",nonce).finish(raw));
+ f=I.createTextProposal("lukis kucing",nonce);assert.equal(f.delta("visible"),"visible");assert.throws(()=>f.finish(raw));
+});
+test("APIsFreeLLM ordinary Adaptive text uses one semantic-capable answer call without fake native tools",async()=>{
+ const original=global.fetch,old=process.env.AKSARA_FREE_FALLBACKS;process.env.AKSARA_FREE_FALLBACKS="true";let calls=0;
+ global.fetch=async(url,opts)=>{
+  calls++;assert.equal(url,"https://api.apisfreellm.com/v1/chat/completions");
+  const body=JSON.parse(opts.body);assert.equal(body.tools,undefined);
+  assert.ok(body.messages[0].content.includes("AKSARA_ACTION_"));
+  return Response.json({model:"free-ai",choices:[{index:0,message:{content:"Natural answer"},finish_reason:"stop"}]});
+ };
+ try{
+  const payload=req({question:"Ceritakan tentang hujan.",equalProviderPool:true,contextFallback:true,nativeIntentRouting:true,webSearchEnabled:false,nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["apisfreellm"],equalProviderPool:true,contextFallback:true,search:false}});
+  const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("synthetic-text-proposal-key")},payload),headers:{"x-nf-client-connection-ip":"text-unified-fixture"},streamDeadline:Date.now()+45000,onDelta:()=>{}});
+  assert.equal(response.statusCode,200);assert.equal(calls,1);assert.equal(JSON.parse(response.body).reply,"Natural answer");
+ }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
+});
+
+
+test("legacy maintenance never injects an unrequested Gemini recipient",()=>{
+ assert.throws(()=>G.validate(req({summarize:true,nativePlan:{purpose:"summary",task:"summary",effort:"low",providers:["groq"]}})),/No authorized provider/);
+ const r=G.validate(req({summarize:true,maintenancePool:true,nativePlan:{purpose:"summary",task:"summary",effort:"low",providers:["groq"],maintenancePool:true}}));assert.deepEqual(r.providers,["groq"]);
+});
+test("optional terminal usage cannot hold an already completed SSE open",async()=>{
+ const {readSSE}=require("../netlify/functions/lib/aksara-transport");let finished=false,cancelled=false;
+ const stream=new ReadableStream({start(c){c.enqueue(new TextEncoder().encode('data: {"finish":true}\n\n'));},cancel(){cancelled=true;}});
+ await readSSE(stream,row=>{finished=row.finish;return true;},{afterTerminal:()=>finished,graceMs:5});
+ assert.equal(finished,true);assert.equal(cancelled,true);
 });

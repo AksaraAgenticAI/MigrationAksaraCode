@@ -53,8 +53,8 @@ internal class ChatContextMaintenance(
                 val next=withTimeoutOrNull(4_000L){api.post(BackendRoutes.CHAT,WebBrainBridge.summaryPayload(segment,savedContext.summary).put("maintenancePool",true)).optString("summary").trim().take(4000)}
                 if(!next.isNullOrBlank() && isCurrentRequest()&&savedContext==original&&savedContext.memoryEnabled){
                     val before=savedContext
-                    savedContext=savedContext.copy(summary=next,summarizedThrough=window.last+1)
-                    try{persistContext();mutable.update{it.copy(summaryStatus="saved")}}catch(e:Exception){savedContext=before;throw e}
+                    commitOwnerMemory(before,before.copy(summary=next,summarizedThrough=window.last+1))
+                    if(isCurrentRequest())mutable.update{it.copy(summaryStatus="saved")}
                 }else mutable.update{it.copy(summaryStatus="unavailable")}
             }catch(e:CancellationException){throw e}catch(_:Exception){mutable.update{it.copy(summaryStatus="unavailable")}}
         }
@@ -314,7 +314,7 @@ internal class ChatContextMaintenance(
         var proposed=false
         if(!hasPersonalSession&&AdaptivePoolConsent.allowed(app)&&AksaraReflection.eligible(question,finished)&&AksaraContinuousLearning.canReview(updated)&&NativeResourceGovernor.allowExtraWork(app)){
             updated=AksaraContinuousLearning.attempted(updated)
-            mutable.update{it.copy(responsePhase="reflecting")}
+            if(mutable.value.busy)mutable.update{it.copy(responsePhase="reflecting")}
             try {
                 val proposal=withTimeoutOrNull(8_000L){
                     val result=api.post(BackendRoutes.CHAT,AksaraReflection.payload(question,finished.reply).put("maintenancePool",BuildConfig.NATIVE_CORE_ENABLED))
@@ -329,10 +329,10 @@ internal class ChatContextMaintenance(
         }
         if(savedContext.memoryEnabled && isCurrentRequest() && savedContext == contextAtStart){
             val old=savedContext
-            savedContext=AksaraContinuousLearning.reviewed(updated,payload.optString("memoryNotes"),proposed,audit.draft!=null||finished.nativeAudit["Format audit"]?.let{it!="No detected issue"}==true,
+            val next=AksaraContinuousLearning.reviewed(updated,payload.optString("memoryNotes"),proposed,audit.draft!=null||finished.nativeAudit["Format audit"]?.let{it!="No detected issue"}==true,
                 mutable.value.lastRequestMs?:0L,payload.optJSONArray("history")?.let{rows->(0 until rows.length()).sumOf{rows.optJSONObject(it)?.optString("content")?.length?:0}}?:0,finished.reviewApplied==true,
                 if(payload.optString("memoryNotes").isBlank()&&payload.optJSONArray("history")?.length()==0&&!NativeSemanticRetrieval.isPrivate(question))finished.sources else emptyList(),finished.evidenceLevel)
-            try{persistContext();mutable.update{it.copy(learning=AksaraContinuousLearning.snapshot(savedContext))}}catch(e:CancellationException){savedContext=old;throw e}catch(_:Exception){savedContext=old}
+            try{commitOwnerMemory(old,next)}catch(e:CancellationException){throw e}catch(_:Exception){/* stale/failed review is optional */}
         }
     }
 }

@@ -49,7 +49,9 @@ test("Live Execution uses shared clock and real owner scheduling, not synthetic 
  assert.doesNotMatch(card,/Strategy:|Effort:/);
  assert.match(live,/"", "idle"->null/);
  assert.match(owner,/pendingOwnerSynthesis!=null&&activeRequestId==requestId.*dreamingExecutionStatus="queued"/);
- assert.match(owner,/responsePhase="dreaming_memory",dreamingExecutionStatus="running"/);
+ assert.match(owner,/contextMaintenance\.prepareDeferredMemory\(archive,/);
+ assert.match(owner,/if\(state\.value\.busy\|\|archiveMutation\|\|requestJob\?\.isActive==true\)return@launch/);
+ assert.doesNotMatch(owner,/contextMaintenance\.synthesizeOwnerFact\(synthesisInput/);
  assert.match(owner,/busy=false,responsePhase="idle",executionTools=emptyMap\(\),executionToolNames=emptyMap\(\),dreamingExecutionStatus=null/);
  const modal=island.slice(island.indexOf("fun WorkspaceExecutionDialog("),island.indexOf("fun WorkspaceStopControl("));
  assert.ok(modal.indexOf("LiveExecutionDreamingRow(chat)")>modal.indexOf("operations.filterNot"));

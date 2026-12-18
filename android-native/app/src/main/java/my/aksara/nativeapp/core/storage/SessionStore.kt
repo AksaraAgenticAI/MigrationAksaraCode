@@ -189,7 +189,7 @@ class SessionStore(context: Context) {
                 it.optLong("firstTokenMs",-1).takeIf{v->v>=0},
                 it.optLong("durationMs",-1).takeIf{v->v>=0},
                 it.opt("fallbackUsed") as? Boolean,
-                it.optString("failureClass").takeIf { v -> v in setOf("timeout","cancelled","backend","transport","provider_unavailable") },
+                it.optString("failureClass").takeIf { v -> v in setOf("timeout","cancelled","backend","transport","provider_unavailable","partial") },
                 if(it.optString("role")=="user")it.opt("saraExperience") as? Boolean else null,
                 ProviderUsage.parse(it.optJSONObject("providerUsage")),
                 it.optString("routingAdmission").takeIf{v->v in setOf("protected_context","consented_context","standalone","consented_image","consented_document","reduced_context")},

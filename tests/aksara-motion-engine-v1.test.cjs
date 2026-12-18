@@ -211,7 +211,12 @@ test("performance work preserves canonical fingerprint and avoids idle ambient p
  const base="android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/";
  const source=p=>fs.readFileSync(path.join(__dirname,"..",base+p),"utf8");
  const vm=source("ChatViewModel.kt"),screen=source("AksaraScreen.kt"),fp=source("ChatContextFingerprint.kt");
- assert.match(vm,/private suspend fun contextFingerprint[\s\S]*?withContext\(Dispatchers.Default\)[\s\S]*?ChatContextFingerprint.compute\(messages\) \{ ensureActive\(\) \}/);
+ const coordinator=source("ChatDerivedContextCoordinator.kt");
+ const ready=coordinator.slice(coordinator.indexOf("suspend fun retrieveReady("),coordinator.indexOf("suspend fun retrieve("));
+ assert.match(ready,/!derivedIndexMutex\.tryLock\(\)/);
+ assert.match(ready,/withTimeoutOrNull\(budgetMs\)[\s\S]*?withContext\(Dispatchers.Default\)[\s\S]*?ChatContextFingerprint\.compute\(semanticCorpus\)\s*\{\s*ensureActive\(\)\s*\}[\s\S]*?indexedContextFingerprint!=fingerprint[\s\S]*?engine\.retrieve\(/);
+ assert.match(vm,/foregroundRecallStarted/);
+ assert.match(vm,/withTimeoutOrNull\(remaining\)\{NativeSemanticRetrieval\.rank/);
  assert.match(fp,/messages.forEach \{ row ->\s*checkActive\(\)/);
  assert.match(screen,/if\(!ambientEligible\)\{snapshotFlow \{ ambientEligible \}.first \{ it \};continue\}/);
  assert.doesNotMatch(screen,/if\(!ambientEligible\)\{kotlinx.coroutines.delay\(1000L\)/);

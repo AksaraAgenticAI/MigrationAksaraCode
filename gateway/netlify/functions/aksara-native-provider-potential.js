@@ -10,9 +10,9 @@ const Cloudflare=require("./aksara-cloudflare-rest");
 const Mesh=require("./aksara-adaptive-mesh");
 const yes=(env,key,defaultOn=false)=>defaultOn?env[key]!=="false":env[key]==="true";
 const configured=(env,key)=>typeof env[key]==="string"&&!!env[key].trim();
-const observations=Credentials.scoped(()=>new Map());
+const observations=Credentials.scoped(()=>new Map(),{observations:true});
 function observe(id,feature,now=Date.now(),model=""){
- if(!Mesh.CHAT_PROVIDERS.includes(id)||!["chat","urlContext","googleSearch","codeExecution","structuredOutput","multimodal","embeddings","functionCalling","browserSearch","rerank","speechToText"].includes(feature)||!Number.isFinite(now))return;
+ if(!Mesh.CHAT_PROVIDERS.includes(id)||!["chat","urlContext","googleSearch","codeExecution","structuredOutput","multimodal","embeddings","functionCalling","browserSearch","rerank","speechToText","streaming"].includes(feature)||!Number.isFinite(now))return;
  const name=typeof model==="string"&&/^[a-zA-Z0-9._:/-]{1,140}$/.test(model)?model:"";
  const record=key=>{const old=observations.get(key);if(!old||old.at<=now)observations.set(key,{at:now,model:name});};
  record(id+":"+feature);
@@ -41,10 +41,10 @@ function manifest({env=Credentials.env(),providers=[],model="",freeModels=[]}={}
  const row=(id,features)=>({id,configured:id==="gemini"?slots>0:enabled(id),features:Object.fromEntries(Object.entries({chat:feature(true,id==="gemini"?slots>0:enabled(id),"native"),...features}).map(([key,value])=>[key,{...value,...evidence(id,key,value.configured)}]))});
  const feature=(supported,configured,execution)=>({supported,configured:!!configured,execution,verified:false});
  const naraEnabled=enabled("nararouter")&&f.aiEnabled;
- const naraFeatures={chat:feature(true,naraEnabled,"native"),reasoning:feature(true,naraEnabled,"allowlisted_model"),structuredOutput:feature(true,naraEnabled,"gateway_json_validation"),multimodal:feature(true,naraEnabled&&env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false","model_metadata_and_wire_dependent"),functionCalling:feature(true,naraEnabled&&f.toolExecutionEnabled,"bounded_calculator")};
+ const naraFeatures={chat:feature(true,naraEnabled,"native"),streaming:feature(true,naraEnabled,"documented_sse_model_receipt"),reasoning:feature(true,naraEnabled,"allowlisted_model"),structuredOutput:feature(true,naraEnabled,"gateway_json_validation"),multimodal:feature(true,naraEnabled&&env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false","model_metadata_and_wire_dependent"),functionCalling:feature(true,naraEnabled&&f.toolExecutionEnabled,"bounded_calculator")};
  const observedAt=Date.now();
  return {revision:2,scope:"configuration_and_recent_warm_instance_tool_evidence",
-  modelEvidence:{nararouter:Mesh.NARA_MODELS.map(id=>({id,features:Object.fromEntries(["chat","structuredOutput","multimodal","functionCalling"].map(key=>[key,{...naraFeatures[key],...evidence("nararouter",key,naraFeatures[key].configured,observedAt,id)}]))}))},
+  modelEvidence:{nararouter:Mesh.NARA_MODELS.map(id=>({id,features:Object.fromEntries(["chat","streaming","structuredOutput","multimodal","functionCalling"].map(key=>[key,{...naraFeatures[key],...evidence("nararouter",key,naraFeatures[key].configured,observedAt,id)}]))}))},
   providers:[
    row("gemini",{textToSpeech:feature(true,configured(env,"GEMINI_API_KEY")&&f.toolExecutionEnabled&&env.STUDIO_DISABLED!=="true","studio_wav_explicit"),chat:feature(true,slots&&f.aiEnabled,"native"),reasoning:feature(true,slots&&f.aiEnabled,"adaptive_chat"),urlContext:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"ENABLE_URL_CONTEXT",true),"native"),googleSearch:feature(true,slots&&f.researchEnabled&&f.toolExecutionEnabled&&yes(env,"AKSARA_GOOGLE_SEARCH_GROUNDING"),"isolated_public_fallback"),codeExecution:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"ENABLE_CODE_EXECUTION",true),"native_explicit"),structuredOutput:feature(true,slots,"native_json"),multimodal:feature(true,slots,"consented_native_media"),embeddings:feature(true,configured(env,"GEMINI_API_KEY")&&f.semanticEnabled&&yes(env,"AKSARA_NATIVE_EMBEDDINGS"),"native_semantic"),functionCalling:feature(true,slots&&f.toolExecutionEnabled&&yes(env,"AKSARA_GEMINI_FUNCTIONS_ENABLED",true),"bounded_calculator")}),
    row("groq",{textToSpeech:feature(true,enabled("groq")&&f.toolExecutionEnabled&&env.STUDIO_DISABLED!=="true","studio_wav_explicit"),multimodal:feature(true,enabled("groq")&&env.AKSARA_IMAGE_FALLBACK_ENABLED!=="false","explicit_image_consent"),speechToText:feature(true,enabled("groq")&&f.toolExecutionEnabled,"explicit_audio_transcription"),reasoning:feature(true,enabled("groq"),"adaptive_chat"),browserSearch:feature(true,enabled("groq")&&f.toolExecutionEnabled&&yes(env,"AKSARA_GROQ_BROWSER_ENABLED",true),"public_only"),codeExecution:feature(true,enabled("groq")&&f.toolExecutionEnabled&&yes(env,"AKSARA_GROQ_CODE_ENABLED",true),"public_explicit"),structuredOutput:feature(true,enabled("groq"),"json_object"),functionCalling:feature(true,enabled("groq")&&f.toolExecutionEnabled,"bounded_calculator")}),
@@ -107,7 +107,7 @@ function nativeFunctionProvider(id,env=Credentials.env()){
  return ["gemini","groq","workers_ai","openrouter","crowllm","nararouter"].includes(id)||id==="sealion"&&Mesh.seaModel(env)===Mesh.SEA_INSTRUCT;
 }
 function imageProvider(id,env=Credentials.env()){
- return id==="openrouter"||id==="groq"&&env.GROQ_FREE_CONFIRMED==="true"||id==="nararouter"&&env.AKSARA_FREE_FALLBACKS==="true"&&configured(env,"NARA_API_KEY");
+ return id==="openrouter"||id==="groq"&&env.GROQ_FREE_CONFIRMED==="true"||id==="nararouter"&&(env.AKSARA_FREE_FALLBACKS==="true"||env===Credentials.env()&&Credentials.revision(id)!=="default")&&configured(env,"NARA_API_KEY");
 }
 const INLINE_AUDIO_FORMATS=Object.freeze({"audio/mpeg":"mp3","audio/wav":"wav","audio/mp4":"m4a","audio/ogg":"ogg","audio/webm":"webm"});
 function inlineMediaParts(media){

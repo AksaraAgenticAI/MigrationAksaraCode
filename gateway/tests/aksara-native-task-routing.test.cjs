@@ -7,7 +7,7 @@ test("task and effort ranking use measured model evidence without excluding othe
   r.observe("route-b",true,800,200,now+i,0,{effort:"medium",task:"technical",model:"b",reasoningTokens:80,reasoningControlAccepted:true});
  }
  assert.deepEqual(r.order(ids,"low",1010,"","general"),ids);
- assert.deepEqual(r.order(ids,"medium",1010,"","technical"),ids.slice().reverse());
+ assert.deepEqual(r.order(ids,"medium",1010,"","technical"),ids); // reasoning activity cannot outweigh measured latency
  assert.deepEqual(r.order(ids,"high",1010,"","unseen"),ids);
 });
 test("task evidence is not a cooldown override or a permanent model preference",()=>{

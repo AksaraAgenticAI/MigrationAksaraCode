@@ -49,8 +49,8 @@ function waitFor(ms,signal){
   if(signal?.aborted)abort();else signal?.addEventListener("abort",abort,{once:true});
  });
 }
-async function readSSE(body,consume){
- const reader=body.getReader(),decoder=new TextDecoder();let buffer="";
+async function readSSE(body,consume,{afterTerminal=null,graceMs=200}={}){
+ const reader=body.getReader(),decoder=new TextDecoder();let buffer="",terminalDeadline=null;
  const block=text=>{
   const data=text.split(/\r?\n/).filter(l=>l.startsWith("data:")).map(l=>l.slice(5).trimStart()).join("\n");
   if(data==="[DONE]")return false;
@@ -61,7 +61,12 @@ async function readSSE(body,consume){
  };
  try{
   while(true){
-   const {value,done}=await reader.read();
+   let timer;
+   const read=reader.read();
+   if(terminalDeadline===null&&afterTerminal?.())terminalDeadline=Date.now()+Math.max(0,graceMs);
+   const frame=terminalDeadline!==null?await Promise.race([read,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.max(0,terminalDeadline-Date.now()));})]).finally(()=>clearTimeout(timer)):await read;
+   if(frame===null)break; // optional usage must never hold a completed answer open
+   const {value,done}=frame;
    buffer+=done?decoder.decode():decoder.decode(value,{stream:true});
    if(buffer.length>1000000)throw new Error("Aliran AI melebihi had.");
    const blocks=buffer.split(/\r?\n\r?\n/);buffer=blocks.pop()||"";

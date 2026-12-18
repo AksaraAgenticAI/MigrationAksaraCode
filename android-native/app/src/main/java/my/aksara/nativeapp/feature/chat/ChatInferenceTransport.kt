@@ -86,7 +86,7 @@ internal class ChatInferenceTransport(
                 is ChatEvent.Done->{
                     val framed=inlineMemory?.finish(incoming.reply)
                     if(framed==null)incoming else {
-                        if(incoming.provider!="aksara_local"&&incoming.sources.isEmpty()&&incoming.toolsUsed.isEmpty()&&
+                        if(!incoming.partial&&incoming.provider!="aksara_local"&&incoming.sources.isEmpty()&&incoming.toolsUsed.isEmpty()&&
                             incoming.researchStatus in setOf("","not_requested")&&framed.reply.isNotBlank())
                             inlineProposal=framed.proposal
                         incoming.copy(reply=framed.reply)
@@ -104,7 +104,7 @@ internal class ChatInferenceTransport(
             }
             pending.flush()
 
-            if(event is ChatEvent.Done){finishedEvent=event;if(BuildConfig.NATIVE_CORE_ENABLED && event.researchStatus!="native_unavailable")runCatching{NativeEcosystemBridge.chatCompleted()}}
+            if(event is ChatEvent.Done){finishedEvent=event;if(BuildConfig.NATIVE_CORE_ENABLED && !event.partial&&event.researchStatus!="native_unavailable")runCatching{NativeEcosystemBridge.chatCompleted()}}
             if(!publicOnly && savedContext.memoryEnabled && event is ChatEvent.Done && event.thoughtLedger.isNotEmpty()) {
                 savedContext = savedContext.copy(thoughtLedger = ContextPolicy.mergeThoughtLedger(savedContext.thoughtLedger,event.thoughtLedger))
             }

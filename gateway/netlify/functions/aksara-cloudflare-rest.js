@@ -8,7 +8,7 @@ const MODEL="@cf/zai-org/glm-4.7-flash";
 const VISION_MODEL="@cf/meta/llama-3.2-11b-vision-instruct";
 const BASE="https://api.cloudflare.com/client/v4/accounts/";
 function settings(env=Credentials.env()){
- if(env.AKSARA_FREE_FALLBACKS!=="true"||env.AKSARA_WORKERS_REST_ENABLED==="false")return null;
+ if((env.AKSARA_FREE_FALLBACKS!=="true"&&Credentials.revision("workers_ai")==="default")||env.AKSARA_WORKERS_REST_ENABLED==="false")return null;
  const account=String(env.CLOUDFLARE_ACCOUNT_ID||"").trim();
  const token=String(env.CLOUDFLARE_WORKERS_AI_TOKEN||env.CLOUDFLARE_API_TOKEN||env.CLOUDFLARE_AUTH_TOKEN||"").trim();
  if(!/^[0-9a-f]{32}$/i.test(account)||token.length<12||/\s/.test(token))return null;
@@ -17,7 +17,7 @@ function settings(env=Credentials.env()){
 // Safe, non-secret readiness diagnostics. A configured adapter is not yet a
 // verified inference. No credential value, account ID or prompt is returned.
 function readiness(env=Credentials.env()){
- if(env.AKSARA_FREE_FALLBACKS!=="true")return {enabled:false,reason:"fallbacks_disabled"};
+ if(env.AKSARA_FREE_FALLBACKS!=="true"&&Credentials.revision("workers_ai")==="default")return {enabled:false,reason:"fallbacks_disabled"};
  if(env.AKSARA_WORKERS_REST_ENABLED==="false")return {enabled:false,reason:"rest_disabled"};
  if(!/^[0-9a-f]{32}$/i.test(String(env.CLOUDFLARE_ACCOUNT_ID||"").trim()))
   return {enabled:false,reason:"missing_or_invalid_account"};
