@@ -104,32 +104,107 @@ internal object AksaraOpenMusic {
             if(track.streamUrl in urls||key in names)false else {urls.add(track.streamUrl);names.add(key);true}
         }
     }
+    // Curated from the artist's official CC BY 4.0 catalog; the filename is not inferred from the title.
+    private data class DirectMusic(val title:String,val filename:String,val tags:String)
+    private val directMusic=listOf(
+        DirectMusic("Carefree","Carefree.mp3","indie acoustic instrumental"),
+        DirectMusic("Life of Riley","Life of Riley.mp3","indie acoustic instrumental"),
+        DirectMusic("Wallpaper","Wallpaper.mp3","chill electronic instrumental"),
+        DirectMusic("Dreamer","Dreamer.mp3","chill instrumental"),
+        DirectMusic("Chill Wave","Chill Wave.mp3","chill electronic instrumental"),
+        DirectMusic("Cipher","Cipher2.mp3","electronic instrumental"),
+        DirectMusic("District Four","District Four.mp3","electronic instrumental"),
+        DirectMusic("Bossa Antigua","Bossa Antigua.mp3","jazz chill instrumental"),
+        DirectMusic("Airport Lounge","Airport Lounge.mp3","jazz chill instrumental"),
+        DirectMusic("Local Forecast - Elevator","Local Forecast - Elevator.mp3","jazz instrumental"),
+        DirectMusic("Lobby Time","Lobby Time.mp3","jazz instrumental")
+    )
+    private fun directTracks(q:String):List<AksaraStreamTrack> = directMusic.filter{
+        q.isBlank()||it.title.contains(q,true)||it.tags.contains(q,true)||"Kevin MacLeod".contains(q,true)
+    }.mapNotNull{
+        track("incompetech:"+it.filename,it.title,"Kevin MacLeod",
+            url("incompetech.com","music/royalty-free/mp3-royaltyfree").addPathSegment(it.filename).build().toString(),
+            url("incompetech.com","music/royalty-free/index.html").addQueryParameter("keywords",it.title).addQueryParameter("Search","Search").build().toString(),
+            "https://creativecommons.org/licenses/by/4.0/",AksaraStreamProvider.INCOMPETECH)
+    }
+    private val playbackProbeClient=client.newBuilder().connectTimeout(5,TimeUnit.SECONDS)
+        .readTimeout(5,TimeUnit.SECONDS).callTimeout(7,TimeUnit.SECONDS).build()
+    // Probe the actual response bytes, not just a catalog entry or a nominal URL.
+    // Never follow an untrusted redirect. A failed probe is not a playable result.
+    private suspend fun reachable(track:AksaraStreamTrack):Boolean=withContext(Dispatchers.IO){
+        try{
+            ensureActive()
+            var endpoint=track.streamUrl.toHttpUrlOrNull()?:return@withContext false
+            val domain=when(track.provider){
+                AksaraStreamProvider.INCOMPETECH->"incompetech.com"
+                AksaraStreamProvider.CCMIXTER->"ccmixter.org"
+                AksaraStreamProvider.ARCHIVE->"archive.org"
+                AksaraStreamProvider.OPENVERSE->if(owned(track.streamUrl,"ccmixter.org")!=null)"ccmixter.org" else "archive.org"
+                else->return@withContext false
+            }
+            repeat(4){
+                ensureActive()
+                if(owned(endpoint.toString(),domain)==null)return@withContext false
+                val result=playbackProbeClient.newCall(Request.Builder().url(endpoint)
+                    .header("Range","bytes=0-31").header("Accept","audio/*,application/octet-stream").build()).execute().use{r->
+                    if(r.code in 300..399){
+                        r.header("Location")?.let{endpoint.resolve(it)} ?: return@withContext false
+                    }else{
+                        if(!r.isSuccessful)return@withContext false
+                        val mime=r.header("Content-Type").orEmpty().substringBefore(';').lowercase()
+                        if(!mime.startsWith("audio/")&&mime!="application/octet-stream")return@withContext false
+                        val stream=r.body?.byteStream()?:return@withContext false
+                        val data=ByteArray(4)
+                        var count=0
+                        while(count<data.size){val n=stream.read(data,count,data.size-count);if(n<=0)break;count+=n}
+                        val mp3=count>=3&&((data[0]==73.toByte()&&data[1]==68.toByte()&&data[2]==51.toByte())||
+                            ((data[0].toInt() and 255)==255&&(data[1].toInt() and 224)==224))
+                        val ogg=count==4&&String(data,Charsets.US_ASCII)=="OggS"
+                        val wave=count==4&&String(data,Charsets.US_ASCII)=="RIFF"
+                        val flac=count==4&&String(data,Charsets.US_ASCII)=="fLaC"
+                        return@withContext mp3||ogg||wave||flac
+                    }
+                }
+                endpoint=result
+            }
+            false
+        }catch(e:CancellationException){throw e}catch(_:Exception){false}
+    }
+    private suspend fun reachableTracks(tracks:List<AksaraStreamTrack>):List<AksaraStreamTrack> = coroutineScope{
+        tracks.chunked(6).flatMap{batch->batch.map{candidate->async{candidate.takeIf{reachable(candidate)}}}.awaitAll().filterNotNull()}
+    }
     suspend fun page(query:String,cursor:MusicCursor?=null):MusicPage=withContext(Dispatchers.IO){
-        val n=cursor?.page?:1
+        val requested=cursor?.page?:1
+        if(requested==1){
+            val direct=reachableTracks(directTracks(query))
+            if(direct.isNotEmpty())return@withContext MusicPage(direct,MusicCursor(2))
+        }
+        val n=(requested-1).coerceAtLeast(1)
         suspend fun attempt(block:suspend()->List<AksaraStreamTrack>):List<AksaraStreamTrack>?=try{block()}catch(e:CancellationException){throw e}catch(_:Exception){null}
         val primary=async{attempt{mixter(query,n)}}
         val secondary=async{attempt{archive(query,n)}}
         val extra=async{attempt{openverse(query,n)}}
         val results=listOf(primary.await(),secondary.await(),extra.await())
         if(results.all{it==null})throw IOException("Music sources unavailable")
-        val combined=unique(results.filterNotNull().flatten())
-        MusicPage(combined,if(combined.isEmpty())null else MusicCursor(n+1))
+        val combined=reachableTracks(unique(results.filterNotNull().flatten()).take(24))
+        MusicPage(combined,if(combined.isEmpty())null else MusicCursor(maxOf(3,requested+1)))
     }
-    // Cache only license/metadata-validated records; playback has not been verified by this cache.
+    // A cached catalog is rechecked for reachable audio bytes before being offered again.
     suspend fun cached(context:Context,query:String):List<AksaraStreamTrack> = withContext(Dispatchers.IO){
-        runCatching{
-            val raw=context.getSharedPreferences("aksara_music_discovery_v2",Context.MODE_PRIVATE).getString(query,"[]")?:"[]"
+        val entries=runCatching{
+            val raw=context.getSharedPreferences("aksara_music_discovery_v3",Context.MODE_PRIVATE).getString(query,"[]")?:"[]"
             rows(JSONArray(raw)).mapNotNull{r->
                 val provider=runCatching{AksaraStreamProvider.valueOf(r.optString("provider"))}.getOrNull()?:return@mapNotNull null
                 if(provider==AksaraStreamProvider.RADIO_BROWSER)return@mapNotNull null
                 track(r.optString("id"),r.optString("title"),r.optString("artist"),r.optString("stream"),r.optString("source"),r.optString("license"),provider,r.optString("art"),r.optString("album"))
             }
         }.getOrDefault(emptyList())
+        reachableTracks(entries)
     }
     suspend fun store(context:Context,query:String,tracks:List<AksaraStreamTrack>)=withContext(Dispatchers.IO){
         if(tracks.isNotEmpty()){
             val a=JSONArray();tracks.forEach{t->a.put(JSONObject().put("id",t.id).put("title",t.title).put("artist",t.artist).put("stream",t.streamUrl).put("source",t.sourceUrl).put("license",t.licenseUrl).put("provider",t.provider.name).put("art",t.artworkUrl).put("album",t.album))}
-            context.getSharedPreferences("aksara_music_discovery_v2",Context.MODE_PRIVATE).edit().putString(query,a.toString()).apply()
+            context.getSharedPreferences("aksara_music_discovery_v3",Context.MODE_PRIVATE).edit().putString(query,a.toString()).apply()
         }
     }
 }
