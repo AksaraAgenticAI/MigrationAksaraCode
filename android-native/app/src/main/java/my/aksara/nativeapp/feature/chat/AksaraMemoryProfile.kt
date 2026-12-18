@@ -3,6 +3,7 @@ package my.aksara.nativeapp.feature.chat
 
 import java.util.Locale
 import org.json.JSONObject
+import my.aksara.nativeapp.core.storage.Message
 
 /** A view and conservative local capture over the same encrypted notes used by Chat. */
 internal object AksaraMemoryProfile {
@@ -11,7 +12,35 @@ internal object AksaraMemoryProfile {
     private const val skill="[Kemahiran Aksara] "
     private val explicitSavePrefix=Regex("""^(?:(?:tolong|please)\s+)?(?:ingat(?:kan)?|simpan|remember)(?:\s*:\s*|\s+(?:(?:details?|butiran|maklumat)\s+(?:ni|ini|this)\s*[:,-]?\s*|bahawa\s+|that\s+|(?:nota|note)\s*:\s*))""",RegexOption.IGNORE_CASE)
     private val explicitNamedSave=Regex("""^(?:(?:tolong|please)\s+)?(?:ingat(?:kan)?|simpan|remember)(?:\s*:\s*|\s+)(?=(?:nama|projek|gaya penulisan|my name|aku|saya)\b)""",RegexOption.IGNORE_CASE)
-    private val headings=listOf("Gambaran Keseluruhan","Bahasa dan Gaya","Puisi dan Penulisan","Projek dan Teknologi","Minat dan Pilihan","Pengetahuan Pengguna","Nota Pemilik","Kemahiran Aksara")
+    private const val providerKnowledge="[Pengetahuan provider] "
+    private val headings=listOf("Gambaran Keseluruhan","Bahasa dan Gaya","Puisi dan Penulisan","Projek dan Teknologi","Minat dan Pilihan","Pengetahuan Pengguna","Pengetahuan Provider","Nota Pemilik","Kemahiran Aksara")
+    /** A provider answer is unverified source material, never an owner fact. */
+    internal fun retainProviderResponse(notes:String,source:Message):String {
+        if(source.role!="assistant"||source.provider.isNullOrBlank()||source.provider=="aksara_local"||source.text.isBlank())return notes
+        val body=source.text.trim().replace(Regex("""\s+""")," ")
+        if(!NativeMemoryIntegrity.eligibleNote(body))return notes
+        val state=if(source.incomplete)"incomplete" else "unverified"
+        val rows=notes.lines().filter{it.isNotBlank()}.toMutableList()
+        val existing=rows.withIndex().filter{it.value.startsWith(providerKnowledge)}
+            .associate{it.value.removePrefix(providerKnowledge).substringBefore(' ') to it.index}.toMutableMap()
+        var start=0
+        while(start<body.length){
+            var end=minOf(body.length,start+1800)
+            if(end<body.length)body.lastIndexOf(' ',end).takeIf{it>start+900}?.let{end=it}
+            val segment=body.substring(start,end).trim()
+            if(segment.isNotBlank()){
+                val key=java.security.MessageDigest.getInstance("SHA-256").digest(segment.toByteArray(Charsets.UTF_8))
+                    .joinToString(""){byte->"%02x".format(byte)}.take(24)
+                val line="$providerKnowledge$key source=${source.id} provider=${source.provider} state=$state => $segment"
+                val index=existing[key]
+                if(index==null){existing[key]=rows.size;rows+=line}
+                else if(!source.incomplete&&rows[index].contains(" state=incomplete => "))rows[index]=line
+            }
+            start=end
+            while(start<body.length&&body[start]==' ')start++
+        }
+        return rows.joinToString("\n")
+    }
     data class Section(val title:String,val entries:List<String>)
     private data class Rule(val topic:String,val prefix:String,val pattern:Regex)
     private fun rule(topic:String,prefix:String,pattern:String)=Rule(topic,prefix,Regex(pattern,RegexOption.IGNORE_CASE))
@@ -656,6 +685,7 @@ internal object AksaraMemoryProfile {
             val value=clean.substringAfter(" => ","")
             val category=when{
                 prefix==skill->"Kemahiran Aksara"
+                line.startsWith(providerKnowledge)->"Pengetahuan Provider"
                 prefix==null->"Nota Pemilik"
                 topic in setOf("identiti","peranan","nama","pekerjaan","umur","lokasi")->"Gambaran Keseluruhan"
                 topic.contains("bahasa")||topic.contains("gaya jawapan")->"Bahasa dan Gaya"
@@ -667,6 +697,7 @@ internal object AksaraMemoryProfile {
             val display=when {
                 topic.startsWith("minat:")&&prefix==preference->value
                 topic.startsWith("tell me:")->value
+                line.startsWith(providerKnowledge)->(if(line.contains(" state=incomplete => "))"Incomplete" else "Unverified")+" provider response · "+line.substringAfter(" => ")
                 value.isBlank()->clean
                 clean.substringBefore(" => ").trim().equals(value.trim(),ignoreCase=true)->value
                 else->clean.substringBefore(" => ")+": "+value

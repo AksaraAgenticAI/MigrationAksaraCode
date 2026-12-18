@@ -20,7 +20,7 @@ function cooldownUntil(id){return Math.max(cooldown.get(id)||0,Registry.cooldown
 function naraStreamingAllowed(model,now=Date.now()){return (naraStreamRejected.get(model)||0)<=now;}
 const freeQuotaFailures=Credentials.scoped(()=>new Map(),{observations:true}); // 402: real upstream free-quota exhaustion, not a 15-second outage.
 const FREE_QUOTA_RECHECK_MS=15*60*1000;
-const routingState=Credentials.scoped(()=>({preferredProvider:"",recentOpenRouter:{model:"",at:0},recentWorkersAI:{model:"",at:0}})); // Best recent successful fallback within the current warm function instance.
+const routingState=Credentials.scoped(()=>({recentOpenRouter:{model:"",at:0},recentWorkersAI:{model:"",at:0}}));
  // Real replies only, never synthetic status.
  // Genuine chat answer only.
 // Task-specific, bounded instructions for free routers. This cannot unlock
@@ -181,7 +181,7 @@ async function evaluateMediaPool(ids,media,files,{cloudflareAI=null,geminiConfig
   try{return await resolveMediaRoute(provider,media,files,{signal,format});}catch(e){if(signal?.aborted)throw e;return {provider:id,eligible:false,reason:"capability_discovery_unavailable"};}
  }));
 }
-async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,replyLimit=LEGACY_REPLY_CHARS,unifiedIntent=null}){
+async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,onAccepted,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,nativeTransport=true,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,replyLimit=LEGACY_REPLY_CHARS,unifiedIntent=null}){
  if(unifiedIntent&&(!nativeTransport||!Array.isArray(only)||only.length!==1||pinnedMcp||functionTask||taskRoute||taskInference||webIntent||format!=="default"||mediaInputs.length||mediaImages.length||typeof unifiedIntent.model!=="string"||typeof unifiedIntent.question!=="string"))throw new Error("Invalid unified intent dispatch");
  if(taskRoute&&(!taskInference||!Array.isArray(only)||only.length!==1||only[0]!==taskRoute.provider||onDelta||allowAlternateEndpoint))
   throw new Error("Invalid project model selection");
@@ -385,6 +385,10 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     }
     throw e;
    }
+   // HTTP 200 establishes provider admission. Give accepted streaming
+   // inference the full infrastructure window; timeoutMs bounds connection,
+   // not the model's reasoning or response length.
+   if(body.stream&&onDelta){control.extend(deadline-Date.now());onAccepted?.();}
    let data,modelReported=false,localOutputLimit=false,verifiedStreaming=false;
    const acceptsUnifiedModel=value=>!unifiedIntent||(
     Array.isArray(unifiedIntent.allowedModels)?unifiedIntent.allowedModels.includes(value):value===unifiedIntent.model);
@@ -511,7 +515,6 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(!synthetic){
    if(!nativeTransport){cooldown.delete(provider.id);CircuitV7.success(provider.id);}
    freeQuotaFailures.delete(provider.id);
-   routingState.preferredProvider=provider.id;
    // Main native chat owns aggregate provider observations; this adapter owns model attempts.
    if(observeRuntime)Registry.observe(provider.id,{ok:true,latencyMs:Date.now()-attemptStarted});
    if(naraModel){Registry.observeNaraModel(naraModel,true,Date.now()-attemptStarted,200,0);if(verifiedStreaming)Potential.observe("nararouter","streaming",Date.now(),naraModel);}
@@ -548,7 +551,6 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(naraModel)Registry.observeNaraModel(naraModel,false,Date.now()-attemptStarted,status,Math.ceil(wait/1000));
     if(!nativeTransport&&!modelScoped)cooldown.set(provider.id,Date.now()+wait);
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
-    if(routingState.preferredProvider===provider.id)routingState.preferredProvider="";
    }
    attempts.push({provider:provider.id,...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
   }finally{control.close();}

@@ -183,6 +183,50 @@ test("unmeasured eligible providers receive bounded ordinary-request exploration
  r.observe("nararouter",true,2000,200,1013);
  assert.equal(r.order(["groq","nararouter"],"low",1014)[0],"groq");
 });
+test("a previously unused provider receives a route after one historical success",()=>{
+ const runtime=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
+ runtime.observe("groq",true,300,200,1000);
+ const first=[];
+ for(let n=0;n<8;n++)first.push(runtime.order(["groq","nararouter"],"low",2000+n)[0]);
+ assert.ok(first.includes("nararouter"));
+ assert.ok(first.includes("groq"));
+});
+test("successful inference clears a real cooldown without creating a success cooldown",()=>{
+ const runtime=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
+ runtime.observe("groq",false,50,429,1000,60);
+ assert.ok(runtime.get("groq",1001).until>1001);
+ runtime.observe("groq",true,200,200,2000);
+ assert.equal(runtime.get("groq",2001).until,0);
+});
+test("concurrent capability discovery shares one request and caches only valid metadata",async()=>{
+ const potential=require("../netlify/functions/aksara-native-provider-potential");
+ let calls=0,release;
+ const fetchFn=async()=>{calls++;await new Promise(resolve=>{release=resolve;});return Response.json({data:[{id:"sea/example",input_modalities:["text"],output_modalities:["text"]}]});};
+ const args={env:{SEALION_API_KEY:"fixture-key"},providers:[{id:"sealion"}],fetchFn,now:10**15};
+ const a=potential.discoverModels(args),b=potential.discoverModels(args);
+ assert.equal(calls,1);
+ release();
+ const [first,second]=await Promise.all([a,b]);
+ assert.deepEqual(first,second);
+ assert.equal(first[0].status,"metadata_ready");
+ assert.equal((await potential.discoverModels({...args,fetchFn:async()=>{throw Error("unexpected fetch");}}))[0].status,"metadata_ready");
+ const changed=await potential.discoverModels({...args,now:args.now+1,env:{SEALION_API_KEY:"different-key"},fetchFn:async()=>Response.json({data:[{id:"sea/changed",input_modalities:["text"],output_modalities:["text"]}]})});
+ assert.equal(changed[0].models[0].id,"sea/changed");
+});
+test("accepted SSE inference outlives its connection timeout without losing completion",async()=>{
+ const router=require("../netlify/functions/aksara-native-provider-router");
+ const previousFetch=global.fetch,oldKey=process.env.GROQ_API_KEY,oldGrant=process.env.GROQ_FREE_CONFIRMED,oldFallback=process.env.AKSARA_FREE_FALLBACKS;
+ try{
+  process.env.GROQ_API_KEY="fixture-groq-key";process.env.GROQ_FREE_CONFIRMED="true";process.env.AKSARA_FREE_FALLBACKS="true";
+  global.fetch=async()=>new Response(new ReadableStream({start(controller){setTimeout(()=>{
+   const frame=(content,finish_reason)=>"data: "+JSON.stringify({model:"openai/gpt-oss-120b",choices:[{index:0,delta:{content},finish_reason}]})+"\n\n";
+   controller.enqueue(new TextEncoder().encode(frame("Delayed answer",null)+frame("","stop")+"data: [DONE]\n\n"));controller.close();
+  },55);}}),{headers:{"content-type":"text/event-stream"}});
+  const deltas=[];let accepted=0;
+  const answer=await router.complete({system:"Fixture",history:[],question:"Fixture",only:["groq"],timeoutMs:20,deadline:Date.now()+2000,onDelta:text=>deltas.push(text),onAccepted:()=>accepted++});
+  assert.equal(answer.reply,"Delayed answer",JSON.stringify(answer));assert.equal(deltas.join(""),"Delayed answer");assert.equal(accepted,1);
+ }finally{global.fetch=previousFetch;for(const [key,value] of [["GROQ_API_KEY",oldKey],["GROQ_FREE_CONFIRMED",oldGrant],["AKSARA_FREE_FALLBACKS",oldFallback]])if(value===undefined)delete process.env[key];else process.env[key]=value;}
+});
 
 test("native parity bounds independent playbooks and reports only heuristic issues",()=>{
  const P=require("../netlify/functions/aksara-native-parity-v5");

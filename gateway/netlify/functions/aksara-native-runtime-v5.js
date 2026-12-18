@@ -16,14 +16,14 @@ function createRuntime(){
   if(!entries.has(key)&&entries.size>=64){const oldest=[...entries].sort((a,b)=>a[1].at-b[1].at)[0];entries.delete(oldest[0]);}
   entries.set(key,{ok:Math.floor(x.ok*decay)+(ok?1:0),fail:Math.floor(x.fail*decay)+(ok?0:1),ms:ok&&Number.isFinite(ms)?Math.round(x.ms?0.8*x.ms+0.2*ms:ms):x.ms,firstMs:ok&&Number.isFinite(meta.firstTokenMs)&&meta.firstTokenMs>=0?Math.round(x.firstMs?0.8*x.firstMs+0.2*meta.firstTokenMs:meta.firstTokenMs):x.firstMs,reasoning:Math.floor(x.reasoning*decay)+(ok&&Number.isFinite(meta.reasoningTokens)&&meta.reasoningTokens>0?1:0),controls:Math.floor(x.controls*decay)+(ok&&meta.reasoningControlAccepted===true?1:0),model:model||x.model,at:now});
  }
- let observations=0;
+ let observations=0, selections=0;
  function get(id,now=Date.now()){const x=rows.get(id);return x&&(now-x.at<TTL||x.until>now)?x:{ok:0,fail:0,ms:0,at:0,until:0};}
  function observe(id,ok,ms,status=0,now=Date.now(),retryAfterSeconds=0,meta){
   observations++;
   const x=get(id,now),decay=x.ok+x.fail>=40?0.5:1;
   const hint=Math.max(0,Math.min(3600000,(Number(retryAfterSeconds)||0)*1000));
   const wait=ok?0:[402,429].includes(status)?Math.max(60000,hint):[400,401,403,404].includes(status)?Math.max(300000,hint):status>=500||[0,408].includes(status)?Math.max(15000,hint):hint;
-  rows.set(id,{ok:Math.floor(x.ok*decay)+(ok?1:0),fail:Math.floor(x.fail*decay)+(ok?0:1),ms:ok&&Number.isFinite(ms)?Math.round(x.ms?0.8*x.ms+0.2*ms:ms):x.ms,firstMs:ok&&Number.isFinite(meta?.firstTokenMs)&&meta.firstTokenMs>=0?Math.round(x.firstMs?0.8*x.firstMs+0.2*meta.firstTokenMs:meta.firstTokenMs):x.firstMs,at:now,until:now+wait,status:ok?200:status});
+  rows.set(id,{ok:Math.floor(x.ok*decay)+(ok?1:0),fail:Math.floor(x.fail*decay)+(ok?0:1),ms:ok&&Number.isFinite(ms)?Math.round(x.ms?0.8*x.ms+0.2*ms:ms):x.ms,firstMs:ok&&Number.isFinite(meta?.firstTokenMs)&&meta.firstTokenMs>=0?Math.round(x.firstMs?0.8*x.firstMs+0.2*meta.firstTokenMs:meta.firstTokenMs):x.firstMs,at:now,until:ok?0:now+wait,status:ok?200:status});
   if(meta)observeProfile(id,ok,ms,now,meta);
  }
  // Rank only admitted routes; no vendor-name prior or session affinity.
@@ -35,7 +35,10 @@ function createRuntime(){
   if(!candidates.length)return [];
   const offset=((Math.floor(now)%candidates.length)+candidates.length)%candidates.length;
   const tie=new Map(candidates.map((_,i)=>[candidates[(i+offset)%candidates.length],i]));
-  const explore=observations>0&&observations%8===0;
+  // Count actual routing decisions, not only completed inferences. Otherwise a
+  // warm function with one successful provider can starve every unused route.
+  // Model ordering is a separate decision and must not consume exploration.
+  const explore=observations>0&&observations%8===0||!modelSelection&&++selections%8===0;
   const ranked=candidates.map(id=>({id,x:get(id,now),p:profile(id,effort,task,now)}));
   const observedScore=x=>24*x.fail/(x.ok+x.fail)+((x.firstMs??x.ms)>0?Math.min(30,(x.firstMs??x.ms)/500):8);
   const score=({x,p})=>{

@@ -9,12 +9,13 @@ import kotlinx.coroutines.*
 import java.io.File
 import java.nio.ByteOrder
 
-/** Bounded private AAC/PCM decoding. No microphone, external command or upload. */
+/** Private AAC/PCM decoding with bounded in-memory chunks. No upload. */
 internal object VoicePcmDecoder {
-    const val MAX_SECONDS=600
     const val CHUNK_SECONDS=30
-    suspend fun decode(file:File):List<FloatArray> = withContext(Dispatchers.IO){
-        require(file.isFile&&file.length() in 1..(12L*1024*1024))
+    internal fun estimatedChunks(durationUs:Long):Int =
+        if(durationUs<=0L)0 else ((durationUs-1L)/(CHUNK_SECONDS*1_000_000L)+1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    suspend fun decodeEach(file:File,onChunk:suspend (FloatArray,Int,Int)->Unit):Int = withContext(Dispatchers.IO){
+        require(file.isFile&&file.length()>0L)
         val extractor=MediaExtractor()
         var codec:MediaCodec?=null
         try{
@@ -23,7 +24,7 @@ internal object VoicePcmDecoder {
                 extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true
             }?:error("Audio track unavailable")
             val format=extractor.getTrackFormat(track)
-            if(format.containsKey(MediaFormat.KEY_DURATION))require(format.getLong(MediaFormat.KEY_DURATION)<=MAX_SECONDS*1_000_000L){"Offline transcription limit is 10 minutes"}
+            val expected=if(format.containsKey(MediaFormat.KEY_DURATION))estimatedChunks(format.getLong(MediaFormat.KEY_DURATION)) else 0
             extractor.selectTrack(track)
             val mime=format.getString(MediaFormat.KEY_MIME)?:error("Audio format unavailable")
             val decoder=MediaCodec.createDecoderByType(mime);codec=decoder
@@ -33,19 +34,20 @@ internal object VoicePcmDecoder {
             var encoding=AudioFormat.ENCODING_PCM_16BIT
             require(rate in 8000..96000&&channels in 1..2)
             var mono=FloatArray(rate*CHUNK_SECONDS)
-            val chunks=mutableListOf<FloatArray>()
+            var chunks=0
             var totalFrames=0L
             var count=0;var ended=false;var inputEnded=false
-            fun flush(){
+            var lastProgress=SystemClock.elapsedRealtime()
+            suspend fun flush(){
                 if(count==0)return
                 val samples=resample(mono,count,rate)
-                if(samples.isNotEmpty())chunks.add(samples)
+                if(samples.isNotEmpty())onChunk(samples,++chunks,maxOf(chunks,expected))
+                lastProgress=SystemClock.elapsedRealtime()
                 count=0
             }
             val info=MediaCodec.BufferInfo()
-            val deadline=SystemClock.elapsedRealtime()+120_000L
             while(!ended){
-                ensureActive();check(SystemClock.elapsedRealtime()<deadline){"Audio decoding timed out"}
+                ensureActive();check(SystemClock.elapsedRealtime()-lastProgress<120_000L){"Audio decoder stalled"}
                 if(!inputEnded){
                     val index=decoder.dequeueInputBuffer(10_000)
                     if(index>=0){
@@ -53,7 +55,7 @@ internal object VoicePcmDecoder {
                         input.clear()
                         val size=extractor.readSampleData(input,0)
                         if(size<0){decoder.queueInputBuffer(index,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputEnded=true}
-                        else{decoder.queueInputBuffer(index,0,size,extractor.sampleTime.coerceAtLeast(0L),0);extractor.advance()}
+                        else{decoder.queueInputBuffer(index,0,size,extractor.sampleTime.coerceAtLeast(0L),0);extractor.advance();lastProgress=SystemClock.elapsedRealtime()}
                     }
                 }
                 val index=decoder.dequeueOutputBuffer(info,10_000)
@@ -68,6 +70,7 @@ internal object VoicePcmDecoder {
                     encoding=if(out.containsKey(MediaFormat.KEY_PCM_ENCODING))out.getInteger(MediaFormat.KEY_PCM_ENCODING)else AudioFormat.ENCODING_PCM_16BIT
                     require(encoding==AudioFormat.ENCODING_PCM_16BIT||encoding==AudioFormat.ENCODING_PCM_FLOAT)
                 }else if(index>=0){
+                    lastProgress=SystemClock.elapsedRealtime()
                     try{
                         val buffer=decoder.getOutputBuffer(index)
                         if(buffer!=null&&info.size>0){
@@ -75,7 +78,6 @@ internal object VoicePcmDecoder {
                             val sampleBytes=if(encoding==AudioFormat.ENCODING_PCM_FLOAT)4 else 2
                             val frameBytes=sampleBytes*channels
                             while(buffer.remaining()>=frameBytes){
-                                require(totalFrames<rate.toLong()*MAX_SECONDS){"Offline transcription limit is 10 minutes"}
                                 var sample=0f
                                 repeat(channels){sample+=if(sampleBytes==4)buffer.float else buffer.short/32768f}
                                 mono[count++]=(sample/channels).takeIf{it.isFinite()}?.coerceIn(-1f,1f)?:0f
@@ -88,11 +90,11 @@ internal object VoicePcmDecoder {
                 }
             }
             flush()
-            require(chunks.isNotEmpty()&&chunks.sumOf{it.size.toLong()}>=1600L){"No usable audio"}
+            require(chunks>0&&totalFrames>=1600L){"No usable audio"}
             chunks
         }finally{codec?.let{runCatching{it.stop()};runCatching{it.release()}};runCatching{extractor.release()}}
     }
-    /** At most one 30-second source buffer and 10 minutes of resampled PCM. */
+    /** At most one 30-second source buffer and one resampled chunk in memory. */
     internal fun resample(mono:FloatArray,count:Int,rate:Int):FloatArray{
         require(rate in 8000..96000&&count in 0..mono.size&&count<=rate*CHUNK_SECONDS)
         val outputCount=(count.toLong()*16000/rate).toInt()

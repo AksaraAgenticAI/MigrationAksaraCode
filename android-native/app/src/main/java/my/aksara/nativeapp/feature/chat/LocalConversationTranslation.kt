@@ -53,6 +53,7 @@ import java.util.Locale
         task?.cancel();task=null;speech.cancel();listen.stop();status=""
     }
     fun translate(text:String,fromRight:Boolean){
+        if(automatic)speech.cancel() // Release the microphone before opposite-side playback.
         val generation=++epoch
         silentRetries=0;original=text;translation="";target=if(fromRight)leftCode else rightCode;error=null;status="Translating"
         val source=if(fromRight)rightCode else leftCode
