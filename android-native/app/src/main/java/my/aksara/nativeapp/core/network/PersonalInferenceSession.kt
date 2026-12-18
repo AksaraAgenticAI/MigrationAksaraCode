@@ -493,7 +493,7 @@ internal object PersonalInferenceWire{
                 }
                 val safe=result.fold({Result.success(it)},{Result.failure(when(it){
                     is IOException->HybridFallbackPolicy.transport(it,providerAccepted=accepted)
-                    else->if(accepted)HybridFallbackPolicy.transport(it,providerAccepted=true)
+                    else->if(accepted)IOException("Personal provider accepted this request, but the response was interrupted. No automatic replay.",it)
                         else IOException("Personal provider response unavailable or invalid.")
                 })})
                 if(continuation.isActive)continuation.resumeWith(safe)

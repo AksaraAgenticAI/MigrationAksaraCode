@@ -1859,6 +1859,43 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
   }
  }finally{global.fetch=original;names.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]);}
 });
+test("Adaptive uses the next authorized provider on the same send after a pre-admission quota rejection",async()=>{
+ const envNames=["AKSARA_FREE_FALLBACKS","AKSARA_UNIFIED_INTENT_ENABLED","AKSARA_DISABLE_AI","AKSARA_DISABLE_TOOLS","AKSARA_V5_GLOBAL_GUARD"];
+ const saved=envNames.map(name=>process.env[name]),fetchBefore=global.fetch,realNow=Date.now;
+ process.env.AKSARA_FREE_FALLBACKS="true";
+ for(const name of envNames.slice(1))delete process.env[name];
+ const posts=[],deltas=[];
+ try{
+  // Freeze tie ordering for otherwise unobserved, synthetic credentials only.
+  const fixed=Math.floor(realNow()/2)*2+1;
+  Date.now=()=>fixed;
+  global.fetch=async(url,options)=>{
+   assert.equal(options.method,"POST");
+   posts.push(url);
+   if(url==="https://api.groq.com/openai/v1/chat/completions"){
+    return Response.json({error:{message:"Rate limit"}},{status:429,headers:{"retry-after":"60"}});
+   }
+   assert.equal(url,"https://api.apisfreellm.com/v1/chat/completions");
+   const request=JSON.parse(options.body);
+   assert.match(request.messages[0].content,/AKSARA_ACTION_/);
+   return unifiedSSE([{model:"free-ai",choices:[{index:0,delta:{content:"Awan bergerak."},finish_reason:null}]},
+      {model:"free-ai",choices:[{index:0,delta:{},finish_reason:"stop"}]}]);
+  };
+  const payload=req({question:"Ceritakan tentang awan.",equalProviderPool:true,contextFallback:true,
+   nativeIntentRouting:true,webSearchEnabled:false,
+   nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq","apisfreellm"],equalProviderPool:true,contextFallback:true,search:false}});
+  const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("fixture-one-send-fallback")},payload),
+   headers:{"x-nf-client-connection-ip":"one-send-adaptive-qa"},streamDeadline:Date.now()+45000,onDelta:x=>deltas.push(x)});
+  const result=JSON.parse(response.body);
+  assert.equal(response.statusCode,200,JSON.stringify(result));
+  assert.deepEqual(posts,["https://api.groq.com/openai/v1/chat/completions","https://api.apisfreellm.com/v1/chat/completions"]);
+  assert.equal(result.provider,"apisfreellm");
+  assert.equal(result.fallbackUsed,true);
+  assert.deepEqual(result.routing.attempts.map(({provider,status,phase})=>({provider,status,phase})),
+   [{provider:"groq",status:429,phase:"pre_admission"},{provider:"apisfreellm",status:200,phase:undefined}]);
+  assert.equal(deltas.join(""),"Awan bergerak.");
+ }finally{global.fetch=fetchBefore;Date.now=realNow;envNames.forEach((name,i)=>saved[i]===undefined?delete process.env[name]:process.env[name]=saved[i]);}
+});
 test("Cloudflare REST preserves AUTO unified tool and keeps existing calculator/MCP choice contract",async()=>{
  const CF=require("../netlify/functions/aksara-cloudflare-rest"),I=require("../netlify/functions/aksara-native-intent");
  const calls=[],ai=CF.create({env:{AKSARA_FREE_FALLBACKS:"true",CLOUDFLARE_ACCOUNT_ID:"a".repeat(32),CLOUDFLARE_WORKERS_AI_TOKEN:"fixture-token-12345"},

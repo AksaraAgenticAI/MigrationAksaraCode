@@ -367,7 +367,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     }
    }
    if(!res.ok){
-    const e=new Error("Provider HTTP "+res.status);e.status=res.status;
+    const e=new Error("Provider HTTP "+res.status);e.status=res.status;e.preAdmissionHttp=true;
     const details=rejectedDetails??await readBoundedJson(res,65536).catch(()=>({}));
     const message=String(details?.error?.message||details?.message||"");
     e.fieldIssue=(message.match(/reasoning|stream|models|max_tokens|model|content|messages|system|billing|credits|quota/i)||[])[0]?.toLowerCase();
@@ -539,7 +539,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const status=Number(err.status||0);
    // Optional contract failures must not penalize an otherwise working chat
    // model. Genuine auth/quota/service failures keep the existing backoff.
-   if(unifiedIntent&&![401,402,403,408,429,503].includes(status))
+   if(unifiedIntent&&![401,402,403,408,429,503].includes(status)&&!(err.preAdmissionHttp&&status>=500))
     return {error:"unified_intent_unavailable",attempts:[{provider:provider.id,status:status||502,reason:"unified_contract"}]};
    const quotaExhausted=status===402&&err.errorType==="free_quota_exhausted";
    const modelScoped=!!naraModel&&[400,404,422].includes(status)&&err.fieldIssue==="model";
@@ -553,7 +553,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(!nativeTransport&&!modelScoped)cooldown.set(provider.id,Date.now()+wait);
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
    }
-   attempts.push({provider:provider.id,...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
+   attempts.push({provider:provider.id,...(err.preAdmissionHttp?{preAdmissionHttp:true}:{}),...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
   }finally{control.close();}
  }
  return {error:"all_providers_unavailable",attempts,retryAfterSeconds:retryAfterSeconds()};
