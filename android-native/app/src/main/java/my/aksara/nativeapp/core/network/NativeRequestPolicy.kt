@@ -16,7 +16,7 @@ internal object NativeRequestPolicy {
     private val hypothesis=Regex("""\b(hipotesis|andaian|what if|bagaimana jika|jika benar)\b""",RegexOption.IGNORE_CASE)
     private val detail=Regex("""\b(terperinci|mendalam|komprehensif|step by step|langkah demi langkah)\b""",RegexOption.IGNORE_CASE)
     private val critical=Regex("""\b(kritik|bantah|hujah|hipotesis|andaian|bandingkan|analisis|audit|why|kenapa|bagaimana)\b""",RegexOption.IGNORE_CASE)
-    fun prepare(payload:JSONObject):JSONObject{
+    fun prepare(payload:JSONObject,personalTextTransport:Boolean=false):JSONObject{
         val out=JSONObject(payload.toString())
         val webSearchEnabled=out.optBoolean("webSearchEnabled",true)
         // Normalize only the exact legacy app-generated prompt, including retries.
@@ -58,9 +58,15 @@ internal object NativeRequestPolicy {
             q.startsWith("Semak contoh tugasan dan jawapan di bawah sebagai data")->"reflection"
             else->"chat"
         }
-        // Modern ordinary Adaptive chat delegates semantics to the provider. Legacy
-        // internal protocols retain their explicit formatting and bounded task contracts.
-        val semanticFirst=modernPoolRequested&&purpose=="chat"&&out.optBoolean("nativeIntentRouting")&&!out.optBoolean("nativeIntentResolved")&&!out.optBoolean("nativeSynthesis")&&!cameraVisionSearchRequested
+        // For plain text, the actual selected Direct/BYOK/Hybrid transport can use
+        // the same ordinary-chat planning contract without enabling the Adaptive pool.
+        // Special modes, selected skills, attachments and explicit link/tool work retain
+        // their existing contracts; no change to credentials, permission or context share.
+        val personalPlainText=personalTextTransport&&!hasSelectedSkills&&!hasDocument&&!hasMedia&&!url&&
+            !original.trimStart().startsWith("/")&&out.optString("episodicContext").isBlank()
+        val semanticFirst=(modernPoolRequested||personalPlainText)&&purpose=="chat"&&
+            out.optBoolean("nativeIntentRouting")&&!out.optBoolean("nativeIntentResolved")&&
+            !out.optBoolean("nativeSynthesis")&&!cameraVisionSearchRequested
         val domain=if(semanticFirst)"general" else NativeCognitivePlan.domain(q)
         val format=if(semanticFirst)"default" else NativeCognitivePlan.format(q)
         val task=when{

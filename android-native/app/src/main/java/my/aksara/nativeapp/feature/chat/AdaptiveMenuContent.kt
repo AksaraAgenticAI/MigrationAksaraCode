@@ -66,10 +66,10 @@ internal object AdaptiveMenuRoutes {
     Image(painterResource(drawable),contentDescription=null,modifier=modifier,contentScale=ContentScale.Fit)
 }
 
-internal fun dreamingDisplayStatus(memoryEnabled:Boolean,rows:List<LocalModelUiRow>):String =
-    if(!memoryEnabled)"Off" else if(rows.any{it.installed&&it.selected})"Hybrid" else "Active"
+internal fun dreamingDisplayStatus(memoryEnabled:Boolean,legacyMemorySelected:Boolean):String =
+    if(!memoryEnabled)"Off" else if(legacyMemorySelected)"Hybrid" else "Active"
 
-// Askesis remains research-only until its evaluated artifact and runtime are approved.
+// Askesis remains an explicit, on-device evaluation with no automatic activation.
 internal const val ON_DEVICE_MODEL_NAME="Askesis"
 internal const val ON_DEVICE_MODEL_STATUS="Evaluating"
 
@@ -80,9 +80,9 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
 
 @Composable internal fun AdaptiveMenuContent(state:ChatState,onOpen:(String)->Unit){
     val app=LocalContext.current.applicationContext as Application
-    var localRows by remember{mutableStateOf<List<LocalModelUiRow>?>(null)}
+    var legacyMemorySelected by remember{mutableStateOf(false)}
     LaunchedEffect(app){
-        try{localRows=LocalChatRuntime.models(app)}catch(e:CancellationException){throw e}catch(_:Exception){localRows=emptyList()}
+        try{legacyMemorySelected=LocalChatRuntime.legacyMemorySelected(app)}catch(e:CancellationException){throw e}catch(_:Exception){legacyMemorySelected=false}
     }
     val agents=rememberAgentHealth(true,poll=false).toList()
     val installed=agents.count{it in setOf("Installed","Verified","Installed (last inference passed)")}
@@ -107,7 +107,7 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
                     AksaraText(name,size=15f,weight=650,maxLines=1,softWrap=false)
                     AdaptiveQualifier(qualifier)
                 }
-                val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->chatGptSyncStatus(ChatGptTrialOwner.status);AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.DREAMING->dreamingDisplayStatus(state.memoryEnabled,localRows.orEmpty());AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
+                val providerStatus=when(id){AdaptiveMenuRoutes.CHATGPT->chatGptSyncStatus(ChatGptTrialOwner.status);AdaptiveMenuRoutes.ALIBABA->"Incoming";AdaptiveMenuRoutes.LOCAL->localStatus;AdaptiveMenuRoutes.DREAMING->dreamingDisplayStatus(state.memoryEnabled,legacyMemorySelected);AdaptiveMenuRoutes.FREE->when{verifiedFree==null->"Unverified";verifiedFree>0->"$verifiedFree online";(readyFree?:0)>0->"$readyFree ready";else->"Unverified"};else->agentStatus}
                 val statusColour=aiModelStatusInk(providerStatus)
                 AksaraText(uiStatusLabel(providerStatus),size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight,color=statusColour,textAlign=androidx.compose.ui.text.style.TextAlign.End)
             }
@@ -217,19 +217,54 @@ internal object LocalModelOperationOwner {
     val app=LocalContext.current.applicationContext as Application
     val owner=LocalModelOperationOwner
     LaunchedEffect(app){owner.refresh(app)}
+    val model=owner.rows.firstOrNull{it.candidate.id==LocalModelUiCatalog.ASKESIS_ID}
+    val idle=!chatBusy&&owner.workingId.isBlank()
+    val active=uiLabel("Active","Aktif")
+    val disable=uiLabel("Disable","Nyahaktif")
+    var expanded by remember{mutableStateOf(false)}
+    LaunchedEffect(idle){if(!idle)expanded=false}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=4.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraIcon("qwen",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-            AksaraText(ON_DEVICE_MODEL_NAME,Modifier.weight(1f),size=13f,weight=550)
-            AksaraText(uiStatusLabel(ON_DEVICE_MODEL_STATUS),size=AksaraTypeRole.STATUS.size,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(ON_DEVICE_MODEL_STATUS))
+            Column(Modifier.weight(1f)){
+                AksaraText(ON_DEVICE_MODEL_NAME,size=13f,weight=550)
+                AksaraText(uiStatusLabel(ON_DEVICE_MODEL_STATUS),size=AksaraTypeRole.STATUS.size,
+                    weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(ON_DEVICE_MODEL_STATUS))
+            }
+            if(model?.available==true){
+                val id=model.candidate.id
+                if(model.installed)AksaraCompactControl(if(model.selected)active else disable,idle){expanded=!expanded}
+                else AksaraCompactControl(uiLabel("Download","Muat turun"),idle){
+                    owner.start(app,id,"Download"){LocalChatRuntime.download(app,id,owner::report)}
+                }
+            }
         }
-        // Existing private local selections must not silently become cloud requests.
-        // Offer an explicit opt-out only on upgraded devices with a selected legacy model.
-        if(owner.rows.any{it.selected}){
+        if(expanded&&idle&&model?.available==true&&model.installed){
+            AksaraGlobalSelector(listOf(active,disable),if(model.selected)active else disable,vertical=true){choice->
+                expanded=false
+                if(choice==active&&!model.selected)
+                    owner.start(app,model.candidate.id,"Activating"){LocalChatRuntime.activate(app,model.candidate.id)}
+                if(choice==disable&&model.selected)
+                    owner.start(app,model.candidate.id,"Deactivating"){LocalChatRuntime.deactivate(app)}
+            }
+        }
+        // Preserve fail-closed routing across upgrade until the owner explicitly
+        // replaces the legacy selection or clears the stale marker.
+        if(model?.available==true&&!model.selected&&LocalModelUiCatalog.hasSelectionMarker(app)){
             AksaraButton(uiLabel("Disable previous local model","Nyahaktif model setempat terdahulu"),{
                 owner.start(app,"legacy-local","Deactivating"){LocalChatRuntime.deactivate(app)}
-            },Modifier.fillMaxWidth(),height=36.dp,enabled=!chatBusy&&owner.workingId.isBlank())
+            },Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
+        }
+        if(owner.workingId==model?.candidate?.id&&owner.operation=="Download"){
+            val transfer by owner.progress.collectAsState()
+            val progress=transfer
+            val status=when{
+                owner.networkWaiting->uiLabel("Waiting for network","Menunggu rangkaian")
+                progress!=null&&progress.second>0->"${(progress.first*100/progress.second).coerceIn(0,100)}%"
+                else->uiLabel("Downloading","Memuat turun")
+            }
+            AksaraText(status,size=10f,color=AksaraUnifiedGlass.secondary)
         }
         if(owner.error.isNotBlank())AksaraText(owner.error,size=10f,color=AksaraUnifiedGlass.secondary)
     }

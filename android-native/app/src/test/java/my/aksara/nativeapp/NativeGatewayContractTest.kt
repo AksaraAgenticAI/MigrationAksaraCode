@@ -443,6 +443,31 @@ class NativeGatewayContractTest {
         assertEquals(NativeRequestPolicy.memoryProposalProviders.size,plan.getJSONArray("providers").length())
     }
 
+    @Test fun selectedPersonalPlainTextUsesProviderSemanticsWithoutChangingMemoryOrPool(){
+        val payload=JSONObject()
+            .put("question","Bandingkan kod dan puisi, jawab 3 ayat")
+            .put("thoughtMode","cahaya").put("equalProviderPool",false)
+            .put("contextFallback",false).put("nativeIntentRouting",true)
+            .put("memoryNotes","[Pengetahuan pengguna] Projek utama => Cedar")
+        val prepared=NativeRequestPolicy.prepare(payload,personalTextTransport=true)
+        val plan=prepared.getJSONObject("nativePlan")
+        assertEquals("general",plan.getString("task"))
+        assertEquals("default",plan.getString("format"))
+        assertEquals("low",plan.getString("effort"))
+        assertFalse(plan.getBoolean("contextFallback"))
+        assertFalse(prepared.getBoolean("equalProviderPool"))
+        assertEquals(payload.getString("memoryNotes"),prepared.getString("memoryNotes"))
+        assertEquals(0,plan.getJSONArray("coreSkills").length())
+        val scoped=NativeRequestPolicy.prepare(JSONObject(payload.toString())
+            .put("question","Baca https://example.org/"),personalTextTransport=true).getJSONObject("nativePlan")
+        assertTrue(scoped.getBoolean("url"))
+        val blocked=JSONObject(payload.toString()).put("question","API key: fixture-secret-value")
+        val defaultPolicy=NativeRequestPolicy.prepare(blocked).getJSONObject("nativePlan")
+        val personalPolicy=NativeRequestPolicy.prepare(blocked,personalTextTransport=true).getJSONObject("nativePlan")
+        assertEquals(defaultPolicy.getBoolean("private"),personalPolicy.getBoolean("private"))
+        assertEquals(defaultPolicy.getJSONArray("providers").toString(),personalPolicy.getJSONArray("providers").toString())
+    }
+
     @Test fun modernOrdinaryChatDoesNotClassifyIntelligenceWithKeywords(){
         val q="Audit kod puisi hipotesis terperinci, JSON sahaja"
         val payload=JSONObject().put("question",q).put("equalProviderPool",true).put("contextFallback",true)

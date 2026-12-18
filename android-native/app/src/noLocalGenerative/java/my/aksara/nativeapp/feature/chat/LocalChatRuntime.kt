@@ -4,6 +4,7 @@ import android.app.Application
 
 /** Fail closed in explicitly disabled diagnostic builds; no local runtime binary or remote fallback. */
 internal object LocalChatRuntime {
+    suspend fun legacyMemorySelected(app:Application):Boolean=false
     suspend fun models(app:Application):List<LocalModelUiRow> =
         LocalModelUiCatalog.read(app).candidates.map{LocalModelUiRow(it,status="Unavailable")}
     suspend fun download(app:Application,modelId:String,onProgress:(Long,Long)->Unit):String="Runtime unavailable"

@@ -10,6 +10,7 @@ concurrency:
 permissions:
   contents: read
 env:
+  AKSARA_COMBINED_QA: ${{ github.event_name == 'pull_request' && github.head_ref == 'qa/native-askesis-dreaming' && github.event.pull_request.head.repo.full_name == github.repository }}
   # Master repairs need the existing full Forge evidence path, even without Forge source edits.
   FORGE_FULL_AUDIT: ${{ startsWith(github.head_ref, 'repair/post-forge-master-') || github.head_ref == 'forge/unified-intelligence-system-master' || github.head_ref == 'feat/hybrid-composer-dynamic-island' || github.head_ref == 'feat/chatgpt-native-bubble-refinement' || github.head_ref == 'feat/chatgpt-connection-refinement' || github.head_ref == 'feat/chatgpt-deep-integration' || github.head_ref == 'refine/aksara-experience-2026-12-10' || github.head_ref == 'fix/global-ui-regression-dec10' || github.head_ref == 'feature/aksara-unified-execution-engine' || github.head_ref == 'fix/aksara-ui-experience-refinement' || github.head_ref == 'repair/aksara-reverse-engineering-regression-audit' }}
 jobs:
@@ -238,7 +239,7 @@ jobs:
             args+=("-PforgeIrOutput=$RUNNER_TEMP/forge-ir-evidence/ir.jsonl")
             args+=(-Pkotlin.incremental=false)
           fi
-          if [[ "$SARA_VISUAL" == "true" && "$FORGE_IR_ENABLED" != "true" ]]; then
+          if [[ ( "$SARA_VISUAL" == "true" || "$AKSARA_COMBINED_QA" == "true" ) && "$FORGE_IR_ENABLED" != "true" ]]; then
             extra_tasks+=(:app:assembleDebugAndroidTest)
           fi
           ./gradlew --no-daemon --stacktrace "${args[@]}" :app:compileDebugKotlin :app:testDebugUnitTest :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :app:assembleDebug "${extra_tasks[@]}"
@@ -329,7 +330,7 @@ jobs:
         working-directory: android-native
         run: ./gradlew --no-daemon :engine:knowledge-graph:testDebugUnitTest
       - name: Prepare disposable Forge API 35 x86_64 emulator
-        if: steps.forge-ir.outputs.enabled == 'true' || github.head_ref == 'sara'
+        if: steps.forge-ir.outputs.enabled == 'true' || github.head_ref == 'sara' || env.AKSARA_COMBINED_QA == 'true'
         timeout-minutes: 10
         run: |
           set -euo pipefail
@@ -352,7 +353,7 @@ jobs:
           echo no | avdmanager create avd --force --name forge-api35 --package "system-images;android-35;google_apis;x86_64"
       - name: Run isolated Forge visual and device verification
         id: forge-visual
-        if: steps.forge-ir.outputs.enabled == 'true' || github.head_ref == 'sara'
+        if: steps.forge-ir.outputs.enabled == 'true' || github.head_ref == 'sara' || env.AKSARA_COMBINED_QA == 'true'
         timeout-minutes: 18
         run: |
           set -euo pipefail
@@ -374,10 +375,39 @@ jobs:
           if-no-files-found: error
       # APK packaging, payload inventory and zipalign are intentionally deferred to the single final APK verification after P5.
 
-      - name: Verify default APK includes runtime and approved catalog, without weights
+      - name: Verify default APK includes runtime and the pinned catalog, without weights
         run: |
           mkdir -p "$RUNNER_TEMP/local-generative-evidence"
           python3 android-native/ci/verify_local_generative_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk --enabled | tee "$RUNNER_TEMP/local-generative-evidence/apk.json"
+      # Keep the default package for the existing emulator runner. Re-assemble
+      # the same commit with an isolated package only for the downloadable QA APK.
+      - name: Assemble isolated combined QA APK after existing gates
+        if: env.AKSARA_COMBINED_QA == 'true'
+        env:
+          QA_PR_NUMBER: ${{ github.event.pull_request.number }}
+          QA_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$QA_PR_NUMBER" =~ ^[1-9][0-9]*$ && "$QA_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          suffix=".preview.p${QA_PR_NUMBER}.c${QA_HEAD_SHA:0:8}"
+          (cd android-native && ./gradlew --no-daemon --stacktrace "-PaksaraPreviewSuffix=$suffix" :app:assembleDebug)
+          apk=android-native/app/build/outputs/apk/debug/app-debug.apk
+          python3 android-native/ci/verify_local_generative_apk.py "$apk" --enabled > "$RUNNER_TEMP/local-generative-evidence/combined-qa-apk.json"
+          tool="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name aapt -print | sort -V | tail -n 1)"
+          test -x "$tool"
+          application_id="$("$tool" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
+          test "$application_id" = "my.aksara.nativeapp$suffix"
+          mkdir -p "$RUNNER_TEMP/aksara-combined-qa"
+          cp "$apk" "$RUNNER_TEMP/aksara-combined-qa/Aksara-Combined-QA.apk"
+      - name: Upload single combined Aksara QA APK
+        if: env.AKSARA_COMBINED_QA == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aksara-combined-device-qa
+          path: ${{ runner.temp }}/aksara-combined-qa/Aksara-Combined-QA.apk
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
       - name: Compile, test and package explicit runtime-disabled adapter
         if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
         working-directory: android-native

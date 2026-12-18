@@ -1,27 +1,31 @@
 {
   "schema": 1,
-  "status": "approved",
+  "status": "evaluation-only",
   "runtimePin": "171527522610996f5f0acf12334e185156ca8f44",
   "models": [
     {
-      "id": "qwen35-08b",
-      "name": "Qwen 3.5 0.8B",
-      "tier": "Low End · 4–8 GB RAM",
-      "repo": "lmstudio-community/Qwen3.5-0.8B-GGUF",
-      "file": "Qwen3.5-0.8B-Q4_K_M.gguf",
-      "revision": "7925ccdc665d4efdb1034791e6b553e11128e6f8",
-      "sha256": "f5b14da98939b60bbe1019a964eba656407e1e0b64f1fe3003ff6d650e93bfec",
-      "bytes": 527502816,
+      "id": "askesis-135m",
+      "name": "Askesis",
+      "tier": "Evaluation",
+      "repo": "bartowski/SmolLM2-135M-Instruct-GGUF",
+      "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+      "revision": "c6f2d396a5faa22c9722908d47e8da81a5d8cebc",
+      "sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+      "bytes": 105454432,
       "license": "Apache-2.0",
       "contextTokens": 2048
     }
   ],
-  "hostAcceptance": {
-    "head": "16f15d0c0284ed8fafd6bfbf873e645d9459c25d",
-    "runId": 48242959044,
-    "scope": "CPU host lifecycle/streaming/cancellation/reload",
-    "modelIds": [
-      "qwen35-08b"
-    ]
+  "legacyMemory": {
+    "id": "qwen35-08b",
+    "name": "Qwen 3.5 0.8B",
+    "tier": "Low End \u00b7 4\u20138 GB RAM",
+    "repo": "lmstudio-community/Qwen3.5-0.8B-GGUF",
+    "file": "Qwen3.5-0.8B-Q4_K_M.gguf",
+    "revision": "7925ccdc665d4efdb1034791e6b553e11128e6f8",
+    "sha256": "f5b14da98939b60bbe1019a964eba656407e1e0b64f1fe3003ff6d650e93bfec",
+    "bytes": 527502816,
+    "license": "Apache-2.0",
+    "contextTokens": 2048
   }
 }

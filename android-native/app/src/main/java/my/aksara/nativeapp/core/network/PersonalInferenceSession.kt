@@ -161,7 +161,7 @@ internal class PersonalInferenceSession(
             PersonalToolSelection.calculatorMatched(data,profile.provider,expression),usage)
     }
     private suspend fun prepare(payload:JSONObject,stream:Boolean):Pair<Request,Boolean> {
-        val prepared=NativeRequestPolicy.prepare(payload)
+        val prepared=NativeRequestPolicy.prepare(payload,personalTextTransport=true)
         if(prepared.optJSONArray("fileUploads")?.length()?.let{it>0}==true)
             throw ApiFailure(400,"Personal provider does not support gateway file receipts. No data was sent.")
         if(prepared.optBoolean("cameraVisionSearch"))
@@ -184,6 +184,7 @@ internal class PersonalInferenceSession(
         val system=buildString {
             append(brain)
             if(sara)append("\n").append(SaraRequestIdentity.instruction)
+            else if(plan.optString("purpose")=="chat")append("\nUse the user's requested form of address in this very reply, including acknowledgments. Keep residence, origin, and workplace distinct.")
             append("\nPersonal inference through a user-selected model. Never claim that an external tool, live search, code execution or media generation happened without a verified tool result. If no current evidence is attached, explain that limit. Do not invent sources or tool results. Only Android can verify memory writes; never claim a memory was saved, updated or deleted without its explicit verified receipt.")
             if(prepared.optString("memoryNotes").isNotBlank())append("\nSaved memory describes the user and other named entities, not the assistant. Use relevant facts naturally in your answer, maintaining the user's and assistant's distinct perspectives; do not present stored first-person statements as your own identity or replay prior answers as new text.")
             append("\nReasoning effort controls depth only, never identity or personality.")
