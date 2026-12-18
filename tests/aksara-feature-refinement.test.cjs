@@ -78,7 +78,7 @@ test("Android speech retains first attempt and local fallback is readiness check
  const m=fs.readFileSync(path.join(voice,"OfflineSpeechModels.kt"),"utf8");
  assert.doesNotMatch(s,/selectionRequested\(app\)\)return startOffline/);
  assert.match(s,/OfflineSpeechModels.fallbackReady\(app\)/);
- assert.match(s,/release\(\)\s+if\(ready&&startOffline/);
+ assert.match(s,/release\(clearTranscript=!afterDictationEndpoint\)\s+if\(ready&&startOffline/);
  assert.match(s,/fallbackModel=true/);
  assert.match(s,/automatic&&SpeechFallbackConsent.allowed\(context\)/);
  assert.match(m,/it.available&&it.installed/);

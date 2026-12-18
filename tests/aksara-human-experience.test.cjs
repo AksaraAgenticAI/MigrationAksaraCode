@@ -52,3 +52,24 @@ test("voice and session overlays retain actual parent; routine notices reuse isl
  assert.match(s,/->sessionsParent\.also\{sessionsParent=null\}/);
  assert.doesNotMatch(s,/android\.widget\.Toast\.makeText/);
 });
+
+test("dictation silence terminates native retries and keeps fallback local",()=>{
+ const v=read("feature/voice/AksaraSpeechInput.kt");
+ const silence=v.slice(v.indexOf('if(purpose=="dictation"&&(code==SpeechRecognizer.ERROR_NO_MATCH'),v.indexOf('val safeToFallback'));
+ assert.match(silence,/ERROR_SPEECH_TIMEOUT[\s\S]*endNativeDictation\(language,pendingDictationSegment,onResult\)[\s\S]*return/);
+ assert.doesNotMatch(silence,/startAttempt/);
+ const finish=v.slice(v.indexOf('if(afterDictationEndpoint){'),v.indexOf('if(offerSystemRecovery(purpose,language,onResult))return@launch'));
+ assert.match(finish,/offline fallback unavailable[\s\S]*return@launch/);
+ assert.match(v,/resumeDictationOffline[\s\S]*offerAdaptiveRecovery\("dictation",language,onResult,afterDictationEndpoint=true\)/);
+});
+
+test("dictation only commits an attempt tail and doesn't claim readiness before Android",()=>{
+ const v=read("feature/voice/AksaraSpeechInput.kt");
+ const s=read("feature/chat/AksaraScreen.kt");
+ assert.match(v,/pendingDictationSegment=transcript.preview\(raw\)\s+partial=sessionSegments.preview\(pendingDictationSegment\)/);
+ assert.match(v,/"dictation"->finalText.ifBlank\{pendingDictationSegment\}/);
+ assert.match(v,/if\(stopping\)finishDictation\(text\) else renew\(text\)/);
+ assert.doesNotMatch(v,/listOf\(all,text\)/);
+ assert.match(v,/onReadyForSpeech[\s\S]*current\(\)&&purpose=="dictation"\)dictationReady=true/);
+ assert.match(s,/speech.owner!=null&&!speech.preparingDictation\)"running"/);
+});

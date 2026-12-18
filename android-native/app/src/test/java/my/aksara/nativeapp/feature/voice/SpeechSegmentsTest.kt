@@ -37,4 +37,15 @@ class SpeechSegmentsTest {
         s.add("I am speaking today about science and music")
         assertEquals("I am speaking today about science and music",s.text())
     }
+    @Test fun restartedMicrophoneCommitsOnlyItsNewAttemptTail(){
+        val session=SpeechSegments().apply{add("mula sekarang")}
+        val attempt=SpeechSegments()
+        val tail=attempt.preview("sekarang ini ayat terakhir")
+        val display=session.preview(tail)
+        assertEquals("mula sekarang ini ayat terakhir",display)
+        assertEquals("mula sekarang",session.text())
+        session.add(tail)
+        assertEquals(display,session.text())
+        assertEquals(display,session.preview(""))
+    }
 }

@@ -941,7 +941,7 @@ const val WelcomeText = "Good to see you, curious mind."
     RegisterWorkspaceCancellation("Microphone",speech.owner!=null,::cancelSpeech)
     RegisterWorkspaceCancellation("Reading Mode",listeningMode){listeningMode=false;listen.stop()}
     LaunchedEffect(listeningMode){listen.setReadingMode(listeningMode);NativeRuntimeBus.publish("reading.mode",if(listeningMode)"active" else "idle")}
-    LaunchedEffect(speech.owner){NativeRuntimeBus.publish("microphone.capture",if(speech.owner!=null)"running" else "idle")}
+    LaunchedEffect(speech.owner,speech.preparingDictation){NativeRuntimeBus.publish("microphone.capture",if(speech.owner!=null&&!speech.preparingDictation)"running" else "idle")}
     DisposableEffect(Unit){onDispose{NativeRuntimeBus.publish("reading.mode","idle");NativeRuntimeBus.publish("microphone.capture","idle")}}
     DisposableEffect(speech){onDispose{speech.cancel()}}
     RegisterWorkspaceCancellation("Listen",listen.activeId!=null,listen::stop)
