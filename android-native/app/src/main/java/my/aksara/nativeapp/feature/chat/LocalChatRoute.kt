@@ -6,8 +6,8 @@ import my.aksara.nativeapp.core.storage.Message
  * Never reinterpret this text as a cloud request or a tool command. */
 internal object LocalChatRoute {
     const val MODEL = "native-generative-v1"
-    // Historical private messages keep their privacy classification after
-    // retirement of the typed command. This is not a fresh routing trigger.
+    // The explicit command and historical private turns stay local even if
+    // no evaluated model is installed or the native runtime is unavailable.
     fun requested(text:String):Boolean {
         val trimmed=text.trimStart()
         return trimmed.startsWith("/local",ignoreCase=true)&&(trimmed.length==6||trimmed[6].isWhitespace())

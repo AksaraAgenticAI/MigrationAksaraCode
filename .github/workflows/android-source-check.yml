@@ -151,6 +151,8 @@ jobs:
       - name: Run Motion Engine V1 source contracts
         if: ${{ !cancelled() }}
         run: node --test tests/aksara-motion-engine-v1.test.cjs tests/aksara-pr217-ui-status.test.cjs tests/aksara-pr219-refinement.test.cjs
+      - run: node --test tests/askesis-pipeline.test.cjs
+        if: ${{ !cancelled() }}
       - name: Verify root Node source-test inventory
         if: ${{ !cancelled() }}
         run: |
@@ -227,10 +229,16 @@ jobs:
         env:
           FORGE_IR_ENABLED: ${{ steps.forge-ir.outputs.enabled }}
           SARA_VISUAL: ${{ github.head_ref == 'sara' }}
+          ASKESIS_DEVICE_QA: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 185 && github.head_ref == 'forge/aksara-askesis' && github.event.pull_request.head.repo.full_name == github.repository }}
+          ASKESIS_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           args=()
           extra_tasks=()
+          if [[ "$ASKESIS_DEVICE_QA" == true ]]; then
+            [[ "$ASKESIS_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+            args+=("-PaksaraPreviewSuffix=.preview.p185.c${ASKESIS_HEAD_SHA:0:8}")
+          fi
           if [[ "$FORGE_IR_ENABLED" == true ]]; then
             extra_tasks+=(:app:assembleDebugAndroidTest)
             args+=(-I "$GITHUB_WORKSPACE/forge/kotlin-ir/capture.init.gradle")
@@ -374,10 +382,19 @@ jobs:
           if-no-files-found: error
       # APK packaging, payload inventory and zipalign are intentionally deferred to the single final APK verification after P5.
 
-      - name: Verify default APK includes runtime and approved catalog, without weights
+      - name: Verify default APK includes runtime and the immutable catalog, without weights
         run: |
           mkdir -p "$RUNNER_TEMP/local-generative-evidence"
           python3 android-native/ci/verify_local_generative_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk --enabled | tee "$RUNNER_TEMP/local-generative-evidence/apk.json"
+      - name: Upload isolated Askesis Android QA APK
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 185 && github.head_ref == 'forge/aksara-askesis' && github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: askesis-185-device-qa
+          path: android-native/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Compile, test and package explicit runtime-disabled adapter
         if: github.head_ref == 'engineering/aksara-local-generative-intelligence'
         working-directory: android-native

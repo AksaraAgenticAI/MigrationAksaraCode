@@ -25,13 +25,18 @@ test('Cortex retains native terminal and glass modal, samples real metrics',()=>
  assert.match(s,/vm\.exportDocument\(exportPath,it\)/);
 });
 
-test('Cortex engine selector keeps all three engines without tab semantics',()=>{
+test('Cortex engine selector keeps terminal identities, named workspaces and Askesis without tab semantics',()=>{
  assert.doesNotMatch(s,/CortexModalAction\("Close","close",onClose\)/);
  assert.doesNotMatch(s,/fun (newTab|closeTab)\(/);
  assert.match(s,/private fun CortexEngineSelector\(/);
  assert.match(s,/DropdownMenu\(\s*expanded=expanded/);
  assert.match(s,/aksaraBouncyClick\(onClick=\{expanded=true\}\)/);
- assert.match(s,/CortexSlot\.entries\.forEach/);
+ const picker=s.slice(s.indexOf('private fun CortexEngineSelector('),s.indexOf('private fun CortexSelectorItem('));
+ assert.match(picker,/CortexSlot.entries.forEach/);
+ assert.match(picker,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu" else slot.navigationLabel/);
+ assert.match(picker,/onEnvironment\(\)/);
+ assert.match(picker,/onAutomatic\(\)/);
+ assert.match(picker,/CortexSelectorItem\("Aksara Askesis",false,\{expanded=false;onAskesis\(\)\}/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)|Role\.Tab/);
 });
 test('Cortex runtime metrics are compact, accurate and open full telemetry',()=>{
@@ -201,7 +206,6 @@ test('Cortex selector uses About Cortex logo and scopes Cortex Ubuntu label to s
  assert.match(logo,/CortexSlot\.MAIN -> "ubuntu"/);
  assert.match(logo,/AksaraIcon\(artwork,modifier,AksaraUnifiedGlass\.primary,navigationInk=true\)/);
  assert.match(selector,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
- assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu"/);
  assert.match(selector,/widthIn\(min=112\.dp,max=138\.dp\)/);
  assert.match(s,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\)\.height\(48\.dp\),radius=24\.dp/);
  const thinking=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt","utf8");
@@ -289,7 +293,7 @@ test('Linux Liquid Glass follows Main Chat without outline borders',()=>{
 test('Engine selector replaces the three tabs while preserving Ubuntu terminal identity',()=>{
  assert.match(s,/MAIN\("Main Session","terminal"/);
  assert.match(s,/val navigationLabel:String get\(\)=if\(this==MAIN\)"Ubuntu" else label/);
- assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,\s+onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,\s+environmentLabel=/);
+ assert.match(s,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,\s+onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,\s+onAskesis=.+,\s+environmentLabel=/);
  assert.match(s,/if\(selectedSlot==CortexSlot\.MAIN\) "Cortex Ubuntu" else selectedSlot\.navigationLabel/);
  assert.doesNotMatch(s,/SessionChip|selectableGroup\(\)/);
 });

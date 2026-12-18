@@ -17,7 +17,7 @@ internal data class LocalModelCandidate(val id:String,val name:String,val tier:S
         String.format(Locale.ROOT,"%.2f GB",bytes/1_000_000_000.0)
         else String.format(Locale.ROOT,"%.0f MB",bytes/1_000_000.0)
 }
-internal data class LocalModelCatalogSnapshot(val approved:Boolean,val candidates:List<LocalModelCandidate>)
+internal data class LocalModelCatalogSnapshot(val candidates:List<LocalModelCandidate>,val legacyMemory:LocalModelCandidate?)
 internal data class LocalModelUiRow(val candidate:LocalModelCandidate,val installed:Boolean=false,
     val selected:Boolean=false,val available:Boolean=false,val status:String="Evaluating")
 
@@ -28,24 +28,28 @@ internal object LocalModelUiCatalog {
     fun parse(raw:String):LocalModelCatalogSnapshot {
         val json=JSONObject(raw)
         require(json.getInt("schema")==1)
-        val status=json.getString("status")
-        require(status in setOf("evaluation-only","approved"))
+        require(json.getString("status")=="evaluation-only")
         val models=json.getJSONArray("models")
         require(models.length()==1)
-        val rows=(0 until models.length()).map{index->
-            val row=models.getJSONObject(index)
-            LocalModelCandidate(row.getString("id"),row.getString("name"),row.getString("tier"),
-                row.getString("repo"),row.getString("file"),row.getString("revision"),
-                row.getString("sha256"),row.getLong("bytes"),row.getString("license"),row.getInt("contextTokens"))
-        }
-        require(rows.map{it.id}==listOf("qwen35-08b"))
-        require(rows.all{it.bytes in 24L..(4L*1024*1024*1024)&&
-            it.contextTokens in 512..2048&&it.revision.matches(Regex("[a-f0-9]{40}"))&&
-            it.sha256.matches(Regex("[a-f0-9]{64}"))&&
-            it.repository.matches(Regex("[A-Za-z0-9._-]+/[A-Za-z0-9._-]+"))&&
-            it.filename.matches(Regex("[A-Za-z0-9._-]+[.]gguf"))})
-        return LocalModelCatalogSnapshot(status=="approved",rows)
+        val askesis=parseCandidate(models.getJSONObject(0))
+        require(askesis.id==ASKESIS_ID)
+        val legacy=json.optJSONObject("legacyMemory")?.let(::parseCandidate)
+        require(legacy==null||legacy.id=="qwen35-08b")
+        return LocalModelCatalogSnapshot(listOf(askesis),legacy)
     }
+
+    const val ASKESIS_ID="askesis-135m"
+    private fun parseCandidate(row:JSONObject):LocalModelCandidate {
+        val candidate=LocalModelCandidate(row.getString("id"),row.getString("name"),row.getString("tier"),
+            row.getString("repo"),row.getString("file"),row.getString("revision"),row.getString("sha256"),
+            row.getLong("bytes"),row.getString("license"),row.getInt("contextTokens"))
+        require(candidate.bytes in 24L..(4L*1024*1024*1024)&&candidate.contextTokens in 512..2048&&
+            candidate.revision.matches(Regex("[a-f0-9]{40}"))&&candidate.sha256.matches(Regex("[a-f0-9]{64}"))&&
+            candidate.repository.matches(Regex("[A-Za-z0-9._-]+/[A-Za-z0-9._-]+"))&&
+            candidate.filename.matches(Regex("[A-Za-z0-9._-]+[.]gguf")))
+        return candidate
+    }
+
     // Only the immutable APK manifest is cached. Selection and installed weights
     // are still read/verified by the existing model manager on every operation.
     @Volatile private var cachedManifest: LocalModelCatalogSnapshot? = null
@@ -77,9 +81,10 @@ internal object LocalModelUiCatalog {
         }.getOrDefault(false)
     }
 
+    fun hasSelectionMarker(app:Application):Boolean = File(app.noBackupFilesDir,"local-models-v1/selected-model-v1").exists()
+
     fun adaptiveSelected(app:Application):Boolean {
-        val marker=File(app.noBackupFilesDir,"local-models-v1/selected-model-v1")
-        if(!marker.exists())return false
+        if(!hasSelectionMarker(app))return false
         return runCatching{PersonalProviderVault(app).access().mode=="Adaptive"}.getOrDefault(true)
     }
 }

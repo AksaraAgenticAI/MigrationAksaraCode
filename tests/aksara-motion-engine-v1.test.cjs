@@ -157,6 +157,7 @@ const checks=[
     [
       "onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,",
       "val selected=!automatic&&slot==selectedSlot",
+      'CortexSelectorItem("Aksara Askesis",false',
       "aksaraBouncyClick{expanded=false;onAutomatic()}",
       "aksaraBouncyClick(onClick={expanded=false;onSelect(slot)})",
       "AksaraSettingsRow(\"System Monitor\",\"system-monitor\",{dialog=\"Settings:Runtime\"}"

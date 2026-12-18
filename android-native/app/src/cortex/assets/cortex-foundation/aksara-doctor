@@ -30,6 +30,9 @@ case "${1:-}" in
   --hermes)
     exec python3 /usr/local/bin/aksara-hermes-diagnose.py
     ;;
+  --askesis)
+    exec bash /usr/local/bin/aksara-askesis status train_v1
+    ;;
   --dependencies)
     cortex_dependency_report
     exit $?
@@ -220,7 +223,7 @@ PY
     exec /usr/local/bin/aksara-workspace verify "$2" "$4" --revision "$3"
     ;;
   "") ;;
-  *) printf '%s\n' 'Usage: aksara-doctor [--network|--ssh PROJECT REVISION|--project PROJECT REVISION TOOL|--hermes|--updates|--dependencies|--recover|--repair-apt|--repair-workstation|--filesystem|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
+  *) printf '%s\n' 'Usage: aksara-doctor [--network|--ssh PROJECT REVISION|--project PROJECT REVISION TOOL|--hermes|--updates|--askesis|--dependencies|--recover|--repair-apt|--repair-workstation|--filesystem|--skill-audit|--execution|--acceptance --output FILE ...]'; exit 2;;
 esac
 cat /etc/os-release | grep '^PRETTY_NAME='
 uname -m

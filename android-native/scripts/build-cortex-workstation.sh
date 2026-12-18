@@ -434,6 +434,41 @@ sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-pkg "$root/us
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-capabilities "$root/usr/local/bin/aksara-capabilities"
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-setup-storage "$root/usr/local/bin/aksara-setup-storage"
 sudo install -m 755 app/src/cortex/assets/cortex-foundation/aksara-native "$root/usr/local/bin/aksara-native"
+# Askesis dependency bundle: ARM64/guest Python resolved in the existing workstation build.
+# No model training in CI. Every installed wheel is covered by the emitted hash lock.
+askesis_wheels="$root/opt/aksara/askesis/wheels"
+sudo mkdir -p "$askesis_wheels"
+inside /usr/bin/python3 -m pip --disable-pip-version-check download --only-binary=:all: --no-cache-dir \
+  --dest /opt/aksara/askesis/wheels numpy==2.5.5 onnxruntime==1.32.0 onnx==1.23.2 tokenizers==0.23.3
+sudo python3 - "$askesis_wheels" <<'PYASK'
+import email, hashlib, pathlib, sys, zipfile
+root=pathlib.Path(sys.argv[1]); entries={}
+for wheel in sorted(root.glob('*.whl')):
+    with zipfile.ZipFile(wheel) as archive:
+        names=[n for n in archive.namelist() if n.endswith('.dist-info/METADATA')]
+        assert len(names)==1, wheel
+        meta=email.message_from_bytes(archive.read(names[0]))
+    name=meta['Name']; version=meta['Version']
+    assert name and version and name.lower() not in entries, wheel
+    digest=hashlib.file_digest(wheel.open('rb'),'sha256').hexdigest()
+    entries[name.lower()]=f'{name}=={version} --hash=sha256:{digest}'
+assert {'numpy','onnxruntime','onnx','tokenizers'}<=entries.keys()
+(root/'requirements.lock').write_text('\n'.join(entries[k] for k in sorted(entries))+'\n')
+PYASK
+sudo chmod -R a+rX "$root/opt/aksara/askesis"
+sudo cp "$askesis_wheels/requirements.lock" "$delivery/askesis-wheel-lock.txt"
+# Offline import probe in disposable guest venv; no full training or E5 duplication.
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/tmp PATH=/usr/local/bin:/usr/bin:/bin /bin/bash -c '
+  set -e
+  python3 -m venv /tmp/askesis-build-probe
+  /tmp/askesis-build-probe/bin/python -m pip --disable-pip-version-check install --no-index --find-links /opt/aksara/askesis/wheels --require-hashes --only-binary=:all: --no-compile -r /opt/aksara/askesis/wheels/requirements.lock
+  /tmp/askesis-build-probe/bin/python -c "import numpy,onnxruntime,onnx,tokenizers; assert \"CPUExecutionProvider\" in onnxruntime.get_available_providers(); print(\"ASKESIS WHEELHOUSE PASS\")"
+'
+for tool in aksara-askesis askesis_profile.py askesis_dataset_v1.py askesis_embed.py askesis_train.py askesis_evaluate.py askesis_smoke.py askesis_registry.py askesis_math_smoke.py; do
+  sudo install -m 555 "app/src/cortex/assets/cortex-foundation/$tool" "$root/usr/local/bin/$tool"
+done
+sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/tmp PATH=/usr/local/bin:/usr/bin:/bin OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 PYTHONDONTWRITEBYTECODE=1 /tmp/askesis-build-probe/bin/python /usr/local/bin/askesis_math_smoke.py | tee "$delivery/askesis-math-smoke.txt"
+sudo rm -rf "$root/tmp/askesis-build-probe"
 printf '%s\n' "$pin" | sudo tee "$root/opt/aksara/workstation.revision" >/dev/null
 # Validate the relocated bundle inside the prepared Ubuntu root with no network or provider.
 if sudo unshare --net -- chroot "$root" /usr/bin/env -i HOME=/home PATH=/usr/local/bin:/usr/bin:/bin HERMES_HOME=/home/.hermes HERMES_DISABLE_LAZY_INSTALLS=1 UV_OFFLINE=1 bash /usr/local/bin/aksara-workstation > "$delivery/offline-smoke.txt" 2>&1; then

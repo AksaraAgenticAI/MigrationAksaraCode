@@ -22,6 +22,8 @@ internal object CortexPreviewRuntime {
     private val installLock = Any()
     @Volatile var workstationWarning: String? = null
         private set
+    @Volatile var askesisWarning:String?=null
+        private set
     private const val repairWheel = "python_pptx-1.0.2-py3-none-any.whl"
     private const val repairGh = "gh-linux-arm64"
 
@@ -141,7 +143,8 @@ internal object CortexPreviewRuntime {
     fun install(context: Context, stage: (Int) -> Unit = {}, progress: (Int) -> Unit) = synchronized(installLock) {
         check(available(context)) { "Cortex ARM64 payload tidak tersedia." }
         stage(1)
-        if (!installed(context)) {
+        val fresh=!installed(context)
+        if (fresh) {
             val basic = isBasic(context)
             val manifest = runCatching { workstationManifest(context) }.getOrNull()
             val marker = installationMarker(context)
@@ -182,7 +185,65 @@ internal object CortexPreviewRuntime {
         stage(2)
         BootstrapManager.initializeFileSystem(context)
         stage(3)
-        verifyShell(context).also { stage(4) }
+        val ready=verifyShell(context)
+        if(fresh && hasWorkstation(context)) {
+            askesisWarning=runCatching { prepareAskesisOffline(context); null }.getOrElse{(it.message?:"Askesis setup failed").take(350)}
+        }
+        stage(4)
+        ready
+    }
+
+    /** Reuse exact APK E5 assets; do not redownload or overwrite owner files.
+     * Guest copy is necessary for the separate native Linux filesystem. */
+    @Synchronized
+    internal fun stageAskesisAssets(context:Context) {
+        val base=home(context).canonicalFile
+        var parent=base
+        for(name in listOf("askesis","models","e5-small")){
+            val child=File(parent,name)
+            require(!Files.isSymbolicLink(child.toPath()) && (child.isDirectory||child.mkdir()) && child.canonicalFile.parentFile==parent)
+            parent=child.canonicalFile
+        }
+        fun sha(file:File):String {
+            val digest=java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use{input->
+                val buffer=ByteArray(65536)
+                while(true){val count=input.read(buffer);if(count<0)break;digest.update(buffer,0,count)}
+            }
+            return digest.digest().joinToString(""){"%02x".format(it.toInt() and 0xff)}
+        }
+        for((name,hash) in mapOf(
+            "model_O4.onnx" to "4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0",
+            "tokenizer.json" to "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39")){
+            val target=File(parent,name)
+            require(!Files.isSymbolicLink(target.toPath()))
+            if(target.exists()) {check(target.isFile&&sha(target)==hash){"Existing Askesis model checksum mismatch; owner file preserved"};continue}
+            val temp=File.createTempFile(".askesis-",".tmp",parent)
+            try{
+                context.assets.open("e5-small/"+name).use{input->temp.outputStream().use{input.copyTo(it)}}
+                check(sha(temp)==hash){"APK E5 asset checksum mismatch"}
+                android.system.Os.chmod(temp.absolutePath,0x1A4)
+                // No replace: a concurrently created owner file remains intact.
+                Files.move(temp.toPath(),target.toPath())
+            }finally{temp.delete()}
+        }
+    }
+
+    private fun prepareAskesisOffline(context:Context) {
+        stageAskesisAssets(context)
+        val log=File.createTempFile("askesis-install-",".log",context.cacheDir)
+        var process:Process?=null
+        try {
+            val p=CortexAgentRuntime.builder(context,home(context),listOf("bash","/usr/local/bin/aksara-askesis","prepare-offline","train_v1"))
+                .redirectErrorStream(true).redirectOutput(log).start()
+            process=p
+            p.outputStream.close()
+            check(p.waitFor(300,TimeUnit.SECONDS)){"Askesis offline setup timeout"}
+            check(p.exitValue()==0 && log.inputStream().bufferedReader().useLines{it.any{line->line.contains("ASKESIS ENVIRONMENT VERIFIED: actual E5 CPU inference")}}){"Askesis offline setup failed (exit "+p.exitValue()+"); repair available"}
+        } finally {
+            process?.takeIf{it.isAlive}?.destroyForcibly()
+            log.delete()
+        }
     }
 
     fun hasWorkstation(context:Context):Boolean =
@@ -456,7 +517,7 @@ internal object CortexPreviewRuntime {
         val root = Environment.getCortexRoot(context).canonicalFile
         val dir = File(root, "usr/local/bin").canonicalFile
         check(dir.path.startsWith(root.path + "/") && (dir.isDirectory || dir.mkdirs()))
-        for (name in listOf("aksara_approval_decision.py", "aksara-workspace", "aksara-signature-terminal", "aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara_hermes_auto_free.py", "aksara_opencode_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation", "aksara-pkg", "aksara-capabilities", "aksara-setup-storage", "aksara-native")) {
+        for (name in listOf("aksara_approval_decision.py", "aksara-workspace", "aksara-signature-terminal", "aksara_process_capture.py", "aksara_agent_protocol.py", "aksara_agent_workloads.py", "aksara-hermes-acceptance.py", "aksara_binary_transaction.py", "aksara_hermes_bridge.py", "aksara_hermes_auto_free.py", "aksara_opencode_bridge.py", "aksara-agent-verify.py", "aksara-resilience", "aksara-hermes-diagnose.py", "aksara-acceptance.py", "aksara-supervisor.py", "aksara-profile.py", "aksara-doctor", "aksara-browser", "aksara-agents", "aksara-workstation", "aksara-pkg", "aksara-capabilities", "aksara-setup-storage", "aksara-native", "aksara-askesis", "askesis_embed.py", "askesis_train.py", "askesis_evaluate.py", "askesis_profile.py", "askesis_dataset_v1.py", "askesis_smoke.py", "askesis_registry.py")) {
             val target = File(dir,name)
             // Recheck immutable content and guest-readable executable mode on every
             // preparation. Never trust a stale installation marker or a symlink.

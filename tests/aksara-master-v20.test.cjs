@@ -109,6 +109,7 @@ test("Cortex engine selector uses floating glass and no tab semantics",()=>{
  assert.ok(s.includes('CortexSlot.OPENCODE -> "opencode"'));
  assert.ok(registry.includes('"hermes-agent" to R.drawable.humanistic_hermes_agent'));
  assert.ok(s.includes('CortexSlot.HERMES -> "hermes-agent"'));
+ assert.ok(selector.includes('CortexSelectorItem("Aksara Askesis",false'));
  assert.ok(s.includes('AksaraDialogHeader(if(title=="Doctor")'));
  assert.ok(!s.includes('CortexStatusLine("Linux Child CPU"'));
  assert.ok(s.includes('CortexStatusLine("Active Sessions",active.toString(),gold)'));

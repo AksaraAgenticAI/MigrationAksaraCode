@@ -565,11 +565,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         val nativeDeterministic=NativeExecutionIntent.matches(routeQuestion)
         // Experience only selects persona; never silently switch a private local request to cloud.
-        val localOnly=forceLocal||LocalModelUiCatalog.selectedForChat(getApplication<Application>())
-        if(LocalChatRoute.requested(routeQuestion)&&!localOnly){
-            // Retired command must not silently send a historically private prompt to cloud.
-            mutable.update{it.copy(error="Activate On-Device LLM to use local chat.")};return false
-        }
+        val localOnly=LocalChatRoute.requiresLocal(forceLocal,LocalChatRoute.requested(routeQuestion),
+            LocalModelUiCatalog.selectedForChat(getApplication<Application>()))
         if(nativeDeterministic&&(hasPlugin||(uploadedFiles?.length()?:0)>0)){
             mutable.update{it.copy(error="Native execution requires local attachments, without plugins or cloud receipts.")};return false
         }

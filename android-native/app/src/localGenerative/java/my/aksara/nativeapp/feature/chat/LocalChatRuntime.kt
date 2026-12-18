@@ -17,25 +17,30 @@ internal object LocalChatRuntime {
     private suspend fun rememberExcludedModels(app:Application,hashes:Set<String>):Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
         releasePreferences(app).edit().putStringSet("deactivated_models",hashes).commit()
     }
-    private fun approvedCatalog(snapshot:LocalModelCatalogSnapshot)=LocalModelCatalog(
-        if(!snapshot.approved)emptyList() else snapshot.candidates.map{
+    private fun modelManager(app:Application,candidates:List<LocalModelCandidate>):LocalModelManager =
+        LocalModelManager(AndroidLocalInference.privateModelRoot(app),LocalModelCatalog(candidates.map {
             LocalModelManifest(it.id,it.revision,it.url,it.license,it.sha256,it.bytes,it.contextTokens)
-        })
-    private fun manager(app:Application,snapshot:LocalModelCatalogSnapshot)=
-        LocalModelManager(AndroidLocalInference.privateModelRoot(app),approvedCatalog(snapshot))
-    private suspend fun manager(app:Application)=manager(app,LocalModelUiCatalog.read(app))
+        }))
+    private suspend fun manager(app:Application)=modelManager(app,LocalModelUiCatalog.read(app).candidates)
+    // Existing on-disk memory compatibility only. Not downloadable or selectable
+    // here, and experimental Askesis weights are never used by Dreaming Memory.
+    private suspend fun legacyMemoryManager(app:Application)=
+        modelManager(app,listOfNotNull(LocalModelUiCatalog.read(app).legacyMemory))
     private fun outcome(result:LocalInferenceResult<*>):String?=when(result){
         is LocalInferenceResult.Success -> null
         is LocalInferenceResult.Failure -> result.message ?: result.code.name
     }
 
+    suspend fun legacyMemorySelected(app:Application):Boolean=owner.withLock {
+        legacyMemoryManager(app).selectedDescriptor()!=null
+    }
+
     suspend fun models(app:Application):List<LocalModelUiRow> = owner.withLock {
         val snapshot=LocalModelUiCatalog.read(app)
-        if(!snapshot.approved)return@withLock snapshot.candidates.map{LocalModelUiRow(it)}
-        val rows=manager(app,snapshot).states().associateBy{it.manifest.modelId}
+        val rows=modelManager(app,snapshot.candidates).states().associateBy{it.manifest.modelId}
         snapshot.candidates.map{
             val state=rows[it.id]
-            LocalModelUiRow(it,state?.installed==true,state?.selected==true,available=true,status="")
+            LocalModelUiRow(it,state?.installed==true,state?.selected==true,available=true,status="Evaluating")
         }
     }
 
@@ -43,17 +48,13 @@ internal object LocalChatRuntime {
         outcome(manager(app).download(modelId,onProgress))
     }
     suspend fun activate(app:Application,modelId:String):String?=owner.withLock {
-        val models=manager(app)
-        val selected=outcome(models.select(modelId))
-        if(selected!=null)selected else {
-            val hash=models.selectedDescriptor()?.expectedSha256
-            if(hash!=null&&!rememberExcludedModels(app,excludedMemoryModels(app)-hash))"Memory model policy could not be saved" else null
-        }
+        outcome(manager(app).select(modelId))
     }
     suspend fun deactivate(app:Application):String?=owner.withLock {
         val models=manager(app)
-        val hash=models.selectedDescriptor()?.expectedSha256
-        if(hash!=null&&!rememberExcludedModels(app,excludedMemoryModels(app)+hash))return@withLock "Memory model policy could not be saved"
+        val legacyHash=legacyMemoryManager(app).selectedDescriptor()?.expectedSha256
+        if(legacyHash!=null&&!rememberExcludedModels(app,excludedMemoryModels(app)+legacyHash))
+            return@withLock "Memory model policy could not be saved"
         val cleared=outcome(models.clearSelection())
         if(cleared!=null)cleared else releaseModel("deactivate")
     }
@@ -68,7 +69,7 @@ internal object LocalChatRuntime {
         my.aksara.nativeapp.core.network.NativeInferenceScheduler.run {
             GlobalModelExecution.run { owner.withLock {
                 if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
-                val model=manager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
+                val model=legacyMemoryManager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
                 infer(app,model,prompt,(model.contextTokens/4).coerceIn(128,1024),0f){}.answer
             } }
         }
@@ -79,7 +80,7 @@ internal object LocalChatRuntime {
         my.aksara.nativeapp.core.network.NativeInferenceScheduler.run {
             GlobalModelExecution.run { owner.withLock {
                 if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
-                val model=manager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
+                val model=legacyMemoryManager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
                 val output=(model.contextTokens/4).coerceAtMost(1024)
                 if(output<128)return@withLock null
                 val budget=model.contextTokens-output-256

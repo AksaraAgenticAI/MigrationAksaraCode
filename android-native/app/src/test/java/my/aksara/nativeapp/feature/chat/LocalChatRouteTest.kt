@@ -6,15 +6,20 @@ import org.junit.Test
 
 class LocalChatRouteTest {
     @Test fun askesisIsEvaluatingAndDreamingDisplayUnchanged(){
-        fun candidate(id:String)=LocalModelCandidate(id,id,"legacy","repo/model","model.gguf","revision","hash",1L,"license",2048)
-        val low=LocalModelUiRow(candidate("qwen35-08b"),available=true)
         assertEquals("Askesis",ON_DEVICE_MODEL_NAME)
         assertEquals("Evaluating",ON_DEVICE_MODEL_STATUS)
-        // Existing persisted local selection and Dreaming semantics remain independent.
-        assertEquals("Active",dreamingDisplayStatus(true,emptyList()))
-        assertEquals("Active",dreamingDisplayStatus(true,listOf(low.copy(installed=true))))
-        assertEquals("Hybrid",dreamingDisplayStatus(true,listOf(low.copy(installed=true,selected=true))))
-        assertEquals("Off",dreamingDisplayStatus(false,listOf(low.copy(installed=true,selected=true))))
+        assertEquals("askesis-135m",LocalModelUiCatalog.ASKESIS_ID)
+        assertEquals("Active",dreamingDisplayStatus(true,false))
+        assertEquals("Hybrid",dreamingDisplayStatus(true,true))
+        assertEquals("Off",dreamingDisplayStatus(false,true))
+    }
+
+    @Test fun explicitLocalCommandDoesNotDependOnConnectivityOrSelection(){
+        assertTrue(LocalChatRoute.requiresLocal(false,LocalChatRoute.requested(" /LOCAL hi"),false))
+        assertTrue(LocalChatRoute.requiresLocal(false,false,true))
+        assertTrue(LocalChatRoute.requiresLocal(true,false,false))
+        assertFalse(LocalChatRoute.requiresLocal(false,LocalChatRoute.requested("/localhost"),false))
+        assertFalse(LocalChatRoute.requiresLocal(false,false,false))
     }
 
     @Test fun compactLocalIdentityPreservesQuestionAndMemory(){
