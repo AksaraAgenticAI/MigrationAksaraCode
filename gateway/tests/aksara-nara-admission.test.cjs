@@ -66,3 +66,16 @@ test("All registered Nara aliases request SSE, and only an explicit unsupported-
   return {statusCode:200,body:"{}"};
  });}}finally{global.fetch=original;}
 });
+
+
+test("Nara model refusal does not open provider-wide cooldown, and a different alias may answer",async()=>{
+ const Credentials=require("../netlify/functions/lib/adaptive-credentials"),original=global.fetch;
+ const runtime=require("../netlify/functions/aksara-native-runtime-v5").sharedRuntime;
+ const event={body:JSON.stringify({adaptiveCredentials:{nararouter:{key:"synthetic-nara-model-key",revision:"12345678-1234-1234-1234-123456789abc",accountId:""}}})};
+ try{await Credentials.run(event,async()=>{
+  const sent=[];global.fetch=async(_,opts)=>{const body=JSON.parse(opts.body);sent.push(body.model);return sent.length===1?Response.json({error:{message:"model not found"}},{status:404}):Response.json({model:body.model,choices:[{message:{content:"Recovered"},finish_reason:"stop"}]});};
+  const answer=await Router.complete({system:"Fixture",history:[],question:"Fixture",only:["nararouter"],deadline:Date.now()+10000});
+  assert.equal(answer.reply,"Recovered");assert.equal(sent.length,2);assert.notEqual(sent[0],sent[1]);assert.equal(runtime.get("nararouter").until,0);assert.ok(runtime.get("nararouter:"+sent[0]).until>Date.now());
+  return {statusCode:200,body:"{}"};
+ });}finally{global.fetch=original;}
+});

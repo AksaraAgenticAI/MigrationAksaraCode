@@ -50,7 +50,7 @@ function waitFor(ms,signal){
  });
 }
 async function readSSE(body,consume,{afterTerminal=null,graceMs=200}={}){
- const reader=body.getReader(),decoder=new TextDecoder();let buffer="";
+ const reader=body.getReader(),decoder=new TextDecoder();let buffer="",terminalDeadline=null;
  const block=text=>{
   const data=text.split(/\r?\n/).filter(l=>l.startsWith("data:")).map(l=>l.slice(5).trimStart()).join("\n");
   if(data==="[DONE]")return false;
@@ -63,7 +63,8 @@ async function readSSE(body,consume,{afterTerminal=null,graceMs=200}={}){
   while(true){
    let timer;
    const read=reader.read();
-   const frame=afterTerminal?.()?await Promise.race([read,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.max(0,graceMs));})]).finally(()=>clearTimeout(timer)):await read;
+   if(terminalDeadline===null&&afterTerminal?.())terminalDeadline=Date.now()+Math.max(0,graceMs);
+   const frame=terminalDeadline!==null?await Promise.race([read,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.max(0,terminalDeadline-Date.now()));})]).finally(()=>clearTimeout(timer)):await read;
    if(frame===null)break; // optional usage must never hold a completed answer open
    const {value,done}=frame;
    buffer+=done?decoder.decode():decoder.decode(value,{stream:true});

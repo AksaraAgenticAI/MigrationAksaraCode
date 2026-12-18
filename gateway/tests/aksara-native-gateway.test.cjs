@@ -1965,7 +1965,7 @@ test("legacy maintenance never injects an unrequested Gemini recipient",()=>{
 });
 test("optional terminal usage cannot hold an already completed SSE open",async()=>{
  const {readSSE}=require("../netlify/functions/lib/aksara-transport");let finished=false,cancelled=false;
- const stream=new ReadableStream({start(c){c.enqueue(new TextEncoder().encode('data: {"finish":true}\\n\\n'.replaceAll("\\n","\n")));},cancel(){cancelled=true;}});
+ const stream=new ReadableStream({start(c){c.enqueue(new TextEncoder().encode('data: {"finish":true}\n\n'));},cancel(){cancelled=true;}});
  await readSSE(stream,row=>{finished=row.finish;return true;},{afterTerminal:()=>finished,graceMs:5});
  assert.equal(finished,true);assert.equal(cancelled,true);
 });

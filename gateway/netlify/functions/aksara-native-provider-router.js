@@ -419,7 +419,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
        emitted=true;onDelta(full.slice(sent));sent=full.length;
       }
      }
-     // Wait for trailing usage only on providers with a known usage-frame contract.
+     // Accept optional trailing usage within a single short terminal window.
      return !localOutputLimit&&(!finish||!usage&&["groq","openrouter","nararouter"].includes(provider.id));
     },{afterTerminal:()=>!!finish,graceMs:Math.max(0,Math.min(200,deadline-Date.now()-25))});
     if(unified){
@@ -538,7 +538,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(unifiedIntent&&![401,402,403,408,429,503].includes(status))
     return {error:"unified_intent_unavailable",attempts:[{provider:provider.id,status:status||502,reason:"unified_contract"}]};
    const quotaExhausted=status===402&&err.errorType==="free_quota_exhausted";
-   const modelScoped=!!naraModel&&(status===404||[400,422].includes(status)&&err.fieldIssue==="model");
+   const modelScoped=!!naraModel&&[400,404,422].includes(status)&&err.fieldIssue==="model";
    if(!modelScoped)failedProviders.add(provider.id);
    const circuit=synthetic||nativeTransport?{retryMs:0}:CircuitV7.failure(provider.id,{status,reason:err.reason||err.name});
     const standardWait=quotaExhausted?FREE_QUOTA_RECHECK_MS:(err.retryAfterSeconds?err.retryAfterSeconds*1000:errorToCooldown(status));
@@ -677,7 +677,7 @@ async function checkStatus(cloudflareAI=null){
   const checks=await Promise.all(PROVIDERS.map(async provider=>{
    const active=configured(cloudflareAI).some(p=>p.id===provider.id);
    if(!active)return {id:provider.id,status:"off"};
-   if(Date.now()<cooldownUntil(provider.id))return (freeQuotaFailures.get(provider.id)||0)>Date.now()?{id:provider.id,status:"offline",reason:"free_quota_exhausted",http:402}:{id:provider.id,status:"offline",reason:"cooldown",retryAfterSeconds:Math.ceil((cooldown.get(provider.id)-Date.now())/1000)};
+   if(Date.now()<cooldownUntil(provider.id))return (freeQuotaFailures.get(provider.id)||0)>Date.now()?{id:provider.id,status:"offline",reason:"free_quota_exhausted",http:402}:{id:provider.id,status:"offline",reason:"cooldown",retryAfterSeconds:Math.max(1,Math.ceil((cooldownUntil(provider.id)-Date.now())/1000))};
    const started=Date.now(),ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),5000);
    try{
     if(provider.id==="workers_ai"){
