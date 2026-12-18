@@ -226,7 +226,7 @@ internal object LocalModelOperationOwner {
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=4.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraIcon("qwen",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+            AksaraIcon("askesis",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
             Column(Modifier.weight(1f)){
                 AksaraText(ON_DEVICE_MODEL_NAME,size=13f,weight=550)
                 AksaraText(uiStatusLabel(ON_DEVICE_MODEL_STATUS),size=AksaraTypeRole.STATUS.size,
