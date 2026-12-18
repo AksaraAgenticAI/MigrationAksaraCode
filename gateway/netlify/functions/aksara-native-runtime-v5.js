@@ -31,11 +31,11 @@ function createRuntime(){
  // unmeasured routes a chance on ordinary requests, not extra inference.
  function order(ids,effort,now=Date.now(),_preferred="",task="general",{modelSelection=false}={}){
   const candidates=[...new Set(ids)].filter(id=>get(id,now).until<=now);
-  if(!modelSelection)candidates.sort();
+  candidates.sort();
   if(!candidates.length)return [];
-  const offset=modelSelection?0:((Math.floor(now)%candidates.length)+candidates.length)%candidates.length;
+  const offset=((Math.floor(now)%candidates.length)+candidates.length)%candidates.length;
   const tie=new Map(candidates.map((_,i)=>[candidates[(i+offset)%candidates.length],i]));
-  const explore=!modelSelection&&observations>0&&observations%8===0;
+  const explore=observations>0&&observations%8===0;
   const ranked=candidates.map(id=>({id,x:get(id,now),p:profile(id,effort,task,now)}));
   const observedScore=x=>24*x.fail/(x.ok+x.fail)+((x.firstMs??x.ms)>0?Math.min(30,(x.firstMs??x.ms)/500):8);
   const score=({x,p})=>{

@@ -202,10 +202,12 @@ test("native analysis computes bounded text properties and evidence links, not t
  assert.deepEqual(A.prompt(["x","x"," y "]).stats,{inputSections:3,outputSections:2,duplicates:1,characters:3});
 });
 
-test("V5.7 episodic references cannot leave protected Gemini route",()=>{
+test("Explicitly shared legacy episodic reference uses all requested recipients; sharing off keeps the legacy boundary",()=>{
  const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],contextFallback:true,search:true,verify:true};
  const r=G.validate(req({question:"rujuk sesi lama: Kotlin",episodicContext:"private archive",history:[{role:"user",content:"Kotlin"}],contextFallback:true,nativePlan:plan}));
- assert.deepEqual(r.providers,["gemini"]);assert.equal(r.search,false);assert.equal(r.verify,false);
+ assert.deepEqual(r.providers,["gemini","groq"]);assert.equal(r.search,false);assert.equal(r.verify,false);
+ assert.equal(r.episode,"private archive");assert.deepEqual(r.history,[{role:"user",content:"Kotlin"}]);
+ assert.deepEqual(G.validate(req({question:"rujuk sesi lama: Kotlin",episodicContext:"private archive",contextFallback:false,nativePlan:plan})).providers,["gemini"]);
  assert.match(G.contextFor(r,{}).question,/NATIVE_EPISODIC/);
  assert.throws(()=>G.validate(req({episodicContext:"private archive"})));
 });
@@ -1954,4 +1956,16 @@ test("APIsFreeLLM ordinary Adaptive text uses one semantic-capable answer call w
   const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("synthetic-text-proposal-key")},payload),headers:{"x-nf-client-connection-ip":"text-unified-fixture"},streamDeadline:Date.now()+45000,onDelta:()=>{}});
   assert.equal(response.statusCode,200);assert.equal(calls,1);assert.equal(JSON.parse(response.body).reply,"Natural answer");
  }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
+});
+
+
+test("legacy maintenance never injects an unrequested Gemini recipient",()=>{
+ assert.throws(()=>G.validate(req({summarize:true,nativePlan:{purpose:"summary",task:"summary",effort:"low",providers:["groq"]}})),/No authorized provider/);
+ const r=G.validate(req({summarize:true,maintenancePool:true,nativePlan:{purpose:"summary",task:"summary",effort:"low",providers:["groq"],maintenancePool:true}}));assert.deepEqual(r.providers,["groq"]);
+});
+test("optional terminal usage cannot hold an already completed SSE open",async()=>{
+ const {readSSE}=require("../netlify/functions/lib/aksara-transport");let finished=false,cancelled=false;
+ const stream=new ReadableStream({start(c){c.enqueue(new TextEncoder().encode('data: {"finish":true}\\n\\n'.replaceAll("\\n","\n")));},cancel(){cancelled=true;}});
+ await readSSE(stream,row=>{finished=row.finish;return true;},{afterTerminal:()=>finished,graceMs:5});
+ assert.equal(finished,true);assert.equal(cancelled,true);
 });

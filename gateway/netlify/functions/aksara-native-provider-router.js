@@ -14,7 +14,10 @@ const CircuitV7=Credentials.scoped(()=>require("./aksara-circuit-breaker-v7").cr
 const Capabilities=require("./aksara-capabilities");
 const Potential=require("./aksara-native-provider-potential");
 const Intent=require("./aksara-native-intent");
-const cooldown=Credentials.scoped(()=>new Map(),{observations:true});
+const cooldown=Credentials.scoped(()=>new Map(),{observations:true}); // legacy Web only
+const naraStreamRejected=Credentials.scoped(()=>new Map(),{observations:true});
+function cooldownUntil(id){return Math.max(cooldown.get(id)||0,Registry.cooldownUntil(id));}
+function naraStreamingAllowed(model,now=Date.now()){return (naraStreamRejected.get(model)||0)<=now;}
 const freeQuotaFailures=Credentials.scoped(()=>new Map(),{observations:true}); // 402: real upstream free-quota exhaustion, not a 15-second outage.
 const FREE_QUOTA_RECHECK_MS=15*60*1000;
 const routingState=Credentials.scoped(()=>({preferredProvider:"",recentOpenRouter:{model:"",at:0},recentWorkersAI:{model:"",at:0}})); // Best recent successful fallback within the current warm function instance.
@@ -136,7 +139,7 @@ function retrySeconds(response,fallback=30){
  return Number.isFinite(seconds)?Math.max(1,Math.ceil(seconds)):Math.max(1,Math.ceil((Date.parse(value)-Date.now())/1000))||fallback;
 }
 function availability(cloudflareAI=null){
- return configured(cloudflareAI).map(p=>({provider:p.id,retryAfterSeconds:Math.max(0,Math.ceil(((cooldown.get(p.id)||0)-Date.now())/1000))}));
+ return configured(cloudflareAI).map(p=>({provider:p.id,retryAfterSeconds:Math.max(0,Math.ceil((cooldownUntil(p.id)-Date.now())/1000))}));
 }
 function retryAfterSeconds(fallback=3,cloudflareAI=null){
  const providers=availability(cloudflareAI);
@@ -212,12 +215,14 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   (!images.length||Potential.imageProvider(p.id))&&(!inline||Potential.mediaWireAdmission(p.id,mediaInputs,[]).eligible)&&
   (!Array.isArray(only)||only.includes(p.id)));
  // Only explicitly consented images reach allowlisted vision providers.
- for(const provider of ordered){
-  let naraModel=provider.id==="nararouter"?(pinnedMcp?
+ const failedProviders=new Set();
+ const candidates=ordered.flatMap(p=>p.id==="nararouter"&&!pinnedMcp&&!taskRoute&&!unifiedIntent&&!inline&&!images.length&&!functionTask?Registry.orderNaraModels(reasoningLevel).map(naraCandidate=>({...p,naraCandidate})):[p]);
+ for(const provider of candidates){
+  let naraModel=provider.id==="nararouter"?(provider.naraCandidate|| (pinnedMcp?
    (Registry.naraEligible(pinnedMcp.model,true,false)?pinnedMcp.model:null):
-   taskRoute?(Registry.naraEligible(taskRoute.model,!!functionTask,false)?taskRoute.model:null):Registry.selectNaraModel(reasoningLevel,!!onDelta,!!functionTask,images.length>0)):null;
+   taskRoute?(Registry.naraEligible(taskRoute.model,!!functionTask,false)?taskRoute.model:null):unifiedIntent?(Registry.naraEligible(unifiedIntent.model,true,false)?unifiedIntent.model:null):Registry.selectNaraModel(reasoningLevel,!!onDelta,!!functionTask,images.length>0))):null;
   if(provider.id==="nararouter"&&!naraModel&&!inline)continue;
-  if(skip.includes(provider.id)||Date.now()<(cooldown.get(provider.id)||0)||!CircuitV7.canAttempt(provider.id))continue;
+  if(failedProviders.has(provider.id)||skip.includes(provider.id)||(nativeTransport?Registry.cooldownUntil(provider.id)>Date.now():Date.now()<(cooldown.get(provider.id)||0)||!CircuitV7.canAttempt(provider.id)))continue;
   if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");
   const remaining=Math.min(deadline,firstResponseDeadline)-Date.now();if(remaining<500)break;
   // All selected models are reviewed chat models. Stream their visible text
@@ -278,7 +283,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(unifiedIntent){
     const dynamic=provider.id==="openrouter"&&model==="openrouter/free"&&Array.isArray(unifiedIntent.allowedModels)&&unifiedIntent.allowedModels.length>0;
     if(model!==unifiedIntent.model||!dynamic&&!await eligibleMcpModel(provider,model,control.signal))continue;
-    if(onDelta&&provider.id==="nararouter"&&model!==Mesh.NARA_MODELS[0])continue;
+    // The exact selected alias may use SSE; a documented refusal only affects that alias.
    }
    const localFunction=!!functionTask&&(["groq","workers_ai","openrouter","nararouter"].includes(provider.id)||crowTool||provider.id==="sealion"&&model===Mesh.SEA_INSTRUCT)&&format!=="json";
    const sharedFunction=!!functionTask&&!localFunction?Potential.executeFunction("aksara_calculate",functionTask,functionTask):null;
@@ -295,7 +300,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const dispatchMetrics=dispatchTextMetrics(providerMessages,messages.length-2);
    const outputDecision=nativeTransport?Potential.modelOutputDecision(provider.id,model,outputGrant,Date.now(),mediaModel):{tokens:outputGrant,source:"legacy_grant"};
    const body={model,messages:providerMessages,temperature:0.35,...(outputDecision.tokens===null?{}:{max_tokens:outputDecision.tokens}),...(onDelta?{stream:true}:{} )};
-   if(naraModel&&naraModel!==Mesh.NARA_MODELS[0])delete body.stream;
+   if(naraModel&&!naraStreamingAllowed(naraModel))delete body.stream;
    if(builtTools.length){
      body.tools=builtTools;
      // Existing executed-tool metadata remains buffered. Unified proposals
@@ -350,10 +355,20 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     return response;
    };
    if(provider.id==="crowllm"&&!await Mesh.crowFree(model,{signal:control.signal}))throw Object.assign(Error("CrowLLM zero price not verified"),{status:503,reason:"free_price_unverified",retryAfterSeconds:60});
-   const res=await send();
+   let res=await send(),rejectedDetails=null;
+   // Nara documents stream:true for its chat endpoint. Only an explicit
+   // unsupported-stream rejection (before any output) permits a buffered retry.
+   if(naraModel&&body.stream&&[400,422].includes(res.status)){
+    rejectedDetails=await readBoundedJson(res,65536).catch(()=>({}));
+    const message=String(rejectedDetails?.error?.message||rejectedDetails?.message||"");
+    if(/stream(?:ing)?/i.test(message)&&/(?:not supported|unsupported|not available|not allowed|does not support|must be false)/i.test(message)&&!control.signal.aborted){
+     naraStreamRejected.set(naraModel,Date.now()+10*60*1000);
+     delete body.stream;res=await send();rejectedDetails=null;
+    }
+   }
    if(!res.ok){
     const e=new Error("Provider HTTP "+res.status);e.status=res.status;
-    const details=await readBoundedJson(res,65536).catch(()=>({}));
+    const details=rejectedDetails??await readBoundedJson(res,65536).catch(()=>({}));
     const message=String(details?.error?.message||details?.message||"");
     e.fieldIssue=(message.match(/reasoning|stream|models|max_tokens|model|content|messages|system|billing|credits|quota/i)||[])[0]?.toLowerCase();
     e.errorType=String(details?.error?.code||details?.type||"").replace(/[^a-z0-9_-]/gi,"").slice(0,45);
@@ -370,7 +385,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     }
     throw e;
    }
-   let data,modelReported=false,localOutputLimit=false;
+   let data,modelReported=false,localOutputLimit=false,verifiedStreaming=false;
    const acceptsUnifiedModel=value=>!unifiedIntent||(
     Array.isArray(unifiedIntent.allowedModels)?unifiedIntent.allowedModels.includes(value):value===unifiedIntent.model);
    const boundUnifiedModel=!!unifiedIntent&&provider.id==="workers_ai";
@@ -405,8 +420,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
       }
      }
      // Wait for trailing usage only on providers with a known usage-frame contract.
-     return !localOutputLimit&&(!finish||!usage&&["groq","openrouter"].includes(provider.id));
-    });
+     return !localOutputLimit&&(!finish||!usage&&["groq","openrouter","nararouter"].includes(provider.id));
+    },{afterTerminal:()=>!!finish,graceMs:Math.max(0,Math.min(200,deadline-Date.now()-25))});
     if(unified){
      if(!modelReported&&!boundUnifiedModel)throw Object.assign(new Error("Unified stream model unverified"),{status:502,reason:"unified_contract"});
      if(signal?.aborted||control.signal.aborted)throw new DOMException("Dihentikan","AbortError");
@@ -415,6 +430,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     }
     if(!localOutputLimit&&!["stop","length"].includes(finish)){if(full)throw Object.assign(new Error("Aliran AI terputus sebelum tamat."),{status:502});throw new Error("Empty response");}
     validateChatReply(full,model);
+    verifiedStreaming=!!finish&&modelReported&&!localOutputLimit;
     if(full.length>sent){emitted=true;onDelta(full.slice(sent));}
     data={model,usage,choices:[{message:{content:full},finish_reason:localOutputLimit?"length":finish}]};
    }else{
@@ -493,12 +509,12 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(onDelta&&!emitted&&!unifiedIntent){emitted=true;onDelta(bounded.reply);}
    if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");
    if(!synthetic){
-   cooldown.delete(provider.id);CircuitV7.success(provider.id);
+   if(!nativeTransport){cooldown.delete(provider.id);CircuitV7.success(provider.id);}
    freeQuotaFailures.delete(provider.id);
    routingState.preferredProvider=provider.id;
    // Main native chat owns aggregate provider observations; this adapter owns model attempts.
    if(observeRuntime)Registry.observe(provider.id,{ok:true,latencyMs:Date.now()-attemptStarted});
-   if(naraModel)Registry.observeNaraModel(naraModel,true,Date.now()-attemptStarted,200,0);
+   if(naraModel){Registry.observeNaraModel(naraModel,true,Date.now()-attemptStarted,200,0);if(verifiedStreaming)Potential.observe("nararouter","streaming",Date.now(),naraModel);}
    if(provider.id==="openrouter")routingState.recentOpenRouter={model:data.model||body.model,at:Date.now()};
    if(provider.id==="workers_ai")routingState.recentWorkersAI={model:data.model||body.model,at:Date.now()};
    // A real answer is stronger evidence than a cached synthetic health probe.
@@ -522,17 +538,19 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(unifiedIntent&&![401,402,403,408,429,503].includes(status))
     return {error:"unified_intent_unavailable",attempts:[{provider:provider.id,status:status||502,reason:"unified_contract"}]};
    const quotaExhausted=status===402&&err.errorType==="free_quota_exhausted";
-   const circuit=synthetic?{retryMs:0}:CircuitV7.failure(provider.id,{status,reason:err.reason||err.name});
+   const modelScoped=!!naraModel&&(status===404||[400,422].includes(status)&&err.fieldIssue==="model");
+   if(!modelScoped)failedProviders.add(provider.id);
+   const circuit=synthetic||nativeTransport?{retryMs:0}:CircuitV7.failure(provider.id,{status,reason:err.reason||err.name});
     const standardWait=quotaExhausted?FREE_QUOTA_RECHECK_MS:(err.retryAfterSeconds?err.retryAfterSeconds*1000:errorToCooldown(status));
     const wait=Math.max(standardWait,circuit.retryMs);
    if(!synthetic){
-    if(observeRuntime)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
+    if(observeRuntime&&!modelScoped)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
     if(naraModel)Registry.observeNaraModel(naraModel,false,Date.now()-attemptStarted,status,Math.ceil(wait/1000));
-    cooldown.set(provider.id,Date.now()+wait);
+    if(!nativeTransport&&!modelScoped)cooldown.set(provider.id,Date.now()+wait);
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
     if(routingState.preferredProvider===provider.id)routingState.preferredProvider="";
    }
-   attempts.push({provider:provider.id,status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
+   attempts.push({provider:provider.id,...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
   }finally{control.close();}
  }
  return {error:"all_providers_unavailable",attempts,retryAfterSeconds:retryAfterSeconds()};
@@ -541,7 +559,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
  // Legacy callers opt in. Owner-authorized modern text review is ON unless the deployment explicitly disables it.
 function selectReviewer(providers,originalProvider,authorized,now=Date.now(),env=Credentials.env()){
  if(!Array.isArray(authorized))return null;
- return providers.find(p=>authorized.includes(p.id)&&p.id!==originalProvider&&p.id!=="workers_ai"&&p.id!=="nararouter"&&(env.AKSARA_HYBRID_ROUTER==="false"||p.id!=="openrouter")&&now>=(cooldown.get(p.id)||0))||null;
+ return providers.find(p=>authorized.includes(p.id)&&p.id!==originalProvider&&p.id!=="workers_ai"&&p.id!=="nararouter"&&(env.AKSARA_HYBRID_ROUTER==="false"||p.id!=="openrouter")&&now>=cooldownUntil(p.id))||null;
 }
 function ownerReviewOrder(order,originalProvider,authorized,available){
  const allowed=new Set(Array.isArray(authorized)?authorized:[]);
@@ -607,10 +625,11 @@ async function crossReview({question,reply,originalProvider,authorized,ownerPool
 }
 
 // Public model metadata, not individual availability probes. Do not spend free chat quota.
-const freeCatalogCache=Credentials.scoped(()=>({time:0,value:null,pending:null}));
-async function freeCatalog(){
+const freeCatalogCache=Credentials.scoped(()=>({time:0,value:null,pending:null}),{observations:true});
+async function freeCatalog({cachedOnly=false}={}){
  const now=Date.now();
  if(freeCatalogCache.value&&now-freeCatalogCache.time<600000)return freeCatalogCache.value;
+ if(cachedOnly)return null;
  if(freeCatalogCache.pending)return freeCatalogCache.pending;
  freeCatalogCache.pending=(async()=>{
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),3500);
@@ -645,7 +664,7 @@ async function freeCatalog(){
 const healthCache=Credentials.scoped(()=>({time:0,value:null,pending:null}));
 function reflectCooldown(checks){
  return checks.map(item=>{
-  const seconds=Math.max(0,Math.ceil(((cooldown.get(item.id)||0)-Date.now())/1000));
+  const seconds=Math.max(0,Math.ceil((cooldownUntil(item.id)-Date.now())/1000));
   const quota=seconds>0&&(freeQuotaFailures.get(item.id)||0)>Date.now();
   return quota?{...item,status:"offline",reason:"free_quota_exhausted",http:402}:seconds?{...item,status:"offline",reason:"cooldown",retryAfterSeconds:seconds}:item;
  });
@@ -658,7 +677,7 @@ async function checkStatus(cloudflareAI=null){
   const checks=await Promise.all(PROVIDERS.map(async provider=>{
    const active=configured(cloudflareAI).some(p=>p.id===provider.id);
    if(!active)return {id:provider.id,status:"off"};
-   if(Date.now()<(cooldown.get(provider.id)||0))return (freeQuotaFailures.get(provider.id)||0)>Date.now()?{id:provider.id,status:"offline",reason:"free_quota_exhausted",http:402}:{id:provider.id,status:"offline",reason:"cooldown",retryAfterSeconds:Math.ceil((cooldown.get(provider.id)-Date.now())/1000)};
+   if(Date.now()<cooldownUntil(provider.id))return (freeQuotaFailures.get(provider.id)||0)>Date.now()?{id:provider.id,status:"offline",reason:"free_quota_exhausted",http:402}:{id:provider.id,status:"offline",reason:"cooldown",retryAfterSeconds:Math.ceil((cooldown.get(provider.id)-Date.now())/1000)};
    const started=Date.now(),ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),5000);
    try{
     if(provider.id==="workers_ai"){
@@ -729,19 +748,19 @@ async function eligibleMcpModel(provider,model,signal,vision=false){
   default:return false;
  }
 }
-async function unifiedIntentRoute(id,ai,signal,effort,streaming){
+async function unifiedIntentRoute(id,ai,signal,effort,streaming,{cachedOnly=false}={}){
  const provider=configured(ai).find(p=>p.id===id);
  if(!provider)return null;
  if(id==="openrouter"){
   // The existing bounded, cached free catalogue is the capability source.
   // On a cold process only, metadata discovery may add a round trip (no inference).
-  const catalog=await freeCatalog();
-  if(signal?.aborted||catalog.status!=="ready")return null;
+  const catalog=await freeCatalog({cachedOnly});
+  if(signal?.aborted||catalog?.status!=="ready")return null;
   const allowedModels=catalog.models.filter(freeToolModel).map(row=>row.id);
   return allowedModels.length?{model:provider.model,allowedModels}:null;
  }
  const model=id==="nararouter"?Registry.selectNaraModel(effort,streaming,false,false):provider.model;
- if(!model||streaming&&id==="nararouter"&&model!==Mesh.NARA_MODELS[0])return null;
+ if(!model)return null;
  return await eligibleMcpModel(provider,model,signal)?{model}:null;
 }
 function freeToolModel(row){
@@ -754,7 +773,7 @@ async function mcpRoute(ai,signal,geminiModel,vision=false){
  for(const id of order){
   const p=available.find(row=>row.id===id);
   if(id==="gemini")return {provider:id,model:p.model};
-  if(signal?.aborted||Date.now()<(cooldown.get(p.id)||0))continue;
+  if(signal?.aborted||Date.now()<cooldownUntil(p.id))continue;
   if(vision&&!Potential.imageProvider(p.id))continue;
   const model=p.id==="openrouter"?(await freeCatalog()).models.find(row=>freeToolModel(row)&&(!vision||row.modalities.includes("image")))?.id:
    vision&&p.id==="groq"?"qwen/qwen3.8-27b":

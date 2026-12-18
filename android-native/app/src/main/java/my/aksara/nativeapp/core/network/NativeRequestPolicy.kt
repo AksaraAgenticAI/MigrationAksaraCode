@@ -23,12 +23,22 @@ internal object NativeRequestPolicy {
         val original=out.optString("question").let{if(it.trim()=="CAMERA_VISION_SEARCH: Cari maklumat awam berdasarkan subjek utama dalam imej ini. Kenal pasti objek atau tempat yang dapat dikenal pasti secara visual, hasilkan pertanyaan carian awam yang ringkas tanpa maklumat peribadi, kemudian bentangkan sumber yang relevan.")"CAMERA_VISION_SEARCH: Cari maklumat awam berdasarkan subjek utama dalam imej ini. Kenal pasti objek atau tempat yang dapat dikenal pasti secara visual, hasilkan pertanyaan carian awam yang ringkas tanpa butiran identiti individu, kemudian bentangkan sumber yang relevan." else it}
         if(original!=out.optString("question"))out.put("question",original)
         val taskInference=out.optBoolean("adaptiveTaskInference")
-        val modernPoolRequested=out.optBoolean("equalProviderPool")&&(!out.optBoolean("nativeSynthesis")||taskInference)
         val hasSelectedSkills=out.optString("skillContext").isNotBlank()
         val hasDocument=out.optString("documentText").isNotBlank()||(out.optJSONArray("fileUploads")?.length()?:0)>0
         val hasMedia=(out.optJSONArray("media")?.length()?:0)>0
         val cameraVisionSearchRequested = original.trim().startsWith("CAMERA_VISION_SEARCH:", ignoreCase = true)
         val q=NativeCognitivePlan.normalizeIntent(SaraRequestIdentity.body(if(cameraVisionSearchRequested) original.trim().substringAfter(":").trim() else original))
+        // Upgrade an explicitly shared, selected legacy archive/guide to the existing
+        // negotiated pool, never broaden a caller that explicitly disabled equalPool.
+        val legacyEpisode=out.optString("episodicContext")
+        val legacyDoc=out.optString("documentText")
+        val legacyScopedGrant=!out.has("equalProviderPool")&&out.optBoolean("contextFallback")&&!out.optBoolean("nativeSynthesis")&&
+            (legacyEpisode.isNotBlank()||hasSelectedSkills)&&!NativeSensitiveInput.blocksOrdinaryInference(q)&&
+            (legacyEpisode.isBlank()||q.startsWith("rujuk sesi lama:",true)&&!NativeSensitiveInput.protectedMaterial(legacyEpisode))&&
+            (legacyDoc.isBlank()||out.optBoolean("documentFallbackConsent")&&!NativeSensitiveInput.protectedMaterial(legacyDoc))&&
+            (!hasMedia&&(out.optJSONArray("fileUploads")?.length()?:0)==0||out.optBoolean("imageFallbackConsent"))
+        if(legacyScopedGrant)out.put("equalProviderPool",true)
+        val modernPoolRequested=out.optBoolean("equalProviderPool")&&(!out.optBoolean("nativeSynthesis")||taskInference)
         val directUrl=Regex("""https://[^\s<>]+""").containsMatchIn(q)&&NativeCognitivePlan.requestsUrlRead(q)
         val webFollow=NativeCognitivePlan.requestsPreviousUrl(q)
         val pastUrl=out.optJSONArray("history")?.let{ h -> (0 until h.length()).reversed().any{ i -> h.optJSONObject(i)?.let{ it.optString("role")=="user"&&Regex("""https://[^\s<>]+""").containsMatchIn(it.optString("content")) }==true } }?:false
@@ -120,7 +130,9 @@ internal object NativeRequestPolicy {
             equalPool&&!modernAdmission->emptyList()
             equalPool->memoryProposalProviders.sorted()
             imageConsent->memoryProposalProviders.sorted()
-            (privateContext&&!contextFallback&&!safeContextFallback&&!documentConsent)||purpose in setOf("summary","reflection","semantic","benchmark")->listOf("gemini")
+            purpose=="benchmark"->listOf(out.optString("benchmarkProvider","gemini")).filter{it in memoryProposalProviders}
+            purpose=="semantic"->listOf("gemini") // the legacy embedding wire, not a chat preference
+            (privateContext&&!contextFallback&&!safeContextFallback&&!documentConsent)||purpose in setOf("summary","reflection")->listOf("gemini") // historical protected recipient only
             else->memoryProposalProviders.toList()
         }
         // A selected reference guide does not revoke an explicit public search request.

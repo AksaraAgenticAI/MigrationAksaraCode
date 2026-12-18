@@ -49,7 +49,7 @@ function waitFor(ms,signal){
   if(signal?.aborted)abort();else signal?.addEventListener("abort",abort,{once:true});
  });
 }
-async function readSSE(body,consume){
+async function readSSE(body,consume,{afterTerminal=null,graceMs=200}={}){
  const reader=body.getReader(),decoder=new TextDecoder();let buffer="";
  const block=text=>{
   const data=text.split(/\r?\n/).filter(l=>l.startsWith("data:")).map(l=>l.slice(5).trimStart()).join("\n");
@@ -61,7 +61,11 @@ async function readSSE(body,consume){
  };
  try{
   while(true){
-   const {value,done}=await reader.read();
+   let timer;
+   const read=reader.read();
+   const frame=afterTerminal?.()?await Promise.race([read,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.max(0,graceMs));})]).finally(()=>clearTimeout(timer)):await read;
+   if(frame===null)break; // optional usage must never hold a completed answer open
+   const {value,done}=frame;
    buffer+=done?decoder.decode():decoder.decode(value,{stream:true});
    if(buffer.length>1000000)throw new Error("Aliran AI melebihi had.");
    const blocks=buffer.split(/\r?\n\r?\n/);buffer=blocks.pop()||"";

@@ -84,7 +84,8 @@ function validate(p){
  const ideas=Array.isArray(p.thoughtLedger)?p.thoughtLedger.slice(-8).map(x=>boundedText(x?.idea,170)).filter(Boolean):[];
  const taskInference=p.adaptiveTaskInference===true;
  const modernPoolRequested=p.equalProviderPool===true&&purpose==="chat"&&(p.nativeSynthesis!==true||taskInference);
- const equalPool=modernPoolRequested&&n.equalProviderPool===true;
+ const legacyScopedGrant=!Object.hasOwn(p,"equalProviderPool")&&purpose==="chat"&&p.nativeSynthesis!==true&&p.contextFallback===true&&n.contextFallback===true&&!!(episode||skillContext)&&!PROTECTED.test(q)&&(!episode||!PROTECTED.test(episode))&&(!doc||p.documentFallbackConsent===true&&!PROTECTED.test(doc))&&(!(media.length||files.length)||p.imageFallbackConsent===true);
+ const equalPool=modernPoolRequested&&n.equalProviderPool===true||legacyScopedGrant;
  // Definition-only exception for ordinary inference; public/connector and synthesis checks are unchanged.
  const credentialDefinition=/^(?:apa itu|apakah maksud|what is|what are|explain|terangkan|jelaskan)\s+(?:(?:a|an)\s+)?(?:api keys?|passwords?|kata laluan|private keys?|access keys?|seed phrases?|recovery codes?|credentials?|otp|pin number)[?.!]*$/i;
  const modelBlocked=PROTECTED.test(q)&&!(equalPool&&credentialDefinition.test(q.trim()));
@@ -125,7 +126,9 @@ function validate(p){
       p.nativeIntentOnly!==true&&p.contextFallback!==true&&n.contextFallback!==true&&n.format==="json"&&requested.length>0))
    throw fail(400,"Invalid cooperative memory proposal scope.");
  if(pinnedMemoryProvider&&!(purpose==="chat"&&p.nativeSynthesis===true&&!modelBlocked&&!extraContext&&!doc&&!media.length&&!files.length&&requested.length===1&&requested[0]===pinnedMemoryProvider))throw fail(400,"Invalid isolated memory proposal route.");
- let providers=pinnedMemoryProvider?[pinnedMemoryProvider]:memoryProposalPool?requested:maintenancePool?requested:equalPool?requested:purpose!=="chat"?(protectedRoute?["gemini"]:requested):imageFallback?requested:protectedRoute?requested.filter(id=>id==="gemini"):requested;
+ // Benchmarks select their own explicit test recipient; embeddings retain their actual wire contract.
+ // Unnegotiated protected legacy clients keep only their historical authorized recipient, never silently inject one.
+ let providers=pinnedMemoryProvider?[pinnedMemoryProvider]:memoryProposalPool?requested:maintenancePool?requested:equalPool?requested:purpose==="benchmark"?[benchmarkProvider]:purpose==="semantic"?requested.filter(id=>id==="gemini"):imageFallback?requested:protectedRoute?requested.filter(id=>id==="gemini"):requested;
  if(!providers.length)throw fail(400,equalPool?"No authorized and capable Adaptive provider is available.":protectedRoute?"No authorized provider for this protected context.":"Tiada provider native dipilih.");
  const taskRoute=p.adaptiveTaskRoute??null;
  if(taskRoute&&!taskInference||taskInference&&(purpose!=="chat"||pinnedMemoryProvider||memoryProposalPool||maintenancePool||p.nativeIntentOnly===true||visionSearch||media.length||files.length))
@@ -950,7 +953,7 @@ async function handler(event){
   try{
    const route=provider==="gemini"?
      (Credentials.env().AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false"?{model:modelFor(r.effort)}:null):
-     provider?await Router.unifiedIntentRoute(provider,ai,capabilityControl.signal,r.effort,streaming):null;
+     provider?await Router.unifiedIntentRoute(provider,ai,capabilityControl.signal,r.effort,streaming,{cachedOnly:true}):null;
    const model=route?.model;
    routeKey=provider+":"+model+":"+(streaming?"stream":"json");
    const nativeUnified=!!model&&(unifiedUnavailable.get(routeKey)||0)<=Date.now();
@@ -1093,8 +1096,8 @@ async function handler(event){
       const usage=answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage);
       if(!answer.partial)Runtime.observe(provider,true,Date.now()-started,200,Date.now(),0,{effort:r.effort,task:r.task,model:answer.model,reasoningTokens:usage?.reasoning,reasoningControlAccepted:answer.reasoningParameterSent===true,firstTokenMs:firstVisibleAt===null?undefined:Math.max(0,firstVisibleAt-started)});
      }break;}
-    const failed=answer?.attempts?.find(a=>a.provider===provider);
-    if(failed){lastStatus=Number(failed.status)||503;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started});if(r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),failed.retryAfterSeconds,{effort:r.effort,task:r.task});}}
+    const failed=answer?.attempts?.filter(a=>a.provider===provider).at(-1);
+    if(failed){lastStatus=Number(failed.status)||503;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started});if(r.purpose==="chat"&&!failed.modelScoped){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),failed.retryAfterSeconds,{effort:r.effort,task:r.task});}}
    }catch(e){lastStatus=e.status||502;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started,...(provider==="gemini"?{...(e.geminiReason?{reason:e.geminiReason}:{}),...(e.geminiUpstreamReason?{upstreamReason:e.geminiUpstreamReason}:{}),...(e.geminiQuotaKinds?.length?{quotaKinds:e.geminiQuotaKinds}:{}),...(e.retryAfterSeconds?{retryAfterSeconds:e.retryAfterSeconds}:{})}:{})});if(!control.signal.aborted&&r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),e.retryAfterSeconds,{effort:r.effort,task:r.task});}if(emitted||control.signal.aborted)throw e;}
    answer=null;
   }

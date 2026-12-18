@@ -6,7 +6,8 @@ const Router=require("../netlify/functions/aksara-native-provider-router");
 test("NaraRouter fixed free catalogue and capability selection",()=>{
  assert.deepEqual(M.NARA_MODELS,["mistral-medium-free","glm-5.3-flash-free","muse-ember-1.1-free","subq-savant-1.4"]);
  assert.ok(!M.CHAT_PROVIDERS.includes("kilo"));assert.ok(!M.CHAT_PROVIDERS.includes("ai_horde"));
- assert.equal(R.selectNaraModel("high"),"glm-5.3-flash-free");
+ assert.ok(M.NARA_MODELS.includes(R.selectNaraModel("high")));
+ assert.equal(new Set(Array.from({length:4},(_,i)=>R.selectNaraModel("high",true,false,false,1000+i))).size,4);
  assert.equal(R.selectNaraModel("low",false,true),"mistral-medium-free");
  assert.equal(R.selectNaraModel("low",false,false,true),"glm-5.3-flash-free");
 });
@@ -43,4 +44,25 @@ test("native chat owns provider statistics while adapter observes real Nara mode
   const row=Runtime.get("nararouter:"+model);assert.equal(row.fail,counts.get(model)+1);assert.ok(row.until>Date.now());
   assert.deepEqual(Runtime.get("nararouter"),before);
  }finally{global.fetch=original;keys.forEach((k,i)=>{if(old[i]===undefined)delete process.env[k];else process.env[k]=old[i];});}
+});
+
+
+test("All registered Nara aliases request SSE, and only an explicit unsupported-stream rejection permits same-alias buffering",async()=>{
+ const Credentials=require("../netlify/functions/lib/adaptive-credentials"),original=global.fetch;
+ const runtime=require("../netlify/functions/aksara-native-runtime-v5").sharedRuntime;
+ const event={body:JSON.stringify({adaptiveCredentials:{nararouter:{key:"synthetic-nara-stream-key",revision:"12345678-1234-1234-1234-123456789abc",accountId:""}}})};
+ try{for(const model of M.NARA_MODELS){await Credentials.run(event,async()=>{
+  for(const id of M.NARA_MODELS.filter(id=>id!==model))runtime.observe("nararouter:"+id,false,1,429);
+  const sent=[],deltas=[];
+  global.fetch=async(_,opts)=>{const body=JSON.parse(opts.body);sent.push(body);assert.equal(body.model,model);assert.equal(body.stream,true);
+   const frame=(content,finish_reason)=>"data: "+JSON.stringify({model,choices:[{index:0,delta:{content},finish_reason}]})+"\n\n";
+   return new Response(frame("Hello",null)+frame("","stop")+"data: [DONE]\n\n",{headers:{"content-type":"text/event-stream"}});
+  };
+  const options={system:"Fixture",history:[],question:"Fixture",only:["nararouter"],maxTokens:512,deadline:Date.now()+10000,onDelta:x=>deltas.push(x)};
+  const answer=await Router.complete(options);assert.equal(answer.reply,"Hello");assert.equal(deltas.join(""),"Hello");assert.equal(sent.length,1);
+  assert.equal(require("../netlify/functions/aksara-native-provider-potential").evidence("nararouter","streaming",true,Date.now(),model).verified,true);
+  sent.length=0;global.fetch=async(_,opts)=>{const body=JSON.parse(opts.body);sent.push(body);assert.equal(body.model,model);return body.stream?Response.json({error:{message:"streaming not supported"}},{status:400}):Response.json({model,choices:[{message:{content:"Buffered"},finish_reason:"stop"}]});};
+  const buffered=await Router.complete(options);assert.equal(buffered.reply,"Buffered");assert.equal(sent.length,2);assert.equal(sent[0].stream,true);assert.equal(sent[1].stream,undefined);
+  return {statusCode:200,body:"{}"};
+ });}}finally{global.fetch=original;}
 });
