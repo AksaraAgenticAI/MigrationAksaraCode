@@ -1079,7 +1079,7 @@ async function handler(event){
     if(answer?.reply&&r.url&&research.status!=="page-read"&&!(provider==="gemini"&&Cap.urlTrace(answer.data,tools,r.url).status==="success")){attempted.push({provider,status:200,taskStatus:"missing_url_evidence",latencyMs:Date.now()-started});answer=null;continue;}
      if(answer?.reply){if(answer.dispatchMetrics)dispatchMetrics=answer.dispatchMetrics;attempted.push({provider,status:200,latencyMs:Date.now()-started});if(r.purpose==="chat"){
       const usage=answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage);
-      Runtime.observe(provider,true,Date.now()-started,200,Date.now(),0,{effort:r.effort,task:r.task,model:answer.model,reasoningTokens:usage?.reasoning,reasoningControlAccepted:answer.reasoningParameterSent===true,firstTokenMs:firstVisibleAt===null?undefined:Math.max(0,firstVisibleAt-started)});
+      if(!answer.partial)Runtime.observe(provider,true,Date.now()-started,200,Date.now(),0,{effort:r.effort,task:r.task,model:answer.model,reasoningTokens:usage?.reasoning,reasoningControlAccepted:answer.reasoningParameterSent===true,firstTokenMs:firstVisibleAt===null?undefined:Math.max(0,firstVisibleAt-started)});
      }break;}
     const failed=answer?.attempts?.find(a=>a.provider===provider);
     if(failed){lastStatus=Number(failed.status)||503;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started});if(r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),failed.retryAfterSeconds,{effort:r.effort,task:r.task});}}
@@ -1137,7 +1137,7 @@ async function handler(event){
   if(r.purpose==="chat"){
    recent.set(answer.provider,{at:Date.now(),model:answer.model});
    const evidenceModel=answer.modelReported===false?"":answer.model,observedAt=Date.now();
-   Potential.observe(answer.provider,"chat",observedAt,evidenceModel);
+   if(!answer.partial)Potential.observe(answer.provider,"chat",observedAt,evidenceModel);
    if(r.format==="json"&&Potential.validJson(answer.reply))Potential.observe(answer.provider,"structuredOutput",observedAt,evidenceModel);
    if(answer.toolsUsed?.includes("native_function_calculator"))Potential.observe(answer.provider,"functionCalling",observedAt,evidenceModel);
    if(answer.toolsUsed?.some(t=>["code_execution","code_interpreter"].includes(t)))Potential.observe(answer.provider,"codeExecution",observedAt,evidenceModel);

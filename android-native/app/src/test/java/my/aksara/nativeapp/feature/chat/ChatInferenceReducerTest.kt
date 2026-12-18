@@ -126,4 +126,14 @@ class ChatInferenceReducerTest {
         assertNull(next.intentPreflightMs)
         assertNull(next.gatewayRoutingMs)
     }
+    @Test fun partialDonePreservesTextAndCannotBecomeACompletedTurn(){
+        val event=ChatEvent.Done("partial answer","gemini",emptyList(),model="fixture",partial=true)
+        val result=ChatInferenceReducer.apply(initial,"a",event,true,{42L},{100L})
+        assertEquals("partial answer",result.messages.last().text)
+        assertTrue(result.messages.last().incomplete)
+        assertEquals("partial",result.messages.last().failureClass)
+        assertEquals(initial.completedRequests,result.completedRequests)
+        assertEquals(initial.failedRequests+1,result.failedRequests)
+        assertEquals(initial.providers,result.providers)
+    }
 }

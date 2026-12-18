@@ -387,7 +387,9 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                 }
             }
         val scheduled=nativeCore&&BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT&&!payload.optBoolean("providerStatus")&&!payload.optBoolean("probe")
-        return if(scheduled)NativeInferenceScheduler.run{postRaw(path,payload)}else postRaw(path,payload)
+        val maintenance=payload.optBoolean("maintenancePool")||payload.has("semanticQuery")||payload.optBoolean("memoryProposalPool")||payload.optString("memoryProposalProvider").isNotBlank()
+        return if(scheduled&&maintenance)NativeInferenceScheduler.runMaintenance{postRaw(path,payload)}
+        else if(scheduled)NativeInferenceScheduler.run{postRaw(path,payload)}else postRaw(path,payload)
     }
     private suspend fun postRaw(path: String, payload: JSONObject): JSONObject {
         val prepared=request(path,payload)
