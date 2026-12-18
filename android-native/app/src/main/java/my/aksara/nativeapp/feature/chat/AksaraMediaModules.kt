@@ -478,7 +478,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
     var importTargetTrackId by remember{mutableStateOf<String?>(null)}
     var importTargetKind by remember{mutableStateOf<TrackKind?>(null)}
     var speed by remember{mutableFloatStateOf(1f)}
-    var status by remember{mutableStateOf("Import beberapa klip untuk mula membina video.")}
+    var status by remember{mutableStateOf("")}
     var renderSettingsProvider:()->VideoEditorMedia3Pipeline.RenderSettings = { VideoEditorMedia3Pipeline.RenderSettings() }
     fun refreshPreview(){
         val hasVisual=timelineProject.tracks.any{track->track.kind in setOf(TrackKind.VIDEO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)&&track.segments.isNotEmpty()}
@@ -1204,7 +1204,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                 AksaraText("Canvas · "+timelineProject.width+" × "+timelineProject.height,size=12f,color=AksaraUnifiedGlass.primary)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("H.264","H.265").forEach{v->MediaAction(v,{recordUndo();outputCodec=v},Modifier.weight(1f),enabled=outputCodec!=v)}}
                 MediaAction(if(exporting)"Exporting…" else "Export video",::exportComposition,Modifier.fillMaxWidth(),enabled=timelineProject.durationUs>0L&&!exporting)
-                AksaraText(status,size=11f,color=AksaraUnifiedGlass.secondary)
+                if(status.isNotBlank()) AksaraText(status,size=11f,color=AksaraUnifiedGlass.secondary)
             }
         }
     }
