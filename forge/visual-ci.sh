@@ -74,11 +74,18 @@ a shell "screenrecord --time-limit 180 --bit-rate 4000000 $recording >/dev/null 
 recording_pid="$(tr -d '\r' < "$out/screenrecord.pid")"
 [[ "$recording_pid" =~ ^[0-9]+$ ]] || { echo "Could not start Android screenrecord" >&2; exit 1; }
 sleep 2
+suite_failed=0
 for suite in VisualHostLifecycleTest NativeSessionPersistenceTest UnifiedNotificationEngineTest SaraMascotVisualTest WorkspaceTouchRegressionTest SaraScheduleIntentTest; do
   wait_transport
-  timeout 240 adb -s emulator-5554 shell am instrument -w -r \
-    -e class "my.aksara.nativeapp.$suite" my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/$suite.txt"
-  grep -Eq '^OK \([1-9][0-9]* tests?\)' "$out/$suite.txt"
+  if timeout 240 adb -s emulator-5554 shell am instrument -w -r \
+    -e class "my.aksara.nativeapp.$suite" my.aksara.nativeapp.test/androidx.test.runner.AndroidJUnitRunner > "$out/$suite.txt" \
+    && grep -Eq '^OK \([1-9][0-9]* tests?\)' "$out/$suite.txt"; then
+    printf 'PASS %s\n' "$suite"
+  else
+    echo "::error::Android instrumentation failed: $suite"
+    grep -E '^(Error in |There (was|were) |Tests run:|INSTRUMENTATION_STATUS: stack=)' "$out/$suite.txt" | head -15 || true
+    suite_failed=1
+  fi
 done
 a shell kill -INT "$recording_pid" >/dev/null 2>&1 || true
 sleep 2
@@ -91,9 +98,13 @@ for name in sara-light.png sara-dark.png sara-home-light.png sara-home-dark.png 
 done
 mkdir -p "$out/askesis"
 for theme in light dark; do
-  a pull "/sdcard/Android/data/my.aksara.nativeapp/files/askesis-ui-evidence/askesis-$theme.png" "$out/askesis/askesis-$theme.png"
-  test -s "$out/askesis/askesis-$theme.png"
+  remote="/sdcard/Android/data/my.aksara.nativeapp/files/askesis-ui-evidence/askesis-$theme.png"
+  if a shell test -f "$remote"; then a pull "$remote" "$out/askesis/askesis-$theme.png"; fi
 done
+# Preserve independent suite diagnostics and captures, but never package an APK
+# or emit an acceptance summary when any instrumentation suite failed.
+((suite_failed==0)) || exit 1
+for theme in light dark; do test -s "$out/askesis/askesis-$theme.png"; done
 python3 - "$out" <<'PY'
 import hashlib, json, pathlib, re, sys
 root = pathlib.Path(sys.argv[1])

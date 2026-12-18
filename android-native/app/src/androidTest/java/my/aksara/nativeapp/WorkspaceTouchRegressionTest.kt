@@ -27,10 +27,12 @@ import java.io.File
 
 class WorkspaceTouchRegressionTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
-    @Composable private fun GlassTestHost(content: @Composable () -> Unit) {
+    @Composable private fun GlassTestHost(saraVisible:Boolean=false,content: @Composable () -> Unit) {
         val haze=remember{HazeState()}
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(AksaraThemeState.background).hazeSource(haze)){
-            androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides haze) { content() }
+            androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides haze) {
+                if(saraVisible)SaraVisibleTestAppearance(content=content) else content()
+            }
         }
     }
     @Test fun askesisDirectoryShowsVectorAndFreshInstallControlsInBothThemes(){
@@ -134,7 +136,7 @@ class WorkspaceTouchRegressionTest {
         val calls=mutableListOf<String>()
         var clock=1_000L
         compose.setContent {
-            GlassTestHost {
+            GlassTestHost(saraVisible=true) {
                 WorkspaceLiveActivity(false,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,clockNow={clock},
                     onTasks={calls+="tasks"},onSchedule={calls+="schedule"},onActivity={calls+="activity"})
             }
@@ -157,7 +159,7 @@ class WorkspaceTouchRegressionTest {
         var clock=1_000L
         val visibility=mutableListOf<Boolean>()
         compose.setContent {
-            GlassTestHost {
+            GlassTestHost(saraVisible=true) {
                 val owner=remember{SaraCharacterOwner()}
                 CompositionLocalProvider(LocalSaraCharacterOwner provides owner){
                     WorkspaceLiveActivity(false,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,
@@ -191,7 +193,7 @@ class WorkspaceTouchRegressionTest {
         var code by mutableStateOf(false)
         var active by mutableStateOf(false)
         compose.setContent {
-            GlassTestHost {
+            GlassTestHost(saraVisible=true) {
                 val owner=remember{SaraCharacterOwner()}
                 SideEffect{character=owner;owner.idleBlocked=true}
                 CompositionLocalProvider(LocalSaraCharacterOwner provides owner,
