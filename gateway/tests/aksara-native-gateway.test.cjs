@@ -639,7 +639,7 @@ const Potential=require("../netlify/functions/aksara-native-provider-potential")
 test("provider potential manifest reports configuration without credentials or false live verification",()=>{
  const env={GEMINI_API_KEY:"secret-test-only",AKSARA_GOOGLE_SEARCH_GROUNDING:"true",TAVILY_API_KEY:"secret-tavily",AKSARA_TAVILY_ENABLED:"true"};
  const m=Potential.manifest({env,providers:[{id:"groq"}]});
- assert.equal(m.providers.length,9);assert.equal(m.shared.geminiSlots,1);assert.equal(m.shared.tavily,true);
+ assert.equal(m.providers.length,9);assert.equal(m.shared.geminiSlots,1);assert.equal(Object.hasOwn(m.shared,"tavily"),false);assert.equal(Object.hasOwn(m.shared,"brave"),false);
  assert.equal(m.providers[0].features.googleSearch.configured,true);
  assert.equal(m.providers[0].features.googleSearch.verified,false);
  assert.doesNotMatch(JSON.stringify(m),/secret-test-only|secret-tavily/);
@@ -1596,7 +1596,8 @@ test("combined intent tool is a validated proposal, never an execution",()=>{
  assert.deepEqual(I.parseUnifiedCall(tool.name,{action:"studio.generate",prompt:"A cat"},"lukis kucing"),{action:"studio.generate",prompt:"A cat"});
  assert.equal(I.parseUnifiedCall(tool.name,{action:"studio.generate",prompt:"A cat"},"jangan jana imej"),null);
  assert.equal(I.parseUnifiedCall(tool.name,{action:"chat",prompt:""},"hai"),null);
- assert.equal(I.parseUnifiedCall(tool.name,{action:"web.search",prompt:"invented URL"},"cari web"),null);
+ assert.deepEqual(I.parseUnifiedCall(tool.name,{action:"web.search",prompt:"public search topic"},"cuba cari lagi"),{action:"web.search",prompt:"public search topic"});
+ assert.equal(I.parseUnifiedCall(tool.name,{action:"web.search",prompt:"https://invented.example"},"cari web"),null);
  assert.equal(I.parseUnifiedCall(tool.name,{action:"system.monitor",prompt:"",extra:true},"semak status"),null);
  assert.equal(I.parseUnifiedCall("unregistered",{action:"web.search",prompt:""},"cari web"),null);
 });
