@@ -1128,5 +1128,845 @@
     "url": "https://www.gutenberg.org/files/3800/3800-h/3800-h.htm",
     "translation": "Cinta dan keinginan boleh menjadi berlebihan.",
     "category": "Philosophy of Love"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "9",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Penyakit menghalang tubuh, bukan kemampuanmu untuk memilih, kecuali jika kau sendiri memilih demikian.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "10",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Dalam setiap kejadian, tanyalah dirimu kemampuan apakah yang kau miliki untuk menggunakannya dengan baik.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "11",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Jangan katakan tentang sesuatu bahawa kau telah kehilangannya; katakan bahawa kau telah mengembalikannya.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "19",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Kau boleh menjadi tidak terkalahkan jika tidak memasuki pertandingan yang kemenangannya di luar kawalanmu.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "19",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Jangan ingin menjadi panglima atau senator, tetapi inginlah menjadi bebas.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "20",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Jika kau memperoleh sedikit masa dan kelonggaran, kau akan lebih mudah menguasai dirimu.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "21",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Biarlah kematian dan segala perkara yang tampak mengerikan sentiasa berada di hadapan matamu, terutama kematian.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "22",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Jika kau bersungguh-sungguh ingin mencapai falsafah, bersedialah sejak awal untuk ditertawakan.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "24",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Cukuplah apabila setiap orang melaksanakan tugasnya sendiri dengan sempurna.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "24",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Jika demi berguna kepada negaramu kau kehilangan kesetiaan dan kehormatan, apakah gunanya kau kepadanya setelah menjadi tidak setia?",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "33",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Jika seseorang memberitahu bahawa orang lain bercakap buruk tentangmu, jawablah bahawa dia belum mengetahui kesalahanmu yang lain.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "34",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Jika suatu keseronokan memikatmu, jangan biarkan dirimu terburu-buru; berilah dirimu sedikit penangguhan.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "35",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Jika tindakanmu tidak benar, jauhilah tindakan itu sendiri; jika benar, mengapa takut kepada orang yang menyalahkanmu secara keliru?",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "37",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Jika kau mengambil peranan yang melampaui kemampuanmu, kau bukan sahaja gagal memainkannya, malah meninggalkan peranan yang dapat kau laksanakan.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "38",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Sebagaimana kau berhati-hati agar tidak terpijak paku ketika berjalan, berhati-hatilah agar tidak mencederakan daya pertimbangan fikiranmu.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "42",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Jika seseorang menyangka suatu pernyataan benar itu palsu, bukan pernyataan itu yang tercedera, tetapi orang yang tertipu.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "43",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Setiap perkara mempunyai dua pemegang: satu yang membolehkannya diangkat, dan satu yang tidak.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "44",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Aku lebih kaya daripada kau, maka hartaku lebih banyak daripada hartamu; tetapi kau sendiri bukanlah hartamu.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "45",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Jika seseorang mandi dengan cepat, jangan katakan dia mandi dengan buruk; katakan sahaja bahawa dia mandi dengan cepat.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "46",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Jangan tunjukkan teori falsafah kepada orang yang tidak mempelajarinya, tetapi tunjukkan tindakan yang terhasil setelah teori itu kau hadam.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "47",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Jika kau melatih dirimu menanggung kesukaran, lakukan untuk dirimu sendiri, bukan untuk tatapan dunia.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "48",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Ciri seorang ahli falsafah ialah dia mengharapkan manfaat dan mudarat daripada dirinya sendiri.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "49",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Apabila aku menemui seorang pentafsir, yang tinggal ialah menggunakan ajarannya; itulah sahaja yang bernilai.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "50",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Berpeganglah pada peraturan moral yang kau tetapkan dengan pertimbangan sedar, seolah-olah ia undang-undang.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Epictetus",
+    "work": "Enchiridion",
+    "section": "50",
+    "url": "https://classics.mit.edu/Epictetus/epicench.html",
+    "translation": "Apakah guru lain yang kau tunggu agar dapat kau persalahkan atas penangguhan membaiki dirimu sendiri?",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Marcus Aurelius",
+    "work": "Meditations, Book V",
+    "section": "1",
+    "url": "https://classics.mit.edu/Antoninus/meditations.5.five.html",
+    "translation": "Ketika bangun pagi dengan berat hati, ingatlah bahawa aku bangun untuk melaksanakan tugas seorang manusia.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Marcus Aurelius",
+    "work": "Meditations, Book V",
+    "section": "1",
+    "url": "https://classics.mit.edu/Antoninus/meditations.5.five.html",
+    "translation": "Adakah kau wujud semata-mata untuk menikmati keseronokan, bukan untuk bertindak dan berusaha?",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Marcus Aurelius",
+    "work": "Meditations, Book V",
+    "section": "3",
+    "url": "https://classics.mit.edu/Antoninus/meditations.5.five.html",
+    "translation": "Jika sesuatu baik untuk dilakukan atau dikatakan, jangan menganggapnya tidak layak bagimu kerana celaan orang lain.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Marcus Aurelius",
+    "work": "Meditations, Book V",
+    "section": "13",
+    "url": "https://classics.mit.edu/Antoninus/meditations.5.five.html",
+    "translation": "Setiap bahagian diriku akan berubah menjadi suatu bahagian alam semesta, dan bahagian itu akan berubah lagi.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Marcus Aurelius",
+    "work": "Meditations, Book V",
+    "section": "16",
+    "url": "https://classics.mit.edu/Antoninus/meditations.5.five.html",
+    "translation": "Sebagaimana fikiran yang biasa kau fikirkan, demikianlah sifat mindamu; jiwa diwarnai oleh fikiran.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Marcus Aurelius",
+    "work": "Meditations, Book V",
+    "section": "16",
+    "url": "https://classics.mit.edu/Antoninus/meditations.5.five.html",
+    "translation": "Di mana seseorang mampu hidup, di situ juga dia mampu hidup dengan baik.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Marcus Aurelius",
+    "work": "Meditations, Book V",
+    "section": "17",
+    "url": "https://classics.mit.edu/Antoninus/meditations.5.five.html",
+    "translation": "Mencari sesuatu yang mustahil ialah suatu kegilaan.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Marcus Aurelius",
+    "work": "Meditations, Book V",
+    "section": "19",
+    "url": "https://classics.mit.edu/Antoninus/meditations.5.five.html",
+    "translation": "Benda-benda itu sendiri tidak menggerakkan jiwa; jiwa menggerakkan dirinya sendiri.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Marcus Aurelius",
+    "work": "Meditations, Book V",
+    "section": "20",
+    "url": "https://classics.mit.edu/Antoninus/meditations.5.five.html",
+    "translation": "Minda mengubah setiap halangan kepada kegiatannya menjadi bantuan; rintangan di jalan membantu kita menempuh jalan itu.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Marcus Aurelius",
+    "work": "Meditations, Book V",
+    "section": "34",
+    "url": "https://classics.mit.edu/Antoninus/meditations.5.five.html",
+    "translation": "Nasib yang baik ialah keadaan jiwa yang baik, perasaan yang baik dan tindakan yang baik.",
+    "category": "Stoicism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "65",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Daya tarikan pengetahuan akan kecil sekiranya tidak begitu banyak rasa malu yang perlu diatasi dalam perjalanan menuju kepadanya.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "68",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Aku melakukannya, kata ingatanku. Aku tidak mungkin melakukannya, kata keangkuhanku; akhirnya ingatan mengalah.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "70",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Jika seseorang mempunyai watak, dia juga mempunyai pengalaman khas yang sentiasa berulang.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "72",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Bukan kekuatan, tetapi ketahanan perasaan yang besar menjadikan manusia besar.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "73",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Sesiapa yang mencapai cita-citanya, dengan itu juga melampauinya.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "76",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Dalam keadaan aman, manusia yang suka berperang menyerang dirinya sendiri.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "77",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Dua orang dengan prinsip yang sama mungkin mengejar tujuan yang pada asasnya berbeza.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "78",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Orang yang merendahkan dirinya tetap menghargai dirinya sebagai orang yang merendahkan.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "81",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Perlukah kau mengasinkan kebenaranmu sehingga ia tidak lagi mampu menghilangkan dahaga?",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "87",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Apabila seseorang membelenggu hatinya dengan kukuh, dia boleh memberikan banyak kebebasan kepada rohnya.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "89",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Pengalaman mengerikan menimbulkan persoalan sama ada orang yang mengalaminya sendiri juga sesuatu yang mengerikan.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "92",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Siapakah yang tidak pernah mengorbankan dirinya demi nama baiknya?",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "94",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Kematangan manusia bererti memperoleh kembali kesungguhan yang pernah dimilikinya ketika bermain sebagai seorang kanak-kanak.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "95",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Malu terhadap ketidakbermoralan sendiri ialah satu anak tangga yang pada penghujungnya seseorang malu juga terhadap moralnya.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "97",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Seorang manusia besar? Aku hanya melihat pelakon yang memainkan cita-citanya sendiri.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "98",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Apabila seseorang melatih hati nuraninya, ia menciumnya sambil menggigitnya.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "99",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Aku mendengar untuk mencari gema, tetapi yang kudengar hanyalah pujian.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "100",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Kita semua berpura-pura kepada diri sendiri bahawa kita lebih sederhana daripada keadaan sebenar.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "106",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Melalui muzik, nafsu-nafsu itu sendiri menikmati dirinya.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "107",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Menutup telinga terhadap hujah terbaik setelah membuat keputusan kadangkala ialah kehendak untuk menjadi bodoh.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "108",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Tiada fenomena moral; yang ada hanyalah tafsiran moral terhadap fenomena.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "116",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Zaman besar dalam hidup kita tiba ketika kita berani menamakan semula keburukan kita sebagai yang terbaik dalam diri kita.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "117",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Kehendak untuk mengatasi suatu emosi pada akhirnya hanyalah kehendak emosi yang lain.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "118",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Ada suatu kepolosan dalam kekaguman, yang dimiliki oleh orang yang belum terfikir bahawa suatu hari nanti dirinya mungkin dikagumi.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "125",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Apabila terpaksa mengubah pendapat tentang seseorang, kita membebankan kesulitan itu kepadanya.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "128",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Semakin abstrak kebenaran yang ingin kau ajarkan, semakin perlu kau menarik deria kepadanya.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "130",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Diri sebenar seseorang mula tersingkap apabila bakatnya berkurang; bakat ialah perhiasan, dan perhiasan juga suatu penyamaran.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "133",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Orang yang tidak dapat menemui jalan menuju cita-citanya hidup lebih sambil lewa daripada orang yang tidak mempunyai cita-cita.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "136",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Seorang mencari penyambut bagi kelahiran fikirannya, seorang lagi mencari seseorang yang dapat dibantunya; demikianlah perbualan yang baik bermula.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "137",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Dalam seorang sarjana luar biasa kadangkala ditemui manusia biasa; dalam seorang seniman biasa kadangkala ditemui manusia luar biasa.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "146",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Sesiapa yang berlawan dengan raksasa harus berhati-hati agar dirinya tidak menjadi raksasa; jika kau lama menatap jurang, jurang turut menatapmu.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "154",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Bantahan, pengelakan, ketidakpercayaan yang ceria dan kecintaan pada ironi ialah tanda kesihatan; segala yang mutlak tergolong dalam penyakit.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "158",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Bukan sahaja akal, malah hati nurani kita tunduk kepada dorongan terkuat, sang tiran dalam diri kita.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "179",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Akibat perbuatan kita mencengkam kita tanpa mempedulikan bahawa kita sudah berubah sementara itu.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Friedrich Nietzsche",
+    "work": "Beyond Good and Evil, Chapter IV",
+    "section": "183",
+    "url": "https://www.gutenberg.org/files/4363/4363-h/4363-h.htm",
+    "translation": "Aku terganggu bukan kerana kau telah menipuku, tetapi kerana aku tidak lagi dapat mempercayaimu.",
+    "category": "Existentialism"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "5",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Kebencian tidak pernah terhenti dengan kebencian; kebencian terhenti dengan kasih.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "13",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Seperti hujan menembusi bumbung yang buruk, nafsu menembusi fikiran yang tidak merenung.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "19",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Orang yang menghafal banyak ajaran tetapi tidak mengamalkannya seperti penggembala yang mengira lembu milik orang lain.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "29",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Tekun dalam kalangan yang lalai, terjaga dalam kalangan yang tidur, orang bijaksana maju seperti kuda lumba.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "33",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Sebagaimana pembuat anak panah meluruskan panahnya, orang bijaksana meluruskan fikirannya yang goyah.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "35",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Baiklah menjinakkan minda yang sukar dikawal dan berlari ke mana sahaja ia kehendaki; minda yang jinak membawa kebahagiaan.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "38",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Jika fikiran seseorang tidak tetap dan ketenangan mindanya terganggu, pengetahuannya tidak akan sempurna.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "52",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Kata-kata indah orang yang bertindak selaras dengannya seperti bunga yang indah warna serta harum baunya.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "53",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Sebagaimana banyak rangkaian bunga dapat dibuat daripada timbunan bunga, banyak kebaikan dapat dilakukan seorang manusia sepanjang hidupnya.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "54",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Haruman bunga tidak bergerak melawan angin, tetapi haruman orang baik bergerak walaupun melawan angin.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "60",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Panjang malam bagi yang berjaga, panjang perjalanan bagi yang letih, panjang kehidupan bagi orang jahil yang tidak memahami ajaran.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "61",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Jika pengembara tidak menemui teman yang lebih baik atau setara dengannya, biarlah dia meneruskan perjalanan sendirian.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "62",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Orang bodoh diseksa oleh fikiran bahawa anak dan kekayaan adalah miliknya; dirinya sendiri pun bukan miliknya.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "63",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Orang bodoh yang mengetahui kebodohannya sekurang-kurangnya bijaksana dalam hal itu.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "64",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Orang bodoh yang hidup bersama orang bijaksana seumur hidupnya memahami kebenaran seperti sudu memahami rasa sup.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "80",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Penggali perigi mengalirkan air, pembuat panah melenturkan anak panah, tukang kayu membentuk kayu; orang bijaksana membentuk dirinya sendiri.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "81",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Seperti batu kukuh tidak digoncangkan angin, orang bijaksana tidak goyah oleh celaan dan pujian.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "82",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Orang bijaksana menjadi tenang seperti tasik yang dalam, jernih dan tidak bergelora setelah mendengar ajaran.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "89",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Orang yang bersukacita dalam kebebasan daripada keterikatan bebas walaupun di dunia ini.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "100",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Lebih baik satu kata bermakna yang membawa ketenangan daripada seribu kata yang tidak bermakna.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "103",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Orang yang menakluk dirinya sendiri ialah penakluk yang terbesar, mengatasi orang yang menewaskan sejuta manusia dalam pertempuran.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "110",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Sehari hidup dengan kebajikan dan renungan lebih baik daripada seratus tahun hidup tanpa pengendalian diri.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "121",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Setitis demi setitis memenuhi tempayan; demikianlah orang bodoh dipenuhi keburukan sedikit demi sedikit.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "122",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Setitis demi setitis memenuhi tempayan; demikianlah orang bijaksana mengumpulkan kebaikan sedikit demi sedikit.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "133",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Jangan berkata kasar kepada sesiapa; kata-kata marah menyakitkan dan akan dibalas dengan cara yang sama.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "152",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Orang yang sedikit belajar menua seperti lembu; tubuhnya membesar, tetapi pengetahuannya tidak bertambah.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "158",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Arahkan dirimu terlebih dahulu kepada yang benar, kemudian ajarlah orang lain.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "163",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Perbuatan buruk yang merugikan diri mudah dilakukan; yang bermanfaat dan baik amat sukar dilakukan.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "165",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Oleh diri sendiri keburukan dilakukan dan ditanggung; tiada seorang pun dapat menyucikan orang lain.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "172",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Orang yang dahulunya lalai lalu menjadi sedar menerangi dunia seperti bulan yang bebas daripada awan.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "201",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Kemenangan melahirkan kebencian kerana yang dikalahkan tidak bahagia; orang yang melepaskan kemenangan dan kekalahan hidup dengan puas.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "204",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Kesihatan ialah anugerah terbesar, kepuasan kekayaan terbaik, dan kepercayaan hubungan terbaik.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "222",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Orang yang menahan kemarahan yang sedang meningkat seperti kereta kuda meluncur, dialah pemandu sebenar; yang lain hanya memegang tali kekang.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "239",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Orang bijaksana menyingkirkan kekotoran dirinya sedikit demi sedikit, seperti tukang logam membersihkan perak.",
+    "category": "Eastern Philosophy"
+  },
+  {
+    "author": "Buddha (tradisi Dhammapada)",
+    "work": "Dhammapada",
+    "section": "252",
+    "url": "https://www.gutenberg.org/files/2017/2017-h/2017-h.htm",
+    "translation": "Kesalahan orang lain mudah dilihat, tetapi kesalahan sendiri sukar dilihat.",
+    "category": "Eastern Philosophy"
   }
 ]
