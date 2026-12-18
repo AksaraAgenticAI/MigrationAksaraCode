@@ -10,6 +10,15 @@ internal object NativeResponseAudit {
         val prompt=a?.optJSONObject("prompt")
         fun number(label:String,obj:JSONObject?,key:String){if(obj!=null&&obj.has(key)&&!obj.isNull(key)){val n=obj.optInt(key,-1);if(n in 0..200000)put(label,n.toString())}}
         val routing=item.optJSONObject("routing")
+        routing?.optString("researchProvider")?.takeIf{it in NativeRequestPolicy.memoryProposalProviders}?.let{put("Research provider",it)}
+        routing?.optJSONArray("researchAttempts")?.let{attempts->
+            for(i in 0 until minOf(attempts.length(),NativeRequestPolicy.memoryProposalProviders.size)){
+                val row=attempts.optJSONObject(i)?:continue
+                val provider=row.optString("provider")
+                val status=row.optString("status")
+                if(provider in NativeRequestPolicy.memoryProposalProviders&&status in setOf("evidence_returned","no_verified_evidence","unavailable"))put("Research attempt "+provider,status)
+            }
+        }
         val outputBudget=item.optJSONObject("outputBudget")
         outputBudget?.optString("source")?.takeIf{it in setOf("provider_default","model_metadata","request_grant","model_and_grant","legacy_grant")}?.let{put("Output budget source",it)}
         number("Output token limit sent",outputBudget,"tokens")

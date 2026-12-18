@@ -6,6 +6,12 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.HazeStyle
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -51,7 +57,7 @@ internal object CameraGlassBudget {
         else -> PREVIEW_INTERVAL_MS
     }
 
-    fun tint():Color=Color.Black.copy(alpha=.48f)
+    fun tint():Color=Color.Black.copy(alpha=.24f)
 }
 
 internal val LocalCameraGlassReady=staticCompositionLocalOf{false}
@@ -128,10 +134,16 @@ internal fun CameraLiveGlassSource(frame:State<CameraGlassFrame?>,backdrop:HazeS
     }
 }
 
-/** All optical treatment is delegated to the existing shared Haze / FluidityLens material. */
+/** Camera-local Haze material, independent of the global optical lens and elevation. */
 @Composable
 internal fun CameraGlassChrome(modifier:Modifier=Modifier,radius:Dp,content:@Composable BoxScope.()->Unit) {
-    AksaraGlassSurface(modifier,radius=radius,shape=RoundedCornerShape(radius),border=Color.Transparent,
-        role=LiquidGlassRole.Floating,
-        refractionScale=.30f,surfaceTint=LocalCameraGlassTint.current,content=content)
+    // Camera-local single clipped glass material: no Floating elevation or extra refractive rim.
+    val shape=RoundedCornerShape(radius)
+    val haze=LocalBackdrop.current
+    val style=remember{HazeStyle(tints=emptyList(),backgroundColor=Color.Transparent,blurRadius=4.dp,noiseFactor=0f)}
+    Box(modifier.clip(shape)){
+        if(LocalCameraGlassReady.current)Box(Modifier.matchParentSize().hazeEffect(haze,style))
+        Box(Modifier.matchParentSize().background(LocalCameraGlassTint.current))
+        content()
+    }
 }

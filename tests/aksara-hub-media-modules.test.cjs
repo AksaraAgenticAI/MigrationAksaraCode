@@ -34,7 +34,7 @@ test("Media modules route through the existing Aksara overlay and Liquid Glass s
  assert.match(overlay,/AksaraMediaModuleScreen\(kind,onBack=onClose\)/);
  assert.match(modules,/AksaraGlassSurface/);
  assert.match(modules,/AksaraDialogHeader/);
- assert.match(modules,/MusicPlayerFrame\(onBack\)/);
+ assert.match(modules,/MusicPlayerFrame\(onBack,/);
  assert.match(modules,/MediaModuleFrame\("Video Editor",onBack\)/);
  assert.doesNotMatch(modules,/Streaming catalog · Local files · Background playback|Timeline Pro · Effects · Speed · Keyframed Motion · Export/);
  assert.match(modules,/ActivityResultContracts\.OpenMultipleDocuments/);

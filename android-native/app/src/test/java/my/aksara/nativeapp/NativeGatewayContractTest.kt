@@ -428,4 +428,30 @@ class NativeGatewayContractTest {
         assertTrue(internal.getInt("outputBudget")>0)
     }
 
+
+    @Test fun modernSelectedSkillRetainsNeutralSemanticResearchPlan(){
+        val payload=JSONObject().put("question","Cuba semak semula topik itu")
+            .put("equalProviderPool",true).put("contextFallback",true)
+            .put("nativeIntentRouting",true).put("skillContext","selected guide")
+            .put("priorResearchStatus","not-configured-or-ineligible")
+        val prepared=NativeRequestPolicy.prepare(payload)
+        val plan=prepared.getJSONObject("nativePlan")
+        assertEquals("general",plan.getString("task"))
+        assertFalse(plan.getBoolean("search"))
+        assertTrue(plan.getBoolean("contextFallback"))
+        assertEquals("selected guide",prepared.getString("skillContext"))
+        assertEquals(NativeRequestPolicy.memoryProposalProviders.size,plan.getJSONArray("providers").length())
+    }
+
+    @Test fun modernOrdinaryChatDoesNotClassifyIntelligenceWithKeywords(){
+        val q="Audit kod puisi hipotesis terperinci, JSON sahaja"
+        val payload=JSONObject().put("question",q).put("equalProviderPool",true).put("contextFallback",true)
+            .put("nativeIntentRouting",true).put("thoughtMode","cahaya")
+        val plan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
+        assertEquals("general",plan.optString("task"))
+        assertEquals("default",plan.optString("format"))
+        assertEquals("low",plan.optString("effort"))
+        assertEquals(0,plan.getJSONArray("coreSkills").length())
+        assertEquals(false,plan.optBoolean("hypothesis"))
+    }
 }

@@ -639,7 +639,7 @@ const Potential=require("../netlify/functions/aksara-native-provider-potential")
 test("provider potential manifest reports configuration without credentials or false live verification",()=>{
  const env={GEMINI_API_KEY:"secret-test-only",AKSARA_GOOGLE_SEARCH_GROUNDING:"true",TAVILY_API_KEY:"secret-tavily",AKSARA_TAVILY_ENABLED:"true"};
  const m=Potential.manifest({env,providers:[{id:"groq"}]});
- assert.equal(m.providers.length,9);assert.equal(m.shared.geminiSlots,1);assert.equal(m.shared.tavily,true);
+ assert.equal(m.providers.length,9);assert.equal(m.shared.geminiSlots,1);assert.equal(Object.hasOwn(m.shared,"tavily"),false);assert.equal(Object.hasOwn(m.shared,"brave"),false);
  assert.equal(m.providers[0].features.googleSearch.configured,true);
  assert.equal(m.providers[0].features.googleSearch.verified,false);
  assert.doesNotMatch(JSON.stringify(m),/secret-test-only|secret-tavily/);
@@ -1596,7 +1596,8 @@ test("combined intent tool is a validated proposal, never an execution",()=>{
  assert.deepEqual(I.parseUnifiedCall(tool.name,{action:"studio.generate",prompt:"A cat"},"lukis kucing"),{action:"studio.generate",prompt:"A cat"});
  assert.equal(I.parseUnifiedCall(tool.name,{action:"studio.generate",prompt:"A cat"},"jangan jana imej"),null);
  assert.equal(I.parseUnifiedCall(tool.name,{action:"chat",prompt:""},"hai"),null);
- assert.equal(I.parseUnifiedCall(tool.name,{action:"web.search",prompt:"invented URL"},"cari web"),null);
+ assert.deepEqual(I.parseUnifiedCall(tool.name,{action:"web.search",prompt:"public search topic"},"cuba cari lagi"),{action:"web.search",prompt:"public search topic"});
+ assert.equal(I.parseUnifiedCall(tool.name,{action:"web.search",prompt:"https://invented.example"},"cari web"),null);
  assert.equal(I.parseUnifiedCall(tool.name,{action:"system.monitor",prompt:"",extra:true},"semak status"),null);
  assert.equal(I.parseUnifiedCall("unregistered",{action:"web.search",prompt:""},"cari web"),null);
 });
@@ -1805,4 +1806,91 @@ test("OpenRouter unified route keeps free auto selection and verifies catalogue 
    return {statusCode:200,body:"{}"};
   });
  }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
+});
+
+test("modern typed research preserves authorized continuation without keyword admission",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],equalProviderPool:true,contextFallback:true,search:false};
+ const r=G.validate(req({question:"cuba cari lagi",history:[{role:"user",content:"cari web penulis Shaiful Ridhwan"},{role:"assistant",content:"Carian belum berjaya."}],equalProviderPool:true,contextFallback:true,nativeIntentRouting:true,priorResearchStatus:"not-configured-or-ineligible",nativePlan:plan}));
+ assert.equal(r.semanticWeb,true);assert.equal(r.priorResearchStatus,"not-configured-or-ineligible");
+ assert.equal(r.search,false); // semantic proposal, not a forced keyword decision
+ assert.deepEqual(I.parse(JSON.stringify({action:"web.search",prompt:"Shaiful Ridhwan penulis"}),r.q),{action:"web.search",prompt:"Shaiful Ridhwan penulis"});
+});
+test("public query boundary distinguishes documentation from actual private material",()=>{
+ const P=require("../netlify/functions/aksara-public-query");
+ for(const q of ["API key rotation documentation","medical research on migraines","public bank reports","GitHub workflow run 154818520192","Shaiful Ridhwan penulis"])assert.equal(P.safeResearchQuery(q),true,q);
+ for(const q of ["kata laluan saya","api key = fixture","my password","person@example.org","https://example.org?token=fixture","4111 1111 1111 1111","github_pat_abcdefghijklmnopqrstuvwxyz"])assert.equal(P.safeResearchQuery(q),false,q);
+});
+
+test("semantic code and calculator actions select real execution rather than prompt keywords",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ const P=require("../netlify/functions/aksara-native-provider-potential");
+ const r={purpose:"chat",semanticWeb:true,q:"Boleh cuba yang sebelumnya?",format:"default",media:[],files:[]};
+ assert.equal(P.wantsCode({...r,q:"jalankan Python"}),false);
+ assert.deepEqual(I.parse(JSON.stringify({action:"code.execute",prompt:""}),r.q),{action:"code.execute",prompt:""});
+ assert.equal(P.wantsCode({...r,codeExecutionRequested:true}),true);
+ assert.deepEqual(P.functionRequest({...r,calculatorExpression:"37*24"}),{expression:"37*24"});
+ assert.equal(P.functionRequest({...r,calculatorExpression:"exec('bad')"}),null);
+ assert.equal(I.parse(JSON.stringify({action:"calculator.call",prompt:"console.log(1)"}),r.q),null);
+});
+test("research execution skips chat-only routes and rejects text without receipts",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const Runtime=require("../netlify/functions/aksara-native-runtime-v5");
+ const P=require("../netlify/functions/aksara-native-provider-potential");
+ const old={configured:Router.configured,complete:Router.complete,order:Runtime.order,google:P.googleFallback,flag:process.env.AKSARA_GOOGLE_SEARCH_GROUNDING};
+ const calls=[];
+ process.env.AKSARA_GOOGLE_SEARCH_GROUNDING="true";
+ try{
+  Router.configured=()=>[{id:"workers_ai"},{id:"groq"}];
+  Runtime.order=ids=>ids;
+  Router.complete=async args=>{calls.push(args.only[0]);assert.deepEqual(args.history,[]);assert.equal(args.question,"public writer research");return {reply:"text only",provider:"groq",sources:[],toolsUsed:[]};};
+  P.googleFallback=async q=>{calls.push("gemini");assert.equal(q,"public writer research");return {sources:[{title:"Example source",url:"https://example.org",kind:"google-grounding"}],status:"grounded-search",tool:"google_search",groundedSummary:"Evidence fixture"};};
+  await Credentials.run(adaptiveEvent({gemini:adaptiveRow("synthetic-gemini-key"),groq:adaptiveRow()}),async()=>{
+   const result=await G.nativeResearch({q:"public writer research",webQuery:"public writer research",privateContext:true,search:true,url:null,crawl:false},undefined,Date.now()+9000,null,["workers_ai","groq","gemini"]);
+   assert.deepEqual(calls,["groq","gemini"]);assert.equal(result.researchProvider,"gemini");
+   assert.deepEqual(result.researchAttempts,[{provider:"groq",status:"no_verified_evidence"},{provider:"gemini",status:"evidence_returned"}]);
+   assert.equal(result.sources.length,1);
+   return {statusCode:200,body:"{}"};
+  });
+ }finally{Router.configured=old.configured;Router.complete=old.complete;Runtime.order=old.order;P.googleFallback=old.google;if(old.flag===undefined)delete process.env.AKSARA_GOOGLE_SEARCH_GROUNDING;else process.env.AKSARA_GOOGLE_SEARCH_GROUNDING=old.flag;}
+});
+
+
+test("selected Skill does not veto modern isolated public research or authorize unrelated actions",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["groq"],equalProviderPool:true,contextFallback:true};
+ const input={question:"Cuba semak semula topik itu",nativeIntentRouting:true,equalProviderPool:true,contextFallback:true,skillContext:"PRIVATE_GUIDE",memoryNotes:"PRIVATE_MEMORY",history:[{role:"user",content:"Kotlin releases"}],nativePlan:plan};
+ const raw=req(input),r=G.validate(raw);
+ assert.equal(r.semanticWeb,true);assert.equal(r.search,false);
+ assert.equal(I.intentScope(r),"public-web");assert.equal(I.publicWebAllowed(r,r.q,raw),true);
+ const proposed={action:"web.search",prompt:"Kotlin releases"};
+ assert.deepEqual(I.scopedDecision(I.intentScope(r),proposed),proposed);
+ assert.deepEqual(I.scopedDecision(I.intentScope(r),{action:"studio.generate",prompt:"A cat"}),{action:"chat",prompt:""});
+ assert.equal(I.publicWebAllowed({...r,semanticWeb:false},r.q,raw),false);
+ assert.equal(I.publicWebAllowed({...r,contextFallback:false},r.q,raw),false);
+ assert.equal(I.publicWebAllowed({...r,doc:"private document"},r.q,raw),false);
+ assert.equal(I.publicWebAllowed(r,"tanpa web",raw),false);
+ const isolated=G.publicResearchRequest({...r,search:true,webQuery:proposed.prompt});
+ assert.deepEqual(isolated,{q:"Kotlin releases",webQuery:"Kotlin releases",search:true,url:null,crawl:false,privateContext:true});
+ assert.equal(JSON.stringify(isolated).includes("PRIVATE_"),false);
+});
+
+
+test("selected Skill public intent classifier receives only authorized user turns, never guide or memory",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const Runtime=require("../netlify/functions/aksara-native-runtime-v5");
+ const old={configured:Router.configured,complete:Router.complete,order:Runtime.order};
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["groq"],equalProviderPool:true,contextFallback:true};
+ const raw=req({question:"Cuba semak lagi",nativeIntentRouting:true,equalProviderPool:true,contextFallback:true,skillContext:"PRIVATE_GUIDE",memoryNotes:"PRIVATE_MEMORY",history:[{role:"user",content:"Kotlin releases"},{role:"assistant",content:"PRIVATE_ASSISTANT"}],nativePlan:plan});
+ try{
+  Router.configured=()=>[{id:"groq"}];Runtime.order=ids=>ids;
+  let calls=0;
+  Router.complete=async args=>{calls++;assert.deepEqual(args.history,[]);assert.deepEqual(args.only,["groq"]);assert.equal(args.question.includes("PRIVATE_"),false);assert.deepEqual(JSON.parse(args.question).priorUserMessages,["Kotlin releases"]);return {reply:JSON.stringify({action:"web.search",prompt:"Kotlin releases"}),provider:"groq",model:"fixture"};};
+  await Credentials.run(adaptiveEvent({groq:adaptiveRow()}),async()=>{
+   const r=G.validate(raw);const decision=await G.resolveIntent(r,null,new AbortController().signal,Date.now()+9000);
+   assert.equal(decision.action,"web.search");assert.equal(decision.prompt,"Kotlin releases");assert.equal(calls,1);
+   assert.equal(await G.resolveIntent({...r,contextFallback:false},null,undefined,Date.now()+9000),null);assert.equal(calls,1);
+   return {statusCode:200,body:"{}"};
+  });
+ }finally{Router.configured=old.configured;Router.complete=old.complete;Runtime.order=old.order;}
 });

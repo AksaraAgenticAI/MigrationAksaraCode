@@ -1,86 +1,135 @@
 package my.aksara.nativeapp.feature.chat
 
+import android.content.Context
 import android.text.Html
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.network.awaitBoundedText
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-internal data class OpenMusicPlaylist(val title:String,val query:String)
-internal data class CommonsCursor(val token:String,val offset:String)
-internal data class CommonsPage(val tracks:List<AksaraStreamTrack>,val next:CommonsCursor?)
-
-/** Actual open-license recordings, not a fabricated playlist or an unofficial music-service scraper. */
+internal data class OpenMusicPlaylist(val title:String,val query:String,val icon:String)
+internal data class MusicCursor(val page:Int)
+internal data class MusicPage(val tracks:List<AksaraStreamTrack>,val next:MusicCursor?)
 internal object AksaraOpenMusic {
-    val playlists=listOf(
-        OpenMusicPlaylist("Classical Essentials","classical music"),
-        OpenMusicPlaylist("Piano Sessions","piano music"),
-        OpenMusicPlaylist("Acoustic Guitar","acoustic guitar music"),
-        OpenMusicPlaylist("Jazz Recordings","jazz music"),
-        OpenMusicPlaylist("Orchestral","orchestra music"),
-        OpenMusicPlaylist("Traditional Music","traditional music")
-    )
-    private val client=OkHttpClient.Builder().connectTimeout(12,TimeUnit.SECONDS)
-        .readTimeout(20,TimeUnit.SECONDS).callTimeout(30,TimeUnit.SECONDS)
-        .followRedirects(false).followSslRedirects(false).build()
-
-    suspend fun page(query:String,cursor:CommonsCursor?=null):CommonsPage=withContext(Dispatchers.IO){
-        val builder=HttpUrl.Builder().scheme("https").host("commons.wikimedia.org").addPathSegments("w/api.php")
-            .addQueryParameter("action","query").addQueryParameter("format","json")
-            .addQueryParameter("formatversion","2").addQueryParameter("generator","search")
-            .addQueryParameter("gsrnamespace","6").addQueryParameter("gsrlimit","24")
-            .addQueryParameter("gsrsearch","filetype:audio "+query.trim())
-            .addQueryParameter("prop","imageinfo").addQueryParameter("iiprop","url|mime|extmetadata")
-            .addQueryParameter("iiextmetadatalanguage","en")
-        cursor?.let{builder.addQueryParameter("continue",it.token).addQueryParameter("gsroffset",it.offset)}
-        val response=client.newCall(Request.Builder().url(builder.build())
-            .header("User-Agent","Aksara/1.0 (Android open music player; https://github.com/AksaraAgenticAI/MigrationAksaraCode)")
-            .build()).awaitBoundedText(4_000_000)
-        if(!response.isSuccessful)throw IOException("Music catalog HTTP "+response.code)
-        val root=JSONObject(response.text)
-        if(root.has("error"))throw IOException("Music catalog returned an error")
-        val pages=root.optJSONObject("query")?.optJSONArray("pages")
-        val tracks=if(pages==null)emptyList() else (0 until pages.length()).mapNotNull{pages.optJSONObject(it)}.sortedBy{it.optInt("index",Int.MAX_VALUE)}.mapNotNull(::parseTrack)
-        val next=root.optJSONObject("continue")?.let{continuation->
-            val offset=continuation.optString("gsroffset")
-            val token=continuation.optString("continue")
-            if(offset.isNotBlank()&&token.isNotBlank())CommonsCursor(token,offset) else null
+    val playlists=listOf(OpenMusicPlaylist("Indie Mix","indie","music"),OpenMusicPlaylist("Chill","chill","audio"),
+        OpenMusicPlaylist("Electronic","electronic","waveform"),OpenMusicPlaylist("Acoustic","acoustic","music"),
+        OpenMusicPlaylist("Jazz & Blues","jazz","audio"),OpenMusicPlaylist("Instrumental","instrumental","music"))
+    private val client=OkHttpClient.Builder().connectTimeout(10,TimeUnit.SECONDS).readTimeout(15,TimeUnit.SECONDS)
+        .callTimeout(20,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
+    private fun url(host:String,path:String)=HttpUrl.Builder().scheme("https").host(host).addPathSegments(path)
+    private suspend fun body(url:HttpUrl):String{
+        val response=client.newCall(Request.Builder().url(url).header("User-Agent","Aksara/1.0 (Android music discovery; https://github.com/AksaraAgenticAI/MigrationAksaraCode)").build()).awaitBoundedText(4_000_000)
+        if(!response.isSuccessful)throw IOException("Catalog HTTP "+response.code)
+        return response.text
+    }
+    private fun rows(a:JSONArray?)=(0 until (a?.length()?:0)).mapNotNull{a?.optJSONObject(it)}
+    private fun clean(s:String)=if(s.any{it=='<'||it=='&'})Html.fromHtml(s,Html.FROM_HTML_MODE_LEGACY).toString().trim()else s.trim()
+    private fun https(s:String):String?{
+        val u=s.replaceFirst("http://","https://").toHttpUrlOrNull()?:return null
+        return u.takeIf{it.isHttps&&it.username.isEmpty()&&it.password.isEmpty()&&it.fragment==null}?.toString()
+    }
+    private fun owned(s:String,domain:String):String?=https(s)?.takeIf{v->v.toHttpUrlOrNull()?.host?.let{it==domain||it.endsWith("."+domain)}==true}
+    private fun license(s:String):String?{
+        val u=owned(s,"creativecommons.org")?:return null
+        val parts=u.toHttpUrlOrNull()!!.pathSegments
+        return u.takeIf{(parts.firstOrNull()=="licenses"&&parts.getOrNull(1) in setOf("by","by-sa"))||(parts.firstOrNull()=="publicdomain"&&parts.getOrNull(1) in setOf("zero","mark"))}
+    }
+    private fun track(id:String,title:String,artist:String,stream:String,source:String,rights:String,provider:AksaraStreamProvider,art:String?=null,album:String?=null):AksaraStreamTrack?{
+        val l=license(rights)?:return null
+        val media=https(stream)?:return null
+        val landing=https(source)?:return null
+        if(id.isBlank()||title.isBlank()||artist.isBlank())return null
+        val credit=clean(title)+" · "+clean(artist)+" · "+l
+        return AksaraStreamTrack(id,clean(title),clean(artist),album,art?.let(::https),media,provider,null,"Open-license music",credit,l,landing)
+    }
+    internal fun parseMixter(row:JSONObject):AksaraStreamTrack?{
+        val file=rows(row.optJSONArray("files")).firstOrNull{it.optString("file_name").endsWith(".mp3",true)||it.optString("download_url").substringBefore('?').endsWith(".mp3",true)}?:return null
+        val media=owned(file.optString("download_url"),"ccmixter.org")?:return null
+        val landing=owned(row.optString("file_page_url"),"ccmixter.org")?:return null
+        return track(row.optString("upload_id"),row.optString("upload_name"),row.optString("user_real_name").ifBlank{row.optString("user_name")},media,landing,row.optString("license_url"),AksaraStreamProvider.CCMIXTER)
+    }
+    private suspend fun mixter(q:String,page:Int):List<AksaraStreamTrack>{
+        val u=url("ccmixter.org","api/query").addQueryParameter("f","json").addQueryParameter("dataview","info")
+            .addQueryParameter("reqtags","remix").addQueryParameter("lic","by").addQueryParameter("search",q)
+            .addQueryParameter("limit","20").addQueryParameter("offset",((page-1)*20).toString()).build()
+        return rows(JSONArray(body(u))).mapNotNull(::parseMixter)
+    }
+    internal fun parseArchive(id:String,data:JSONObject):List<AksaraStreamTrack>{
+        val m=data.optJSONObject("metadata")?:return emptyList()
+        val rights=license(m.optString("licenseurl"))?:return emptyList()
+        if(m.optString("mediatype")!="audio")return emptyList()
+        val creator=m.optString("creator").takeIf{it.isNotBlank()}?:return emptyList()
+        return rows(data.optJSONArray("files")).mapNotNull{file->
+            val name=file.optString("name")
+            if(!name.endsWith(".mp3",true)||file.optString("source") !in setOf("original","derivative")||file.optString("private")=="true")return@mapNotNull null
+            val title=file.optString("title").ifBlank{name.substringBeforeLast('.').replace('_',' ')}
+            val media=url("archive.org","download").addPathSegment(id).addPathSegments(name).build().toString()
+            track(id+":"+name,title,file.optString("artist").ifBlank{creator},media,url("archive.org","details").addPathSegment(id).build().toString(),rights,AksaraStreamProvider.ARCHIVE,album=m.optString("title"))
         }
-        CommonsPage(tracks.distinctBy{it.id},next)
     }
-    private fun text(value:String)=if(value.any{it=='<'||it=='&'})Html.fromHtml(value,Html.FROM_HTML_MODE_LEGACY).toString().trim() else value.trim()
-    private fun httpsHost(value:String,host:String):String? {
-        val url=value.toHttpUrlOrNull()?:return null
-        return url.takeIf{it.isHttps&&it.host==host&&it.username.isEmpty()&&it.password.isEmpty()&&it.fragment==null}?.toString()
+    private suspend fun archive(q:String,page:Int):List<AksaraStreamTrack>{
+        val escaped=q.replace("\\","\\\\").replace("\"","\\\"")
+        val u=url("archive.org","advancedsearch.php").addQueryParameter("q","collection:netlabels AND mediatype:audio AND (subject:\""+escaped+"\" OR title:\""+escaped+"\")")
+            .addQueryParameter("fl[]","identifier").addQueryParameter("rows","4").addQueryParameter("page",page.toString()).addQueryParameter("output","json").build()
+        val docs=JSONObject(body(u)).optJSONObject("response")?.optJSONArray("docs")
+        return rows(docs).mapNotNull{it.optString("identifier").takeIf{v->v.isNotBlank()}}.flatMap{id->
+            try{parseArchive(id,JSONObject(body(url("archive.org","metadata").addPathSegment(id).build())))}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
+        }
     }
-    internal fun parseTrack(page:JSONObject):AksaraStreamTrack? {
-        val info=page.optJSONArray("imageinfo")?.optJSONObject(0)?:return null
-        if(!info.optString("mime").startsWith("audio/"))return null
-        val media=httpsHost(info.optString("url"),"upload.wikimedia.org")?:return null
-        val source=httpsHost(info.optString("descriptionurl"),"commons.wikimedia.org")?:return null
-        val metadata=info.optJSONObject("extmetadata")?:return null
-        fun field(name:String)=text(metadata.optJSONObject(name)?.optString("value").orEmpty())
-        val license=field("LicenseShortName")
-        // Admit only the explicitly listed open-license recordings; keep creator and source attribution.
-        // Avoid accepting unidentified or non-commercial-only recordings.
-        val pd=license.equals("Public domain",true)
-        val cc0=license.equals("CC0",true)||license.equals("CC0 1.0",true)
-        val ccBy=license in setOf("CC BY 2.0","CC BY 2.5","CC BY 3.0","CC BY 4.0","CC BY-SA 2.0","CC BY-SA 2.5","CC BY-SA 3.0","CC BY-SA 4.0")
-        if(!pd&&!cc0&&!ccBy)return null
-        val licenseUrl=httpsHost(field("LicenseUrl").replaceFirst("http://","https://"),"creativecommons.org")
-        if(ccBy&&licenseUrl==null)return null
-        val artist=field("Artist").ifBlank{field("Attribution")}
-        if(ccBy&&artist.isBlank())return null
-        val id=page.optLong("pageid").takeIf{it>0}?:return null
-        val filename=page.optString("title").removePrefix("File:").substringBeforeLast('.').replace('_',' ').trim()
-        val title=field("ObjectName").ifBlank{filename}.takeIf{it.isNotBlank()}?:return null
-        return AksaraStreamTrack(id.toString(),title,artist.ifBlank{"Uncredited recording"},null,null,media,
-            AksaraStreamProvider.COMMONS,null,"Open-license audio",license,licenseUrl,source)
+    internal fun parseOpenverse(r:JSONObject):AksaraStreamTrack?{
+        if(r.optString("category")!="music"||r.optBoolean("mature"))return null
+        val source=r.optString("source").lowercase()
+        // Openverse is an index; only providers already selected for this player are accepted.
+        if(source !in setOf("ccmixter","internet_archive","archive","archive.org"))return null
+        val domain=if(source=="ccmixter")"ccmixter.org" else "archive.org"
+        val stream=owned(r.optString("url"),domain)?:return null
+        val landing=owned(r.optString("foreign_landing_url"),domain)?:return null
+        return track(r.optString("id"),r.optString("title"),r.optString("creator"),stream,landing,r.optString("license_url"),AksaraStreamProvider.OPENVERSE,r.optString("thumbnail"))
+    }
+    private suspend fun openverse(q:String,page:Int):List<AksaraStreamTrack>{
+        val u=url("api.openverse.org","v1/audio/").addQueryParameter("q",q).addQueryParameter("category","music")
+            .addQueryParameter("license","by,by-sa,cc0,pdm").addQueryParameter("page_size","20").addQueryParameter("page",page.toString()).build()
+        return rows(JSONObject(body(u)).optJSONArray("results")).mapNotNull(::parseOpenverse)
+    }
+    internal fun unique(tracks:List<AksaraStreamTrack>):List<AksaraStreamTrack>{
+        val urls=mutableSetOf<String>();val names=mutableSetOf<Pair<String,String>>()
+        return tracks.filter{track->
+            val key=track.title.trim().lowercase() to track.artist.trim().lowercase()
+            if(track.streamUrl in urls||key in names)false else {urls.add(track.streamUrl);names.add(key);true}
+        }
+    }
+    suspend fun page(query:String,cursor:MusicCursor?=null):MusicPage=withContext(Dispatchers.IO){
+        val n=cursor?.page?:1
+        suspend fun attempt(block:suspend()->List<AksaraStreamTrack>):List<AksaraStreamTrack>?=try{block()}catch(e:CancellationException){throw e}catch(_:Exception){null}
+        val primary=async{attempt{mixter(query,n)}}
+        val secondary=async{attempt{archive(query,n)}}
+        val extra=async{attempt{openverse(query,n)}}
+        val results=listOf(primary.await(),secondary.await(),extra.await())
+        if(results.all{it==null})throw IOException("Music sources unavailable")
+        val combined=unique(results.filterNotNull().flatten())
+        MusicPage(combined,if(combined.isEmpty())null else MusicCursor(n+1))
+    }
+    // Cache only license/metadata-validated records; playback has not been verified by this cache.
+    suspend fun cached(context:Context,query:String):List<AksaraStreamTrack> = withContext(Dispatchers.IO){
+        runCatching{
+            val raw=context.getSharedPreferences("aksara_music_discovery_v2",Context.MODE_PRIVATE).getString(query,"[]")?:"[]"
+            rows(JSONArray(raw)).mapNotNull{r->
+                val provider=runCatching{AksaraStreamProvider.valueOf(r.optString("provider"))}.getOrNull()?:return@mapNotNull null
+                if(provider==AksaraStreamProvider.RADIO_BROWSER)return@mapNotNull null
+                track(r.optString("id"),r.optString("title"),r.optString("artist"),r.optString("stream"),r.optString("source"),r.optString("license"),provider,r.optString("art"),r.optString("album"))
+            }
+        }.getOrDefault(emptyList())
+    }
+    suspend fun store(context:Context,query:String,tracks:List<AksaraStreamTrack>)=withContext(Dispatchers.IO){
+        if(tracks.isNotEmpty()){
+            val a=JSONArray();tracks.forEach{t->a.put(JSONObject().put("id",t.id).put("title",t.title).put("artist",t.artist).put("stream",t.streamUrl).put("source",t.sourceUrl).put("license",t.licenseUrl).put("provider",t.provider.name).put("art",t.artworkUrl).put("album",t.album))}
+            context.getSharedPreferences("aksara_music_discovery_v2",Context.MODE_PRIVATE).edit().putString(query,a.toString()).apply()
+        }
     }
 }

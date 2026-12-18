@@ -3,8 +3,8 @@ const Credentials=require("./lib/adaptive-credentials");
 // Native capability contract. Configuration is not proof of execution.
 // All outbound research gets only the bounded public query, never session context.
 const Google=require("./aksara-google-grounding");
+const {safeResearchQuery}=require("./aksara-public-query");
 const Security=require("./aksara-security-shield");
-const Tavily=require("./aksara-tavily");
 const Evidence=require("./aksara-evidence-audit");
 const Cloudflare=require("./aksara-cloudflare-rest");
 const Mesh=require("./aksara-adaptive-mesh");
@@ -56,9 +56,10 @@ function manifest({env=Credentials.env(),providers=[],model="",freeModels=[]}={}
    ,row("nararouter",naraFeatures)
    ,{id:"ai_horde",configured:require("./lib/aksara-horde-queue").configured(env),features:{chat:feature(false,false,"queue_only"),imageToImage:feature(true,require("./lib/aksara-horde-queue").configured(env)&&env.STUDIO_DISABLED!=="true","studio_source_consent"),inpainting:feature(true,require("./lib/aksara-horde-queue").configured(env)&&env.STUDIO_DISABLED!=="true","studio_mask_consent"),imageGeneration:feature(true,require("./lib/aksara-horde-queue").configured(env)&&env.STUDIO_DISABLED!=="true","studio_queue_explicit_selection")}}
   ],
-  shared:{nativeRead:f.researchEnabled&&f.toolExecutionEnabled,nativeCrawl:f.researchEnabled&&f.toolExecutionEnabled,calculator:f.toolExecutionEnabled,tavily:f.researchEnabled&&yes(env,"AKSARA_TAVILY_ENABLED")&&configured(env,"TAVILY_API_KEY"),brave:f.researchEnabled&&yes(env,"AKSARA_WEB_SEARCH_ENABLED")&&configured(env,"BRAVE_SEARCH_API_KEY"),geminiSlots:slots,workersRest:Cloudflare.readiness(env).enabled,freeModelCount:freeModels.length,primaryModel:model}};
+  shared:{nativeRead:f.researchEnabled&&f.toolExecutionEnabled,nativeCrawl:f.researchEnabled&&f.toolExecutionEnabled,calculator:f.toolExecutionEnabled,geminiSlots:slots,workersRest:Cloudflare.readiness(env).enabled,freeModelCount:freeModels.length,primaryModel:model}};
 }
 function wantsCode(r){
+ if(r?.semanticWeb)return r.codeExecutionRequested===true&&r.purpose==="chat"&&!r.url&&!r.search&&!r.media?.length&&!r.files?.length&&!r.doc&&!r.skillContext;
  return r?.purpose==="chat"&&!r.url&&!r.search&&r.format!=="json"&&!r.media?.length&&!r.files?.length&&!r.doc&&!r.skillContext&&
  !/\b(?:jangan|tak nak|tidak mahu|do not|don't|never|without|tanpa)\s+(?:(?:kau|anda|please|tolong)\s+)?(?:jalankan|run|execute|laksanakan|uji|test)\b/i.test(r.q||"")&&!/^(?:(?:tolong|please|cuba|can you|could you|boleh kau)\s+)*(?:cara|bagaimana|macam mana|how|apa|what|terangkan|explain|tutorial|panduan|guide|contoh|example|describe|huraikan)\b/i.test(r.q||"")&&
  (/^(?:(?:tolong|please|cuba|boleh(?:kah)?(?: kau)?|can you|could you|aku nak kau|saya mahu)\s+)*(?:jalankan|run|execute|laksanakan|uji|test)\b.{0,45}\b(?:python|kod|code|script|skrip|program)\b/i.test(r.q||"")||/^(?:(?:tolong|please|cuba|can you|could you|boleh kau)\s+)*(?:tulis|bina|buat|write|create|build|generate)\b.{0,100}\b(?:python|kod|code|script|skrip|program)\b.{0,120}\b(?:dan|and|then|kemudian)\s+(?:jalankan|execute|run|uji|test)\b/i.test(r.q||""));
@@ -77,7 +78,7 @@ function codeEvidence(candidate){
 // Public search fallback uses Google metadata plus the provider's grounded synthesis.
 // The synthesis is not presented as a quote from any one cited page.
 async function googleFallback(q,{env=Credentials.env(),signal,deadline=Date.now()+5000,search=Google.search}={}){
- if(!yes(env,"AKSARA_GOOGLE_SEARCH_GROUNDING")||env.AKSARA_DISABLE_TOOLS==="true"||env.AKSARA_DISABLE_RESEARCH==="true"||!safePublicQuery(q)||!Google.eligible({question:q,search:true},env)||!configured(env,"GEMINI_API_KEY")||deadline-Date.now()<1000||signal?.aborted)return null;
+ if(!yes(env,"AKSARA_GOOGLE_SEARCH_GROUNDING")||env.AKSARA_DISABLE_TOOLS==="true"||env.AKSARA_DISABLE_RESEARCH==="true"||!safeResearchQuery(q)||!Google.eligible({question:q,search:true},env)||!configured(env,"GEMINI_API_KEY")||deadline-Date.now()<1000||signal?.aborted)return null;
  const result=await search({question:q,apiKey:env.GEMINI_API_KEY,signal,deadline});
  if(result?.status!=="success"||!result.reply||!Array.isArray(result.sources))return null;
  const sources=result.sources.map(s=>({title:String(s.title||"Google Search").slice(0,140),url:Evidence.safeUrl(s.url),extract:"",kind:"google-grounding",verifiedLive:false})).filter(s=>s.url).slice(0,6);
@@ -174,6 +175,7 @@ function validJson(value){try{JSON.parse(value);return true;}catch(_){return fal
 const FUNCTION_SPEC={name:"aksara_calculate",description:"Calculate the exact arithmetic expression explicitly requested by the user.",parameters:{type:"object",properties:{expression:{type:"string"}},required:["expression"],additionalProperties:false}};
 const functionTool=()=>({type:"function",function:FUNCTION_SPEC});
 function functionRequest(r){
+ if(r?.semanticWeb){const expression=r.calculatorExpression;return r.purpose==="chat"&&typeof expression==="string"&&arithmetic(expression)!==null?{expression}:null;}
  if(r?.purpose!=="chat"||r.format==="json"||r.url||r.search||r.media?.length||r.files?.length||r.doc||r.skillContext)return null;
  const m=String(r.q||"").trim().match(/^(?:guna|use)\s+function calling\s*[:,-]?\s*(?:kira|calculate)\s*:?\s*([0-9.+*/()% \t-]+)\??$/i);
  if(!m||arithmetic(m[1])===null)return null;

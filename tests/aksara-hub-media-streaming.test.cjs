@@ -30,7 +30,7 @@ test("Music Player searches providers and sends real stream URLs to Media3",()=>
  assert.ok(source.includes('No stations found'));
  assert.match(source,/playable\.toMediaItem\(\)/);
  assert.doesNotMatch(source,/Add to queue/);
- assert.match(source,/MusicPlayerFrame\(onBack\)/);
+ assert.match(source,/MusicPlayerFrame\(onBack,/);
  assert.doesNotMatch(source,/Streaming catalog · Local files · Background playback/);
  const service=fs.readFileSync(path.join(root,"AksaraMediaSessionService.kt"),"utf8");
  assert.match(service,/MediaSessionService/);
@@ -72,11 +72,11 @@ test("Discover starts with zero-setup licensed music and preserves queue source 
  assert.match(ui,/AksaraOpenMusic.page\(activeMusicQuery/);
  assert.match(ui,/setMediaItems\(musicResults.map/);
  assert.match(ui,/setMediaItems\(localItems,index,0L\)/);
- assert.match(source,/commons.wikimedia.org/);
- assert.match(source,/upload.wikimedia.org/);
- assert.match(source,/LicenseShortName/);
- assert.match(source,/if\(!pd&&!cc0&&!ccBy\)return null/);
- assert.match(source,/CommonsCursor/);
+ assert.match(source,/ccmixter.org/);
+ assert.match(source,/archive.org/);
+ assert.match(source,/api.openverse.org/);
+ assert.match(source,/fun license/);
+ assert.match(source,/MusicCursor/);
  assert.doesNotMatch(source,/Authorization|api_key|access_token/);
 });
 test("Video Editor uses source canvas and complete waveform interval while guarding export quality",()=>{
@@ -116,7 +116,22 @@ test("Video render hot paths reuse ordered keyframes and verify requested codec"
 
 test("Music pagination extends only the matching active queue",()=>{
  const ui=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
- assert.match(ui,/currentIds==previous.map\{"COMMONS:"\+it.id\}/);
+ assert.match(ui,/currentIds==previous.map\{it.provider.name\+":"\+it.id\}/);
  assert.match(ui,/player.addMediaItems\(combined.drop\(previous.size\)/);
  assert.match(ui,/page.next\?\.takeUnless\{it==cursor\}/);
+});
+
+test("Music discovery replaces the old catalog, keeps attribution and one search",()=>{
+ const ui=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ const source=fs.readFileSync(path.join(root,"AksaraOpenMusic.kt"),"utf8");
+ const catalog=fs.readFileSync(path.join(root,"AksaraStreamingCatalog.kt"),"utf8");
+ assert.doesNotMatch(ui+source+catalog,/Wikimedia Commons|commons\.wikimedia\.org|COMMONS:/);
+ assert.match(ui,/LaunchedEffect\(discoveryQuery\)\{delay\(650\)/);
+ assert.doesNotMatch(ui,/MediaAction\("Search",\{submittedQuery/);
+ assert.match(ui,/miniPlayer=\{/);
+ assert.match(ui,/if\(trackInfo==track\)/);
+ assert.match(ui,/track\.licenseUrl/);
+ assert.match(source,/fun cached\(/);
+ assert.match(source,/fun store\(/);
+ assert.match(source,/fun unique\(/);
 });

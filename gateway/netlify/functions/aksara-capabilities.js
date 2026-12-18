@@ -2,10 +2,10 @@
 const Credentials=require("./lib/adaptive-credentials");
 /* Central tool/capability policy. Never mistake a configured tool for a tool used.
  * No paid web-search activation without a distinct owner opt-in. */
-const Tavily=require("./aksara-tavily");
+const PublicUrl=require("./aksara-public-url");
 const yes=(env,key,defaultOn=false)=>defaultOn?env[key]!=="false":env[key]==="true";
 function safePublicUrl(question){
-  const url=Tavily.extractUrl(String(question||""));
+  const url=PublicUrl.extractUrl(String(question||""));
   return url||null;
 }
 function webEligible({question="",hasLink=false,search=false,sensitive=false,privateContext=false,attachment=false,account=false}={}){

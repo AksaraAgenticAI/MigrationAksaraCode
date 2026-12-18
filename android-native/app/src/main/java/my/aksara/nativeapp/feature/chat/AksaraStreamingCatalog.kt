@@ -17,7 +17,7 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 internal enum class AksaraStreamProvider(val label: String) {
-    RADIO_BROWSER("Radio Browser"), COMMONS("Wikimedia Commons")
+    RADIO_BROWSER("Radio Browser"), CCMIXTER("ccMixter"), ARCHIVE("Internet Archive"), OPENVERSE("Openverse")
 }
 
 internal data class AksaraStreamTrack(
@@ -79,7 +79,7 @@ internal object AksaraStreamingCatalog {
         val cleanQuery = query.trim()
         when (provider) {
             AksaraStreamProvider.RADIO_BROWSER -> searchRadioBrowser(cleanQuery, radioCountry)
-            AksaraStreamProvider.COMMONS -> AksaraOpenMusic.page(cleanQuery).tracks
+            else -> AksaraOpenMusic.page(cleanQuery).tracks
         }
     }
 

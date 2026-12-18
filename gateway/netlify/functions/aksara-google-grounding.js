@@ -1,5 +1,6 @@
 "use strict";
 const Credentials=require("./lib/adaptive-credentials");
+const {safeResearchQuery}=require("./aksara-public-query");
 /* AKSARA verified public research. Gemini 2.5 Flash-Lite has a documented
  * free-tier Google Search allowance; do not silently route this tool to 3.x.
  * No history, notes, attachments or account data leave through this path. */
@@ -10,8 +11,7 @@ function eligible(intent={},env=Credentials.env()){
  const q=String(intent.question||"").trim();
  return env.AKSARA_GOOGLE_SEARCH_GROUNDING!=="false"&&env.AKSARA_DISABLE_TOOLS!=="true"&&
   intent.search===true&&!intent.hasLink&&!intent.sensitive&&!intent.privateContext&&
-  !intent.attachment&&!intent.account&&q.length>=4&&q.length<=800&&
-  !/https?:|@|(?:\\+?\\d[\\s().-]*){8,}|(?:api.?key|token|password|kata laluan|rahsia|private|peribadi|alamat rumah)/i.test(q);
+  !intent.attachment&&!intent.account&&safeResearchQuery(q);
 }
 function verified(data){
  const candidate=data?.candidates?.[0]||{};

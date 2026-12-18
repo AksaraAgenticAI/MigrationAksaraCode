@@ -1171,11 +1171,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             }
         Column(Modifier.fillMaxSize().displayCutoutPadding(),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                CameraControl("close", "Close", !saving && !processing && !referenceBusy, ::close)
-                Text("Camera Vision", color = Color.White, fontSize = 16.sp)
+            Box(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp).height(48.dp)) {
+                Box(Modifier.align(Alignment.CenterStart)){CameraControl("close", "Close", !saving && !processing && !referenceBusy, ::close)}
+                Text("Camera Vision",color=Color.White,fontSize=14.sp,modifier=Modifier.align(Alignment.Center).padding(horizontal=120.dp),maxLines=1,softWrap=false)
                 if (selected == null)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.align(Alignment.CenterEnd),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         CameraControl("settings", "Settings", !busy) { settingsOpen = !settingsOpen; filtersOpen = false; moreModes = false }
                         if (!mode.isVideo) {
                             Box(contentAlignment = Alignment.Center) {
@@ -1193,7 +1193,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         }, executor)
                     }
                     }
-                else Spacer(Modifier.size(44.dp))
+                else Unit
             }
             // This is a separate Android window; its local island must not open behind it.
             CompositionLocalProvider(LocalWorkspaceIslandOpen provides null,LocalSaraCharacterOwner provides null) {
@@ -1543,7 +1543,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             } else {
                 Spacer(Modifier.weight(1f))
                 Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.58f)))).padding(top=8.dp,bottom=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                Column(Modifier.fillMaxWidth().heightIn(max=cameraViewportHeight*.40f).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().heightIn(max=cameraViewportHeight*.40f).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 if (settingsOpen) {
                     Column(Modifier.fillMaxWidth().heightIn(max=220.dp).verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
@@ -1587,8 +1587,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     }
                 }
                 if (supportsFilters && filterMode && !settingsOpen) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.End) {
-                        Text(uiLabel("Filters","Penapis"),color=Color.White,modifier=Modifier.clickable(enabled=!busy){filtersOpen=!filtersOpen}.padding(8.dp))
+                    CameraGlassChrome(radius=999.dp){
+                        Text(uiLabel("Filters","Penapis"),color=Color.White,modifier=Modifier.clickable(enabled=!busy){filtersOpen=!filtersOpen}.padding(horizontal=16.dp,vertical=7.dp))
                     }
                     if(filtersOpen) CameraGlassChrome(Modifier.padding(horizontal=12.dp),radius=999.dp) {
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -1600,7 +1600,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 }
                 if (mode == CameraUltimateMode.PRO || mode == CameraUltimateMode.RAW) {
                     val range = camera?.cameraInfo?.exposureState?.exposureCompensationRange
-                    if (!manualExposure && range != null && range.upper > range.lower) {
+                    if (cameraControls=="Pro" && !manualExposure && range != null && range.upper > range.lower) {
                         CameraProDial("EV",exposure.toString(),value = exposure.toFloat(), onValueChange = {
                             exposure = it.toInt().coerceIn(range.lower, range.upper)
                             camera?.cameraControl?.setExposureCompensationIndex(exposure)
@@ -1608,15 +1608,15 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     }
                 }
                 if (mode == CameraUltimateMode.PRO || mode == CameraUltimateMode.RAW) {
-                    CameraGlassChrome(radius=16.dp){Text(uiLabel("Pro Controls","Kawalan Pro"),color=Color.White,modifier=Modifier.aksaraBouncyClick{cameraControls=if(cameraControls=="Pro")"" else "Pro"}.padding(horizontal=18.dp,vertical=9.dp))}
+                    CameraGlassChrome(radius=16.dp){Text(uiLabel("Controls","Kawalan"),color=Color.White,modifier=Modifier.aksaraBouncyClick{cameraControls=if(cameraControls=="Pro")"" else "Pro"}.padding(horizontal=18.dp,vertical=9.dp))}
                     if(cameraControls=="Pro")sensorProfile?.let { profile ->
                         Text(profile.summary, color = Color.LightGray, fontSize = 11.sp)
                         if (profile.focusMax > 0f) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AksaraButton(if (manualFocus) "Auto AF" else "Manual AF", {
+                                CameraTextControl(if (manualFocus) "Auto AF" else "Manual AF", {
                                     configurePro(manualExposure, !manualFocus, whiteBalance)
                                 }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
-                                if (manualFocus) AksaraButton(uiLabel("Apply focus","Terapkan fokus"), {
+                                if (manualFocus) CameraTextControl(uiLabel("Apply focus","Terapkan fokus"), {
                                     configurePro(manualExposure, true, whiteBalance)
                                 }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
                             }
@@ -1640,10 +1640,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         }
                         if (profile.manual && profile.isoMin < profile.isoMax && profile.shutterMin < profile.shutterMax) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AksaraButton(if (manualExposure) "Auto AE" else "Manual AE", {
+                                CameraTextControl(if (manualExposure) "Auto AE" else "Manual AE", {
                                     configurePro(!manualExposure, manualFocus, whiteBalance)
                                 }, Modifier.weight(1f), enabled = streaming && !busy && !manualUpdating)
-                                if (manualExposure) AksaraButton(uiLabel("Apply","Terapkan"), {
+                                if (manualExposure) CameraTextControl(uiLabel("Apply","Terapkan"), {
                                     configurePro(manualExposure, manualFocus, whiteBalance)
                                 }, Modifier.weight(1f), enabled = !busy && !manualUpdating)
                             }
@@ -1763,11 +1763,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             mode=item; filtersOpen=false; moreModes=false
                         }
                         Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
-                            CameraModeRail(rail,mode,!busy&&countdown==0,Modifier.fillMaxWidth().padding(horizontal=52.dp)) { item ->
+                            CameraModeRail(rail,mode,!busy&&countdown==0,Modifier.fillMaxWidth().padding(horizontal=56.dp)) { item ->
                                 mode=item; filtersOpen=false; moreModes=false
                             }
                             if(extras.isNotEmpty()) Text(if(moreModes)uiLabel("Main","Utama") else uiLabel("More","Lagi"),color=Color.White,
-                                modifier=Modifier.align(Alignment.CenterEnd).aksaraBouncyClick(enabled=!busy&&countdown==0){moreModes=!moreModes;filtersOpen=false}.padding(horizontal=10.dp,vertical=12.dp))
+                                modifier=Modifier.align(Alignment.CenterEnd).width(56.dp).aksaraBouncyClick(enabled=!busy&&countdown==0){moreModes=!moreModes;filtersOpen=false}.padding(vertical=12.dp),textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                         }
                     }
                 }
@@ -1924,9 +1924,15 @@ private fun CameraMoreGrid(modes:List<CameraUltimateMode>,selected:CameraUltimat
 }
 
 @Composable
+private fun CameraTextControl(label:String,action:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true){
+    CameraGlassChrome(modifier.heightIn(min=40.dp).clickable(enabled=enabled,role=Role.Button,onClick=action),radius=16.dp){
+        Text(label,modifier=Modifier.align(Alignment.Center).padding(horizontal=8.dp,vertical=8.dp),color=if(enabled)Color.White else Color.Gray,fontSize=12.sp)
+    }
+}
+@Composable
 private fun CameraControl(icon: String, label: String, enabled: Boolean, action: () -> Unit) {
     val localizedLabel = cameraDisplayLabel(label)
-    CameraGlassChrome(Modifier.size(48.dp).clip(CircleShape)
+    CameraGlassChrome(Modifier.size(40.dp)
         .clickable(enabled = enabled, role = Role.Button, onClick = action).semantics{contentDescription=localizedLabel},radius=999.dp) {
         // Live camera chrome keeps explicit contrast rather than adopting a wallpaper color.
         CompositionLocalProvider(LocalAksaraColorCustomization provides false){
