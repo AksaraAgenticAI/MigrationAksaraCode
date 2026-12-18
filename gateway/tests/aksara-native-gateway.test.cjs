@@ -3,6 +3,13 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const G=require("../netlify/functions/aksara-native-chat");
 const req=(extra={})=>({nativeProtocol:1,nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],search:false},question:"Soalan biasa",history:[],...extra});
+test("ordinary Adaptive replies apply the latest form of address and preserve fact relationships",()=>{
+ const r=G.validate(req({question:"Tolong jawab santai untuk perbualan kita."}));
+ const guidance=G.systemFor(r);
+ assert.match(guidance,/kata ganti atau cara panggilan, gunakannya dalam jawapan semasa/);
+ assert.match(guidance,/Jangan tukar tempat tinggal kepada tempat asal, atau campurkan kedua-duanya dengan tempat kerja/);
+});
+
 test("only isolated exact greetings are eligible for the no-classifier fast path",()=>{
  const I=require("../netlify/functions/aksara-native-intent");
  for(const q of ["hello","Hi!","hiii","helo","hai","Assalamualaikum","good morning","selamat pagi"])assert.equal(I.simpleGreeting(q),true,q);
