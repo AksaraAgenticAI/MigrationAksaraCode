@@ -6,6 +6,27 @@ import org.junit.Test
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 
 class McpChatToolsTest {
+    @Test fun genericUseAndNegationDoesNotTurnAStyleRequestIntoAConnectorRefusal(){
+        val q="guna aku/kau, jangan guna saya/anda, bunyi formal sangat"
+        assertTrue(McpChatTools.explicitSyntax(q))
+        assertFalse(McpChatTools.explicitRequest(q))
+        assertEquals(McpChatTools.RequestAdmission.CHAT_ONLY,McpChatTools.requestAdmission(q))
+    }
+
+    @Test fun explicitlyNamedRejectedConnectorsStillFailClosed(){
+        val blocked="Guna GitHub untuk semak repo contoh/projek, jangan guna connector"
+        assertTrue(McpChatTools.explicitRequest(blocked))
+        assertEquals(McpChatTools.RequestAdmission.REFUSE_CONNECTOR,McpChatTools.requestAdmission(blocked))
+        val protected="Guna GitHub dengan API key: fixture-secret-value"
+        assertEquals(McpChatTools.RequestAdmission.REFUSE_CONNECTOR,McpChatTools.requestAdmission(protected))
+        val custom="Guna Custom Fixture, jangan guna connector"
+        assertEquals(McpChatTools.RequestAdmission.CHAT_ONLY,McpChatTools.requestAdmission(custom))
+        assertEquals(McpChatTools.RequestAdmission.REFUSE_CONNECTOR,
+            McpChatTools.requestAdmission(custom,namedRegistrationRequested=true))
+        assertEquals(McpChatTools.RequestAdmission.PROCEED,
+            McpChatTools.requestAdmission("Guna GitHub untuk semak repo contoh/projek"))
+    }
+
     @Test fun directSelectionReservesCatalogueAndObservationSpaceForFullSkill(){
         val b=my.aksara.nativeapp.core.network.McpRequestBudget
         assertEquals(128000,b.questionChars(true))
