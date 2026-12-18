@@ -1898,3 +1898,31 @@ test("selected Skill public intent classifier receives only authorized user turn
   });
  }finally{Router.configured=old.configured;Router.complete=old.complete;Runtime.order=old.order;}
 });
+
+
+test("Adaptive routing continuity retains numeric evidence only within the same opted-in credential partition",async()=>{
+ const runtime=require("../netlify/functions/aksara-native-runtime-v5").sharedRuntime;
+ const local=Credentials.scoped(()=>new Map());
+ const call=(key,revision,action)=>Credentials.run(adaptiveEvent({groq:{...adaptiveRow(key),revision}},{adaptiveRuntimeContinuity:true}),async event=>{
+  assert.equal(JSON.parse(event.body).adaptiveRuntimeContinuity,undefined);
+  await action();return {statusCode:200,body:"{}"};
+ });
+ const key="synthetic-continuity-one",rev="a2345678-1234-1234-1234-123456789abc";
+ await call(key,rev,()=>{runtime.observe("groq",false,1,429);local.set("private","not retained");});
+ await call(key,rev,()=>{assert.equal(runtime.get("groq").status,429);assert.equal(local.get("private"),undefined);});
+ await call("synthetic-continuity-two",rev,()=>assert.equal(runtime.get("groq").at,0));
+ await call(key,adaptiveRevision,()=>assert.equal(runtime.get("groq").at,0));
+});
+test("Owned Adaptive credentials do not require the shared free fallback switch",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const old=process.env.AKSARA_FREE_FALLBACKS;process.env.AKSARA_FREE_FALLBACKS="false";
+ try{await Credentials.run(adaptiveEvent({groq:adaptiveRow()}),async()=>{
+  assert.deepEqual(Router.configured().map(x=>x.id),["groq"]);return {statusCode:200,body:"{}"};
+ });}finally{if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
+});
+test("Ranking values first visible latency and does not reward reasoning token count",()=>{
+ const R=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
+ R.observe("a",true,10000,200,1000,0,{effort:"high",task:"general",firstTokenMs:100,reasoningTokens:0});
+ R.observe("b",true,1000,200,1000,0,{effort:"high",task:"general",firstTokenMs:800,reasoningTokens:400});
+ assert.equal(R.order(["a","b"],"high",1001,"","general")[0],"a");
+});

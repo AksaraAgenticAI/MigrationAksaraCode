@@ -10,12 +10,12 @@ const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatc
 const Registry=require("./aksara-native-model-registry-v5");
 const Mesh=require("./aksara-adaptive-mesh");
 const Brain=require("./aksara-shared-brain");
-const CircuitV7=Credentials.scoped(()=>require("./aksara-circuit-breaker-v7").create());
+const CircuitV7=Credentials.scoped(()=>require("./aksara-circuit-breaker-v7").create(),{observations:true});
 const Capabilities=require("./aksara-capabilities");
 const Potential=require("./aksara-native-provider-potential");
 const Intent=require("./aksara-native-intent");
-const cooldown=Credentials.scoped(()=>new Map());
-const freeQuotaFailures=Credentials.scoped(()=>new Map()); // 402: real upstream free-quota exhaustion, not a 15-second outage.
+const cooldown=Credentials.scoped(()=>new Map(),{observations:true});
+const freeQuotaFailures=Credentials.scoped(()=>new Map(),{observations:true}); // 402: real upstream free-quota exhaustion, not a 15-second outage.
 const FREE_QUOTA_RECHECK_MS=15*60*1000;
 const routingState=Credentials.scoped(()=>({preferredProvider:"",recentOpenRouter:{model:"",at:0},recentWorkersAI:{model:"",at:0}})); // Best recent successful fallback within the current warm function instance.
  // Real replies only, never synthetic status.
@@ -117,8 +117,8 @@ async function runWorkersAI(ai,model,body,signal){
 
 function envEnabled(name){return String(Credentials.env()[name]||"").trim().toLowerCase()==="true";}
 function configured(cloudflareAI=null){
- if(!envEnabled("AKSARA_FREE_FALLBACKS"))return [];
- return PROVIDERS.filter(p=>p.id==="workers_ai"
+ const sharedEnabled=envEnabled("AKSARA_FREE_FALLBACKS");
+ return PROVIDERS.filter(p=>sharedEnabled||Credentials.revision(p.id)!=="default").filter(p=>p.id==="workers_ai"
   ? !!(cloudflareAI&&typeof cloudflareAI.run==="function")
   : (p.key===null||!!Credentials.env()[p.key])&&(p.allow===null||Credentials.env()[p.allow]==="true"));
 }
@@ -222,8 +222,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   const remaining=Math.min(deadline,firstResponseDeadline)-Date.now();if(remaining<500)break;
   // All selected models are reviewed chat models. Stream their visible text
   // through the same classifier-prefix guard; JSON clients get a full-answer budget.
-  const attemptBudget=provider.id==="openrouter"?Math.max(!onDelta?bufferedTimeoutMs:timeoutMs,reasoningLevel==="high"?12000:8500):
-   (!onDelta?bufferedTimeoutMs:timeoutMs);
+  const attemptBudget=nativeTransport?(!onDelta?bufferedTimeoutMs:timeoutMs):provider.id==="openrouter"?Math.max(!onDelta?bufferedTimeoutMs:timeoutMs,reasoningLevel==="high"?12000:8500):(!onDelta?bufferedTimeoutMs:timeoutMs);
   // Reserve a short final window for the free universal backup.
   const pendingBackup=!nativeTransport&&provider.id!=="openrouter"&&ordered.some(p=>p.id==="openrouter")&&
     !skip.includes("openrouter")&&Date.now()>=(cooldown.get("openrouter")||0);

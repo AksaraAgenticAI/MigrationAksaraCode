@@ -291,6 +291,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                     rows.put(credential.profile.provider,JSONObject().put("key",key).put("accountId",credential.accountId).put("revision",credential.revision))
                 } }
                 body.put("adaptiveCredentials",rows)
+                body.put("adaptiveRuntimeContinuity",true)
                 adaptiveDispatch=true
             }
         }
