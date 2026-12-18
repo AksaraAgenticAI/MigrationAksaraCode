@@ -30,7 +30,7 @@ import my.aksara.nativeapp.feature.browser.AksaraBrowserActivity
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraDialogHeader("Literature",onBack=onClose)
             listOf("Puisi Gaya Bebas" to "library","Words of Wisdom" to "quote-library",
-                "Beyond the Code" to "beyond-the-code","Project Gutenberg" to "gutenberg").forEach{(label,route)->
+                "Project Gutenberg" to "gutenberg").forEach{(label,route)->
                 AksaraButton(label,{onSelect(route)},Modifier.fillMaxWidth(),height=44.dp)
             }
         }

@@ -1139,7 +1139,7 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     val fluidity=true // Shared visual tokens only; literary content access rules remain unchanged.
     fun dismissOverlay() {
-        if(literatureChild&&overlay in setOf("library","quote-library","beyond-the-code","gutenberg")){literatureChild=false;overlay="literature";return}
+        if(literatureChild&&overlay in setOf("library","quote-library","gutenberg")){literatureChild=false;overlay="literature";return}
         if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
         if(overlay=="message-actions"){messageActions=emptyList();messageActionId=null}
         if(overlay=="message-select-text")selectionMessageId=null

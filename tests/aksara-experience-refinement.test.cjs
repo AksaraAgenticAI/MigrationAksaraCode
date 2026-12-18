@@ -234,10 +234,12 @@ test('About dialogs share refined wallpaper optics without changing artwork or c
 
 test('Literature directory keeps authored library routes and restores Gutenberg with user initiated offline reading',()=>{
  const screen=read(chat+'AksaraScreen.kt'),library=read(chat+'GutenbergLibrary.kt');
- for(const route of ['"Puisi Gaya Bebas" to "library"','"Words of Wisdom" to "quote-library"','"Beyond the Code" to "beyond-the-code"','"Project Gutenberg" to "gutenberg"'])assert.ok(library.includes(route));
+ for(const route of ['"Puisi Gaya Bebas" to "library"','"Words of Wisdom" to "quote-library"','"Project Gutenberg" to "gutenberg"'])assert.ok(library.includes(route));
  assert.ok(screen.includes('overlay=="literature") LiteratureDirectory'));
  assert.ok(screen.includes('overlay=="gutenberg") GutenbergLibrary'));
- assert.ok(screen.includes('literatureChild&&overlay in setOf("library","quote-library","beyond-the-code","gutenberg")'));
+ assert.ok(screen.includes('literatureChild&&overlay in setOf("library","quote-library","gutenberg")'));
+ assert.ok(!library.includes('"Beyond the Code" to "beyond-the-code"'));
+ assert.ok(screen.includes('"Beyond the Code"->open("beyond-the-code")'));
  assert.ok(library.includes('listOf("Discover","Downloaded")'));
  assert.ok(library.includes('https://www.gutenberg.org/ebooks/search/?query='));
  assert.ok(library.includes('https://www.gutenberg.org/cache/epub/'));

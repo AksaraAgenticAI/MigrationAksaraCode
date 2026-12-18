@@ -14,7 +14,7 @@ class PortalLayoutTest {
     @Test fun literatureOpensDirectoryAndOriginalLibrary(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
         compose.onNodeWithText("Literature").performScrollTo().performClick()
-        listOf("Puisi Gaya Bebas","Words of Wisdom","Beyond the Code","Project Gutenberg").forEach{compose.onNodeWithText(it).assertExists()}
+        listOf("Puisi Gaya Bebas","Words of Wisdom","Project Gutenberg").forEach{compose.onNodeWithText(it).assertExists()}
         compose.onNodeWithText("Puisi Gaya Bebas").performClick()
         compose.onNodeWithText("AMARAN: KAWASAN SASTERA DILINDUNGI").assertDoesNotExist()
         compose.onNodeWithText("PERMANENT READ-ONLY · ACCESS DENIED").assertDoesNotExist()
@@ -26,7 +26,7 @@ class PortalLayoutTest {
     @Test fun literaryLibraryCanBeClosed(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
         compose.onNodeWithText("Literature").performScrollTo().performClick()
-        listOf("Puisi Gaya Bebas","Words of Wisdom","Beyond the Code","Project Gutenberg").forEach{compose.onNodeWithText(it).assertExists()}
+        listOf("Puisi Gaya Bebas","Words of Wisdom","Project Gutenberg").forEach{compose.onNodeWithText(it).assertExists()}
         compose.onNodeWithText("Puisi Gaya Bebas").performClick()
         compose.onNodeWithText("Library").assertExists()
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
