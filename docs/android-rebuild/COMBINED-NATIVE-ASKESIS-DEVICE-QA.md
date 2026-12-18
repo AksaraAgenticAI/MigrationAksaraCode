@@ -82,3 +82,5 @@ Personal-device check: download Askesis in the QA instance; confirm the collapse
 3. Multiline/paraphrased device/Linux status requests can map to the same fixed read-only diagnostics. Negated, instructional and mixed-action requests do not acquire an automatic diagnostics route. No arbitrary commands.
 
 Restored the Island source-check assertion without changing the new compact UI or weakening the test. Physical checks: corrected preference appears under the two subjects and remains correct after new chat/reopen, BYOK/Adaptive handle a quoted “JSON only” example without forcing JSON, and multiline device+Ubuntu status dispatches only read-only observations. For Adaptive verify against a matching deployed gateway; no deployment in this PR.
+
+CI follow-up: the compact Askesis instruction is checked for the same product and developer, without requiring the long cloud text. An explicitly supplied, validated public-only query remains independent of the selected attachment answer plan. The previous regression's media/document consent checks and public-query validation still apply; attached files, skills and owner memory are not forwarded to web search.

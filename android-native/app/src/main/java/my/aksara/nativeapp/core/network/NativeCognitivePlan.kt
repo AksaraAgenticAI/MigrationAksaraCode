@@ -34,12 +34,15 @@ internal object NativeCognitivePlan {
     }
     fun requestsPreviousUrl(question:String):Boolean =
         !deniesSearch(question)&&Regex("""(?:\b(?:buka|baca|lawat|layari|melayari|masuk|tengok|lihat|review|semak|audit|periksa|analisis|check)\b.{0,55}\b(?:web|website|laman|link|pautan|url)\b|\b(?:web|website|laman|link|pautan|url)\b.{0,35}\b(?:tadi|itu|tu|tersebut)\b|^(?:review|audit|buka|baca|masuk|semak|tengok|lihat)\s+(?:yang\s+)?(?:tadi|tu|itu)\b|^(?:crawl|crawler|merayap|rayap|teroka)\b)""",RegexOption.IGNORE_CASE).containsMatchIn(normalizeIntent(question))
+    /** The explicit public-query envelope is independent of answer planning. */
+    fun explicitPublicQuery(question:String):String? =
+        publicSearch.matchEntire(normalizeIntent(question))?.groupValues?.get(1)?.trim()?.takeIf{it.length in 4..180&&!NativeSensitiveInput.detected(it)&&!urlPattern.containsMatchIn(it)&&!denySearch.containsMatchIn(it)}
     data class Strategy(val continuity:Boolean,val correction:Boolean,val budget:Int,val publicQuery:String?,val reasoning:String)
     fun plan(question:String,history:JSONArray?,effort:String,mode:String="cahaya"):Strategy{
         val q=normalizeIntent(question)
         val continuity=history!=null&&history.length()>0&&follow.containsMatchIn(q)
         val correcting=correction.containsMatchIn(q)
-        val publicQuery=publicSearch.matchEntire(q)?.groupValues?.get(1)?.trim()?.takeIf{it.length in 4..180&&!NativeSensitiveInput.detected(it)&&!urlPattern.containsMatchIn(it)&&!denySearch.containsMatchIn(it)}
+        val publicQuery=explicitPublicQuery(question)
         val reasoning=when{
             correcting->"repair"
             continuity->"continuity"

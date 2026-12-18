@@ -154,7 +154,8 @@ internal object NativeRequestPolicy {
         val publicSkillResearch=hasSelectedSkills&&equalPool&&contextFallback&&!hasDocument&&!hasMedia&&episode.isBlank()&&!NativeSensitiveInput.detected(q)&&(directUrl||NativeCognitivePlan.requestsResearch(q))
         // An explicitly supplied public query is an independent grant for that query only.
         // The gateway constructs a separate research request without attachments or memory.
-        val isolatedPublicQuery=strategy.publicQuery?.takeIf{webSearchEnabled&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&
+        val publicQuery=if(attachmentResponse)NativeCognitivePlan.explicitPublicQuery(q) else strategy.publicQuery
+        val isolatedPublicQuery=publicQuery?.takeIf{webSearchEnabled&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&
             !NativeSensitiveInput.detected(q)&&!NativeCognitivePlan.deniesSearch(q)}
         val providerManagedOutput=purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!out.optBoolean("nativeIntentOnly")&&!out.optBoolean("calculatorOnly")&&!cameraVisionSearch
         out.put("cameraVisionSearch", cameraVisionSearch)

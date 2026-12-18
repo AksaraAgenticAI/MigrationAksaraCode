@@ -45,7 +45,16 @@ test("the same product identity leads system context without matching the user's
  const app=path.resolve(__dirname,"../../android-native/app/src/main");
  const kotlin=fs.readFileSync(path.join(app,"java/my/aksara/nativeapp/feature/chat/NativeIdentity.kt"),"utf8");
  assert.ok(kotlin.includes('const val productInstruction = '+JSON.stringify(B.PRODUCT_IDENTITY)));
- for(const field of ["planInstruction","localInstruction"])assert.ok(kotlin.includes("const val "+field+" = productInstruction + "));
+ assert.ok(kotlin.includes("const val planInstruction = productInstruction + "));
+ const local=kotlin.split("\n").find(line=>line.trimStart().startsWith('const val localInstruction = "'));
+ assert.ok(local,"Askesis requires an explicit compact identity instruction");
+ const shortIdentity=JSON.parse(local.slice(local.indexOf('"')));
+ assert.match(B.PRODUCT_IDENTITY,/^You are Aksara, a standalone Android app built by Shaiful Ridhwan\./);
+ assert.match(shortIdentity,/^You are Aksara, a local Android assistant built by Shaiful Ridhwan\./);
+ assert.match(shortIdentity,/No web or tools\./);
+ assert.ok(shortIdentity.length<B.PRODUCT_IDENTITY.length,"the same identity should not force the long cloud prompt into Askesis");
+ const localRoute=fs.readFileSync(path.join(app,"java/my/aksara/nativeapp/feature/chat/LocalChatRoute.kt"),"utf8");
+ assert.match(localRoute,/else NativeIdentity\.localInstruction\)/);
  assert.ok(fs.readFileSync(path.join(app,"assets/shared-brain.txt"),"utf8").startsWith(B.PRODUCT_IDENTITY+"\n"));
  for(const id of M.CHAT_PROVIDERS)for(const question of [
   "siapa buat kau",
