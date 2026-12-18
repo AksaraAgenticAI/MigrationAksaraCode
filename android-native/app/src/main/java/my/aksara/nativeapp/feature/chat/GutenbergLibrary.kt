@@ -62,7 +62,7 @@ private fun openGutenberg(context:Context,url:String){
 private fun localGutenbergBooks(context:Context):List<GutenbergBook> =
     gutenbergFolder(context).listFiles().orEmpty().mapNotNull{file->
         val id=file.nameWithoutExtension.toIntOrNull()?.takeIf{it>0} ?: return@mapNotNull null
-        if(!file.isFile||file.extension!="txt"||file.length() !in 1..GUTENBERG_MAX_BYTES)return@mapNotNull null
+        if(!file.isFile||file.extension!="txt"||file.length() !in 1L..GUTENBERG_MAX_BYTES)return@mapNotNull null
         gutenbergFeatured.firstOrNull{it.id==id} ?: run {
             val metadata=runCatching{file.bufferedReader(Charsets.UTF_8).use{reader->
                 val buf=CharArray(4096);val count=reader.read(buf);if(count>0)String(buf,0,count)else ""
@@ -77,9 +77,9 @@ private suspend fun downloadGutenberg(context:Context,id:Int)=withContext(Dispat
     val folder=gutenbergFolder(context)
     check(folder.isDirectory||folder.mkdirs()){"Storage unavailable"}
     val destination=gutenbergFile(context,id)
-    if(destination.isFile&&destination.length()>0)return@withContext
-    val temporary=File.createTempFile("book-",".part",folder)
+    if(destination.isFile&&destination.length() in 1L..GUTENBERG_MAX_BYTES)return@withContext
     val connection=URL("https://www.gutenberg.org/cache/epub/$id/pg$id.txt").openConnection() as HttpURLConnection
+    val temporary=File.createTempFile("book-",".part",folder)
     try{
         connection.connectTimeout=15_000
         connection.readTimeout=20_000
@@ -143,7 +143,7 @@ private fun gutenbergPages(text:String):List<String>{
         scope.launch{
             try{downloadGutenberg(context,book.id);refresh()}
             catch(e:CancellationException){throw e}
-            catch(_:Exception){notice=uiLabel("Download unavailable. Open the source to check other formats.","Muat turun tidak tersedia. Buka sumber untuk format lain.")}
+            catch(_:Exception){notice=backgroundUiLabel(context,"Download unavailable. Open the source to check other formats.","Muat turun tidak tersedia. Buka sumber untuk format lain.")}
             finally{downloading=null}
         }
     }
