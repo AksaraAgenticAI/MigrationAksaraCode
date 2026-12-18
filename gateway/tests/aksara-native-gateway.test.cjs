@@ -1872,11 +1872,13 @@ test("Adaptive uses the next authorized provider on the same send after a pre-ad
   global.fetch=async(url,options)=>{
    assert.equal(options.method,"POST");
    posts.push(url);
+   const request=JSON.parse(options.body);
+   assert.equal(request.messages[0].role,"system");
+   assert.ok(request.messages[0].content.startsWith(require("../netlify/functions/aksara-shared-brain").PRODUCT_IDENTITY+"\n"));
    if(url==="https://api.groq.com/openai/v1/chat/completions"){
     return Response.json({error:{message:"Rate limit"}},{status:429,headers:{"retry-after":"60"}});
    }
    assert.equal(url,"https://api.apisfreellm.com/v1/chat/completions");
-   const request=JSON.parse(options.body);
    assert.match(request.messages[0].content,/AKSARA_ACTION_/);
    return unifiedSSE([{model:"free-ai",choices:[{index:0,delta:{content:"Awan bergerak."},finish_reason:null}]},
       {model:"free-ai",choices:[{index:0,delta:{},finish_reason:"stop"}]}]);
