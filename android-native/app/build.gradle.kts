@@ -9,7 +9,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("org.mozilla.rust-android-gradle.rust-android") version "0.9.6"
+    id("org.mozilla.rust-android-gradle.rust-android") version "0.11.0"
 }
 // Studio V3 is Cloud-only.
 // Linux preview is an isolated debug APK. Production remains targetSdk 35.
