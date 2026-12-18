@@ -231,3 +231,18 @@ test('About dialogs share refined wallpaper optics without changing artwork or c
  const cortex=require('node:fs').readFileSync(require('node:path').join(__dirname,'../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt'),'utf8');
  assert.match(cortex,/refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\)/);
 });
+
+test('Literature directory keeps authored library routes and restores Gutenberg with user initiated offline reading',()=>{
+ const screen=read(chat+'AksaraScreen.kt'),library=read(chat+'GutenbergLibrary.kt');
+ for(const route of ['"Puisi Gaya Bebas" to "library"','"Words of Wisdom" to "quote-library"','"Beyond the Code" to "beyond-the-code"','"Project Gutenberg" to "gutenberg"'])assert.ok(library.includes(route));
+ assert.ok(screen.includes('overlay=="literature") LiteratureDirectory'));
+ assert.ok(screen.includes('overlay=="gutenberg") GutenbergLibrary'));
+ assert.ok(screen.includes('literatureChild&&overlay in setOf("library","quote-library","beyond-the-code","gutenberg")'));
+ assert.ok(library.includes('listOf("Discover","Downloaded")'));
+ assert.ok(library.includes('https://www.gutenberg.org/ebooks/search/?query='));
+ assert.ok(library.includes('https://www.gutenberg.org/cache/epub/'));
+ assert.ok(library.includes('temporary.renameTo(destination)'));
+ assert.ok(library.includes('ensureActive()'));
+ assert.ok(library.includes('getSharedPreferences("gutenberg_reader"'));
+ assert.ok(screen.includes('NativeMarkdown(quoteFooter,Modifier.fillMaxWidth(),alignEnd=true'));
+});

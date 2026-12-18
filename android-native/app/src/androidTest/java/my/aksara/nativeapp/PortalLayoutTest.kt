@@ -11,9 +11,11 @@ import org.junit.Test
 
 class PortalLayoutTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
-    @Test fun sasteraOpensReadOnlyLibraryDirectly(){
+    @Test fun literatureOpensDirectoryAndOriginalLibrary(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
         compose.onNodeWithText("Literature").performScrollTo().performClick()
+        listOf("Puisi Gaya Bebas","Words of Wisdom","Beyond the Code","Project Gutenberg").forEach{compose.onNodeWithText(it).assertExists()}
+        compose.onNodeWithText("Puisi Gaya Bebas").performClick()
         compose.onNodeWithText("AMARAN: KAWASAN SASTERA DILINDUNGI").assertDoesNotExist()
         compose.onNodeWithText("PERMANENT READ-ONLY · ACCESS DENIED").assertDoesNotExist()
         compose.onNodeWithText("Library").assertExists()
@@ -24,9 +26,21 @@ class PortalLayoutTest {
     @Test fun literaryLibraryCanBeClosed(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
         compose.onNodeWithText("Literature").performScrollTo().performClick()
+        listOf("Puisi Gaya Bebas","Words of Wisdom","Beyond the Code","Project Gutenberg").forEach{compose.onNodeWithText(it).assertExists()}
+        compose.onNodeWithText("Puisi Gaya Bebas").performClick()
         compose.onNodeWithText("Library").assertExists()
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("Library").assertDoesNotExist()
+        compose.onNodeWithText("Project Gutenberg").assertExists()
+    }
+
+    @Test fun gutenbergHasDiscoverAndDownloadedWithoutNetwork(){
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="portal") }
+        compose.onNodeWithText("Literature").performScrollTo().performClick()
+        compose.onNodeWithText("Project Gutenberg").performClick()
+        compose.onNodeWithText("Discover").assertExists()
+        compose.onNodeWithText("Downloaded").performClick()
+        compose.onNodeWithText("Project Gutenberg").assertExists()
     }
 
     @Test fun hubOnlyShowsFiveCurrentDestinations(){
