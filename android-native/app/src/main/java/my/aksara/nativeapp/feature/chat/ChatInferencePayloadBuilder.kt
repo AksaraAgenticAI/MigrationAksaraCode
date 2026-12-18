@@ -62,7 +62,14 @@ internal class ChatInferencePayloadBuilder(
             semanticFactTopics=if(isolatedContext||!savedContext.memoryEnabled)emptyList() else semanticFactTopics
         )
         if(BuildConfig.NATIVE_CORE_ENABLED){
-            if(nativeEligible&&!hasEpisode){
+            val adaptiveContextAllowed=AdaptivePoolConsent.allowed(app)
+            // Public research can coexist with an explicitly selected Skill.
+            // Gateway limits this scoped preflight to public web proposals;
+            // the native local-action eligibility remains unchanged.
+            val scopedSkillResearch=personalRoute==null&&adaptiveContextAllowed&&!isolatedContext&&
+                !publicOnly&&hasPlugin&&effective==null&&documentText.isBlank()
+            val semanticRouting=(nativeEligible||scopedSkillResearch)&&!hasEpisode
+            if(semanticRouting){
                 payload.put("nativeIntentRouting",true)
                 if(semanticResolved)payload.put("nativeIntentResolved",true)
             }
@@ -70,9 +77,8 @@ internal class ChatInferencePayloadBuilder(
             // New Adaptive clients explicitly negotiate vendor-neutral
             // admission. Do not apply it to a named personal-provider route.
             payload.put("equalProviderPool",personalRoute==null)
-            val adaptiveContextAllowed=AdaptivePoolConsent.allowed(app)
             // Actual preceding research receipt is continuity context, not a keyword trigger.
-            if(nativeEligible&&!hasEpisode&&personalRoute==null&&adaptiveContextAllowed&&!isolatedContext){
+            if(semanticRouting&&personalRoute==null&&adaptiveContextAllowed&&!isolatedContext){
                 inferenceHistory.lastOrNull{it.role=="assistant"&&!it.incomplete}?.researchStatus
                     ?.takeIf{it.isNotBlank()&&it!="not_requested"}?.let{payload.put("priorResearchStatus",it)}
             }

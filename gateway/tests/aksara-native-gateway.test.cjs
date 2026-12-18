@@ -1874,3 +1874,23 @@ test("selected Skill does not veto modern isolated public research or authorize 
  assert.deepEqual(isolated,{q:"Kotlin releases",webQuery:"Kotlin releases",search:true,url:null,crawl:false,privateContext:true});
  assert.equal(JSON.stringify(isolated).includes("PRIVATE_"),false);
 });
+
+
+test("selected Skill public intent classifier receives only authorized user turns, never guide or memory",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const Runtime=require("../netlify/functions/aksara-native-runtime-v5");
+ const old={configured:Router.configured,complete:Router.complete,order:Runtime.order};
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["groq"],equalProviderPool:true,contextFallback:true};
+ const raw=req({question:"Cuba semak lagi",nativeIntentRouting:true,equalProviderPool:true,contextFallback:true,skillContext:"PRIVATE_GUIDE",memoryNotes:"PRIVATE_MEMORY",history:[{role:"user",content:"Kotlin releases"},{role:"assistant",content:"PRIVATE_ASSISTANT"}],nativePlan:plan});
+ try{
+  Router.configured=()=>[{id:"groq"}];Runtime.order=ids=>ids;
+  let calls=0;
+  Router.complete=async args=>{calls++;assert.deepEqual(args.history,[]);assert.deepEqual(args.only,["groq"]);assert.equal(args.question.includes("PRIVATE_"),false);assert.deepEqual(JSON.parse(args.question).priorUserMessages,["Kotlin releases"]);return {reply:JSON.stringify({action:"web.search",prompt:"Kotlin releases"}),provider:"groq",model:"fixture"};};
+  await Credentials.run(adaptiveEvent({groq:adaptiveRow()}),async()=>{
+   const r=G.validate(raw);const decision=await G.resolveIntent(r,null,new AbortController().signal,Date.now()+9000);
+   assert.equal(decision.action,"web.search");assert.equal(decision.prompt,"Kotlin releases");assert.equal(calls,1);
+   assert.equal(await G.resolveIntent({...r,contextFallback:false},null,undefined,Date.now()+9000),null);assert.equal(calls,1);
+   return {statusCode:200,body:"{}"};
+  });
+ }finally{Router.configured=old.configured;Router.complete=old.complete;Runtime.order=old.order;}
+});
