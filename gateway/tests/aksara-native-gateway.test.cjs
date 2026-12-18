@@ -1821,3 +1821,35 @@ test("public query boundary distinguishes documentation from actual private mate
  for(const q of ["API key rotation documentation","medical research on migraines","public bank reports","GitHub workflow run 154818520192","Shaiful Ridhwan penulis"])assert.equal(P.safeResearchQuery(q),true,q);
  for(const q of ["kata laluan saya","api key = fixture","my password","person@example.org","https://example.org?token=fixture","4111 1111 1111 1111","github_pat_abcdefghijklmnopqrstuvwxyz"])assert.equal(P.safeResearchQuery(q),false,q);
 });
+
+test("semantic code and calculator actions select real execution rather than prompt keywords",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ const P=require("../netlify/functions/aksara-native-provider-potential");
+ const r={purpose:"chat",semanticWeb:true,q:"Boleh cuba yang sebelumnya?",format:"default",media:[],files:[]};
+ assert.equal(P.wantsCode({...r,q:"jalankan Python"}),false);
+ assert.deepEqual(I.parse(JSON.stringify({action:"code.execute",prompt:""}),r.q),{action:"code.execute",prompt:""});
+ assert.equal(P.wantsCode({...r,codeExecutionRequested:true}),true);
+ assert.deepEqual(P.functionRequest({...r,calculatorExpression:"37*24"}),{expression:"37*24"});
+ assert.equal(P.functionRequest({...r,calculatorExpression:"exec('bad')"}),null);
+ assert.equal(I.parse(JSON.stringify({action:"calculator.call",prompt:"console.log(1)"}),r.q),null);
+});
+test("research execution skips chat-only routes and rejects text without receipts",async()=>{
+ const Router=require("../netlify/functions/aksara-native-provider-router");
+ const Runtime=require("../netlify/functions/aksara-native-runtime-v5");
+ const P=require("../netlify/functions/aksara-native-provider-potential");
+ const old={configured:Router.configured,complete:Router.complete,order:Runtime.order,google:P.googleFallback,flag:process.env.AKSARA_GOOGLE_SEARCH_GROUNDING};
+ const calls=[];
+ process.env.AKSARA_GOOGLE_SEARCH_GROUNDING="true";
+ try{
+  Router.configured=()=>[{id:"workers_ai"},{id:"groq"}];
+  Runtime.order=ids=>ids;
+  Router.complete=async args=>{calls.push(args.only[0]);assert.deepEqual(args.history,[]);assert.equal(args.question,"public writer research");return {reply:"text only",provider:"groq",sources:[],toolsUsed:[]};};
+  P.googleFallback=async q=>{calls.push("gemini");assert.equal(q,"public writer research");return {sources:[{title:"Example source",url:"https://example.org",kind:"google-grounding"}],status:"grounded-search",tool:"google_search",groundedSummary:"Evidence fixture"};};
+  await Credentials.run(adaptiveEvent({gemini:adaptiveRow("synthetic-gemini-key"),groq:adaptiveRow()}),async()=>{
+   const result=await G.nativeResearch({q:"public writer research",webQuery:"public writer research",privateContext:true,search:true,url:null,crawl:false},undefined,Date.now()+9000,null,["workers_ai","groq","gemini"]);
+   assert.deepEqual(calls,["groq","gemini"]);assert.equal(result.researchProvider,"gemini");
+   assert.deepEqual(result.researchAttempts,[{provider:"groq",status:"no_verified_evidence"},{provider:"gemini",status:"evidence_returned"}]);
+   assert.equal(result.sources.length,1);
+  });
+ }finally{Router.configured=old.configured;Router.complete=old.complete;Runtime.order=old.order;P.googleFallback=old.google;if(old.flag===undefined)delete process.env.AKSARA_GOOGLE_SEARCH_GROUNDING;else process.env.AKSARA_GOOGLE_SEARCH_GROUNDING=old.flag;}
+});
