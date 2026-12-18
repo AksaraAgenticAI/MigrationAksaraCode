@@ -28,7 +28,6 @@ import java.util.Locale
     var speechRows by remember{mutableStateOf<List<OfflineSpeechModels.Row>>(emptyList())}
     val progress by owner.progress.collectAsState()
     val available=remember{runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false)}
-    var attemptedDefault by remember{mutableStateOf(false)}
     LaunchedEffect(tab,owner.job,chatBusy){
         if(tab=="Speech"&&owner.job==null){
             try{
@@ -41,10 +40,6 @@ import java.util.Locale
             try{
                 installed=LocalVoiceTranslation.installed()
                 statusKnown=true;problem=""
-                if("ms" !in installed && !attemptedDefault&&!chatBusy){
-                    attemptedDefault=true
-                    owner.start(app,"translation:ms","Download"){LocalVoiceTranslation.download("ms");null}
-                }
             }catch(e:CancellationException){throw e}
             catch(_:Exception){statusKnown=false;problem="Language models unavailable"}
         }

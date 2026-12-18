@@ -122,3 +122,15 @@ test("Camera output paths avoid fixed megapixel and duration quotas without remo
  assert.match(read("CameraVisionDialog.kt"),/setFileSizeLimit\(recordingBudget\)/);
  assert.match(read("CameraAccelerators.kt"),/result.setPixels\(out,tw\+1,tw,x0,y0,cw,ch\)/);
 });
+
+ test("Voice and Audio shares a compact diagnostics action without auto-starting Malay on tab entry",()=>{
+ const voice=read("VoiceModelsContent.kt");
+ const settings=read("AksaraSettings.kt");
+ const voiceSettings=settings.slice(settings.indexOf('"Voice & Audio" -> {'),settings.indexOf('"Tentang Aksara" -> {',settings.indexOf('"Voice & Audio" -> {')));
+ assert.match(voiceSettings,/VoiceModelsContent\(state.busy\)/);
+ assert.match(voiceSettings,/AksaraText\(uiLabel\("Diagnostics","Diagnostik"\),Modifier.weight\(1f\)/);
+ assert.match(voiceSettings,/AksaraButton\(uiLabel\("Check","Semak"\),\{expanded="Voice Diagnostics"\}/);
+ assert.doesNotMatch(voice.slice(0,voice.indexOf("AksaraGlobalSelector")),/owner\.start|attemptedDefault/);
+ assert.match(voice,/code=="en"\|\|code in installed/);
+ assert.match(voice,/LocalVoiceTranslation\.download\(code\)/);
+});
