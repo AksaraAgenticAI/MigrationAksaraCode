@@ -195,9 +195,16 @@ internal class AksaraSpeechInput(private val context:Context){
                     val safeReconnect=SpeechReconnectPolicy.allowed(code,reconnects,purpose,stopping,speechStarted,partial.isNotBlank())
                     release(clearTranscript=false)
                     if(captured.isNotBlank()){
-                        // Preserve captured text; never replay audio owned by the Android recognizer.
-                        error="Recognition interrupted; captured text retained"
-                        capturedCallback?.invoke(if(purpose=="dictation")listOf(committed,captured).filter{it.isNotBlank()}.joinToString(" ") else captured)
+                        // Partial text belongs to this logical session even when the
+                        // service fails before delivering a final utterance.
+                        sessionSegments.add(captured)
+                        committed=sessionSegments.text()
+                        val releasedGeneration=generation
+                        capturedCallback?.invoke(if(purpose=="dictation")committed else captured)
+                        if(generation==releasedGeneration&&purpose!="hold"){
+                            startAttempt(purpose,language,allowSystemRecognition,0,onResult,reuseSupport=true)
+                            if(purpose=="dictation")partial=committed
+                        }
                         return
                     }
                     if((code==SpeechRecognizer.ERROR_NO_MATCH||code==SpeechRecognizer.ERROR_SPEECH_TIMEOUT)&&!stopping&&purpose!="hold"){
