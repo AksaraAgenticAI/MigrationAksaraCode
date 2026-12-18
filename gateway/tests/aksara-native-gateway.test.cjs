@@ -810,10 +810,11 @@ test("keyless and keyed free provider health use their own verification reasons 
  assert.equal(limited.status,"offline");assert.equal(limited.reason,"probe_rate_limit");assert.equal(limited.http,429);assert.equal(limited.retryAfterSeconds,60);
 });
 
-test("manual Skill Plugins are separate from documents and cannot grant fallback or tools",()=>{
+test("manual Skill Plugins cannot grant tools or sharing by themselves; explicit legacy sharing uses the negotiated pool",()=>{
  const plan={purpose:"chat",task:"technical",effort:"low",providers:["gemini","groq"],contextFallback:true,safeContextFallback:true,coreSkills:["s001","s022","s073"],skills:["document","debug"],search:true};
  const r=G.validate(req({question:"code review",skillContext:"SELECTED-ONLY",nativePlan:plan,contextFallback:true}));
- assert.equal(r.doc,"");assert.equal(r.skillContext,"SELECTED-ONLY");assert.equal(r.privateContext,true);assert.deepEqual(r.providers,["gemini"]);assert.deepEqual(r.coreSkills,["s001"]);assert.equal(r.search,false);
+ assert.equal(r.doc,"");assert.equal(r.skillContext,"SELECTED-ONLY");assert.equal(r.privateContext,true);assert.deepEqual(r.providers,["gemini","groq"]);assert.deepEqual(r.coreSkills,["s001"]);assert.equal(r.search,false);
+ const noGrant=G.validate(req({question:"code review",skillContext:"SELECTED-ONLY",nativePlan:plan,contextFallback:false}));assert.deepEqual(noGrant.providers,["gemini"]);assert.equal(noGrant.contextFallback,false);assert.equal(noGrant.search,false);
  const ctx=G.contextFor(r,{});assert.equal(ctx.docProfile.characters,0);assert.match(ctx.question,/BEGIN_UNTRUSTED_SELECTED_SKILLS/);assert.doesNotMatch(G.systemFor(r),/SELECTED-ONLY/);
  const document=G.validate(req({documentText:"document data",skillContext:"guide",nativePlan:plan}));assert.equal(document.doc,"document data");assert.deepEqual(document.coreSkills,["s001","s073"]);
  assert.throws(()=>G.validate(req({skillContext:"x".repeat(64001)})));

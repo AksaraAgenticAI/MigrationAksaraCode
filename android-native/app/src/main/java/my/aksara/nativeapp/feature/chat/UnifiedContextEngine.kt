@@ -629,12 +629,20 @@ internal class UnifiedContextEngine(
             }
             return found.distinct()
         }
-        internal fun visibleAssistantText(raw:String):String{
+        /** Presentation only: do not expose a possible internal header while its
+         * bytes are arriving. A diverging literal prefix is released unchanged.
+         * Completed transcripts and provenance remain authoritative. */
+        internal fun visibleAssistantText(raw:String,streaming:Boolean=false):String{
             var remaining=raw
             while(true){
                 val candidate=remaining.trimStart()
-                val marker=displayMarkers.firstOrNull{candidate==it||candidate.startsWith(it+"\n")||candidate.startsWith(it+"\r\n")}?:return remaining
-                remaining=candidate.removePrefix(marker).trimStart()
+                val marker=displayMarkers.firstOrNull{candidate==it||candidate.startsWith(it+"\n")||candidate.startsWith(it+"\r\n")}
+                if(marker!=null){
+                    remaining=candidate.removePrefix(marker).trimStart()
+                    continue
+                }
+                if(streaming&&candidate.isNotEmpty()&&displayMarkers.any{it.startsWith(candidate)||candidate==it+"\r"})return ""
+                return remaining
             }
         }
         private const val MAX_GRAPH_CONCEPTS = 8

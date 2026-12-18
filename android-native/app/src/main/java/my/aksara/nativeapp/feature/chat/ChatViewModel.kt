@@ -223,10 +223,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun setMode(mode: String) { if(!archiveMutation&&!state.value.busy&&mode in listOf("cahaya","adaptive","gelap")) { thinkingPrefs.edit().putString("mode",mode).apply(); mutable.update { it.copy(mode = mode) } } }
     private suspend fun ensureUnifiedContextEngine(): UnifiedContextEngine? = derivedContext.ensureUnifiedContextEngine()
 
-    private suspend fun contextFingerprint(messages: List<Message>): String = withContext(Dispatchers.Default) {
-        ChatContextFingerprint.compute(messages) { ensureActive() }
-    }
-
     private suspend fun persistContext() = persistence.persistContext()
     private suspend fun commitOwnerMemory(before:SavedConversationContext,next:SavedConversationContext) =
         persistence.commitOwnerMemory(before,next){savedContext=it}
@@ -917,7 +913,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             val engine = derivedContext.readyEngine()
                             val corpus = state.value.archive.filterNot{it.id==user.id||it.id==assistant.id}
                             val retrieval = engine?.let{derivedContext.retrieveReady(it,previous,corpus,localQuestion,
-                                contextFingerprint(corpus),16_000,24,savedContext.learning.factStamps,savedContext.memoryNotes,state.value.sessionStarts)}
+                                16_000,24,savedContext.learning.factStamps,savedContext.memoryNotes,state.value.sessionStarts)}
                             if(retrieval!=null){
                                 localHistory = retrieval.history
                                 notes=ContextPolicy.selectMemory(savedContext.memoryNotes,localQuestion,savedContext.learning,
@@ -1170,7 +1166,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             val engine=derivedContext.readyEngine()
                             val began=android.os.SystemClock.elapsedRealtime()
                             val semanticCorpus=state.value.archive.filterNot{it.id==user.id||it.id==assistant.id}
-                            val retrieval=engine?.let{derivedContext.retrieveReady(it,previous,semanticCorpus,question,contextFingerprint(semanticCorpus),ChatGptPlanRouting.historyBudget(question,previous.size),24,savedContext.learning.factStamps,savedContext.memoryNotes,state.value.sessionStarts)}
+                            val retrieval=engine?.let{derivedContext.retrieveReady(it,previous,semanticCorpus,question,ChatGptPlanRouting.historyBudget(question,previous.size),24,savedContext.learning.factStamps,savedContext.memoryNotes,state.value.sessionStarts)}
                             if(retrieval!=null){
                                 val ids=retrieval.history.map{it.id}.toSet()
                                 preferredPlanIds=ids
@@ -1639,21 +1635,22 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 var indexedSemanticCorpus: List<Message> = emptyList()
                 var localSemanticFactTopics: List<String> = emptyList()
                 var localSemanticSkillTopics: List<String> = emptyList()
+                val foregroundRecallStarted=android.os.SystemClock.elapsedRealtime()
                 if (!isolatedContext && !publicOnly && ContextPolicy.canRankHistory(question, state.value.archive.size, savedContext.memoryNotes) &&
                     savedContext.memoryEnabled && contextReadable && episode == null &&
                     NativeResourceGovernor.allowEmbeddingWork(getApplication<Application>())) {
                     try {
                         mutable.update { it.copy(responsePhase = "recall") }
                         val engine = derivedContext.readyEngine()
-                        val semanticCorpus = state.value.archive.filterNot{it.id==user.id||it.id==assistant.id}
-                        val retrievalStarted=android.os.SystemClock.elapsedRealtime()
-                        val retrieval=engine?.let{derivedContext.retrieveReady(it,previous,semanticCorpus,question,contextFingerprint(semanticCorpus),
+                        val semanticCorpus = if(engine==null)emptyList() else state.value.archive.filterNot{it.id==user.id||it.id==assistant.id}
+                        val retrieval=engine?.let{derivedContext.retrieveReady(it,previous,semanticCorpus,question,
                             personalContextLimits?.chars ?: NativeMemoryIntegrity.memoryBudget(question,completed.size),personalContextLimits?.turns ?: 24,
-                            savedContext.learning.factStamps,inferenceMemoryNotes,state.value.sessionStarts)}
+                            savedContext.learning.factStamps,inferenceMemoryNotes,state.value.sessionStarts,
+                            budgetMs=(1500L-(android.os.SystemClock.elapsedRealtime()-foregroundRecallStarted)).coerceAtLeast(0L))}
+                        mutable.update{it.copy(lastRetrievalMs=android.os.SystemClock.elapsedRealtime()-foregroundRecallStarted)}
                         if(retrieval!=null){
                             indexedSemanticCorpus=semanticCorpus
                             mutable.update { it.copy(
-                                lastRetrievalMs = android.os.SystemClock.elapsedRealtime() - retrievalStarted,
                                 lastSemanticMatches = retrieval.semanticMatches.size,
                                 lastGraphMatches = retrieval.graphMatches.size
                             ) }
@@ -1679,9 +1676,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val semanticTopics=if(!savedContext.learning.semanticEnabled)emptyList()
                 else if(semanticContextEngine!=null)localSemanticSkillTopics
                 else if(personalSession==null&&!isolatedContext&&question.length in 4..1000&&BuildConfig.NATIVE_CORE_ENABLED&&savedContext.memoryEnabled&&savedContext.learning.semanticEnabled&&AdaptivePoolConsent.allowed(getApplication<Application>())&&NativeResourceGovernor.allowExtraWork(getApplication<Application>())&&effective==null && documentText.isBlank() && !hasPlugin){
-                    try{withTimeoutOrNull(1_200L){NativeSemanticRetrieval.rank(api,question,savedContext.learning)}?:emptyList()}
+                    try{
+                        // Optional cloud skill-topic ranking shares the same existing
+                        // retrieval budget. Never stack another full wait on E5.
+                        val remaining=(1500L-(android.os.SystemClock.elapsedRealtime()-foregroundRecallStarted)).coerceIn(0L,1200L)
+                        if(remaining>0)withTimeoutOrNull(remaining){NativeSemanticRetrieval.rank(api,question,savedContext.learning)}?:emptyList() else emptyList()
+                    }
                     catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
                 }else emptyList()
+                emitChatTiming("foregroundRecallMs="+(android.os.SystemClock.elapsedRealtime()-foregroundRecallStarted))
                 val rawDocumentText = effective?.documentText ?: documentText
                 var documentTextForInference = rawDocumentText
                 if (rawDocumentText.isNotBlank() && !nativeAgent &&

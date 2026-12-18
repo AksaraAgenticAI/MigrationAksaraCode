@@ -1222,7 +1222,7 @@ const val WelcomeText = "Good to see you, curious mind."
                                         onListen=if(message.role=="assistant" && !message.incomplete) ({if(speech.owner==null&&!voiceHolding)listen.toggle(message.id,UnifiedContextEngine.visibleAssistantText(message.text))}) else null,
                                         onCopy={
                                             my.aksara.nativeapp.core.linux.CortexClipboardHistory.copy(
-                                                context,"Aksara",if(message.role=="assistant")UnifiedContextEngine.visibleAssistantText(message.text) else message.text,persist=false
+                                                context,"Aksara",if(message.role=="assistant")UnifiedContextEngine.visibleAssistantText(message.text,streaming=message.incomplete) else message.text,persist=false
                                             )
                                         },
                                         onReuse={draft=it.substringBefore("\n\n[Lampiran: ");editingId=null;autoFollow=true},
@@ -1486,7 +1486,7 @@ const val WelcomeText = "Good to see you, curious mind."
                             AksaraDialogHeader(uiLabel("Select text","Pilih teks"),onBack={dismissOverlay()})
                             Column(Modifier.heightIn(max=320.dp).fillMaxWidth().verticalScroll(rememberScrollState())){
                                 CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(AksaraSemanticColour.primary,AksaraSemanticColour.primary.copy(alpha=.28f))){
-                                    val selectedText=if(selected.role=="assistant")UnifiedContextEngine.visibleAssistantText(selected.text) else selected.text
+                                    val selectedText=if(selected.role=="assistant")UnifiedContextEngine.visibleAssistantText(selected.text,streaming=selected.incomplete) else selected.text
                                     if(!markdownPresentationNeeded(selectedText))SelectionContainer{AksaraText(selectedText,Modifier.fillMaxWidth(),size=15f,line=23.85f)}
                                     else NativeMarkdown(selectedText,Modifier.fillMaxWidth())
                                 }
@@ -1552,7 +1552,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
     val ai=message.role!="user"
     val attachmentSuffix=if(!ai&&message.text.endsWith("]"))message.text.substringAfterLast("\n\n[Lampiran: ","").removeSuffix("]").takeIf{it.isNotBlank()} else null
     val visibleMessage=if(attachmentSuffix!=null)message.text.substringBeforeLast("\n\n[Lampiran: ") else message.text
-    val displayText=if(message.model=="local-philosophy-quote")compactPhilosophyAttribution(visibleMessage) else if(ai)UnifiedContextEngine.visibleAssistantText(visibleMessage) else visibleMessage
+    val displayText=if(message.model=="local-philosophy-quote")compactPhilosophyAttribution(visibleMessage) else if(ai)UnifiedContextEngine.visibleAssistantText(visibleMessage,streaming=message.incomplete) else visibleMessage
     val showActions=!initial && !message.id.startsWith("welcome") && (!message.incomplete||displayText.isNotBlank())
     val actions=if(showActions) buildList {
         if(ai&&onListen!=null)add(MessageContextAction(if(listening)"Stop" else "Listen",if(listening)"stop" else "speaker",onListen))
@@ -1601,7 +1601,7 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                     if(quoteFooter!=null){
                         AksaraText(displayText.substringBeforeLast("\n\n"),Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
                         NativeMarkdown(quoteFooter,Modifier.fillMaxWidth(),alignEnd=true,onMessageLongPress=messageLongPress)
-                    } else if(message.text.isEmpty() && !studio && !video) {
+                    } else if(displayText.isEmpty() && message.incomplete && !studio && !video) {
                         AksaraText("•••",Modifier.fillMaxWidth(),size=15f,line=23f,color=AksaraUnifiedGlass.primary)
                     } else if(!studio && !video && (message.id.startsWith("welcome")||message.provider=="aksara_local" && message.text.startsWith("Puisi Gaya Bebas\n") ||!markdownPresentationNeeded(displayText))) {
                         AksaraText(displayText,Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
