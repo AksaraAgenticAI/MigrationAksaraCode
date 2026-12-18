@@ -984,7 +984,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 else -> it
             }
         },
-        onClose={closeDialog()}
+        onClose={closeDialog()},
+        runtimeEmpty=vm.status=="Setup"&&dialog.substringAfter("Settings:") in setOf("Ubuntu","OpenCode","Hermes","Packages","GitHub","SSH","Doctor")
     ) {
             when(dialog.removePrefix("Settings:")) {
                 "Cortex HUB" -> AksaraSettingsCluster {
@@ -1120,7 +1121,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                         if(transcriptNotice.isNotBlank())Text(transcriptNotice,color=uiTextColor(muted),fontSize=11.sp)
                     }
                 }
-                "Doctor" -> {
+                "Doctor" -> if(vm.status=="Setup")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else {
                     CortexDoctorPanel(vm.status,command={command(it)},recheck={openRuntimeSetup()})
                     CortexModalAction("Self-Diagnostic","activity"){dialog="Self-Diagnostic"}
                     CortexModalAction("Runtime Event Journal","journal"){dialog="Runtime Event Journal"}
@@ -1485,8 +1486,8 @@ private fun CortexTriNode(slot:CortexSlot,health:String,animate:Boolean) {
 }
 
 @Composable
-private fun CortexModal(title:String,onClose:()->Unit,content:@Composable ColumnScope.()->Unit) {
-    val preferred = when(title) {
+private fun CortexModal(title:String,onClose:()->Unit,runtimeEmpty:Boolean=false,content:@Composable ColumnScope.()->Unit) {
+    val preferred = if(runtimeEmpty) androidx.compose.ui.unit.Dp.Unspecified else when(title) {
         "Settings","System Monitor","About Cortex" -> androidx.compose.ui.unit.Dp.Unspecified
         "SSH","Execution Environment" -> androidx.compose.ui.unit.Dp.Unspecified
         "Tutorial Library" -> 620.dp
@@ -1499,11 +1500,11 @@ private fun CortexModal(title:String,onClose:()->Unit,content:@Composable Column
         else -> 260.dp
     }
     AksaraGlassModal(onClose=onClose,preferredHeight=preferred,border=Color.Transparent,bottomAligned=title=="SSH"&&LocalFluidityIme.current,imeAware=title in setOf("SSH","Execution Environment"),refinedWallpaperOptics=title in setOf("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex")) {
-        val compact=title in setOf("Settings","System Monitor","About Cortex") || title in setOf("SSH","Execution Environment")
+        val compact=runtimeEmpty || title in setOf("Settings","System Monitor","About Cortex") || title in setOf("SSH","Execution Environment")
         Column((if(compact)Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {
             AksaraDialogHeader(if(title=="Doctor")"Cortex Doctor" else if(title=="Runtime")"Cortex Runtime" else if(title=="About Cortex")uiLabel("About","Tentang") else title,onClose,size=19f)
             // Tutorial Library owns a bounded LazyColumn; Smart Clipboard keeps its own scroll behavior.
-            val bodyModifier=when(title) {
+            val bodyModifier=if(runtimeEmpty) Modifier.fillMaxWidth() else when(title) {
                 "System Monitor","Settings","About Cortex" -> Modifier.fillMaxWidth()
                 "Cortex HUB" -> Modifier.weight(1f,fill=false)
                 "Tutorial Library" -> Modifier.weight(1f).fillMaxWidth()
@@ -1969,8 +1970,8 @@ private fun CortexGitHubPanel(runtime:String,command:(String)->Unit,onRuntimeSet
             catch(e:CancellationException){throw e}catch(_:Exception){account="Verification Failed"}finally{busy=false}
         }
     }
-    Text(uiLabel("Connection Status","Status Sambungan"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
     if(runtime!="Ready"){CortexRuntimeRequired(runtime,onRuntimeSetup);return}
+    Text(uiLabel("Connection Status","Status Sambungan"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
     for((key,label) in listOf("git" to "Git Runtime","gh" to "GitHub CLI","auth" to "Authentication","helper" to "Credential Helper","ssh" to "SSH Client")) {
         val value=local[key] ?: "Checking"
         CortexStatusLine(label,value)

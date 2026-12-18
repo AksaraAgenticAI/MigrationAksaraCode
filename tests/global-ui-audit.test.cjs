@@ -123,7 +123,9 @@ test("Camera live optical source is isolated from capture, bounded and uses shar
   assert.match(glass,/MAX_COPY_EDGE=480/);
   assert.match(glass,/Image\(sample\.image,contentDescription=null,modifier=modifier\.hazeSource\(backdrop\)/);
   assert.match(glass,/AksaraGlassSurface\(modifier/);
-  assert.match(glass,/role=if\(ready\)LiquidGlassRole\.Floating else LiquidGlassRole\.Row/);
+  assert.match(glass,/role=LiquidGlassRole\.Floating/);
+  assert.match(glass,/fun tint\(\):Color=Color\.Black\.copy\(alpha=\.48f\)/);
+  assert.doesNotMatch(glass,/lightBand|role=if\(ready\)/);
   assert.doesNotMatch(glass,/PixelCopy|ImageAnalysis\.Builder|ImageCapture\.Builder|VideoCapture\.withOutput|RuntimeShader/);
 });
 

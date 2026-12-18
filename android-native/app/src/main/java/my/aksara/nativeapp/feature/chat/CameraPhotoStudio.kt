@@ -116,7 +116,7 @@ internal object CameraPhotoStudio {
     }
 
     private suspend fun edit(context:Context,source:Uri,output:File,transform:suspend (Bitmap)->Bitmap)=withContext(Dispatchers.Default){
-        val input=CameraImagePipeline.decode(context,source,3200,5_000_000L)
+        val input=CameraImagePipeline.decodeFullResolution(context,source,bytesPerPixel=24L)
         try{
             currentCoroutineContext().ensureActive()
             val result=transform(input)

@@ -27,7 +27,7 @@ import java.util.Locale
     var problem by remember{mutableStateOf("")}
     var speechRows by remember{mutableStateOf<List<OfflineSpeechModels.Row>>(emptyList())}
     val progress by owner.progress.collectAsState()
-    val available=remember{runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(app)||SpeechRecognizer.isRecognitionAvailable(app)}.getOrDefault(false)}
+    val available=remember{runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false)}
     var attemptedDefault by remember{mutableStateOf(false)}
     LaunchedEffect(tab,owner.job,chatBusy){
         if(tab=="Speech"&&owner.job==null){
@@ -51,14 +51,12 @@ import java.util.Locale
     }
     AksaraGlobalSelector(listOf("Speech","Translation"),tab){tab=it}
     if(tab=="Speech"){
-        val selected=OfflineSpeechModels.selectionRequested(app)
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
                 AksaraText("Android Speech",size=14f,weight=600)
-                AksaraText(uiLabel("System Engine","Enjin sistem"),size=11f,color=AksaraSemanticColour.secondary)
+                AksaraText(uiLabel("Primary engine","Enjin utama"),size=11f,color=AksaraSemanticColour.secondary)
             }
-            if(selected)AksaraButton(if(available)uiLabel("Use","Guna") else uiLabel("Reset","Tetap semula"),{owner.start(app,"speech:system","Select"){OfflineSpeechModels.select(app,"")}},height=36.dp,enabled=owner.job==null&&!chatBusy)
-            else AksaraText(uiStatusLabel(if(available)"Default" else "Unavailable"),size=11f,color=AksaraSemanticColour.status(if(available)"Default" else "Unavailable"))
+            AksaraText(uiStatusLabel(if(available)"Default" else "Unavailable"),size=11f,color=AksaraSemanticColour.status(if(available)"Default" else "Unavailable"))
         }
         speechRows.forEach{row->
             val c=row.candidate
@@ -67,7 +65,7 @@ import java.util.Locale
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                     AksaraText(c.name,size=14f,weight=600)
-                    AksaraText(size,size=11f,color=AksaraSemanticColour.secondary)
+                    AksaraText(size+if(row.available&&row.installed)" · "+uiLabel("Fallback","Sandaran") else "",size=11f,color=AksaraSemanticColour.secondary)
                     if(working&&owner.operation=="Download"){
                         val amount=progress
                         val label=if(owner.networkWaiting)uiStatusLabel("Waiting for Network") else if(amount!=null&&amount.second>0)uiStatusLabel("Downloading")+" · "+(amount.first*100/amount.second)+"%" else uiStatusLabel("Downloading")
@@ -76,9 +74,12 @@ import java.util.Locale
                 }
                 if(working&&owner.operation=="Download")AksaraButton(uiLabel("Cancel","Batal"),owner::cancel,Modifier.widthIn(min=84.dp),height=36.dp)
                 else if(!row.available)AksaraText(uiStatusLabel(row.status),size=11f,color=AksaraSemanticColour.status(row.status))
-                else if(row.selected)AksaraText(uiStatusLabel("Default"),size=11f,color=AksaraSemanticColour.status("Default"))
+                else if(row.selected){
+                    AksaraText(uiLabel("Notes on","Nota aktif"),size=11f)
+                    AksaraButton(uiLabel("Delete","Padam"),{owner.start(app,"speech:"+c.id,"Delete"){OfflineSpeechModels.select(app,"")?:OfflineSpeechModels.remove(app,c.id)}},Modifier.widthIn(min=84.dp),contentColor=AksaraSemanticColour.error,height=36.dp,enabled=owner.job==null&&!chatBusy)
+                }
                 else if(row.installed){
-                    AksaraButton(uiLabel("Use","Guna"),{owner.start(app,"speech:"+c.id,"Select"){OfflineSpeechModels.select(app,c.id)}},height=36.dp,enabled=owner.job==null&&!chatBusy)
+                    AksaraButton(uiLabel("Use for notes","Guna untuk nota"),{owner.start(app,"speech:"+c.id,"Select"){OfflineSpeechModels.select(app,c.id)}},height=36.dp,enabled=owner.job==null&&!chatBusy)
                     AksaraButton(uiLabel("Delete","Padam"),{owner.start(app,"speech:"+c.id,"Delete"){OfflineSpeechModels.remove(app,c.id)}},Modifier.widthIn(min=84.dp),contentColor=AksaraSemanticColour.error,height=36.dp,enabled=owner.job==null&&!chatBusy)
                 }else AksaraButton(uiLabel("Download","Muat turun"),{owner.start(app,"speech:"+c.id,"Download"){OfflineSpeechModels.download(app,c.id,owner::report)}},Modifier.widthIn(min=84.dp),height=36.dp,enabled=owner.job==null&&!chatBusy)
             }
@@ -96,7 +97,7 @@ import java.util.Locale
                     AksaraText(if(code=="en")uiLabel("Built-in","Terbina dalam") else if(code=="ms")uiStatusLabel("Default")+" · ~30 MB" else "~30 MB",size=11f,color=AksaraSemanticColour.secondary)
                 }
                 val label=when{working->if(owner.operation=="Delete")"Removing" else if(owner.networkWaiting)"Waiting for Network" else "Downloading";ready->"Installed";!statusKnown->"Checking";else->"Not installed"}
-                AksaraText(uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
+                if(label!="Not installed")AksaraText(uiStatusLabel(label),size=11f,color=AksaraSemanticColour.status(label))
                 if(working&&owner.operation=="Download"){
                     AksaraButton(uiLabel("Stop waiting","Henti menunggu"),owner::cancel,Modifier.widthIn(min=84.dp),height=36.dp)
                 }else if(statusKnown&&!working&&code!="en"&&(!ready||code!="ms")){
@@ -144,9 +145,9 @@ import java.util.Locale
         }
     }
     AksaraText(uiLabel("Speech Engine","Enjin pertuturan"),size=14f,weight=600)
-    VoiceDiagnosticRow("Android Speech",if(OfflineSpeechModels.selectionRequested(app))"Not selected" else if(runCatching{SpeechRecognizer.isRecognitionAvailable(app)||SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false))"Default" else "Unavailable")
+    VoiceDiagnosticRow("Android Speech",if(runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false))"Default" else "Unavailable")
     VoiceDiagnosticRow(uiLabel("System Speech Fallback","Sandaran pertuturan sistem"),if(my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.allowed(app))"On" else "Off")
-    whisper?.forEach{row->VoiceDiagnosticRow(row.candidate.name,if(row.selected)"Selected" else row.status)}
+    whisper?.forEach{row->VoiceDiagnosticRow(row.candidate.name,row.status)}
     if(whisper==null)VoiceDiagnosticRow("Whisper","Unverified")
     AksaraText(uiLabel("Translation","Terjemahan"),size=14f,weight=600)
     LocalVoiceTranslation.languages.forEach{(code,name)->

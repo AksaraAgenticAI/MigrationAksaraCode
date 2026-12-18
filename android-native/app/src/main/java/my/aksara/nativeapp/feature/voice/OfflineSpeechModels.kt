@@ -76,9 +76,10 @@ internal object OfflineSpeechModels {
     }
     fun selectionRequested(app:Application):Boolean=prefs(app).getString("selected_speech","")=="whisper-base-q5"
     suspend fun hasSelected(app:Application):Boolean=rows(app).any{it.selected}
-    suspend fun transcribe(app:Application,file:File,language:String="ms",onPreparing:(Boolean)->Unit={},onProgress:(Int,Int)->Unit={_,_->}):String=mutex.withLock{
+    suspend fun fallbackReady(app:Application):Boolean=rows(app).any{it.candidate.id=="whisper-base-q5"&&it.available&&it.installed}
+    suspend fun transcribe(app:Application,file:File,language:String="ms",fallbackModel:Boolean=false,onPreparing:(Boolean)->Unit={},onProgress:(Int,Int)->Unit={_,_->}):String=mutex.withLock{
         val catalog=catalog(app)
-        val id=prefs(app).getString("selected_speech","")
+        val id=if(fallbackModel)"whisper-base-q5" else prefs(app).getString("selected_speech","")
         val candidate=catalog.candidates.firstOrNull{it.id==id}?:error("Select an offline speech model")
         check(available(catalog,candidate))
         val artifact=candidate.artifact?:error("Model unavailable")

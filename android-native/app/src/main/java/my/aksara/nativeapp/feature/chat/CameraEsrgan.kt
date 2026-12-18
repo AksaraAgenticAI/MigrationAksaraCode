@@ -46,19 +46,12 @@ internal object CameraEsrgan {
         fun guard() {
             require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
             val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-            require(!memory.lowMemory && memory.availMem >= 384L*1024*1024) { "Memori tidak mencukupi." }
+            require(!memory.lowMemory) { "Memori tidak mencukupi." }
         }
         guard()
         val model = context.assets.open(ASSET).use { it.readBytes() }
         check(MessageDigest.getInstance("SHA-256").digest(model).joinToString("") { "%02x".format(it.toInt() and 255) } == HASH)
-        val source = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver,uri)) { decoder,info,_ ->
-            val w = info.size.width; val h = info.size.height
-            val limit = if (upscale) 750_000L else 8_000_000L
-            require(w in 1..4096 && h in 1..4096 && w.toLong()*h <= limit) {
-                if (upscale) "AI 4x memerlukan imej maksimum 0.75 MP." else "AI Restore memerlukan imej maksimum 8 MP."
-            }
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        }
+        val source=CameraImagePipeline.decodeFullResolution(context,uri,bytesPerPixel=if(upscale)76L else 16L,extra=384L*1024*1024,scale=if(upscale)4 else 1)
         try {
             val w = source.width; val h = source.height; val scale = if (upscale) 4 else 1
             val output = Bitmap.createBitmap(w*scale,h*scale,Bitmap.Config.ARGB_8888)
@@ -68,7 +61,7 @@ internal object CameraEsrgan {
                         val inputName = session.inputNames.single()
                         val shape = (session.inputInfo[inputName]?.info as? TensorInfo)?.shape ?: error("ESRGAN input missing")
                         val nhwc = layout(shape,TILE)
-                        val patch = FloatArray(TILE*TILE*3)
+                        val patch = java.nio.ByteBuffer.allocateDirect(TILE*TILE*3*4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
                         val sourceRow = IntArray(w)
                         val row = IntArray(CORE*scale)
                         for (y0 in 0 until h step CORE) for (x0 in 0 until w step CORE) {
@@ -78,10 +71,11 @@ internal object CameraEsrgan {
                                 source.getPixels(sourceRow,0,w,0,sy,w,1)
                                 for (x in 0 until TILE) {
                                     val p = sourceRow[(x0+x-PAD).coerceIn(0,w-1)]
-                                    for (c in 0..2) patch[CameraEsrganMath.index(nhwc,TILE,x,y,c)] = (p ushr (16-8*c) and 255)/255f
+                                    for (c in 0..2) patch.put(CameraEsrganMath.index(nhwc,TILE,x,y,c),(p ushr (16-8*c) and 255)/255f)
                                 }
                             }
-                            OnnxTensor.createTensor(env,FloatBuffer.wrap(patch),shape).use { tensor ->
+                            patch.rewind()
+                            OnnxTensor.createTensor(env,patch,shape).use { tensor ->
                                 session.run(mapOf(inputName to tensor)).use { result ->
                                     val t = result[0] as? OnnxTensor ?: error("ESRGAN output missing")
                                     val outLayout = layout((t.info as TensorInfo).shape,OUT)

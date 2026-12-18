@@ -377,6 +377,7 @@ jobs:
           mkdir -p delivery
           python3 android-native/ci/verify_local_generative_apk.py "$apk" --enabled > delivery/local-generative-apk.json
           python3 android-native/ci/verify_whisper_apk.py "$apk" > delivery/whisper-apk.json
+          python3 android-native/ci/verify_camera_accelerators.py "$apk" --payload-only > delivery/camera-payload-verification.txt
           cp "$apk" delivery/Aksara-Basic-arm64.apk
           python3 android-native/ci/verify_dual_distribution.py --release-tag "$apk" workstation-payload/bootstrap-arm64.tar.zst workstation-payload/workstation-manifest.json "$GITHUB_SHA" "$GITHUB_RUN_ID"
           python3 android-native/ci/inventory_release_payload.py \
@@ -401,7 +402,7 @@ jobs:
               cp -a "android-native/$component/build/test-results/testDebugUnitTest/." "$dest/"
             done
           fi
-          (cd delivery && sha256sum -- *.apk APK-SIGNATURE.txt APK-METADATA.txt SOURCE-COMMIT.txt local-generative-apk.json release-payload-inventory.json release-payload-inventory.csv ubuntu-package-verification.json ubuntu-packages.tsv ubuntu-corresponding-source-review.json ubuntu-source-evidence-triage.json rootfs-copyright/*.txt > SHA256SUMS)
+          (cd delivery && sha256sum -- *.apk APK-SIGNATURE.txt APK-METADATA.txt SOURCE-COMMIT.txt local-generative-apk.json camera-payload-verification.txt release-payload-inventory.json release-payload-inventory.csv ubuntu-package-verification.json ubuntu-packages.tsv ubuntu-corresponding-source-review.json ubuntu-source-evidence-triage.json rootfs-copyright/*.txt > SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Aksara-Cortex-Foundation-QA
@@ -458,9 +459,9 @@ jobs:
           title="Aksara AI Beta ARM64 + Online Workstation (QA)"
           distribution="One APK installs the complete verified Cortex workstation online after SETUJU."
           cp workstation-payload/{bootstrap-arm64.tar.zst,tar-cortex-source.tar.gz,tar-compatibility-smoke.txt} delivery/
-          (cd delivery && sha256sum -- "${apks[@]}" bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv ubuntu-package-verification.json tar-cortex-source.tar.gz tar-compatibility-smoke.txt > SHA256SUMS.txt)
+          (cd delivery && sha256sum -- "${apks[@]}" bootstrap-arm64.tar.zst workstation-manifest.json ubuntu-packages.tsv ubuntu-package-verification.json camera-payload-verification.txt tar-cortex-source.tar.gz tar-compatibility-smoke.txt > SHA256SUMS.txt)
           publish=()
-          for file in "${apks[@]}" bootstrap-arm64.tar.zst workstation-manifest.json SHA256SUMS.txt ubuntu-packages.tsv ubuntu-package-verification.json tar-cortex-source.tar.gz tar-compatibility-smoke.txt; do
+          for file in "${apks[@]}" bootstrap-arm64.tar.zst workstation-manifest.json SHA256SUMS.txt ubuntu-packages.tsv ubuntu-package-verification.json camera-payload-verification.txt tar-cortex-source.tar.gz tar-compatibility-smoke.txt; do
             test -s "delivery/$file" && test "$(stat -c %s "delivery/$file")" -lt 2147483648 || { echo "::error::Invalid GitHub release asset: $file"; exit 1; }
             publish+=("delivery/$file")
           done

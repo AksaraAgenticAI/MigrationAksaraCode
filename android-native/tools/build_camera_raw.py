@@ -94,7 +94,10 @@ def main():
     license_dir.mkdir(parents=True, exist_ok=True)
     for filename in ("COPYRIGHT", "LICENSE.CDDL"):
         shutil.copyfile(source / filename, license_dir / filename)
-    shutil.copyfile(archive, license_dir / archive.name)
+    # Preserve compressed source bytes across Android asset packaging. A .gz suffix
+    # may be transformed by asset tooling; the opaque .bin suffix avoids that.
+    (license_dir / archive.name).unlink(missing_ok=True)
+    shutil.copyfile(archive, license_dir / (archive.name + ".bin"))
 
 if __name__ == "__main__":
     main()

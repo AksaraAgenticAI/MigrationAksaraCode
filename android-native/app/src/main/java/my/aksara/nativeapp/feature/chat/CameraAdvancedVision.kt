@@ -63,7 +63,7 @@ internal object CameraAdvancedVision {
         require(nativeReady) { "OpenCV tidak tersedia." }
         val power = context.getSystemService(PowerManager::class.java)
         require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
-        val bitmap = CameraImagePipeline.decode(context, uri, 2400, 4_000_000)
+        val bitmap = CameraImagePipeline.decodeFullResolution(context,uri,bytesPerPixel=64L)
         val rgba = Mat()
         val output = Mat()
         val bgr = Mat()
@@ -111,9 +111,9 @@ internal object CameraAdvancedVision {
             }
             val p = corners ?: error("Sempadan dokumen tidak dikesan.")
             fun distance(a: CameraCorner, b: CameraCorner) = hypot(a.x-b.x,a.y-b.y)
-            val w = max(distance(p[0],p[1]),distance(p[2],p[3])).roundToInt().coerceIn(2,2400)
-            val h = max(distance(p[0],p[3]),distance(p[1],p[2])).roundToInt().coerceIn(2,2400)
-            require(w.toLong()*h <= 5_760_000) { "Dokumen terlalu besar." }
+            val w = max(distance(p[0],p[1]),distance(p[2],p[3])).roundToInt().coerceAtLeast(2)
+            val h = max(distance(p[0],p[3]),distance(p[1],p[2])).roundToInt().coerceAtLeast(2)
+            require(w<=65535&&h<=65535&&w.toLong()*h<=Int.MAX_VALUE/4L){"Output exceeds bitmap dimensions"}
             val src = MatOfPoint2f(*p.map { Point(it.x,it.y) }.toTypedArray())
             val dst = MatOfPoint2f(Point(0.0,0.0),Point(w-1.0,0.0),Point(w-1.0,h-1.0),Point(0.0,h-1.0))
             try {

@@ -25,7 +25,7 @@ internal object CameraSubjectEffects {
             ?: error("Subjek tidak dikesan.")
         currentCoroutineContext().ensureActive()
         check(OpenCVLoader.initLocal()) { "OpenCV tidak tersedia." }
-        val bitmap = CameraImagePipeline.decode(context,uri,1800,2_000_000)
+        val bitmap = CameraImagePipeline.decodeFullResolution(context,uri,bytesPerPixel=96L)
         val mats = mutableListOf<Mat>()
         fun mat() = Mat().also { mats.add(it) }
         try {
