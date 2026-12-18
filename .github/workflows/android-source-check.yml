@@ -330,7 +330,7 @@ jobs:
         working-directory: android-native
         run: ./gradlew --no-daemon :engine:knowledge-graph:testDebugUnitTest
       - name: Prepare disposable Forge API 35 x86_64 emulator
-        if: steps.forge-ir.outputs.enabled == 'true' || github.head_ref == 'sara' || env.AKSARA_COMBINED_QA == 'true'
+        if: env.AKSARA_COMBINED_QA != 'true' && (steps.forge-ir.outputs.enabled == 'true' || github.head_ref == 'sara')
         timeout-minutes: 10
         run: |
           set -euo pipefail
@@ -353,7 +353,7 @@ jobs:
           echo no | avdmanager create avd --force --name forge-api35 --package "system-images;android-35;google_apis;x86_64"
       - name: Run isolated Forge visual and device verification
         id: forge-visual
-        if: steps.forge-ir.outputs.enabled == 'true' || github.head_ref == 'sara' || env.AKSARA_COMBINED_QA == 'true'
+        if: env.AKSARA_COMBINED_QA != 'true' && (steps.forge-ir.outputs.enabled == 'true' || github.head_ref == 'sara')
         timeout-minutes: 18
         run: |
           set -euo pipefail
@@ -379,8 +379,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/local-generative-evidence"
           python3 android-native/ci/verify_local_generative_apk.py android-native/app/build/outputs/apk/debug/app-debug.apk --enabled | tee "$RUNNER_TEMP/local-generative-evidence/apk.json"
-      # Keep the default package for the existing emulator runner. Re-assemble
-      # the same commit with an isolated package only for the downloadable QA APK.
+      - name: Record combined QA verification scope
+        if: env.AKSARA_COMBINED_QA == 'true'
+        run: |
+          echo "Combined QA: Android emulator execution excluded for this draft by owner decision. Source, JVM, build, and APK checks still apply. Physical/device verification is open." >> "$GITHUB_STEP_SUMMARY"
+      # Re-assemble the same commit with an isolated package for the QA APK.
       - name: Assemble isolated combined QA APK after existing gates
         if: env.AKSARA_COMBINED_QA == 'true'
         env:
