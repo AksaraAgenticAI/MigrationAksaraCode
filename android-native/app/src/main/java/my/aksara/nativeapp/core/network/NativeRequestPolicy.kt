@@ -64,7 +64,15 @@ internal object NativeRequestPolicy {
         // their existing contracts; no change to credentials, permission or context share.
         val personalPlainText=personalTextTransport&&!hasSelectedSkills&&!hasDocument&&!hasMedia&&!url&&
             !original.trimStart().startsWith("/")&&out.optString("episodicContext").isBlank()
-        val semanticFirst=(modernPoolRequested||personalPlainText)&&purpose=="chat"&&
+        // Attachment admission is typed; text in the prompt is not a
+        // format, provider, tool or recipient selection for the answer.
+        val selectedContext=hasDocument||hasMedia
+        val typedAttachmentGrant=(out.optString("documentText").isBlank()||out.optBoolean("documentFallbackConsent"))&&
+            (!(hasMedia||(out.optJSONArray("fileUploads")?.length()?:0)>0)||out.optBoolean("imageFallbackConsent"))
+        val attachmentResponse=(personalTextTransport||modernPoolRequested&&typedAttachmentGrant)&&selectedContext&&purpose=="chat"&&
+            !out.optBoolean("nativeSynthesis")&&!out.optBoolean("nativeIntentOnly")&&!out.optBoolean("calculatorOnly")&&
+            !cameraVisionSearchRequested&&!original.trimStart().startsWith("/")&&legacyEpisode.isBlank()
+        val semanticFirst=attachmentResponse||(modernPoolRequested||personalPlainText)&&purpose=="chat"&&
             out.optBoolean("nativeIntentRouting")&&!out.optBoolean("nativeIntentResolved")&&
             !out.optBoolean("nativeSynthesis")&&!cameraVisionSearchRequested
         val domain=if(semanticFirst)"general" else NativeCognitivePlan.domain(q)
@@ -152,6 +160,7 @@ internal object NativeRequestPolicy {
         out.put("cameraVisionSearch", cameraVisionSearch)
         return out.put("nativeProtocol",VERSION).put("nativeReplyEnvelope",2).put("nativePlan",JSONObject()
             .put("purpose",purpose).put("task",task).put("effort",effort).put("visionSearch",cameraVisionSearch)
+            .put("contextAnswerMode",if(attachmentResponse)"provider" else "legacy")
             .put("search",webSearchEnabled&&(isolatedPublicQuery!=null||(!hasSelectedSkills||publicSkillResearch)&&task=="research"&&(!privateContext||contextFallback)&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeCognitivePlan.deniesSearch(q)))
             .put("publicQuery",isolatedPublicQuery?:JSONObject.NULL)
             .put("depth",depth).put("coreSkills",JSONArray(coreSkills)).put("skills",JSONArray(skills)).put("domain",domain).put("format",if(pinnedMemoryProposal||memoryProposalPool||maintenancePool&&purpose=="reflection")"json" else format).put("preferredProvider",out.optString("preferredProvider").takeIf{it in providers}.orEmpty())

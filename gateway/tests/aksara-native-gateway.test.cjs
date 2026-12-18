@@ -2095,3 +2095,25 @@ test("optional terminal usage cannot hold an already completed SSE open",async()
  await readSSE(stream,row=>{finished=row.finish;return true;},{afterTerminal:()=>finished,graceMs:5});
  assert.equal(finished,true);assert.equal(cancelled,true);
 });
+
+test("authorized modern document prompt uses provider semantics without expanding recipients or tools",()=>{
+ const question="Dalam dokumen ni, apa maksud contoh pulangkan objek JSON? Terangkan biasa.";
+ const payload=req({question,documentText:"Sample doc.",equalProviderPool:true,contextFallback:false,documentFallbackConsent:true,
+  nativePlan:{purpose:"chat",task:"technical",effort:"low",format:"json",domain:"coding",reasoning:"analysis",hypothesis:true,
+    contextAnswerMode:"provider",equalProviderPool:true,contextFallback:false,providers:["groq","gemini"],search:true}});
+ const r=G.validate(payload);
+ assert.equal(r.q,question);
+ assert.equal(r.doc,"Sample doc.");
+ assert.equal(r.task,"general");
+ assert.equal(r.effort,"low");
+ assert.equal(r.format,"default");
+ assert.equal(r.domain,"general");
+ assert.equal(r.hypothesis,false);
+ assert.equal(r.search,false);
+ assert.equal(r.url,null);
+ assert.equal(r.contextFallback,false);
+ assert.deepEqual(r.providers,["groq","gemini"]);
+ assert.throws(()=>G.validate({...payload,documentFallbackConsent:false}),/Adaptive context is not authorized/);
+ const legacy=G.validate({...payload,nativePlan:{...payload.nativePlan,contextAnswerMode:"legacy"}});
+ assert.equal(legacy.format,"json");
+});

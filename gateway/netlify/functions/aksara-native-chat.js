@@ -158,20 +158,26 @@ function validate(p){
  const search=webSearchEnabled&&(!!publicQuery||webAllowed&&(explicitWebSearch||!!url&&n.search===true&&(!privateContext||contextFallback)));
  const previousTopic=search&&!skillContext&&/\b(tu|itu|tadi|tersebut|dia|lagi)\b/i.test(q)?history.slice(-18).reverse().find(m=>m.role==="user"&&m.content.length<=100&&!PRIVATE.test(m.content)&&!Cap.safePublicUrl(m.content)&&!/@|https?:/i.test(m.content))?.content:"";
  const webQuery=publicQuery||((previousTopic?previousTopic+" "+q:q).slice(0,180));
- const task=semanticWeb&&!search&&!visionSearch?"general":n.task==="research"&&!url&&!search&&!visionSearch&&!Intent.researchRequested(q)?"general":n.task;
- const effort=semanticWeb&&EFFORT.has(n.effort)?n.effort:Mesh.effort(q,{...n,task},purpose);
- const reasoning=["direct","repair","continuity","analysis"].includes(n.reasoning)?n.reasoning:"direct";
- const domain=["coding","math","science","literature","philosophy","general"].includes(n.domain)?n.domain:"general";
- const format=["json","one_sentence","two_sentences","three_sentences","concise","default"].includes(n.format)?n.format:"default";
+ // This only affects answer planning after actual admission; never a grant
+ // for attachments, tools, web access or a second inference recipient.
+ const providerContextAnswer=equalPool&&modernAdmission&&n.contextAnswerMode==="provider"&&
+    purpose==="chat"&&!!(doc||media.length||files.length)&&!episode&&!visionSearch&&
+    (!doc||p.documentFallbackConsent===true)&&(!(media.length||files.length)||p.imageFallbackConsent===true)&&
+    p.nativeSynthesis!==true&&p.nativeIntentOnly!==true&&p.calculatorOnly!==true&&!q.startsWith("/");
+ const task=(providerContextAnswer||semanticWeb)&&!search&&!visionSearch?"general":n.task==="research"&&!url&&!search&&!visionSearch&&!Intent.researchRequested(q)?"general":n.task;
+ const effort=(providerContextAnswer||semanticWeb)&&EFFORT.has(n.effort)?n.effort:Mesh.effort(q,{...n,task},purpose);
+ const reasoning=!providerContextAnswer&&["direct","repair","continuity","analysis"].includes(n.reasoning)?n.reasoning:"direct";
+ const domain=!providerContextAnswer&&["coding","math","science","literature","philosophy","general"].includes(n.domain)?n.domain:"general";
+ const format=!providerContextAnswer&&["json","one_sentence","two_sentences","three_sentences","concise","default"].includes(n.format)?n.format:"default";
  const preferred=history.length&&providers.includes(n.preferredProvider)?n.preferredProvider:"";
  const synthesis=p.nativeSynthesis===true;
- const parity=Parity.plan(skillContext?{...n,skills:Array.isArray(n.skills)?n.skills.filter(id=>id==="document"&&(doc||files.length)):[]}:n,purpose);
- const coreSkills=CoreSkills.select(n.coreSkills,purpose,{manualGuidance:!!skillContext,document:!!(doc||files.length),media:!!media.length});
+ const parity=Parity.plan(providerContextAnswer?{...n,skills:[]}:skillContext?{...n,skills:Array.isArray(n.skills)?n.skills.filter(id=>id==="document"&&(doc||files.length)):[]}:n,purpose);
+ const coreSkills=CoreSkills.select(providerContextAnswer?[]:n.coreSkills,purpose,{manualGuidance:!!skillContext,document:!!(doc||files.length),media:!!media.length});
  const providerManagedOutput=purpose==="chat"&&!synthesis&&p.nativeIntentOnly!==true&&p.calculatorOnly!==true&&!visionSearch&&n.outputBudgetMode==="provider";
  const outputBudget=providerManagedOutput?null:Mesh.budget(effort,format,n.outputBudget,n.depth);
  const reviewScope=equalPool&&contextFallback&&!modelBlocked&&!episode&&!doc&&!skillContext&&!media.length&&!files.length&&!priorImagePrompt&&!synthesis&&!search&&!url;
- const verify=n.verify===true&&(equalPool?reviewScope:!privateContext)&&purpose==="chat"&&["technical","critical"].includes(n.task);
- return {q,purpose,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,webSearchEnabled,semanticWeb,priorResearchStatus,visionSearch,taskInference,taskRoute,hypothesis:n.hypothesis===true&&purpose==="chat",verify};
+ const verify=!providerContextAnswer&&n.verify===true&&(equalPool?reviewScope:!privateContext)&&purpose==="chat"&&["technical","critical"].includes(n.task);
+ return {q,purpose,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,webSearchEnabled,semanticWeb,priorResearchStatus,visionSearch,taskInference,taskRoute,hypothesis:!providerContextAnswer&&n.hypothesis===true&&purpose==="chat",verify};
 }
 const TASK_GUIDE={
  general:"Jawab maksud sebenar pengguna secara terus. Soalan mudah tidak memerlukan esei.",

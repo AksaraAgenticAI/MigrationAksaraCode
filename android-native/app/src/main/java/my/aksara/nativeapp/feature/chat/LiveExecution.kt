@@ -17,12 +17,51 @@ import my.aksara.nativeapp.core.design.*
 /** Narrow, explicit intent aliases. Never execute code, remote actions or cloud memory by inference. */
 internal object LiveExecutionIntent {
     private fun clean(q:String)=q.trim().trimEnd('?','!','.')
+    private val diagnosticActions=setOf("analisis","audit","periksa","semak","check","inspect","diagnose","diagnosis")
+    private val diagnosticLead=setOf("tolong","cuba","please")
+    private val diagnosticQualifiers=setOf("keadaan","status","kesihatan","semasa","sekarang","current","health","my")
+    private val diagnosticTail=diagnosticQualifiers+setOf("aku","saya","ini","this","now")
+    private val diagnosticConnectors=setOf("dan","and","serta")
+    private val diagnosticTargets=mapOf(
+        "peranti" to "status peranti", "telefon" to "status peranti", "sistem" to "status peranti",
+        "phone" to "status peranti", "device" to "status peranti", "android" to "status peranti",
+        "linux" to "status linux", "kali" to "status linux", "alpine" to "status linux",
+        "ubuntu" to "status linux", "cortex" to "status linux"
+    )
+
+    /** Every clause must request an existing read-only diagnostic, or leave the turn to chat. */
     fun agentObjective(q:String):String? {
-        val text=clean(q)
-        if(text.length>300 || text.contains('\n'))return null
-        val match=Regex("^(?:tolong )?(?:analisis|audit|periksa secara mendalam) (?:keadaan |status )?(peranti|telefon|sistem|linux|kali|alpine)(?: aku)?(?: dan (?:status )?(linux|kali|alpine|peranti|telefon)(?: aku)?)?$",RegexOption.IGNORE_CASE).matchEntire(text)?:return null
-        fun tool(value:String)=if(value.lowercase() in setOf("linux","kali","alpine"))"status linux" else "status peranti"
-        return listOf(match.groupValues[1],match.groupValues[2]).filter{it.isNotBlank()}.map(::tool).distinct().joinToString(" dan ")
+        val text=clean(q).lowercase(java.util.Locale.ROOT)
+        fun parse(input:String):String? {
+            val words=input.replace(",", " dan ").replace(":", " ").split(' ', '\t', '\r', '\n').filter(String::isNotBlank)
+            var index=0
+            fun peek()=words.getOrNull(index)
+            fun consume(value:String)=if(peek()==value){index++;true}else false
+            fun directive():Boolean {
+                while(peek() in diagnosticLead)index++
+                when(peek()){
+                    "boleh","bolehkah","can","could"->{index++;if(!consume("kau"))consume("you")}
+                }
+                if(peek() !in diagnosticActions)return false
+                index++
+                if(words.getOrNull(index)=="secara"&&words.getOrNull(index+1)=="mendalam")index+=2
+                return true
+            }
+            if(!directive())return null
+            val targets=linkedSetOf<String>()
+            while(true){
+                while(peek() in diagnosticQualifiers)index++
+                targets.add(diagnosticTargets[peek()?:return null]?:return null)
+                index++
+                while(peek() in diagnosticTail)index++
+                if(index==words.size)return targets.joinToString(" dan ")
+                if(peek() !in diagnosticConnectors)return null
+                while(peek() in diagnosticConnectors)index++
+                val nextClause=index
+                if(!directive())index=nextClause
+            }
+        }
+        return parse(text)?:if('\n' in text)parse(text.lineSequence().map(String::trim).filter(String::isNotEmpty).joinToString(" dan ")) else null
     }
     fun nativeQuestion(q:String):String {
         val text=clean(q)

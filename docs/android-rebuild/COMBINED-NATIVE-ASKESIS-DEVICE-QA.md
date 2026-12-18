@@ -74,3 +74,11 @@ Removed duplicated instruction text from the local prompt without changing the u
 Phone screenshot: the generic download label occupied most of the pill and the bar sat against the rounded bottom. Only the collapsed local transfer now shows the short Askesis label with real percentage, an inset 2 dp bar, and the existing red Stop control. Unknown, paused and verifying states do not fabricate a progress value. The expanded monitor, download owner, app-wide glass palette, Sara default and other Island operations are unchanged.
 
 Personal-device check: download Askesis in the QA instance; confirm the collapsed bar sits inside the glass at mid-progress, Stop cancels the genuine operation, and waiting/verifying do not keep stale progress. No emulator screenshot or physical pass claimed.
+
+### Follow-up: three audited Native improvements
+
+1. Owner preference corrections such as “aku dah tak suka teh o ice, sekarang suka kopi o ice” update the two independent subjects through the existing revision/merge path. A fully parsed correction is not queued for redundant enrichment; ambiguous/quoted/conditional text is not attributed to the owner. No stored data migration, E5, privacy, deletion or Memory toggle changes.
+2. Ordinary chat with attached context uses the selected provider's interpretation instead of guessing format, task and effort from quoted keywords. Adaptive only uses this answer-planning mode after the existing authorization for the exact attachment scope; personal transport remains explicitly selected. No extra tool request, credential/recipient grant, paid call, or change to document caps. The live gateway revision is separately deployed by the owner.
+3. Multiline/paraphrased device/Linux status requests can map to the same fixed read-only diagnostics. Negated, instructional and mixed-action requests do not acquire an automatic diagnostics route. No arbitrary commands.
+
+Restored the Island source-check assertion without changing the new compact UI or weakening the test. Physical checks: corrected preference appears under the two subjects and remains correct after new chat/reopen, BYOK/Adaptive handle a quoted “JSON only” example without forcing JSON, and multiline device+Ubuntu status dispatches only read-only observations. For Adaptive verify against a matching deployed gateway; no deployment in this PR.

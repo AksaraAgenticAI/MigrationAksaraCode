@@ -405,7 +405,7 @@ internal object AksaraMemoryProfile {
     internal fun deferredEnrichmentSources(existing:List<String>,sourceId:String,question:String,
                                            explicitSave:Boolean,nativeDeterministic:Boolean):List<String> =
         if(explicitSave||nativeDeterministic||sourceId.isBlank()||sourceId in existing||
-            synthesisPrompt(question)==null)existing else existing+sourceId
+            revisedPreferenceCandidates(question).isNotEmpty()||synthesisPrompt(question)==null)existing else existing+sourceId
 
     internal fun synthesisSlices(question:String):List<String> {
         if(synthesisPrompt(question)==null)return emptyList()
@@ -526,9 +526,50 @@ internal object AksaraMemoryProfile {
         val label=if(negative) "Kurang gemar " else "Suka "
         return Candidate(key,label+subject,preference)
     }
+    /** A complete owner correction can revise more than one independent subject.
+     * Unclear clauses stay on the existing semantic proposal path. */
+    private fun revisedPreferenceCandidates(input:String):List<Candidate>{
+        val q=correctionPrefix.replaceFirst(input.trim().trimEnd('.','!'),"").trim()
+        if(!safeNatural(q)||nonAssertionFrame(q))return emptyList()
+        val owners=setOf("aku","saya","i")
+        val aspect=setOf("dah","sudah","sekarang","kini","now")
+        val contrast=setOf("tapi","tetapi","namun","but")
+        val clauses=mutableListOf<MutableList<String>>(mutableListOf())
+        val word=StringBuilder()
+        fun endClause(){if(clauses.last().isNotEmpty())clauses.add(mutableListOf())}
+        fun flushWord(){
+            if(word.isEmpty())return
+            val token=word.toString()
+            word.clear()
+            if(token.lowercase(Locale.ROOT) in contrast)endClause() else clauses.last().add(token)
+        }
+        for(c in q){
+            if(c.isWhitespace()||c==','||c==';'){
+                flushWord()
+                if(c==','||c==';')endClause()
+            }else word.append(c)
+        }
+        flushWord()
+        val parts=clauses.filter{it.isNotEmpty()}
+        val first=parts.firstOrNull()?.dropWhile{it.equals("btw",true)}?:return emptyList()
+        if(first.firstOrNull()?.lowercase(Locale.ROOT) !in owners)return emptyList()
+        var temporal=false
+        val rows=parts.mapIndexed{index,part->
+            val start=if(index==0)first else part
+            val body=start.dropWhile{token->
+                val key=token.lowercase(Locale.ROOT)
+                if(key in aspect)temporal=true
+                key in owners||key in aspect
+            }.joinToString(" ")
+            preferenceCandidate("aku "+body)?:return emptyList()
+        }
+        return if(parts.size>1||temporal)rows else emptyList()
+    }
+
     /** Enumerated preferences have independent revision keys. Keep ambiguous
      * prose and mixed-polarity clauses on the existing semantic proposal path. */
     private fun preferenceCandidates(input:String):List<Candidate>{
+        revisedPreferenceCandidates(input).takeIf{it.isNotEmpty()}?.let{return it}
         val q=input.trim().trimEnd('.','!')
         val m=preferenceStatement.matchEntire(q)?:return emptyList()
         val polarity=m.groupValues[1]

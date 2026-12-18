@@ -5,6 +5,27 @@ import org.junit.Test
 import my.aksara.nativeapp.core.storage.Message
 
 class AksaraMemoryProfileTest{
+    @Test fun compoundPreferenceCorrectionRevisesOldSubjectAndKeepsOtherPreferences(){
+        val old=AksaraMemoryProfile.learn(AksaraMemoryProfile.learn("","Aku suka teh o ice"),"Aku suka relativiti")
+        val text="btw aku dah tak suka teh o ice, sekarang suka kopi o ice"
+        val corrected=AksaraMemoryProfile.learn(old,text)
+        assertEquals(setOf("Minat: teh o ice","Minat: kopi o ice"),AksaraMemoryProfile.factTopics(text).toSet())
+        assertFalse(corrected.contains("=> Suka teh o ice",ignoreCase=true))
+        assertTrue(corrected.contains("=> Kurang gemar teh o ice",ignoreCase=true))
+        assertTrue(corrected.contains("=> Suka kopi o ice",ignoreCase=true))
+        assertTrue(corrected.contains("=> Suka relativiti",ignoreCase=true))
+        assertEquals(3,corrected.lines().filter{it.isNotBlank()}.size)
+        assertTrue(AksaraMemoryProfile.deferredEnrichmentSources(emptyList(),"u1",text,false,false).isEmpty())
+        assertEquals("Memori tidak tersedia.",AksaraMemoryProfile.recall("Apa yang kau ingat pasal aku?",corrected,false))
+    }
+    @Test fun preferenceCorrectionDoesNotAttributeOtherPeoplesOrHypotheticalChoicesToOwner(){
+        val old=AksaraMemoryProfile.learn("","Aku suka teh o ice")
+        assertEquals(old,AksaraMemoryProfile.learn(old,"Kalau aku dah tak suka teh o ice, sekarang suka kopi o ice"))
+        val mixed=AksaraMemoryProfile.learn(old,"Aku dah tak suka teh o ice, dia suka kopi o ice")
+        assertFalse(mixed.contains("=> Suka kopi o ice",ignoreCase=true))
+        assertTrue(AksaraMemoryProfile.learn(old,"Aku dah tak suka teh o ice").contains("Kurang gemar teh o ice"))
+    }
+
     @Test fun providerKnowledgeStaysUnverifiedAndCannotReplaceOwnerFacts(){
         val owner=AksaraMemoryProfile.learn("","Nama aku Danish Hakimi")
         val answer=Message("answer-1","assistant","An explanation of the project architecture and the tradeoffs that were discussed.",provider="groq",model="model-a")
