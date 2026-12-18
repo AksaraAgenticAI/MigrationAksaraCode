@@ -203,6 +203,15 @@ class WorkspaceActivityPolicyTest {
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot("chatgpt.plan" to "idle")).isEmpty())
     }
 
+    @Test fun idleDreamingAppearsOnlyWhileWorkIsReported(){
+        val chat=ChatState(memoryEnabled=true)
+        val running=snapshot("dreaming.memory" to "running")
+        assertEquals("Dreaming Memory is working...",activeWorkspaceOperations(chat,running,english=true).single().status)
+        assertTrue(activeWorkspaceOperations(chat.copy(memoryEnabled=false),running).isEmpty())
+        assertTrue(activeWorkspaceOperations(chat,snapshot("dreaming.memory" to "idle")).isEmpty())
+        assertEquals("Chat",activeWorkspaceOperations(chat.copy(busy=true),running).single().label)
+    }
+
     @Test fun connectorProgressUsesCurrentChatAndSeparateConfigurationState(){
         val queued=ChatState(busy=true,responsePhase="native_tool",executionTools=mapOf("mcp.disclosure" to "queued"))
         assertEquals("Awaiting Data Approval",mcpWorkspaceStatus(queued.executionTools,true))

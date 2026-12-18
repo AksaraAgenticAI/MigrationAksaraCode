@@ -227,11 +227,7 @@ internal object LocalModelOperationOwner {
         Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=4.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraIcon("askesis",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
-            Column(Modifier.weight(1f)){
-                AksaraText(ON_DEVICE_MODEL_NAME,size=13f,weight=550)
-                AksaraText(uiStatusLabel(ON_DEVICE_MODEL_STATUS),size=AksaraTypeRole.STATUS.size,
-                    weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(ON_DEVICE_MODEL_STATUS))
-            }
+            AksaraText(ON_DEVICE_MODEL_NAME,Modifier.weight(1f),size=13f,weight=550)
             if(model?.available==true){
                 val id=model.candidate.id
                 if(model.installed)AksaraCompactControl(if(model.selected)active else disable,idle){expanded=!expanded}

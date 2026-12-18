@@ -47,6 +47,19 @@ class LocalChatRouteTest {
         assertFalse(prompt.contains(NativeIdentity.planInstruction))
     }
 
+    @Test fun promptForSmallAdmittedContextKeepsTheFullQuestion(){
+        val notes=(1..18).joinToString("\n"){"owner note $it "+"detail ".repeat(25)}
+        val question="hi, sambung soalan ni"
+        val compact=LocalChatRoute.prompt(question,emptyList(),notes,true,contextTokens=512)
+        assertTrue(compact.endsWith(question))
+        assertTrue(compact.contains("Shaiful Ridhwan"))
+        assertFalse(compact.contains("owner note"))
+        val roomy=LocalChatRoute.prompt(question,emptyList(),notes,true,contextTokens=1536)
+        assertTrue(roomy.contains("owner note 1"))
+        assertFalse(roomy.contains("owner note 18"))
+        assertTrue(roomy.endsWith(question))
+    }
+
     @Test fun explicitLocalPrefixFailsClosedAcrossHistoryEvenWithoutAnswer(){
         assertTrue(LocalChatRoute.requested(" /LOCAL hello"))
         assertEquals("hello",LocalChatRoute.question(" /LOCAL hello"))

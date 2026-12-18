@@ -211,6 +211,9 @@ internal fun chatOperationStatus(chat:ChatState,english:Boolean):String =
 
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null,english:Boolean=false,approvalPending:Boolean=false,saraExperience:Boolean=false):List<WorkspaceActivity> = buildList {
     if(chat.busy) add(WorkspaceActivity("Chat",chatOperationStatus(chat,english),if(chat.saraTurn)UnifiedNotificationEngine.Identity.SARA else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,startedAtElapsedMs=chat.operationStartedElapsedMs,saraStatusId=if(chat.saraTurn)SaraContentCatalog.chatStatusId(chat.responsePhase,approvalPending,chat.executionTools) else null))
+    if(!chat.busy&&chat.memoryEnabled&&runtime.latest["dreaming.memory"]?.status=="running"){
+        add(WorkspaceActivity("Dreaming Memory",ChatResponseLifecycle.label("dreaming_memory",english)))
+    }
     if(runtime.latest["today.navigation"]?.status=="active"){
         val percent=runtime.latest["today.navigation.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val guidance=runtime.latest["today.navigation.guidance"]?.status?.takeUnless{it=="idle"}.orEmpty()
@@ -332,6 +335,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val recoveryLabel=if(recovery==null)null else when(failure){
         "cancelled"->uiLabel("Response stopped","Respons dihentikan")
         "timeout"->uiLabel("Response timed out","Masa respons tamat")
+        "local_inference"->uiLabel("Askesis couldn't reply","Askesis tak dapat menjawab")
         "transport"->uiLabel("Connection interrupted","Sambungan terganggu")
         "backend","provider_unavailable"->uiLabel("Response failed","Respons gagal")
         else->uiLabel("Action needs attention","Tindakan memerlukan perhatian")

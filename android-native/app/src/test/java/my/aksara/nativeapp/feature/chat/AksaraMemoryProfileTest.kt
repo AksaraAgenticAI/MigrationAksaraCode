@@ -14,6 +14,10 @@ class AksaraMemoryProfileTest{
         assertEquals(stored,AksaraMemoryProfile.retainProviderResponse(stored,answer))
         assertTrue(AksaraMemoryProfile.recall("Apa yang kau ingat pasal aku?",stored,true)?.contains("Danish Hakimi")==true)
         assertEquals(2,AksaraMemoryProfile.sections(stored).sumOf{it.entries.size})
+        assertEquals(AksaraMemoryProfile.sections(owner),AksaraMemoryProfile.ownerSummarySections(stored))
+        assertEquals(listOf("Identity: Danish Hakimi"),memoryPresentationSections(stored,true).single().entries)
+        assertFalse(AksaraMemoryProfile.recall("Apa yang kau ingat pasal aku?",stored,true).orEmpty().contains("architecture"))
+        assertTrue(AksaraMemoryProfile.ownerSummarySections(AksaraMemoryProfile.retainProviderResponse("",answer)).isEmpty())
         assertEquals(owner,AksaraMemoryProfile.retainProviderResponse(owner,answer.copy(provider="aksara_local")))
     }
     @Test fun longAndInterruptedProviderResponsesKeepSourceAndDeduplicate(){

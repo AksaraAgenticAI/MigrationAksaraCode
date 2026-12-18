@@ -76,6 +76,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
     private var archiveMutation = false
     private var deferredMemoryJob:Job?=null
+    private var deferredDreamingSignalOwner:Any?=null
     private var deferredTurnMaintenance:(suspend (()->Boolean)->Unit)?=null
     private var journeyGeneration=0L
     @Volatile private var eraseEpoch = 0L
@@ -925,9 +926,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         catch (_: Exception) { derivedContext.resetEngine() }
                         catch (_: LinkageError) { derivedContext.resetEngine() }
                     }
-                    val prompt=LocalChatRoute.prompt(localPromptQuestion,
-                        ContextPolicy.withoutSupersededPairs(localHistory,savedContext.learning.factStamps),
-                        notes,savedContext.memoryEnabled&&contextReadable)
+                    val promptHistory=ContextPolicy.withoutSupersededPairs(localHistory,savedContext.learning.factStamps)
+                    val promptMemoryEnabled=savedContext.memoryEnabled&&contextReadable
+                    var admittedNotes=""
+                    val promptForContext:(Int)->String={ tokens->
+                        if(promptMemoryEnabled)admittedNotes=LocalChatRoute.fittedNotes(notes,localPromptQuestion,tokens)
+                        LocalChatRoute.prompt(localPromptQuestion,promptHistory,notes,promptMemoryEnabled,contextTokens=tokens)
+                    }
                     renderer=pending.startRenderer(this)
                     checkpoint=pending.startCheckpoint(this)
                     inferenceStarted=android.os.SystemClock.elapsedRealtime()
@@ -944,7 +949,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         try {
                             NativeInferenceScheduler.run {
-                                LocalChatRuntime.generate(getApplication<Application>(),prompt,onPhase={phase->
+                                LocalChatRuntime.generate(getApplication<Application>(),promptForContext,onPhase={phase->
                                     if(activeRequestId==requestId)mutable.update{it.copy(responsePhase=phase)}
                                 }){delta->
                                     deltas.trySend(delta)
@@ -968,14 +973,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     if(activeRequestId!=requestId)return@launch
                     val answer=result.answer
                     if(answer==null){
-                        mutable.update{it.copy(error=result.error?:"Inferens setempat gagal.",failedRequests=it.failedRequests+1,
-                            responsePhase="finalizing")}
+                        mutable.update{v->v.copy(error=result.error?:"Inferens setempat gagal.",failedRequests=v.failedRequests+1,
+                            responsePhase="finalizing",messages=v.messages.map{row->
+                                if(row.id==assistant.id)row.copy(failureClass="local_inference")else row
+                            })}
+                        NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_INTERRUPTED)
                     }else{
                         mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)
                             it.copy(text=answer,incomplete=false,provider="aksara_local",model=LocalChatRoute.MODEL)else it},
                             lastProvider="aksara_local",lastModel=LocalChatRoute.MODEL,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
                         if (answer.isNotBlank()) {
-                            contextMaintenance.recordUsage(LocalChatRoute.selectedNotes(notes))
+                            contextMaintenance.recordUsage(LocalChatRoute.selectedNotes(admittedNotes))
                             contextMaintenance.reviewLocal(localQuestion, answer, previous, user, assistant)
                         }
                     }
@@ -1987,7 +1995,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                 provider = message.provider ?: if (failureClass != null) value.nativeTrace?.provider else null,
                                 model = message.model ?: if (failureClass != null) value.nativeTrace?.model else null,
                                 durationMs = message.durationMs ?: elapsed,
-                                failureClass = failureClass
+                                failureClass = failureClass ?: message.failureClass
                             )
                         }
                     })
@@ -2049,33 +2057,50 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val archive=state.value.archive
                 val current={ !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&
                     eraseEpoch==epoch&&savedContext==snapshot&&state.value.archive==archive }
-                val semantic=try{ChatPerformanceTrace.section("aksara.chat.e5_dreaming"){
-                    derivedContext.prepareSemanticDreaming(archive,snapshot.memoryNotes,
-                        snapshot.learning.factStamps,current)
-                }}
-                    catch(e:CancellationException){throw e}
-                    catch(_:Exception){null}catch(_:LinkageError){null}
-                if(!current())return@launch
-                if(semantic!=null&&semantic.indexed>0&&semantic.remaining>0)continue
-                // Optional source-grounded generative enrichment remains additive.
-                val prepared=contextMaintenance.prepareDeferredMemory(archive,
-                    providerProposal=if(AdaptivePoolConsent.allowed(getApplication<Application>())){
-                        { question,prompt,answer -> interpretMemoryCapture(question,prompt,answer) }
-                    }else null){
-                    !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch
-                }?:return@launch
-                if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
-                archiveMutation=true
-                try{
-                    commitOwnerMemory(prepared.first,prepared.second)
-                    if(prepared.first.memoryNotes!=prepared.second.memoryNotes)derivedContext.ownerMemoryChanged(prepared.first.memoryNotes,prepared.second.memoryNotes)
-                }catch(e:CancellationException){throw e}
-                catch(_:Exception){
-                    mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}
-                    return@launch
-                }finally{archiveMutation=false}
-                if(prepared.second.learning.pendingMemorySources.size>=prepared.first.learning.pendingMemorySources.size&&
-                    prepared.second.memoryNotes==prepared.first.memoryNotes)return@launch
+                var announced=false
+                val signalOwner=Any()
+                val onWork:()->Unit={
+                    if(!announced&&current()){
+                        announced=true
+                        deferredDreamingSignalOwner=signalOwner
+                        NativeRuntimeBus.publish("dreaming.memory","running")
+                    }
+                }
+                try {
+                    val semantic=try{ChatPerformanceTrace.section("aksara.chat.e5_dreaming"){
+                        derivedContext.prepareSemanticDreaming(archive,snapshot.memoryNotes,
+                            snapshot.learning.factStamps,onWork=onWork,isCurrent=current)
+                    }}
+                        catch(e:CancellationException){throw e}
+                        catch(_:Exception){null}catch(_:LinkageError){null}
+                    if(!current())return@launch
+                    if(semantic!=null&&semantic.indexed>0&&semantic.remaining>0)continue
+                    // Optional source-grounded generative enrichment remains additive.
+                    if(snapshot.learning.pendingMemorySources.isNotEmpty())onWork()
+                    val prepared=contextMaintenance.prepareDeferredMemory(archive,
+                        providerProposal=if(AdaptivePoolConsent.allowed(getApplication<Application>())){
+                            { question,prompt,answer -> interpretMemoryCapture(question,prompt,answer) }
+                        }else null){
+                        !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch
+                    }?:return@launch
+                    if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
+                    archiveMutation=true
+                    try{
+                        commitOwnerMemory(prepared.first,prepared.second)
+                        if(prepared.first.memoryNotes!=prepared.second.memoryNotes)derivedContext.ownerMemoryChanged(prepared.first.memoryNotes,prepared.second.memoryNotes)
+                    }catch(e:CancellationException){throw e}
+                    catch(_:Exception){
+                        mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}
+                        return@launch
+                    }finally{archiveMutation=false}
+                    if(prepared.second.learning.pendingMemorySources.size>=prepared.first.learning.pendingMemorySources.size&&
+                        prepared.second.memoryNotes==prepared.first.memoryNotes)return@launch
+                }finally{
+                    if(deferredDreamingSignalOwner===signalOwner){
+                        deferredDreamingSignalOwner=null
+                        NativeRuntimeBus.publish("dreaming.memory","idle")
+                    }
+                }
                 // One more E5 pass also indexes newly enriched notes, even when
                 // the optional proposal queue has now been drained.
             }

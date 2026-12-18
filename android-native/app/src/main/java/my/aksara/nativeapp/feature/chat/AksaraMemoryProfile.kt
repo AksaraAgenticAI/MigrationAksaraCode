@@ -672,10 +672,14 @@ internal object AksaraMemoryProfile {
         val safeNotes=NativeMemoryIntegrity.consolidate(notes).lines()
             .filter{NativeMemoryIntegrity.eligibleNote(it)&&(!NativeSemanticRetrieval.blocksMemory(it)||isLocalWebsiteNote(it))&&!LinuxMigrationContext.obsoleteNote(it)}
             .joinToString("\n")
-        val profile=sections(safeNotes).filter{it.title!="Kemahiran Aksara"}
+        val profile=ownerSummarySections(safeNotes).filter{it.title!="Kemahiran Aksara"}
         if(profile.isEmpty())return "Belum ada maklumat profil tersimpan dalam memori."
         return profile.joinToString("\n\n"){section->"**"+section.title+"**\n"+section.entries.joinToString("\n"){"- "+it}}
     }
+    /** Summary and explicit owner recall should never promote archived provider replies. */
+    internal fun ownerSummarySections(notes:String):List<Section> =
+        sections(notes.lineSequence().filterNot{it.trimStart().startsWith(providerKnowledge)}.joinToString("\n"))
+
     fun sections(notes:String):List<Section>{
         val groups=headings.associateWith{mutableListOf<String>()}
         for(line in NativeMemoryIntegrity.consolidate(notes).lines().map{it.trim()}.filter{it.isNotBlank()}){

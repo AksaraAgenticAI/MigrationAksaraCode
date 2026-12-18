@@ -70,7 +70,7 @@ internal object LocalChatRuntime {
             GlobalModelExecution.run { owner.withLock {
                 if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
                 val model=legacyMemoryManager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
-                infer(app,model,prompt,(model.contextTokens/4).coerceIn(128,1024),0f){}.answer
+                infer(app,model,{prompt},(model.contextTokens/4).coerceIn(128,1024),0f){}.answer
             } }
         }
 
@@ -90,18 +90,18 @@ internal object LocalChatRuntime {
                     if(AksaraMemoryProfile.deferredPrompt(trial).toByteArray(Charsets.UTF_8).size<=budget)selected.add(row)
                 }
                 if(selected.isEmpty())return@withLock null
-                val result=infer(app,model,AksaraMemoryProfile.deferredPrompt(selected),output,0f){}.answer
+                val result=infer(app,model,{AksaraMemoryProfile.deferredPrompt(selected)},output,0f){}.answer
                 result?.takeIf{it.isNotBlank()}?.let{selected.map{row->row.first} to it}
             } }
         }
 
-    suspend fun generate(app: Application, prompt: String,onPhase:(String)->Unit={}, onDelta: (String) -> Unit): LocalChatRoute.Result =
+    suspend fun generate(app: Application, promptForContext: (Int)->String,onPhase:(String)->Unit={}, onDelta: (String) -> Unit): LocalChatRoute.Result =
         GlobalModelExecution.run { owner.withLock {
             LocalChatTelemetry.start()
             try{
                 val model = manager(app).selectedDescriptor()
                 val result=if(model==null)LocalChatRoute.Result(error="Activate the downloaded On-Device LLM first.")
-                    else infer(app,model,prompt,128,0.7f,chatTrial=true,onPhase=onPhase,onDelta=onDelta)
+                    else infer(app,model,promptForContext,128,0.7f,chatTrial=true,onPhase=onPhase,onDelta=onDelta)
                 LocalChatTelemetry.finish(if(result.answer!=null)"Completed" else "Failed")
                 result
             }catch(e:CancellationException){
@@ -124,7 +124,7 @@ internal object LocalChatRuntime {
     }
 
     /** The existing native lifecycle is shared by both purposes, not duplicated. */
-    private suspend fun infer(app:Application,model:LocalModelDescriptor,prompt:String,
+    private suspend fun infer(app:Application,model:LocalModelDescriptor,promptForContext:(Int)->String,
                               maxOutputTokens:Int,temperature:Float,chatTrial:Boolean=false,onPhase:(String)->Unit={},onDelta:(String)->Unit):LocalChatRoute.Result {
         if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" })
             return LocalChatRoute.Result(error = "Local Generative memerlukan ARM64.")
@@ -144,9 +144,11 @@ internal object LocalChatRuntime {
             if (loaded is LocalInferenceResult.Failure)
                 return LocalChatRoute.Result(error = "Model setempat gagal dimuat: " + loaded.code.name + (loaded.message?.let{" · "+it}?:""))
             android.util.Log.i("AksaraLocalMemory","loaded pssKiB="+android.os.Debug.getPss())
+            val admittedContext=CpuLocalInferenceEngine.currentContextTokens()?:model.contextTokens
+            val prompt=promptForContext(admittedContext)
             val generationStarted=android.os.SystemClock.elapsedRealtime()
             if(chatTrial){
-                LocalChatTelemetry.loaded(generationStarted-loadStarted,CpuLocalInferenceEngine.currentContextTokens())
+                LocalChatTelemetry.loaded(generationStarted-loadStarted,admittedContext)
                 onPhase("local_generating")
             }
             val first=java.util.concurrent.atomic.AtomicBoolean(false)
