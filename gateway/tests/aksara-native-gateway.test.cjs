@@ -183,6 +183,21 @@ test("unmeasured eligible providers receive bounded ordinary-request exploration
  r.observe("nararouter",true,2000,200,1013);
  assert.equal(r.order(["groq","nararouter"],"low",1014)[0],"groq");
 });
+test("a previously unused provider receives a route after one historical success",()=>{
+ const runtime=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
+ runtime.observe("groq",true,300,200,1000);
+ const first=[];
+ for(let n=0;n<8;n++)first.push(runtime.order(["groq","nararouter"],"low",2000+n)[0]);
+ assert.ok(first.includes("nararouter"));
+ assert.ok(first.includes("groq"));
+});
+test("successful inference clears a real cooldown without creating a success cooldown",()=>{
+ const runtime=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
+ runtime.observe("groq",false,50,429,1000,60);
+ assert.ok(runtime.get("groq",1001).until>1001);
+ runtime.observe("groq",true,200,200,2000);
+ assert.equal(runtime.get("groq",2001).until,0);
+});
 
 test("native parity bounds independent playbooks and reports only heuristic issues",()=>{
  const P=require("../netlify/functions/aksara-native-parity-v5");

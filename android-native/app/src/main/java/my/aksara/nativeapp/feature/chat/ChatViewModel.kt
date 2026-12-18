@@ -534,7 +534,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun showTaskQueueStatus(displayQuestion:String):Boolean = send(SARA_TASK_STATUS_COMMAND,displayQuestion=displayQuestion)
 
     fun send(rawQuestion: String, documentText: String = "", documentName: String = "", media: JSONArray? = null,
-             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false, displayQuestion:String?=null, replaySara:Boolean?=null, selectedSkillIds:List<String> = emptyList()): Boolean {
+             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), pluginContext:String = "", ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false, displayQuestion:String?=null, replaySara:Boolean?=null, selectedSkillIds:List<String> = emptyList(), replayMode:String?=null): Boolean {
+        val requestMode=replayMode?.takeIf{it in setOf("cahaya","adaptive","gelap")}?:state.value.mode
         val webSearchEnabled=ChatWebSearchPreference.enabled()
         val question = SaraPersonalAssistant.route(rawQuestion) ?: rawQuestion
         if (SaraPersonalAssistant.requested(rawQuestion) && !SaraPersonalAssistant.isSara(question)) {
@@ -654,6 +655,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             McpChatTools.explicitAttachmentEligible(mcpQuestion,explicitMcp,it)}
         val user = Message(UUID.randomUUID().toString(), "user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note,
             provider=if(privateModel!=null)"aksara_local" else null,model=privateModel,
+            routingMode=requestMode,
             researchStatus=if(explicitMcp&&(McpChatTools.explicitPrivateRequest(mcpQuestion)||nativeMcpComposition!=null||hasPlugin||effective!=null||resumeMcp))"mcp_private_request" else null, saraExperience=saraTurn,
             selectedSkillIds=if(hasPlugin)selectedSkillIds else emptyList(),selectedSkillDigest=if(hasPlugin)OfficialSkillLibrary.contextDigest(pluginContext) else null)
         val assistant = Message(UUID.randomUUID().toString(), "assistant", "", incomplete = true,
@@ -1027,7 +1029,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val started=android.os.SystemClock.elapsedRealtime()
                     mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf("native_calculator" to "running"),
                         nativeTrace=NativeRequestTrace("math","none","math","default","direct",0,0,false,false,0,
-                            requestId=requestId,mode=it.mode,audit=mapOf("Transport" to "Shared Gateway calculator")))}
+                            requestId=requestId,mode=requestMode,audit=mapOf("Transport" to "Shared Gateway calculator")))}
                     val response=try{
                         withTimeoutOrNull(15_000L){api.post(BackendRoutes.CHAT,SharedCalculatorReceipt.request(calculatorExpression))}
                     }catch(e:CancellationException){throw e}catch(_:Exception){null}
@@ -1090,7 +1092,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val requestedModel=personalRoute?.second?.profile?.model?:planModel
                     mutable.update{v->v.copy(responsePhase="native_tool",executionTools=mapOf("provider_function_request" to "running"),
                         nativeTrace=NativeRequestTrace("technical","model default","math","default","direct",0,0,false,false,1,
-                            requestId=requestId,mode=v.mode,audit=mapOf("Requested provider" to requested,"Requested model" to requestedModel)))}
+                            requestId=requestId,mode=requestMode,audit=mapOf("Requested provider" to requested,"Requested model" to requestedModel)))}
                     val selection=try{
                         if(personalRoute!=null){
                             val (access,credential)=personalRoute
@@ -1187,11 +1189,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         InlineMemoryFrame.eligible(JSONObject().put("question",question)))InlineMemoryFrame()else null
                     val input=ChatGptPlanRouting.input(question,
                         ContextPolicy.withoutSupersededPairs(previous,savedContext.learning.factStamps),
-                        notes,useMemory,state.value.mode,
+                        notes,useMemory,requestMode,
                         web=planWeb,attachments=planAttachment,model=planModel,skill=planSkill,native=planNative!=null,
                         capabilityFacts=if(ChatGptPlanRouting.capabilityQuestion(question))ChatGptPlanRouting.capabilityFacts(planModel,BuildConfig.NATIVE_CORE_ENABLED,planCapabilities)else "",
                         preferredHistoryIds=preferredPlanIds,archiveContext=explicitPlanArchive,sara=saraTurn,selectedHistory=selectedPlanHistory,inlineMemoryNonce=planInline?.nonce,selectedSkillContext=pluginContext,advertised=planCapabilities,listed=planCatalogueModel!=null)
-                    val effort=ChatGptPlanRouting.effort(planModel,state.value.mode,question,planCapabilities)
+                    val effort=ChatGptPlanRouting.effort(planModel,requestMode,question,planCapabilities)
                     // No fallback for attachments, tool actions, a partially streamed answer, or
                     // unconsented private context. Existing Adaptive transport owns fallback.
                     val allowPlanFallback=explicitPlanArchive.isBlank()&&planAttachment==null&&planNative==null&&!planSkill&&
@@ -1202,7 +1204,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         checkpoint=pending.startCheckpoint(this)
                         inferenceStarted=android.os.SystemClock.elapsedRealtime()
                         mutable.update{it.copy(responsePhase="connecting",nativeTrace=NativeRequestTrace.forChatGptPlan(
-                            input,requestId,it.mode,planModel,effort,planWeb,planAttachment!=null))}
+                            input,requestId,requestMode,planModel,effort,planWeb,planAttachment!=null))}
                         val emitted=java.util.concurrent.atomic.AtomicBoolean(false)
                         val deltas=kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.UNLIMITED)
                         val result=try{
@@ -1995,7 +1997,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 check(storageReadable) { "Fail sesi asal belum dapat dibaca." }
                 persistArchive()
+                // Checkpoint the archived response ID. Idle Dreaming processes
+                // it independently and resumes safely after process restart.
+                if(contextReadable&&savedContext.memoryEnabled){
+                    val delivered=state.value.messages.firstOrNull{it.id==assistant.id&&it.role=="assistant"}
+                    if(delivered?.provider?.takeIf{it!="aksara_local"}!=null&&delivered.text.isNotBlank()&&
+                        delivered.id !in savedContext.learning.pendingMemorySources){
+                        savedContext=savedContext.copy(learning=savedContext.learning.copy(
+                            pendingMemorySources=savedContext.learning.pendingMemorySources+delivered.id))
+                    }
+                }
                 persistContext()
+                mutable.update{it.copy(learning=AksaraContinuousLearning.snapshot(savedContext))}
             } catch (_: Exception) {
                 mutable.update { current -> current.copy(error = current.error
                     ?: "Sesi belum berjaya disimpan. Mesej kekal di skrin.") }
@@ -2131,7 +2144,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val replyContext=originalAmbient.takeIf{question==original.text.trim()}.orEmpty()
         return replaySelectedSkills(original){guide->
             openBranch(prefix)
-            send(question,pluginContext=guide,ambientContext=replyContext,forceLocal=LocalChatRoute.privateReplay(original,snapshot.messages),replaySara=original.saraExperience.takeIf{question==original.text.trim()},selectedSkillIds=original.selectedSkillIds)
+            send(question,pluginContext=guide,ambientContext=replyContext,forceLocal=LocalChatRoute.privateReplay(original,snapshot.messages),replaySara=original.saraExperience.takeIf{question==original.text.trim()},selectedSkillIds=original.selectedSkillIds,replayMode=original.routingMode)
         }
     }
 
@@ -2170,7 +2183,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             return replaySelectedSkills(original){guide->
                 if(activeAttachment!=retained||!AttachmentContinuity.receiptValid(retained,System.currentTimeMillis()))return@replaySelectedSkills false
                 openBranch(prefix)
-                send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names,pluginContext=guide,attachmentSharing=retained.sharingAuthorized,replaySara=original.saraExperience,selectedSkillIds=original.selectedSkillIds).also{if(it&&state.value.busy&&state.value.saraTurn)showSaraReceipt("sara.di.retry.active")}
+                send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names,pluginContext=guide,attachmentSharing=retained.sharingAuthorized,replaySara=original.saraExperience,selectedSkillIds=original.selectedSkillIds,replayMode=original.routingMode).also{if(it&&state.value.busy&&state.value.saraTurn)showSaraReceipt("sara.di.retry.active")}
             }
         }
         val question = ChatBranching.questionForRegeneration(state.value.messages, answerId)

@@ -20,7 +20,7 @@ function cooldownUntil(id){return Math.max(cooldown.get(id)||0,Registry.cooldown
 function naraStreamingAllowed(model,now=Date.now()){return (naraStreamRejected.get(model)||0)<=now;}
 const freeQuotaFailures=Credentials.scoped(()=>new Map(),{observations:true}); // 402: real upstream free-quota exhaustion, not a 15-second outage.
 const FREE_QUOTA_RECHECK_MS=15*60*1000;
-const routingState=Credentials.scoped(()=>({preferredProvider:"",recentOpenRouter:{model:"",at:0},recentWorkersAI:{model:"",at:0}})); // Best recent successful fallback within the current warm function instance.
+const routingState=Credentials.scoped(()=>({recentOpenRouter:{model:"",at:0},recentWorkersAI:{model:"",at:0}}));
  // Real replies only, never synthetic status.
  // Genuine chat answer only.
 // Task-specific, bounded instructions for free routers. This cannot unlock
@@ -511,7 +511,6 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(!synthetic){
    if(!nativeTransport){cooldown.delete(provider.id);CircuitV7.success(provider.id);}
    freeQuotaFailures.delete(provider.id);
-   routingState.preferredProvider=provider.id;
    // Main native chat owns aggregate provider observations; this adapter owns model attempts.
    if(observeRuntime)Registry.observe(provider.id,{ok:true,latencyMs:Date.now()-attemptStarted});
    if(naraModel){Registry.observeNaraModel(naraModel,true,Date.now()-attemptStarted,200,0);if(verifiedStreaming)Potential.observe("nararouter","streaming",Date.now(),naraModel);}
@@ -548,7 +547,6 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(naraModel)Registry.observeNaraModel(naraModel,false,Date.now()-attemptStarted,status,Math.ceil(wait/1000));
     if(!nativeTransport&&!modelScoped)cooldown.set(provider.id,Date.now()+wait);
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
-    if(routingState.preferredProvider===provider.id)routingState.preferredProvider="";
    }
    attempts.push({provider:provider.id,...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
   }finally{control.close();}

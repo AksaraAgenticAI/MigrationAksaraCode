@@ -34,7 +34,7 @@ internal object NativeRequestPolicy {
         val legacyDoc=out.optString("documentText")
         val legacyScopedGrant=!out.has("equalProviderPool")&&out.optBoolean("contextFallback")&&!out.optBoolean("nativeSynthesis")&&
             (legacyEpisode.isNotBlank()||hasSelectedSkills)&&!NativeSensitiveInput.blocksOrdinaryInference(q)&&
-            (legacyEpisode.isBlank()||q.startsWith("rujuk sesi lama:",true)&&!NativeSensitiveInput.protectedMaterial(legacyEpisode))&&
+            (legacyEpisode.isBlank()||!NativeSensitiveInput.protectedMaterial(legacyEpisode))&&
             (legacyDoc.isBlank()||out.optBoolean("documentFallbackConsent")&&!NativeSensitiveInput.protectedMaterial(legacyDoc))&&
             (!hasMedia&&(out.optJSONArray("fileUploads")?.length()?:0)==0||out.optBoolean("imageFallbackConsent"))
         if(legacyScopedGrant)out.put("equalProviderPool",true)
@@ -119,7 +119,7 @@ internal object NativeRequestPolicy {
         val hasInlineOrUploadedMedia=hasMedia||(out.optJSONArray("fileUploads")?.length()?:0)>0
         val modernAdmission=equalPool&&!modelBlocked&&
             (!ordinaryContext||out.optBoolean("contextFallback"))&&
-            (episode.isBlank()||q.startsWith("rujuk sesi lama:",true)&&!NativeSensitiveInput.protectedMaterial(episode))&&
+            (episode.isBlank()||!NativeSensitiveInput.protectedMaterial(episode))&&
             (document.isBlank()||out.optBoolean("documentFallbackConsent")&&document.length<=40000&&!NativeSensitiveInput.protectedMaterial(document))&&
             (!hasInlineOrUploadedMedia||out.optBoolean("imageFallbackConsent")||imageConsent)
         val contextFallback=if(equalPool)modernAdmission&&out.optBoolean("contextFallback") else textContextGrant
