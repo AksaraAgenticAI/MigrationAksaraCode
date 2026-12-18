@@ -4,11 +4,11 @@ const fs=require('node:fs');
 const root='android-native/app/src/main/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const chat='java/my/aksara/nativeapp/feature/chat/';
-test('philosophy catalog has exactly 255 unique sourced renderings in approved categories',()=>{
+test('philosophy catalog has exactly 350 unique sourced renderings in approved categories',()=>{
  const rows=JSON.parse(read('assets/philosophy-journey.json'));
- assert.equal(rows.length,255);
- assert.equal(new Set(rows.map(q=>q.translation)).size,255);
- assert.deepEqual(Object.fromEntries([...new Set(rows.map(q=>q.category))].map(k=>[k,rows.filter(q=>q.category===k).length])),{'Stoicism':55,'Classical Philosophy':15,'Existentialism':55,'Absurdism':10,'Eastern Philosophy':55,'Modern Philosophy':15,'Philosophy of Love':50});
+ assert.equal(rows.length,350);
+ assert.equal(new Set(rows.map(q=>q.translation)).size,350);
+ assert.deepEqual(Object.fromEntries([...new Set(rows.map(q=>q.category))].map(k=>[k,rows.filter(q=>q.category===k).length])),{'Stoicism':55,'Classical Philosophy':45,'Existentialism':55,'Absurdism':40,'Eastern Philosophy':55,'Modern Philosophy':50,'Philosophy of Love':50});
  for(const q of rows){assert.ok(q.author&&q.work&&q.translation);assert.match(q.url,/^https:\/\//);}
 });
 test('quote selection creates assistant-only local receipt and retains session boundary',()=>{
