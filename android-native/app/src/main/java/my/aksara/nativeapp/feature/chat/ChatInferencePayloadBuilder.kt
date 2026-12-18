@@ -71,6 +71,11 @@ internal class ChatInferencePayloadBuilder(
             // admission. Do not apply it to a named personal-provider route.
             payload.put("equalProviderPool",personalRoute==null)
             val adaptiveContextAllowed=AdaptivePoolConsent.allowed(app)
+            // Actual preceding research receipt is continuity context, not a keyword trigger.
+            if(nativeEligible&&!hasEpisode&&personalRoute==null&&adaptiveContextAllowed&&!isolatedContext){
+                inferenceHistory.lastOrNull{it.role=="assistant"&&!it.incomplete}?.researchStatus
+                    ?.takeIf{it.isNotBlank()&&it!="not_requested"}?.let{payload.put("priorResearchStatus",it)}
+            }
             payload.put("contextFallback",!isolatedContext&&personalRoute==null&&adaptiveContextAllowed)
             // Explicit OFF changes context delivery, never provider ranking or
             // local capture. Do not strip explicitly requested archive/plugin

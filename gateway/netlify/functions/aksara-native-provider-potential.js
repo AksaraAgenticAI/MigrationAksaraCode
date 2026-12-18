@@ -3,6 +3,7 @@ const Credentials=require("./lib/adaptive-credentials");
 // Native capability contract. Configuration is not proof of execution.
 // All outbound research gets only the bounded public query, never session context.
 const Google=require("./aksara-google-grounding");
+const {safeResearchQuery}=require("./aksara-public-query");
 const Security=require("./aksara-security-shield");
 const Evidence=require("./aksara-evidence-audit");
 const Cloudflare=require("./aksara-cloudflare-rest");
@@ -76,7 +77,7 @@ function codeEvidence(candidate){
 // Public search fallback uses Google metadata plus the provider's grounded synthesis.
 // The synthesis is not presented as a quote from any one cited page.
 async function googleFallback(q,{env=Credentials.env(),signal,deadline=Date.now()+5000,search=Google.search}={}){
- if(!yes(env,"AKSARA_GOOGLE_SEARCH_GROUNDING")||env.AKSARA_DISABLE_TOOLS==="true"||env.AKSARA_DISABLE_RESEARCH==="true"||!safePublicQuery(q)||!Google.eligible({question:q,search:true},env)||!configured(env,"GEMINI_API_KEY")||deadline-Date.now()<1000||signal?.aborted)return null;
+ if(!yes(env,"AKSARA_GOOGLE_SEARCH_GROUNDING")||env.AKSARA_DISABLE_TOOLS==="true"||env.AKSARA_DISABLE_RESEARCH==="true"||!safeResearchQuery(q)||!Google.eligible({question:q,search:true},env)||!configured(env,"GEMINI_API_KEY")||deadline-Date.now()<1000||signal?.aborted)return null;
  const result=await search({question:q,apiKey:env.GEMINI_API_KEY,signal,deadline});
  if(result?.status!=="success"||!result.reply||!Array.isArray(result.sources))return null;
  const sources=result.sources.map(s=>({title:String(s.title||"Google Search").slice(0,140),url:Evidence.safeUrl(s.url),extract:"",kind:"google-grounding",verifiedLive:false})).filter(s=>s.url).slice(0,6);

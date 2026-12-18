@@ -15,6 +15,7 @@ const Environment=require("./aksara-environment-catalogue");
 const Intent=require("./aksara-native-intent");
 const Evidence=require("./aksara-evidence-audit");
 const Research=require("./aksara-research-workflow");
+const PublicQuery=require("./aksara-public-query");
 const WebReader=require("./aksara-native-web-reader");
 const Facts=require("./aksara-live-facts");
 const GlobalGuard=require("./aksara-global-guard-v5");
@@ -136,6 +137,7 @@ function validate(p){
  }
  const deny=Intent.webDenied(q);
  const semanticWeb=equalPool&&p.nativeIntentRouting===true&&!p.nativeSynthesis;
+ const priorResearchStatus=contextFallback&&semanticWeb&&typeof p.priorResearchStatus==="string"&&new Set(["not-configured-or-ineligible","not-eligible","research_unavailable","research_no_verified_evidence","no_configured_search_capability","provider_research_required","public_query_not_admitted","native_unavailable","grounded-search","provider-search","search-snippets","page-read","web_search","research_partial","upstream-timeout"]).has(p.priorResearchStatus)?p.priorResearchStatus:"";
  const webSearchEnabled=p.webSearchEnabled!==false;
  const publicMatch=q.match(/^cari sumber awam:\s*(.+)$/i);
  const publicSkillResearch=!!skillContext&&equalPool&&contextFallback&&!episode&&!doc&&!media.length&&!files.length&&!PRIVATE.test(q)&&
@@ -154,7 +156,7 @@ function validate(p){
  const previousTopic=search&&!skillContext&&/\b(tu|itu|tadi|tersebut|dia|lagi)\b/i.test(q)?history.slice(-18).reverse().find(m=>m.role==="user"&&m.content.length<=100&&!PRIVATE.test(m.content)&&!Cap.safePublicUrl(m.content)&&!/@|https?:/i.test(m.content))?.content:"";
  const webQuery=publicQuery||((previousTopic?previousTopic+" "+q:q).slice(0,180));
  const task=semanticWeb&&!search&&!visionSearch?"general":n.task==="research"&&!url&&!search&&!visionSearch&&!Intent.researchRequested(q)?"general":n.task;
- const effort=Mesh.effort(q,{...n,task},purpose);
+ const effort=semanticWeb&&EFFORT.has(n.effort)?n.effort:Mesh.effort(q,{...n,task},purpose);
  const reasoning=["direct","repair","continuity","analysis"].includes(n.reasoning)?n.reasoning:"direct";
  const domain=["coding","math","science","literature","philosophy","general"].includes(n.domain)?n.domain:"general";
  const format=["json","one_sentence","two_sentences","three_sentences","concise","default"].includes(n.format)?n.format:"default";
@@ -166,7 +168,7 @@ function validate(p){
  const outputBudget=providerManagedOutput?null:Mesh.budget(effort,format,n.outputBudget,n.depth);
  const reviewScope=equalPool&&contextFallback&&!modelBlocked&&!episode&&!doc&&!skillContext&&!media.length&&!files.length&&!priorImagePrompt&&!synthesis&&!search&&!url;
  const verify=n.verify===true&&(equalPool?reviewScope:!privateContext)&&purpose==="chat"&&["technical","critical"].includes(n.task);
- return {q,purpose,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,webSearchEnabled,semanticWeb,visionSearch,taskInference,taskRoute,hypothesis:n.hypothesis===true&&purpose==="chat",verify};
+ return {q,purpose,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,webSearchEnabled,semanticWeb,priorResearchStatus,visionSearch,taskInference,taskRoute,hypothesis:n.hypothesis===true&&purpose==="chat",verify};
 }
 const TASK_GUIDE={
  general:"Jawab maksud sebenar pengguna secara terus. Soalan mudah tidak memerlukan esei.",
@@ -411,7 +413,7 @@ function publicResearchRequest(r){
 }
 // Isolated public-only tool execution. Provider text alone is not a receipt.
 async function nativeResearch(r,signal,deadline,ai,authorized=r.providers||[]){
- const key=publicResearchKey(r),now=Date.now();
+ const key=publicResearchKey({...r,q:r.publicQuery||r.webQuery||r.q}),now=Date.now();
  if(key&&publicResearchCache.has(key)){
   const entry=publicResearchCache.get(key);
   if(now-entry.at<60_000)return {...entry.result,cacheHit:true};
@@ -420,7 +422,7 @@ async function nativeResearch(r,signal,deadline,ai,authorized=r.providers||[]){
  let result=r.url?await WebReader.read(r.url,{crawl:r.crawl,signal}):{sources:[],status:"provider_research_required"};
  if(r.url||!r.search||r.crawl)return result;
  const query=r.publicQuery||r.webQuery||r.q;
- if(!Potential.safePublicQuery(query)||PROTECTED.test(query))return {sources:[],status:"public_query_not_admitted"};
+ if(!PublicQuery.safeResearchQuery(query))return {sources:[],status:"public_query_not_admitted"};
  const available=Router.configured(ai).map(p=>p.id);
  const candidateIds=authorized.filter(id=>id==="gemini"?Pool.configured().length>0:available.includes(id));
  const order=Runtime.order(candidateIds,"low",Date.now(),"","research").filter(id=>id==="gemini"
@@ -600,8 +602,8 @@ async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false}={}){
  const order=avoid?[...ranked.filter(id=>id!==avoid),...ranked.filter(id=>id===avoid)]:ranked;
  const reduced={...r,purpose:"intent",history:[],media:[],files:[],format:"json",effort:"low",outputBudget:1000};
  // Only bounded user-authored context permitted by the selected provider policy. No saved notes, observations or attachments.
- const prior=r.history.filter(m=>m.role==="user"&&!PROTECTED.test(m.content)).slice(-8).map(m=>m.content);
- const intentQuestion=provider=>JSON.stringify({request:r.q,priorUserMessages:!r.equalPool&&provider==="gemini"||r.contextFallback?prior:[],priorImagePrompt:!r.equalPool&&provider==="gemini"||r.contextFallback?r.priorImagePrompt||"":"",reviewMissedAction:recovery});
+ const prior=r.history.filter(m=>m.role==="user"&&!PublicQuery.hasPrivateMaterial(m.content)).slice(-8).map(m=>m.content);
+ const intentQuestion=provider=>JSON.stringify({request:r.q,priorUserMessages:!r.equalPool&&provider==="gemini"||r.contextFallback?prior:[],priorImagePrompt:!r.equalPool&&provider==="gemini"||r.contextFallback?r.priorImagePrompt||"":"",priorResearchStatus:r.priorResearchStatus||"",reviewMissedAction:recovery});
  return Intent.choose({question:r.q,order,deadline,signal,infer:async(provider,budget)=>{
   const rc=requestControl(budget,signal);
   const question=intentQuestion(provider);
@@ -668,9 +670,8 @@ async function cameraVisionSearch(r,signal,deadline,searchEnabled=true,ai=null){
  const tools=["camera_vision_understanding"];
  if(sources.length){
   tools.push("camera_vision_search");
-  if(research.status==="encyclopedia")tools.push("wikipedia_summary");
-  else if(sources.every(s=>s.kind==="tavily-search"))tools.push("tavily_search");
-  else if(sources.every(s=>s.kind==="search-snippet"))tools.push("brave_search");
+  if(research.tool==="google_search"||research.tool==="browser_search")tools.push(research.tool);
+  else if(research.status==="encyclopedia")tools.push("wikipedia_summary");
  }
  return {reply:lines.join("\n\n"),provider:analysis.provider,model:analysis.model,sources:sources.map(({title,url})=>({title,url})),
   toolsUsed:tools,researchStatus:research.status,reviewApplied:false};
@@ -898,7 +899,7 @@ async function handler(event){
  // All ordinary eligible unresolved native chats can be reasoned about by the model before inference.
  // Native clients explicitly opt in to typed handoffs; legacy clients still get normal replies.
  const greetingFastPath=Intent.simpleGreeting(r.q)&&!r.search&&!r.url&&!r.verify&&r.format==="default"&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&!r.priorImagePrompt;
- const intentEligible=!greetingFastPath&&p.nativeIntentRouting===true&&!p.nativeSynthesis&&flags.toolExecutionEnabled&&r.purpose==="chat"&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&Intent.eligible(r.q)&&!PRIVATE.test(r.q);
+ const intentEligible=!greetingFastPath&&p.nativeIntentRouting===true&&!p.nativeSynthesis&&flags.toolExecutionEnabled&&r.purpose==="chat"&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&Intent.eligible(r.q)&&!(r.semanticWeb?PublicQuery.hasPrivateMaterial(r.q):PRIVATE.test(r.q));
  let intentDecision=null,unifiedAnswer=null,unifiedPrompt=null,unifiedOrder=null,unifiedStarted=0,unifiedIntentMs=0,unifiedAttempted=false;
  const reportStage=phase=>{if(p.nativeLifecycleEvents===true&&typeof event.onStage==="function"&&!control.signal.aborted){try{event.onStage(phase);}catch(_){/* status cannot affect inference */}}};
  // Single prompt owner, same history, memory and tool policies.
@@ -927,7 +928,7 @@ async function handler(event){
  // A combined call uses the provider already selected by existing ranking.
  // Typed action and text deltas use the actual provider wire format.
  // Default-on for compatible routes; semantic preflight remains fallback.
- const combinedAllowed=intentEligible&&p.nativeIntentResolved!==true&&r.equalPool&&!r.safeContextFallback&&!r.taskInference&&
+ const combinedAllowed=intentEligible&&!r.priorResearchStatus&&p.nativeIntentResolved!==true&&r.equalPool&&!r.safeContextFallback&&!r.taskInference&&
   !r.search&&!r.url&&!r.crawl&&!r.verify&&!r.priorImagePrompt&&r.format==="default"&&
   !Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!Potential.calculation(r,flags)&&!Facts.classify(r.q)&&
   Credentials.env().AKSARA_UNIFIED_INTENT_ENABLED!=="false";
@@ -991,10 +992,10 @@ async function handler(event){
   if(decision&&nativeHandoff.has(decision.action)){
    if(!PRIVATE.test(r.q)){control.close();return response(200,handoff(decision));}
   }
-  if(decision&&!PRIVATE.test(r.q)&&flags.researchEnabled&&Intent.publicWebAllowed(r,r.q,p)){
+  if(decision&&!(r.semanticWeb?PublicQuery.hasPrivateMaterial(r.q):PRIVATE.test(r.q))&&flags.researchEnabled&&Intent.publicWebAllowed(r,r.q,p)){
    if(r.webSearchEnabled&&decision.action==="web.search"&&!r.url){
      const query=decision.prompt||r.q;
-     if(Potential.safePublicQuery(query)&&!PROTECTED.test(query)){r.search=true;r.task="research";r.webQuery=query;}
+     if(PublicQuery.safeResearchQuery(query)){r.search=true;r.task="research";r.webQuery=query;}
      else {control.close();return response(200,{reply:"A safe public search query could not be resolved.",provider:"aksara_local",model:"native-intent-router",researchStatus:"public_query_not_admitted",sources:[],toolsUsed:[]});}
    }
    if(r.semanticWeb&&["web.read","web.crawl"].includes(decision.action)&&!r.url){r.url=Cap.safePublicUrl(r.q)||(r.contextFallback?r.history.slice().reverse().filter(m=>m.role==="user").map(m=>Cap.safePublicUrl(m.content)).find(Boolean):null)||null;}
@@ -1020,7 +1021,7 @@ async function handler(event){
   }
   if(r.crawl&&research.webReadReport&&(!research.sources.length||/\b(?:senaraikan|list)\b.{0,60}\b(?:halaman|pages|url)\b/i.test(r.q)&&!/\b(?:ringkas|analisis|terangkan|banding|summary|summari[sz]e|analyse|analyze)\b/i.test(r.q))){const report=research.webReadReport;const sources=research.sources.map(({title,url})=>({title,url}));const output={reply:WebReader.reportText(report),provider:"aksara_local",model:"native-web-crawler-v2",sources,toolsUsed:sources.length?["native_web_crawl"]:[],researchStatus:research.status,webReadReport:report,reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
   if(r.search&&!r.url&&!research.sources.length){
-   const output={reply:"Carian belum memberikan sumber yang boleh disahkan. Maklumat semasa belum dapat dipastikan.",provider:"aksara_local",model:"native-research-capability",sources:[],toolsUsed:[],researchStatus:research.status,researchAttempts:research.researchAttempts||[],fallbackUsed:(research.researchAttempts||[]).length>1,reviewApplied:false};
+   const output={reply:"Carian belum memberikan sumber yang boleh disahkan. Maklumat semasa belum dapat dipastikan.",provider:"aksara_local",model:"native-research-capability",sources:[],toolsUsed:[],researchStatus:research.status,routing:{policy:"observed_health_latency",researchAttempts:research.researchAttempts||[],researchProvider:research.researchProvider||null},fallbackUsed:(research.researchAttempts||[]).length>1,reviewApplied:false};
    return response(200,{...output,evidenceProfile:Evidence.summarize(output)});
   }
   const {ctx,question,system}=unifiedAnswer?unifiedPrompt:buildPrompt(research,calculation);
@@ -1075,6 +1076,7 @@ async function handler(event){
   }
   if(!answer?.reply){
    // A provider outage must not erase public evidence already acquired. No second execution or inferred claims.
+   if(!emitted&&research.groundedSummary&&research.sources.length){const output={reply:research.groundedSummary,provider:research.researchProvider||"aksara_local",model:"native-research-evidence",sources:research.sources.map(({title,url})=>({title,url})),toolsUsed:research.tool?[research.tool]:[],researchStatus:research.status,routing:{researchProvider:research.researchProvider||null,researchAttempts:research.researchAttempts||[]},fallbackUsed:true,reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
    if(!emitted&&r.purpose==="chat"&&r.format==="default"&&!r.privateContext&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&(r.search||r.url)&&!functionTask){
     const refs=(research.sources||[]).filter(x=>Evidence.safeUrl(x.url)&&boundedText(x.extract,700).trim()).slice(0,5);
     if(refs.length){
@@ -1083,8 +1085,8 @@ async function handler(event){
      if(research.tool==="google_search")output.toolsUsed.push("google_search");
       else if(research.tool==="browser_search")output.toolsUsed.push("browser_search");
      else if(refs.every(x=>x.kind==="native-page"))output.toolsUsed.push("native_web_read");
-     else if(refs.every(x=>x.kind==="tavily-search"))output.toolsUsed.push("tavily_search");
-     else if(refs.every(x=>x.kind==="search-snippet"))output.toolsUsed.push("brave_search");
+     
+     
      return response(200,{...output,evidenceProfile:Evidence.summarize(output)});
     }
    }
@@ -1109,8 +1111,8 @@ async function handler(event){
       const output={reply:"Carian berjaya dipulihkan. Berikut petikan sumber yang benar-benar diperoleh:\n\n"+refs.map((x,i)=>"**"+(i+1)+". "+boundedText(x.title,140)+"**\n"+boundedText(x.extract,700)).join("\n\n"),provider:"aksara_local",model:"native-intent-recovery",sources,toolsUsed:[],researchStatus:found.status,reviewApplied:false};
       if(found.tool==="google_search")output.toolsUsed.push("google_search");
       else if(found.tool==="browser_search")output.toolsUsed.push("browser_search");
-      else if(refs.every(x=>x.kind==="tavily-search"))output.toolsUsed.push("tavily_search");
-      else if(refs.every(x=>x.kind==="search-snippet"))output.toolsUsed.push("brave_search");
+      
+      
       return response(200,{...output,evidenceProfile:Evidence.summarize(output)});
      }
     }catch(_){}finally{rc.close();}
@@ -1137,12 +1139,8 @@ async function handler(event){
   if(research.tool==="browser_search"&&sources.length){used.push("browser_search");Potential.observe(research.researchProvider,"browserSearch");}
   if(research.sources.some(s=>s.rerankProvider==="workers_ai")){used.push("workers_ai_rerank");Potential.observe("workers_ai","rerank");}
    if(research.sources.some(s=>s.rerankProvider==="sealion"))used.push("sealion_public_embeddings");
-  if(research.status==="page-read"&&sources.length)used.push(research.sources.some(x=>x.kind==="native-page")?(r.crawl?"native_web_crawl":"native_web_read"):"tavily_extract");
-  else if(research.status==="search-snippets"&&sources.length){
-   if(research.sources.every(s=>s.kind==="tavily-search"))used.push("tavily_search");
-   else if(research.sources.every(s=>s.kind==="search-snippet"))used.push("brave_search");
-   // Do not attribute generic snippet search to a provider without metadata.
-  }
+  if(research.status==="page-read"&&sources.length&&research.sources.some(x=>x.kind==="native-page"))used.push(r.crawl?"native_web_crawl":"native_web_read");
+
   else if(research.status==="encyclopedia"&&sources.length)used.push("wikipedia_summary");
   const trace=r.url&&answer.provider==="gemini"?Cap.urlTrace(answer.data,tools,r.url):null;
   if(trace?.status==="success"){Potential.observe("gemini","urlContext",Date.now(),answer.model);used.push("url_context");if(!sources.some(x=>x.url===r.url))sources.push({title:"Halaman dibaca melalui URL Context",url:r.url});}
@@ -1189,5 +1187,5 @@ function finalizeNativeDiagnostics(output,builders){
  if(unavailable.length){result.diagnosticsStatus="partial";result.diagnosticsUnavailable=unavailable;}
  return result;
 }
-module.exports={handler:event=>Credentials.run(event,handler),handlePinnedMcp:(event,options)=>Credentials.run(event,safe=>handlePinnedMcp(safe,options)),validatePinnedMcp,parsePinnedMcpDecision,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,publicResearchRequest,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
+module.exports={nativeResearch,handler:event=>Credentials.run(event,handler),handlePinnedMcp:(event,options)=>Credentials.run(event,safe=>handlePinnedMcp(safe,options)),validatePinnedMcp,parsePinnedMcpDecision,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,safeFallbackContext,publicResearchRequest,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
 module.exports.config={path:"/.netlify/functions/aksara-native-chat",rateLimit:{windowLimit:30,windowSize:60,aggregateBy:["ip","domain"]}};

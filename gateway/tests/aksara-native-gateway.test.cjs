@@ -1807,3 +1807,17 @@ test("OpenRouter unified route keeps free auto selection and verifies catalogue 
   });
  }finally{global.fetch=original;if(old===undefined)delete process.env.AKSARA_FREE_FALLBACKS;else process.env.AKSARA_FREE_FALLBACKS=old;}
 });
+
+test("modern typed research preserves authorized continuation without keyword admission",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],equalProviderPool:true,contextFallback:true,search:false};
+ const r=G.validate(req({question:"cuba cari lagi",history:[{role:"user",content:"cari web penulis Shaiful Ridhwan"},{role:"assistant",content:"Carian belum berjaya."}],equalProviderPool:true,contextFallback:true,nativeIntentRouting:true,priorResearchStatus:"not-configured-or-ineligible",nativePlan:plan}));
+ assert.equal(r.semanticWeb,true);assert.equal(r.priorResearchStatus,"not-configured-or-ineligible");
+ assert.equal(r.search,false); // semantic proposal, not a forced keyword decision
+ assert.deepEqual(I.parse(JSON.stringify({action:"web.search",prompt:"Shaiful Ridhwan penulis"}),r.q),{action:"web.search",prompt:"Shaiful Ridhwan penulis"});
+});
+test("public query boundary distinguishes documentation from actual private material",()=>{
+ const P=require("../netlify/functions/aksara-public-query");
+ for(const q of ["API key rotation documentation","medical research on migraines","public bank reports","GitHub workflow run 154818520192","Shaiful Ridhwan penulis"])assert.equal(P.safeResearchQuery(q),true,q);
+ for(const q of ["kata laluan saya","api key = fixture","my password","person@example.org","https://example.org?token=fixture","4111 1111 1111 1111","github_pat_abcdefghijklmnopqrstuvwxyz"])assert.equal(P.safeResearchQuery(q),false,q);
+});
