@@ -39,6 +39,7 @@ internal object LocalModelUiCatalog {
     }
 
     const val ASKESIS_ID="askesis-135m"
+    const val ASKESIS_DISPLAY_NAME="Askesis 135M Instruct"
     private fun parseCandidate(row:JSONObject):LocalModelCandidate {
         val candidate=LocalModelCandidate(row.getString("id"),row.getString("name"),row.getString("tier"),
             row.getString("repo"),row.getString("file"),row.getString("revision"),row.getString("sha256"),
@@ -77,17 +78,23 @@ internal object LocalModelUiCatalog {
      * selection or unreadable access vault must never reinterpret a private
      * default-local request as cloud input. BYOK/Hybrid stay independent. */
     fun selectedForChat(app:Application):Boolean {
-        val marker=File(app.noBackupFilesDir,"local-models-v1/selected-model-v1")
-        if(!marker.exists())return false
-        if(adaptiveSelected(app))return true
-        // Preserve online BYOK/Hybrid selection, but an activated local model
-        // can answer ordinary messages without network access.
-        return runCatching {
+        if(!hasSelectionMarker(app))return false
+        val adaptive=adaptiveSelected(app)
+        // With a selected local model, airplane/offline does not need a command.
+        // Preserve the user's explicit online BYOK/Hybrid and do not
+        // reinterpret unknown connectivity as offline.
+        val validatedNetwork=if(adaptive)null else runCatching {
             val cm=app.getSystemService(android.net.ConnectivityManager::class.java)
-            val caps=cm?.getNetworkCapabilities(cm.activeNetwork)
-            cm!=null&&(caps==null||!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED))
-        }.getOrDefault(false)
+            cm?.let{
+                it.getNetworkCapabilities(it.activeNetwork)
+                    ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true
+            }
+        }.getOrNull()
+        return routesSelectedLocal(adaptive,validatedNetwork)
     }
+
+    internal fun routesSelectedLocal(adaptive:Boolean,validatedNetwork:Boolean?):Boolean =
+        adaptive||validatedNetwork==false
 
     fun hasSelectionMarker(app:Application):Boolean = File(app.noBackupFilesDir,"local-models-v1/selected-model-v1").exists()
 

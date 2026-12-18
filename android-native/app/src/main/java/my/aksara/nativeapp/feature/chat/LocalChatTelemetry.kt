@@ -10,7 +10,7 @@ internal data class LocalChatMeasurement(
     val loadingMs:Long?=null,val firstTokenMs:Long?=null,val contextTokens:Int?=null,
     val promptTokens:Int?=null,val outputTokens:Int?=null,val generationMs:Long?=null,
     val peakSampledPssMiB:Long?=null,val modelLoadPssDeltaMiB:Long?=null,
-    val baselinePssMiB:Long?=null
+    val baselinePssMiB:Long?=null,val modelName:String?=null
 )
 internal object LocalChatTelemetry {
     private val mutable=MutableStateFlow(LocalChatMeasurement())
@@ -23,9 +23,9 @@ internal object LocalChatTelemetry {
         mutable.update{it.copy(status="Loading model",availableRamMiB=available/1048576L,thermal=thermal,
             baselinePssMiB=sample,peakSampledPssMiB=peak(it.peakSampledPssMiB,sample))}
     }
-    fun loaded(ms:Long,context:Int?){
+    fun loaded(ms:Long,context:Int?,modelName:String){
         val sample=pss()
-        mutable.update{it.copy(status="Generating",loadingMs=ms,contextTokens=context,
+        mutable.update{it.copy(status="Preparing prompt",loadingMs=ms,contextTokens=context,modelName=modelName,
             modelLoadPssDeltaMiB=sample?.let{s->it.baselinePssMiB?.let{b->s-b}},peakSampledPssMiB=peak(it.peakSampledPssMiB,sample))}
     }
     fun progress(stage:Int,input:Int,processed:Int){

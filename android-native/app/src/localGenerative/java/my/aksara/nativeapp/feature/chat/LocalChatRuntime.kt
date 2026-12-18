@@ -102,6 +102,7 @@ internal object LocalChatRuntime {
                 val model = manager(app).selectedDescriptor()
                 val result=if(model==null)LocalChatRoute.Result(error="Activate the downloaded On-Device LLM first.")
                     else infer(app,model,promptForContext,128,0.7f,chatTrial=true,onPhase=onPhase,onDelta=onDelta)
+                        .let{if(it.answer!=null)it.copy(modelId=LocalModelUiCatalog.ASKESIS_ID) else it}
                 LocalChatTelemetry.finish(if(result.answer!=null)"Completed" else "Failed")
                 result
             }catch(e:CancellationException){
@@ -148,13 +149,17 @@ internal object LocalChatRuntime {
             val prompt=promptForContext(admittedContext)
             val generationStarted=android.os.SystemClock.elapsedRealtime()
             if(chatTrial){
-                LocalChatTelemetry.loaded(generationStarted-loadStarted,admittedContext)
-                onPhase("local_generating")
+                // The chat-only manager admits only the installed, verified Askesis artifact.
+                LocalChatTelemetry.loaded(generationStarted-loadStarted,admittedContext,LocalModelUiCatalog.ASKESIS_DISPLAY_NAME)
+                onPhase("local_prefill")
             }
             val first=java.util.concurrent.atomic.AtomicBoolean(false)
             val output = CpuLocalInferenceEngine.generateStreaming(
                 LocalInferenceRequest(prompt,maxOutputTokens,temperature,applyChatTemplate = true),
-                onProgress={stage,input,processed->if(chatTrial)LocalChatTelemetry.progress(stage,input,processed)}){delta->
+                onProgress={stage,input,processed->if(chatTrial){
+                    LocalChatTelemetry.progress(stage,input,processed)
+                    if(stage==3&&processed==0)onPhase("local_generating")
+                }}){delta->
                     if(chatTrial&&delta.isNotEmpty()&&first.compareAndSet(false,true))
                         LocalChatTelemetry.firstToken(android.os.SystemClock.elapsedRealtime()-generationStarted)
                     onDelta(delta)

@@ -364,7 +364,7 @@ private fun AksaraEvaluationBenchmark(state:ChatState) {
     SettingsLabel("On-Device LLM")
     val local by LocalChatTelemetry.state.collectAsState()
     fun measured(value:Any?,unit:String="")=value?.let{"$it$unit"}?:"Not measured"
-    SettingsFact("Model","Qwen 3.5 0.8B")
+    SettingsFact("Model",local.modelName?:"Not measured")
     SettingsFact("Runtime","llama.cpp")
     SettingsFact("Execution",local.status)
     SettingsFact("Available RAM at load",measured(local.availableRamMiB," MiB"))

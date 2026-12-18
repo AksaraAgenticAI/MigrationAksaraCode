@@ -47,6 +47,28 @@ class LocalChatRouteTest {
         assertFalse(prompt.contains(NativeIdentity.planInstruction))
     }
 
+    @Test fun ordinaryTextUsesActivatedLocalModelOfflineWithoutPrefix(){
+        val plain="hi"
+        assertFalse(LocalChatRoute.requested(plain))
+        val offline=LocalModelUiCatalog.routesSelectedLocal(adaptive=false,validatedNetwork=false)
+        assertTrue(LocalChatRoute.requiresLocal(false,false,offline))
+        assertEquals(plain,LocalChatRoute.question(plain))
+        assertFalse(LocalModelUiCatalog.routesSelectedLocal(adaptive=false,validatedNetwork=true))
+        assertFalse(LocalModelUiCatalog.routesSelectedLocal(adaptive=false,validatedNetwork=null))
+        assertTrue(LocalModelUiCatalog.routesSelectedLocal(adaptive=true,validatedNetwork=true))
+    }
+
+    @Test fun verifiedAskesisReceiptDisplaysNameAndRemainsPrivate(){
+        val user=Message("u","user","Kotlin",model=LocalChatRoute.MODEL)
+        val answer=Message("a","assistant","Kotlin uses JVM",provider="aksara_local",model=LocalModelUiCatalog.ASKESIS_ID)
+        val rows=listOf(user,answer)
+        assertEquals("Askesis 135M Instruct",LocalChatRoute.modelDisplayName(answer))
+        assertEquals(LocalChatRoute.MODEL,LocalChatRoute.modelDisplayName(answer.copy(model=LocalChatRoute.MODEL)))
+        assertTrue(LocalChatRoute.cloudSafeHistory(rows).isEmpty())
+        assertTrue(NativeEpisodicMemory.cloudHistory(rows).isEmpty())
+        assertTrue(LocalChatRoute.prompt("Kotlin follow-up",rows,"",false).contains(answer.text))
+    }
+
     @Test fun promptForSmallAdmittedContextKeepsTheFullQuestion(){
         val notes=(1..18).joinToString("\n"){"owner note $it "+"detail ".repeat(25)}
         val question="hi, sambung soalan ni"
