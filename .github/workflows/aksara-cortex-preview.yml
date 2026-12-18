@@ -27,7 +27,7 @@ jobs:
       actions: read
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4.2.2
       - name: Fast engineering regression preflight
         run: node --test tests/workstation-maturity-v25.test.cjs tests/aksara-engineering-maturity.test.cjs tests/aksara-project-fluidity.test.cjs tests/aksara-master-v20.test.cjs tests/aksara-android-journey-v2.test.cjs tests/main-chat-intelligence.test.cjs tests/cortex-obsidian-ui.test.cjs tests/cortex-resilience.test.cjs tests/cortex-liquid-glass-v40.test.cjs tests/cortex-agentic-v60.test.cjs tests/cortex-workstation.test.cjs tests/cortex-child-execution.test.cjs tests/cortex-v101-v170-foundation.test.cjs
       - name: Verify ARM64 source contracts
@@ -129,7 +129,7 @@ jobs:
       AKSARA_CI_COMPILER_REPOSITORY: /tmp/aksara-compiler-repository
       AKSARA_PREVIEW_HEAD_SHA: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4.2.2
         with:
           ref: ${{ github.sha }}
       - name: Verify Android source contracts
@@ -280,7 +280,7 @@ jobs:
           shutil.copyfile(src/gh,out/gh)
           PY
       - name: Checkout reviewed Whisper JNI source (evaluation only)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ggml-org/whisper.cpp
           ref: 2eeeba56e9edd762b4b38467bab96c2517163158
@@ -417,7 +417,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4.2.2
         with:
           ref: ${{ github.sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
