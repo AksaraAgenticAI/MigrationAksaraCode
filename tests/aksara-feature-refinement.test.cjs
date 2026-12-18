@@ -152,3 +152,13 @@ test("Bundled Malay translation uses two verified model directions without ML Ki
  assert.match(ui,/if\(required\.isEmpty\(\)\)emptySet\(\) else required-LocalVoiceTranslation\.installed\(\)/);
  assert.match(ui,/LocalVoiceTranslation\.prepareMalay\(context\)/);
 });
+
+test("Speech enable/disable retains the installed model and gates real fallback execution",()=>{
+ const s=fs.readFileSync(path.join(voice,"OfflineSpeechModels.kt"),"utf8");
+ const ui=fs.readFileSync(path.join(voice,"../chat/VoiceModelsContent.kt"),"utf8").split('    }else{\n        LocalVoiceTranslation.languages.forEach')[0];
+ assert.ok(s.includes('it.available&&it.installed&&it.selected'));
+ assert.ok(s.includes('Fallback engine disabled'));
+ assert.ok(ui.includes('Primary Engine')&&ui.includes('Fallback Engine'));
+ assert.ok(ui.includes('listOf(enable,disable)'));
+ assert.ok(!ui.includes('OfflineSpeechModels.remove('));
+});

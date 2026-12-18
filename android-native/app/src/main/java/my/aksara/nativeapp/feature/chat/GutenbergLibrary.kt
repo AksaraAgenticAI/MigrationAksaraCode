@@ -153,6 +153,7 @@ private fun gutenbergPages(text:String):List<String>{
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraDialogHeader(if(current==null)"Project Gutenberg" else current.title,onBack={back()},closeModal=current==null)
             if(current!=null){
+                if(current.author.isNotBlank()) AksaraText(current.author,Modifier.fillMaxWidth(),size=12f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                 val pages by produceState<List<String>?>(null,current.id){
                     value=try{withContext(Dispatchers.IO){gutenbergPages(gutenbergFile(context,current.id).readText(Charsets.UTF_8))}}
                     catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
@@ -170,14 +171,14 @@ private fun gutenbergPages(text:String):List<String>{
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                             AksaraButton(uiLabel("Previous","Sebelum"),{page=index-1},Modifier.weight(1f),enabled=index>0,height=40.dp)
-                            AksaraButton("${index+1} / ${content.size}",{},Modifier.weight(1f),enabled=false,height=40.dp)
+                            Box(Modifier.weight(1f).height(40.dp),contentAlignment=androidx.compose.ui.Alignment.Center){AksaraText("${index+1} / ${content.size}",size=12f,color=AksaraUnifiedGlass.secondary)}
                             AksaraButton(uiLabel("Next","Seterusnya"),{page=index+1},Modifier.weight(1f),enabled=index<content.lastIndex,height=40.dp)
                         }
                     }
                 }
             }else{
                 AksaraGlobalSelector(listOf("Discover","Downloaded"),tab){tab=it;search="";notice=null}
-                AksaraGlobalSearchField(search,{search=it},contentDescription="Search books or Gutenberg ID")
+                if(tab=="Discover") AksaraGlobalSearchField(search,{search=it},contentDescription="Search books or Gutenberg ID")
                 val query=search.trim()
                 val numeric=query.toIntOrNull()?.takeIf{it>0}
                 val candidates=if(tab=="Downloaded")saved else (gutenbergFeatured+saved).distinctBy{it.id}.let{books->
@@ -189,22 +190,19 @@ private fun gutenbergPages(text:String):List<String>{
                         val url=if(query.isBlank())"https://www.gutenberg.org/ebooks/" else "https://www.gutenberg.org/ebooks/search/?query="+Uri.encode(query)
                         openGutenberg(context,url)
                     },Modifier.fillMaxWidth(),height=40.dp)
-                    AksaraText(uiLabel("Search featured books or enter a Gutenberg ID. Check local copyright before downloading.","Cari buku pilihan atau masukkan ID Gutenberg. Semak hak cipta tempatan sebelum memuat turun."),size=11f,color=AksaraUnifiedGlass.secondary)
+
                 }
                 notice?.let{AksaraText(it,size=12f,color=AksaraUnifiedGlass.secondary)}
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=300.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     items(visible,key={it.id}){book->
                         val downloaded=saved.any{it.id==book.id}
-                        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=16.dp,border=Color.Transparent){
-                            Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                        Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            Column(Modifier.weight(1f).aksaraBouncyClick{openGutenberg(context,book.source)},verticalArrangement=Arrangement.spacedBy(3.dp)){
                                 AksaraText(book.title,size=14f,weight=550)
-                                AksaraText(listOf(book.author,"#"+book.id).filter{it.isNotBlank()}.joinToString(" · "),size=11f,color=AksaraUnifiedGlass.secondary)
-                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                                    AksaraButton("Source",{openGutenberg(context,book.source)},Modifier.weight(1f),height=36.dp)
-                                    AksaraButton(if(downloaded)"Read" else if(downloading==book.id)"Downloading…" else "Download",
-                                        {if(downloaded)read(book)else download(book)},Modifier.weight(1f),enabled=downloaded||downloading==null,height=36.dp)
-                                }
+                                if(book.author.isNotBlank()) AksaraText(book.author,size=11f,color=AksaraUnifiedGlass.secondary)
                             }
+                            AksaraButton(if(downloaded)"Read" else if(downloading==book.id)"Downloading…" else "Download",
+                                {if(downloaded)read(book)else download(book)},Modifier.widthIn(min=84.dp),enabled=downloaded||downloading==null,height=36.dp)
                         }
                     }
                     if(visible.isEmpty())item{AksaraText(if(tab=="Downloaded")uiLabel("No downloaded books","Tiada buku dimuat turun") else uiLabel("No featured matches. Search the official catalog.","Tiada padanan pilihan. Cari katalog rasmi."),size=12f,color=AksaraUnifiedGlass.secondary)}

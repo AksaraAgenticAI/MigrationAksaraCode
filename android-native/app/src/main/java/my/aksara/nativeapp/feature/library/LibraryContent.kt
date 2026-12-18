@@ -47,7 +47,6 @@ private data class Section(val title:String,val paragraphs:List<String>)
             }
         }catch(e:Exception){error=e.message?:"Arkib puisi gagal dibaca."}
     }
-    Spacer(Modifier.height(14.dp))
     Spacer(Modifier.height(8.dp))
     AksaraGlobalSearchField(
         value=query,

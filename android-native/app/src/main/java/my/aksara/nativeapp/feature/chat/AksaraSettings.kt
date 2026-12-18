@@ -219,10 +219,7 @@ internal fun AksaraSettings(
                                     }
                                     my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
                                     }
-                                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                        AksaraText(uiLabel("Diagnostics","Diagnostik"),Modifier.weight(1f),size=14f,weight=600)
-                                        AksaraButton(uiLabel("Check","Semak"),{expanded="Voice Diagnostics"},Modifier.widthIn(min=84.dp),height=36.dp)
-                                    }
+                                    AksaraCompactAction(uiLabel("Diagnostics","Diagnostik"),uiLabel("Check","Semak")){expanded="Voice Diagnostics"}
                                 }
                                 "Tentang Aksara" -> {
                                     AksaraAboutContent(state)

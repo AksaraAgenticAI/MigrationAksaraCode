@@ -246,3 +246,10 @@ test('Literature directory keeps authored library routes and restores Gutenberg 
  assert.ok(library.includes('getSharedPreferences("gutenberg_reader"'));
  assert.ok(screen.includes('NativeMarkdown(quoteFooter,Modifier.fillMaxWidth(),alignEnd=true'));
 });
+
+test('Speech diagnostics matches compact selector and Gutenberg uses compact title and action rows',()=>{
+ const settings=read(chat+'AksaraSettings.kt'),g=read(chat+'GutenbergLibrary.kt');
+ assert.ok(settings.includes('AksaraCompactAction(uiLabel("Diagnostics","Diagnostik"),uiLabel("Check","Semak"))'));
+ assert.ok(g.includes('if(tab=="Discover") AksaraGlobalSearchField'));
+ assert.ok(g.includes('if(current.author.isNotBlank())'));
+});

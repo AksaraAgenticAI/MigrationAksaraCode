@@ -51,7 +51,7 @@ internal object OfflineSpeechModels {
             val canRun=available(catalog,c)
             val file=c.artifact?.let{PinnedModelStore.file(root(app),it)}
             val installed=file?.let{f->f.canonicalFile==f.absoluteFile&&f.isFile&&f.length()==c.bytes&&c.artifact?.let{PinnedModelStore.verify(f,it)}==true}==true
-            Row(c,installed,canRun&&installed&&selected==c.id,canRun,if(!canRun)unavailableStatus(catalog,c) else if(installed)"Installed" else "Not installed")
+            Row(c,installed,canRun&&installed&&selected==c.id,canRun,if(!canRun)unavailableStatus(catalog,c) else if(installed)if(selected==c.id)"Enabled" else "Disabled" else "Not installed")
         }}
     }
     suspend fun download(app:Application,id:String,progress:(Long,Long)->Unit):String?=mutex.withLock{
@@ -76,10 +76,11 @@ internal object OfflineSpeechModels {
     }
     fun selectionRequested(app:Application):Boolean=prefs(app).getString("selected_speech","")=="whisper-base-q5"
     suspend fun hasSelected(app:Application):Boolean=rows(app).any{it.selected}
-    suspend fun fallbackReady(app:Application):Boolean=rows(app).any{it.candidate.id=="whisper-base-q5"&&it.available&&it.installed}
+    suspend fun fallbackReady(app:Application):Boolean=rows(app).any{it.candidate.id=="whisper-base-q5"&&it.available&&it.installed&&it.selected}
     suspend fun transcribe(app:Application,file:File,language:String="ms",fallbackModel:Boolean=false,onPreparing:(Boolean)->Unit={},onProgress:(Int,Int)->Unit={_,_->}):String=mutex.withLock{
         val catalog=catalog(app)
-        val id=if(fallbackModel)"whisper-base-q5" else prefs(app).getString("selected_speech","")
+        val id=prefs(app).getString("selected_speech","")
+        if(fallbackModel)check(id=="whisper-base-q5"){"Fallback engine disabled"}
         val candidate=catalog.candidates.firstOrNull{it.id==id}?:error("Select an offline speech model")
         check(available(catalog,candidate))
         val artifact=candidate.artifact?:error("Model unavailable")

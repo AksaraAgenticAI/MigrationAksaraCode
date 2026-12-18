@@ -16,7 +16,6 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.voice.LocalVoiceTranslation
 import my.aksara.nativeapp.feature.voice.OfflineSpeechModels
 import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
-import java.util.Locale
 
 @Composable internal fun VoiceModelsContent(chatBusy:Boolean,speechSettings:@Composable ()->Unit={}){
     val app=LocalContext.current.applicationContext as Application
@@ -50,18 +49,17 @@ import java.util.Locale
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
                 AksaraText("Android Speech",size=14f,weight=600)
-                AksaraText(uiLabel("Primary engine","Enjin utama"),size=11f,color=AksaraSemanticColour.secondary)
+                AksaraText(uiLabel("Primary Engine","Enjin Utama"),size=11f,color=AksaraSemanticColour.secondary)
             }
             AksaraText(uiStatusLabel(if(available)"Default" else "Unavailable"),size=11f,color=AksaraSemanticColour.status(if(available)"Default" else "Unavailable"))
         }
         speechRows.forEach{row->
             val c=row.candidate
-            val size=if(c.bytes>=1000000000L)String.format(Locale.ROOT,"~%.1f GB",c.bytes/1000000000.0)else String.format(Locale.ROOT,"%.0f MB",c.bytes/1000000.0)
             val working=owner.workingId=="speech:"+c.id
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                     AksaraText(c.name,size=14f,weight=600)
-                    AksaraText(size+if(row.available&&row.installed)" · "+uiLabel("Fallback","Sandaran") else "",size=11f,color=AksaraSemanticColour.secondary)
+                    AksaraText(uiLabel("Fallback Engine","Enjin Sandaran"),size=11f,color=AksaraSemanticColour.secondary)
                     if(working&&owner.operation=="Download"){
                         val amount=progress
                         val label=if(owner.networkWaiting)uiStatusLabel("Waiting for Network") else if(amount!=null&&amount.second>0)uiStatusLabel("Downloading")+" · "+(amount.first*100/amount.second)+"%" else uiStatusLabel("Downloading")
@@ -70,13 +68,19 @@ import java.util.Locale
                 }
                 if(working&&owner.operation=="Download")AksaraButton(uiLabel("Cancel","Batal"),owner::cancel,Modifier.widthIn(min=84.dp),height=36.dp)
                 else if(!row.available)AksaraText(uiStatusLabel(row.status),size=11f,color=AksaraSemanticColour.status(row.status))
-                else if(row.selected){
-                    AksaraText(uiLabel("Notes on","Nota aktif"),size=11f)
-                    AksaraButton(uiLabel("Delete","Padam"),{owner.start(app,"speech:"+c.id,"Delete"){OfflineSpeechModels.select(app,"")?:OfflineSpeechModels.remove(app,c.id)}},Modifier.widthIn(min=84.dp),contentColor=AksaraSemanticColour.error,height=36.dp,enabled=owner.job==null&&!chatBusy)
-                }
                 else if(row.installed){
-                    AksaraButton(uiLabel("Use for notes","Guna untuk nota"),{owner.start(app,"speech:"+c.id,"Select"){OfflineSpeechModels.select(app,c.id)}},height=36.dp,enabled=owner.job==null&&!chatBusy)
-                    AksaraButton(uiLabel("Delete","Padam"),{owner.start(app,"speech:"+c.id,"Delete"){OfflineSpeechModels.remove(app,c.id)}},Modifier.widthIn(min=84.dp),contentColor=AksaraSemanticColour.error,height=36.dp,enabled=owner.job==null&&!chatBusy)
+                    var expanded by remember(c.id){mutableStateOf(false)}
+                    val enabled=owner.job==null&&!chatBusy
+                    val enable=uiLabel("Enable","Aktifkan")
+                    val disable=uiLabel("Disable","Nyahaktifkan")
+                    LaunchedEffect(enabled){if(!enabled)expanded=false}
+                    Column(Modifier.width(156.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        AksaraCompactControl(if(row.selected)enable else disable,enabled){expanded=!expanded}
+                        if(expanded&&enabled) AksaraGlobalSelector(listOf(enable,disable),if(row.selected)enable else disable,vertical=true){choice->
+                            expanded=false
+                            if((choice==enable)!=row.selected) owner.start(app,"speech:"+c.id,"Select"){OfflineSpeechModels.select(app,if(choice==enable)c.id else "")}
+                        }
+                    }
                 }else AksaraButton(uiLabel("Download","Muat turun"),{owner.start(app,"speech:"+c.id,"Download"){OfflineSpeechModels.download(app,c.id,owner::report)}},Modifier.widthIn(min=84.dp),height=36.dp,enabled=owner.job==null&&!chatBusy)
             }
         }
