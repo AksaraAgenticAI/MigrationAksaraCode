@@ -365,16 +365,17 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                         AksaraButton("",{trackInfo=if(trackInfo==track)null else track},Modifier.size(40.dp).semantics{contentDescription="Track information"},icon="info",height=40.dp)
                     }
                     if(trackInfo==track){
-                    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,role=LiquidGlassRole.Row){
-                        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                            AksaraText(track.title,size=14f,weight=650)
-                            AksaraText(track.artist,size=12f)
-                            AksaraText(track.provider.label,size=11f)
-                            AksaraText(track.attribution.orEmpty(),size=11f)
-                            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                                track.sourceUrl?.let{url->MediaAction("Source",{runCatching{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(url)))}})}
-                                track.licenseUrl?.let{url->MediaAction("License",{runCatching{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(url)))}})}
-                                MediaAction("Done",{trackInfo=null})
+                        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,role=LiquidGlassRole.Row){
+                            Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                AksaraText(track.title,size=14f,weight=650)
+                                AksaraText(track.artist,size=12f)
+                                AksaraText(track.provider.label,size=11f)
+                                AksaraText(track.attribution.orEmpty(),size=11f)
+                                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                    track.sourceUrl?.let{url->MediaAction("Source",{runCatching{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(url)))}})}
+                                    track.licenseUrl?.let{url->MediaAction("License",{runCatching{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(url)))}})}
+                                    MediaAction("Done",{trackInfo=null})
+                                }
                             }
                         }
                     }
