@@ -1850,6 +1850,7 @@ test("research execution skips chat-only routes and rejects text without receipt
    assert.deepEqual(calls,["groq","gemini"]);assert.equal(result.researchProvider,"gemini");
    assert.deepEqual(result.researchAttempts,[{provider:"groq",status:"no_verified_evidence"},{provider:"gemini",status:"evidence_returned"}]);
    assert.equal(result.sources.length,1);
+   return {statusCode:200,body:"{}"};
   });
  }finally{Router.configured=old.configured;Router.complete=old.complete;Runtime.order=old.order;P.googleFallback=old.google;if(old.flag===undefined)delete process.env.AKSARA_GOOGLE_SEARCH_GROUNDING;else process.env.AKSARA_GOOGLE_SEARCH_GROUNDING=old.flag;}
 });
