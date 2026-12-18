@@ -36,7 +36,7 @@ internal object CameraExposureFusion {
         require(frames.size == 3 && frames.all { it.isFile && it.length() > 0 })
         val power = context.getSystemService(PowerManager::class.java)
         val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-        require(!memory.lowMemory && memory.availMem >= 320L * 1024 * 1024) { "Memori tidak mencukupi." }
+        require(!memory.lowMemory) { "Memori tidak mencukupi." }
         require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
         check(OpenCVLoader.initLocal()) { "OpenCV tidak tersedia." }
         val originals = mutableListOf<Mat>()
@@ -45,7 +45,7 @@ internal object CameraExposureFusion {
         try {
             for (file in frames) {
                 currentCoroutineContext().ensureActive()
-                val bitmap = CameraImagePipeline.decode(context, Uri.fromFile(file), 1800, 2_000_000)
+                val bitmap = CameraImagePipeline.decodeFullResolution(context,Uri.fromFile(file),bytesPerPixel=128L)
                 val source = Mat()
                 val color = Mat()
                 try {

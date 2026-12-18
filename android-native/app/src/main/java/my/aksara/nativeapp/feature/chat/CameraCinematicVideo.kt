@@ -15,7 +15,6 @@ import androidx.media3.common.util.Size
 import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 import androidx.media3.effect.GlShaderProgram
-import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -34,13 +33,33 @@ import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+internal object CameraVideoTimeline {
+    fun lowerBound(size:Int,time:Long,at:(Int)->Long):Int {
+        var lo=0;var hi=size
+        while(lo<hi){
+            val mid=lo+(hi-lo)/2
+            if(at(mid)<time)lo=mid+1 else hi=mid
+        }
+        return lo
+    }
+    fun keyCount(duration:Long,step:Long):Long {
+        require(duration>0&&duration<=Long.MAX_VALUE/1000&&step>0)
+        val last=duration-1
+        return last/step+1+if(last%step==0L)0 else 1
+    }
+    fun sampleTimes(duration:Long,step:Long):Sequence<Long> = sequence {
+        require(duration>0&&duration<=Long.MAX_VALUE/1000&&step>0)
+        for(ms in 0L until duration step step)yield(ms)
+        if((duration-1)%step!=0L)yield(duration-1)
+    }
+}
 internal data class CameraFocusKey(val timeUs: Long,val x: Float,val y: Float,val rx: Float,val ry: Float)
 internal object CameraCinematicMath {
     fun at(keys: List<CameraFocusKey>,timeUs: Long): CameraFocusKey? {
         if(keys.isEmpty()) return null
-        val end=keys.indexOfFirst { it.timeUs>=timeUs }
+        val end=CameraVideoTimeline.lowerBound(keys.size,timeUs){keys[it].timeUs}
         if(end==0) return keys.first().takeIf { it.timeUs-timeUs<=1_500_000L }
-        if(end<0) return keys.last().takeIf { timeUs-it.timeUs<=1_500_000L }
+        if(end==keys.size) return keys.last().takeIf { timeUs-it.timeUs<=1_500_000L }
         val a=keys[end-1]; val b=keys[end]
         if(b.timeUs-a.timeUs>2_000_000L) return null
         val t=((timeUs-a.timeUs).toDouble()/(b.timeUs-a.timeUs).coerceAtLeast(1L)).toFloat().coerceIn(0f,1f)
@@ -51,23 +70,39 @@ internal object CameraCinematicMath {
 
 /** Subject-centered focus for live CameraX/Media3 and optional post-capture export; not metric depth. */
 internal object CameraCinematicVideo {
+    private data class VideoInfo(val width:Int,val height:Int,val hasAudio:Boolean,val durationMs:Long,val bitRate:Long)
+    private fun info(context:Context,uri:Uri):VideoInfo {
+        val metadata=MediaMetadataRetriever()
+        try {
+            metadata.setDataSource(context,uri)
+            val w=metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()?:0
+            val h=metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()?:0
+            val rotation=metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull()?:0
+            require(w>0&&h>0){"Invalid video dimensions"}
+            val rotated=rotation==90||rotation==270
+            return VideoInfo(if(rotated)h else w,if(rotated)w else h,
+                metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes",
+                metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0L,
+                metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toLongOrNull()?:0L)
+        }finally{metadata.release()}
+    }
     suspend fun export(context: Context,uri: Uri,output: File,mode: CameraVideoFocusMode = CameraVideoFocusMode.TRACKED) {
         try {
-            require((output.parentFile?.usableSpace ?: 0L) >= 512L*1024*1024) { "Storan tidak mencukupi." }
+            val source=withContext(Dispatchers.IO){info(context,uri)}
+            require(source.durationMs>0){"Invalid video duration"}
+            val estimatedBytes=if(source.bitRate>0)source.bitRate.toDouble()*source.durationMs/8000.0 else 0.0
+            val required=estimatedBytes*2.0+128.0*1024*1024
+            require((output.parentFile?.usableSpace?:0L).toDouble()>=required){"Insufficient storage for video export"}
             val effect: GlEffect = if (mode == CameraVideoFocusMode.TRACKED) {
                 val keys=withContext(Dispatchers.Default) { scan(context,uri) }
                 require(keys.size>=2) { "Subjek video tidak dapat dijejaki." }
                 FocusEffect(keys)
             } else CameraDenseDepthVideo.effect(context,uri,mode == CameraVideoFocusMode.DEPTH_MAP)
-            val hasAudio=withContext(Dispatchers.IO) {
-                val metadata=MediaMetadataRetriever()
-                try { metadata.setDataSource(context,uri); metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes" }
-                finally { metadata.release() }
-            }
+            val hasAudio=source.hasAudio
             withContext(Dispatchers.Main.immediate) {
                 suspendCancellableCoroutine<Unit> { cont ->
                     val item=EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(
-                        Effects(emptyList(),listOf(Presentation.createForHeight(720),effect))).build()
+                        Effects(emptyList(),listOf(effect))).build()
                     val seq=EditedMediaItemSequence.Builder(if(hasAudio) setOf(C.TRACK_TYPE_VIDEO,C.TRACK_TYPE_AUDIO) else setOf(C.TRACK_TYPE_VIDEO)).addItem(item).build()
                     val composition=Composition.Builder(listOf(seq))
                         .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build()
@@ -90,6 +125,9 @@ internal object CameraCinematicVideo {
                     catch(failure:Exception){ if(cont.isActive) cont.resumeWithException(failure) }
                 }
             }
+            val exported=withContext(Dispatchers.IO){info(context,Uri.fromFile(output))}
+            check(exported.width==source.width&&exported.height==source.height){"Encoder changed video resolution; original preserved"}
+            check(!source.hasAudio||exported.hasAudio){"Encoder omitted source audio; original preserved"}
         } catch(failure:Throwable){output.delete();throw failure}
     }
     private suspend fun scan(context:Context,uri:Uri):List<CameraFocusKey> {
@@ -98,15 +136,16 @@ internal object CameraCinematicVideo {
         try {
             retriever.setDataSource(context,uri)
             val duration=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-            require(duration in 1_000L..30_000L) { "Cinematic Focus: maksimum 30 saat." }
+            require(duration>0&&duration<=Long.MAX_VALUE/1000){"Invalid video duration"}
+            CameraWorkingSet.requireBytes(context,CameraVideoTimeline.keyCount(duration,750L)*128L+64L*1024*1024)
             val w=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
             val h=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
-            require(w in 1..4096 && h in 1..4096) { "Resolusi video tidak disokong." }
+            require(w>0&&h>0){"Invalid video dimensions"}
             val tracker=CameraRegionTracker()
             var target:Int?=null
             val keys=mutableListOf<CameraFocusKey>()
             CameraObjectVision.open(context).use { detector ->
-                for(ms in 0L until duration step 750L) {
+                for(ms in CameraVideoTimeline.sampleTimes(duration,750L)) {
                     currentCoroutineContext().ensureActive()
                     require(power.currentThermalStatus<PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
                     val ratio=minOf(1f,640f/maxOf(w,h))

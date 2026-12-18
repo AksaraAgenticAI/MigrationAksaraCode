@@ -61,3 +61,63 @@ test("Remove duplicate local admission ceilings without weakening actual transpo
  assert.match(workspace,/StudioInput\(prompt,\{prompt=it\}/);
  assert.match(readAt(studio,"StudioContracts.kt"),/MAX_PROMPT = 1200/);
 });
+
+test("English display chapter titles preserve original identity entries",()=>{
+ const source=read("QuoteFilsafatLibrary.kt");
+ const titles=source.slice(source.indexOf("internal val beyondTheCodeChapterTitles"),source.indexOf("@Composable internal fun BeyondTheCodeLibrary"));
+ const names=[...titles.matchAll(/"([^"]+)"/g)].map(m=>m[1]);
+ assert.equal(names.length,30);
+ assert.equal(new Set(names).size,30);
+ assert.match(source,/AksaraDialogHeader\(chapterTitle\?:category/);
+ assert.match(source,/FluidityMarkdown\(selected.answer/);
+});
+test("Android speech retains first attempt and local fallback is readiness checked",()=>{
+ const voice=path.join(main,"java/my/aksara/nativeapp/feature/voice");
+ const s=fs.readFileSync(path.join(voice,"AksaraSpeechInput.kt"),"utf8");
+ const m=fs.readFileSync(path.join(voice,"OfflineSpeechModels.kt"),"utf8");
+ assert.doesNotMatch(s,/selectionRequested\(app\)\)return startOffline/);
+ assert.match(s,/OfflineSpeechModels.fallbackReady\(app\)/);
+ assert.match(s,/release\(\)\s+if\(ready&&startOffline/);
+ assert.match(s,/fallbackModel=true/);
+ assert.match(s,/automatic&&SpeechFallbackConsent.allowed\(context\)/);
+ assert.match(m,/it.available&&it.installed/);
+ assert.match(s,/localRetry=purpose to language.substringBefore/);
+ const ui=read("VoiceModelsContent.kt");
+ assert.match(ui,/if\(label!="Not installed"\)AksaraText/);
+});
+test("Camera controls use stable material and share one upright analysis conversion",()=>{
+ const glass=read("CameraLiveGlass.kt"),meter=read("CameraLiveMeter.kt"),depth=read("CameraDenseDepthVideo.kt"),dialog=read("CameraVisionDialog.kt");
+ assert.match(glass,/withContext\(Dispatchers.Default\)/);
+ assert.doesNotMatch(glass,/lightBand/);
+ assert.equal((meter.match(/image\.toBitmap\(\)/g)||[]).length,1);
+ assert.match(meter,/converted\?\.recycle\(\); image.close\(\)/);
+ assert.match(depth,/allocateDirect\(3\*INPUT\*INPUT\*Float.SIZE_BYTES\)/);
+ assert.match(dialog,/listOf\("Effects","Focus","Controls"\)/);
+ assert.match(dialog,/CameraVisionSwitch\(checked=/);
+});
+
+test("Simple camera output effects retain original resolution with a row-local kernel",()=>{
+ const pipeline=read("CameraImagePipeline.kt");
+ assert.match(pipeline,/val bitmap = decodeFullResolution\(context, uri\)/);
+ assert.match(pipeline,/CameraImageMath.transformRow\(/);
+ assert.match(pipeline,/mem.availMem-mem.threshold/);
+ assert.match(pipeline,/CameraWorkingSet.requireBytes/);
+ assert.doesNotMatch(pipeline,/decode\(context, uri, MAX_EDGE, MAX_PIXELS\)/);
+});
+
+test("Camera output paths avoid fixed megapixel and duration quotas without removing safety checks",()=>{
+ for(const name of ["CameraNeuralUpscale.kt","CameraEsrgan.kt","CameraAccelerators.kt","CameraPhotoStudio.kt","CameraLiveFilter.kt","CameraSubjectEffects.kt","CameraAdvancedVision.kt","CameraBurstFusion.kt","CameraExposureFusion.kt"]) {
+   assert.match(read(name),/CameraImagePipeline\.decodeFullResolution\(/,name);
+ }
+ const raw=read("CameraRawDeveloper.kt");
+ const native=fs.readFileSync(path.join(main,"jni/camera/CameraRawBridge.cpp"),"utf8");
+ assert.match(raw,/CameraWorkingSet.available\(context\)/);
+ assert.match(native,/params.half_size = 0;/);
+ assert.match(native,/rawPixels\*64 \+ reserve > uint64_t\(workingBytes\)/);
+ const depth=read("CameraDenseDepthVideo.kt"),video=read("CameraCinematicVideo.kt");
+ assert.doesNotMatch(depth,/duration in 1000L\.\.12_000L/);
+ assert.doesNotMatch(video,/Presentation\.createForHeight\(720\)|duration in 1_000L\.\.30_000L/);
+ assert.match(video,/exported.width==source.width&&exported.height==source.height/);
+ assert.match(read("CameraVisionDialog.kt"),/setFileSizeLimit\(recordingBudget\)/);
+ assert.match(read("CameraAccelerators.kt"),/result.setPixels\(out,tw\+1,tw,x0,y0,cw,ch\)/);
+});

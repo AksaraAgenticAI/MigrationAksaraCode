@@ -60,15 +60,18 @@ private val kl=ZoneId.of("Asia/Kuala_Lumpur")
         border=Color.Transparent) {
         Column(Modifier.fillMaxWidth().padding(12.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            AksaraText(title,size=12.5f,weight=600,color=AksaraUnifiedGlass.primary)
+            if(title.isNotBlank())AksaraText(title,size=12.5f,weight=600,color=AksaraUnifiedGlass.primary)
             content()
         }
     }
 }
-private fun readableDate(iso:String):String=runCatching {
+@Composable private fun readableDate(iso:String):String {
+    val locale=if(uiLabel("en","ms")=="en")Locale.ENGLISH else ms
+    return runCatching {
     Instant.parse(iso).atZone(kl)
-        .format(DateTimeFormatter.ofPattern("dd MMM yyyy • HH:mm",ms))
-}.getOrElse { iso.take(19) }
+        .format(DateTimeFormatter.ofPattern("dd MMM yyyy • HH:mm",locale))
+    }.getOrElse { iso.take(19) }
+}
 private fun formatNumber(num:Double):String=String.format(Locale.US,"%.1f",num)
 private fun shortWeatherTime(s:String)=s.takeLast(5)
 /** Show only one detail at a time; network requests are launched in the selected window. */
@@ -195,7 +198,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
         val state=stateCode
         if(state!=null)holidays=holidaysRepo.fetch(month.year,state)
     }
-    GlassSection(uiLabel("Current time","Masa semasa")) {
+    GlassSection("") {
         AksaraText(clock.format(DateTimeFormatter.ofPattern("HH:mm:ss")),
             size=38f,weight=650,tabularNums=true)
         AksaraText(clock.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy",locale)),
@@ -203,7 +206,7 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
         DetailNote(uiLabel("Device time · ","Waktu peranti • ")+clock.zone.id)
         if(!hijri.isNullOrBlank())AksaraText(formatDashboardHijri(hijri),size=13f,weight=550,color=muted)
     }
-    GlassSection(uiLabel("Monthly Calendar","Kalendar bulanan")) {
+    GlassSection("") {
         val previousMonth=uiLabel("Previous month","Bulan sebelumnya")
         val nextMonth=uiLabel("Next month","Bulan seterusnya")
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
@@ -239,10 +242,9 @@ private fun shortWeatherTime(s:String)=s.takeLast(5)
                 }
             }
         }
-        DetailNote(uiLabel("Selected: ","Dipilih: ")+selected.format(DateTimeFormatter.ofPattern("d MMMM yyyy",locale)))
+        if(selected!=clock.toLocalDate())DetailNote(uiLabel("Selected: ","Dipilih: ")+selected.format(DateTimeFormatter.ofPattern("d MMMM yyyy",locale)))
     }
     GlassSection(uiLabel("Public Holidays","Cuti umum Malaysia • negeri")) {
-        DetailNote(uiLabel("Holiday dates may change.","Tarikh cuti boleh berubah mengikut pengumuman kerajaan."))
         my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(MalaysiaHolidayStates.all.values.toList(),stateCode?.let{MalaysiaHolidayStates.all[it]}.orEmpty(),horizontalScroll=true){choice->
             stateCode=MalaysiaHolidayStates.all.entries.first{it.value==choice}.key
         }
@@ -338,7 +340,7 @@ internal fun formatDashboardHijri(raw:String):String {
     current:TodayFeed<TodayWeather>?,forecast:TodayFeed<TodayForecast>?,
     city:String?,hasLocation:Boolean,onOpenMap:()->Unit
 ) {
-    GlassSection(uiLabel("Current Weather","Cuaca setempat")) {
+    GlassSection("") {
         AksaraText(city ?: uiLabel("Area name unavailable","Nama kawasan tidak tersedia"),size=13f,weight=650)
         if(current?.value!=null) {
             AksaraText(formatNumber(current.value.celsius)+"°C",size=36f,weight=650,color=AksaraSemanticColour.primary,tabularNums=true)
@@ -489,7 +491,7 @@ private val reminders=listOf(
 ) {
     var search by remember { mutableStateOf("") }
     var onlySc by remember { mutableStateOf(true) }
-    GlassSection(uiLabel("Market & Shariah","Pasaran & semakan Syariah")) {
+    GlassSection("") {
 
         AksaraGlobalSearchField(search,{search=it},contentDescription=uiLabel("Search assets","Cari aset"),maxLength=60)
         val sc=uiLabel("SC Listed","SC sahaja");val allAssets=uiLabel("All Assets","Semua aset")
@@ -548,7 +550,9 @@ private val reminders=listOf(
     val selected=if(showReleases)releases else commits
     my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf(commits,releases),selected){showReleases=it==releases}
     GlassSection(uiLabel("Installed APK","APK dipasang")){
-        WindowLine(uiLabel("Version","Versi"),BuildConfig.VERSION_NAME.take(50))
+        AksaraText("Aksara Beta",size=16f,weight=650)
+        if(BuildConfig.BUILD_RUN_NUMBER.isNotBlank())WindowLine(uiLabel("Build","Binaan"),BuildConfig.BUILD_RUN_NUMBER)
+        else WindowLine(uiLabel("Version code","Kod versi"),BuildConfig.VERSION_CODE.toString())
         val knownSha=BuildConfig.SOURCE_COMMIT_SHA
         WindowLine(uiLabel("Source SHA","SHA sumber"),knownSha.take(10).ifBlank{uiLabel("Not reported","Tidak dilaporkan")})
         if(knownSha.isNotBlank()&&current?.value!=null)
@@ -560,10 +564,10 @@ private val reminders=listOf(
             if(row==null)DetailNote(uiLabel("Not verified","Belum disahkan"))
             else{
                 AksaraText(row.displayMessage,size=12f,weight=650)
-                WindowLine("SHA",row.sha.take(10))
-                WindowLine(uiLabel("CI (same SHA)","CI (SHA sama)"),row.ci)
-                WindowLine("Release APK",row.releaseApk)
-                DetailNote(row.author?:uiLabel("Author unavailable","Penulis tidak tersedia"))
+                if(!BuildConfig.SOURCE_COMMIT_SHA.equals(row.sha,ignoreCase=true))WindowLine("SHA",row.sha.take(10))
+                WindowLine(uiLabel("CI (same SHA)","CI (SHA sama)"),if(row.ci=="Lulus")uiLabel("Passed","Lulus") else row.ci)
+                WindowLine("Release APK",if(row.releaseApk=="Lulus")uiLabel("Passed","Lulus") else row.releaseApk)
+                if(row.author!=null&&!row.displayMessage.contains("merged by",ignoreCase=true))DetailNote(row.author)
             }
         }
         GlassSection(uiLabel("Android commits","Komit Android")){

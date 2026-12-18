@@ -92,17 +92,17 @@ internal object CameraFusionMath {
 }
 internal data class CameraFusionResult(val reference: File, val accepted: Int)
 
-/** Three to five real captures. Original JPEG retained; output capped at 3 MP (2 MP for five frames). */
+/** Three to five real captures. Full-resolution fusion; original JPEG retained. */
 internal object CameraBurstFusion {
     private data class Frame(val pixels: IntArray, val w: Int, val h: Int)
     suspend fun merge(context: Context, files: List<File>, output: File, focusStack: Boolean = false): CameraFusionResult = withContext(Dispatchers.Default) {
         require(files.size in 3..5 && files.all { it.isFile && it.length() > 0 })
         val power = context.getSystemService(PowerManager::class.java)
         val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-        require(!memory.lowMemory && memory.availMem >= (if (files.size > 3) 384L else 256L)*1024*1024) { "Memori tidak mencukupi." }
+        require(!memory.lowMemory) { "Memori tidak mencukupi." }
         require(power.currentThermalStatus < PowerManager.THERMAL_STATUS_SEVERE) { "Peranti terlalu panas." }
-        fun decode(file: File, edge: Int, max: Long): Frame {
-            val b = CameraImagePipeline.decode(context, Uri.fromFile(file), edge, max)
+        fun decode(file: File, edge: Int?=null, max: Long=0): Frame {
+            val b = if(edge!=null)CameraImagePipeline.decode(context,Uri.fromFile(file),edge,max) else CameraImagePipeline.decodeFullResolution(context,Uri.fromFile(file),bytesPerPixel=4L*(files.size+4))
             try {
                 val p = IntArray(b.width*b.height)
                 b.getPixels(p,0,b.width,0,0,b.width,b.height)
@@ -121,11 +121,10 @@ internal object CameraBurstFusion {
             else CameraFusionMath.align(ref.pixels,p.pixels,ref.w,ref.h,6).takeIf { it.error <= 14 }?.let { i to it }
         }
         if (shifts.isEmpty()) return@withContext CameraFusionResult(files[best],1)
-        val pixelLimit = if (files.size > 3) 2_000_000L else 3_000_000L
-        val full = decode(files[best],2048,pixelLimit)
+        val full = decode(files[best])
         val accepted = shifts.mapNotNull { (i, shift) ->
             currentCoroutineContext().ensureActive()
-            val frame = decode(files[i],2048,pixelLimit)
+            val frame = decode(files[i])
             if (frame.w != full.w || frame.h != full.h) null else frame to CameraFrameShift(
                 (shift.x*full.w.toDouble()/ref.w).roundToInt(), (shift.y*full.h.toDouble()/ref.h).roundToInt(),shift.error)
         }

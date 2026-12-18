@@ -67,6 +67,19 @@ internal class CameraLiveMeter(context: Context, private val onSample: (CameraLi
     private val power = context.applicationContext.getSystemService(PowerManager::class.java)
     private var lastSample = 0L
     override fun analyze(image: ImageProxy) {
+        var converted:Bitmap?=null
+        // Face, depth and object analysis share one upright conversion of this frame.
+        // Only a separate owned copy may be handed to the asynchronous depth consumer.
+        fun uprightFrame():Bitmap {
+            converted?.let{return it}
+            val source=image.toBitmap()
+            try {
+                val rotation=image.imageInfo.rotationDegrees
+                val upright=if(rotation==0)source else Bitmap.createBitmap(source,0,0,source.width,source.height,Matrix().apply{postRotate(rotation.toFloat())},true)
+                converted=upright
+                return upright
+            }finally{if(converted!==source)source.recycle()}
+        }
         try {
             val now = SystemClock.elapsedRealtime()
             if (stopped || now - lastSample < 500 || power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) return
@@ -78,28 +91,20 @@ internal class CameraLiveMeter(context: Context, private val onSample: (CameraLi
             if(faceActive()&&onFace!=null&&!stopped&&now-lastFaceSample>=750L){
                 lastFaceSample=now
                 try{
-                    val frame=image.toBitmap()
-                    try{
-                        val rotation=image.imageInfo.rotationDegrees
-                        val upright=if(rotation==0)frame else Bitmap.createBitmap(frame,0,0,frame.width,frame.height,Matrix().apply{postRotate(rotation.toFloat())},true)
-                        try{if(!stopped)onFace.invoke(CameraDirector.detect(upright,now*1000L))}finally{if(upright!==frame)upright.recycle()}
-                    }finally{frame.recycle()}
+                    val upright=uprightFrame()
+                    if(!stopped)onFace.invoke(CameraDirector.detect(upright,now*1000L))
                 }catch(_:Exception){if(!stopped)onFace.invoke(null)}
             }
             val depth=depthActive()
             if(depth && onDepthFrame!=null && !stopped && now-lastDepthSample>=750L){
                 lastDepthSample=now
                 try{
-                    val frame=image.toBitmap()
-                    var upright:Bitmap?=null
-                    try{
-                        val rotation=image.imageInfo.rotationDegrees
-                        upright=if(rotation==0)frame else Bitmap.createBitmap(frame,0,0,frame.width,frame.height,Matrix().apply{postRotate(rotation.toFloat())},true)
-                        val source=requireNotNull(upright)
-                        val sample=Bitmap.createScaledBitmap(source,518,518,true)
-                        val owned=if(sample===source)requireNotNull(sample.copy(Bitmap.Config.ARGB_8888,false)) else sample
-                        if(stopped || !depthActive())owned.recycle() else onDepthFrame.invoke(owned)
-                    }finally{if(upright!=null&&upright!==frame)upright.recycle();frame.recycle()}
+                    val source=uprightFrame()
+                    val sample=Bitmap.createScaledBitmap(source,518,518,true)
+                    val owned=if(sample===source)requireNotNull(sample.copy(Bitmap.Config.ARGB_8888,false)) else sample
+                    if(stopped || !depthActive())owned.recycle() else {
+                        try{onDepthFrame.invoke(owned)}catch(failure:Throwable){owned.recycle();throw failure}
+                    }
                 }catch(failure:Exception){if(!stopped)onDepthError?.invoke(failure)}
                 catch(failure:LinkageError){if(!stopped)onDepthError?.invoke(failure)}
             }
@@ -107,12 +112,7 @@ internal class CameraLiveMeter(context: Context, private val onSample: (CameraLi
                 lastObjectSample = now
                 try {
                     val active = detector ?: CameraObjectVision.open(app).also { detector = it }
-                    val source = image.toBitmap()
-                    try {
-                        val rotation = image.imageInfo.rotationDegrees
-                        val upright = if (rotation == 0) source else Bitmap.createBitmap(source,0,0,source.width,source.height,
-                            Matrix().apply { postRotate(rotation.toFloat()) },true)
-                        try {
+                    val upright=uprightFrame()
                             val input = BitmapImageBuilder(upright).build()
                             try {
                                 val detections = active.detect(input).detections().mapNotNull { d ->
@@ -135,8 +135,6 @@ internal class CameraLiveMeter(context: Context, private val onSample: (CameraLi
                                     }
                                 }
                             } finally { input.close() }
-                        } finally { if (upright !== source) upright.recycle() }
-                    } finally { source.recycle() }
                 } catch (failure: Exception) {
                     objectFailed = true
                     if (!stopped) onVisionError?.invoke(failure)
@@ -145,6 +143,6 @@ internal class CameraLiveMeter(context: Context, private val onSample: (CameraLi
                     if (!stopped) onVisionError?.invoke(failure)
                 }
             }
-        } finally { image.close() }
+        } finally { converted?.recycle(); image.close() }
     }
 }

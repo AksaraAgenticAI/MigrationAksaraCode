@@ -292,8 +292,9 @@ android {
             else -> 35
         }
         versionCode = if (stableCortex) (providers.environmentVariable("AKSARA_CORTEX_VERSION_CODE").orNull?.toIntOrNull() ?: error("Stable Cortex version code required")) else 5
-        versionName = if (enableCortexPreview) "Aksara-AI-Beta-Cortex-Engine" else "Aksara-AI-Beta-Kali-Linux"
+        versionName = if (enableCortexPreview) "Aksara-Beta-Cortex-Engine" else "Aksara-Beta-Kali-Linux"
         buildConfigField("boolean", "CORTEX_PREVIEW", enableCortexPreview.toString())
+        buildConfigField("String", "BUILD_RUN_NUMBER", quotedBuildConfig(providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.takeIf { it.isNotBlank() && it.all(Char::isDigit) }.orEmpty()))
         buildConfigField("String", "GITHUB_MCP_CLIENT_ID", quotedBuildConfig(connectorGitHubClientId))
         buildConfigField("String", "GOOGLE_MCP_ANDROID_CLIENT_ID", quotedBuildConfig(connectorGoogleClientId))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -323,7 +324,7 @@ android {
                 applicationIdSuffix = ".cortex"
             } else if (aksaraPreviewSuffix != null) {
                 applicationIdSuffix = aksaraPreviewSuffix
-                versionNameSuffix = "-preview-" + aksaraPreviewSuffix.removePrefix(".").replace('.', '-')
+                versionNameSuffix = "-" + aksaraPreviewSuffix.removePrefix(".").replace('.', '-')
             }
         }
     }

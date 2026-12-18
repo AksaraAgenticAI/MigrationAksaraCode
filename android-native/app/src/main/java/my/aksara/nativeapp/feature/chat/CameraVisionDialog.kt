@@ -174,6 +174,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     var paused by remember { mutableStateOf(false) }
     var grid by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var cameraControls by remember(mode) { mutableStateOf("") }
     var moreModes by remember { mutableStateOf(false) }
     var lastSavedMedia by remember { mutableStateOf<Uri?>(null) }
     val galleryThumbnail by produceState<ImageBitmap?>(null,lastSavedMedia) {
@@ -917,8 +918,11 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
             seconds = 0L
             try {
                 vc.targetRotation = view?.display?.rotation ?: Surface.ROTATION_0
+                // Leave space for finalization and the rest of the app, not a fixed recording-size quota.
+                val recordingBudget=(folder.usableSpace-128L*1024*1024).coerceAtLeast(0L)
+                require(recordingBudget>0){"Insufficient storage for recording"}
                 var pending = vc.output.prepareRecording(context, FileOutputOptions.Builder(file)
-                    .setFileSizeLimit(512L * 1024 * 1024).build())
+                    .setFileSizeLimit(recordingBudget).build())
                 if (!mode.isHighSpeed && mic && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                     pending = pending.withAudioEnabled()
                 recording = pending.start(executor) { event ->
@@ -929,7 +933,10 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         stopping = false
                         paused = false
                         if ((!event.hasError() || event.error == VideoRecordEvent.Finalize.ERROR_FILE_SIZE_LIMIT_REACHED) && file.length() > 0) {
-                            runCatching { publish(file, true) }.onFailure { file.delete(); fail("Video URI", it) }
+                            runCatching {
+                                publish(file,true)
+                                if(event.error==VideoRecordEvent.Finalize.ERROR_FILE_SIZE_LIMIT_REACHED)error="Recording stopped at available storage limit; video saved"
+                            }.onFailure { file.delete(); fail("Video URI", it) }
                         } else {
                             file.delete()
                             fail("CameraX video", IllegalStateException("Rakaman gagal (${event.error})."))
@@ -1062,9 +1069,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
     val cameraGlassFrame=rememberCameraGlassFrame(context,owner,view,session,glassEnabled,recording!=null)
     val cameraBackdrop=remember { HazeState() }
     val glassReady by remember(cameraGlassFrame) { derivedStateOf { cameraGlassFrame.value!=null } }
-    val glassTint by remember(cameraGlassFrame) { derivedStateOf {
-        cameraGlassFrame.value?.let{CameraGlassBudget.tint(it.lightBand)} ?: Color.Black.copy(alpha=.44f)
-    } }
+    val glassTint=CameraGlassBudget.tint()
     // Publish only the real operation, never preview frames, filenames or capture content.
     var unclear by remember(displayUri){mutableStateOf(false)}
     LaunchedEffect(inspector,displayUri){
@@ -1479,7 +1484,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 val developSource = if (selectedRaw) selectedOwnedFile else rawBurstFiles.lastOrNull { it.extension == "dng" }
                 if (developSource != null) {
                     Text("RAW EV ${"%.1f".format(rawEv)}", color = Color.White, fontSize = 12.sp)
-                    Slider(value=rawEv,onValueChange={rawEv=it},valueRange=-2f..2f,enabled=!saving && !processing)
+                    CameraVisionSlider(value=rawEv,onValueChange={rawEv=it},valueRange=-2f..2f,enabled=!saving && !processing)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         AksaraButton(if(rawCameraWb) "Camera WB" else "Auto WB",{rawCameraWb=!rawCameraWb},Modifier.weight(1f),enabled=!saving && !processing)
                         AksaraButton(uiLabel("Develop RAW","Proses RAW"),{
@@ -1547,21 +1552,21 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                             Text(uiLabel("Grid","Grid"),color=Color.White)
-                            androidx.compose.material3.Switch(checked=grid,onCheckedChange={grid=it},enabled=!busy)
+                            CameraVisionSwitch(checked=grid,onCheckedChange={grid=it},enabled=!busy)
                         }
                         if(!mode.isHighSpeed&&mode.extension==null)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                             Text(uiLabel("AI Director","Pengarah AI"),color=Color.White)
-                            androidx.compose.material3.Switch(checked=directorEnabled,onCheckedChange={directorEnabled=it},enabled=!busy)
+                            CameraVisionSwitch(checked=directorEnabled,onCheckedChange={directorEnabled=it},enabled=!busy)
                         }
                         if(directorEnabled&&!directorAvailable)Text(uiLabel("Director unavailable","Pengarah tidak tersedia"),color=Color.LightGray,fontSize=11.sp)
                         if(front&&filterMode)CameraStudioSlider("Selfie beauty",selfieBeauty,0f..1f,!busy){selfieBeauty=it}
                         if(front&&mode==CameraUltimateMode.PHOTO&&directorEnabled&&directorAvailable)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                             Text(uiLabel("Auto Selfie","Swafoto auto"),color=Color.White)
-                            androidx.compose.material3.Switch(checked=smartSelfie,onCheckedChange={smartSelfie=it;stableSelfieSamples=0;if(it)settingsOpen=false},enabled=!busy&&streaming&&countdown==0)
+                            CameraVisionSwitch(checked=smartSelfie,onCheckedChange={smartSelfie=it;stableSelfieSamples=0;if(it)settingsOpen=false},enabled=!busy&&streaming&&countdown==0)
                         }
                         if (mode.isVideo && stabilizationAvailable) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                             Text(uiLabel("Stabilization","Penstabilan"),color=Color.White)
-                            androidx.compose.material3.Switch(checked=stabilization,onCheckedChange={stabilization=it},enabled=!busy)
+                            CameraVisionSwitch(checked=stabilization,onCheckedChange={stabilization=it},enabled=!busy)
                         }
                         if (!mode.isVideo) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                             Text(uiLabel("Timer","Pemasa"),color=Color.White)
@@ -1573,7 +1578,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                         val range=camera?.cameraInfo?.exposureState?.exposureCompensationRange
                         if(!manualExposure && range!=null && range.upper>range.lower) {
                             Text("Exposure  $exposure",color=Color.White)
-                            Slider(value=exposure.toFloat(),onValueChange={ value ->
+                            CameraVisionSlider(value=exposure.toFloat(),onValueChange={ value ->
                                 val next=value.toInt().coerceIn(range.lower,range.upper)
                                 exposure=next
                                 camera?.cameraControl?.setExposureCompensationIndex(next)
@@ -1603,7 +1608,8 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                     }
                 }
                 if (mode == CameraUltimateMode.PRO || mode == CameraUltimateMode.RAW) {
-                    sensorProfile?.let { profile ->
+                    CameraGlassChrome(radius=16.dp){Text(uiLabel("Pro Controls","Kawalan Pro"),color=Color.White,modifier=Modifier.aksaraBouncyClick{cameraControls=if(cameraControls=="Pro")"" else "Pro"}.padding(horizontal=18.dp,vertical=9.dp))}
+                    if(cameraControls=="Pro")sensorProfile?.let { profile ->
                         Text(profile.summary, color = Color.LightGray, fontSize = 11.sp)
                         if (profile.focusMax > 0f) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1674,29 +1680,32 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 }
                 if (mode.isVideo) {
                     if(mode==CameraUltimateMode.VIDEO){
-                        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                        CameraGlassChrome(radius=18.dp){Row(Modifier.padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            listOf("Effects","Focus","Controls").forEach{panel->Text(cameraDisplayLabel(panel),color=if(cameraControls==panel)Color.White else Color.LightGray,modifier=Modifier.aksaraBouncyClick{cameraControls=if(cameraControls==panel)"" else panel}.padding(9.dp))}
+                        }}
+                        if(cameraControls=="Effects")Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                             Text(uiLabel("Live Effects","Kesan langsung"),color=Color.White)
-                            androidx.compose.material3.Switch(checked=liveVideoEnabled,onCheckedChange={liveVideoEnabled=it},enabled=!busy)
+                            CameraVisionSwitch(checked=liveVideoEnabled,onCheckedChange={liveVideoEnabled=it},enabled=!busy)
                         }
-                        if(liveVideoEnabled&&videoEffect!=null){
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        if(liveVideoEnabled&&videoEffect!=null&&cameraControls in setOf("Effects","Focus")){
+                            if(cameraControls=="Effects")Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                 CameraLiveFilter.entries.forEach{item->
                                     Text(cameraDisplayLabel(item.label),color=if(liveVideoFilter==item)Color.White else Color.Gray,
                                         modifier=Modifier.clickable(enabled=!stopping){liveVideoFilter=item}.padding(8.dp))
                                 }
                             }
-                            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                            if(cameraControls=="Focus")Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                                 Text(if(cinematicFailed)"Cinematic Focus unavailable" else if(liveCinematic&&liveDepthMode==null&&!trackingSubject)"Cinematic Focus - searching" else "Cinematic Focus",color=Color.White)
-                                androidx.compose.material3.Switch(checked=liveCinematic&&liveDepthMode==null,onCheckedChange={liveCinematic=it;if(it)liveDepthMode=null},enabled=trackingAvailable&&!cinematicFailed&&!stopping)
+                                CameraVisionSwitch(checked=liveCinematic&&liveDepthMode==null,onCheckedChange={liveCinematic=it;if(it)liveDepthMode=null},enabled=trackingAvailable&&!cinematicFailed&&!stopping)
                             }
-                            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceEvenly){
+                            if(cameraControls=="Focus")Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceEvenly){
                                 listOf(null,CameraVideoFocusMode.DEPTH_FOCUS,CameraVideoFocusMode.DEPTH_MAP).forEach{item->
                                     Text(item?.label?:"Depth Off",color=if(liveDepthMode==item)Color.White else Color.Gray,
                                         modifier=Modifier.clickable(enabled=trackingAvailable&&!stopping){liveDepthMode=item;if(item!=null)liveCinematic=false}.padding(8.dp))
                                 }
                             }
-                            if(liveDepthMode!=null)Text("Depth: $liveDepthStatus",color=Color.LightGray,fontSize=11.sp)
-                            if(trackingAvailable){
+                            if(cameraControls=="Focus"&&liveDepthMode!=null)Text("Depth: $liveDepthStatus",color=Color.LightGray,fontSize=11.sp)
+                            if(cameraControls=="Effects"&&trackingAvailable){
                                 CameraStudioSlider("Skin smoothing",liveBeautySmooth,0f..1f,!stopping){liveBeautySmooth=it}
                                 CameraStudioSlider("Soft light",liveBeautyLight,0f..1f,!stopping){liveBeautyLight=it}
                             }
@@ -1720,7 +1729,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             }.padding(6.dp))
                         }
                     }
-                    if (stabilizationAvailable) Text(if (stabilization) "Stabilization On" else "Stabilization Off",
+                    if (stabilizationAvailable && (mode!=CameraUltimateMode.VIDEO||cameraControls=="Controls")) Text(if (stabilization) "Stabilization On" else "Stabilization Off",
                         color = Color.White, modifier = Modifier.clickable(enabled = !busy) { stabilization = !stabilization }.padding(6.dp))
                     if (mode.isHighSpeed) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1729,7 +1738,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                                     modifier = Modifier.clickable(enabled = !busy) { requestedFps = fps }.padding(6.dp))
                             }
                         }
-                    } else Text(if (mic) uiLabel("Audio on","Audio aktif") else uiLabel("Audio off","Audio tidak aktif"), color = Color.LightGray,
+                    } else if(mode!=CameraUltimateMode.VIDEO||cameraControls=="Controls")Text(if (mic) uiLabel("Audio on","Audio aktif") else uiLabel("Audio off","Audio tidak aktif"), color = Color.LightGray,
                         modifier = Modifier.clickable(enabled = !busy) { if (mic) mic = false else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mic = true else microphone.launch(Manifest.permission.RECORD_AUDIO) }.padding(8.dp))
                 }
                 }
@@ -1800,9 +1809,22 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
 }
 
 @Composable
+private fun CameraVisionSwitch(checked:Boolean,onCheckedChange:(Boolean)->Unit,enabled:Boolean){
+    androidx.compose.material3.Switch(checked=checked,onCheckedChange=onCheckedChange,enabled=enabled,
+        colors=androidx.compose.material3.SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=Color.White.copy(alpha=.40f),uncheckedThumbColor=Color.White.copy(alpha=.72f),uncheckedTrackColor=Color.Black.copy(alpha=.35f),uncheckedBorderColor=Color.White.copy(alpha=.35f),checkedBorderColor=Color.Transparent))
+}
+
+@Composable
 private fun CameraStudioSlider(label:String,value:Float,range:ClosedFloatingPointRange<Float>,enabled:Boolean,onChange:(Float)->Unit){
     Text(cameraDisplayLabel(label)+" ${"%.2f".format(value)}",color=Color.White,fontSize=12.sp)
-    Slider(value=value,onValueChange=onChange,valueRange=range,enabled=enabled)
+    CameraVisionSlider(value=value,onValueChange=onChange,valueRange=range,enabled=enabled)
+}
+
+@Composable
+private fun CameraVisionSlider(value:Float,onValueChange:(Float)->Unit,valueRange:ClosedFloatingPointRange<Float>,enabled:Boolean){
+    Slider(value=value,onValueChange=onValueChange,valueRange=valueRange,enabled=enabled,
+        modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp),
+        colors=androidx.compose.material3.SliderDefaults.colors(thumbColor=Color.White,activeTrackColor=Color.White,inactiveTrackColor=Color.White.copy(alpha=.25f),disabledThumbColor=Color.LightGray,disabledActiveTrackColor=Color.LightGray.copy(alpha=.45f),disabledInactiveTrackColor=Color.LightGray.copy(alpha=.2f)))
 }
 
 /** Compact ruler dial; native Slider owns touch, keyboard and accessibility semantics. */
@@ -1856,7 +1878,7 @@ private fun CameraModeRail(modes:List<CameraUltimateMode>,mode:CameraUltimateMod
             }
         }
         BoxWithConstraints(modifier.height(48.dp)) {
-            val pageWidth=minOf(88.dp,maxWidth)
+            val pageWidth=if(modes.size>=3)maxWidth/3 else maxWidth
             HorizontalPager(state=pager,pageSize=PageSize.Fixed(pageWidth),contentPadding=PaddingValues(horizontal=(maxWidth-pageWidth)/2),
                 userScrollEnabled=enabled,modifier=Modifier.fillMaxSize()) { index ->
                 val item=modes[index]
