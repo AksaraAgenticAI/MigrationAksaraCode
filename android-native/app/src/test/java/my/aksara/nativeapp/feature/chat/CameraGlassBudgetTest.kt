@@ -13,7 +13,7 @@ class CameraGlassBudgetTest {
     }
 
     @Test fun stableTintDoesNotDependOnSceneBrightness() {
-        assertEquals(.48f,CameraGlassBudget.tint().alpha,.01f)
+        assertEquals(.24f,CameraGlassBudget.tint().alpha,.01f)
     }
 
     @Test fun slowReadbackAndRecordingReduceSampling() {
