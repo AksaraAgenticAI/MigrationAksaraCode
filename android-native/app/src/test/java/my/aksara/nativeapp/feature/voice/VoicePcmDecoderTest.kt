@@ -17,6 +17,8 @@ class VoicePcmDecoderTest {
         assertEquals(0,VoicePcmDecoder.resample(FloatArray(0),0,16000).size)
         assertEquals(1600,VoicePcmDecoder.resample(FloatArray(4410),4410,44100).size)
         assertTrue(runCatching{VoicePcmDecoder.resample(FloatArray(10),11,16000)}.isFailure)
-        assertEquals(600,VoicePcmDecoder.MAX_SECONDS)
+        assertEquals(21,VoicePcmDecoder.estimatedChunks(601_000_000L))
+        assertEquals(121,VoicePcmDecoder.estimatedChunks(3_601_000_000L))
+        assertEquals(0,VoicePcmDecoder.estimatedChunks(0L))
     }
 }

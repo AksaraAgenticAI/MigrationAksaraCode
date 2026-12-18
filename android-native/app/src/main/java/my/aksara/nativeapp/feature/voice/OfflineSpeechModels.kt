@@ -90,28 +90,31 @@ internal object OfflineSpeechModels {
             check(NativeResourceGovernor.allowModelWork(app,artifact.bytes*4+512L*1024*1024)){"Device resources restricted"}
             check(PinnedModelStore.verify(model,artifact)){"Model verification failed"}
             onPreparing(true)
-            val chunks=try{VoicePcmDecoder.decode(file)}finally{onPreparing(false)}
             val output=StringBuilder()
-            chunks.forEachIndexed{index,chunk->
-                currentCoroutineContext().ensureActive()
-                check(NativeResourceGovernor.allowModelWork(app,artifact.bytes*4+512L*1024*1024)){"Device resources restricted"}
-                val pcm=if(chunk.size<1600)chunk.copyOf(1600)else chunk
-                val flag=AtomicBoolean(false)
-                val text=coroutineScope{
-                    suspendCancellableCoroutine<String?>{continuation->
-                        continuation.invokeOnCancellation{flag.set(true)}
-                        launch(Dispatchers.Default){
-                            val result=WhisperNative.transcribe(model.absolutePath,pcm,language,2,flag)
-                            if(continuation.isActive)continuation.resume(result)
+            var preparing=true
+            try{
+                VoicePcmDecoder.decodeEach(file){chunk,index,total->
+                    if(preparing){onPreparing(false);preparing=false}
+                    currentCoroutineContext().ensureActive()
+                    check(NativeResourceGovernor.allowModelWork(app,artifact.bytes*4+512L*1024*1024)){"Device resources restricted"}
+                    val pcm=if(chunk.size<1600)chunk.copyOf(1600)else chunk
+                    val flag=AtomicBoolean(false)
+                    val text=coroutineScope{
+                        suspendCancellableCoroutine<String?>{continuation->
+                            continuation.invokeOnCancellation{flag.set(true)}
+                            launch(Dispatchers.Default){
+                                val result=WhisperNative.transcribe(model.absolutePath,pcm,language,2,flag)
+                                if(continuation.isActive)continuation.resume(result)
+                            }
                         }
+                    }?:error("Offline transcription failed at segment "+index)
+                    if(text.isNotBlank()){
+                        if(output.isNotEmpty())output.append('\n')
+                        output.append(text)
                     }
-                }?:error("Offline transcription failed at segment "+(index+1))
-                if(text.isNotBlank()){
-                    if(output.isNotEmpty())output.append('\n')
-                    output.append(text)
+                    onProgress(index,total)
                 }
-                onProgress(index+1,chunks.size)
-            }
+            }finally{if(preparing)onPreparing(false)}
             output.toString().trim().also{check(it.isNotBlank()){"No speech recognized"}}
 
         }
