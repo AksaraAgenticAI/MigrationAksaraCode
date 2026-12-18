@@ -47,7 +47,7 @@ sealed interface ChatEvent {
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
         val thoughtLedger: List<ThoughtEntry> = emptyList(),
-        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false) : ChatEvent
+        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false,val partial:Boolean=false) : ChatEvent
 }
 class ApiFailure(val status: Int, message: String, val retryAfter: String? = null) : IOException(message)
 internal const val NATIVE_FRAME_MAX_BYTES=1_000_000L
@@ -79,6 +79,7 @@ object Ndjson {
                 ChatEvent.Done(reply, item.optString("provider").take(64), uniqueUrls,
                     model = item.optString("model").take(if(item.optBoolean("adaptiveTaskRouteVerified"))140 else 100),
                     adaptiveTaskRouteVerified = item.optBoolean("adaptiveTaskRouteVerified"),
+                    partial = item.optBoolean("partial"),
                     researchStatus = item.optString("researchStatus").take(65),
                     toolsUsed = toolNames,
                     evidenceLevel = EvidenceIntegrity.normalizeLevel(
@@ -411,7 +412,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         flow<ChatEvent>{NativeInferenceScheduler.run{
             var visible=false
             try{
-                personal.stream(payload).collect{event->visible=true;emit(event)}
+                personal.stream(payload).collect{event->if(event is ChatEvent.Done||event is ChatEvent.Delta&&event.text.isNotEmpty())visible=true;emit(event)}
             }catch(e:IOException){
                 currentCoroutineContext().ensureActive()
                 if(taskScoped)throw e

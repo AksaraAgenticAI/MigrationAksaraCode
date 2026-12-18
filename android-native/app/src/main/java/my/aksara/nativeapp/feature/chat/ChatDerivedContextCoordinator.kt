@@ -127,6 +127,24 @@ internal class ChatDerivedContextCoordinator(
         }
     }
 
+    // Foreground retrieval must never wait behind a cold rebuild or an erase.
+    // Canonical history/notes remain available when the optional index is not ready.
+    fun readyEngine():UnifiedContextEngine? = unifiedContextEngine.takeIf{indexClearJob?.isActive!=true}
+
+    suspend fun retrieveReady(
+        engine:UnifiedContextEngine,completed:List<Message>,semanticCorpus:List<Message>,question:String,
+        fingerprint:String,maxHistoryChars:Int,maxHistoryTurns:Int,factStamps:List<FactStamp>,memoryNotes:String,
+        semanticSessionStarts:List<String>
+    ):UnifiedContextEngine.RetrievedContext? {
+        if(indexClearJob?.isActive==true||!derivedIndexMutex.tryLock())return null
+        return try{
+            if(indexedContextFingerprint!=fingerprint||engine!==unifiedContextEngine)return null
+            withTimeoutOrNull(1500L){engine.retrieve(completed,question,memoryNotes,memoryEnabled=true,
+                maxHistoryChars=maxHistoryChars,maxHistoryTurns=maxHistoryTurns,semanticMessages=semanticCorpus,
+                factStamps=factStamps,semanticSessionStarts=semanticSessionStarts)}
+        }finally{derivedIndexMutex.unlock()}
+    }
+
     suspend fun retrieve(
         engine: UnifiedContextEngine,
         completed: List<Message>,
