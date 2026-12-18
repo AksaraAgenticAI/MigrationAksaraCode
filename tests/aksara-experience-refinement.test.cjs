@@ -4,11 +4,11 @@ const fs=require('node:fs');
 const root='android-native/app/src/main/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const chat='java/my/aksara/nativeapp/feature/chat/';
-test('philosophy catalog has exactly 100 unique sourced renderings in approved categories',()=>{
+test('philosophy catalog has exactly 350 unique sourced renderings in approved categories',()=>{
  const rows=JSON.parse(read('assets/philosophy-journey.json'));
- assert.equal(rows.length,100);
- assert.equal(new Set(rows.map(q=>q.translation)).size,100);
- assert.deepEqual(Object.fromEntries([...new Set(rows.map(q=>q.category))].map(k=>[k,rows.filter(q=>q.category===k).length])),{'Stoicism':20,'Classical Philosophy':15,'Existentialism':20,'Absurdism':10,'Eastern Philosophy':20,'Modern Philosophy':15});
+ assert.equal(rows.length,350);
+ assert.equal(new Set(rows.map(q=>q.translation)).size,350);
+ assert.deepEqual(Object.fromEntries([...new Set(rows.map(q=>q.category))].map(k=>[k,rows.filter(q=>q.category===k).length])),{'Stoicism':55,'Classical Philosophy':45,'Existentialism':55,'Absurdism':40,'Eastern Philosophy':55,'Modern Philosophy':50,'Philosophy of Love':50});
  for(const q of rows){assert.ok(q.author&&q.work&&q.translation);assert.match(q.url,/^https:\/\//);}
 });
 test('quote selection creates assistant-only local receipt and retains session boundary',()=>{
@@ -230,4 +230,28 @@ test('About dialogs share refined wallpaper optics without changing artwork or c
  assert.match(settings,/refinedWallpaperOptics=\(expanded\.isBlank\(\)\|\|expanded=="Tentang Aksara"\)/);
  const cortex=require('node:fs').readFileSync(require('node:path').join(__dirname,'../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt'),'utf8');
  assert.match(cortex,/refinedWallpaperOptics=title in setOf\("Settings","Cortex HUB","Tutorial Library","Smart Clipboard","About Cortex"\)/);
+});
+
+test('Literature directory keeps authored library routes and restores Gutenberg with user initiated offline reading',()=>{
+ const screen=read(chat+'AksaraScreen.kt'),library=read(chat+'GutenbergLibrary.kt');
+ for(const route of ['"Puisi Gaya Bebas" to "library"','"Words of Wisdom" to "quote-library"','"Project Gutenberg" to "gutenberg"'])assert.ok(library.includes(route));
+ assert.ok(screen.includes('overlay=="literature") LiteratureDirectory'));
+ assert.ok(screen.includes('overlay=="gutenberg") GutenbergLibrary'));
+ assert.ok(screen.includes('literatureChild&&overlay in setOf("library","quote-library","gutenberg")'));
+ assert.ok(!library.includes('"Beyond the Code" to "beyond-the-code"'));
+ assert.ok(screen.includes('"Beyond the Code"->open("beyond-the-code")'));
+ assert.ok(library.includes('listOf("Discover","Downloaded")'));
+ assert.ok(library.includes('https://www.gutenberg.org/ebooks/search/?query='));
+ assert.ok(library.includes('https://www.gutenberg.org/cache/epub/'));
+ assert.ok(library.includes('temporary.renameTo(destination)'));
+ assert.ok(library.includes('ensureActive()'));
+ assert.ok(library.includes('getSharedPreferences("gutenberg_reader"'));
+ assert.ok(screen.includes('NativeMarkdown(quoteFooter,Modifier.fillMaxWidth(),alignEnd=true'));
+});
+
+test('Speech diagnostics matches compact selector and Gutenberg uses compact title and action rows',()=>{
+ const settings=read(chat+'AksaraSettings.kt'),g=read(chat+'GutenbergLibrary.kt');
+ assert.ok(settings.includes('AksaraCompactAction(uiLabel("Diagnostics","Diagnostik"),uiLabel("Check","Semak"))'));
+ assert.ok(g.includes('if(tab=="Discover") AksaraGlobalSearchField'));
+ assert.ok(g.includes('if(current.author.isNotBlank())'));
 });

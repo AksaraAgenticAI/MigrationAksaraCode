@@ -128,8 +128,16 @@ test("Camera output paths avoid fixed megapixel and duration quotas without remo
  const settings=read("AksaraSettings.kt");
  const voiceSettings=settings.slice(settings.indexOf('"Voice & Audio" -> {'),settings.indexOf('"Tentang Aksara" -> {',settings.indexOf('"Voice & Audio" -> {')));
  assert.match(voiceSettings,/VoiceModelsContent\(state.busy\)/);
- assert.match(voiceSettings,/AksaraText\(uiLabel\("Diagnostics","Diagnostik"\),Modifier.weight\(1f\)/);
- assert.match(voiceSettings,/AksaraButton\(uiLabel\("Check","Semak"\),\{expanded="Voice Diagnostics"\}/);
+ assert.match(voiceSettings,/AksaraCompactAction\(uiLabel\("Diagnostics","Diagnostik"\),uiLabel\("Check","Semak"\)\)\{expanded="Voice Diagnostics"\}/);
+ const segments=read("AksaraModeSegments.kt");
+ const selector=segments.slice(segments.indexOf("internal fun AksaraCompactSelector"),segments.indexOf("internal fun AksaraCompactControl"));
+ const control=segments.slice(segments.indexOf("internal fun AksaraCompactControl"),segments.indexOf("internal fun AksaraCompactAction"));
+ const action=segments.slice(segments.indexOf("internal fun AksaraCompactAction"));
+ assert.match(selector,/AksaraCompactControl\(selected,enabled\)/);
+ assert.match(control,/Modifier\.width\(156\.dp\)\.height\(AksaraGlassTokens\.controlHeight\)/);
+ assert.match(control,/aksaraBouncyClick\(enabled=enabled,onClick=onClick\)/);
+ assert.match(action,/AksaraText\(label,Modifier\.weight\(1f\)/);
+ assert.match(action,/AksaraCompactControl\(action,onClick=onClick\)/);
  assert.doesNotMatch(voice.slice(0,voice.indexOf("AksaraGlobalSelector")),/owner\.start|attemptedDefault/);
  assert.match(voice,/code=="en"\|\|\(code=="ms"&&malayPackaged\)/);
  assert.match(voice,/statusKnown&&!working&&!builtIn/);
@@ -151,4 +159,14 @@ test("Bundled Malay translation uses two verified model directions without ML Ki
  assert.match(translation,/BundledMalayTranslation\.translate\(context,english,"en","ms"\)/);
  assert.match(ui,/if\(required\.isEmpty\(\)\)emptySet\(\) else required-LocalVoiceTranslation\.installed\(\)/);
  assert.match(ui,/LocalVoiceTranslation\.prepareMalay\(context\)/);
+});
+
+test("Speech enable/disable retains the installed model and gates real fallback execution",()=>{
+ const s=fs.readFileSync(path.join(main,"java/my/aksara/nativeapp/feature/voice/OfflineSpeechModels.kt"),"utf8");
+ const ui=read("VoiceModelsContent.kt").split('    }else{\n        LocalVoiceTranslation.languages.forEach')[0];
+ assert.ok(s.includes('it.available&&it.installed&&it.selected'));
+ assert.ok(s.includes('Fallback engine disabled'));
+ assert.ok(ui.includes('Primary Engine')&&ui.includes('Fallback Engine'));
+ assert.ok(ui.includes('listOf(enable,disable)'));
+ assert.ok(!ui.includes('OfflineSpeechModels.remove('));
 });

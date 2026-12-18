@@ -29,7 +29,7 @@ import my.aksara.nativeapp.core.design.*
             AksaraGlobalSearchField(search,{search=it},contentDescription="Search quotes")
             LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(category==null&&search.isBlank()){
-                    items(listOf("Stoicism","Existentialism","Absurdism","Eastern Philosophy","Classical Philosophy","Modern Philosophy").filter{it in groups},key={it}){name->AksaraButton(name,{category=name},Modifier.fillMaxWidth(),height=40.dp)}
+                    items(listOf("Stoicism","Existentialism","Absurdism","Eastern Philosophy","Classical Philosophy","Modern Philosophy","Philosophy of Love").filter{it in groups},key={it}){name->AksaraButton(name,{category=name},Modifier.fillMaxWidth(),height=40.dp)}
                 }else{
                     items(visible,key={it.question}){quote->
                         AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(enabled=enabled){onSelect(quote.question)},radius=16.dp,border=Color.Transparent){

@@ -17,7 +17,7 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 internal enum class AksaraStreamProvider(val label: String) {
-    RADIO_BROWSER("Radio Browser"), CCMIXTER("ccMixter"), ARCHIVE("Internet Archive"), OPENVERSE("Openverse")
+    RADIO_BROWSER("Radio Browser"), CCMIXTER("ccMixter"), ARCHIVE("Internet Archive"), OPENVERSE("Openverse"), INCOMPETECH("Incompetech")
 }
 
 internal data class AksaraStreamTrack(

@@ -73,17 +73,30 @@ internal fun AksaraCompactSelector(label:String,labels:List<String>,selected:Str
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraText(label,Modifier.weight(1f),size=13f,weight=550)
-            AksaraGlassSurface(Modifier.width(156.dp).height(AksaraGlassTokens.controlHeight)
-                .aksaraBouncyClick(enabled=enabled){expanded=!expanded},
-                radius=12.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent){
-                AksaraText(selected,Modifier.align(Alignment.Center).padding(horizontal=8.dp),
-                    size=12f,line=14f,weight=600,maxLines=2,textAlign=androidx.compose.ui.text.style.TextAlign.Center,
-                    overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            }
+            AksaraCompactControl(selected,enabled){expanded=!expanded}
         }
         if(expanded&&enabled)AksaraGlobalSelector(labels,selected,enabled=enabled,vertical=true){choice->
             expanded=false
             onSelect(choice)
         }
+    }
+}
+
+@Composable
+internal fun AksaraCompactControl(text:String,enabled:Boolean=true,onClick:()->Unit){
+    AksaraGlassSurface(Modifier.width(156.dp).height(AksaraGlassTokens.controlHeight)
+        .aksaraBouncyClick(enabled=enabled,onClick=onClick),
+        radius=12.dp,role=LiquidGlassRole.Row,border=androidx.compose.ui.graphics.Color.Transparent){
+        AksaraText(text,Modifier.align(Alignment.Center).padding(horizontal=8.dp),
+            size=12f,line=14f,weight=600,maxLines=2,textAlign=androidx.compose.ui.text.style.TextAlign.Center,
+            overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun AksaraCompactAction(label:String,action:String,onClick:()->Unit){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        AksaraText(label,Modifier.weight(1f),size=13f,weight=550)
+        AksaraCompactControl(action,onClick=onClick)
     }
 }

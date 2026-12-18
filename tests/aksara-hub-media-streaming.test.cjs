@@ -135,3 +135,15 @@ test("Music discovery replaces the old catalog, keeps attribution and one search
  assert.match(source,/fun store\(/);
  assert.match(source,/fun unique\(/);
 });
+
+test("Music discovery prioritizes attributed Incompetech direct tracks and probes response bytes",()=>{
+ const source=fs.readFileSync(path.join(root,"AksaraOpenMusic.kt"),"utf8");
+ const catalog=fs.readFileSync(path.join(root,"AksaraStreamingCatalog.kt"),"utf8");
+ assert.match(catalog,/INCOMPETECH/);
+ assert.ok(source.includes('reachableTracks(directTracks(query))'));
+ assert.ok(source.includes('mp3-royaltyfree'));
+ assert.ok(source.includes('https://creativecommons.org/licenses/by/4.0/'));
+ assert.ok(source.includes('.header("Range","bytes=0-31")'));
+ assert.ok(source.includes('return@withContext mp3||ogg||wave||flac'));
+ assert.ok(source.includes('reachableTracks(entries)'));
+});

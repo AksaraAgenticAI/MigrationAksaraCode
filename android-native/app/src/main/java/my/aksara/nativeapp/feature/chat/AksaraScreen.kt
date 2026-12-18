@@ -83,7 +83,7 @@ internal fun settledImeBottom(current:Int,target:Int):Int? =
 // A passive popup must not ride the keyboard's dismissal animation.
 // Editable overlays still use imePadding so search/prompt fields remain visible.
 internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settings:") || kind in setOf(
-    "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins","mcp-plugins","connectors","connection","thinking","quote-library"
+    "search-hub","settings","studio","library","novel","knowledge","security","code","terminal","explorer","research","media","plugins","mcp-plugins","connectors","connection","thinking","quote-library","gutenberg"
 )
 
 const val WelcomeText = "Good to see you, curious mind."
@@ -1064,6 +1064,7 @@ const val WelcomeText = "Good to see you, curious mind."
     val workspaceNavigation=LocalWorkspaceNavigation.current
     var connectorsParent by remember { mutableStateOf<String?>(null) }
     var libraryFromShortcut by remember { mutableStateOf(false) }
+    var literatureChild by remember { mutableStateOf(false) }
     fun open(requested: String) {
         if(speech.owner!=null||voiceFoundation!=null)cancelSpeech()
         composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false
@@ -1075,15 +1076,16 @@ const val WelcomeText = "Good to see you, curious mind."
             else -> requested
         }
         focus.clearFocus(); keyboard?.hide()
-        if(value=="library-shortcut"){libraryFromShortcut=true;literarySearchId=-1;overlay="library";return}
+        if(value=="library-shortcut"){literatureChild=false;libraryFromShortcut=true;literarySearchId=-1;overlay="library";return}
         if(value.startsWith("literary-notice:")){
+            literatureChild=false;libraryFromShortcut=false
             literarySearchId=value.substringAfter(':').toIntOrNull()?:-1
             overlay="library"
             return
         }
         if(value=="novel"){overlay="library";return}
         if(value=="browser"){context.startActivity(Intent(context,AksaraBrowserActivity::class.java));return}
-        if(value=="literary-notice"){literarySearchId=-1;overlay="library";return}
+        if(value=="literary-notice"){literarySearchId=-1;libraryFromShortcut=false;literatureChild=false;overlay="literature";return}
         if(value=="linux-page"){overlay=null;onOpenLinux();return}
         if(value in setOf("launch-ubuntu","launch-opencode","launch-hermes")){
             overlay=null
@@ -1137,6 +1139,7 @@ const val WelcomeText = "Good to see you, curious mind."
     }
     val fluidity=true // Shared visual tokens only; literary content access rules remain unchanged.
     fun dismissOverlay() {
+        if(literatureChild&&overlay in setOf("library","quote-library","gutenberg")){literatureChild=false;overlay="literature";return}
         if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
         if(overlay=="message-actions"){messageActions=emptyList();messageActionId=null}
         if(overlay=="message-select-text")selectionMessageId=null
@@ -1144,7 +1147,7 @@ const val WelcomeText = "Good to see you, curious mind."
         overlay = when(overlay){
             "explorer","monitor","research"->"settings"
             "library"->if(libraryFromShortcut){libraryFromShortcut=false;null}else "portal"
-            "novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
+            "literature","novel","literary-notice","media","music-player","video-editor","linux-observe","studio-observe","studio"->"portal"
             "plugins","mcp-plugins"->"connectors"
             "smart-clipboard","web-search-info"->"attachments"
             "connectors"->connectorsParent.also{connectorsParent=null}
@@ -1469,9 +1472,11 @@ const val WelcomeText = "Good to see you, curious mind."
                 })
                 else if(overlay=="mcp-plugins") McpPluginsDialog(onClose={dismissOverlay()})
                 else if(overlay=="connectors") AksaraConnectorsDialog(onClose={dismissOverlay()},onSkill={open("plugins")},onMcp={open("mcp-plugins")})
+                else if(overlay=="literature") LiteratureDirectory(onClose={dismissOverlay()},onSelect={destination->literatureChild=true;overlay=destination})
+                else if(overlay=="gutenberg") GutenbergLibrary(onClose={dismissOverlay()})
                 else if(overlay=="beyond-the-code") BeyondTheCodeLibrary(onClose={dismissOverlay()})
                 else if(overlay=="quote-library") QuoteFilsafatLibrary(onClose={dismissOverlay()},enabled=state.loaded&&!state.busy,onSelect={question->
-                    if(onQuote(question)){overlay=null;autoFollow=true}
+                    if(onQuote(question)){literatureChild=false;overlay=null;autoFollow=true}
                 })
                 else if(overlay=="message-select-text") {
                     val selected=state.messages.firstOrNull{it.id==selectionMessageId}
