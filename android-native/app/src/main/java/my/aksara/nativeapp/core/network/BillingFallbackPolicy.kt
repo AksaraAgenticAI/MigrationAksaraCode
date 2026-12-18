@@ -49,7 +49,11 @@ internal object HybridFallbackPolicy {
         is PersonalTransportUnavailable -> error.reason
         else -> null
     }
-    fun transport(error:Exception):java.io.IOException=when(error){
+    fun transport(error:Exception,providerAccepted:Boolean=false):java.io.IOException=when {
+        providerAccepted -> java.io.IOException("Personal provider accepted this request, but the response was interrupted. No automatic replay.",error)
+        else -> preAdmissionFailure(error)
+    }
+    private fun preAdmissionFailure(error:Exception):java.io.IOException=when(error){
         is ApiFailure -> error
         is java.net.SocketTimeoutException -> PersonalTransportUnavailable("Timeout")
         is java.net.ConnectException, is java.net.UnknownHostException -> PersonalTransportUnavailable("Provider unavailable")

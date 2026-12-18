@@ -235,6 +235,41 @@ test("accepted SSE inference outlives its connection timeout without losing comp
  }finally{global.fetch=previousFetch;for(const [key,value] of [["GROQ_API_KEY",oldKey],["GROQ_FREE_CONFIRMED",oldGrant],["AKSARA_FREE_FALLBACKS",oldFallback]])if(value===undefined)delete process.env[key];else process.env[key]=value;}
 });
 
+test("an accepted broken stream without a visible token is never submitted again",async()=>{
+ const router=require("../netlify/functions/aksara-native-provider-router");
+ const oldFetch=global.fetch;
+ const keys=["GROQ_API_KEY","GROQ_FREE_CONFIRMED","OPENROUTER_API_KEY","AKSARA_FREE_FALLBACKS"];
+ const old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+ try{
+  Object.assign(process.env,{GROQ_API_KEY:"fixture-groq",GROQ_FREE_CONFIRMED:"true",
+    OPENROUTER_API_KEY:"fixture-openrouter",AKSARA_FREE_FALLBACKS:"true"});
+  let posts=0,accepted=0,visible=0;
+  global.fetch=async(_url,request)=>{
+   assert.equal(request.method,"POST");posts++;
+   return new Response('data: {"error":{"code":502},"choices":[{"delta":{},"finish_reason":"error"}]}\n\n',
+    {headers:{"content-type":"text/event-stream"}});
+  };
+  await assert.rejects(router.complete({system:"Fixture",history:[],question:"Synthetic scenario",
+   only:["groq","openrouter"],onDelta:()=>visible++,onAccepted:()=>accepted++,
+   timeoutMs:900,deadline:Date.now()+3200}),e=>e.code==="STREAM_INTERRUPTED"&&e.providerAccepted===true);
+  assert.equal(posts,1);assert.equal(accepted,1);assert.equal(visible,0);
+ }finally{global.fetch=oldFetch;for(const k of keys)if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}
+});
+
+test("Gemini reports accepted interruption even before visible text",async()=>{
+ const oldKey=process.env.GEMINI_API_KEY;
+ try{
+  process.env.GEMINI_API_KEY="fixture-gemini";
+  const r=G.validate(req({question:"Synthetic scenario"}));
+  let accepted=0,visible=0,posts=0;
+  await assert.rejects(G.gemini(r,"Fixture",r.q,[],{
+   deadline:Date.now()+1000,onAccepted:()=>accepted++,onDelta:()=>visible++,
+   fetchFn:async()=>{posts++;return new Response("data: {}\n\n",{headers:{"content-type":"text/event-stream"}});}
+  }),e=>e.code==="STREAM_INTERRUPTED"&&e.providerAccepted===true);
+  assert.equal(posts,1);assert.equal(accepted,1);assert.equal(visible,0);
+ }finally{if(oldKey===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=oldKey;}
+});
+
 test("native parity bounds independent playbooks and reports only heuristic issues",()=>{
  const P=require("../netlify/functions/aksara-native-parity-v5");
  assert.deepEqual(P.plan({depth:"deep",skills:["debug","arbitrary","writing","data"]}),{depth:"deep",skills:["debug","writing"]});

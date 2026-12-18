@@ -5,6 +5,14 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 
 class HybridFallbackPolicyTest {
+    @Test fun acceptedResponseCannotFallBackEvenWithoutVisibleOutput(){
+        val timeout=SocketTimeoutException()
+        assertEquals("Timeout",HybridFallbackPolicy.reason(HybridFallbackPolicy.transport(timeout)))
+        assertNull(HybridFallbackPolicy.reason(HybridFallbackPolicy.transport(timeout,providerAccepted=true)))
+        val bodyFailure=ApiFailure(502,"broken response")
+        assertNotNull(HybridFallbackPolicy.reason(HybridFallbackPolicy.transport(bodyFailure)))
+        assertNull(HybridFallbackPolicy.reason(HybridFallbackPolicy.transport(bodyFailure,providerAccepted=true)))
+    }
     @Test fun transientErrorsOnly(){
         for(code in listOf(429,502,503,504))assertEquals("HTTP "+code,HybridFallbackPolicy.reason(ApiFailure(code,"error")))
         for(code in listOf(400,401,402,403,404))assertNull(HybridFallbackPolicy.reason(ApiFailure(code,"error")))

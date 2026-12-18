@@ -11,7 +11,7 @@ import java.util.UUID
 
 /** Private, explicit raw recording. It never runs concurrently with speech recognition.
  * Uncommitted clips are removed when the owning modal is disposed. */
-internal class VoiceNoteRecorder(private val context:Context,private val maxDurationMs:Int=0){
+internal class VoiceNoteRecorder(private val context:Context){
     private var recorder:MediaRecorder?=null
     private var startedAt=0L
     private var accumulated=0L
@@ -33,9 +33,8 @@ internal class VoiceNoteRecorder(private val context:Context,private val maxDura
             engine.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             engine.setAudioSamplingRate(44100)
             engine.setAudioEncodingBitRate(64000)
-            // Voice Notes end on the user's action or a real recorder/storage error.
-            // A bounded duration remains available to short offline speech capture.
-            if(maxDurationMs>0)engine.setMaxDuration(maxDurationMs)
+            // Voice Notes and Whisper microphone capture share this recorder.
+            // End on the user's action, lifecycle disposal, or a real recorder/storage error.
             engine.setOutputFile(out.absolutePath)
             file=out
             engine.setOnErrorListener{source,_,_->if(recorder===source){cancel();error="Recording failed"}}

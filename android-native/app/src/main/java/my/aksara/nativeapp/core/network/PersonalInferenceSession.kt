@@ -481,6 +481,7 @@ internal object PersonalInferenceWire{
                 if(continuation.isActive)continuation.resumeWith(Result.failure(HybridFallbackPolicy.transport(e)))
             }
             override fun onResponse(call:Call,response:Response){
+                val accepted=response.isSuccessful
                 val result=runCatching{
                     response.use{r->
                         provider?.let{ProviderTelemetry.http("byok_"+it,r)}
@@ -491,9 +492,9 @@ internal object PersonalInferenceWire{
                     }
                 }
                 val safe=result.fold({Result.success(it)},{Result.failure(when(it){
-                    is ApiFailure->it
-                    is IOException->HybridFallbackPolicy.transport(it)
-                    else->IOException("Personal provider response unavailable or invalid.")
+                    is IOException->HybridFallbackPolicy.transport(it,providerAccepted=accepted)
+                    else->if(accepted)HybridFallbackPolicy.transport(it,providerAccepted=true)
+                        else IOException("Personal provider response unavailable or invalid.")
                 })})
                 if(continuation.isActive)continuation.resumeWith(safe)
             }
@@ -502,8 +503,10 @@ internal object PersonalInferenceWire{
     fun stream(request:Request,profile:PersonalProviderVault.Profile,done:(String,String,Boolean,ProviderUsage?)->ChatEvent.Done):Flow<ChatEvent> = callbackFlow{
         val call=inferenceClient.newCall(request)
         val worker=launch(Dispatchers.IO){
+            var accepted=false
             try{
                 call.execute().use{response->
+                    accepted=response.isSuccessful
                     ProviderTelemetry.http("byok_"+profile.provider,response)
                     if(!response.isSuccessful)throw ApiFailure(response.code,"Personal provider rejected the request (HTTP "+response.code+"). No fallback attempted.")
                     if(!response.header("Content-Type").orEmpty().contains("text/event-stream",true))
@@ -532,7 +535,7 @@ internal object PersonalInferenceWire{
                 }
                 close()
             }catch(e:CancellationException){throw e}
-            catch(e:Exception){close(HybridFallbackPolicy.transport(e))}
+            catch(e:Exception){close(HybridFallbackPolicy.transport(e,providerAccepted=accepted))}
         }
         awaitClose{call.cancel();worker.cancel()}
     }.flowOn(Dispatchers.IO)

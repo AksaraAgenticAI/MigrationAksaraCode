@@ -294,21 +294,19 @@ internal class AksaraSpeechInput(private val context:Context){
         }catch(e:Exception){release();if(!allowSystemRecognition&&offerAdaptiveRecovery(purpose,language,onResult))return true;error="Speech recognizer unavailable";return false}
     }
     private fun startOffline(app:Application,purpose:String,language:String,onResult:(String)->Unit):Boolean{
-        val recorder=VoiceNoteRecorder(context,maxDurationMs=65_000)
+        val recorder=VoiceNoteRecorder(context)
         recorder.start()
         if(recorder.phase!="recording"){error=recorder.error?:"Could not start offline capture";recorder.cancel();return false}
         val token=++generation
         offlineRecorder=recorder;offlineLanguage=language.substringBefore('-')
-        owner=purpose;partial="";level=0f;stopping=false;result=onResult
+        owner=purpose;partial=if(purpose=="dictation")committed else "";level=0f;stopping=false;result=onResult
         offlineMonitor=scope.launch{
             while(generation==token&&owner==purpose&&!stopping){
                 level=recorder.level
                 if(recorder.phase=="idle"){finishOffline(app);break}
-                if(recorder.elapsedMs>=64_000L){finishOffline(app);break}
                 delay(100L)
             }
         }
-        armTimeout(token,67_000L,finishFirst=true)
         return true
     }
     private fun finishOffline(app:Application){
@@ -320,11 +318,17 @@ internal class AksaraSpeechInput(private val context:Context){
         val file=recorder.file
         if(file==null){val reason=recorder.error?:"No speech recorded";release();error=reason;return}
         val token=generation
-        armTimeout(token,150_000L)
+        // The Android recognition timer is not a Whisper deadline. Local decoding
+        // already bounds PCM chunks and cancellation belongs to this session.
+        timeout?.let(handler::removeCallbacks);timeout=null
         val job=scope.launch(start=CoroutineStart.LAZY){
             try{
                 val text=OfflineSpeechModels.transcribe(app,file,offlineLanguage,fallbackModel=true)
-                if(generation==token){val callback=result;offlineJob=null;release();callback?.invoke(text)}
+                if(generation==token){
+                    val callback=result
+                    val delivered=if(owner=="dictation")sessionSegments.preview(text) else text
+                    offlineJob=null;release();callback?.invoke(delivered)
+                }
             }catch(e:CancellationException){throw e}
             catch(e:Exception){if(generation==token){val purpose=owner;val callback=result;val language=offlineLanguage;offlineJob=null;release();error=e.message?.take(160)?: "Offline speech recognition failed";if(purpose!=null&&callback!=null)offerSystemRecovery(purpose,language,callback,false)}}
         }
