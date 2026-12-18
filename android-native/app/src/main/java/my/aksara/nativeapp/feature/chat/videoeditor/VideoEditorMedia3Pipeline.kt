@@ -107,6 +107,14 @@ object VideoEditorMedia3Pipeline {
                     else -> true
                 }
         }
+        val audioInputs=enabledTracks.sumOf{track->
+            when(track.kind){
+                TrackKind.AUDIO->track.segments.size
+                TrackKind.VIDEO->if(includeOriginalVideoAudio&&!track.muted&&!hasSoloAudio)track.segments.count{!context.contentResolver.getType(Uri.parse(it.assetUri)).orEmpty().startsWith("image/")} else 0
+                else->0
+            }
+        }
+        val normalizeForMix=audioInputs>1
         val videoSequences = mutableListOf<EditedMediaItemSequence>()
         val audioSequences = mutableListOf<EditedMediaItemSequence>()
         val videoLayers = mutableListOf<TimelineSegment>()
@@ -121,7 +129,7 @@ object VideoEditorMedia3Pipeline {
                         videoSequences += visualSequence(segment, isImage, playbackRate, settings)
                         videoLayers += segment
                         if (includeOriginalVideoAudio && !track.muted && !hasSoloAudio && !isImage) {
-                            audioSequences += audioSequence(segment, playbackRate, settings.originalAudioVolume, 0L)
+                            audioSequences += audioSequence(segment, playbackRate, settings.originalAudioVolume, 0L, normalizeForMix)
                         }
                     }
                     TrackKind.IMAGE, TrackKind.OVERLAY, TrackKind.STICKER -> {
@@ -130,7 +138,7 @@ object VideoEditorMedia3Pipeline {
                         videoSequences += visualSequence(segment, isImage, playbackRate, settings)
                         videoLayers += segment
                     }
-                    TrackKind.AUDIO -> audioSequences += audioSequence(segment, playbackRate, settings.musicVolume, if (segment.timelineStartUs == 0L) settings.musicFadeInUs else 0L)
+                    TrackKind.AUDIO -> audioSequences += audioSequence(segment, playbackRate, settings.musicVolume, if (segment.timelineStartUs == 0L) settings.musicFadeInUs else 0L, normalizeForMix)
                     TrackKind.TEXT -> warnings += "Track teks '${track.name}' belum mempunyai asset overlay yang boleh dirender."
                     TrackKind.EFFECT -> warnings += "Track kesan '${track.name}' belum dipetakan kepada Media3 Effect."
                 }
@@ -142,6 +150,7 @@ object VideoEditorMedia3Pipeline {
         // Video sequences are deliberately added first. Their order is the input order used by
         // VideoCompositorSettings for per-layer transforms and opacity keyframes.
         val sequences = videoSequences + audioSequences
+        val layerKeyframes=videoLayers.map{segment->segment.keyframes.groupBy{it.property}.mapValues{(_,frames)->frames.sortedBy{it.timeUs}}}
         val compositor = object : VideoCompositorSettings {
             override fun getOutputSize(inputSizes: List<Size>): Size = Size(project.width, project.height)
 
@@ -149,7 +158,7 @@ object VideoEditorMedia3Pipeline {
                 val segment = videoLayers.getOrNull(inputId) ?: return object : OverlaySettings {}
                 val localUs = ((presentationTimeUs - (segment.timelineStartUs / playbackRate).toLong()).coerceAtLeast(0L) * playbackRate).toLong()
                 fun value(property: KeyframeProperty, fallback: Float): Float =
-                    TimelineRenderPlan.evaluate(segment.keyframes.filter { it.property == property }, localUs, fallback)
+                    TimelineRenderPlan.evaluateOrdered(layerKeyframes[inputId][property].orEmpty(),localUs,fallback)
                 val x = value(KeyframeProperty.X, 0f).coerceIn(-1f, 1f)
                 val y = value(KeyframeProperty.Y, 0f).coerceIn(-1f, 1f)
                 val sx = value(KeyframeProperty.SCALE_X, 1f).coerceIn(0.01f, 8f)
@@ -206,7 +215,8 @@ object VideoEditorMedia3Pipeline {
         segment: TimelineSegment,
         playbackRate: Float,
         gainMultiplier: Float,
-        fadeInUs: Long
+        fadeInUs: Long,
+        normalizeForMix:Boolean
     ): EditedMediaItemSequence {
         val mediaItem = MediaItem.Builder()
             .setUri(Uri.parse(segment.assetUri))
@@ -220,19 +230,18 @@ object VideoEditorMedia3Pipeline {
         val volumeFrames = segment.keyframes.filter { it.property == KeyframeProperty.VOLUME }.sortedBy { it.timeUs }
         val gain = object : GainProvider {
             override fun getGainFactorAtSamplePosition(samplePosition: Long, sampleRate: Int): Float {
-                val timeUs = (samplePosition * 1_000_000L / sampleRate * playbackRate).toLong()
-                val base = TimelineRenderPlan.evaluate(volumeFrames, timeUs, segment.volume)
+                val timeUs = (samplePosition.toDouble() * 1_000_000.0 / sampleRate * playbackRate).toLong()
+                val base = TimelineRenderPlan.evaluateOrdered(volumeFrames,timeUs,segment.volume)
                 val fade = if (fadeInUs > 0L) (timeUs.toFloat() / fadeInUs.toFloat()).coerceIn(0f, 1f) else 1f
                 return (base * gainMultiplier * fade).coerceIn(0f, 1f)
             }
 
             override fun isUnityUntil(samplePosition: Long, sampleRate: Int): Long {
-                val timeUs = (samplePosition * 1_000_000L / sampleRate * playbackRate).toLong()
+                val timeUs = (samplePosition.toDouble() * 1_000_000.0 / sampleRate * playbackRate).toLong()
                 if (getGainFactorAtSamplePosition(samplePosition, sampleRate) != 1f) return C.TIME_UNSET
-                val nextKeyframe = volumeFrames.firstOrNull { it.timeUs > timeUs }?.timeUs
-                val nextFadeBoundary = fadeInUs.takeIf { it > timeUs }
-                val nextBoundary = listOfNotNull(nextKeyframe, nextFadeBoundary).minOrNull()
-                return nextBoundary?.let { (it / playbackRate).toLong() * sampleRate / 1_000_000L } ?: C.TIME_END_OF_SOURCE
+                // Gain may begin changing immediately between keyframes; do not skip an interpolated ramp.
+                if(volumeFrames.any{it.timeUs>timeUs}||fadeInUs>timeUs)return C.TIME_UNSET
+                return C.TIME_END_OF_SOURCE
             }
         }
         val channelMixer = ChannelMixingAudioProcessor().apply {
@@ -241,11 +250,17 @@ object VideoEditorMedia3Pipeline {
             }
         }
         val resampler = SonicAudioProcessor().apply { setOutputSampleRateHz(48_000) }
+        val needsGain=volumeFrames.isNotEmpty()||segment.volume!=1f||gainMultiplier!=1f||fadeInUs>0L
+        val processors=when{
+            normalizeForMix->listOf(ToInt16PcmAudioProcessor(),channelMixer,resampler,GainProcessor(gain))
+            needsGain->listOf(ToInt16PcmAudioProcessor(),GainProcessor(gain))
+            else->emptyList()
+        }
         val item = EditedMediaItem.Builder(mediaItem)
             .setDurationUs(segment.assetDurationUs)
             .setRemoveVideo(true)
             .setSpeed(staticSpeed(segment.speed * playbackRate))
-            .setEffects(Effects(listOf(ToInt16PcmAudioProcessor(), channelMixer, resampler, GainProcessor(gain)), emptyList()))
+            .setEffects(Effects(processors, emptyList()))
             .build()
         val sequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
         if (segment.timelineStartUs > 0L) sequence.addGap((segment.timelineStartUs / playbackRate).toLong())
@@ -323,32 +338,32 @@ object VideoEditorMedia3Pipeline {
 
     private fun visualEffects(segment: TimelineSegment, settings: RenderSettings, playbackRate: Float): List<androidx.media3.common.Effect> {
         val effects = mutableListOf<androidx.media3.common.Effect>()
-        val brightnessFrames = segment.keyframes.filter { it.property == KeyframeProperty.BRIGHTNESS }
+        val brightnessFrames = segment.keyframes.filter { it.property == KeyframeProperty.BRIGHTNESS }.sortedBy{it.timeUs}
         if (brightnessFrames.isNotEmpty()) {
             effects += object : RgbMatrix {
                 override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray {
                     val localUs = (presentationTimeUs * playbackRate).toLong()
-                    val value = TimelineRenderPlan.evaluate(brightnessFrames, localUs, 0f).coerceIn(-1f, 1f)
+                    val value = TimelineRenderPlan.evaluateOrdered(brightnessFrames, localUs, 0f).coerceIn(-1f, 1f)
                     return Brightness(value).getMatrix(presentationTimeUs, useHdr)
                 }
             }
         }
-        val contrastFrames = segment.keyframes.filter { it.property == KeyframeProperty.CONTRAST }
+        val contrastFrames = segment.keyframes.filter { it.property == KeyframeProperty.CONTRAST }.sortedBy{it.timeUs}
         if (contrastFrames.isNotEmpty()) {
             effects += object : RgbMatrix {
                 override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray {
                     val localUs = (presentationTimeUs * playbackRate).toLong()
-                    val value = TimelineRenderPlan.evaluate(contrastFrames, localUs, 0f).coerceIn(-1f, 1f)
+                    val value = TimelineRenderPlan.evaluateOrdered(contrastFrames, localUs, 0f).coerceIn(-1f, 1f)
                     return Contrast(value).getMatrix(presentationTimeUs, useHdr)
                 }
             }
         }
-        val saturationFrames = segment.keyframes.filter { it.property == KeyframeProperty.SATURATION }
+        val saturationFrames = segment.keyframes.filter { it.property == KeyframeProperty.SATURATION }.sortedBy{it.timeUs}
         if (saturationFrames.isNotEmpty()) {
             effects += object : RgbMatrix {
                 override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray {
                     val localUs = (presentationTimeUs * playbackRate).toLong()
-                    val value = TimelineRenderPlan.evaluate(saturationFrames, localUs, 1f).coerceIn(0f, 2f)
+                    val value = TimelineRenderPlan.evaluateOrdered(saturationFrames, localUs, 1f).coerceIn(0f, 2f)
                     return saturationMatrix(value)
                 }
             }

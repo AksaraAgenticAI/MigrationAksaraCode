@@ -5,7 +5,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 const root=path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat");
 
-test("native streaming catalog uses Radio Browser only",()=>{
+test("native streaming catalog preserves Radio Browser and adds open-license music",()=>{
  const source=fs.readFileSync(path.join(root,"AksaraStreamingCatalog.kt"),"utf8");
  assert.match(source,/RADIO_BROWSER/);
  assert.doesNotMatch(source,/AUDIUS|JAMENDO|api\.audius\.co|api\.jamendo\.com/i);
@@ -63,4 +63,60 @@ test("media modules use dedicated workspaces and a single horizontal video timel
  assert.match(source,/snapEdges\.minByOrNull/);
  assert.doesNotMatch(source,/TIMELINE · \$\{clips\.size\} CLIPS/);
  assert.doesNotMatch(source,/AksaraText\("♫"/);
+});
+
+test("Discover starts with zero-setup licensed music and preserves queue source separation",()=>{
+ const ui=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ const source=fs.readFileSync(path.join(root,"AksaraOpenMusic.kt"),"utf8");
+ assert.match(ui,/var musicWorkspace by remember \{ mutableStateOf\("Discover"\) \}/);
+ assert.match(ui,/AksaraOpenMusic.page\(activeMusicQuery/);
+ assert.match(ui,/setMediaItems\(musicResults.map/);
+ assert.match(ui,/setMediaItems\(localItems,index,0L\)/);
+ assert.match(source,/commons.wikimedia.org/);
+ assert.match(source,/upload.wikimedia.org/);
+ assert.match(source,/LicenseShortName/);
+ assert.match(source,/if\(!pd&&!cc0&&!ccBy\)return null/);
+ assert.match(source,/CommonsCursor/);
+ assert.doesNotMatch(source,/Authorization|api_key|access_token/);
+});
+test("Video Editor uses source canvas and complete waveform interval while guarding export quality",()=>{
+ const ui=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ const core=fs.readFileSync(path.join(root,"videoeditor/VideoEditorTimelineCore.kt"),"utf8");
+ const wave=fs.readFileSync(path.join(root,"videoeditor/TimelineClipPreview.kt"),"utf8");
+ const pipeline=fs.readFileSync(path.join(root,"videoeditor/VideoEditorMedia3Pipeline.kt"),"utf8");
+ assert.match(ui,/timelineStore.setCanvas\(canvas.width,canvas.height/);
+ assert.match(ui,/Encoder changed output resolution/);
+ assert.doesNotMatch(ui,/segment.timelineStartUs\+250_000L|endMs-500/);
+ assert.match(core,/fun setCanvas/);
+ assert.match(wave,/val end=segment.sourceEndUs/);
+ assert.doesNotMatch(wave,/MAX_WAVE_US/);
+ assert.match(pipeline,/normalizeForMix=audioInputs>1/);
+});
+
+test("Music local selection and batch video import retain their independent lifecycle",()=>{
+ const ui=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ assert.match(ui,/restoreLocalMusic\(context\)/);
+ assert.match(ui,/persistedUriPermissions.filter\{it.isReadPermission\}/);
+ assert.match(ui,/addTimelineAsset\(TrackKind.VIDEO,uri,targetTrackId,refresh=false\)/);
+ assert.match(ui,/if\(!refresh\)return/);
+ assert.match(ui,/if\(musicWorkspace!="Now Playing"\)return@LaunchedEffect/);
+});
+
+test("Video render hot paths reuse ordered keyframes and verify requested codec",()=>{
+ const ui=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ const pipeline=fs.readFileSync(path.join(root,"videoeditor/VideoEditorMedia3Pipeline.kt"),"utf8");
+ const plan=fs.readFileSync(path.join(root,"videoeditor/TimelineRenderPlan.kt"),"utf8");
+ assert.match(pipeline,/val layerKeyframes=videoLayers.map/);
+ assert.match(pipeline,/TimelineRenderPlan.evaluateOrdered/);
+ assert.match(plan,/while\(lo<hi\)/);
+ assert.match(ui,/actual.mime==requestedVideoMime/);
+ assert.doesNotMatch(ui,/undoStack.size>30/);
+ assert.match(ui,/trimHistoryForMemory/);
+});
+
+test("Music pagination extends only the matching active queue",()=>{
+ const ui=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ assert.match(ui,/currentIds==previous.map\{"COMMONS:"\+it.id\}/);
+ assert.match(ui,/player.addMediaItems\(combined.drop\(previous.size\)/);
+ assert.match(ui,/page.next\?\.takeUnless\{it==cursor\}/);
 });

@@ -49,7 +49,7 @@ data class TimelineRenderPlan(
                 track.segments.forEach { segment ->
                     if (time !in segment.timelineStartUs until segment.timelineEndUs) return@forEach
                     val local = time - segment.timelineStartUs
-                    val source = segment.sourceStartUs + (local * segment.speed).toLong()
+                    val source = segment.sourceStartUs + (local.toDouble() * segment.speed).toLong()
                     fun value(property: KeyframeProperty, fallback: Float): Float =
                         evaluate(segment.keyframes.filter { it.property == property }, local, fallback)
                     val evaluated = EvaluatedSegment(
@@ -96,16 +96,22 @@ data class TimelineRenderPlan(
             timeUs: Long,
             fallback: Float
         ): Float {
-            if (frames.isEmpty()) return fallback
-            val ordered = frames.sortedBy { it.timeUs }
+            return evaluateOrdered(frames.sortedBy { it.timeUs },timeUs,fallback)
+        }
+
+        /** Hot render path accepts immutable frames sorted once when the composition is built. */
+        internal fun evaluateOrdered(ordered:List<TimelineKeyframe>,timeUs:Long,fallback:Float):Float {
+            if(ordered.isEmpty())return fallback
             if (timeUs <= ordered.first().timeUs) return ordered.first().value
             if (timeUs >= ordered.last().timeUs) return ordered.last().value
-            val rightIndex = ordered.indexOfFirst { it.timeUs >= timeUs }
+            var lo=0;var hi=ordered.size
+            while(lo<hi){val mid=lo+(hi-lo)/2;if(ordered[mid].timeUs<timeUs)lo=mid+1 else hi=mid}
+            val rightIndex=lo
             if (rightIndex <= 0) return ordered.first().value
             val left = ordered[rightIndex - 1]
             val right = ordered[rightIndex]
             val span = (right.timeUs - left.timeUs).coerceAtLeast(1L)
-            val raw = ((timeUs - left.timeUs).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+            val raw = ((timeUs - left.timeUs).toDouble() / span.toDouble()).toFloat().coerceIn(0f, 1f)
             val t = when (left.interpolation) {
                 KeyframeInterpolation.LINEAR -> raw
                 KeyframeInterpolation.EASE_IN -> raw * raw

@@ -54,7 +54,7 @@ data class TimelineSegment(
     init {
         require(id.isNotBlank() && trackId.isNotBlank() && assetUri.isNotBlank())
         require(sourceStartUs >= 0L && sourceEndUs > sourceStartUs && assetDurationUs >= sourceEndUs)
-        require(timelineStartUs >= 0L && timelineDurationUs > 0L)
+        require(timelineStartUs >= 0L && timelineDurationUs > 0L && timelineStartUs<=Long.MAX_VALUE-timelineDurationUs)
         require(speed.isFinite() && speed in 0.1f..8f)
         require(volume.isFinite() && volume in 0f..4f)
         require(opacity.isFinite() && opacity in 0f..1f)
@@ -100,8 +100,8 @@ data class VideoEditorProject(
 
     init {
         require(id.isNotBlank() && name.isNotBlank())
-        require(width in 144..7680 && height in 144..7680)
-        require(frameRate in 1..120)
+        require(width>0 && height>0 && width.toLong()*height<=Int.MAX_VALUE/4L)
+        require(frameRate>0)
         require(revision >= 1)
         require(tracks.map { it.id }.distinct().size == tracks.size)
         val segmentIds = tracks.flatMap { it.segments }.map { it.id }
@@ -124,6 +124,11 @@ class VideoEditorStore(
     val canRedo: Boolean get() = redoHistory.isNotEmpty()
 
     @Synchronized
+    fun setCanvas(width:Int,height:Int,frameRate:Int){
+        commit(project.copy(width=width,height=height,frameRate=frameRate))
+    }
+
+    @Synchronized
     fun addSegment(
         trackId: String,
         assetUri: String,
@@ -144,7 +149,7 @@ class VideoEditorStore(
                 sourceStartUs = sourceStartUs,
                 sourceEndUs = sourceEndUs,
                 timelineStartUs = timelineStartUs,
-                timelineDurationUs = ((sourceEndUs - sourceStartUs) / speed).toLong(),
+                timelineDurationUs = ((sourceEndUs - sourceStartUs).toDouble() / speed).toLong(),
                 speed = speed,
                 volume = volume,
                 opacity = opacity
@@ -201,7 +206,7 @@ class VideoEditorStore(
         val segment = track.segments.firstOrNull { it.id == segmentId } ?: return false
         if (atTimelineUs <= segment.timelineStartUs || atTimelineUs >= segment.timelineEndUs) return false
         val leftDuration = atTimelineUs - segment.timelineStartUs
-        val sourceCut = segment.sourceStartUs + (leftDuration * segment.speed).toLong()
+        val sourceCut = segment.sourceStartUs + (leftDuration.toDouble() * segment.speed).toLong()
         if (sourceCut <= segment.sourceStartUs || sourceCut >= segment.sourceEndUs) return false
         val left = segment.copy(sourceEndUs = sourceCut, timelineDurationUs = leftDuration)
         val right = segment.copy(
@@ -220,8 +225,8 @@ class VideoEditorStore(
         if (track.locked) return false
         val segment = track.segments.firstOrNull { it.id == segmentId } ?: return false
         if (newStartUs < 0L || newEndUs <= newStartUs) return false
-        val sourceStart = segment.sourceStartUs + ((newStartUs - segment.timelineStartUs) * segment.speed).toLong()
-        val sourceEnd = segment.sourceStartUs + ((newEndUs - segment.timelineStartUs) * segment.speed).toLong()
+        val sourceStart = segment.sourceStartUs + ((newStartUs - segment.timelineStartUs).toDouble() * segment.speed).toLong()
+        val sourceEnd = segment.sourceStartUs + ((newEndUs - segment.timelineStartUs).toDouble() * segment.speed).toLong()
         if (sourceStart < 0L || sourceEnd <= sourceStart || sourceEnd > segment.assetDurationUs) return false
         val updated = segment.copy(
             sourceStartUs = sourceStart,
@@ -240,6 +245,7 @@ class VideoEditorStore(
         val track = project.tracks.firstOrNull { it.id == trackId } ?: return false
         val segment = track.segments.firstOrNull { it.id == segmentId } ?: return false
         if (track.locked || newTimelineStartUs < 0L) return false
+        if(newTimelineStartUs>Long.MAX_VALUE-segment.timelineDurationUs)return false
         val moved = segment.copy(timelineStartUs = newTimelineStartUs)
         val updated = track.copy(segments = track.segments.map { if (it.id == segmentId) moved else it })
         return runCatching { replaceTrack(updated) }.isSuccess

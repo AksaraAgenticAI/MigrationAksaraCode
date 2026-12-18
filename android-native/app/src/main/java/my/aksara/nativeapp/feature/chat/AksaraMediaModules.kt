@@ -79,6 +79,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -116,18 +117,29 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     val controllerState= rememberAksaraMediaController(context)
     val controller=controllerState.first
     val scope= rememberCoroutineScope()
-    var selectedNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    val restoredLocalItems=remember(context){restoreLocalMusic(context)}
+    var selectedNames by remember { mutableStateOf(restoredLocalItems.mapIndexed{index,item->item.mediaMetadata.title?.toString()?:"Track ${index+1}"}) }
     var pendingItems by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
-    var localItems by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var localItems by remember { mutableStateOf(restoredLocalItems) }
     var radioPlayJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var currentMediaId by remember { mutableStateOf<String?>(null) }
     var currentMetadata by remember { mutableStateOf<MediaMetadata?>(null) }
     var playRequested by remember { mutableStateOf(false) }
+    var playbackError by remember { mutableStateOf<String?>(null) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var shuffle by remember { mutableStateOf(false) }
     var repeat by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
-    var musicWorkspace by remember { mutableStateOf("Now Playing") }
+    var musicWorkspace by remember { mutableStateOf("Discover") }
+    var discoveryQuery by remember { mutableStateOf("") }
+    var submittedQuery by remember { mutableStateOf("") }
+    var playlist by remember { mutableStateOf(AksaraOpenMusic.playlists.first()) }
+    var musicResults by remember { mutableStateOf<List<AksaraStreamTrack>>(emptyList()) }
+    var musicLoading by remember { mutableStateOf(false) }
+    var musicError by remember { mutableStateOf<String?>(null) }
+    var musicCursor by remember { mutableStateOf<CommonsCursor?>(null) }
+    var musicRefresh by remember { mutableIntStateOf(0) }
+    var musicPageJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var radioCountry by remember {
         mutableStateOf(
             context.getSharedPreferences(AKSARA_MUSIC_PREFERENCES, Context.MODE_PRIVATE)
@@ -155,6 +167,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                 ).build()
             }
             localItems=pendingItems
+            persistLocalMusic(context,uris,selectedNames)
         }
     }
     fun playTrack(track:AksaraStreamTrack) {
@@ -181,6 +194,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     DisposableEffect(controller) {
         val listener=object:Player.Listener {
             override fun onEvents(player:Player,events:Player.Events) {
+                playbackError=player.playerError?.message
                 currentMediaId=player.currentMediaItem?.mediaId
                 currentMetadata=player.currentMediaItem?.mediaMetadata
                 playRequested=player.playWhenReady
@@ -196,7 +210,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
             playRequested=player.playWhenReady
             shuffle=player.shuffleModeEnabled
             repeat=player.repeatMode
-            if(localItems.isEmpty() && currentMediaId?.startsWith("RADIO_BROWSER:")!=true){
+            if(localItems.isEmpty() && currentMediaId?.startsWith("RADIO_BROWSER:")!=true && currentMediaId?.startsWith("COMMONS:")!=true){
                 localItems=(0 until player.mediaItemCount).map{player.getMediaItemAt(it)}
                 selectedNames=localItems.mapIndexed{index,item->item.mediaMetadata.title?.toString()?:"Track ${index+1}"}
             }
@@ -204,11 +218,13 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
         }
         onDispose { controller?.removeListener(listener) }
     }
-    LaunchedEffect(controller) {
-        while(true) {
+    LaunchedEffect(controller,musicWorkspace,playRequested) {
+        if(musicWorkspace!="Now Playing")return@LaunchedEffect
+        do {
             controller?.let { position=it.currentPosition.coerceAtLeast(0);duration=it.duration.takeIf { d->d>0 }?:0L }
+            if(!playRequested||controller==null)break
             delay(500)
-        }
+        }while(true)
     }
     val countries=remember(radioCountry){
         (listOf(DEFAULT_RADIO_COUNTRY,radioCountry)+java.util.Locale.getISOCountries().map{java.util.Locale("",it).getDisplayCountry(java.util.Locale.ENGLISH)}).filter{it.isNotBlank()}.distinct().sorted()
@@ -226,6 +242,50 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
             finally{searching=false}
         }
     }
+    val activeMusicQuery=submittedQuery.ifBlank{playlist.query}
+    fun loadMoreMusic(){
+        val cursor=musicCursor?:return
+        if(musicLoading)return
+        musicPageJob?.cancel()
+        musicPageJob=scope.launch{
+            musicLoading=true;musicError=null
+            try{
+                val page=AksaraOpenMusic.page(activeMusicQuery,cursor)
+                val previous=musicResults
+                val combined=(previous+page.tracks).distinctBy{it.id}
+                // Append only when the active service queue still exactly matches this playlist.
+                controller?.let{player->
+                    val currentIds=(0 until player.mediaItemCount).map{player.getMediaItemAt(it).mediaId}
+                    if(previous.isNotEmpty()&&currentIds==previous.map{"COMMONS:"+it.id}){
+                        player.addMediaItems(combined.drop(previous.size).map{it.toMediaItem()})
+                    }
+                }
+                musicResults=combined
+                musicCursor=page.next?.takeUnless{it==cursor}
+            }catch(e:kotlinx.coroutines.CancellationException){throw e}
+            catch(_:Exception){musicError="Could not load more music"}
+            finally{musicLoading=false}
+        }
+    }
+    LaunchedEffect(activeMusicQuery,musicRefresh){
+        musicPageJob?.cancelAndJoin()
+        musicLoading=true;musicError=null;musicCursor=null;musicResults=emptyList()
+        try{
+            val page=AksaraOpenMusic.page(activeMusicQuery)
+            musicResults=page.tracks;musicCursor=page.next
+            if(musicResults.isEmpty()&&musicCursor==null)musicError="No playable open-license tracks returned"
+        }catch(e:kotlinx.coroutines.CancellationException){throw e}
+        catch(_:Exception){musicError="Music catalog unavailable. Retry."}
+        finally{musicLoading=false}
+    }
+    fun playOpenMusic(index:Int){
+        if(index !in musicResults.indices)return
+        radioPlayJob?.cancel()
+        controller?.let{
+            it.setMediaItems(musicResults.map{track->track.toMediaItem()},index,0L)
+            it.prepare();it.play()
+        }
+    }
     MusicPlayerFrame(onBack) {
         AksaraGlobalSelector(listOf("Now Playing","Discover","Radio"),musicWorkspace){musicWorkspace=it}
         Spacer(Modifier.height(6.dp))
@@ -238,9 +298,11 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                         Spacer(Modifier.height(5.dp))
                         AksaraText(metadata?.artist?.toString().orEmpty(),size=12f,color=AksaraUnifiedGlass.secondary)
                         metadata?.albumTitle?.toString()?.takeIf{it.isNotBlank()}?.let { AksaraText(it,size=11f,color=AksaraUnifiedGlass.secondary) }
+                        metadata?.description?.toString()?.takeIf{it.isNotBlank()}?.let { AksaraText(it,size=10f,color=AksaraUnifiedGlass.secondary,maxLines=2) }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
+                playbackError?.let{AksaraText("Playback unavailable: "+it,size=11f,color=AksaraSemanticColour.error)}
                 val isRadio=currentMediaId?.startsWith("RADIO_BROWSER:")==true
                 Slider(value=if(duration>0)position.toFloat().coerceIn(0f,duration.toFloat()) else 0f,onValueChange={controller?.seekTo(it.toLong())},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=!isRadio&&duration>0,colors=androidx.compose.material3.SliderDefaults.colors(thumbColor=AksaraUnifiedGlass.primary,activeTrackColor=AksaraUnifiedGlass.primary,inactiveTrackColor=AksaraUnifiedGlass.secondary.copy(alpha=.3f)))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -253,16 +315,54 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                     AksaraButton("",{controller?.seekToPreviousMediaItem()},Modifier.weight(1f).semantics{contentDescription="Previous"},icon="music-previous",height=40.dp,enabled=controller!=null&&!isRadio)
                     AksaraButton("",{if(controller?.playWhenReady==true)controller.pause() else controller?.play()},Modifier.weight(1.2f).semantics{contentDescription=if(playRequested)"Pause" else "Play"},icon=if(playRequested)"audio-pause" else "audio-play",height=40.dp,enabled=controller?.currentMediaItem!=null)
                     AksaraButton("",{controller?.seekToNextMediaItem()},Modifier.weight(1f).semantics{contentDescription="Next"},icon="music-next",height=40.dp,enabled=controller!=null&&!isRadio)
-                    AksaraButton("",{controller?.repeatMode=if(repeat==Player.REPEAT_MODE_ONE)Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE},Modifier.weight(1f).semantics{contentDescription=if(repeat==Player.REPEAT_MODE_ONE)"Repeat one" else "Repeat off"},icon="repeat",height=40.dp,enabled=controller!=null&&!isRadio)
+                    AksaraButton("",{controller?.repeatMode=when(repeat){Player.REPEAT_MODE_OFF->Player.REPEAT_MODE_ALL;Player.REPEAT_MODE_ALL->Player.REPEAT_MODE_ONE;else->Player.REPEAT_MODE_OFF}},Modifier.weight(1f).semantics{contentDescription=when(repeat){Player.REPEAT_MODE_ONE->"Repeat one";Player.REPEAT_MODE_ALL->"Repeat playlist";else->"Repeat off"}},icon="repeat",height=40.dp,enabled=controller!=null&&!isRadio)
                 }
             }
             "Discover" -> {
+                AksaraGlobalSearchField(discoveryQuery,{discoveryQuery=it},contentDescription="Search music",maxLength=Int.MAX_VALUE)
+                MediaAction("Search",{submittedQuery=discoveryQuery.trim();musicRefresh++},Modifier.fillMaxWidth())
+                AksaraText("Featured Playlists",size=15f,weight=650)
+                AksaraOpenMusic.playlists.chunked(2).forEach{pair->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        pair.forEach{entry->
+                            AksaraButton(entry.title,{playlist=entry;discoveryQuery="";submittedQuery="";musicRefresh++},Modifier.weight(1f),height=48.dp)
+                        }
+                        if(pair.size==1)Spacer(Modifier.weight(1f))
+                    }
+                }
+                AksaraText(if(submittedQuery.isBlank())playlist.title else "Search results",size=14f,weight=650)
+                AksaraText("Open-license recordings · Wikimedia Commons",size=11f,color=AksaraUnifiedGlass.secondary)
+                if(musicLoading)AksaraText("Loading music…",size=12f)
+                musicError?.let{message->
+                    AksaraText(message,size=12f,color=AksaraUnifiedGlass.secondary)
+                    MediaAction("Retry",{musicRefresh++},Modifier.fillMaxWidth())
+                }
+                if(musicResults.isNotEmpty())MediaAction("Play playlist",{playOpenMusic(0)},Modifier.fillMaxWidth(),enabled=controller!=null)
+                musicResults.forEachIndexed{index,track->
+                    AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=2.dp),radius=12.dp,blur=4.dp,border=Color.Transparent,role=LiquidGlassRole.Row){
+                        Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+                            Column(Modifier.weight(1f)){
+                                AksaraText(track.title,size=13f,weight=600)
+                                AksaraText(track.artist,size=11f,color=AksaraUnifiedGlass.secondary)
+                                AksaraText(track.attribution.orEmpty(),size=10f,color=AksaraUnifiedGlass.secondary)
+                                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                    track.sourceUrl?.let{url->MediaAction("Source",{runCatching{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(url)))}})}
+                                    track.licenseUrl?.let{url->MediaAction("License",{runCatching{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(url)))}})}
+                                }
+                            }
+                            AksaraButton("",{playOpenMusic(index)},Modifier.size(40.dp).semantics{contentDescription="Play "+track.title},icon="audio-play",height=40.dp,enabled=controller!=null)
+                        }
+                    }
+                }
+                if(musicCursor!=null)MediaAction(if(musicResults.isEmpty())"Find more music" else "Load more",::loadMoreMusic,Modifier.fillMaxWidth(),enabled=!musicLoading)
+                Spacer(Modifier.height(10.dp))
+                AksaraText("Local Music",size=14f,weight=650)
                 MediaAction(uiLabel("Import Local Audio","Import audio tempatan"),{picker.launch(arrayOf("audio/*"))},Modifier.fillMaxWidth())
                 selectedNames.forEachIndexed { index,name ->
                     AksaraGlassSurface(Modifier.fillMaxWidth().padding(vertical=2.dp),radius=12.dp,blur=4.dp,border=Color.Transparent,role=LiquidGlassRole.Row){
                         Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
                             AksaraText(name,Modifier.weight(1f),size=13f,weight=600)
-                            AksaraButton("",{radioPlayJob?.cancel();controller?.let{if(currentMediaId?.startsWith("RADIO_BROWSER:")==true)it.setMediaItems(localItems,index,0L) else it.seekTo(index,0L);it.prepare();it.play()}},Modifier.size(40.dp).semantics{contentDescription="Play "+name},icon="audio-play",height=40.dp,enabled=controller!=null)
+                            AksaraButton("",{radioPlayJob?.cancel();controller?.let{it.setMediaItems(localItems,index,0L);it.prepare();it.play()}},Modifier.size(40.dp).semantics{contentDescription="Play "+name},icon="audio-play",height=40.dp,enabled=controller!=null)
                         }
                     }
                 }
@@ -316,7 +416,7 @@ private fun rememberAksaraMediaController(context:Context):Pair<MediaController?
     LaunchedEffect(future) {
         future.addListener({
             runCatching { controller=future.get() }
-        },Executor { command -> command.run() })
+        },androidx.core.content.ContextCompat.getMainExecutor(context))
     }
     DisposableEffect(controller) {
         val listener=object:Player.Listener {
@@ -363,20 +463,25 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         player.prepare()
         if(built.warnings.isNotEmpty())status=built.warnings.joinToString(" ")
     }
-    fun syncTimeline(){
+    fun syncTimeline(refresh:Boolean=true){
         timelineProject=timelineStore.project
+        if(!refresh)return
         runCatching{refreshPreview()}.onFailure{status="Preview timeline gagal: ${it.message?: "ralat komposisi"}"}
     }
-    suspend fun addTimelineAsset(kind:TrackKind,uri:Uri,targetTrackId:String?=null):Boolean {
+    suspend fun addTimelineAsset(kind:TrackKind,uri:Uri,targetTrackId:String?=null,refresh:Boolean=true):Boolean {
         val durationUs=if(kind==TrackKind.IMAGE||kind==TrackKind.OVERLAY||kind==TrackKind.STICKER)5_000_000L
             else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){readMediaDurationUs(context,uri)}?:return false
+        val observedCanvas=if(kind==TrackKind.VIDEO)kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){readVideoCanvas(context,uri)} else null
         val explicit=targetTrackId?.let{id->timelineStore.project.tracks.firstOrNull{it.id==id&&it.kind==kind&&!it.locked}}
         if(targetTrackId!=null&&explicit==null)return false
         val track=explicit?:timelineStore.project.tracks.lastOrNull{it.kind==kind && !it.locked}
         val trackId=track?.id?:timelineStore.addTrack("${kind.name.lowercase().replaceFirstChar{it.uppercase()}} ${timelineStore.project.tracks.count{it.kind==kind}+1}",kind)
         val startUs=timelineStore.project.tracks.firstOrNull{it.id==trackId}?.segments?.maxOfOrNull{it.timelineEndUs}?:0L
+        val firstVisual=timelineStore.project.tracks.none{it.kind in setOf(TrackKind.VIDEO,TrackKind.IMAGE,TrackKind.OVERLAY,TrackKind.STICKER)&&it.segments.isNotEmpty()}
+        val canvas=observedCanvas.takeIf{firstVisual}
         val added=timelineStore.addSegment(trackId,uri.toString(),0L,durationUs,startUs)
-        syncTimeline()
+        if(added!=null&&canvas!=null)timelineStore.setCanvas(canvas.width,canvas.height,canvas.frameRate?:timelineStore.project.frameRate)
+        syncTimeline(refresh)
         return added!=null
     }
     fun addTimelineTrack(kind:TrackKind){
@@ -434,14 +539,23 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         title=overlayText,subtitle=overlaySubtitle,textStyle=overlayStyle,textPosition=overlayPosition,
         originalAudioVolume=originalVolume,musicVolume=musicVolume,musicFadeInUs=(musicFadeInMs*1000f).toLong()
     ) }
+    fun trimHistoryForMemory(){
+        val runtime=Runtime.getRuntime()
+        val headroom=runtime.maxMemory()-(runtime.totalMemory()-runtime.freeMemory())
+        val memory=android.app.ActivityManager.MemoryInfo().also{context.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it)}
+        if(memory.lowMemory||headroom<runtime.maxMemory()/10){
+            while(undoStack.size>1)undoStack.removeAt(0)
+            redoStack.clear()
+        }
+    }
     fun recordUndo(){
         undoStack.add(snapshot())
-        if(undoStack.size>30)undoStack.removeAt(0)
+        trimHistoryForMemory()
         redoStack.clear()
     }
     fun beginMotionEdit(){if(motionBefore==null)motionBefore=snapshot()}
-    fun finishMotionEdit(){motionBefore?.let{undoStack.add(it);redoStack.clear()};motionBefore=null}
-    fun finishTrimEdit(){trimBefore?.let{undoStack.add(it);redoStack.clear()};trimBefore=null}
+    fun finishMotionEdit(){motionBefore?.let{undoStack.add(it);trimHistoryForMemory();redoStack.clear()};motionBefore=null}
+    fun finishTrimEdit(){trimBefore?.let{undoStack.add(it);trimHistoryForMemory();redoStack.clear()};trimBefore=null}
     fun restoreSnapshot(value:VideoEditorSnapshot){
         clips.clear();clips.addAll(value.clips)
         clipNames.clear();clipNames.addAll(value.names)
@@ -579,7 +693,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
         val pair=selectedTimelineSegment()?:return
         val segment=pair.second
         val cutTimelineUs=(player.currentPosition.coerceAtLeast(0L)*1000L*speed).toLong()
-        if(cutTimelineUs<=segment.timelineStartUs+250_000L||cutTimelineUs>=segment.timelineEndUs-250_000L){
+        if(cutTimelineUs<=segment.timelineStartUs||cutTimelineUs>=segment.timelineEndUs){
             status="Letakkan playhead di tengah segmen sebelum Split.";return
         }
         val cutSourceUs=segment.sourceStartUs+((cutTimelineUs-segment.timelineStartUs)*segment.speed).toLong()
@@ -623,24 +737,24 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
 
     val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
         if(uris.isNotEmpty()){
-            recordUndo();val wasEmpty=clips.isEmpty()
+            recordUndo()
             uris.forEach{uri->
                 runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
                 clips.add(uri);clipNames.add(queryDisplayName(context,uri)?:"Clip ${clips.size}");clipTrims.add(null)
             }
-            if(wasEmpty)selectClip(0)
             val importedUris=uris.toList()
             val targetTrackId=importTargetTrackId
             importTargetTrackId=null;importTargetKind=null
             scope.launch{
                 var missingDuration=false
                 importedUris.forEach{uri->
-                    if(!addTimelineAsset(TrackKind.VIDEO,uri,targetTrackId)){
+                    if(!addTimelineAsset(TrackKind.VIDEO,uri,targetTrackId,refresh=false)){
                         missingDuration=true
                         val index=clips.indexOf(uri)
                         if(index>=0){clips.removeAt(index);clipNames.removeAt(index);clipTrims.removeAt(index)}
                     }
                 }
+                syncTimeline()
                 if(clips.isNotEmpty())selectClip(clips.lastIndex)
                 status=if(missingDuration)"Sebahagian klip gagal dimasukkan kerana metadata durasi tiada." else "${clips.size} klip dalam multi-track timeline"
             }
@@ -733,16 +847,21 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             val targetKind=importTargetKind?:TrackKind.IMAGE
             val targetTrackId=importTargetTrackId
             importTargetTrackId=null;importTargetKind=null
-            uris.forEach{uri->
-                runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
-                scope.launch{
-                    if(!addTimelineAsset(targetKind,uri,targetTrackId))status="Imej tidak dapat dimasukkan ke timeline."
+            scope.launch{
+                var last:Pair<String,String>?=null
+                var failed=false
+                for(uri in uris){
+                    runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+                    if(!addTimelineAsset(targetKind,uri,targetTrackId,refresh=false))failed=true
                     else{
                         val actualTrack=timelineStore.project.tracks.firstOrNull{it.id==targetTrackId}?:timelineStore.project.tracks.lastOrNull{it.kind==targetKind}
                         val added=actualTrack?.segments?.lastOrNull{it.assetUri==uri.toString()}
-                        if(actualTrack!=null&&added!=null)selectTimelineSegment(actualTrack.id,added.id)
+                        if(actualTrack!=null&&added!=null)last=actualTrack.id to added.id
                     }
                 }
+                syncTimeline()
+                last?.let{selectTimelineSegment(it.first,it.second)}
+                if(failed)status="Some images could not be imported."
             }
         }
     }
@@ -786,9 +905,12 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             output.delete()
         }.getOrNull() ?: return
         val composition=build
+        val requestedVideoMime=if(outputCodec=="H.265")MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264
+        val expectedCanvas=timelineProject.width to timelineProject.height
+        val verifyOriginalCanvas=aspect=="Original"&&rotation%360==0
         status="Merender komposisi V6 yang sama seperti preview…"
         val transformer=Transformer.Builder(context)
-            .setVideoMimeType(if(outputCodec=="H.265")MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264)
+            .setVideoMimeType(requestedVideoMime)
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
             .addListener(object:Transformer.Listener{
                 override fun onCompleted(composition:Composition,exportResult:ExportResult){
@@ -796,6 +918,9 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                     scope.launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED){
                         try{
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+                            val actual=readVideoCanvas(context,Uri.fromFile(output))?:error("Exported video dimensions unavailable")
+                            check(actual.mime==requestedVideoMime){"Encoder changed requested video codec; source project preserved"}
+                            if(verifyOriginalCanvas&&(actual.width!=expectedCanvas.first||actual.height!=expectedCanvas.second))error("Encoder changed output resolution; source project preserved")
                             val values=ContentValues().apply{
                                 put(MediaStore.MediaColumns.DISPLAY_NAME,"Aksara-${System.currentTimeMillis()}.mp4")
                                 put(MediaStore.MediaColumns.MIME_TYPE,"video/mp4")
@@ -902,7 +1027,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             }
             Box(Modifier.weight(1f).horizontalScroll(timelineScroll)){
                 Column(Modifier.width(timelineWidth)){
-                    val tickSeconds=kotlin.math.ceil(52f/pixelsPerSecond).toInt().coerceAtLeast(1)
+                    val tickSeconds=maxOf(1,kotlin.math.ceil(52f/pixelsPerSecond).toInt(),kotlin.math.ceil(projectSeconds/250f).toInt())
                     Box(Modifier.fillMaxWidth().height(32.dp).pointerInput(timelineProject.durationUs,speed,pixelsPerSecond){
                         detectTapGestures{point->
                             val seconds=point.x/density/pixelsPerSecond
@@ -911,7 +1036,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                             AksaraHaptics.play(hapticView,AksaraHapticEvent.SELECTION)
                         }
                     }){
-                        for(tick in 0..(projectSeconds/tickSeconds).toInt().coerceAtMost(250)){
+                        for(tick in 0..(projectSeconds/tickSeconds).toInt()){
                             AksaraText(formatMediaTime((tick.toLong()*tickSeconds*1000L/speed).toLong()),Modifier.offset(x=(tick*tickSeconds*pixelsPerSecond).dp),size=9f,color=AksaraSemanticColour.secondary,tabularNums=true)
                         }
                     }
@@ -932,7 +1057,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                                     if(target!=segment.timelineStartUs){
                                         val moved=runCatching{timelineStore.move(track.id,segment.id,target)}.getOrDefault(false)
                                         if(moved){
-                                            undoStack.add(before);if(undoStack.size>30)undoStack.removeAt(0);redoStack.clear()
+                                            undoStack.add(before);trimHistoryForMemory();redoStack.clear()
                                             syncTimeline();selectTimelineSegment(track.id,segment.id)
                                             AksaraHaptics.play(hapticView,AksaraHapticEvent.CONFIRM)
                                         }else{
@@ -995,8 +1120,8 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
             "Edit" -> if(selectedSegment!=null) {
                 AksaraText(title,size=13f,weight=650,color=AksaraUnifiedGlass.primary)
                 AksaraText("${formatMediaTime(startMs)} / ${formatMediaTime(endMs)}",size=10f,color=AksaraUnifiedGlass.secondary)
-                Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={startMs=it.toLong().coerceAtMost((endMs-500).coerceAtLeast(0L))},onValueChangeFinished={commitSelectedTrim()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
-                Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={endMs=it.toLong().coerceAtLeast(startMs+500).coerceAtMost(duration)},onValueChangeFinished={commitSelectedTrim()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
+                Slider(value=startMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={startMs=it.toLong().coerceAtMost((endMs-1L).coerceAtLeast(0L))},onValueChangeFinished={commitSelectedTrim()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
+                Slider(value=endMs.toFloat().coerceIn(0f,duration.coerceAtLeast(1L).toFloat()),onValueChange={endMs=it.toLong().coerceAtLeast(startMs+1L).coerceAtMost(duration)},onValueChangeFinished={commitSelectedTrim()},valueRange=0f..duration.coerceAtLeast(1L).toFloat(),enabled=selectedSegment!=null&&!selectedTrackLocked&&duration>0L)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     MediaAction("Split",{splitSelected()},Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked)
                     MediaAction("Duplicate",{duplicateSelected()},Modifier.weight(1f),enabled=selectedSegment!=null&&!selectedTrackLocked)
@@ -1049,6 +1174,7 @@ private fun AksaraVideoEditor(onBack:()->Unit) {
                     MediaAction("Save project",{saveProjectPicker.launch("${projectName.ifBlank{"Aksara Project"}}.aksara.json")},Modifier.weight(1f))
                     MediaAction("Load project",{loadProjectPicker.launch(arrayOf("application/json","text/json","*/*"))},Modifier.weight(1f))
                 }
+                AksaraText("Canvas · "+timelineProject.width+" × "+timelineProject.height,size=12f,color=AksaraUnifiedGlass.primary)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("H.264","H.265").forEach{v->MediaAction(v,{recordUndo();outputCodec=v},Modifier.weight(1f),enabled=outputCodec!=v)}}
                 MediaAction(if(exporting)"Exporting…" else "Export video",::exportComposition,Modifier.fillMaxWidth(),enabled=timelineProject.durationUs>0L&&!exporting)
                 AksaraText(status,size=11f,color=AksaraUnifiedGlass.secondary)
@@ -1067,6 +1193,46 @@ private data class VideoEditorSnapshot(
     val selectedTrackId:String?,val selectedSegmentId:String?
 )
 
+private const val LOCAL_MUSIC_KEY="local_music_selection"
+private fun restoreLocalMusic(context:Context):List<MediaItem>{
+    return runCatching{
+        val allowed=context.contentResolver.persistedUriPermissions.filter{it.isReadPermission}.map{it.uri.toString()}.toSet()
+        val raw=context.getSharedPreferences(AKSARA_MUSIC_PREFERENCES,Context.MODE_PRIVATE).getString(LOCAL_MUSIC_KEY,"[]")?:"[]"
+        val rows=JSONArray(raw)
+        (0 until rows.length()).mapNotNull{i->
+            val row=rows.optJSONObject(i)?:return@mapNotNull null
+            val uri=row.optString("uri")
+            if(uri !in allowed)return@mapNotNull null
+            MediaItem.Builder().setUri(Uri.parse(uri)).setMediaMetadata(MediaMetadata.Builder().setTitle(row.optString("title")).build()).build()
+        }
+    }.getOrDefault(emptyList())
+}
+private fun persistLocalMusic(context:Context,uris:List<Uri>,names:List<String>){
+    val allowed=context.contentResolver.persistedUriPermissions.filter{it.isReadPermission}.map{it.uri.toString()}.toSet()
+    val rows=JSONArray()
+    uris.forEachIndexed{index,uri->if(uri.toString() in allowed)rows.put(JSONObject().put("uri",uri.toString()).put("title",names.getOrNull(index).orEmpty()))}
+    context.getSharedPreferences(AKSARA_MUSIC_PREFERENCES,Context.MODE_PRIVATE).edit().putString(LOCAL_MUSIC_KEY,rows.toString()).apply()
+}
+
+private data class VideoCanvasInfo(val width:Int,val height:Int,val frameRate:Int?,val mime:String?)
+private fun readVideoCanvas(context:Context,uri:Uri):VideoCanvasInfo? {
+    val retriever=MediaMetadataRetriever()
+    return try{
+        retriever.setDataSource(context,uri)
+        val w=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()?:return null
+        val h=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()?:return null
+        val rotated=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() in listOf(90,270)
+        val extractor=android.media.MediaExtractor()
+        val format=try{
+            extractor.setDataSource(context,uri,emptyMap<String,String>())
+            (0 until extractor.trackCount).asSequence().map{extractor.getTrackFormat(it)}
+                .firstOrNull{it.getString(android.media.MediaFormat.KEY_MIME)?.startsWith("video/")==true}
+        }catch(_:Exception){null}finally{extractor.release()}
+        val fps=format?.let{runCatching{it.getInteger(android.media.MediaFormat.KEY_FRAME_RATE)}.getOrNull()}?.takeIf{it>0}
+        val mime=format?.getString(android.media.MediaFormat.KEY_MIME)
+        if(w>0&&h>0)VideoCanvasInfo(if(rotated)h else w,if(rotated)w else h,fps,mime)else null
+    }catch(_:Exception){null}finally{retriever.release()}
+}
 private fun readMediaDurationUs(context:Context,uri:Uri):Long? {
     val retriever=MediaMetadataRetriever()
     return try {

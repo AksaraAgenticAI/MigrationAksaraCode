@@ -34,6 +34,16 @@ class VideoEditorRenderPlanTest {
         return VideoEditorProject(tracks = listOf(videoTrack, audioTrack))
     }
 
+    @Test fun orderedKeyframeLookupMatchesUnsortedEntryPoint(){
+        val frames=listOf(TimelineKeyframe(KeyframeProperty.VOLUME,0,0f),
+            TimelineKeyframe(KeyframeProperty.VOLUME,1_000_000,1f,KeyframeInterpolation.EASE_IN),
+            TimelineKeyframe(KeyframeProperty.VOLUME,3_000_000,0.2f))
+        for(time in -100_000L..3_100_000L step 25_000L){
+            assertEquals(TimelineRenderPlan.evaluate(frames.reversed(),time,0f),
+                TimelineRenderPlan.evaluateOrdered(frames,time,0f),0.00001f)
+        }
+        assertEquals(0.5f,TimelineRenderPlan.evaluateOrdered(frames,500_000,0f),0.00001f)
+    }
     @Test fun renderPlanMapsTimelineTimeToSourceTimeAtPlaybackSpeed() {
         val plan = TimelineRenderPlan.build(project(), 1_000_000)
         assertEquals(3_000_000L, plan.videoLayers.single().sourceTimeUs)
