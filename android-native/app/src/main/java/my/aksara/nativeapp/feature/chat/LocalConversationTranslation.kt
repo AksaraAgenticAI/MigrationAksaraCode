@@ -59,7 +59,7 @@ import java.util.Locale
         val outputLanguage=target
         task=scope.launch{
             try{
-                val answer=LocalVoiceTranslation.translate(text,source,outputLanguage){status="Preparing language model"}
+                val answer=LocalVoiceTranslation.translate(context,text,source,outputLanguage){status="Preparing language model"}
                 if(epoch!=generation)return@launch
                 translation=answer;status=""
                 if(automatic){
@@ -78,12 +78,14 @@ import java.util.Locale
         if(!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){automatic=false;return}
         error=null;status="";capturingFromRight=fromRight
         val source=if(fromRight)rightCode else leftCode
-        val required=setOf(leftCode,rightCode)-"en"
+        val required=LocalVoiceTranslation.requiredDownloads(leftCode,rightCode)
+        val usesMalay="ms" in setOf(leftCode,rightCode)
         val app=context.applicationContext as android.app.Application
         val generation=++epoch
         task=scope.launch{
             try{
-                val missing=required-LocalVoiceTranslation.installed()
+                if(usesMalay){status="Preparing language model";LocalVoiceTranslation.prepareMalay(context)}
+                val missing=if(required.isEmpty())emptySet() else required-LocalVoiceTranslation.installed()
                 for(code in missing){
                     status="Preparing language model"
                     LocalModelOperationOwner.provision(app,"translation:$code"){LocalVoiceTranslation.download(code);null}
@@ -156,7 +158,14 @@ import java.util.Locale
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraText(uiLabel("Translation","Terjemahan"),size=12f,weight=550,color=AksaraSemanticColour.secondary)
             AksaraText(translation,size=16f,weight=550)
-            if(translation.isNotBlank())AksaraText(uiLabel("Powered by Google Translate","Dikuasakan oleh Google Translate"),size=10f,color=AksaraSemanticColour.secondary)
+            if(translation.isNotBlank()){
+                val attribution=when{
+                    setOf(leftCode,rightCode)==setOf("ms","en")->"Bergamot"
+                    "ms" in setOf(leftCode,rightCode)->"Bergamot · Google Translate"
+                    else->"Google Translate"
+                }
+                AksaraText(uiLabel("Powered by","Dikuasakan oleh")+" "+attribution,size=10f,color=AksaraSemanticColour.secondary)
+            }
         }
     }
     if(status.isNotBlank())AksaraText(uiStatusLabel(status),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.information,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
