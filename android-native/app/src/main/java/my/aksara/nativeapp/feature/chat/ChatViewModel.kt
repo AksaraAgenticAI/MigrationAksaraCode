@@ -1738,9 +1738,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     finalizeDelegated = if(planSelected&&personalSession==null&&!publicOnly&&!hasPlugin&&effective!=null&&planAttachment==null&&
                         ChatGptTrialOwner.blocked.isBlank()&&personalRoute==null){
                         { observation ->
-                            val handoff=if(observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.all{it in setOf("consented_image_fallback","consented_inline_media")}&&
+                            val handoff=if(!observation.partial&&ChatGptTrialOwner.routeSelected&&ChatGptTrialOwner.chosen==planModel&&observation.nativeAction==null&&observation.studioImageId==null&&observation.toolsUsed.all{it in setOf("consented_image_fallback","consented_inline_media")}&&
                                 observation.researchStatus !in setOf("native_unavailable","native_partial","research_partial")&&observation.sources.isEmpty())
-                                ChatGptPlanRouting.delegatedAttachment(question,observation.reply,observation.provider,ChatGptTrialOwner.chosen,sara=saraTurn,listed=ChatGptTrialOwner.session?.models?.any{it.slug==ChatGptTrialOwner.chosen}==true)else null
+                                ChatGptPlanRouting.delegatedAttachment(question,observation.reply,observation.provider,planModel,sara=saraTurn,listed=planCatalogueModel!=null,selectedRouteAuthorized=effective?.sharingAuthorized==true&&AdaptivePoolConsent.allowed(getApplication<Application>()))else null
                             if(handoff==null)observation else try{
                                 mutable.update{it.copy(responsePhase="connecting")}
                                 val (model,turn)=ChatGptTrialOwner.respondTurn(handoff)

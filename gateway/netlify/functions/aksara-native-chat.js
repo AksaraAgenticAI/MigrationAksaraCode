@@ -41,7 +41,7 @@ const PRIVATE_FIELD_VALUE=/\b(?:nric|ssn|passport|pasport|kad pengenalan|nombor 
 const PROTECTED={test:text=>{const t=String(text??"");return CREDENTIAL_VALUE.test(t)||EXPLICIT_SENSITIVE_FIELD.test(t)||CREDENTIAL_CONTEXT.test(t)||PROTECTED_VALUES.test(t)||PRIVATE_FIELD_VALUE.test(t);}};
 const recent=Credentials.scoped(()=>new Map()),rate=new Map();
 // Short pause only for failed optional unified dispatch; ordinary routing unchanged.
-const unifiedUnavailable=Credentials.scoped(()=>new Map());
+const unifiedUnavailable=Credentials.scoped(()=>new Map(),{observations:true});
 const Runtime=require("./aksara-native-runtime-v5").sharedRuntime;
 const ResearchV5=require("./aksara-native-research-v5");
 const Parity=require("./aksara-native-parity-v5");
@@ -958,7 +958,7 @@ async function handler(event){
     unifiedPrompt=buildPrompt({sources:[],status:"not_requested"},null);
     const frame=nativeUnified?null:Intent.createTextProposal(r.q);
     unifiedText=!!frame;
-    if(frame)routeKey=provider+":text-proposal:"+(streaming?"stream":"json");
+    if(frame){routeKey=provider+":text-proposal:"+(streaming?"stream":"json");if((unifiedUnavailable.get(routeKey)||0)>Date.now())throw new Error("Text proposal temporarily unavailable");}
     const combinedSystem=unifiedPrompt.system+"\n"+(frame?frame.instruction:Intent.unifiedInstruction);
     const unifiedIntent=nativeUnified?{...route,question:r.q}:null;
     const onDelta=streaming?text=>{

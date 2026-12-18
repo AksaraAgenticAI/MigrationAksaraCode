@@ -117,6 +117,9 @@ class ChatGptPlanRoutingTest {
         for(provider in listOf("groq","openrouter","nararouter"))assertNotNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis video ini","A bird flies over a lake.",provider,model))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis video ini","A bird flies over a lake.","unknown",model))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Analisis video ini","A bird flies over a lake.","gemini",model))
+        assertNotNull(ChatGptPlanRouting.delegatedAttachment("Analisis video ini","A bird flies over a lake.","gemini",model,selectedRouteAuthorized=true))
+        assertNull(ChatGptPlanRouting.delegatedAttachment("Jangan gunakan ChatGPT","A bird flies over a lake.","gemini",model,selectedRouteAuthorized=true))
+        assertNull(ChatGptPlanRouting.delegatedAttachment("Analisis video ini","my password is secret","gemini",model,selectedRouteAuthorized=true))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Jangan gunakan ChatGPT","A bird flies over a lake.","gemini",model))
         assertNull(ChatGptPlanRouting.delegatedAttachment("Gunakan ChatGPT untuk analisis","my password is secret","gemini",model))
     }
