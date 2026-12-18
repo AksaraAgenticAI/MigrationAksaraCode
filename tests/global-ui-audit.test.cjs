@@ -122,9 +122,13 @@ test("Camera live optical source is isolated from capture, bounded and uses shar
   assert.match(glass,/NativeResourceGovernor\.allowExtraWork\(context\)/);
   assert.match(glass,/MAX_COPY_EDGE=480/);
   assert.match(glass,/Image\(sample\.image,contentDescription=null,modifier=modifier\.hazeSource\(backdrop\)/);
-  assert.match(glass,/AksaraGlassSurface\(modifier/);
-  assert.match(glass,/role=LiquidGlassRole\.Floating/);
-  assert.match(glass,/fun tint\(\):Color=Color\.Black\.copy\(alpha=\.48f\)/);
+  assert.match(glass,/Box\(modifier\.clip\(shape\)\)/);
+  assert.match(glass,/hazeEffect\(haze,style\)/);
+  assert.match(glass,/fun tint\(\):Color=Color\.Black\.copy\(alpha=\.24f\)/);
+  const chrome=glass.slice(glass.indexOf("internal fun CameraGlassChrome"));
+  assert.doesNotMatch(chrome,/AksaraGlassSurface\(|Modifier\.shadow|refractionScale/);
+  assert.match(camera,/Modifier\.align\(Alignment\.CenterStart\).*CameraControl\("close"/);
+  assert.match(camera,/CameraGlassChrome\(Modifier\.size\(40\.dp\)/);
   assert.doesNotMatch(glass,/lightBand|role=if\(ready\)/);
   assert.doesNotMatch(glass,/PixelCopy|ImageAnalysis\.Builder|ImageCapture\.Builder|VideoCapture\.withOutput|RuntimeShader/);
 });

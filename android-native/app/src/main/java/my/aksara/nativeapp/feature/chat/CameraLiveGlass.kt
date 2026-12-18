@@ -134,7 +134,7 @@ internal fun CameraLiveGlassSource(frame:State<CameraGlassFrame?>,backdrop:HazeS
     }
 }
 
-/** All optical treatment is delegated to the existing shared Haze / FluidityLens material. */
+/** Camera-local Haze material, independent of the global optical lens and elevation. */
 @Composable
 internal fun CameraGlassChrome(modifier:Modifier=Modifier,radius:Dp,content:@Composable BoxScope.()->Unit) {
     // Camera-local single clipped glass material: no Floating elevation or extra refractive rim.

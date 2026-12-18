@@ -120,3 +120,18 @@ test("Music pagination extends only the matching active queue",()=>{
  assert.match(ui,/player.addMediaItems\(combined.drop\(previous.size\)/);
  assert.match(ui,/page.next\?\.takeUnless\{it==cursor\}/);
 });
+
+test("Music discovery replaces the old catalog, keeps attribution and one search",()=>{
+ const ui=fs.readFileSync(path.join(root,"AksaraMediaModules.kt"),"utf8");
+ const source=fs.readFileSync(path.join(root,"AksaraOpenMusic.kt"),"utf8");
+ const catalog=fs.readFileSync(path.join(root,"AksaraStreamingCatalog.kt"),"utf8");
+ assert.doesNotMatch(ui+source+catalog,/Wikimedia Commons|commons\.wikimedia\.org|COMMONS:/);
+ assert.match(ui,/LaunchedEffect\(discoveryQuery\)\{delay\(650\)/);
+ assert.doesNotMatch(ui,/MediaAction\("Search",\{submittedQuery/);
+ assert.match(ui,/miniPlayer=\{/);
+ assert.match(ui,/trackInfo\?\.let/);
+ assert.match(ui,/track\.licenseUrl/);
+ assert.match(source,/fun cached\(/);
+ assert.match(source,/fun store\(/);
+ assert.match(source,/fun unique\(/);
+});

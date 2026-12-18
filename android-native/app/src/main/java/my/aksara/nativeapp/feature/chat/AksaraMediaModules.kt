@@ -210,7 +210,7 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
             playRequested=player.playWhenReady
             shuffle=player.shuffleModeEnabled
             repeat=player.repeatMode
-            if(localItems.isEmpty() && currentMediaId?.startsWith("RADIO_BROWSER:")!=true && AksaraStreamProvider.entries.none{provider->currentMediaId?.startsWith(provider.name+":")==true}){
+            if(localItems.isEmpty() && player.mediaItemCount>0 && (0 until player.mediaItemCount).all{player.getMediaItemAt(it).localConfiguration?.uri?.scheme=="content"}){
                 localItems=(0 until player.mediaItemCount).map{player.getMediaItemAt(it)}
                 selectedNames=localItems.mapIndexed{index,item->item.mediaMetadata.title?.toString()?:"Track ${index+1}"}
             }

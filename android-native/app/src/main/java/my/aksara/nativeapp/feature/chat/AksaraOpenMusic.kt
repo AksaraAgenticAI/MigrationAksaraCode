@@ -45,7 +45,8 @@ internal object AksaraOpenMusic {
         val media=https(stream)?:return null
         val landing=https(source)?:return null
         if(id.isBlank()||title.isBlank()||artist.isBlank())return null
-        return AksaraStreamTrack(id,clean(title),clean(artist),album,art?.let(::https),media,provider,null,"Open-license music",l,l,landing)
+        val credit=clean(title)+" · "+clean(artist)+" · "+l
+        return AksaraStreamTrack(id,clean(title),clean(artist),album,art?.let(::https),media,provider,null,"Open-license music",credit,l,landing)
     }
     internal fun parseMixter(row:JSONObject):AksaraStreamTrack?{
         val file=rows(row.optJSONArray("files")).firstOrNull{it.optString("file_name").endsWith(".mp3",true)||it.optString("download_url").substringBefore('?').endsWith(".mp3",true)}?:return null
@@ -98,7 +99,10 @@ internal object AksaraOpenMusic {
     }
     internal fun unique(tracks:List<AksaraStreamTrack>):List<AksaraStreamTrack>{
         val urls=mutableSetOf<String>();val names=mutableSetOf<Pair<String,String>>()
-        return tracks.filter{urls.add(it.streamUrl)&&names.add(it.title.trim().lowercase() to it.artist.trim().lowercase())}
+        return tracks.filter{track->
+            val key=track.title.trim().lowercase() to track.artist.trim().lowercase()
+            if(track.streamUrl in urls||key in names)false else {urls.add(track.streamUrl);names.add(key);true}
+        }
     }
     suspend fun page(query:String,cursor:MusicCursor?=null):MusicPage=withContext(Dispatchers.IO){
         val n=cursor?.page?:1
@@ -106,10 +110,10 @@ internal object AksaraOpenMusic {
         val primary=async{attempt{mixter(query,n)}}
         val secondary=async{attempt{archive(query,n)}}
         val main=unique(primary.await()+secondary.await())
-        val combined=if(main.isEmpty())unique(attempt{openverse(query,n)})else main
+        val combined=unique(main+attempt{openverse(query,n)})
         MusicPage(combined,if(combined.isEmpty())null else MusicCursor(n+1))
     }
-    // Cache only verified catalogue records; never cache failure/empty responses as a playlist.
+    // Cache only license/metadata-validated records; playback has not been verified by this cache.
     suspend fun cached(context:Context,query:String):List<AksaraStreamTrack> = withContext(Dispatchers.IO){
         runCatching{
             val raw=context.getSharedPreferences("aksara_music_discovery_v2",Context.MODE_PRIVATE).getString(query,"[]")?:"[]"
