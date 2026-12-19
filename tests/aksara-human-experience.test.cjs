@@ -56,14 +56,16 @@ test("voice and session overlays retain actual parent; routine notices reuse isl
 test("dictation reconnects through the same Android mode and does not require Whisper",()=>{
  const v=read("feature/voice/AksaraSpeechInput.kt");
  const error=v.slice(v.indexOf("override fun onError(code:Int)"),v.indexOf("val safeToFallback"));
- assert.match(error,/SpeechReconnectPolicy\.dictationRecoverable\(code\)[\s\S]*resumeNativeDictation\(language,allowSystemRecognition,pendingDictationSegment,reconnects,onResult\)[\s\S]*return/);
+ assert.match(error,/SpeechReconnectPolicy\.dictationRecoverable\(code\)[\s\S]*resumeNativeDictation\(language,allowSystemRecognition,pendingDictationSegment,reconnects,onResult,\s*reusable=engine.takeIf\{SpeechReconnectPolicy\.reusableAfterDictationError\(code\)\}\)[\s\S]*return/);
  const retry=v.slice(v.indexOf("private fun resumeNativeDictation"),v.indexOf("fun declineSystemRecognition"));
  assert.match(retry,/sessionSegments\.add\(segment\)[\s\S]*onResult\(saved\)/);
  assert.match(retry,/generation==released&&owner=="dictation"[\s\S]*startAttempt\("dictation",language,system,reconnects\+1/);
  assert.match(retry,/nativeContinuation=true,reusable=reusable/);
+ assert.match(retry,/cleanCompletion&&reusable!=null/);
+ assert.match(retry,/recognizer=reusable[\s\S]*handler.postDelayed\(retry,delay\)/);
  assert.doesNotMatch(retry,/offerAdaptiveRecovery|offerSystemRecovery|startOffline/);
  assert.match(v,/ERROR_SERVER_DISCONNECTED,SpeechRecognizer.ERROR_RECOGNIZER_BUSY/);
- assert.match(v,/0->400L\s+1->1200L\s+else->null/);
+ assert.match(v,/0->200L\s+1->750L\s+else->null/);
 });
 
 test("dictation only commits an attempt tail and doesn't claim readiness before Android",()=>{
@@ -75,6 +77,11 @@ test("dictation only commits an attempt tail and doesn't claim readiness before 
  assert.doesNotMatch(v,/listOf\(all,text\)/);
  assert.match(v,/onReadyForSpeech[\s\S]*current\(\)&&purpose=="dictation"\)dictationReady=true/);
  assert.match(s,/speech.owner!=null&&!speech.preparingDictation\)"running"/);
+ const ui=read("feature/chat/VoiceUiFoundation.kt");
+ assert.match(v,/startingDictation:Boolean get\(\)=preparingDictation&&!continuingDictation/);
+ assert.match(ui,/speech.startingDictation\)AksaraText\(uiLabel\("Starting microphone…"/);
+ assert.match(ui,/speech.error\?\.takeUnless\{errorOnly\}/);
+ assert.match(v,/EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,if\(purpose=="dictation"\)4_000L else 2_500L/);
 });
 
 test("Askesis download percentage is not rendered a second time in the model sheet",()=>{

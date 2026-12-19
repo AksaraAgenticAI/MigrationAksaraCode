@@ -64,7 +64,7 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
         }
         val transcript=speech.partial.ifBlank{finalText}
         if(transcript.isNotBlank())AksaraText(transcript,size=12f,maxLines=4)
-        if(speech.preparingDictation)AksaraText(uiLabel("Starting microphone…","Menyediakan mikrofon…"),Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,size=11f,color=AksaraSemanticColour.secondary)
+        if(speech.startingDictation)AksaraText(uiLabel("Starting microphone…","Menyediakan mikrofon…"),Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,size=11f,color=AksaraSemanticColour.secondary)
         if(speech.stopping)AksaraText(uiLabel("Processing","Memproses"),Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,size=11f,color=AksaraSemanticColour.secondary)
         speech.error?.takeUnless{errorOnly}?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
         SpeechRecoveryControl(speech,"dictation")

@@ -96,3 +96,11 @@ The matching Android compile log used CMAKE_BUILD_TYPE=Debug on ARM64. Enable -O
 Quality was also tested with the pinned, checksum-verified 135M weights in the host llama.cpp runtime. The baseline reproduced long loops and question/header echoes. Separating the roles and experimenting with sampling/sequence penalties sometimes improved a greeting, but still produced repeated or incorrect Malay identity and memory answers. Those experiments were not shipped: speeding up the same model is not evidence its answers are more accurate.
 
 Phone retest: in airplane mode with Wi-Fi off, compare the same short prompt in fresh chats with comparable notes and thermal status. Capture Request duration, First token, Prompt prefill, Input tokens, and response quality. Repeat once warm. A completed ordinary local turn does not prove mic stability or Dreaming; those are independent tests.
+
+### Quieter Android dictation continuation
+
+Phone evidence: Android dictation captured words but returned to “Starting microphone…” mid-draft, and the owner still heard restart sounds. This patch shows startup copy only on the initial attempt; it does not change actual readiness signals, captured text, or the terminal error. Nonempty Android text callbacks also establish readiness when a service omits its ready notification.
+
+Clean Android endpoints continue on the same client without another availability probe. Ordinary no-match/speech-timeout callbacks can also reuse the client rather than destroy it; a disconnect or busy/audio/client failure gets a new client. Recovery remains limited to two consecutive tries, with shorter 200/750 ms backoffs. Dictation only requests a longer pause before endpointing (4 seconds complete, 3.2 seconds possible); the installed service may ignore these hints. No global sound muting, app permission change, Whisper requirement or Voice Chat behavior change. Actual tone frequency and first-word capture remain physical checks.
+
+Retest without Whisper: say two phrases with a 3-second break, then ✓. Check both phrases exactly once without the startup label flashing. Repeat with a longer pause, confirm or cancel during reconnect, and count audible restarts rather than assuming they disappeared.
