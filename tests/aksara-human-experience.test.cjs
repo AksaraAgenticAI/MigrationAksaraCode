@@ -57,7 +57,7 @@ test("voice and session overlays retain actual parent; routine notices reuse isl
 test("dictation reconnects through the same Android mode and does not require Whisper",()=>{
  const v=read("feature/voice/AksaraSpeechInput.kt");
  const error=v.slice(v.indexOf("override fun onError(code:Int)"),v.indexOf("val safeToFallback"));
- assert.match(error,/SpeechReconnectPolicy\.dictationRecoverable\(code\)[\s\S]*resumeNativeDictation\(language,allowSystemRecognition,pendingDictationSegment,reconnects,onResult,\s*reusable=engine.takeIf\{SpeechReconnectPolicy\.reusableAfterDictationError\(code\)\}\)[\s\S]*return/);
+ assert.match(error,/SpeechReconnectPolicy\.dictationRecoverable\(code\)[\s\S]*resumeNativeDictation\(language,allowSystemRecognition,pendingDictationSegment,failures,onResult,\s*reusable=engine.takeIf\{SpeechReconnectPolicy\.reusableAfterDictationError\(code\)\}\)[\s\S]*return/);
  const retry=v.slice(v.indexOf("private fun resumeNativeDictation"),v.indexOf("fun declineSystemRecognition"));
  assert.match(retry,/sessionSegments\.add\(segment\)[\s\S]*onResult\(saved\)/);
  assert.match(retry,/generation==released&&owner=="dictation"[\s\S]*startAttempt\("dictation",language,system,reconnects\+1/);
@@ -76,14 +76,14 @@ test("dictation only commits an attempt tail and doesn't claim readiness before 
  assert.match(v,/"dictation"->finalText.ifBlank\{pendingDictationSegment\}/);
  assert.match(v,/if\(stopping\)finishDictation\(text\) else renew\(text\)/);
  assert.doesNotMatch(v,/listOf\(all,text\)/);
- assert.match(v,/onReadyForSpeech[\s\S]*current\(\)&&purpose=="dictation"\)dictationReady=true/);
+ assert.match(v,/onReadyForSpeech[\s\S]*if\(!current\(\)\)return[\s\S]*recognitionReady=true/);
  assert.match(s,/speech.owner!=null&&!speech.preparingDictation\)"running"/);
  const ui=read("feature/chat/VoiceUiFoundation.kt");
- assert.match(v,/startingDictation:Boolean get\(\)=preparingDictation&&!continuingDictation/);
+ assert.match(v,/startingDictation:Boolean get\(\)=owner=="dictation"&&preparingDictation&&!continuingDictation/);
  assert.match(ui,/speech.startingDictation\)AksaraText\(uiLabel\("Starting microphone…"/);
  assert.match(ui,/speech.error\?\.takeUnless\{errorOnly\}/);
  assert.match(v,/val longManualPause=purpose=="dictation"\|\|\(workspaceSpeech&&!autoTurn\)/);
- assert.match(v,/EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,if\(longManualPause\)4_000L else 2_500L/);
+ assert.match(v,/EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,if\(longManualPause\)SpeechReconnectPolicy\.MANUAL_PAUSE else 2_500L/);
 });
 
 test("Askesis download percentage is not rendered a second time in the model sheet",()=>{
@@ -107,7 +107,7 @@ test("workspace dictation captures through pauses; automatic translation release
  assert.match(v,/val segmented=Build.VERSION.SDK_INT>=33&&\(purpose=="dictation"\|\|\(workspaceSpeech&&!autoTurn\)\)/);
  assert.match(v,/pendingWorkspaceSegment=transcript.preview\(raw\)\s+partial=sessionSegments.preview\(pendingWorkspaceSegment\)/);
  assert.match(v,/private fun finishWorkspaceSpeech[\s\S]*val text=sessionSegments.preview\(segment\)\s+release\(\)[\s\S]*if\(text.isNotBlank\(\)\)onResult\(text\)/);
- assert.match(v,/if\(autoTurn&&clean.isNotBlank\(\)\)[\s\S]*finishWorkspaceSpeech\(clean,onResult\)[\s\S]*else\{\s*resumeWorkspaceSpeech\(purpose,language,allowSystemRecognition,clean,reconnects,onResult,/);
+ assert.match(v,/if\(autoTurn&&clean.isNotBlank\(\)\)[\s\S]*finishWorkspaceSpeech\(clean,onResult\)[\s\S]*else\{\s*resumeWorkspaceSpeech\(purpose,language,allowSystemRecognition,clean,retries,onResult,/);
  assert.match(v,/if\(probing\|\|preparingDictation\)\{[\s\S]*finishWorkspaceSpeech\(pendingWorkspaceSegment,callback\)/);
  assert.match(translation,/finishOnUtterance=automatic/);
  assert.match(translation,/if\(speech.error!=null\)\{automatic=false;nextDirection=null\}/);
@@ -147,4 +147,29 @@ test("Dreaming queues successful assistant IDs locally after archive save and ke
  assert.match(extraction,/row\.failureClass==null[\s\S]*!row.provider.isNullOrBlank\(\)/);
  assert.doesNotMatch(extraction,/Regex\(|NativeRequestPolicy\.memoryProposalProviders/);
  assert.match(policy,/AksaraMemoryProfile\.isProviderEvidence\(it\)/);
+});
+
+test("Cortex preview and stable use the same Android speech implementation and variant",()=>{
+ const gradle=fs.readFileSync(path.join(__dirname,"../android-native/app/build.gradle.kts"),"utf8");
+ const workflow=fs.readFileSync(path.join(__dirname,"../.github/workflows/aksara-cortex-preview.yml"),"utf8");
+ assert.match(workflow,/tasks=\(assembleDebug\)/);
+ assert.match(workflow,/-PaksaraPreviewSuffix=[\s\S]*-PaksaraStableCortex=true[\s\S]*-PenableCortexPreview=true/);
+ assert.match(gradle,/getByName\("debug"\)[\s\S]*applicationIdSuffix = "\.cortex"[\s\S]*applicationIdSuffix = aksaraPreviewSuffix/);
+ const input=read("feature/voice/AksaraSpeechInput.kt");
+ assert.doesNotMatch(input,/BuildConfig\.|\.packageName|\.applicationId/);
+ assert.match(input,/release\(clearTranscript=false,retainLease=true\)/);
+ assert.match(input,/if\(!retainLease\)VoiceCaptureOwner.lease.release\(this\)/);
+ assert.match(input,/if\(segmented&&endpoint.heartbeat/);
+ assert.match(input,/val failures=if\(SpeechReconnectPolicy.reusableAfterDictationError\(code\)&&!autoTurn\)/);
+ assert.match(input,/MANUAL_PAUSE=30_000L/);
+});
+
+test("combined QA selects the shared Android input without Cortex-specific source overrides",()=>{
+ const qa=fs.readFileSync(path.join(__dirname,"../.github/workflows/android-source-check.yml"),"utf8");
+ assert.match(qa,/qa\/native-askesis-dreaming/);
+ assert.match(qa,/"-PaksaraPreviewSuffix=\$suffix" :app:assembleDebug/);
+ const src=path.join(__dirname,"../android-native/app/src");
+ for(const variant of ["cortex","noCortex","debug","release"]){
+   assert.ok(!fs.existsSync(path.join(src,variant,"java/my/aksara/nativeapp/feature/voice/AksaraSpeechInput.kt")));
+ }
 });

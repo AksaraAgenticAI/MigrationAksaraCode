@@ -48,4 +48,10 @@ class SpeechSegmentsTest {
         assertEquals(display,session.text())
         assertEquals(display,session.preview(""))
     }
+    @Test fun punctuationChangesAcrossClientsDoNotRepeatThePreviousTail(){
+        val session=SpeechSegments()
+        session.add("Selamat datang ke Kuala Lumpur.")
+        session.add("kuala lumpur hari ini")
+        assertEquals("Selamat datang ke Kuala Lumpur. hari ini",session.text())
+    }
 }

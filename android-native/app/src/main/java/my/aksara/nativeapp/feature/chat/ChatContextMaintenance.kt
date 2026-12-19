@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.app.Application
+import my.aksara.nativeapp.feature.voice.VoiceCaptureOwner
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -185,33 +186,44 @@ internal class ChatContextMaintenance(
     /** Assistant evidence uses its own IDs, a local-only interpreter and the
      * same canonical transaction. It never enters the owner fact ledger. */
     suspend fun prepareDreamingKnowledge(archive:List<Message>,
-        extract:suspend (Message)->List<DreamingKnowledge.Entry>?,isCurrent:()->Boolean
+        extract:suspend (DreamingKnowledge.Turn)->List<DreamingKnowledge.Entry>?,isCurrent:()->Boolean
     ):Pair<SavedConversationContext,SavedConversationContext>? {
         val before=savedContext
         if(!before.memoryEnabled||before.learning.pendingDreamingAnswers.isEmpty()||!isCurrent())return null
         val pending=before.learning.pendingDreamingAnswers
-        val rows=withContext(Dispatchers.Default){archive.asSequence().filter{it.id in pending&&DreamingKnowledge.eligible(it)}
-            .associateBy{it.id}}
+        val rows=withContext(Dispatchers.Default){
+            val wanted=pending.toSet()
+            archive.indices.filter{archive[it].id in wanted&&DreamingKnowledge.eligible(archive[it])}
+                .associateBy{archive[it].id}
+        }
         val live=pending.filter{it in rows}
-        val source=live.firstOrNull()?.let(rows::get)
-        val records=if(source==null)emptyList() else {
-            // E5 remains first. The separately selected local model may refine labels
-            // from bounded excerpts, never send an answer to any other provider.
-            val extracted=extract(source)
+        val index=live.firstOrNull()?.let(rows::get)
+        val records=if(index==null)emptyList() else {
+            val source=archive[index]
+            val question=archive.getOrNull(index-1)?.takeIf{it.role=="user"&&!it.incomplete}?.text.orEmpty()
+            val extracted=extract(DreamingKnowledge.Turn(source,question,before.memoryNotes))?:return null
             if(!isCurrent()||savedContext!=before)return null
-            val proposal=if(NativeResourceGovernor.allowExtraWork(app))try{
-                withTimeoutOrNull(2_500L){
-                    if(!LocalChatRuntime.legacyMemorySelected(app))return@withTimeoutOrNull null
-                    val prompt=DreamingKnowledge.proposalPrompt(source)
-                    if(prompt.isBlank())return@withTimeoutOrNull null
-                    LocalChatRuntime.memoryProposal(app,prompt)?.let{DreamingKnowledge.parseProposal(source,it)}
+            // A selected local interpreter can refine ambiguous spans. It cannot
+            // replace better coverage or write data on a skipped recall turn.
+            val proposal=if(extracted.any{it.slot.isBlank()&&it.kind!=DreamingKnowledge.Kind.FICTION}&&
+                !VoiceCaptureOwner.lease.active&&NativeResourceGovernor.allowExtraWork(app))try{
+                withContext(Dispatchers.Default){
+                    withTimeoutOrNull(2_500L){
+                        if(!LocalChatRuntime.legacyMemorySelected(app))return@withTimeoutOrNull null
+                        val prompt=DreamingKnowledge.proposalPrompt(source)
+                        if(prompt.isBlank())return@withTimeoutOrNull null
+                        LocalChatRuntime.memoryProposal(app,prompt)?.let{DreamingKnowledge.parseProposal(source,it)}
+                    }
                 }
             }catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
-            proposal?.takeIf{it.isNotEmpty()}?:extracted
+            DreamingKnowledge.refine(extracted,proposal.orEmpty())
         }
         if(!isCurrent()||savedContext!=before)return null
-        val remaining=if(source!=null&&records!=null)live.drop(1) else live
-        val notes=DreamingKnowledge.merge(before.memoryNotes,records.orEmpty(),before.learning.forgottenDreamingKnowledge.toSet())
+        val remaining=live.drop(1)
+        val notes=withContext(Dispatchers.Default){
+            DreamingKnowledge.merge(before.memoryNotes,records,before.learning.forgottenDreamingKnowledge.toSet())
+        }
+        if(!isCurrent()||savedContext!=before)return null
         val next=before.copy(memoryNotes=notes,learning=before.learning.copy(pendingDreamingAnswers=remaining))
         return (before to next).takeIf{next!=before}
     }

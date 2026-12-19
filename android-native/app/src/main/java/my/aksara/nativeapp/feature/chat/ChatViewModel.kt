@@ -7,6 +7,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import my.aksara.nativeapp.feature.voice.VoiceCaptureOwner
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import my.aksara.nativeapp.BuildConfig
@@ -2047,6 +2048,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if(deferredMemoryJob?.isActive==true)return
         deferredMemoryJob=viewModelScope.launch {
             delay(750)
+            VoiceCaptureOwner.lease.awaitIdle()
             val turnMaintenance=deferredTurnMaintenance
             deferredTurnMaintenance=null
             val turnEpoch=eraseEpoch
@@ -2059,6 +2061,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             // Only continue a bounded idle slice when progress was made.
             while(isActive){
                 delay(750)
+                VoiceCaptureOwner.lease.awaitIdle()
                 if(state.value.busy||archiveMutation||requestJob?.isActive==true)return@launch
                 val epoch=eraseEpoch
                 val snapshot=savedContext
@@ -2082,6 +2085,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         catch(e:CancellationException){throw e}
                         catch(_:Exception){null}catch(_:LinkageError){null}
                     if(!current())return@launch
+                    if(VoiceCaptureOwner.lease.active)continue
                     if(semantic!=null&&semantic.indexed>0&&semantic.remaining>0)continue
                     // Optional source-grounded generative enrichment remains additive.
                     if(snapshot.learning.pendingMemorySources.isNotEmpty())onWork()
@@ -2094,7 +2098,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         onWork()
                         try{derivedContext.extractDreamingKnowledge(answer,current)}
                         catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null}
-                    },isCurrent=current)?:return@launch
+                    },isCurrent=current)
+                    if(prepared==null){
+                        if(VoiceCaptureOwner.lease.active)continue
+                        return@launch
+                    }
                     if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
                     archiveMutation=true
                     try{

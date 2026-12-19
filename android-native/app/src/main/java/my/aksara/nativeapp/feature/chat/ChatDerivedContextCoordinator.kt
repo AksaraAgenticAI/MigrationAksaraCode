@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.app.Application
+import my.aksara.nativeapp.feature.voice.VoiceCaptureOwner
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -117,23 +118,25 @@ internal class ChatDerivedContextCoordinator(
                     onWork()
                     indexedContextFingerprint=null
                     val progress=engine.prepareArchiveDreaming(archive,stamps,fingerprint){
-                        NativeResourceGovernor.allowEmbeddingWork(app)
+                        !VoiceCaptureOwner.lease.active&&NativeResourceGovernor.allowEmbeddingWork(app)
                     }
                     if(!isCurrent())return@withLock null
                     if(progress.remaining>0)return@withLock progress
                     indexedContextFingerprint=fingerprint
                 }
-                engine.prepareSemanticDreaming(notes,true){NativeResourceGovernor.allowEmbeddingWork(app)}
+                engine.prepareSemanticDreaming(notes,true){!VoiceCaptureOwner.lease.active&&NativeResourceGovernor.allowEmbeddingWork(app)}
             }
         }
     }
 
-    suspend fun extractDreamingKnowledge(source:Message,isCurrent:()->Boolean):List<DreamingKnowledge.Entry>? {
+    suspend fun extractDreamingKnowledge(source:DreamingKnowledge.Turn,isCurrent:()->Boolean):List<DreamingKnowledge.Entry>? {
         if(!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return null
         return withTimeoutOrNull(8_000L){
             val engine=ensureUnifiedContextEngine(notifyPreparation=false)?:return@withTimeoutOrNull null
             if(!isCurrent()||!derivedIndexMutex.tryLock())return@withTimeoutOrNull null
-            try{engine.extractDreamingKnowledge(source).takeIf{isCurrent()}}
+            // The governor has admitted this slice. Only check the cheap capture
+            // signal between individual embeddings, never poll Android per token.
+            try{engine.extractDreamingKnowledge(source){!VoiceCaptureOwner.lease.active}.takeIf{isCurrent()}}
             finally{derivedIndexMutex.unlock()}
         }
     }

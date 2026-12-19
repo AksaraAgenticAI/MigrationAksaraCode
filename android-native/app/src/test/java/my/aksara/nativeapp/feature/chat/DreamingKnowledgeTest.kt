@@ -100,4 +100,132 @@ class DreamingKnowledgeTest {
         assertTrue(extractor.extract(answer(fact)).isEmpty())
         assertTrue(extractor.extract(source.copy(incomplete=true)).isEmpty())
     }
+
+    /** Controlled vectors isolate coverage, scope and storage from model quality. */
+    private class FixtureRuntime:TextEmbeddingRuntime {
+        var calls=0
+        override fun embed(text:String,purpose:EmbeddingPurpose):FloatArray{
+            calls++
+            val kind=DreamingKnowledge.Kind.entries.indexOfFirst{text in it.examples}
+            val intent=DreamingKnowledge.Intent.entries.indexOfFirst{text in it.examples}
+            val dimension=when{
+                kind>=0->kind
+                intent>=0->10+intent
+                text==DreamingFixtures.create->10+DreamingKnowledge.Intent.CREATE.ordinal
+                text==DreamingFixtures.recall->10+DreamingKnowledge.Intent.RECALL.ordinal
+                text==DreamingFixtures.compare->10+DreamingKnowledge.Intent.EXPLAIN.ordinal
+                else->DreamingKnowledge.Kind.KNOWLEDGE.ordinal
+            }
+            return FloatArray(16){if(it==dimension)1f else 0f}
+        }
+    }
+
+    @Test fun threeNamedDefinitionsSurviveWithoutPreambleOrStandaloneTitles()=runBlocking{
+        val engine=DreamingKnowledge.Extractor(FixtureRuntime())
+        val source=answer(DreamingFixtures.psychology,"apisfreellm")
+        val facts=engine.extract(DreamingKnowledge.Turn(source,DreamingFixtures.compare,""))
+        assertEquals(listOf("kesan zeigarnik","kesan von restorff","kesan dunning-kruger"),facts.map{it.slot})
+        assertTrue("belum selesai" in facts[0].text)
+        assertTrue("Isolation Effect" in facts[1].text)
+        assertTrue("mungkin" in facts[2].text)
+        assertTrue(facts.all{it.kind==DreamingKnowledge.Kind.KNOWLEDGE&&it.provider=="apisfreellm"})
+    }
+
+    @Test fun fictionalScopeSurvivesRoundTripAndRecallCannotConfirmIt()=runBlocking{
+        val runtime=FixtureRuntime()
+        val engine=DreamingKnowledge.Extractor(runtime)
+        val creation=answer(DreamingFixtures.fiction,"apisfreellm")
+        val entries=engine.extract(DreamingKnowledge.Turn(creation,DreamingFixtures.create,""))
+        val notes=DreamingKnowledge.merge("",entries,emptySet())
+        val stored=rows(notes)
+        assertTrue(stored.any{"amigdala" in it.text&&"Resonansi Memori" in it.text})
+        assertTrue(stored.any{"mawar" in it.text&&"granit" in it.text})
+        assertTrue(stored.all{it.kind==DreamingKnowledge.Kind.FICTION&&"Aksara-729" in it.text&&!it.conflict})
+        val before=runtime.calls
+        repeat(5){
+            val replay=answer(DreamingFixtures.replay,"other","r$it")
+            val learned=engine.extract(DreamingKnowledge.Turn(replay,DreamingFixtures.recall,notes))
+            assertEquals(notes,DreamingKnowledge.merge(notes,learned,emptySet()))
+        }
+        assertEquals(5,runtime.calls-before)
+        val extension=answer("## Pemerhatian tambahan\nUjian kedua melibatkan sekumpulan peserta di tempat lain.","other","a2")
+        val extra=engine.extract(DreamingKnowledge.Turn(extension,"Lanjutkan Kesan Aksara-729",notes))
+        assertEquals(DreamingKnowledge.Kind.FICTION,extra.single().kind)
+    }
+
+    @Test fun longMultilingualSectionsRetainInternalConditionsAndLateDefinitions()=runBlocking{
+        val input=(1..16).joinToString("\n"){i->
+            "## System $i\n"+if(i%2==0)"Records remain local; only signed requests may export them."
+            else "Rekod disimpan secara setempat; hanya permintaan sah dibenarkan."
+        }
+        val entries=DreamingKnowledge.Extractor(FixtureRuntime()).extract(answer(input))
+        assertEquals(16,entries.size)
+        assertTrue(entries.all{';' in it.text})
+        assertTrue(entries.last().text.startsWith("System 16:"))
+    }
+
+    @Test fun provenanceAndUnchangedFieldsSurvivePartialRevision(){
+        val old=claim("Storage size: 32 MB on 2025-01-01.",asOf="2025-01-01")
+        val other=claim("Storage region: West.",at=11).copy(slot="storage region")
+        val notes=DreamingKnowledge.merge("Manual note",listOf(old,other),emptySet())
+        val revised=claim("Storage size: 64 MB on 2025-05-01.",at=12,asOf="2025-05-01")
+        val next=DreamingKnowledge.merge(notes,listOf(revised,other.copy(at=20,provider="other",evidence="page_text")),emptySet())
+        assertEquals(listOf(other,revised),rows(next))
+        assertTrue(next.startsWith("Manual note"))
+        assertEquals(next,DreamingKnowledge.merge(next,listOf(old),emptySet()))
+    }
+
+    @Test fun semanticRestatementRequiresStableValuesAndPreservesNewConditions(){
+        val original=claim("The archive retains encrypted records for 30 days.")
+        val restated=claim("The archive keeps encrypted records for 30 days.","other")
+        assertTrue(DreamingKnowledge.equivalent(original,restated){0.999f})
+        assertFalse(DreamingKnowledge.equivalent(original,restated){0.75f})
+        for(text in listOf("The archive retains encrypted records for 50 days.",
+            "The archive does not retain encrypted records for 30 days.",
+            "The archive retains encrypted records for 30 days unless cancelled.")){
+            assertFalse(DreamingKnowledge.equivalent(original,claim(text)){1f})
+        }
+    }
+
+    @Test fun interruptedExtractionYieldsWithoutPublishingPartialResults()=runBlocking{
+        val runtime=FixtureRuntime()
+        val engine=DreamingKnowledge.Extractor(runtime)
+        val turn=DreamingKnowledge.Turn(answer(DreamingFixtures.psychology),DreamingFixtures.compare,"")
+        val lease=my.aksara.nativeapp.feature.voice.VoiceCaptureLease()
+        val mic=Any()
+        var slices=0
+        val result=runCatching{engine.extract(turn){
+            if(++slices==2)lease.acquire(mic)
+            !lease.active
+        }}
+        assertTrue(result.exceptionOrNull() is InterruptedException)
+        lease.release(mic)
+        assertEquals(3,engine.extract(turn).size)
+    }
+
+    @Test fun editingOneOfTwoReportsWithSameSubjectPreventsItsReplay(){
+        val first=claim("Storage: encrypted by the operating system.")
+        val other=claim("Storage: bounded by the available space.")
+        val original=DreamingKnowledge.merge("",listOf(first,other),emptySet())
+        val edited=other.row()
+        val keys=DreamingKnowledge.deletedKeys(original,edited)
+        assertEquals(1,keys.size)
+        assertEquals(edited,DreamingKnowledge.merge(edited,listOf(first.copy(provider="other")),keys.toSet()))
+        assertEquals(other,rows(edited).single())
+    }
+
+    @Test fun groundedRelationKeepsIndependentFieldsAndPartialLabelsDoNotEraseCoverage(){
+        val evidence="The building capacity is limited to thirty visitors during renovation."
+        val source=answer("The permit is temporary. $evidence")
+        val label=JSONObject().put("kind","knowledge").put("subject","building")
+            .put("relation","capacity").put("detail","limited to thirty visitors").put("evidence",evidence)
+        val proposal=JSONObject().put("entries",JSONArray().put(label))
+        val parsed=DreamingKnowledge.parseProposal(source,proposal.toString())!!
+        assertEquals("building / capacity",parsed.single().slot)
+        val separate=claim("The permit is temporary.")
+        val entries=listOf(parsed.single().copy(slot=""),separate)
+        assertEquals(parsed+separate,DreamingKnowledge.refine(entries,parsed))
+        label.put("relation","floor area")
+        assertNull(DreamingKnowledge.parseProposal(source,proposal.toString()))
+    }
 }
