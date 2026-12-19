@@ -21,15 +21,19 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
     private val appContext = context.applicationContext
     private val helper = IndexDatabase(appContext)
     private val keyAlias = "aksara.vector-index.v1"
-    private val payloadCipher = VectorPayloadCipher(::key)
+    // One Keystore lookup per store instance. Looking the key up per row made every query pay
+    // an IPC round trip per stored vector.
+    private val secretKey: SecretKey by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { key() }
+    private val payloadCipher = VectorPayloadCipher { secretKey }
 
     override fun upsert(sourceId: String, modelVersion: String, vector: FloatArray) {
         require(sourceId.isNotBlank() && sourceId.length <= 240)
         require(modelVersion.matches(Regex("[A-Za-z0-9._:-]{1,100}")))
         val normalized = VectorMath.normalized(vector)
-        val encrypted = encrypt(encode(normalized))
+        val sourceHash = digest(sourceId)
+        val encrypted = payloadCipher.encrypt(encode(normalized), aad(sourceHash, modelVersion))
         val values = ContentValues().apply {
-            put("source_id_hash", digest(sourceId))
+            put("source_id_hash", sourceHash)
             put("model_version", modelVersion)
             put("dimensions", normalized.size)
             put("vector_ciphertext", encrypted)
@@ -55,14 +59,15 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
             while (cursor.moveToNext()) {
                 val dimensions = cursor.getInt(1)
                 if (dimensions != normalizedQuery.size || dimensions !in 1..MAX_DIMENSIONS) continue
-                val stored = runCatching { VectorMath.decodeStored(decrypt(cursor.getBlob(2)), dimensions) }.getOrNull()
+                val sourceHash = cursor.getString(0)
+                val stored = runCatching { VectorMath.decodeStored(decryptRow(cursor.getBlob(2), sourceHash, modelVersion), dimensions) }.getOrNull()
                     ?: continue
                 val score = VectorMath.cosineNormalized(normalizedQuery, stored)
                 if (score.isFinite()) {
-                    if(matches.size<boundedLimit)matches.add(VectorMatch(cursor.getString(0),score))
+                    if(matches.size<boundedLimit)matches.add(VectorMatch(sourceHash,score))
                     else if(score>matches.peek().similarity){
                         matches.poll()
-                        matches.add(VectorMatch(cursor.getString(0),score))
+                        matches.add(VectorMatch(sourceHash,score))
                     }
                 }
             }
@@ -93,9 +98,17 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
             }.generateKey()
     }
 
-    private fun encrypt(plain: ByteArray): ByteArray = payloadCipher.encrypt(plain)
+    private fun aad(sourceHash: String, modelVersion: String): ByteArray =
+        "aksara.vector.v2|$sourceHash|$modelVersion".toByteArray(Charsets.UTF_8)
 
-    private fun decrypt(payload: ByteArray): ByteArray = payloadCipher.decrypt(payload)
+    /**
+     * Rows written before AAD binding remain readable (they are derived data and are rewritten with
+     * AAD the next time their source is indexed). A row whose ciphertext was moved to another source
+     * or model fails the bound check and is only accepted by the legacy path if it was genuinely legacy.
+     */
+    private fun decryptRow(payload: ByteArray, sourceHash: String, modelVersion: String): ByteArray =
+        try { payloadCipher.decrypt(payload, aad(sourceHash, modelVersion)) }
+        catch (_: java.security.GeneralSecurityException) { payloadCipher.decrypt(payload) }
 
     private fun encode(vector: FloatArray): ByteArray =
         ByteBuffer.allocate(vector.size * 4).apply { vector.forEach(::putFloat) }.array()

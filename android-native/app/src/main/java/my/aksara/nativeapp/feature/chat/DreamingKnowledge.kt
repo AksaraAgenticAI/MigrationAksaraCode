@@ -166,7 +166,7 @@ Choose the entity and its specific property so a later revision affects only tha
             val previous=turn.notes.lineSequence().mapNotNull(::decode).toList()
             suspend fun intentOf(request:String):Intent? {
                 if(request.isBlank())return null
-                val query=embedding(request,EmbeddingPurpose.PASSAGE)
+                val query=embedding(request,EmbeddingPurpose.QUERY)
                 return Intent.entries.maxByOrNull{score(query,it.examples,allowWork)}
             }
             val intent=intentOf(turn.question)

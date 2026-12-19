@@ -79,7 +79,7 @@ internal object ProviderTelemetry{
         }.toMap()
         mutable.value=restored+mutable.value
     }
-    private val client=OkHttpClient.Builder().connectTimeout(10,TimeUnit.SECONDS).readTimeout(10,TimeUnit.SECONDS)
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(10,TimeUnit.SECONDS).readTimeout(10,TimeUnit.SECONDS)
         .callTimeout(15,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
     private fun change(id:String,transform:(ProviderTelemetryRow)->ProviderTelemetryRow){
         if(id !in ids)return

@@ -391,6 +391,7 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
   throw error;
  }finally{control.close();}
 }
+const topicVectors=new Map();
 async function semanticRank(p,signal,fetchFn=fetch){
  const q=typeof p.semanticQuery==="string"?p.semanticQuery.trim():"";
  const topics=Array.isArray(p.semanticTopics)?p.semanticTopics:[];
@@ -402,12 +403,15 @@ async function semanticRank(p,signal,fetchFn=fetch){
  const model="models/gemini-embedding-001";
  const control=requestControl(3500,signal);
  try{
-  const requests=[q,...topics].map((text,i)=>({model,content:{parts:[{text}]},taskType:i===0?"RETRIEVAL_QUERY":"RETRIEVAL_DOCUMENT",outputDimensionality:256}));
+  // Topic vectors are stable (RETRIEVAL_DOCUMENT), so only unseen topics are embedded per request.
+  const missing=[...new Set(topics.filter(t=>!topicVectors.has(t)))];
+  const requests=[q,...missing].map((text,i)=>({model,content:{parts:[{text}]},taskType:i===0?"RETRIEVAL_QUERY":"RETRIEVAL_DOCUMENT",outputDimensionality:256}));
   const res=await fetchFn("https://generativelanguage.googleapis.com/v1beta/"+model+":batchEmbedContents",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({requests}),signal:control.signal,redirect:"error"});
   if(!res.ok)throw fail(res.status,"Embedding upstream tidak tersedia.");
   const data=await res.json(),v=data?.embeddings?.map(e=>e.values);
   if(!Array.isArray(v)||v.length!==requests.length||v.some(a=>!Array.isArray(a)||a.length!==256||a.some(n=>!Number.isFinite(n))))throw fail(502,"Embedding tidak sah.");
-  const matches=topics.map((topic,i)=>({topic,similarity:cosine(v[0],v[i+1])})).filter(x=>x.similarity>=0.62).sort((a,b)=>b.similarity-a.similarity).slice(0,2);
+  missing.forEach((t,i)=>{topicVectors.set(t,v[i+1]);while(topicVectors.size>512)topicVectors.delete(topicVectors.keys().next().value);});
+  const matches=topics.map(topic=>({topic,similarity:cosine(v[0],topicVectors.get(topic))})).filter(x=>x.similarity>=0.62).sort((a,b)=>b.similarity-a.similarity).slice(0,2);
   Potential.observe("gemini","embeddings",Date.now(),"gemini-embedding-001");return {model:"gemini-embedding-001",matches};
  }finally{control.close();}
 }

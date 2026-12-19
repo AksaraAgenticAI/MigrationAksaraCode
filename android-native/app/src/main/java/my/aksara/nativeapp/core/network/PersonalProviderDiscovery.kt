@@ -8,7 +8,7 @@ import java.util.concurrent.TimeUnit
 
 /** Metadata only. No generation, key persistence or automatic paid probes. */
 internal object PersonalProviderDiscovery {
-    private val client=OkHttpClient.Builder()
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder()
         .connectTimeout(10,TimeUnit.SECONDS).readTimeout(15,TimeUnit.SECONDS)
         .callTimeout(20,TimeUnit.SECONDS).retryOnConnectionFailure(false)
         .followRedirects(false).followSslRedirects(false).build()

@@ -129,7 +129,7 @@ import java.util.concurrent.TimeUnit
 }
 
 private object HeaderAudit {
-    private val client=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().followRedirects(false).followSslRedirects(false)
         .connectTimeout(10,TimeUnit.SECONDS).readTimeout(12,TimeUnit.SECONDS).build()
     suspend fun inspect(text:String):String=withContext(Dispatchers.IO) {
         val uri=try{URI(text.trim())}catch(_:Exception){throw IllegalArgumentException("URL tidak sah.")}

@@ -63,7 +63,7 @@ internal const val AKSARA_MUSIC_PREFERENCES = "aksara_music_preferences"
 internal const val RADIO_COUNTRY_PREFERENCE_KEY = "radio_country"
 
 internal object AksaraStreamingCatalog {
-    private val client = OkHttpClient.Builder()
+    private val client = my.aksara.nativeapp.core.network.SharedHttp.builder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(25, TimeUnit.SECONDS)

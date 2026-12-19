@@ -106,6 +106,7 @@ class SessionStore(context: Context) {
     private val journal = AtomicFile(File(context.noBackupFilesDir, "session-index-pending-v1.enc"))
     private val workspaceCheckpoint=AtomicFile(File(context.noBackupFilesDir,"workspace-checkpoint-v1.enc"))
     private val outputDirectory=context.noBackupFilesDir
+    @Volatile private var lastCommitted:String?=null
     private fun terminalOutput(slot:String):AtomicFile {
         require(slot in TerminalOutputCheckpoint.slots)
         return AtomicFile(File(outputDirectory,"cortex-output-"+slot.lowercase(java.util.Locale.ROOT)+"-v1.enc"))
@@ -128,7 +129,11 @@ class SessionStore(context: Context) {
     private val streamCheckpoint = AtomicFile(File(context.noBackupFilesDir, "session-stream-checkpoint-v1.enc"))
     private fun exists(target:AtomicFile)=target.baseFile.exists()||File(target.baseFile.path+".bak").exists()
     private fun journalStarts(payload:String):List<String>? = if(exists(journal))SessionIndexJournal.matching(payload,readEncrypted(journal))else null
-    private fun key(): SecretKey {
+    // The Keystore key handle is stable for the process; resolving it per read/write cost an IPC
+    // round trip each (several per archive save).
+    private val cachedKey: SecretKey by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { resolveKey() }
+    private fun key(): SecretKey = cachedKey
+    private fun resolveKey(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         return (store.getKey("aksara.sessions.v1", null) as? SecretKey) ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
             init(KeyGenParameterSpec.Builder("aksara.sessions.v1", KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
@@ -244,6 +249,13 @@ class SessionStore(context: Context) {
             journal.delete()
         }
         val payload=data.toString()
+        // Skip an identical commit (for example a persist that follows a turn which changed nothing
+        // in the archive). Only a previous successful commit of exactly these bytes can short-circuit,
+        // and only while the committed file and a clean journal state are still present.
+        val fingerprint=java.security.MessageDigest.getInstance("SHA-256")
+            .digest((payload+"\u0000"+(starts?.distinct()?.joinToString(",")?:"-")).toByteArray(Charsets.UTF_8))
+            .joinToString(""){"%02x".format(it)}
+        if(fingerprint==lastCommitted&&exists(file)&&!exists(journal))return@withContext
         // Preserve the v1 array and write an encrypted, archive-bound intent before
         // the archive. After the archive commit, the journal is authoritative until
         // the separate legacy index is safely committed.
@@ -257,6 +269,7 @@ class SessionStore(context: Context) {
             // the journal. Do not roll back the visible archive or claim it failed.
             runCatching{writeEncrypted(index,JSONArray(selected).toString())}.onSuccess{journal.delete()}
         }
+        lastCommitted=fingerprint
         // Only discard the sidecar after the canonical commit succeeds.
         if(exists(streamCheckpoint)){
             val checkpoint=readCheckpoint()

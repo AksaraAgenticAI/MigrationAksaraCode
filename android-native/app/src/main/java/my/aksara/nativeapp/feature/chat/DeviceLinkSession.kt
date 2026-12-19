@@ -15,7 +15,7 @@ internal object DeviceLinkForeground {
     val active=MutableStateFlow(false)
 }
 internal class DeviceLinkSession {
-    private val client=OkHttpClient.Builder().connectTimeout(8,TimeUnit.SECONDS)
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(8,TimeUnit.SECONDS)
         .callTimeout(12,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
     private var token=""
     var remote=false; private set

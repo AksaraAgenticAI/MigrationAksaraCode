@@ -474,7 +474,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         savedContext = savedContext.copy(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList())
         mutable.update { clearAnswerDiagnostics(it.copy(messages = emptyList(),
             summaryStatus = "not_requested", resumedFromHistory = false, nextJourney=null,error=null,saraReceiptId=null,saraReceiptUntilElapsedMs=0L)) }
-        viewModelScope.launch { runCatching { persistContext() } }
+        viewModelScope.launch { my.aksara.nativeapp.core.concurrency.runCatchingCancellable { persistContext() } }
         return true
     }
     fun refreshProviders(probe:Boolean=false): Job = providerRefresh.refreshProviders(probe)
@@ -1732,8 +1732,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 // Local E5 picks relevant product knowledge; never blocks or gates the request.
-                val brainKnowledgeIds=runCatching{derivedContext.readyEngine()?.selectBrainSections(getApplication<Application>(),question)}
-                    .onFailure{if(it is CancellationException)throw it}.getOrNull().orEmpty()
+                val brainKnowledgeIds=my.aksara.nativeapp.core.concurrency.runCatchingCancellable{derivedContext.readyEngine()?.selectBrainSections(getApplication<Application>(),question)}
+                    .getOrNull().orEmpty()
                 val payload = inferencePayload.build(
                     functionExpression?.let{"guna function calling: kira "+it}?:question,
                     functionExpression?.let{"guna function calling: kira "+it}?:publicQuestion, publicOnly, isolatedContext, acceptedAmbient, inferenceHistory,

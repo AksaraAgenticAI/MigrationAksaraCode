@@ -123,7 +123,7 @@ internal object TodayDetailParsers {
 internal class TodayDetailRepository(context:Context) {
     private val prefs=context.applicationContext.getSharedPreferences("aksara_today_v2_extra",Context.MODE_PRIVATE)
     private companion object {
-        val client=OkHttpClient.Builder().connectTimeout(7,TimeUnit.SECONDS)
+        val client=my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(7,TimeUnit.SECONDS)
             .readTimeout(11,TimeUnit.SECONDS).callTimeout(15,TimeUnit.SECONDS).build()
     }
     private suspend fun get(url:String,accept:String="application/json"):String=withContext(Dispatchers.IO) {

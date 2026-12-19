@@ -81,7 +81,7 @@ internal object TodayRouteParser {
 }
 
 internal class TodayRouteRepository {
-    private val client=OkHttpClient.Builder().connectTimeout(9,TimeUnit.SECONDS)
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(9,TimeUnit.SECONDS)
         .readTimeout(17,TimeUnit.SECONDS).callTimeout(23,TimeUnit.SECONDS).build()
     private var lastRequest=0L
     private var day=0L

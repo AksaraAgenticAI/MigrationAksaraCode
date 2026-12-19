@@ -147,7 +147,7 @@ private class ChatConnectionTiming:EventListener(){
         emitChatTiming("headersMs="+elapsed(start)+" dnsMs="+dnsMs+" connectMs="+connectMs+" tlsMs="+tlsMs+" afterRequestMs="+elapsed(requestEnd)+" newConnection="+(connectStart!=0L))
     }
 }
-private val sharedChatClient = OkHttpClient.Builder()
+private val sharedChatClient = my.aksara.nativeapp.core.network.SharedHttp.builder()
     .addInterceptor(InstallationToken.interceptor)
     .eventListenerFactory{ChatConnectionTiming()}
     .connectTimeout(20, TimeUnit.SECONDS).readTimeout(165, TimeUnit.SECONDS).callTimeout(ChatTransportBudget.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)

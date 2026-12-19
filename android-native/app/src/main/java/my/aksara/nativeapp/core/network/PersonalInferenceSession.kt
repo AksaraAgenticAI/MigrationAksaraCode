@@ -254,7 +254,7 @@ internal class PersonalInferenceSession(
 }
 internal object PersonalInferenceWire{
     private val jsonType="application/json".toMediaType()
-    private val client=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS)
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(20,TimeUnit.SECONDS)
         .readTimeout(165,TimeUnit.SECONDS).callTimeout(ChatTransportBudget.CALL_TIMEOUT_SECONDS,TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
     class ImageInput(val mime:String,val data:String){

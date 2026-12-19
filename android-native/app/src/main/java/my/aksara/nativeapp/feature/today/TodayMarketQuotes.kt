@@ -49,7 +49,7 @@ internal object TodayMarketIds {
 
 internal class TodayMarketQuotes(context:Context) {
     private val prefs=context.applicationContext.getSharedPreferences("aksara_today_markets",Context.MODE_PRIVATE)
-    private val client=OkHttpClient.Builder().connectTimeout(8,TimeUnit.SECONDS)
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(8,TimeUnit.SECONDS)
         .readTimeout(12,TimeUnit.SECONDS).callTimeout(18,TimeUnit.SECONDS).build()
     suspend fun quotes(force:Boolean=false):TodayMarketResult=withContext(Dispatchers.IO) {
         val now=System.currentTimeMillis()

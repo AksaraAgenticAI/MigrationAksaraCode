@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
 
 /** Native client for the same published Studio contract, with no provider tokens in the APK. */
 internal object StudioGateway {
-    private val client = OkHttpClient.Builder().addInterceptor(my.aksara.nativeapp.core.network.InstallationToken.interceptor).connectTimeout(15,TimeUnit.SECONDS)
+    private val client = my.aksara.nativeapp.core.network.SharedHttp.builder().addInterceptor(my.aksara.nativeapp.core.network.InstallationToken.interceptor).connectTimeout(15,TimeUnit.SECONDS)
         .readTimeout(80,TimeUnit.SECONDS).callTimeout(85,TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
     private val endpoint get() = BackendRoutes.configuredOrigin + BackendRoutes.STUDIO_IMAGE

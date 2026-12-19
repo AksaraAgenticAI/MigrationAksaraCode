@@ -28,7 +28,7 @@ internal object InstallationToken {
     @Volatile private var lastAttempt = 0L
     private val lock = Any()
     private val mintClient by lazy {
-        OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
+        my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
             .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
     }
 

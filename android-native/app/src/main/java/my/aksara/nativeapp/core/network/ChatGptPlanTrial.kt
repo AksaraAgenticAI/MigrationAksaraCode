@@ -20,7 +20,7 @@ import kotlin.coroutines.resumeWithException
 
 /** Device-local official OSS transport. Credentials never leave OpenAI's endpoints. */
 internal object ChatGptPlanTrial {
-    private val http=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    private val http=my.aksara.nativeapp.core.network.SharedHttp.builder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).connectTimeout(15,TimeUnit.SECONDS).readTimeout(120,TimeUnit.SECONDS)
         .callTimeout(150,TimeUnit.SECONDS).build()
     // The Responses route requests SSE. Keep connection/read inactivity
