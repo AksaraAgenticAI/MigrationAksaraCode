@@ -237,6 +237,8 @@ jobs:
           printf '%s  %s\n' "$expected" "$jar" | sha256sum --check
       - name: Verify shared Web/Android Brain contracts
         run: node scripts/sync-android-voice-brain.cjs --check
+      - name: Verify canonical Aksara Brain copies
+        run: node scripts/sync-aksara-brain.cjs --check
       - name: Check offline knowledge and preservation contracts
         run: |
           bash -n android-native/app/src/cortex/assets/cortex-foundation/aksara-agents

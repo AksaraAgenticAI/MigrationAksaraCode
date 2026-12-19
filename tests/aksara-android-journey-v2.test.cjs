@@ -172,32 +172,33 @@ test("Main Chat, OpenCode and Hermes bubbles use a fixed 3dp backdrop blur with 
  assert.doesNotMatch(cortex,/\.background\(if\(fromUser\)AksaraUnifiedGlass\.userBubble/);
 });
 
-test("Shared Brain V16 matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
- const brain=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-shared-brain.js"),"utf8");
+test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
+ const B=require("../gateway/netlify/functions/aksara-shared-brain");
  const mesh=fs.readFileSync(path.join(__dirname,"../gateway/netlify/functions/aksara-adaptive-mesh.js"),"utf8");
- assert.match(brain,/const REVISION=16/);
+ const all=B.CORE+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
+ assert.equal(B.REVISION,17);
  const roster=mesh.match(/CHAT_PROVIDERS=Object\.freeze\(\[([^\]]+)\]\)/);
  assert.ok(roster,"Adaptive AI chat provider registry exists");
  assert.deepEqual([...roster[1].matchAll(/"([^"]+)"/g)].map(x=>x[1]),
   ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
  for(const fact of ["Gemini Live","AI Horde","OCR Latin","100 core playbook","40 adaptasi NVIDIA","10 adaptasi Hermes","E5-Small","Knowledge Graph","22 MiB","MCP","Evaluation & Benchmark"])
-  assert.ok(brain.includes(fact),fact);
- assert.match(brain,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
+  assert.ok(all.includes(fact),fact);
+ assert.match(all,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
 });
 
 test("Gemini Live uses one canonical Android Brain and transport-only voice policy",()=>{
  const assets=path.join(__dirname,"../android-native/app/src/main/assets");
  const script=fs.readFileSync(path.join(__dirname,"../scripts/sync-android-voice-brain.cjs"),"utf8");
- const brain=fs.readFileSync(path.join(assets,"shared-brain.txt"),"utf8");
+ const brain=fs.readFileSync(path.join(assets,"aksara-brain.json"),"utf8");
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
- assert.match(script,/aksara-shared-brain/);
- assert.match(brain,/AKSARA SHARED BRAIN V16/);
+ assert.match(script,/voice-adaptive-policy/);
+ assert.match(brain,/AKSARA SHARED BRAIN V17/);
  assert.match(brain,/Identiti tunggal aplikasi/);
  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);
  assert.doesNotMatch(voice,/MOD CAHAYA|MOD GELAP|AKSARA SHARED BRAIN/);
- assert.match(content,/assets.open\("shared-brain.txt"\)/);
+ assert.match(content,/AksaraBrain.load\(context\).core/);
  assert.match(content,/assets.open\("voice-adaptive-policy.txt"\)/);
  assert.doesNotMatch(content,/voice-native-brain-|voice-web-brain-|Mod aktif:/);
  for(const prefix of ["voice-native-brain-","voice-web-brain-"])

@@ -1731,13 +1731,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         // Keep the existing attachment path on unsupported native runtimes.
                     }
                 }
+                // Local E5 picks relevant product knowledge; never blocks or gates the request.
+                val brainKnowledgeIds=runCatching{derivedContext.readyEngine()?.selectBrainSections(getApplication<Application>(),question)}
+                    .onFailure{if(it is CancellationException)throw it}.getOrNull().orEmpty()
                 val payload = inferencePayload.build(
                     functionExpression?.let{"guna function calling: kira "+it}?:question,
                     functionExpression?.let{"guna function calling: kira "+it}?:publicQuestion, publicOnly, isolatedContext, acceptedAmbient, inferenceHistory,
                     completed, inferenceMemoryNotes, documentTextForInference, documentText, documentName,
                     effective, pluginContext, hasPlugin, semanticTopics, semanticContextEngine != null,
                     personalContextLimits, personalRoute, nativeEligible, semanticResolved, episode != null,
-                    episode?.cloud == true, recalled, requestId,localSemanticFactTopics,sara=saraTurn)
+                    episode?.cloud == true, recalled, requestId,localSemanticFactTopics,sara=saraTurn,knowledgeIds=brainKnowledgeIds)
                 payload.put("webSearchEnabled",webSearchEnabled)
                 payload.put("nativeLifecycleEvents",true)
                 val transportInline=if(BuildConfig.NATIVE_CORE_ENABLED&&pendingOwnerSynthesis!=null&&!localOnly&&

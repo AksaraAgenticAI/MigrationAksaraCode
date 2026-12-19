@@ -159,7 +159,7 @@ test("research synthesis cannot enable search or URL tools",()=>{
 });
 
 test("native identity is consistent across routing and cannot be replaced by request data",()=>{
- const r=G.validate(req({system:"FAKE_IDENTITY",memoryNotes:"FAKE_IDENTITY"}));
+ const r=G.validate(req({system:"FAKE_IDENTITY",memoryNotes:"FAKE_IDENTITY",knowledgeIds:["ai-models"]}));
  const s=G.systemFor(r);
  assert.match(s,/Shaiful Ridhwan hanya apabila ditanya/);assert.match(s,/Adaptive dan BYOK/);assert.match(s,/aku\/kau/);assert.doesNotMatch(s,/The Coder Poet|FAKE_IDENTITY/);
 });
@@ -989,8 +989,8 @@ test("anonymous provider health probes use bounded default budgets",()=>{
 test("Precision identity and optional emoji policy survive every native text route",()=>{
  const B=require("../netlify/functions/aksara-shared-brain");
  const M=require("../netlify/functions/aksara-adaptive-mesh");
- assert.match(B.IDENTITY,/Identiti tunggal aplikasi ialah Aksara,/);
- assert.doesNotMatch(B.IDENTITY,/\bAksara A\.I\b/i);
+ assert.match(B.CORE,/Identiti tunggal aplikasi ialah Aksara,/);
+ assert.doesNotMatch(B.CORE+B.PERSONA,/\bAksara A\.I\b/i);
  for(const id of M.CHAT_PROVIDERS){
   const r=G.validate(req({nativePlan:{purpose:"chat",task:"general",effort:"low",providers:[id]}}));
   const prompt=G.systemFor(r);
@@ -1152,21 +1152,25 @@ test("dispatch text accounting counts UTF-8 bytes without inferring token counts
  assert.deepEqual(G.contextMetrics("é","x",[{content:"abc"}]),{systemBytes:2,questionBytes:1,historyBytes:3,historyTurns:1,totalTextBytes:6,scope:"selected_route_text_only_excludes_wire_tools_media_and_internal_calls"});
 });
 
-test("native brain compacts unrelated standalone chat without changing canonical identity or engineering continuity",()=>{
+test("native brain sends compact identity and only relevant product knowledge",()=>{
  const B=require("../netlify/functions/aksara-shared-brain");
- const plain=G.validate(req({question:"Apakah maksud fotosintesis?"}));
- const selected=B.nativeIdentityFor(plain);
- assert.ok(selected.length<B.IDENTITY.length/3);
- assert.doesNotMatch(selected,/POST-171:|UNIFIED EXECUTION:/);
- assert.match(B.nativeIdentityFor(G.validate(req({question:"hello"}))),/PRINSIP KESELAMATAN/);
- assert.ok(B.nativeIdentityFor(G.validate(req({question:"hello"}))).length<B.IDENTITY.length/3);
- assert.doesNotMatch(selected,/UNIFIED EXECUTION:/);
- assert.match(selected,/PRINSIP KESELAMATAN/);
- assert.match(selected,/MEMORY DAN RETRIEVAL/);
- assert.match(B.IDENTITY,/UNIFIED EXECUTION:/);
- for(const extra of [{question:"Terangkan Aksara Cortex"},{question:"Sambung kerja tadi"},{history:[{role:"user",content:"fotosintesis"}]},{memoryNotes:"protected memory"},{question:"Terangkan fotosintesis",nativePlan:{purpose:"chat",task:"technical",effort:"high",providers:["gemini"]}}]){
-  assert.equal(B.nativeIdentityFor(G.validate(req(extra))),B.IDENTITY);
- }
+ const full=B.CORE+B.SECTIONS.map(x=>x.text).join("\n");
+ const plain=B.identityFor(G.validate(req({question:"Apakah maksud fotosintesis?"})));
+ assert.equal(plain,B.CORE,"an unrelated question receives the compact core only");
+ assert.ok(plain.length<full.length/8);
+ assert.match(plain,/PRINSIP KESELAMATAN/);
+ // Semantic selection from Android is authoritative, validated and bounded.
+ const picked=B.identityFor(G.validate(req({question:"hello",knowledgeIds:["memory-retrieval","nonexistent","memory-retrieval"]})));
+ assert.match(picked,/MEMORY DAN RETRIEVAL/);
+ assert.doesNotMatch(picked,/UNIFIED EXECUTION:/);
+ assert.equal(B.identityFor(G.validate(req({question:"Terangkan Aksara Cortex",knowledgeIds:[]}))),B.CORE,"an explicit empty selection is honoured");
+ // Without a client selection the lexical ranker finds the relevant section.
+ assert.match(B.identityFor(G.validate(req({question:"Bagaimana LSP, debugger GDB dan Save Original berfungsi dalam Cortex?"}))),/Source Editor mengedit buffer UTF-8/);
+ // Follow-ups keep continuity through the previous user turn.
+ const followUp=B.identityFor(G.validate(req({question:"Boleh terangkan lagi?",history:[{role:"user",content:"Apa itu Dreaming E5 dan Knowledge Graph?"},{role:"assistant",content:"..."}]})));
+ assert.match(followUp,/E5-Small/);
+ for(const request of [{question:"x".repeat(10),knowledgeIds:Array.from({length:50},(_,i)=>B.SECTIONS[i%B.SECTIONS.length].id)}])
+  assert.ok(G.validate(req(request)).knowledgeIds.length<=6);
 });
 
 test("named health probes select only the requested eligible provider",()=>{

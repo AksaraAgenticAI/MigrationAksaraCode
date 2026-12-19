@@ -32,7 +32,8 @@ internal class ChatInferencePayloadBuilder(
         personalRoute: Pair<PersonalProviderVault.Access, PersonalProviderVault.Credential>?,
         nativeEligible: Boolean, semanticResolved: Boolean, hasEpisode: Boolean,
         cloudEpisode: Boolean, recalled: List<NativeEpisodicMemory.Hit>, requestId: String,
-        semanticFactTopics: List<String> = emptyList(), sara:Boolean = SaraPersonalAssistant.isSara(question)
+        semanticFactTopics: List<String> = emptyList(), sara:Boolean = SaraPersonalAssistant.isSara(question),
+        knowledgeIds: List<String> = emptyList()
     ): JSONObject {
         // Only a user-initiated reply can carry a visible, ephemeral ambient opening.
         // Do not add it to persisted history, recall, summary or derived indexes.
@@ -140,6 +141,9 @@ internal class ChatInferencePayloadBuilder(
                     .put("longitude", round(loc.longitude * 100.0) / 100.0))
             }
         }
+        // Semantic product-knowledge selection (local E5). Empty means the gateway/personal
+        // transport falls back to lexical retrieval; it never means "no knowledge allowed".
+        if(knowledgeIds.isNotEmpty())payload.put("knowledgeIds",JSONArray(knowledgeIds))
         return payload
     }
 }

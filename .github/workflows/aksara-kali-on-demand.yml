@@ -126,6 +126,8 @@ jobs:
           printf '%s  %s\n' "$expected" "$jar" | sha256sum --check
       - name: Verify shared Web/Android Brain contracts
         run: node scripts/sync-android-voice-brain.cjs --check
+      - name: Verify canonical Aksara Brain copies
+        run: node scripts/sync-aksara-brain.cjs --check
       - name: Check offline knowledge and preservation contracts
         run: |
           python3 android-native/tools/sync_local_knowledge.py --check
