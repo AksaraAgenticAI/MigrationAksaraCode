@@ -19,6 +19,7 @@ const PublicQuery=require("./aksara-public-query");
 const WebReader=require("./aksara-native-web-reader");
 const Facts=require("./aksara-live-facts");
 const GlobalGuard=require("./aksara-global-guard-v5");
+const Auth=require("./lib/aksara-auth");
 const ORIGIN="https://aksara-native-gateway.netlify.app";
 const MODELS=new Set(["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"]);
 const Mesh=require("./aksara-adaptive-mesh");
@@ -827,9 +828,10 @@ async function handlePinnedMcp(event,{geminiCall=gemini,discover=adaptiveMcpRout
  const flags=flagsFor();
  if(!flags.aiEnabled||!flags.toolExecutionEnabled)return response(503,{error:"Protected MCP route unavailable."});
  if(event.signal?.aborted)return response(499,{error:"Cancelled."});
- const ip=String(event.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0];
+ const who=Auth.identify(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);
+ if(denied)return response(denied.status,{code:denied.code,error:denied.error});
  if(throttleCall(ip,"chat"))return response(429,{error:"Native ingress rate limit.",retryAfterSeconds:60});
- if(Credentials.env().AKSARA_V5_GLOBAL_GUARD==="true"){
+ if(GlobalGuard.active(Credentials.env())){
   try{await reserve({ip,purpose:"chat",signal:event.signal});}
   catch(e){return response(e.status===429?429:503,{error:"Native quota guard unavailable.",retryAfterSeconds:e.retryAfterSeconds||60});}
  }
@@ -880,7 +882,7 @@ async function handler(event){
   const cached=healthProbeCacheFresh(Date.now(),forceProbe);
   if(probe&&!cached&&!(target?providerProbePending.has(target):healthProbes.pending)){
    if(throttle(ip,"health"))probe=false;
-   if(probe&&Credentials.env().AKSARA_V5_GLOBAL_GUARD==="true"){
+   if(probe&&GlobalGuard.active(Credentials.env())){
     try{await GlobalGuard.reserve({ip,purpose:"health",signal:event.signal});}catch(_){probe=false;}
    }
   }
@@ -889,9 +891,10 @@ async function handler(event){
   return response(200,{...statusSnapshot(ai,freeModels,observations),providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
  }
  if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});
- const ip=String(event.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0];
+ const who=Auth.identify(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);
+ if(denied)return response(denied.status,{code:denied.code,error:denied.error});
  if(throttle(ip,r.purpose))return response(429,{code:"NATIVE_INGRESS_RATE_LIMIT",error:r.purpose==="chat"?"Had permintaan chat native sementara.":"Had kerja tambahan native sementara.",retryAfterSeconds:60});
- if(Credentials.env().AKSARA_V5_GLOBAL_GUARD==="true"){try{await GlobalGuard.reserve({ip,purpose:r.purpose,signal:event.signal});}catch(e){return response(e.status===429?429:503,{code:e.status===429?"NATIVE_SHARED_RATE_LIMIT":"NATIVE_SHARED_GUARD_UNAVAILABLE",error:"Had atau kawalan kuota tidak tersedia.",retryAfterSeconds:e.retryAfterSeconds||60});}}
+ if(GlobalGuard.active(Credentials.env())){try{await GlobalGuard.reserve({ip,purpose:r.purpose,signal:event.signal});}catch(e){return response(e.status===429?429:503,{code:e.status===429?"NATIVE_SHARED_RATE_LIMIT":"NATIVE_SHARED_GUARD_UNAVAILABLE",error:"Had atau kawalan kuota tidak tersedia.",retryAfterSeconds:e.retryAfterSeconds||60});}}
  // A tool-only invocation must never silently become model inference.
  if(p.calculatorOnly===true){
   if(r.privateContext||r.purpose!=="chat"||r.format!=="default"||r.history.length||r.notes||r.summary||r.ideas.length||r.episode||r.doc||r.skillContext||r.media.length||r.files.length||r.search||r.url||r.verify||p.nativeIntentOnly===true||p.nativeSynthesis===true)return response(400,{error:"Calculator-only accepts an isolated arithmetic expression."});

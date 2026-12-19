@@ -148,6 +148,7 @@ private class ChatConnectionTiming:EventListener(){
     }
 }
 private val sharedChatClient = OkHttpClient.Builder()
+    .addInterceptor(InstallationToken.interceptor)
     .eventListenerFactory{ChatConnectionTiming()}
     .connectTimeout(20, TimeUnit.SECONDS).readTimeout(165, TimeUnit.SECONDS).callTimeout(ChatTransportBudget.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
