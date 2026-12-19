@@ -4,11 +4,15 @@ const fs=require('node:fs');
 const root='android-native/app/src/main/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const chat='java/my/aksara/nativeapp/feature/chat/';
-test('philosophy catalog retains the six other categories and only replaces Philosophy of Love',()=>{
+test('philosophy catalog ships 211 Malay Philosophy of Love translations with unchanged source records',()=>{
  const rows=JSON.parse(read('assets/philosophy-journey.json'));
  const love=rows.filter(q=>q.category==='Philosophy of Love');
  const other=rows.filter(q=>q.category!=='Philosophy of Love');
- assert.ok(love.length>=200);
+ assert.equal(love.length,211);
+ assert.deepEqual(rows.flatMap((q,i)=>q.category==='Philosophy of Love'?[i]:[]),Array.from({length:211},(_,i)=>i+100));
+ // Source metadata + order from the original English/Scots catalog at 0844dcd.
+ const sourceRecords=love.map(({translation,...source})=>source);
+ assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(sourceRecords)).digest('hex'),'b7fb5d337ffc589a9f5bc3a8729d3c27bb5f82a27d25ec4d67c94c048961deec');
  assert.equal(other.length,300);
  assert.deepEqual(Object.fromEntries([...new Set(other.map(q=>q.category))].map(k=>[k,other.filter(q=>q.category===k).length])),{'Stoicism':55,'Classical Philosophy':45,'Existentialism':55,'Absurdism':40,'Eastern Philosophy':55,'Modern Philosophy':50});
  assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(other)).digest('hex'),'dffb78c5f580d64319efc338168310c64d25905badc0fcb54fd105d81033f97b');
@@ -27,8 +31,8 @@ test('philosophy catalog retains the six other categories and only replaces Phil
   assert.ok(q.section.trim().length>0&&q.translation.length<=520);
  }
  assert.ok(new Set(love.map(q=>q.author)).size>=10);
- assert.ok(love.some(q=>q.author==='Jane Austen'&&q.translation==='You pierce my soul. I am half agony, half hope.'));
- assert.ok(love.some(q=>q.author==='Michael Drayton'&&q.work.endsWith('Sonnet LXI')&&q.translation.startsWith("Since there's no help, come let us kiss and part,")));
+ assert.ok(love.some(q=>q.author==='Jane Austen'&&q.translation==='Kau menusuk sampai ke jiwaku. Separuh diriku terseksa, separuh lagi masih berharap.'));
+ assert.ok(love.some(q=>q.author==='Michael Drayton'&&q.work.endsWith('Sonnet LXI')&&q.translation.startsWith("Kalau tiada lagi jalan, mari kita bercium lalu berpisah.")));
 });
 test('quote selection creates assistant-only local receipt and retains session boundary',()=>{
  const vm=read(chat+'ChatViewModel.kt');
