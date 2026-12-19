@@ -31,11 +31,11 @@ test("Music Player has only three workspaces and reserves Island space before it
  assert.match(music,/radioPlayJob\?\.cancel\(\)/);
  assert.match(music,/localItems=pendingItems/);
 });
-test("Voice diagnostics separates recognition, installed translation and Whisper readiness",()=>{
+test("Voice diagnostics separates recognition, installed translation and Sherpa readiness",()=>{
  const source=read("VoiceModelsContent.kt");
  const diag=source.slice(source.indexOf("fun VoiceSpeechDiagnostics"));
  assert.match(diag,/SpeechModelReadiness.query/);
- assert.match(diag,/OfflineSpeechModels.rows/);
+ assert.match(diag,/BundledSpeech.isAvailable/);
  assert.match(diag,/LocalVoiceTranslation.installed/);
  assert.match(diag,/System Speech Fallback/);
  assert.doesNotMatch(source,/icon="model-download"/);
@@ -51,9 +51,9 @@ test("Remove duplicate local admission ceilings without weakening actual transpo
  const notes=readAt(voice,"VoiceNoteStore.kt");
  assert.doesNotMatch(notes,/list\(\)\.size<100/);
  assert.match(notes,/metadata\.size<=128L\*1024\*1024/);
- const offline=readAt(voice,"OfflineSpeechModels.kt");
+ const offline=readAt(voice,"BundledSpeech.kt");
  assert.doesNotMatch(offline,/Regex\(/);
- assert.match(offline,/PinnedModelStore\.verify\(model,artifact\)/);
+ assert.match(offline,/app\.assets\.open\("\$ASSET\/\$name"\)/);
  const history=readAt(studio,"StudioHistoryStore.kt");
  assert.doesNotMatch(history,/Regex\(/);
  assert.match(history,/UUID\.fromString\(id\)\.toString\(\) == id/);
@@ -72,19 +72,13 @@ test("English display chapter titles preserve original identity entries",()=>{
  assert.match(source,/AksaraDialogHeader\(chapterTitle\?:category/);
  assert.match(source,/FluidityMarkdown\(selected.answer/);
 });
-test("Android speech retains first attempt and local fallback is readiness checked",()=>{
- const voice=path.join(main,"java/my/aksara/nativeapp/feature/voice");
- const s=fs.readFileSync(path.join(voice,"AksaraSpeechInput.kt"),"utf8");
- const m=fs.readFileSync(path.join(voice,"OfflineSpeechModels.kt"),"utf8");
- assert.doesNotMatch(s,/selectionRequested\(app\)\)return startOffline/);
- assert.match(s,/OfflineSpeechModels.fallbackReady\(app\)/);
- assert.match(s,/release\(\)\s+if\(ready&&startOffline/);
- assert.match(s,/fallbackModel=true/);
- assert.match(s,/automatic&&SpeechFallbackConsent.allowed\(context\)/);
- assert.match(m,/it.available&&it.installed/);
- assert.match(s,/localRetry=purpose to language.substringBefore/);
- const ui=read("VoiceModelsContent.kt");
- assert.match(ui,/if\(label!="Not installed"\)AksaraText/);
+test("Sherpa is local default and opting into Android system recovery still requires consent",()=>{
+ const input=fs.readFileSync(path.join(main,"java/my/aksara/nativeapp/feature/voice/AksaraSpeechInput.kt"),"utf8");
+ const model=fs.readFileSync(path.join(main,"java/my/aksara/nativeapp/feature/voice/BundledSpeech.kt"),"utf8");
+ assert.ok(model.includes("SpeechEngine.ANDROID else SpeechEngine.SHERPA"));
+ assert.ok(input.includes("return startSherpa(purpose,onResult)"));
+ assert.ok(input.includes("automatic&&SpeechFallbackConsent.allowed(context)"));
+ assert.ok(!input.slice(input.indexOf("private fun startSherpa"),input.indexOf("private fun resumeNativeDictation")).includes("offerSystemRecovery"));
 });
 test("Camera controls use stable material and share one upright analysis conversion",()=>{
  const glass=read("CameraLiveGlass.kt"),meter=read("CameraLiveMeter.kt"),depth=read("CameraDenseDepthVideo.kt"),dialog=read("CameraVisionDialog.kt");
@@ -161,12 +155,11 @@ test("Bundled Malay translation uses two verified model directions without ML Ki
  assert.match(ui,/LocalVoiceTranslation\.prepareMalay\(context\)/);
 });
 
-test("Speech enable/disable retains the installed model and gates real fallback execution",()=>{
- const s=fs.readFileSync(path.join(main,"java/my/aksara/nativeapp/feature/voice/OfflineSpeechModels.kt"),"utf8");
+test("Speech shows two actual engine selectors and has no model download action",()=>{
  const ui=read("VoiceModelsContent.kt").split('    }else{\n        LocalVoiceTranslation.languages.forEach')[0];
- assert.ok(s.includes('it.available&&it.installed&&it.selected'));
- assert.ok(s.includes('Fallback engine disabled'));
- assert.ok(ui.includes('Primary Engine')&&ui.includes('Fallback Engine'));
- assert.ok(ui.includes('listOf(enable,disable)'));
- assert.ok(!ui.includes('OfflineSpeechModels.remove('));
+ assert.ok(ui.indexOf('SpeechEngineSelector("Sherpa ONNX Engine"') < ui.indexOf('SpeechEngineSelector("Android Speech Engine"'));
+ assert.ok(ui.includes('BundledSpeech.select(app,SpeechEngine.SHERPA)'));
+ assert.ok(ui.includes('BundledSpeech.select(app,SpeechEngine.ANDROID)'));
+ assert.ok(read("VoiceModelsContent.kt").includes('AksaraCompactControl(status,available&&editable&&!selected,onSelect)'));
+ assert.doesNotMatch(ui,/Whisper|uiLabel\("Download"/);
 });

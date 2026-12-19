@@ -1,20 +1,18 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.app.Application
-import android.content.Intent
 import android.speech.SpeechRecognizer
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.voice.LocalVoiceTranslation
-import my.aksara.nativeapp.feature.voice.OfflineSpeechModels
+import my.aksara.nativeapp.feature.voice.BundledSpeech
+import my.aksara.nativeapp.feature.voice.SpeechEngine
 import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
 
 @Composable internal fun VoiceModelsContent(chatBusy:Boolean,speechSettings:@Composable ()->Unit={}){
@@ -24,18 +22,12 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
     var installed by remember{mutableStateOf<Set<String>>(emptySet())}
     var statusKnown by remember{mutableStateOf(false)}
     var problem by remember{mutableStateOf("")}
-    var speechRows by remember{mutableStateOf<List<OfflineSpeechModels.Row>>(emptyList())}
-    val progress by owner.progress.collectAsState()
-    val available=remember{runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false)}
+    var speechEngine by remember{mutableStateOf(BundledSpeech.engine(app))}
+    val sherpaReady=remember{BundledSpeech.isAvailable(app)}
+    val androidReady=remember{runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(app) ||
+        SpeechRecognizer.isRecognitionAvailable(app)}.getOrDefault(false)}
     val malayPackaged=remember{LocalVoiceTranslation.isMalayPackaged(app)}
     LaunchedEffect(tab,owner.job,chatBusy){
-        if(tab=="Speech"&&owner.job==null){
-            try{
-                speechRows=OfflineSpeechModels.rows(app);problem=""
-            }
-            catch(e:CancellationException){throw e}
-            catch(_:Exception){problem="Speech catalog unavailable"}
-        }
         if(tab=="Translation"&&owner.job==null){
             try{
                 installed=LocalVoiceTranslation.installed()
@@ -46,46 +38,12 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
     }
     AksaraGlobalSelector(listOf("Speech","Translation"),tab){tab=it}
     if(tab=="Speech"){
-        Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f)){
-                AksaraText("Android Speech",size=14f,weight=600)
-                AksaraText(uiLabel("Primary Engine","Enjin Utama"),size=11f,color=AksaraSemanticColour.secondary)
-            }
-            AksaraText(uiStatusLabel(if(available)"Default" else "Unavailable"),size=11f,color=AksaraSemanticColour.status(if(available)"Default" else "Unavailable"))
+        SpeechEngineSelector("Sherpa ONNX Engine",sherpaReady,speechEngine==SpeechEngine.SHERPA,!chatBusy){
+            BundledSpeech.select(app,SpeechEngine.SHERPA);speechEngine=SpeechEngine.SHERPA
         }
-        speechRows.forEach{row->
-            val c=row.candidate
-            val working=owner.workingId=="speech:"+c.id
-            Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                    AksaraText(c.name,size=14f,weight=600)
-                    AksaraText(uiLabel("Fallback Engine","Enjin Sandaran"),size=11f,color=AksaraSemanticColour.secondary)
-                    if(working&&owner.operation=="Download"){
-                        val amount=progress
-                        val label=if(owner.networkWaiting)uiStatusLabel("Waiting for Network") else if(amount!=null&&amount.second>0)uiStatusLabel("Downloading")+" · "+(amount.first*100/amount.second)+"%" else uiStatusLabel("Downloading")
-                        AksaraText(label,size=11f,color=AksaraSemanticColour.status("Downloading"))
-                    }
-                }
-                if(working&&owner.operation=="Download")AksaraButton(uiLabel("Cancel","Batal"),owner::cancel,Modifier.widthIn(min=84.dp),height=36.dp)
-                else if(!row.available)AksaraText(uiStatusLabel(row.status),size=11f,color=AksaraSemanticColour.status(row.status))
-                else if(row.installed){
-                    var expanded by remember(c.id){mutableStateOf(false)}
-                    val enabled=owner.job==null&&!chatBusy
-                    val enable=uiLabel("Enable","Aktifkan")
-                    val disable=uiLabel("Disable","Nyahaktifkan")
-                    LaunchedEffect(enabled){if(!enabled)expanded=false}
-                    Column(Modifier.width(156.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        AksaraCompactControl(if(row.selected)enable else disable,enabled){expanded=!expanded}
-                        if(expanded&&enabled) AksaraGlobalSelector(listOf(enable,disable),if(row.selected)enable else disable,vertical=true){choice->
-                            expanded=false
-                            if((choice==enable)!=row.selected) owner.start(app,"speech:"+c.id,"Select"){OfflineSpeechModels.select(app,if(choice==enable)c.id else "")}
-                        }
-                    }
-                }else AksaraButton(uiLabel("Download","Muat turun"),{owner.start(app,"speech:"+c.id,"Download"){OfflineSpeechModels.download(app,c.id,owner::report)}},Modifier.widthIn(min=84.dp),height=36.dp,enabled=owner.job==null&&!chatBusy)
-            }
+        SpeechEngineSelector("Android Speech Engine",androidReady,speechEngine==SpeechEngine.ANDROID,!chatBusy){
+            BundledSpeech.select(app,SpeechEngine.ANDROID);speechEngine=SpeechEngine.ANDROID
         }
-        if(problem.isNotBlank())AksaraText(problem,size=11f,color=AksaraSemanticColour.error)
-        if(owner.error.isNotBlank())AksaraText(owner.error,size=11f,color=AksaraSemanticColour.error)
         speechSettings()
     }else{
         LocalVoiceTranslation.languages.forEach{(code,name)->
@@ -118,6 +76,15 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
     }
 }
 
+@Composable private fun SpeechEngineSelector(name:String,available:Boolean,selected:Boolean,editable:Boolean,onSelect:()->Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        AksaraText(name,Modifier.weight(1f),size=14f,weight=600)
+        val status=if(!available)uiStatusLabel("Unavailable") else if(selected)uiLabel("Selected","Dipilih") else uiLabel("Select","Pilih")
+        AksaraCompactControl(status,available&&editable&&!selected,onSelect)
+    }
+}
+
 /** Read-only offline recognition diagnostics; separate from system engine selection and ML Kit models. */
 @Composable internal fun VoiceSpeechDiagnostics(chatBusy:Boolean){
     val app=LocalContext.current.applicationContext as Application
@@ -135,21 +102,26 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
             AksaraText(uiStatusLabel(rows[code]?:if(chatBusy)"Unverified" else "Checking"),size=11f,color=AksaraSemanticColour.secondary)
         }
     }
-    var whisper by remember { mutableStateOf<List<OfflineSpeechModels.Row>?>(null) }
     var translation by remember { mutableStateOf<Set<String>?>(null) }
     val owner=LocalModelOperationOwner
     LaunchedEffect(chatBusy,owner.job){
-        whisper=null;translation=null
+        translation=null
         if(!chatBusy&&owner.job==null){
-            whisper=try{OfflineSpeechModels.rows(app)}catch(e:CancellationException){throw e}catch(_:Exception){null}
             translation=try{LocalVoiceTranslation.installed()}catch(e:CancellationException){throw e}catch(_:Exception){null}
         }
     }
     AksaraText(uiLabel("Speech Engine","Enjin pertuturan"),size=14f,weight=600)
-    VoiceDiagnosticRow("Android Speech",if(runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(app)}.getOrDefault(false))"Default" else "Unavailable")
+    VoiceDiagnosticRow("Sherpa ONNX Engine",if(BundledSpeech.isAvailable(app)) {
+        if(BundledSpeech.engine(app)==SpeechEngine.SHERPA)"Selected" else "Built-in"
+    } else "Unavailable")
+    val androidReady=remember{runCatching{SpeechRecognizer.isOnDeviceRecognitionAvailable(app) ||
+        SpeechRecognizer.isRecognitionAvailable(app)}.getOrDefault(false)}
+    VoiceDiagnosticRow("Android Speech Engine",when{
+        !androidReady->"Unavailable"
+        BundledSpeech.engine(app)==SpeechEngine.ANDROID->"Selected"
+        else->"Available to select"
+    })
     VoiceDiagnosticRow(uiLabel("System Speech Fallback","Sandaran pertuturan sistem"),if(my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.allowed(app))"On" else "Off")
-    whisper?.forEach{row->VoiceDiagnosticRow(row.candidate.name,row.status)}
-    if(whisper==null)VoiceDiagnosticRow("Whisper","Unverified")
     AksaraText(uiLabel("Translation","Terjemahan"),size=14f,weight=600)
     val malayPackaged=remember{LocalVoiceTranslation.isMalayPackaged(app)}
     VoiceDiagnosticRow("Bergamot (Malay / English)",if(malayPackaged)"Installed" else "Unavailable")

@@ -8,7 +8,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git -C "$repo" show "${1:-a00a656b2e100c619057b404212fe4e0241a4cd6}:$voice/AksaraSpeechInput.kt" > "$tmp/baseline.kt"
 for mode in baseline patched; do
-  source="$repo/$voice/AksaraSpeechInput.kt"
+  git -C "$repo" show "e3b1cd98ac2db9949b1b04c2d5b905e7ee66843b:$voice/AksaraSpeechInput.kt" > "$tmp/patched.kt"
+  source="$tmp/patched.kt"
   if [[ "$mode" == baseline ]]; then source="$tmp/baseline.kt"; fi
   java -cp "$KOTLIN_COMPILER_CP" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
     -no-stdlib -no-reflect -classpath "$KOTLIN_COMPILER_CP" -d "$tmp/$mode.jar" \

@@ -1,0 +1,225 @@
+package my.aksara.nativeapp.feature.voice
+
+import android.annotation.SuppressLint
+import android.app.Application
+import android.content.Context
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Build
+import android.os.SystemClock
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import my.aksara.engine.speechlocal.SherpaOnnxNative
+import my.aksara.nativeapp.feature.chat.GlobalModelExecution
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.sqrt
+
+internal enum class SpeechEngine { SHERPA, ANDROID }
+
+internal object BundledSpeech {
+    private const val ASSET = "speech/scicom-v1"
+    private val files = mapOf("encoder.int8.onnx" to 38973506L, "decoder.int8.onnx" to 6672512L,
+        "joiner.int8.onnx" to 3584346L, "tokens.txt" to 75767L, "silero_vad.onnx" to 643854L)
+    private val installation = Mutex()
+    fun engine(context: Context): SpeechEngine =
+        if (context.getSharedPreferences("aksara_voice", Context.MODE_PRIVATE).getString("asr_engine_v2", null) == "android")
+            SpeechEngine.ANDROID else SpeechEngine.SHERPA
+
+    fun select(context: Context, engine: SpeechEngine) {
+        context.getSharedPreferences("aksara_voice", Context.MODE_PRIVATE).edit()
+            .putString("asr_engine_v2", if (engine == SpeechEngine.ANDROID) "android" else "sherpa").apply()
+    }
+
+    fun isAvailable(app: Context): Boolean =
+        Build.SUPPORTED_ABIS.contains("arm64-v8a") && SherpaOnnxNative.isAvailable() &&
+            runCatching { app.assets.list(ASSET)?.let { entries -> files.keys.all { it in entries } } == true }.getOrDefault(false)
+
+    private suspend fun model(app: Context): File = withContext(Dispatchers.IO) {
+        installation.withLock {
+            check(isAvailable(app)) { "Sherpa is unavailable in this build; choose Android Speech Engine" }
+            val dir = File(app.noBackupFilesDir, ASSET)
+            check(dir.isDirectory || dir.mkdirs())
+            for ((name, size) in files) {
+                ensureActive()
+                val target = File(dir, name)
+                if (target.isFile && target.length() == size) continue
+                val temp = File.createTempFile("speech-", ".part", dir)
+                try {
+                    app.assets.open("$ASSET/$name").use { source ->
+                        temp.outputStream().use { sink ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                ensureActive()
+                                val n = source.read(buffer)
+                                if (n < 0) break
+                                sink.write(buffer, 0, n)
+                            }
+                        }
+                    }
+                    check(temp.length() == size && temp.renameTo(target)) { "Could not prepare built-in speech model" }
+                } finally { temp.delete() }
+            }
+            dir
+        }
+    }
+
+    suspend fun <T> decode(app: Context, block: suspend (SherpaOnnxNative.Session) -> T): T {
+        val path = model(app)
+        return GlobalModelExecution.run {
+            withContext(Dispatchers.Default) { SherpaOnnxNative.open(path.absolutePath).use { block(it) } }
+        }
+    }
+
+    suspend fun transcribe(app: Application, file: File, onPreparing: (Boolean) -> Unit,
+                           onProgress: (Int, Int) -> Unit): String {
+        val text = StringBuilder()
+        onPreparing(true)
+        try {
+            decode(app) { decoder ->
+                withContext(Dispatchers.Main.immediate) { onPreparing(false) }
+                val segmenter = SpeechUtterances(decoder)
+                VoicePcmDecoder.decodeEach(file) { samples, index, total ->
+                    var at = 0
+                    while (at < samples.size) {
+                        currentCoroutineContext().ensureActive()
+                        val end = minOf(at + 320, samples.size)
+                        segmenter.accept(samples.copyOfRange(at, end), end - at)?.let { appendSpeech(text, it) }
+                        at = end
+                    }
+                    withContext(Dispatchers.Main.immediate) { onProgress(index, total) }
+                }
+                appendSpeech(text, segmenter.finish())
+            }
+        } finally { onPreparing(false) }
+        return text.toString().ifBlank { error("No speech recognized") }
+    }
+}
+
+internal fun appendSpeech(output: StringBuilder, segment: String) {
+    if (segment.isBlank()) return
+    if (output.isNotEmpty()) output.append(' ')
+    output.append(segment.trim())
+}
+
+/** Only the decoder stream is rotated. Keep a short audio pre-roll to cover
+ * the VAD's decision delay and retain initial words when speech resumes. */
+internal class SpeechUtterances(private val decoder: SherpaOnnxNative.Session) {
+    private val preRoll = FloatArray(10240)
+    private var buffered = 0
+    private var head = 0
+    private var active = false
+
+    private fun remember(samples: FloatArray, count: Int) {
+        for (i in 0 until count) {
+            preRoll[head] = samples[i]
+            head = (head + 1) % preRoll.size
+            buffered = minOf(buffered + 1, preRoll.size)
+        }
+    }
+
+    private fun feedPreRoll() {
+        if (buffered == 0) return
+        val first = (head + preRoll.size - buffered) % preRoll.size
+        decoder.feed(FloatArray(buffered) { preRoll[(first + it) % preRoll.size] })
+        buffered = 0
+    }
+
+    fun accept(samples: FloatArray, count: Int): String? {
+        val activity = decoder.voiceActivity(samples, count)
+        if (active) decoder.feed(samples, count)
+        else {
+            remember(samples, count)
+            if (activity and 1 != 0 || activity and 2 != 0) {
+                active = true
+                feedPreRoll()
+            }
+        }
+        if (active && activity and 2 != 0) {
+            val final = finish()
+            decoder.resetUtterance()
+            active = false
+            return final
+        }
+        return null
+    }
+
+    fun partial(): String = if (active) decoder.text() else ""
+    fun finish(): String {
+        if (!active) feedPreRoll()
+        decoder.finish()
+        return decoder.text()
+    }
+}
+
+/** The recorder stays open across decoder endpoints; only Stop/Cancel or a
+ * completed Auto Conversation turn closes it. No raw recording leaves memory. */
+internal class SherpaMicCapture {
+    private val finishRequested = AtomicBoolean()
+    fun finish() { finishRequested.set(true) }
+
+    @SuppressLint("MissingPermission") // AksaraSpeechInput checks RECORD_AUDIO before starting.
+    suspend fun listen(app: Context, autoTurn: Boolean, ready: suspend () -> Unit,
+                       preview: suspend (String, Float) -> Unit): String =
+        BundledSpeech.decode(app) { decoder ->
+            if (finishRequested.get()) return@decode ""
+            val minimum = AudioRecord.getMinBufferSize(16_000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            check(minimum > 0) { "Microphone audio format unavailable" }
+            val record = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16_000, AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT, maxOf(minimum, 6400))
+            val text = StringBuilder()
+            val segmenter = SpeechUtterances(decoder)
+            try {
+                check(record.state == AudioRecord.STATE_INITIALIZED) { "Microphone unavailable" }
+                record.startRecording()
+                check(record.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Microphone did not start" }
+                ready()
+                val pcm = ShortArray(320)
+                val normalized = FloatArray(pcm.size)
+                var samplesSincePreview = 0
+                var lastFrame = SystemClock.elapsedRealtime()
+                while (!finishRequested.get()) {
+                    currentCoroutineContext().ensureActive()
+                    val n = record.read(pcm, 0, pcm.size, AudioRecord.READ_NON_BLOCKING)
+                    if (n < 0) throw IOException("Microphone input stopped ($n)")
+                    if (n == 0) {
+                        if (SystemClock.elapsedRealtime() - lastFrame >= 4000L) throw IOException("Microphone stopped producing audio")
+                        delay(10); continue
+                    }
+                    lastFrame = SystemClock.elapsedRealtime()
+                    var power = 0f
+                    for (i in 0 until n) {
+                        normalized[i] = pcm[i] / 32768f
+                        power += normalized[i] * normalized[i]
+                    }
+                    val completed = segmenter.accept(normalized, n)
+                    samplesSincePreview += n
+                    if (completed != null || samplesSincePreview >= 1600) {
+                        val partial = segmenter.partial()
+                        val level = (sqrt(power / n) * 6f).coerceIn(0f, 1f)
+                        if (completed != null) {
+                            appendSpeech(text, completed)
+                            preview(text.toString(), level)
+                            if (autoTurn && text.isNotBlank()) return@decode text.toString()
+                        } else preview(listOf(text.toString(), partial).filter(String::isNotBlank).joinToString(" "), level)
+                        samplesSincePreview = 0
+                    }
+                }
+                repeat(2) {
+                    val tail = record.read(pcm, 0, pcm.size, AudioRecord.READ_NON_BLOCKING)
+                    if (tail > 0) {
+                        for (i in 0 until tail) normalized[i] = pcm[i] / 32768f
+                        segmenter.accept(normalized, tail)?.let { appendSpeech(text, it) }
+                    }
+                }
+                appendSpeech(text, segmenter.finish())
+                text.toString()
+            } finally {
+                runCatching { record.stop() }
+                record.release()
+            }
+        }
+}

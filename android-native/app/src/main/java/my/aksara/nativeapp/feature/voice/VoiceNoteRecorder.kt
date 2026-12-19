@@ -33,7 +33,7 @@ internal class VoiceNoteRecorder(private val context:Context){
             engine.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             engine.setAudioSamplingRate(44100)
             engine.setAudioEncodingBitRate(64000)
-            // Voice Notes and Whisper microphone capture share this recorder.
+            // Voice Notes owns this file recorder; live dictation does not write audio.
             // End on the user's action, lifecycle disposal, or a real recorder/storage error.
             engine.setOutputFile(out.absolutePath)
             file=out
