@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
@@ -39,11 +40,13 @@ internal class AksaraSpeechInput(private val context:Context){
     private var pendingDictationSegment=""
     private var pendingWorkspaceSegment=""
     private var finishOnUtterance=false
-    private var dictationReady by mutableStateOf(false)
+    private var recognitionReady by mutableStateOf(false)
     private var continuingDictation by mutableStateOf(false)
-    val preparingDictation:Boolean get()=owner=="dictation"&&!dictationReady&&!stopping
-    val startingDictation:Boolean get()=preparingDictation&&!continuingDictation
+    // The shared capture signal must stay idle through support probes and retries.
+    val preparingDictation:Boolean get()=(owner=="dictation"||isWorkspaceSpeech(owner))&&!recognitionReady&&!stopping
+    val startingDictation:Boolean get()=owner=="dictation"&&preparingDictation&&!continuingDictation
     private var sessionSegments=SpeechSegments()
+    private var mixedLanguages=false
     private var attemptLanguage="ms-MY"
     private var attemptSystem=false
     private var attemptReconnects=0
@@ -97,15 +100,14 @@ internal class AksaraSpeechInput(private val context:Context){
     }
     private fun resumeNativeDictation(language:String,system:Boolean,segment:String,reconnects:Int,
                                       onResult:(String)->Unit,reusable:SpeechRecognizer?=null,cleanCompletion:Boolean=false){
-        // A clean result can restart immediately. A normal silence endpoint
-        // retains its client but still counts toward bounded error recovery.
+        // A terminal callback ends an attempt, not ownership of the microphone.
         if(reusable!=null)recognizer=null
-        release(clearTranscript=false)
+        release(clearTranscript=false,retainLease=true)
         sessionSegments.add(segment)
         committed=sessionSegments.text()
         val saved=committed
         val released=generation
-        if(saved.isNotBlank())onResult(saved)
+        if(segment.isNotBlank()&&saved.isNotBlank())onResult(saved)
         if(generation!=released){reusable?.let{runCatching{it.destroy()}};return}
         if(cleanCompletion&&reusable!=null){
             startAttempt("dictation",language,system,0,onResult,reuseSupport=true,nativeContinuation=true,reusable=reusable)
@@ -114,6 +116,7 @@ internal class AksaraSpeechInput(private val context:Context){
         val delay=SpeechReconnectPolicy.dictationDelay(reconnects)
         if(delay==null){
             reusable?.let{runCatching{it.destroy()}}
+            VoiceCaptureOwner.lease.release(this)
             error=if(saved.isBlank())"Android speech stopped. Start again." else "Android speech stopped. Captured text is ready."
             return
         }
@@ -145,7 +148,7 @@ internal class AksaraSpeechInput(private val context:Context){
                                       terminalFailure:String="Speech recognition timed out"){
         // Ended utterances can retain a client. A stalled/broken client must be released.
         if(reusable!=null)recognizer=null
-        release(clearTranscript=false)
+        release(clearTranscript=false,retainLease=true)
         sessionSegments.add(segment)
         val saved=sessionSegments.text()
         val released=generation
@@ -186,6 +189,7 @@ internal class AksaraSpeechInput(private val context:Context){
         this.finishOnUtterance=purpose=="translation"&&finishOnUtterance
         committed=""
         sessionSegments=SpeechSegments()
+        mixedLanguages=false
         val retry=localRetry
         localRetry=null
         if(!allowSystemRecognition&&retry==(purpose to language.substringBefore('-'))&&context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){
@@ -202,6 +206,7 @@ internal class AksaraSpeechInput(private val context:Context){
         val workspaceSpeech=isWorkspaceSpeech(purpose)
         val autoTurn=workspaceSpeech&&finishOnUtterance
         fun unavailable(message:String){
+            VoiceCaptureOwner.lease.release(this)
             if(workspaceSpeech&&nativeContinuation)finishWorkspaceSpeech("",onResult,message)
             else error=message
         }
@@ -226,6 +231,8 @@ internal class AksaraSpeechInput(private val context:Context){
             recognizer=engine
             val segmented=Build.VERSION.SDK_INT>=33&&(purpose=="dictation"||(workspaceSpeech&&!autoTurn))
             val transcript=SpeechSegments()
+            val endpoint=SpeechReconnectPolicy.Attempt()
+            fun progress(raw:String)=raw.isNotBlank()&&sessionSegments.preview(raw)!=sessionSegments.text()
             fun updateDictationPartial(raw:String){
                 pendingDictationSegment=transcript.preview(raw)
                 partial=sessionSegments.preview(pendingDictationSegment)
@@ -233,7 +240,10 @@ internal class AksaraSpeechInput(private val context:Context){
             fun updateWorkspacePartial(raw:String){
                 pendingWorkspaceSegment=transcript.preview(raw)
                 partial=sessionSegments.preview(pendingWorkspaceSegment)
-                if(!stopping&&pendingWorkspaceSegment.isNotBlank())armTimeout(token,65_000L)
+                if(!stopping&&pendingWorkspaceSegment.isNotBlank()){
+                    recognitionReady=true
+                    armTimeout(token,65_000L)
+                }
             }
             fun finishDictation(raw:String){
                 val text=sessionSegments.preview(raw)
@@ -242,9 +252,11 @@ internal class AksaraSpeechInput(private val context:Context){
             }
             fun renew(segment:String){
                 val clean=segment.trim()
+                val advanced=progress(clean)
+                val retries=endpoint.failures(reconnects,SystemClock.elapsedRealtime(),advanced)
                 if(purpose=="dictation"){
-                    resumeNativeDictation(language,allowSystemRecognition,clean,reconnects,onResult,
-                        reusable=engine,cleanCompletion=clean.isNotBlank())
+                    resumeNativeDictation(language,allowSystemRecognition,clean,retries,onResult,
+                        reusable=engine,cleanCompletion=advanced)
                     return
                 }
                 if(workspaceSpeech){
@@ -252,8 +264,8 @@ internal class AksaraSpeechInput(private val context:Context){
                         // Deliver once after releasing input; the UI may now play TTS.
                         finishWorkspaceSpeech(clean,onResult)
                     }else{
-                        resumeWorkspaceSpeech(purpose,language,allowSystemRecognition,clean,reconnects,onResult,
-                            reusable=engine,cleanCompletion=clean.isNotBlank())
+                        resumeWorkspaceSpeech(purpose,language,allowSystemRecognition,clean,retries,onResult,
+                            reusable=engine,cleanCompletion=advanced)
                     }
                     return
                 }
@@ -262,35 +274,48 @@ internal class AksaraSpeechInput(private val context:Context){
             }
             engine.setRecognitionListener(object:RecognitionListener{
                 private fun current()=generation==token&&owner==purpose
-                override fun onReadyForSpeech(params:Bundle?){if(current()&&purpose=="dictation")dictationReady=true}
+                override fun onReadyForSpeech(params:Bundle?){
+                    if(!current())return
+                    endpoint.ready(SystemClock.elapsedRealtime())
+                    recognitionReady=true
+                }
                 private var speechStarted=false
                 private var receivedSegments=false
-                override fun onBeginningOfSpeech(){if(current()){speechStarted=true;if(purpose=="dictation")dictationReady=true}}
-                override fun onRmsChanged(rmsdB:Float){if(current())level=if(rmsdB.isFinite())((rmsdB+2f)/12f).coerceIn(0f,1f)else 0f}
+                override fun onBeginningOfSpeech(){if(current()){speechStarted=true;recognitionReady=true}}
+                override fun onRmsChanged(rmsdB:Float){
+                    if(!current()||stopping||!rmsdB.isFinite())return
+                    level=((rmsdB+2f)/12f).coerceIn(0f,1f)
+                    // A segmented service may have no text for minutes. Sample its
+                    // heartbeat without posting a timer for every audio frame.
+                    if(segmented&&endpoint.heartbeat(SystemClock.elapsedRealtime()))armTimeout(token,65_000L)
+                }
                 override fun onBufferReceived(buffer:ByteArray?){}
                 override fun onEndOfSpeech(){if(current()){
                     level=0f
                     // Segmented services can report a pause before the next segment.
-                    if(!segmented)armTimeout(token,8000L)
+                    if(!segmented&&!stopping)armTimeout(token,8000L)
                 }}
                 override fun onPartialResults(results:Bundle?){if(current()){
                     val raw=best(results)
+                    if(raw.isBlank())return
                     if(purpose=="dictation"){
                         updateDictationPartial(raw)
                         if(!stopping&&raw.isNotBlank()){
-                            dictationReady=true
+                            recognitionReady=true
                             armTimeout(token,65_000L)
                         }
                     }else if(workspaceSpeech)updateWorkspacePartial(raw) else partial=transcript.preview(raw)
                 }}
                 override fun onSegmentResults(results:Bundle){
                     if(current()&&segmented){
+                        val segment=best(results)
+                        if(segment.isBlank())return
                         receivedSegments=true
-                        transcript.add(best(results))
+                        transcript.add(segment)
                         if(workspaceSpeech)updateWorkspacePartial("") else {
                             updateDictationPartial("")
                             if(!stopping&&pendingDictationSegment.isNotBlank()){
-                                dictationReady=true
+                                recognitionReady=true
                                 armTimeout(token,65_000L)
                             }
                         }
@@ -324,8 +349,11 @@ internal class AksaraSpeechInput(private val context:Context){
                         if(purpose=="dictation")finishDictation(pendingDictationSegment) else if(workspaceSpeech)finishWorkspaceSpeech(pendingWorkspaceSegment,onResult) else release()
                         return
                     }
+                    val pending=if(workspaceSpeech)pendingWorkspaceSegment else pendingDictationSegment
+                    val failures=if(SpeechReconnectPolicy.reusableAfterDictationError(code)&&!autoTurn)
+                        endpoint.failures(reconnects,SystemClock.elapsedRealtime(),progress(pending)) else reconnects
                     if(purpose=="dictation"&&SpeechReconnectPolicy.dictationRecoverable(code)){
-                        resumeNativeDictation(language,allowSystemRecognition,pendingDictationSegment,reconnects,onResult,
+                        resumeNativeDictation(language,allowSystemRecognition,pendingDictationSegment,failures,onResult,
                             reusable=engine.takeIf{SpeechReconnectPolicy.reusableAfterDictationError(code)})
                         return
                     }
@@ -335,7 +363,7 @@ internal class AksaraSpeechInput(private val context:Context){
                         return
                     }
                     if(workspaceSpeech&&SpeechReconnectPolicy.dictationRecoverable(code)){
-                        resumeWorkspaceSpeech(purpose,language,allowSystemRecognition,pendingWorkspaceSegment,reconnects,onResult,
+                        resumeWorkspaceSpeech(purpose,language,allowSystemRecognition,pendingWorkspaceSegment,failures,onResult,
                             reusable=engine.takeIf{SpeechReconnectPolicy.reusableAfterDictationError(code)},
                             terminalFailure=when(code){
                                 SpeechRecognizer.ERROR_NO_MATCH,SpeechRecognizer.ERROR_SPEECH_TIMEOUT->"No speech recognized"
@@ -377,8 +405,8 @@ internal class AksaraSpeechInput(private val context:Context){
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE,language)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
                 // Hints only: the installed Android recognition service may ignore these.
-                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,if(longManualPause)4_000L else 2_500L)
-                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,if(longManualPause)3_200L else 1_800L)
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,if(longManualPause)SpeechReconnectPolicy.MANUAL_PAUSE else 2_500L)
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,if(longManualPause)SpeechReconnectPolicy.MANUAL_PAUSE-800L else 1_800L)
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,!allowSystemRecognition)
                 .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
             if(segmented)intent.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION,RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS)
@@ -386,6 +414,10 @@ internal class AksaraSpeechInput(private val context:Context){
             fun launchRecognition(){
                 if(generation!=token||owner!=purpose||started)return
                 started=true;probing=false
+                if(Build.VERSION.SDK_INT>=34&&mixedLanguages&&purpose=="dictation"&&!allowSystemRecognition){
+                    intent.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH,RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                    intent.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,arrayListOf("ms-MY","en-US"))
+                }
                 try{engine.startListening(intent);if(generation==token)armTimeout(token,65_000L,finishFirst=purpose=="hold")}
                 catch(_:Exception){
                     if(workspaceSpeech&&nativeContinuation)finishWorkspaceSpeech(pendingWorkspaceSegment,onResult,"Speech recognizer unavailable")
@@ -413,8 +445,7 @@ internal class AksaraSpeechInput(private val context:Context){
                             // Only enable switching when both exact/base language assets are reported installed.
                             // Never make the alternate language download a prerequisite for single-language dictation.
                             if(Build.VERSION.SDK_INT>=34&&purpose=="dictation"&&SpeechModelReadiness.mixedLanguages(support.installedOnDeviceLanguages)){
-                                intent.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH,RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
-                                intent.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,arrayListOf("ms-MY","en-US"))
+                                mixedLanguages=true
                             }
                             launchRecognition()
                         }
@@ -435,7 +466,7 @@ internal class AksaraSpeechInput(private val context:Context){
         if(recorder.phase!="recording"){error=recorder.error?:"Could not start offline capture";recorder.cancel();return false}
         val token=++generation
         offlineRecorder=recorder;offlineLanguage=language.substringBefore('-')
-        owner=purpose;dictationReady=purpose=="dictation";partial=if(purpose=="dictation")committed else "";level=0f;stopping=false;result=onResult
+        owner=purpose;recognitionReady=true;partial=if(purpose=="dictation")committed else "";level=0f;stopping=false;result=onResult
         offlineMonitor=scope.launch{
             while(generation==token&&owner==purpose&&!stopping){
                 level=recorder.level
@@ -511,12 +542,16 @@ internal class AksaraSpeechInput(private val context:Context){
         runCatching{recognizer?.stopListening()}.onFailure{
             val callback=result
             if(isWorkspaceSpeech(owner)&&callback!=null)finishWorkspaceSpeech(pendingWorkspaceSegment,callback,"Could not finish recognition")
-            else {release();error="Could not finish recognition"}
+            else {
+                val draft=sessionSegments.preview(pendingDictationSegment)
+                release();error="Could not finish recognition"
+                if(draft.isNotBlank())callback?.invoke(draft)
+            }
         }
     }
     fun cancel(){release();error=null;recovery=null;localRetry=null}
-    private fun release(clearTranscript:Boolean=true){
-        generation++;probing=false;dictationReady=false;continuingDictation=false;pendingDictationSegment="";pendingWorkspaceSegment=""
+    private fun release(clearTranscript:Boolean=true,retainLease:Boolean=false){
+        generation++;probing=false;recognitionReady=false;continuingDictation=false;pendingDictationSegment="";pendingWorkspaceSegment=""
         if(clearTranscript)committed=""
         timeout?.let(handler::removeCallbacks);timeout=null
         offlineMonitor?.cancel();offlineMonitor=null
@@ -525,12 +560,29 @@ internal class AksaraSpeechInput(private val context:Context){
         val engine=recognizer;recognizer=null
         owner=null;partial="";level=0f;stopping=false;result=null
         engine?.let{runCatching{it.cancel()};runCatching{it.destroy()}}
-        VoiceCaptureOwner.lease.release(this)
+        if(!retainLease)VoiceCaptureOwner.lease.release(this)
     }
 }
 
 /** Bounded recovery for Android recognition. Never replay a hold or completed audio. */
 internal object SpeechReconnectPolicy {
+    const val MANUAL_PAUSE=30_000L
+
+    /** A real listening interval separates failures. Ready followed immediately
+     * by an empty final is still a failure, even on services that report success. */
+    class Attempt {
+        private var readyAt:Long?=null
+        private var lastPulse=0L
+        fun ready(now:Long){if(readyAt==null)readyAt=now}
+        fun heartbeat(now:Long):Boolean {
+            if(readyAt==null||now-lastPulse<MANUAL_PAUSE)return false
+            lastPulse=now
+            return true
+        }
+        fun failures(previous:Int,now:Long,advanced:Boolean):Int =
+            if(advanced||readyAt?.let{now-it>=4_000L}==true)0 else previous
+    }
+
     const val DICTATION_RECONNECT_LIMIT=2
     fun dictationDelay(attempts:Int):Long?=when(attempts){
         0->200L
@@ -542,6 +594,7 @@ internal object SpeechReconnectPolicy {
     fun dictationRecoverable(code:Int):Boolean=code in setOf(
         SpeechRecognizer.ERROR_NO_MATCH,SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
         SpeechRecognizer.ERROR_SERVER_DISCONNECTED,SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
-        SpeechRecognizer.ERROR_AUDIO,SpeechRecognizer.ERROR_CLIENT
+        SpeechRecognizer.ERROR_AUDIO,SpeechRecognizer.ERROR_CLIENT,
+        SpeechRecognizer.ERROR_NETWORK_TIMEOUT,SpeechRecognizer.ERROR_NETWORK,SpeechRecognizer.ERROR_SERVER
     )
 }

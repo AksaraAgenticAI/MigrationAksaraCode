@@ -4,9 +4,18 @@ import android.content.Context
 import org.json.JSONArray
 
 internal data class LocalJourneyEntry(val question:String,val answer:String,val group:String)
-internal data class PhilosophyQuote(val question:String,val author:String,val work:String,val translation:String,val url:String,val category:String){
-    val answer:String get()="“"+translation+"”\n\n"+author+" • [Source]("+url+")"
+internal data class PhilosophyQuote(val question:String,val author:String,val work:String,val translation:String,val url:String,val category:String,
+    val original:String="",val section:String="",val rights:String=""){
+    val answer:String get()=if(category=="Philosophy of Love")translation+"\n\n"+author+" · "+work
+        else "“"+translation+"”\n\n"+author+" • [Source]("+url+")"
 }
+// Only new Love receipts have a plain author/work footer. Legacy source
+// links and all other categories continue through the original renderer.
+internal fun loveAttribution(text:String):String? {
+    val footer=text.substringAfterLast("\n\n","")
+    return footer.takeIf{it.contains(" · ")&&!it.contains("[Source](")&&'\n' !in it}
+}
+
 // Compact legacy quote footers on display only; persisted text and source URLs are unchanged.
 internal fun compactPhilosophyAttribution(text:String):String {
     val split=text.lastIndexOf("\n\n")
@@ -24,7 +33,8 @@ internal fun loadPhilosophyQuotes(context:Context):List<PhilosophyQuote>{
     return (0 until quotes.length()).map{i->
         val row=quotes.getJSONObject(i)
         val author=row.getString("author")
-        PhilosophyQuote(if(i==0)"Words of Wisdom" else "Words of Wisdom "+(i+1)+" · "+author,author,row.getString("work"),row.getString("translation"),row.getString("url"),row.getString("category"))
+        PhilosophyQuote(if(i==0)"Words of Wisdom" else "Words of Wisdom "+(i+1)+" · "+author,author,row.getString("work"),row.getString("translation"),row.getString("url"),row.getString("category"),
+            row.optString("original"),row.optString("section"),row.optString("rights"))
     }
 }
 

@@ -4,6 +4,8 @@ package my.aksara.nativeapp.feature.voice
 internal class SpeechSegments {
     private var confirmed=""
     fun text():String=confirmed
+    // Partial and final callbacks often disagree about boundary punctuation.
+    private fun key(word:String)=word.trim { it in ".,!?;:。！？" }.ifEmpty{word}.lowercase()
     fun add(segment:String){
         val clean=segment.trim()
         if(clean.isBlank())return
@@ -15,7 +17,7 @@ internal class SpeechSegments {
         // intentional repeated one-word utterance, but remove phrase overlap.
         val overlap=if(prior.size==1&&incoming.size==1)0 else
             (minOf(prior.size,incoming.size) downTo 1).firstOrNull{count->
-                prior.takeLast(count).map{it.lowercase()}==incoming.take(count).map{it.lowercase()}
+                prior.takeLast(count).map(::key)==incoming.take(count).map(::key)
             }?:0
         confirmed=listOf(confirmed,incoming.drop(overlap).joinToString(" ")).filter{it.isNotBlank()}.joinToString(" ")
     }

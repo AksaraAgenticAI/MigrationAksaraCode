@@ -1,5 +1,6 @@
 package my.aksara.nativeapp
 
+import my.aksara.nativeapp.feature.chat.DreamingKnowledge
 import my.aksara.nativeapp.core.embedding.EmbeddingPurpose
 import my.aksara.nativeapp.core.embedding.TextEmbeddingRuntime
 import my.aksara.nativeapp.core.storage.Message
@@ -532,5 +533,23 @@ class UnifiedContextEngineTest {
         private fun hash(value: String): String = MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
+    }
+
+    @Test fun fictionalRecallKeepsSourceAcrossSessionsAndDoesNotEnterOwnerNotes()=runBlocking{
+        val engine=UnifiedContextEngine(FakeIndex(),FakeEmbedding(),"e5-test-v1")
+        val archive=listOf(Message("u","user","alpha target",at=1),
+            Message("a","assistant","Imaginary neuroscience claim.",at=2,provider="first"))
+        val evidence=DreamingKnowledge.Entry(DreamingKnowledge.Kind.FICTION,archive[1].text,"a","first",2)
+        val otherSession=listOf(Message("later","user","unrelated turn",at=3),
+            Message("response","assistant","Another answer",at=4,provider="second"))
+        engine.rebuildIndex(archive,true)
+        val recalled=engine.retrieve(otherSession,"needle",evidence.row(),true,
+            semanticMessages=archive+otherSession,semanticSessionStarts=listOf("u","later"))
+        val source=recalled.history.single{it.id=="a"}
+        assertEquals("first",source.provider)
+        assertTrue(source.text.contains("Fiksyen"))
+        assertFalse(recalled.selectedMemory.contains("Imaginary"))
+        assertFalse(engine.retrieve(otherSession,"needle",evidence.row(),false).history.any{it.id=="a"})
+        engine.close()
     }
 }

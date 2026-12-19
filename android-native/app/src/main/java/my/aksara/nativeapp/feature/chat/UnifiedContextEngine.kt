@@ -41,8 +41,8 @@ internal class UnifiedContextEngine(
     private val canonicalNamespace="mem:"+hash(modelVersion)
     private val canonicalIndexed=mutableSetOf<String>()
     private val dreamingKnowledge by lazy { DreamingKnowledge.Extractor(embeddingRuntime) }
-    suspend fun extractDreamingKnowledge(source:Message):List<DreamingKnowledge.Entry> =
-        withContext(Dispatchers.IO){dreamingKnowledge.extract(source)}
+    suspend fun extractDreamingKnowledge(source:DreamingKnowledge.Turn,allowWork:()->Boolean):List<DreamingKnowledge.Entry> =
+        withContext(Dispatchers.IO){dreamingKnowledge.extract(source,allowWork)}
     private val canonicalAssociated=mutableSetOf<String>()
     private data class Neighbor(val id:String,val score:Float)
     private val canonicalNeighbors=mutableMapOf<String,List<Neighbor>>()
@@ -296,16 +296,23 @@ internal class UnifiedContextEngine(
             .filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user", "assistant") }
         // Memory OFF and privacy-filtered requests must never receive saved notes,
         // even when this engine is called directly rather than through ChatViewModel.
-        val selectedMemory = if (memoryEnabled && !NativeSemanticRetrieval.blocksMemory(question)) {
-            ContextPolicy.selectMemory(memoryNotes, question)
-        } else {
-            ""
+        val allowed=memoryEnabled&&!NativeSemanticRetrieval.blocksMemory(question)
+        if(!allowed||question.length<3){
+            val notes=if(allowed)ContextPolicy.selectMemory(memoryNotes,question) else ""
+            return@withContext RetrievedContext(ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns), emptyList(), notes, emptyList())
         }
-        if (!memoryEnabled || question.length<3 ||
-            NativeSemanticRetrieval.blocksMemory(question)) {
-            return@withContext RetrievedContext(ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns), emptyList(), selectedMemory, emptyList())
+        // Only annotate already-authorized archive hits. Never inject note text
+        // or select additional history because of a provider claim.
+        val invented=memoryNotes.lineSequence().mapNotNull(DreamingKnowledge::decode)
+            .filter{it.kind==DreamingKnowledge.Kind.FICTION}.map{it.source}.toSet()
+        fun attributed(row:Message,marker:String=""):Message {
+            val scope=if(row.role=="assistant"&&row.id in invented)FICTION_MARKER+"\n" else ""
+            if(scope.isEmpty()&&marker.isEmpty())return row
+            val prefix=if(marker.isEmpty())"" else marker+"\n"
+            return row.copy(text=prefix+scope+row.text)
         }
-        val history = ContextPolicy.selectHistory(eligibleMessages, question, maxHistoryChars, maxHistoryTurns, fillSpare=false)
+        val activeHistory=if(invented.isEmpty())eligibleMessages else eligibleMessages.map{attributed(it)}
+        val history = ContextPolicy.selectHistory(activeHistory, question, maxHistoryChars, maxHistoryTurns, fillSpare=false)
         val vectors=semanticQueryWindows(question).map{part->
             ensureActive()
             embeddingRuntime.embed(part,EmbeddingPurpose.QUERY)
@@ -347,7 +354,7 @@ internal class UnifiedContextEngine(
             val missing = pair.filterNot { it.id in historyIds || attributedSemantic.any { added -> added.id == it.id } }
             if (missing.isEmpty()) continue
             val tagged = missing.map { row ->
-                row.copy(text = SEMANTIC_SOURCE_MARKER + "\n" + row.text)
+                attributed(row,SEMANTIC_SOURCE_MARKER)
             }
             val required = tagged.sumOf { it.text.length }
             if(turnLimit<=24&&tagged.any{it.text.length>30_000})continue
@@ -364,7 +371,7 @@ internal class UnifiedContextEngine(
                 attributedGraph.any { added -> added.id == it.id } }
             if (missing.isEmpty()) continue
             val tagged = missing.map { row ->
-                row.copy(text = GRAPH_SOURCE_MARKER + "\n" + row.text)
+                attributed(row,GRAPH_SOURCE_MARKER)
             }
             val required = tagged.sumOf { it.text.length }
             if(turnLimit<=24&&tagged.any{it.text.length>30_000})continue
@@ -390,7 +397,7 @@ internal class UnifiedContextEngine(
             val missing=pair.filterNot{row->row.id in historyIds||attributedSemantic.any{it.id==row.id}||
                 attributedGraph.any{it.id==row.id}||attributedDirect.any{it.id==row.id}}
             if(missing.isEmpty())continue
-            val tagged=missing.map{row->row.copy(text=DIRECT_SOURCE_MARKER+"\n"+row.text)}
+            val tagged=missing.map{row->attributed(row,DIRECT_SOURCE_MARKER)}
             val required=tagged.sumOf{it.text.length}
             if(turnLimit<=24&&tagged.any{it.text.length>30_000})continue
             if(required<=remaining&&history.size+attributedSemantic.size+attributedGraph.size+attributedDirect.size+tagged.size<=turnLimit){
@@ -415,7 +422,7 @@ internal class UnifiedContextEngine(
             val neighbors=adjacentOwnerPairs(semanticMessages,semanticSessionStarts,pairsBySource.values,anchors)
             for(pair in neighbors){
                 val missing=listOf(pair.first,pair.second).filterNot{it.id in present}
-                val tagged=missing.map{it.copy(text=ADJACENT_SOURCE_MARKER+"\n"+it.text)}
+                val tagged=missing.map{attributed(it,ADJACENT_SOURCE_MARKER)}
                 val required=tagged.sumOf{it.text.length}
                 if(turnLimit<=24&&tagged.any{it.text.length>30_000})continue
                 if(required<=remaining&&combinedRows.size+tagged.size<=turnLimit){
@@ -426,7 +433,7 @@ internal class UnifiedContextEngine(
             }
         }
         val included=combinedRows.mapTo(HashSet()){it.id}
-        val spare=ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns)
+        val spare=ContextPolicy.selectHistory(activeHistory,question,maxHistoryChars,maxHistoryTurns)
         for(row in spare.asReversed()){
             if(row.id !in included && row.text.length<=remaining && combinedRows.size<turnLimit){
                 combinedRows.add(row);included.add(row.id);remaining-=row.text.length
@@ -622,7 +629,8 @@ internal class UnifiedContextEngine(
         private const val GRAPH_SOURCE_MARKER = "[Konteks graf pengetahuan setempat · konsep berkaitan · arkib perbualan]"
         private const val DIRECT_SOURCE_MARKER = "[Konteks sumber pengguna setempat · arkib perbualan · bukan fakta runtime semasa]"
         private const val ADJACENT_SOURCE_MARKER = "[Konteks bersebelahan dalam sesi asal · bukan pengesahan fakta baharu]"
-        private val displayMarkers=listOf(SEMANTIC_SOURCE_MARKER,GRAPH_SOURCE_MARKER,DIRECT_SOURCE_MARKER,ADJACENT_SOURCE_MARKER)
+        private const val FICTION_MARKER="[Fiksyen · rekaan, bukan bukti saintifik]"
+        private val displayMarkers=listOf(FICTION_MARKER,SEMANTIC_SOURCE_MARKER,GRAPH_SOURCE_MARKER,DIRECT_SOURCE_MARKER,ADJACENT_SOURCE_MARKER)
         internal fun echoedContextMarkers(raw:String):List<String>{
             val found=mutableListOf<String>()
             var remaining=raw.trimStart()

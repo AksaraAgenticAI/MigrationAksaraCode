@@ -755,7 +755,7 @@ internal object AksaraMemoryProfile {
             if(isProviderEvidence(line)){
                 val entry=DreamingKnowledge.decode(line)?:continue
                 val heading=when(entry.kind){
-                    DreamingKnowledge.Kind.KNOWLEDGE->"Pengetahuan Provider"
+                    DreamingKnowledge.Kind.KNOWLEDGE,DreamingKnowledge.Kind.HYPOTHESIS,DreamingKnowledge.Kind.FICTION->"Pengetahuan Provider"
                     DreamingKnowledge.Kind.DECISION->"Keputusan dan Cadangan"
                     DreamingKnowledge.Kind.RESEARCH->"Dapatan Penyelidikan"
                     DreamingKnowledge.Kind.CONTEXT->"Konteks Perbualan"
@@ -763,7 +763,12 @@ internal object AksaraMemoryProfile {
                 }
                 val status=if(entry.conflict){if(english)"Conflicting reports" else "Dapatan bercanggah"}
                     else if(english)"Unverified" else "Belum disahkan"
-                groups.getValue(heading).add(listOf(entry.text,entry.provider,entry.asOf,status).filter{it.isNotBlank()}.joinToString(" · "))
+                val scope=when(entry.kind){
+                    DreamingKnowledge.Kind.FICTION->if(english)"Fiction" else "Fiksyen"
+                    DreamingKnowledge.Kind.HYPOTHESIS->if(english)"Hypothesis" else "Hipotesis"
+                    else->""
+                }
+                groups.getValue(heading).add(listOf(scope,entry.text,entry.provider,entry.asOf,status).filter{it.isNotBlank()}.joinToString(" · "))
                 continue
             }
             val prefix=listOf(fact,preference,skill).firstOrNull{line.startsWith(it)}

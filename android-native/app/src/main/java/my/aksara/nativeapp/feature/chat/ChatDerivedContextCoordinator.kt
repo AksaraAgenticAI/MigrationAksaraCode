@@ -117,23 +117,25 @@ internal class ChatDerivedContextCoordinator(
                     onWork()
                     indexedContextFingerprint=null
                     val progress=engine.prepareArchiveDreaming(archive,stamps,fingerprint){
-                        NativeResourceGovernor.allowEmbeddingWork(app)
+                        DreamingAvailability.idle&&NativeResourceGovernor.allowEmbeddingWork(app)
                     }
                     if(!isCurrent())return@withLock null
                     if(progress.remaining>0)return@withLock progress
                     indexedContextFingerprint=fingerprint
                 }
-                engine.prepareSemanticDreaming(notes,true){NativeResourceGovernor.allowEmbeddingWork(app)}
+                engine.prepareSemanticDreaming(notes,true){DreamingAvailability.idle&&NativeResourceGovernor.allowEmbeddingWork(app)}
             }
         }
     }
 
-    suspend fun extractDreamingKnowledge(source:Message,isCurrent:()->Boolean):List<DreamingKnowledge.Entry>? {
+    suspend fun extractDreamingKnowledge(source:DreamingKnowledge.Turn,isCurrent:()->Boolean):List<DreamingKnowledge.Entry>? {
         if(!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return null
         return withTimeoutOrNull(8_000L){
             val engine=ensureUnifiedContextEngine(notifyPreparation=false)?:return@withTimeoutOrNull null
             if(!isCurrent()||!derivedIndexMutex.tryLock())return@withTimeoutOrNull null
-            try{engine.extractDreamingKnowledge(source).takeIf{isCurrent()}}
+            // The governor has admitted this slice. Only check the cheap activity
+            // signal between individual embeddings, never poll Android per token.
+            try{engine.extractDreamingKnowledge(source){DreamingAvailability.idle}.takeIf{isCurrent()}}
             finally{derivedIndexMutex.unlock()}
         }
     }
