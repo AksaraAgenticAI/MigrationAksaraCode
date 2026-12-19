@@ -22,6 +22,13 @@ internal object LocalChatRoute {
     fun modelDisplayName(row:Message):String? =
         if(row.provider=="aksara_local"&&row.model==LocalModelUiCatalog.ASKESIS_ID)LocalModelUiCatalog.ASKESIS_DISPLAY_NAME
         else row.model?.takeIf(String::isNotBlank)
+    fun validFirstTokenMs(firstTokenMs:Long?,durationMs:Long?):Long? =
+        firstTokenMs?.takeIf{it>=0L&&durationMs!=null&&it<=durationMs}
+
+    // Older Askesis receipts mixed clock origins. Do not display impossible history values.
+    fun inspectorFirstTokenMs(row:Message):Long? =
+        if(generativeReply(row))validFirstTokenMs(row.firstTokenMs,row.durationMs) else row.firstTokenMs
+
     fun localUser(row: Message): Boolean = requested(SaraPersonalAssistant.request(row.text)) || privateModel(row)
 
     /** Editing or regenerating a private exchange cannot silently become a cloud request. */

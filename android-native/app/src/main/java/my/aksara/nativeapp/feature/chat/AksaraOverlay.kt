@@ -199,7 +199,7 @@ import my.aksara.nativeapp.feature.tools.*
                                 uiLabel("Tools Used","Alat digunakan") to answer?.toolsUsed.orEmpty().joinToString(", ").ifBlank { notReported },
                                 uiLabel("Routing Mode","Mod laluan") to (answer?.routingMode?.takeIf{it.isNotBlank()}?.let{if(it in thinkingModeIds)thinkingModeLabel(it) else it} ?: notReported),
                                 uiLabel("Thinking Target","Sasaran pemikiran") to (answer?.thinkingTarget ?: notReported),
-                                uiLabel("First Token","Token pertama") to (answer?.firstTokenMs?.let{"$it ms"} ?: notReported),
+                                uiLabel("First Token","Token pertama") to (answer?.let(LocalChatRoute::inspectorFirstTokenMs)?.let{"$it ms"} ?: notReported),
                                 uiLabel("Duration","Tempoh") to (answer?.durationMs?.let{"$it ms"} ?: notReported),
                                 uiLabel("Fallback","Laluan alternatif") to (answer?.fallbackUsed?.let{if(it)uiLabel("Yes","Ya") else uiLabel("No","Tidak")} ?: notReported),
                                 answer?.takeIf{it.incomplete}?.let{uiLabel("Response state","Keadaan respons") to uiLabel("Partial","Separa")},

@@ -47,6 +47,17 @@ class LocalChatRouteTest {
         assertFalse(prompt.contains(NativeIdentity.planInstruction))
     }
 
+    @Test fun askesisReceiptRejectsMixedClockValuesButPreservesValidTimings(){
+        val row=Message("a","assistant","Hai",provider="aksara_local",model=LocalModelUiCatalog.ASKESIS_ID,
+            firstTokenMs=10_180_343L,durationMs=94_597L)
+        assertNull(LocalChatRoute.inspectorFirstTokenMs(row))
+        assertEquals(52_012L,LocalChatRoute.inspectorFirstTokenMs(row.copy(firstTokenMs=52_012L)))
+        assertEquals(0L,LocalChatRoute.inspectorFirstTokenMs(row.copy(firstTokenMs=0L,durationMs=0L)))
+        assertNull(LocalChatRoute.inspectorFirstTokenMs(row.copy(firstTokenMs=-1L)))
+        assertNull(LocalChatRoute.inspectorFirstTokenMs(row.copy(firstTokenMs=10L,durationMs=null)))
+        assertEquals(row.firstTokenMs,LocalChatRoute.inspectorFirstTokenMs(row.copy(provider="cloud_fixture")))
+    }
+
     @Test fun ordinaryTextUsesActivatedLocalModelOfflineWithoutPrefix(){
         val plain="hi"
         assertFalse(LocalChatRoute.requested(plain))

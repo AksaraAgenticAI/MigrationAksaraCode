@@ -4,6 +4,12 @@ project(aksara_local_inference LANGUAGES C CXX)
 include(FetchContent)
 # Capture source compilation inputs for the native license/evidence audit.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+# Android debug APKs still need optimized inference kernels. Scope this to this
+# CMake project (including the pinned ggml backend); retain debug symbols, runtime
+# admission, assertions and the rest of the Android build configuration.
+if(ANDROID)
+    add_compile_options("$<$<CONFIG:Debug>:-O2>")
+endif()
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)

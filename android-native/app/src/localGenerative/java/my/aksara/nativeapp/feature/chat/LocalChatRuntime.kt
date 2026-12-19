@@ -154,11 +154,16 @@ internal object LocalChatRuntime {
                 onPhase("local_prefill")
             }
             val first=java.util.concurrent.atomic.AtomicBoolean(false)
+            var prefillStarted:Long?=null
             val output = CpuLocalInferenceEngine.generateStreaming(
                 LocalInferenceRequest(prompt,maxOutputTokens,temperature,applyChatTemplate = true),
                 onProgress={stage,input,processed->if(chatTrial){
                     LocalChatTelemetry.progress(stage,input,processed)
-                    if(stage==3&&processed==0)onPhase("local_generating")
+                    if(stage==2&&processed==0)prefillStarted=android.os.SystemClock.elapsedRealtime()
+                    if(stage==3&&processed==0){
+                        prefillStarted?.let{LocalChatTelemetry.prefilled(android.os.SystemClock.elapsedRealtime()-it)}
+                        onPhase("local_generating")
+                    }
                 }}){delta->
                     if(chatTrial&&delta.isNotEmpty()&&first.compareAndSet(false,true))
                         LocalChatTelemetry.firstToken(android.os.SystemClock.elapsedRealtime()-generationStarted)

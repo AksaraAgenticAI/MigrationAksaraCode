@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.update
 /** Process-local measurements of actual chat execution only; no extra inference or polling. */
 internal data class LocalChatMeasurement(
     val status:String="Not tested",val availableRamMiB:Long?=null,val thermal:Int?=null,
-    val loadingMs:Long?=null,val firstTokenMs:Long?=null,val contextTokens:Int?=null,
+    val loadingMs:Long?=null,val prefillMs:Long?=null,val firstTokenMs:Long?=null,val contextTokens:Int?=null,
     val promptTokens:Int?=null,val outputTokens:Int?=null,val generationMs:Long?=null,
     val peakSampledPssMiB:Long?=null,val modelLoadPssDeltaMiB:Long?=null,
     val baselinePssMiB:Long?=null,val modelName:String?=null
@@ -37,6 +37,7 @@ internal object LocalChatTelemetry {
             else->old
         }}
     }
+    fun prefilled(ms:Long){mutable.update{it.copy(prefillMs=ms)}}
     fun firstToken(ms:Long){mutable.update{it.copy(firstTokenMs=ms)}}
     fun generated(prompt:Int?,output:Int?,ms:Long){
         val sample=pss()

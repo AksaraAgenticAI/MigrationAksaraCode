@@ -664,10 +664,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         ambient.state.value?.let{ambient.consume(it.epoch)}
         val requestId = UUID.randomUUID().toString()
         activeRequestId = requestId
+        val requestAcceptedAt = AksaraMonotonicClock.nowMillis()
         if (newAttachment) activeAttachment=effective?.copy(retryUserId=user.id)
         mutable.update { clearAnswerDiagnostics(it.copy(messages = previous + user + assistant,
             sessionStarts = if (previous.isEmpty()) (it.sessionStarts + user.id).distinct() else it.sessionStarts,
-            resumedFromHistory = false, busy = true, saraTurn = saraTurn, responsePhase = "saving", operationStartedElapsedMs=AksaraMonotonicClock.nowMillis(), executionTools=emptyMap(),
+            resumedFromHistory = false, busy = true, saraTurn = saraTurn, responsePhase = "saving", operationStartedElapsedMs=requestAcceptedAt, executionTools=emptyMap(),
             error = null, nextJourney = null,saraReceiptId=null,saraReceiptUntilElapsedMs=0L)) }
         sentUndoMutable.value=if(!goalQuery&&!saraIdentity&&!nativeDeterministic&&!localOnly&&!publicOnly&&!hasPlugin&&effective==null&&
             !routeQuestion.trimStart().startsWith("/")&&!AutonomousCore.isRequest(routeQuestion)&&!AutonomousCore.isLegacy(routeQuestion))
@@ -940,13 +941,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     // Native callback occurs on IO. Serialize delivery on the existing
                     // owning chat coroutine before publishing or persisting a delta.
                     val deltas=kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.UNLIMITED)
-                    val localRequestStart=state.value.operationStartedElapsedMs?:android.os.SystemClock.elapsedRealtime()
                     var localFirstTokenMs:Long?=null
                     val result=coroutineScope {
                         val consumer=launch {
                             for(delta in deltas)if(activeRequestId==requestId){
                                 if(localFirstTokenMs==null&&delta.isNotEmpty())
-                                    localFirstTokenMs=(android.os.SystemClock.elapsedRealtime()-localRequestStart).coerceAtLeast(0L)
+                                    localFirstTokenMs=(AksaraMonotonicClock.nowMillis()-requestAcceptedAt).coerceAtLeast(0L)
                                 pending.append(delta)
                                 mutable.update{it.copy(responsePhase="streaming")}
                             }
@@ -983,11 +983,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             })}
                         NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_INTERRUPTED)
                     }else{
+                        val durationMs=(AksaraMonotonicClock.nowMillis()-requestAcceptedAt).coerceAtLeast(0L)
+                        val firstTokenMs=LocalChatRoute.validFirstTokenMs(localFirstTokenMs,durationMs)
                         mutable.update{v->v.copy(messages=v.messages.map{if(it.id==assistant.id)
                             it.copy(text=answer,incomplete=false,provider="aksara_local",model=result.modelId?:LocalChatRoute.MODEL,
-                                 firstTokenMs=localFirstTokenMs,routingMode="On-device",fallbackUsed=false,
+                                 firstTokenMs=firstTokenMs,durationMs=durationMs,routingMode="On-device",fallbackUsed=false,
                                  evidenceLevel="no_external_evidence")else it},
-                            lastProvider="aksara_local",lastModel=result.modelId?:LocalChatRoute.MODEL,completedRequests=v.completedRequests+1,responsePhase="finalizing")}
+                            lastProvider="aksara_local",lastModel=result.modelId?:LocalChatRoute.MODEL,
+                            lastFirstTokenMs=firstTokenMs,lastRequestMs=durationMs,lastEvidenceLevel="no_external_evidence",completedRequests=v.completedRequests+1,responsePhase="finalizing")}
                         if (answer.isNotBlank()) {
                             contextMaintenance.recordUsage(LocalChatRoute.selectedNotes(admittedNotes))
                             contextMaintenance.reviewLocal(localQuestion, answer, previous, user, assistant)
