@@ -4,12 +4,31 @@ const fs=require('node:fs');
 const root='android-native/app/src/main/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const chat='java/my/aksara/nativeapp/feature/chat/';
-test('philosophy catalog has exactly 350 unique sourced renderings in approved categories',()=>{
+test('philosophy catalog retains the six other categories and only replaces Philosophy of Love',()=>{
  const rows=JSON.parse(read('assets/philosophy-journey.json'));
- assert.equal(rows.length,350);
- assert.equal(new Set(rows.map(q=>q.translation)).size,350);
- assert.deepEqual(Object.fromEntries([...new Set(rows.map(q=>q.category))].map(k=>[k,rows.filter(q=>q.category===k).length])),{'Stoicism':55,'Classical Philosophy':45,'Existentialism':55,'Absurdism':40,'Eastern Philosophy':55,'Modern Philosophy':50,'Philosophy of Love':50});
+ const love=rows.filter(q=>q.category==='Philosophy of Love');
+ const other=rows.filter(q=>q.category!=='Philosophy of Love');
+ assert.ok(love.length>=200);
+ assert.equal(other.length,300);
+ assert.deepEqual(Object.fromEntries([...new Set(other.map(q=>q.category))].map(k=>[k,other.filter(q=>q.category===k).length])),{'Stoicism':55,'Classical Philosophy':45,'Existentialism':55,'Absurdism':40,'Eastern Philosophy':55,'Modern Philosophy':50});
+ assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(other)).digest('hex'),'dffb78c5f580d64319efc338168310c64d25905badc0fcb54fd105d81033f97b');
+ const key=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+ assert.equal(new Set(rows.map(q=>key(q.translation))).size,rows.length);
  for(const q of rows){assert.ok(q.author&&q.work&&q.translation);assert.match(q.url,/^https:\/\//);}
+ const authors={
+  '105':['Jane Austen'],'768':['Emily Brontë'],'1041':['William Shakespeare'],'1279':['Robert Burns'],
+  '2002':['Elizabeth Barrett Browning'],'3692':['Dante Gabriel Rossetti'],
+  '15448':['Michael Drayton','Bartholomew Griffin'],'16950':['Christina Rossetti'],'18842':['Samuel Daniel']
+ };
+ for(const q of love){
+  assert.deepEqual(Object.keys(q),['author','work','section','url','translation','category']);
+  const m=q.url.match(/^https:\/\/www\.gutenberg\.org\/ebooks\/(\d+)$/);
+  assert.ok(m&&authors[m[1]]?.includes(q.author));
+  assert.ok(q.section.trim().length>0&&q.translation.length<=520);
+ }
+ assert.ok(new Set(love.map(q=>q.author)).size>=10);
+ assert.ok(love.some(q=>q.author==='Jane Austen'&&q.translation==='You pierce my soul. I am half agony, half hope.'));
+ assert.ok(love.some(q=>q.author==='Michael Drayton'&&q.work.endsWith('Sonnet LXI')&&q.translation.startsWith("Since there's no help, come let us kiss and part,")));
 });
 test('quote selection creates assistant-only local receipt and retains session boundary',()=>{
  const vm=read(chat+'ChatViewModel.kt');
