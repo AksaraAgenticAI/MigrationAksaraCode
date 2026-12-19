@@ -16,7 +16,6 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
-import android.app.Application
 
 /** One screen-scoped owner; on-device first. System-service fallback requires explicit, revocable consent.
  * Aksara never uploads raw microphone audio itself; the Android service may use its own network. */
@@ -29,13 +28,9 @@ internal object SpeechFallbackConsent {
 internal class AksaraSpeechInput(private val context:Context){
     private val handler=Handler(Looper.getMainLooper())
     private var recognizer:SpeechRecognizer?=null
-    private var pcmInput:AndroidSpeechPcmInput?=null
-    private var manualWindow=ManualSpeechWindow()
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
-    private var offlineRecorder:VoiceNoteRecorder?=null
-    private var offlineMonitor:Job?=null
-    private var offlineJob:Job?=null
-    private var offlineLanguage="ms"
+    private var sherpaCapture:SherpaMicCapture?=null
+    private var sherpaJob:Job?=null
     private var probing=false
     private var generation=0L
     private var committed=""
@@ -62,7 +57,6 @@ internal class AksaraSpeechInput(private val context:Context){
 
     private data class Recovery(val purpose:String,val language:String,val callback:(String)->Unit)
     private var recovery by mutableStateOf<Recovery?>(null)
-    private var localRetry:Pair<String,String>?=null
     val recoveryPurpose:String? get()=recovery?.purpose
     private fun offerSystemRecovery(purpose:String,language:String,onResult:(String)->Unit,automatic:Boolean=true):Boolean{
         if(purpose=="hold"||!runCatching{SpeechRecognizer.isRecognitionAvailable(context)}.getOrDefault(false))return false
@@ -70,34 +64,43 @@ internal class AksaraSpeechInput(private val context:Context){
         recovery=Recovery(purpose,language,onResult)
         return false
     }
-    /** Called only after the Android recognizer has released its microphone lease. */
-    private fun offerAdaptiveRecovery(purpose:String,language:String,onResult:(String)->Unit,automatic:Boolean=true):Boolean{
-        if(purpose=="hold")return offerSystemRecovery(purpose,language,onResult,automatic)
-        if(!automatic){
-            if(purpose=="dictation"||purpose=="notes"){
-                localRetry=purpose to language.substringBefore('-')
-                error="Recognition interrupted; retry to use local fallback"
-                return true
-            }
-            return offerSystemRecovery(purpose,language,onResult,false)
-        }
-        if(!VoiceCaptureOwner.lease.acquire(this)){error="Microphone is in use";return false}
+    private fun startSherpa(purpose:String, onResult:(String)->Unit):Boolean {
+        val capture=SherpaMicCapture()
+        if(!VoiceCaptureOwner.lease.acquire(capture)){error="Microphone is in use";return false}
         val token=++generation
-        val app=context.applicationContext as Application
-        owner=purpose;probing=true;partial="";level=0f;stopping=false;result=onResult
-        val job=scope.launch(start=CoroutineStart.LAZY){
-            val ready=try{OfflineSpeechModels.fallbackReady(app)}
-                catch(e:CancellationException){throw e}
-                catch(_:Exception){false}
-            if(generation!=token||owner!=purpose)return@launch
-            offlineJob=null
-            release()
-            if(ready&&startOffline(app,purpose,language,onResult))return@launch
-            if(offerSystemRecovery(purpose,language,onResult))return@launch
-            if(recovery==null)error="No speech engine available for this language"
-            else error="Local speech unavailable; choose system recognition"
+        sherpaCapture=capture
+        val autoTurn=finishOnUtterance
+        owner=purpose;partial="";level=0f;stopping=false;result=onResult;probing=true
+        error=null;recovery=null
+        val job=scope.launch(start=CoroutineStart.LAZY) {
+            try {
+                val text=capture.listen(context.applicationContext,autoTurn,
+                    ready={withContext(Dispatchers.Main.immediate){
+                        if(generation==token){recognitionReady=true;probing=false}
+                    }},
+                    preview={draft,amplitude->withContext(Dispatchers.Main.immediate){
+                        if(generation==token&&!stopping){partial=draft;level=amplitude}
+                    }})
+                if(generation==token){
+                    VoiceCaptureOwner.lease.release(capture)
+                    sherpaJob=null;release()
+                    if(text.isNotBlank())onResult(text) else error="No speech recognized"
+                }
+            } catch(e:CancellationException){throw e}
+            catch(e:Exception) {
+                if(generation==token){
+                    val draft=partial
+                    VoiceCaptureOwner.lease.release(capture)
+                    sherpaJob=null;release()
+                    error=e.message?.take(160)?:"Sherpa recognition failed"
+                    if(draft.isNotBlank())onResult(draft)
+                }
+            } finally { VoiceCaptureOwner.lease.release(capture) }
         }
-        offlineJob=job;job.start()
+        sherpaJob=job
+        // A queued coroutine can be cancelled before entering its body.
+        job.invokeOnCompletion { VoiceCaptureOwner.lease.release(capture) }
+        job.start()
         return true
     }
     private fun resumeNativeDictation(language:String,system:Boolean,segment:String,reconnects:Int,
@@ -195,12 +198,11 @@ internal class AksaraSpeechInput(private val context:Context){
         committed=""
         sessionSegments=SpeechSegments()
         mixedLanguages=false
-        manualWindow=ManualSpeechWindow()
-        val retry=localRetry
-        localRetry=null
-        if(!allowSystemRecognition&&retry==(purpose to language.substringBefore('-'))&&context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){
-            error=null;recovery=null
-            return offerAdaptiveRecovery(purpose,language,onResult)
+        if(!allowSystemRecognition&&BundledSpeech.engine(context)==SpeechEngine.SHERPA){
+            if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+                error="Microphone permission required";return false
+            }
+            return startSherpa(purpose,onResult)
         }
         return startAttempt(purpose,language,allowSystemRecognition,0,onResult)
     }
@@ -223,7 +225,7 @@ internal class AksaraSpeechInput(private val context:Context){
             else SpeechRecognizer.isOnDeviceRecognitionAvailable(context)}.getOrDefault(false)
         if(!available){
             discardReusable()
-            if(!nativeContinuation&&!allowSystemRecognition&&offerAdaptiveRecovery(purpose,language,onResult))return true
+            if(!nativeContinuation&&!allowSystemRecognition&&offerSystemRecovery(purpose,language,onResult))return true
             unavailable(if(allowSystemRecognition)"System recognition unavailable" else "On-device speech recognition is unavailable on this device")
             return false
         }
@@ -235,19 +237,8 @@ internal class AksaraSpeechInput(private val context:Context){
         try{
             val engine=reusable?:if(allowSystemRecognition)SpeechRecognizer.createSpeechRecognizer(context) else SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             recognizer=engine
-            val longManualPause=purpose=="dictation"||(workspaceSpeech&&!autoTurn)
-            val segmented=Build.VERSION.SDK_INT>=33&&longManualPause
+            val segmented=Build.VERSION.SDK_INT>=33&&(purpose=="dictation"||(workspaceSpeech&&!autoTurn))
             val transcript=SpeechSegments()
-            // Only manual capture owns its endpoint. Auto Conversation and hold
-            // must still finish an utterance as before.
-            val window=manualWindow
-            fun downgradeAudioSource(segment:String){
-                if(!window.useCompatibility())return
-                if(purpose=="dictation")resumeNativeDictation(language,allowSystemRecognition,segment,reconnects,onResult,
-                    reusable=engine,cleanCompletion=true)
-                else resumeWorkspaceSpeech(purpose,language,allowSystemRecognition,segment,reconnects,onResult,
-                    reusable=engine,cleanCompletion=true)
-            }
             val endpoint=SpeechReconnectPolicy.Attempt()
             var awaitingFinal=false
             fun progress(raw:String)=raw.isNotBlank()&&sessionSegments.preview(raw)!=sessionSegments.text()
@@ -270,13 +261,6 @@ internal class AksaraSpeechInput(private val context:Context){
             }
             fun renew(segment:String){
                 val clean=segment.trim()
-                if(pcmInput!=null){
-                    // A descriptor-backed segmented session should finish only
-                    // at EOF. Early terminal callbacks are an OEM compatibility
-                    // issue, not normal boundaries to keep reconnecting through.
-                    downgradeAudioSource(clean)
-                    return
-                }
                 val advanced=progress(clean)
                 val retries=if(advanced)0 else reconnects
                 if(purpose=="dictation"){
@@ -303,23 +287,21 @@ internal class AksaraSpeechInput(private val context:Context){
                     if(!current())return
                     endpoint.ready()
                     recognitionReady=true
-                    if(!stopping&&pcmInput!=null){
-                        timeout?.let(handler::removeCallbacks);timeout=null
-                    }else if(!stopping&&(purpose=="dictation"||(workspaceSpeech&&!autoTurn)))armTimeout(token,65_000L)
+                    if(!stopping&&(purpose=="dictation"||(workspaceSpeech&&!autoTurn)))armTimeout(token,65_000L)
                 }
                 private var speechStarted=false
                 private var receivedSegments=false
                 override fun onBeginningOfSpeech(){if(current()&&!stopping){
                     speechStarted=true;recognitionReady=true;awaitingFinal=false
                     endpoint.ready()
-                    if(pcmInput==null&&(purpose=="dictation"||(workspaceSpeech&&!autoTurn)))armTimeout(token,65_000L)
+                    if(purpose=="dictation"||(workspaceSpeech&&!autoTurn))armTimeout(token,65_000L)
                 }}
                 override fun onRmsChanged(rmsdB:Float){
                     if(!current()||stopping||!rmsdB.isFinite())return
                     level=((rmsdB+2f)/12f).coerceIn(0f,1f)
                     // A segmented service may have no text for minutes. Sample its
                     // heartbeat without posting a timer for every audio frame.
-                    if(pcmInput==null&&!awaitingFinal&&(purpose=="dictation"||(workspaceSpeech&&!autoTurn))&&
+                    if(!awaitingFinal&&(purpose=="dictation"||(workspaceSpeech&&!autoTurn))&&
                         endpoint.heartbeat(SystemClock.elapsedRealtime()))armTimeout(token,65_000L)
                 }
                 override fun onBufferReceived(buffer:ByteArray?){}
@@ -338,7 +320,7 @@ internal class AksaraSpeechInput(private val context:Context){
                         updateDictationPartial(raw)
                         if(!stopping&&raw.isNotBlank()){
                             recognitionReady=true
-                            if(pcmInput==null&&!awaitingFinal)armTimeout(token,65_000L)
+                            if(!awaitingFinal)armTimeout(token,65_000L)
                         }
                     }else if(workspaceSpeech)updateWorkspacePartial(raw) else partial=transcript.preview(raw)
                 }}
@@ -352,7 +334,7 @@ internal class AksaraSpeechInput(private val context:Context){
                             updateDictationPartial("")
                             if(!stopping&&pendingDictationSegment.isNotBlank()){
                                 recognitionReady=true
-                                if(pcmInput==null)armTimeout(token,65_000L)
+                                armTimeout(token,65_000L)
                             }
                         }
                     }
@@ -387,10 +369,6 @@ internal class AksaraSpeechInput(private val context:Context){
                     }
                     val pending=if(workspaceSpeech)pendingWorkspaceSegment else pendingDictationSegment
                     val reusableSilence=SpeechReconnectPolicy.reusableAfterDictationError(code)
-                    if(pcmInput!=null&&window.rejectsDescriptor(code,recognitionReady)){
-                        downgradeAudioSource(pending)
-                        return
-                    }
                     val failure=when(code){
                         SpeechRecognizer.ERROR_NO_MATCH,SpeechRecognizer.ERROR_SPEECH_TIMEOUT->"No speech recognized"
                         SpeechRecognizer.ERROR_SERVER_DISCONNECTED->"Speech service disconnected. Retry or choose system recognition."
@@ -425,7 +403,7 @@ internal class AksaraSpeechInput(private val context:Context){
                         startAttempt(purpose,language.substringBefore('-'),allowSystemRecognition,reconnects,onResult)
                         return
                     }
-                    if((languageError||code==SpeechRecognizer.ERROR_SERVER_DISCONNECTED||code==SpeechRecognizer.ERROR_CLIENT||(code==SpeechRecognizer.ERROR_NO_MATCH||code==SpeechRecognizer.ERROR_SPEECH_TIMEOUT))&&!allowSystemRecognition&&offerAdaptiveRecovery(purpose,language,onResult,automatic=safeToFallback))return
+                    if((languageError||code==SpeechRecognizer.ERROR_SERVER_DISCONNECTED||code==SpeechRecognizer.ERROR_CLIENT||(code==SpeechRecognizer.ERROR_NO_MATCH||code==SpeechRecognizer.ERROR_SPEECH_TIMEOUT))&&!allowSystemRecognition&&offerSystemRecovery(purpose,language,onResult,automatic=safeToFallback))return
                     error=when(code){
                         SpeechRecognizer.ERROR_NO_MATCH,SpeechRecognizer.ERROR_SPEECH_TIMEOUT->"No speech recognized"
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS->"Microphone permission required"
@@ -439,6 +417,7 @@ internal class AksaraSpeechInput(private val context:Context){
             })
             // Keep Auto Conversation's shorter end-of-turn detection; only
             // manual capture should prefer waiting through longer pauses.
+            val longManualPause=purpose=="dictation"||(workspaceSpeech&&!autoTurn)
             val intent=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE,language)
@@ -457,36 +436,10 @@ internal class AksaraSpeechInput(private val context:Context){
                     intent.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH,RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
                     intent.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,arrayListOf("ms-MY","en-US"))
                 }
-                val capture=if(window.shouldUseDescriptor(segmented))AndroidSpeechPcmInput.open() else null
-                if(longManualPause&&capture==null)window.useCompatibility()
-                pcmInput=capture
-                val request=if(capture!=null)Intent(intent).also(capture::configure) else intent
-                try{
-                    // Record first so the pipe has input as soon as the service
-                    // opens it. The writer never blocks the UI.
-                    capture?.start{incompatible->
-                        handler.post{
-                            if(generation==token&&pcmInput===capture&&!stopping){
-                                val segment=if(workspaceSpeech)pendingWorkspaceSegment else pendingDictationSegment
-                                // This is not a terminal callback: retire the busy
-                                // client before the one compatibility attempt.
-                                if(incompatible)closePcmAndRestartCompatibility(purpose,language,allowSystemRecognition,segment,reconnects,onResult)
-                                else if(purpose=="dictation")resumeNativeDictation(language,allowSystemRecognition,segment,reconnects,onResult,
-                                    terminalFailure="Android microphone input stopped")
-                                else resumeWorkspaceSpeech(purpose,language,allowSystemRecognition,segment,reconnects,onResult,
-                                    terminalFailure="Android microphone input stopped")
-                            }
-                        }
-                    }
-                    engine.startListening(request)
-                    if(generation==token&&(!recognitionReady||capture==null))armTimeout(token,65_000L,finishFirst=purpose=="hold")
-                }catch(_:Exception){
-                    if(capture!=null&&generation==token){
-                        closePcmAndRestartCompatibility(purpose,language,allowSystemRecognition,"",reconnects,onResult)
-                        return
-                    }
+                try{engine.startListening(intent);if(generation==token)armTimeout(token,65_000L,finishFirst=purpose=="hold")}
+                catch(_:Exception){
                     if(workspaceSpeech&&nativeContinuation)finishWorkspaceSpeech(pendingWorkspaceSegment,onResult,"Speech recognizer unavailable")
-                    else {release();if(!nativeContinuation&&!allowSystemRecognition&&offerAdaptiveRecovery(purpose,language,onResult))return;error="Speech recognizer unavailable"}
+                    else {release();if(!nativeContinuation&&!allowSystemRecognition&&offerSystemRecovery(purpose,language,onResult))return;error="Speech recognizer unavailable"}
                 }
             }
             if(Build.VERSION.SDK_INT>=33&&!allowSystemRecognition&&purpose!="hold"&&!reuseSupport){
@@ -504,7 +457,7 @@ internal class AksaraSpeechInput(private val context:Context){
                         val downloadable=support.supportedOnDeviceLanguages.any(matches)
                         if(!installed&&(pending||downloadable)){
                             val requested=!pending&&runCatching{engine.triggerModelDownload(intent)}.isSuccess
-                            release();if(offerAdaptiveRecovery(purpose,language,onResult))return
+                            release();if(offerSystemRecovery(purpose,language,onResult))return
                             error=when{pending->"Speech model download pending";requested->"Speech model requested. Retry when Android finishes.";else->"On-device language model unavailable"}
                         }else {
                             // Only enable switching when both exact/base language assets are reported installed.
@@ -521,55 +474,9 @@ internal class AksaraSpeechInput(private val context:Context){
             return true
         }catch(e:Exception){
             if(workspaceSpeech&&nativeContinuation)finishWorkspaceSpeech(pendingWorkspaceSegment,onResult,"Speech recognizer unavailable")
-            else {release();if(!nativeContinuation&&!allowSystemRecognition&&offerAdaptiveRecovery(purpose,language,onResult))return true;error="Speech recognizer unavailable"}
+            else {release();if(!nativeContinuation&&!allowSystemRecognition&&offerSystemRecovery(purpose,language,onResult))return true;error="Speech recognizer unavailable"}
             return false
         }
-    }
-    private fun closePcmAndRestartCompatibility(purpose:String,language:String,system:Boolean,segment:String,reconnects:Int,onResult:(String)->Unit){
-        if(!manualWindow.useCompatibility())return
-        if(purpose=="dictation")resumeNativeDictation(language,system,segment,reconnects,onResult)
-        else resumeWorkspaceSpeech(purpose,language,system,segment,reconnects,onResult)
-    }
-    private fun startOffline(app:Application,purpose:String,language:String,onResult:(String)->Unit):Boolean{
-        val recorder=VoiceNoteRecorder(context)
-        recorder.start()
-        if(recorder.phase!="recording"){error=recorder.error?:"Could not start offline capture";recorder.cancel();return false}
-        val token=++generation
-        offlineRecorder=recorder;offlineLanguage=language.substringBefore('-')
-        owner=purpose;recognitionReady=true;partial=if(purpose=="dictation")committed else "";level=0f;stopping=false;result=onResult
-        offlineMonitor=scope.launch{
-            while(generation==token&&owner==purpose&&!stopping){
-                level=recorder.level
-                if(recorder.phase=="idle"){finishOffline(app);break}
-                delay(100L)
-            }
-        }
-        return true
-    }
-    private fun finishOffline(app:Application){
-        val recorder=offlineRecorder?:return
-        if(stopping)return
-        stopping=true;level=0f
-        offlineMonitor?.cancel();offlineMonitor=null
-        recorder.finish()
-        val file=recorder.file
-        if(file==null){val reason=recorder.error?:"No speech recorded";release();error=reason;return}
-        val token=generation
-        // The Android recognition timer is not a Whisper deadline. Local decoding
-        // already bounds PCM chunks and cancellation belongs to this session.
-        timeout?.let(handler::removeCallbacks);timeout=null
-        val job=scope.launch(start=CoroutineStart.LAZY){
-            try{
-                val text=OfflineSpeechModels.transcribe(app,file,offlineLanguage,fallbackModel=true)
-                if(generation==token){
-                    val callback=result
-                    val delivered=if(owner=="dictation")sessionSegments.preview(text) else text
-                    offlineJob=null;release();callback?.invoke(delivered)
-                }
-            }catch(e:CancellationException){throw e}
-            catch(e:Exception){if(generation==token){val purpose=owner;val callback=result;val language=offlineLanguage;offlineJob=null;release();error=e.message?.take(160)?: "Offline speech recognition failed";if(purpose!=null&&callback!=null)offerSystemRecovery(purpose,language,callback,false)}}
-        }
-        offlineJob=job;job.start()
     }
     private fun best(bundle:Bundle?):String=bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
     private fun armTimeout(token:Long,delay:Long,finishFirst:Boolean=false){
@@ -577,10 +484,10 @@ internal class AksaraSpeechInput(private val context:Context){
         val task=Runnable{if(generation==token&&owner!=null){
             val purpose=owner!!
             val callback=result
-            if(!stopping&&purpose=="dictation"&&offlineRecorder==null&&callback!=null){
+            if(!stopping&&purpose=="dictation"&&sherpaCapture==null&&callback!=null){
                 resumeNativeDictation(attemptLanguage,attemptSystem,pendingDictationSegment,attemptReconnects,callback,
                     terminalFailure="Speech recognition timed out")
-            }else if(isWorkspaceSpeech(purpose)&&offlineRecorder==null&&callback!=null){
+            }else if(isWorkspaceSpeech(purpose)&&sherpaCapture==null&&callback!=null){
                 if(stopping)finishWorkspaceSpeech(pendingWorkspaceSegment,callback)
                 else resumeWorkspaceSpeech(purpose,attemptLanguage,attemptSystem,pendingWorkspaceSegment,attemptReconnects,callback)
             }else if(finishFirst&&!stopping)finish() else {
@@ -596,6 +503,7 @@ internal class AksaraSpeechInput(private val context:Context){
     }
     fun finish(){
         if(owner==null||stopping)return
+        sherpaCapture?.let{stopping=true;level=0f;it.finish();return}
         if(probing||preparingDictation){
             val callback=result
             if(isWorkspaceSpeech(owner)&&callback!=null){
@@ -607,13 +515,9 @@ internal class AksaraSpeechInput(private val context:Context){
             if(draft.isNotBlank())callback?.invoke(draft) else error="Speech recognition not ready"
             return
         }
-        if(offlineRecorder!=null){finishOffline(context.applicationContext as Application);return}
         stopping=true;level=0f
         armTimeout(generation,8000L)
-        runCatching{
-            val capture=pcmInput
-            if(capture!=null)capture.finish() else recognizer?.stopListening()
-        }.onFailure{
+        runCatching{recognizer?.stopListening()}.onFailure{
             val callback=result
             if(isWorkspaceSpeech(owner)&&callback!=null)finishWorkspaceSpeech(pendingWorkspaceSegment,callback,"Could not finish recognition")
             else {
@@ -623,32 +527,17 @@ internal class AksaraSpeechInput(private val context:Context){
             }
         }
     }
-    fun cancel(){release();error=null;recovery=null;localRetry=null}
+    fun cancel(){release();error=null;recovery=null}
     private fun release(clearTranscript:Boolean=true,retainLease:Boolean=false){
         generation++;probing=false;recognitionReady=false;continuingDictation=false;pendingDictationSegment="";pendingWorkspaceSegment=""
         if(clearTranscript)committed=""
         timeout?.let(handler::removeCallbacks);timeout=null
-        offlineMonitor?.cancel();offlineMonitor=null
-        offlineJob?.cancel();offlineJob=null
-        offlineRecorder?.cancel();offlineRecorder=null
-        pcmInput?.close();pcmInput=null
+        sherpaCapture?.finish();sherpaCapture=null
+        sherpaJob?.cancel();sherpaJob=null
         val engine=recognizer;recognizer=null
         owner=null;partial="";level=0f;stopping=false;result=null
         engine?.let{runCatching{it.cancel()};runCatching{it.destroy()}}
         if(!retainLease)VoiceCaptureOwner.lease.release(this)
-    }
-}
-
-/** A manual user turn never alternates between descriptor and compatibility. */
-internal class ManualSpeechWindow {
-    private var compatibility=false
-    fun shouldUseDescriptor(segmented:Boolean)=segmented&&!compatibility
-    fun rejectsDescriptor(code:Int,ready:Boolean)=
-        SpeechReconnectPolicy.reusableAfterDictationError(code)||(!ready&&code==SpeechRecognizer.ERROR_CLIENT)
-    fun useCompatibility():Boolean {
-        if(compatibility)return false
-        compatibility=true
-        return true
     }
 }
 
@@ -668,7 +557,6 @@ internal object SpeechReconnectPolicy {
         }
     }
 
-    // Silence on the old OEM-owned endpoint must not reset this budget.
     const val DICTATION_RECONNECT_LIMIT=2
     fun dictationDelay(attempts:Int):Long?=when(attempts){
         0->200L

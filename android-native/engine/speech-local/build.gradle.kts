@@ -1,18 +1,18 @@
 plugins { id("com.android.library"); id("org.jetbrains.kotlin.android") }
-val whisperSource=providers.gradleProperty("aksaraWhisperSource").orNull
+val sherpaBundle = providers.gradleProperty("aksaraSherpaBundle").orNull
 android {
     namespace = "my.aksara.engine.speechlocal"
     compileSdk = 35
-    defaultConfig {
-        minSdk = 31
-        if(whisperSource!=null){
-            ndk { abiFilters += "arm64-v8a" }
-            externalNativeBuild { cmake { arguments += listOf("-DWHISPER_SOURCE_DIR=$whisperSource","-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"); targets += "aksara_whisper_jni" } }
+    defaultConfig { minSdk = 31 }
+    if (sherpaBundle != null) {
+        require(file("$sherpaBundle/jniLibs/arm64-v8a/libaksara_speech_local_jni.so").isFile &&
+            file("$sherpaBundle/assets/speech/scicom-v1/encoder.int8.onnx").isFile) {
+            "Prepare the pinned Sherpa bundle before assembling the test APK"
         }
-    }
-    if(whisperSource!=null){
-        ndkVersion="29.0.13113456"
-        externalNativeBuild { cmake { path=file("src/main/cpp/whisper/CMakeLists.txt");version="3.22.1" } }
+        sourceSets.getByName("main").apply {
+            assets.srcDir("$sherpaBundle/assets")
+            jniLibs.srcDir("$sherpaBundle/jniLibs")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

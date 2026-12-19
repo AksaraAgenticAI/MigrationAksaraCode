@@ -503,7 +503,7 @@ test("Post-install dashboard, Agentic AI, notification glass and Linux Git PATH 
   assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/core/linux/AksaraLinuxRuntime.kt"),/aksara-path\.sh/);
 });
 
-// The app exposes the speech contract; the native Whisper library remains opt-in.
+// The app exposes the speech contract; the bundled Sherpa runtime is pinned.
 test("local inference remains gated and native speech binaries require an explicit source pin",()=>{
   const modules=["runtime","voice","knowledge-graph"];
   assert.ok(!fs.existsSync(path.join(__dirname,"../android-native/engine/avatar")),"retired avatar module must not remain");
@@ -515,13 +515,12 @@ test("local inference remains gated and native speech binaries require an explic
   assert.doesNotMatch(gradle.replace(gate,""),/project\s*\(\s*["']:engine:local-inference["']/);
   assert.match(gradle,/implementation\(project\(":engine:speech-local"\)\)/);
   const speech=read("android-native/engine/speech-local/build.gradle.kts");
-  assert.match(speech,/providers\.gradleProperty\("aksaraWhisperSource"\)\.orNull/);
-  assert.match(speech,/if\(whisperSource!=null\)\{[\s\S]*?externalNativeBuild/);
-  const manifest=JSON.parse(read("android-native/app/src/main/assets/voice-model-candidates.json"));
-  assert.equal(manifest.status,"approved");
-  assert.equal(manifest.models[0].status,"approved");
-  assert.deepEqual(manifest.models.map(row=>row.id),["whisper-base-q5"]);
-  assert.equal(manifest.models[0].file,"ggml-base-q5_1.bin");
+  assert.ok(speech.includes('providers.gradleProperty("aksaraSherpaBundle")'));
+  assert.ok(speech.includes('jniLibs.srcDir'));
+  const build=read(".github/workflows/aksara-cortex-preview.yml");
+  assert.ok(build.includes("prepare_bundled_speech.py prepare"));
+  assert.ok(build.includes("prepare_bundled_speech.py verify"));
+  assert.doesNotMatch(build,/aksaraWhisperSource|whisper\.cpp/);
   assert.match(gradle,/java\.srcDir\(if \(enableLocalGenerative\) "src\/localGenerative\/java" else "src\/noLocalGenerative\/java"\)/);
   for(const m of modules){
     assert.doesNotMatch(read("android-native/engine/"+m+"/build.gradle.kts"),/project\s*\(\s*["']:engine:(?:local-inference|speech-local)["']/);

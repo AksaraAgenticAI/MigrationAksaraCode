@@ -2,12 +2,13 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const root=path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
-test("recording completion uses local or explicit per-file transcription; send preserves audio",()=>{
- const notes=read("feature/chat/VoiceNotesContent.kt"),file=read("feature/voice/VoiceFileTranscription.kt");
+test("recording completion transcribes locally; send preserves audio",()=>{
+ const notes=read("feature/chat/VoiceNotesContent.kt"),local=read("feature/voice/BundledSpeech.kt");
  assert.match(notes,/autoTranscribedPath!=file.absolutePath/);
- assert.match(notes,/pendingAudio=file/);
- assert.match(notes,/VoiceFileTranscription.transcribe\(file,consented=true\)/);
- assert.match(file,/require\(consented&&eligible\(file\)\)/);
+ assert.match(notes,/transcript\.isBlank\(\)&&transcriptionJob==null\)transcribeFile\(file\)/);
+ assert.match(notes,/BundledSpeech\.transcribe\(app,file,/);
+ assert.doesNotMatch(notes,/VoiceFileTranscription/);
+ assert.match(local,/SherpaOnnxNative\.open\(/);
  const use=notes.slice(notes.indexOf("fun useTranscript"),notes.indexOf("RegisterWorkspaceCancellation"));
  const save=use.indexOf("store.save(capturedTranscript,audio)"),send=use.lastIndexOf("onUseTranscript(text)");
  assert.ok(save>=0&&send>save,"recorded audio must be saved before its transcript is handed off");

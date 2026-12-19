@@ -43,7 +43,7 @@ test("speech disconnect recovery is bounded and never silently opts into system 
  assert.match(retries,/generation==released&&owner==purpose[\s\S]*startAttempt\(purpose,language,system,nextFailures/);
  assert.match(v,/timeout\?\.let\(handler::removeCallbacks\)/);
  assert.match(v,/allowSystemRecognition=true,finishOnUtterance=finishOnUtterance,onResult=request.callback/);
- assert.doesNotMatch(retries,/offerAdaptiveRecovery|offerSystemRecovery|startOffline/);
+ assert.doesNotMatch(retries,/offerSystemRecovery|startSherpa/);
 });
 
 test("voice and session overlays retain actual parent; routine notices reuse island",()=>{
@@ -54,7 +54,7 @@ test("voice and session overlays retain actual parent; routine notices reuse isl
  assert.doesNotMatch(s,/android\.widget\.Toast\.makeText/);
 });
 
-test("dictation reconnects through the same Android mode and does not require Whisper",()=>{
+test("dictation reconnects through the same Android mode without changing the Android engine",()=>{
  const v=read("feature/voice/AksaraSpeechInput.kt");
  const error=v.slice(v.indexOf("override fun onError(code:Int)"),v.indexOf("val safeToFallback"));
  assert.match(error,/SpeechReconnectPolicy\.dictationRecoverable\(code\)[\s\S]*resumeNativeDictation\(language,allowSystemRecognition,pendingDictationSegment,reconnects,onResult,\s*reusable=engine.takeIf\{reusableSilence\},terminalFailure=failure\)[\s\S]*return/);
@@ -64,7 +64,7 @@ test("dictation reconnects through the same Android mode and does not require Wh
  assert.match(retry,/nativeContinuation=true,reusable=reusable/);
  assert.match(retry,/cleanCompletion&&reusable!=null/);
  assert.match(retry,/recognizer=reusable[\s\S]*handler.postDelayed\(retry,delay\)/);
- assert.doesNotMatch(retry,/offerAdaptiveRecovery|offerSystemRecovery|startOffline/);
+ assert.doesNotMatch(retry,/offerSystemRecovery|startSherpa/);
  assert.match(v,/ERROR_SERVER_DISCONNECTED,SpeechRecognizer.ERROR_RECOGNIZER_BUSY/);
  assert.match(v,/0->200L\s+1->750L\s+else->null/);
 });
@@ -104,7 +104,7 @@ test("workspace dictation captures through pauses; automatic translation release
  const translation=read("feature/chat/LocalConversationTranslation.kt");
  assert.match(notes,/if\(mode=="record"\)\{[^}]*recorder.start\(\)\}\s+else speech.start\("notes"\)/);
  assert.match(v,/val autoTurn=workspaceSpeech&&finishOnUtterance/);
- assert.match(v,/val segmented=Build.VERSION.SDK_INT>=33&&longManualPause/);
+ assert.match(v,/val segmented=Build.VERSION.SDK_INT>=33&&\(purpose=="dictation"\|\|\(workspaceSpeech&&!autoTurn\)\)/);
  assert.match(v,/pendingWorkspaceSegment=transcript.preview\(raw\)\s+partial=sessionSegments.preview\(pendingWorkspaceSegment\)/);
  assert.match(v,/private fun finishWorkspaceSpeech[\s\S]*val text=sessionSegments.preview\(segment\)\s+release\(\)[\s\S]*if\(text.isNotBlank\(\)\)onResult\(text\)/);
  assert.match(v,/if\(autoTurn&&clean.isNotBlank\(\)\)[\s\S]*finishWorkspaceSpeech\(clean,onResult\)[\s\S]*else\{\s*resumeWorkspaceSpeech\(purpose,language,allowSystemRecognition,clean,retries,onResult,/);
@@ -173,16 +173,15 @@ test("combined QA selects the shared Android input without Cortex-specific sourc
  }
 });
 
-test("manual Android Speech owns a segmented PCM endpoint without changing Auto Conversation",()=>{
+test("Sherpa resets utterances without a second Android recognizer session",()=>{
  const speech=read("feature/voice/AksaraSpeechInput.kt");
- const pcm=read("feature/voice/AndroidSpeechPcmInput.kt");
- assert.match(speech,/val longManualPause=purpose=="dictation"\|\|\(workspaceSpeech&&!autoTurn\)/);
- assert.match(speech,/shouldUseDescriptor\(segmented\)\)AndroidSpeechPcmInput\.open/);
- assert.match(pcm,/EXTRA_SEGMENTED_SESSION, RecognizerIntent\.EXTRA_AUDIO_SOURCE/);
- assert.match(pcm,/intent\.removeExtra\(RecognizerIntent\.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS\)/);
- assert.match(speech,/if\(capture!=null\)capture\.finish\(\) else recognizer\?\.stopListening\(\)/);
- assert.match(speech,/generation\+\+;probing=false[\s\S]*pcmInput\?\.close\(\);pcmInput=null/);
- assert.match(speech,/generation==token&&pcmInput===capture&&!stopping/);
- assert.match(speech,/if\(!stopping&&pcmInput!=null\)\{\s*timeout\?\.let\(handler::removeCallbacks\);timeout=null/);
- assert.doesNotMatch(pcm,/FileOutputStream|createTempFile|Whisper/);
+ const bundled=read("feature/voice/BundledSpeech.kt");
+ assert.ok(speech.includes("BundledSpeech.engine(context)==SpeechEngine.SHERPA"));
+ assert.ok(speech.includes("sherpaCapture?.let{stopping=true;level=0f;it.finish();return}"));
+ assert.ok(speech.includes("VoiceCaptureOwner.lease.acquire(capture)"));
+ assert.ok(speech.includes("job.invokeOnCompletion"));
+ assert.doesNotMatch(speech,/EXTRA_AUDIO_SOURCE|AndroidSpeechPcmInput/);
+ assert.equal((bundled.match(/record\.startRecording\(\)/g)||[]).length,1);
+ assert.ok(bundled.includes("appendSpeech(text, completed)"));
+ assert.ok(bundled.includes("decoder.resetUtterance()"));
 });

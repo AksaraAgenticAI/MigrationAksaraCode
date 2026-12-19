@@ -81,18 +81,15 @@ test('ordinary opening chat keeps opted-in Dreaming context without a greeting f
   assert.match(payload, /ordinaryQuestionOnly=personalRoute==null&&!adaptiveContextAllowed/);
 });
 
-test('Whisper microphone keeps capture until confirm or an actual recorder stop', () => {
+test('Sherpa microphone keeps capturing across decoder endpoints and drains Stop', () => {
   const voice='android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/';
+  const capture=fs.readFileSync(voice+'BundledSpeech.kt','utf8');
   const input=fs.readFileSync(voice+'AksaraSpeechInput.kt','utf8');
-  const recorder=fs.readFileSync(voice+'VoiceNoteRecorder.kt','utf8');
-  const start=input.slice(input.indexOf('private fun startOffline'),input.indexOf('private fun finishOffline'));
-  const finish=input.slice(input.indexOf('private fun finishOffline'),input.indexOf('private fun best'));
-  assert.match(start,/VoiceNoteRecorder\(context\)/);
-  assert.match(start,/phase=="idle"\)\{finishOffline\(app\)/);
-  assert.doesNotMatch(start,/elapsedMs|armTimeout|DurationMs/);
-  assert.doesNotMatch(recorder,/setMaxDuration|setMaxFileSize/);
-  assert.doesNotMatch(finish,/armTimeout|withTimeout/);
-  assert.match(finish,/OfflineSpeechModels\.transcribe\(app,file,offlineLanguage,fallbackModel=true\)/);
-  assert.match(finish,/sessionSegments\.preview\(text\)/);
-  assert.match(input,/offlineJob\?\.cancel\(\)/);
+  assert.ok(capture.includes('while (!finishRequested.get())'));
+  assert.ok(capture.includes('decoder.resetUtterance()'));
+  assert.ok(capture.includes('if (autoTurn && text.isNotBlank()) return@decode'));
+  assert.ok(capture.includes('decoder.finish()'));
+  assert.ok(input.includes('sherpaJob?.cancel()'));
+  assert.ok(input.includes('if(generation==token&&!stopping)'));
+  assert.ok(!capture.slice(capture.indexOf('internal class SherpaMicCapture')).includes('VoiceNoteRecorder'));
 });

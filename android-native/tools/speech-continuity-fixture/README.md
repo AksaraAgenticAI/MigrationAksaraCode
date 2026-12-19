@@ -4,6 +4,7 @@ Android, PCM and offline-speech doubles. Run `bash run.sh` from any directory wi
 `KOTLIN_COMPILER_CP` set to the Kotlin 2.1.21 standalone compiler/runtime JARs
 (including kotlinx-coroutines-core-jvm, without android.jar). Pass a different
 baseline SHA as argument one if needed. Default baseline is the post-#253 main.
+This is the archived Android-only #254 comparison, pinned to the exact historical patch.
 
 This fake OEM simulates a speech-timeout/no-match terminal after a three-second
 pause on its microphone-owned path. With descriptor support it emits segments,
