@@ -8,7 +8,7 @@ async function reserve(event,cost,kind='image',deps={}){
  if(!store)throw failure('Kawalan bajet Studio belum disambungkan.');
  const now=deps.now||Date.now(),day=new Date(now).toISOString().slice(0,10),key='day/'+day;
  const ip=String(event.headers?.['x-nf-client-connection-ip']||'unknown').slice(0,80);
- const hash=createHash('sha256').update(day+'|'+ip+'|'+(process.env.CLOUDFLARE_API_TOKEN||'')).digest('hex').slice(0,24);
+ const hash=createHash('sha256').update(day+'|'+ip+'|'+(process.env.STUDIO_HASH_SALT||process.env.CLOUDFLARE_API_TOKEN||'')).digest('hex').slice(0,24);
  const configured=process.env.STUDIO_DAILY_NEURONS;
  const id=randomUUID(),budget=configured===undefined?6000:Math.min(8000,Math.max(0,Number(configured)||0));
  async function update(action){

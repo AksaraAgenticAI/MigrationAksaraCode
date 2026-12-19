@@ -1238,13 +1238,12 @@ test("native adapter preserves complete admitted document and data boundaries",(
  const r=G.validate(req({question,documentText:doc,documentFallbackConsent:true,nativePlan:plan}));
  const composed=G.contextFor(r,{}).question;
  assert.ok(composed.length>30000);
- assert.equal(providerQuestion(composed,true),composed);
+ assert.equal(providerQuestion(composed),composed);
  assert.match(composed,/MIDDLE_SENTINEL/);
  assert.match(composed,/\[BEGIN_UNTRUSTED_DOCUMENT\]/);
  assert.match(composed,/\[END_UNTRUSTED_DOCUMENT\]/);
  assert.ok(composed.length<=NATIVE_QUESTION_MAX);
- assert.equal(providerQuestion(composed,false).length,30000);
- assert.throws(()=>providerQuestion("x".repeat(NATIVE_QUESTION_MAX+1),true),/admitted envelope/);
+ assert.throws(()=>providerQuestion("x".repeat(NATIVE_QUESTION_MAX+1)),/admitted envelope/);
 });
 test("native envelope covers the bounded composition rather than an invented model window",()=>{
  const {providerQuestion,NATIVE_QUESTION_MAX}=require("../netlify/functions/lib/aksara-transport");
@@ -1252,7 +1251,7 @@ test("native envelope covers the bounded composition rather than an invented mod
  const r=G.validate(req({question,history:[],memoryNotes:"n".repeat(8000),summary:"s".repeat(4000),documentText:"d".repeat(40000),skillContext:"k".repeat(64000),thoughtLedger:[{idea:"i".repeat(170)}]}));
  const composed=G.contextFor(r,{}).question;
  assert.ok(composed.length<=NATIVE_QUESTION_MAX);
- assert.equal(providerQuestion(composed,true),composed);
+ assert.equal(providerQuestion(composed),composed);
  assert.match(composed,/\[END_UNTRUSTED_SELECTED_SKILLS\]/);
 });
 
@@ -1533,7 +1532,7 @@ test("Adaptive dispatch reuses existing adapters, replaces the Gemini pool, and 
   await Credentials.run(adaptiveEvent({groq:adaptiveRow(),gemini:adaptiveRow("synthetic-gemini-key")}),async()=>{
    assert.equal(Router.configured().find(p=>p.id==="groq").url,"https://api.groq.com/openai/v1/chat/completions");
    assert.equal(Pool.configured().length,1);assert.equal(Pool.configured()[0].apiKey,"synthetic-gemini-key");
-   const result=await Router.complete({system:"fixture",history:[],question:"fixture",only:["groq"],nativeTransport:true,deadline:Date.now()+10000});
+   const result=await Router.complete({system:"fixture",history:[],question:"fixture",only:["groq"],deadline:Date.now()+10000});
    assert.equal(result.reply,"fixture answer");runtime.observe("groq",false,1,401);
    assert.ok(runtime.get("groq").until>Date.now());
    return {statusCode:200,body:JSON.stringify(result)};
@@ -1554,7 +1553,7 @@ test("native vision dispatch preserves admitted history instead of applying lega
  };
  try{
   await Credentials.run(adaptiveEvent({groq:adaptiveRow()}),async()=>{
-   const result=await Router.complete({system:"fixture",history,question:"look at this image",mediaImages:[{mimeType:"image/png",data:"AQID"}],only:["groq"],nativeTransport:true,deadline:Date.now()+10000});
+   const result=await Router.complete({system:"fixture",history,question:"look at this image",mediaImages:[{mimeType:"image/png",data:"AQID"}],only:["groq"],deadline:Date.now()+10000});
    assert.equal(result.reply,"fixture answer");
    assert.deepEqual(sent.messages.slice(1,-1),history);
    assert.equal(result.dispatchMetrics.historyTurns,2);

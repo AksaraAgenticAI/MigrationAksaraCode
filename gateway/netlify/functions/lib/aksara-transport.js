@@ -12,8 +12,7 @@ function boundedText(value,limit=32000){
 // The envelope is the sum of its current question and section character ceilings,
 // plus room for each trusted wrapper. It is NOT a claimed model context window.
 const NATIVE_QUESTION_MAX=32000+[1800,4500,6000,1800,1500,1500,8000,4000,1500,40000,64000,24000,16000,4000].reduce((a,b)=>a+b+512,0);
-function providerQuestion(value,nativeTransport){
- if(!nativeTransport)return boundedText(value,30000);
+function providerQuestion(value){
  if(typeof value!=="string"||value.length>NATIVE_QUESTION_MAX)
   throw Object.assign(new Error("Native composed context exceeds admitted envelope"),{status:400,reason:"native_context_envelope"});
  // Do not head/tail truncate a composed native question: this can remove

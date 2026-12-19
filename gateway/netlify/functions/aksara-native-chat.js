@@ -462,7 +462,7 @@ async function nativeResearch(r,signal,deadline,ai,authorized=r.providers||[]){
     const found=await Potential.googleFallback(query,{signal:rc.signal,deadline:Math.min(deadline,Date.now()+budget)});
     if(found?.sources?.length){result={...found,researchProvider:provider};attempts.push({provider,status:"evidence_returned"});break;}
    }else{
-    const found=await Router.complete({system:"Search the public web for the user query using only the supplied search tool. Return a concise source-grounded synthesis. Do not claim a search without tool evidence.",question:query,history:[],only:[provider],cloudflareAI:ai,nativeTransport:true,observeRuntime:false,deadline:Math.min(deadline,Date.now()+budget),timeoutMs:budget,signal:rc.signal,reasoningLevel:"low",task:"research",webIntent:{question:query,search:true,privateContext:false}});
+    const found=await Router.complete({system:"Search the public web for the user query using only the supplied search tool. Return a concise source-grounded synthesis. Do not claim a search without tool evidence.",question:query,history:[],only:[provider],cloudflareAI:ai,observeRuntime:false,deadline:Math.min(deadline,Date.now()+budget),timeoutMs:budget,signal:rc.signal,reasoningLevel:"low",task:"research",webIntent:{question:query,search:true,privateContext:false}});
     const sources=(found?.sources||[]).filter(s=>Evidence.safeUrl(s.url)).map(s=>({title:s.title,url:s.url,extract:"",kind:"provider-search",verifiedLive:false}));
     const tool=found?.toolsUsed?.find(t=>t==="browser_search"||t==="openrouter:web_search");
     if(found?.reply&&tool&&sources.length){result={sources,status:"provider-search",groundedSummary:found.reply,tool,researchProvider:provider};attempts.push({provider,status:"evidence_returned"});break;}
@@ -489,7 +489,7 @@ async function modelBenchmark(r,signal,deadline,ai,{geminiCall=gemini,routerCall
   if(signal.aborted||deadline-Date.now()<3000)break;
   const result=provider==="gemini"
    ?await geminiCall({purpose:"benchmark",history:[],files:[],media:[],effort:"low",format:"default",outputBudget:512},system,c.question,[],{signal,deadline})
-   :await routerCall({system,history:[],question:c.question,maxTokens:512,only:[provider],nativeTransport:true,cloudflareAI:ai,deadline,timeoutMs:Math.min(10000,Math.max(1,deadline-Date.now())),signal,reasoningLevel:"low",synthetic:true});
+   :await routerCall({system,history:[],question:c.question,maxTokens:512,only:[provider],cloudflareAI:ai,deadline,timeoutMs:Math.min(10000,Math.max(1,deadline-Date.now())),signal,reasoningLevel:"low",synthetic:true});
   if(result?.provider!==provider||typeof result.model!=="string"||!result.model.trim()||typeof result.reply!=="string"||!result.reply.trim()||(model&&model!==result.model))break;
   model=result.model;checks.push({name:c.name,pass:c.check(result.reply)});
  }
@@ -587,7 +587,7 @@ async function probeOneProvider(ai,id){
     const system="Ujian sambungan sintetik. Balas OK sahaja.";
     const attempt=async timeoutMs=>{
      try{
-      const result=await Router.complete({system,history:[],question,maxTokens:512,only:[id],nativeTransport:true,cloudflareAI:ai,deadline:start+budget-500,timeoutMs,signal:control.signal,reasoningLevel:"low",synthetic:true});
+      const result=await Router.complete({system,history:[],question,maxTokens:512,only:[id],cloudflareAI:ai,deadline:start+budget-500,timeoutMs,signal:control.signal,reasoningLevel:"low",synthetic:true});
       const verified=healthProbeResult(id,result,start);
       if(verified.status==="online")Potential.observe(id,"chat",verified.checkedAt,result.modelReported===false?"":verified.model);
       return verified;
@@ -645,7 +645,7 @@ async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false,preAd
   const question=intentQuestion(provider),started=Date.now();
   try{
    const result=provider==="gemini"?await gemini({...reduced,adaptiveFailoverTurn:r.equalPool},intentSystem,question,[],{signal:rc.signal,deadline:Date.now()+budget,firstBudget:budget}):
-    await Router.complete({system:intentSystem,question,history:[],maxTokens:1000,only:[provider],nativeTransport:true,attachIdentity:false,cloudflareAI:ai,deadline:Date.now()+budget,timeoutMs:budget,signal:rc.signal,reasoningLevel:"low",format:"json",task:"general"});
+    await Router.complete({system:intentSystem,question,history:[],maxTokens:1000,only:[provider],attachIdentity:false,cloudflareAI:ai,deadline:Date.now()+budget,timeoutMs:budget,signal:rc.signal,reasoningLevel:"low",format:"json",task:"general"});
    if(r.equalPool)rememberPreAdmissionFailure(preAdmissionFailures,provider,result,started);
    return result;
   }catch(error){
@@ -679,7 +679,7 @@ async function cameraVisionSearch(r,signal,deadline,searchEnabled=true,ai=null){
   if(signal?.aborted)throw new DOMException("Stopped","AbortError");
   const remaining=deadline-Date.now();if(remaining<800)break;
   try{
-   const result=id==="gemini"?await gemini(visionRequest,system,prompt,[],{signal,deadline,firstBudget:providerWindow(Math.max(1,remaining-8000),order.length-index-1,50000)}):await Router.complete({system,question:prompt,history:[],mediaInputs:r.media,only:[id],cloudflareAI:ai,nativeTransport:true,format:"json",maxTokens:500,reasoningLevel:"medium",task:"technical",deadline,timeoutMs:providerWindow(Math.max(1,remaining-8000),order.length-index-1,50000),admittedMediaRoute:candidates.find(row=>row.provider===id),signal});
+   const result=id==="gemini"?await gemini(visionRequest,system,prompt,[],{signal,deadline,firstBudget:providerWindow(Math.max(1,remaining-8000),order.length-index-1,50000)}):await Router.complete({system,question:prompt,history:[],mediaInputs:r.media,only:[id],cloudflareAI:ai,format:"json",maxTokens:500,reasoningLevel:"medium",task:"technical",deadline,timeoutMs:providerWindow(Math.max(1,remaining-8000),order.length-index-1,50000),admittedMediaRoute:candidates.find(row=>row.provider===id),signal});
    if(!result?.reply)continue;
    const value=JSON.parse(result.reply);
    if(typeof value?.visualSummary!=="string"||typeof value?.searchQuery!=="string")continue;
@@ -1016,7 +1016,7 @@ async function handler(event){
      unifiedStarted=Date.now();
      const result=provider==="gemini"?
       await gemini({...r,unifiedIntent,adaptiveFailoverTurn:true},combinedSystem,unifiedPrompt.question,nativeUnified?[{functionDeclarations:[Intent.unifiedGeminiDeclaration(clientHandoffScope)]}]:[],{signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
-      await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],nativeTransport:true,observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,attemptDeadline-Date.now()),signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
+      await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,attemptDeadline-Date.now()),signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
      if(!unifiedStreamAccepted)rememberPreAdmissionFailure(preAdmissionFailures,provider,result,unifiedStarted);
      if(!capabilityControl.signal.aborted&&result?.nativeAction)intentDecision=Intent.scopeHandoff(result.nativeAction,clientHandoffScope);
      else if(!capabilityControl.signal.aborted&&result?.reply){
@@ -1133,7 +1133,7 @@ async function handler(event){
      const fallbackQuestion=r.equalPool?question:r.imageFallback?r.q.replace(/^izin fallback imej:\s*/i,""):r.nativeMediaGrant?contextFor(reduced,{}).question:r.documentFallback?contextFor(reduced,{}).question:r.safeContextFallback?contextFor(reduced,research).question:question;
      const fallbackSystem=r.equalPool?system:r.imageFallback?systemFor(reduced)+"\nAnalisis imej yang dilampirkan sahaja. Sejarah dan memori tidak dihantar.":r.nativeMediaGrant?systemFor(reduced)+"\nAnalyze the selected media and document data only. History and saved memory are not shared.":r.documentFallback?systemFor(reduced)+"\nAnalisis teks dokumen yang dibenarkan sahaja. Sejarah dan memori tidak dihantar.":r.safeContextFallback?systemFor(reduced)+"\nSebahagian konteks tidak tersedia pada laluan ini. Jangan reka ingatan; jawab soalan semasa setakat maklumat tersedia.":system;
      dispatchMetrics=contextMetrics(fallbackSystem,fallbackQuestion,reduced.history);
-     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:r.taskRoute,taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],nativeTransport:true,observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.safeContextFallback&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
+     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:r.taskRoute,taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.safeContextFallback&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
     }
     if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
     if(answer?.reply&&(r.media.length||r.files.length)&&answer.mediaAccepted!==r.media.length+r.files.length)throw fail(502,"Provider did not accept every selected attachment.");
