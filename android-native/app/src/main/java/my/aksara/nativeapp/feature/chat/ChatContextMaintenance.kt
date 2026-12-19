@@ -1,7 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.app.Application
-import my.aksara.nativeapp.feature.voice.VoiceCaptureOwner
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -206,7 +205,7 @@ internal class ChatContextMaintenance(
             // A selected local interpreter can refine ambiguous spans. It cannot
             // replace better coverage or write data on a skipped recall turn.
             val proposal=if(extracted.any{it.slot.isBlank()&&it.kind!=DreamingKnowledge.Kind.FICTION}&&
-                !VoiceCaptureOwner.lease.active&&NativeResourceGovernor.allowExtraWork(app))try{
+                DreamingAvailability.idle&&NativeResourceGovernor.allowExtraWork(app))try{
                 withContext(Dispatchers.Default){
                     withTimeoutOrNull(2_500L){
                         if(!LocalChatRuntime.legacyMemorySelected(app))return@withTimeoutOrNull null
