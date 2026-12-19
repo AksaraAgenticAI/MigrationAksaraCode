@@ -46,16 +46,17 @@ import java.util.Locale
     var task by remember{mutableStateOf<Job?>(null)}
     var epoch by remember{mutableLongStateOf(0L)}
     var awaitingPlayback by remember{mutableStateOf(false)}
-    var silentRetries by remember{mutableIntStateOf(0)}
     val busy=speech.owner!=null||task?.isActive==true||listen.activeId!=null||pendingDirection!=null
     fun stop(){
-        epoch++;automatic=false;pendingDirection=null;nextDirection=null;awaitingPlayback=false;silentRetries=0
+        epoch++;automatic=false;pendingDirection=null;nextDirection=null;awaitingPlayback=false
         task?.cancel();task=null;speech.cancel();listen.stop();status=""
     }
     fun translate(text:String,fromRight:Boolean){
-        if(automatic)speech.cancel() // Release the microphone before opposite-side playback.
+        // Speech input has released the mic. A failed turn may supply saved
+        // text, but it must not restart the automatic conversation.
+        if(speech.error!=null){automatic=false;nextDirection=null}
         val generation=++epoch
-        silentRetries=0;original=text;translation="";target=if(fromRight)leftCode else rightCode;error=null;status="Translating"
+        original=text;translation="";target=if(fromRight)leftCode else rightCode;error=null;status="Translating"
         val source=if(fromRight)rightCode else leftCode
         val outputLanguage=target
         task=scope.launch{
@@ -93,7 +94,7 @@ import java.util.Locale
                 }
                 if(epoch!=generation||!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))return@launch
                 status=""
-                if(!speech.start("translation",voiceLocale(source).toLanguageTag()){text->translate(text,fromRight)}){
+                if(!speech.start("translation",voiceLocale(source).toLanguageTag(),finishOnUtterance=automatic){text->translate(text,fromRight)}){
                     if(speech.recoveryPurpose!="translation")automatic=false
                 }
             }catch(e:TimeoutCancellationException){if(epoch==generation){automatic=false;status="";error="Language model preparation timed out"}}
@@ -123,10 +124,8 @@ import java.util.Locale
     LaunchedEffect(speech.error,speech.recoveryPurpose){
         val failure=speech.error
         if(failure!=null&&speech.recoveryPurpose!="translation"){
-            if(automatic&&failure=="No speech recognized"&&silentRetries<1){
-                silentRetries++;val generation=epoch;delay(600L)
-                if(automatic&&epoch==generation&&speech.owner==null)start(capturingFromRight)
-            }else{automatic=false;nextDirection=null}
+            // Speech input owns the bounded retry. Do not reopen a failed turn here.
+            automatic=false;nextDirection=null
         }
     }
     LaunchedEffect(listen.activeId,awaitingPlayback){

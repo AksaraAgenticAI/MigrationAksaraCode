@@ -108,3 +108,13 @@ Retest without Whisper: say two phrases with a 3-second break, then ✓. Check b
 ### Project Gutenberg compact search
 
 Discover keeps the shared Search field for featured/downloaded titles, authors and Gutenberg IDs. Removed the separate official catalog button and its empty-state prompt; the list now follows the search with the standard dialog spacing and no placeholder row. Opening a book's source, downloading, and offline reading are unchanged. Physical layout and keyboard checks on Discover/Downloaded remain open.
+
+### Voice Notes dictation and Live Translation continuity
+
+On `cc04259`, phone QA confirmed the Chat mic was stable. Voice Notes audio recording worked, but Dictate transcript and both Live Translation modes still produced repeated restart tones. Code audit found these three paths were recreating the Android recognizer on completed speech and on silence. They now reuse a healthy client within the same turn, including for silence, and share a bounded two-retry budget. Android endpoint hints are not guarantees. The Chat mic, Voice Notes audio recorder, engine preferences, fallback consent, and translation model are unchanged.
+
+Manual dictation and manual translation preserve the transcript across segments and deliver it once on Done or on exhaustion. Automatic translation hands off a completed utterance only after releasing the mic, does not start a second recognizer during translation or playback, and starts the opposite language only after playback finishes. A failed turn does not advance the automatic conversation. The view design is unchanged.
+
+Phone tests (pending, no emulator): say two phrases with a three-second pause, then press Done in Voice Notes and manual Live Translation; verify one complete transcript and one translation. Check Done/Stop during silence and ensure no late restart. In Auto Conversation, confirm it listens again only after playback, in the opposite language, and does not hear its own TTS. Check repeated tones inside a turn separately from any tone when capture reopens for the next speaker.
+
+Connectors root grid order: GitHub | Netlify, Sentry | Notion, Skill | MCP, then full-width Google Workspace. Source review confirms the same rows, spacing, icons and routes; compact/wide previews on the phone remain pending.

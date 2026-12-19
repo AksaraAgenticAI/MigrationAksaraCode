@@ -38,11 +38,12 @@ test("Undo joins its exact owning request before canonical encrypted removal",()
 });
 test("speech disconnect recovery is bounded and never silently opts into system recognition",()=>{
  const v=read("feature/voice/AksaraSpeechInput.kt");
- assert.match(v,/SpeechReconnectPolicy.allowed\(code,reconnects,purpose,stopping,speechStarted,partial.isNotBlank\(\)\)/);
- assert.match(v,/generation==retryGeneration&&owner==purpose/);
- assert.match(v,/startAttempt\(purpose,language,allowSystemRecognition,reconnects\+1,onResult\)/);
+ const retries=v.slice(v.indexOf("private fun resumeWorkspaceSpeech"),v.indexOf("fun declineSystemRecognition"));
+ assert.match(retries,/SpeechReconnectPolicy\.dictationDelay\(reconnects\)[\s\S]*if\(delay==null\)[\s\S]*finishWorkspaceSpeech/);
+ assert.match(retries,/generation==released&&owner==purpose[\s\S]*startAttempt\(purpose,language,system,reconnects\+1/);
  assert.match(v,/timeout\?\.let\(handler::removeCallbacks\)/);
- assert.match(v,/allowSystemRecognition=true,onResult=request.callback/);
+ assert.match(v,/allowSystemRecognition=true,finishOnUtterance=finishOnUtterance,onResult=request.callback/);
+ assert.doesNotMatch(retries,/offerAdaptiveRecovery|offerSystemRecovery|startOffline/);
 });
 
 test("voice and session overlays retain actual parent; routine notices reuse island",()=>{
@@ -81,7 +82,8 @@ test("dictation only commits an attempt tail and doesn't claim readiness before 
  assert.match(v,/startingDictation:Boolean get\(\)=preparingDictation&&!continuingDictation/);
  assert.match(ui,/speech.startingDictation\)AksaraText\(uiLabel\("Starting microphone…"/);
  assert.match(ui,/speech.error\?\.takeUnless\{errorOnly\}/);
- assert.match(v,/EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,if\(purpose=="dictation"\)4_000L else 2_500L/);
+ assert.match(v,/val longManualPause=purpose=="dictation"\|\|\(workspaceSpeech&&!autoTurn\)/);
+ assert.match(v,/EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,if\(longManualPause\)4_000L else 2_500L/);
 });
 
 test("Askesis download percentage is not rendered a second time in the model sheet",()=>{
@@ -93,4 +95,30 @@ test("Askesis download percentage is not rendered a second time in the model she
  const island=read("feature/chat/AksaraWorkspaceNavigation.kt");
  assert.ok(island.includes('Askesis · $percent%'));
  assert.match(island,/cancellations\.stop\(display\.label\)/);
+});
+
+
+test("workspace dictation captures through pauses; automatic translation releases the mic before TTS",()=>{
+ const v=read("feature/voice/AksaraSpeechInput.kt");
+ const notes=read("feature/chat/VoiceNotesContent.kt");
+ const translation=read("feature/chat/LocalConversationTranslation.kt");
+ assert.match(notes,/if\(mode=="record"\)\{[^}]*recorder.start\(\)\}\s+else speech.start\("notes"\)/);
+ assert.match(v,/val autoTurn=workspaceSpeech&&finishOnUtterance/);
+ assert.match(v,/val segmented=Build.VERSION.SDK_INT>=33&&\(purpose=="dictation"\|\|\(workspaceSpeech&&!autoTurn\)\)/);
+ assert.match(v,/pendingWorkspaceSegment=transcript.preview\(raw\)\s+partial=sessionSegments.preview\(pendingWorkspaceSegment\)/);
+ assert.match(v,/private fun finishWorkspaceSpeech[\s\S]*val text=sessionSegments.preview\(segment\)\s+release\(\)[\s\S]*if\(text.isNotBlank\(\)\)onResult\(text\)/);
+ assert.match(v,/if\(autoTurn&&clean.isNotBlank\(\)\)[\s\S]*finishWorkspaceSpeech\(clean,onResult\)[\s\S]*else\{\s*resumeWorkspaceSpeech\(purpose,language,allowSystemRecognition,clean,reconnects,onResult,/);
+ assert.match(v,/if\(probing\|\|preparingDictation\)\{[\s\S]*finishWorkspaceSpeech\(pendingWorkspaceSegment,callback\)/);
+ assert.match(translation,/finishOnUtterance=automatic/);
+ assert.match(translation,/if\(speech.error!=null\)\{automatic=false;nextDirection=null\}/);
+ assert.match(translation,/awaitingPlayback&&listen.activeId==null[\s\S]*delay\(450L\);if\(automatic&&epoch==generation\)start\(direction\)/);
+ assert.doesNotMatch(translation,/silentRetries|start\(capturingFromRight\)/);
+});
+
+
+test("Connectors shows GitHub and Netlify before Sentry and Notion, then Skill and MCP",()=>{
+ const catalog=read("core/mcp/McpConnectorCatalog.kt");
+ assert.match(catalog,/Entry\("connector-github"[^\n]*\n\s*Entry\("connector-netlify"[^\n]*\n\s*Entry\("connector-sentry"[^\n]*\n\s*Entry\("connector-notion"/);
+ const dialog=read("feature/chat/AksaraConnectorsDialog.kt");
+ assert.match(dialog,/standaloneEntries.chunked\(2\)[\s\S]*AksaraButton\(uiLabel\("Skill","Kemahiran"\),onSkill[\s\S]*AksaraButton\("MCP",onMcp[\s\S]*AksaraButton\("Google Workspace"/);
 });
