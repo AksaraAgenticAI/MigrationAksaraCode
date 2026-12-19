@@ -256,7 +256,7 @@ test('a registered local directory cannot be redirected through a replacement sy
 test('shared workspace skill discovery returns only scoped, regular files',t=>{
  const project=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-skills-'));
  t.after(()=>fs.rmSync(project,{recursive:true,force:true}));
- const engine=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentEngine.kt','utf8');
+ const engine=require('./lib/cortex-engine-source.cjs').engineSource();
  const raw=engine.split('"workspace-skills","project-skills"->listOf("python3","-I","-c","""')[1].split('""".trimIndent()')[0];
  const script=raw.trimEnd().split('\n').slice(1).map(line=>line.slice(16)).join('\n');
  const skill=path.join(project,'.agents','skills','fixture');
@@ -382,7 +382,7 @@ else:
 test('project reader used by Android preserves UTF-8 and refuses escapes, links and oversized buffers',t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-project-read-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
-  const engine=fs.readFileSync('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentEngine.kt','utf8');
+  const engine=require('./lib/cortex-engine-source.cjs').engineSource();
   const script=engine.split('"project-files","project-read"->listOf("python3","-I","-c","""')[1]
     .split('""".trimIndent()')[0].replace(/^ {16}/gm,'');
   const read=name=>spawnSync('python3',['-I','-c',script,'project-read',name],{cwd:root,encoding:'utf8',timeout:4000});

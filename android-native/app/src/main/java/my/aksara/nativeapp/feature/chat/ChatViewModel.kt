@@ -554,30 +554,23 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             return false
         }
         if(routeQuestion.isBlank()||archiveMutation||!state.value.loaded)return false
-        if(pluginContext.toByteArray(Charsets.UTF_8).size>OfficialSkillLibrary.MAX_CONTEXT_BYTES){
-            mutable.update{it.copy(error="Gabungan plugin melebihi bajet konteks.")};return false
-        }
         val hasPlugin=pluginContext.isNotBlank()
-        if(selectedSkillIds.size>128||selectedSkillIds.distinct().size!=selectedSkillIds.size||selectedSkillIds.any{!SkillSelectionJournal.validId(it)}||selectedSkillIds.isNotEmpty()&&!hasPlugin){
-            mutable.update{it.copy(error="Invalid selected skill identity.")};return false
-        }
         val goalQuery=saraTurn&&SaraGoalQuery.matches(routeQuestion)
-        val saraIdentity=saraTurn&&SaraPersonalAssistant.identityQuestion(routeQuestion)&&!hasPlugin&&documentText.isBlank()&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0
-        if(goalQuery&&(hasPlugin||documentText.isNotBlank()||attachmentNames.isNotEmpty()||(media?.length()?:0)>0||(uploadedFiles?.length()?:0)>0)){
-            mutable.update{it.copy(error="Semak matlamat setempat tanpa lampiran atau plugin.")};return false
-        }
+        val uploadCount=uploadedFiles?.length()?:0
+        val hasAttachment=documentText.isNotBlank()||attachmentNames.isNotEmpty()||(media?.length()?:0)>0||uploadCount>0
+        val saraIdentity=saraTurn&&SaraPersonalAssistant.identityQuestion(routeQuestion)&&!hasPlugin&&!hasAttachment
         val nativeDeterministic=NativeExecutionIntent.matches(routeQuestion)
         // Experience only selects persona; never silently switch a private local request to cloud.
         val localOnly=LocalChatRoute.requiresLocal(forceLocal,LocalChatRoute.requested(routeQuestion),
             LocalModelUiCatalog.selectedForChat(getApplication<Application>()))
-        if(nativeDeterministic&&(hasPlugin||(uploadedFiles?.length()?:0)>0)){
-            mutable.update{it.copy(error="Native execution requires local attachments, without plugins or cloud receipts.")};return false
-        }
-        if(localOnly && !nativeDeterministic && (LocalChatRoute.question(routeQuestion).isBlank() || hasPlugin || documentText.isNotBlank() || attachmentNames.isNotEmpty() || (media?.length()?:0)>0 || (uploadedFiles?.length()?:0)>0)) {
-            mutable.update { it.copy(error="On-Device LLM currently supports text chat without attachments or plugins.") }; return false
-        }
-        if(hasPlugin && (AutonomousCore.isRequest(routeQuestion)||routeQuestion.trim().startsWith("/agent",true)||routeQuestion.trim().startsWith("/umum",true)||AutonomousCore.isLegacy(routeQuestion))){
-            mutable.update{it.copy(error="Buang plugin aktif sebelum menggunakan arahan runtime atau /umum.")};return false
+        TurnAdmission.rejection(TurnAdmission.Facts(
+            pluginContextBytes=pluginContext.toByteArray(Charsets.UTF_8).size,pluginContextLimit=OfficialSkillLibrary.MAX_CONTEXT_BYTES,
+            selectedSkillIds=selectedSkillIds,skillIdValid=SkillSelectionJournal::validId,hasPlugin=hasPlugin,goalQuery=goalQuery,
+            hasAttachment=hasAttachment,hasUploads=uploadCount>0,nativeDeterministic=nativeDeterministic,localOnly=localOnly,
+            localQuestionBlank=localOnly&&LocalChatRoute.question(routeQuestion).isBlank(),
+            runtimeCommand=AutonomousCore.isRequest(routeQuestion)||routeQuestion.trim().startsWith("/agent",true)||
+                routeQuestion.trim().startsWith("/umum",true)||AutonomousCore.isLegacy(routeQuestion)))?.let{message->
+            mutable.update{it.copy(error=message)};return false
         }
         if(!localOnly&&AutonomousTaskQueue.isControl(routeQuestion)&&AutonomousMediaService.activeId()!=null&&documentText.isBlank()&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0){
             val app=getApplication<Application>()

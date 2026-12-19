@@ -7,7 +7,7 @@ const read=name=>fs.readFileSync(name,'utf8');
 const screen=read(kotlin+'CortexPreviewScreen.kt');
 const probe=read(kotlin+'CortexPanelProbe.kt');
 const controller=read(kotlin+'CortexNativeAgentController.kt');
-const engine=read(kotlin+'CortexNativeAgentEngine.kt');
+const engine=require('./lib/cortex-engine-source.cjs').engineSource();
 const panel=read(kotlin+'CortexNativeAgentPanel.kt');
 const bridge=read(root+'assets/cortex-foundation/aksara_hermes_bridge.py');
 const doctor=read(root+'assets/cortex-foundation/aksara-doctor');

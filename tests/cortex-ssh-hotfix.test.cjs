@@ -38,7 +38,7 @@ test('SSH UI reuses the existing approval and terminal owners',()=>{
 });
 
 test('project Vault selection is local-only and manual MCP reuses the existing consent surface',()=>{
- const engine=fs.readFileSync(root+'CortexNativeAgentEngine.kt','utf8');
+ const engine=require('./lib/cortex-engine-source.cjs').engineSource();
  assert.match(manager,/if\(target\.remote\|\|slot==CortexSlot\.MAIN\|\|checking\|\|taskLocked\)return/);
  assert.match(engine,/require\(kind=="project-turn"&&project\?\.target\?\.remote==false\)/);
  assert.match(engine,/CortexProfileVault\.selected\(context,slot\)\?\.takeIf\{it\.info==expected\}/);
