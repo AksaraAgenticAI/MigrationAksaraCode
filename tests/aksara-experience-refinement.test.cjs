@@ -4,15 +4,16 @@ const fs=require('node:fs');
 const root='android-native/app/src/main/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const chat='java/my/aksara/nativeapp/feature/chat/';
-test('philosophy catalog ships 211 Malay Philosophy of Love translations with unchanged source records',()=>{
+test('philosophy catalog ships 300 offline Malay love quotations with primary texts and stable legacy IDs',()=>{
  const rows=JSON.parse(read('assets/philosophy-journey.json'));
  const love=rows.filter(q=>q.category==='Philosophy of Love');
  const other=rows.filter(q=>q.category!=='Philosophy of Love');
- assert.equal(love.length,211);
- assert.deepEqual(rows.flatMap((q,i)=>q.category==='Philosophy of Love'?[i]:[]),Array.from({length:211},(_,i)=>i+100));
- // Source metadata + order from the original English/Scots catalog at 0844dcd.
- const sourceRecords=love.map(({translation,...source})=>source);
- assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(sourceRecords)).digest('hex'),'b7fb5d337ffc589a9f5bc3a8729d3c27bb5f82a27d25ec4d67c94c048961deec');
+ assert.equal(love.length,300);
+ assert.deepEqual(rows.flatMap((q,i)=>q.category==='Philosophy of Love'?[i]:[]),[...Array.from({length:211},(_,i)=>i+100),...Array.from({length:89},(_,i)=>511+i)]);
+ const hash=value=>require('node:crypto').createHash('sha256').update(JSON.stringify(value)).digest('hex');
+ // Preserve the original sources in place, including for adjusted verse boundaries.
+ assert.equal(hash(love.slice(0,211).map(({author,work,url,category})=>({author,work,url,category}))),'255d4ff3dc9282442d6caa6faca81044ac989044717017b234961034be0ed9fe');
+ assert.equal(hash(love),'4903bacf27e754bd75d05a269ececc120d594f303c850fe695c2bc5d8a924dfa');
  assert.equal(other.length,300);
  assert.deepEqual(Object.fromEntries([...new Set(other.map(q=>q.category))].map(k=>[k,other.filter(q=>q.category===k).length])),{'Stoicism':55,'Classical Philosophy':45,'Existentialism':55,'Absurdism':40,'Eastern Philosophy':55,'Modern Philosophy':50});
  assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(other)).digest('hex'),'dffb78c5f580d64319efc338168310c64d25905badc0fcb54fd105d81033f97b');
@@ -20,19 +21,28 @@ test('philosophy catalog ships 211 Malay Philosophy of Love translations with un
  assert.equal(new Set(rows.map(q=>key(q.translation))).size,rows.length);
  for(const q of rows){assert.ok(q.author&&q.work&&q.translation);assert.match(q.url,/^https:\/\//);}
  const authors={
-  '105':['Jane Austen'],'768':['Emily Brontë'],'1041':['William Shakespeare'],'1279':['Robert Burns'],
+  '158':['Jane Austen'],'1342':['Jane Austen'],'1260':['Charlotte Brontë'],'105':['Jane Austen'],'768':['Emily Brontë'],'1041':['William Shakespeare'],'1279':['Robert Burns'],
   '2002':['Elizabeth Barrett Browning'],'3692':['Dante Gabriel Rossetti'],
   '15448':['Michael Drayton','Bartholomew Griffin'],'16950':['Christina Rossetti'],'18842':['Samuel Daniel']
  };
+ assert.equal(new Set(love.map(q=>key(q.original))).size,300);
+ assert.equal(love.filter(q=>q.url.startsWith("https://shakespeare.mit.edu/")).length,72);
  for(const q of love){
-  assert.deepEqual(Object.keys(q),['author','work','section','url','translation','category']);
+  assert.deepEqual(Object.keys(q),['author','work','section','url','translation','category','original','rights']);
+  assert.ok(q.original.trim()&&q.original!==q.translation);
+  assert.equal(q.rights,'Public domain (US)');
   const m=q.url.match(/^https:\/\/www\.gutenberg\.org\/ebooks\/(\d+)$/);
-  assert.ok(m&&authors[m[1]]?.includes(q.author));
+  if(m)assert.ok(authors[m[1]]?.includes(q.author));
+  else {
+   assert.equal(q.author,'William Shakespeare');
+   assert.match(q.url,/^https:\/\/shakespeare\.mit\.edu\/(romeo_juliet|much_ado|twelfth_night|midsummer|asyoulikeit|merchant)\/full\.html#/);
+   assert.equal(q.url.split('#')[1],q.section.slice(4).split('–')[0]);
+  }
   assert.ok(q.section.trim().length>0&&q.translation.length<=520);
  }
  assert.ok(new Set(love.map(q=>q.author)).size>=10);
- assert.ok(love.some(q=>q.author==='Jane Austen'&&q.translation==='Kau menusuk sampai ke jiwaku. Separuh diriku terseksa, separuh lagi masih berharap.'));
- assert.ok(love.some(q=>q.author==='Michael Drayton'&&q.work.endsWith('Sonnet LXI')&&q.translation.startsWith("Kalau tiada lagi jalan, mari kita bercium lalu berpisah.")));
+ assert.ok(love.some(q=>q.author==='Jane Austen'&&q.translation==='Kau menusuk jiwaku. Separuh diriku dalam seksa, separuh lagi penuh harapan.'));
+ assert.ok(love.some(q=>q.author==='Michael Drayton'&&q.work.endsWith('Sonnet LXI')&&q.translation.startsWith("Kalau dah tak ada jalan lain, mari kita bercium dan berpisah.")));
 });
 test('quote selection creates assistant-only local receipt and retains session boundary',()=>{
  const vm=read(chat+'ChatViewModel.kt');
@@ -194,10 +204,13 @@ test('Device feedback: Message title, stable IME handoff and content-fitting Gue
  assert.match(screen,/maxLines=1,softWrap=false,overflow=androidx\.compose\.ui\.text\.style\.TextOverflow\.Ellipsis/);
 });
 
-test('Quote attribution contains author and clickable source but not the work title',()=>{
+test('Only Love uses plain, smaller, right-aligned author and work attribution',()=>{
  const catalog=read(chat+'LocalJourneyCatalog.kt');
  assert.match(catalog,/author\+" • \[Source\]\("\+url/);
- assert.doesNotMatch(catalog,/author\+" · "\+work/);
+ assert.ok(catalog.includes('if(category=="Philosophy of Love")translation+"\\n\\n"+author+" · "+work'));
+ const screen=read(chat+'AksaraScreen.kt');
+ assert.match(screen,/if\(message.model=="local-philosophy-quote"\)loveAttribution\(displayText\)/);
+ assert.match(screen,/AksaraText\(loveCredit,Modifier.fillMaxWidth\(\),size=12f,[\s\S]*?textAlign=androidx.compose.ui.text.style.TextAlign.Right/);
  assert.match(catalog,/val work:String/);
  assert.match(catalog,/fun compactPhilosophyAttribution/);
  assert.match(read(chat+'AksaraScreen.kt'),/message\.model=="local-philosophy-quote"\)compactPhilosophyAttribution\(visibleMessage\)/);

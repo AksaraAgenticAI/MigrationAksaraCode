@@ -1598,7 +1598,12 @@ private val ChatTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",java.util.Lo
                         }
                     }
                     val quoteFooter=displayText.substringAfterLast("\n\n","").takeIf{message.model=="local-philosophy-quote"&&it.contains(" • [Source](")&&it.endsWith(")")}
-                    if(quoteFooter!=null){
+                    val loveCredit=if(message.model=="local-philosophy-quote")loveAttribution(displayText) else null
+                    if(loveCredit!=null){
+                        AksaraText(displayText.substringBeforeLast("\n\n"),Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
+                        AksaraText(loveCredit,Modifier.fillMaxWidth(),size=12f,line=18f,color=AksaraUnifiedGlass.secondary,
+                            textAlign=androidx.compose.ui.text.style.TextAlign.Right)
+                    } else if(quoteFooter!=null){
                         AksaraText(displayText.substringBeforeLast("\n\n"),Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
                         NativeMarkdown(quoteFooter,Modifier.fillMaxWidth(),alignEnd=true,onMessageLongPress=messageLongPress)
                     } else if(displayText.isEmpty() && message.incomplete && !studio && !video) {
