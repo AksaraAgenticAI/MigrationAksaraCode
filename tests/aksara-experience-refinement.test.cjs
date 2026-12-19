@@ -5,7 +5,8 @@ const root='android-native/app/src/main/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const chat='java/my/aksara/nativeapp/feature/chat/';
 test('philosophy catalog ships 300 offline Malay love quotations with primary texts and stable legacy IDs',()=>{
- const rows=JSON.parse(read('assets/philosophy-journey.json'));
+ const raw=read('assets/philosophy-journey.json');
+ const rows=JSON.parse(raw);
  const love=rows.filter(q=>q.category==='Philosophy of Love');
  const other=rows.filter(q=>q.category!=='Philosophy of Love');
  assert.equal(love.length,300);
@@ -14,9 +15,24 @@ test('philosophy catalog ships 300 offline Malay love quotations with primary te
  // Preserve the original sources in place, including for adjusted verse boundaries.
  assert.equal(hash(love.slice(0,211).map(({author,work,url,category})=>({author,work,url,category}))),'255d4ff3dc9282442d6caa6faca81044ac989044717017b234961034be0ed9fe');
  assert.equal(hash(love),'4903bacf27e754bd75d05a269ececc120d594f303c850fe695c2bc5d8a924dfa');
- assert.equal(other.length,300);
- assert.deepEqual(Object.fromEntries([...new Set(other.map(q=>q.category))].map(k=>[k,other.filter(q=>q.category===k).length])),{'Stoicism':55,'Classical Philosophy':45,'Existentialism':55,'Absurdism':40,'Eastern Philosophy':55,'Modern Philosophy':50});
- assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(other)).digest('hex'),'dffb78c5f580d64319efc338168310c64d25905badc0fcb54fd105d81033f97b');
+ const loveBlocks=[...raw.matchAll(/^  \{\n[\s\S]*?^  \}/gm)].map(m=>m[0]).filter(v=>v.includes('"category": "Philosophy of Love"'));
+ assert.equal(loveBlocks.length,300);
+ assert.equal(require('node:crypto').createHash('sha256').update(loveBlocks.join('\n')).digest('hex'),'327ecd0aaaf89e02801671b6228cf4cc2ef99d9cda366f5cc31196ed4814b940');
+ assert.equal(rows.length,780);
+ assert.equal(other.length,480);
+ assert.deepEqual(Object.fromEntries([...new Set(other.map(q=>q.category))].map(k=>[k,other.filter(q=>q.category===k).length])),{'Stoicism':85,'Classical Philosophy':75,'Existentialism':85,'Absurdism':70,'Eastern Philosophy':85,'Modern Philosophy':80});
+ // New rows append after all 600 legacy IDs. Rewording does not change legacy metadata.
+ assert.equal(hash(rows.slice(0,600).filter(q=>q.category!=='Philosophy of Love').map(({translation,...metadata})=>metadata)),'ef54edc4739702c20e68363fd7553fbd1dded0b4a6a47401f63133bb0bc98cd0');
+ assert.equal(rows[0].translation,'Hidup yang kita tak pernah renung tak layak dijalani.');
+ const added=rows.slice(600);
+ assert.equal(added.length,180);
+ assert.deepEqual(Object.fromEntries([...new Set(added.map(q=>q.category))].map(k=>[k,added.filter(q=>q.category===k).length])),{'Stoicism':30,'Classical Philosophy':30,'Existentialism':30,'Absurdism':30,'Eastern Philosophy':30,'Modern Philosophy':30});
+ assert.equal(new Set(added.map(q=>q.original)).size,180);
+ for(const q of added){
+  assert.ok(q.original.trim()&&q.original!==q.translation&&q.section.trim());
+  assert.equal(q.rights,'Public domain (US)');
+  assert.match(q.url,/^https:\/\/www\.gutenberg\.org\/ebooks\/(11|12|2017|2680|3800|8438|22367|52881)$/);
+ }
  const key=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
  assert.equal(new Set(rows.map(q=>key(q.translation))).size,rows.length);
  for(const q of rows){assert.ok(q.author&&q.work&&q.translation);assert.match(q.url,/^https:\/\//);}
