@@ -241,7 +241,8 @@ test('Literature directory keeps authored library routes and restores Gutenberg 
  assert.ok(!library.includes('"Beyond the Code" to "beyond-the-code"'));
  assert.ok(screen.includes('"Beyond the Code"->open("beyond-the-code")'));
  assert.ok(library.includes('listOf("Discover","Downloaded")'));
- assert.ok(library.includes('https://www.gutenberg.org/ebooks/search/?query='));
+ assert.ok(library.includes('https://www.gutenberg.org/ebooks/$id'));
+ assert.ok(library.includes('openGutenberg(context,book.source)'));
  assert.ok(library.includes('https://www.gutenberg.org/cache/epub/'));
  assert.ok(library.includes('temporary.renameTo(destination)'));
  assert.ok(library.includes('ensureActive()'));
@@ -253,5 +254,12 @@ test('Speech diagnostics matches compact selector and Gutenberg uses compact tit
  const settings=read(chat+'AksaraSettings.kt'),g=read(chat+'GutenbergLibrary.kt');
  assert.ok(settings.includes('AksaraCompactAction(uiLabel("Diagnostics","Diagnostik"),uiLabel("Check","Semak"))'));
  assert.ok(g.includes('if(tab=="Discover") AksaraGlobalSearchField'));
+ const discover=g.slice(g.indexOf('AksaraGlobalSelector(listOf("Discover","Downloaded")'));
+ assert.equal((discover.match(/AksaraGlobalSearchField\(/g)||[]).length,1);
+ assert.doesNotMatch(discover,/Search (?:the )?official catalog|Cari katalog rasmi|ebooks\/search|Spacer\(/i);
+ assert.match(discover,/val visible=candidates\.filter[^\n]+\n\s+notice\?\.let[^\n]+\n\s+LazyColumn/);
+ assert.match(discover,/No matching books/);
+ assert.match(discover,/it\.id\.toString\(\)==query/);
+
  assert.ok(g.includes('if(current.author.isNotBlank())'));
 });

@@ -104,3 +104,7 @@ Phone evidence: Android dictation captured words but returned to “Starting mic
 Clean Android endpoints continue on the same client without another availability probe. Ordinary no-match/speech-timeout callbacks can also reuse the client rather than destroy it; a disconnect or busy/audio/client failure gets a new client. Recovery remains limited to two consecutive tries, with shorter 200/750 ms backoffs. Dictation only requests a longer pause before endpointing (4 seconds complete, 3.2 seconds possible); the installed service may ignore these hints. No global sound muting, app permission change, Whisper requirement or Voice Chat behavior change. Actual tone frequency and first-word capture remain physical checks.
 
 Retest without Whisper: say two phrases with a 3-second break, then ✓. Check both phrases exactly once without the startup label flashing. Repeat with a longer pause, confirm or cancel during reconnect, and count audible restarts rather than assuming they disappeared.
+
+### Project Gutenberg compact search
+
+Discover keeps the shared Search field for featured/downloaded titles, authors and Gutenberg IDs. Removed the separate official catalog button and its empty-state prompt; the list now follows the search with the standard dialog spacing and no placeholder row. Opening a book's source, downloading, and offline reading are unchanged. Physical layout and keyboard checks on Discover/Downloaded remain open.
