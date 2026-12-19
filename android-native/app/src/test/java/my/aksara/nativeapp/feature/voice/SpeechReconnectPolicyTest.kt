@@ -31,43 +31,14 @@ class SpeechReconnectPolicyTest {
         assertNull(SpeechReconnectPolicy.dictationDelay(SpeechReconnectPolicy.DICTATION_RECONNECT_LIMIT))
     }
 
-    @Test fun repeatedShortHealthySilenceDoesNotConsumeServiceFailureBudget(){
-        var strikes=2 // Normal recovery can occur after genuine prior failures.
-        repeat(12){
-            val attempt=SpeechReconnectPolicy.Attempt()
-            attempt.ready(100)
-            val boundary=attempt.hasListened(2600)
-            assertTrue(boundary)
-            assertEquals(350L,SpeechReconnectPolicy.continuationDelay(strikes,boundary))
-            strikes=SpeechReconnectPolicy.nextFailures(strikes,boundary)
-        }
-        assertEquals(0,strikes)
-    }
-
-    @Test fun noReadyOrInstantReadyTerminalAndWatchdogFailuresRemainBounded(){
-        for(rapidReady in listOf(false,true)){
-            var strikes=0
-            val delays=(1..3).map{
-                val attempt=SpeechReconnectPolicy.Attempt()
-                if(rapidReady)attempt.ready(100)
-                val boundary=attempt.hasListened(110)
-                assertFalse(boundary)
-                SpeechReconnectPolicy.continuationDelay(strikes,boundary).also{
-                    strikes=SpeechReconnectPolicy.nextFailures(strikes,boundary)
-                }
-            }
-            assertEquals(listOf(200L,750L,null),delays)
-        }
-        // Even a previously healthy client gets no free restart when the
-        // watchdog expires: the app supplies no normal endpoint evidence.
-        assertTrue(SpeechReconnectPolicy.Attempt().apply{ready(100)}.hasListened(65_100L))
-        assertNull(SpeechReconnectPolicy.continuationDelay(2,listeningBoundary=false))
+    @Test fun aStalledClientGetsNoFreeRestart(){
+        assertNull(SpeechReconnectPolicy.dictationDelay(SpeechReconnectPolicy.DICTATION_RECONNECT_LIMIT))
     }
 
     @Test fun heartbeatRequiresReadinessAndDoesNotPostEveryFrame(){
         val attempt=SpeechReconnectPolicy.Attempt()
         assertFalse(attempt.heartbeat(60000))
-        attempt.ready(60000)
+        attempt.ready()
         assertTrue(attempt.heartbeat(60001))
         assertFalse(attempt.heartbeat(60002))
         assertTrue(attempt.heartbeat(90002))
