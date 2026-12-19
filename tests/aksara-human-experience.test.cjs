@@ -53,14 +53,17 @@ test("voice and session overlays retain actual parent; routine notices reuse isl
  assert.doesNotMatch(s,/android\.widget\.Toast\.makeText/);
 });
 
-test("dictation silence terminates native retries and keeps fallback local",()=>{
+test("dictation reconnects through the same Android mode and does not require Whisper",()=>{
  const v=read("feature/voice/AksaraSpeechInput.kt");
- const silence=v.slice(v.indexOf('if(purpose=="dictation"&&(code==SpeechRecognizer.ERROR_NO_MATCH'),v.indexOf('val safeToFallback'));
- assert.match(silence,/ERROR_SPEECH_TIMEOUT[\s\S]*endNativeDictation\(language,pendingDictationSegment,onResult\)[\s\S]*return/);
- assert.doesNotMatch(silence,/startAttempt/);
- const finish=v.slice(v.indexOf('if(afterDictationEndpoint){'),v.indexOf('if(offerSystemRecovery(purpose,language,onResult))return@launch'));
- assert.match(finish,/offline fallback unavailable[\s\S]*return@launch/);
- assert.match(v,/resumeDictationOffline[\s\S]*offerAdaptiveRecovery\("dictation",language,onResult,afterDictationEndpoint=true\)/);
+ const error=v.slice(v.indexOf("override fun onError(code:Int)"),v.indexOf("val safeToFallback"));
+ assert.match(error,/SpeechReconnectPolicy\.dictationRecoverable\(code\)[\s\S]*resumeNativeDictation\(language,allowSystemRecognition,pendingDictationSegment,reconnects,onResult\)[\s\S]*return/);
+ const retry=v.slice(v.indexOf("private fun resumeNativeDictation"),v.indexOf("fun declineSystemRecognition"));
+ assert.match(retry,/sessionSegments\.add\(segment\)[\s\S]*onResult\(saved\)/);
+ assert.match(retry,/generation==released&&owner=="dictation"[\s\S]*startAttempt\("dictation",language,system,reconnects\+1/);
+ assert.match(retry,/nativeContinuation=true,reusable=reusable/);
+ assert.doesNotMatch(retry,/offerAdaptiveRecovery|offerSystemRecovery|startOffline/);
+ assert.match(v,/ERROR_SERVER_DISCONNECTED,SpeechRecognizer.ERROR_RECOGNIZER_BUSY/);
+ assert.match(v,/0->400L\s+1->1200L\s+else->null/);
 });
 
 test("dictation only commits an attempt tail and doesn't claim readiness before Android",()=>{
@@ -72,4 +75,15 @@ test("dictation only commits an attempt tail and doesn't claim readiness before 
  assert.doesNotMatch(v,/listOf\(all,text\)/);
  assert.match(v,/onReadyForSpeech[\s\S]*current\(\)&&purpose=="dictation"\)dictationReady=true/);
  assert.match(s,/speech.owner!=null&&!speech.preparingDictation\)"running"/);
+});
+
+test("Askesis download percentage is not rendered a second time in the model sheet",()=>{
+ const menu=read("feature/chat/AdaptiveMenuContent.kt");
+ const sheet=menu.slice(menu.indexOf("fun LocalModelCatalogContent"),menu.indexOf("fun AdaptiveQualifier"));
+ assert.match(sheet,/LocalChatRuntime\.download\(app,id,owner::report\)/);
+ assert.match(sheet,/owner\.error/);
+ assert.doesNotMatch(sheet,/owner\.progress|progress\.first/);
+ const island=read("feature/chat/AksaraWorkspaceNavigation.kt");
+ assert.ok(island.includes('Askesis · $percent%'));
+ assert.match(island,/cancellations\.stop\(display\.label\)/);
 });

@@ -252,16 +252,6 @@ internal object LocalModelOperationOwner {
                 owner.start(app,"legacy-local","Deactivating"){LocalChatRuntime.deactivate(app)}
             },Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
         }
-        if(owner.workingId==model?.candidate?.id&&owner.operation=="Download"){
-            val transfer by owner.progress.collectAsState()
-            val progress=transfer
-            val status=when{
-                owner.networkWaiting->uiLabel("Waiting for network","Menunggu rangkaian")
-                progress!=null&&progress.second>0->"${(progress.first*100/progress.second).coerceIn(0,100)}%"
-                else->uiLabel("Downloading","Memuat turun")
-            }
-            AksaraText(status,size=10f,color=AksaraUnifiedGlass.secondary)
-        }
         if(owner.error.isNotBlank())AksaraText(owner.error,size=10f,color=AksaraUnifiedGlass.secondary)
     }
 }

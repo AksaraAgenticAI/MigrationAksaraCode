@@ -16,4 +16,13 @@ class SpeechReconnectPolicyTest {
         assertFalse(SpeechReconnectPolicy.allowed(disconnected,0,"translation",false,false,true))
         assertFalse(SpeechReconnectPolicy.allowed(SpeechRecognizer.ERROR_RECOGNIZER_BUSY,0,"dictation",false,false,false))
     }
+    @Test fun nativeDictationRecoverableErrorsUseBoundedRetries(){
+        assertTrue(SpeechReconnectPolicy.dictationRecoverable(SpeechRecognizer.ERROR_SERVER_DISCONNECTED))
+        assertTrue(SpeechReconnectPolicy.dictationRecoverable(SpeechRecognizer.ERROR_NO_MATCH))
+        assertFalse(SpeechReconnectPolicy.dictationRecoverable(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS))
+        assertFalse(SpeechReconnectPolicy.dictationRecoverable(SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED))
+        assertEquals(400L,SpeechReconnectPolicy.dictationDelay(0))
+        assertEquals(1200L,SpeechReconnectPolicy.dictationDelay(1))
+        assertNull(SpeechReconnectPolicy.dictationDelay(SpeechReconnectPolicy.DICTATION_RECONNECT_LIMIT))
+    }
 }
