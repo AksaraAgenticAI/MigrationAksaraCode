@@ -118,3 +118,7 @@ Manual dictation and manual translation preserve the transcript across segments 
 Phone tests (pending, no emulator): say two phrases with a three-second pause, then press Done in Voice Notes and manual Live Translation; verify one complete transcript and one translation. Check Done/Stop during silence and ensure no late restart. In Auto Conversation, confirm it listens again only after playback, in the opposite language, and does not hear its own TTS. Check repeated tones inside a turn separately from any tone when capture reopens for the next speaker.
 
 Connectors root grid order: GitHub | Netlify, Sentry | Notion, Skill | MCP, then full-width Google Workspace. Source review confirms the same rows, spacing, icons and routes; compact/wide previews on the phone remain pending.
+
+### Music Player: YouTube Music shortcut
+
+Discover has one localized, shared Liquid Glass row above its existing search. Tap opens the official YouTube Music app, or the same public HTTPS home page externally if the app cannot handle the link. No sample playlist from the mockup was hard-coded, no activity starts automatically, and no Google authorization, stream extraction, internal WebView, or playback provider is added. Existing search, playlists, local import, Radio and Now Playing remain unchanged. The new local vector follows Aksara icon ink. Phone QA pending: test the app and browser paths, the error when no handler exists, and return to Discover with the previous Aksara player state intact. Compact/large screens and both themes not verified on device.
