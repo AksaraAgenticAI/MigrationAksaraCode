@@ -62,7 +62,13 @@ internal class ChatInferenceTransport(
             val event:ChatEvent=if(directive!=null){
                 val plan=if(nativeEligible&&!semanticResolved&&!sawFirstDelta&&finishedEvent==null&&!hasEpisode)
                     SemanticNativeActions.authorizedHandoff(directive,question) else null
-                if(plan==null)ChatEvent.Done("Laluan modul tidak dapat disahkan untuk permintaan ini. Tiada tindakan dijalankan.", "aksara_local", emptyList(), model="native-system-bridge-v6", researchStatus="native_unavailable")
+                if(plan==null&&incoming is ChatEvent.Done&&incoming.provider!="aksara_local"&&
+                    incoming.reply.isNotBlank()&&incoming.researchStatus!="native_action_pending"&&incoming.toolsUsed.isEmpty()){
+                    incoming.copy(nativeAction=null)
+                }else if(plan==null&&sawFirstDelta&&finishedEvent==null){
+                    pending.flush()
+                    throw ApiFailure(502,"Jawapan terputus sebelum habis. Tiada pengulangan automatik inferens; gunakan Retry jika perlu.")
+                }else if(plan==null)ChatEvent.Done("Laluan modul tidak dapat disahkan untuk permintaan ini. Tiada tindakan dijalankan.", "aksara_local", emptyList(), model="native-system-bridge-v6", researchStatus="native_unavailable")
                 else {
                     val tool=plan.requests.single().tool
                     mutable.update{it.copy(responsePhase="native_tool",executionTools=mapOf(tool.id to "queued"))}
@@ -117,12 +123,17 @@ internal class ChatInferenceTransport(
         // Release the shared inference scheduler before the native bridge makes any further network calls.
         var handoffEvent:ChatEvent.Done?=null
         var deferredDone:ChatEvent.Done?=null
-        withTimeout(if(hasPersonalSession)ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget.COLLECTION_TIMEOUT_MS){
-            events.collect { incoming ->
-                if(incoming is ChatEvent.Done && incoming.nativeAction!=null)handoffEvent=incoming
-                else if(incoming is ChatEvent.Done&&finalizeDelegated!=null)deferredDone=incoming
-                else consumeEvent(incoming)
-            }
+        suspend fun deferOrConsume(incoming:ChatEvent){
+            if(incoming is ChatEvent.Done && incoming.nativeAction!=null)handoffEvent=incoming
+            else if(incoming is ChatEvent.Done&&finalizeDelegated!=null)deferredDone=incoming
+            else consumeEvent(incoming)
+        }
+        // An ordinary direct provider stream is bounded by socket inactivity
+        // and Stop, not by a second total collection timer. Buffered direct
+        // sends keep their transport deadline; specialized research keeps its guard.
+        if(hasPersonalSession&&!collaborate)events.collect{deferOrConsume(it)}
+        else withTimeout(if(hasPersonalSession)ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget.COLLECTION_TIMEOUT_MS){
+            events.collect { deferOrConsume(it) }
         }
         handoffEvent?.let{consumeEvent(it)}
         // Provider transport is fully collected before invoking another model; no nested scheduler lock.

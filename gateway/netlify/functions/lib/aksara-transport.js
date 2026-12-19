@@ -49,8 +49,14 @@ function waitFor(ms,signal){
   if(signal?.aborted)abort();else signal?.addEventListener("abort",abort,{once:true});
  });
 }
-async function readSSE(body,consume,{afterTerminal=null,graceMs=200}={}){
+async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}={}){
  const reader=body.getReader(),decoder=new TextDecoder();let buffer="",terminalDeadline=null;
+ // Adapter streams (including an in-process Workers binding) are not
+ // necessarily coupled to fetch's AbortSignal. Explicitly unblock their read.
+ let wakeAbort;
+ const abort=()=>wakeAbort?.(null);
+ const checkAbort=()=>{if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");};
+ signal?.addEventListener("abort",abort,{once:true});
  const block=text=>{
   const data=text.split(/\r?\n/).filter(l=>l.startsWith("data:")).map(l=>l.slice(5).trimStart()).join("\n");
   if(data==="[DONE]")return false;
@@ -61,19 +67,37 @@ async function readSSE(body,consume,{afterTerminal=null,graceMs=200}={}){
  };
  try{
   while(true){
-   let timer;
-   const read=reader.read();
+   checkAbort();
+   let timer,frame;
    if(terminalDeadline===null&&afterTerminal?.())terminalDeadline=Date.now()+Math.max(0,graceMs);
-   const frame=terminalDeadline!==null?await Promise.race([read,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.max(0,terminalDeadline-Date.now()));})]).finally(()=>clearTimeout(timer)):await read;
+   const read=reader.read();
+   const races=[read];
+   if(signal)races.push(new Promise(resolve=>{wakeAbort=resolve;}));
+   if(terminalDeadline!==null)races.push(new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.max(0,terminalDeadline-Date.now()));}));
+   try{frame=races.length===1?await read:await Promise.race(races);}
+   catch(error){
+    checkAbort();
+    // A transport close after a validated finish cannot invalidate the
+    // answer merely because optional trailing usage did not arrive.
+    if(terminalDeadline!==null)break;
+    throw error;
+   }
+   finally{wakeAbort=null;clearTimeout(timer);}
+   checkAbort();
    if(frame===null)break; // optional usage must never hold a completed answer open
    const {value,done}=frame;
    buffer+=done?decoder.decode():decoder.decode(value,{stream:true});
    if(buffer.length>1000000)throw new Error("Aliran AI melebihi had.");
    const blocks=buffer.split(/\r?\n\r?\n/);buffer=blocks.pop()||"";
-   for(const text of blocks)if(block(text)===false)return;
+   for(const text of blocks){checkAbort();if(block(text)===false)return;}
    if(done){if(buffer.trim())block(buffer);break;}
   }
- }finally{try{await reader.cancel();}catch(_){}reader.releaseLock();}
+ }finally{
+  signal?.removeEventListener("abort",abort);
+  // cancel() closes pending reads synchronously but the adapter's own
+  // teardown promise may never settle. It must not gate terminal delivery.
+  try{void reader.cancel().catch(()=>{});}finally{reader.releaseLock();}
+ }
 }
 // Bound decoded bytes before parsing, including chunked or compressed responses.
 async function readBoundedJson(response,maxBytes=2000000){

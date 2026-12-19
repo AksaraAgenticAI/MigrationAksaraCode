@@ -289,7 +289,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const sharedFunction=!!functionTask&&!localFunction?Potential.executeFunction("aksara_calculate",functionTask,functionTask):null;
    if(sharedFunction)providerMessages=[...providerMessages,{role:"user",content:"Gateway telah menjalankan fungsi kalkulator yang diminta. Gunakan hasil ini, bukan rekaan: "+JSON.stringify(sharedFunction)}];
    let functionExecuted=false,firstFunctionUsage=null,finalQuotaHeaders=null;
-   const builtTools=unifiedIntent?[{type:"function",function:Intent.unifiedDeclaration()}]:pinnedMcp?(pinnedMcp.tool?[pinnedMcp.tool]:[]):localFunction?[Potential.functionTool()]:format==="json"?[]:Capabilities.offered(provider.id,webIntent||{});
+   const builtTools=unifiedIntent?[{type:"function",function:Intent.unifiedDeclaration(unifiedIntent.allowedNativeHandoffActions)}]:pinnedMcp?(pinnedMcp.tool?[pinnedMcp.tool]:[]):localFunction?[Potential.functionTool()]:format==="json"?[]:Capabilities.offered(provider.id,webIntent||{});
    if(builtTools.length){
      // Older fallback prompt claimed web tools were absent. Correct it for this request.
      providerMessages=providerMessages.map((m,i)=>m.role==="system"
@@ -388,13 +388,13 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // HTTP 200 establishes provider admission. Give accepted streaming
    // inference the full infrastructure window; timeoutMs bounds connection,
    // not the model's reasoning or response length.
-   if(body.stream&&onDelta){acceptedStream=true;control.extend(deadline-Date.now());onAccepted?.();}
+   if(onDelta){acceptedStream=true;control.extend(deadline-Date.now());onAccepted?.();}
    let data,modelReported=false,localOutputLimit=false,verifiedStreaming=false;
    const acceptsUnifiedModel=value=>!unifiedIntent||(
     Array.isArray(unifiedIntent.allowedModels)?unifiedIntent.allowedModels.includes(value):value===unifiedIntent.model);
    const boundUnifiedModel=!!unifiedIntent&&provider.id==="workers_ai";
    if(body.stream&&onDelta&&res.body&&/text\/event-stream/i.test(res.headers?.get("content-type")||"")){
-    let full="",finish="",model=body.model,usage=null,started=false,sent=0;
+    let full="",finish="",model=body.model,usage=null,sent=0;
     const unified=unifiedIntent?Intent.createUnifiedStream(unifiedIntent.question):null;
     await readSSE(res.body,chunk=>{
      if(typeof chunk.model==="string"&&chunk.model.trim()){
@@ -413,7 +413,6 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      if(choice?.finish_reason)finish=choice.finish_reason;
      const delta=unified&&choice?unified.openAI(choice.delta??{}):choice?.delta?.content;
      if(typeof delta==="string"&&delta){
-      if(!started){control.extend(deadline-Date.now());started=true;}
       if(full.length+delta.length>replyLimit){
        if(format==="json")throw new Error("Structured reply exceeds session envelope.");
        full+=replyPrefix(delta,replyLimit-full.length);localOutputLimit=true;
@@ -425,7 +424,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      }
      // Accept optional trailing usage within a single short terminal window.
      return !localOutputLimit&&(!finish||!usage&&["groq","openrouter","nararouter"].includes(provider.id));
-    },{afterTerminal:()=>!!finish,graceMs:Math.max(0,Math.min(200,deadline-Date.now()-25))});
+    },{signal:control.signal,afterTerminal:()=>!!finish,graceMs:Math.max(0,Math.min(200,deadline-Date.now()-25))});
     if(unified){
      if(!modelReported&&!boundUnifiedModel)throw Object.assign(new Error("Unified stream model unverified"),{status:502,reason:"unified_contract"});
      if(signal?.aborted||control.signal.aborted)throw new DOMException("Dihentikan","AbortError");
@@ -438,7 +437,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(full.length>sent){emitted=true;onDelta(full.slice(sent));}
     data={model,usage,choices:[{message:{content:full},finish_reason:localOutputLimit?"length":finish}]};
    }else{
-    control.extend(Math.min(bufferedTimeoutMs,firstResponseDeadline-Date.now()));
+    if(!acceptedStream)control.extend(Math.min(bufferedTimeoutMs,firstResponseDeadline-Date.now()));
     data=await readBoundedJson(res);
     modelReported=typeof data?.model==="string"&&!!data.model.trim();
    }

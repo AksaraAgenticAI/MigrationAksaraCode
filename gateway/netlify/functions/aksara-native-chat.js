@@ -344,14 +344,14 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
     if(chunk.usageMetadata)usageMetadata=chunk.usageMetadata;
     const next=chunk.candidates?.[0];if(!next)return true;
     const reason=next.finishReason;candidate={...candidate,...next};if(!reason||reason==="FINISH_REASON_UNSPECIFIED")delete candidate.finishReason;
-    const text=unified?unified.gemini(next.content?.parts??[]):visible(next);if(text){if(!reply)control.extend(deadline-Date.now());
+    const text=unified?unified.gemini(next.content?.parts??[]):visible(next);if(text){
     const remaining=(r.replyLimit||LEGACY_REPLY_CHARS)-reply.length;
     if(text.length>remaining){
      if(r.format==="json")throw fail(502,"Structured reply exceeds session envelope.");
      const accepted=replyPrefix(text,remaining);reply+=accepted;if(accepted)onDelta(accepted);localOutputLimit=true;return false;
     }
     reply+=text;onDelta(text);
-   }return !candidate.finishReason;});
+   }return !candidate.finishReason;},{signal:control.signal});
    if(!candidate.finishReason&&!localOutputLimit)throw fail(502,"Aliran Gemini terputus.");
    if(unified){
     if(signal?.aborted||control.signal.aborted)throw new DOMException("Stopped","AbortError");
@@ -628,7 +628,7 @@ function rememberPreAdmissionFailure(failures,provider,result,started){
  if(!provider||!error?.preAdmissionHttp||error.modelScoped||![401,402,403,429,500,502,503,504].includes(status)||failures.has(provider))return;
  failures.set(provider,{provider,status,phase:"pre_admission",latencyMs:Math.max(0,Date.now()-started)});
 }
-async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false,preAdmissionFailures=new Map()}={}){
+async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false,preAdmissionFailures=new Map(),clientHandoffScope=null}={}){
  const scope=Intent.intentScope(r);
  if(!Intent.eligible(r.q)||scope==="none")return null;
  const available=r.providers.filter(id=>!preAdmissionFailures.has(id)&&
@@ -636,7 +636,7 @@ async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false,preAd
  const ranked=Runtime.order(available,"low",Date.now(),"","general");
  const order=avoid?[...ranked.filter(id=>id!==avoid),...ranked.filter(id=>id===avoid)]:ranked;
  const reduced={...r,purpose:"intent",history:[],media:[],files:[],notes:"",summary:"",doc:"",skillContext:"",episode:"",ideas:[],priorImagePrompt:"",format:"json",effort:"low",outputBudget:1000};
- const intentSystem=Intent.SYSTEM+(scope==="public-web"?"\nFor this isolated classification, choose only chat or a public web action based on the user request. A selected guide is not supplied; never infer its contents.":"");
+ const intentSystem=Intent.applyHandoffScope(Intent.SYSTEM,clientHandoffScope)+(scope==="public-web"?"\nFor this isolated classification, choose only chat or a public web action based on the user request. A selected guide is not supplied; never infer its contents.":"");
  // Only bounded user-authored context permitted by the selected provider policy. No saved notes, observations or attachments.
  const prior=r.history.filter(m=>m.role==="user"&&!PublicQuery.hasPrivateMaterial(m.content)).slice(-8).map(m=>m.content);
  const intentQuestion=provider=>JSON.stringify({request:r.q,priorUserMessages:!r.equalPool&&provider==="gemini"||r.contextFallback?prior:[],priorImagePrompt:!r.equalPool&&provider==="gemini"||r.contextFallback?r.priorImagePrompt||"":"",priorResearchStatus:r.priorResearchStatus||"",reviewMissedAction:recovery});
@@ -653,9 +653,9 @@ async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false,preAd
    throw error;
   }finally{rc.close();}
  }});
- return Intent.scopedDecision(scope,decision);
+ return Intent.scopeHandoff(Intent.scopedDecision(scope,decision),clientHandoffScope);
 }
-const nativeHandoff=new Set(["studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research"]);
+const nativeHandoff=Intent.NATIVE_HANDOFF_ACTIONS;
 function handoff(decision){return {reply:"Laluan modul native dikenal pasti; pelaksanaan belum disahkan.",provider:"aksara_local",model:"native-intent-router",researchStatus:"native_action_pending",sources:[],toolsUsed:[],nativeAction:decision};}
 
 async function cameraVisionSearch(r,signal,deadline,searchEnabled=true,ai=null){
@@ -939,6 +939,9 @@ async function handler(event){
    return response(200,{intentStatus:decision?"resolved":"unavailable",...(decision?{nativeAction:decision}:{})});
   }finally{control.close();}
  }
+ // Missing metadata retains the legacy wire; a supplied empty scope offers no on-device handoffs.
+ const clientHandoffScope=Object.hasOwn(p,"allowedNativeHandoffActions")?
+  [...nativeHandoff].filter(action=>Array.isArray(p.allowedNativeHandoffActions)&&p.allowedNativeHandoffActions.includes(action)):null;
  // All ordinary eligible unresolved native chats can be reasoned about by the model before inference.
  // Native clients explicitly opt in to typed handoffs; legacy clients still get normal replies.
  const greetingFastPath=Intent.simpleGreeting(r.q)&&!r.search&&!r.url&&!r.verify&&r.format==="default"&&!r.episode&&!r.doc&&!r.skillContext&&!r.media.length&&!r.files.length&&!r.priorImagePrompt;
@@ -998,8 +1001,8 @@ async function handler(event){
      const frame=nativeUnified?null:Intent.createTextProposal(r.q);
      unifiedText=!!frame;
      if(frame){routeKey=provider+":text-proposal:"+(streaming?"stream":"json");if((unifiedUnavailable.get(routeKey)||0)>Date.now())throw new Error("Text proposal temporarily unavailable");}
-     const combinedSystem=unifiedPrompt.system+"\n"+(frame?frame.instruction:Intent.unifiedInstruction);
-     const unifiedIntent=nativeUnified?{...route,question:r.q}:null;
+     const combinedSystem=unifiedPrompt.system+"\n"+Intent.applyHandoffScope(frame?frame.instruction:Intent.unifiedInstruction,clientHandoffScope);
+     const unifiedIntent=nativeUnified?{...route,question:r.q,allowedNativeHandoffActions:clientHandoffScope}:null;
      const onDelta=streaming?text=>{
       if(control.signal.aborted||capabilityControl.signal.aborted)throw new DOMException("Stopped","AbortError");
       const visible=frame?frame.delta(text):text;
@@ -1012,14 +1015,14 @@ async function handler(event){
      unifiedAttempted=true;attemptedThisProvider=true;
      unifiedStarted=Date.now();
      const result=provider==="gemini"?
-      await gemini({...r,unifiedIntent,adaptiveFailoverTurn:true},combinedSystem,unifiedPrompt.question,nativeUnified?[{functionDeclarations:[Intent.unifiedGeminiDeclaration()]}]:[],{signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
+      await gemini({...r,unifiedIntent,adaptiveFailoverTurn:true},combinedSystem,unifiedPrompt.question,nativeUnified?[{functionDeclarations:[Intent.unifiedGeminiDeclaration(clientHandoffScope)]}]:[],{signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
       await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],nativeTransport:true,observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,attemptDeadline-Date.now()),signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
      if(!unifiedStreamAccepted)rememberPreAdmissionFailure(preAdmissionFailures,provider,result,unifiedStarted);
-     if(!capabilityControl.signal.aborted&&result?.nativeAction)intentDecision=result.nativeAction;
+     if(!capabilityControl.signal.aborted&&result?.nativeAction)intentDecision=Intent.scopeHandoff(result.nativeAction,clientHandoffScope);
      else if(!capabilityControl.signal.aborted&&result?.reply){
       if(frame){
        const completed=frame.finish(result.reply,result.partial===true);
-       if(completed.decision){if(emitted)throw fail(502,"Mixed action and visible answer");intentDecision={...completed.decision,provider:result.provider,model:result.model};}
+       if(completed.decision){if(emitted)throw fail(502,"Mixed action and visible answer");intentDecision=Intent.scopeHandoff({...completed.decision,provider:result.provider,model:result.model},clientHandoffScope);}
        else {if(streaming&&completed.tail){if(firstVisibleAt===null)firstVisibleAt=Date.now();emitted=true;event.onDelta(completed.tail);}unifiedAnswer=result;}
       }else unifiedAnswer=result;
      }
@@ -1054,7 +1057,7 @@ async function handler(event){
  if(intentEligible&&p.nativeIntentResolved!==true&&!unifiedAnswer){
   if(!intentDecision){
    reportStage("semantic_intent");
-   intentDecision=await resolveIntent(r,ai,control.signal,Math.min(deadline-13000,Date.now()+8500),{preAdmissionFailures}).catch(()=>null);
+   intentDecision=await resolveIntent(r,ai,control.signal,Math.min(deadline-13000,Date.now()+8500),{preAdmissionFailures,clientHandoffScope}).catch(()=>null);
   }
   if(control.signal.aborted){control.close();return response(499,{error:"Cancelled."});}
   const decision=intentDecision;
@@ -1174,7 +1177,7 @@ async function handler(event){
   }
   // Buffered text only: recover a misrouted tool request before any answer is committed.
   if(recoveryEligible&&!emitted&&!r.url&&!r.search&&deadline-Date.now()>700&&!control.signal.aborted){
-   const recovered=await resolveIntent(r,ai,control.signal,Math.min(deadline,Date.now()+3800),{avoid:intentDecision?.provider||answer.provider,recovery:true,preAdmissionFailures}).catch(()=>null);
+   const recovered=await resolveIntent(r,ai,control.signal,Math.min(deadline,Date.now()+3800),{avoid:intentDecision?.provider||answer.provider,recovery:true,preAdmissionFailures,clientHandoffScope}).catch(()=>null);
    if(recovered&&nativeHandoff.has(recovered.action))return response(200,handoff(recovered));
    if(recovered&&["web.read","web.crawl"].includes(recovered.action)&&Intent.publicWebAllowed(r,r.q,p)&&flags.researchEnabled)return response(200,{reply:"Aku perlukan URL HTTPS awam yang tepat untuk baca atau crawl laman itu. Tiada halaman dibuka lagi.",provider:"aksara_local",model:"native-intent-router",researchStatus:"target_missing",sources:[],toolsUsed:[]});
    if(r.webSearchEnabled&&recovered?.action==="web.search"&&Intent.publicWebAllowed(r,r.q,p)&&flags.researchEnabled&&deadline-Date.now()>1200){

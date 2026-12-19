@@ -39,8 +39,8 @@ test("Undo joins its exact owning request before canonical encrypted removal",()
 test("speech disconnect recovery is bounded and never silently opts into system recognition",()=>{
  const v=read("feature/voice/AksaraSpeechInput.kt");
  const retries=v.slice(v.indexOf("private fun resumeWorkspaceSpeech"),v.indexOf("fun declineSystemRecognition"));
- assert.match(retries,/SpeechReconnectPolicy\.dictationDelay\(reconnects\)[\s\S]*if\(delay==null\)[\s\S]*finishWorkspaceSpeech/);
- assert.match(retries,/generation==released&&owner==purpose[\s\S]*startAttempt\(purpose,language,system,reconnects\+1/);
+ assert.match(retries,/SpeechReconnectPolicy\.continuationDelay\(reconnects,listeningBoundary\)[\s\S]*if\(delay==null\)[\s\S]*finishWorkspaceSpeech/);
+ assert.match(retries,/generation==released&&owner==purpose[\s\S]*startAttempt\(purpose,language,system,nextFailures/);
  assert.match(v,/timeout\?\.let\(handler::removeCallbacks\)/);
  assert.match(v,/allowSystemRecognition=true,finishOnUtterance=finishOnUtterance,onResult=request.callback/);
  assert.doesNotMatch(retries,/offerAdaptiveRecovery|offerSystemRecovery|startOffline/);
@@ -57,10 +57,10 @@ test("voice and session overlays retain actual parent; routine notices reuse isl
 test("dictation reconnects through the same Android mode and does not require Whisper",()=>{
  const v=read("feature/voice/AksaraSpeechInput.kt");
  const error=v.slice(v.indexOf("override fun onError(code:Int)"),v.indexOf("val safeToFallback"));
- assert.match(error,/SpeechReconnectPolicy\.dictationRecoverable\(code\)[\s\S]*resumeNativeDictation\(language,allowSystemRecognition,pendingDictationSegment,failures,onResult,\s*reusable=engine.takeIf\{SpeechReconnectPolicy\.reusableAfterDictationError\(code\)\}\)[\s\S]*return/);
+ assert.match(error,/SpeechReconnectPolicy\.dictationRecoverable\(code\)[\s\S]*resumeNativeDictation\(language,allowSystemRecognition,pendingDictationSegment,reconnects,onResult,\s*reusable=engine.takeIf\{reusableSilence\},listeningBoundary=listeningBoundary,terminalFailure=failure\)[\s\S]*return/);
  const retry=v.slice(v.indexOf("private fun resumeNativeDictation"),v.indexOf("fun declineSystemRecognition"));
  assert.match(retry,/sessionSegments\.add\(segment\)[\s\S]*onResult\(saved\)/);
- assert.match(retry,/generation==released&&owner=="dictation"[\s\S]*startAttempt\("dictation",language,system,reconnects\+1/);
+ assert.match(retry,/generation==released&&owner=="dictation"[\s\S]*startAttempt\("dictation",language,system,nextFailures/);
  assert.match(retry,/nativeContinuation=true,reusable=reusable/);
  assert.match(retry,/cleanCompletion&&reusable!=null/);
  assert.match(retry,/recognizer=reusable[\s\S]*handler.postDelayed\(retry,delay\)/);
@@ -159,8 +159,8 @@ test("Cortex preview and stable use the same Android speech implementation and v
  assert.doesNotMatch(input,/BuildConfig\.|\.packageName|\.applicationId/);
  assert.match(input,/release\(clearTranscript=false,retainLease=true\)/);
  assert.match(input,/if\(!retainLease\)VoiceCaptureOwner.lease.release\(this\)/);
- assert.match(input,/if\(segmented&&endpoint.heartbeat/);
- assert.match(input,/val failures=if\(SpeechReconnectPolicy.reusableAfterDictationError\(code\)&&!autoTurn\)/);
+ assert.match(input,/!awaitingFinal&&\(purpose=="dictation"\|\|\(workspaceSpeech&&!autoTurn\)\)\s*&&\s*endpoint\.heartbeat/);
+ assert.match(input,/val listeningBoundary=!autoTurn&&reusableSilence&&\(progress\(pending\)\|\|endpoint\.hasListened\(SystemClock\.elapsedRealtime\(\)\)\)/);
  assert.match(input,/MANUAL_PAUSE=30_000L/);
 });
 

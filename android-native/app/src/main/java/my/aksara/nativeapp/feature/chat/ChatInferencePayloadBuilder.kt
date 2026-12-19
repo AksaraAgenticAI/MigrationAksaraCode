@@ -71,6 +71,8 @@ internal class ChatInferencePayloadBuilder(
             val semanticRouting=(nativeEligible||scopedSkillResearch)&&!hasEpisode
             if(semanticRouting){
                 payload.put("nativeIntentRouting",true)
+                payload.put("allowedNativeHandoffActions",JSONArray(
+                    if(nativeEligible&&!semanticResolved)SemanticNativeActions.allowedHandoffActions(question) else emptyList<String>()))
                 if(semanticResolved)payload.put("nativeIntentResolved",true)
             }
             if(!isolatedContext&&cloudEpisode&&recalled.isNotEmpty())payload.put("episodicContext",NativeEpisodicMemory.context(recalled))

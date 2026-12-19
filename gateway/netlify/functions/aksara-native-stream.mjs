@@ -41,25 +41,29 @@ export default async function(request,cloudflareAI=null,publicEvidence="",ownedP
  if(Number(request.headers.get("content-length")||0)>MAX_BODY)return fail(413,"Permintaan terlalu besar.");
  let body;try{body=await readNativeBody(request);}catch(e){return fail(e.status||400,e.status?e.message:"Badan permintaan tidak sah.");}
  const abort=new AbortController(),encoder=new TextEncoder();let cancelled=false;
- const stop=()=>abort.abort();request.signal.addEventListener("abort",stop,{once:true});
+ let resolveStop;
+ const stopped=new Promise(resolve=>{resolveStop=resolve;});
+ const stop=()=>{abort.abort();resolveStop(null);};
+ request.signal.addEventListener("abort",stop,{once:true});
  if(request.signal.aborted)stop();
  const stream=new ReadableStream({
   async start(controller){
    const emit=value=>{if(!cancelled&&!abort.signal.aborted)controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));};
-   emit({type:"start",version:1});
    try{
+    if(abort.signal.aborted)return;
+    emit({type:"start",version:1});
     // Current Functions streaming limit is 60s. Reserve platform/serialization
     // overhead and account for request upload time; never trust a client deadline.
     const streamBudget=Math.max(1,Math.min(process.env.AKSARA_CLOUD_MIGRATION==="preview"?44000:50000,55000-(Date.now()-ingressStarted)));
     const streamDeadline=Date.now()+Math.max(1,streamBudget-1500);
     let timeout;
-    const budget=new Promise(resolve=>{timeout=setTimeout(()=>{
+    timeout=setTimeout(()=>{
       emit({type:"error",status:504,code:"STREAM_INTERRUPTED",error:"Model ambil masa lama sangat. Mesej kau masih ada.",retryAfterSeconds:3});
-      stop();resolve(null);
-    },streamBudget);});
+      stop();
+    },streamBudget);
     let response;
     try{response=await Promise.race([main.handler({aiBinding:cloudflareAI,publicEvidence,ownedPage,httpMethod:"POST",headers:Object.fromEntries(request.headers),body,
-      signal:abort.signal,streamDeadline,onStage:phase=>emit({type:"stage",phase}),onDelta:text=>emit({type:"delta",text})}),budget]);}
+      signal:abort.signal,streamDeadline,onStage:phase=>emit({type:"stage",phase}),onDelta:text=>emit({type:"delta",text})}),stopped]);}
     finally{clearTimeout(timeout);}
     if(!response)return;
     const data=JSON.parse(response.body||"{}");
