@@ -39,7 +39,7 @@ test("Undo joins its exact owning request before canonical encrypted removal",()
 test("speech disconnect recovery is bounded and never silently opts into system recognition",()=>{
  const v=read("feature/voice/AksaraSpeechInput.kt");
  const retries=v.slice(v.indexOf("private fun resumeWorkspaceSpeech"),v.indexOf("fun declineSystemRecognition"));
- assert.match(retries,/SpeechReconnectPolicy\.continuationDelay\(reconnects,listeningBoundary\)[\s\S]*if\(delay==null\)[\s\S]*finishWorkspaceSpeech/);
+ assert.match(retries,/SpeechReconnectPolicy\.dictationDelay\(reconnects\)[\s\S]*if\(delay==null\)[\s\S]*finishWorkspaceSpeech/);
  assert.match(retries,/generation==released&&owner==purpose[\s\S]*startAttempt\(purpose,language,system,nextFailures/);
  assert.match(v,/timeout\?\.let\(handler::removeCallbacks\)/);
  assert.match(v,/allowSystemRecognition=true,finishOnUtterance=finishOnUtterance,onResult=request.callback/);
@@ -57,7 +57,7 @@ test("voice and session overlays retain actual parent; routine notices reuse isl
 test("dictation reconnects through the same Android mode and does not require Whisper",()=>{
  const v=read("feature/voice/AksaraSpeechInput.kt");
  const error=v.slice(v.indexOf("override fun onError(code:Int)"),v.indexOf("val safeToFallback"));
- assert.match(error,/SpeechReconnectPolicy\.dictationRecoverable\(code\)[\s\S]*resumeNativeDictation\(language,allowSystemRecognition,pendingDictationSegment,reconnects,onResult,\s*reusable=engine.takeIf\{reusableSilence\},listeningBoundary=listeningBoundary,terminalFailure=failure\)[\s\S]*return/);
+ assert.match(error,/SpeechReconnectPolicy\.dictationRecoverable\(code\)[\s\S]*resumeNativeDictation\(language,allowSystemRecognition,pendingDictationSegment,reconnects,onResult,\s*reusable=engine.takeIf\{reusableSilence\},terminalFailure=failure\)[\s\S]*return/);
  const retry=v.slice(v.indexOf("private fun resumeNativeDictation"),v.indexOf("fun declineSystemRecognition"));
  assert.match(retry,/sessionSegments\.add\(segment\)[\s\S]*onResult\(saved\)/);
  assert.match(retry,/generation==released&&owner=="dictation"[\s\S]*startAttempt\("dictation",language,system,nextFailures/);
@@ -104,7 +104,7 @@ test("workspace dictation captures through pauses; automatic translation release
  const translation=read("feature/chat/LocalConversationTranslation.kt");
  assert.match(notes,/if\(mode=="record"\)\{[^}]*recorder.start\(\)\}\s+else speech.start\("notes"\)/);
  assert.match(v,/val autoTurn=workspaceSpeech&&finishOnUtterance/);
- assert.match(v,/val segmented=Build.VERSION.SDK_INT>=33&&\(purpose=="dictation"\|\|\(workspaceSpeech&&!autoTurn\)\)/);
+ assert.match(v,/val segmented=Build.VERSION.SDK_INT>=33&&longManualPause/);
  assert.match(v,/pendingWorkspaceSegment=transcript.preview\(raw\)\s+partial=sessionSegments.preview\(pendingWorkspaceSegment\)/);
  assert.match(v,/private fun finishWorkspaceSpeech[\s\S]*val text=sessionSegments.preview\(segment\)\s+release\(\)[\s\S]*if\(text.isNotBlank\(\)\)onResult\(text\)/);
  assert.match(v,/if\(autoTurn&&clean.isNotBlank\(\)\)[\s\S]*finishWorkspaceSpeech\(clean,onResult\)[\s\S]*else\{\s*resumeWorkspaceSpeech\(purpose,language,allowSystemRecognition,clean,retries,onResult,/);
@@ -160,7 +160,6 @@ test("Cortex preview and stable use the same Android speech implementation and v
  assert.match(input,/release\(clearTranscript=false,retainLease=true\)/);
  assert.match(input,/if\(!retainLease\)VoiceCaptureOwner.lease.release\(this\)/);
  assert.match(input,/!awaitingFinal&&\(purpose=="dictation"\|\|\(workspaceSpeech&&!autoTurn\)\)\s*&&\s*endpoint\.heartbeat/);
- assert.match(input,/val listeningBoundary=!autoTurn&&reusableSilence&&\(progress\(pending\)\|\|endpoint\.hasListened\(SystemClock\.elapsedRealtime\(\)\)\)/);
  assert.match(input,/MANUAL_PAUSE=30_000L/);
 });
 
@@ -172,4 +171,18 @@ test("combined QA selects the shared Android input without Cortex-specific sourc
  for(const variant of ["cortex","noCortex","debug","release"]){
    assert.ok(!fs.existsSync(path.join(src,variant,"java/my/aksara/nativeapp/feature/voice/AksaraSpeechInput.kt")));
  }
+});
+
+test("manual Android Speech owns a segmented PCM endpoint without changing Auto Conversation",()=>{
+ const speech=read("feature/voice/AksaraSpeechInput.kt");
+ const pcm=read("feature/voice/AndroidSpeechPcmInput.kt");
+ assert.match(speech,/val longManualPause=purpose=="dictation"\|\|\(workspaceSpeech&&!autoTurn\)/);
+ assert.match(speech,/shouldUseDescriptor\(segmented\)\)AndroidSpeechPcmInput\.open/);
+ assert.match(pcm,/EXTRA_SEGMENTED_SESSION, RecognizerIntent\.EXTRA_AUDIO_SOURCE/);
+ assert.match(pcm,/intent\.removeExtra\(RecognizerIntent\.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS\)/);
+ assert.match(speech,/if\(capture!=null\)capture\.finish\(\) else recognizer\?\.stopListening\(\)/);
+ assert.match(speech,/generation\+\+;probing=false[\s\S]*pcmInput\?\.close\(\);pcmInput=null/);
+ assert.match(speech,/generation==token&&pcmInput===capture&&!stopping/);
+ assert.match(speech,/if\(!stopping&&pcmInput!=null\)\{\s*timeout\?\.let\(handler::removeCallbacks\);timeout=null/);
+ assert.doesNotMatch(pcm,/FileOutputStream|createTempFile|Whisper/);
 });
