@@ -119,9 +119,9 @@ Phone tests (pending, no emulator): say two phrases with a three-second pause, t
 
 Connectors root grid order: GitHub | Netlify, Sentry | Notion, Skill | MCP, then full-width Google Workspace. Source review confirms the same rows, spacing, icons and routes; compact/wide previews on the phone remain pending.
 
-### Music Player: YouTube Music shortcut
+### Music Player: compact Discover
 
-Discover has one localized, shared Liquid Glass row above its existing search. Tap opens the official YouTube Music app, or the same public HTTPS home page externally if the app cannot handle the link. No sample playlist from the mockup was hard-coded, no activity starts automatically, and no Google authorization, stream extraction, internal WebView, or playback provider is added. Existing search, playlists, local import, Radio and Now Playing remain unchanged. The new local vector follows Aksara icon ink. Phone QA pending: test the app and browser paths, the error when no handler exists, and return to Discover with the previous Aksara player state intact. Compact/large screens and both themes not verified on device.
+Removed the YouTube Music shortcut, its external app/browser handoff, and its extra spacer. Discover starts directly with the existing search using the shared frame and normal spacing. Featured playlists, local import, Radio, and Now Playing retain their previous controls. Source review and regression checks cover the direct search placement; visually check the spacing in Discover on a phone.
 
 ### Dreaming Memory provider knowledge
 

@@ -1,10 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
-import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -113,24 +111,6 @@ private fun MediaAction(label:String,onClick:()->Unit,modifier:Modifier=Modifier
     AksaraButton(label,onClick,modifier,height=40.dp,enabled=enabled)
 }
 
-private fun openYouTubeMusic(context:Context):Boolean {
-    val destination=Uri.parse("https://music.youtube.com/")
-    fun open(targetPackage:String?):Boolean {
-        val intent=Intent(Intent.ACTION_VIEW,destination).addCategory(Intent.CATEGORY_BROWSABLE)
-        if(targetPackage!=null)intent.setPackage(targetPackage)
-        return try {
-            context.startActivity(intent)
-            true
-        } catch(_:ActivityNotFoundException) {
-            false
-        } catch(_:SecurityException) {
-            false
-        }
-    }
-    // Prefer the official app; fall back to the same HTTPS page, never a media stream.
-    return open("com.google.android.apps.youtube.music")||open(null)
-}
-
 @Composable
 private fun AksaraMusicPlayer(onBack:()->Unit) {
     val context= LocalContext.current
@@ -146,7 +126,6 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
     var currentMetadata by remember { mutableStateOf<MediaMetadata?>(null) }
     var playRequested by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
-    var youtubeMusicOpenFailed by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var shuffle by remember { mutableStateOf(false) }
@@ -356,10 +335,6 @@ private fun AksaraMusicPlayer(onBack:()->Unit) {
                 }
             }
             "Discover" -> {
-                AksaraButton(uiLabel("Open in YouTube Music","Buka dalam YouTube Music"),
-                    {youtubeMusicOpenFailed=!openYouTubeMusic(context)},Modifier.fillMaxWidth(),icon="youtube-music",height=48.dp)
-                if(youtubeMusicOpenFailed)AksaraText(uiLabel("Could not open YouTube Music","Tak dapat buka YouTube Music"),size=11f,color=AksaraSemanticColour.error)
-                Spacer(Modifier.height(6.dp))
                 AksaraGlobalSearchField(discoveryQuery,{discoveryQuery=it},contentDescription="Search music",maxLength=Int.MAX_VALUE)
                 AksaraText("Featured Playlists",size=15f,weight=650)
                 AksaraOpenMusic.playlists.chunked(2).forEach{pair->

@@ -123,22 +123,13 @@ test("Connectors shows GitHub and Netlify before Sentry and Notion, then Skill a
  assert.match(dialog,/standaloneEntries.chunked\(2\)[\s\S]*AksaraButton\(uiLabel\("Skill","Kemahiran"\),onSkill[\s\S]*AksaraButton\("MCP",onMcp[\s\S]*AksaraButton\("Google Workspace"/);
 });
 
-
-test("YouTube Music is an explicit Discover handoff with official HTTPS fallback, not a playback provider",()=>{
+test("Discover starts directly with its shared search and retains local music",()=>{
  const ui=read("feature/chat/AksaraMediaModules.kt");
- const handoff=ui.slice(ui.indexOf("private fun openYouTubeMusic"),ui.indexOf("private fun AksaraMusicPlayer"));
  const discover=ui.slice(ui.indexOf('"Discover" -> {'),ui.indexOf('"Radio" -> {'));
- assert.match(handoff,/Uri.parse\("https:\/\/music.youtube.com\/"\)/);
- assert.match(handoff,/Intent\(Intent.ACTION_VIEW,destination\).addCategory\(Intent.CATEGORY_BROWSABLE\)/);
- assert.match(handoff,/if\(targetPackage!=null\)intent.setPackage\(targetPackage\)/);
- assert.match(handoff,/catch\(_:ActivityNotFoundException\)/);
- assert.match(handoff,/return open\("com.google.android.apps.youtube.music"\)\|\|open\(null\)/);
- assert.doesNotMatch(handoff,/MediaItem|MediaController|WebView|resolveActivity/);
- assert.match(discover,/AksaraButton\(uiLabel\("Open in YouTube Music","Buka dalam YouTube Music"\),\s*\{youtubeMusicOpenFailed=!openYouTubeMusic\(context\)\}/);
- assert.match(discover,/icon="youtube-music"/);
- assert.equal((ui.match(/openYouTubeMusic\(context\)/g)||[]).length,1);
- assert.match(read("core/design/AksaraVectorIcons.kt"),/"youtube-music" to listOf\(/);
+ assert.match(discover,/^"Discover" -> \{\s*AksaraGlobalSearchField\(/);
  assert.match(discover,/Featured Playlists[\s\S]*Import Local Audio/);
+ assert.doesNotMatch(ui,/openYouTubeMusic|music\.youtube\.com|youtube-music/i);
+ assert.doesNotMatch(read("core/design/AksaraVectorIcons.kt"),/"youtube-music"/);
 });
 
 test("Dreaming queues successful assistant IDs locally after archive save and keeps owner facts separate",()=>{

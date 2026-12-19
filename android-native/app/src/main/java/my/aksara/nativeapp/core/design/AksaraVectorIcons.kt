@@ -139,7 +139,6 @@ internal object AksaraVectorIcons {
         "more" to listOf("M5 12a.8 .8 0 1 0 1.6 0 .8 .8 0 1 0-1.6 0M11.2 12a.8 .8 0 1 0 1.6 0 .8 .8 0 1 0-1.6 0M17.4 12a.8 .8 0 1 0 1.6 0 .8 .8 0 1 0-1.6 0"),
         "music" to listOf("M10 5v11a4 4 0 1 1-2-3.5V7l12-3v10a4 4 0 1 1-2-3.5V4"),
         "music-player" to listOf("M3 3h18v18H3zM10 8l6 4-6 4zM6 6h.1M18 18h.1"),
-        "youtube-music" to listOf("M12 2.75a9.25 9.25 0 1 0 0 18.5 9.25 9.25 0 0 0 0-18.5Z", "M10 8.5l5.8 3.5-5.8 3.5Z"),
         "mute" to listOf("M9 6a3 3 0 0 1 6 0v5M5 11a7 7 0 0 0 12 5M12 19v3m-4 0h8M3 3l18 18"),
         "network" to listOf("M5 5.5 12 12l7-7M12 12l7.3 7M12 12 4.8 18.5", "m12 7.2 1.25 3.55L16.8 12l-3.55 1.25L12 16.8l-1.25-3.55L7.2 12l3.55-1.25Z"),
         "new-message" to listOf("M12 4H5v15h15v-7", "M12 12l7-7 2 2-7 7h-2Z"),
