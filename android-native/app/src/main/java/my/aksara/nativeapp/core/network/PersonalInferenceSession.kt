@@ -473,6 +473,9 @@ internal object PersonalInferenceWire{
     private val inferenceClient=client.newBuilder()
         .readTimeout(ChatTransportBudget.DIRECT_INFERENCE_TIMEOUT_SECONDS,TimeUnit.SECONDS)
         .callTimeout(ChatTransportBudget.DIRECT_INFERENCE_TIMEOUT_SECONDS,TimeUnit.SECONDS).build()
+    // Keep the existing connect/read inactivity limits from client. A valid
+    // event stream need not finish within the buffered inference deadline.
+    private val streamClient=client.newBuilder().callTimeout(0,TimeUnit.SECONDS).build()
     suspend fun send(request:Request,provider:String?=null,longInference:Boolean=false):JSONObject=suspendCancellableCoroutine{continuation->
         val call=(if(longInference)inferenceClient else client).newCall(request)
         continuation.invokeOnCancellation{call.cancel()}
@@ -501,7 +504,7 @@ internal object PersonalInferenceWire{
         })
     }
     fun stream(request:Request,profile:PersonalProviderVault.Profile,done:(String,String,Boolean,ProviderUsage?)->ChatEvent.Done):Flow<ChatEvent> = callbackFlow{
-        val call=inferenceClient.newCall(request)
+        val call=streamClient.newCall(request)
         val worker=launch(Dispatchers.IO){
             var accepted=false
             try{

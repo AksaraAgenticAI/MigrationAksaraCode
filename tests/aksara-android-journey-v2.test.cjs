@@ -65,14 +65,24 @@ test("Journey navigation respects the chapter boundary and separate libraries",(
  assert.match(catalog,/assets\.open\(if\(cortex\)"cortex-journey\.json" else "journey\.json"\)/);
  assert.match(catalog,/loadIdentityJourneys\(context,cortex\)\.toMutableList\(\)/);
 });
-test("Main Chat restore keeps inference scoped to one session and watchdog covers the HTTP budget",()=>{
+test("Main Chat keeps gateway watchdogs and direct stream inactivity distinct",()=>{
  const vm=fs.readFileSync(vmPath,"utf8");
  const api=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/core/network/ChatApi.kt"),"utf8");
  assert.match(vm,/groupSessions\(current\.archive, current\.sessionStarts\)\.maxByOrNull/);
  assert.doesNotMatch(vm,/messages\s*=\s*it\.archive/);
  const transport=fs.readFileSync(path.join(path.dirname(vmPath),"ChatInferenceTransport.kt"),"utf8");
  assert.match(vm,/inferenceTransport\.collect\(api, nativeBridge, payload/);
- assert.match(transport,/withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect/);
+ assert.match(transport,/if\(hasPersonalSession&&!collaborate\)events\.collect\{deferOrConsume\(it\)\}\s*else withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect \{ deferOrConsume\(it\) \}/);
+ const core=path.join(path.dirname(vmPath),"../../core/network");
+ const personal=fs.readFileSync(path.join(core,"PersonalInferenceSession.kt"),"utf8");
+ const plan=fs.readFileSync(path.join(core,"ChatGptPlanTrial.kt"),"utf8");
+ assert.match(personal,/readTimeout\(165,TimeUnit.SECONDS\)/);
+ assert.match(personal,/streamClient=client\.newBuilder\(\)\.callTimeout\(0,TimeUnit.SECONDS\)/);
+ assert.match(personal,/val call=streamClient\.newCall\(request\)/);
+ assert.match(personal,/val call=\(if\(longInference\)inferenceClient else client\)\.newCall\(request\)/);
+ assert.match(plan,/readTimeout\(120,TimeUnit.SECONDS\)/);
+ assert.match(plan,/streamHttp=http\.newBuilder\(\)\.callTimeout\(0,TimeUnit.SECONDS\)/);
+ assert.match(plan,/val call=\(if\(inference\)streamHttp else http\)\.newCall\(request\)/);
  assert.match(api,/DIRECT_INFERENCE_TIMEOUT_SECONDS = 35L \* 60L/);
  assert.match(api,/DIRECT_COLLECTION_TIMEOUT_MS = \(DIRECT_INFERENCE_TIMEOUT_SECONDS \+ 20L\) \* 1000L/);
  assert.match(api,/callTimeout\(ChatTransportBudget\.CALL_TIMEOUT_SECONDS, TimeUnit\.SECONDS\)/);

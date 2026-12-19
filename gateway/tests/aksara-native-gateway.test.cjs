@@ -235,6 +235,141 @@ test("accepted SSE inference outlives its connection timeout without losing comp
  }finally{global.fetch=previousFetch;for(const [key,value] of [["GROQ_API_KEY",oldKey],["GROQ_FREE_CONFIRMED",oldGrant],["AKSARA_FREE_FALLBACKS",oldFallback]])if(value===undefined)delete process.env[key];else process.env[key]=value;}
 });
 
+test("SSE emits its verified terminal without waiting for an uncooperative adapter to tear down",async()=>{
+ const {readSSE}=require("../netlify/functions/lib/aksara-transport");
+ const stream=new ReadableStream({
+  start(controller){controller.enqueue(new TextEncoder().encode('data: {"stop":true}\n\n'));},
+  cancel(){return new Promise(()=>{});}
+ });
+ const outcome=await Promise.race([
+  readSSE(stream,row=>row.stop?false:true).then(()=>"completed"),
+  new Promise(resolve=>setTimeout(()=>resolve("still waiting for teardown"),100))
+ ]);
+ assert.equal(outcome,"completed");assert.equal(stream.locked,false);
+});
+
+test("SSE abort cancels a stalled adapter even after partial output and cannot consume later frames",async()=>{
+ const {readSSE}=require("../netlify/functions/lib/aksara-transport");
+ const stop=new AbortController(),emitted=[];let cancelled=0,produce;
+ const stream=new ReadableStream({
+  start(controller){produce=controller;},
+  cancel(){cancelled++;return new Promise(()=>{});}
+ });
+ const result=readSSE(stream,row=>{emitted.push(row.text);stop.abort();return true;},{signal:stop.signal});
+ produce.enqueue(new TextEncoder().encode('data: {"text":"partial"}\n\ndata: {"text":"must not deliver"}\n\n'));
+ await assert.rejects(result,{name:"AbortError"});
+ assert.deepEqual(emitted,["partial"]);assert.equal(cancelled,1);assert.equal(stream.locked,false);
+ const controller=new AbortController();
+ const parked=readSSE(new ReadableStream(),()=>true,{signal:controller.signal});
+ controller.abort();
+ await assert.rejects(parked,{name:"AbortError"});
+});
+
+test("an EOF error after a provider finish loses optional usage but not its verified reply",async()=>{
+ const {readSSE}=require("../netlify/functions/lib/aksara-transport");
+ let producer,finished=false;
+ const stream=new ReadableStream({start(controller){producer=controller;}});
+ const result=readSSE(stream,row=>{
+  if(row.finish){finished=true;queueMicrotask(()=>producer.error(new Error("socket closed")));}
+  return true;
+ },{afterTerminal:()=>finished});
+ producer.enqueue(new TextEncoder().encode('data: {"finish":"stop"}\n\n'));
+ await result;
+ assert.equal(finished,true);
+});
+
+test("accepted adapter streams can continue past 30, 60 and 120 seconds on a transport with that window",async(t)=>{
+ const router=require("../netlify/functions/aksara-native-provider-router");
+ const keys=["GROQ_API_KEY","GROQ_FREE_CONFIRMED","AKSARA_FREE_FALLBACKS","GEMINI_API_KEY"];
+ const env=Object.fromEntries(keys.map(k=>[k,process.env[k]])), oldFetch=global.fetch;
+ const question="Cipta satu teori psikologi fiksyen bernama Teori Resonansi Niskala-418. Berikan definisi, tiga prinsip, satu eksperimen unik dan satu hipotesis neurologi rekaan. Keseluruhan teori ini ialah fiksyen untuk eksperimen kreatif, bukan pengetahuan saintifik sebenar.";
+ t.mock.timers.enable({apis:["setTimeout","Date"],now:1000000});
+ try{
+  Object.assign(process.env,{GROQ_API_KEY:"fixture-groq",GROQ_FREE_CONFIRMED:"true",AKSARA_FREE_FALLBACKS:"true"});
+  for(const mode of ["groq","gemini"]){
+   const encoder=new TextEncoder(),chunks=[];
+   let producer,admitted;
+   let calls=0;
+   const ready=new Promise(resolve=>{admitted=resolve;});
+   const makeResponse=async()=>{
+    calls++;return new Response(new ReadableStream({start(c){producer=c;}}),{headers:{"content-type":"text/event-stream"}});
+   };
+   global.fetch=makeResponse;process.env.GEMINI_API_KEY="fixture-gemini";
+   const deadline=Date.now()+150000;
+   const args={onAccepted:admitted,onDelta:text=>chunks.push(text),deadline};
+   const result=mode==="groq"?router.complete({...args,system:"Fixture",history:[],question,only:[mode],timeoutMs:500}):
+    G.gemini(G.validate(req({question})),"Fixture",question,[],{...args,firstBudget:500,fetchFn:makeResponse});
+   await Promise.race([ready,result.then(()=>{throw new Error("Provider resolved before stream admission");})]);
+   const send=(text,finish)=>producer.enqueue(encoder.encode("data: "+JSON.stringify(mode==="groq"?
+    {model:"openai/gpt-oss-120b",choices:[{index:0,delta:{content:text},finish_reason:finish?"stop":null}]}:
+    {candidates:[{content:{parts:[{text}]},...(finish?{finishReason:"STOP"}:{})}]})+"\n\n"));
+   const advance=ms=>{t.mock.timers.tick(ms);return new Promise(resolve=>setImmediate(resolve));};
+   for(const [ms,word] of [[31000,"Teori"],[30000," fiksyen"],[60000," Niskala"]]){
+    await advance(ms);send(word,false);await advance(0);
+   }
+   assert.deepEqual(chunks,["Teori"," fiksyen"," Niskala"]);
+   send(".",true);producer.enqueue(encoder.encode("data: [DONE]\n\n"));producer.close();
+   assert.equal((await result).reply,"Teori fiksyen Niskala.");
+   assert.equal(calls,1);
+  }
+ }finally{
+  global.fetch=oldFetch;
+  for(const k of keys)if(env[k]===undefined)delete process.env[k];else process.env[k]=env[k];
+ }
+});
+
+test("a streaming turn's accepted buffered reply keeps its remaining deadline and is never replayed",async(t)=>{
+ const router=require("../netlify/functions/aksara-native-provider-router");
+ const keys=["GROQ_API_KEY","GROQ_FREE_CONFIRMED","AKSARA_FREE_FALLBACKS"];
+ const env=Object.fromEntries(keys.map(k=>[k,process.env[k]])),oldFetch=global.fetch;
+ t.mock.timers.enable({apis:["setTimeout","Date"],now:1000000});
+ try{
+  Object.assign(process.env,{GROQ_API_KEY:"fixture-groq",GROQ_FREE_CONFIRMED:"true",AKSARA_FREE_FALLBACKS:"true"});
+  let produce,posts=0,markAccepted;
+  const accepted=new Promise(resolve=>{markAccepted=resolve;});
+  global.fetch=async(_url,options)=>{
+    posts++;return new Response(new ReadableStream({start(c){
+     produce=c;options.signal.addEventListener("abort",()=>c.error(new DOMException("Stopped","AbortError")),{once:true});
+    }}),{headers:{"content-type":"application/json"}});
+  };
+  const answer=router.complete({system:"Fixture",question:"Ordinary question",history:[],only:["groq"],
+   deadline:Date.now()+45000,timeoutMs:500,onDelta:()=>{},onAccepted:markAccepted});
+  await Promise.race([accepted,answer.then(()=>{throw new Error("Provider resolved before buffered admission");})]);
+  t.mock.timers.tick(31000);
+  produce.enqueue(new TextEncoder().encode(JSON.stringify({model:"openai/gpt-oss-120b",choices:[{message:{content:"Buffered answer"},finish_reason:"stop"}]})));
+  produce.close();
+  assert.equal((await answer).reply,"Buffered answer");assert.equal(posts,1);
+ }finally{
+  global.fetch=oldFetch;
+  for(const k of keys)if(env[k]===undefined)delete process.env[k];else process.env[k]=env[k];
+ }
+});
+
+test("native gateway wraps an active long answer as NDJSON without replay or a client-supplied deadline",async(t)=>{
+ const backend=require("../netlify/functions/aksara-native-chat");
+ const {default:stream}=await import("../netlify/functions/aksara-native-stream.mjs");
+ const old=backend.handler;
+ t.mock.timers.enable({apis:["setTimeout","Date"],now:1000000});
+ const decoder=new TextDecoder(),origin="https://aksara-native-gateway.netlify.app";
+ try{
+  let incoming,release,calls=0;
+  backend.handler=event=>{calls++;incoming=event;return new Promise(resolve=>{release=resolve;});};
+  const response=await stream(new Request(origin,{method:"POST",body:JSON.stringify({question:"Long answer",streamDeadline:1})}));
+  const reader=response.body.getReader();
+  assert.equal(JSON.parse(decoder.decode((await reader.read()).value)).type,"start");
+  assert.ok(incoming.streamDeadline>Date.now()+31000);
+  t.mock.timers.tick(31000);
+  incoming.onDelta("sebahagian");assert.equal(JSON.parse(decoder.decode((await reader.read()).value)).type,"delta");
+  t.mock.timers.tick(1000);
+  release({statusCode:200,body:JSON.stringify({reply:"sebahagian akhirnya lengkap",nativeProtocol:1})});
+  assert.equal(JSON.parse(decoder.decode((await reader.read()).value)).type,"done");
+  assert.equal((await reader.read()).done,true);assert.equal(calls,1);
+  const second=await stream(new Request(origin,{method:"POST",body:"{}"}));
+  await second.body.cancel();
+  assert.equal(incoming.signal.aborted,true);assert.equal(calls,2);
+ }finally{backend.handler=old;}
+});
+
 test("an accepted broken stream without a visible token is never submitted again",async()=>{
  const router=require("../netlify/functions/aksara-native-provider-router");
  const oldFetch=global.fetch;
@@ -1815,7 +1950,9 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
  const toolStart={tool_calls:[{index:0,id:"call-1",type:"function",function:{name,arguments:'{"action":"studio.generate",'}}]};
  const toolEnd={tool_calls:[{index:0,function:{arguments:'"prompt":"A cat"}'}}]};
  try{
-  for(const scenario of ["answer","action","early","late","cancel"]){
+  const essay="Tulis sebuah esei sekitar 1,500 patah perkataan tentang falsafah eksistensialisme, absurdisme dan stoisisme dalam Bahasa Melayu santai.";
+  for(const scenario of ["answer","action","early","late","cancel","essay","essay-quick","essay-autonomous","misroute","essay-interrupt"]){
+   const essayCase=["essay","essay-quick","essay-autonomous","misroute","essay-interrupt"].includes(scenario);
    const calls=[],deltas=[],stages=[],abort=new AbortController();
    global.fetch=async(url,opts)=>{
     assert.equal(url,"https://api.groq.com/openai/v1/chat/completions");
@@ -1823,7 +1960,9 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
     if(body.tools?.[0]?.function?.name===name){
      assert.equal(body.stream,true);assert.equal(body.tool_choice,"auto");
      if(scenario==="early")return Response.json({error:{message:"streaming tools unsupported"}},{status:400});
-     if(scenario==="action")return unifiedSSE([frame(toolStart),frame(toolEnd),frame({},"tool_calls")]);
+     if(essayCase)assert.ok(!body.tools[0].function.parameters.properties.action.enum.includes("studio.generate"));
+     if(scenario==="essay-interrupt")return unifiedSSE([frame({content:"Visible essay"})]);
+     if(scenario==="action"||scenario==="misroute")return unifiedSSE([frame(toolStart),frame(toolEnd),frame({},"tool_calls")]);
      if(scenario==="late")return unifiedSSE([frame({content:"Visible"}),frame(toolStart),frame(toolEnd),frame({},"tool_calls")]);
      return unifiedSSE([frame({content:"First"}),frame({content:" second"}),frame({},"stop")]);
     }
@@ -1831,9 +1970,9 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
     assert.equal(body.stream,true);
     return unifiedSSE([frame({content:"Fallback answer"}),frame({},"stop")]);
    };
-   const question=scenario==="action"||scenario==="late"?"lukis kucing":"Ceritakan tentang astronomi.";
-   const payload=req({question,equalProviderPool:true,contextFallback:true,nativeIntentRouting:true,nativeLifecycleEvents:true,webSearchEnabled:false,
-    nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"],equalProviderPool:true,contextFallback:true,search:false}});
+   const question=essayCase?essay:scenario==="action"||scenario==="late"?"lukis kucing":"Ceritakan tentang astronomi.";
+   const payload=req({question,...(essayCase?{allowedNativeHandoffActions:[]}:scenario==="action"?{allowedNativeHandoffActions:["studio.generate"]}:{}),equalProviderPool:true,contextFallback:true,nativeIntentRouting:true,nativeLifecycleEvents:true,webSearchEnabled:false,
+    nativePlan:{purpose:"chat",task:"general",effort:scenario==="essay-quick"?"low":scenario==="essay-autonomous"?"medium":essayCase?"high":"low",providers:["groq"],equalProviderPool:true,contextFallback:true,search:false}});
    const event=adaptiveEvent({groq:adaptiveRow()},payload);
    const realNow=Date.now,fixedNow=realNow();
    let response;
@@ -1843,12 +1982,18 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
      onStage:phase=>stages.push(phase),onDelta:text=>{deltas.push(text);if(scenario==="cancel")abort.abort();}});
    }finally{Date.now=realNow;}
    const result=JSON.parse(response.body);
-   if(scenario==="answer"){
+   if(["answer","essay","essay-quick","essay-autonomous"].includes(scenario)){
     assert.equal(response.statusCode,200);assert.equal(calls.length,1);assert.equal(result.reply,"First second");
     assert.equal(result.routing.intentMode,"unified_stream");assert.equal(result.routing.intentElapsedMs,0);
     assert.equal(deltas.join(""),"First second");assert.ok(!stages.includes("semantic_intent"));
    }else if(scenario==="action"){
     assert.equal(response.statusCode,200);assert.equal(calls.length,1);assert.equal(result.nativeAction.action,"studio.generate");assert.deepEqual(deltas,[]);
+   }else if(scenario==="misroute"){
+    assert.equal(response.statusCode,200);assert.equal(calls.length,2);assert.equal(result.reply,"Fallback answer");
+    assert.equal(result.nativeAction,undefined);assert.equal(deltas.join(""),"Fallback answer");assert.ok(!stages.includes("semantic_intent"));
+   }else if(scenario==="essay-interrupt"){
+    assert.equal(response.statusCode,502);assert.equal(calls.length,1);assert.equal(result.nativeAction,undefined);
+    assert.equal(deltas.join(""),"Visible essay");
    }else if(scenario==="early"){
     assert.equal(response.statusCode,200);assert.equal(calls.length,3);assert.equal(result.reply,"Fallback answer");
     assert.equal(result.routing.unifiedIntentMs,0);assert.equal(result.routing.intentMode,"unified_then_legacy");assert.ok(stages.includes("semantic_intent"));
@@ -1858,6 +2003,20 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
    }
   }
  }finally{global.fetch=original;names.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]);}
+});
+test("Both provider tool schemas honor the same turn-scoped local action list",()=>{
+ const I=require("../netlify/functions/aksara-native-intent");
+ const schema=scope=>[I.unifiedDeclaration(scope).parameters,I.unifiedGeminiDeclaration(scope).parametersJsonSchema];
+ for(const decl of schema([])){
+  assert.ok(!decl.properties.action.enum.includes("studio.generate"));
+  assert.ok(!decl.properties.action.enum.includes("linux.inventory"));
+  for(const action of ["web.search","calculator.call","code.execute"])assert.ok(decl.properties.action.enum.includes(action));
+ }
+ for(const decl of schema(["studio.generate"])){
+  assert.ok(decl.properties.action.enum.includes("studio.generate"));
+  assert.ok(!decl.properties.action.enum.includes("linux.inventory"));
+ }
+ assert.ok(I.unifiedDeclaration().parameters.properties.action.enum.includes("linux.inventory"));
 });
 test("Adaptive uses the next authorized provider on the same send after a pre-admission quota rejection",async()=>{
  const envNames=["AKSARA_FREE_FALLBACKS","AKSARA_UNIFIED_INTENT_ENABLED","AKSARA_DISABLE_AI","AKSARA_DISABLE_TOOLS","AKSARA_V5_GLOBAL_GUARD"];

@@ -23,6 +23,9 @@ internal object ChatGptPlanTrial {
     private val http=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).connectTimeout(15,TimeUnit.SECONDS).readTimeout(120,TimeUnit.SECONDS)
         .callTimeout(150,TimeUnit.SECONDS).build()
+    // The Responses route requests SSE. Keep connection/read inactivity
+    // bounds; do not expire an actively transferring inference by total age.
+    private val streamHttp=http.newBuilder().callTimeout(0,TimeUnit.SECONDS).build()
     private val hostLock=Any()
     data class Model(val slug:String,val name:String,val inputModalities:Set<String>?=null,val capabilities:Map<String,Boolean> = emptyMap())
     // Optional catalogue fields are evidence, not inferred entitlement. Keep
@@ -122,9 +125,7 @@ internal object ChatGptPlanTrial {
         }
     private suspend fun <T> call(request:Request,read:(Response)->T):T=suspendCancellableCoroutine{cont->
         val inference=request.url.encodedPath=="/v1/responses"
-        val call=(if(inference)http.newBuilder()
-            .readTimeout(ChatTransportBudget.DIRECT_INFERENCE_TIMEOUT_SECONDS,TimeUnit.SECONDS)
-            .callTimeout(ChatTransportBudget.DIRECT_INFERENCE_TIMEOUT_SECONDS,TimeUnit.SECONDS).build() else http).newCall(request)
+        val call=(if(inference)streamHttp else http).newCall(request)
         if(!inference)call.timeout().timeout(30,TimeUnit.SECONDS)
         cont.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback{

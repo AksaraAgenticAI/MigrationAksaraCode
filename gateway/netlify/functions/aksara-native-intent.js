@@ -40,14 +40,26 @@ function needsRecovery(eligible,alreadyResolved,decision){
 }
 const UNIFIED_NAME="aksara_propose_native_action";
 const UNIFIED_ACTIONS=[...ACTIONS].filter(action=>action!=="chat");
+const NATIVE_HANDOFF_ACTIONS=new Set(["studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research"]);
+function allowedActions(actions,clientScope){
+ return clientScope===null?actions:actions.filter(action=>!NATIVE_HANDOFF_ACTIONS.has(action)||clientScope.includes(action));
+}
+function scopeHandoff(decision,clientScope){
+ return decision&&clientScope!==null&&NATIVE_HANDOFF_ACTIONS.has(decision.action)&&!clientScope.includes(decision.action)?{action:"chat",prompt:""}:decision;
+}
+function applyHandoffScope(instruction,clientScope){
+ return clientScope===null?instruction:instruction.replace(
+  "Allowed action values: "+[...ACTIONS].join(", "),"Allowed action values: "+allowedActions([...ACTIONS],clientScope).join(", ")
+ )+"\nOnly those action values are offered for this turn. Do not propose any other action.";
+}
 const unifiedInstruction=SYSTEM.split("\n").slice(1,4).join("\n").replace("Choose chat for","Answer normally for")+"\nFor an ordinary answer, return natural response text (including any existing response-format instructions). Do not return the classifier JSON. For a real application action in the current user request, call "+UNIFIED_NAME+" exactly once, without visible answer text. The call is a proposal only; the application validates and executes it independently. Do not select an action merely because it appears in history, memory, or a quoted example. If uncertain, answer or ask for clarification; do not claim a tool ran.";
-function unifiedDeclaration(){
- return {name:UNIFIED_NAME,description:"Propose one actual application action requested in the current turn. Never execute or claim a result. For ordinary conversation, do not call this function.",parameters:{type:"object",properties:{action:{type:"string",enum:UNIFIED_ACTIONS},prompt:{type:"string",description:"Faithful visual prompt for studio.generate, requested topic for deep_research, standalone public query for web.search, arithmetic expression for calculator.call; empty for other actions."}},required:["action","prompt"],additionalProperties:false}};
+function unifiedDeclaration(clientScope=null){
+ return {name:UNIFIED_NAME,description:"Propose one actual application action requested in the current turn. Never execute or claim a result. For ordinary conversation, do not call this function.",parameters:{type:"object",properties:{action:{type:"string",enum:allowedActions(UNIFIED_ACTIONS,clientScope)},prompt:{type:"string",description:"Faithful visual prompt for studio.generate, requested topic for deep_research, standalone public query for web.search, arithmetic expression for calculator.call; empty for other actions."}},required:["action","prompt"],additionalProperties:false}};
 }
 // Gemini's existing pinned-tool adapter uses parametersJsonSchema rather
 // than the OpenAI-compatible function.parameters wire property.
-function unifiedGeminiDeclaration(){
- const {name,description,parameters}=unifiedDeclaration();
+function unifiedGeminiDeclaration(clientScope=null){
+ const {name,description,parameters}=unifiedDeclaration(clientScope);
  return {name,description,parametersJsonSchema:parameters};
 }
 function parseUnifiedCall(name,args,q){
@@ -190,4 +202,4 @@ function scopedDecision(scope,decision){
  if(scope==="public-web"&&["web.search","web.read","web.crawl","chat"].includes(decision.action))return decision;
  return {action:"chat",prompt:""};
 }
-module.exports={SYSTEM,ACTIONS,eligible,simpleGreeting,webDenied,researchRequested,requestsUrlRead,explicitVeto,parse,intentScope,scopedDecision,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedGeminiDeclaration,unifiedInstruction,parseUnifiedCall,createUnifiedStream,createTextProposal,choose};
+module.exports={SYSTEM,ACTIONS,NATIVE_HANDOFF_ACTIONS,scopeHandoff,applyHandoffScope,eligible,simpleGreeting,webDenied,researchRequested,requestsUrlRead,explicitVeto,parse,intentScope,scopedDecision,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedGeminiDeclaration,unifiedInstruction,parseUnifiedCall,createUnifiedStream,createTextProposal,choose};

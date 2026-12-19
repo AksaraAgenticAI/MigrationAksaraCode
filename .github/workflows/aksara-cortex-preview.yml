@@ -2,7 +2,7 @@ name: Aksara Cortex Foundation QA
 run-name: Cortex APK QA · ${{ github.ref_name }} · ${{ github.run_number }}
 on:
   push:
-    branches: [feature/visual-simplicity-v38-v39, feature/workstation-maturity-v1-v25, feature/locked-workspace-account-v6-v14, feature/engineering-maturity-v1-v20, feature/master-upgrade-v1-v20, main, development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70, integration/cortex-ready-to-run, integration/cortex-full-workstation, fix/cortex-workstation-runtime-repair, feature/cortex-v101-v170-foundation, fix/cortex-hermes-toolset-contract, fix/cortex-gh-git-browser-integration, fix/cortex-termux-git-workspace, fix/cortex-github-child-exec, feat/ubuntu-termux-parity, feat/aksara-global-ui-tutorial-clipboard-refinement, fix/pr93-locked-ui-refinements, fix/cortex-rust-android-target, fix/cortex-dual-distribution, audit/master-root-integration, fix/cortex-tar-builder-isolation, fix/cortex-tar-unprivileged-builder]
+    branches: [feature/visual-simplicity-v38-v39, feature/workstation-maturity-v1-v25, feature/locked-workspace-account-v6-v14, feature/engineering-maturity-v1-v20, feature/master-upgrade-v1-v20, main, development, fix/main-chat-intelligence-checkpoint, fix/cortex-native-agent-terminal, fix/aksara-ecosystem-v31-v70, integration/cortex-ready-to-run, integration/cortex-full-workstation, fix/cortex-workstation-runtime-repair, feature/cortex-v101-v170-foundation, fix/cortex-hermes-toolset-contract, fix/cortex-gh-git-browser-integration, fix/cortex-termux-git-workspace, fix/cortex-github-child-exec, feat/ubuntu-termux-parity, feat/aksara-global-ui-tutorial-clipboard-refinement, fix/pr93-locked-ui-refinements, fix/cortex-rust-android-target, fix/cortex-dual-distribution, audit/master-root-integration, fix/cortex-tar-builder-isolation, fix/cortex-tar-unprivileged-builder, core/native-reliability-revolution]
     paths:
       - 'android-native/**'
       - 'tests/**'
@@ -122,7 +122,7 @@ jobs:
           if-no-files-found: error
   cortex:
     needs: workstation
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visual-simplicity-v38-v39' || github.ref == 'refs/heads/feature/workstation-maturity-v1-v25' || github.ref == 'refs/heads/feature/locked-workspace-account-v6-v14' || github.ref == 'refs/heads/feature/engineering-maturity-v1-v20' || github.ref == 'refs/heads/feature/master-upgrade-v1-v20' || github.ref == 'refs/heads/feature/cortex-v101-v170-foundation' || github.ref == 'refs/heads/fix/cortex-workstation-runtime-repair' || github.ref == 'refs/heads/integration/cortex-full-workstation' || github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || github.ref == 'refs/heads/fix/cortex-termux-git-workspace' || github.ref == 'refs/heads/fix/cortex-github-child-exec' || github.ref == 'refs/heads/feat/ubuntu-termux-parity' || github.ref == 'refs/heads/fix/cortex-hermes-toolset-contract' || github.ref == 'refs/heads/fix/cortex-gh-git-browser-integration' || github.ref == 'refs/heads/feat/aksara-global-ui-tutorial-clipboard-refinement' || github.ref == 'refs/heads/fix/pr93-locked-ui-refinements' || github.ref == 'refs/heads/fix/cortex-rust-android-target' || github.ref == 'refs/heads/fix/cortex-dual-distribution' || github.ref == 'refs/heads/audit/master-root-integration' || github.ref == 'refs/heads/fix/cortex-tar-builder-isolation' || github.ref == 'refs/heads/fix/cortex-tar-unprivileged-builder' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/visual-simplicity-v38-v39' || github.ref == 'refs/heads/feature/workstation-maturity-v1-v25' || github.ref == 'refs/heads/feature/locked-workspace-account-v6-v14' || github.ref == 'refs/heads/feature/engineering-maturity-v1-v20' || github.ref == 'refs/heads/feature/master-upgrade-v1-v20' || github.ref == 'refs/heads/feature/cortex-v101-v170-foundation' || github.ref == 'refs/heads/fix/cortex-workstation-runtime-repair' || github.ref == 'refs/heads/integration/cortex-full-workstation' || github.ref == 'refs/heads/integration/cortex-ready-to-run' || github.ref == 'refs/heads/development' || github.ref == 'refs/heads/fix/main-chat-intelligence-checkpoint' || github.ref == 'refs/heads/fix/cortex-native-agent-terminal' || github.ref == 'refs/heads/fix/aksara-ecosystem-v31-v70' || github.ref == 'refs/heads/fix/cortex-termux-git-workspace' || github.ref == 'refs/heads/fix/cortex-github-child-exec' || github.ref == 'refs/heads/feat/ubuntu-termux-parity' || github.ref == 'refs/heads/fix/cortex-hermes-toolset-contract' || github.ref == 'refs/heads/fix/cortex-gh-git-browser-integration' || github.ref == 'refs/heads/feat/aksara-global-ui-tutorial-clipboard-refinement' || github.ref == 'refs/heads/fix/pr93-locked-ui-refinements' || github.ref == 'refs/heads/fix/cortex-rust-android-target' || github.ref == 'refs/heads/fix/cortex-dual-distribution' || github.ref == 'refs/heads/audit/master-root-integration' || github.ref == 'refs/heads/fix/cortex-tar-builder-isolation' || github.ref == 'refs/heads/fix/cortex-tar-unprivileged-builder' || (github.event_name == 'push' && github.ref == 'refs/heads/core/native-reliability-revolution') || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/fix/cortex-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -291,17 +291,18 @@ jobs:
           test "$(git -C .native-src/whisper.cpp rev-parse HEAD)" = "2eeeba56e9edd762b4b38467bab96c2517163158"
           mkdir -p delivery
           cp .native-src/whisper.cpp/LICENSE delivery/WHISPER-LICENSE.txt
+      # The reliability branch is artifact-only and never receives the stable signing material.
       - name: Build target SDK 35 Cortex APK and unit tests
         working-directory: android-native
         env:
           # Public client identifiers only; no OAuth secrets or tokens in the APK.
           AKSARA_GITHUB_MCP_CLIENT_ID: ${{ vars.AKSARA_GITHUB_MCP_CLIENT_ID }}
           AKSARA_GOOGLE_MCP_ANDROID_CLIENT_ID: ${{ vars.AKSARA_GOOGLE_MCP_ANDROID_CLIENT_ID }}
-          CORTEX_KEYSTORE_B64: ${{ secrets.CORTEX_KEYSTORE_B64 }}
-          CORTEX_KEYSTORE_PASSWORD: ${{ secrets.CORTEX_KEYSTORE_PASSWORD }}
-          CORTEX_KEY_ALIAS: ${{ secrets.CORTEX_KEY_ALIAS }}
-          CORTEX_KEY_PASSWORD: ${{ secrets.CORTEX_KEY_PASSWORD }}
-          CORTEX_CERT_SHA256: ${{ vars.CORTEX_CERT_SHA256 }}
+          CORTEX_KEYSTORE_B64: ${{ github.ref_name != 'core/native-reliability-revolution' && secrets.CORTEX_KEYSTORE_B64 || '' }}
+          CORTEX_KEYSTORE_PASSWORD: ${{ github.ref_name != 'core/native-reliability-revolution' && secrets.CORTEX_KEYSTORE_PASSWORD || '' }}
+          CORTEX_KEY_ALIAS: ${{ github.ref_name != 'core/native-reliability-revolution' && secrets.CORTEX_KEY_ALIAS || '' }}
+          CORTEX_KEY_PASSWORD: ${{ github.ref_name != 'core/native-reliability-revolution' && secrets.CORTEX_KEY_PASSWORD || '' }}
+          CORTEX_CERT_SHA256: ${{ github.ref_name != 'core/native-reliability-revolution' && vars.CORTEX_CERT_SHA256 || '' }}
         run: |
           set -euo pipefail
           tag="$(printf '%s' "$AKSARA_PREVIEW_HEAD_SHA" | cut -c1-8)"

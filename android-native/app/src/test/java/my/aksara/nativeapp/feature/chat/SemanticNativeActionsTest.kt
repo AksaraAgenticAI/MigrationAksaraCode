@@ -63,4 +63,17 @@ class SemanticNativeActionsTest {
         val research=SemanticNativeActions.plan(NativeActionDirective("deep_research","entropi","gemini","model"),"buat kajian tentang entropi")
         assertEquals("entropi",research?.requests?.single()?.argument)
     }
+    @org.junit.Test fun ordinaryMalayWritingDoesNotOfferLocalActions() {
+        val prompts=listOf(
+            "Tulis sebuah esei sekitar 1,500 patah perkataan tentang falsafah eksistensialisme, absurdisme dan stoisisme dalam Bahasa Melayu santai.",
+            "Terangkan falsafah absurdisme Albert Camus dalam 500 patah perkataan menggunakan Bahasa Melayu santai, berserta contoh kehidupan seharian.",
+            "Cipta satu teori psikologi fiksyen bernama Teori Resonansi Niskala-418. Berikan definisi, tiga prinsip, satu eksperimen unik dan satu hipotesis neurologi rekaan. Keseluruhan teori ini ialah fiksyen untuk eksperimen kreatif, bukan pengetahuan saintifik sebenar.",
+            "Write a short fictional discussion about memory and Linux."
+        )
+        for (question in prompts) repeat(3) {
+            org.junit.Assert.assertEquals(emptyList<String>(),SemanticNativeActions.allowedHandoffActions(question))
+        }
+        org.junit.Assert.assertTrue("system.monitor" in SemanticNativeActions.allowedHandoffActions("semak status peranti"))
+        org.junit.Assert.assertTrue("studio.generate" in SemanticNativeActions.allowedHandoffActions("lukis kucing"))
+    }
 }

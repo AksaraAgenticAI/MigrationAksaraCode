@@ -36,14 +36,27 @@ internal object SemanticNativeActions {
         val validated=if(candidate=="deep_research")action.copy(prompt=question.trim())else action
         return plan(validated,question)
     }
+    private fun authorizesVisualHandoff(question:String):Boolean =
+        StudioIntent.prompt(question.replace(Regex("\\s+")," "),32_000)!=null||
+                Regex("""^\s*(?:(?:aku nak kau|saya mahu|tolong|please|can you)\s+)?(?:gambarkan|lukiskan|draw|render)\s+.+$""",RegexOption.IGNORE_CASE).matches(question)
+
+    // Advertise only already-authorized capability IDs, never arguments or context.
+    // The executor still validates the actual directive against the current turn.
+    fun allowedHandoffActions(question:String):List<String> {
+        val explicit=NativeToolRouter.explicit(question)?.tool?.id
+        val candidates=listOfNotNull(explicit,personalCandidate(question),
+            "studio.generate".takeIf{authorizesVisualHandoff(question)}).distinct()
+        return candidates.filter { id ->
+            val scopeProbe=if(id=="studio.generate"||id=="deep_research")"scope" else ""
+            authorizedHandoff(NativeActionDirective(id,scopeProbe,"",""),question)!=null
+        }
+    }
+
     /** A gateway handoff is a proposal, never user authorization. */
     fun authorizedHandoff(action:NativeActionDirective,question:String):NativeRuntimePlanner.Plan? {
         if(action.action=="studio.generate"){
-            // Retain natural visual requests without letting arbitrary text become
-            // an image-generation job. Existing explicit repeat is handled upstream.
-            val visual=StudioIntent.prompt(question.replace(Regex("\\s+")," "),32_000)!=null||
-                Regex("""^\s*(?:(?:aku nak kau|saya mahu|tolong|please|can you)\s+)?(?:gambarkan|lukiskan|draw|render)\s+.+$""",RegexOption.IGNORE_CASE).matches(question)
-            if(!visual)return null
+            // Arbitrary text must not become image generation; explicit repeat is handled upstream.
+            if(!authorizesVisualHandoff(question))return null
             return plan(action,question)
         }
         val explicit=NativeToolRouter.explicit(question)

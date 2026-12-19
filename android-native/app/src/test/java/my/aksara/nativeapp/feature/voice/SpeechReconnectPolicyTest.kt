@@ -31,21 +31,37 @@ class SpeechReconnectPolicyTest {
         assertNull(SpeechReconnectPolicy.dictationDelay(SpeechReconnectPolicy.DICTATION_RECONNECT_LIMIT))
     }
 
-    @Test fun healthyManualEndpointsDoNotExhaustRapidFailureBudget(){
-        var strikes=0
+    @Test fun repeatedShortHealthySilenceDoesNotConsumeServiceFailureBudget(){
+        var strikes=2 // Normal recovery can occur after genuine prior failures.
         repeat(12){
             val attempt=SpeechReconnectPolicy.Attempt()
-            attempt.ready(0)
-            val used=attempt.failures(strikes,SpeechReconnectPolicy.MANUAL_PAUSE,false)
-            assertNotNull(SpeechReconnectPolicy.dictationDelay(used))
-            strikes=used+1
+            attempt.ready(100)
+            val boundary=attempt.hasListened(2600)
+            assertTrue(boundary)
+            assertEquals(350L,SpeechReconnectPolicy.continuationDelay(strikes,boundary))
+            strikes=SpeechReconnectPolicy.nextFailures(strikes,boundary)
         }
-        val rapid=SpeechReconnectPolicy.Attempt()
-        rapid.ready(100)
-        assertEquals(2,rapid.failures(2,110,false))
-        assertNull(SpeechReconnectPolicy.dictationDelay(rapid.failures(2,110,false)))
-        assertEquals(0,rapid.failures(2,110,true))
-        assertEquals(2,SpeechReconnectPolicy.Attempt().failures(2,90000,false))
+        assertEquals(0,strikes)
+    }
+
+    @Test fun noReadyOrInstantReadyTerminalAndWatchdogFailuresRemainBounded(){
+        for(rapidReady in listOf(false,true)){
+            var strikes=0
+            val delays=(1..3).map{
+                val attempt=SpeechReconnectPolicy.Attempt()
+                if(rapidReady)attempt.ready(100)
+                val boundary=attempt.hasListened(110)
+                assertFalse(boundary)
+                SpeechReconnectPolicy.continuationDelay(strikes,boundary).also{
+                    strikes=SpeechReconnectPolicy.nextFailures(strikes,boundary)
+                }
+            }
+            assertEquals(listOf(200L,750L,null),delays)
+        }
+        // Even a previously healthy client gets no free restart when the
+        // watchdog expires: the app supplies no normal endpoint evidence.
+        assertTrue(SpeechReconnectPolicy.Attempt().apply{ready(100)}.hasListened(65_100L))
+        assertNull(SpeechReconnectPolicy.continuationDelay(2,listeningBoundary=false))
     }
 
     @Test fun heartbeatRequiresReadinessAndDoesNotPostEveryFrame(){
