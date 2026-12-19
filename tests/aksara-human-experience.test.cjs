@@ -140,3 +140,20 @@ test("YouTube Music is an explicit Discover handoff with official HTTPS fallback
  assert.match(read("core/design/AksaraVectorIcons.kt"),/"youtube-music" to listOf\(/);
  assert.match(discover,/Featured Playlists[\s\S]*Import Local Audio/);
 });
+
+test("Dreaming queues successful assistant IDs locally after archive save and keeps owner facts separate",()=>{
+ const vm=read("feature/chat/ChatViewModel.kt");
+ const maintenance=read("feature/chat/ChatContextMaintenance.kt");
+ const policy=read("feature/chat/ContextPolicy.kt");
+ const extraction=read("feature/chat/DreamingKnowledge.kt");
+ const finalizer=vm.slice(vm.indexOf("private suspend fun finalizeChatRequest"),vm.indexOf("private fun scheduleDeferredMemory"));
+ assert.match(finalizer,/persistArchive\(\)[\s\S]*DreamingKnowledge\.eligible\(it\)[\s\S]*pendingDreamingAnswers=[\s\S]*ledger\.pendingDreamingAnswers\+assistant.id/);
+ assert.doesNotMatch(finalizer,/extractDreamingKnowledge|\.memoryProposal\(/);
+ assert.match(vm,/deferredMemoryJob\?\.cancel\(\)[\s\S]*deferredMemoryJob=null/);
+ assert.match(vm,/prepareSemanticDreaming[\s\S]*prepareDeferredMemory[\s\S]*prepareDreamingKnowledge\(archive/);
+ assert.match(vm,/pendingMemorySources=emptyList\(\),pendingDreamingAnswers=emptyList\(\)[\s\S]*DreamingKnowledge\.deletedKeys/);
+ assert.match(maintenance,/if\(!isCurrent\(\)\|\|savedContext!=before\)return null[\s\S]*DreamingKnowledge\.merge/);
+ assert.match(extraction,/row\.failureClass==null[\s\S]*!row.provider.isNullOrBlank\(\)/);
+ assert.doesNotMatch(extraction,/Regex\(|NativeRequestPolicy\.memoryProposalProviders/);
+ assert.match(policy,/AksaraMemoryProfile\.isProviderEvidence\(it\)/);
+});

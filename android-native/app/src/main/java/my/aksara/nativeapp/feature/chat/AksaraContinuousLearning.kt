@@ -65,7 +65,8 @@ internal object AksaraContinuousLearning {
     /** Restore persisted data; only a legacy record or an explicit notes edit
      * may import skills from the editable projection. */
     fun restore(saved:SavedConversationContext):SavedConversationContext {
-        val migratedNotes=NativeMemoryIntegrity.migrateNotes(saved.memoryNotes,saved.learning.factStamps)
+        val migratedNotes=NativeMemoryIntegrity.migrateNotes(
+            AksaraMemoryProfile.withoutLegacyProviderCopies(saved.memoryNotes),saved.learning.factStamps)
         val migratedStamps=NativeMemoryIntegrity.canonicalStamps(saved.learning.factStamps)
         val changed=migratedNotes!=saved.memoryNotes||migratedStamps!=saved.learning.factStamps
         val s=saved.copy(memoryNotes=migratedNotes,learning=saved.learning.copy(factStamps=migratedStamps),
@@ -117,7 +118,7 @@ internal object AksaraContinuousLearning {
             l.skills.count{it.updatedAt>0&&now-it.updatedAt>staleMs},s.memoryNotes.length,l.events.takeLast(8).reversed(),
             l.skills.map{SkillMetric(it.topic,it.revision,it.uses,it.positive,it.negative,it.updatedAt>0&&now-it.updatedAt>staleMs,it.retired)},
             l.samples.filter{it.at in (now-86_400_000L)..now},l.skillChecks,l.skillPasses,if(l.reviewDay==now/86_400_000L)l.dailyReviews else 0, evidenceLinks=l.evidenceLinks.takeLast(48), factStamps=l.factStamps,
-            pendingSources=l.pendingMemorySources.size)
+            pendingSources=l.pendingMemorySources.size+l.pendingDreamingAnswers.size)
     }
     fun canReview(s:SavedConversationContext,now:Long=System.currentTimeMillis()):Boolean =
         s.memoryEnabled && s.adaptiveDrafts.size<12 && (s.learning.lastAttemptAt==0L||now-s.learning.lastAttemptAt>=60_000L) &&

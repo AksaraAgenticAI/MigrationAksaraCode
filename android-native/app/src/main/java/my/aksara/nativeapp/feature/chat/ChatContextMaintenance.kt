@@ -182,6 +182,40 @@ internal class ChatContextMaintenance(
         return (before to next).takeIf{next!=before&&savedContext==before&&isCurrent()}
     }
 
+    /** Assistant evidence uses its own IDs, a local-only interpreter and the
+     * same canonical transaction. It never enters the owner fact ledger. */
+    suspend fun prepareDreamingKnowledge(archive:List<Message>,
+        extract:suspend (Message)->List<DreamingKnowledge.Entry>?,isCurrent:()->Boolean
+    ):Pair<SavedConversationContext,SavedConversationContext>? {
+        val before=savedContext
+        if(!before.memoryEnabled||before.learning.pendingDreamingAnswers.isEmpty()||!isCurrent())return null
+        val pending=before.learning.pendingDreamingAnswers
+        val rows=withContext(Dispatchers.Default){archive.asSequence().filter{it.id in pending&&DreamingKnowledge.eligible(it)}
+            .associateBy{it.id}}
+        val live=pending.filter{it in rows}
+        val source=live.firstOrNull()?.let(rows::get)
+        val records=if(source==null)emptyList() else {
+            // E5 remains first. The separately selected local model may refine labels
+            // from bounded excerpts, never send an answer to any other provider.
+            val extracted=extract(source)
+            if(!isCurrent()||savedContext!=before)return null
+            val proposal=if(NativeResourceGovernor.allowExtraWork(app))try{
+                withTimeoutOrNull(2_500L){
+                    if(!LocalChatRuntime.legacyMemorySelected(app))return@withTimeoutOrNull null
+                    val prompt=DreamingKnowledge.proposalPrompt(source)
+                    if(prompt.isBlank())return@withTimeoutOrNull null
+                    LocalChatRuntime.memoryProposal(app,prompt)?.let{DreamingKnowledge.parseProposal(source,it)}
+                }
+            }catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
+            proposal?.takeIf{it.isNotEmpty()}?:extracted
+        }
+        if(!isCurrent()||savedContext!=before)return null
+        val remaining=if(source!=null&&records!=null)live.drop(1) else live
+        val notes=DreamingKnowledge.merge(before.memoryNotes,records.orEmpty(),before.learning.forgottenDreamingKnowledge.toSet())
+        val next=before.copy(memoryNotes=notes,learning=before.learning.copy(pendingDreamingAnswers=remaining))
+        return (before to next).takeIf{next!=before}
+    }
+
     /** Accept a completed inline result using the same source-grounded transaction.
      * Even a valid empty result resolves the queued source, avoiding another call. */
     suspend fun commitInlineOwnerFact(question:String,sourceAt:Long,sourceId:String,proposal:String,

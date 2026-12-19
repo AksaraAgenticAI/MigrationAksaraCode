@@ -335,7 +335,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             adaptiveDrafts=if(!enabled&&notes.isBlank())emptyList() else savedContext.adaptiveDrafts,
             lastReflection=if(!enabled&&notes.isBlank())"" else savedContext.lastReflection,
             learning=if(!enabled&&notes.isBlank())LearningLedger() else if(!enabled||notes!=savedContext.memoryNotes)
-                savedContext.learning.copy(pendingMemorySources=emptyList()) else savedContext.learning,
+                savedContext.learning.copy(pendingMemorySources=emptyList(),pendingDreamingAnswers=emptyList(),
+                    forgottenDreamingKnowledge=(savedContext.learning.forgottenDreamingKnowledge+
+                        DreamingKnowledge.deletedKeys(beforeMemoryEdit.memoryNotes,notes)).distinct()) else savedContext.learning,
             skillLedgerRevision=if(!enabled&&notes!=savedContext.memoryNotes)0 else savedContext.skillLedgerRevision)
         if (enabled) {
             val stamped = AksaraContinuousLearning.stampFactChanges(beforeMemoryEdit, savedContext.memoryNotes)
@@ -1832,7 +1834,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 mutable.update { it.copy(error = message) }
                 NativeRuntimeBus.publishNotice(WorkspaceNoticeKind.RESPONSE_INTERRUPTED)
             } finally {
-                finalizeChatRequest(requestId,user,assistant,backgroundChat,renderer,checkpoint,pending,inferenceStarted,pendingOwnerSynthesis,pendingInlineProposal)
+                finalizeChatRequest(requestId,user,assistant,backgroundChat,renderer,checkpoint,pending,inferenceStarted,pendingOwnerSynthesis,pendingInlineProposal,learnAnswer=!publicOnly)
             }
         }
         return true
@@ -1963,7 +1965,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     // early returns and JVM bytecode otherwise duplicates the inlined finally.
     private suspend fun finalizeChatRequest(requestId:String,user:Message,assistant:Message,
         backgroundChat:Boolean,renderer:Job?,checkpoint:Job?,pending:ChatStreamCoordinator,
-        inferenceStarted:Long,pendingOwnerSynthesis:String?,pendingInlineProposal:String?) {
+        inferenceStarted:Long,pendingOwnerSynthesis:String?,pendingInlineProposal:String?,learnAnswer:Boolean) {
         if(backgroundChat)ChatForegroundService.finish(getApplication<Application>(),requestId)
         renderer?.cancel()
         checkpoint?.cancel()
@@ -2014,8 +2016,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 check(storageReadable) { "Fail sesi asal belum dapat dibaca." }
                 persistArchive()
-                // Provider replies remain in the encrypted archive. The durable
-                // owner-source queue is populated at capture, not from assistant text.
+                // Queue only the archive ID; no extraction or inference on the answer path.
+                if(learnAnswer&&activeRequestId==requestId&&contextReadable&&savedContext.memoryEnabled&&
+                    state.value.messages.any{it.id==assistant.id&&DreamingKnowledge.eligible(it)}){
+                    val ledger=savedContext.learning
+                    savedContext=savedContext.copy(learning=ledger.copy(pendingDreamingAnswers=
+                        (ledger.pendingDreamingAnswers+assistant.id).distinct().takeLast(DreamingKnowledge.MAX_PENDING)))
+                }
                 persistContext()
                 mutable.update{it.copy(learning=AksaraContinuousLearning.snapshot(savedContext))}
             } catch (_: Exception) {
@@ -2036,7 +2043,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
      * Optional local work yields to a new chat and commits only against the same snapshot. */
     private fun scheduleDeferredMemory(){
         if(!contextReadable||!storageReadable||!savedContext.memoryEnabled)return
-        if(savedContext.memoryNotes.isBlank()&&savedContext.learning.pendingMemorySources.isEmpty()&&state.value.archive.isEmpty())return
+        if(savedContext.memoryNotes.isBlank()&&savedContext.learning.pendingMemorySources.isEmpty()&&savedContext.learning.pendingDreamingAnswers.isEmpty()&&state.value.archive.isEmpty())return
         if(deferredMemoryJob?.isActive==true)return
         deferredMemoryJob=viewModelScope.launch {
             delay(750)
@@ -2083,18 +2090,25 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             { question,prompt,answer -> interpretMemoryCapture(question,prompt,answer) }
                         }else null){
                         !state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch
-                    }?:return@launch
+                    }?:contextMaintenance.prepareDreamingKnowledge(archive,extract={answer->
+                        onWork()
+                        try{derivedContext.extractDreamingKnowledge(answer,current)}
+                        catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null}
+                    },isCurrent=current)?:return@launch
                     if(savedContext!=prepared.first||state.value.busy||archiveMutation||eraseEpoch!=epoch)return@launch
                     archiveMutation=true
                     try{
                         commitOwnerMemory(prepared.first,prepared.second)
-                        if(prepared.first.memoryNotes!=prepared.second.memoryNotes)derivedContext.ownerMemoryChanged(prepared.first.memoryNotes,prepared.second.memoryNotes)
+                        val beforeOwner=prepared.first.memoryNotes.lineSequence().filterNot(AksaraMemoryProfile::isProviderEvidence).joinToString("\n")
+                        val afterOwner=prepared.second.memoryNotes.lineSequence().filterNot(AksaraMemoryProfile::isProviderEvidence).joinToString("\n")
+                        if(beforeOwner!=afterOwner)derivedContext.ownerMemoryChanged(beforeOwner,afterOwner)
                     }catch(e:CancellationException){throw e}
                     catch(_:Exception){
                         mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}
                         return@launch
                     }finally{archiveMutation=false}
                     if(prepared.second.learning.pendingMemorySources.size>=prepared.first.learning.pendingMemorySources.size&&
+                        prepared.second.learning.pendingDreamingAnswers.size>=prepared.first.learning.pendingDreamingAnswers.size&&
                         prepared.second.memoryNotes==prepared.first.memoryNotes)return@launch
                 }finally{
                     if(deferredDreamingSignalOwner===signalOwner){

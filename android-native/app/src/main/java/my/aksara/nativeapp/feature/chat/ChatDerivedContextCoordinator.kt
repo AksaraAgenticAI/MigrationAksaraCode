@@ -128,6 +128,16 @@ internal class ChatDerivedContextCoordinator(
         }
     }
 
+    suspend fun extractDreamingKnowledge(source:Message,isCurrent:()->Boolean):List<DreamingKnowledge.Entry>? {
+        if(!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return null
+        return withTimeoutOrNull(8_000L){
+            val engine=ensureUnifiedContextEngine(notifyPreparation=false)?:return@withTimeoutOrNull null
+            if(!isCurrent()||!derivedIndexMutex.tryLock())return@withTimeoutOrNull null
+            try{engine.extractDreamingKnowledge(source).takeIf{isCurrent()}}
+            finally{derivedIndexMutex.unlock()}
+        }
+    }
+
     // Foreground retrieval must never wait behind a cold rebuild or an erase.
     // Canonical history/notes remain available when the optional index is not ready.
     fun readyEngine():UnifiedContextEngine? = unifiedContextEngine.takeIf{indexClearJob?.isActive!=true}
