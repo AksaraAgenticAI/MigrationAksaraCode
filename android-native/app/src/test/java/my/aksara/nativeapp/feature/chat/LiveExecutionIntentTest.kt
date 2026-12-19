@@ -11,6 +11,18 @@ class LiveExecutionIntentTest {
         assertNull(LiveExecutionIntent.agentObjective("Audit peranti dan padam fail"))
         assertNull(LiveExecutionIntent.agentObjective("Tulis puisi tentang Linux"))
     }
+    @Test fun multilineAndParaphrasedDiagnosticsRemainReadOnly(){
+        val objective=LiveExecutionIntent.agentObjective("Boleh kau semak keadaan semasa telefon aku\nserta status Ubuntu?")
+        assertEquals("status peranti dan status linux",objective)
+        assertEquals(listOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX),
+            NativeRuntimePlanner.agentPlan("/agent native: $objective")?.requests?.map{it.tool})
+        assertEquals("status peranti dan status linux",LiveExecutionIntent.agentObjective("Please check my device\ninspect Ubuntu health"))
+        assertEquals("status linux",LiveExecutionIntent.agentObjective("Cuba periksa secara mendalam\nstatus Cortex dan Kali"))
+        assertNull(LiveExecutionIntent.agentObjective("Bagaimana cara semak status Linux?"))
+        assertNull(LiveExecutionIntent.agentObjective("Jangan semak telefon aku"))
+        assertNull(LiveExecutionIntent.agentObjective("Audit peranti\ndan pasang pakej Ubuntu"))
+        assertNull(LiveExecutionIntent.agentObjective("Tolong semak telefon aku dan terangkan apa itu Linux"))
+    }
     @Test fun explicitNaturalStudio(){
         assertEquals("jana imej: bulan emas",LiveExecutionIntent.nativeQuestion("hasilkan imej tentang bulan emas"))
         assertEquals("Bagaimana jana imej?",LiveExecutionIntent.nativeQuestion("Bagaimana jana imej?"))

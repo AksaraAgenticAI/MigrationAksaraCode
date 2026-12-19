@@ -234,7 +234,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   const backupReserve=pendingBackup?Math.min(3500,Math.max(0,remaining-1000)):0;
   const attemptStarted=Date.now();
   const control=requestControl(Math.min(attemptBudget,Math.max(500,remaining-backupReserve)),signal);
-  let emitted=false;
+  let emitted=false,acceptedStream=false;
   try{
    const headers={"Content-Type":"application/json"};
    // Anonymous free gateways must never inherit an optional/global credential.
@@ -367,7 +367,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     }
    }
    if(!res.ok){
-    const e=new Error("Provider HTTP "+res.status);e.status=res.status;
+    const e=new Error("Provider HTTP "+res.status);e.status=res.status;e.preAdmissionHttp=true;
     const details=rejectedDetails??await readBoundedJson(res,65536).catch(()=>({}));
     const message=String(details?.error?.message||details?.message||"");
     e.fieldIssue=(message.match(/reasoning|stream|models|max_tokens|model|content|messages|system|billing|credits|quota/i)||[])[0]?.toLowerCase();
@@ -388,7 +388,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // HTTP 200 establishes provider admission. Give accepted streaming
    // inference the full infrastructure window; timeoutMs bounds connection,
    // not the model's reasoning or response length.
-   if(body.stream&&onDelta){control.extend(deadline-Date.now());onAccepted?.();}
+   if(body.stream&&onDelta){acceptedStream=true;control.extend(deadline-Date.now());onAccepted?.();}
    let data,modelReported=false,localOutputLimit=false,verifiedStreaming=false;
    const acceptsUnifiedModel=value=>!unifiedIntent||(
     Array.isArray(unifiedIntent.allowedModels)?unifiedIntent.allowedModels.includes(value):value===unifiedIntent.model);
@@ -530,15 +530,16 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
   }catch(err){
    if(signal?.aborted)throw err;
-   if(emitted){
+   if(emitted||acceptedStream){
     err.code="STREAM_INTERRUPTED";err.provider=provider.id;
     err.interruption=err.name==="AbortError"?"timeout":"upstream";
-    throw err; // Never splice a second provider into a partial answer.
+    err.providerAccepted=acceptedStream;
+    throw err; // An accepted request may already have run, even before the first token.
    }
    const status=Number(err.status||0);
    // Optional contract failures must not penalize an otherwise working chat
    // model. Genuine auth/quota/service failures keep the existing backoff.
-   if(unifiedIntent&&![401,402,403,408,429,503].includes(status))
+   if(unifiedIntent&&![401,402,403,408,429,503].includes(status)&&!(err.preAdmissionHttp&&status>=500))
     return {error:"unified_intent_unavailable",attempts:[{provider:provider.id,status:status||502,reason:"unified_contract"}]};
    const quotaExhausted=status===402&&err.errorType==="free_quota_exhausted";
    const modelScoped=!!naraModel&&[400,404,422].includes(status)&&err.fieldIssue==="model";
@@ -552,7 +553,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(!nativeTransport&&!modelScoped)cooldown.set(provider.id,Date.now()+wait);
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
    }
-   attempts.push({provider:provider.id,...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
+   attempts.push({provider:provider.id,...(err.preAdmissionHttp?{preAdmissionHttp:true}:{}),...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
   }finally{control.close();}
  }
  return {error:"all_providers_unavailable",attempts,retryAfterSeconds:retryAfterSeconds()};

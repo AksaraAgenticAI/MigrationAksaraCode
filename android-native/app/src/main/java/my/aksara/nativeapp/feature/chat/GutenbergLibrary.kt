@@ -2,7 +2,6 @@ package my.aksara.nativeapp.feature.chat
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -185,13 +184,6 @@ private fun gutenbergPages(text:String):List<String>{
                     if(numeric!=null&&books.none{it.id==numeric})books+GutenbergBook(numeric,"Gutenberg #$numeric","") else books
                 }
                 val visible=candidates.filter{query.isBlank()||it.title.contains(query,true)||it.author.contains(query,true)||it.id.toString()==query}
-                if(tab=="Discover"){
-                    AksaraButton(uiLabel("Search official catalog","Cari katalog rasmi"),{
-                        val url=if(query.isBlank())"https://www.gutenberg.org/ebooks/" else "https://www.gutenberg.org/ebooks/search/?query="+Uri.encode(query)
-                        openGutenberg(context,url)
-                    },Modifier.fillMaxWidth(),height=40.dp)
-
-                }
                 notice?.let{AksaraText(it,size=12f,color=AksaraUnifiedGlass.secondary)}
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=300.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     items(visible,key={it.id}){book->
@@ -205,7 +197,7 @@ private fun gutenbergPages(text:String):List<String>{
                                 {if(downloaded)read(book)else download(book)},Modifier.widthIn(min=84.dp),enabled=downloaded||downloading==null,height=36.dp)
                         }
                     }
-                    if(visible.isEmpty())item{AksaraText(if(tab=="Downloaded")uiLabel("No downloaded books","Tiada buku dimuat turun") else uiLabel("No featured matches. Search the official catalog.","Tiada padanan pilihan. Cari katalog rasmi."),size=12f,color=AksaraUnifiedGlass.secondary)}
+                    if(visible.isEmpty())item{AksaraText(if(tab=="Downloaded")uiLabel("No downloaded books","Tiada buku dimuat turun") else uiLabel("No matching books","Tiada buku sepadan"),size=12f,color=AksaraUnifiedGlass.secondary)}
                 }
             }
         }

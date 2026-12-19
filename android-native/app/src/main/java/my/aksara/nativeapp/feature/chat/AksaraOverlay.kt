@@ -186,7 +186,7 @@ import my.aksara.nativeapp.feature.tools.*
                                 answer?.let{uiLabel("Role","Peranan") to if(it.role=="user")uiLabel("Sent","Dihantar") else uiLabel("Received","Diterima")},
                                 answer?.let{uiLabel("Timestamp","Masa") to java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm",java.util.Locale.ENGLISH).withZone(java.time.ZoneId.of("Asia/Kuala_Lumpur")).format(java.time.Instant.ofEpochMilli(it.at))},
                                 uiLabel("Provider","Penyedia") to (answer?.provider?.let{ProviderIdentity.displayName(it) ?: it.takeIf{raw->raw.isNotBlank()}} ?: notReported),
-                                uiLabel("Model","Model") to (answer?.model?.takeIf { it.isNotBlank() } ?: notReported),
+                                uiLabel("Model","Model") to (answer?.let(LocalChatRoute::modelDisplayName) ?: notReported),
                                 uiLabel("Research Status","Status kajian") to (answer?.researchStatus?.takeIf { it.isNotBlank() }?.let{if(it=="not_requested")uiLabel("Not Requested","Tidak diminta") else it.replace('_',' ')} ?: notReported),
                                 uiLabel("Source Level","Tahap sumber") to when(answer?.evidenceLevel) {
                                     "page_text" -> uiLabel("Page Text","Teks halaman dirujuk")
@@ -199,7 +199,7 @@ import my.aksara.nativeapp.feature.tools.*
                                 uiLabel("Tools Used","Alat digunakan") to answer?.toolsUsed.orEmpty().joinToString(", ").ifBlank { notReported },
                                 uiLabel("Routing Mode","Mod laluan") to (answer?.routingMode?.takeIf{it.isNotBlank()}?.let{if(it in thinkingModeIds)thinkingModeLabel(it) else it} ?: notReported),
                                 uiLabel("Thinking Target","Sasaran pemikiran") to (answer?.thinkingTarget ?: notReported),
-                                uiLabel("First Token","Token pertama") to (answer?.firstTokenMs?.let{"$it ms"} ?: notReported),
+                                uiLabel("First Token","Token pertama") to (answer?.let(LocalChatRoute::inspectorFirstTokenMs)?.let{"$it ms"} ?: notReported),
                                 uiLabel("Duration","Tempoh") to (answer?.durationMs?.let{"$it ms"} ?: notReported),
                                 uiLabel("Fallback","Laluan alternatif") to (answer?.fallbackUsed?.let{if(it)uiLabel("Yes","Ya") else uiLabel("No","Tidak")} ?: notReported),
                                 answer?.takeIf{it.incomplete}?.let{uiLabel("Response state","Keadaan respons") to uiLabel("Partial","Separa")},

@@ -17,25 +17,30 @@ internal object LocalChatRuntime {
     private suspend fun rememberExcludedModels(app:Application,hashes:Set<String>):Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
         releasePreferences(app).edit().putStringSet("deactivated_models",hashes).commit()
     }
-    private fun approvedCatalog(snapshot:LocalModelCatalogSnapshot)=LocalModelCatalog(
-        if(!snapshot.approved)emptyList() else snapshot.candidates.map{
+    private fun modelManager(app:Application,candidates:List<LocalModelCandidate>):LocalModelManager =
+        LocalModelManager(AndroidLocalInference.privateModelRoot(app),LocalModelCatalog(candidates.map {
             LocalModelManifest(it.id,it.revision,it.url,it.license,it.sha256,it.bytes,it.contextTokens)
-        })
-    private fun manager(app:Application,snapshot:LocalModelCatalogSnapshot)=
-        LocalModelManager(AndroidLocalInference.privateModelRoot(app),approvedCatalog(snapshot))
-    private suspend fun manager(app:Application)=manager(app,LocalModelUiCatalog.read(app))
+        }))
+    private suspend fun manager(app:Application)=modelManager(app,LocalModelUiCatalog.read(app).candidates)
+    // Existing on-disk memory compatibility only. Not downloadable or selectable
+    // here, and experimental Askesis weights are never used by Dreaming Memory.
+    private suspend fun legacyMemoryManager(app:Application)=
+        modelManager(app,listOfNotNull(LocalModelUiCatalog.read(app).legacyMemory))
     private fun outcome(result:LocalInferenceResult<*>):String?=when(result){
         is LocalInferenceResult.Success -> null
         is LocalInferenceResult.Failure -> result.message ?: result.code.name
     }
 
+    suspend fun legacyMemorySelected(app:Application):Boolean=owner.withLock {
+        legacyMemoryManager(app).selectedDescriptor()!=null
+    }
+
     suspend fun models(app:Application):List<LocalModelUiRow> = owner.withLock {
         val snapshot=LocalModelUiCatalog.read(app)
-        if(!snapshot.approved)return@withLock snapshot.candidates.map{LocalModelUiRow(it)}
-        val rows=manager(app,snapshot).states().associateBy{it.manifest.modelId}
+        val rows=modelManager(app,snapshot.candidates).states().associateBy{it.manifest.modelId}
         snapshot.candidates.map{
             val state=rows[it.id]
-            LocalModelUiRow(it,state?.installed==true,state?.selected==true,available=true,status="")
+            LocalModelUiRow(it,state?.installed==true,state?.selected==true,available=true,status="Evaluating")
         }
     }
 
@@ -43,17 +48,13 @@ internal object LocalChatRuntime {
         outcome(manager(app).download(modelId,onProgress))
     }
     suspend fun activate(app:Application,modelId:String):String?=owner.withLock {
-        val models=manager(app)
-        val selected=outcome(models.select(modelId))
-        if(selected!=null)selected else {
-            val hash=models.selectedDescriptor()?.expectedSha256
-            if(hash!=null&&!rememberExcludedModels(app,excludedMemoryModels(app)-hash))"Memory model policy could not be saved" else null
-        }
+        outcome(manager(app).select(modelId))
     }
     suspend fun deactivate(app:Application):String?=owner.withLock {
         val models=manager(app)
-        val hash=models.selectedDescriptor()?.expectedSha256
-        if(hash!=null&&!rememberExcludedModels(app,excludedMemoryModels(app)+hash))return@withLock "Memory model policy could not be saved"
+        val legacyHash=legacyMemoryManager(app).selectedDescriptor()?.expectedSha256
+        if(legacyHash!=null&&!rememberExcludedModels(app,excludedMemoryModels(app)+legacyHash))
+            return@withLock "Memory model policy could not be saved"
         val cleared=outcome(models.clearSelection())
         if(cleared!=null)cleared else releaseModel("deactivate")
     }
@@ -68,8 +69,8 @@ internal object LocalChatRuntime {
         my.aksara.nativeapp.core.network.NativeInferenceScheduler.run {
             GlobalModelExecution.run { owner.withLock {
                 if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
-                val model=manager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
-                infer(app,model,prompt,(model.contextTokens/4).coerceIn(128,1024),0f){}.answer
+                val model=legacyMemoryManager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
+                infer(app,model,{prompt},(model.contextTokens/4).coerceIn(128,1024),0f){}.answer
             } }
         }
 
@@ -79,7 +80,7 @@ internal object LocalChatRuntime {
         my.aksara.nativeapp.core.network.NativeInferenceScheduler.run {
             GlobalModelExecution.run { owner.withLock {
                 if(!NativeResourceGovernor.allowExtraWork(app))return@withLock null
-                val model=manager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
+                val model=legacyMemoryManager(app).installedDescriptorForMemory(excludedMemoryModels(app))?:return@withLock null
                 val output=(model.contextTokens/4).coerceAtMost(1024)
                 if(output<128)return@withLock null
                 val budget=model.contextTokens-output-256
@@ -89,18 +90,19 @@ internal object LocalChatRuntime {
                     if(AksaraMemoryProfile.deferredPrompt(trial).toByteArray(Charsets.UTF_8).size<=budget)selected.add(row)
                 }
                 if(selected.isEmpty())return@withLock null
-                val result=infer(app,model,AksaraMemoryProfile.deferredPrompt(selected),output,0f){}.answer
+                val result=infer(app,model,{AksaraMemoryProfile.deferredPrompt(selected)},output,0f){}.answer
                 result?.takeIf{it.isNotBlank()}?.let{selected.map{row->row.first} to it}
             } }
         }
 
-    suspend fun generate(app: Application, prompt: String,onPhase:(String)->Unit={}, onDelta: (String) -> Unit): LocalChatRoute.Result =
+    suspend fun generate(app: Application, promptForContext: (Int)->String,onPhase:(String)->Unit={}, onDelta: (String) -> Unit): LocalChatRoute.Result =
         GlobalModelExecution.run { owner.withLock {
             LocalChatTelemetry.start()
             try{
                 val model = manager(app).selectedDescriptor()
                 val result=if(model==null)LocalChatRoute.Result(error="Activate the downloaded On-Device LLM first.")
-                    else infer(app,model,prompt,128,0.7f,chatTrial=true,onPhase=onPhase,onDelta=onDelta)
+                    else infer(app,model,promptForContext,128,0.7f,chatTrial=true,onPhase=onPhase,onDelta=onDelta)
+                        .let{if(it.answer!=null)it.copy(modelId=LocalModelUiCatalog.ASKESIS_ID) else it}
                 LocalChatTelemetry.finish(if(result.answer!=null)"Completed" else "Failed")
                 result
             }catch(e:CancellationException){
@@ -123,7 +125,7 @@ internal object LocalChatRuntime {
     }
 
     /** The existing native lifecycle is shared by both purposes, not duplicated. */
-    private suspend fun infer(app:Application,model:LocalModelDescriptor,prompt:String,
+    private suspend fun infer(app:Application,model:LocalModelDescriptor,promptForContext:(Int)->String,
                               maxOutputTokens:Int,temperature:Float,chatTrial:Boolean=false,onPhase:(String)->Unit={},onDelta:(String)->Unit):LocalChatRoute.Result {
         if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" })
             return LocalChatRoute.Result(error = "Local Generative memerlukan ARM64.")
@@ -143,15 +145,26 @@ internal object LocalChatRuntime {
             if (loaded is LocalInferenceResult.Failure)
                 return LocalChatRoute.Result(error = "Model setempat gagal dimuat: " + loaded.code.name + (loaded.message?.let{" · "+it}?:""))
             android.util.Log.i("AksaraLocalMemory","loaded pssKiB="+android.os.Debug.getPss())
+            val admittedContext=CpuLocalInferenceEngine.currentContextTokens()?:model.contextTokens
+            val prompt=promptForContext(admittedContext)
             val generationStarted=android.os.SystemClock.elapsedRealtime()
             if(chatTrial){
-                LocalChatTelemetry.loaded(generationStarted-loadStarted,CpuLocalInferenceEngine.currentContextTokens())
-                onPhase("local_generating")
+                // The chat-only manager admits only the installed, verified Askesis artifact.
+                LocalChatTelemetry.loaded(generationStarted-loadStarted,admittedContext,LocalModelUiCatalog.ASKESIS_DISPLAY_NAME)
+                onPhase("local_prefill")
             }
             val first=java.util.concurrent.atomic.AtomicBoolean(false)
+            var prefillStarted:Long?=null
             val output = CpuLocalInferenceEngine.generateStreaming(
                 LocalInferenceRequest(prompt,maxOutputTokens,temperature,applyChatTemplate = true),
-                onProgress={stage,input,processed->if(chatTrial)LocalChatTelemetry.progress(stage,input,processed)}){delta->
+                onProgress={stage,input,processed->if(chatTrial){
+                    LocalChatTelemetry.progress(stage,input,processed)
+                    if(stage==2&&processed==0)prefillStarted=android.os.SystemClock.elapsedRealtime()
+                    if(stage==3&&processed==0){
+                        prefillStarted?.let{LocalChatTelemetry.prefilled(android.os.SystemClock.elapsedRealtime()-it)}
+                        onPhase("local_generating")
+                    }
+                }}){delta->
                     if(chatTrial&&delta.isNotEmpty()&&first.compareAndSet(false,true))
                         LocalChatTelemetry.firstToken(android.os.SystemClock.elapsedRealtime()-generationStarted)
                     onDelta(delta)

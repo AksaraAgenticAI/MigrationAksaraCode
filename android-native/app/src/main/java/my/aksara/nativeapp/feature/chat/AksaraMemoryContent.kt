@@ -48,12 +48,12 @@ internal fun AksaraMemoryContent(state:ChatState,onMemory:(Boolean,String)->Unit
 
 /** Read-only projection. Keep conflicts visible; canonical memory reconciliation is separate. */
 internal fun memoryPresentationSections(notes:String,english:Boolean):List<AksaraMemoryProfile.Section>{
-    val titles=mapOf("Gambaran Keseluruhan" to "Overview","Bahasa dan Gaya" to "Language & Style","Puisi dan Penulisan" to "Poetry & Writing","Projek dan Teknologi" to "Projects & Technology","Minat dan Pilihan" to "Interests & Preferences","Pengetahuan Pengguna" to "User Knowledge","Pengetahuan Provider" to "Provider Knowledge","Nota Pemilik" to "Owner Notes","Kemahiran Aksara" to "Aksara Skills")
-    val labels=mapOf("identiti" to "Identity","nama" to "Name","peranan" to "Role","pekerjaan" to "Occupation","umur" to "Age","lokasi" to "Location","bahasa" to "Language","gaya jawapan" to "Response style","penulisan" to "Writing","projek utama" to "Main project","projek peribadi" to "Personal project","age" to "Age","location" to "Location","residence" to "Residence","occupation" to "Occupation","personal_project" to "Personal project","personal_project_name" to "Personal project","response_preference" to "Response preference","interests" to "Interests")
-    return AksaraMemoryProfile.sections(notes).map{section->
+    val titles=mapOf("Gambaran Keseluruhan" to "Overview","Bahasa dan Gaya" to "Language & Style","Puisi dan Penulisan" to "Poetry & Writing","Projek dan Teknologi" to "Projects & Technology","Minat dan Pilihan" to "Interests & Preferences","Pengetahuan Pengguna" to "User Knowledge","Pengetahuan Provider" to "Provider Knowledge","Keputusan dan Cadangan" to "Decisions & Proposals","Dapatan Penyelidikan" to "Research Findings","Konteks Perbualan" to "Conversation Context","Nota Pemilik" to "Owner Notes","Kemahiran Aksara" to "Aksara Skills")
+    val labels=mapOf("identiti" to "Identity","nama" to "Name","peranan" to "Role","pekerjaan" to "Occupation","umur" to "Age","lokasi" to "Residence","tempat kerja" to "Workplace","tempat asal" to "Place of origin","bahasa" to "Language","gaya jawapan" to "Response style","penulisan" to "Writing","projek utama" to "Main project","projek peribadi" to "Personal project","age" to "Age","location" to "Location","residence" to "Residence","occupation" to "Occupation","personal_project" to "Personal project","personal_project_name" to "Personal project","response_preference" to "Response preference","interests" to "Interests")
+    val extracted=setOf("Pengetahuan Provider","Keputusan dan Cadangan","Dapatan Penyelidikan","Konteks Perbualan")
+    return AksaraMemoryProfile.sections(notes,english).map{section->
         val entries=section.entries.map{entry->
-            if(section.title=="Pengetahuan Provider"&&!english)entry.replaceFirst("Unverified provider response · ","Respons provider belum disahkan · ").replaceFirst("Incomplete provider response · ","Respons provider belum lengkap · ")
-            else if(!entry.contains(": ")||section.title=="Nota Pemilik")entry else {
+            if(!entry.contains(": ")||section.title=="Nota Pemilik"||section.title in extracted)entry else {
                 val field=entry.substringBefore(": ")
                 val value=entry.substringAfter(": ")
                 val label=if(english)labels[field.lowercase(java.util.Locale.ROOT)]?:field.replace('_',' ').replaceFirstChar{it.uppercase()} else field.replace('_',' ')

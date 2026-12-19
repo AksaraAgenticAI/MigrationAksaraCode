@@ -162,6 +162,20 @@ class WorkspaceActivityPolicyTest {
         assertEquals("Downloading Model",unknown.single{it.label=="Model"}.status)
     }
 
+    @Test fun askesisCompactDownloadUsesOnlyReportedProgress(){
+        fun model(state:String,percent:String)=activeWorkspaceOperations(ChatState(),snapshot(
+            "model.operation" to state,"model.progress" to percent),english=true).single()
+        val downloading=model("downloading","34")
+        assertEquals("Askesis · 34%",downloading.compactDownloadStatus)
+        assertEquals(34,downloading.progress?.percent)
+        assertEquals("Downloading Askesis",model("downloading","idle").compactDownloadStatus)
+        assertEquals("Verifying Askesis",model("downloading","100").compactDownloadStatus)
+        assertNull(model("downloading","100").progress)
+        assertEquals("Askesis · Offline",model("waiting-network","34").compactDownloadStatus)
+        assertNull(model("waiting-network","34").progress)
+        assertNull(model("activating","34").compactDownloadStatus)
+    }
+
     @Test fun studioAudioAndPromptAreIndependent(){
         val active=activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "running","studio.enhance" to "running","studio.speech" to "playing"))
         assertEquals(setOf("Studio","Studio Prompt","Studio Audio"),active.map{it.label}.toSet())
@@ -201,6 +215,15 @@ class WorkspaceActivityPolicyTest {
             assertEquals("ChatGPT (Codex)",activity.single().label)
         }
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot("chatgpt.plan" to "idle")).isEmpty())
+    }
+
+    @Test fun idleDreamingAppearsOnlyWhileWorkIsReported(){
+        val chat=ChatState(memoryEnabled=true)
+        val running=snapshot("dreaming.memory" to "running")
+        assertEquals("Dreaming Memory is working...",activeWorkspaceOperations(chat,running,english=true).single().status)
+        assertTrue(activeWorkspaceOperations(chat.copy(memoryEnabled=false),running).isEmpty())
+        assertTrue(activeWorkspaceOperations(chat,snapshot("dreaming.memory" to "idle")).isEmpty())
+        assertEquals("Chat",activeWorkspaceOperations(chat.copy(busy=true),running).single().label)
     }
 
     @Test fun connectorProgressUsesCurrentChatAndSeparateConfigurationState(){

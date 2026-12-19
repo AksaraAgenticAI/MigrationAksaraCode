@@ -618,14 +618,31 @@ internal object McpChatTools {
     internal fun namedRegistration(question:String,rows:List<McpIntegrationService.ServerSummary>):Boolean =
         explicitSyntax(question)&&rows.any { row -> Regex("""\b"""+Regex.escape(row.name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) }
 
-    suspend fun explicitRegisteredRequest(context:Context,question:String):Boolean = withContext(Dispatchers.IO) {
+    internal enum class RegistrationIntent { NONE, NAMED, SUGGESTED }
+
+    suspend fun registeredIntent(context:Context,question:String):RegistrationIntent = withContext(Dispatchers.IO) {
         try {
             val rows=McpIntegrationService.get(context).registrations()
-            namedRegistration(question,rows)||suggestedTargets(question,rows).isNotEmpty()
+            when {
+                namedRegistration(question,rows) -> RegistrationIntent.NAMED
+                suggestedTargets(question,rows).isNotEmpty() -> RegistrationIntent.SUGGESTED
+                else -> RegistrationIntent.NONE
+            }
         }
         catch(cancelled:CancellationException){throw cancelled}
-        catch(_:Exception){false}
+        catch(_:Exception){RegistrationIntent.NONE}
     }
+
+    internal enum class RequestAdmission { PROCEED, CHAT_ONLY, REFUSE_CONNECTOR }
+
+    // A generic routing verb or inferred hint does not make a request explicit.
+    // Never disclose rejected input to a connector; ordinary chat may still answer.
+    internal fun requestAdmission(question:String,namedRegistrationRequested:Boolean=false):RequestAdmission =
+        when {
+            safeRequest(question) -> RequestAdmission.PROCEED
+            namedRegistrationRequested || explicitRequest(question) -> RequestAdmission.REFUSE_CONNECTOR
+            else -> RequestAdmission.CHAT_ONLY
+        }
 
     internal fun publicPlanEligible(registrations: List<McpIntegrationService.ServerSummary>, ids: List<String>): Boolean =
         ids.isNotEmpty() && ids.all { id ->
@@ -653,7 +670,13 @@ internal object McpChatTools {
                     planRecipient: String? = null, sara:Boolean=false, inheritedRepository:Boolean=false,
                     checkpointWrite:suspend (String)->Boolean = { false },
                     skillContext:String="", attachment:ActiveAttachment?=null, selectedSkillIds:List<String> = emptyList(),
-                    onToolIdentity:(String,String,String)->Unit = {_,_,_->}): ChatEvent.Done? {
+                     onToolIdentity:(String,String,String)->Unit = {_,_,_->},
+                     namedRegistrationRequested:Boolean=false): ChatEvent.Done? {
+        when(requestAdmission(question,namedRegistrationRequested)){
+            RequestAdmission.CHAT_ONLY -> return null
+            RequestAdmission.REFUSE_CONNECTOR -> return unavailable("MCP tidak digunakan untuk permintaan sensitif atau ditolak.")
+            RequestAdmission.PROCEED -> Unit
+        }
         val documentContext=attachment?.documentText.orEmpty()
         val media=if(attachment==null)null else (withContext(Dispatchers.Default){
             runCatching{inlineImages(attachment)}.getOrNull()
@@ -661,7 +684,6 @@ internal object McpChatTools {
         val images=media?.takeIf{it.length()>0}
         if(!skillFits(skillContext))return unavailable("Selected Skills exceed the MCP context budget. Select a smaller set; no skill content was sent.")
         if(explicitProjectReference(question))return unavailable("No verified prior repository scope available. Enable Memory or name the repository explicitly. No connector action submitted.")
-        if (!safeRequest(question)) return if (explicitSyntax(question)) unavailable("MCP tidak digunakan untuk permintaan sensitif atau ditolak.") else null
         if(repositoryReferences(question).size>1)return unavailable("Specify one GitHub repository per engineering request.")
         val repoScope=repositoryScope(question)
         if(inheritedRepository&&repoScope==null)return unavailable("Repository context unavailable. No connector action submitted.")

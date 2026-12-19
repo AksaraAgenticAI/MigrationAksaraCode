@@ -57,14 +57,16 @@ class SaraMascotVisualTest {
 
     // Mirror VisualHostLifecycleTest with an actual scene source for Liquid Glass.
     @Composable
-    private fun SaraVisualHost(content: @Composable () -> Unit) {
+    private fun SaraVisualHost(theme: String? = null, content: @Composable () -> Unit) {
         val haze = remember { HazeState() }
         val owner=remember { SaraCharacterOwner() }
         Box(Modifier.fillMaxSize().testTag("sara-production-host")) {
             Box(Modifier.matchParentSize().background(AksaraThemeState.background).hazeSource(haze))
             CompositionLocalProvider(LocalBackdrop provides haze, LocalFluidityEnabled provides true, LocalSaraCharacterOwner provides owner) {
-                content()
-                SaraCharacterLayer(owner,Modifier.matchParentSize())
+                SaraVisibleTestAppearance(theme) {
+                    content()
+                    SaraCharacterLayer(owner,Modifier.matchParentSize())
+                }
             }
         }
     }
@@ -138,13 +140,14 @@ class SaraMascotVisualTest {
     @Test fun capturesSaraHomeAndSharedIslandInLightAndDark() {
         val output = File(compose.activity.getExternalFilesDir(null), "sara-visual-evidence")
         check(output.mkdirs() || output.isDirectory)
+        var visibleTheme by mutableStateOf("light")
         var islandVisible by mutableStateOf(false)
         var completedRequests by mutableStateOf(0)
         val started = my.aksara.nativeapp.feature.chat.AksaraMonotonicClock.nowMillis() - 8_000L
         try {
             compose.runOnUiThread { AksaraThemeState.set("light") }
             compose.setContent {
-                SaraVisualHost {
+                SaraVisualHost(visibleTheme) {
                     CompositionLocalProvider(LocalWorkspaceActivity provides if(islandVisible) listOf(
                         WorkspaceActivity("Chat", "Generating response", UnifiedNotificationEngine.Identity.AKSARA,
                             startedAtElapsedMs = started)
@@ -158,7 +161,7 @@ class SaraMascotVisualTest {
                 }
             }
             for (theme in listOf("light", "dark")) {
-                compose.runOnIdle { AksaraThemeState.set(theme); islandVisible = false }
+                compose.runOnIdle { visibleTheme = theme; islandVisible = false }
                 compose.onNodeWithTag("sara-home-sheet").assertIsDisplayed()
                 val home = compose.onNodeWithTag("sara-production-host").captureToImage().asAndroidBitmap()
                 File(output, "sara-home-$theme.png").outputStream().use { check(home.compress(Bitmap.CompressFormat.PNG, 100, it)) }

@@ -161,7 +161,7 @@ internal class PersonalInferenceSession(
             PersonalToolSelection.calculatorMatched(data,profile.provider,expression),usage)
     }
     private suspend fun prepare(payload:JSONObject,stream:Boolean):Pair<Request,Boolean> {
-        val prepared=NativeRequestPolicy.prepare(payload)
+        val prepared=NativeRequestPolicy.prepare(payload,personalTextTransport=true)
         if(prepared.optJSONArray("fileUploads")?.length()?.let{it>0}==true)
             throw ApiFailure(400,"Personal provider does not support gateway file receipts. No data was sent.")
         if(prepared.optBoolean("cameraVisionSearch"))
@@ -184,6 +184,7 @@ internal class PersonalInferenceSession(
         val system=buildString {
             append(brain)
             if(sara)append("\n").append(SaraRequestIdentity.instruction)
+            else if(plan.optString("purpose")=="chat")append("\nUse the user's requested form of address in this very reply, including acknowledgments. Keep residence, origin, and workplace distinct.")
             append("\nPersonal inference through a user-selected model. Never claim that an external tool, live search, code execution or media generation happened without a verified tool result. If no current evidence is attached, explain that limit. Do not invent sources or tool results. Only Android can verify memory writes; never claim a memory was saved, updated or deleted without its explicit verified receipt.")
             if(prepared.optString("memoryNotes").isNotBlank())append("\nSaved memory describes the user and other named entities, not the assistant. Use relevant facts naturally in your answer, maintaining the user's and assistant's distinct perspectives; do not present stored first-person statements as your own identity or replay prior answers as new text.")
             append("\nReasoning effort controls depth only, never identity or personality.")
@@ -480,6 +481,7 @@ internal object PersonalInferenceWire{
                 if(continuation.isActive)continuation.resumeWith(Result.failure(HybridFallbackPolicy.transport(e)))
             }
             override fun onResponse(call:Call,response:Response){
+                val accepted=response.isSuccessful
                 val result=runCatching{
                     response.use{r->
                         provider?.let{ProviderTelemetry.http("byok_"+it,r)}
@@ -490,9 +492,9 @@ internal object PersonalInferenceWire{
                     }
                 }
                 val safe=result.fold({Result.success(it)},{Result.failure(when(it){
-                    is ApiFailure->it
-                    is IOException->HybridFallbackPolicy.transport(it)
-                    else->IOException("Personal provider response unavailable or invalid.")
+                    is IOException->HybridFallbackPolicy.transport(it,providerAccepted=accepted)
+                    else->if(accepted)IOException("Personal provider accepted this request, but the response was interrupted. No automatic replay.",it)
+                        else IOException("Personal provider response unavailable or invalid.")
                 })})
                 if(continuation.isActive)continuation.resumeWith(safe)
             }
@@ -501,8 +503,10 @@ internal object PersonalInferenceWire{
     fun stream(request:Request,profile:PersonalProviderVault.Profile,done:(String,String,Boolean,ProviderUsage?)->ChatEvent.Done):Flow<ChatEvent> = callbackFlow{
         val call=inferenceClient.newCall(request)
         val worker=launch(Dispatchers.IO){
+            var accepted=false
             try{
                 call.execute().use{response->
+                    accepted=response.isSuccessful
                     ProviderTelemetry.http("byok_"+profile.provider,response)
                     if(!response.isSuccessful)throw ApiFailure(response.code,"Personal provider rejected the request (HTTP "+response.code+"). No fallback attempted.")
                     if(!response.header("Content-Type").orEmpty().contains("text/event-stream",true))
@@ -531,7 +535,7 @@ internal object PersonalInferenceWire{
                 }
                 close()
             }catch(e:CancellationException){throw e}
-            catch(e:Exception){close(HybridFallbackPolicy.transport(e))}
+            catch(e:Exception){close(HybridFallbackPolicy.transport(e,providerAccepted=accepted))}
         }
         awaitClose{call.cancel();worker.cancel()}
     }.flowOn(Dispatchers.IO)

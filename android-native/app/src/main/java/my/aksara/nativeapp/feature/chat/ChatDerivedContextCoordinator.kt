@@ -104,7 +104,7 @@ internal class ChatDerivedContextCoordinator(
     /** Idle E5 preparation reuses the same archive fingerprint, mutex and
      * canonical vector namespace as foreground retrieval. No new model/store. */
     suspend fun prepareSemanticDreaming(archive:List<Message>,notes:String,stamps:List<FactStamp>,
-        isCurrent:()->Boolean):UnifiedContextEngine.DreamingProgress? {
+        onWork:()->Unit={},isCurrent:()->Boolean):UnifiedContextEngine.DreamingProgress? {
         if(!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return null
         awaitPendingClear()
         if(!isCurrent())return null
@@ -114,6 +114,7 @@ internal class ChatDerivedContextCoordinator(
             derivedIndexMutex.withLock {
                 if(!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return@withLock null
                 if(indexedContextFingerprint!=fingerprint){
+                    onWork()
                     indexedContextFingerprint=null
                     val progress=engine.prepareArchiveDreaming(archive,stamps,fingerprint){
                         NativeResourceGovernor.allowEmbeddingWork(app)
@@ -124,6 +125,16 @@ internal class ChatDerivedContextCoordinator(
                 }
                 engine.prepareSemanticDreaming(notes,true){NativeResourceGovernor.allowEmbeddingWork(app)}
             }
+        }
+    }
+
+    suspend fun extractDreamingKnowledge(source:Message,isCurrent:()->Boolean):List<DreamingKnowledge.Entry>? {
+        if(!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return null
+        return withTimeoutOrNull(8_000L){
+            val engine=ensureUnifiedContextEngine(notifyPreparation=false)?:return@withTimeoutOrNull null
+            if(!isCurrent()||!derivedIndexMutex.tryLock())return@withTimeoutOrNull null
+            try{engine.extractDreamingKnowledge(source).takeIf{isCurrent()}}
+            finally{derivedIndexMutex.unlock()}
         }
     }
 

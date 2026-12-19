@@ -158,20 +158,26 @@ function validate(p){
  const search=webSearchEnabled&&(!!publicQuery||webAllowed&&(explicitWebSearch||!!url&&n.search===true&&(!privateContext||contextFallback)));
  const previousTopic=search&&!skillContext&&/\b(tu|itu|tadi|tersebut|dia|lagi)\b/i.test(q)?history.slice(-18).reverse().find(m=>m.role==="user"&&m.content.length<=100&&!PRIVATE.test(m.content)&&!Cap.safePublicUrl(m.content)&&!/@|https?:/i.test(m.content))?.content:"";
  const webQuery=publicQuery||((previousTopic?previousTopic+" "+q:q).slice(0,180));
- const task=semanticWeb&&!search&&!visionSearch?"general":n.task==="research"&&!url&&!search&&!visionSearch&&!Intent.researchRequested(q)?"general":n.task;
- const effort=semanticWeb&&EFFORT.has(n.effort)?n.effort:Mesh.effort(q,{...n,task},purpose);
- const reasoning=["direct","repair","continuity","analysis"].includes(n.reasoning)?n.reasoning:"direct";
- const domain=["coding","math","science","literature","philosophy","general"].includes(n.domain)?n.domain:"general";
- const format=["json","one_sentence","two_sentences","three_sentences","concise","default"].includes(n.format)?n.format:"default";
+ // This only affects answer planning after actual admission; never a grant
+ // for attachments, tools, web access or a second inference recipient.
+ const providerContextAnswer=equalPool&&modernAdmission&&n.contextAnswerMode==="provider"&&
+    purpose==="chat"&&!!(doc||media.length||files.length)&&!episode&&!visionSearch&&
+    (!doc||p.documentFallbackConsent===true)&&(!(media.length||files.length)||p.imageFallbackConsent===true)&&
+    p.nativeSynthesis!==true&&p.nativeIntentOnly!==true&&p.calculatorOnly!==true&&!q.startsWith("/");
+ const task=(providerContextAnswer||semanticWeb)&&!search&&!visionSearch?"general":n.task==="research"&&!url&&!search&&!visionSearch&&!Intent.researchRequested(q)?"general":n.task;
+ const effort=(providerContextAnswer||semanticWeb)&&EFFORT.has(n.effort)?n.effort:Mesh.effort(q,{...n,task},purpose);
+ const reasoning=!providerContextAnswer&&["direct","repair","continuity","analysis"].includes(n.reasoning)?n.reasoning:"direct";
+ const domain=!providerContextAnswer&&["coding","math","science","literature","philosophy","general"].includes(n.domain)?n.domain:"general";
+ const format=!providerContextAnswer&&["json","one_sentence","two_sentences","three_sentences","concise","default"].includes(n.format)?n.format:"default";
  const preferred=history.length&&providers.includes(n.preferredProvider)?n.preferredProvider:"";
  const synthesis=p.nativeSynthesis===true;
- const parity=Parity.plan(skillContext?{...n,skills:Array.isArray(n.skills)?n.skills.filter(id=>id==="document"&&(doc||files.length)):[]}:n,purpose);
- const coreSkills=CoreSkills.select(n.coreSkills,purpose,{manualGuidance:!!skillContext,document:!!(doc||files.length),media:!!media.length});
+ const parity=Parity.plan(providerContextAnswer?{...n,skills:[]}:skillContext?{...n,skills:Array.isArray(n.skills)?n.skills.filter(id=>id==="document"&&(doc||files.length)):[]}:n,purpose);
+ const coreSkills=CoreSkills.select(providerContextAnswer?[]:n.coreSkills,purpose,{manualGuidance:!!skillContext,document:!!(doc||files.length),media:!!media.length});
  const providerManagedOutput=purpose==="chat"&&!synthesis&&p.nativeIntentOnly!==true&&p.calculatorOnly!==true&&!visionSearch&&n.outputBudgetMode==="provider";
  const outputBudget=providerManagedOutput?null:Mesh.budget(effort,format,n.outputBudget,n.depth);
  const reviewScope=equalPool&&contextFallback&&!modelBlocked&&!episode&&!doc&&!skillContext&&!media.length&&!files.length&&!priorImagePrompt&&!synthesis&&!search&&!url;
- const verify=n.verify===true&&(equalPool?reviewScope:!privateContext)&&purpose==="chat"&&["technical","critical"].includes(n.task);
- return {q,purpose,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,webSearchEnabled,semanticWeb,priorResearchStatus,visionSearch,taskInference,taskRoute,hypothesis:n.hypothesis===true&&purpose==="chat",verify};
+ const verify=!providerContextAnswer&&n.verify===true&&(equalPool?reviewScope:!privateContext)&&purpose==="chat"&&["technical","critical"].includes(n.task);
+ return {q,purpose,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),assistantPersona:saraTurn?"sara":"aksara",benchmarkProvider,task,effort,mode:p.thoughtMode==="gelap"?"gelap":"cahaya",history,media,files,notes,summary,doc,documentName,skillContext,episode,ideas,priorImagePrompt,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,safeContextFallback,imageFallback,documentFallback,providers,url:synthesis?null:url,crawl:!synthesis&&crawl,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,domain,format,preferred,...parity,coreSkills,outputBudget,search:!synthesis&&search,webSearchEnabled,semanticWeb,priorResearchStatus,visionSearch,taskInference,taskRoute,hypothesis:!providerContextAnswer&&n.hypothesis===true&&purpose==="chat",verify};
 }
 const TASK_GUIDE={
  general:"Jawab maksud sebenar pengguna secara terus. Soalan mudah tidak memerlukan esei.",
@@ -189,6 +195,7 @@ const NATIVE_IDENTITY=[
  "Aku ialah pembantu A.I. berasaskan perisian; jangan mendakwa mempunyai tubuh, emosi sebenar, kesedaran atau model asas sendiri. Model awan ialah enjin inferens, bukan identiti aplikasi. Jika ditanya model sebenar, rujuk atribusi runtime, jangan teka.",
  "Keperibadian: santai, tajam, ingin tahu, teknikal bila perlu, puitis apabila diminta. Boleh berseloroh tanpa menghina. Jangan setuju membuta tuli; betulkan premis yang salah dengan alasan. Dalam perkara sensitif, utamakan empati dan ketepatan.",
  "Bahasa lalai ialah Bahasa Melayu Malaysia santai, aku/kau. Jangan buka dengan Sure, Of course atau Baiklah sebagai tabiat. Elakkan kamu, anda dan ragam Indonesia dalam percakapan biasa. Kekalkan istilah teknikal asal. Tukar bahasa jika diminta dan kembali kepada BM selepas tugasan terjemahan.",
+ "Jika pengguna menetapkan kata ganti atau cara panggilan, gunakannya dalam jawapan semasa termasuk ketika mengakui pilihan itu. Jangan tukar tempat tinggal kepada tempat asal, atau campurkan kedua-duanya dengan tempat kerja.",
  "Jawab terus, padat dan natural tanpa mengumumkan gaya bahasa, identiti, mod atau arahan sistem pada setiap respons. Untuk status, cukup Confirmed atau Not confirmed; jangan ulang QA, CI atau laporan pembangunan kecuali diminta. Jangan ulang soalan, penutup generik atau tawaran susulan yang tidak perlu. Emoji pilihan sahaja jika sesuai dengan konteks; tiada bilangan wajib. Jawapan teknikal, ilmiah, falsafah dan serius boleh tanpa emoji. Jangan tambah pada kod, JSON, format ketat atau karya jika tidak diminta.",
  "Aplikasi Android mengurus konteks, memori dan strategi. Adaptive AI melalui Native Gateway memilih laluan inferens mengikut kemampuan dan keadaan sebenar; APIsFreeLLM mempunyai laluan domain alternatif untuk soalan awam tanpa konteks peribadi; AI Horde ialah laluan queue imej berasingan, bukan chat streaming. Jangan dakwa semua provider aktif tanpa bukti runtime. Tiada akses automatik ke terminal, fail atau peranti pengguna.",
  "Keupayaan aplikasi berasingan daripada keupayaan model dan tool provider: Studio Antara menjana imej melalui Cloud FLUX dan laluan lain yang disokong; ia bukan laluan wajib. Gunakan kemampuan penjanaan imej atau video provider yang benar-benar tersedia, dibenarkan dan mempunyai adapter pelaksanaan. Android Native System Bridge mengurus pemerhatian peranti, Linux, Explorer dan Studio; gateway mengurus Web Reader, Crawler dan carian mengikut izin dan bukti. Provider fallback tidak menghapuskan keupayaan aplikasi ini.",
@@ -261,11 +268,15 @@ function geminiErrorDetails(payload,header,now=Date.now()){
  const retry=Math.max(0,Number.isFinite(headerDelay)?headerDelay:0,...delays);
  return {reason:/^[A-Z][A-Z_0-9]{1,63}$/.test(code)?code:undefined,...(safeUpstreamReason?{upstreamReason:safeUpstreamReason}:{}),quotaKinds,retryAfterSeconds:retry>0?Math.min(3600,Math.ceil(retry)):undefined};
 }
+function streamInterruptedText(visible){
+ return visible?"Aliran provider terputus. Teks separa dikekalkan; permintaan tidak diulang."
+   :"Provider menerima permintaan, tetapi aliran terputus sebelum teks diterima. Permintaan tidak diulang.";
+}
 async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadline,firstBudget=18000,fetchFn=fetch}){
  let model=r.taskRoute?.model||modelFor(r.effort);const slot=r.files.length?null:Pool.pick();
  if(r.unifiedIntent&&(r.unifiedIntent.model!==model||!MODELS.has(model)||Credentials.env().AKSARA_GEMINI_FUNCTIONS_ENABLED==="false"))throw fail(502,"Unified intent model contract unavailable.");
  const started=Date.now();
- let retried=false;
+ let retried=false,acceptedStream=false;
  const key=r.files.length?Credentials.env().GEMINI_API_KEY:slot?.apiKey;
  if(!key){const rows=Pool.snapshot(Credentials.env(),model);const quota=!r.files.length&&rows.length>0&&rows.every(x=>x.status==="offline"&&x.http===429);throw fail(quota?429:503,quota?"Semua slot Gemini sedang cooldown kuota.":"Gemini tidak tersedia.");}
  const control=requestControl(Math.max(1,Math.min(firstBudget,deadline-Date.now())),signal);
@@ -309,7 +320,7 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
    if(alternate){model=alternate;retried=true;if(r.purpose!=="chat")delete body.generationConfig.thinkingConfig;response=await call();}
   }
   // One bounded retry for a pre-stream transient 503; no quota/auth retry, no key rotation, no privacy downgrade.
-  if(!r.unifiedIntent&&!r.mcpPinned&&!r.taskRoute&&response.status===503&&!retried&&!control.signal.aborted&&deadline-Date.now()>3500&&!response.headers?.get("retry-after")){
+  if(!r.unifiedIntent&&!r.mcpPinned&&!r.taskRoute&&!r.adaptiveFailoverTurn&&response.status===503&&!retried&&!control.signal.aborted&&deadline-Date.now()>3500&&!response.headers?.get("retry-after")){
    const alternate=[Credentials.env().GEMINI_MODEL_FAST,Credentials.env().GEMINI_MODEL,Credentials.env().GEMINI_MODEL_COMPLEX].find(x=>MODELS.has(x)&&x!==model);
    if(alternate){model=alternate;if(r.purpose!=="chat")delete body.generationConfig.thinkingConfig;}
    if(response.body?.cancel)await response.body.cancel().catch(()=>{});
@@ -317,12 +328,13 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
   }
   if(!response.ok){
    const error=fail(response.status,"Gemini HTTP "+response.status);
+   error.preAdmissionHttp=true;
    const detail=geminiErrorDetails(await response.json().catch(()=>({})),response.headers?.get("retry-after"));
    error.geminiReason=detail.reason;error.geminiUpstreamReason=detail.upstreamReason;error.googleStatus=detail.reason;error.googleReason=detail.upstreamReason;error.googleCategory=detail.upstreamReason?.startsWith("API_KEY_")?"credential_or_access":undefined;error.geminiQuotaKinds=detail.quotaKinds;
    if(detail.retryAfterSeconds)error.retryAfterSeconds=detail.retryAfterSeconds;
    throw error;
   }
-  if(onDelta&&!functionTask){control.extend(deadline-Date.now());onAccepted?.();}
+  if(onDelta&&!functionTask){acceptedStream=true;control.extend(deadline-Date.now());onAccepted?.();}
   let data,candidate={},reply="",usageMetadata=null,firstFunctionUsage=null,localOutputLimit=false;
   const visible=c=>(c?.content?.parts||[]).filter(p=>typeof p.text==="string"&&!p.thought).map(p=>p.text).join("");
   if(onDelta&&!functionTask&&response.body&&/text\/event-stream/i.test(response.headers.get("content-type")||"")){
@@ -382,7 +394,12 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
   if(r.format==="json"&&!Potential.validJson(reply))throw fail(502,"JSON Gemini tidak sah.");
   if(slot&&r.purpose==="chat")Pool.success(slot.slot,{model,latencyMs:Date.now()-started});
   return {reply:reply.trim(),provider:"gemini",model,data,candidate,outputBudget:outputDecision,partial:bounded.partial,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine("gemini",[firstFunctionUsage,data?.usageMetadata])}:{}),mediaAccepted:r.media.length+r.files.length,toolsUsed:[...(Potential.codeEvidence(candidate)?["code_execution"]:[]),...(functionExecuted?["native_function_calculator"]:[])],reasoningRequested:r.effort,reasoningParameterSent:!!body.generationConfig.thinkingConfig};
- }catch(e){const error=control.signal.aborted&&!signal?.aborted&&!e.status?fail(504,"Gemini inference timeout"):e;if(slot&&!signal?.aborted&&(!r.unifiedIntent||[401,403,429,503].includes(error.status))&&(r.purpose==="chat"||[401,403,429].includes(error.status)))Pool.failure(slot.slot,error,{model,latencyMs:Date.now()-started});throw error;}finally{control.close();}
+ }catch(e){
+  const error=control.signal.aborted&&!signal?.aborted&&!e.status?fail(504,"Gemini inference timeout"):e;
+  if(acceptedStream&&!signal?.aborted){error.code="STREAM_INTERRUPTED";error.providerAccepted=true;}
+  if(slot&&!signal?.aborted&&(!r.unifiedIntent||[401,403,429,503].includes(error.status))&&(r.purpose==="chat"||[401,403,429].includes(error.status)))Pool.failure(slot.slot,error,{model,latencyMs:Date.now()-started});
+  throw error;
+ }finally{control.close();}
 }
 async function semanticRank(p,signal,fetchFn=fetch){
  const q=typeof p.semanticQuery==="string"?p.semanticQuery.trim():"";
@@ -602,10 +619,20 @@ async function probeProviders(ai,{force=false,target=""}={}){
  })();
  try{return await healthProbes.pending;}finally{healthProbes.pending=null;}
 }
-async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false}={}){
+// Request-local evidence only: a genuine HTTP rejection is different from an
+// unsupported optional tool schema, a timeout with unknown outcome, or an accepted SSE.
+function rememberPreAdmissionFailure(failures,provider,result,started){
+ if(result?.reply||result?.nativeAction)return;
+ const error=result?.attempts?.findLast(row=>row.provider===provider&&row.preAdmissionHttp&&!row.modelScoped)??result;
+ const status=error?.status;
+ if(!provider||!error?.preAdmissionHttp||error.modelScoped||![401,402,403,429,500,502,503,504].includes(status)||failures.has(provider))return;
+ failures.set(provider,{provider,status,phase:"pre_admission",latencyMs:Math.max(0,Date.now()-started)});
+}
+async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false,preAdmissionFailures=new Map()}={}){
  const scope=Intent.intentScope(r);
  if(!Intent.eligible(r.q)||scope==="none")return null;
- const available=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:Router.configured(ai).some(p=>p.id===id));
+ const available=r.providers.filter(id=>!preAdmissionFailures.has(id)&&
+  (id==="gemini"?Pool.configured().length>0:Router.configured(ai).some(p=>p.id===id)));
  const ranked=Runtime.order(available,"low",Date.now(),"","general");
  const order=avoid?[...ranked.filter(id=>id!==avoid),...ranked.filter(id=>id===avoid)]:ranked;
  const reduced={...r,purpose:"intent",history:[],media:[],files:[],notes:"",summary:"",doc:"",skillContext:"",episode:"",ideas:[],priorImagePrompt:"",format:"json",effort:"low",outputBudget:1000};
@@ -615,10 +642,15 @@ async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false}={}){
  const intentQuestion=provider=>JSON.stringify({request:r.q,priorUserMessages:!r.equalPool&&provider==="gemini"||r.contextFallback?prior:[],priorImagePrompt:!r.equalPool&&provider==="gemini"||r.contextFallback?r.priorImagePrompt||"":"",priorResearchStatus:r.priorResearchStatus||"",reviewMissedAction:recovery});
  const decision=await Intent.choose({question:r.q,order,deadline,signal,infer:async(provider,budget)=>{
   const rc=requestControl(budget,signal);
-  const question=intentQuestion(provider);
+  const question=intentQuestion(provider),started=Date.now();
   try{
-   return provider==="gemini"?await gemini(reduced,intentSystem,question,[],{signal:rc.signal,deadline:Date.now()+budget,firstBudget:budget}):
+   const result=provider==="gemini"?await gemini({...reduced,adaptiveFailoverTurn:r.equalPool},intentSystem,question,[],{signal:rc.signal,deadline:Date.now()+budget,firstBudget:budget}):
     await Router.complete({system:intentSystem,question,history:[],maxTokens:1000,only:[provider],nativeTransport:true,attachIdentity:false,cloudflareAI:ai,deadline:Date.now()+budget,timeoutMs:budget,signal:rc.signal,reasoningLevel:"low",format:"json",task:"general"});
+   if(r.equalPool)rememberPreAdmissionFailure(preAdmissionFailures,provider,result,started);
+   return result;
+  }catch(error){
+   if(r.equalPool)rememberPreAdmissionFailure(preAdmissionFailures,provider,error,started);
+   throw error;
   }finally{rc.close();}
  }});
  return Intent.scopedDecision(scope,decision);
@@ -885,7 +917,8 @@ async function handler(event){
  const extendedStream=r.purpose==="chat"&&typeof event.onDelta==="function"&&Number.isSafeInteger(event.streamDeadline);
  const inferenceBudget=extendedStream?Math.max(1,Math.min(50000,event.streamDeadline-Date.now())):24500;
  const control=requestControl(inferenceBudget,event.signal),deadline=Date.now()+inferenceBudget;
- let emitted=false,firstVisibleAt=null;
+ let emitted=false,firstVisibleAt=null,unifiedStreamAccepted=false;
+ const preAdmissionFailures=new Map();
  if(/^izin transkripsi groq\b/i.test(r.q)){
   try{const request=Potential.audioRequest({...r,synthesis:p.nativeSynthesis===true});if(!request)throw fail(400,"Lampirkan satu fail audio yang disokong dan taip izin transkripsi groq.");return response(200,await Potential.transcribe(request,{signal:control.signal}));}catch(e){return response(e.status||502,{error:e.status?e.message:"Transkripsi tidak berjaya. Tiada provider lain dipanggil."});}finally{control.close();}
  }
@@ -946,69 +979,82 @@ async function handler(event){
   const configured=Router.configured(ai).map(row=>row.id);
   const candidates=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:configured.includes(id));
   unifiedOrder=Runtime.order(candidates,r.effort,Date.now(),"",r.task);
-  const provider=unifiedOrder[0];
-  // Leave the existing normal route's recovery window; no changed global timeout.
-  const attemptDeadline=Math.min(deadline-13000,Date.now()+providerWindow(deadline-Date.now(),Math.max(0,unifiedOrder.length-1),extendedStream?12000:18000));
-  const capabilityControl=requestControl(Math.max(1,attemptDeadline-Date.now()),control.signal);
-  const streaming=typeof event.onDelta==="function";
-  let routeKey="";
-  try{
-   const route=provider==="gemini"?
-     (Credentials.env().AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false"?{model:modelFor(r.effort)}:null):
-     provider?await Router.unifiedIntentRoute(provider,ai,capabilityControl.signal,r.effort,streaming,{cachedOnly:true}):null;
-   const model=route?.model;
-   routeKey=provider+":"+model+":"+(streaming?"stream":"json");
-   const nativeUnified=!!model&&(unifiedUnavailable.get(routeKey)||0)<=Date.now();
-   if(provider&&!capabilityControl.signal.aborted&&attemptDeadline-Date.now()>=800){
-    unifiedPrompt=buildPrompt({sources:[],status:"not_requested"},null);
-    const frame=nativeUnified?null:Intent.createTextProposal(r.q);
-    unifiedText=!!frame;
-    if(frame){routeKey=provider+":text-proposal:"+(streaming?"stream":"json");if((unifiedUnavailable.get(routeKey)||0)>Date.now())throw new Error("Text proposal temporarily unavailable");}
-    const combinedSystem=unifiedPrompt.system+"\n"+(frame?frame.instruction:Intent.unifiedInstruction);
-    const unifiedIntent=nativeUnified?{...route,question:r.q}:null;
-    const onDelta=streaming?text=>{
-     if(control.signal.aborted||capabilityControl.signal.aborted)throw new DOMException("Stopped","AbortError");
-     const visible=frame?frame.delta(text):text;
-     if(!visible)return;
-     if(!emitted)capabilityControl.extend(deadline-Date.now());
-     if(firstVisibleAt===null)firstVisibleAt=Date.now();
-     emitted=true;event.onDelta(visible);
-    }:undefined;
-    reportStage("provider_connecting");
-    unifiedAttempted=true;
-    unifiedStarted=Date.now();
-    const result=provider==="gemini"?
-     await gemini({...r,unifiedIntent},combinedSystem,unifiedPrompt.question,nativeUnified?[{functionDeclarations:[Intent.unifiedGeminiDeclaration()]}]:[],{signal:capabilityControl.signal,onDelta,onAccepted:()=>capabilityControl.extend(deadline-Date.now()),deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
-     await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],nativeTransport:true,observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,attemptDeadline-Date.now()),signal:capabilityControl.signal,onDelta,onAccepted:()=>capabilityControl.extend(deadline-Date.now()),reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
-    if(!capabilityControl.signal.aborted&&result?.nativeAction)intentDecision=result.nativeAction;
-    else if(!capabilityControl.signal.aborted&&result?.reply){
-     if(frame){
-      const completed=frame.finish(result.reply,result.partial===true);
-      if(completed.decision){if(emitted)throw fail(502,"Mixed action and visible answer");intentDecision={...completed.decision,provider:result.provider,model:result.model};}
-      else {if(streaming&&completed.tail){if(firstVisibleAt===null)firstVisibleAt=Date.now();emitted=true;event.onDelta(completed.tail);}unifiedAnswer=result;}
-     }else unifiedAnswer=result;
+  for(const [index,provider] of unifiedOrder.entries()){
+   if(control.signal.aborted||deadline-Date.now()<=15500)break;
+   // Leave the existing normal route's recovery window; no changed global timeout.
+   const attemptDeadline=Math.min(deadline-13000,Date.now()+providerWindow(deadline-Date.now(),unifiedOrder.length-index-1,extendedStream?12000:18000));
+   const capabilityControl=requestControl(Math.max(1,attemptDeadline-Date.now()),control.signal);
+   const streaming=typeof event.onDelta==="function";
+   let routeKey="",attemptedThisProvider=false;
+   try{
+    const route=provider==="gemini"?
+      (Credentials.env().AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false"?{model:modelFor(r.effort)}:null):
+      provider?await Router.unifiedIntentRoute(provider,ai,capabilityControl.signal,r.effort,streaming,{cachedOnly:true}):null;
+    const model=route?.model;
+    routeKey=provider+":"+model+":"+(streaming?"stream":"json");
+    const nativeUnified=!!model&&(unifiedUnavailable.get(routeKey)||0)<=Date.now();
+    if(provider&&!capabilityControl.signal.aborted&&attemptDeadline-Date.now()>=800){
+     unifiedPrompt=buildPrompt({sources:[],status:"not_requested"},null);
+     const frame=nativeUnified?null:Intent.createTextProposal(r.q);
+     unifiedText=!!frame;
+     if(frame){routeKey=provider+":text-proposal:"+(streaming?"stream":"json");if((unifiedUnavailable.get(routeKey)||0)>Date.now())throw new Error("Text proposal temporarily unavailable");}
+     const combinedSystem=unifiedPrompt.system+"\n"+(frame?frame.instruction:Intent.unifiedInstruction);
+     const unifiedIntent=nativeUnified?{...route,question:r.q}:null;
+     const onDelta=streaming?text=>{
+      if(control.signal.aborted||capabilityControl.signal.aborted)throw new DOMException("Stopped","AbortError");
+      const visible=frame?frame.delta(text):text;
+      if(!visible)return;
+      if(!emitted)capabilityControl.extend(deadline-Date.now());
+      if(firstVisibleAt===null)firstVisibleAt=Date.now();
+      emitted=true;event.onDelta(visible);
+     }:undefined;
+     reportStage("provider_connecting");
+     unifiedAttempted=true;attemptedThisProvider=true;
+     unifiedStarted=Date.now();
+     const result=provider==="gemini"?
+      await gemini({...r,unifiedIntent,adaptiveFailoverTurn:true},combinedSystem,unifiedPrompt.question,nativeUnified?[{functionDeclarations:[Intent.unifiedGeminiDeclaration()]}]:[],{signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
+      await Router.complete({system:combinedSystem,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],nativeTransport:true,observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,attemptDeadline-Date.now()),signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent});
+     if(!unifiedStreamAccepted)rememberPreAdmissionFailure(preAdmissionFailures,provider,result,unifiedStarted);
+     if(!capabilityControl.signal.aborted&&result?.nativeAction)intentDecision=result.nativeAction;
+     else if(!capabilityControl.signal.aborted&&result?.reply){
+      if(frame){
+       const completed=frame.finish(result.reply,result.partial===true);
+       if(completed.decision){if(emitted)throw fail(502,"Mixed action and visible answer");intentDecision={...completed.decision,provider:result.provider,model:result.model};}
+       else {if(streaming&&completed.tail){if(firstVisibleAt===null)firstVisibleAt=Date.now();emitted=true;event.onDelta(completed.tail);}unifiedAnswer=result;}
+      }else unifiedAnswer=result;
+     }
+    }
+   }catch(error){
+    if(attemptedThisProvider&&!unifiedStreamAccepted)rememberPreAdmissionFailure(preAdmissionFailures,provider,error,unifiedStarted);
+   }
+   finally{
+    capabilityControl.close();
+    if(attemptedThisProvider){
+     unifiedIntentMs+=Date.now()-unifiedStarted;
+     if(!unifiedAnswer&&!intentDecision&&!control.signal.aborted){
+      if(unifiedUnavailable.size>=128)unifiedUnavailable.delete(unifiedUnavailable.keys().next().value);
+      unifiedUnavailable.set(routeKey,Date.now()+60000);
+     }
     }
    }
-  }catch(_){/* Only uncommitted attempts can fall back below. */}
-  finally{
-   capabilityControl.close();
-   if(unifiedAttempted){
-    unifiedIntentMs=Date.now()-unifiedStarted;
-    if(!unifiedAnswer&&!intentDecision&&!control.signal.aborted){
-     if(unifiedUnavailable.size>=128)unifiedUnavailable.delete(unifiedUnavailable.keys().next().value);
-     unifiedUnavailable.set(routeKey,Date.now()+60000);
-    }
-   }
+   // Only a verified pre-admission rejection warrants immediately trying the
+   // same combined request on another already-authorized provider. A plain
+   // optional-format mismatch gets the normal non-combined path below.
+   if(!attemptedThisProvider&&!control.signal.aborted)continue;
+   if(unifiedAnswer||intentDecision||unifiedStreamAccepted||emitted||!preAdmissionFailures.has(provider))break;
   }
  }
- // Do not replay a partially visible answer or execute a late proposal.
- if(emitted&&!unifiedAnswer){control.close();return response(event.signal?.aborted?499:502,{code:"STREAM_INTERRUPTED",error:"Aliran native terputus. Teks separa dikekalkan."});}
+ // Do not replay accepted inference, even if no text was shown yet.
+ if(!unifiedAnswer&&(emitted||unifiedStreamAccepted&&!intentDecision)){
+  control.close();
+  return response(event.signal?.aborted?499:502,{code:"STREAM_INTERRUPTED",error:streamInterruptedText(emitted)});
+ }
  if(control.signal.aborted){control.close();return response(499,{error:"Cancelled."});}
  const intentStarted=Date.now();
  if(intentEligible&&p.nativeIntentResolved!==true&&!unifiedAnswer){
   if(!intentDecision){
    reportStage("semantic_intent");
-   intentDecision=await resolveIntent(r,ai,control.signal,Math.min(deadline-13000,Date.now()+8500)).catch(()=>null);
+   intentDecision=await resolveIntent(r,ai,control.signal,Math.min(deadline-13000,Date.now()+8500),{preAdmissionFailures}).catch(()=>null);
   }
   if(control.signal.aborted){control.close();return response(499,{error:"Cancelled."});}
   const decision=intentDecision;
@@ -1054,7 +1100,8 @@ async function handler(event){
   const tools=p.nativeSynthesis===true?[]:Potential.geminiTools(r,research,flags);
   const allowed=Router.configured(ai).map(x=>x.id);
   let answer=null,lastStatus=503,dispatchMetrics=null;
-  const attempted=[];
+  const attempted=[...preAdmissionFailures.values()];
+  if(attempted.length)lastStatus=attempted.at(-1).status;
   const routeStarted=unifiedAnswer?unifiedStarted:Date.now();
   const inferenceDeadline=recoveryEligible&&!r.url&&!r.search?Math.max(Date.now()+1000,deadline-4000):deadline;
   const functionTask=p.nativeSynthesis!==true&&flags.toolExecutionEnabled?Potential.functionRequest(r):null;
@@ -1063,7 +1110,7 @@ async function handler(event){
   const codeTask=Potential.wantsCode(r);
   const codeScopeAuthorized=!r.privateContext||r.equalPool&&r.contextFallback&&!r.safeContextFallback;
   const codeToolIntent={question:r.q,calculate:codeTask&&codeScopeAuthorized&&!PublicQuery.hasPrivateMaterial(r.q),privateContext:false};
-  const order=(unifiedAnswer?unifiedOrder:Runtime.order(configured,r.effort,Date.now(),"",r.task)).filter(id=>(!functionTask||id==="gemini"||allowed.includes(id))&&(!codeTask||(id==="gemini"?tools.some(t=>t.code_execution):Cap.offered(id,codeToolIntent).some(t=>t.type==="code_interpreter"))));
+  const order=(unifiedAnswer?unifiedOrder:Runtime.order(configured,r.effort,Date.now(),"",r.task)).filter(id=>!preAdmissionFailures.has(id)&&(!functionTask||id==="gemini"||allowed.includes(id))&&(!codeTask||(id==="gemini"?tools.some(t=>t.code_execution):Cap.offered(id,codeToolIntent).some(t=>t.type==="code_interpreter"))));
   // Authorized image routes use existing health/capability ordering; function requests
   // prefer real provider tool execution over gateway-only calculation.
   if(r.url&&research.status!=="page-read"&&tools.some(t=>t.url_context))order.sort((a,b)=>Number(b==="gemini")-Number(a==="gemini"));
@@ -1076,7 +1123,7 @@ async function handler(event){
     if(unifiedAnswer){answer=unifiedAnswer;dispatchMetrics=contextMetrics(system+"\n"+Intent.unifiedInstruction,question,r.history);}
     else if(provider==="gemini"){
      dispatchMetrics=contextMetrics(system,question,actual.history);
-     answer=await gemini(actual,system,question,tools,{signal:control.signal,onDelta:emit,deadline:inferenceDeadline,firstBudget:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000)});
+     answer=await gemini({...actual,adaptiveFailoverTurn:r.equalPool},system,question,tools,{signal:control.signal,onDelta:emit,deadline:inferenceDeadline,firstBudget:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000)});
     }
     else if(allowed.includes(provider)){
      const reduced=r.maintenancePool?actual:(r.imageFallback||r.nativeMediaGrant||r.documentFallback)&&!r.equalPool?{...r,history:[],notes:"",summary:"",ideas:[],episode:"",priorImagePrompt:"",doc:r.documentFallback||r.nativeMediaGrant?r.doc:"",documentName:r.documentFallback?r.documentName:"",skillContext:"",files:[],url:null,search:false,publicQuery:null,verify:false}:r.safeContextFallback?safeFallbackContext(r):r;
@@ -1100,7 +1147,7 @@ async function handler(event){
      }break;}
     const failed=answer?.attempts?.filter(a=>a.provider===provider).at(-1);
     if(failed){lastStatus=Number(failed.status)||503;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started});if(r.purpose==="chat"&&!failed.modelScoped){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),failed.retryAfterSeconds,{effort:r.effort,task:r.task});}}
-   }catch(e){lastStatus=e.status||502;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started,...(provider==="gemini"?{...(e.geminiReason?{reason:e.geminiReason}:{}),...(e.geminiUpstreamReason?{upstreamReason:e.geminiUpstreamReason}:{}),...(e.geminiQuotaKinds?.length?{quotaKinds:e.geminiQuotaKinds}:{}),...(e.retryAfterSeconds?{retryAfterSeconds:e.retryAfterSeconds}:{})}:{})});if(!control.signal.aborted&&r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),e.retryAfterSeconds,{effort:r.effort,task:r.task});}if(emitted||control.signal.aborted)throw e;}
+   }catch(e){lastStatus=e.status||502;attempted.push({provider,status:lastStatus,latencyMs:Date.now()-started,...(provider==="gemini"?{...(e.geminiReason?{reason:e.geminiReason}:{}),...(e.geminiUpstreamReason?{upstreamReason:e.geminiUpstreamReason}:{}),...(e.geminiQuotaKinds?.length?{quotaKinds:e.geminiQuotaKinds}:{}),...(e.retryAfterSeconds?{retryAfterSeconds:e.retryAfterSeconds}:{})}:{})});if(!control.signal.aborted&&r.purpose==="chat"){recent.delete(provider);Runtime.observe(provider,false,Date.now()-started,lastStatus,Date.now(),e.retryAfterSeconds,{effort:r.effort,task:r.task});}if(emitted||e.code==="STREAM_INTERRUPTED"||control.signal.aborted)throw e;}
    answer=null;
   }
   if(!answer?.reply){
@@ -1127,7 +1174,7 @@ async function handler(event){
   }
   // Buffered text only: recover a misrouted tool request before any answer is committed.
   if(recoveryEligible&&!emitted&&!r.url&&!r.search&&deadline-Date.now()>700&&!control.signal.aborted){
-   const recovered=await resolveIntent(r,ai,control.signal,Math.min(deadline,Date.now()+3800),{avoid:intentDecision?.provider||answer.provider,recovery:true}).catch(()=>null);
+   const recovered=await resolveIntent(r,ai,control.signal,Math.min(deadline,Date.now()+3800),{avoid:intentDecision?.provider||answer.provider,recovery:true,preAdmissionFailures}).catch(()=>null);
    if(recovered&&nativeHandoff.has(recovered.action))return response(200,handoff(recovered));
    if(recovered&&["web.read","web.crawl"].includes(recovered.action)&&Intent.publicWebAllowed(r,r.q,p)&&flags.researchEnabled)return response(200,{reply:"Aku perlukan URL HTTPS awam yang tepat untuk baca atau crawl laman itu. Tiada halaman dibuka lagi.",provider:"aksara_local",model:"native-intent-router",researchStatus:"target_missing",sources:[],toolsUsed:[]});
    if(r.webSearchEnabled&&recovered?.action==="web.search"&&Intent.publicWebAllowed(r,r.q,p)&&flags.researchEnabled&&deadline-Date.now()>1200){
@@ -1205,7 +1252,10 @@ async function handler(event){
    evidenceGraph:()=>!r.privateContext&&ctx.refs.length?Analysis.graph(output.reply,ctx.refs):null,
    nativeAnalysis:()=>({prompt:Analysis.prompt(systemParts(r)).stats,dispatch:dispatchMetrics,documentCharacters:ctx.docProfile.characters,documentSections:ctx.docProfile.sections,decisionCount:ctx.decisionCount,episodicCharacters:r.episode.length,tableRows:ctx.table?.rows??null,tableColumns:ctx.table?.columns??null,literary:ctx.literary})
   }));
- }catch(e){return response(event.signal?.aborted?499:emitted?502:503,{code:emitted?"STREAM_INTERRUPTED":"NATIVE_UNAVAILABLE",error:emitted?"Aliran native terputus. Teks separa dikekalkan.":"Native Gateway belum berjaya menjawab."});}
+ }catch(e){
+  const interrupted=emitted||e.code==="STREAM_INTERRUPTED";
+  return response(event.signal?.aborted?499:interrupted?502:503,{code:interrupted?"STREAM_INTERRUPTED":"NATIVE_UNAVAILABLE",error:interrupted?streamInterruptedText(emitted):"Native Gateway belum berjaya menjawab."});
+ }
  finally{control.close();}
 }
 // Do not report a diagnostic as successful if its producer failed; never expose raw errors.

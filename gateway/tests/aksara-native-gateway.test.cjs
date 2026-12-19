@@ -3,6 +3,13 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const G=require("../netlify/functions/aksara-native-chat");
 const req=(extra={})=>({nativeProtocol:1,nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["gemini","groq"],search:false},question:"Soalan biasa",history:[],...extra});
+test("ordinary Adaptive replies apply the latest form of address and preserve fact relationships",()=>{
+ const r=G.validate(req({question:"Tolong jawab santai untuk perbualan kita."}));
+ const guidance=G.systemFor(r);
+ assert.match(guidance,/kata ganti atau cara panggilan, gunakannya dalam jawapan semasa/);
+ assert.match(guidance,/Jangan tukar tempat tinggal kepada tempat asal, atau campurkan kedua-duanya dengan tempat kerja/);
+});
+
 test("only isolated exact greetings are eligible for the no-classifier fast path",()=>{
  const I=require("../netlify/functions/aksara-native-intent");
  for(const q of ["hello","Hi!","hiii","helo","hai","Assalamualaikum","good morning","selamat pagi"])assert.equal(I.simpleGreeting(q),true,q);
@@ -226,6 +233,41 @@ test("accepted SSE inference outlives its connection timeout without losing comp
   const answer=await router.complete({system:"Fixture",history:[],question:"Fixture",only:["groq"],timeoutMs:20,deadline:Date.now()+2000,onDelta:text=>deltas.push(text),onAccepted:()=>accepted++});
   assert.equal(answer.reply,"Delayed answer",JSON.stringify(answer));assert.equal(deltas.join(""),"Delayed answer");assert.equal(accepted,1);
  }finally{global.fetch=previousFetch;for(const [key,value] of [["GROQ_API_KEY",oldKey],["GROQ_FREE_CONFIRMED",oldGrant],["AKSARA_FREE_FALLBACKS",oldFallback]])if(value===undefined)delete process.env[key];else process.env[key]=value;}
+});
+
+test("an accepted broken stream without a visible token is never submitted again",async()=>{
+ const router=require("../netlify/functions/aksara-native-provider-router");
+ const oldFetch=global.fetch;
+ const keys=["GROQ_API_KEY","GROQ_FREE_CONFIRMED","OPENROUTER_API_KEY","AKSARA_FREE_FALLBACKS"];
+ const old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+ try{
+  Object.assign(process.env,{GROQ_API_KEY:"fixture-groq",GROQ_FREE_CONFIRMED:"true",
+    OPENROUTER_API_KEY:"fixture-openrouter",AKSARA_FREE_FALLBACKS:"true"});
+  let posts=0,accepted=0,visible=0;
+  global.fetch=async(_url,request)=>{
+   assert.equal(request.method,"POST");posts++;
+   return new Response('data: {"error":{"code":502},"choices":[{"delta":{},"finish_reason":"error"}]}\n\n',
+    {headers:{"content-type":"text/event-stream"}});
+  };
+  await assert.rejects(router.complete({system:"Fixture",history:[],question:"Synthetic scenario",
+   only:["groq","openrouter"],onDelta:()=>visible++,onAccepted:()=>accepted++,
+   timeoutMs:900,deadline:Date.now()+3200}),e=>e.code==="STREAM_INTERRUPTED"&&e.providerAccepted===true);
+  assert.equal(posts,1);assert.equal(accepted,1);assert.equal(visible,0);
+ }finally{global.fetch=oldFetch;for(const k of keys)if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}
+});
+
+test("Gemini reports accepted interruption even before visible text",async()=>{
+ const oldKey=process.env.GEMINI_API_KEY;
+ try{
+  process.env.GEMINI_API_KEY="fixture-gemini";
+  const r=G.validate(req({question:"Synthetic scenario"}));
+  let accepted=0,visible=0,posts=0;
+  await assert.rejects(G.gemini(r,"Fixture",r.q,[],{
+   deadline:Date.now()+1000,onAccepted:()=>accepted++,onDelta:()=>visible++,
+   fetchFn:async()=>{posts++;return new Response("data: {}\n\n",{headers:{"content-type":"text/event-stream"}});}
+  }),e=>e.code==="STREAM_INTERRUPTED"&&e.providerAccepted===true);
+  assert.equal(posts,1);assert.equal(accepted,1);assert.equal(visible,0);
+ }finally{if(oldKey===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=oldKey;}
 });
 
 test("native parity bounds independent playbooks and reports only heuristic issues",()=>{
@@ -1817,6 +1859,45 @@ test("Main Chat default unified SSE uses one call; only pre-commit rejection may
   }
  }finally{global.fetch=original;names.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]);}
 });
+test("Adaptive uses the next authorized provider on the same send after a pre-admission quota rejection",async()=>{
+ const envNames=["AKSARA_FREE_FALLBACKS","AKSARA_UNIFIED_INTENT_ENABLED","AKSARA_DISABLE_AI","AKSARA_DISABLE_TOOLS","AKSARA_V5_GLOBAL_GUARD"];
+ const saved=envNames.map(name=>process.env[name]),fetchBefore=global.fetch,realNow=Date.now;
+ process.env.AKSARA_FREE_FALLBACKS="true";
+ for(const name of envNames.slice(1))delete process.env[name];
+ const posts=[],deltas=[];
+ try{
+  // Freeze tie ordering for otherwise unobserved, synthetic credentials only.
+  const fixed=Math.floor(realNow()/2)*2+1;
+  Date.now=()=>fixed;
+  global.fetch=async(url,options)=>{
+   assert.equal(options.method,"POST");
+   posts.push(url);
+   const request=JSON.parse(options.body);
+   assert.equal(request.messages[0].role,"system");
+   assert.ok(request.messages[0].content.startsWith(require("../netlify/functions/aksara-shared-brain").PRODUCT_IDENTITY+"\n"));
+   if(url==="https://api.groq.com/openai/v1/chat/completions"){
+    return Response.json({error:{message:"Rate limit"}},{status:429,headers:{"retry-after":"60"}});
+   }
+   assert.equal(url,"https://api.apisfreellm.com/v1/chat/completions");
+   assert.match(request.messages[0].content,/AKSARA_ACTION_/);
+   return unifiedSSE([{model:"free-ai",choices:[{index:0,delta:{content:"Awan bergerak."},finish_reason:null}]},
+      {model:"free-ai",choices:[{index:0,delta:{},finish_reason:"stop"}]}]);
+  };
+  const payload=req({question:"Ceritakan tentang awan.",equalProviderPool:true,contextFallback:true,
+   nativeIntentRouting:true,webSearchEnabled:false,
+   nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq","apisfreellm"],equalProviderPool:true,contextFallback:true,search:false}});
+  const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("fixture-one-send-fallback")},payload),
+   headers:{"x-nf-client-connection-ip":"one-send-adaptive-qa"},streamDeadline:Date.now()+45000,onDelta:x=>deltas.push(x)});
+  const result=JSON.parse(response.body);
+  assert.equal(response.statusCode,200,JSON.stringify(result));
+  assert.deepEqual(posts,["https://api.groq.com/openai/v1/chat/completions","https://api.apisfreellm.com/v1/chat/completions"]);
+  assert.equal(result.provider,"apisfreellm");
+  assert.equal(result.fallbackUsed,true);
+  assert.deepEqual(result.routing.attempts.map(({provider,status,phase})=>({provider,status,phase})),
+   [{provider:"groq",status:429,phase:"pre_admission"},{provider:"apisfreellm",status:200,phase:undefined}]);
+  assert.equal(deltas.join(""),"Awan bergerak.");
+ }finally{global.fetch=fetchBefore;Date.now=realNow;envNames.forEach((name,i)=>saved[i]===undefined?delete process.env[name]:process.env[name]=saved[i]);}
+});
 test("Cloudflare REST preserves AUTO unified tool and keeps existing calculator/MCP choice contract",async()=>{
  const CF=require("../netlify/functions/aksara-cloudflare-rest"),I=require("../netlify/functions/aksara-native-intent");
  const calls=[],ai=CF.create({env:{AKSARA_FREE_FALLBACKS:"true",CLOUDFLARE_ACCOUNT_ID:"a".repeat(32),CLOUDFLARE_WORKERS_AI_TOKEN:"fixture-token-12345"},
@@ -2013,4 +2094,26 @@ test("optional terminal usage cannot hold an already completed SSE open",async()
  const stream=new ReadableStream({start(c){c.enqueue(new TextEncoder().encode('data: {"finish":true}\n\n'));},cancel(){cancelled=true;}});
  await readSSE(stream,row=>{finished=row.finish;return true;},{afterTerminal:()=>finished,graceMs:5});
  assert.equal(finished,true);assert.equal(cancelled,true);
+});
+
+test("authorized modern document prompt uses provider semantics without expanding recipients or tools",()=>{
+ const question="Dalam dokumen ni, apa maksud contoh pulangkan objek JSON? Terangkan biasa.";
+ const payload=req({question,documentText:"Sample doc.",equalProviderPool:true,contextFallback:false,documentFallbackConsent:true,
+  nativePlan:{purpose:"chat",task:"technical",effort:"low",format:"json",domain:"coding",reasoning:"analysis",hypothesis:true,
+    contextAnswerMode:"provider",equalProviderPool:true,contextFallback:false,providers:["groq","gemini"],search:true}});
+ const r=G.validate(payload);
+ assert.equal(r.q,question);
+ assert.equal(r.doc,"Sample doc.");
+ assert.equal(r.task,"general");
+ assert.equal(r.effort,"low");
+ assert.equal(r.format,"default");
+ assert.equal(r.domain,"general");
+ assert.equal(r.hypothesis,false);
+ assert.equal(r.search,false);
+ assert.equal(r.url,null);
+ assert.equal(r.contextFallback,false);
+ assert.deepEqual(r.providers,["groq","gemini"]);
+ assert.throws(()=>G.validate({...payload,documentFallbackConsent:false}),/Adaptive context is not authorized/);
+ const legacy=G.validate({...payload,nativePlan:{...payload.nativePlan,contextAnswerMode:"legacy"}});
+ assert.equal(legacy.format,"json");
 });

@@ -62,8 +62,9 @@ internal class VoiceHoldGesture(private val cancelDistance:Float){
             else VoiceInputWaveform(Modifier.weight(1f).height(28.dp),speech.level,if(speech.owner!=null)samples.toList() else emptyList())
             AudioControl(if(speech.owner==null&&finalText.isBlank())"refresh" else "audio-confirm",if(speech.owner==null&&finalText.isBlank())uiLabel("Retry","Cuba semula") else uiLabel("Done","Selesai"),onDone,enabled=!speech.stopping,emphasized=true)
         }
-        val transcript=finalText.ifBlank{speech.partial}
+        val transcript=speech.partial.ifBlank{finalText}
         if(transcript.isNotBlank())AksaraText(transcript,size=12f,maxLines=4)
+        if(speech.startingDictation)AksaraText(uiLabel("Starting microphone…","Menyediakan mikrofon…"),Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,size=11f,color=AksaraSemanticColour.secondary)
         if(speech.stopping)AksaraText(uiLabel("Processing","Memproses"),Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,size=11f,color=AksaraSemanticColour.secondary)
         speech.error?.takeUnless{errorOnly}?.let{AksaraText(uiStatusLabel(it),Modifier.fillMaxWidth(),size=11f,color=AksaraSemanticColour.error,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
         SpeechRecoveryControl(speech,"dictation")

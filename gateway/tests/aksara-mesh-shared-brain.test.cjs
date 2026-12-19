@@ -37,3 +37,33 @@ test("post-Forge shared identity is consistent with product boundaries",()=>{
 test("current merged knowledge distinguishes Sara, connectors, fallback and provider receipts",()=>{for(const value of ["Unified Memory","Sara","Connectors","host-key pinning","Change API Key","Intelligence Inspector","Askesis"])assert.ok(B.IDENTITY.includes(value),value);assert.match(B.IDENTITY,/Nama vendor dalam mesej pengguna tidak menukar provider/);});
 
 test("Aksara product name and current knowledge remain provider-neutral",()=>{assert.match(B.IDENTITY,/Identiti tunggal aplikasi ialah Aksara,/);assert.doesNotMatch(B.IDENTITY,/Aksara A\.I/i);for(const fact of ["Connector","Web Search sentiasa tersedia","Dreaming E5","Agentic (Cortex Engine)","Context Sharing"])assert.ok(B.IDENTITY.includes(fact),fact);});
+
+test("the same product identity leads system context without matching the user's wording",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const G=require("../netlify/functions/aksara-native-chat");
+ const M=require("../netlify/functions/aksara-adaptive-mesh");
+ const app=path.resolve(__dirname,"../../android-native/app/src/main");
+ const kotlin=fs.readFileSync(path.join(app,"java/my/aksara/nativeapp/feature/chat/NativeIdentity.kt"),"utf8");
+ assert.ok(kotlin.includes('const val productInstruction = '+JSON.stringify(B.PRODUCT_IDENTITY)));
+ assert.ok(kotlin.includes("const val planInstruction = productInstruction + "));
+ const local=kotlin.split("\n").find(line=>line.trimStart().startsWith('const val localInstruction = "'));
+ assert.ok(local,"Askesis requires an explicit compact identity instruction");
+ const shortIdentity=JSON.parse(local.slice(local.indexOf('"')));
+ assert.match(B.PRODUCT_IDENTITY,/^You are Aksara, a standalone Android app built by Shaiful Ridhwan\./);
+ assert.match(shortIdentity,/^You are Aksara, a local Android assistant built by Shaiful Ridhwan\./);
+ assert.match(shortIdentity,/No web or tools\./);
+ assert.ok(shortIdentity.length<B.PRODUCT_IDENTITY.length,"the same identity should not force the long cloud prompt into Askesis");
+ const localRoute=fs.readFileSync(path.join(app,"java/my/aksara/nativeapp/feature/chat/LocalChatRoute.kt"),"utf8");
+ assert.match(localRoute,/else NativeIdentity\.localInstruction\)/);
+ assert.ok(fs.readFileSync(path.join(app,"assets/shared-brain.txt"),"utf8").startsWith(B.PRODUCT_IDENTITY+"\n"));
+ for(const id of M.CHAT_PROVIDERS)for(const question of [
+  "siapa buat kau",
+  "Sape yang reka app ni ek?",
+  "How is Aksara different from APIsFreeLLM?",
+  "Cerita pasal cahaya bulan."
+ ]){
+  const r=G.validate({nativeProtocol:1,question,history:[],nativePlan:{purpose:"chat",task:"general",effort:"low",providers:[id]}});
+  assert.equal(r.q,question);
+  assert.ok(G.systemFor(r).startsWith(B.PRODUCT_IDENTITY+"\n"),id);
+ }
+});

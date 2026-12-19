@@ -364,14 +364,15 @@ private fun AksaraEvaluationBenchmark(state:ChatState) {
     SettingsLabel("On-Device LLM")
     val local by LocalChatTelemetry.state.collectAsState()
     fun measured(value:Any?,unit:String="")=value?.let{"$it$unit"}?:"Not measured"
-    SettingsFact("Model","Qwen 3.5 0.8B")
+    SettingsFact("Model",local.modelName?:"Not measured")
     SettingsFact("Runtime","llama.cpp")
     SettingsFact("Execution",local.status)
     SettingsFact("Available RAM at load",measured(local.availableRamMiB," MiB"))
     SettingsFact("Model-load PSS delta",measured(local.modelLoadPssDeltaMiB," MiB"))
     SettingsFact("Peak sampled app PSS",measured(local.peakSampledPssMiB," MiB"))
     SettingsFact("Model loading time",measured(local.loadingMs," ms"))
-    SettingsFact("First-token latency",measured(local.firstTokenMs," ms"))
+    SettingsFact("Prompt prefill",measured(local.prefillMs," ms"))
+    SettingsFact("First-token latency (runtime)",measured(local.firstTokenMs," ms"))
     val rate=local.generationMs?.takeIf{it>0}?.let{ms->local.outputTokens?.let{tokens->tokens*1000.0/ms}}
     SettingsFact("Output tokens/s (end-to-end)",rate?.let{String.format(java.util.Locale.ROOT,"%.2f",it)}?:"Not measured")
     SettingsFact("Context window",measured(local.contextTokens," tokens"))

@@ -360,7 +360,7 @@ test("owner-scoped list icons use distinct tintable vectors without losing conne
   assert.match(read(p+"feature/chat/PersonalProviderContent.kt"),/navigationInk=tab=="BYOK"/);
   assert.match(read(p+"feature/chat/OfficialOrganizationMark.kt"),/AksaraIcon\(it,modifier,directAsset=true,navigationInk=true\)/);
   assert.match(read(p+"feature/chat/McpAdaptiveContent.kt"),/AksaraIcon\(artwork, modifier, directAsset = true, navigationInk = true\)/);
-  assert.match(read(p+"feature/chat/AdaptiveMenuContent.kt"),/AksaraIcon\("qwen",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
+  assert.match(read(p+"feature/chat/AdaptiveMenuContent.kt"),/AksaraIcon\("askesis",Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/);
   for(const id of ["calendar","docs","sheets","slides","chat","tasks","notion"]){
     const xml=read("android-native/app/src/main/res/drawable/connector_"+id+".xml");
     assert.match(xml,/android:viewportWidth="24"/);
@@ -368,4 +368,17 @@ test("owner-scoped list icons use distinct tintable vectors without losing conne
     assert.match(xml,/android:strokeWidth="1.5"/);
     assert.doesNotMatch(xml,/<gradient/);
   }
+});
+
+test("Askesis uses the original Qwen VectorDrawable through normal icon ink",()=>{
+ const main="android-native/app/src/main/";
+ const p=main+"java/my/aksara/nativeapp/";
+ const adaptive=read(p+"feature/chat/AdaptiveMenuContent.kt");
+ const registry=read(p+"core/design/AksaraVectorIcons.kt");
+ const drawable=read(main+"res/drawable/adaptive_qwen.xml");
+ assert.ok(adaptive.includes('AksaraIcon("askesis",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)'));
+ assert.ok(adaptive.includes('ON_DEVICE_MODEL_NAME="Askesis"'));
+ assert.ok(registry.includes('"askesis" to R.drawable.adaptive_qwen'));
+ assert.ok(drawable.includes('<vector ')&&drawable.includes('android:viewportWidth="24"')&&drawable.includes('android:pathData='));
+ assert.ok(read(p+"core/design/AksaraDesign.kt").includes('colorFilter=ColorFilter.tint(ink)'));
 });

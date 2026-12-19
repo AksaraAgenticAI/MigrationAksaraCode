@@ -106,17 +106,8 @@ internal class ChatContextMaintenance(
         val before=savedContext
         if(!before.memoryEnabled||before.learning.pendingMemorySources.isEmpty()||!isCurrent())return null
         val byId=archive.associateBy{it.id}
-        // Provider replies use the same durable source-ID queue and encrypted
-        // store. They remain unverified data, never revisions of owner facts.
-        val providerIds=before.learning.pendingMemorySources.filter{id->byId[id]?.role=="assistant"}
-        if(providerIds.isNotEmpty()){
-            val notes=providerIds.fold(before.memoryNotes){acc,id->
-                AksaraMemoryProfile.retainProviderResponse(acc,byId.getValue(id))
-            }
-            val next=before.copy(memoryNotes=notes,learning=before.learning.copy(
-                pendingMemorySources=before.learning.pendingMemorySources.filterNot{it in providerIds}))
-            return (before to next).takeIf{isCurrent()&&savedContext==before}
-        }
+        // Old assistant IDs may still be queued. Their actual responses already
+        // live in the encrypted archive; only owner sources can enrich this summary.
         val eligible=before.learning.pendingMemorySources.mapNotNull{id->
             val row=byId[id]?.takeIf{it.role=="user"&&!it.incomplete&&it.researchStatus!="mcp_private_request"&&
                 !it.text.contains("[Lampiran:")}?:return@mapNotNull null
@@ -129,7 +120,7 @@ internal class ChatContextMaintenance(
         // facts may enter memory; tombstones and newer revisions always win.
         for(row in eligible){
             if(!isCurrent()||savedContext!=before)return null
-            val blocked=next.learning.factStamps.filter{it.forgotten||it.at>row.at}
+            val blocked=next.learning.factStamps.filter{it.forgotten||it.at>row.at||it.at==row.at&&it.sourceMessageId!=row.id}
                 .map{NativeMemoryIntegrity.topicKey(it.topic)}.toSet()
             val known=NativeMemoryIntegrity.factKeys(next.memoryNotes)
             val additions=AksaraMemoryProfile.learn("",row.text).lines().filter{entry->
@@ -191,6 +182,40 @@ internal class ChatContextMaintenance(
         return (before to next).takeIf{next!=before&&savedContext==before&&isCurrent()}
     }
 
+    /** Assistant evidence uses its own IDs, a local-only interpreter and the
+     * same canonical transaction. It never enters the owner fact ledger. */
+    suspend fun prepareDreamingKnowledge(archive:List<Message>,
+        extract:suspend (Message)->List<DreamingKnowledge.Entry>?,isCurrent:()->Boolean
+    ):Pair<SavedConversationContext,SavedConversationContext>? {
+        val before=savedContext
+        if(!before.memoryEnabled||before.learning.pendingDreamingAnswers.isEmpty()||!isCurrent())return null
+        val pending=before.learning.pendingDreamingAnswers
+        val rows=withContext(Dispatchers.Default){archive.asSequence().filter{it.id in pending&&DreamingKnowledge.eligible(it)}
+            .associateBy{it.id}}
+        val live=pending.filter{it in rows}
+        val source=live.firstOrNull()?.let(rows::get)
+        val records=if(source==null)emptyList() else {
+            // E5 remains first. The separately selected local model may refine labels
+            // from bounded excerpts, never send an answer to any other provider.
+            val extracted=extract(source)
+            if(!isCurrent()||savedContext!=before)return null
+            val proposal=if(NativeResourceGovernor.allowExtraWork(app))try{
+                withTimeoutOrNull(2_500L){
+                    if(!LocalChatRuntime.legacyMemorySelected(app))return@withTimeoutOrNull null
+                    val prompt=DreamingKnowledge.proposalPrompt(source)
+                    if(prompt.isBlank())return@withTimeoutOrNull null
+                    LocalChatRuntime.memoryProposal(app,prompt)?.let{DreamingKnowledge.parseProposal(source,it)}
+                }
+            }catch(e:CancellationException){throw e}catch(_:Exception){null}catch(_:LinkageError){null} else null
+            proposal?.takeIf{it.isNotEmpty()}?:extracted
+        }
+        if(!isCurrent()||savedContext!=before)return null
+        val remaining=if(source!=null&&records!=null)live.drop(1) else live
+        val notes=DreamingKnowledge.merge(before.memoryNotes,records.orEmpty(),before.learning.forgottenDreamingKnowledge.toSet())
+        val next=before.copy(memoryNotes=notes,learning=before.learning.copy(pendingDreamingAnswers=remaining))
+        return (before to next).takeIf{next!=before}
+    }
+
     /** Accept a completed inline result using the same source-grounded transaction.
      * Even a valid empty result resolves the queued source, avoiding another call. */
     suspend fun commitInlineOwnerFact(question:String,sourceAt:Long,sourceId:String,proposal:String,
@@ -209,7 +234,7 @@ internal class ChatContextMaintenance(
     }
 
     private fun applyDeferredProposal(before:SavedConversationContext,question:String,sourceAt:Long,sourceId:String,proposal:String):SavedConversationContext {
-        val blocked=before.learning.factStamps.filter{it.forgotten||it.at>sourceAt}
+        val blocked=before.learning.factStamps.filter{it.forgotten||it.at>sourceAt||it.at==sourceAt&&it.sourceMessageId!=sourceId}
             .map{NativeMemoryIntegrity.topicKey(it.topic)}.toSet()
         val sourceTopics=before.learning.factStamps.filter{!it.forgotten&&it.sourceMessageId==sourceId&&it.at<=sourceAt}
             .map{NativeMemoryIntegrity.topicKey(it.topic)}.toSet()

@@ -1,11 +1,16 @@
 package my.aksara.nativeapp
 
+import android.graphics.Bitmap
+import android.graphics.drawable.VectorDrawable
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.runtime.Composable
@@ -18,15 +23,63 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 class WorkspaceTouchRegressionTest {
     @get:Rule val compose=createAndroidComposeRule<VisualTestActivity>()
-    @Composable private fun GlassTestHost(content: @Composable () -> Unit) {
+    @Composable private fun GlassTestHost(saraVisible:Boolean=false,content: @Composable () -> Unit) {
         val haze=remember{HazeState()}
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(AksaraThemeState.background).hazeSource(haze)){
-            androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides haze) { content() }
+            androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides haze) {
+                if(saraVisible)SaraVisibleTestAppearance(content=content) else content()
+            }
         }
     }
+    @Test fun askesisDirectoryShowsVectorAndFreshInstallControlsInBothThemes(){
+        val output=File(requireNotNull(compose.activity.getExternalFilesDir(null)), "askesis-ui-evidence")
+        check(output.mkdirs()||output.isDirectory)
+        var expanded by mutableStateOf("")
+        var chatBusy by mutableStateOf(false)
+        val download=hasText("Download") or hasText("Muat turun")
+        val installedControl=hasText("Active") or hasText("Disable") or hasText("Aktif") or hasText("Nyahaktif")
+        val originalTheme=compose.runOnUiThread { AksaraThemeState.theme }
+        try {
+            compose.runOnUiThread { AksaraThemeState.set("light") }
+            compose.setContent {
+                GlassTestHost {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("askesis-qa-screen")) {
+                        AdaptiveAccessContent(ChatState(loaded=true,busy=chatBusy),onRefresh={},
+                            expandedId=expanded,onExpandedChange={expanded=it},overviewScrollable=true)
+                    }
+                }
+            }
+            compose.onNodeWithText("On-Device LLM",useUnmergedTree=true).performTouchInput{click()}
+            compose.waitUntil(timeoutMillis=10_000){
+                compose.onAllNodes(download).fetchSemanticsNodes().size==1
+            }
+            compose.onNodeWithText("Askesis").assertIsDisplayed()
+            compose.onAllNodes(hasText("Qwen",substring=true)).assertCountEquals(0)
+            compose.onAllNodes(installedControl).assertCountEquals(0)
+            assertTrue("Askesis must use the packaged legacy VectorDrawable",
+                compose.activity.getDrawable(R.drawable.adaptive_qwen) is VectorDrawable)
+            for(theme in listOf("light","dark")){
+                compose.runOnUiThread { AksaraThemeState.set(theme) }
+                compose.onNode(download).assertIsDisplayed().assertIsEnabled()
+                val image=compose.onNodeWithTag("askesis-qa-screen").captureToImage().asAndroidBitmap()
+                File(output,"askesis-"+theme+".png").outputStream().use{
+                    check(image.compress(Bitmap.CompressFormat.PNG,100,it))
+                }
+            }
+            compose.runOnUiThread { chatBusy=true }
+            compose.onNode(download).assertIsNotEnabled()
+            compose.runOnUiThread { chatBusy=false; expanded="" }
+            compose.onNodeWithText("On-Device LLM",useUnmergedTree=true).assertIsDisplayed()
+            compose.onNodeWithText("Askesis").assertDoesNotExist()
+        }finally{
+            compose.runOnUiThread { AksaraThemeState.set(originalTheme) }
+        }
+    }
+
     @Test fun dashboardMenuReopensTwentyTimesWithoutResettingChatSession(){
         compose.setContent { AksaraApp() }
         val device=androidx.test.uiautomator.UiDevice.getInstance(
@@ -83,7 +136,7 @@ class WorkspaceTouchRegressionTest {
         val calls=mutableListOf<String>()
         var clock=1_000L
         compose.setContent {
-            GlassTestHost {
+            GlassTestHost(saraVisible=true) {
                 WorkspaceLiveActivity(false,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,clockNow={clock},
                     onTasks={calls+="tasks"},onSchedule={calls+="schedule"},onActivity={calls+="activity"})
             }
@@ -106,7 +159,7 @@ class WorkspaceTouchRegressionTest {
         var clock=1_000L
         val visibility=mutableListOf<Boolean>()
         compose.setContent {
-            GlassTestHost {
+            GlassTestHost(saraVisible=true) {
                 val owner=remember{SaraCharacterOwner()}
                 CompositionLocalProvider(LocalSaraCharacterOwner provides owner){
                     WorkspaceLiveActivity(false,chat=ChatState(loaded=true),forceVisible=true,showSaraAnchor=true,
@@ -140,7 +193,7 @@ class WorkspaceTouchRegressionTest {
         var code by mutableStateOf(false)
         var active by mutableStateOf(false)
         compose.setContent {
-            GlassTestHost {
+            GlassTestHost(saraVisible=true) {
                 val owner=remember{SaraCharacterOwner()}
                 SideEffect{character=owner;owner.idleBlocked=true}
                 CompositionLocalProvider(LocalSaraCharacterOwner provides owner,

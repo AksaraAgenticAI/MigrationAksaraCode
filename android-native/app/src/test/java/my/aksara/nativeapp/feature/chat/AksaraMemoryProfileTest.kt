@@ -2,32 +2,88 @@ package my.aksara.nativeapp.feature.chat
 
 import org.junit.Assert.*
 import org.junit.Test
-import my.aksara.nativeapp.core.storage.Message
 
 class AksaraMemoryProfileTest{
+    @Test fun compoundPreferenceCorrectionRevisesOldSubjectAndKeepsOtherPreferences(){
+        val old=AksaraMemoryProfile.learn(AksaraMemoryProfile.learn("","Aku suka teh o ice"),"Aku suka relativiti")
+        val text="btw aku dah tak suka teh o ice, sekarang suka kopi o ice"
+        val corrected=AksaraMemoryProfile.learn(old,text)
+        assertEquals(setOf("Minat: teh o ice","Minat: kopi o ice"),AksaraMemoryProfile.factTopics(text).toSet())
+        assertFalse(corrected.contains("=> Suka teh o ice",ignoreCase=true))
+        assertTrue(corrected.contains("=> Kurang gemar teh o ice",ignoreCase=true))
+        assertTrue(corrected.contains("=> Suka kopi o ice",ignoreCase=true))
+        assertTrue(corrected.contains("=> Suka relativiti",ignoreCase=true))
+        assertEquals(3,corrected.lines().filter{it.isNotBlank()}.size)
+        assertTrue(AksaraMemoryProfile.deferredEnrichmentSources(emptyList(),"u1",text,false,false).isEmpty())
+        assertEquals("Memori tidak tersedia.",AksaraMemoryProfile.recall("Apa yang kau ingat pasal aku?",corrected,false))
+    }
+    @Test fun preferenceCorrectionDoesNotAttributeOtherPeoplesOrHypotheticalChoicesToOwner(){
+        val old=AksaraMemoryProfile.learn("","Aku suka teh o ice")
+        assertEquals(old,AksaraMemoryProfile.learn(old,"Kalau aku dah tak suka teh o ice, sekarang suka kopi o ice"))
+        val mixed=AksaraMemoryProfile.learn(old,"Aku dah tak suka teh o ice, dia suka kopi o ice")
+        assertFalse(mixed.contains("=> Suka kopi o ice",ignoreCase=true))
+        assertTrue(AksaraMemoryProfile.learn(old,"Aku dah tak suka teh o ice").contains("Kurang gemar teh o ice"))
+    }
+
     @Test fun providerKnowledgeStaysUnverifiedAndCannotReplaceOwnerFacts(){
         val owner=AksaraMemoryProfile.learn("","Nama aku Danish Hakimi")
-        val answer=Message("answer-1","assistant","An explanation of the project architecture and the tradeoffs that were discussed.",provider="groq",model="model-a")
-        val stored=AksaraMemoryProfile.retainProviderResponse(owner,answer)
-        assertTrue(stored.contains("[Pengetahuan provider] "))
-        assertTrue(stored.contains("source=answer-1 provider=groq state=unverified"))
-        assertEquals(stored,AksaraMemoryProfile.retainProviderResponse(stored,answer))
-        assertTrue(AksaraMemoryProfile.recall("Apa yang kau ingat pasal aku?",stored,true)?.contains("Danish Hakimi")==true)
-        assertEquals(2,AksaraMemoryProfile.sections(stored).sumOf{it.entries.size})
-        assertEquals(owner,AksaraMemoryProfile.retainProviderResponse(owner,answer.copy(provider="aksara_local")))
+        val evidence=DreamingKnowledge.Entry(DreamingKnowledge.Kind.KNOWLEDGE,"A local vector index speeds approximate similarity search.","answer-1","groq",1)
+        val stored=DreamingKnowledge.merge(owner,listOf(evidence),emptySet())
+        assertEquals(evidence,DreamingKnowledge.decode(stored.lines().last()))
+        assertEquals(stored,DreamingKnowledge.merge(stored,listOf(evidence.copy(provider="gpt",source="answer-2")),emptySet()))
+        assertEquals(AksaraMemoryProfile.sections(owner),AksaraMemoryProfile.ownerSummarySections(stored))
+        val view=memoryPresentationSections(stored,true)
+        assertEquals(listOf("Identity: Danish Hakimi"),view.first().entries)
+        assertEquals("Provider Knowledge",view.last().title)
+        assertTrue(view.last().entries.single().endsWith("Unverified"))
+        assertFalse(AksaraMemoryProfile.recall("Apa yang kau ingat pasal aku?",stored,true).orEmpty().contains("vector index"))
     }
-    @Test fun longAndInterruptedProviderResponsesKeepSourceAndDeduplicate(){
-        val response=(1..250).joinToString(" "){"architecture-$it evidence"}
-        val partial=Message("partial-1","assistant",response,incomplete=true,provider="nararouter")
-        val notes=AksaraMemoryProfile.retainProviderResponse("",partial)
-        assertTrue(notes.lines().size>1)
-        assertTrue(notes.lines().all{it.contains("source=partial-1 provider=nararouter state=incomplete")})
-        assertEquals(notes,AksaraMemoryProfile.retainProviderResponse(notes,partial))
-        assertEquals(response.trim().replace(Regex("""\s+""")," "),notes.lines().joinToString(" "){it.substringAfter(" => ")})
-        val completed=AksaraMemoryProfile.retainProviderResponse(notes,partial.copy(id="complete-1",incomplete=false))
-        assertEquals(notes.lines().size,completed.lines().size)
-        assertTrue(completed.lines().all{it.contains("source=complete-1 provider=nararouter state=unverified")})
+
+    @Test fun informalPlacesStaySeparateAcrossCorrectionForgetAndRestore(){
+        val first="Aku tinggal Selangor tapi kerja Penang"
+        val notes=AksaraMemoryProfile.learn("",first)
+        assertEquals(setOf("Lokasi","Tempat kerja"),AksaraMemoryProfile.factTopics(first).toSet())
+        assertTrue(notes.contains("Lokasi => Selangor"))
+        assertTrue(notes.contains("Tempat kerja => Penang"))
+        val saved=AksaraContinuousLearning.stampFactChanges(my.aksara.nativeapp.core.storage.SavedConversationContext(),notes,10,"u1")
+        val corrected=AksaraMemoryProfile.learn(notes,"Aku dah pindah ke Shah Alam")
+        assertFalse(corrected.contains("Selangor"))
+        assertTrue(corrected.contains("Lokasi => Shah Alam"))
+        assertTrue(corrected.contains("Tempat kerja => Penang"))
+        val revision=AksaraContinuousLearning.stampFactChanges(saved,corrected,20,"u2","reported_change")
+        val kept=corrected.lines().filterNot{it.contains("Lokasi =>")}.joinToString("\n")
+        val forgotten=AksaraContinuousLearning.stampFactChanges(revision,kept,30,"")
+        val stale=forgotten.copy(memoryNotes=kept+"\n[Pengetahuan pengguna] residence => Selangor")
+        val restored=AksaraContinuousLearning.restore(stale)
+        assertFalse(restored.memoryNotes.contains("Selangor"))
+        assertTrue(restored.memoryNotes.contains("Tempat kerja => Penang"))
+        assertEquals(listOf("Workplace: Penang"),memoryPresentationSections(restored.memoryNotes,true).single().entries)
     }
+
+    @Test fun unverifiedProviderContentCannotEnterOrdinaryMemoryContext(){
+        val evidence=DreamingKnowledge.Entry(DreamingKnowledge.Kind.CONTEXT,"Unique project city is Kota Contoh.","answer-1","groq",1)
+        val notes=evidence.row()
+        assertFalse(ContextPolicy.selectMemory(notes,"Kota Contoh",localOnly=true).contains("Kota Contoh"))
+        assertFalse(ContextPolicy.selectMemory(notes,"Kota Contoh").contains("Kota Contoh"))
+        assertFalse(NativeMemoryIntegrity.voiceNotes(notes,LearningSnapshot()).contains("Kota Contoh"))
+    }
+
+    @Test fun semanticProposalCannotSwapPlaceRolesWithinOneGroundedSource(){
+        val q="Aku tinggal Selangor tapi kerja Penang"
+        val notes=AksaraMemoryProfile.learn("",q)
+        val swapped=org.json.JSONObject().put("facts",org.json.JSONArray().put(org.json.JSONObject()
+            .put("topic","Location").put("value","Penang").put("evidence",q).put("operation","update"))).toString()
+        assertEquals(notes,AksaraMemoryProfile.mergeSynthesis(notes,q,swapped,preserveExisting=true,sameSourceTopics=setOf("Lokasi")))
+    }
+
+    @Test fun obsoleteRawCopiesAreNotPromotedDuringRestore(){
+        val old="[Pengetahuan provider] "+"a".repeat(24)+" source=old provider=groq state=incomplete => Full raw answer here"
+        val owner="My own note about what to keep"
+        val restored=AksaraContinuousLearning.restore(my.aksara.nativeapp.core.storage.SavedConversationContext(memoryNotes=owner+"\n"+old))
+        assertEquals(owner,restored.memoryNotes)
+        assertNull(NativeMemoryIntegrity.revisionTopic(old))
+    }
+
     @Test fun naturalBiodataCapturesIndependentFactsWithoutSpecialPhrasing(){
         val q="Nama aku Danish Hakimi. Aku berumur 29 tahun dan tinggal di Cyberjaya. Aku bekerja sebagai jurutera perisian. Aku meminati astronomi, puisi dan falsafah. Warna kegemaran aku ialah hijau zamrud. Aku mempunyai seekor kucing bernama Orion. Projek peribadi aku bernama Project Nebula."
         val independent=q

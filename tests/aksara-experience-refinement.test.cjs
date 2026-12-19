@@ -4,12 +4,35 @@ const fs=require('node:fs');
 const root='android-native/app/src/main/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const chat='java/my/aksara/nativeapp/feature/chat/';
-test('philosophy catalog has exactly 350 unique sourced renderings in approved categories',()=>{
+test('philosophy catalog ships 211 Malay Philosophy of Love translations with unchanged source records',()=>{
  const rows=JSON.parse(read('assets/philosophy-journey.json'));
- assert.equal(rows.length,350);
- assert.equal(new Set(rows.map(q=>q.translation)).size,350);
- assert.deepEqual(Object.fromEntries([...new Set(rows.map(q=>q.category))].map(k=>[k,rows.filter(q=>q.category===k).length])),{'Stoicism':55,'Classical Philosophy':45,'Existentialism':55,'Absurdism':40,'Eastern Philosophy':55,'Modern Philosophy':50,'Philosophy of Love':50});
+ const love=rows.filter(q=>q.category==='Philosophy of Love');
+ const other=rows.filter(q=>q.category!=='Philosophy of Love');
+ assert.equal(love.length,211);
+ assert.deepEqual(rows.flatMap((q,i)=>q.category==='Philosophy of Love'?[i]:[]),Array.from({length:211},(_,i)=>i+100));
+ // Source metadata + order from the original English/Scots catalog at 0844dcd.
+ const sourceRecords=love.map(({translation,...source})=>source);
+ assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(sourceRecords)).digest('hex'),'b7fb5d337ffc589a9f5bc3a8729d3c27bb5f82a27d25ec4d67c94c048961deec');
+ assert.equal(other.length,300);
+ assert.deepEqual(Object.fromEntries([...new Set(other.map(q=>q.category))].map(k=>[k,other.filter(q=>q.category===k).length])),{'Stoicism':55,'Classical Philosophy':45,'Existentialism':55,'Absurdism':40,'Eastern Philosophy':55,'Modern Philosophy':50});
+ assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(other)).digest('hex'),'dffb78c5f580d64319efc338168310c64d25905badc0fcb54fd105d81033f97b');
+ const key=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+ assert.equal(new Set(rows.map(q=>key(q.translation))).size,rows.length);
  for(const q of rows){assert.ok(q.author&&q.work&&q.translation);assert.match(q.url,/^https:\/\//);}
+ const authors={
+  '105':['Jane Austen'],'768':['Emily Brontë'],'1041':['William Shakespeare'],'1279':['Robert Burns'],
+  '2002':['Elizabeth Barrett Browning'],'3692':['Dante Gabriel Rossetti'],
+  '15448':['Michael Drayton','Bartholomew Griffin'],'16950':['Christina Rossetti'],'18842':['Samuel Daniel']
+ };
+ for(const q of love){
+  assert.deepEqual(Object.keys(q),['author','work','section','url','translation','category']);
+  const m=q.url.match(/^https:\/\/www\.gutenberg\.org\/ebooks\/(\d+)$/);
+  assert.ok(m&&authors[m[1]]?.includes(q.author));
+  assert.ok(q.section.trim().length>0&&q.translation.length<=520);
+ }
+ assert.ok(new Set(love.map(q=>q.author)).size>=10);
+ assert.ok(love.some(q=>q.author==='Jane Austen'&&q.translation==='Kau menusuk sampai ke jiwaku. Separuh diriku terseksa, separuh lagi masih berharap.'));
+ assert.ok(love.some(q=>q.author==='Michael Drayton'&&q.work.endsWith('Sonnet LXI')&&q.translation.startsWith("Kalau tiada lagi jalan, mari kita bercium lalu berpisah.")));
 });
 test('quote selection creates assistant-only local receipt and retains session boundary',()=>{
  const vm=read(chat+'ChatViewModel.kt');
@@ -241,7 +264,8 @@ test('Literature directory keeps authored library routes and restores Gutenberg 
  assert.ok(!library.includes('"Beyond the Code" to "beyond-the-code"'));
  assert.ok(screen.includes('"Beyond the Code"->open("beyond-the-code")'));
  assert.ok(library.includes('listOf("Discover","Downloaded")'));
- assert.ok(library.includes('https://www.gutenberg.org/ebooks/search/?query='));
+ assert.ok(library.includes('https://www.gutenberg.org/ebooks/$id'));
+ assert.ok(library.includes('openGutenberg(context,book.source)'));
  assert.ok(library.includes('https://www.gutenberg.org/cache/epub/'));
  assert.ok(library.includes('temporary.renameTo(destination)'));
  assert.ok(library.includes('ensureActive()'));
@@ -253,5 +277,12 @@ test('Speech diagnostics matches compact selector and Gutenberg uses compact tit
  const settings=read(chat+'AksaraSettings.kt'),g=read(chat+'GutenbergLibrary.kt');
  assert.ok(settings.includes('AksaraCompactAction(uiLabel("Diagnostics","Diagnostik"),uiLabel("Check","Semak"))'));
  assert.ok(g.includes('if(tab=="Discover") AksaraGlobalSearchField'));
+ const discover=g.slice(g.indexOf('AksaraGlobalSelector(listOf("Discover","Downloaded")'));
+ assert.equal((discover.match(/AksaraGlobalSearchField\(/g)||[]).length,1);
+ assert.doesNotMatch(discover,/Search (?:the )?official catalog|Cari katalog rasmi|ebooks\/search|Spacer\(/i);
+ assert.match(discover,/val visible=candidates\.filter[^\n]+\n\s+notice\?\.let[^\n]+\n\s+LazyColumn/);
+ assert.match(discover,/No matching books/);
+ assert.match(discover,/it\.id\.toString\(\)==query/);
+
  assert.ok(g.includes('if(current.author.isNotBlank())'));
 });

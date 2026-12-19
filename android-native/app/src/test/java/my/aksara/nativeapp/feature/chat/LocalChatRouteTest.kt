@@ -5,16 +5,36 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LocalChatRouteTest {
+    @Test fun askesisManifestNamesAreValidatedWithoutRoutingMatchers(){
+        val revision="c".repeat(40)
+        val digest="2".repeat(64)
+        fun valid(repo:String="fixture/model-135M", file:String="sample.Q4_K_M.gguf",
+                  rev:String=revision, sha:String=digest)=LocalModelUiCatalog.validArtifactName(repo,file,rev,sha)
+        assertTrue(valid())
+        assertFalse(valid(repo="fixture/model/extra"))
+        assertFalse(valid(repo="https://fixture.example/model"))
+        assertFalse(valid(file="folder/sample.gguf"))
+        assertFalse(valid(file=".gguf"))
+        assertFalse(valid(rev="C".repeat(40)))
+        assertFalse(valid(sha="g".repeat(64)))
+        assertFalse(valid(sha="f".repeat(63)))
+    }
+
     @Test fun askesisIsEvaluatingAndDreamingDisplayUnchanged(){
-        fun candidate(id:String)=LocalModelCandidate(id,id,"legacy","repo/model","model.gguf","revision","hash",1L,"license",2048)
-        val low=LocalModelUiRow(candidate("qwen35-08b"),available=true)
         assertEquals("Askesis",ON_DEVICE_MODEL_NAME)
         assertEquals("Evaluating",ON_DEVICE_MODEL_STATUS)
-        // Existing persisted local selection and Dreaming semantics remain independent.
-        assertEquals("Active",dreamingDisplayStatus(true,emptyList()))
-        assertEquals("Active",dreamingDisplayStatus(true,listOf(low.copy(installed=true))))
-        assertEquals("Hybrid",dreamingDisplayStatus(true,listOf(low.copy(installed=true,selected=true))))
-        assertEquals("Off",dreamingDisplayStatus(false,listOf(low.copy(installed=true,selected=true))))
+        assertEquals("askesis-135m",LocalModelUiCatalog.ASKESIS_ID)
+        assertEquals("Active",dreamingDisplayStatus(true,false))
+        assertEquals("Hybrid",dreamingDisplayStatus(true,true))
+        assertEquals("Off",dreamingDisplayStatus(false,true))
+    }
+
+    @Test fun explicitLocalCommandDoesNotDependOnConnectivityOrSelection(){
+        assertTrue(LocalChatRoute.requiresLocal(false,LocalChatRoute.requested(" /LOCAL hi"),false))
+        assertTrue(LocalChatRoute.requiresLocal(false,false,true))
+        assertTrue(LocalChatRoute.requiresLocal(true,false,false))
+        assertFalse(LocalChatRoute.requiresLocal(false,LocalChatRoute.requested("/localhost"),false))
+        assertFalse(LocalChatRoute.requiresLocal(false,false,false))
     }
 
     @Test fun compactLocalIdentityPreservesQuestionAndMemory(){
@@ -25,6 +45,52 @@ class LocalChatRouteTest {
         assertTrue(prompt.contains("owner note"))
         assertTrue(prompt.endsWith("helo"))
         assertFalse(prompt.contains(NativeIdentity.planInstruction))
+    }
+
+    @Test fun askesisReceiptRejectsMixedClockValuesButPreservesValidTimings(){
+        val row=Message("a","assistant","Hai",provider="aksara_local",model=LocalModelUiCatalog.ASKESIS_ID,
+            firstTokenMs=10_180_343L,durationMs=94_597L)
+        assertNull(LocalChatRoute.inspectorFirstTokenMs(row))
+        assertEquals(52_012L,LocalChatRoute.inspectorFirstTokenMs(row.copy(firstTokenMs=52_012L)))
+        assertEquals(0L,LocalChatRoute.inspectorFirstTokenMs(row.copy(firstTokenMs=0L,durationMs=0L)))
+        assertNull(LocalChatRoute.inspectorFirstTokenMs(row.copy(firstTokenMs=-1L)))
+        assertNull(LocalChatRoute.inspectorFirstTokenMs(row.copy(firstTokenMs=10L,durationMs=null)))
+        assertEquals(row.firstTokenMs,LocalChatRoute.inspectorFirstTokenMs(row.copy(provider="cloud_fixture")))
+    }
+
+    @Test fun ordinaryTextUsesActivatedLocalModelOfflineWithoutPrefix(){
+        val plain="hi"
+        assertFalse(LocalChatRoute.requested(plain))
+        val offline=LocalModelUiCatalog.routesSelectedLocal(adaptive=false,validatedNetwork=false)
+        assertTrue(LocalChatRoute.requiresLocal(false,false,offline))
+        assertEquals(plain,LocalChatRoute.question(plain))
+        assertFalse(LocalModelUiCatalog.routesSelectedLocal(adaptive=false,validatedNetwork=true))
+        assertFalse(LocalModelUiCatalog.routesSelectedLocal(adaptive=false,validatedNetwork=null))
+        assertTrue(LocalModelUiCatalog.routesSelectedLocal(adaptive=true,validatedNetwork=true))
+    }
+
+    @Test fun verifiedAskesisReceiptDisplaysNameAndRemainsPrivate(){
+        val user=Message("u","user","Kotlin",model=LocalChatRoute.MODEL)
+        val answer=Message("a","assistant","Kotlin uses JVM",provider="aksara_local",model=LocalModelUiCatalog.ASKESIS_ID)
+        val rows=listOf(user,answer)
+        assertEquals("Askesis 135M Instruct",LocalChatRoute.modelDisplayName(answer))
+        assertEquals(LocalChatRoute.MODEL,LocalChatRoute.modelDisplayName(answer.copy(model=LocalChatRoute.MODEL)))
+        assertTrue(LocalChatRoute.cloudSafeHistory(rows).isEmpty())
+        assertTrue(NativeEpisodicMemory.cloudHistory(rows).isEmpty())
+        assertTrue(LocalChatRoute.prompt("Kotlin follow-up",rows,"",false).contains(answer.text))
+    }
+
+    @Test fun promptForSmallAdmittedContextKeepsTheFullQuestion(){
+        val notes=(1..18).joinToString("\n"){"owner note $it "+"detail ".repeat(25)}
+        val question="hi, sambung soalan ni"
+        val compact=LocalChatRoute.prompt(question,emptyList(),notes,true,contextTokens=512)
+        assertTrue(compact.endsWith(question))
+        assertTrue(compact.contains("Shaiful Ridhwan"))
+        assertFalse(compact.contains("owner note"))
+        val roomy=LocalChatRoute.prompt(question,emptyList(),notes,true,contextTokens=1536)
+        assertTrue(roomy.contains("owner note 1"))
+        assertFalse(roomy.contains("owner note 18"))
+        assertTrue(roomy.endsWith(question))
     }
 
     @Test fun explicitLocalPrefixFailsClosedAcrossHistoryEvenWithoutAnswer(){

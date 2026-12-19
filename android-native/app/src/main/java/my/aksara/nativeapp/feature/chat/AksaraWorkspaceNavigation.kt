@@ -106,7 +106,8 @@ internal data class WorkspaceActivity(
     val identity:UnifiedNotificationEngine.Identity=if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,
     val progress:UnifiedNotificationEngine.Progress?=null,
     val startedAtElapsedMs:Long?=null,
-    val saraStatusId:String?=null
+    val saraStatusId:String?=null,
+    val compactDownloadStatus:String?=null
 )
 internal fun saraIdentityInk()=if(AksaraThemeState.isLight)Color(0xFFAD1457) else Color(0xFFF48FB1)
 internal fun saraIslandMotionState(status:String):SaraMotionState = when {
@@ -211,6 +212,9 @@ internal fun chatOperationStatus(chat:ChatState,english:Boolean):String =
 
 internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.Snapshot,media:AutonomousMediaService.Snapshot?=null,english:Boolean=false,approvalPending:Boolean=false,saraExperience:Boolean=false):List<WorkspaceActivity> = buildList {
     if(chat.busy) add(WorkspaceActivity("Chat",chatOperationStatus(chat,english),if(chat.saraTurn)UnifiedNotificationEngine.Identity.SARA else if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)UnifiedNotificationEngine.Identity.CORTEX else UnifiedNotificationEngine.Identity.AKSARA,startedAtElapsedMs=chat.operationStartedElapsedMs,saraStatusId=if(chat.saraTurn)SaraContentCatalog.chatStatusId(chat.responsePhase,approvalPending,chat.executionTools) else null))
+    if(!chat.busy&&chat.memoryEnabled&&runtime.latest["dreaming.memory"]?.status=="running"){
+        add(WorkspaceActivity("Dreaming Memory",ChatResponseLifecycle.label("dreaming_memory",english)))
+    }
     if(runtime.latest["today.navigation"]?.status=="active"){
         val percent=runtime.latest["today.navigation.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val guidance=runtime.latest["today.navigation.guidance"]?.status?.takeUnless{it=="idle"}.orEmpty()
@@ -266,7 +270,15 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     runtime.latest["model.operation"]?.status?.takeIf{it in setOf("downloading","waiting-network","activating","deactivating","removing")}?.let{operation->
         val percent=runtime.latest["model.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val status=if(operation=="waiting-network")"Waiting for Network" else if(operation=="downloading"&&percent!=null)if(percent==100)"Verifying Model" else "Downloading Model · $percent%" else operation.replaceFirstChar{it.uppercase()}+" Model"
-        add(WorkspaceActivity("Model",status,progress=percent?.takeIf{operation=="downloading"&&it<100}?.let{UnifiedNotificationEngine.Progress(it,100)}))
+        val compactDownloadStatus=when{
+            operation=="waiting-network"->if(english)"Askesis · Offline" else "Askesis · Luar talian"
+            operation=="downloading"&&percent==100->if(english)"Verifying Askesis" else "Menyemak Askesis"
+            operation=="downloading"&&percent!=null->"Askesis · $percent%"
+            operation=="downloading"->if(english)"Downloading Askesis" else "Memuat turun Askesis"
+            else->null
+        }
+        add(WorkspaceActivity("Model",status,progress=percent?.takeIf{operation=="downloading"&&it<100}?.let{UnifiedNotificationEngine.Progress(it,100)},
+            compactDownloadStatus=compactDownloadStatus))
     }
     runtime.latest["voice.live"]?.let { voice ->
         val status=when(voice.status){
@@ -332,6 +344,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     val recoveryLabel=if(recovery==null)null else when(failure){
         "cancelled"->uiLabel("Response stopped","Respons dihentikan")
         "timeout"->uiLabel("Response timed out","Masa respons tamat")
+        "local_inference"->uiLabel("Askesis couldn't reply","Askesis tak dapat menjawab")
         "transport"->uiLabel("Connection interrupted","Sambungan terganggu")
         "backend","provider_unavailable"->uiLabel("Response failed","Respons gagal")
         else->uiLabel("Action needs attention","Tindakan memerlukan perhatian")
@@ -480,12 +493,15 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     // operation takes its content's intrinsic width, bounded by the workspace.
     // The outer slot remains full width so Sara docking and root alignment are unchanged.
     val widePresentation=expanded||display.label=="Ambient"||recoveryDetails&&display.label=="Recovery"||notice!=null&&display.label!="Notice"
+    val compactDownload=!widePresentation&&display.compactDownloadStatus!=null
     Box(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),contentAlignment=Alignment.Center) {
         AksaraGlassSurface(Modifier
             .then(if(motion)Modifier.animateContentSize(spring(dampingRatio=.9f,stiffness=650f),alignment=Alignment.Center) else Modifier)
             .then(if(widePresentation)Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max))
-            .semantics{testTag="dynamic-island-surface"},radius=if(widePresentation)18.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
-            Column(Modifier.padding(horizontal=12.dp,vertical=if(widePresentation)8.dp else 4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            .semantics{testTag="dynamic-island-surface"},radius=if(widePresentation)18.dp else if(compactDownload)22.dp else 999.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+            val islandPadding=if(compactDownload)Modifier.padding(start=12.dp,top=2.dp,end=8.dp,bottom=if(display.progress!=null)8.dp else 2.dp)
+                else Modifier.padding(horizontal=12.dp,vertical=if(widePresentation)8.dp else 4.dp)
+            Column(islandPadding,verticalArrangement=Arrangement.spacedBy(if(compactDownload)2.dp else 6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(openIsland!=null)openIsland() else expanded=!expanded }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         val saraState=when(display.label){"Camera","Voice Notes","Live Translation"->SaraMotionState.WORKING;else->saraIslandMotionState(display.status)}
@@ -497,7 +513,7 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                         })
                         else if(workspaceCharacter&&!showSaraAnchor)SaraMascot(saraState,engaged=false,width=32.dp,height=28.dp,
                             motionEnabled=motion,description="Sara activity")
-                        AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else gentleStatus?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
+                        AksaraText(if(expanded&&interactive)uiLabel("Live Execution","Pelaksanaan langsung") else gentleStatus?:display.compactDownloadStatus?.takeIf{compactDownload}?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary),tabularNums=compactDownload)
                         if(display.label!="Recovery"&&elapsedText!=null&&!(expanded&&interactive&&display.label=="Chat"&&current?.busy==true))Box(Modifier.widthIn(min=48.dp),contentAlignment=Alignment.CenterStart){
                             elapsedText?.let { AksaraText(it,Modifier.semantics{testTag="dynamic-island-timer"},size=14f,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Clip,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),tabularNums=true) }
                         }
@@ -528,7 +544,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
                     val progressDescription=uiLabel("${progress.percent}% complete","${progress.percent}% selesai")
                     val fraction=progress.percent/100f
                     val animated by animateFloatAsState(fraction,if(motion)spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),label="live activity progress")
-                    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(AksaraUnifiedGlass.secondary.copy(alpha=.20f)).semantics{contentDescription=progressDescription}) {
+                    val progressInsets=if(compactDownload)Modifier.padding(start=2.dp,end=6.dp) else Modifier
+                    Box(Modifier.fillMaxWidth().then(progressInsets).height(if(compactDownload)2.dp else 3.dp).clip(CircleShape).background(AksaraUnifiedGlass.secondary.copy(alpha=.20f)).semantics{contentDescription=progressDescription}) {
                         Box(Modifier.fillMaxWidth(animated.coerceIn(0f,1f)).fillMaxHeight().clip(CircleShape).background(if(display.identity==UnifiedNotificationEngine.Identity.SARA)saraIdentityInk() else AksaraUnifiedGlass.primary))
                     }
                 }

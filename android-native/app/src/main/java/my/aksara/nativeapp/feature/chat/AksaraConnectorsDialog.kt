@@ -152,10 +152,6 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit,onSkill:()->Unit,onMcp:(
                             }
                         }
                     } else {
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        AksaraButton(uiLabel("Skill","Kemahiran"),onSkill,Modifier.weight(1f),icon="skills",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy,navigationInk=true)
-                        AksaraButton("MCP",onMcp,Modifier.weight(1f),icon="mcp-plugins",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy,navigationInk=true)
-                    }
                     McpConnectorCatalog.standaloneEntries.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { item ->
@@ -164,6 +160,10 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit,onSkill:()->Unit,onMcp:(
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
+                    }
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        AksaraButton(uiLabel("Skill","Kemahiran"),onSkill,Modifier.weight(1f),icon="skills",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy,navigationInk=true)
+                        AksaraButton("MCP",onMcp,Modifier.weight(1f),icon="mcp-plugins",iconSize=ProviderListIconSize,height=50.dp,size=12f,enabled=!busy,navigationInk=true)
                     }
                     AksaraButton("Google Workspace", { workspaceOpen = true; tools = emptyList(); chosen = emptySet() },
                             Modifier.fillMaxWidth(), icon = "connector-workspace", iconSize = ProviderListIconSize, height = 50.dp, size = 12f, enabled = !busy, navigationInk = true)

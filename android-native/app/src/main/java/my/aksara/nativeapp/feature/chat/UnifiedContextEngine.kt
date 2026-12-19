@@ -40,6 +40,9 @@ internal class UnifiedContextEngine(
     // note sources. A namespace prevents note matches crowding archive recall.
     private val canonicalNamespace="mem:"+hash(modelVersion)
     private val canonicalIndexed=mutableSetOf<String>()
+    private val dreamingKnowledge by lazy { DreamingKnowledge.Extractor(embeddingRuntime) }
+    suspend fun extractDreamingKnowledge(source:Message):List<DreamingKnowledge.Entry> =
+        withContext(Dispatchers.IO){dreamingKnowledge.extract(source)}
     private val canonicalAssociated=mutableSetOf<String>()
     private data class Neighbor(val id:String,val score:Float)
     private val canonicalNeighbors=mutableMapOf<String,List<Neighbor>>()

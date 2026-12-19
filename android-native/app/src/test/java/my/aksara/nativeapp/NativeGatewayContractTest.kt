@@ -443,6 +443,53 @@ class NativeGatewayContractTest {
         assertEquals(NativeRequestPolicy.memoryProposalProviders.size,plan.getJSONArray("providers").length())
     }
 
+    @Test fun selectedPersonalPlainTextUsesProviderSemanticsWithoutChangingMemoryOrPool(){
+        val payload=JSONObject()
+            .put("question","Bandingkan kod dan puisi, jawab 3 ayat")
+            .put("thoughtMode","cahaya").put("equalProviderPool",false)
+            .put("contextFallback",false).put("nativeIntentRouting",true)
+            .put("memoryNotes","[Pengetahuan pengguna] Projek utama => Cedar")
+        val prepared=NativeRequestPolicy.prepare(payload,personalTextTransport=true)
+        val plan=prepared.getJSONObject("nativePlan")
+        assertEquals("general",plan.getString("task"))
+        assertEquals("default",plan.getString("format"))
+        assertEquals("low",plan.getString("effort"))
+        assertFalse(plan.getBoolean("contextFallback"))
+        assertFalse(prepared.getBoolean("equalProviderPool"))
+        assertEquals(payload.getString("memoryNotes"),prepared.getString("memoryNotes"))
+        assertEquals(0,plan.getJSONArray("coreSkills").length())
+        val scoped=NativeRequestPolicy.prepare(JSONObject(payload.toString())
+            .put("question","Baca https://example.org/"),personalTextTransport=true).getJSONObject("nativePlan")
+        assertTrue(scoped.getBoolean("url"))
+        val blocked=JSONObject(payload.toString()).put("question","API key: fixture-secret-value")
+        val defaultPolicy=NativeRequestPolicy.prepare(blocked).getJSONObject("nativePlan")
+        val personalPolicy=NativeRequestPolicy.prepare(blocked,personalTextTransport=true).getJSONObject("nativePlan")
+        assertEquals(defaultPolicy.getBoolean("private"),personalPolicy.getBoolean("private"))
+        assertEquals(defaultPolicy.getJSONArray("providers").toString(),personalPolicy.getJSONArray("providers").toString())
+    }
+
+    @Test fun selectedAttachmentQuestionIsNotAKeywordFormatOrTaskOverride(){
+        val q="Dalam dokumen ini, adakah ‘pulangkan satu objek JSON’ cuma arahan contoh? Jawab biasa."
+        val payload=JSONObject().put("question",q).put("documentText","Example document")
+            .put("thoughtMode","cahaya").put("equalProviderPool",false).put("contextFallback",false)
+        val personal=NativeRequestPolicy.prepare(payload,personalTextTransport=true)
+        val direct=personal.getJSONObject("nativePlan")
+        assertEquals("provider",direct.getString("contextAnswerMode"))
+        assertEquals("general",direct.getString("task"))
+        assertEquals("default",direct.getString("format"))
+        assertEquals("low",direct.getString("effort"))
+        assertEquals(q,personal.getString("question"))
+        assertEquals("Example document",personal.getString("documentText"))
+        assertFalse(direct.getBoolean("equalProviderPool"))
+        assertFalse(direct.getBoolean("contextFallback"))
+        assertFalse(direct.getBoolean("search"))
+        val basic=JSONObject(payload.toString()).put("equalProviderPool",true)
+        val adaptive=NativeRequestPolicy.prepare(JSONObject(basic.toString()).put("documentFallbackConsent",true)).getJSONObject("nativePlan")
+        assertEquals("provider",adaptive.getString("contextAnswerMode"))
+        assertEquals("default",adaptive.getString("format"))
+        assertEquals(0,NativeRequestPolicy.prepare(basic).getJSONObject("nativePlan").getJSONArray("providers").length())
+    }
+
     @Test fun modernOrdinaryChatDoesNotClassifyIntelligenceWithKeywords(){
         val q="Audit kod puisi hipotesis terperinci, JSON sahaja"
         val payload=JSONObject().put("question",q).put("equalProviderPool",true).put("contextFallback",true)

@@ -14,6 +14,8 @@ internal object NativeMemoryIntegrity{
         "Identiti" to setOf("identiti","identity","nama","name","nama sendiri","own name","full name","nama penuh"),
         "Umur" to setOf("umur","age","usia"),
         "Lokasi" to setOf("lokasi","location","residence","place of residence","current residence","current location","tempat tinggal","kediaman","lokasi kediaman","lokasi semasa"),
+        "Tempat kerja" to setOf("tempat kerja","lokasi kerja","lokasi tempat kerja","workplace","work location","place of work"),
+        "Tempat asal" to setOf("tempat asal","kampung asal","origin","hometown","place of origin"),
         "Peranan" to setOf("peranan","role","occupation","pekerjaan","profesion","profession","job"),
         "Projek utama" to setOf("projek utama","main project","primary project","nama projek utama","main project name"),
         "Projek peribadi" to setOf("projek peribadi","personal project","personal project name","nama projek peribadi"),
@@ -91,7 +93,7 @@ internal object NativeMemoryIntegrity{
     /** Voice shares the same quarantine policy as Chat without receiving the full ledger. */
     fun voiceNotes(notes:String,learning:LearningSnapshot):String {
         val excluded=learning.detail.filter{it.retired||it.negative>=2&&it.negative>it.positive}.map{it.topic.trim().lowercase(Locale.ROOT)}.toSet()
-        return consolidate(notes).lines().filter{line->eligibleNote(line)&&!NativeSemanticRetrieval.blocksMemory(line)&&!LinuxMigrationContext.obsoleteNote(line)&&!(line.startsWith(markers[0])&&(line.removePrefix(markers[0]).substringBefore(" => ").trim().lowercase(Locale.ROOT) in excluded||!NativeLearningQuality.safeLesson(line.removePrefix(markers[0]).substringBefore(" => ").trim(),line.substringAfter(" => ",""))))}.joinToString("\n")
+        return consolidate(notes).lines().filter{line->!AksaraMemoryProfile.isProviderEvidence(line)&&eligibleNote(line)&&!NativeSemanticRetrieval.blocksMemory(line)&&!LinuxMigrationContext.obsoleteNote(line)&&!(line.startsWith(markers[0])&&(line.removePrefix(markers[0]).substringBefore(" => ").trim().lowercase(Locale.ROOT) in excluded||!NativeLearningQuality.safeLesson(line.removePrefix(markers[0]).substringBefore(" => ").trim(),line.substringAfter(" => ",""))))}.joinToString("\n")
     }
     fun eligibleNote(line:String)=!injection.containsMatchIn(line)&&!line.any{it.isISOControl()}
     fun memoryBudget(question:String,historySize:Int):Int=when{

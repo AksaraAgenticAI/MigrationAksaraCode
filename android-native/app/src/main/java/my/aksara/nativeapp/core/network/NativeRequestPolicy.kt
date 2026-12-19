@@ -16,7 +16,7 @@ internal object NativeRequestPolicy {
     private val hypothesis=Regex("""\b(hipotesis|andaian|what if|bagaimana jika|jika benar)\b""",RegexOption.IGNORE_CASE)
     private val detail=Regex("""\b(terperinci|mendalam|komprehensif|step by step|langkah demi langkah)\b""",RegexOption.IGNORE_CASE)
     private val critical=Regex("""\b(kritik|bantah|hujah|hipotesis|andaian|bandingkan|analisis|audit|why|kenapa|bagaimana)\b""",RegexOption.IGNORE_CASE)
-    fun prepare(payload:JSONObject):JSONObject{
+    fun prepare(payload:JSONObject,personalTextTransport:Boolean=false):JSONObject{
         val out=JSONObject(payload.toString())
         val webSearchEnabled=out.optBoolean("webSearchEnabled",true)
         // Normalize only the exact legacy app-generated prompt, including retries.
@@ -58,9 +58,23 @@ internal object NativeRequestPolicy {
             q.startsWith("Semak contoh tugasan dan jawapan di bawah sebagai data")->"reflection"
             else->"chat"
         }
-        // Modern ordinary Adaptive chat delegates semantics to the provider. Legacy
-        // internal protocols retain their explicit formatting and bounded task contracts.
-        val semanticFirst=modernPoolRequested&&purpose=="chat"&&out.optBoolean("nativeIntentRouting")&&!out.optBoolean("nativeIntentResolved")&&!out.optBoolean("nativeSynthesis")&&!cameraVisionSearchRequested
+        // For plain text, the actual selected Direct/BYOK/Hybrid transport can use
+        // the same ordinary-chat planning contract without enabling the Adaptive pool.
+        // Special modes, selected skills, attachments and explicit link/tool work retain
+        // their existing contracts; no change to credentials, permission or context share.
+        val personalPlainText=personalTextTransport&&!hasSelectedSkills&&!hasDocument&&!hasMedia&&!url&&
+            !original.trimStart().startsWith("/")&&out.optString("episodicContext").isBlank()
+        // Attachment admission is typed; text in the prompt is not a
+        // format, provider, tool or recipient selection for the answer.
+        val selectedContext=hasDocument||hasMedia
+        val typedAttachmentGrant=(out.optString("documentText").isBlank()||out.optBoolean("documentFallbackConsent"))&&
+            (!(hasMedia||(out.optJSONArray("fileUploads")?.length()?:0)>0)||out.optBoolean("imageFallbackConsent"))
+        val attachmentResponse=(personalTextTransport||modernPoolRequested&&typedAttachmentGrant)&&selectedContext&&purpose=="chat"&&
+            !out.optBoolean("nativeSynthesis")&&!out.optBoolean("nativeIntentOnly")&&!out.optBoolean("calculatorOnly")&&
+            !cameraVisionSearchRequested&&!original.trimStart().startsWith("/")&&legacyEpisode.isBlank()
+        val semanticFirst=attachmentResponse||(modernPoolRequested||personalPlainText)&&purpose=="chat"&&
+            out.optBoolean("nativeIntentRouting")&&!out.optBoolean("nativeIntentResolved")&&
+            !out.optBoolean("nativeSynthesis")&&!cameraVisionSearchRequested
         val domain=if(semanticFirst)"general" else NativeCognitivePlan.domain(q)
         val format=if(semanticFirst)"default" else NativeCognitivePlan.format(q)
         val task=when{
@@ -140,12 +154,14 @@ internal object NativeRequestPolicy {
         val publicSkillResearch=hasSelectedSkills&&equalPool&&contextFallback&&!hasDocument&&!hasMedia&&episode.isBlank()&&!NativeSensitiveInput.detected(q)&&(directUrl||NativeCognitivePlan.requestsResearch(q))
         // An explicitly supplied public query is an independent grant for that query only.
         // The gateway constructs a separate research request without attachments or memory.
-        val isolatedPublicQuery=strategy.publicQuery?.takeIf{webSearchEnabled&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&
+        val publicQuery=if(attachmentResponse)NativeCognitivePlan.explicitPublicQuery(q) else strategy.publicQuery
+        val isolatedPublicQuery=publicQuery?.takeIf{webSearchEnabled&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&
             !NativeSensitiveInput.detected(q)&&!NativeCognitivePlan.deniesSearch(q)}
         val providerManagedOutput=purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!out.optBoolean("nativeIntentOnly")&&!out.optBoolean("calculatorOnly")&&!cameraVisionSearch
         out.put("cameraVisionSearch", cameraVisionSearch)
         return out.put("nativeProtocol",VERSION).put("nativeReplyEnvelope",2).put("nativePlan",JSONObject()
             .put("purpose",purpose).put("task",task).put("effort",effort).put("visionSearch",cameraVisionSearch)
+            .put("contextAnswerMode",if(attachmentResponse)"provider" else "legacy")
             .put("search",webSearchEnabled&&(isolatedPublicQuery!=null||(!hasSelectedSkills||publicSkillResearch)&&task=="research"&&(!privateContext||contextFallback)&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeCognitivePlan.deniesSearch(q)))
             .put("publicQuery",isolatedPublicQuery?:JSONObject.NULL)
             .put("depth",depth).put("coreSkills",JSONArray(coreSkills)).put("skills",JSONArray(skills)).put("domain",domain).put("format",if(pinnedMemoryProposal||memoryProposalPool||maintenancePool&&purpose=="reflection")"json" else format).put("preferredProvider",out.optString("preferredProvider").takeIf{it in providers}.orEmpty())
