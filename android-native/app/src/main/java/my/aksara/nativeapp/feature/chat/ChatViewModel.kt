@@ -1114,9 +1114,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val selection=try{
                         if(personalRoute!=null){
                             val (access,credential)=personalRoute
-                            NativeInferenceScheduler.run{PersonalInferenceSession(getApplication<Application>(),access,credential).requestCalculator(functionExpression)}
+                            NativeInferenceScheduler.runNetwork{PersonalInferenceSession(getApplication<Application>(),access,credential).requestCalculator(functionExpression)}
                         }else if(ChatGptTrialOwner.blocked.isBlank()&&ChatGptPlanRouting.capability(planModel,"function_calling",planCapabilities,planCatalogueModel!=null))
-                            NativeInferenceScheduler.run{ChatGptTrialOwner.requestCalculator(functionExpression)}
+                            NativeInferenceScheduler.runNetwork{ChatGptTrialOwner.requestCalculator(functionExpression)}
                         else null
                     }catch(e:CancellationException){throw e}catch(_:Exception){null}
                     ensureActive()
@@ -1240,7 +1240,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                     if(planNative!=null){
                                         // Native bridge may perform its own I/O; no nested inference lock.
                                         ChatGptTrialOwner.respondPublicNative(input,planNative.requests.single(),nativeBridge,progress).second
-                                    }else NativeInferenceScheduler.run {
+                                    }else NativeInferenceScheduler.runNetwork {
                                         val response=if(planSkill&&!planWeb)ChatGptTrialOwner.respondSkill(input)
                                         else ChatGptTrialOwner.respondTurnObserved(input,
                                             tools=if(planWeb)JSONArray().put(JSONObject().put("type","web_search")) else null,
@@ -1873,7 +1873,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             // Never send an extraction to an unselected stored API key.
             // Keep named paid access and call allowance under the existing vault.
             return attempt{
-                NativeInferenceScheduler.run{PersonalInferenceSession(app,access,credential).post(payload)}
+                NativeInferenceScheduler.runNetwork{PersonalInferenceSession(app,access,credential).post(payload)}
                     .optString("reply")
             }
         }
@@ -1883,7 +1883,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val input=JSONArray().put(JSONObject().put("role","developer").put("content",
                     "Interpret owner memory as grounded JSON only. You have no memory write access."))
                     .put(JSONObject().put("role","user").put("content",prompt))
-                val response=NativeInferenceScheduler.run{ChatGptTrialOwner.respondTurn(input)}
+                val response=NativeInferenceScheduler.runNetwork{ChatGptTrialOwner.respondTurn(input)}
                 response.second.text.takeIf{response.first==chosen&&response.second.calls.isEmpty()}
             }
             if(result!=null)return result

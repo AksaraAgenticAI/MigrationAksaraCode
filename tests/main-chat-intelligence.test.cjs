@@ -277,7 +277,7 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
  const asset=JSON.parse(fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/assets/aksara-brain.json"),"utf8"));
  assert.equal(asset.core.map(x=>x.text).join("\n"),shared.CORE);
  const api=read("core/network/ChatApi.kt"), vm=read("feature/chat/ChatViewModel.kt"), wire=read("core/network/PersonalInferenceSession.kt");
- assert.match(api,/NativeInferenceScheduler.run\{/);
+ assert.match(api,/NativeInferenceScheduler.runNetwork\{/);
  assert.match(api,/personal.stream\(payload\).collect/);
  assert.match(api,/e.status===402|e.status==402/);
  assert.match(api,/!visible\)personal.billingFallbackPayload\(payload\)/);

@@ -7,12 +7,12 @@ import my.aksara.nativeapp.feature.voice.VoiceCaptureOwner
 /** Observe existing owners. Never reserve a foreground slot or microphone for
  * background work. Recheck both after suspension, as the other can start first. */
 internal object DreamingAvailability {
-    val idle:Boolean get()=!VoiceCaptureOwner.lease.active&&NativeInferenceScheduler.activeCount.value==0
+    val idle:Boolean get()=!VoiceCaptureOwner.lease.active&&!NativeInferenceScheduler.busy
 
     suspend fun awaitIdle(){
         while(!idle){
             VoiceCaptureOwner.lease.awaitIdle()
-            NativeInferenceScheduler.activeCount.first{it==0}
+            NativeInferenceScheduler.busyCount.first{it==0}
         }
     }
 }

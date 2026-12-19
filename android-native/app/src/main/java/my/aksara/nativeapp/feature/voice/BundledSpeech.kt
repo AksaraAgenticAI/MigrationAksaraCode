@@ -67,10 +67,58 @@ internal object BundledSpeech {
         }
     }
 
+    // A recognizer session is expensive to open (about 49 MB of int8 models). Keep one warm between
+    // microphone sessions and evict it after a quiet period. Access is serialised by runSpeech.
+    private var warm: SherpaOnnxNative.Session? = null
+    private var warmPath: String? = null
+    private var evictJob: Job? = null
+    private val housekeeping = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private const val WARM_IDLE_MS = 90_000L
+
+    /** Make a used session indistinguishable from a freshly opened one, or report that it cannot be. */
+    private fun recycle(session: SherpaOnnxNative.Session): Boolean = runCatching {
+        // The decoder stream can only be reset once finished; a turn that ended early never finished it.
+        if (runCatching { session.resetUtterance() }.isFailure) { session.finish(); session.resetUtterance() }
+        // Two seconds of silence outlast the VAD's minimum-silence window, so no speech segment from the
+        // previous session can complete inside the next one.
+        val silence = FloatArray(16_000)
+        repeat(2) { session.voiceActivity(silence, silence.size) }
+        true
+    }.getOrDefault(false)
+
+    private fun closeWarm() {
+        warm?.let { runCatching { it.close() } }
+        warm = null; warmPath = null
+    }
+
+    /** Drop the warm session now, for example under memory pressure. */
+    fun evictWarm() {
+        housekeeping.launch { GlobalModelExecution.runSpeech { closeWarm() } }
+    }
+
     suspend fun <T> decode(app: Context, block: suspend (SherpaOnnxNative.Session) -> T): T {
         val path = model(app)
-        return GlobalModelExecution.run {
-            withContext(Dispatchers.Default) { SherpaOnnxNative.open(path.absolutePath).use { block(it) } }
+        return GlobalModelExecution.runSpeech {
+            evictJob?.cancel(); evictJob = null
+            withContext(Dispatchers.Default) {
+                val reused = warm?.takeIf { warmPath == path.absolutePath }
+                if (reused == null) closeWarm()
+                val session = reused ?: SherpaOnnxNative.open(path.absolutePath)
+                warm = null
+                var healthy = false
+                try {
+                    block(session).also { healthy = true }
+                } finally {
+                    // Only a session whose block completed normally is eligible for reuse.
+                    if (healthy && recycle(session)) {
+                        warm = session; warmPath = path.absolutePath
+                        evictJob = housekeeping.launch {
+                            delay(WARM_IDLE_MS)
+                            GlobalModelExecution.runSpeech { closeWarm() }
+                        }
+                    } else runCatching { session.close() }
+                }
+            }
         }
     }
 
