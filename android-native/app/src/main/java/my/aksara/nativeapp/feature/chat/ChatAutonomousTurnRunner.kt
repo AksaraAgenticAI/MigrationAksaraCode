@@ -21,21 +21,21 @@ internal object ChatAutonomousTurnRunner {
         progress: (String, String) -> Unit,
         markUnavailable: () -> Unit,
         approve: (suspend (McpChatTools.Approval)->Boolean)?=null,
-        naturalMediaCommand:String?=null
+        naturalMediaCommand:String?=null,
+        /** A validated typed task (from a model proposal); bypasses command parsing entirely. */
+        typedTask:AutonomousCore.Task?=null
     ): Outcome {
         var responseTool="autonomous.status"
         var unavailableOutcome=false
         val result=try{
-            if(AutonomousCore.isLegacy(question)){
+            if(typedTask==null&&AutonomousCore.isLegacy(question)){
                 "Gunakan /agent di awal arahan. Tiada tugasan dijalankan." to false
-            }else if(!BuildConfig.NATIVE_CORE_ENABLED){
-                "Agent memerlukan Native Core aktif. Tiada tugasan dijalankan." to false
-            }else if(question.trim().startsWith("/agent artifact:",true)&&nativeEligible){
+            }else if(typedTask==null&&question.trim().startsWith("/agent artifact:",true)&&nativeEligible){
                 val target=question.substringAfter(":").trim()
                 responseTool="autonomous.artifact"
                 withContext(Dispatchers.IO){AutonomousArtifactIndex.copyToMessage(ctx,target,assistantId)}
                 "**Aksara Autonomous · artifak individu**\n\nID asal: "+target+"\nGunakan Open, Save atau Share." to true
-            }else if(AutonomousCore.isStatus(question)&&nativeEligible){
+            }else if(typedTask==null&&AutonomousCore.isStatus(question)&&nativeEligible){
                 "**Aksara Autonomous · workspace**\n\n"+withContext(Dispatchers.IO){
                     when(AutonomousCore.statusMode(question)){
                         "stop"->if(AutonomousMediaService.stop(ctx))"Stop dihantar kepada tugasan aktif." else "Tiada tugasan aktif."
@@ -53,7 +53,7 @@ internal object ChatAutonomousTurnRunner {
                     }
                 } to true
             }else{
-                val requested=AutonomousCore.parse(naturalMediaCommand?:question)
+                val requested=typedTask?:AutonomousCore.parse(naturalMediaCommand?:question)
                 val textProject=requested.agent==AutonomousCore.Agent.PROJECT&&(effective?.documentText?:documentText).isNotBlank()&&(effective?.mediaJson?:"[]")=="[]"&&(effective?.receiptsJson?:"[]")=="[]"&&!hasInlineMediaOrUploads
                 val localInput=effective?.takeIf{it.receiptsJson=="[]"&&(it.mediaJson!="[]"||it.documentText.isNotBlank())}
                 val deterministic=requested.personalMedia==null&&requested.agent==AutonomousCore.Agent.LOCAL&&NativeExecutionIntent.matches(requested.objective)

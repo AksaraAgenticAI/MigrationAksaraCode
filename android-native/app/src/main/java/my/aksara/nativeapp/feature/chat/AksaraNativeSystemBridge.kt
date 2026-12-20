@@ -22,79 +22,20 @@ internal object NativeToolRouter {
         LINUX_PROBE("linux.probe"), STUDIO("studio.history"), STUDIO_GENERATE("studio.generate"), REGISTRY("system.registry"), PROVIDER_HEALTH("provider.health")
     }
     data class Request(val tool:Tool,val argument:String="",val refresh:Boolean=false)
-    private fun norm(s:String)=s.lowercase(Locale.ROOT).trim().trimEnd('?','!','.')
-        .replace(Regex("\\s+")," ")
-    private val retry=Regex("^(?:semakkan|semak|cek|check|refresh|segar semula|cuba lagi|ulang semakan)(?: (?:sekali lagi|lagi|semula|balik|yang tadi|tu|itu))?$")
-    private val coin=Regex("\\b(bitcoin|btc(?:usd)?|ethereum|eth(?:usd)?|solana|sol(?:usd)?|kripto|crypto)\\b")
-    private val other=Regex("\\b(puisi|cerita|caption|skrip|kod|tutorial|terjemah|sejarah|ramalan harga|beli|jual|trade|invest|pelaburan|bandingkan|kenapa|mengapa|analisis|strategi)\\b")
-    // Only direct status/test requests for known Adaptive provider identities.
-    private fun providerDiagnostic(q:String):Request? {
-        val match=Regex("^(?:(?:tolong|please|boleh kau|can you) )?(uji|test|semak|check|refresh|status|diagnostik|diagnose) (?:(?:sambungan|connection|status|provider) )?([a-z0-9 _-]+)$").matchEntire(q)?:return null
-        val alias=match.groupValues[2].trim().replace(" ","").replace("-","").replace("_","")
-        val id=ProviderConnectionStatus.expected.firstOrNull{key->
-            listOf(key,ProviderIdentity.of(key)?.name.orEmpty()).any{value->value.lowercase(Locale.ROOT).replace(" ","").replace("-","").replace("_","")==alias}
-        }?:return null
-        return Request(Tool.PROVIDER_HEALTH,id,match.groupValues[1] !in setOf("status","diagnostik","diagnose"))
-    }
+    /**
+     * Optional deterministic shortcut, language-neutral: `/native <action-id> [argument]` with the same typed
+     * vocabulary and validation as a provider proposal. Natural requests never need it.
+     */
     fun explicit(text:String):Request? {
-        if(AdaptiveDiagnosticIntent.matches(text))return Request(Tool.PROVIDER_HEALTH,refresh=true)
-        val q=norm(text).replace(Regex("\\bwakti\\b(?= solat)"),"waktu")
-        if(q.length>500 || text.contains('\n'))return null
-        if(q in setOf("distro apa","distro linux apa","kita guna distro apa","kita guna linux apa","linux apa kita guna","kita pakai distro apa","apa distro kita","status kali","status kali linux","status aksara kali linux","kali dah dipasang","kali dah pasang","kali dah dipasang ke","kali sudah dipasang","kali dah install"))return Request(Tool.LINUX,"identity",true)
-        val agentStatus=Regex("^(?:(?:semak|cek|check|refresh|uji) )?(?:status )?(agentic ai|agentic a\\.i|opencode|hermes(?: agent)?)(?: (?:dah|sudah|belum|ada|dipasang|pasang|terpasang|install|ke|tak|sekarang|terkini|status|aktif|berfungsi|ready))*$").matchEntire(q)
-        if(agentStatus!=null && (q.contains(" ") || q.startsWith("status")) && q !in setOf("agentic ai","agentic a.i","hermes agent")){
-            val subject=agentStatus.groupValues[1]
-            return Request(Tool.LINUX,"agents:"+when{subject=="opencode"->"opencode";subject.startsWith("hermes")->"hermes";else->"all"},true)
-        }
-        if(q in setOf("status ekosistem","status native bridge","senarai keupayaan native"))return Request(Tool.REGISTRY)
-        providerDiagnostic(q)?.let{return it}
-        if(q in setOf("diagnostik multi ai","diagnostik multi a.i","status provider","status multi ai","status multi a.i","status adaptive ai","diagnostik adaptive ai"))return Request(Tool.PROVIDER_HEALTH)
-        if(q in setOf("refresh provider","refresh multi ai","refresh multi a.i","semak provider","uji provider","uji sambungan provider","segar semula multi ai","refresh adaptive ai","segar semula adaptive ai","uji adaptive ai"))return Request(Tool.PROVIDER_HEALTH,refresh=true)
-        if(q in setOf("senarai semua pakej linux","senarai semua pakej alpine","senarai semua pakej kali"))return Request(Tool.LINUX,"all:1")
-        Regex("^(?:senarai )?pakej (?:linux|kali|alpine) (?:halaman|page) ([1-9][0-9]?)$").matchEntire(q)?.let{return Request(Tool.LINUX,"all:"+it.groupValues[1])}
-        if(q in setOf("status studio","sejarah studio","senarai imej studio","imej terakhir studio"))return Request(Tool.STUDIO)
-        StudioIntent.prompt(text)?.let{return Request(Tool.STUDIO_GENERATE,it)}
-        if(q.startsWith("uji binari ")){
-            val name=q.removePrefix("uji binari ")
-            if(NativeLinuxProbe.supported(name))return Request(Tool.LINUX_PROBE,name)
-        }
-        val research=Regex("^(?:buat |jalankan |mulakan )?(?:kajian mendalam|deep research)(?: (?:tentang|mengenai|pasal|on))?\\s+(.+)$",RegexOption.IGNORE_CASE).matchEntire(text.trim())
-        if(research!=null)return Request(Tool.RESEARCH,research.groupValues[1])
-        if(other.containsMatchIn(q))return null
-        val refresh=Regex("\\b(semak|semakkan|cek|check|refresh|terkini|live|sekarang)\\b").containsMatchIn(q)
-        val coins=coin.findAll(q).map{it.value}.toList()
-        if(coins.isNotEmpty() && q.replace(coin," ").replace(","," ").split(Regex("\\s+")).filter{it.isNotBlank()}.all{
-            it in setOf("harga","price","berapa","hari","ini","ni","sekarang","terkini","live","semak","semakkan","cek","check","refresh","segar","semula","apa","status","pasaran","usd","dalam","dan","untuk","tolong","aku","perubahan","24","jam","lagi")
-        }) {
-            val symbols=coins.flatMap{when(it){"bitcoin","btc","btcusd"->listOf("BTC");"ethereum","eth","ethusd"->listOf("ETH");"solana","sol","solusd"->listOf("SOL");else->listOf("BTC","ETH","SOL")}}.distinct()
-            return Request(Tool.CRYPTO,symbols.joinToString(","),refresh)
-        }
-        if(Regex("^(?:(?:semak|semakkan|cek|check|refresh|berapa|apa|tolong) )*(?:cuaca|ramalan cuaca|weather)(?: (?:hari ini|hari ni|sekarang|terkini|petang nanti|malam nanti|esok|petang ini|petang ni|malam ini|malam ni|7 hari|minggu ini|di sini|kat sini|aku))*$").matches(q)) {
-            val period=when{q.contains("esok")->"esok";q.contains("petang")->"petang";q.contains("malam")->"malam";q.contains("7 hari")||q.contains("minggu")->"minggu";q.contains("ramalan")->"hari";else->""}
-            return Request(if(period.isBlank())Tool.WEATHER else Tool.FORECAST,period,refresh)
-        }
-        if(Regex("^(?:(?:semak|semakkan|cek|check|refresh|berapa|apa|pukul|jam|minit|lagi|tolong) )*(?:waktu solat|waktu sembahyang|solat|subuh|syuruk|zohor|asar|maghrib|isyak)(?: (?:hari ini|hari ni|sekarang|terkini|seterusnya|lagi|berapa|pukul|jam|minit|aku|kat sini|di sini|subuh|syuruk|zohor|asar|maghrib|isyak))*$").matches(q)){
-            val name=Regex("\\b(subuh|syuruk|zohor|asar|maghrib|isyak)\\b").find(q)?.value.orEmpty()
-            return Request(Tool.PRAYER,if(name.isBlank()&&q.contains("seterusnya")) "next" else name,refresh)
-        }
-        if(Regex("^(?:(?:semak|semakkan|cek|check|refresh|apa|tolong|tunjuk) )*(?:commit|git commit|github|status commit|aktiviti pembangunan)(?: (?:github|terbaru|terkini|latest|kita|apa|sekarang|android|aksara|shaiful|ridhwan|native gateway|gateway|hari ini|hari ni))*$").matches(q))
-            return Request(Tool.COMMIT,if(q.contains("gateway"))TodayDevelopmentSource.GATEWAY_BRANCH else TodayDevelopmentSource.ANDROID_BRANCH,refresh||q.contains("terbaru")||q.contains("latest"))
-        if(Regex("^(?:(?:semak|semakkan|cek|check|refresh|berapa|apa|tolong) )*(?:ram|memori peranti|bateri|battery|storage|storan|suhu|thermal|rangkaian|system monitor|status sistem|status peranti)(?: (?:aku|telefon|peranti|tinggal|berapa|sekarang|terkini|ni|ini|aksara|lagi))*$").matches(q))return Request(Tool.MONITOR,refresh=refresh)
-        val pkg=Regex("^(?:(?:semak|semakkan|cek|check|refresh|apa|tolong|adakah) )*(gcc|g\\+\\+|clang|python3?|ffmpeg|tmux|git|node(?:js)?|rustc|go)(?: (?:dah|sudah|ada|dipasang|terpasang|ke|tak|belum|dalam|aksara|linux|kali|alpine|versi))*$").matchEntire(q)
-        if(pkg!=null && q.contains(' '))return Request(Tool.LINUX,pkg.groupValues[1],refresh)
-        if(Regex("^(?:(?:semak|semakkan|cek|check|refresh|apa|tolong|senarai|senaraikan|tunjuk|tunjukkan) )*(?:status linux|aksara linux status|linux status|pakej linux|pakej alpine|pakej kali|tool linux|tools linux|compiler linux|linux inventory)(?: (?:aku|terkini|semua|sekarang|dah pasang|yang dipasang))*$").matches(q))return Request(Tool.LINUX,refresh=refresh)
-        if(Regex("^(?:senarai|senaraikan|tunjuk|tunjukkan|list|lihat|apa) (?:semua )?(?:fail|file|folder)(?: (?:python|csv|aku|linux|workspace|aksara|dalam|di|ada|yang))*$").matches(q) && Regex("\\b(python|csv|aku|linux|workspace|aksara)\\b").containsMatchIn(q))return Request(Tool.EXPLORER,when{q.contains("python")->"py";q.contains("csv")->"csv";else->""},refresh)
-        return null
+        val m=Regex("^/native\\s+([a-z_]+(?:\\.[a-z_]+)?)(?:\\s+(.{1,850}))?$").matchEntire(text.trim())?:return null
+        val action=m.groupValues[1]
+        val json=org.json.JSONObject().put("action",action).put("prompt",m.groupValues[2].trim())
+        if(action=="live.weather")json.put("when","current")
+        if(action=="live.prayer")json.put("when","today")
+        val directive=my.aksara.nativeapp.core.network.NativeActionDirective.parse(json)?:return null
+        return SemanticNativeActions.request(directive)
     }
-    fun resolve(text:String,previous:List<Message>):Request? {
-        explicit(text)?.let{return it}
-        if(!retry.matches(norm(text)))return null
-        for(m in previous.asReversed().filter{it.role=="user"}.take(5)){
-            if(retry.matches(norm(m.text)))continue
-            return explicit(m.text)?.takeIf{it.tool !in setOf(Tool.RESEARCH,Tool.EXPLORER,Tool.STUDIO_GENERATE,Tool.LINUX_PROBE)}?.copy(refresh=true)
-        }
-        return null
-    }
+    fun resolve(text:String,@Suppress("UNUSED_PARAMETER") previous:List<Message>):Request? = explicit(text)
 }
 
 internal class AksaraNativeSystemBridge(private val context:Context,private val api:ChatApi) {
@@ -348,7 +289,7 @@ internal class AksaraNativeSystemBridge(private val context:Context,private val 
     }
     private suspend fun generateStudio(r:NativeToolRouter.Request):ChatEvent.Done{
         if(!NativeResourceGovernor.allowExtraWork(context))return unavailable(r,"sumber peranti tidak mengizinkan penjanaan Studio")
-        val prompt=my.aksara.nativeapp.feature.studio.StudioRules.prompt(StudioIntent.visualPrompt(r.argument))
+        val prompt=my.aksara.nativeapp.feature.studio.StudioRules.prompt(r.argument)
         val result=my.aksara.nativeapp.feature.studio.StudioGateway.generate(prompt,"schnell","none","balanced","1:1")
         try{
             val row=my.aksara.nativeapp.feature.studio.StudioHistoryStore(context).save(result.bitmap,"CLOUD",result.model,prompt,result.elapsed,null,"1:1","balanced","none")

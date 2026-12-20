@@ -43,7 +43,7 @@ internal object AksaraTechRegistry {
     val moduleIcons=mapOf("intelligence-v8" to "brain","context" to "book","router" to "network","thinking" to "moon","recovery" to "activity","chat" to "chat","voice" to "voice","studio" to "image","research" to "research","memory" to "shield","compose" to "grid","network" to "external","metrics" to "clock","explorer" to "file-text","media" to "video")
     // Each reference is relative to android-native/app/src/main/java/my/aksara/nativeapp.
     val modules = listOf(
-        AksaraTechModule("intelligence-v8", SYSTEM, if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED)"Aksara Native Intelligence · V8 candidate" else "Aksara Intelligence V8", "Native cognitive policy · context dan runtime",
+        AksaraTechModule("intelligence-v8", SYSTEM, "Aksara Native Intelligence · V8 candidate", "Native cognitive policy · context dan runtime",
             "Fakta projek yang sama digunakan pada soalan modul native dan backend. Jawapan fakta mudah boleh menggunakan APK tanpa model awan.",
             listOf("User intent", "Known project facts", "Local answer or backend", "Provider metadata"),
             listOf("core/network/NativeCognitivePlan.kt", "core/network/NativeRequestPolicy.kt", "feature/chat/ChatViewModel.kt"),
@@ -246,13 +246,12 @@ internal fun localizedTechModule(module:AksaraTechModule,malay:Boolean):AksaraTe
                     // These are real local metrics, not a claimed live provider test.
                     AdvancedHeading(uiLabel("Native Intelligence Inspector","Pemeriksa Native Intelligence"))
                     state.nativeTrace?.let{trace->trace.rows(uiLabel("en","ms")=="en").forEach{(key,value)->AdvancedFact(key,value)}} ?: AksaraText(uiLabel("No native request in this session yet.","Belum ada request Native dalam sesi ini."),size=10f,color=AksaraColors.muted)
-                    if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
-                        AdvancedHeading(uiLabel("Native Ecosystem · Runtime","Ekosistem Native · Runtime"))
-                        val activity by NativeEcosystemBridge.events.collectAsState()
-                        AdvancedFact("Chat / Voice / Research", "${activity.chat} / ${activity.voice} / ${activity.research}")
-                        AksaraText("ingat sesi lama: topik · rujuk sesi lama: soalan · status peranti · status workspace · status linux · diagnostik linux: kernel",size=10f,line=15f,color=AksaraColors.muted)
-                        AksaraText(uiLabel("Explicit episodic recall follows context policy and eligible routes. Native diagnostics can be requested in Chat; this page is read-only.","Ingatan episodik untuk rujukan eksplisit tertakluk kepada polisi konteks dan laluan yang layak. Diagnostik native boleh diminta dalam Chat; halaman ini hanya memerhati."),size=10f,line=15f,color=AksaraColors.muted)
-                    }
+                    AdvancedHeading(uiLabel("Native Ecosystem · Runtime","Ekosistem Native · Runtime"))
+                    val activity by NativeEcosystemBridge.events.collectAsState()
+                    AdvancedFact("Chat / Voice / Research", "${activity.chat} / ${activity.voice} / ${activity.research}")
+                    AksaraText("ingat sesi lama: topik · rujuk sesi lama: soalan · status peranti · status workspace · status linux · diagnostik linux: kernel",size=10f,line=15f,color=AksaraColors.muted)
+                    AksaraText(uiLabel("Explicit episodic recall follows context policy and eligible routes. Native diagnostics can be requested in Chat; this page is read-only.","Ingatan episodik untuk rujukan eksplisit tertakluk kepada polisi konteks dan laluan yang layak. Diagnostik native boleh diminta dalam Chat; halaman ini hanya memerhati."),size=10f,line=15f,color=AksaraColors.muted)
+                
                     AdvancedHeading(uiLabel("Self-Diagnostic","Diagnostik Kendiri"))
                     AksaraSelfDiagnostic(state)
                     AdvancedHeading(uiLabel("Runtime Event Journal","Jurnal Acara Runtime"))
@@ -262,10 +261,9 @@ internal fun localizedTechModule(module:AksaraTechModule,malay:Boolean):AksaraTe
                     AdvancedHeading(uiLabel("Connection Timings","Pemasaan Sambungan"))
                     AksaraConnectionTimings()
                     AdvancedHeading(uiLabel("Current Runtime Snapshot","Snapshot Runtime Semasa"))
-                    if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
-                        val active by my.aksara.nativeapp.core.network.NativeInferenceScheduler.activeCount.collectAsState()
-                        AdvancedFact(uiLabel("Native inference lane","Laluan inferens native"),uiLabel("$active / 2 active","$active / 2 aktif"))
-                    }
+                    val active by my.aksara.nativeapp.core.network.NativeInferenceScheduler.activeCount.collectAsState()
+                    AdvancedFact(uiLabel("Native inference lane","Laluan inferens native"),uiLabel("$active / 2 active","$active / 2 aktif"))
+                
                     AdvancedFact(uiLabel("Context","Konteks"),uiStatusLabel(state.summaryStatus))
                     AdvancedFact(uiLabel("Memory","Memori"),if(state.memoryEnabled)"ON" else "OFF")
                     AdvancedFact(uiLabel("Saved notes","Nota tersimpan"),state.memoryNotes.length.toString()+uiLabel(" characters"," aksara"))
@@ -324,7 +322,7 @@ internal fun localizedTechModule(module:AksaraTechModule,malay:Boolean):AksaraTe
     AdvancedFact(uiLabel("Last response model","Model respons terakhir"),state.lastModel.ifBlank{uiLabel("Not reported","Belum dilaporkan")})
     AksaraText(uiLabel("Models are selected automatically according to task, quota and provider health.","Model dipilih automatik mengikut tugasan, kuota dan kesihatan provider."),size=10.5f,color=AksaraColors.muted)
     AdvancedFact(uiLabel("Last provider","Provider terakhir"),state.lastProvider.ifBlank{uiLabel("Unverified","Belum disahkan")})
-    AdvancedFact("Gateway",if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED)"Android Native" else "Web Gateway")
+    AdvancedFact("Gateway","Android Native")
     AdvancedHeading(uiLabel("Adaptive routing","Routing Adaptive"))
     AksaraText(uiLabel("For live diagnostics, type uji adaptive ai aksara in Chat.","Untuk diagnostik langsung, taip uji adaptive ai aksara dalam Chat."),size=10.5f,color=AksaraColors.muted)
     state.providers.forEach { (id,status) -> AdvancedFact(id,uiStatusLabel(status)) }

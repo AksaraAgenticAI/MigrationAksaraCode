@@ -3,6 +3,9 @@ package my.aksara.nativeapp.feature.chat
 import my.aksara.nativeapp.core.network.NativeActionDirective
 import org.junit.Assert.*
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
+import my.aksara.nativeapp.core.network.ChatEvent
+import org.json.JSONObject
 
 class SemanticNativeActionsTest {
     @Test fun modelCanRouteWithoutExactKeyword() {
@@ -11,49 +14,35 @@ class SemanticNativeActionsTest {
         assertEquals(NativeToolRouter.Tool.STUDIO_GENERATE,plan?.requests?.single()?.tool)
         assertEquals(decision.prompt,plan?.requests?.single()?.argument)
     }
-    @Test fun rejectUnsupportedActionsAndNegations() {
+    @Test fun proposalsAreValidatedStructurallyNotByWording() {
         val image=NativeActionDirective("studio.generate","flower","gemini","model")
-        for(q in listOf("jangan jana gambar","buat prompt gambar","cara generate image","ubah imej tadi","/agent native: jana image bunga","Aku nak kau jangan jana gambar","Terangkan cara generate image","Aku mahu contoh untuk jana gambar","Please don't generate an image"))assertNull(q,SemanticNativeActions.plan(image,q))
         assertNull(SemanticNativeActions.plan(image.copy(action="shell.exec"),"jalankan skrip"))
         assertNull(SemanticNativeActions.plan(image.copy(prompt=""),"jana image"))
         assertNull(SemanticNativeActions.plan(image.copy(prompt="x".repeat(851)),"jana image"))
+        assertNull(SemanticNativeActions.plan(image.copy(prompt="a\u0007b"),"jana image"))
+        assertNull(SemanticNativeActions.plan(image,"/agent native: jana image bunga"))
+        assertNull(SemanticNativeActions.plan(image,""))
     }
     @Test fun researchPreservesOriginalTopicBeforePrivacyChecks() {
         val topic="GitHub API / Kotlin: CaseSensitivePath?"
-        assertEquals(topic,NativeToolRouter.explicit("Deep Research tentang "+topic)?.argument)
-        assertEquals(topic,NativeToolRouter.explicit("Buat kajian mendalam mengenai "+topic)?.argument)
+        assertEquals(topic,NativeToolRouter.explicit("/native deep_research "+topic)?.argument)
+        assertEquals(topic,SemanticNativeActions.plan(NativeActionDirective("deep_research",topic,"groq","m"),"kaji ini")?.requests?.single()?.argument)
+        assertNull(NativeToolRouter.explicit("Deep Research tentang "+topic))
     }
-    @Test fun personalModelCannotExpandUserAuthorizedAction() {
-        val monitor=NativeActionDirective("system.monitor","","byok_openrouter","model")
-        val question="Boleh kau semak RAM yang masih tersedia"
-        assertEquals("system.monitor",SemanticNativeActions.personalCandidate(question))
-        assertEquals(NativeToolRouter.Tool.MONITOR,SemanticNativeActions.personalPlan(monitor,question)?.requests?.single()?.tool)
-        assertNull(SemanticNativeActions.personalPlan(monitor.copy(action="explorer.list"),question))
-        assertNull(SemanticNativeActions.personalCandidate("Jangan semak RAM"))
-        assertNull(SemanticNativeActions.personalCandidate("Semak RAM dan status provider"))
-        assertNull(SemanticNativeActions.personalCandidate("Terangkan cara semak RAM"))
-        val research="Tunjukkan kajian mendalam tentang Kotlin"
-        val plan=SemanticNativeActions.personalPlan(monitor.copy(action="deep_research",prompt="model supplied topic"),research)
-        assertEquals(research,plan?.requests?.single()?.argument)
+    @Test fun noLanguageTriggerForImagesOnlyTheTypedShortcut() {
+        assertEquals(NativeToolRouter.Tool.STUDIO_GENERATE,NativeToolRouter.explicit("/native studio.generate kucing di bulan")?.tool)
+        assertEquals("kucing di bulan",NativeToolRouter.explicit("/native studio.generate kucing di bulan")?.argument)
+        assertNull(NativeToolRouter.explicit("jana imej: kucing di bulan"))
+        assertNull(NativeToolRouter.explicit("lukis kucing di bulan"))
+        assertNull(NativeToolRouter.explicit("aku nak gambar kucing"))
     }
-    @Test fun explicitLongReadOnlyRequestRemainsEligible(){
-        val question="Boleh kau semak RAM yang masih tersedia\n"+"Konteks projek Kotlin ".repeat(100)
-        val monitor=NativeActionDirective("system.monitor","","byok_openrouter","model")
-        assertEquals("system.monitor",SemanticNativeActions.personalCandidate(question))
-        assertEquals(NativeToolRouter.Tool.MONITOR,SemanticNativeActions.personalPlan(monitor,question)?.requests?.single()?.tool)
-        assertNull(SemanticNativeActions.personalPlan(monitor.copy(action="explorer.list"),question))
-        assertNull(SemanticNativeActions.personalCandidate("Jangan "+question))
-    }
-    @Test fun gatewayHandoffCannotGrantUnrequestedAccess(){
+    @Test fun gatewayHandoffRunsOnlyTypedActions(){
         val monitor=NativeActionDirective("system.monitor","","gemini","model")
-        assertNull(SemanticNativeActions.authorizedHandoff(monitor,"Tulis puisi tentang hujan"))
-        assertNull(SemanticNativeActions.authorizedHandoff(monitor.copy(action="explorer.list"),"Boleh kau semak RAM yang tersedia"))
         assertEquals(NativeToolRouter.Tool.MONITOR,SemanticNativeActions.authorizedHandoff(monitor,"Boleh kau semak RAM yang tersedia")?.requests?.single()?.tool)
-        val image=monitor.copy(action="studio.generate",prompt="taman")
-        assertNull(SemanticNativeActions.authorizedHandoff(image,"Apakah sejarah taman itu"))
-        assertNotNull(SemanticNativeActions.authorizedHandoff(image,"Aku nak kau gambarkan sebuah taman"))
+        assertNull(SemanticNativeActions.authorizedHandoff(monitor.copy(action="unknown.action"),"semak RAM"))
         val research=monitor.copy(action="deep_research",prompt="Model-generated query")
-        assertEquals("Kotlin API",SemanticNativeActions.authorizedHandoff(research,"Deep Research tentang Kotlin API")?.requests?.single()?.argument)
+        // The validated proposal is the single source of truth; no local grammar overrides it.
+        assertEquals("Model-generated query",SemanticNativeActions.authorizedHandoff(research,"Deep Research tentang Kotlin API")?.requests?.single()?.argument)
     }
     @Test fun typedReadOnlyAndResearchPlans() {
         for((action,tool) in mapOf("system.monitor" to NativeToolRouter.Tool.MONITOR,"linux.inventory" to NativeToolRouter.Tool.LINUX,"explorer.list" to NativeToolRouter.Tool.EXPLORER,"studio.history" to NativeToolRouter.Tool.STUDIO,"provider.health" to NativeToolRouter.Tool.PROVIDER_HEALTH)){
@@ -63,17 +52,72 @@ class SemanticNativeActionsTest {
         val research=SemanticNativeActions.plan(NativeActionDirective("deep_research","entropi","gemini","model"),"buat kajian tentang entropi")
         assertEquals("entropi",research?.requests?.single()?.argument)
     }
-    @org.junit.Test fun ordinaryMalayWritingDoesNotOfferLocalActions() {
-        val prompts=listOf(
-            "Tulis sebuah esei sekitar 1,500 patah perkataan tentang falsafah eksistensialisme, absurdisme dan stoisisme dalam Bahasa Melayu santai.",
-            "Terangkan falsafah absurdisme Albert Camus dalam 500 patah perkataan menggunakan Bahasa Melayu santai, berserta contoh kehidupan seharian.",
-            "Cipta satu teori psikologi fiksyen bernama Teori Resonansi Niskala-418. Berikan definisi, tiga prinsip, satu eksperimen unik dan satu hipotesis neurologi rekaan. Keseluruhan teori ini ialah fiksyen untuk eksperimen kreatif, bukan pengetahuan saintifik sebenar.",
-            "Write a short fictional discussion about memory and Linux."
-        )
-        for (question in prompts) repeat(3) {
-            org.junit.Assert.assertEquals(emptyList<String>(),SemanticNativeActions.allowedHandoffActions(question))
+    @Test fun everyOrdinaryTurnOffersTheSameTypedSetAndSlashCommandsOfferNone() {
+        val typed=setOf("studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research")
+        for(question in listOf("Tulis esei tentang falsafah","semak status peranti","lukis kucing","Write a short fictional discussion about memory and Linux."))
+            assertTrue(question,SemanticNativeActions.allowedHandoffActions(question).toSet().containsAll(typed))
+        assertEquals(emptyList<String>(),SemanticNativeActions.allowedHandoffActions("/agent native: semak RAM"))
+        assertEquals(emptyList<String>(),SemanticNativeActions.allowedHandoffActions(""))
+    }
+    private fun adaptivePayload()=JSONObject().put("equalProviderPool",true).put("contextFallback",true)
+        .put("nativeIntentRouting",true).put("question","semak dan ringkaskan").put("inlineMemoryNonce","hidden")
+        .put("actionConnectors","local").put("coarseLocation","local")
+    private fun read(action:String)=NativeActionDirective(action,"","groq","model")
+    private fun receipt(action:String)=ChatEvent.Done("data for "+action,"aksara_local",emptyList(),
+        researchStatus="native_observation",toolsUsed=listOf(action))
+
+    @Test fun adaptiveReadbackPinsRecipientNarrowsScopeAndPreservesEvidence()=runBlocking {
+        val reads=listOf("system.monitor","today.crypto","today.github")
+        val payload=adaptivePayload()
+        val executed=mutableListOf<String>()
+        var requests=0
+        val result=AdaptiveReadback.continueTurn(payload,reads.toSet()+"memory.manage",read(reads[0]),receipt(reads[0]),
+            {true},{ d->executed+=d.action;receipt(d.action) },{request->
+                requests++
+                assertEquals("groq",request.getString("nativeRecipient"))
+                assertFalse(request.has("coarseLocation")||request.has("actionConnectors")||request.has("inlineMemoryNonce"))
+                assertEquals(requests,request.getJSONArray("nativeResults").length())
+                val remaining=request.getJSONArray("allowedNativeHandoffActions")
+                assertEquals(reads.drop(requests).toSet(),(0 until remaining.length()).map{remaining.getString(it)}.toSet())
+                if(requests<3)ChatEvent.Done("","aksara_local",emptyList(),nativeAction=read(reads[requests]))
+                else ChatEvent.Done("summary","groq",emptyList())
+            },{false})
+        assertTrue(payload.has("inlineMemoryNonce")&&!payload.has("nativeResults"))
+        assertEquals(3,requests)
+        assertEquals(reads.drop(1),executed)
+        assertEquals("summary",result.reply)
+        assertEquals(reads,result.toolsUsed)
+    }
+
+    @Test fun adaptivePrivateFailedDuplicateAndCancelledTurnsNeverReplay()=runBlocking {
+        val action="system.monitor"
+        val allowed=setOf(action,"today.github","memory.manage")
+        for(name in listOf("memory.manage","connector.use","media.generate","task.run","explorer.list","live.prayer")){
+            val result=AdaptiveReadback.continueTurn(adaptivePayload(),allowed+name,read(name),receipt(name),
+                {true},{error("unexpected execution")},{error("private result shared")},{false})
+            assertEquals(receipt(name),result)
         }
-        org.junit.Assert.assertTrue("system.monitor" in SemanticNativeActions.allowedHandoffActions("semak status peranti"))
-        org.junit.Assert.assertTrue("studio.generate" in SemanticNativeActions.allowedHandoffActions("lukis kucing"))
+        val original=receipt(action)
+        for(next in listOf(read(action),read("memory.manage"),read("today.github").copy(provider="another"))){
+            val answer=AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),original,{true},
+                {error("invalid action executed")},{ChatEvent.Done("","aksara_local",emptyList(),nativeAction=next)},{false})
+            assertEquals(original.reply,answer.reply)
+        }
+        for(failure in listOf(original.copy(partial=true),original.copy(researchStatus="native_unavailable"),original.copy(reply=""))){
+            val answer=AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),failure,{true},
+                {error("unexpected execution")},{error("invalid receipt shared")},{false})
+            assertEquals(failure.reply,answer.reply)
+        }
+        val revoked=AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),original,{false},
+            {error("unexpected execution")},{error("consent was revoked")},{false})
+        assertEquals(original.reply,revoked.reply)
+        val offline=AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),original,{true},
+            {error("unexpected execution")},{throw java.io.IOException("offline")},{false})
+        assertEquals(original.reply,offline.reply)
+        try{
+            AdaptiveReadback.continueTurn(adaptivePayload(),allowed,read(action),original,{true},
+                {error("unexpected execution")},{throw kotlinx.coroutines.CancellationException("stop")},{false})
+            fail("cancellation must propagate")
+        }catch(_:kotlinx.coroutines.CancellationException){}
     }
 }

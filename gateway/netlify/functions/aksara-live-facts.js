@@ -6,26 +6,6 @@ const WEATHER_URL="https://api.open-meteo.com/v1/forecast";
 const GEOCODE_URL="https://geocoding-api.open-meteo.com/v1/search";
 const DETECT_URL="https://solat.my/api/detect";
 const JAKIM_URL="https://www.e-solat.gov.my/index.php";
-const TEMPORAL=/\b(?:esok|besok|hari\s+(?:ini|ni)|malam\s+(?:ini|ni)|sekarang|today|tomorrow|tonight|pagi\s+(?:ini|ni))\b/i;
-const WEATHER=/\b(?:cuaca|ramalan\s+cuaca|weather|forecast|suhu|hujan)\b/i;
-const PRAYER=/\b(?:waktu\s+solat|solat|sembahyang|isyak|isya|maghrib|subuh|asar|zohor|dzuhur|dhuhr)\b/i;
-function classify(question){
- const q=String(question||"").trim().toLowerCase();
- if(!q||q.length>450||/[\r\n]/.test(q)||/\b(?:jangan|tanpa|without|do not|don't|puisi|cerita|skrip|kod|bandingkan)\b/i.test(q)||/\b(?:apa\s+maksud|erti|definisi|sejarah|kenapa|mengapa|cara\s+kira|formula|hukum|teori)\b/i.test(q))return null;
- // The deterministic shortcut must not consume a second task or select just one of several prayers.
- if(/[;]|\?\s*\S|\b(?:kemudian|then|selepas itu|juga|also|berita|news|github|senaraikan|list|coding|code)\b/i.test(q)||
-    (WEATHER.test(q)&&PRAYER.test(q))||/\b(?:dan|and|serta)\s+(?:cari|search|apa|what|bagaimana|how|terangkan|explain|bandingkan|semak|check|buat|write|tulis|bina)\b/i.test(q))return null;
- const namedPrayers=[/\b(?:isyak|isya)\b/i,/\bmaghrib\b/i,/\bsubuh\b/i,/\b(?:zohor|dzuhur|dhuhr)\b/i,/\basar\b/i];
- if(namedPrayers.filter(re=>re.test(q)).length>1)return null;
- if(WEATHER.test(q)&&(TEMPORAL.test(q)||/ramalan|forecast|weather\s+(?:in|at)/i.test(q)))
-   return {kind:"weather",when:/\b(?:esok|besok|tomorrow)\b/i.test(q)?"tomorrow":/\b(?:sekarang|right now|current)\b/i.test(q)&&!/\b(?:ramalan|forecast)\b/i.test(q)?"current":"today"};
- if(PRAYER.test(q)&&(/\b(?:jam|pukul|berapa|waktu|bila|time)\b/i.test(q)||TEMPORAL.test(q)))
-   return {kind:"prayer",when:/\b(?:esok|besok|tomorrow)\b/i.test(q)?"tomorrow":"today",
-     prayer:/\b(?:isyak|isya)\b/i.test(q)?"isyak":/\bmaghrib\b/i.test(q)?"maghrib":
-       /\bsubuh\b/i.test(q)?"subuh":/\b(?:zohor|dzuhur|dhuhr)\b/i.test(q)?"zohor":
-       /\basar\b/i.test(q)?"asar":null};
- return null;
-}
 function malaysiaDate(when="today",now=new Date()){
  // ISO date in MY timezone without depending on Netlify worker's UTC timezone.
  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
@@ -33,22 +13,6 @@ function malaysiaDate(when="today",now=new Date()){
  const yyyyMmDd=p.year+"-"+p.month+"-"+p.day;
  if(when!=="tomorrow")return yyyyMmDd;
  return new Date(Date.parse(yyyyMmDd+"T00:00:00Z")+86400000).toISOString().slice(0,10);
-}
-function cityFromText(question){
- const q=String(question||"").trim();
- const found=q.match(/\b(?:di|kat|dekat|sekitar|area|untuk|in|at)\s+([a-zA-Z][a-zA-Z\s.'-]{2,55})/i);
- if(!found)return "";
- const city=found[1].replace(/\b(?:esok|besok|tomorrow|hari ini|hari ni|today|malam ini|malam ni|jam berapa|pukul berapa|sekarang|terkini|right now)\b.*$/i,"").replace(/[?.!,]+$/,"").trim().slice(0,55);
- return /^(?:sini|situ|kawasan aku|lokasi aku|tempat aku|here|my location)$/i.test(city)?"":city;
-}
-function resumeLocation(question,history){
- const city=String(question||"").trim();
- if(classify(city)||!/^[a-zA-ZÀ-ÿ\s.'-]{3,60}$/.test(city)||!Array.isArray(history))return city;
- const priorAssistant=[...history].reverse().find(x=>x?.role==="assistant"&&typeof x.content==="string");
- if(!priorAssistant||!/perlukan kawasan|nyatakan bandar/i.test(priorAssistant.content))return city;
- const priorUser=[...history].reverse().find(x=>x?.role==="user"&&typeof x.content==="string");
- if(!priorUser||!classify(priorUser.content))return city;
- return priorUser.content+" di "+city;
 }
 function safeCoords(coarse){
  const a=Number(coarse?.latitude),b=Number(coarse?.longitude);
@@ -80,8 +44,8 @@ async function memo(key,ttl,fn,now=Date.now()){
  cache.set(key,{at:now,value});
  return value;
 }
-async function locate(question,coarseLocation,options){
- const city=cityFromText(question);
+async function locate(placeName,coarseLocation,options){
+ const city=String(placeName||"").trim().slice(0,55);
  if(!city)return safeCoords(coarseLocation);
  const url=GEOCODE_URL+"?name="+encodeURIComponent(city)+"&count=5&countryCode=MY&language=en";
  const data=await getJson(url,options);
@@ -101,15 +65,22 @@ function formatTime(value){
  if(hour>23||minute>59)return null;
  return ((hour+11)%12+1)+":"+match[2]+" "+(hour<12?"pagi":hour<19?"petang":"malam");
 }
-async function answer(question,{coarseLocation,signal,fetchImpl=fetch,now=new Date()}={}){
- const intent=classify(question);
- if(!intent)return null;
+// The provider selects live.weather / live.prayer through the structured intent call; this module only
+// executes that validated request against the public sources. No wording of the message is inspected here.
+const ZONE=/^[A-Z]{3}0[1-9]$/;
+const KINDS=new Set(["weather","prayer"]),WHENS=new Set(["today","tomorrow","current"]),PRAYERS=new Set(["subuh","zohor","asar","maghrib","isyak"]);
+async function answer(intent,{coarseLocation,signal,fetchImpl=fetch,now=new Date()}={}){
+ if(!intent||!KINDS.has(intent.kind)||!WHENS.has(intent.when)||intent.kind==="prayer"&&intent.when==="current"||intent.prayer&&!PRAYERS.has(intent.prayer))return null;
+ // A JAKIM zone resolved on the device (precise detection, never leaves as coordinates) is prayer-only.
+ const deviceZone=intent.kind==="prayer"&&!intent.place&&typeof intent.zone==="string"&&ZONE.test(intent.zone)?intent.zone:null;
+ if(intent.zone!==undefined&&intent.zone!==null&&intent.zone!==""&&!deviceZone)return null;
  const options={fetchImpl,signal};
  let place;
- try{place=await locate(question,coarseLocation,options);}
+ if(deviceZone)place={name:"zon "+deviceZone,zone:deviceZone};
+ else try{place=await locate(intent.place,coarseLocation,options);}
  catch(e){if(signal?.aborted)throw e;return {status:"location_unavailable",reply:"Aku belum dapat sahkan lokasi daripada sumber geografi. Cuba nyatakan bandar Malaysia yang lebih khusus.",sources:[],toolsUsed:[]};}
  if(!place)return answerMissing();
- const day=malaysiaDate(intent.when,now);
+ const day=malaysiaDate(intent.when==="tomorrow"?"tomorrow":"today",now);
  try{
    if(intent.kind==="weather"){
      if(intent.when==="current"){
@@ -138,7 +109,7 @@ async function answer(question,{coarseLocation,signal,fetchImpl=fetch,now=new Da
        ". Sumber: Open-Meteo. Ini ramalan, bukan jaminan keadaan sebenar.",
        sources:[{title:"Open-Meteo Forecast API",url:"https://open-meteo.com/en/docs"}],toolsUsed:["open_meteo"]};
    }
-   const zone=await memo("zone:"+place.lat+":"+place.lon,6*3600000,async()=>{
+   const zone=place.zone||await memo("zone:"+place.lat+":"+place.lon,6*3600000,async()=>{
      const data=await getJson(DETECT_URL+"?latitude="+place.lat+"&longitude="+place.lon,options);
      const detected=decodeZone(data);
      if(!detected)throw new Error("invalid_zone");
@@ -165,7 +136,7 @@ async function answer(question,{coarseLocation,signal,fetchImpl=fetch,now=new Da
    if(times.some(x=>!x.time))throw new Error("invalid_prayer_time");
    return {status:"verified",reply:"Waktu solat "+(intent.prayer?names[intent.prayer]:"")+" untuk "+place.name+
      " (zon "+zone+") pada "+day+": "+times.map(x=>x.name+" "+x.time).join(", ")+
-     ". Sumber: e-Solat JAKIM. Zon disahkan daripada lokasi anggaran.",
+     ". Sumber: e-Solat JAKIM. "+(place.zone?"Zon dikesan pada peranti.":"Zon disahkan daripada lokasi anggaran."),
      sources:[{title:"Jadual waktu solat JAKIM ("+zone+")",url}],toolsUsed:["jakim_esolat","zone_detection"]};
  }catch(e){
    if(signal?.aborted)throw e;
@@ -175,4 +146,4 @@ async function answer(question,{coarseLocation,signal,fetchImpl=fetch,now=new Da
      sources:[],toolsUsed:[]};
  }
 }
-module.exports={classify,resumeLocation,malaysiaDate,cityFromText,safeCoords,decodeZone,formatTime,answer};
+module.exports={malaysiaDate,safeCoords,decodeZone,formatTime,answer};

@@ -298,7 +298,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                         catch(_:Exception){status="Access not enabled"}
                         finally{working=false}
                     }
-                },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&readable&&my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED&&allowedBudget!=null&&allowedCalls!=null)
+                },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&readable&&allowedBudget!=null&&allowedCalls!=null)
             }
             if(saved!=null)AksaraButton(uiLabel("Remove Key","Buang kunci"),{
                 val id=selected;working=true

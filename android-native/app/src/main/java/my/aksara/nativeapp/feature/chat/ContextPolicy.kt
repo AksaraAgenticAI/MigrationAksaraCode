@@ -66,18 +66,6 @@ object ContextPolicy {
     private val malayLocale = Locale.forLanguageTag("ms-MY")
     private fun tokens(text:String):Set<String> = conceptTokenPattern.findAll(text.lowercase(malayLocale))
         .map { it.value }.filter { it !in stop }.toSet()
-    private val sessionFirstPattern=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:pertama|mula-mula)(?:\s+(?:aku|saya|ku))?(?:\s+(?:(?:dalam|di)\s+)?(?:sesi|chat|perbualan)(?:\s+(?:ini|ni))?)?|what was my first (?:message|question)(?: in this (?:chat|session|conversation))?)$""",RegexOption.IGNORE_CASE)
-    private val sessionLastPattern=Regex("""^(?:(?:apa|apakah)\s+(?:mesej|message|soalan|pesanan)\s+(?:terakhir|sebelum ini|sebelum ni|tadi)(?:\s+(?:aku|saya|ku))?|what was my (?:last|previous) (?:message|question))$""",RegexOption.IGNORE_CASE)
-    /** Exact active-session recall uses the on-device conversation, not a provider's selected context. */
-    internal fun sessionRecall(messages:List<Message>,question:String):String? {
-        val q=question.trim().trimEnd('?','.','!').trim()
-        val isFirst=sessionFirstPattern.matches(q)
-        if(!isFirst&&!sessionLastPattern.matches(q))return null
-        val eligible: (Message) -> Boolean = { it.role=="user"&&!it.incomplete&&it.text.isNotBlank() }
-        val match=if(isFirst)messages.firstOrNull(eligible) else messages.lastOrNull(eligible)
-        return if(match==null)"Tiada mesej pengguna terdahulu dalam sesi ini." else
-            (if(isFirst)"Mesej pertama kau dalam sesi ini:" else "Mesej pengguna sebelum ini:")+"\n\n"+match.text
-    }
     fun selectHistory(messages:List<Message>,question:String,maxChars:Int=28_000,maxTurns:Int=24,fillSpare:Boolean=true):List<Message> {
         val eligible=messages.filter { !it.incomplete && it.text.isNotBlank() && it.role in setOf("user","assistant") }
         // Rank the complete eligible session; limit the delivered context,

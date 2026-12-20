@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import androidx.compose.ui.test.*
@@ -239,23 +241,25 @@ class WorkspaceTouchRegressionTest {
                 WorkspaceExecutionDialog(listOf(WorkspaceActivity("Ubuntu","Installing")),chat,onStop={},onClose={})
             }
         }
-        compose.onNodeWithText("Generating response").assertIsDisplayed()
-        compose.onNodeWithText("Deep Reasoning").assertIsDisplayed()
-        compose.onNodeWithTag("live-execution-timer").assertIsDisplayed()
-        compose.onNodeWithText("Exa").assertIsDisplayed()
-        compose.onNodeWithText("Web search").assertIsDisplayed()
-        compose.onNodeWithText("mcp.scope").assertDoesNotExist()
-        compose.onNodeWithText("Strategy:",substring=true).assertDoesNotExist()
-        compose.onNodeWithText("Effort:",substring=true).assertDoesNotExist()
-        compose.onNodeWithText("Waiting").assertIsDisplayed()
-        val ubuntu=compose.onNodeWithText("Ubuntu").getUnclippedBoundsInRoot()
-        val dreaming=compose.onNodeWithText("Dreaming Memory").getUnclippedBoundsInRoot()
+        // The clickable glass modal merges descendant semantics. Inspect each rendered row.
+        fun label(text: String) = compose.onNodeWithText(text, useUnmergedTree = true)
+        label("Generating response").assertIsDisplayed()
+        label("Deep Reasoning").assertIsDisplayed()
+        compose.onNodeWithTag("live-execution-timer", useUnmergedTree = true).assertIsDisplayed()
+        label("Exa").assertIsDisplayed()
+        label("Web search").assertIsDisplayed()
+        label("mcp.scope").assertDoesNotExist()
+        compose.onNodeWithText("Strategy:",substring=true,useUnmergedTree=true).assertDoesNotExist()
+        compose.onNodeWithText("Effort:",substring=true,useUnmergedTree=true).assertDoesNotExist()
+        label("Waiting").assertIsDisplayed()
+        val ubuntu=label("Ubuntu").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val dreaming=label("Dreaming Memory").assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue("Dreaming must be last even with simultaneous operations",dreaming.top>=ubuntu.bottom)
         compose.runOnIdle{chat=chat.copy(responsePhase="dreaming_memory",dreamingExecutionStatus="running")}
-        compose.onNodeWithText("Processing").assertIsDisplayed()
-        compose.onNodeWithText("Waiting").assertDoesNotExist()
+        label("Processing").assertIsDisplayed()
+        label("Waiting").assertDoesNotExist()
         compose.runOnIdle{chat=chat.copy(dreamingExecutionStatus=null)}
-        compose.onNodeWithText("Dreaming Memory").assertDoesNotExist()
+        label("Dreaming Memory").assertDoesNotExist()
     }
     @Test fun dynamicIslandFitsShortStatusAndRetainsLongAmbientWidth(){
         var status by mutableStateOf<String?>("Working")
@@ -285,12 +289,13 @@ class WorkspaceTouchRegressionTest {
         assertTrue("Compact status must not fill its slot",compact.width<wide.width)
         assertTrue("Compact capsule remains centered",kotlin.math.abs((compact.left+compact.right-wide.left-wide.right).value)<2f)
     }
-    @Test fun dynamicIslandStatusTimerAndStopKeepSingleLineGeometry(){
+    @Test fun dynamicIslandWrapsStatusWithoutClippingTimerOrStop(){
         val now=36_000_001L
+        var stops=0
         compose.setContent {
             GlassTestHost {
             androidx.compose.foundation.layout.Box(Modifier.width(280.dp)){
-                WorkspaceLiveActivity(false,chat=ChatState(loaded=true,busy=true),onStop={},
+                WorkspaceLiveActivity(false,chat=ChatState(loaded=true,busy=true),onStop={stops++},
                     extra=listOf(WorkspaceActivity("Chat","Sara Personal Assistant · Running native tools",UnifiedNotificationEngine.Identity.SARA,startedAtElapsedMs=1L)),
                     forceVisible=true,clockNow={now})
             }
@@ -298,12 +303,28 @@ class WorkspaceTouchRegressionTest {
         }
         val status=compose.onNodeWithText("Running native tools",useUnmergedTree=true)
         status.assertIsDisplayed()
-        assertTrue("Status must stay on one line",status.fetchSemanticsNode().size.height<with(compose.density){30.dp.roundToPx()})
+        val layouts = mutableListOf<TextLayoutResult>()
+        status.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout ->
+            assertTrue(getLayout(layouts))
+        }
+        val layout = layouts.single()
+        assertTrue("Long status must wrap at 280dp", layout.lineCount > 1)
+        assertTrue("Wrapped status must show every line", !layout.hasVisualOverflow)
         val timer=compose.onNodeWithTag("dynamic-island-timer",useUnmergedTree=true)
         timer.assertIsDisplayed()
         timer.assertTextEquals("10:00:00")
         assertTrue("Timer must stay on one line",timer.fetchSemanticsNode().size.height<with(compose.density){30.dp.roundToPx()})
-        compose.onNodeWithContentDescription("Stop operation").assertIsDisplayed()
+        val stop = compose.onNodeWithContentDescription("Stop operation").assertIsDisplayed()
+        val surface = compose.onNodeWithTag("dynamic-island-surface", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val textBounds = status.getUnclippedBoundsInRoot()
+        val timerBounds = timer.getUnclippedBoundsInRoot()
+        val stopBounds = stop.getUnclippedBoundsInRoot()
+        assertTrue("Island must grow with the status", textBounds.top >= surface.top && textBounds.bottom <= surface.bottom)
+        assertTrue("Status must clear the timer", textBounds.right <= timerBounds.left)
+        assertTrue("Timer must clear Stop", timerBounds.right <= stopBounds.left)
+        assertTrue("Stop must fit inside the Island", stopBounds.right <= surface.right)
+        stop.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, stops) }
     }
     @Test fun composerGrowsWithTypingAndShrinksWhenCleared() {
         compose.setContent { AksaraScreen(ChatState(loaded=true)) }

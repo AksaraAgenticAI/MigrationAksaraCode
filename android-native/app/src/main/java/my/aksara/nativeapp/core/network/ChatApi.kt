@@ -26,17 +26,16 @@ import my.aksara.nativeapp.core.storage.SESSION_MESSAGE_MAX_CHARS
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** Validated server decision; never a shell command, URL or permission grant. */
-data class NativeActionDirective(val action:String,val prompt:String,val provider:String,val model:String){
+/** Validated typed proposal; never a shell command, URL or permission grant. A proposal is not authorization. */
+data class NativeActionDirective(val action:String,val prompt:String,val provider:String,val model:String,val args:JSONObject=JSONObject()){
     companion object {
-        private val actions=setOf("chat","studio.generate","studio.history","system.monitor","linux.inventory","explorer.list","provider.health","deep_research","web.read","web.crawl","web.search")
         fun parse(json:JSONObject?):NativeActionDirective?{
             if(json==null)return null
             val action=json.optString("action")
             val prompt=(json.opt("prompt") as? String)?.trim()?:return null
-            if(action !in actions || prompt.length>850 || prompt.any{it.isISOControl()})return null
-            if((action in setOf("studio.generate","deep_research"))!=prompt.isNotBlank())return null
-            return NativeActionDirective(action,prompt,json.optString("provider").take(64),json.optString("model").take(100))
+            val args=NativeActionSchema.args(action,json)?:return null
+            if(!NativeActionSchema.validPrompt(action,prompt))return null
+            return NativeActionDirective(action,prompt,json.optString("provider").take(64),json.optString("model").take(100),args)
         }
     }
 }
@@ -47,7 +46,7 @@ sealed interface ChatEvent {
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
         val thoughtLedger: List<ThoughtEntry> = emptyList(),
-        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false,val partial:Boolean=false) : ChatEvent
+        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val acceptedCoreSkills:List<String>?=null, val nativeAction:NativeActionDirective?=null, val actionTurn:NativeActionTurn?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false,val partial:Boolean=false) : ChatEvent
 }
 class ApiFailure(val status: Int, message: String, val retryAfter: String? = null) : IOException(message)
 internal const val NATIVE_FRAME_MAX_BYTES=1_000_000L
@@ -156,18 +155,19 @@ private val sharedChatClient = my.aksara.nativeapp.core.network.SharedHttp.build
 
 internal fun publicEvidenceEligible(question:String):Boolean{
     if(question.isBlank()||question.length>4000)return false
-    val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
-    return !plan.optBoolean("private")&&(plan.optBoolean("search")||plan.optBoolean("url"))
+    // The explicit /umum command is the owner's request; this only enforces the privacy boundary.
+    return !NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan").optBoolean("private")
 }
 
 // Validate the complete original topic before any angle prompt can truncate it.
 internal fun publicResearchTopicEligible(topic:String):Boolean =
-    topic.isNotBlank()&&topic.length<=1800&&publicEvidenceEligible("Cari web tentang "+topic)
+    topic.isNotBlank()&&topic.length<=1800&&
+        !NativeRequestPolicy.prepare(JSONObject().put("question",topic)).getJSONObject("nativePlan").optBoolean("private")
 
 internal fun publicEvidencePayload(question:String):JSONObject {
     require(publicEvidenceEligible(question)){"Public evidence requires a non-private standalone query."}
     return JSONObject().put("question",question).put("thoughtMode","gelap")
-        .put("contextFallback",false).put("mediaFallback",false)
+        .put("contextFallback",false).put("mediaFallback",false).put("publicEvidence",true)
 }
 
 internal data class TaskInferenceRoute(val provider:String,val model:String){
@@ -212,7 +212,7 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
     }
 }
 class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatClient,
-    private val nativeCore:Boolean = my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED && origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/')),
+    private val nativeCore:Boolean = origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/')),
     private val nativeOrigin:String = if(origin.trimEnd('/') in setOf(BackendRoutes.PRODUCTION,BackendRoutes.configuredOrigin.trimEnd('/'))) my.aksara.nativeapp.BuildConfig.NATIVE_API_ORIGIN else origin) {
     private var personalSession:PersonalInferenceSession?=null
     private var adaptiveVault:PersonalProviderVault?=null

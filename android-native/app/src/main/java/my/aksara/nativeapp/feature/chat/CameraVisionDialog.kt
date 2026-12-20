@@ -1478,7 +1478,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                 if (!selectedVideo && !selectedRaw && studioTab==CameraStudioTab.ANALYZE) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AksaraButton(uiLabel("Analyze","Analisis"), { deliver(uri, mode.prompt().ifBlank { CameraUltimateMode.VISION.prompt() }) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
-                        if (BuildConfig.NATIVE_CORE_ENABLED) AksaraButton(uiLabel("Search","Cari"), { deliver(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
+                        AksaraButton(uiLabel("Search","Cari"), { deliver(uri, CameraUltimateMode.SEARCH.prompt()) }, Modifier.weight(1f), enabled = !saving && !processing && !ocrLoading && !inspecting && !referenceBusy)
                     }
                 }
                 val developSource = if (selectedRaw) selectedOwnedFile else rawBurstFiles.lastOrNull { it.extension == "dng" }
@@ -1751,8 +1751,7 @@ internal fun CameraVisionDialog(onClose: () -> Unit, onCaptured: (List<Uri>, Str
                             (item != CameraUltimateMode.FOCUS_STACK || focusStackAvailable) &&
                             (item != CameraUltimateMode.RAW || ImageCapture.OUTPUT_FORMAT_RAW in outputFormats) &&
                             (item != CameraUltimateMode.RAW_BURST || ImageCapture.OUTPUT_FORMAT_RAW_JPEG in outputFormats) &&
-                            (item != CameraUltimateMode.ULTRA_HDR || ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR in outputFormats) &&
-                            (item != CameraUltimateMode.SEARCH || BuildConfig.NATIVE_CORE_ENABLED)
+                            (item != CameraUltimateMode.ULTRA_HDR || ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR in outputFormats)
                     }
                     val mainModes = listOf(CameraUltimateMode.VIDEO,CameraUltimateMode.PHOTO,CameraUltimateMode.PORTRAIT,CameraUltimateMode.NIGHT,CameraUltimateMode.PRO)
                     val primary=mainModes.filter{it in supportedModes}

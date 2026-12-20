@@ -41,7 +41,7 @@ function fixtures(read){
     !/onActivity=\{[^}]*LocalWorkspaceIslandOpen\.current/.test(s);
   const persona=read(chat+"SaraPersonalAssistant.kt");
   const dispatch=s=>persona.includes('if (isSara(text)) marker.replaceFirst(text.trimStart(), "").trim() else text')&&
-    s.includes("NativeRuntimePlanner.autonomousObservation(routeQuestion)")&&s.includes("SaraPersonalAssistant.request(question)")&&s.includes('"user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note')&&
+    s.includes("NativeExecutionIntent.matches(routeQuestion)")&&s.includes("SaraPersonalAssistant.request(question)")&&s.includes('"user", (displayQuestion?.takeIf{it.isNotBlank()}?:question)+note')&&
     ["AutonomousCore.isRequest","LocalChatRoute.requested"].every(owner=>s.includes(owner+"(routeQuestion)"))&&s.includes("McpChatTools.explicitRequest(mcpQuestion)")&&
     s.includes("memoryQuestion=if(localOnly)LocalChatRoute.question(routeQuestion) else routeQuestion")&&
     s.includes("publicQuestion, publicOnly, isolatedContext, acceptedAmbient, inferenceHistory")&&guarded(s);

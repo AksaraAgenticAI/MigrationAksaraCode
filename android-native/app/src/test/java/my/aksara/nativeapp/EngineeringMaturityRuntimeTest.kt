@@ -15,8 +15,11 @@ class EngineeringMaturityRuntimeTest {
         assertNull(ChatFailurePolicy.retrySeconds("not a date"))
         assertTrue(ChatFailurePolicy.recovery(429).contains("had kadar"))
     }
-    @Test fun informalMalayNormalizesOnlyForPlanning() {
-        assertEquals("boleh semak sekarang",NativeCognitivePlan.normalizeIntent("bole semak skrg"))
+    @Test fun planningReadsNoWording() {
+        // Search, URL reads and tools are never decided from phrases: the plan carries owner mode and size only.
+        val plan=NativeCognitivePlan.plan("cari sumber awam: sejarah https://example.org/page","low")
+        assertEquals("direct",plan.reasoning)
+        assertEquals(1600,plan.budget)
     }
     @Test fun constrainedInferenceDoesNotLeakPermitOnCancellation()=runBlocking {
         NativeInferenceScheduler.configure{1}

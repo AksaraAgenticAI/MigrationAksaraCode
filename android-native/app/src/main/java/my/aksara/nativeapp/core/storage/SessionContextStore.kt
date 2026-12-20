@@ -15,7 +15,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Separate encrypted session summary and owner-controlled memory (default ON). Old conversation.enc format is untouched. */
+/** Separate encrypted session summary and owner-controlled memory (default ON). */
 data class ThoughtEntry(val idea:String, val status:String)
 internal object NativeMemoryDefaults {
     const val ENABLED = true

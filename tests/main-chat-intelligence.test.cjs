@@ -290,8 +290,8 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
  assert.match(vm,/publicOnly, personalSession != null, effective/);
  assert.match(transport,/publicOnly&&hasPersonalSession&&api.canSharePublicResearchTopic\(publicQuestion\)&&publicEvidenceEligible\(publicQuestion\)/);
  assert.match(transport,/DeepResearchEngine.collaboratePublic\(api,publicQuestion\)/);
- assert.match(vm,/SemanticNativeActions.personalCandidate\(routeQuestion\)!=null/);
- assert.match(vm,/SemanticNativeActions.personalPlan\(it,routeQuestion\)/);
+ assert.doesNotMatch(vm,/personalCandidate|personalPlan/);
+ assert.doesNotMatch(read("feature/chat/SemanticNativeActions.kt"),/Regex\(/);
  assert.match(vm,/contextMaintenance\.review\(api,question,finished,previous,user,assistant,payload,\s*hasPersonalSession\s*=\s*personalSession\s*!=\s*null,isCurrentRequest=current\)/);
  assert.match(read("feature/chat/ChatContextMaintenance.kt"),/!hasPersonalSession&&AdaptivePoolConsent\.allowed\(app\)&&AksaraReflection\.eligible/);
  assert.match(wire,/followRedirects\(false\)\.followSslRedirects\(false\)/);

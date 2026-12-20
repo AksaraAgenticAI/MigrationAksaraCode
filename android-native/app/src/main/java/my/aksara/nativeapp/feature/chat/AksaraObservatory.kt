@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.runCatchingCancellable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,7 +73,7 @@ internal object ObservatoryPolicy {
             when(route){
                 "linux-observe"->if(AksaraLinuxRuntime.installed(context))"Kali disahkan dipasang" else "Kali belum disahkan"
                 "explorer"->if(File(context.filesDir,"linux-workspace").isDirectory)"Direktori workspace tersedia" else "Workspace belum tersedia"
-                "studio-observe","studio"->runCatching{my.aksara.nativeapp.feature.studio.StudioHistoryStore(context).list().size.toString()+" rekod imej setempat"}.getOrElse{"Sejarah tidak dapat dibaca"}
+                "studio-observe","studio"->runCatchingCancellable{my.aksara.nativeapp.feature.studio.StudioHistoryStore(context).list().size.toString()+" rekod imej setempat"}.getOrElse{"Sejarah tidak dapat dibaca"}
                 else->null
             }
         }

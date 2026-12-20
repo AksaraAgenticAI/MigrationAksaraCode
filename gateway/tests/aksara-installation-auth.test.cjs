@@ -75,11 +75,19 @@ test("studio quota is keyed by installation and lease cap is configurable",async
  const now=Date.now();
  const a=Auth.mint(env(),now).token,b=Auth.mint(env(),now).token;
  const ev=t=>({headers:{"x-nf-client-connection-ip":"203.0.113.9","x-aksara-installation":t}});
- const saved={...process.env};Object.assign(process.env,env(),{STUDIO_MAX_LEASES:"3"});
+ const saved={...process.env};Object.assign(process.env,env(),{STUDIO_MAX_LEASES:"3",STUDIO_HASH_SALT:"test-salt-0123456789abcdef"});
  try{
   await Quota.reserve(ev(a),10,"image",{store,now});await Quota.reserve(ev(b),10,"image",{store,now});await Quota.reserve(ev(a),10,"image",{store,now});
   await assert.rejects(()=>Quota.reserve(ev(b),10,"image",{store,now}),e=>e.status===429);
   const day=JSON.parse([...state.values()][0]);
   assert.equal(Object.keys(day.users).length,2,"two installations behind one IP keep separate allowances");
- }finally{for(const k of ["AKSARA_AUTH_SECRET","STUDIO_MAX_LEASES"])if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k];}
+ }finally{for(const k of ["AKSARA_AUTH_SECRET","STUDIO_MAX_LEASES","STUDIO_HASH_SALT"])if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k];}
+});
+
+test("Studio quota refuses to run without a dedicated salt and never falls back to a provider credential",async()=>{
+ const store={getWithMetadata:async()=>null,setJSON:async()=>({modified:true})};
+ const ev={headers:{"x-nf-client-connection-ip":"203.0.113.9"}};
+ const saved={...process.env};delete process.env.STUDIO_HASH_SALT;process.env.CLOUDFLARE_API_TOKEN="provider-credential-must-not-be-used";
+ try{await assert.rejects(()=>Quota.reserve(ev,10,"image",{store,now:Date.now()}),e=>e.status===503&&/STUDIO_HASH_SALT/.test(e.message));}
+ finally{for(const k of ["STUDIO_HASH_SALT","CLOUDFLARE_API_TOKEN"])if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k];}
 });

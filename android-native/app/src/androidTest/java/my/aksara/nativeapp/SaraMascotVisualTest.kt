@@ -40,6 +40,7 @@ import my.aksara.nativeapp.feature.chat.SaraMascot
 import my.aksara.nativeapp.feature.chat.LocalSaraCharacterOwner
 import my.aksara.nativeapp.feature.chat.SaraCharacterOwner
 import my.aksara.nativeapp.feature.chat.SaraCharacterLayer
+import my.aksara.nativeapp.feature.chat.SaraMotionSpec
 import my.aksara.nativeapp.feature.chat.SaraMotionState
 import my.aksara.nativeapp.feature.chat.ChatState
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceActivity
@@ -176,13 +177,25 @@ class SaraMascotVisualTest {
                 val island = compose.onNodeWithTag("sara-production-host").captureToImage().asAndroidBitmap()
                 File(output, "sara-island-$theme.png").outputStream().use { check(island.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 island.recycle()
-                compose.runOnIdle { islandVisible = false; completedRequests += 1 }
-                compose.mainClock.advanceTimeBy(220L)
-                compose.waitForIdle()
-                val completion = compose.onNodeWithTag("sara-mascot-completed",useUnmergedTree=true).captureToImage().asAndroidBitmap()
-                File(output, "sara-completion-$theme.png").outputStream().use { check(completion.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-                completion.recycle()
-                compose.mainClock.advanceTimeBy(800L)
+                // Automatic idling can finish the bounce while the Island is shrinking.
+                // Sample the shared character after undocking, before the completion pulse expires.
+                val clock = compose.mainClock
+                val autoAdvance = clock.autoAdvance
+                clock.autoAdvance = false
+                try {
+                    compose.runOnUiThread { islandVisible = false; completedRequests += 1 }
+                    val pulseMs = SaraMotionSpec.COMPLETION_BOUNCE_MS.toLong()
+                    clock.advanceTimeBy(pulseMs * 3 / 4)
+                    compose.waitForIdle()
+                    val completed = compose.onNodeWithTag("sara-mascot-completed", useUnmergedTree = true)
+                    completed.assertIsDisplayed()
+                    val completion = completed.captureToImage().asAndroidBitmap()
+                    File(output, "sara-completion-$theme.png").outputStream().use { check(completion.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                    completion.recycle()
+                    clock.advanceTimeBy(pulseMs)
+                } finally {
+                    clock.autoAdvance = autoAdvance
+                }
                 compose.waitForIdle()
                 compose.onNodeWithTag("sara-mascot-idle",useUnmergedTree=true).assertIsDisplayed()
                 compose.onNodeWithContentDescription("Sara activity").assertDoesNotExist()

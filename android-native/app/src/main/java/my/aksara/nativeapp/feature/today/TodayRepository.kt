@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.today
 
+import my.aksara.nativeapp.core.runCatchingCancellable
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -473,13 +474,20 @@ internal class TodayRepository(context:Context) {
         return best ?: throw (lastError ?: IllegalStateException("Jadual solat tidak tersedia"))
     }
 
-    suspend fun prayer(location:Location,force:Boolean=false):TodayFeed<TodayPrayer> {
+    // Zone detection needs ~10 m precision near JAKIM boundaries; coordinates go only to the zone service.
+    private suspend fun detectZone(location:Location,force:Boolean):TodayFeed<String> {
         val lat=String.format(Locale.US,"%.4f",location.latitude)
         val lon=String.format(Locale.US,"%.4f",location.longitude)
         // Independent zone cache survives timetable refresh failures and midnight.
-        val detected=cached("prayer-zone:$lat:$lon",24L*60*60_000L,force,TodayParsers::zone) {
+        return cached("prayer-zone:$lat:$lon",24L*60*60_000L,force,TodayParsers::zone) {
             request("https://solat.my/api/detect?latitude="+lat+"&longitude="+lon)
         }
+    }
+    /** JAKIM zone code for the device location, so other lookups can send a zone instead of coordinates. */
+    suspend fun prayerZone(location:Location):String? = detectZone(location,false).value
+
+    suspend fun prayer(location:Location,force:Boolean=false):TodayFeed<TodayPrayer> {
+        val detected=detectZone(location,force)
         val zone=detected.value ?: return TodayFeed(null,false,null,error=detected.error)
         val result=prayerByZone(zone,force)
         return if(detected.freshness==TodayFreshness.STALE && result.value!=null)
@@ -532,12 +540,12 @@ internal class TodayRepository(context:Context) {
             val commits=JSONArray(request(base+"/commits?sha="+encoded+"&per_page=1"))
             require(commits.length()>0) { "Tiada commit" }
             // CI may be temporarily unavailable; preserve the real commit and mark CI unknown.
-            val runs=runCatching {
+            val runs=runCatchingCancellable {
                 JSONObject(request(base+"/actions/runs?branch="+encoded+"&head_sha="+commits.getJSONObject(0).getString("sha")+"&per_page=30"))
                     .optJSONArray("workflow_runs") ?: JSONArray()
             }.getOrDefault(JSONArray())
             // Public events are optional: rate limits must not hide a confirmed commit.
-            val events=runCatching {
+            val events=runCatchingCancellable {
                 JSONArray(request(base+"/events?per_page=30"))
             }.getOrDefault(JSONArray())
             val payload=JSONObject().put("branch",branch).put("commits",commits).put("workflow_runs",runs).put("events",events)

@@ -10,76 +10,26 @@ import java.time.format.DateTimeFormatter
 internal object NativeEpisodicMemory {
     data class Request(val topic:String,val cloud:Boolean)
     data class Hit(val at:Long,val user:String,val answer:String,val score:Int)
-    fun request(question:String,newSession:Boolean=false):Request?{
-        val q=LiveExecutionIntent.memoryQuestion(question).trim()
-        val prefix=when{
-            q.startsWith("ingat sesi lama:",true)->"ingat sesi lama:"
-            q.startsWith("rujuk sesi lama:",true)->"rujuk sesi lama:"
-            else->{
-                // Natural, explicitly historical recall remains local, just like "ingat sesi lama".
-                // No cloud disclosure is implied by asking about a prior chat.
-                val match=Regex("""^(?:apa|apakah|what is|what was)\s+(.{3,120}?)\s+(?:yang\s+(?:aku|saya)\s+(?:minta\s+kau\s+ingat|berikan|sebut|beritahu)\s+(?:dalam\s+)?(?:perbualan|sesi|chat)\s+(?:sebelum ini|sebelum ni|terdahulu|lepas)|(?:i told you|i asked you to remember) in (?:a |the )?(?:previous|earlier) (?:chat|conversation|session))[?.! ]*$""",RegexOption.IGNORE_CASE).matchEntire(q)
-                if(match!=null)return Request(match.groupValues[1].trim(),false)
-                val topic=Regex("""^(?:ingat(?:\s+lagi|\s+semula)?|recall|remember)\s+(?:apa\s+yang\s+)?(?:kita\s+(?:bincang(?:kan)?|sembang|discussed)\s+(?:tentang\s+|pasal\s+|about\s+)?)?(.{3,120}?)\s+(?:dalam\s+)?(?:sesi|chat|perbualan|conversation)\s+(?:lepas|lama|sebelum ini|sebelum ni|terdahulu|ago|before)[?.! ]*$""",RegexOption.IGNORE_CASE).matchEntire(q)
-                if(topic!=null)return Request(topic.groupValues[1].trim(),false)
-                val discussion=Regex("""^(?:apa|apakah)\s+yang\s+kita\s+(?:bincang(?:kan)?|sembang|sebut)\s+(?:tentang|pasal|mengenai)\s+(.{3,120}?)\s+(?:dalam\s+)?(?:sesi|chat|perbualan)\s+(?:lepas|lama|sebelum ini|sebelum ni|terdahulu)[?.! ]*$""",RegexOption.IGNORE_CASE).matchEntire(q)
-                if(discussion!=null)return Request(discussion.groupValues[1].trim(),false)
-                if(!newSession)return null
-                val implicit=Regex("""^(?:apa|apakah)\s+(.{3,120}?)\s+yang\s+(?:aku|saya)\s+(?:minta\s+kau\s+ingat|berikan|sebut|beritahu)\s+tadi[?.! ]*$""",RegexOption.IGNORE_CASE).matchEntire(q)
-                return implicit?.groupValues?.get(1)?.trim()?.let{Request(it,false)}
-            }
-        }
-        return Request(q.substringAfter(':').trim().take(300),prefix.startsWith("rujuk"))
-    }
-
-    /** Opportunistic local-only recall when a normal owner question has no
-     * relevant saved fact or active turn. Never changes explicit route parsing. */
-    fun implicitRequest(question:String):Request? {
+    /**
+     * Only the two literal command prefixes are parsed here. They are a consent protocol, not intent
+     * detection: `ingat sesi lama:` searches locally and shows the excerpt, `rujuk sesi lama:` lets the
+     * eligible excerpt join the provider request. Every other question, however it is phrased, flows
+     * through the normal pipeline where the E5 index supplies semantically relevant history.
+     */
+    fun request(question:String):Request?{
         val q=question.trim()
-        if(q.length !in 6..400||q.startsWith("/")||NativeSemanticRetrieval.blocksMemory(q))return null
-        val owner=Regex("""\b(?:aku|saya|my|mine|i|kita|we|our)\b""",RegexOption.IGNORE_CASE)
-        val asking=Regex("""^(?:apa(?:kah)?|siapa(?:kah)?|berapa(?:kah)?|mana|bila|what|who|where|when|which|how many|ingat|remember)\b""",RegexOption.IGNORE_CASE)
-        if(!owner.containsMatchIn(q)||(!asking.containsMatchIn(q)&&!q.endsWith("?")))return null
-        val target=implicitTokens(q)
-        return if(target.isEmpty())null else Request(target.joinToString(" "),false)
+        val cloud=when{
+            q.startsWith(LOCAL_PREFIX,true)->false
+            q.startsWith(CLOUD_PREFIX,true)->true
+            else->return null
+        }
+        return Request(q.substringAfter(':').trim().take(300),cloud)
     }
+    private const val LOCAL_PREFIX="ingat sesi lama:"
+    private const val CLOUD_PREFIX="rujuk sesi lama:"
 
-    fun implicitTokens(question:String):Set<String> = ContextPolicy.conceptTokens(question).filterNot{
-        it in setOf("apakah","berapa","siapa","what","which","where","when","mine","ingat","remember","kita","our","nama","name","many","was","were","the","does","did","tadi","dulu","sebelum","last","earlier","tell","told","about","sebut","beritahu","know","sesi","session","chat")
-    }.toSet()
-
-    enum class ArchiveBoundary { FIRST, LAST }
-
-    private val archiveBoundaryMs = Regex("""^(?:apa|apakah|ingat semula)\s+(?:mesej|soalan|pesanan)\s+(pertama|terawal|terakhir|terkini)(?:\s+(?:aku|saya|ku))?\s+(?:dalam\s+(?:semua sesi|semua chat|seluruh arkib|seluruh sejarah)|(?:di|dalam|sejak mula guna) (?:aplikasi aksara|aksara app|app aksara)|merentas sesi|sejak mula)$""", RegexOption.IGNORE_CASE)
-    private val archiveBoundaryEn = Regex("""^what (?:was|is) my (first|earliest|last|latest) (?:message|question) (?:across (?:all )?(?:sessions|chats|conversations)|in (?:my )?(?:entire|full) (?:chat )?history)$""", RegexOption.IGNORE_CASE)
-    private val firstBoundaryTerms = setOf("pertama", "terawal", "first", "earliest")
     private val localStatusQuestions = setOf("status linux", "status peranti", "status workspace")
     private val publicOnlyPrefix = Regex("^/umum(?:\\s+|$)", RegexOption.IGNORE_CASE)
-
-    /** Explicit whole-history scope only. Unqualified first/last remains session-local. */
-    fun archiveBoundary(question: String): ArchiveBoundary? {
-        val q = question.trim().trimEnd('?', '.', '!').trim()
-        val term = (archiveBoundaryMs.matchEntire(q) ?: archiveBoundaryEn.matchEntire(q))?.groupValues?.get(1)
-            ?.lowercase(java.util.Locale.ROOT) ?: return null
-        return if (term in firstBoundaryTerms) ArchiveBoundary.FIRST else ArchiveBoundary.LAST
-    }
-
-    /** Exact text from the retained canonical archive, never model-generated or uploaded. */
-    fun recallArchiveBoundary(
-        archive: List<Message>, previous: List<Message>, exclude: Set<String>,
-        boundary: ArchiveBoundary
-    ): String {
-        val rows = mergeSessionArchive(archive, previous).filter {
-            it.id !in exclude && it.role == "user" && !it.incomplete && it.text.isNotBlank()
-        }
-        val match = when (boundary) {
-            ArchiveBoundary.FIRST -> rows.minByOrNull { it.at }
-            ArchiveBoundary.LAST -> rows.asReversed().maxByOrNull { it.at }
-        } ?: return "Tiada mesej pengguna terdahulu yang masih tersimpan dalam arkib setempat."
-        val label = if (boundary == ArchiveBoundary.FIRST) "Mesej pengguna terawal yang masih tersimpan"
-            else "Mesej pengguna terakhir yang masih tersimpan"
-        return "$label (" + stamp(match.at) + "):\n\n" + match.text
-    }
 
     /** Preserve original adjacency before filtering, so an orphan answer cannot be attached
      * to an earlier user after incomplete or local-only rows have been removed. */
@@ -107,7 +57,7 @@ internal object NativeEpisodicMemory {
             if(m.role=="user"){
                 val q=SaraPersonalAssistant.request(m.text).trim().lowercase(java.util.Locale.ROOT)
                 identityTurn=publicIdentity(m,rows.getOrNull(index+1))
-                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||publicOnlyPrefix.containsMatchIn(q)||LocalChatRoute.localUser(m)||McpChatTools.privateHistoryRow(m)||request(q)!=null||archiveBoundary(q)!=null||AksaraMemoryProfile.isExplicitRecall(q)||AksaraMemoryProfile.isSavedFactRecall(q)||AksaraMemoryProfile.isExplicitSave(q)||AdaptiveDiagnosticIntent.matches(q)||q.startsWith("diagnostik linux:")||q in localStatusQuestions
+                localTurn=rows.getOrNull(index+1)?.let{it.role=="assistant"&&localResult(it)&&!identityTurn}==true||publicOnlyPrefix.containsMatchIn(q)||LocalChatRoute.localUser(m)||McpChatTools.privateHistoryRow(m)||request(q)!=null||AksaraMemoryProfile.isExplicitRecall(q)||AksaraMemoryProfile.isSavedFactRecall(q)||AksaraMemoryProfile.isExplicitSave(q)||AdaptiveDiagnosticIntent.matches(q)||q.startsWith("diagnostik linux:")||q in localStatusQuestions
                 !localTurn
             }else if(m.role=="assistant"){
                 !localTurn&&(!localResult(m)||identityTurn&&m.model=="native-identity-v2")
@@ -158,34 +108,71 @@ internal object NativeEpisodicMemory {
         }
         return best
     }
-    /** Only the filtered shortlist is eligible for local E5. Never embed private excerpts. */
-    suspend fun ranked(
-        archive: List<Message>, starts: List<String>, exclude: Set<String>, request: Request,
-        checkCancelled: () -> Unit, rank: suspend (String, List<Hit>) -> List<Hit>?
-    ): List<Hit> = ranked(archive, starts, exclude, request, checkCancelled, emptyList(), rank)
+    /** One nearest-neighbour result from the encrypted derived index: the SHA-256 of the user
+     * message id (the index never stores ids or text) and its cosine similarity to the topic. */
+    data class SemanticMatch(val sourceIdHash:String,val similarity:Float)
+    internal const val MIN_SEMANTIC_SIMILARITY=0.62f
+    internal const val SEMANTIC_CANDIDATES=16
 
+    /** Complete user/assistant turns that may be recalled at all. The canonical archive is the
+     * only source: a deleted, superseded, incomplete, private or excluded turn is not a pair here,
+     * so no derived index entry can bring it back. */
+    private fun eligiblePairs(archive:List<Message>,starts:List<String>,exclude:Set<String>,cloud:Boolean,
+                              checkCancelled:()->Unit,factStamps:List<FactStamp>):List<Pair<Message,Message>>{
+        val currentIds=if(factStamps.isEmpty())null else
+            ContextPolicy.withoutSupersededPairs(archive,factStamps).map{it.id}.toSet()
+        val pairs=ArrayList<Pair<Message,Message>>()
+        for(session in groupSessions(archive,starts)){
+            checkCancelled()
+            if(session.messages.any{it.id in exclude})continue
+            for((row,next) in session.messages.asSequence().zipWithNext()){
+                if(row.role!="user"||next.role!="assistant"||row.incomplete||next.incomplete||
+                    row.text.isBlank()||next.text.isBlank())continue
+                if(currentIds!=null&&(row.id !in currentIds||next.id !in currentIds))continue
+                if(cloudHistory(listOf(row,next)).size!=2)continue
+                if(cloud&&(NativeSemanticRetrieval.blocksMemory(row.text)||NativeSemanticRetrieval.blocksMemory(next.text)))continue
+                pairs+=row to next
+            }
+        }
+        return pairs
+    }
+
+    /**
+     * E5-first recall. Candidates come from the semantic index (nearest neighbours of the topic),
+     * mapped back onto live archive turns; lexical overlap fills any remaining places and is the
+     * whole answer when the index is unavailable, cold, empty or still being built. Nothing here
+     * writes, embeds archive text, or sends anything off-device.
+     */
     suspend fun ranked(
         archive: List<Message>, starts: List<String>, exclude: Set<String>, request: Request,
-        checkCancelled: () -> Unit, factStamps: List<FactStamp>,
-        rank: suspend (String, List<Hit>) -> List<Hit>?
+        checkCancelled: () -> Unit, factStamps: List<FactStamp> = emptyList(),
+        semantic: suspend (topic: String, limit: Int) -> List<SemanticMatch>?
     ): List<Hit> {
         val sensitive = NativeSemanticRetrieval.blocksMemory(request.topic)
         if (request.cloud && sensitive) return emptyList()
-        val hits = retrieve(archive, starts, exclude, request.topic, request.cloud, 8,
-            checkCancelled, factStamps)
-        val fallback = hits.take(3)
-        if (hits.size < 2 || sensitive || hits.any {
-                NativeSemanticRetrieval.blocksMemory(it.user) || NativeSemanticRetrieval.blocksMemory(it.answer)
-            }) return fallback
-        return try {
-            rank(request.topic, hits)?.take(3) ?: fallback
+        fun lexical() = retrieve(archive, starts, exclude, request.topic, request.cloud, 3, checkCancelled, factStamps)
+        if (sensitive) return lexical()
+        val matches = try {
+            semantic(request.topic, SEMANTIC_CANDIDATES)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
-            fallback
+            null
         } catch (_: LinkageError) {
-            fallback
-        }
+            null
+        }?.filter { it.similarity.isFinite() && it.similarity <= 1f && it.similarity >= MIN_SEMANTIC_SIMILARITY }
+        if (matches.isNullOrEmpty()) return lexical()
+        val bySource = HashMap<String, Pair<Message, Message>>()
+        for (pair in eligiblePairs(archive, starts, exclude, request.cloud, checkCancelled, factStamps))
+            bySource[my.aksara.nativeapp.core.storage.VectorMath.sourceHash(pair.first.id)] = pair
+        val semanticHits = matches.sortedByDescending { it.similarity }.mapNotNull { match ->
+            bySource[match.sourceIdHash]?.let { (user, answer) ->
+                Hit(user.at, user.text.take(500), answer.text.take(900), (match.similarity * 100f).toInt())
+            }
+        }.distinctBy { it.user }
+        if (semanticHits.size >= 3) return semanticHits.take(3)
+        // Lexical fills only what the (possibly partial) semantic index did not supply.
+        return (semanticHits + lexical().filter { l -> semanticHits.none { it.user == l.user } }).take(3)
     }
 
     private fun stamp(at:Long):String=runCatching{

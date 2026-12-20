@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.chat
 
+import my.aksara.nativeapp.core.runCatchingCancellable
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -152,7 +153,7 @@ internal object ChatGptTrialOwner {
             // Only an issued client ID identifies a registration; never merge on email.
             val selectAccount=prior!=null||session==null||session?.clientId==next.clientId
             try{save(ChatGptPlanTransition.authorized(snapshot,next,selectAccount))}
-            catch(e:Exception){withContext(NonCancellable){runCatching{ChatGptPlanTrial.disconnect(next)}};throw e}
+            catch(e:Exception){withContext(NonCancellable){runCatchingCancellable{ChatGptPlanTrial.disconnect(next)}};throw e}
             if(next.permitted){
                 NativeRuntimeBus.publish("chatgpt.plan","models")
                 val ready=ChatGptPlanTrial.refreshModels(next)
@@ -416,8 +417,7 @@ internal object ChatGptTrialOwner {
             {call->
                 val q=call.input.trim()
                 if(q.length !in 3..180||NativeSemanticRetrieval.isPrivate(q)||q.any{it.isISOControl()})"Public catalogue query rejected."
-                else my.aksara.nativeapp.core.network.NativeSkillRegistryV9.answer(q)?.take(10000)?.also{read=true}
-                    ?:"No matching public catalogue entry. Do not infer installed tools or execution status."
+                else my.aksara.nativeapp.core.network.NativeSkillRegistryV9.catalogueReference().take(10000).also{read=true}
             })
         model to result.copy(localTools=if(read)listOf("aksara_public.skill_reference") else emptyList())
     }

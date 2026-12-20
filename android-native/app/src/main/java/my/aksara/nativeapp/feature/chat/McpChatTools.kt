@@ -244,7 +244,6 @@ internal object McpChatTools {
     }
     internal fun admittedRequestSyntax(question:String):Boolean=explicitSyntax(question)||read.containsMatchIn(question)
     private val veto = Regex("""\b(?:jangan|tanpa|tak nak|do not|don't|without|never)\b""", RegexOption.IGNORE_CASE)
-    private val docs = Regex("""\b(?:dokumentasi|documentation|official docs|docs rasmi|rujukan API)\b""", RegexOption.IGNORE_CASE)
     private val read = Regex("""^\s*(?:(?:tolong|please)\s+)?(?:cari|semak|rujuk|search|find|check|compare|bandingkan)\b""", RegexOption.IGNORE_CASE)
 
     // Bound local observation storage, not the number of successful tool actions.
@@ -505,40 +504,41 @@ internal object McpChatTools {
             // Generic explicit MCP requests may consider every enabled server, including Custom MCP.
             return contactSafeTargets(question,registrations,eligibleRegistrations.map { it.id })
         }
-        val public=targets(question, eligibleRegistrations.map { it.id }.toSet())
-        return public.ifEmpty{suggestedTargets(question,eligibleRegistrations)}
+        return targets(question, eligibleRegistrations.map { it.id }.toSet())
     }
 
-    /** Non-authorizing local capability hints from approved live registry.
-     * Natural language need not match a command template. The model must still
-     * select an actual tool, and normal disclosure/action approvals still apply. */
-    internal fun suggestedTargets(question:String,rows:List<McpIntegrationService.ServerSummary>):List<String>{
-        if(!safeRequest(question)||question.trimStart().startsWith("/")||
-            Regex("""^\s*(?:apa itu|what is|how to|cara|tutorial|terangkan|explain)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question))return emptyList()
-        val eligible=rows.filter{row->
-            val official=McpConnectorCatalog.find(row.id)
-            val public=McpPublicCatalog.find(row.id)
-            row.allowedTools.isNotEmpty()&&when{
-                official!=null->row.authenticated&&row.endpoint==official.endpoint
-                public!=null->McpPublicCatalog.matchesEndpoint(public,row.endpoint,row.authenticated)&&row.allowedTools==public.allowedTools
-                McpConnectorCatalog.isReserved(row.id)||McpPublicCatalog.isReserved(row.id)->false
-                else->true
-            }
+    /** Registrations a reasoning model may select structurally: official connectors only at their pinned endpoint
+     * and signed in, public catalogue entries only at their pinned endpoint and tool set, custom servers as
+     * registered. No wording is inspected. */
+    internal fun selectable(rows:List<McpIntegrationService.ServerSummary>):List<McpIntegrationService.ServerSummary> = rows.filter{row->
+        val official=McpConnectorCatalog.find(row.id)
+        val public=McpPublicCatalog.find(row.id)
+        row.allowedTools.isNotEmpty()&&when{
+            official!=null->row.authenticated&&row.endpoint==official.endpoint
+            public!=null->McpPublicCatalog.matchesEndpoint(public,row.endpoint,row.authenticated)&&row.allowedTools==public.allowedTools
+            McpConnectorCatalog.isReserved(row.id)||McpPublicCatalog.isReserved(row.id)->false
+            else->true
         }
-        val named=eligible.filter{Regex("""\b"""+Regex.escape(it.name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)}
-        if(named.isNotEmpty())return named.map{it.id}
-        val expanded=question.replace(Regex("""\bPR\b""",RegexOption.IGNORE_CASE),"pull request")
-        val generic=setOf("get","list","search","read","create","update","delete","find","status","request","data")
-        val query=ContextPolicy.conceptTokens(expanded)-generic
-        if(query.isEmpty())return emptyList()
-        val scores=eligible.map{row->
-            row.id to (row.allowedTools.maxOfOrNull{tool->
-                (ContextPolicy.conceptTokens(tool.replace('_',' ').replace('-',' '))-generic).count{it in query}
-            }?:0)
-        }
-        val best=scores.maxOfOrNull{it.second}?:0
-        // A tie is ambiguous, not authority to inspect every connected account.
-        return scores.filter{it.second==best&&best>0}.singleOrNull()?.let{listOf(it.first)}.orEmpty()
+    }
+    /** Short connector summaries offered to the reasoning model (ids and display names only, at most 12). */
+    internal fun typedCatalogue(rows:List<McpIntegrationService.ServerSummary>):List<Pair<String,String>> =
+        selectable(rows).take(12).map{it.id to it.name.take(60)}
+    /** Validated structural selection: only selectable registrations; private contact data keeps its own gate. */
+    internal fun typedTargets(question:String,proposed:List<String>,rows:List<McpIntegrationService.ServerSummary>):List<String> {
+        val allowed=selectable(rows).map{it.id}.toSet()
+        val ids=proposed.distinct().filter{it in allowed}.take(2)
+        return if(ids.isEmpty())ids else contactSafeTargets(question,rows,ids)
+    }
+
+    /** Send only selectable, authorized display metadata. Endpoints, tool lists and secrets stay local. */
+    internal suspend fun chatCatalogue(context:Context):List<Pair<String,String>> {
+        val rows=McpIntegrationService.get(context).registrations()
+        val local=ConnectorSharingPolicy.read(context).mode==ConnectorSharingPolicy.Mode.LOCAL
+        return typedCatalogue(rows.filter{row->
+            (!local||!requiresPrivateDisclosure(rows,listOf(row.id)))&&
+                row.name.none{it.isISOControl()}&&!row.name.contains("://")&&!row.name.contains('@')&&
+                !NativeSensitiveInput.protectedMaterial(row.name)&&!NativeSensitiveInput.protectedMaterial(row.id)
+        })
     }
 
     fun targets(question: String, enabledIds: Set<String>): List<String> {
@@ -549,17 +549,6 @@ internal object McpChatTools {
             val named = enabled.filter { Regex("""\b""" + Regex.escape(it.name) + """\b""", RegexOption.IGNORE_CASE).containsMatchIn(question) }
             if (named.isNotEmpty()) return named.map { it.id }
             if (Regex("""\bMCP\b""", RegexOption.IGNORE_CASE).containsMatchIn(question)) return enabled.map { it.id }
-        }
-        if (read.containsMatchIn(question) && docs.containsMatchIn(question)) {
-            val preferred = when {
-                question.contains("cloudflare", true) -> "public-cloudflare-docs"
-                question.contains("openai", true) -> "public-openai-docs"
-                question.contains("aws", true) -> "public-aws-knowledge"
-                question.contains("microsoft", true) || question.contains("azure", true) -> "public-mslearn"
-                question.contains("hugging face", true) -> "public-huggingface"
-                else -> "public-context7"
-            }
-            return listOf(preferred).filter { it in enabledIds }
         }
         return emptyList()
     }
@@ -618,14 +607,13 @@ internal object McpChatTools {
     internal fun namedRegistration(question:String,rows:List<McpIntegrationService.ServerSummary>):Boolean =
         explicitSyntax(question)&&rows.any { row -> Regex("""\b"""+Regex.escape(row.name)+"""\b""",RegexOption.IGNORE_CASE).containsMatchIn(question) }
 
-    internal enum class RegistrationIntent { NONE, NAMED, SUGGESTED }
+    internal enum class RegistrationIntent { NONE, NAMED }
 
     suspend fun registeredIntent(context:Context,question:String):RegistrationIntent = withContext(Dispatchers.IO) {
         try {
             val rows=McpIntegrationService.get(context).registrations()
             when {
                 namedRegistration(question,rows) -> RegistrationIntent.NAMED
-                suggestedTargets(question,rows).isNotEmpty() -> RegistrationIntent.SUGGESTED
                 else -> RegistrationIntent.NONE
             }
         }
@@ -671,8 +659,13 @@ internal object McpChatTools {
                     checkpointWrite:suspend (String)->Boolean = { false },
                     skillContext:String="", attachment:ActiveAttachment?=null, selectedSkillIds:List<String> = emptyList(),
                      onToolIdentity:(String,String,String)->Unit = {_,_,_->},
-                     namedRegistrationRequested:Boolean=false): ChatEvent.Done? {
-        when(requestAdmission(question,namedRegistrationRequested)){
+                     namedRegistrationRequested:Boolean=false,
+                     targetIds:List<String>?=null): ChatEvent.Done? {
+        // A typed connector proposal from the reasoning model selects the connector structurally; it is never an
+        // authorization: privacy admission, sharing policy, catalogue limits and per-write approval all still apply.
+        val typedSelection=targetIds!=null
+        fun explicitTarget()=typedSelection||explicitRequest(question)
+        when(requestAdmission(question,namedRegistrationRequested||typedSelection)){
             RequestAdmission.CHAT_ONLY -> return null
             RequestAdmission.REFUSE_CONNECTOR -> return unavailable("MCP tidak digunakan untuk permintaan sensitif atau ditolak.")
             RequestAdmission.PROCEED -> Unit
@@ -693,12 +686,14 @@ internal object McpChatTools {
         progress("mcp.scope","running")
         val registrations = try { withContext(Dispatchers.IO) { service.registrations() } }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { return if (explicitRequest(question)) unavailable("Registry MCP tidak tersedia.") else null }
+        catch (_: Exception) { return if (explicitTarget()) unavailable("Registry MCP tidak tersedia.") else null }
         finally { progress("mcp.scope","idle") }
-        val ids = registeredTargets(question, registrations)
-        val inferredRequest=!explicitRequest(question)&&!namedRegistration(question,registrations)
+        val ids = if(targetIds!=null)typedTargets(question,targetIds,registrations)
+            else registeredTargets(question, registrations)
+        val inferredRequest=!typedSelection&&!explicitRequest(question)&&!namedRegistration(question,registrations)
         if (ids.isEmpty()) {
-            return if (explicitRequest(question)) unavailable("MCP tidak aktif atau permintaan tidak sesuai untuk carian awam.") else null
+            return if (typedSelection) unavailable("Connector yang dicadangkan tidak didaftarkan. Tiada tindakan connector dihantar.")
+            else if (explicitRequest(question)) unavailable("MCP tidak aktif atau permintaan tidak sesuai untuk carian awam.") else null
         }
         if(inheritedRepository&&ids!=listOf("connector-github"))return unavailable("Follow-up requires the same official GitHub connector.")
         val privateDialogue = requiresPrivateDisclosure(registrations, ids)||skillContext.isNotBlank()||attachment!=null
@@ -815,7 +810,7 @@ internal object McpChatTools {
         if(pages.isEmpty())return unavailable("No compatible tool schema fits the provider context.")
         val allVisible=pages.flatMap{page->(0 until page.length()).map{page.getJSONObject(it).getInt("index")}}.toSet()
         val oversized=catalogueRows.size-allVisible.size
-        if(explicitRequest(question)&&!ids.all{id->allVisible.any{candidates[it].server.id==id}})
+        if(explicitTarget()&&!ids.all{id->allVisible.any{candidates[it].server.id==id}})
             return unavailable("A requested connector has no compatible tool in the approved catalogue. No action submitted.")
         val navigationSchema=JSONObject().put("type","object").put("properties",JSONObject().put("page",
             JSONObject().put("type","integer").put("minimum",1).put("maximum",pages.size)))
@@ -965,7 +960,7 @@ internal object McpChatTools {
             if(!answer.isNullOrBlank()&&used.isEmpty()&&submitted.isEmpty()&&inferredRequest&&parsed.length()==1)
                 return null
             if (!answer.isNullOrBlank() && used.isNotEmpty() && parsed.length() == 1) {
-                val gaps=completionGaps(question,repoScope,if(explicitRequest(question))ids else emptyList(),returnedServers,returnedGithubWrite,postWriteRead)
+                val gaps=completionGaps(question,repoScope,if(explicitTarget())ids else emptyList(),returnedServers,returnedGithubWrite,postWriteRead)
                 val partial=truncated||answer.length>16000||gaps.isNotEmpty()||failedReads>0
                 val reasons=(if(truncated||answer.length>16000)listOf("some content exceeded the response limit")else emptyList())+gaps+if(failedReads>0)listOf("$failedReads read(s) failed during recovery")else emptyList()
                 val reply=if(partial)"Connector result is partial: "+reasons.joinToString("; ")+".\n\n"+answer.take(16000) else answer

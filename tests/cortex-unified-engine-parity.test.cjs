@@ -17,12 +17,16 @@ test("every capability cited as existing is still implemented by a file in the t
   }
 });
 
-test("the primary Cortex selector exposes Tasks and Terminal, not engine brands",()=>{
+test("Terminal is the unified workspace: no selector, no Hub entries, tasks and environment inside it",()=>{
   const screen=fs.readFileSync(path.join(root,kotlin+"CortexPreviewScreen.kt"),"utf8");
-  const selector=screen.slice(screen.indexOf("private fun CortexEngineSelector("),screen.indexOf("private fun CortexAgentSlotPreview("));
-  assert.match(selector,/ViewRow\(uiLabel\("Tasks","Tugasan"\)/);
-  assert.match(selector,/ViewRow\("Terminal"/);
-  assert.doesNotMatch(selector,/OpenCode|Hermes|CortexSlot\.entries/);
+  assert.doesNotMatch(screen,/CortexEngineSelector/);
+  const hub=screen.slice(screen.indexOf('"Cortex HUB" -> AksaraSettingsCluster'),screen.indexOf('"SSH" -> if(vm.status!="Ready")'));
+  assert.doesNotMatch(hub,/Tasks|Terminal|Execution Environment|OpenCode|Hermes|CortexSlot\.entries/);
+  assert.match(screen,/val taskSlot=if\(project==null&&mainSelected\)vm\.lastTaskSlot else null/);
+  assert.match(screen,/if\(taskSlot!=null\)CortexNativeAgentPanel\(taskSlot,vm/);
+  assert.match(screen,/onTask=if\(project==null&&mainSelected\)/);
+  assert.match(screen,/private fun CortexEnvironmentButton\(/);
+  assert.doesNotMatch(screen,/internal fun selectSlotFromHeader|DropdownMenu/);
 });
 
 test("engineering routing is structural: no regex or keyword gate",()=>{

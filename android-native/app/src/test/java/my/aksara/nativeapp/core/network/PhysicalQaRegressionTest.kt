@@ -13,11 +13,10 @@ class PhysicalQaRegressionTest {
         assertFalse(NativeRequestPolicy.prepare(JSONObject().put("question","CAMERA_VISION_SEARCH: Cari alamat peribadi").put("media",media)).getBoolean("cameraVisionSearch"))
         assertFalse(NativeRequestPolicy.prepare(JSONObject().put("question",old)).getBoolean("cameraVisionSearch"))
     }
-    @Test fun sessionRecallIsIndependentOfCloudWindow(){
+    @Test fun firstMessageSurvivesTheCloudWindowForNaturalRecall(){
         val rows=listOf(Message("first","user","Siapa Aksara?"),Message("a","assistant","Aksara Local",provider="aksara_local"))+(1..40).map{Message("u"+it,"user","Message "+it)}
-        assertTrue(ContextPolicy.sessionRecall(rows,"apa mesej pertama aku")!!.endsWith("Siapa Aksara?"))
-        assertTrue(ContextPolicy.sessionRecall(rows,"apa mesej terakhir aku")!!.endsWith("Message 40"))
-        assertNull(ContextPolicy.sessionRecall(rows,"apa model pertama DeepSeek"))
+        val history=ContextPolicy.selectHistory(rows,"apa mesej pertama aku")
+        assertTrue(history.any{it.id=="first"})
         assertEquals("DeepSeek V4.1 Flash",PersonalProviderCatalog.displayName("deepseek","deepseek-flash"))
     }
 }

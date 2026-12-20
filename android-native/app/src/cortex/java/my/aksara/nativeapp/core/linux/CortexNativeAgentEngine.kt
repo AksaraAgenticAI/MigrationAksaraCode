@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.core.linux
 
+import my.aksara.nativeapp.core.runCatchingCancellable
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
@@ -398,7 +399,7 @@ internal object CortexNativeAgentEngine {
                         finally { interrupt?.takeIf{it.isAlive}?.destroyForcibly();control.delete() }
                     }
                     val stopped=my.aksara.nativeapp.feature.chat.AutonomousProcessSupervisor.releaseWithGrace(running,10)
-                    if(out.length()<=8L*1024*1024||install)runCatching{drain(true)}
+                    if(out.length()<=8L*1024*1024||install)runCatchingCancellable{drain(true)}
                     if(id!="hermes"||install)emit(CortexAgentEvent("cancel",if(!install&&stopped&&running.exitValue() in setOf(130,143))"cancelled" else "unknown"))
                 }
                 my.aksara.nativeapp.feature.chat.AutonomousProcessSupervisor.release(p)

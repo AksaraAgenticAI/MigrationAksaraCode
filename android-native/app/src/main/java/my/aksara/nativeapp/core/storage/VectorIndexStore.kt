@@ -113,9 +113,7 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
     private fun encode(vector: FloatArray): ByteArray =
         ByteBuffer.allocate(vector.size * 4).apply { vector.forEach(::putFloat) }.array()
 
-    private fun digest(value: String): String = MessageDigest.getInstance("SHA-256")
-        .digest(value.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
+    private fun digest(value: String): String = VectorMath.sourceHash(value)
 
     private class IndexDatabase(context: Context) :
         SQLiteOpenHelper(context, "aksara-vector-index-v1.db", null, DATABASE_VERSION) {
@@ -145,6 +143,9 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
 
 /** Pure deterministic vector operations, shared by ONNX output and index search. */
 internal object VectorMath {
+    /** The opaque, stable identifier under which a source id is stored in the derived index. */
+    fun sourceHash(value: String): String = MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     /** Existing big-endian storage format; one buffer per vector, not per component. */
     fun decodeStored(bytes: ByteArray, dimensions: Int): FloatArray {
         require(dimensions in 1..4096 && bytes.size == dimensions * 4)

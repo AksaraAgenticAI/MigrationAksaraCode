@@ -31,8 +31,10 @@ internal object ChatGptPlanRouting {
         if(!capability(model,"web_search",advertised,listed)||question.length !in 4..1200||question.trimStart().startsWith("/")||
             NativeSemanticRetrieval.isPrivate(question)||McpChatTools.explicitRequest(question)||
             NativeEpisodicMemory.request(question)!=null)return false
+        // Capability-aware: a model that advertises web search is offered the tool on ordinary public text
+        // and decides for itself whether to use it. No phrase list gates the capability.
         val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
-        return !plan.optBoolean("private")&&plan.optBoolean("search")&&!plan.optBoolean("url")
+        return !plan.optBoolean("private")&&!plan.optBoolean("url")
     }
     fun publicNative(question:String,model:String,advertised:Map<String,Boolean> = emptyMap(),listed:Boolean=false):NativeRuntimePlanner.Plan? {
         if(!capability(model,"function_calling",advertised,listed)||question.length !in 4..500||question.trimStart().startsWith("/")||NativeSemanticRetrieval.isPrivate(question))return null
@@ -42,8 +44,8 @@ internal object ChatGptPlanRouting {
     fun skillQuestion(question:String):Boolean=Regex("""\b(?:skill|kemahiran)\b.*\b(?:aksara|tersedia|catalogue|catalog|katalog)\b|\baksara\b.*\b(?:skill|kemahiran)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
     fun capabilityQuestion(question:String):Boolean=Regex("""\b(?:tools?|fungsi|keupayaan|capabilities|kemampuan)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)&&
         Regex("""\b(?:kau|awak|aksara|kamu|anda|you|your)\b""",RegexOption.IGNORE_CASE).containsMatchIn(question)
-    fun capabilityFacts(model:String,nativeCore:Boolean,advertised:Map<String,Boolean> = emptyMap()):String {
-        val native=if(nativeCore) " The app has a local native tool registry; only permission-approved routes execute it. The plan can request public market observations, read the static skill catalogue, and select explicit read-only local observations when supported. Private observations remain local; only bounded status receipts return. Workspace mutation is not authorized." else " Native core is not enabled in this build."
+    fun capabilityFacts(model:String,advertised:Map<String,Boolean> = emptyMap()):String {
+        val native=" The app has a local native tool registry; only permission-approved routes execute it. The plan can request public market observations, read the static skill catalogue, and select explicit read-only local observations when supported. Private observations remain local; only bounded status receipts return. Workspace mutation is not authorized."
         val enhanced=if(advertised.isNotEmpty()) " Account catalogue capability metadata: "+advertised.entries.sortedBy{it.key}.joinToString{it.key+"="+it.value}+". Unreported capabilities remain unknown; actual execution is verified per request." else if(enhancedModel(model)) " Legacy documented capabilities may be attempted; actual execution is verified per request." else " Only text is established (text only verified); additional capabilities are unreported, not necessarily unavailable."
         return enhanced+native+" Registered MCP servers require actual discovery and approval. No installed server, tool success or remaining subscription quota is inferred."
     }

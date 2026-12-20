@@ -109,17 +109,13 @@ internal class UnifiedContextEngine(
             true
         }
 
-    /** Reuse the installed runtime without replacing the active vector/graph index. */
-    suspend fun rankArchive(topic: String, hits: List<NativeEpisodicMemory.Hit>) =
+    /** Nearest archive turns for an explicit recall topic. Reads only the existing encrypted index
+     * with one query embedding; no archive text is embedded or written on this path. */
+    suspend fun searchArchive(topic: String, limit: Int): List<NativeEpisodicMemory.SemanticMatch> =
         withContext(Dispatchers.Default) {
             val query = VectorMath.normalized(embeddingRuntime.embed(topic, EmbeddingPurpose.QUERY))
-            hits.map { hit ->
-                kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                val passage = embeddingRuntime.embed(hit.user + "\n" + hit.answer, EmbeddingPurpose.PASSAGE)
-                val similarity = VectorMath.cosineNormalized(query, VectorMath.normalized(passage))
-                require(similarity.isFinite())
-                hit to similarity
-            }.sortedByDescending { (hit, similarity) -> hit.score + similarity * 4f }.map { it.first }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            vectorIndex.search(query, modelVersion, limit).map { NativeEpisodicMemory.SemanticMatch(it.sourceIdHash, it.similarity) }
         }
 
     internal data class DreamingProgress(val indexed:Int,val remaining:Int)
@@ -328,7 +324,9 @@ internal class UnifiedContextEngine(
         // superseded topic into the current inference context.
         val eligibleSemanticIds = ContextPolicy.withoutSupersededPairs(semanticMessages, factStamps)
             .map { it.id }.toSet()
-        val pairsBySource = recallPairs(semanticMessages).filter { it.first.id in eligibleSemanticIds && it.second.id in eligibleSemanticIds }
+        // A turn whose extracted fact the owner forgot is never promoted back through any derived path.
+        val forgottenSources = factStamps.filter { it.forgotten && it.sourceMessageId.isNotBlank() }.mapTo(HashSet()) { it.sourceMessageId }
+        val pairsBySource = recallPairs(semanticMessages).filter { it.first.id in eligibleSemanticIds && it.second.id in eligibleSemanticIds && it.first.id !in forgottenSources }
             .associateBy { hash(it.first.id) }
         val semanticPairs = matches.filter { it.similarity.isFinite() && it.similarity <= 1f }
             .sortedByDescending { it.similarity }
@@ -405,6 +403,24 @@ internal class UnifiedContextEngine(
                 remaining-=required
             }
         }
+        // Deterministic chronology beside semantic recall: the earliest retained exchange and the most recent
+        // exchange from an earlier session are always candidates. This is data, not a trigger, so "first" and
+        // "last" questions need no phrase detection, no tool call and no extra provider request. The same
+        // eligibility, privacy and supersession filters as every other recalled turn already applied above.
+        val activeIds=messages.mapTo(HashSet()){it.id}
+        val chronology=pairsBySource.values.sortedBy{it.first.at}
+        val attributedAnchors=mutableListOf<Message>()
+        for(pair in listOfNotNull(chronology.firstOrNull(),chronology.lastOrNull{it.first.id !in activeIds}).distinctBy{it.first.id}){
+            val missing=listOf(pair.first,pair.second).filterNot{row->row.id in historyIds||attributedSemantic.any{it.id==row.id}||
+                attributedGraph.any{it.id==row.id}||attributedDirect.any{it.id==row.id}||attributedAnchors.any{it.id==row.id}}
+            if(missing.isEmpty())continue
+            val tagged=missing.map{row->attributed(row.copy(text=row.text.take(ANCHOR_TEXT_LIMIT)),ARCHIVE_ANCHOR_MARKER)}
+            val required=tagged.sumOf{it.text.length}
+            if(required<=remaining&&history.size+attributedSemantic.size+attributedGraph.size+attributedDirect.size+attributedAnchors.size+tagged.size<=turnLimit){
+                attributedAnchors+=tagged
+                remaining-=required
+            }
+        }
         // Resolve associations from ORIGINAL eligible user rows, not the
         // attributed transport text or assistant-generated claims.
         val recalledIds=(attributedSemantic+attributedGraph+attributedDirect).map{it.id}.toSet()
@@ -414,7 +430,7 @@ internal class UnifiedContextEngine(
         // A nearby complete exchange can supply the original antecedent for a
         // pronoun or a later update. Preserve context, never infer an entity or
         // write a new fact from adjacency. Known session boundaries are mandatory.
-        val combinedRows=(history+attributedSemantic+attributedGraph+attributedDirect).distinctBy{it.id}.toMutableList()
+        val combinedRows=(history+attributedSemantic+attributedGraph+attributedDirect+attributedAnchors).distinctBy{it.id}.toMutableList()
         if(semanticSessionStarts.isNotEmpty()&&remaining>0&&combinedRows.size<turnLimit){
             val present=combinedRows.map{it.id}.toMutableSet()
             val anchors=(semanticPairs+graphPairs+directPairs).filter{it.first().id in present}
@@ -672,11 +688,13 @@ internal class UnifiedContextEngine(
         private const val BRAIN_MIN_SIMILARITY = 0.80f
         private const val BRAIN_MARGIN = 0.04f
         private const val SEMANTIC_SOURCE_MARKER = "[Memori semantik setempat · arkib perbualan · bukan fakta runtime semasa]"
+        private const val ARCHIVE_ANCHOR_MARKER = "[Anchor kronologi arkib setempat · mesej terawal atau terkini yang masih tersimpan · bukan fakta runtime semasa]"
+        private const val ANCHOR_TEXT_LIMIT = 800
         private const val GRAPH_SOURCE_MARKER = "[Konteks graf pengetahuan setempat · konsep berkaitan · arkib perbualan]"
         private const val DIRECT_SOURCE_MARKER = "[Konteks sumber pengguna setempat · arkib perbualan · bukan fakta runtime semasa]"
         private const val ADJACENT_SOURCE_MARKER = "[Konteks bersebelahan dalam sesi asal · bukan pengesahan fakta baharu]"
         private const val FICTION_MARKER="[Fiksyen · rekaan, bukan bukti saintifik]"
-        private val displayMarkers=listOf(FICTION_MARKER,SEMANTIC_SOURCE_MARKER,GRAPH_SOURCE_MARKER,DIRECT_SOURCE_MARKER,ADJACENT_SOURCE_MARKER)
+        private val displayMarkers=listOf(FICTION_MARKER,ARCHIVE_ANCHOR_MARKER,SEMANTIC_SOURCE_MARKER,GRAPH_SOURCE_MARKER,DIRECT_SOURCE_MARKER,ADJACENT_SOURCE_MARKER)
         internal fun echoedContextMarkers(raw:String):List<String>{
             val found=mutableListOf<String>()
             var remaining=raw.trimStart()

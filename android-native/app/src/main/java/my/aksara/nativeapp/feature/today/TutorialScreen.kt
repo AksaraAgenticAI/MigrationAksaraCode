@@ -44,7 +44,7 @@ internal object TutorialAvailability {
         val mic=context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
         val notifications=context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled()==true
         return mapOf(
-            TutorialRegistry.Need.NATIVE to Signal("Native Core",BuildConfig.NATIVE_CORE_ENABLED),
+            TutorialRegistry.Need.NATIVE to Signal("Native Core",true),
             TutorialRegistry.Need.INTERNET to Signal("Internet disahkan Android",network),
             TutorialRegistry.Need.KALI to Signal(if(BuildConfig.CORTEX_PREVIEW)"Cortex Ubuntu dikesan" else "Kali dikesan",linux),
             TutorialRegistry.Need.FFMPEG to Signal("FFmpeg dikesan",linux&&skill("ffmpeg")),

@@ -292,7 +292,7 @@ internal fun AksaraExplorer() {
             }},Modifier.weight(1f),height=35.dp,enabled=!busy)
             AksaraButton("SHA-256",{val folder=parts;val n=selected;perform{WorkspaceOperations.inspect(WorkspaceOperations.regular(root,folder,n))}},Modifier.weight(1f),height=35.dp,enabled=!busy)
         }
-        if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED&&my.aksara.nativeapp.core.platform.NativeLocalOcr.supports(selected)){
+        if(my.aksara.nativeapp.core.platform.NativeLocalOcr.supports(selected)){
             AksaraButton(uiLabel("Local OCR (Latin)","OCR setempat (Latin)"),{val folder=parts;val n=selected;perform{
                 my.aksara.nativeapp.core.platform.NativeLocalOcr.read(context,WorkspaceOperations.regular(root,folder,n))
             }},Modifier.fillMaxWidth(),height=35.dp,enabled=!busy)

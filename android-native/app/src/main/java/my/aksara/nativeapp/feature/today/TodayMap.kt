@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.today
 
+import my.aksara.nativeapp.core.runCatchingCancellable
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -334,7 +335,7 @@ internal object TodayMapConfig {
                         routeLoading=true
                         error=null
                         scope.launch {
-                            runCatching {
+                            runCatchingCancellable {
                                 routingRepo.route(location,
                                     RouteCoordinate(point.latitude,point.longitude),routeMode)
                             }.onSuccess {
@@ -376,7 +377,7 @@ internal object TodayMapConfig {
                             error=null
                             scope.launch {
                                 val midpoint=current.points[current.points.size/2]
-                                runCatching { trafficRepo.sample(midpoint,trafficKey) }
+                                runCatchingCancellable { trafficRepo.sample(midpoint,trafficKey) }
                                     .onSuccess { trafficFlow=it }
                                     .onFailure { error="Trafik belum tersedia: "+it.message }
                                 trafficLoading=false

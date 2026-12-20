@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.core.network
 
+import my.aksara.nativeapp.core.runCatchingCancellable
 import android.content.Context
 import android.util.AtomicFile
 import java.io.File
@@ -180,7 +181,7 @@ internal object ChatGptPlanTrial {
             // Save the validated grant before catalog discovery. A temporary model-list failure must not revoke an otherwise valid registration.
             return Session(grant.clientId,claims.optString("email"),permission,access,refresh,expiry,emptyList(),subject,scopes,token.getString("id_token"))
         }catch(e:Exception){
-            withContext(NonCancellable){runCatching{revoke(grant.clientId,refresh)}}
+            withContext(NonCancellable){runCatchingCancellable{revoke(grant.clientId,refresh)}}
             throw e
         }
     }

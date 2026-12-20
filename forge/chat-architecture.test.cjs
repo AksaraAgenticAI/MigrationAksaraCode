@@ -36,7 +36,7 @@ function ownershipErrors(sources) {
     errors.push("Erase lock order changed");
   if(!/derivedContext\.clearDerivedContext\(\)[\s\S]*?contextStore\.save\(cleared\)[\s\S]*?store\.save\(plan\.archive, plan\.starts\)/.test(sources.ChatSessionMutationCoordinator))
     errors.push("Session deletion must clear derived context before canonical archive");
-  if(!/withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect[\s\S]*?\}\s*\}\s*handoffEvent\?\.let\{consumeEvent\(it\)\}/.test(sources.ChatInferenceTransport))
+  if(!/withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect[\s\S]*?\}\s*\}\s*(?:\/\/[^\n]*\n\s*)*(?:handoffEvent\?\.let\{consumeEvent\(it\)\}|var next=handoffEvent\s*\n\s*var steps=0\s*\n\s*while\(next!=null&&isCurrentRequest\(\)\))/.test(sources.ChatInferenceTransport))
     errors.push("Typed handoff must execute after transport collection releases scheduler");
   return errors;
 }
@@ -51,7 +51,10 @@ test("Chat architecture guard rejects duplicate engine, detached scope and lock 
   detached.ChatInferenceTransport+="\nprivate val scope=CoroutineScope(";
   assert.ok(ownershipErrors(detached).some(e=>e.includes("existing lifecycle scope")));
   const nested=sources();
-  nested.ChatInferenceTransport=nested.ChatInferenceTransport.replace('        }\n        handoffEvent?.let{consumeEvent(it)}','            handoffEvent?.let{consumeEvent(it)}\n        }');
+  // Move typed-action execution inside the collection timeout (scheduler still held): must be rejected.
+  const moved=nested.ChatInferenceTransport.replace('            events.collect { deferOrConsume(it) }\n        }\n','            events.collect { deferOrConsume(it) }\n');
+  assert.notEqual(moved,nested.ChatInferenceTransport);
+  nested.ChatInferenceTransport=moved;
   assert.ok(ownershipErrors(nested).some(e=>e.includes("Typed handoff")));
   const inverted=sources();
   inverted.ChatLocalEraseCoordinator=inverted.ChatLocalEraseCoordinator.replace("archiveMutex.withLock","pendingMutex.withLock");

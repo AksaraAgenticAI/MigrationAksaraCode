@@ -64,8 +64,6 @@ class UnifiedMemoryDeliveryTest {
         assertTrue(ContextPolicy.withoutSupersededPairs(multi,listOf(corrected)).isEmpty())
         val current=listOf(Message("c","user","Nama projek aku Orchid",at=20),Message("d","assistant","Orchid",at=21))
         assertEquals(current,ContextPolicy.withoutSupersededPairs(current,listOf(corrected.copy(forgotten=false))))
-        assertNotNull(NativeEpisodicMemory.implicitRequest(question))
-        assertNull(NativeEpisodicMemory.implicitRequest("apa itu relativiti"))
     }
 
     @Test fun semanticHintsSelectCanonicalFactsWithoutExposingArchivedReply(){
@@ -157,29 +155,5 @@ class UnifiedMemoryDeliveryTest {
         val rows = listOf(Message("u", "user", "Which tree?"), Message("a", "assistant", "Cedar"))
         assertEquals("Cedar", NativeEpisodicMemory.retrieve(rows, listOf("u"), emptySet(), "Cedar").single().answer)
         assertTrue(NativeEpisodicMemory.retrieve(rows, listOf("u"), emptySet(), "Cedar", cloud = true).isEmpty())
-    }
-
-    @Test fun archiveRankingIsBoundedAndFailurePreservesLocalResults() = runBlocking {
-        val rows = (1..14).flatMap {
-            listOf(Message("u$it", "user", "Elm $it", at = it.toLong()),
-                Message("a$it", "assistant", if (it == 13) "password" else "answer $it"))
-        }
-        val starts = rows.filter { it.role == "user" }.map { it.id }
-        val request = NativeEpisodicMemory.Request("Elm", true)
-        suspend fun ranked(rank: suspend (String, List<NativeEpisodicMemory.Hit>) -> List<NativeEpisodicMemory.Hit>?) =
-            NativeEpisodicMemory.ranked(rows, starts, setOf("u14"), request, {}, rank)
-        val result = ranked { _, hits ->
-            assertEquals(8, hits.size)
-            assertFalse(hits.any { it.answer == "password" || it.user == "Elm 14" })
-            hits.reversed()
-        }
-        assertEquals(3, result.size)
-        assertEquals("Elm 5", result.first().user)
-        val fallback = ranked { _, _ -> throw UnsatisfiedLinkError() }
-        assertEquals("Elm 12", fallback.first().user)
-        assertEquals(fallback, ranked { _, _ -> null })
-        assertTrue(NativeEpisodicMemory.ranked(rows, starts, emptySet(), request.copy(topic = "password"), {}) {
-            _, _ -> error("sensitive cloud request")
-        }.isEmpty())
     }
 }

@@ -35,7 +35,7 @@ test("physical verification hotfix preserves manual Sara and data/voice boundari
  assert.match(voice,/SpeechModelReadiness\.query\(app,"en-US"\)/);
  assert.match(read(main+"feature/chat/LocalConversationTranslation.kt"),/if\(listen.activeId=="translation"\)"stop" else "audio-play"/);
  const screen=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
- assert.match(screen,/cortexTelemetryInk\(metrics\?\.memory,metrics\?\.lowMemory==true\)/);
+ assert.doesNotMatch(screen,/cortexTelemetryInk|cortexTelemetryLevel/);
  assert.match(screen,/Your Engineering Workspace/);
 });
 

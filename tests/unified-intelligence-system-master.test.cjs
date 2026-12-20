@@ -39,7 +39,9 @@ test('Sara normalizes intent through shared execution, memory and connector owne
   assert.match(chat, /AutonomousTaskQueue\.isControl\(routeQuestion\)/);
   assert.match(chat, /McpChatTools\.explicitRequest\(routeQuestion\)/);
   assert.match(chat, /memoryQuestion=if\(localOnly\)LocalChatRoute\.question\(routeQuestion\) else routeQuestion/);
-  assert.match(chat, /NativeRuntimePlanner\.autonomousObservation\(routeQuestion\)/);
+  // Natural requests reach the selected model; typed proposals execute through one validated handler.
+  assert.doesNotMatch(chat, /autonomousObservation|LiveExecutionIntent|naturalCommand\(/);
+  assert.match(chat, /actionHandler=\{directive->typedAction\(directive\)\}/);
   const screen = fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt', 'utf8');
   assert.match(screen, /fun submit\(text:String\):Boolean = currentSend\(text\)/);
   assert.doesNotMatch(screen, /SaraAssistantToggle|saraMode|Ask Sara anything/);

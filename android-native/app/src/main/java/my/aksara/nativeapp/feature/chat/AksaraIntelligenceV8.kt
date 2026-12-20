@@ -93,7 +93,7 @@ internal object AksaraIntelligenceV8 {
         return buildString{
             append("**Kemampuan Aksara dalam build ini**\n\n")
             append(if(my.aksara.nativeapp.BuildConfig.CORTEX_PREVIEW)"Chat | Code · Cortex Ubuntu ARM64\n" else "Chat | Code\n")
-            append(if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED)"Native Core aktif dalam build.\n\n" else "Native Core tidak diaktifkan dalam build.\n\n")
+            append("Native Core aktif dalam build.\n\n")
             append("**Modul yang direkodkan dalam APK**\n")
             entries(raw).filter{it.id!="forge"}.forEach{append("- "+it.title+"\n")}
             append("\n**Provider dan tools (snapshot semasa)**\n")
@@ -113,8 +113,7 @@ internal object AksaraIntelligenceV8 {
     suspend fun selfKnowledge(app:android.app.Application,question:String,raw:String,state:ChatState):String? {
         suspend fun single(q:String):String? =
             inventory(app,q,raw,state)
-                ?: (if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED) NativeIdentity.answer(q)
-                    ?: my.aksara.nativeapp.core.network.NativeSkillRegistryV9.answer(q) else null)
+                ?: NativeIdentity.answer(q)
                 ?: answer(q,raw)
         if(!question.contains('\n'))return single(question)
         val questions=batchQuestions(question)?:return null
@@ -144,8 +143,4 @@ internal object AksaraIntelligenceV8 {
     }
     fun clock(now:ZonedDateTime=ZonedDateTime.now(ZoneId.of("Asia/Kuala_Lumpur"))):String =
         now.withZoneSameInstant(ZoneId.of("Asia/Kuala_Lumpur")).format(DateTimeFormatter.ofPattern("d MMMM uuuu, HH:mm z",Locale.forLanguageTag("ms-MY")))
-    fun repairLegacyGuard(reply:String,sources:List<Pair<String,String>>):String{
-        if(sources.isNotEmpty()||!reply.contains("tiada hasil Browser Search yang dapat disahkan")||!reply.contains("berita 2 November 2026"))return reply
-        return reply.replace("berita 2 November 2026","berita terkini").replace("Ini kegagalan carian semasa","Tarikh semakan peranti: "+clock()+". Ini kegagalan carian semasa")
-    }
 }

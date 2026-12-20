@@ -20,3 +20,8 @@
 - Shared guard: active automatically when `AKSARA_V5_REDIS_REST_URL` is set (`AKSARA_V5_GLOBAL_GUARD=false` opts out).
   `AKSARA_V5_PER_MINUTE` and the optional `AKSARA_V5_PER_DAY` apply per installation, falling back to IP.
 - Studio quota and `STUDIO_MAX_LEASES` (default 2, max 16) use the same identity.
+
+## Gateway environment: Studio salt and attribution origin
+
+- `STUDIO_HASH_SALT` (required for Studio image/enhance quota; at least 16 characters, random, not a provider credential). Studio quota no longer falls back to `CLOUDFLARE_API_TOKEN`; without the salt the quota reservation fails closed with HTTP 503. **Deployment:** set it in the Netlify site environment before deploying this version. Changing or first setting it starts a fresh daily allowance for every installation once (counters are keyed by the salted hash).
+- `ALLOWED_ORIGIN` is now also the default for the OpenRouter attribution `HTTP-Referer` and the BilikAntara research `User-Agent`; there is no personal domain in code. `OPENROUTER_REFERER` still overrides the referer.

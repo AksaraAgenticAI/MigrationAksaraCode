@@ -7,36 +7,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NativeRuntimeOrchestratorTest {
-    @Test fun semanticMarketAndMultiTool(){
-        assertEquals(NativeToolRouter.Tool.CRYPTO,NativeRuntimePlanner.plan("Macam mana keadaan market sekarang?")!!.requests.single().tool)
-        val plan=NativeRuntimePlanner.plan("Telefon aku mampu tak nak compile program C++ yang besar?")!!
-        assertTrue(plan.readiness)
-        assertEquals(setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX),plan.requests.map{it.tool}.toSet())
-        assertEquals("gcc,python",NativeRuntimePlanner.plan("GCC dan Python dah dipasang ke?")!!.requests.single().argument)
-    }
-    @Test fun explicitMutationAndNoReplay(){
-        assertNull(NativeRuntimePlanner.plan("padam fail aku"))
-        assertNull(NativeRuntimePlanner.plan("uji binari rm"))
-        val probe=NativeRuntimePlanner.plan("uji binari gcc")!!
-        assertEquals(NativeToolRouter.Tool.LINUX_PROBE,probe.requests.single().tool)
-        assertNull(NativeRuntimePlanner.plan("semakkan",listOf(Message("u","user","uji binari gcc"))))
-        assertNull(NativeRuntimePlanner.plan("semakkan",listOf(Message("u","user","jana imej: bulan"))))
-    }
-    @Test fun explicitDenialCannotTriggerHeuristicOrCompoundExecution(){
-        for(question in listOf("Jangan semak RAM aku sekarang","Tolong jangan semak harga bitcoin sekarang",
-            "Semak status linux; jangan semak RAM aku sekarang","Jangan uji binari gcc",
-            "Do not check RAM sekarang","Tanpa akses fail workspace")){
+    @Test fun naturalAndNegatedRequestsNeverPlanLocally(){
+        // Understanding (including negation such as "jangan semak RAM") belongs to the selected model.
+        for(question in listOf("Macam mana keadaan market sekarang?","Telefon aku mampu tak nak compile program C++ yang besar?",
+            "GCC dan Python dah dipasang ke?","Jangan semak RAM aku sekarang","Do not check RAM sekarang","padam fail aku","uji binari gcc"))
             assertNull(question,NativeRuntimePlanner.plan(question))
-        }
-        assertNull(NativeRuntimePlanner.agentPlan("/agent native: jangan semak RAM aku sekarang"))
-        assertNotNull(NativeRuntimePlanner.plan("Telefon aku mampu tak nak compile program C++ yang besar?"))
+    }
+    @Test fun typedProbeAllowsOnlyKnownBinariesAndNoReplay(){
+        assertEquals(NativeToolRouter.Tool.LINUX_PROBE,NativeRuntimePlanner.plan("/native linux.probe gcc")!!.requests.single().tool)
+        assertNull(NativeRuntimePlanner.plan("/native linux.probe rm"))
+        assertNull(NativeRuntimePlanner.plan("semakkan",listOf(Message("u","user","/native linux.probe gcc"))))
+        // A compound may only combine local read-only observations.
+        assertNull(NativeRuntimePlanner.plan("/native system.monitor; /native studio.generate bulan"))
     }
     @Test fun agentLocalReadOnlyAllowlist(){
-        val plan=NativeRuntimePlanner.agentPlan("/agent native: status peranti dan status linux")!!
+        val plan=NativeRuntimePlanner.agentPlan("/agent native: system.monitor; linux.inventory")!!
         assertEquals(setOf(NativeToolRouter.Tool.MONITOR,NativeToolRouter.Tool.LINUX),plan.requests.map{it.tool}.toSet())
-        assertNull(NativeRuntimePlanner.agentPlan("/agent native: jana imej: bulan"))
-        assertNull(NativeRuntimePlanner.agentPlan("/agent native: uji binari gcc"))
-        assertNull(NativeRuntimePlanner.agentPlan("/agent native: senarai fail python"))
+        assertNull(NativeRuntimePlanner.agentPlan("/agent native: studio.generate bulan"))
+        assertNull(NativeRuntimePlanner.agentPlan("/agent native: linux.probe gcc"))
+        assertNull(NativeRuntimePlanner.agentPlan("/agent native: explorer.list"))
         assertNull(NativeRuntimePlanner.agentPlan("/agent native: padam fail aku"))
     }
     @Test fun toolLearningRecordsOnlyMetadata(){

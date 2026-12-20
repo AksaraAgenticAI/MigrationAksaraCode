@@ -1,7 +1,7 @@
 "use strict";
 /* Zero-key, public encyclopedia references. Never query private user context or uploaded documents. */
 const ALLOWED=new Set(["en.wikipedia.org","ms.wikipedia.org"]);
-const UA="BilikAntara/1.0 (public education; https://shaifulridhwan-penulispuisigayabebas.netlify.app/)";
+const UA="BilikAntara/1.0 (public education; "+(process.env.ALLOWED_ORIGIN||"https://aksara-native-gateway.netlify.app")+"/)";
 function eligible(question,intent,hasAttachment,hasAccount){
  const q=String(question||"");
  return !hasAttachment&&!hasAccount&&!intent.sensitive&&!intent.hasLink&&q.length<=120&&

@@ -11,11 +11,6 @@ internal object NativeRequestPolicy {
     // Advertise the complete registered chat pool. The gateway evaluates actual
     // wire compatibility, credentials, model evidence and receipt ownership.
     // Candidate membership never authorizes dispatch by itself.
-    private val technical=Regex("""\b(kod|code|kotlin|python|debug|build|compile|linux|gradle|programming|javascript|ralat|error|ujian|test)\b""",RegexOption.IGNORE_CASE)
-    private val creative=Regex("""\b(puisi|sajak|caption|pantun|novel|cerpen|karya|puitis)\b""",RegexOption.IGNORE_CASE)
-    private val hypothesis=Regex("""\b(hipotesis|andaian|what if|bagaimana jika|jika benar)\b""",RegexOption.IGNORE_CASE)
-    private val detail=Regex("""\b(terperinci|mendalam|komprehensif|step by step|langkah demi langkah)\b""",RegexOption.IGNORE_CASE)
-    private val critical=Regex("""\b(kritik|bantah|hujah|hipotesis|andaian|bandingkan|analisis|audit|why|kenapa|bagaimana)\b""",RegexOption.IGNORE_CASE)
     fun prepare(payload:JSONObject,personalTextTransport:Boolean=false):JSONObject{
         val out=JSONObject(payload.toString())
         val webSearchEnabled=out.optBoolean("webSearchEnabled",true)
@@ -27,7 +22,7 @@ internal object NativeRequestPolicy {
         val hasDocument=out.optString("documentText").isNotBlank()||(out.optJSONArray("fileUploads")?.length()?:0)>0
         val hasMedia=(out.optJSONArray("media")?.length()?:0)>0
         val cameraVisionSearchRequested = original.trim().startsWith("CAMERA_VISION_SEARCH:", ignoreCase = true)
-        val q=NativeCognitivePlan.normalizeIntent(SaraRequestIdentity.body(if(cameraVisionSearchRequested) original.trim().substringAfter(":").trim() else original))
+        val q=(SaraRequestIdentity.body(if(cameraVisionSearchRequested) original.trim().substringAfter(":").trim() else original))
         // Upgrade an explicitly shared, selected legacy archive/guide to the existing
         // negotiated pool, never broaden a caller that explicitly disabled equalPool.
         val legacyEpisode=out.optString("episodicContext")
@@ -39,10 +34,6 @@ internal object NativeRequestPolicy {
             (!hasMedia&&(out.optJSONArray("fileUploads")?.length()?:0)==0||out.optBoolean("imageFallbackConsent"))
         if(legacyScopedGrant)out.put("equalProviderPool",true)
         val modernPoolRequested=out.optBoolean("equalProviderPool")&&(!out.optBoolean("nativeSynthesis")||taskInference)
-        val directUrl=Regex("""https://[^\s<>]+""").containsMatchIn(q)&&NativeCognitivePlan.requestsUrlRead(q)
-        val webFollow=NativeCognitivePlan.requestsPreviousUrl(q)
-        val pastUrl=out.optJSONArray("history")?.let{ h -> (0 until h.length()).reversed().any{ i -> h.optJSONObject(i)?.let{ it.optString("role")=="user"&&Regex("""https://[^\s<>]+""").containsMatchIn(it.optString("content")) }==true } }?:false
-        val url=directUrl||webFollow&&pastUrl
         val modelBlocked=if(modernPoolRequested)NativeSensitiveInput.blocksOrdinaryInference(q) else NativeSensitiveInput.protectedMaterial(q)
         val inferenceBlocked=if(modernPoolRequested)modelBlocked else NativeSensitiveInput.detected(q)
         val privateContext=hasSelectedSkills||NativeSensitiveInput.detected(q)||out.optString("nativeIntentImageContext").isNotBlank()||out.optString("episodicContext").isNotBlank()||out.optString("memoryNotes").isNotBlank()||
@@ -62,7 +53,7 @@ internal object NativeRequestPolicy {
         // the same ordinary-chat planning contract without enabling the Adaptive pool.
         // Special modes, selected skills, attachments and explicit link/tool work retain
         // their existing contracts; no change to credentials, permission or context share.
-        val personalPlainText=personalTextTransport&&!hasSelectedSkills&&!hasDocument&&!hasMedia&&!url&&
+        val personalPlainText=personalTextTransport&&!hasSelectedSkills&&!hasDocument&&!hasMedia&&
             !original.trimStart().startsWith("/")&&out.optString("episodicContext").isBlank()
         // Attachment admission is typed; text in the prompt is not a
         // format, provider, tool or recipient selection for the answer.
@@ -72,27 +63,20 @@ internal object NativeRequestPolicy {
         val attachmentResponse=(personalTextTransport||modernPoolRequested&&typedAttachmentGrant)&&selectedContext&&purpose=="chat"&&
             !out.optBoolean("nativeSynthesis")&&!out.optBoolean("nativeIntentOnly")&&!out.optBoolean("calculatorOnly")&&
             !cameraVisionSearchRequested&&!original.trimStart().startsWith("/")&&legacyEpisode.isBlank()
-        val semanticFirst=attachmentResponse||(modernPoolRequested||personalPlainText)&&purpose=="chat"&&
-            out.optBoolean("nativeIntentRouting")&&!out.optBoolean("nativeIntentResolved")&&
-            !out.optBoolean("nativeSynthesis")&&!cameraVisionSearchRequested
-        val domain=if(semanticFirst)"general" else NativeCognitivePlan.domain(q)
-        val format=if(semanticFirst)"default" else NativeCognitivePlan.format(q)
+        // Domain, format, depth and skills are no longer inferred from wording. The provider decides
+        // through the structured intent route; the plan only carries protocol facts.
+        val domain="general"
+        val format="default"
+        val researchRequested=cameraVisionSearchRequested
         val task=when{
             purpose!="chat"->purpose
-            semanticFirst->"general"
-            !NativeCognitivePlan.deniesSearch(q)&&(url||NativeCognitivePlan.requestsResearch(q)) && !out.optBoolean("nativeSynthesis")->"research"
-            creative.containsMatchIn(q)->"creative"
-            technical.containsMatchIn(q)||domain in setOf("coding","math","science")->"technical"
-            critical.containsMatchIn(q)->"critical"
+            researchRequested&&!out.optBoolean("nativeSynthesis")->"research"
             else->"general"
         }
-        val depth=if(semanticFirst)"normal" else NativeCognitivePlan.depth(q,out.optJSONArray("history"))
-        // Manual guidance takes precedence over automatic task-specific playbooks.
-        val skills=if(purpose=="chat"&&!semanticFirst)NativeCognitivePlan.skills(q,task,hasDocument,hasMedia)
-            .filter{!hasSelectedSkills||it=="document"&&hasDocument}else emptyList()
-        val coreSkills=if(purpose=="chat"&&!semanticFirst) NativeSkillRegistryV9.route(q,hasDocument,hasMedia,manualGuidance=hasSelectedSkills).map{it.id} else emptyList()
-        val effort=if(semanticFirst)when(out.optString("thoughtMode")){"gelap"->"high";"cahaya"->"low";else->"medium"} else if(purpose=="chat")NativeCognitivePlan.adaptiveEffort(q,task,depth,format,out.optString("thoughtMode")) else "low"
-        val strategy=if(semanticFirst)NativeCognitivePlan.Strategy(false,false,when(effort){"high"->4400;"medium"->2500;else->1600},null,"direct") else NativeCognitivePlan.plan(q,out.optJSONArray("history"),effort,out.optString("thoughtMode"))
+        val depth="normal"
+        val skills=emptyList<String>()
+        val effort=if(purpose=="chat")NativeCognitivePlan.effortFor(out.optString("thoughtMode")) else "low"
+        val strategy=NativeCognitivePlan.plan(q,effort,out.optString("thoughtMode"))
         // Consent covers the full selected text context (including memory, summary and history).
         // Keep the separate document/media/archive/synthesis routes and sensitive current input unchanged.
         val textContextGrant=!hasSelectedSkills&&out.optBoolean("contextFallback")&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!inferenceBlocked&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0
@@ -151,26 +135,18 @@ internal object NativeRequestPolicy {
         }
         // A selected reference guide does not revoke an explicit public search request.
         // Send only the current public question/URL to research; never forward the guide.
-        val publicSkillResearch=hasSelectedSkills&&equalPool&&contextFallback&&!hasDocument&&!hasMedia&&episode.isBlank()&&!NativeSensitiveInput.detected(q)&&(directUrl||NativeCognitivePlan.requestsResearch(q))
-        // An explicitly supplied public query is an independent grant for that query only.
-        // The gateway constructs a separate research request without attachments or memory.
-        val publicQuery=if(attachmentResponse)NativeCognitivePlan.explicitPublicQuery(q) else strategy.publicQuery
-        val isolatedPublicQuery=publicQuery?.takeIf{webSearchEnabled&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&
-            !NativeSensitiveInput.detected(q)&&!NativeCognitivePlan.deniesSearch(q)}
         val providerManagedOutput=purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!out.optBoolean("nativeIntentOnly")&&!out.optBoolean("calculatorOnly")&&!cameraVisionSearch
         out.put("cameraVisionSearch", cameraVisionSearch)
         return out.put("nativeProtocol",VERSION).put("nativeReplyEnvelope",2).put("nativePlan",JSONObject()
             .put("purpose",purpose).put("task",task).put("effort",effort).put("visionSearch",cameraVisionSearch)
             .put("contextAnswerMode",if(attachmentResponse)"provider" else "legacy")
-            .put("search",webSearchEnabled&&(isolatedPublicQuery!=null||(!hasSelectedSkills||publicSkillResearch)&&task=="research"&&(!privateContext||contextFallback)&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeCognitivePlan.deniesSearch(q)))
-            .put("publicQuery",isolatedPublicQuery?:JSONObject.NULL)
-            .put("depth",depth).put("coreSkills",JSONArray(coreSkills)).put("skills",JSONArray(skills)).put("domain",domain).put("format",if(pinnedMemoryProposal||memoryProposalPool||maintenancePool&&purpose=="reflection")"json" else format).put("preferredProvider",out.optString("preferredProvider").takeIf{it in providers}.orEmpty())
+            .put("search",webSearchEnabled&&(!hasSelectedSkills&&task=="research"&&(!privateContext||contextFallback)&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")))
+            .put("depth",depth).put("coreSkills",JSONArray()).put("skills",JSONArray(skills)).put("domain",domain).put("format",if(pinnedMemoryProposal||memoryProposalPool||maintenancePool&&purpose=="reflection")"json" else format).put("preferredProvider",out.optString("preferredProvider").takeIf{it in providers}.orEmpty())
             .put("equalProviderPool",equalPool).put("maintenancePool",maintenancePool).put("memoryProposalPool",memoryProposalPool).put("contextFallback",contextFallback).put("safeContextFallback",safeContextFallback).put("reasoning",strategy.reasoning).put("outputBudgetMode",if(providerManagedOutput)"provider" else "bounded").put("outputBudget",if(providerManagedOutput)JSONObject.NULL else strategy.budget)
-            .put("url",(!hasSelectedSkills||publicSkillResearch)&&url&&!NativeSensitiveInput.detected(q)&&out.optString("episodicContext").isBlank()&&out.optString("documentText").isBlank()&&(out.optJSONArray("media")?.length()?:0)==0&&(out.optJSONArray("fileUploads")?.length()?:0)==0&&purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!NativeCognitivePlan.deniesSearch(q)).put("private",privateContext||purpose in setOf("summary","reflection","semantic","benchmark"))
-            .put("hypothesis",!semanticFirst&&purpose=="chat"&&hypothesis.containsMatchIn(q))
-            .put("verify",!pinnedMemoryProposal&&!out.optBoolean("nativeSynthesis")&&!out.optBoolean("calculatorOnly")&&purpose=="chat"&&
-                (if(equalPool)contextFallback&&!modelBlocked&&!hasSelectedSkills&&!hasDocument&&!hasMedia&&episode.isBlank()&&out.optString("nativeIntentImageContext").isBlank()
-                 else !privateContext)&&effort=="high"&&task in setOf("technical","critical"))
+            .put("url",false).put("private",privateContext||purpose in setOf("summary","reflection","semantic","benchmark"))
+            .put("hypothesis",false)
+            // No second provider round trip: cross-review is never requested from the client.
+            .put("verify",false)
             .put("providers",JSONArray(providers)))
     }
 }

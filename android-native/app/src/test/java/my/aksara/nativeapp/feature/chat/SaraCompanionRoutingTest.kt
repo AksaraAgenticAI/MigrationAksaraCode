@@ -41,12 +41,8 @@ class SaraCompanionRoutingTest {
             val normal=policy(false)
             val sara=policy(true)
             for(key in listOf("task","purpose","effort","format"))assertEquals(normal.get(key),sara.get(key))
-            val web=q=="Semak fakta terkini"
-            assertEquals(web,sara.getBoolean("search"))
-            if(web){
-                assertFalse(ChatGptPlanRouting.eligible(q))
-                assertTrue(runCatching{ChatGptPlanRouting.input(q,emptyList(),"",false,"adaptive",sara=true)}.isFailure)
-            }
+            val web=false
+            assertFalse("wording alone never starts a search",sara.getBoolean("search"))
             val plan=ChatGptPlanRouting.input(q,emptyList(),"hidden-note",false,"adaptive",
                 web=web,model="gpt-6.2-sol",sara=true).toString()
             assertFalse(plan.contains("hidden-note"))

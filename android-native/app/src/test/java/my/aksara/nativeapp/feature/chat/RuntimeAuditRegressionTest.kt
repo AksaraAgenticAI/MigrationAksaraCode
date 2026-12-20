@@ -53,12 +53,12 @@ class RuntimeAuditRegressionTest {
     @Test fun developmentQuestionsUseNativeCommitObservations() {
         val androidBranch=my.aksara.nativeapp.feature.today.TodayDevelopmentSource.ANDROID_BRANCH
         val gatewayBranch=my.aksara.nativeapp.feature.today.TodayDevelopmentSource.GATEWAY_BRANCH
-        for(question in listOf("commit terkini shaiful","commit github terkini","aktiviti pembangunan")){
-            val request=NativeToolRouter.explicit(question)
-            assertEquals(NativeToolRouter.Tool.COMMIT,request?.tool)
-            assertEquals(androidBranch,request?.argument)
-        }
-        val gateway=NativeToolRouter.explicit("commit terkini native gateway")
+        for(question in listOf("commit terkini shaiful","commit github terkini","aktiviti pembangunan"))
+            assertNull(question,NativeToolRouter.explicit(question))
+        val android=NativeToolRouter.explicit("/native today.github")
+        assertEquals(NativeToolRouter.Tool.COMMIT,android?.tool)
+        assertEquals(androidBranch,android?.argument)
+        val gateway=NativeToolRouter.explicit("/native today.github gateway")
         assertEquals(NativeToolRouter.Tool.COMMIT,gateway?.tool)
         assertEquals(gatewayBranch,gateway?.argument)
         assertTrue(gateway?.refresh==true)

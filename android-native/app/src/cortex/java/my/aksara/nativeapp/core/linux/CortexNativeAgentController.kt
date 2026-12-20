@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.core.linux
 
+import my.aksara.nativeapp.core.runCatchingCancellable
 import android.app.Application
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.*
@@ -59,9 +60,9 @@ internal class CortexNativeAgentController(private val app:Application,private v
             app.cacheDir.listFiles().orEmpty().filter{it.isFile&&it.name.startsWith("cortex-native-")&&it.lastModified()<cutoff}.forEach{it.delete()}
             for(slot in listOf(CortexSlot.OPENCODE,CortexSlot.HERMES)) {
                 val logs=CortexDiagnosticJournal(java.io.File(app.filesDir,"cortex-diagnostics"),id(slot)).tail()
-                val saved=runCatching{history.load(slot)}
-                val savedQueue=runCatching{history.loadQueue(slot)}
-                val profileLoad=runCatching{CortexProfileVault.snapshot(app,slot)}
+                val saved=runCatchingCancellable{history.load(slot)}
+                val savedQueue=runCatchingCancellable{history.loadQueue(slot)}
+                val profileLoad=runCatchingCancellable{CortexProfileVault.snapshot(app,slot)}
                 withContext(Dispatchers.Main) {
                     historyReadable[slot]=saved.isSuccess
                     queueReadable[slot]=savedQueue.isSuccess
@@ -452,7 +453,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 }
             }catch(e:CancellationException){
                 if(current>=0&&q.tasks[current].state=="Running"){
-                    val saved=runCatching{persistQueue(slot,q.mark(current,"Interrupted"))}
+                    val saved=runCatchingCancellable{persistQueue(slot,q.mark(current,"Interrupted"))}
                     if(saved.isFailure)queueReadable[slot]=false
                 }
                 throw e

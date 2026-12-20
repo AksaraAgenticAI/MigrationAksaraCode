@@ -34,16 +34,13 @@ test('quick doctor avoids network and build tasks, marks presence-only checks',(
   assert.ok(quick.length<1500);
   assert.match(doctor,/\[MISSING\].*failed=1/);
 });
-test('compact Cortex header uses the floating engine selector instead of tabs',()=>{
+test('Cortex header is clean: no selector, no resource indicators, no tabs',()=>{
   assert.doesNotMatch(screen,/CortexTriNode\(slot,health/);
-  assert.match(screen,/CortexEngineSelector\(selectedSlot,automatic=vm\.automaticEngineering,\s+onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,\s+environmentLabel=/);
+  assert.doesNotMatch(screen,/CortexEngineSelector|CortexCompactMetrics/);
+  assert.match(screen,/fun submitTask\(prompt:String\):Boolean\{/);
+  assert.match(screen,/val target=automaticRoute\(prompt\)\?:return false\n\s+if\(!requestNative\(target,"run",prompt\)\)return false/);
   assert.doesNotMatch(screen,/Text\("\$\{vm.activeCount\}\/3 Active"/);
   assert.doesNotMatch(screen,/SessionChip|selectableGroup\(\)/);
-  const selector=section(screen,'private fun CortexEngineSelector','private fun CortexAgentSlotPreview');
-  assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
-  assert.match(selector,/height\(42\.dp\)/);
-  assert.match(selector,/ViewRow\("Terminal"/);
-  assert.doesNotMatch(selector,/Text\(status/);
   assert.match(screen,/AksaraSettingsRow\("GitHub","github"/);
   assert.match(screen,/AksaraIcon\(icon,Modifier\.size\(16\.dp\)/);
   assert.doesNotMatch(screen,/private fun CortexRepoBranch/);
@@ -96,7 +93,8 @@ test('team handoff shares workspace and unresolved review survives queue recover
  assert.match(bundle,/if\(reviewPassed==false\)"partial"/);
  assert.match(queue,/entry.state=="partial"\|\|artifactPartial/);
  assert.match(controller,/state\(it\).workspace==old.workspace/);
- assert.match(screen,/CortexCompactMetrics\(runtimeMetrics\)\{dialog="Runtime"\}/);
+ assert.doesNotMatch(screen,/CortexCompactMetrics/);
+ assert.match(screen,/AksaraSettingsRow\("System Monitor","system-monitor",\{dialog="Settings:Runtime"\}/);
 });
 
 test('simple settings and storage icon keep advanced functionality opt-in',()=>{
@@ -146,13 +144,12 @@ test('provider online requires successful inference; storage order and CPU are l
  assert.match(controller,/inferenceOnline\[slot\]=result.exit==0&&result.answer.isNotBlank\(\)/);
  assert.match(screen,/nativeAgents.isOnline\(slot\) -> "Online"/);
  assert.match(screen,/AksaraSettingsRow\("GitHub","github"[\s\S]*AksaraSettingsRow\("Packages","package"[\s\S]*AksaraSettingsRow\("Doctor","diagnostics"[\s\S]*AksaraSettingsRow\("Storage","storage"/);
- const storage=section(screen,'private fun CortexStorageBrowser','private fun CortexEngineLogo');
+ const storage=section(screen,'private fun CortexStorageBrowser','private fun CortexAgentSlotPreview');
  assert.doesNotMatch(storage,/Text\("Refresh"/);
  assert.match(storage,/LaunchedEffect\(folder,resume\)/);
  const labels=['Import','Export','Download'].map(label=>storage.search(new RegExp('Text\\((?:uiLabel\\()?"'+label+'"')));
  assert.ok(labels.every(i=>i>=0)&&labels[0]<labels[1]&&labels[1]<labels[2]);
  assert.match(screen,/Process.getElapsedCpuTime\(\)/);
- assert.match(screen,/App CPU excludes Linux child processes/);
  assert.doesNotMatch(screen,/Text\("CPU aplikasi Aksara sahaja/);
 });
 

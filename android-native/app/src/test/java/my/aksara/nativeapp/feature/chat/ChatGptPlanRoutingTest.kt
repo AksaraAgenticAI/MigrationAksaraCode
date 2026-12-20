@@ -8,7 +8,9 @@ class ChatGptPlanRoutingTest {
     private fun row(id:String,role:String,text:String)=Message(id,role,text)
     @Test fun privateResearchAndCommandsKeepExistingRoute(){
         assertTrue(ChatGptPlanRouting.eligible("Write a short poem about rain"))
-        for(q in listOf("/local hi","/agent native: check","my password","https://example.com","cari web berita terkini","CAMERA_VISION_SEARCH: identify")){
+        // A URL or a news question is the provider's own web tool to use, not a reason to leave the route.
+        assertTrue(ChatGptPlanRouting.eligible("https://example.com"))
+        for(q in listOf("/local hi","/agent native: check","my password","CAMERA_VISION_SEARCH: identify")){
             assertFalse(q,ChatGptPlanRouting.eligible(q))
         }
     }
@@ -47,9 +49,8 @@ class ChatGptPlanRoutingTest {
     }
     @Test fun explicitArchiveRecallDoesNotUsePlanTextRoute(){
         assertFalse(ChatGptPlanRouting.eligible("ingat sesi lama: kod ujian"))
-        val natural="Apakah kod ujian yang aku minta kau ingat dalam perbualan sebelum ini?"
-        assertEquals(NativeEpisodicMemory.Request("kod ujian",false),NativeEpisodicMemory.request(natural))
-        assertFalse(ChatGptPlanRouting.eligible(natural))
+        // Natural phrasing is not parsed into a recall command; the E5 context path handles it.
+        assertNull(NativeEpisodicMemory.request("Apakah kod ujian yang aku minta kau ingat dalam perbualan sebelum ini?"))
     }
     @Test fun selectedSemanticHistoryIsDeliveredEvenWhenOutsideCurrentSession(){
         val current=listOf(row("1","user","current question"),row("2","assistant","current answer"))
@@ -79,7 +80,7 @@ class ChatGptPlanRoutingTest {
         assertNull(ChatGptPlanRouting.effort("unknown-model","gelap","Explain rain"))
         assertEquals("low",ChatGptPlanRouting.effort(known,"cahaya","Explain rain"))
         assertEquals("high",ChatGptPlanRouting.effort(known,"gelap","Explain rain"))
-        assertTrue(ChatGptPlanRouting.capabilityFacts("unknown-model",false).contains("text only"))
+        assertTrue(ChatGptPlanRouting.capabilityFacts("unknown-model").contains("text only"))
     }
     @Test fun publicSearchDoesNotExportSessionOrNotes(){
         val model="gpt-6.2-sol"
@@ -93,16 +94,15 @@ class ChatGptPlanRoutingTest {
         assertFalse(input.contains("old-answer"))
         assertFalse(input.contains("saved-note"))
     }
-    @Test fun freshChatRecallUsesLocalArchiveIntent(){
-        val q="Apakah kod ujian yang aku berikan tadi?"
-        assertNull(NativeEpisodicMemory.request(q))
-        assertEquals(NativeEpisodicMemory.Request("kod ujian",false),NativeEpisodicMemory.request(q,true))
+    @Test fun onlyLiteralCommandPrefixesAreRecallCommands(){
+        assertNull(NativeEpisodicMemory.request("Apakah kod ujian yang aku berikan tadi?"))
+        assertEquals(NativeEpisodicMemory.Request("kod ujian",false),NativeEpisodicMemory.request("Ingat sesi lama: kod ujian"))
+        assertEquals(NativeEpisodicMemory.Request("kod ujian",true),NativeEpisodicMemory.request("rujuk sesi lama: kod ujian"))
     }
 
 
-    @Test fun naturalArchiveRecallRemainsLocalAndConsentIsExplicit(){
-        assertEquals(NativeEpisodicMemory.Request("relativiti masa",false),
-            NativeEpisodicMemory.request("Apa yang kita bincang tentang relativiti masa dalam sesi lepas?"))
+    @Test fun naturalArchiveRecallIsNotACommandAndConsentIsExplicit(){
+        assertNull(NativeEpisodicMemory.request("Apa yang kita bincang tentang relativiti masa dalam sesi lepas?"))
         val q="rujuk sesi lama: relativiti masa"
         val payload=ChatGptPlanRouting.input(q,listOf(row("1","user","unrelated-secret"),row("2","assistant","unrelated-answer")),
             "unrelated-note",true,"adaptive",archiveContext="Historical observation: relativiti masa").toString()
