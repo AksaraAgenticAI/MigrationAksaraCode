@@ -35,7 +35,7 @@ test('personal routes carry typed proposals inside the reply, with no extra clas
 
 test('gateway has no wording veto and validates typed task, media and device actions', () => {
   const intent = read('gateway/netlify/functions/aksara-native-intent.js');
-  assert.match(intent, /function webDenied\(\)\{return false;\}/);
+  assert.doesNotMatch(intent, /webDenied/);
   assert.match(intent, /"task\.run","media\.generate"/);
   assert.match(intent, /DEVICE_LOCATION_ACTIONS/);
   const gw = read('gateway/netlify/functions/aksara-native-chat.js');

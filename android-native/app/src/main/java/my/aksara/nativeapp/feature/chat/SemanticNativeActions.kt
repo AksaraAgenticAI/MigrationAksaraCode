@@ -13,18 +13,23 @@ internal object SemanticNativeActions {
         "explorer.list","provider.health","deep_research","today.crypto","today.github","live.weather","live.prayer")
 
     /** What this turn's route can actually execute. Capability IDs only; never arguments or context. */
-    data class Offer(val personal:Boolean=false,val personalMedia:Boolean=false,val publicSearch:Boolean=false,val tasks:Boolean=true,val attachmentMediaOnly:Boolean=false)
+    data class Offer(val personal:Boolean=false,val personalMedia:Boolean=false,val publicSearch:Boolean=false,val tasks:Boolean=true,val attachmentMediaOnly:Boolean=false,val web:Boolean=true)
+    /** Actions that fetch from the public web; the owner's Web Search switch is authoritative for all of them. */
+    val webActions=setOf("deep_research","web.search","web.read","web.crawl")
+    /** Execution-boundary check, independent of what was offered or proposed. */
+    fun webAllowed(action:NativeActionDirective,webSearchEnabled:Boolean)=webSearchEnabled||
+        action.action !in webActions&&!(action.action in setOf("live.weather","live.prayer")&&action.prompt.isNotBlank())
     fun allowedHandoffActions(question:String,offer:Offer=Offer()):List<String> {
         if(question.isBlank()||question.length>32_000||question.trimStart().startsWith("/"))return emptyList()
         // With an attached image or audio only paid media operations on that file are offered.
         if(offer.attachmentMediaOnly)return if(offer.personalMedia)listOf("media.generate") else emptyList()
         return buildList{
-            addAll(toolActions)
+            addAll(if(offer.web)toolActions else toolActions-webActions)
             if(offer.tasks)add("task.run")
             // Media runs on the owner's personal media provider whichever route reasoned; approval still applies.
             if(offer.personalMedia)add("media.generate")
             // Adaptive searches inside the gateway; a personal route needs the saved public-research grant.
-            if(offer.personal&&offer.publicSearch)add("web.search")
+            if(offer.web&&offer.personal&&offer.publicSearch)add("web.search")
         }
     }
 

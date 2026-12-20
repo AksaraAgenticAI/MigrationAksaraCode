@@ -92,7 +92,7 @@ private fun voiceStyleInstruction():String=
         }.getOrDefault("")
     }
     val sessionClock=remember(context){my.aksara.nativeapp.feature.chat.AksaraIntelligenceV8.clock()}
-    val nativeToolPolicy="\nUntuk harga kripto atau commit terkini, panggil aksara_public_lookup bagi permintaan pengguna. Jangan reka status runtime. Jika alat tidak tersedia, nyatakan batasan. Jangan panggil alat untuk maklumat peribadi."
+    val nativeToolPolicy="\n"+VoicePublicTools.instruction
     val policy=identity+"\n"+voiceStyleInstruction()+nativeToolPolicy+"\nREGISTRI PROJEK ANDROID (fakta reka bentuk, bukan status runtime):\n"+projectFacts+
         "\nMasa ketika sesi dibuka: "+sessionClock+". Jangan dakwa masa ini sentiasa terkini."+
         "\n"+lock+"\nExplicit spoken-language preference (takes precedence over automatic language matching): "+voiceSpokenLanguageInstruction(spokenLanguage)+"\nReasoning guidance: "+modePrompt+
@@ -105,14 +105,10 @@ private fun voiceStyleInstruction():String=
     val currentCompletedTurns by rememberUpdatedState(onCompletedTurns)
     val client=remember(context){
         LiveVoiceClient(context,BuildConfig.API_ORIGIN,policy,my.aksara.nativeapp.core.network.SharedHttp.base) { currentCompletedTurns(it) }.also{live->
-            val bridge=my.aksara.nativeapp.feature.chat.AksaraNativeSystemBridge(context.applicationContext,my.aksara.nativeapp.core.network.ChatApi(BuildConfig.API_ORIGIN))
-            live.setNativeLookup{spoken->
-                val plan=my.aksara.nativeapp.feature.chat.NativeRuntimePlanner.plan(spoken)
-                val allowed=setOf(my.aksara.nativeapp.feature.chat.NativeToolRouter.Tool.CRYPTO,my.aksara.nativeapp.feature.chat.NativeToolRouter.Tool.COMMIT)
-                if(plan==null||plan.requests.any{it.tool !in allowed})
-                    "Permintaan suara ini tidak memberi kebenaran untuk alat public yang tersedia. Gunakan chat untuk semakan native peribadi."
-                else bridge.executePlan(plan).reply
-            }
+            val api=my.aksara.nativeapp.core.network.ChatApi(BuildConfig.API_ORIGIN)
+            val bridge=my.aksara.nativeapp.feature.chat.AksaraNativeSystemBridge(context.applicationContext,api)
+            // Structured live function calls, mapped onto the shared typed action executors.
+            live.setNativeTools(VoicePublicTools.declarations()){name,args->VoicePublicTools.execute(name,args,bridge,api)}
         }
     }
     LaunchedEffect(client,policy){client.updateIdentity(policy)}

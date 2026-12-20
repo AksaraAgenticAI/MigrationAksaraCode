@@ -67,12 +67,17 @@ function formatTime(value){
 }
 // The provider selects live.weather / live.prayer through the structured intent call; this module only
 // executes that validated request against the public sources. No wording of the message is inspected here.
+const ZONE=/^[A-Z]{3}0[1-9]$/;
 const KINDS=new Set(["weather","prayer"]),WHENS=new Set(["today","tomorrow","current"]),PRAYERS=new Set(["subuh","zohor","asar","maghrib","isyak"]);
 async function answer(intent,{coarseLocation,signal,fetchImpl=fetch,now=new Date()}={}){
  if(!intent||!KINDS.has(intent.kind)||!WHENS.has(intent.when)||intent.kind==="prayer"&&intent.when==="current"||intent.prayer&&!PRAYERS.has(intent.prayer))return null;
+ // A JAKIM zone resolved on the device (precise detection, never leaves as coordinates) is prayer-only.
+ const deviceZone=intent.kind==="prayer"&&!intent.place&&typeof intent.zone==="string"&&ZONE.test(intent.zone)?intent.zone:null;
+ if(intent.zone!==undefined&&intent.zone!==null&&intent.zone!==""&&!deviceZone)return null;
  const options={fetchImpl,signal};
  let place;
- try{place=await locate(intent.place,coarseLocation,options);}
+ if(deviceZone)place={name:"zon "+deviceZone,zone:deviceZone};
+ else try{place=await locate(intent.place,coarseLocation,options);}
  catch(e){if(signal?.aborted)throw e;return {status:"location_unavailable",reply:"Aku belum dapat sahkan lokasi daripada sumber geografi. Cuba nyatakan bandar Malaysia yang lebih khusus.",sources:[],toolsUsed:[]};}
  if(!place)return answerMissing();
  const day=malaysiaDate(intent.when==="tomorrow"?"tomorrow":"today",now);
@@ -104,7 +109,7 @@ async function answer(intent,{coarseLocation,signal,fetchImpl=fetch,now=new Date
        ". Sumber: Open-Meteo. Ini ramalan, bukan jaminan keadaan sebenar.",
        sources:[{title:"Open-Meteo Forecast API",url:"https://open-meteo.com/en/docs"}],toolsUsed:["open_meteo"]};
    }
-   const zone=await memo("zone:"+place.lat+":"+place.lon,6*3600000,async()=>{
+   const zone=place.zone||await memo("zone:"+place.lat+":"+place.lon,6*3600000,async()=>{
      const data=await getJson(DETECT_URL+"?latitude="+place.lat+"&longitude="+place.lon,options);
      const detected=decodeZone(data);
      if(!detected)throw new Error("invalid_zone");
@@ -131,7 +136,7 @@ async function answer(intent,{coarseLocation,signal,fetchImpl=fetch,now=new Date
    if(times.some(x=>!x.time))throw new Error("invalid_prayer_time");
    return {status:"verified",reply:"Waktu solat "+(intent.prayer?names[intent.prayer]:"")+" untuk "+place.name+
      " (zon "+zone+") pada "+day+": "+times.map(x=>x.name+" "+x.time).join(", ")+
-     ". Sumber: e-Solat JAKIM. Zon disahkan daripada lokasi anggaran.",
+     ". Sumber: e-Solat JAKIM. "+(place.zone?"Zon dikesan pada peranti.":"Zon disahkan daripada lokasi anggaran."),
      sources:[{title:"Jadual waktu solat JAKIM ("+zone+")",url}],toolsUsed:["jakim_esolat","zone_detection"]};
  }catch(e){
    if(signal?.aborted)throw e;

@@ -82,6 +82,26 @@ internal object AutonomousCore {
     }
     fun isStatus(text:String)=isRequest(text)&&objective(text).let{it.equals("status",true)||it.equals("projects",true)||it.equals("capabilities",true)||it.equals("stop",true)||it.equals("skills",true)||it.equals("metrics",true)||it.equals("knowledge",true)||it.equals("queue status",true)||it.equals("diagnostics",true)||it.equals("artifacts",true)||it.equals("pause",true)||it.equals("continue",true)||status.matches(it)}
     fun statusMode(text:String)=objective(text).lowercase()
+    /**
+     * Typed task from a validated `task.run` proposal: the same executor routing as the `/agent <mode>:`
+     * grammar, without rendering and re-parsing a command line. Modes needing the owner's explicit `run`
+     * confirmation (external agents, Python, team, setup) are not proposable.
+     */
+    fun typed(mode:String,objective:String):Task{
+        val goal=objective.trim()
+        require(goal.isNotBlank()&&goal.length<=4000){"Objektif tugasan tidak sah."}
+        return when(mode){
+            "auto"->Task(null,Agent.AUTO,goal)
+            "project"->Task(Kind.ZIP,Agent.PROJECT,goal)
+            "image"->Task(Kind.IMAGE,Agent.LOCAL,goal)
+            "video"->{
+                val route=AutonomousWorkspace.executionRoute(if(AutonomousVideo.matches(goal))goal else "buat video "+goal)
+                Task(Kind.VIDEO,if(route==Agent.MEDIA_AGENT)Agent.MEDIA_AGENT else Agent.LOCAL,goal)
+            }
+            "pdf","docx","report","code","text","csv","json","html","xlsx","pptx"->Task(Kind.valueOf(mode.uppercase()),Agent.GATEWAY,goal)
+            else->throw IllegalArgumentException("Mod tugasan tidak disokong.")
+        }
+    }
     fun parse(text:String):Task{
         val q=objective(text)
         NativeExecutionIntent.mediaKind(q)?.let{NativeExecutionIntent.audioWindow(q);return Task(it,Agent.LOCAL,q)}

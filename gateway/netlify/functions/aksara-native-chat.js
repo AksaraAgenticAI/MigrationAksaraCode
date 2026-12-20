@@ -927,14 +927,14 @@ async function handler(event){
   finally{control.close();}
  }
  // Deterministic public-data lookup for a typed live proposal the device already validated. No inference,
- // no history or memory; only the place name or the consented coarse coordinates leave the device.
+ // no history or memory; only the place name, a device-detected JAKIM zone or consented coarse coordinates.
  if(p.liveFact!==undefined){
   try{
    const f=p.liveFact;
    if(!f||typeof f!=="object"||Array.isArray(f)||r.purpose!=="chat"||r.history.length||r.notes||r.summary||r.ideas.length||r.episode||r.doc||r.skillContext||r.media.length||r.files.length)
     return response(400,{error:"Invalid live fact request."});
    if(!flags.researchEnabled||p.webSearchEnabled===false)return response(200,{reply:"Carian fakta langsung dimatikan. Tiada jawapan diteka.",provider:"aksara_local",model:"native-live-facts",researchStatus:"research_unavailable",sources:[],toolsUsed:[]});
-   const fact=await Facts.answer({kind:f.kind,when:f.when,prayer:f.prayer||null,place:typeof f.place==="string"?f.place:""},{coarseLocation:p.coarseLocation,signal:control.signal});
+   const fact=await Facts.answer({kind:f.kind,when:f.when,prayer:f.prayer||null,place:typeof f.place==="string"?f.place:"",zone:typeof f.zone==="string"?f.zone:null},{coarseLocation:p.coarseLocation,signal:control.signal});
    if(!fact?.reply)return response(200,{reply:"Fakta langsung tidak tersedia untuk permintaan ini. Tiada jawapan diteka.",provider:"aksara_local",model:"native-live-facts",researchStatus:"research_unavailable",sources:[],toolsUsed:[]});
    const output={...fact,provider:"aksara_local",model:"native-live-facts",reviewApplied:false};
    return response(200,{...output,evidenceProfile:Evidence.summarize(output)});

@@ -83,8 +83,8 @@ internal object NativeActionSchema {
     }
     fun describe(actions:Collection<String>):String = actions.filter{it in all&&it!="chat"}.joinToString("; "){a->when(a){
         "studio.generate"->"studio.generate (prompt: faithful English visual prompt for a NEW Studio image)"
-        "deep_research"->"deep_research (prompt: research topic from the user's request)"
-        "web.search"->"web.search (prompt: standalone public search query; never private data)"
+        "deep_research"->"deep_research (public web research; prompt: research topic from the user's request; not when the user asked you not to browse)"
+        "web.search"->"web.search (prompt: standalone public search query; never private data; not when the user asked you not to browse)"
         "live.weather"->"live.weather (Malaysian weather; prompt: place named by the user, empty for the owner's authorized device location; when: today|tomorrow|current)"
         "live.prayer"->"live.prayer (JAKIM prayer times; prompt: place or empty for the authorized device location; when: today|tomorrow; prayer: subuh|zohor|asar|maghrib|isyak or empty)"
         "media.generate"->"media.generate (with the owner's personal media provider; kind: "+mediaKinds.joinToString("|")+"; prompt: complete faithful generation prompt that carries forward the details of any earlier generated asset the user refers to, changing only what they asked; edit, animate and transcribe use the attached file; optional size (WxH), quality (low|medium|high|xhigh|max), aspect (W:H), seconds, resolution, voice only when the user stated them)"
@@ -100,17 +100,68 @@ internal object NativeActionSchema {
         "explorer.list"->"explorer.list (workspace files; prompt empty)"
         else->"$a (prompt empty)"
     }}
+
+    /** Provider function name for an action (dots are not valid in function names on every provider). */
+    fun functionName(action:String)="aksara_"+action.replace('.','_')
+    fun actionForFunction(name:String,offered:Collection<String>)=offered.firstOrNull{functionName(it)==name}
+    private val promptRequired=setOf("studio.generate","deep_research","media.generate","task.run")
+    private val promptless=setOf("system.monitor","system.registry","studio.history","explorer.list")
+    private fun str(description:String)=JSONObject().put("type","string").put("description",description)
+    private fun enum(values:Collection<String>,description:String)=str(description).put("enum",org.json.JSONArray(values.toList()))
+    /** JSON schema of one action's arguments; the same grammar [validPrompt] and [args] enforce afterwards. */
+    fun functionSchema(action:String):JSONObject {
+        require(action in all&&action!="chat")
+        val properties=JSONObject()
+        val required=org.json.JSONArray()
+        if(action !in promptless){
+            properties.put("prompt",when(action){
+                "linux.probe"->enum(probeBinaries,"Binary to check")
+                "today.github"->enum(listOf("","gateway"),"Empty for the Android app, gateway for the gateway")
+                else->str(describe(listOf(action)))
+            })
+            if(action in promptRequired||action=="linux.probe")required.put("prompt")
+        }
+        when(action){
+            "live.weather"->{properties.put("when",enum(listOf("current","today","tomorrow"),"Which forecast"));required.put("when")}
+            "live.prayer"->{
+                properties.put("when",enum(listOf("today","tomorrow"),"Which day"));required.put("when")
+                properties.put("prayer",enum(listOf("","subuh","zohor","asar","maghrib","isyak"),"One prayer or empty for all"))
+            }
+            "media.generate"->{
+                properties.put("kind",enum(mediaKinds,"Media operation"));required.put("kind")
+                for(key in listOf("size","quality","aspect","resolution","voice"))properties.put(key,str("Only when the user stated it"))
+                properties.put("seconds",JSONObject().put("type","integer").put("minimum",1).put("maximum",600))
+            }
+            "task.run"->{properties.put("mode",enum(taskModes,"Deliverable kind; auto when unsure"));required.put("mode")}
+        }
+        return JSONObject().put("type","object").put("properties",properties).put("required",required).put("additionalProperties",false)
+    }
+    /** Validated directive from one provider-native function call; null when the call is not an offered action. */
+    fun directiveFromCall(name:String,arguments:JSONObject,offered:Collection<String>,provider:String,model:String):NativeActionDirective?{
+        val action=actionForFunction(name,offered)?:return null
+        if(arguments.has("action")||arguments.has("provider")||arguments.has("model"))return null
+        val json=JSONObject(arguments.toString()).put("action",action).put("provider",provider).put("model",model)
+        if(!json.has("prompt"))json.put("prompt","")
+        return NativeActionDirective.parse(json)
+    }
 }
 
 /**
- * Hidden typed proposal inside an ordinary text stream, for routes without a native function-calling stream
- * (personal providers, local inference). Text streams normally; only a reply that begins with the per-turn
- * marker is held back and parsed as one typed proposal. The unpredictable marker is never rendered.
+ * Compatibility protocol for models without native function calling: a hidden typed proposal inside the
+ * ordinary text stream. Any control token of the shape `[[AKSARA_ACTION_<32 hex>]]` is application metadata,
+ * whatever its nonce or position, so it is never released as visible text; only a single well-formed
+ * proposal carrying this turn's nonce becomes an action. Text inside a Markdown code fence is the user's
+ * content (for example a discussion of this syntax) and is left untouched.
  */
 internal class NativeActionFrame(private val actions:Collection<String>,nonce:String=java.util.UUID.randomUUID().toString().replace("-","")) {
-    private val marker="[[AKSARA_ACTION_"+nonce+"]]"
-    private val held=StringBuilder()
-    private var mode=0 // 0 undecided, 1 text, 2 proposal
+    init{require(nonce.matches(Regex("[0-9a-f]{32}")))}
+    private val nonce=nonce
+    private val marker=PREFIX+nonce+"]]"
+    private val pending=StringBuilder()
+    private var releasedAny=false
+    private var fences=0
+    private var releasedTail=""
+    private var control=false
     val offered:Boolean get()=actions.any{it!="chat"}
 
     fun instruction():String = "Application actions available this turn: "+NativeActionSchema.describe(actions)+
@@ -120,28 +171,96 @@ internal class NativeActionFrame(private val actions:Collection<String>,nonce:St
 
     /** Returns the text that may be shown now. */
     fun delta(text:String):String {
-        if(mode==1)return text
-        held.append(text)
-        if(mode==2)return ""
-        val lead=held.toString().trimStart()
-        if(lead.isEmpty()||marker.startsWith(lead))return ""
-        if(lead.startsWith(marker)){mode=2;return ""}
-        mode=1
-        val out=held.toString();held.setLength(0);return out
+        if(control)return ""
+        pending.append(text)
+        return drain(false)
     }
-    /** Text still held at the end that was not a proposal. */
-    fun tail():String = if(mode==2)"" else held.toString().also{held.setLength(0)}
-    val proposed:Boolean get()=mode==2
+    /** Text still held at the end that is not control metadata. */
+    fun tail():String = if(control)"" else drain(true)
+    /** A control token was seen; nothing after it is visible. */
+    val proposed:Boolean get()=control
 
-    /** Parse the complete reply (streamed or buffered). Null when the reply is ordinary text. */
-    fun finish(reply:String,provider:String,model:String):Result {
-        val lead=reply.trimStart()
-        if(!lead.startsWith(marker))return Result.Text
-        val body=lead.removePrefix(marker).trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-        val json=try{JSONObject(body)}catch(_:Exception){return Result.Invalid}
-        if(body.length>6000)return Result.Invalid
-        val directive=NativeActionDirective.parse(json.put("provider",provider).put("model",model))?:return Result.Invalid
-        return if(directive.action=="chat"||directive.action !in actions)Result.Invalid else Result.Action(directive)
+    private fun drain(final:Boolean):String {
+        val s=pending.toString()
+        val cut=scan(s,fences,final,releasedTail)
+        if(cut.control>=0)control=true
+        val end=if(cut.control>=0)cut.control else cut.safe
+        var out=s.substring(0,end)
+        // Hold leading whitespace until real text arrives, so a control-only reply renders nothing.
+        if(!releasedAny&&out.isBlank()&&!final&&cut.control<0)return ""
+        if(!releasedAny&&cut.control>=0&&out.isBlank())out=""
+        pending.delete(0,end)
+        if(control)pending.setLength(0)
+        if(out.isNotEmpty()){
+            releasedAny=true
+            fences+=countFences(releasedTail+out)-countFences(releasedTail)
+            releasedTail=(releasedTail+out).takeLast(2)
+        }
+        return out
     }
-    sealed interface Result { object Text:Result; object Invalid:Result; data class Action(val directive:NativeActionDirective):Result }
+
+    /** Parse the complete reply (streamed or buffered). The same scanner decides what is visible. */
+    fun finish(reply:String,provider:String,model:String):Result {
+        val cut=scan(reply,0,true)
+        if(cut.control<0)return Result.Text(reply)
+        val visible=reply.substring(0,cut.control).trimEnd()
+        val rest=reply.substring(cut.control)
+        if(!rest.startsWith(marker))return Result.Invalid(visible)
+        var body=rest.removePrefix(marker).trim()
+        body=body.removePrefix("```json").removePrefix("```").trim().removeSuffix("```").trim()
+        if(body.length>6000)return Result.Invalid(visible)
+        val tokener=org.json.JSONTokener(body)
+        val json=try{tokener.nextValue() as? JSONObject}catch(_:Exception){null}?:return Result.Invalid(visible)
+        // Anything after the object other than an identical repeated frame is ambiguous.
+        val tail=StringBuilder();while(tokener.more())tail.append(tokener.next())
+        val trailing=tail.toString().trim()
+        if(trailing.isNotEmpty()&&!repeatOf(trailing,json))return Result.Invalid(visible)
+        val directive=NativeActionDirective.parse(JSONObject(json.toString()).put("provider",provider).put("model",model))?:return Result.Invalid(visible)
+        return if(directive.action=="chat"||directive.action !in actions)Result.Invalid(visible) else Result.Action(directive,visible)
+    }
+    private fun repeatOf(trailing:String,json:JSONObject):Boolean{
+        val again=trailing.removePrefix(marker).trim().removePrefix("```json").removePrefix("```").trim().removeSuffix("```").trim()
+        fun canon(o:JSONObject)=o.keys().asSequence().sorted().joinToString("\u0000"){it+"="+o.opt(it)}
+        return trailing.startsWith(marker)&&runCatching{canon(JSONObject(again))==canon(json)}.getOrDefault(false)
+    }
+
+    sealed interface Result {
+        /** Ordinary answer, unchanged. */
+        data class Text(val visible:String):Result
+        /** A control token that is stale, malformed, unoffered or ambiguous: never executed or shown. */
+        data class Invalid(val visible:String):Result
+        data class Action(val directive:NativeActionDirective,val visible:String):Result
+    }
+
+    internal companion object {
+        const val PREFIX="[[AKSARA_ACTION_"
+        private val token=Regex("""\[\[AKSARA_ACTION_[0-9a-f]{32}]]""")
+        private val partial=Regex("""\[\[AKSARA_ACTION_[0-9a-f]{0,32}]?$""")
+        internal data class Cut(val safe:Int,val control:Int)
+        private fun countFences(s:String)=Regex("```").findAll(s).count()
+        /**
+         * [safe]: text before this index cannot become part of a control token. [control]: index of the first
+         * control token outside a code fence, or -1. A possibly-incomplete token at the end is held unless [final].
+         */
+        internal fun scan(s:String,fencesBefore:Int,final:Boolean,tail:String=""):Cut {
+            var from=0
+            while(true){
+                val at=s.indexOf("[[",from)
+                if(at<0)break
+                // A fence may straddle the previous release: count with its last two characters.
+                val inFence=(fencesBefore+countFences(tail+s.substring(0,at))-countFences(tail))%2==1
+                val rest=s.substring(at)
+                if(!inFence){
+                    if(token.matchesAt(s,at))return Cut(at,at)
+                    if(!final&&(partial.matches(rest)||PREFIX.startsWith(rest)))return Cut(at,-1)
+                    // An interrupted stream ending inside a control token is still control metadata.
+                    if(final&&rest.length>=PREFIX.length&&partial.matches(rest))return Cut(at,at)
+                }
+                from=at+1
+            }
+            // A single trailing '[' may start a token.
+            val safe=if(!final&&s.endsWith("["))s.length-1 else s.length
+            return Cut(safe,-1)
+        }
+    }
 }

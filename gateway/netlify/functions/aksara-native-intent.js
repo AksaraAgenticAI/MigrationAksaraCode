@@ -212,8 +212,7 @@ async function choose({question,order,deadline,signal,infer,now=Date.now}){
  return null;
 }
 // No wording veto: an explicit "do not browse" is understood by the model (see SYSTEM) and the owner's
-// Web Search switch is the authoritative boundary. Kept as a stable export for callers.
-function webDenied(){return false;}
+// Web Search switch is the authoritative boundary at each execution point.
 // Selected Skill content is an inference scope, not a public search payload.
 // Modern requests may resolve a standalone public action from the user turn
 // without giving the intent classifier or search tool the selected guide.
@@ -230,4 +229,4 @@ function scopedDecision(scope,decision){
  if(scope==="public-web"&&["web.search","web.read","web.crawl","live.weather","live.prayer","chat"].includes(decision.action))return decision;
  return {action:"chat",prompt:""};
 }
-module.exports={SYSTEM,ACTIONS,NATIVE_HANDOFF_ACTIONS,DEVICE_LOCATION_ACTIONS,TASK_MODES,MEDIA_KINDS,scopeHandoff,applyHandoffScope,eligible,webDenied,parse,intentScope,scopedDecision,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedGeminiDeclaration,unifiedInstruction,parseUnifiedCall,createUnifiedStream,createTextProposal,choose};
+module.exports={SYSTEM,ACTIONS,NATIVE_HANDOFF_ACTIONS,DEVICE_LOCATION_ACTIONS,TASK_MODES,MEDIA_KINDS,scopeHandoff,applyHandoffScope,eligible,parse,intentScope,scopedDecision,publicWebAllowed,needsRecovery,unifiedDeclaration,unifiedGeminiDeclaration,unifiedInstruction,parseUnifiedCall,createUnifiedStream,createTextProposal,choose};

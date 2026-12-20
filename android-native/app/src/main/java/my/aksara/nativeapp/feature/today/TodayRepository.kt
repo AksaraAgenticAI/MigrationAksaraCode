@@ -474,13 +474,20 @@ internal class TodayRepository(context:Context) {
         return best ?: throw (lastError ?: IllegalStateException("Jadual solat tidak tersedia"))
     }
 
-    suspend fun prayer(location:Location,force:Boolean=false):TodayFeed<TodayPrayer> {
+    // Zone detection needs ~10 m precision near JAKIM boundaries; coordinates go only to the zone service.
+    private suspend fun detectZone(location:Location,force:Boolean):TodayFeed<String> {
         val lat=String.format(Locale.US,"%.4f",location.latitude)
         val lon=String.format(Locale.US,"%.4f",location.longitude)
         // Independent zone cache survives timetable refresh failures and midnight.
-        val detected=cached("prayer-zone:$lat:$lon",24L*60*60_000L,force,TodayParsers::zone) {
+        return cached("prayer-zone:$lat:$lon",24L*60*60_000L,force,TodayParsers::zone) {
             request("https://solat.my/api/detect?latitude="+lat+"&longitude="+lon)
         }
+    }
+    /** JAKIM zone code for the device location, so other lookups can send a zone instead of coordinates. */
+    suspend fun prayerZone(location:Location):String? = detectZone(location,false).value
+
+    suspend fun prayer(location:Location,force:Boolean=false):TodayFeed<TodayPrayer> {
+        val detected=detectZone(location,force)
         val zone=detected.value ?: return TodayFeed(null,false,null,error=detected.error)
         val result=prayerByZone(zone,force)
         return if(detected.freshness==TodayFreshness.STALE && result.value!=null)

@@ -141,15 +141,20 @@ internal class PersonalInferenceSession(
         return CalculatorFunctionContract.Observation(providerId,reportedModel,
             PersonalToolSelection.calculatorMatched(data,profile.provider,expression),usage)
     }
-    private class Prepared(val request:Request,val research:Boolean,val frame:NativeActionFrame?)
-    /** Typed action proposals ride inside the ordinary reply (no extra inference) when Android offered actions. */
-    private fun actionFrame(prepared:JSONObject):NativeActionFrame? {
-        if(prepared.optBoolean("summarize")||prepared.optBoolean("nativeSynthesis")||prepared.optBoolean("nativeIntentResolved"))return null
-        if(prepared.optJSONObject("nativePlan")?.optString("purpose")!="chat"||!prepared.optBoolean("nativeIntentRouting"))return null
-        val offered=prepared.optJSONArray("allowedNativeHandoffActions")?:return null
-        val actions=(0 until offered.length()).map{offered.optString(it)}.filter{it in NativeActionSchema.all&&it!="chat"}.distinct()
-        return NativeActionFrame(actions).takeIf{it.offered}
+    /**
+     * How this turn exposes Android's typed actions, best first:
+     * 1. provider-native function calling in the ordinary chat request (observed `toolCalling` capability);
+     * 2. the validated compatibility frame inside the ordinary reply, for models without it.
+     * Neither adds a classification request. [nativeActions] and [frame] are mutually exclusive.
+     */
+    private class Prepared(val request:Request,val research:Boolean,val frame:NativeActionFrame?,val nativeActions:List<String>)
+    private fun offeredActions(prepared:JSONObject):List<String> {
+        if(prepared.optBoolean("summarize")||prepared.optBoolean("nativeSynthesis")||prepared.optBoolean("nativeIntentResolved"))return emptyList()
+        if(prepared.optJSONObject("nativePlan")?.optString("purpose")!="chat"||!prepared.optBoolean("nativeIntentRouting"))return emptyList()
+        val offered=prepared.optJSONArray("allowedNativeHandoffActions")?:return emptyList()
+        return (0 until offered.length()).map{offered.optString(it)}.filter{it in NativeActionSchema.all&&it!="chat"}.distinct()
     }
+    internal val actionProtocol:String get()=if(PersonalToolSelection.actionsEligible(credential.profile))"native_function_calling" else "compatibility_frame"
     private suspend fun prepare(payload:JSONObject,stream:Boolean):Prepared {
         val prepared=NativeRequestPolicy.prepare(payload,personalTextTransport=true)
         if(prepared.optJSONArray("fileUploads")?.length()?.let{it>0}==true)
@@ -167,7 +172,9 @@ internal class PersonalInferenceSession(
             if(!supported)throw ApiFailure(400,"Selected model has no verified support for all requested input modalities. No media was sent.")
         }
         val plan=prepared.getJSONObject("nativePlan")
-        val frame=actionFrame(prepared)
+        val offered=offeredActions(prepared)
+        val nativeActions=if(offered.isNotEmpty()&&inlineMedia.isEmpty()&&PersonalToolSelection.actionsEligible(profile))offered else emptyList()
+        val frame=if(offered.isNotEmpty()&&nativeActions.isEmpty())NativeActionFrame(offered) else null
         // The user's paid-access grant and the selected model's output maximum
         // are authoritative. Brevity is a formatting instruction, not a quota.
         val limit=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
@@ -195,6 +202,7 @@ internal class PersonalInferenceSession(
             prepared.optString("inlineMemoryNonce").takeIf{InlineMemoryFrame.validNonce(it)&&InlineMemoryFrame.eligible(prepared)}
                 ?.let{append("\n").append(InlineMemoryFrame.guidance(it))}
             frame?.let{append("\n").append(it.instruction())}
+            if(nativeActions.isNotEmpty())append("\nApplication functions are available this turn. Call one only when the user's current request genuinely needs it, in any language or as a follow-up; otherwise answer normally. A call is a proposal Aksara validates and may ask the owner to approve; never claim it ran before its result arrives.")
             // Deterministic device clock, last so the stable prefix above stays cacheable.
             if(plan.optString("purpose")=="chat")append("\nCurrent time (Asia/Kuala_Lumpur): ")
                 .append(java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kuala_Lumpur")).withSecond(0).withNano(0).toOffsetDateTime().toString())
@@ -218,10 +226,10 @@ internal class PersonalInferenceSession(
         turns.put(JSONObject().put("role","user").put("content",questionWithContext))
         // Optional context uses advisory model metadata, not a UTF-8 bytes-as-token veto.
         // The actual wire body limit and the provider context response remain authoritative.
-        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images,plan.optString("effort"),inlineMedia=inlineMedia)}
+        val request=credential.useKey{key->PersonalInferenceWire.request(profile,key,system,turns,limit,stream,images,plan.optString("effort"),inlineMedia=inlineMedia,nativeActions=nativeActions)}
         if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
         val researchRequested=!prepared.optBoolean("nativeSynthesis")&&plan.optString("task")=="research"
-        return Prepared(request,researchRequested,frame)
+        return Prepared(request,researchRequested,frame,nativeActions)
     }
     private fun done(reply:String,model:String,researchRequested:Boolean,truncated:Boolean=false,usage:ProviderUsage?=null)=
         ChatEvent.Done(if(truncated)reply+"\n\n[Provider output limit reached.]" else reply,providerId,emptyList(),model=model,
@@ -234,18 +242,56 @@ internal class PersonalInferenceSession(
     suspend fun complete(payload:JSONObject):ChatEvent.Done{
         val prepared=prepare(payload,false)
         val data=PersonalInferenceWire.send(prepared.request,credential.profile.provider,longInference=!payload.optBoolean("summarize"))
+        if(prepared.nativeActions.isNotEmpty()){
+            val (text,model,tools)=PersonalInferenceWire.parseTurn(credential.profile,data)
+            val result=done(text,model,prepared.research,usage=ProviderUsage.fromProvider(credential.profile.provider,data))
+            return withCalls(prepared.request,prepared.nativeActions,result,tools,text,1)
+        }
         val answer=PersonalInferenceWire.parse(credential.profile,data)
         if(credential.profile.provider=="openrouter"&&(payload.optJSONArray("media")?.length()?:0)>0&&(data.optString("model")!=modelId||answer.second!=modelId))
             throw ApiFailure(502,"Media response model did not match the selected model.")
         return framed(prepared.frame,done(answer.first,answer.second,prepared.research,usage=ProviderUsage.fromProvider(credential.profile.provider,data)))
     }
+    /** Attach this turn's validated function calls and a continuation that replays Android's results. */
+    private fun withCalls(request:Request,offered:List<String>,result:ChatEvent.Done,tools:ProviderToolCalls,text:String,depth:Int):ChatEvent.Done {
+        val raw=tools.calls
+        if(raw.isEmpty())return result
+        val calls=raw.distinctBy{it.id}.map{c->
+            val args=ProviderToolCalls.parseArguments(c.arguments)
+            NativeActionTurn.Call(c.id,c.name,args?.let{NativeActionSchema.directiveFromCall(c.name,it,offered,providerId,result.model)})
+        }
+        val replay=tools.assistantReplay(text)
+        val resume:(suspend (List<NativeActionTurn.Observation>)->Flow<ChatEvent>)?=
+            if(depth<MAX_ACTION_STEPS&&remainingInferenceCalls()>=1)({observations->continued(request,offered,replay,observations,depth+1)}) else null
+        return result.copy(reply=text,actionTurn=NativeActionTurn(calls,resume),researchStatus="native_action_pending",
+            nativeAudit=result.nativeAudit+("Action protocol" to "Provider-native function calling"))
+    }
+    /** The same provider conversation continues with structured results; tools stay available until the last step. */
+    private fun continued(previous:Request,offered:List<String>,replay:JSONObject,observations:List<NativeActionTurn.Observation>,depth:Int):Flow<ChatEvent> = flow{
+        val provider=credential.profile.provider
+        val request=PersonalInferenceWire.continuation(previous,provider,replay,observations,depth>=MAX_ACTION_STEPS)
+        val stream=PersonalInferenceWire.streaming(request)
+        if(attempts.incrementAndGet()>access.maxCalls)throw ApiFailure(429,"Personal task inference allowance reached. No additional provider request sent.")
+        if(stream)emitAll(PersonalInferenceWire.streamTurn(request,credential.profile){d->
+            withCalls(request,offered,done(d.text,d.model,false,d.truncated,d.usage),d.tools,d.text,depth)})
+        else {
+            val data=PersonalInferenceWire.send(request,provider,longInference=true)
+            val (text,model,tools)=PersonalInferenceWire.parseTurn(credential.profile,data)
+            emit(withCalls(request,offered,done(text,model,false,usage=ProviderUsage.fromProvider(provider,data)),tools,text,depth))
+        }
+    }
     /** Turn a framed reply into a typed handoff, an honest rejection, or the ordinary answer. */
     private fun framed(frame:NativeActionFrame?,result:ChatEvent.Done):ChatEvent.Done {
-        if(frame==null||result.partial)return result
+        if(frame==null)return result
         return when(val outcome=frame.finish(result.reply,providerId,result.model)){
-            NativeActionFrame.Result.Text->result
-            NativeActionFrame.Result.Invalid->result.copy(reply="Model mencadangkan tindakan aplikasi yang tidak sah atau tidak ditawarkan. Tiada tindakan dijalankan.",researchStatus="native_unavailable")
-            is NativeActionFrame.Result.Action->result.copy(reply="",nativeAction=outcome.directive,researchStatus="native_action_pending")
+            is NativeActionFrame.Result.Text->result
+            // Control metadata never reaches the conversation; text before it stays, nothing runs.
+            is NativeActionFrame.Result.Invalid->result.copy(reply=outcome.visible.ifBlank{INVALID_PROPOSAL},
+                researchStatus=if(outcome.visible.isBlank())"native_unavailable" else result.researchStatus)
+            is NativeActionFrame.Result.Action->if(result.partial)result.copy(reply=outcome.visible.ifBlank{INTERRUPTED_PROPOSAL},researchStatus="native_unavailable")
+                else result.copy(reply=outcome.visible,researchStatus="native_action_pending",
+                    actionTurn=NativeActionTurn(listOf(NativeActionTurn.Call("frame",NativeActionSchema.functionName(outcome.directive.action),outcome.directive)),null),
+                    nativeAudit=result.nativeAudit+("Action protocol" to "Validated compatibility frame"))
         }
     }
     fun stream(payload:JSONObject):Flow<ChatEvent> = flow{
@@ -255,17 +301,28 @@ internal class PersonalInferenceSession(
         }
         val prepared=prepare(payload,true)
         val frame=prepared.frame
+        if(prepared.nativeActions.isNotEmpty()){
+            // Native function calling: text streams untouched; call fragments are accumulated by the decoder.
+            emitAll(PersonalInferenceWire.streamTurn(prepared.request,credential.profile){d->
+                withCalls(prepared.request,prepared.nativeActions,done(d.text,d.model,prepared.research,d.truncated,d.usage),d.tools,d.text,1)})
+            return@flow
+        }
         val events=PersonalInferenceWire.stream(prepared.request,credential.profile){text,model,truncated,usage->done(text,model,prepared.research,truncated,usage)}
         if(frame==null){emitAll(events);return@flow}
-        // Text streams immediately; only a reply that starts with the per-turn marker is held and parsed.
+        // Text streams immediately; anything from a control token onwards is held and parsed, never shown.
         events.collect{event->when(event){
             is ChatEvent.Delta->frame.delta(event.text).takeIf{it.isNotEmpty()}?.let{emit(ChatEvent.Delta(it))}
             is ChatEvent.Done->{
-                if(!frame.proposed)frame.tail().takeIf{it.isNotEmpty()}?.let{emit(ChatEvent.Delta(it))}
-                emit(if(event.partial&&frame.proposed)event.copy(reply="Cadangan tindakan terputus sebelum lengkap. Tiada tindakan dijalankan.",researchStatus="native_unavailable") else framed(frame,event))
+                frame.tail().takeIf{it.isNotEmpty()}?.let{emit(ChatEvent.Delta(it))}
+                emit(framed(frame,event))
             }
             else->emit(event)
         }}
+    }
+    private companion object {
+        const val MAX_ACTION_STEPS=3
+        const val INVALID_PROPOSAL="Model mencadangkan tindakan aplikasi yang tidak sah atau tidak ditawarkan. Tiada tindakan dijalankan."
+        const val INTERRUPTED_PROPOSAL="Cadangan tindakan terputus sebelum lengkap. Tiada tindakan dijalankan."
     }
 }
 internal object PersonalInferenceWire{
@@ -367,7 +424,7 @@ internal object PersonalInferenceWire{
             ImageInput(mime,data)
         }
     }
-    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList(),effort:String="low",toolSelection:Boolean=false,calculatorSelection:Boolean=false,mcpSelection:Boolean=false,mcpHistory:JSONArray?=null,mcpAllowTools:Boolean=true,inlineMedia:List<InlineInput> = emptyList()):Request{
+    fun request(profile:PersonalProviderVault.Profile,key:String,system:String,turns:JSONArray,limit:Int,stream:Boolean=false,images:List<ImageInput> = emptyList(),effort:String="low",toolSelection:Boolean=false,calculatorSelection:Boolean=false,mcpSelection:Boolean=false,mcpHistory:JSONArray?=null,mcpAllowTools:Boolean=true,inlineMedia:List<InlineInput> = emptyList(),nativeActions:Collection<String> = emptyList()):Request{
         require(PersonalProviderCatalog.validModel(profile.model)&&PersonalProviderCatalog.validKey(key)&&limit>0)
         val provider=PersonalProviderCatalog.provider(profile.provider)
         require(images.isEmpty()||("image" in provider.input.modalities&&turns.optJSONObject(turns.length()-1)?.optString("role")=="user"))
@@ -455,7 +512,13 @@ internal object PersonalInferenceWire{
                 }
             }
             else{require(calculatorSelection){"Unknown tool selection."};PersonalToolSelection.applyCalculator(body,profile.provider)}
-        }else applyReasoning(profile,body,effort)
+        }else{
+            applyReasoning(profile,body,effort)
+            if(nativeActions.isNotEmpty()){
+                require(profile.toolCalling&&inlineMedia.isEmpty())
+                PersonalToolSelection.applyActions(body,profile.provider,nativeActions)
+            }
+        }
         if(provider.input.protocol=="openai_chat"&&inlineMedia.any{it.modality=="audio"})body.put("modalities",JSONArray().put("text"))
         if(inlineMedia.isNotEmpty()&&provider.input.protocol=="router_parts"){
             body.put("provider",JSONObject().put("allow_fallbacks",false).put("require_parameters",true))
@@ -468,6 +531,27 @@ internal object PersonalInferenceWire{
                 "anthropic"->{header("x-api-key",key);header("anthropic-version","2023-06-01")}
                 else->header("Authorization","Bearer "+key)
             }}.post(body.toString().toRequestBody(jsonType)).build()
+    }
+    /** The JSON body of a request built by [request]; used to continue the same provider conversation. */
+    fun body(request:Request):JSONObject{
+        val buffer=okio.Buffer()
+        requireNotNull(request.body).writeTo(buffer)
+        return JSONObject(buffer.readUtf8())
+    }
+    /** The same provider conversation plus the assistant tool turn and Android's structured results. */
+    fun continuation(previous:Request,provider:String,replay:JSONObject,observations:List<NativeActionTurn.Observation>,last:Boolean):Request{
+        require(observations.isNotEmpty())
+        val body=body(previous)
+        val messages=body.optJSONArray(ProviderToolCalls.messagesKey(provider))?:throw ApiFailure(500,"Provider conversation cannot be continued.")
+        messages.put(replay)
+        ProviderToolCalls.resultReplay(provider,observations).forEach{messages.put(it)}
+        if(last)PersonalToolSelection.disableTools(body,provider)
+        return rebuild(previous,body)
+    }
+    fun streaming(request:Request)=request.header("Accept")=="text/event-stream"
+    fun rebuild(request:Request,body:JSONObject):Request{
+        require(body.toString().toByteArray(Charsets.UTF_8).size<=5_350_000)
+        return request.newBuilder().post(body.toString().toRequestBody(jsonType)).build()
     }
     internal fun applyReasoning(profile:PersonalProviderVault.Profile,body:JSONObject,effort:String):Boolean{
         if(effort !in setOf("low","medium","high"))return false
@@ -518,7 +602,9 @@ internal object PersonalInferenceWire{
             }
         })
     }
-    fun stream(request:Request,profile:PersonalProviderVault.Profile,done:(String,String,Boolean,ProviderUsage?)->ChatEvent.Done):Flow<ChatEvent> = callbackFlow{
+    fun stream(request:Request,profile:PersonalProviderVault.Profile,done:(String,String,Boolean,ProviderUsage?)->ChatEvent.Done):Flow<ChatEvent> =
+        streamTurn(request,profile){d->done(d.text,d.model,d.truncated,d.usage)}
+    fun streamTurn(request:Request,profile:PersonalProviderVault.Profile,done:(PersonalSseDecoder)->ChatEvent.Done):Flow<ChatEvent> = callbackFlow{
         val call=streamClient.newCall(request)
         val worker=launch(Dispatchers.IO){
             var accepted=false
@@ -548,8 +634,8 @@ internal object PersonalInferenceWire{
                         }
                     }
                     consume()
-                    if(!decoder.terminal||decoder.text.isBlank())throw IOException("Personal stream interrupted before completion.")
-                    send(done(decoder.text,decoder.model,decoder.truncated,decoder.usage))
+                    if(!decoder.terminal||decoder.text.isBlank()&&decoder.tools.calls.isEmpty())throw IOException("Personal stream interrupted before completion.")
+                    send(done(decoder))
                 }
                 close()
             }catch(e:CancellationException){throw e}
@@ -557,6 +643,25 @@ internal object PersonalInferenceWire{
         }
         awaitClose{call.cancel();worker.cancel()}
     }.flowOn(Dispatchers.IO)
+    /** Buffered turn that may end in provider-native function calls instead of (or after) text. */
+    fun parseTurn(profile:PersonalProviderVault.Profile,data:JSONObject):Triple<String,String,ProviderToolCalls>{
+        if(data.has("error")||data.optString("type")=="error")throw ApiFailure(502,"Personal provider returned an error response.")
+        val tools=ProviderToolCalls.fromResponse(profile.provider,data)
+        if(tools.calls.isEmpty())return parse(profile,data).let{Triple(it.first,it.second,tools)}
+        val finish=when(profile.provider){
+            "anthropic"->data.optString("stop_reason")
+            "gemini"->data.optJSONArray("candidates")?.optJSONObject(0)?.optString("finishReason").orEmpty()
+            else->data.optJSONArray("choices")?.optJSONObject(0)?.optString("finish_reason").orEmpty()
+        }.lowercase(java.util.Locale.ROOT)
+        if(finish !in setOf("tool_calls","tool_use","stop","function_call"))throw ApiFailure(502,"Personal provider did not complete its function call.")
+        val text=when(profile.provider){
+            "anthropic"->data.optJSONArray("content")?.let{b->(0 until b.length()).mapNotNull{b.optJSONObject(it)?.takeIf{x->x.optString("type")=="text"}?.optString("text")}.joinToString("\n")}.orEmpty()
+            "gemini"->data.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.let{p->(0 until p.length()).mapNotNull{p.optJSONObject(it)?.takeIf{x->!x.optBoolean("thought")&&x.has("text")}?.optString("text")}.joinToString("")}.orEmpty()
+            else->data.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.opt("content") as? String ?: ""
+        }
+        val model=data.optString(if(profile.provider=="gemini")"modelVersion" else "model").takeIf{PersonalProviderCatalog.validModel(it)}.orEmpty()
+        return Triple(text.trim(),model,tools)
+    }
     fun parse(profile:PersonalProviderVault.Profile,data:JSONObject):Pair<String,String>{
         if(data.has("error")||data.optString("type")=="error")throw ApiFailure(502,"Personal provider returned an error response.")
         val rows=when(profile.provider){
@@ -610,6 +715,10 @@ internal class PersonalSseDecoder(private val provider:String){
     private var finishSeen=false
     var usage:ProviderUsage?=null
         private set
+    /** Provider-native function calls of this turn; accumulated, never rendered. */
+    val tools=ProviderToolCalls(provider)
+    var toolFinish:Boolean=false
+        private set
     fun accept(raw:String):String{
         if(terminal)return ""
         if(raw.trim()=="[DONE]"){
@@ -625,6 +734,7 @@ internal class PersonalSseDecoder(private val provider:String){
             if(reason.isBlank()||reason=="null")return
             when(reason.lowercase(java.util.Locale.ROOT)){
                 "stop","end_turn","stop_sequence","complete","completed"->finishSeen=true
+                "tool_calls","tool_use","function_call"->{toolFinish=true;finishSeen=true}
                 "length","max_tokens"->{truncated=true;finishSeen=true}
                 else->throw IOException("Unsupported provider completion reason")
             }
@@ -632,7 +742,12 @@ internal class PersonalSseDecoder(private val provider:String){
         val delta=when(provider){
             "anthropic"->when(event.optString("type")){
                 "message_start"->{observed(event.optJSONObject("message")?.optString("model").orEmpty());""}
-                "content_block_delta"->event.optJSONObject("delta")?.takeIf{it.optString("type")=="text_delta"}?.optString("text").orEmpty()
+                "content_block_start"->{event.optJSONObject("content_block")?.let{tools.anthropicStart(event.optInt("index",-1),it)};""}
+                "content_block_delta"->{
+                    val d=event.optJSONObject("delta")
+                    d?.let{tools.anthropicDelta(event.optInt("index",-1),it)}
+                    d?.takeIf{it.optString("type")=="text_delta"}?.optString("text").orEmpty()
+                }
                 "message_delta"->{finish(event.optJSONObject("delta")?.optString("stop_reason").orEmpty());""}
                 "message_stop"->{if(!finishSeen)throw IOException("Missing provider finish reason");terminal=true;""}
                 else->""
@@ -643,6 +758,7 @@ internal class PersonalSseDecoder(private val provider:String){
                 if(candidates!=null&&candidates.length()>1)throw IOException("Ambiguous provider candidates")
                 val row=candidates?.optJSONObject(0)
                 val parts=row?.optJSONObject("content")?.optJSONArray("parts")?:JSONArray()
+                for(i in 0 until parts.length())parts.optJSONObject(i)?.let{tools.geminiPart(it)}
                 val visible=(0 until parts.length()).mapNotNull{parts.optJSONObject(it)?.takeIf{p->!p.optBoolean("thought")}?.optString("text")}.joinToString("")
                 finish(row?.optString("finishReason").orEmpty())
                 if(finishSeen)terminal=true
@@ -655,6 +771,7 @@ internal class PersonalSseDecoder(private val provider:String){
                 val row=choices?.optJSONObject(0)
                 if(row?.has("index")==true&&row.optInt("index",-1)!=0)throw IOException("Unexpected provider choice index")
                 finish(row?.optString("finish_reason").orEmpty())
+                row?.optJSONObject("delta")?.let{tools.openAiDelta(it)}
                 row?.optJSONObject("delta")?.opt("content") as? String ?: ""
             }
         }

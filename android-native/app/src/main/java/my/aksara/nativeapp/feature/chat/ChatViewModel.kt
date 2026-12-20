@@ -1276,7 +1276,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val nativeEligible=!publicOnly&&effective==null && documentText.isBlank() && !hasPlugin
                 // One autonomous entry for explicit `/agent` grammar and for typed task/media proposals.
                 // Approval for paid media and agent execution is enforced inside the runner, never by the proposal.
-                suspend fun runAutonomous(command:String,mediaCommand:String?,runApi:ChatApi=api):ChatAutonomousTurnRunner.Outcome{
+                suspend fun runAutonomous(command:String,mediaCommand:String?,runApi:ChatApi=api,typedTask:AutonomousCore.Task?=null):ChatAutonomousTurnRunner.Outcome{
                     observedAutonomousId=assistant.id
                     val ctx=getApplication<Application>()
                     val progress:(String,String)->Unit={step,status->
@@ -1291,6 +1291,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         approve={proposal->if(activeRequestId==requestId)awaitMcpApproval(proposal) else false},
                         hasInlineMediaOrUploads=(media?.length()?:0)>0||(uploadedFiles?.length()?:0)>0,
                         naturalMediaCommand=mediaCommand,
+                        typedTask=typedTask,
                         progress=progress,
                         markUnavailable={
                             if(activeRequestId==requestId)mutable.update{v->v.copy(executionTools=v.executionTools.mapValues{(_,status)->if(status in setOf("queued","running"))"unavailable" else status})}
@@ -1653,7 +1654,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     runCatching{PersonalProviderVault(getApplication<Application>()).personalMediaAvailable()}.getOrDefault(false)}
                 val actionOffer=SemanticNativeActions.Offer(personal=personalRoute!=null,personalMedia=personalMediaOffer,
                     publicSearch=webSearchEnabled&&personalSession?.publicResearchAllowed==true,
-                    attachmentMediaOnly=!nativeEligible&&(referenceMedia||referenceAudio))
+                    attachmentMediaOnly=!nativeEligible&&(referenceMedia||referenceAudio),web=webSearchEnabled)
                 // Typed proposals that are not one native tool request. Each keeps its own consent path:
                 // paid media and agent tasks ask the owner; search needs the saved public-research grant.
                 suspend fun typedAction(d:NativeActionDirective):ChatEvent.Done?{
@@ -1664,7 +1665,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val app=getApplication<Application>()
                     return when(d.action){
                         "task.run"->if(!nativeEligible)local("Tugasan autonomi memerlukan giliran tanpa lampiran atau Skill. Tiada tugasan dijalankan.")
-                            else outcome(runAutonomous("/agent "+d.args.optString("mode")+": "+d.prompt,null))
+                            else runCatching{AutonomousCore.typed(d.args.optString("mode"),d.prompt)}.fold(
+                                {task->outcome(runAutonomous(d.prompt,null,typedTask=task))},
+                                {local(it.message?:"Tugasan tidak sah. Tiada tugasan dijalankan.")})
                         "media.generate"->{
                             if(!personalMediaOffer)return local("Tiada provider media peribadi yang dibenarkan. Tiada permintaan media dihantar.")
                             val proposal=PersonalMediaProposal.from(d.args,d.prompt,referenceMedia,referenceAudio)
@@ -1687,22 +1690,19 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         "live.weather","live.prayer"->{
                             if(!webSearchEnabled)return local("Web Search dimatikan dalam tetapan. Tiada fakta langsung diambil.")
-                            val place=d.prompt
-                            val fact=JSONObject().put("kind",if(d.action=="live.weather")"weather" else "prayer").put("when",d.args.optString("when"))
-                                .put("prayer",d.args.optString("prayer")).put("place",place)
-                            val request=JSONObject().put("question",d.action).put("liveFact",fact).put("webSearchEnabled",true)
-                            if(place.isBlank()){
-                                // Coordinates leave the device only for this explicit request and only with permission.
+                            var zone:String?=null
+                            if(d.prompt.isBlank()){
+                                // Device-location weather and today's prayer times run natively (no coordinates leave
+                                // the device for Aksara). Prayer for another day sends only the device-detected zone.
+                                if(d.action!="live.prayer")return local("Nyatakan nama tempat untuk ramalan ini.")
                                 if(!my.aksara.nativeapp.feature.today.hasTodayLocationPermission(app))
                                     return local("Kebenaran lokasi belum diberikan. Nyatakan nama tempat atau benarkan lokasi dalam Dashboard.")
                                 val loc=withTimeoutOrNull(3_500L){my.aksara.nativeapp.feature.today.todayLocation(app)}
                                     ?:return local("Lokasi semasa tidak tersedia. Nyatakan nama tempat.")
-                                request.put("coarseLocation",JSONObject().put("latitude",kotlin.math.round(loc.latitude*100)/100).put("longitude",kotlin.math.round(loc.longitude*100)/100))
+                                zone=withTimeoutOrNull(8_000L){runCatching{my.aksara.nativeapp.feature.today.TodayRepository(app).prayerZone(loc)}.getOrNull()}
+                                    ?:return local("Zon solat JAKIM untuk lokasi semasa tidak dapat dikesan. Nyatakan nama tempat.")
                             }
-                            val data=this@ChatViewModel.api.post(BackendRoutes.CHAT,request)
-                            // Same validated wire parser as streamed answers (HTTPS-only sources, bounded fields).
-                            (runCatching{Ndjson.parse(data.put("type","done").toString())}.getOrNull() as? ChatEvent.Done)
-                                ?.copy(provider="aksara_local",toolsUsed=listOf(d.action))?:local("Fakta langsung tidak tersedia. Tiada jawapan diteka.")
+                            LiveFactAction.fetch(this@ChatViewModel.api,d,true,zone)
                         }
                         else->null
                     }

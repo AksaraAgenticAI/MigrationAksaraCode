@@ -101,12 +101,19 @@ class LiveVoiceClient(
     private var correctionPending = false
     private var preferStandardModel = false
     private var socket: WebSocket? = null
-    @Volatile private var nativeLookup: (suspend (String) -> String)? = null
+    /** Typed function declarations supplied by the app and the handler that executes one validated call. */
+    @Volatile private var nativeDeclarations: JSONArray? = null
+    @Volatile private var nativeLookup: (suspend (String, JSONObject) -> String)? = null
     private var nativeToolsRejected = false
     private val nativeToolJobs = mutableMapOf<String,Job>()
     private val nativeToolIds = mutableSetOf<String>()
     /** Configure before start. Only public, read-only facts may cross this interface. */
-    @Synchronized fun setNativeLookup(handler:(suspend (String)->String)?){nativeLookup=handler}
+    /** Public read-only functions the live model may call with structured arguments. */
+    @Synchronized fun setNativeTools(declarations:JSONArray?,handler:(suspend (name:String,args:JSONObject)->String)?){
+        nativeDeclarations=declarations?.takeIf{it.length()>0}?.let{JSONArray(it.toString())}
+        nativeLookup=handler.takeIf{nativeDeclarations!=null}
+    }
+    private fun declaredNames():Set<String> = nativeDeclarations?.let{d->(0 until d.length()).mapNotNull{d.optJSONObject(it)?.optString("name")}.toSet()}.orEmpty()
     private var tokenCall: Call? = null
     private var connectJob: Job? = null
     private var retryJob: Job? = null
@@ -233,12 +240,9 @@ class LiveVoiceClient(
                         // outputAudioTranscription is optional; ms-MY input languageCodes is NOT forced.
                         setup.put("inputAudioTranscription", JSONObject())
                         setup.put("outputAudioTranscription", JSONObject())
-                        if(nativeLookup!=null&&!nativeToolsRejected){
-                            setup.put("tools",JSONArray().put(JSONObject().put("functionDeclarations",JSONArray().put(
-                                JSONObject().put("name","aksara_public_lookup")
-                                    .put("description","Retrieve current public facts from Aksara Today for the user's spoken request. Supports cryptocurrency quotes and public project commits only. Do not use for private device data or mutations.")
-                                    .put("parameters",JSONObject().put("type","OBJECT").put("properties",JSONObject()))
-                            ))))
+                        val declarations=nativeDeclarations
+                        if(nativeLookup!=null&&declarations!=null&&!nativeToolsRejected){
+                            setup.put("tools",JSONArray().put(JSONObject().put("functionDeclarations",JSONArray(declarations.toString()))))
                         }
                         if (!webSocket.send(JSONObject().put("setup", setup).toString())) {
                             recover(id, "Gemini Live tidak menerima setup.", true)
@@ -365,13 +369,15 @@ class LiveVoiceClient(
                     val name=call.optString("name")
                     if(callId.isBlank()||callId.length>200||callId in nativeToolIds||nativeToolIds.size>=128)continue
                     nativeToolIds.add(callId)
-                    val spoken=incomingTranscript.take(500)
+                    // Structured arguments from the live model; the spoken transcript is never reparsed.
+                    val args=call.optJSONObject("args")?.takeIf{it.toString().length<=4000}
                     val handler=nativeLookup
+                    val declared=declaredNames()
                     val job=scope.launch(start=CoroutineStart.LAZY){
                         val result=try{
-                            if(handler==null||nativeToolsRejected||name!="aksara_public_lookup"||spoken.isBlank())
+                            if(handler==null||nativeToolsRejected||name !in declared||args==null&&call.has("args"))
                                 "Alat tidak tersedia untuk giliran ini."
-                            else withTimeoutOrNull(20_000){handler(spoken)}?:"Semakan native tamat masa."
+                            else withTimeoutOrNull(20_000){handler(name,args?:JSONObject())}?:"Semakan native tamat masa."
                         }catch(e:CancellationException){throw e}catch(_:Exception){"Semakan native gagal; jangan mereka data."}
                         synchronized(this@LiveVoiceClient){
                             if(active(id)&&nativeToolJobs.containsKey(callId)){

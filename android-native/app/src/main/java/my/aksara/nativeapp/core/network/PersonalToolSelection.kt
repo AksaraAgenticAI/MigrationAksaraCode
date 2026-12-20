@@ -70,6 +70,36 @@ internal object PersonalToolSelection {
         }
     }
 
+    /** Eligible for provider-native typed actions in the ordinary chat request (no separate selection call). */
+    fun actionsEligible(profile:PersonalProviderVault.Profile)=profile.provider in transports&&profile.toolCalling
+
+    /** One real function per offered action with its own schema; the model decides whether to call any. */
+    internal fun applyActions(body:JSONObject,provider:String,actions:Collection<String>){
+        require(provider in transports&&actions.isNotEmpty())
+        val fns=actions.map{a->JSONObject().put("name",NativeActionSchema.functionName(a))
+            .put("description",NativeActionSchema.describe(listOf(a))+". Proposes the action; Aksara validates, may ask the owner, and returns the result.")
+            .let{fn->fn to NativeActionSchema.functionSchema(a)}}
+        when(provider){
+            "anthropic"->body.put("tools",JSONArray().also{a->fns.forEach{(fn,schema)->a.put(fn.put("input_schema",schema))}})
+                .put("tool_choice",JSONObject().put("type","auto"))
+            "gemini"->body.put("tools",JSONArray().put(JSONObject().put("functionDeclarations",JSONArray().also{a->fns.forEach{(fn,schema)->a.put(fn.put("parametersJsonSchema",schema))}})))
+                .put("toolConfig",JSONObject().put("functionCallingConfig",JSONObject().put("mode","AUTO")))
+            else->{
+                body.put("tools",JSONArray().also{a->fns.forEach{(fn,schema)->a.put(JSONObject().put("type","function").put("function",fn.put("parameters",schema)))}})
+                    .put("tool_choice","auto")
+                if(provider=="openrouter")body.put("provider",(body.optJSONObject("provider")?:JSONObject()).put("require_parameters",true))
+            }
+        }
+    }
+    /** Ask the provider to answer in text only (last continuation step). */
+    internal fun disableTools(body:JSONObject,provider:String){
+        when(provider){
+            "gemini"->body.put("toolConfig",JSONObject().put("functionCallingConfig",JSONObject().put("mode","NONE")))
+            "anthropic"->body.put("tool_choice",JSONObject().put("type","none"))
+            else->body.put("tool_choice","none")
+        }
+    }
+
     private fun applyFunction(body:JSONObject,provider:String,name:String,description:String,schema:JSONObject,force:Boolean){
         require(provider in transports)
         val fn=JSONObject().put("name",name).put("description",description)
