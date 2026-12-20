@@ -474,7 +474,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         savedContext = savedContext.copy(sessionFirstId = "", summary = "", summarizedThrough = 0, thoughtLedger = emptyList())
         mutable.update { clearAnswerDiagnostics(it.copy(messages = emptyList(),
             summaryStatus = "not_requested", resumedFromHistory = false, nextJourney=null,error=null,saraReceiptId=null,saraReceiptUntilElapsedMs=0L)) }
-        viewModelScope.launch { runCatching { persistContext() } }
+        viewModelScope.launch { my.aksara.nativeapp.core.concurrency.runCatchingCancellable { persistContext() } }
         return true
     }
     fun refreshProviders(probe:Boolean=false): Job = providerRefresh.refreshProviders(probe)
@@ -554,30 +554,23 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             return false
         }
         if(routeQuestion.isBlank()||archiveMutation||!state.value.loaded)return false
-        if(pluginContext.toByteArray(Charsets.UTF_8).size>OfficialSkillLibrary.MAX_CONTEXT_BYTES){
-            mutable.update{it.copy(error="Gabungan plugin melebihi bajet konteks.")};return false
-        }
         val hasPlugin=pluginContext.isNotBlank()
-        if(selectedSkillIds.size>128||selectedSkillIds.distinct().size!=selectedSkillIds.size||selectedSkillIds.any{!SkillSelectionJournal.validId(it)}||selectedSkillIds.isNotEmpty()&&!hasPlugin){
-            mutable.update{it.copy(error="Invalid selected skill identity.")};return false
-        }
         val goalQuery=saraTurn&&SaraGoalQuery.matches(routeQuestion)
-        val saraIdentity=saraTurn&&SaraPersonalAssistant.identityQuestion(routeQuestion)&&!hasPlugin&&documentText.isBlank()&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0
-        if(goalQuery&&(hasPlugin||documentText.isNotBlank()||attachmentNames.isNotEmpty()||(media?.length()?:0)>0||(uploadedFiles?.length()?:0)>0)){
-            mutable.update{it.copy(error="Semak matlamat setempat tanpa lampiran atau plugin.")};return false
-        }
+        val uploadCount=uploadedFiles?.length()?:0
+        val hasAttachment=documentText.isNotBlank()||attachmentNames.isNotEmpty()||(media?.length()?:0)>0||uploadCount>0
+        val saraIdentity=saraTurn&&SaraPersonalAssistant.identityQuestion(routeQuestion)&&!hasPlugin&&!hasAttachment
         val nativeDeterministic=NativeExecutionIntent.matches(routeQuestion)
         // Experience only selects persona; never silently switch a private local request to cloud.
         val localOnly=LocalChatRoute.requiresLocal(forceLocal,LocalChatRoute.requested(routeQuestion),
             LocalModelUiCatalog.selectedForChat(getApplication<Application>()))
-        if(nativeDeterministic&&(hasPlugin||(uploadedFiles?.length()?:0)>0)){
-            mutable.update{it.copy(error="Native execution requires local attachments, without plugins or cloud receipts.")};return false
-        }
-        if(localOnly && !nativeDeterministic && (LocalChatRoute.question(routeQuestion).isBlank() || hasPlugin || documentText.isNotBlank() || attachmentNames.isNotEmpty() || (media?.length()?:0)>0 || (uploadedFiles?.length()?:0)>0)) {
-            mutable.update { it.copy(error="On-Device LLM currently supports text chat without attachments or plugins.") }; return false
-        }
-        if(hasPlugin && (AutonomousCore.isRequest(routeQuestion)||routeQuestion.trim().startsWith("/agent",true)||routeQuestion.trim().startsWith("/umum",true)||AutonomousCore.isLegacy(routeQuestion))){
-            mutable.update{it.copy(error="Buang plugin aktif sebelum menggunakan arahan runtime atau /umum.")};return false
+        TurnAdmission.rejection(TurnAdmission.Facts(
+            pluginContextBytes=pluginContext.toByteArray(Charsets.UTF_8).size,pluginContextLimit=OfficialSkillLibrary.MAX_CONTEXT_BYTES,
+            selectedSkillIds=selectedSkillIds,skillIdValid=SkillSelectionJournal::validId,hasPlugin=hasPlugin,goalQuery=goalQuery,
+            hasAttachment=hasAttachment,hasUploads=uploadCount>0,nativeDeterministic=nativeDeterministic,localOnly=localOnly,
+            localQuestionBlank=localOnly&&LocalChatRoute.question(routeQuestion).isBlank(),
+            runtimeCommand=AutonomousCore.isRequest(routeQuestion)||routeQuestion.trim().startsWith("/agent",true)||
+                routeQuestion.trim().startsWith("/umum",true)||AutonomousCore.isLegacy(routeQuestion)))?.let{message->
+            mutable.update{it.copy(error=message)};return false
         }
         if(!localOnly&&AutonomousTaskQueue.isControl(routeQuestion)&&AutonomousMediaService.activeId()!=null&&documentText.isBlank()&&attachmentNames.isEmpty()&&(media?.length()?:0)==0&&(uploadedFiles?.length()?:0)==0){
             val app=getApplication<Application>()
@@ -1114,9 +1107,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val selection=try{
                         if(personalRoute!=null){
                             val (access,credential)=personalRoute
-                            NativeInferenceScheduler.run{PersonalInferenceSession(getApplication<Application>(),access,credential).requestCalculator(functionExpression)}
+                            NativeInferenceScheduler.runNetwork{PersonalInferenceSession(getApplication<Application>(),access,credential).requestCalculator(functionExpression)}
                         }else if(ChatGptTrialOwner.blocked.isBlank()&&ChatGptPlanRouting.capability(planModel,"function_calling",planCapabilities,planCatalogueModel!=null))
-                            NativeInferenceScheduler.run{ChatGptTrialOwner.requestCalculator(functionExpression)}
+                            NativeInferenceScheduler.runNetwork{ChatGptTrialOwner.requestCalculator(functionExpression)}
                         else null
                     }catch(e:CancellationException){throw e}catch(_:Exception){null}
                     ensureActive()
@@ -1240,7 +1233,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                     if(planNative!=null){
                                         // Native bridge may perform its own I/O; no nested inference lock.
                                         ChatGptTrialOwner.respondPublicNative(input,planNative.requests.single(),nativeBridge,progress).second
-                                    }else NativeInferenceScheduler.run {
+                                    }else NativeInferenceScheduler.runNetwork {
                                         val response=if(planSkill&&!planWeb)ChatGptTrialOwner.respondSkill(input)
                                         else ChatGptTrialOwner.respondTurnObserved(input,
                                             tools=if(planWeb)JSONArray().put(JSONObject().put("type","web_search")) else null,
@@ -1731,13 +1724,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         // Keep the existing attachment path on unsupported native runtimes.
                     }
                 }
+                // Local E5 picks relevant product knowledge; never blocks or gates the request.
+                val brainKnowledgeIds=my.aksara.nativeapp.core.concurrency.runCatchingCancellable{derivedContext.readyEngine()?.selectBrainSections(getApplication<Application>(),question)}
+                    .getOrNull().orEmpty()
                 val payload = inferencePayload.build(
                     functionExpression?.let{"guna function calling: kira "+it}?:question,
                     functionExpression?.let{"guna function calling: kira "+it}?:publicQuestion, publicOnly, isolatedContext, acceptedAmbient, inferenceHistory,
                     completed, inferenceMemoryNotes, documentTextForInference, documentText, documentName,
                     effective, pluginContext, hasPlugin, semanticTopics, semanticContextEngine != null,
                     personalContextLimits, personalRoute, nativeEligible, semanticResolved, episode != null,
-                    episode?.cloud == true, recalled, requestId,localSemanticFactTopics,sara=saraTurn)
+                    episode?.cloud == true, recalled, requestId,localSemanticFactTopics,sara=saraTurn,knowledgeIds=brainKnowledgeIds)
                 payload.put("webSearchEnabled",webSearchEnabled)
                 payload.put("nativeLifecycleEvents",true)
                 val transportInline=if(BuildConfig.NATIVE_CORE_ENABLED&&pendingOwnerSynthesis!=null&&!localOnly&&
@@ -1870,7 +1866,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             // Never send an extraction to an unselected stored API key.
             // Keep named paid access and call allowance under the existing vault.
             return attempt{
-                NativeInferenceScheduler.run{PersonalInferenceSession(app,access,credential).post(payload)}
+                NativeInferenceScheduler.runNetwork{PersonalInferenceSession(app,access,credential).post(payload)}
                     .optString("reply")
             }
         }
@@ -1880,7 +1876,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val input=JSONArray().put(JSONObject().put("role","developer").put("content",
                     "Interpret owner memory as grounded JSON only. You have no memory write access."))
                     .put(JSONObject().put("role","user").put("content",prompt))
-                val response=NativeInferenceScheduler.run{ChatGptTrialOwner.respondTurn(input)}
+                val response=NativeInferenceScheduler.runNetwork{ChatGptTrialOwner.respondTurn(input)}
                 response.second.text.takeIf{response.first==chosen&&response.second.calls.isEmpty()}
             }
             if(result!=null)return result

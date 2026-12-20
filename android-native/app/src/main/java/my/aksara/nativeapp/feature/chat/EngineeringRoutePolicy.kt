@@ -4,9 +4,14 @@ package my.aksara.nativeapp.feature.chat
  * A started task or pinned session never silently switches backend. */
 internal object EngineeringRoutePolicy {
     enum class Engine { OPENCODE, HERMES }
-    fun preferred(objective:String,code:Boolean=false):Engine =
-        if(code||Regex("""\b(kod|coding|code|python|program|debug|kalkulator|aplikasi|script|website|dashboard|game|javascript|kotlin|java|rust|bash|sql|api|lsp|refactor|compile|build|test)\b""",RegexOption.IGNORE_CASE).containsMatchIn(objective))
-            Engine.OPENCODE else Engine.HERMES
+    /**
+     * Cortex is one engineering environment, so its tasks start on the coding agent (project workspace,
+     * plan/build modes, language servers, recoverable sessions). Only a task that the planner has
+     * already typed as a general document or media job starts on the general agent. The decision is
+     * structural: no keyword list, no language-specific wording, no regular expression.
+     */
+    fun preferred(generalPurposeTask:Boolean=false):Engine =
+        if(generalPurposeTask)Engine.HERMES else Engine.OPENCODE
 
     /** Upstream OpenCode step completion is evidence only for the current turn. */
     fun completedOpenCodeStep(reason:String):Boolean=reason=="stop"

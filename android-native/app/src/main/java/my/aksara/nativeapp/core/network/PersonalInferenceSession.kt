@@ -27,8 +27,8 @@ internal class PersonalInferenceSession(
     private val access:PersonalProviderVault.Access,
     private val credential:PersonalProviderVault.Credential
 ){
-    private val brain=context.applicationContext.assets.open("shared-brain.txt").bufferedReader().use{it.readText()}
-    internal val brainChars get()=brain.length
+    private val brain=AksaraBrain.load(context)
+    internal val brainChars get()=brain.maxChars
     private val attempts=AtomicInteger()
     val providerId="byok_"+credential.profile.provider
     val modelId=credential.profile.model
@@ -182,7 +182,7 @@ internal class PersonalInferenceSession(
         val limit=minOf(access.outputBudget,profile.outputTokens?:access.outputBudget)
         val sara=plan.optString("purpose")=="chat"&&SaraRequestIdentity.marked(prepared.optString("question"))
         val system=buildString {
-            append(brain)
+            append(brain.render(prepared.optJSONArray("knowledgeIds")?.let{array->(0 until array.length()).map{array.optString(it)}}))
             if(sara)append("\n").append(SaraRequestIdentity.instruction)
             else if(plan.optString("purpose")=="chat")append("\nUse the user's requested form of address in this very reply, including acknowledgments. Keep residence, origin, and workplace distinct.")
             append("\nPersonal inference through a user-selected model. Never claim that an external tool, live search, code execution or media generation happened without a verified tool result. If no current evidence is attached, explain that limit. Do not invent sources or tool results. Only Android can verify memory writes; never claim a memory was saved, updated or deleted without its explicit verified receipt.")
@@ -254,7 +254,7 @@ internal class PersonalInferenceSession(
 }
 internal object PersonalInferenceWire{
     private val jsonType="application/json".toMediaType()
-    private val client=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS)
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(20,TimeUnit.SECONDS)
         .readTimeout(165,TimeUnit.SECONDS).callTimeout(ChatTransportBudget.CALL_TIMEOUT_SECONDS,TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
     class ImageInput(val mime:String,val data:String){

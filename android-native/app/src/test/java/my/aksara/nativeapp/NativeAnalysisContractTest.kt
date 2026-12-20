@@ -52,6 +52,22 @@ class NativeAnalysisContractTest{
         assertEquals(0,NativeInferenceScheduler.activeCount.value)
     }
 
+    @Test fun networkLaneDoesNotConsumeComputeSlotsAndReleasesAfterCancellation()=runBlocking{
+        val computeSeen=java.util.concurrent.atomic.AtomicInteger(-1)
+        val gate=kotlinx.coroutines.CompletableDeferred<Unit>()
+        // Six long cloud calls saturate the network lane, yet a compute task is still admitted at once.
+        val cloud=(1..6).map{launch{NativeInferenceScheduler.runNetwork{gate.await()}}}
+        kotlinx.coroutines.yield()
+        assertTrue(NativeInferenceScheduler.busy)
+        withTimeout(1000){NativeInferenceScheduler.run{computeSeen.set(NativeInferenceScheduler.activeCount.value)}}
+        assertEquals(1,computeSeen.get())
+        cloud.last().cancel()
+        gate.complete(Unit)
+        cloud.joinAll()
+        assertEquals(0,NativeInferenceScheduler.activeCount.value)
+        assertTrue(!NativeInferenceScheduler.busy)
+    }
+
     @Test fun graphCannotIntroduceUnreportedOrAmbiguousSources(){
         val payload=JSONObject("""{"evidenceGraph":{"sources":[{"id":"s1","url":"https://example.org/a"},{"id":"s1","url":"https://example.org/b"},{"id":"s2","url":"https://other.test/unreported"},{"id":"s3","url":"https://example.org/a"}],"claims":[{"id":"c1","text":"claim","edges":[{"source":"s1","relation":"cited"},{"source":"s2","relation":"cited"},{"source":"s3","relation":"lexical_overlap"}]}]}}""")
         val link=NativeEvidenceLinks.parse(payload,setOf("https://example.org/a","https://example.org/b")).single()

@@ -124,6 +124,7 @@ internal object ChatTransportBudget {
  * The Android logger may be unavailable in a host JVM or fail independently of transport. */
 internal fun emitChatTiming(message:String, sink:(String)->Unit={ value ->
     android.util.Log.d("AksaraChatTiming",value)
+    RuntimeTelemetry.chatTiming(value)
 }) {
     try { sink(message) } catch (_:RuntimeException) {
         // Preserve the request, including status, redirect policy and cancellation.
@@ -147,7 +148,8 @@ private class ChatConnectionTiming:EventListener(){
         emitChatTiming("headersMs="+elapsed(start)+" dnsMs="+dnsMs+" connectMs="+connectMs+" tlsMs="+tlsMs+" afterRequestMs="+elapsed(requestEnd)+" newConnection="+(connectStart!=0L))
     }
 }
-private val sharedChatClient = OkHttpClient.Builder()
+private val sharedChatClient = my.aksara.nativeapp.core.network.SharedHttp.builder()
+    .addInterceptor(InstallationToken.interceptor)
     .eventListenerFactory{ChatConnectionTiming()}
     .connectTimeout(20, TimeUnit.SECONDS).readTimeout(165, TimeUnit.SECONDS).callTimeout(ChatTransportBudget.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
@@ -267,11 +269,11 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     }
     internal suspend fun generatePersonalMedia(task:PersonalMediaRequest,beforePost:()->Unit={},onReceipt:(PersonalVideoReceipt)->Unit={},image:PersonalImageInput?=null,audioInput:PersonalAudioInput?=null,videoTarget:PersonalVideoTarget?=null):PersonalMediaResult{
         val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the matching provider first. No paid call was sent."}
-        return NativeInferenceScheduler.run{personal.generateMedia(task,beforePost,onReceipt,image,audioInput,videoTarget)}
+        return NativeInferenceScheduler.runNetwork{personal.generateMedia(task,beforePost,onReceipt,image,audioInput,videoTarget)}
     }
     internal suspend fun recoverPersonalMedia(task:PersonalMediaRequest,receipt:PersonalVideoReceipt,videoTarget:PersonalVideoTarget?=null,onReceipt:(PersonalVideoReceipt)->Unit={}):PersonalMediaResult{
         val personal=requireNotNull(personalSession){"Activate BYOK or Hybrid with the original media provider."}
-        return NativeInferenceScheduler.run{personal.recoverMedia(task,receipt,videoTarget,onReceipt)}
+        return NativeInferenceScheduler.runNetwork{personal.recoverMedia(task,receipt,videoTarget,onReceipt)}
     }
     private fun targetOrigin(path:String):String = if(nativeCore && BackendRoutes.resolve(path,true) in setOf(BackendRoutes.NATIVE_CHAT,BackendRoutes.NATIVE_STREAM,BackendRoutes.NATIVE_MCP)) nativeOrigin else origin
     private suspend fun request(path: String, payload: JSONObject):Request {
@@ -347,7 +349,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             require(continuation.getString("provider") == route.provider && continuation.getString("model") == route.model)
             payload.put("continuation", continuation)
         }
-        return NativeInferenceScheduler.run {
+        return NativeInferenceScheduler.runNetwork {
             beforeDispatch()
             postRaw(BackendRoutes.NATIVE_MCP, payload).also { result ->
                 check(result.optInt("nativeProtocol") == 1 && result.optInt("nativeMcpProtocol") == 2 &&
@@ -365,7 +367,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             beforeDispatch()
             return post(BackendRoutes.CHAT, payload)
         }
-        return NativeInferenceScheduler.run {
+        return NativeInferenceScheduler.runNetwork {
             beforeDispatch()
             if(nativeMcp) personal.requestMcpSelection(payload) else personal.post(payload)
         }
@@ -375,7 +377,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val personal=personalSession
         if(personal!=null&&nativeCore&&BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT&&
             !payload.optBoolean("providerStatus")&&!payload.optBoolean("probe"))
-            return NativeInferenceScheduler.run{
+            return NativeInferenceScheduler.runNetwork{
                 try{personal.post(payload)}
                 catch(e:IOException){
                     currentCoroutineContext().ensureActive()
@@ -388,8 +390,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             }
         val scheduled=nativeCore&&BackendRoutes.resolve(path,true)==BackendRoutes.NATIVE_CHAT&&!payload.optBoolean("providerStatus")&&!payload.optBoolean("probe")
         val maintenance=payload.optBoolean("maintenancePool")||payload.has("semanticQuery")||payload.optBoolean("memoryProposalPool")||payload.optString("memoryProposalProvider").isNotBlank()
-        return if(scheduled&&maintenance)NativeInferenceScheduler.runMaintenance{postRaw(path,payload)}
-        else if(scheduled)NativeInferenceScheduler.run{postRaw(path,payload)}else postRaw(path,payload)
+        return if(scheduled&&maintenance)NativeInferenceScheduler.runNetworkMaintenance{postRaw(path,payload)}
+        else if(scheduled)NativeInferenceScheduler.runNetwork{postRaw(path,payload)}else postRaw(path,payload)
     }
     private suspend fun postRaw(path: String, payload: JSONObject): JSONObject {
         val prepared=request(path,payload)
@@ -411,7 +413,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     }
     }
     fun chat(payload: JSONObject): Flow<ChatEvent> = (personalSession?.takeIf{nativeCore}?.let{personal->
-        flow<ChatEvent>{NativeInferenceScheduler.run{
+        flow<ChatEvent>{NativeInferenceScheduler.runNetwork{
             var visible=false
             try{
                 personal.stream(payload).collect{event->if(event is ChatEvent.Done||event is ChatEvent.Delta&&event.text.isNotEmpty())visible=true;emit(event)}
@@ -431,7 +433,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             }
         }}
     } ?: if(nativeCore)flow {
-        NativeInferenceScheduler.run { emitAll(chatUnscheduled(payload)) }
+        NativeInferenceScheduler.runNetwork { emitAll(chatUnscheduled(payload)) }
     } else chatUnscheduled(payload)).onEach{event->
         if(event is ChatEvent.Done)runCatching{ProviderTelemetry.observe(event.provider,event.usage,event.quota)}
     }
@@ -482,7 +484,13 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         if (event != null) send(event)
                         if (event is ChatEvent.Done) { done = true; break }
                     }
-                    if (!done) throw IOException("Jawapan terputus sebelum habis.")
+                    if (!done) {
+                        // Never replayed: the server may already have run the model. Record where
+                        // the stream ended so a physical test can separate a gateway/function limit
+                        // (before first token) from a mid-answer cut.
+                        emitChatTiming("streamEnded="+(if(firstFrame)"afterFirstToken" else "beforeFirstToken")+" chars=$chars elapsedMs="+(System.nanoTime()-transportStarted)/1_000_000L)
+                        throw IOException("Jawapan terputus sebelum habis.")
+                    }
                     close()
                 }
             }

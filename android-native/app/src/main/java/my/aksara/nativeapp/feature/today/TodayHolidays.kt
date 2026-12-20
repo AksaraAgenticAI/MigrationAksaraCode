@@ -69,7 +69,7 @@ internal object TodayHolidayParser {
 internal class TodayHolidayRepository(context:Context) {
     private val prefs=context.applicationContext.getSharedPreferences(
         "aksara_today_holidays",Context.MODE_PRIVATE)
-    private val client=OkHttpClient.Builder().connectTimeout(9,TimeUnit.SECONDS)
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(9,TimeUnit.SECONDS)
         .readTimeout(12,TimeUnit.SECONDS).callTimeout(18,TimeUnit.SECONDS).build()
 
     suspend fun fetch(year:Int,state:String):TodayHolidayFeed=withContext(Dispatchers.IO) {

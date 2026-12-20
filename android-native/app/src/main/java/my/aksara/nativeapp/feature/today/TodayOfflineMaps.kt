@@ -28,7 +28,7 @@ internal object TodayOfflineMaps {
         if(configured)return
         // HTTP parallelism and UA meet provider fair-use requirements.
         val dispatcher=Dispatcher().apply { maxRequests=4;maxRequestsPerHost=4 }
-        val client=OkHttpClient.Builder().dispatcher(dispatcher)
+        val client=my.aksara.nativeapp.core.network.SharedHttp.builder().dispatcher(dispatcher)
             .callTimeout(35,TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 val original=chain.request()

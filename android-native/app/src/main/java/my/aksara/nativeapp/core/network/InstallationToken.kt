@@ -1,0 +1,97 @@
+package my.aksara.nativeapp.core.network
+
+import android.content.Context
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+/**
+ * Anonymous installation identity for the Aksara gateway. The token is signed by the gateway,
+ * carries no user data and is not a credential for any provider. It lets the gateway rate-limit and
+ * budget per installation instead of per shared carrier IP. Minting is best effort: when the gateway
+ * has authentication switched off, or is unreachable, requests proceed exactly as before.
+ */
+internal object InstallationToken {
+    const val HEADER = "X-Aksara-Installation"
+    private const val PREFS = "aksara_installation"
+    private const val KEY = "token"
+    private const val RETRY_AFTER_MS = 10 * 60 * 1000L
+    private const val MINT_PATH = "/.netlify/functions/aksara-installation"
+    @Volatile private var preferences: android.content.SharedPreferences? = null
+    @Volatile private var token: String? = null
+    @Volatile private var lastAttempt = 0L
+    private val lock = Any()
+    private val mintClient by lazy {
+        my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
+    }
+
+    fun install(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        preferences = prefs
+        token = prefs.getString(KEY, null)
+    }
+
+    private fun gatewayHosts(): Set<String> =
+        listOf(BackendRoutes.PRODUCTION, BackendRoutes.configuredOrigin, BackendRoutes.nativeGatewayOrigin)
+            .mapNotNull { it.trimEnd('/').toHttpUrlOrNull()?.host }.toSet()
+
+    /**
+     * The cached token only. Minting is a network call and never runs on a request's path: a slow or
+     * unreachable mint endpoint must not hold up chat (it did, through the lock, for up to 16 s).
+     * A missing token simply means this request is served per IP, exactly as before.
+     */
+    fun current(): String? {
+        token?.let { return it }
+        refreshAsync()
+        return null
+    }
+
+    /** Single-flight background mint, at most once per retry window. */
+    fun refreshAsync() {
+        val now = System.currentTimeMillis()
+        if (preferences == null || token != null || now - lastAttempt < RETRY_AFTER_MS) return
+        synchronized(lock) {
+            if (token != null || now - lastAttempt < RETRY_AFTER_MS) return
+            lastAttempt = now
+        }
+        Thread { runCatching { mint() } }.apply { isDaemon = true; name = "aksara-installation" }.start()
+    }
+
+    private fun mint(): String? {
+        val origin = BackendRoutes.nativeGatewayOrigin.trimEnd('/')
+        val request = Request.Builder().url(origin + MINT_PATH).header("Origin", origin)
+            .post("{}".toRequestBody("application/json".toMediaType())).build()
+        mintClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return null
+            val text = response.body?.string().orEmpty()
+            val issued = JSONObject(text).optString("token")
+            if (!issued.startsWith("v1.") || issued.length > 200) return null
+            token = issued
+            preferences?.edit()?.putString(KEY, issued)?.apply()
+            return issued
+        }
+    }
+
+    internal fun invalidate(sent: String) {
+        synchronized(lock) {
+            if (token == sent) { token = null; preferences?.edit()?.remove(KEY)?.apply(); lastAttempt = 0L }
+        }
+    }
+
+    val interceptor = Interceptor { chain ->
+        val request = chain.request()
+        val eligible = request.header(HEADER) == null && request.url.host in gatewayHosts()
+        val sent = if (eligible) current() else null
+        val response: Response = chain.proceed(if (sent != null) request.newBuilder().header(HEADER, sent).build() else request)
+        // A rejected token (expired or rotated secret) is dropped so the next request mints a fresh one.
+        if (sent != null && response.code == 401) invalidate(sent)
+        response
+    }
+}

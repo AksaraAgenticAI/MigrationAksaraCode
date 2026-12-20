@@ -614,6 +614,49 @@ internal class UnifiedContextEngine(
             .filterNot { it in GRAPH_STOP_WORDS }
             .distinct().take(MAX_GRAPH_CONCEPTS).toList()
 
+    private val brainVectors=java.util.concurrent.ConcurrentHashMap<String,FloatArray>()
+
+    /**
+     * Semantic product-knowledge selection for the Shared Brain. Section vectors are embedded once
+     * (incrementally, so a timeout keeps progress) and cached for the engine lifetime; the query is
+     * embedded as QUERY against PASSAGE sections. Returns no ids when E5 is not ready in time, which
+     * makes the transport fall back to lexical retrieval instead of omitting knowledge.
+     */
+    private val brainWarmup=java.util.concurrent.atomic.AtomicBoolean(false)
+    private fun brainReady(brain:my.aksara.nativeapp.core.network.AksaraBrain)=brain.sections.all{brainVectors.containsKey(it.id)}
+
+    /** Embeds the Brain sections off the request path; the first turns after start use the core only. */
+    private fun warmBrain(context:android.content.Context){
+        if(!brainWarmup.compareAndSet(false,true))return
+        Thread{
+            try{
+                val brain=my.aksara.nativeapp.core.network.AksaraBrain.load(context)
+                for(section in brain.sections)if(!brainVectors.containsKey(section.id))
+                    brainVectors[section.id]=VectorMath.normalized(embeddingRuntime.embed(section.title+"\n"+section.text,EmbeddingPurpose.PASSAGE))
+            }catch(_:Throwable){brainWarmup.set(false)}
+        }.apply{isDaemon=true;name="aksara-brain-warmup"}.start()
+    }
+
+    /**
+     * Product knowledge picked by local E5. It never waits on model loading: until the section vectors
+     * exist the request carries the core only, and only the short query embedding is on the path.
+     */
+    suspend fun selectBrainSections(context:android.content.Context,question:String,budgetMs:Long=250L):List<String> =
+        kotlinx.coroutines.withTimeoutOrNull(budgetMs){
+            withContext(Dispatchers.IO){
+                val brain=my.aksara.nativeapp.core.network.AksaraBrain.load(context)
+                if(!brainReady(brain)){warmBrain(context);return@withContext emptyList<String>()}
+                val q=question.take(600).trim()
+                if(q.length<3)return@withContext emptyList<String>()
+                val query=VectorMath.normalized(embeddingRuntime.embed(q,EmbeddingPurpose.QUERY))
+                val scored=brain.sections.map{it.id to VectorMath.cosineNormalized(query,brainVectors.getValue(it.id))}
+                    .sortedByDescending{it.second}
+                val best=scored.firstOrNull()?.second?:return@withContext emptyList<String>()
+                if(best<BRAIN_MIN_SIMILARITY)emptyList()
+                else scored.filter{it.second>=BRAIN_MIN_SIMILARITY&&it.second>=best-BRAIN_MARGIN}.take(4).map{it.first}
+            }
+        }.orEmpty()
+
     override fun close() {
         runCatching { embeddingRuntime.close() }
     }
@@ -625,6 +668,9 @@ internal class UnifiedContextEngine(
 
     companion object {
         private const val MIN_SEMANTIC_SIMILARITY = 0.62f
+        // Product-knowledge selection thresholds. Uncalibrated on device; see PR validation notes.
+        private const val BRAIN_MIN_SIMILARITY = 0.80f
+        private const val BRAIN_MARGIN = 0.04f
         private const val SEMANTIC_SOURCE_MARKER = "[Memori semantik setempat · arkib perbualan · bukan fakta runtime semasa]"
         private const val GRAPH_SOURCE_MARKER = "[Konteks graf pengetahuan setempat · konsep berkaitan · arkib perbualan]"
         private const val DIRECT_SOURCE_MARKER = "[Konteks sumber pengguna setempat · arkib perbualan · bukan fakta runtime semasa]"

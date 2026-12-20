@@ -29,7 +29,7 @@ import java.util.Base64
 internal object McpOAuth {
     const val REDIRECT = "my.aksara.nativeapp.mcp:/oauth/callback"
     private val random = SecureRandom()
-    private val http = OkHttpClient.Builder()
+    private val http = my.aksara.nativeapp.core.network.SharedHttp.builder()
         .dns(McpEndpointPolicy.dns(false)).followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(15, TimeUnit.SECONDS).build()
     internal data class Pending(val name: String, val resource: String, val issuer: String,

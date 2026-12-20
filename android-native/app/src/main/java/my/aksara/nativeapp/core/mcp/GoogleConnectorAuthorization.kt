@@ -44,7 +44,7 @@ internal object GoogleConnectorAuthorization {
     internal fun canonicalScopes(scopes:Set<String>)=scopes.map { when(it){ "email"->BASE+"userinfo.email"; "profile"->BASE+"userinfo.profile"; else->it } }.toSet()
     internal fun validScopes(id:String,granted:Set<String>):Boolean = id in serviceScopes &&
         (granted==scopes(id,false)||supportsWrite(id)&&granted==scopes(id,true))
-    private val http by lazy { OkHttpClient.Builder().dns(McpEndpointPolicy.dns(false)).followRedirects(false)
+    private val http by lazy { my.aksara.nativeapp.core.network.SharedHttp.builder().dns(McpEndpointPolicy.dns(false)).followRedirects(false)
         .followSslRedirects(false).retryOnConnectionFailure(false).callTimeout(15,TimeUnit.SECONDS).build() }
 
     internal data class Consent(val connectorId: String, val requested: Set<String>, val epoch: Long,

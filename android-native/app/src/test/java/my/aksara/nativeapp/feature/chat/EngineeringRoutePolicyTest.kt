@@ -4,9 +4,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EngineeringRoutePolicyTest {
-    @Test fun distinguishesEngineeringAndGeneralTasks(){
-        assertEquals(EngineeringRoutePolicy.Engine.OPENCODE,EngineeringRoutePolicy.preferred("debug Kotlin compiler"))
-        assertEquals(EngineeringRoutePolicy.Engine.HERMES,EngineeringRoutePolicy.preferred("summarize local notes"))
+    @Test fun engineeringStartsOnTheCodingAgentAndOnlyTypedGeneralJobsUseTheGeneralAgent(){
+        assertEquals(EngineeringRoutePolicy.Engine.OPENCODE,EngineeringRoutePolicy.preferred())
+        assertEquals(EngineeringRoutePolicy.Engine.HERMES,EngineeringRoutePolicy.preferred(generalPurposeTask=true))
     }
     @Test fun fallbackOnlyBeforeStartAndNotAcrossPinnedSession(){
         val o=EngineeringRoutePolicy.Engine.OPENCODE

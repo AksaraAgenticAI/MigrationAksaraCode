@@ -104,7 +104,7 @@ test("Cortex engine selector uses floating glass and no tab semantics",()=>{
  assert.ok(registry.includes('"ubuntu" to R.drawable.humanistic_ubuntu'));
  assert.ok(s.includes('CortexSlot.MAIN -> "ubuntu"'));
  assert.ok(s.includes('AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,navigationInk=true)'));
- assert.ok(selector.includes('if(slot==CortexSlot.MAIN) "Cortex Ubuntu" else slot.navigationLabel'));
+ assert.ok(selector.includes('ViewRow("Terminal"'));
  assert.ok(registry.includes('"opencode" to R.drawable.humanistic_opencode'));
  assert.ok(s.includes('CortexSlot.OPENCODE -> "opencode"'));
  assert.ok(registry.includes('"hermes-agent" to R.drawable.humanistic_hermes_agent'));

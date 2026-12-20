@@ -72,13 +72,14 @@ test("English display chapter titles preserve original identity entries",()=>{
  assert.match(source,/AksaraDialogHeader\(chapterTitle\?:category/);
  assert.match(source,/FluidityMarkdown\(selected.answer/);
 });
-test("Sherpa is local default and opting into Android system recovery still requires consent",()=>{
+test("Android Speech is the default, Sherpa stays built-in, and system recovery still requires consent",()=>{
  const input=fs.readFileSync(path.join(main,"java/my/aksara/nativeapp/feature/voice/AksaraSpeechInput.kt"),"utf8");
  const model=fs.readFileSync(path.join(main,"java/my/aksara/nativeapp/feature/voice/BundledSpeech.kt"),"utf8");
- assert.ok(model.includes("SpeechEngine.ANDROID else SpeechEngine.SHERPA"));
+ assert.ok(model.includes('getString("asr_engine_v2", null) != "sherpa"'));
+ assert.ok(!/whisper/i.test(model));
  assert.ok(input.includes("return startSherpa(purpose,onResult)"));
  assert.ok(input.includes("automatic&&SpeechFallbackConsent.allowed(context)"));
- assert.ok(!input.slice(input.indexOf("private fun startSherpa"),input.indexOf("private fun resumeNativeDictation")).includes("offerSystemRecovery"));
+ assert.ok(!input.slice(input.indexOf("private fun startSherpa"),input.indexOf("private fun isWorkspaceSpeech")).includes("offerSystemRecovery"));
 });
 test("Camera controls use stable material and share one upright analysis conversion",()=>{
  const glass=read("CameraLiveGlass.kt"),meter=read("CameraLiveMeter.kt"),depth=read("CameraDenseDepthVideo.kt"),dialog=read("CameraVisionDialog.kt");

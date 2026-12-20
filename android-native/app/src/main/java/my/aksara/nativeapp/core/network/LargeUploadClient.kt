@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit
  */
 class LargeUploadClient(
     private val origin:String=BackendRoutes.configuredOrigin,
-    private val client:OkHttpClient=OkHttpClient.Builder()
+    private val client:OkHttpClient=my.aksara.nativeapp.core.network.SharedHttp.builder()
         .connectTimeout(25,TimeUnit.SECONDS)
         .readTimeout(5,TimeUnit.MINUTES)
         .writeTimeout(5,TimeUnit.MINUTES)

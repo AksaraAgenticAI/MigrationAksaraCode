@@ -425,7 +425,7 @@ internal object PersonalMediaWire {
     private const val MAX_JSON=32L*1024*1024
     private const val MAX_MEDIA=24*1024*1024
     private const val GEMINI="https://generativelanguage.googleapis.com/v1beta/interactions"
-    private val client=OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS)
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(20,TimeUnit.SECONDS)
         .readTimeout(240,TimeUnit.SECONDS).callTimeout(300,TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
     private const val GENERATION_WAIT_MS=35L*60L*1000L

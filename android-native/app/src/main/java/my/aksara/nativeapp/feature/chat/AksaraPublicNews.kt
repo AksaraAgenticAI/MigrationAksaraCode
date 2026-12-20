@@ -27,7 +27,7 @@ internal object AksaraPublicNews {
         Feed("TechCrunch","https://techcrunch.com/feed/",setOf("techcrunch.com","www.techcrunch.com")),
         Feed("Ars Technica","https://arstechnica.com/feed/",setOf("arstechnica.com","www.arstechnica.com"))
     )
-    private val client=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().followRedirects(false).followSslRedirects(false)
         .callTimeout(4,TimeUnit.SECONDS).connectTimeout(2,TimeUnit.SECONDS).build()
     fun eligible(question:String):Boolean {
         val q=question.trim().lowercase().replace(Regex("[?.!,]")," ").replace(Regex("\\s+")," ").trim()

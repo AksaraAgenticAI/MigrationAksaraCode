@@ -23,7 +23,7 @@ internal object LinuxPayloadDownload {
             require(bytes in 1..(8L * 1024 * 1024 * 1024))
         }
     }
-    private val client = OkHttpClient.Builder()
+    private val client = my.aksara.nativeapp.core.network.SharedHttp.builder()
         .connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
         .callTimeout(45, TimeUnit.MINUTES)
         .followSslRedirects(false).build()

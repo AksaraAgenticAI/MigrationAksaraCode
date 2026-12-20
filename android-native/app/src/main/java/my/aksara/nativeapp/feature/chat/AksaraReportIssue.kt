@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit
 private data class AksaraReportResponse(val number:Int,val url:String)
 
 private object AksaraReportClient {
-    private val client=OkHttpClient.Builder()
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder()
         .connectTimeout(12,TimeUnit.SECONDS).readTimeout(18,TimeUnit.SECONDS)
         .callTimeout(22,TimeUnit.SECONDS).retryOnConnectionFailure(false)
         .followRedirects(false).build()

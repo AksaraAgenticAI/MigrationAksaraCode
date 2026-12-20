@@ -54,7 +54,7 @@ private fun voiceStyleInstruction():String=
     // Reconnect cleanly after a style / Thinking Mode change.
     // One canonical product identity, independent of transport or reasoning depth.
     val identity=remember(context){
-        context.assets.open("shared-brain.txt").bufferedReader().use{it.readText()}+
+        my.aksara.nativeapp.core.network.AksaraBrain.load(context).core+
             "\n"+context.assets.open("voice-adaptive-policy.txt").bufferedReader().use{it.readText()}
     }
     // Exactly the current chat's completed turns, not the user's entire encrypted archive.

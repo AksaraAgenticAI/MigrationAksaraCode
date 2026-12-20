@@ -29,7 +29,7 @@ internal object TodayTrafficParser {
 }
 
 internal class TodayTrafficRepository {
-    private val client=OkHttpClient.Builder().connectTimeout(8,TimeUnit.SECONDS)
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(8,TimeUnit.SECONDS)
         .readTimeout(12,TimeUnit.SECONDS).callTimeout(18,TimeUnit.SECONDS).build()
     private var lastAt=0L
     private var count=0

@@ -257,6 +257,10 @@ internal fun localizedTechModule(module:AksaraTechModule,malay:Boolean):AksaraTe
                     AksaraSelfDiagnostic(state)
                     AdvancedHeading(uiLabel("Runtime Event Journal","Jurnal Acara Runtime"))
                     AksaraRuntimeJournal()
+                    AdvancedHeading(uiLabel("Speech Engine","Enjin Pertuturan"))
+                    AksaraSpeechTelemetry()
+                    AdvancedHeading(uiLabel("Connection Timings","Pemasaan Sambungan"))
+                    AksaraConnectionTimings()
                     AdvancedHeading(uiLabel("Current Runtime Snapshot","Snapshot Runtime Semasa"))
                     if(my.aksara.nativeapp.BuildConfig.NATIVE_CORE_ENABLED){
                         val active by my.aksara.nativeapp.core.network.NativeInferenceScheduler.activeCount.collectAsState()
@@ -324,4 +328,22 @@ internal fun localizedTechModule(module:AksaraTechModule,malay:Boolean):AksaraTe
     AdvancedHeading(uiLabel("Adaptive routing","Routing Adaptive"))
     AksaraText(uiLabel("For live diagnostics, type uji adaptive ai aksara in Chat.","Untuk diagnostik langsung, taip uji adaptive ai aksara dalam Chat."),size=10.5f,color=AksaraColors.muted)
     state.providers.forEach { (id,status) -> AdvancedFact(id,uiStatusLabel(status)) }
+}
+
+@Composable private fun AksaraSpeechTelemetry(){
+    val speech by my.aksara.nativeapp.core.network.RuntimeTelemetry.speech.collectAsState()
+    if(speech.active.isBlank())AksaraText(uiLabel("No speech session since the app started.","Tiada sesi pertuturan sejak app bermula."),size=10.5f,color=AksaraColors.muted)
+    else{
+        AdvancedFact(uiLabel("Selected engine","Enjin dipilih"),speech.requested)
+        AdvancedFact(uiLabel("Active engine","Enjin aktif"),speech.active)
+        if(speech.capture.isNotBlank())AdvancedFact(uiLabel("Capture source","Sumber rakaman"),speech.capture)
+        if(speech.fallbackReason.isNotBlank())AdvancedFact(uiLabel("Fallback reason","Sebab fallback"),speech.fallbackReason)
+        if(speech.lastError.isNotBlank())AdvancedFact(uiLabel("Last error","Ralat terakhir"),speech.lastError)
+    }
+}
+
+@Composable private fun AksaraConnectionTimings(){
+    val lines by my.aksara.nativeapp.core.network.RuntimeTelemetry.chat.collectAsState()
+    if(lines.isEmpty())AksaraText(uiLabel("Send a message to record timings.","Hantar mesej untuk merekod pemasaan."),size=10.5f,color=AksaraColors.muted)
+    else lines.takeLast(12).asReversed().forEach{AksaraText(it,size=10f,line=14f,color=AksaraColors.muted)}
 }

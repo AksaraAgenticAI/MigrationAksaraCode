@@ -396,7 +396,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 (slot==origin||target.session.isBlank()&&target.mode==current.mode&&target.profileId==current.profileId&&target.provider==current.provider)
         }.map(::engine).toSet()
         val pinned=engine(origin).takeIf{current.session.isNotBlank()||current.status in setOf("Interrupted","Outcome Unknown")}
-        val route=EngineeringRoutePolicy.select(EngineeringRoutePolicy.preferred(prompt),eligible,pinned)?:return null
+        val route=EngineeringRoutePolicy.select(EngineeringRoutePolicy.preferred(),eligible,pinned)?:return null
         return CortexSlot.valueOf(route.name)
     }
     // Composer readiness and actual dispatch must agree on the same pinned/eligible route.
@@ -1128,9 +1128,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 }
                 "Self-Diagnostic" -> {
                     AksaraSelfDiagnostic(null)
-                    CortexStatusLine("Ubuntu",vm.slotStatus(CortexSlot.MAIN))
-                    CortexStatusLine("OpenCode",vm.slotStatus(CortexSlot.OPENCODE))
-                    CortexStatusLine("Hermes",vm.slotStatus(CortexSlot.HERMES))
+                    CortexStatusLine("Runtime",vm.slotStatus(CortexSlot.MAIN))
+                    CortexStatusLine("Coding agent",vm.slotStatus(CortexSlot.OPENCODE))
+                    CortexStatusLine("Task agent",vm.slotStatus(CortexSlot.HERMES))
                 }
                 "Runtime Event Journal" -> AksaraRuntimeJournal()
                 "Storage" -> {
@@ -1270,9 +1270,9 @@ private fun CortexEngineSelector(
                 verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(8.dp)
             ) {
-                if(automatic) AksaraIcon("terminal",Modifier.size(20.dp),AksaraUnifiedGlass.primary) else CortexEngineLogo(selectedSlot,Modifier.size(20.dp))
+                AksaraIcon("terminal",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
                 Text(
-                    if(automatic) "Aksara Local" else if(selectedSlot==CortexSlot.MAIN) "Cortex Ubuntu" else selectedSlot.navigationLabel,
+                    if(automatic||selectedSlot!=CortexSlot.MAIN) uiLabel("Tasks","Tugasan") else "Terminal",
                     color=uiTextColor(pale),
                     fontSize=12.sp,
                     fontFamily=FluidityTypography.heading,
@@ -1300,42 +1300,33 @@ private fun CortexEngineSelector(
                     Modifier.fillMaxWidth().padding(6.dp),
                     verticalArrangement=Arrangement.spacedBy(3.dp)
                 ) {
-                    CortexSlot.entries.forEach { slot ->
-                        val selected=!automatic&&slot==selectedSlot
-                        val available=slot==CortexSlot.MAIN||runtimeReady
+                    // One Cortex: tasks (natural language, routed automatically) and the Ubuntu terminal.
+                    // Backend agents are internal; they are reachable as commands inside the terminal.
+                    @Composable fun ViewRow(label:String,icon:String,selected:Boolean,available:Boolean,onClick:()->Unit){
                         Row(
                             Modifier.fillMaxWidth().height(42.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if(selected) AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent)
-                                .then(if(available)Modifier.aksaraBouncyClick(onClick={expanded=false;onSelect(slot)}) else Modifier.semantics{disabled()})
+                                .then(if(available)Modifier.aksaraBouncyClick(onClick={expanded=false;onClick()}) else Modifier.semantics{disabled()})
                                 .padding(horizontal=10.dp),
                             verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(9.dp)
                         ) {
-                            CortexEngineLogo(slot,Modifier.size(20.dp).alpha(if(available)1f else .45f))
-                            Text(
-                                if(slot==CortexSlot.MAIN) "Cortex Ubuntu" else slot.navigationLabel,
-                                color=uiTextColor(if(available)pale else muted),
-                                fontSize=12.sp,
-                                fontFamily=FluidityTypography.body,
+                            AksaraIcon(icon,Modifier.size(20.dp).alpha(if(available)1f else .45f),AksaraUnifiedGlass.primary)
+                            Text(label,color=uiTextColor(if(available)pale else muted),fontSize=12.sp,fontFamily=FluidityTypography.body,
                                 fontWeight=if(selected) FontWeight(AksaraVisualPolicy.opticalWeight(600)) else FontWeight(AksaraVisualPolicy.opticalWeight(500)),
-                                maxLines=1,
-                                overflow=TextOverflow.Ellipsis,
-                                modifier=Modifier.weight(1f)
-                            )
+                                maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
                             if(!available)AksaraIcon("lock",Modifier.size(14.dp),muted)
                         }
                     }
+                    if(onAutomatic!=null)ViewRow(uiLabel("Tasks","Tugasan"),"terminal",automatic||selectedSlot!=CortexSlot.MAIN,runtimeReady,onAutomatic)
+                    ViewRow("Terminal","terminal",!automatic&&selectedSlot==CortexSlot.MAIN,true){onSelect(CortexSlot.MAIN)}
                     if(onEnvironment!=null)Row(Modifier.fillMaxWidth().heightIn(min=42.dp).clip(RoundedCornerShape(12.dp)).aksaraBouncyClick{expanded=false;onEnvironment()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
                         AksaraIcon("server",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
                         Column(Modifier.weight(1f)){
                             Text(uiLabel("Execution Environment","Persekitaran Pelaksanaan"),color=uiTextColor(pale),fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                             Text(environmentLabel,color=uiTextColor(muted),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                         }
-                    }
-                    if(onAutomatic!=null&&runtimeReady)Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(12.dp)).background(if(automatic)AksaraUnifiedGlass.primary.copy(alpha=.15f) else Color.Transparent).aksaraBouncyClick{expanded=false;onAutomatic()}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                        AksaraIcon("terminal",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
-                        Text("Aksara Local",color=uiTextColor(pale),fontSize=12.sp,fontFamily=FluidityTypography.body,fontWeight=if(automatic)FontWeight(AksaraVisualPolicy.opticalWeight(600)) else FontWeight(AksaraVisualPolicy.opticalWeight(500)))
                     }
                 }
             }

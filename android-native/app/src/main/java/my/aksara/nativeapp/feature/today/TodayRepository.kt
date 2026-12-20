@@ -356,7 +356,7 @@ internal class TodayRepository(context:Context) {
     private val marketQuotes=TodayMarketQuotes(context)
     private val prefs=context.applicationContext.getSharedPreferences("aksara_today_v1",Context.MODE_PRIVATE)
     private companion object {
-        val client=OkHttpClient.Builder().connectTimeout(8,TimeUnit.SECONDS)
+        val client=my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(8,TimeUnit.SECONDS)
             .readTimeout(10,TimeUnit.SECONDS).callTimeout(14,TimeUnit.SECONDS).build()
     }
 

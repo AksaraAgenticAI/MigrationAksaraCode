@@ -156,9 +156,8 @@ const checks=[
     "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt",
     [
       "onAutomatic=vm::selectAutomaticEngineering,onSelect=vm::selectSlot,",
-      "val selected=!automatic&&slot==selectedSlot",
-      "aksaraBouncyClick{expanded=false;onAutomatic()}",
-      "aksaraBouncyClick(onClick={expanded=false;onSelect(slot)})",
+      "ViewRow(uiLabel(\"Tasks\",\"Tugasan\"),\"terminal\",automatic||selectedSlot!=CortexSlot.MAIN,runtimeReady,onAutomatic)",
+      "aksaraBouncyClick(onClick={expanded=false;onClick()})",
       "AksaraSettingsRow(\"System Monitor\",\"system-monitor\",{dialog=\"Settings:Runtime\"}"
     ]
   ],

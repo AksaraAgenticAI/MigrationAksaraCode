@@ -20,7 +20,7 @@ internal object AksaraOpenMusic {
     val playlists=listOf(OpenMusicPlaylist("Indie Mix","indie","music"),OpenMusicPlaylist("Chill","chill","audio"),
         OpenMusicPlaylist("Electronic","electronic","waveform"),OpenMusicPlaylist("Acoustic","acoustic","music"),
         OpenMusicPlaylist("Jazz & Blues","jazz","audio"),OpenMusicPlaylist("Instrumental","instrumental","music"))
-    private val client=OkHttpClient.Builder().connectTimeout(10,TimeUnit.SECONDS).readTimeout(15,TimeUnit.SECONDS)
+    private val client=my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(10,TimeUnit.SECONDS).readTimeout(15,TimeUnit.SECONDS)
         .callTimeout(20,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
     private fun url(host:String,path:String)=HttpUrl.Builder().scheme("https").host(host).addPathSegments(path)
     private suspend fun body(url:HttpUrl):String{

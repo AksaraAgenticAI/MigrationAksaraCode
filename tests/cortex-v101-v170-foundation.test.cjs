@@ -7,7 +7,7 @@ const read=name=>fs.readFileSync(name,'utf8');
 const screen=read(kotlin+'CortexPreviewScreen.kt');
 const probe=read(kotlin+'CortexPanelProbe.kt');
 const controller=read(kotlin+'CortexNativeAgentController.kt');
-const engine=read(kotlin+'CortexNativeAgentEngine.kt');
+const engine=require('./lib/cortex-engine-source.cjs').engineSource();
 const panel=read(kotlin+'CortexNativeAgentPanel.kt');
 const bridge=read(root+'assets/cortex-foundation/aksara_hermes_bridge.py');
 const doctor=read(root+'assets/cortex-foundation/aksara-doctor');
@@ -42,7 +42,7 @@ test('compact Cortex header uses the floating engine selector instead of tabs',(
   const selector=section(screen,'private fun CortexEngineSelector','private fun CortexAgentSlotPreview');
   assert.match(selector,/DropdownMenu\(\s*expanded=expanded/);
   assert.match(selector,/height\(42\.dp\)/);
-  assert.match(selector,/if\(slot==CortexSlot\.MAIN\) "Cortex Ubuntu" else slot\.navigationLabel/);
+  assert.match(selector,/ViewRow\("Terminal"/);
   assert.doesNotMatch(selector,/Text\(status/);
   assert.match(screen,/AksaraSettingsRow\("GitHub","github"/);
   assert.match(screen,/AksaraIcon\(icon,Modifier\.size\(16\.dp\)/);
@@ -216,7 +216,7 @@ test('Automatic Code composer and dispatch use identical pinned route eligibilit
   assert.match(route,/target\.workspace==current\.workspace/);
   assert.match(route,/target\.profileId==current\.profileId/);
   assert.match(route,/current\.session\.isNotBlank\(\)\|\|current\.status in setOf\("Interrupted","Outcome Unknown"\)/);
-  assert.match(route,/EngineeringRoutePolicy\.select\(EngineeringRoutePolicy\.preferred\(prompt\),eligible,pinned\)/);
+  assert.match(route,/EngineeringRoutePolicy\.select\(EngineeringRoutePolicy\.preferred\(\),eligible,pinned\)/);
   assert.match(route,/if\(automaticEngineering\)return automaticRoute\(prompt\)!=null/);
   assert.match(route,/val target=automaticRoute\(prompt\)\?:return false/);
   assert.match(screen,/if\(nativeSelected\) vm\.canRequestEngineering\(input\)/);

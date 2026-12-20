@@ -1,42 +1,47 @@
 const test=require("node:test"),assert=require("node:assert/strict");
 const B=require("../netlify/functions/aksara-shared-brain"),H=require("../netlify/functions/lib/aksara-horde-queue"),C=require("../studio-antara-config");
-test("one brain has product, engines and provider boundaries",()=>{for(const name of ["Native System Bridge","Kali Linux","OpenCode","Hermes","/agent","Studio Antara","Deep Research","SEA-LION","CrowLLM","AI Horde"])assert.ok(B.IDENTITY.includes(name),name);assert.equal(B.attach(B.attach("task")),B.attach("task"));});
+// All canonical text (compact core, persona and every retrievable section). Retrieval is covered in the native gateway suite.
+const ALL=B.CORE+"\n"+B.PERSONA+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
+test("one brain has product, engines and provider boundaries",()=>{for(const name of ["Native System Bridge","Kali Linux","OpenCode","Hermes","/agent","Studio Antara","Deep Research","SEA-LION","CrowLLM","AI Horde"])assert.ok(ALL.includes(name),name);assert.equal(B.attach(B.attach("task")),B.attach("task"));});
 test("Horde signed receipt expires and cannot be modified",()=>{const env={AIHORDE_API_KEY:"test-secret"},id="12345678-1234-1234-1234-123456789abc",now=1790000000000;const receipt=H.issue(id,env,now);assert.equal(H.verify(receipt,env,now),id);assert.throws(()=>H.verify(receipt.replace(/^1/,"2"),env,now));assert.throws(()=>H.verify(receipt,env,now+600001));});
 test("Horde Studio square configuration never charges Cloudflare neurons",()=>{const s=C.settings({prompt:"test image",model:"horde"});assert.equal(s.width,512);assert.equal(C.estimate(s),0);assert.throws(()=>C.settings({prompt:"test image",model:"horde",ratio:"9:16"}));});
 
-test("gateway system prompt contains shared brain for each permitted text provider",()=>{const G=require("../netlify/functions/aksara-native-chat"),M=require("../netlify/functions/aksara-adaptive-mesh");for(const id of M.CHAT_PROVIDERS){const r=G.validate({nativeProtocol:1,question:"apa itu Aksara",history:[],nativePlan:{purpose:"chat",task:"general",effort:"low",providers:[id]}});const s=G.systemFor(r);assert.ok(s.includes("AKSARA SHARED BRAIN V16"));assert.ok(s.includes("Native System Bridge"));assert.ok(s.includes("Adaptive AI:"));}});
+test("gateway system prompt contains shared brain for each permitted text provider",()=>{const G=require("../netlify/functions/aksara-native-chat"),M=require("../netlify/functions/aksara-adaptive-mesh");for(const id of M.CHAT_PROVIDERS){const r=G.validate({nativeProtocol:1,question:"apa itu Aksara",history:[],knowledgeIds:["system-bridge","adaptive-providers"],nativePlan:{purpose:"chat",task:"general",effort:"low",providers:[id]}});const s=G.systemFor(r);assert.ok(s.includes(B.MARKER));assert.ok(s.includes("Native System Bridge"));assert.ok(s.includes("Adaptive AI:"));}});
 test("Horde Studio submits an explicit job and returns a signed receipt without waiting",async()=>{const {createHandler}=require("../netlify/functions/lib/studio-image-handler");const env={AIHORDE_API_KEY:"test-secret"};let calls=0;const handler=createHandler({env,reserve:async()=>async()=>{},fetchImpl:async(url,opts)=>{calls++;assert.match(url,/generate\/async$/);assert.equal(opts.headers.apikey,"test-secret");const body=JSON.parse(opts.body);assert.equal(body.shared,false);assert.equal(body.r2,false);return Response.json({id:"12345678-1234-1234-1234-123456789abc"});}});const result=await handler({httpMethod:"POST",headers:{origin:"https://example.org",host:"example.org","content-type":"application/json"},body:JSON.stringify({model:"horde",prompt:"golden landscape"})});assert.equal(result.statusCode,202);const b=JSON.parse(result.body);assert.ok(b.pending);assert.equal(H.verify(b.ticket,env),"12345678-1234-1234-1234-123456789abc");assert.equal(calls,1);assert.ok(!result.body.includes("test-secret"));});
 
 test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("../netlify/functions/aksara-adaptive-mesh"),id="solar-mini4:free";assert.equal(M.crowZeroPrice({data:[{model_name:id,model_ratio:0,quota_type:0}]},id),true);for(const row of [{model_name:id,model_ratio:0.15},{model_name:id},{model_name:id,model_ratio:0,quota_type:1,model_price:1}])assert.equal(M.crowZeroPrice({data:[row]},id),false);});
 
-test("Shared Brain V16 reflects the merged P2.5 product architecture without overstating providers",()=>{
- assert.equal(B.REVISION,16);
+test("Shared Brain keeps current product architecture without overstating providers",()=>{
+ assert.equal(B.REVISION,17);
  const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
  assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
- for(const value of ["BYOK","Hybrid","Camera Vision","Aksara Browser","Skill Plugins","E5-Small","Knowledge Graph","Documents","MCP","Evaluation & Benchmark","Gemini Live","AI Horde","Aksara Intelligence V9","100 core playbook","40 adaptasi NVIDIA","10 adaptasi Hermes","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM"])assert.ok(B.IDENTITY.includes(value),value);
- assert.match(B.IDENTITY,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
- assert.match(B.IDENTITY,/22 MiB/);
- assert.match(B.IDENTITY,/tiga halaman/);
- assert.match(B.IDENTITY,/Memory OFF/);
- assert.match(B.IDENTITY,/jangan samakan Kali PRoot dengan Cortex Ubuntu/);
+ for(const value of ["BYOK","Hybrid","Camera Vision","Aksara Browser","Skill Plugins","E5-Small","Knowledge Graph","Documents","MCP","Evaluation & Benchmark","Gemini Live","AI Horde","Aksara Intelligence V9","100 core playbook","40 adaptasi NVIDIA","10 adaptasi Hermes","APIsFreeLLM","Kilo Gateway","SEA-LION","CrowLLM"])assert.ok(ALL.includes(value),value);
+ assert.match(ALL,/bukan sebahagian daripada CHAT_PROVIDERS semasa/);
+ assert.match(ALL,/22 MiB/);
+ assert.match(ALL,/tiga halaman/);
+ assert.match(ALL,/Memory OFF/);
+ assert.match(ALL,/jangan samakan Kali PRoot dengan Cortex Ubuntu/);
  assert.equal(B.attach(B.attach("task")),B.attach("task"));
 });
 
 test("post-Forge shared identity is consistent with product boundaries",()=>{
  const fs=require("node:fs"),path=require("node:path");
  const assets=path.resolve(__dirname,"../../android-native/app/src/main/assets");
- assert.equal(fs.readFileSync(path.join(assets,"shared-brain.txt"),"utf8").trimEnd(),B.IDENTITY);
+ const canonical=fs.readFileSync(path.resolve(__dirname,"../../contracts/aksara-brain.json"),"utf8");
+ assert.equal(fs.readFileSync(path.join(assets,"aksara-brain.json"),"utf8"),canonical,"Android asset is the generated canonical contract");
+ assert.equal(fs.readFileSync(path.resolve(__dirname,"../netlify/functions/lib/aksara-brain.generated.json"),"utf8"),canonical,"gateway copy is the generated canonical contract");
+ assert.ok(!fs.existsSync(path.join(assets,"shared-brain.txt")),"the monolithic prompt asset is retired");
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  assert.match(voice,/VOICE ADAPTIVE/);assert.doesNotMatch(voice,/MOD CAHAYA|MOD GELAP|AKSARA SHARED BRAIN/);
- assert.match(B.IDENTITY,/Forge ialah infrastruktur pembangunan/);
- assert.match(B.IDENTITY,/Alibaba \(Cloud\) ialah entri Incoming sahaja/);
- assert.match(B.IDENTITY,/Paid Core tidak aktif/);
- assert.match(B.IDENTITY,/Chat \| Code ialah navigasi semasa/);
+ assert.match(ALL,/Forge ialah infrastruktur pembangunan/);
+ assert.match(ALL,/Alibaba \(Cloud\) ialah entri Incoming sahaja/);
+ assert.match(ALL,/Paid Core tidak aktif/);
+ assert.match(ALL,/Chat \| Code ialah navigasi semasa/);
 });
 
-test("current merged knowledge distinguishes Sara, connectors, fallback and provider receipts",()=>{for(const value of ["Unified Memory","Sara","Connectors","host-key pinning","Change API Key","Intelligence Inspector","Askesis"])assert.ok(B.IDENTITY.includes(value),value);assert.match(B.IDENTITY,/Nama vendor dalam mesej pengguna tidak menukar provider/);});
+test("current merged knowledge distinguishes Sara, connectors, fallback and provider receipts",()=>{for(const value of ["Unified Memory","Sara","Connectors","host-key pinning","Change API Key","Intelligence Inspector","Askesis"])assert.ok(ALL.includes(value),value);assert.match(ALL,/Nama vendor dalam mesej pengguna tidak menukar provider/);});
 
-test("Aksara product name and current knowledge remain provider-neutral",()=>{assert.match(B.IDENTITY,/Identiti tunggal aplikasi ialah Aksara,/);assert.doesNotMatch(B.IDENTITY,/Aksara A\.I/i);for(const fact of ["Connector","Web Search sentiasa tersedia","Dreaming E5","Agentic (Cortex Engine)","Context Sharing"])assert.ok(B.IDENTITY.includes(fact),fact);});
+test("Aksara product name and current knowledge remain provider-neutral",()=>{assert.match(ALL,/Identiti tunggal aplikasi ialah Aksara,/);assert.doesNotMatch(ALL,/Aksara A\.I/i);for(const fact of ["Connector","Web Search sentiasa tersedia","Dreaming E5","Agentic (Cortex Engine)","Context Sharing"])assert.ok(ALL.includes(fact),fact);});
 
 test("the same product identity leads system context without matching the user's wording",()=>{
  const fs=require("node:fs"),path=require("node:path");
@@ -55,7 +60,7 @@ test("the same product identity leads system context without matching the user's
  assert.ok(shortIdentity.length<B.PRODUCT_IDENTITY.length,"the same identity should not force the long cloud prompt into Askesis");
  const localRoute=fs.readFileSync(path.join(app,"java/my/aksara/nativeapp/feature/chat/LocalChatRoute.kt"),"utf8");
  assert.match(localRoute,/else NativeIdentity\.localInstruction\)/);
- assert.ok(fs.readFileSync(path.join(app,"assets/shared-brain.txt"),"utf8").startsWith(B.PRODUCT_IDENTITY+"\n"));
+ assert.equal(JSON.parse(fs.readFileSync(path.join(app,"assets/aksara-brain.json"),"utf8")).productIdentity,B.PRODUCT_IDENTITY);
  for(const id of M.CHAT_PROVIDERS)for(const question of [
   "siapa buat kau",
   "Sape yang reka app ni ek?",
