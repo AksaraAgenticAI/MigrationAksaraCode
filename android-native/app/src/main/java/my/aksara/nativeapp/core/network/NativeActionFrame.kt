@@ -10,7 +10,7 @@ import org.json.JSONObject
 internal object NativeActionSchema {
     val all=setOf("chat","studio.generate","studio.history","system.monitor","system.registry","linux.inventory","linux.probe","explorer.list",
         "provider.health","deep_research","today.crypto","today.github","web.read","web.crawl","web.search","live.weather","live.prayer",
-        "media.generate","task.run","connector.use")
+        "media.generate","task.run","connector.use","memory.manage")
     /** Registration id grammar of the MCP registry; the id must also be one issued to this turn. */
     val connectorId=Regex("[A-Za-z0-9_-]{1,64}")
     val mediaKinds=listOf("image","edit","video","animate","speech","music","transcribe")
@@ -59,6 +59,7 @@ internal object NativeActionSchema {
             "media.generate"->setOf("kind","size","quality","aspect","seconds","resolution","voice","reference")
             "task.run"->setOf("mode")
             "connector.use"->setOf("connector")
+            "memory.manage"->setOf("op","target","value","topic","kind")
             else->emptySet()
         }
         if(!allowed.containsAll(extra))return null
@@ -86,6 +87,13 @@ internal object NativeActionSchema {
                 }
             }
             "task.run"->out.put("mode",choice(json,"mode",taskModes,true)?:return null)
+            "memory.manage"->{
+                out.put("op",choice(json,"op",listOf("add","replace","delete"),true)?:return null)
+                for((key,max) in listOf("target" to 120,"value" to 500,"topic" to 80))out.put(key,bounded(json,key,max)?:return null)
+                out.put("kind",choice(json,"kind",listOf("fact","preference"),false)?:return null)
+                val need=when(out.getString("op")){"add"->listOf("topic","value");"replace"->listOf("target","value");else->listOf("target")}
+                if(need.any{out.getString(it).isEmpty()})return null
+            }
             "connector.use"->{
                 val id=json.opt("connector") as? String?:return null
                 if(!id.matches(connectorId))return null
@@ -103,6 +111,7 @@ internal object NativeActionSchema {
         "media.generate"->"media.generate (with the owner's personal media provider; kind: "+mediaKinds.joinToString("|")+"; prompt: complete faithful generation prompt that carries forward the details of any earlier generated asset the user refers to, changing only what they asked; edit, animate and transcribe use the attached file; optional size (WxH), quality (low|medium|high|xhigh|max), aspect (W:H), seconds, resolution, voice only when the user stated them)"
         "task.run"->"task.run (autonomous multi-step task or file artifact; mode: "+taskModes.joinToString("|")+"; prompt: the user's complete objective)"
         "connector.use"->"connector.use (use one of the owner's registered MCP connectors; connector: its id; prompt: the operation the user wants on that service; reads and writes still need the owner's approval)"
+        "memory.manage"->"memory.manage (change the owner's saved memory only when they ask to remember, correct, update or forget something about themselves; op: add|replace|delete; target: the existing item in the owner's own words; value and topic: the owner's own words; kind: fact|preference; prompt empty)"
         "today.crypto"->"today.crypto (live crypto price; prompt: comma list of "+cryptoSymbols.joinToString(",")+" or empty for all)"
         "today.github"->"today.github (latest Aksara development commits; prompt: empty, or gateway)"
         "linux.inventory"->"linux.inventory (installed Linux tools; prompt: empty, all, one package ("+linuxPackages.joinToString(",")+"), or agents:opencode|agents:hermes|agents:all)"
@@ -119,7 +128,7 @@ internal object NativeActionSchema {
     fun functionName(action:String)="aksara_"+action.replace('.','_')
     fun actionForFunction(name:String,offered:Collection<String>)=offered.firstOrNull{functionName(it)==name}
     private val promptRequired=setOf("studio.generate","deep_research","media.generate","task.run","connector.use")
-    private val promptless=setOf("system.monitor","system.registry","studio.history","explorer.list")
+    private val promptless=setOf("system.monitor","system.registry","studio.history","explorer.list","memory.manage")
     private fun str(description:String)=JSONObject().put("type","string").put("description",description)
     private fun enum(values:Collection<String>,description:String)=str(description).put("enum",org.json.JSONArray(values.toList()))
     /** JSON schema of one action's arguments; the same grammar [validPrompt] and [args] enforce afterwards. */
@@ -149,6 +158,13 @@ internal object NativeActionSchema {
                     "Existing asset to edit, animate or transcribe: "+assets.joinToString{(r,k)->"$r=$k"}+" (a1 is the newest generated). Omit for new media."))
             }
             "task.run"->{properties.put("mode",enum(taskModes,"Deliverable kind; auto when unsure"));required.put("mode")}
+            "memory.manage"->{
+                properties.put("op",enum(listOf("add","replace","delete"),"Memory operation"));required.put("op")
+                properties.put("target",str("Existing saved item, quoted from the owner's message (replace, delete)"))
+                properties.put("value",str("New value, quoted from the owner's message (add, replace)"))
+                properties.put("topic",str("Topic, quoted from the owner's message (add)"))
+                properties.put("kind",enum(listOf("fact","preference"),"Kind of entry (add)"))
+            }
             "connector.use"->{properties.put("connector",enum(connectors.map{it.first},
                 "Registered connector: "+connectors.joinToString{(id,name)->"$id=$name"}));required.put("connector")}
         }

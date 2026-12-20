@@ -1669,7 +1669,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         McpChatTools.typedCatalogue(my.aksara.nativeapp.core.mcp.McpIntegrationService.get(getApplication<Application>()).registrations())}.getOrNull().orEmpty()}
                 val actionOffer=SemanticNativeActions.Offer(personal=personalRoute!=null,personalMedia=personalMediaOffer,
                     publicSearch=webSearchEnabled&&personalSession?.publicResearchAllowed==true,
-                    attachmentMediaOnly=!nativeEligible&&(referenceMedia||referenceAudio),web=webSearchEnabled,connectors=connectorCatalogue.isNotEmpty())
+                    attachmentMediaOnly=!nativeEligible&&(referenceMedia||referenceAudio),web=webSearchEnabled,connectors=connectorCatalogue.isNotEmpty(),
+                    // A command-phrase request was already applied natively before inference; never apply it twice.
+                    memory=contextReadable&&savedContext.memoryEnabled&&!publicOnly&&!localOnly&&!saraTurn&&
+                        !memoryWriteFailed&&!AksaraMemoryProfile.isManagementRequest(memoryQuestion))
                 // Typed proposals that are not one native tool request. Each keeps its own consent path:
                 // paid media and agent tasks ask the owner; search needs the saved public-research grant.
                 suspend fun typedAction(d:NativeActionDirective):ChatEvent.Done?{
@@ -1716,6 +1719,29 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             val mediaApi=if(personalSession!=null&&route.second.profile==personalRoute?.second?.profile)api
                                 else this@ChatViewModel.api.withPersonal(PersonalInferenceSession(app,route.first,route.second))
                             outcome(runAutonomous(command,command,mediaApi,attachment=input))
+                        }
+                        "memory.manage"->{
+                            if(!contextReadable||!savedContext.memoryEnabled)return local("Memori dimatikan. Tiada perubahan disimpan.")
+                            val old=savedContext
+                            val learned=AksaraMemoryProfile.applyTypedProposal(old.memoryNotes,memoryQuestion,d.args)
+                                ?:return local("Perubahan memori tidak dapat dipadankan dengan tepat kepada kata-kata anda. Tiada perubahan disimpan.")
+                            if(learned==old.memoryNotes)return local("Memori sudah sepadan. Tiada perubahan disimpan.")
+                            val next=AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id,
+                                if(d.args.optString("op")=="replace")"correction" else AksaraMemoryProfile.revisionKind(memoryQuestion)),"owner")
+                            try{
+                                withContext(NonCancellable){commitOwnerMemory(old,next)}
+                                derivedContext.ownerMemoryChanged(old.memoryNotes,next.memoryNotes)
+                            }catch(e:CancellationException){throw e}
+                            catch(_:Exception){return local("Gagal menyimpan memori pengguna. Tiada perubahan disahkan.")}
+                            val removed=old.memoryNotes.lines().filter{it.isNotBlank()&&it !in next.memoryNotes.lines()}.size
+                            val added=next.memoryNotes.lines().filter{it.isNotBlank()&&it !in old.memoryNotes.lines()}
+                            val text=when(d.args.optString("op")){
+                                "delete"->"Memori dipadam ($removed entri)."
+                                "replace"->"Memori dikemas kini: "+added.joinToString("; "){it.substringAfter(" => ",it)}
+                                else->"Memori disimpan: "+added.joinToString("; "){it.substringAfter(" => ",it)}
+                            }
+                            ChatEvent.Done(text,"aksara_local",emptyList(),model="native-memory-v1",researchStatus="native_observation",
+                                toolsUsed=listOf("memory."+d.args.optString("op")))
                         }
                         "connector.use"->{
                             // The proposal selects a connector; it never authorizes. The owner's original words stay the
